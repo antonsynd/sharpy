@@ -1290,11 +1290,6 @@ internal partial class TypeChecker
         return resultType ?? SemanticType.Void;
     }
 
-    /// <summary>
-    /// Resolves a backtick-escaped identifier (e.g., `System`) to a synthetic ModuleSymbol
-    /// representing a .NET namespace, without requiring an explicit import statement.
-    /// Returns null if the identifier doesn't map to a known .NET namespace.
-    /// </summary>
     /// <summary>The body of the module being checked: the top-level statements whose order D6 compares.</summary>
     private System.Collections.Immutable.ImmutableArray<Statement> _loadTimeModuleBody;
 
@@ -1450,6 +1445,11 @@ internal partial class TypeChecker
             $"Write 'builtins.{name}' (after 'import builtins') to read the builtin, or rename the module's '{name}'");
     }
 
+    /// <summary>
+    /// Resolves a backtick-escaped identifier (e.g., `System`) to a synthetic ModuleSymbol
+    /// representing a .NET namespace, without requiring an explicit import statement.
+    /// Returns null if the identifier doesn't map to a known .NET namespace.
+    /// </summary>
     private SemanticType? TryResolveInlineClrNamespace(Identifier id)
     {
         if (!ModuleRegistry!.IsNetNamespace(id.Name))
