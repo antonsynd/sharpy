@@ -778,7 +778,7 @@ internal partial class TypeChecker
             .AnalyzeModule(module);
 
         // N2's order-vs-scope reads of a later const, held by the class-scope rule until the
-        // compile-time fact above exists (SPY0618, narrowed until P78; TypeChecker.ClassScopeRule).
+        // compile-time fact above exists (SPY0619, narrowed until plan-777361 T4; TypeChecker.ClassScopeRule).
         ReportAmbiguousLaterConstReads();
 
         // Run pipeline validators (always enabled)

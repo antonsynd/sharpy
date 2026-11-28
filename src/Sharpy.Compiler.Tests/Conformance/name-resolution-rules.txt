@@ -17,7 +17,7 @@
 # plan-777361 (P78) by splitting the pool on its axes until each part carries one tag and rule, then merging parts
 # that differ on one axis. They are edited by hand from here on.
 
-# --- Read: 126 rows, 6271 cells ---
+# --- Read: 131 rows, 6271 cells ---
 MustRun A3 family=Read route=- relation=Base target!=@CallForm,InstanceField,InstanceProperty outer=@Module,@TypeLevelMember,@Named position!=@ConstantOnly order!=Earlier
 MustRun N1 family=Read route=- relation!=- spelling=Bare target=@TypeLevel outer=None position=StaticInitializer,InstanceFieldInitializer,DataclassInitFieldInitializer,StructInitFieldInitializer,ConstInitializer,StaticPropertyDefault,InstancePropertyDefault order=Earlier nesting=-
 MustRun N1 family=Read route=- relation!=- spelling=Bare target=@TypeLevel outer=None position=StaticInitializer,InstanceFieldInitializer,DataclassInitFieldInitializer,StructInitFieldInitializer,ConstInitializer,StaticPropertyDefault,InstancePropertyDefault order=Earlier nesting=ComprehensionIterable
@@ -80,6 +80,10 @@ MustRefuse N1-type-error family=Read route=- spelling=Bare target=InstanceMethod
 MustRefuse N1-type-error family=Read route=- target=ClassLiteralConst outer!=@ValueForm position=@ConstantOnly order=Earlier
 MustRefuse N2 family=Read route=- relation!=Base spelling=Bare target=ClassLiteralConst outer!=None position=@ConstantOnly order!=Earlier
 MustRefuse N2 family=Read route=- relation=Self spelling=Bare target!=@Instance outer!=None position=StaticInitializer,InstanceFieldInitializer,DataclassInitFieldInitializer,StructInitFieldInitializer,ConstInitializer,StaticPropertyDefault,InstancePropertyDefault order!=Earlier nesting=-,ComprehensionIterable
+# N2 is judged before the kind refusal and the constant position, for every member kind (plan-777361 D3, D9).
+MustRefuse N2 family=Read route=- relation=Self spelling=Bare target!=@Instance,ClassLiteralConst outer!=None position=@ConstantOnly order!=Earlier
+MustRefuse N2 family=Read route=- relation!=- spelling=Bare target=@Instance outer!=None position=@Initializer nesting=- order!=Earlier
+MustRefuse N2 family=Read route=- spelling=Bare target=@Instance outer!=None position=@Initializer nesting=ComprehensionIterable order!=Earlier
 MustRefuse N2-module family=Read route=- relation!=Self,Base readForm=Call target!=@Instance outer=@Module,@TypeLevelMember,@Named position=StaticInitializer,InstanceFieldInitializer,DataclassInitFieldInitializer,StructInitFieldInitializer,ConstInitializer,StaticPropertyDefault,InstancePropertyDefault order!=Earlier
 MustRefuse N2-module family=Read route=- relation!=Self,Base target!=@Instance outer=@Module,@TypeLevelMember,@Named position=ModuleInitializer order!=Earlier
 MustRun N3 family=Read route=- relation=- spelling!=Bare target=@NonWritableByMeaning,ModuleVar,ModuleLiteralConst,ModuleComputedConst,ModuleProperty outer=None position=@Initializer order!=Earlier
@@ -130,11 +134,11 @@ MustRefuse SPY0401 family=Read route=- relation!=- spelling!=Bare target=StaticF
 MustRefuse SPY0401 family=Read route=- relation!=- spelling=Bare target=StaticField,StaticProperty,StaticMethod,ClassComputedConst,NestedType outer=None position=@ConstantOnly order!=-
 MustRefuse SPY0401 family=Read route=- relation=- spelling=Bare target!=ModuleLet,ModuleLiteralConst,ModuleEnum outer=None position=@ConstantOnly
 MustRefuse SPY0401 family=Read route=- relation=Base spelling=Bare target=ClassLiteralConst outer!=None position=@ConstantOnly order!=Earlier
-# Among the cells of the next row is a bare sibling read at-or-after its reader under an outer binding, in a constant-only
-# position: N2's program. This pool answers it with SPY0401 today. N2's own code, SPY0619, is the one plan-777361 (P78)
-# introduces (D3, D9), and the ScopeMeaning rows below already expect it for the same program: the two readings meet at the
-# commit that makes the compiler say SPY0619, where this row's N2 cells are retagged (D9, T8).
-MustRefuse SPY0401 family=Read route=- target!=@Instance,ClassLiteralConst outer!=None position=@ConstantOnly
+# A bare sibling read at-or-after its reader under an outer binding, in a constant-only position, is N2's program: N2 is
+# judged before the constant position (plan-777361 D3, D9), so those cells are N2's row below, not these.
+MustRefuse SPY0401 family=Read route=- relation!=Self target!=@Instance,ClassLiteralConst outer!=None position=@ConstantOnly
+MustRefuse SPY0401 family=Read route=- relation=Self spelling!=Bare target!=@Instance,ClassLiteralConst outer!=None position=@ConstantOnly
+MustRefuse SPY0401 family=Read route=- relation=Self spelling=Bare target!=@Instance,ClassLiteralConst outer!=None position=@ConstantOnly order=Earlier
 MustRefuse kind:SPY0212 family=Read route=- relation=- readForm!=Call target!=@ValueForm,InstanceMethod outer=@Module,@TypeLevelMember,@Named position!=@ConstantOnly,ModuleInitializer order!=Earlier mark=int
 MustRefuse kind:SPY0212 family=Read route=- spelling!=Qualified readForm=- target=@NonWritableByMeaning outer=@Module,@TypeLevelMember,@Named position!=@Initializer order=Earlier mark=int mark!=arity-mismatch
 MustRefuse kind:SPY0212 family=Read route=- spelling!=Qualified target=@NonWritableByMeaning outer=@Module,@TypeLevelMember,@Named position!=@Initializer order=Earlier mark=arity-mismatch mark=int
@@ -145,8 +149,8 @@ MayRefuse kind:SPY0340 family=Read route=- relation=- target=ModuleLet outer=Non
 MayRefuse kind:SPY0340 family=Read route=- target=ModuleLet outer=@PositionLocal position!=@ConstantOnly order=Earlier
 MustRefuse kind:enum-member-constant family=Read route=- relation=- spelling=Bare target!=ModuleLet,ModuleLiteralConst,ModuleEnum outer=None position=EnumMemberValue nesting=-
 MustRefuse kind:instance-at-initializer family=Read route=- relation!=- spelling=Bare target!=@TypeLevel outer=None position=@Initializer nesting=-,ComprehensionIterable
-MustRefuse kind:instance-at-initializer family=Read route=- relation!=- spelling=Bare target=@Instance outer!=None position=@Initializer nesting=-
-MustRefuse kind:instance-at-initializer family=Read route=- spelling=Bare target=@Instance outer!=None position=@Initializer nesting=ComprehensionIterable
+MustRefuse kind:instance-at-initializer family=Read route=- relation!=- spelling=Bare target=@Instance outer!=None position=@Initializer nesting=- order=Earlier
+MustRefuse kind:instance-at-initializer family=Read route=- spelling=Bare target=@Instance outer!=None position=@Initializer nesting=ComprehensionIterable order=Earlier
 MustRefuse kind:result-wrap family=Read route=result-form relation=- resultForm!=-,Err spelling!=Bare target=@NonWritableByMeaning,ModuleVar,ModuleLiteralConst,ModuleComputedConst,ModuleProperty outer=None position!=@Initializer,ComprehensionElement,ModuleInitializer
 
 # --- Store: 37 rows, 716 cells ---
@@ -262,9 +266,8 @@ MustRefuse SPY0401 family=Read route=constant-kind admission=LambdaParameterDefa
 # binding of the name, and N2's refusal at-or-after under one. Where it is the member, the constant position then answers.
 MustRefuse N1-methods family=Read route=constant-kind constantKind=OwnMember mark=bare-sibling mark=in-method outer=None
 MustRun R-Y family=Read route=constant-kind constantKind=OwnMember mark=bare-sibling mark=in-method outer!=None
-# N2's refusal is SPY0619, the code plan-777361 (P78) introduces (D3, D9): no compiler says it today, so the next row's cells
-# name it and wait on it by design. The P77a pool's row for the same program (above, `MustRefuse SPY0401 … position=@ConstantOnly`)
-# is green on SPY0401 until then.
+# N2's refusal is SPY0619 (plan-777361 D3, D9), and the P77a pool's row for the same program (above, `MustRefuse N2 … position=@ConstantOnly`)
+# names the same rule. The compiler says it for every cell once the class-body rule judges N2 first (T4).
 MustRefuse N2 family=Read route=constant-kind constantKind=OwnMember mark=bare-sibling mark!=in-method order=Later outer!=None
 MustRun N1 family=Read route=constant-kind constantKind=OwnMember target=ModuleLiteralConst,ClassLiteralConst mark=bare-sibling mark!=in-method order=Earlier
 MustRun N4 family=Read route=constant-kind admission=ConstInitializer constantKind=OwnMember target=ModuleVar,ModuleComputedConst,ModuleProperty,ModuleDef,StaticField,StaticProperty,StaticMethod,ClassComputedConst,Builtin mark=bare-sibling mark!=in-method order=Earlier
@@ -310,7 +313,7 @@ MustRefuse N1-typed-read family=Read route=dataclass-member initFit=Misfits
 MustRun N4 family=Read route=lambda-default order=-
 MustRun N1 family=Read route=lambda-default order=Earlier
 MustRun N1+N3 family=Read route=lambda-default order=Later outer=None
-# SPY0619 here too: the code lands with plan-777361 (D9).
+# SPY0619 here too (plan-777361 D9).
 MustRefuse N2 family=Read route=lambda-default order=Later outer!=None
 MustRefuse N1-alias-target family=Read route=alias-target aliasTarget=Missing
 MustRun N1 family=Read route=alias-target aliasTarget=Declared

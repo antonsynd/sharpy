@@ -628,8 +628,8 @@ internal partial class TypeChecker
     private readonly List<LaterConstRead> _laterConstReads = new();
 
     /// <summary>
-    /// N2's order-vs-scope refusal, NARROWED by plan-775c50 (owner ruling, P77 T9) to the shape SPY0618
-    /// refused before rule N3 retired the forward-read rule, until P78 (#2423) gives N2 its own code: a
+    /// N2's order-vs-scope refusal (SPY0619), NARROWED by plan-775c50 (owner ruling, P77 T9) to the shape the
+    /// retired SPY0618 refused, until plan-777361 T4 (D3) widens it to every member kind and position: a
     /// static or const initializer reads, by bare name, a <c>const</c> of its own type that is not a
     /// compile-time constant and is declared AFTER the reader, while
     /// <list type="bullet">
@@ -657,9 +657,13 @@ internal partial class TypeChecker
             if (!read.OuterBinds && !inComprehensionBody)
                 continue;
 
+            // With an outer binding the two readings differ: N2's own code. With none, a comprehension's body does not
+            // see the class body's names (N1's class-scope rule), so the read is the name check's.
             AddError(DescribeAmbiguousLaterConstRead(read, inComprehensionBody),
                 read.Read.LineStart, read.Read.ColumnStart,
-                code: DiagnosticCodes.SemanticOverflow.StaticInitializerForwardRead,
+                code: read.OuterBinds
+                    ? DiagnosticCodes.SemanticOverflow.OrderScopeAmbiguousRead
+                    : DiagnosticCodes.Semantic.UndefinedVariable,
                 span: read.Read.Span);
         }
 
@@ -706,7 +710,8 @@ internal partial class TypeChecker
         return null;
     }
 
-    /// <summary>The SPY0618 text for N2's narrowed shape (<see cref="ReportAmbiguousLaterConstReads"/>).</summary>
+    /// <summary>The SPY0619 text for N2's narrowed shape, and the SPY0200 text for its comprehension-body arm with no outer
+    /// binding (<see cref="ReportAmbiguousLaterConstReads"/>).</summary>
     private static string DescribeAmbiguousLaterConstRead(LaterConstRead read, bool inComprehensionBody)
     {
         var name = read.Member;
@@ -716,9 +721,15 @@ internal partial class TypeChecker
             : read.Reader.Name;
         var phrase = ReadPositionPhrase(read.Reader);
         var later = $"'{qualified}' is a 'const' {DeclaredLaterPhrase} than '{readerName}'";
+        if (inComprehensionBody && !read.OuterBinds)
+        {
+            return $"Undefined identifier '{name}' in the body of a comprehension in {phrase}: a comprehension's body does "
+                + $"not see the class body's names, so python raises NameError there. Write '{qualified}' to read the member";
+        }
+
         if (inComprehensionBody)
         {
-            var python = read.OuterBinds ? $"python reads the outer '{name}' there" : "python raises NameError there";
+            var python = $"python reads the outer '{name}' there";
             return $"'{name}' is ambiguous in the body of a comprehension in {phrase}: {later}, but a comprehension's "
                 + $"body does not see the class body's names, so {python}. Write '{qualified}' to read the member, or "
                 + "rename one of them";

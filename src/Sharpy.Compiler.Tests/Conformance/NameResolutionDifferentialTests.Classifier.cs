@@ -543,7 +543,7 @@ public partial class NameResolutionDifferentialTests
         Assert.Contains("the rule does not admit it", Assert.Single(AdmittedCodeFailures(new Dictionary<string, string[]> { ["R"] = new[] { "SPY0200" } }, waiting, observed)), StringComparison.Ordinal);
 
         // The real table: a measured literal, and each entry waits on a code its rule admits.
-        Assert.Equal(new[] { ("kind:SPY0606", "SPY0606") }, AdmittedWaitingOnACure.Keys);
+        Assert.Equal(new[] { ("kind:SPY0606", "SPY0606"), ("N2-module", "SPY0619"), ("kind:enum-member-constant", "SPY0401") }, AdmittedWaitingOnACure.Keys);
         Assert.Empty(AdmittedWaitingOnACure.Where(e => !AdmittedRefusals[e.Key.Rule].Contains(e.Key.Code) || !IssueCite.IsMatch(e.Value)).Select(e => e.Key.ToString()));
     }
 

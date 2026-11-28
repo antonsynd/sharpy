@@ -109,6 +109,10 @@ public partial class NameResolutionDifferentialTests
 
         var visible = order == Order.Earlier ? MemberPy() : OuterPy();
 
+        // N2 (plan-777361 D3, D9): a member at or after its reader under an outer binding is the ambiguity, whatever the
+        // member's kind and the position, so it is judged before the kind refusal and the constant position.
+        if (outer != BindingKind.None && order != Order.Earlier)
+            return Refuse(visible, "N2");
         if (IsInstance(t))
             return Refuse(visible, "kind:instance-at-initializer");
         if (IsConstantOnly(p) && t != BindingKind.ClassLiteralConst)
@@ -124,8 +128,6 @@ public partial class NameResolutionDifferentialTests
             };
         }
 
-        if (order != Order.Earlier)
-            return Refuse(visible, "N2");
         return !imported && FormOf(t) == form ? Run(member, "N1") : Refuse(visible, "N1-type-error");
     }
 

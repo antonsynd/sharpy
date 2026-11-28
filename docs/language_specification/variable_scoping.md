@@ -398,19 +398,19 @@ outer binding (Python's reading) and the class's `const` (scope's reading) would
 meanings (rule N2):
 
 - a later `const` whose initializer is not a compile-time constant is refused as ambiguous
-  (SPY0618), and so is a bare read of it in a comprehension's body, where Python reads the outer
+  (SPY0619), and so is a bare read of it in a comprehension's body, where Python reads the outer
   binding or, with none, raises `NameError`. `Box.LIMIT` reads the member;
 - a later compile-time-constant `const` is read as the class's value (`7` below, where python3
   3.15.2 prints the outer `9`). **Pending #2423 (N2):** this read is refused as well, under N2's own
-  code, which also replaces SPY0618.
+  code, SPY0619.
 
-<!-- spec-sweep: error SPY0618 -->
+<!-- spec-sweep: error SPY0619 -->
 ```python
 LIMIT: int = 9
 
 class Box:
     @static
-    v: int = LIMIT              # SPY0618 — "'LIMIT' is ambiguous in a '@static' initializer: 'Box.LIMIT' is a 'const' declared later than 'v', and a 'LIMIT' outside the class is in scope"
+    v: int = LIMIT              # SPY0619 — "'LIMIT' is ambiguous in a '@static' initializer: 'Box.LIMIT' is a 'const' declared later than 'v', and a 'LIMIT' outside the class is in scope"
     const LIMIT: int = seven()
 
 def seven() -> int:

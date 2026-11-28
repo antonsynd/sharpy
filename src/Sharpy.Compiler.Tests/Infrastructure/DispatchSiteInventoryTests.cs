@@ -181,7 +181,7 @@ public class DispatchSiteInventoryTests
         ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.WalkInitializer"] = "refusal-net:InitializerDependencyDifferentialTests",
         ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.WalkPattern"] = "refusal-net:InitializerDependencyDifferentialTests",
         ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.WalkStoreTarget"] = "refusal-net:InitializerDependencyDifferentialTests",
-        // N2's narrowed refusal (SPY0618 until P78): the initializer a held read sits in, and whether it lies in a
+        // N2's narrowed refusal (SPY0619 until plan-777361 T4): the initializer a held read sits in, and whether it lies in a
         // comprehension's body. The ComprehensionElement and ComprehensionIterable cells of the name-resolution sweep
         // refuse and run by them (a missing comprehension kind runs a refused cell).
         ["Semantic/TypeChecker.ClassScopeRule.cs::TypeChecker.InitializerOf"] = "refusal-net:NameResolutionDifferentialTests",

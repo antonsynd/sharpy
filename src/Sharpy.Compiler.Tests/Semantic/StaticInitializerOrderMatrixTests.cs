@@ -26,7 +26,7 @@ namespace Sharpy.Compiler.Tests.Semantic;
 /// spelling — a self cell has no sibling, so it is not multiplied by the read axis; ids <c>static-init-order ×
 /// &lt;host&gt; × &lt;reader&gt; × &lt;read&gt; × &lt;spelling&gt; × &lt;order&gt;</c>. Beside the generated grid,
 /// seventeen cells change one axis each: a later non-literal const SHADOWED by a module binding (R-KJ: a refusal, N2's
-/// code once P78 lands — #2423 C08; refused by the narrowed SPY0618 until then), the NESTED receiver (<c>Outer.Inner.s</c>, earlier and forward), a later
+/// code SPY0619 — #2423 C08), the NESTED receiver (<c>Outer.Inner.s</c>, earlier and forward), a later
 /// method read as a method GROUP (admitted: nothing runs), the INTERFACE host (a non-literal const read through its name, earlier and
 /// forward), the GENERIC host (<c>class Host[T]</c> read through the constructed reference
 /// <c>Host[int].x</c>, earlier and forward, a <c>@static</c> property and a <c>@static</c> field), and the two SPLIT
@@ -64,10 +64,10 @@ public class StaticInitializerOrderMatrixTests : IntegrationTestBase
         MuteCompilePath = true;
     }
 
-    /// <summary>The SPY0618 code (<c>DiagnosticCodes.SemanticOverflow.StaticInitializerForwardRead</c>), spelled as a literal
-    /// so the contract does not read the compiler's table. Rule N3 retired its forward-read rule (plan-775c50 D9); it is
-    /// narrowed to N2's order-vs-scope shape until P78 (#2423) gives N2 its own code, so only the shadowed cell names it.</summary>
-    internal const string ForwardReadCode = "SPY0618";
+    /// <summary>N2's code, SPY0619 (<c>DiagnosticCodes.SemanticOverflow.OrderScopeAmbiguousRead</c>), spelled as a literal
+    /// so the contract does not read the compiler's table. Rule N3 retired the forward-read rule (plan-775c50 D9), and its
+    /// code SPY0618 is retired (plan-777361 D9); only the shadowed cell, N2's order-vs-scope shape, names this one.</summary>
+    internal const string ForwardReadCode = "SPY0619";
 
     /// <summary>The const reader reading itself — the constant cycle, pinned by code alone.</summary>
     internal const string ConstCycleCode = "SPY0278";
@@ -284,8 +284,8 @@ public class StaticInitializerOrderMatrixTests : IntegrationTestBase
 
         // SHADOWED later non-literal const (P75 verify F2; #2415, closed by R-KJ): a module binding `K` above the
         // class, and `@static b: int = K + 0` above `const K: int = seven()`. python3 prints 9; reading by scope (N1)
-        // names the class const. N2 refuses the read (R-KJ; #2423's C08), so the refusal stays this cell's verdict:
-        // SPY0618, narrowed to this shape (plan-775c50, the owner's ruling at T9) until P78 adds N2's own code.
+        // names the class const. N2 refuses the read (R-KJ; #2423's C08), so the refusal stays this cell's verdict, under
+        // N2's own code SPY0619 (plan-777361 D9; SPY0618, which held it until then, is retired).
         {
             var (source, line, column) = Program(new[] { "class Host:" }, null, new[] { "@static", "b: int = § + 0" }, "K",
                 new[] { "const K: int = seven()" }, alias: false, "Host.b");
@@ -361,8 +361,8 @@ public class StaticInitializerOrderMatrixTests : IntegrationTestBase
         // F1 (unchanged; N1's, #2423): the bare forward @static field, property and method per host × reader (27), and
         // the bare self read of the two non-const readers per host (6).
         Assert.Equal(27 + 6, cells.Count(c => Has(c, "SPY0200")));
-        // SPY0618's forward-read rule is retired (D9). The one cell that keeps its refusal is the shadowed later const:
-        // N2 (#2423, C08) rules it refused (R-KJ), under SPY0618 narrowed to N2's shape until P78 gives it N2's code.
+        // The forward-read rule is retired (plan-775c50 D9). The one cell that keeps its refusal is the shadowed later
+        // const: N2 (#2423, C08) rules it refused (R-KJ), under N2's code SPY0619 (plan-777361 D9).
         Assert.Equal(1, cells.Count(c => Has(c, ForwardReadCode)));
         // The cycle graph (D8): the const reader reading itself in every spelling (9), and the qualified and alias
         // self read of the two non-const readers per host (12).
