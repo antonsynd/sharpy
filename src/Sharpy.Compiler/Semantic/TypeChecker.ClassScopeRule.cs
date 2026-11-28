@@ -580,8 +580,7 @@ internal partial class TypeChecker
             ? "Qualify the outer name, or rename one of them"
             : $"Write '{(member.Kind == TypeBodyMemberKind.Method ? $"{owner}.{CallAsWritten(id, name)}" : member.TypeNameAccess)}' to read "
                 + "the member, qualify the outer name, or rename one of them";
-        return $"'{name}' is ambiguous in {phrase}: {scope}, and a '{name}' outside the class is in scope. Python reads the "
-            + $"outer '{name}' here, because the class body has not bound '{name}' yet; scope reads the member. {steer}";
+        return OrderScopeAmbiguityText(name, phrase, scope, $"a '{name}' outside the class", $"the outer '{name}'", "the class body", "the member", steer);
     }
 
     /// <summary>Whether <paramref name="read"/> lies in the body of a comprehension of the reader's expression (anything

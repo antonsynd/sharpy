@@ -274,6 +274,16 @@ internal partial class TypeChecker
 
         if (callee is Identifier id)
         {
+            // A callee refused as N2's load-time read (plan-777361 D6) has no meaning to dispatch on. Scope's
+            // declaration (a later class's constructor, a later def) would type the call, and a mismatch against
+            // that type would be a second report of the one ambiguous read.
+            if (_loadTimeAmbiguousReads.Contains(id))
+            {
+                MarkExpressionAsErrorRecovery(call,
+                    ErrorRecoveryReason.Propagated("the callee, an ambiguous load-time read (SPY0619)"));
+                return SemanticType.Unknown;
+            }
+
             // The escape decides which namespace this callee names, and it decides it BOTH ways
             // (SPY0212's other half). A bare spelling is the builtin, always — so it must not be
             // answered by a user symbol that only exists because it was escaped. An escaped

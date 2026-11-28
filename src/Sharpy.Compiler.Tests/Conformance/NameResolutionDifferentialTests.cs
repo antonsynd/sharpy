@@ -322,12 +322,10 @@ public partial class NameResolutionDifferentialTests
         [("SPY0606", "SPY0200")] = 4,
         // A comprehension's walrus over a visible module name: SPY0600 refuses the read ahead of the rule's own code (#2425).
         [("S2-walrus", "SPY0600")] = 21,
-        // R-LJ: a module declaration re-declaring an imported name is refused as a collision before N2's own refusal exists.
+        // R-LJ: an import its module redeclares is refused at the declaration, the collision, before the read (plan-777361 D6).
         [("N2-module", "SPY0204")] = 4,
         // D2.9: the imported outer's read is `len(digits)`, and over an int-valued member of the name that is the protocol refusal.
         [("N1-type-error", "SPY0320")] = 21,
-        // 3 since plan-777361 D2: a later declaration's read is typed, and `len` of it refuses at the later order too.
-        [("N2-module", "SPY0320")] = 3,
         // The restored enum outer's read is `.RED`, and on a later const or an earlier int member that is the no-such-member refusal.
         [("SPY0401", "SPY0203")] = 9,
         // A bare value in a `T !E` body above an earlier E: the return's type mismatch, the right direction until the kind's own refusal (#2249).
@@ -360,10 +358,9 @@ public partial class NameResolutionDifferentialTests
         // SPY0340 is the module `let` declaration refused beside the cycle.
         ["N3-cycle"] = new[] { "SPY0200", "SPY0278", "SPY0340" },
         ["N5"] = new[] { "SPY0200", "SPY0230", "SPY0600" },
-        // N2 at module level admits its own code, SPY0619, and SPY0204: an import its module redeclares is refused at the
-        // declaration (R-LJ; plan-777361 D6, D9). INTERIM until plan-777361 T6 (D6, #2423), which drops them: SPY0230 (the
-        // builtin a later declaration shadows is read as that declaration) and SPY0320 (`len` of a later literal const or def).
-        ["N2-module"] = new[] { "SPY0204", "SPY0619", "SPY0230", "SPY0320" },
+        // N2 at module level admits its own code, SPY0619 (a load-time read of a builtin its module declares at or after the
+        // reader), and SPY0204: an import its module redeclares is refused at the declaration (R-LJ; plan-777361 D6, D9).
+        ["N2-module"] = new[] { "SPY0204", "SPY0619" },
         // R-KX: a local read above its own binding, with no outer the read could mean, is the name check today.
         ["N5-declared-later"] = new[] { "SPY0200", "SPY0230" },
         // R-LE: a lambda-typed local reading itself stays refused, as C# refuses `Func<int> f = () => f();`.
@@ -420,8 +417,6 @@ public partial class NameResolutionDifferentialTests
     {
         // A method's name stored through a member access is the type mismatch or the via-type refusal until the receiver matrix lands the rule's own code.
         [("kind:SPY0606", "SPY0606")] = "#2435",
-        // N2 at module level is refused by the load-time read rule, plan-777361 D6 (T6).
-        [("N2-module", "SPY0619")] = "#2423",
         // An enum member's non-constant value reaches C# today (CS0133): the constant position's judgement, plan-777361 D8 (T10).
         [("kind:enum-member-constant", "SPY0401")] = "#2432",
     };

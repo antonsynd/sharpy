@@ -193,6 +193,21 @@ public class Scope
     internal ImportBinding? LookupTakenOverStarBinding(string name)
         => _takenOverStarBindings != null && _takenOverStarBindings.TryGetValue(name, out var binding) ? binding : null;
 
+    private Dictionary<string, ImportBinding>? _refusedImportBindings;
+
+    /// <summary>
+    /// Records an explicit import of <paramref name="name"/> that THIS scope refused because the name was already bound
+    /// (SPY0204 at the import). A module-level declaration that holds the name is then a redeclaration of an import
+    /// (R-LJ; plan-777361 D6): a load-time read of the name is answered by that refusal alone. Written only by
+    /// <see cref="ImportResolver.BindImportName"/>.
+    /// </summary>
+    internal void RecordRefusedImportBinding(string name, ImportBinding binding)
+        => (_refusedImportBindings ??= new Dictionary<string, ImportBinding>(StringComparer.Ordinal)).TryAdd(name, binding);
+
+    /// <summary>The explicit import of <paramref name="name"/> this scope refused, or null when none was refused.</summary>
+    internal ImportBinding? LookupRefusedImportBinding(string name)
+        => _refusedImportBindings != null && _refusedImportBindings.TryGetValue(name, out var binding) ? binding : null;
+
     /// <summary>
     /// Replaces the binding that <paramref name="previous"/> occupies, in this scope or a parent
     /// scope, with <paramref name="updated"/>.

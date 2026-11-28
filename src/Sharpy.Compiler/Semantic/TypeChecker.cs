@@ -678,6 +678,7 @@ internal partial class TypeChecker
         _isEntryPoint = isEntryPoint;
         _cancellationToken = cancellationToken;
         _cancellationCheckCounter = 0;
+        _loadTimeModuleBody = module.Body;
 
         // Propagate SemanticBinding to sub-services
         _genericInference.SemanticBinding = SemanticBinding;

@@ -35,21 +35,21 @@
 # total refused-work comment range-block rows=1 n=4 withwork=2551
 # total refused-work comment range-line rows=0 n=0 withwork=33
 # total refused-work comment range-statement rows=0 n=0 withwork=743
-# total refused-work comment range-whole rows=0 n=0 withwork=3450
-# total s7-parity-exempt comment full rows=1682 n=1682
-# total s7-parity-exempt comment ontype rows=1676 n=1676
-# total s7-parity-exempt comment range-line rows=1676 n=1676
-# total s7-parity-exempt comment range-whole rows=1682 n=1682
+# total refused-work comment range-whole rows=0 n=0 withwork=3454
+# total s7-parity-exempt comment full rows=1684 n=1684
+# total s7-parity-exempt comment ontype rows=1678 n=1678
+# total s7-parity-exempt comment range-line rows=1678 n=1678
+# total s7-parity-exempt comment range-whole rows=1684 n=1684
 # total known-limit-S6k wide ontype rows=2 n=2
 # total known-limit-S6k wide range-line rows=2 n=2
 # total known-limit-S6ok wide full rows=13 n=39
 # total known-limit-S6ok wide ontype rows=13 n=45
 # total known-limit-S6ok wide range-line rows=13 n=45
 # total known-limit-S6ok wide range-whole rows=13 n=39
-# total refused-work wide range-block rows=1203 n=4474 withwork=14208
+# total refused-work wide range-block rows=1203 n=4474 withwork=14223
 # total refused-work wide range-line rows=200 n=2858 withwork=5265
-# total refused-work wide range-statement rows=256 n=376 withwork=7370
-# total refused-work wide range-whole rows=0 n=0 withwork=3444
+# total refused-work wide range-statement rows=256 n=376 withwork=7383
+# total refused-work wide range-whole rows=0 n=0 withwork=3448
 # total s7-parity-exempt wide full rows=493 n=493
 # total s7-parity-exempt wide range-whole rows=493 n=493
 # total known-limit-S6k crlf ontype rows=2 n=2
@@ -3542,6 +3542,8 @@ s7-parity-exempt comment full question_mark_result_early_return 1 # #2279
 s7-parity-exempt comment full question_mark_result_wrong_return 1 # #2279
 s7-parity-exempt comment full question_mark_with_coalesce 1 # #2279
 s7-parity-exempt comment full scoping/auto_lambda_ring_2423 1 # #2279
+s7-parity-exempt comment full scoping/function_body_read_of_redeclared_builtin_2423 1 # #2279
+s7-parity-exempt comment full scoping/load_time_read_without_import_control_2423 1 # #2279
 s7-parity-exempt comment full scoping/module_variable_forward_read_2423 1 # #2279
 s7-parity-exempt comment full scoping/typed_read_later_method_return_2423 1 # #2279
 s7-parity-exempt comment full screaming_snake_constants 1 # #2279
@@ -5218,6 +5220,8 @@ s7-parity-exempt comment ontype question_mark_result_early_return 1 # #2279
 s7-parity-exempt comment ontype question_mark_result_wrong_return 1 # #2279
 s7-parity-exempt comment ontype question_mark_with_coalesce 1 # #2279
 s7-parity-exempt comment ontype scoping/auto_lambda_ring_2423 1 # #2279
+s7-parity-exempt comment ontype scoping/function_body_read_of_redeclared_builtin_2423 1 # #2279
+s7-parity-exempt comment ontype scoping/load_time_read_without_import_control_2423 1 # #2279
 s7-parity-exempt comment ontype scoping/module_variable_forward_read_2423 1 # #2279
 s7-parity-exempt comment ontype scoping/typed_read_later_method_return_2423 1 # #2279
 s7-parity-exempt comment ontype screaming_snake_constants 1 # #2279
@@ -6894,6 +6898,8 @@ s7-parity-exempt comment range-line question_mark_result_early_return 1 # #2279
 s7-parity-exempt comment range-line question_mark_result_wrong_return 1 # #2279
 s7-parity-exempt comment range-line question_mark_with_coalesce 1 # #2279
 s7-parity-exempt comment range-line scoping/auto_lambda_ring_2423 1 # #2279
+s7-parity-exempt comment range-line scoping/function_body_read_of_redeclared_builtin_2423 1 # #2279
+s7-parity-exempt comment range-line scoping/load_time_read_without_import_control_2423 1 # #2279
 s7-parity-exempt comment range-line scoping/module_variable_forward_read_2423 1 # #2279
 s7-parity-exempt comment range-line scoping/typed_read_later_method_return_2423 1 # #2279
 s7-parity-exempt comment range-line screaming_snake_constants 1 # #2279
@@ -8576,6 +8582,8 @@ s7-parity-exempt comment range-whole question_mark_result_early_return 1 # #2279
 s7-parity-exempt comment range-whole question_mark_result_wrong_return 1 # #2279
 s7-parity-exempt comment range-whole question_mark_with_coalesce 1 # #2279
 s7-parity-exempt comment range-whole scoping/auto_lambda_ring_2423 1 # #2279
+s7-parity-exempt comment range-whole scoping/function_body_read_of_redeclared_builtin_2423 1 # #2279
+s7-parity-exempt comment range-whole scoping/load_time_read_without_import_control_2423 1 # #2279
 s7-parity-exempt comment range-whole scoping/module_variable_forward_read_2423 1 # #2279
 s7-parity-exempt comment range-whole scoping/typed_read_later_method_return_2423 1 # #2279
 s7-parity-exempt comment range-whole screaming_snake_constants 1 # #2279

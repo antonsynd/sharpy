@@ -1264,6 +1264,7 @@ public class DispatchSiteInventoryTests
         ["TypeChecker.Expressions.Access.Calls.cs::CheckBuiltinsQualifiedCall"] = (1, "a qualified `builtins.X(...)` call: the registry by design (#1322)"),
         ["TypeChecker.Expressions.Access.cs::CheckMemberAccessCore"] = (1, "a qualified `builtins.X` member in callee position (#1667)"),
         ["TypeChecker.Expressions.cs::SynthesizePrimitiveFunctionType"] = (1, "a resolved builtin TYPE's conversions, keyed on the TypeSymbol"),
+        ["TypeChecker.Expressions.cs::TryRefuseLoadTimeReadOfRedeclaredBuiltin"] = (2, "a module-level READ's facts (N2 at load, D6): whether the name is also a builtin, and where the module's declarations of a def stand; not a callee (T6)"),
         ["TypeChecker.Utilities.cs::LookupBySpelling"] = (1, "the bare read's own spelling rule (the builtin behind an escape-declared shadow): the walk the resolver calls"),
     };
 

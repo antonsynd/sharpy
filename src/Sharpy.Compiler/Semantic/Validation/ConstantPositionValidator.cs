@@ -389,6 +389,11 @@ internal class ConstantPositionValidator : ValidatingAstWalker
         // not skipped — SPY0401 is its one verdict.
         if (ReadsRefusedInstanceMember(defaultValue, semanticInfo))
             return;
+        // N2 at module level (plan-777361 D6, R-LJ) has no enclosing-type member to find. A load-time read of a builtin its
+        // module declares at or after the reader is refused with SPY0619 at the read, in a module function's default as in
+        // any other initializer. That read is judged before the constant position, as D3's is.
+        if (ReadsOrderScopeAmbiguity(defaultValue, semanticInfo))
+            return;
         var kind = ConstantDefaultClassifier.Classify(
             defaultValue,
             constResolver: id => IsConstReferenceAdmissible(id, semanticInfo),
@@ -505,6 +510,24 @@ internal class ConstantPositionValidator : ValidatingAstWalker
             => (node is Identifier id
                     && semanticInfo.IsErrorRecoveryType(id)
                     && TypeBodyMembership.FindMember(enclosing, id.Name, reachableThroughSelf: false) != null)
+                || node.GetChildNodes().Any(Reads);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="expression"/> contains a bare identifier the checker refused under rule N2: marked error
+    /// recovery, with the checker's SPY0619 at its position. That error is the refusal's own record. The skip reads the
+    /// error, not the name, so it re-derives none of the rule.
+    /// </summary>
+    private bool ReadsOrderScopeAmbiguity(Expression expression, SemanticInfo semanticInfo)
+    {
+        var errors = Context.Diagnostics.GetErrors();
+        return Reads(expression);
+
+        bool Reads(Node node)
+            => (node is Identifier id
+                    && semanticInfo.IsErrorRecoveryType(id)
+                    && errors.Any(e => e.Code == DiagnosticCodes.SemanticOverflow.OrderScopeAmbiguousRead
+                        && e.Line == id.LineStart && e.Column == id.ColumnStart))
                 || node.GetChildNodes().Any(Reads);
     }
 

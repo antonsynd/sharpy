@@ -398,8 +398,14 @@ internal partial class ImportResolver
             scope.LookupImportBinding(registerName) ?? takenOverStar, symbol, binding, registerName,
             isStar: alias == null);
         if (collision is { } refused)
+        {
             report(new ImportBindingDiagnostic(refused.Message, DiagnosticCodes.Semantic.DuplicateDefinition,
                 IsError: true, refused.At));
+            // An explicit import its module redeclares (R-LJ): the checker answers a load-time read of the name by
+            // this refusal alone (plan-777361 D6).
+            if (alias != null)
+                scope.RecordRefusedImportBinding(registerName, binding);
+        }
         else if (alias == null && declaredVariable)
             scope.RecordTakenOverStarBinding(registerName, binding with { IsStar = true });
         return false;
