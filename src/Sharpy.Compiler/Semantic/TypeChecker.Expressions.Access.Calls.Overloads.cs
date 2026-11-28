@@ -1575,6 +1575,12 @@ internal partial class TypeChecker
         if (reference is not Identifier id)
             return default;
 
+        // A class-body read of a member the type body declares names the MEMBER (plan-777361 D3), never the type
+        // an outer binding of its name holds: the read decided it, and a re-lookup by spelling would find the outer
+        // type past a member with no type-body binding of its own (a property).
+        if (_semanticInfo.GetClassBodySiblingRead(id) != null)
+            return default;
+
         var lookedUp = LookupBySpelling(id).Symbol;
         TypeSymbol? typeSymbol = lookedUp as TypeSymbol;
 

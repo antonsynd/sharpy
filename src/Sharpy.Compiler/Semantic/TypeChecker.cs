@@ -777,9 +777,9 @@ internal partial class TypeChecker
         new ConstEligibility(_symbolTable, SemanticBinding, _semanticInfo)
             .AnalyzeModule(module);
 
-        // N2's order-vs-scope reads of a later const, held by the class-scope rule until the
-        // compile-time fact above exists (SPY0619, narrowed until plan-777361 T4; TypeChecker.ClassScopeRule).
-        ReportAmbiguousLaterConstReads();
+        // A comprehension body's reads of a later const, held by the class-scope rule until the
+        // compile-time fact above exists (TypeChecker.ClassScopeRule; until plan-777361 T5, D4).
+        ReportComprehensionBodyLaterConstReads();
 
         // Run pipeline validators (always enabled)
         var context = CreateSemanticContext();

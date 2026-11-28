@@ -1,0 +1,27 @@
+# plan-777361 D3: a class-body read of an EARLIER member its type body declares is the member, whatever an outer
+# binding of the name is. A @static property has no type-body binding of its own, so its bare read once fell
+# through to the outer binding: under an outer class `x` it was SPY0342 (a constructor reference), and under an
+# outer `def f` the type was the function. Both read the member now. (A call of a non-method member is
+# class_body_member_call_under_outer_binding.)
+
+class x:
+    v: int = 14
+
+
+def f() -> int:
+    return 7
+
+
+class H:
+    @static
+    property x: int = 4
+    @static
+    property f: int = 5
+    @static
+    s: int = x
+    @static
+    t: int = f
+
+
+def main() -> None:
+    print(H.s, H.t, x().v, f())

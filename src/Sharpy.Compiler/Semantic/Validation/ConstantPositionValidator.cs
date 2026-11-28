@@ -380,12 +380,13 @@ internal class ConstantPositionValidator : ValidatingAstWalker
         var defaultValue = slot.DefaultValue;
         var semanticInfo = Context.SemanticInfo;
 
-        // A default that reads an INSTANCE member of the enclosing type by bare name, or a sibling
-        // declared later (F1), was already refused by the checker with the one SPY0200 whose steer
-        // names the position (P21h D8, R-JJ): C# does not resolve an instance member there at all
-        // (CS0236 / CS1736 on a name it cannot bind), so a constant-position verdict on top of it is
-        // a second report of one defect. An earlier @static member DOES resolve and is not
-        // skipped — SPY0401 is its one verdict.
+        // A default that reads an INSTANCE member of the enclosing type by bare name was already
+        // refused by the checker with the one SPY0200 whose steer names the position (P21h D8, R-JJ):
+        // C# does not resolve an instance member there at all (CS0236 / CS1736 on a name it cannot
+        // bind), so a constant-position verdict on top of it is a second report of one defect. So is
+        // a member at or after the reader under an outer binding: N2's SPY0619, judged before the
+        // constant position (plan-777361 D3). A @static member the checker binds DOES resolve and is
+        // not skipped — SPY0401 is its one verdict.
         if (ReadsRefusedInstanceMember(defaultValue, semanticInfo))
             return;
         var kind = ConstantDefaultClassifier.Classify(
@@ -483,11 +484,11 @@ internal class ConstantPositionValidator : ValidatingAstWalker
 
     /// <summary>
     /// Whether <paramref name="expression"/> contains a bare identifier the checker REFUSED as a
-    /// class-body sibling read — left unbound, marked error recovery, and naming a member of the
-    /// enclosing type by the same membership predicate the checker asked
-    /// (<see cref="TypeBodyMembership"/>): an instance member (C# resolves none in a constant
-    /// position), or a sibling declared later than the default's method or field (F1). An identifier
-    /// the checker BOUND (a module variable, a parameter, a local, an admitted @static sibling) is
+    /// class-body sibling read — marked error recovery, and naming a member of the enclosing type by
+    /// the same membership predicate the checker asked (<see cref="TypeBodyMembership"/>): an
+    /// instance member (C# resolves none in a constant position), or a member at or after the reader
+    /// under an outer binding (N2, plan-777361 D3). An identifier the checker BOUND as a read (a
+    /// module variable, a parameter, a local, an admitted @static sibling) carries no mark and is
     /// never skipped: whatever it names, the constant-position rule judges it.
     /// </summary>
     private bool ReadsRefusedInstanceMember(Expression expression, SemanticInfo semanticInfo)
@@ -497,9 +498,11 @@ internal class ConstantPositionValidator : ValidatingAstWalker
 
         return Reads(expression);
 
+        // The error-recovery mark is the refusal's own record. A refused callee may still carry the symbol the call's
+        // resolution bound afterwards (`abs(-3)` over a later `@static abs` under the builtin, plan-777361 D3's SPY0619),
+        // so the mark decides, never the symbol.
         bool Reads(Node node)
             => (node is Identifier id
-                    && semanticInfo.GetIdentifierSymbol(id) == null
                     && semanticInfo.IsErrorRecoveryType(id)
                     && TypeBodyMembership.FindMember(enclosing, id.Name, reachableThroughSelf: false) != null)
                 || node.GetChildNodes().Any(Reads);
@@ -547,7 +550,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
         // The module-scope fallback is for an identifier the checker never visited. One it bound —
         // to any symbol, or as a class-body sibling read whose member (a property) has no symbol —
         // denotes what the checker said, never a module const of the same spelling: an own
-        // `@static S` under `const S` at module level is the member (F2), and admitting it as the
+        // `@static S` under `const S` at module level is the member (an earlier one, D3), and admitting it as the
         // module constant emitted a bare `S` that C# binds to the member (CS1736; P21h verify CLASS-A).
         if (semanticInfo.GetIdentifierSymbol(id) != null || semanticInfo.GetClassBodySiblingRead(id) != null)
             return null;

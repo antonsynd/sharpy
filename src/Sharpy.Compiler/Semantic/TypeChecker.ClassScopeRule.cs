@@ -201,7 +201,7 @@ internal partial class TypeChecker
     /// The declaration a class-body read sits in: its classified position, its slot, its name (the
     /// field, property or parameter a steer assigns), and the type-body statement that declares it
     /// (the field, the property half, the method whose signature holds the default) — what the order
-    /// rule compares a sibling's declaration against (F1).
+    /// rule compares a sibling's declaration against (D3).
     /// </summary>
     private readonly record struct ClassBodyReader(
         ClassBodyReadPosition Position, ClassBodyReadSlot Slot, string Name, Node? Declaration);
@@ -211,7 +211,7 @@ internal partial class TypeChecker
 
     /// <summary>
     /// The body of the type the checker is checking (class, struct, interface or union), set beside
-    /// <see cref="_currentClass"/>: where the order rule finds a sibling's declaration (F1).
+    /// <see cref="_currentClass"/>: where the order rule finds a sibling's declaration (D3).
     /// </summary>
     private ImmutableArray<Statement> _currentTypeBody;
 
@@ -321,12 +321,12 @@ internal partial class TypeChecker
     /// or one outside the type body binds (a module variable keeps its own meaning).
     /// <list type="bullet">
     /// <item>A method body: today's crossing steer (#1786, R-Y), now for every member kind.</item>
-    /// <item>A sibling the position admits: the read BINDS — typed from the member, the field or
-    /// method symbol recorded on the identifier.</item>
-    /// <item>A <c>@static</c> sibling in a parameter default binds too, as C# binds it before CS1736:
-    /// the constant-position rule (SPY0401, <c>ConstantPositionValidator</c>) is its one verdict.</item>
-    /// <item>Any other sibling: ONE SPY0200 whose steer names the position, marked as error
-    /// recovery so nothing downstream reports the read again.</item>
+    /// <item>A member this type body declares: the class-body rule (plan-777361 D3,
+    /// <see cref="ResolveClassBodySiblingRead"/>) — N2's SPY0619 at or after the reader under an outer
+    /// binding; otherwise the member, where the position reaches its level (a <c>@static</c> member in a
+    /// parameter default binds for SPY0401 to judge); otherwise ONE SPY0200 whose steer names the position,
+    /// marked as error recovery so nothing downstream reports the read again.</item>
+    /// <item>An inherited member: owner ruling R1 (b).</item>
     /// </list>
     /// </summary>
     private SemanticType? TryResolveClassBodySiblingRead(Identifier id, Symbol? bound)
@@ -354,10 +354,10 @@ internal partial class TypeChecker
 
         // A name a scope INSIDE the position binds — a comprehension variable, a lambda parameter of
         // the initializer — keeps its own meaning. Any other binding (the type body's own, a module
-        // variable, an outer type's member) loses to a member of this type of the same name: outside
-        // a method the class member outranks an outer binding of its name, for every member kind,
-        // as C# and Python both resolve it (owner ruling F2, 2026-10-29). Method bodies keep the
-        // class-scope rule (#1786): the walk there never binds the type body.
+        // variable, an outer type's member) is decided against a member of this type of the same name
+        // by the class-body rule (D3): an earlier member outranks it, a member at or after the reader is
+        // N2's refusal. Method bodies keep the class-scope rule (#1786): the walk there never binds the
+        // type body.
         if (bound != null && IsBoundInsideTheReadPosition(id.Name, bound))
             return null;
 
@@ -365,8 +365,7 @@ internal partial class TypeChecker
             return null;
 
         // An INHERITED member is never read by bare name outside a method (owner ruling R1 (b),
-        // 2026-10-29): F2's "a member outranks an outer binding" covers only the members THIS type
-        // body declares. Under an outer binding of the name the outer binding is what the read finds,
+        // 2026-10-29): the class-body rule (D3) decides only the members THIS type body declares. Under an outer binding of the name the outer binding is what the read finds,
         // as python3 and 9aae96977 read it (`unit = 9` at module level, `Base` declaring
         // `@static unit = 3`, `class Child(Base): a: int = unit` prints 9). With no outer binding the
         // read is ONE SPY0200 naming the position and the declaring class — never an admission, and
@@ -389,59 +388,20 @@ internal partial class TypeChecker
             }
         }
 
-        // A member declared LATER than the reader does not exist yet where the reader runs, so an
-        // outer binding of the name is what the read finds — Python's class-body rule, and the
-        // verdict at 9aae96977 (`size = 7` at module level, then `v: int = size` above
-        // `@static size: int = 2`, prints 7 on python3 and at base; lead ruling (y), 2026-10-29).
-        // A SELF read is "later" too: the member does not exist until its own initializer has run,
-        // so under an outer binding the read finds the outer name (`x = 5` at module level,
-        // `@static x: int = x + 1` gives 6 — python3 and 9aae96977; owner ruling (a), 2026-10-29).
-        // With no outer binding it stays F1's refusal below.
-        if (bound != null && !IsBoundInTypeBody(id.Name, bound) && IsDeclaredLater(member, reader))
-            return null;
-
-        bool resolves = ClassBodyReadAdmits(reader.Position, member)
-            || (reader.Position == ClassBodyReadPosition.ParameterDefault
-                && member.IsStatic && member.Kind != TypeBodyMemberKind.Event);
-
-        // F1 (owner ruling 2026-10-29): an initializer or a default runs where its declaration
-        // stands, so it reads only a sibling declared EARLIER in the body — C# runs static
-        // initializers in textual order (a later one reads 0), and Python raises NameError. A self
-        // or forward read is one SPY0200. An instance sibling is refused by kind below whatever its
-        // order.
-        if (resolves && IsDeclaredLater(member, reader))
+        // A comprehension's body (all of it but its first iterable) is D4's position, which plan-777361 T5 classifies:
+        // python resolves it outside the class body. Until then a read there keeps the verdict it had before the
+        // class-body rule (D3), so no cell moves twice (lead ruling on T4).
+        // TODO(#2423): plan-777361 T5 (D4) classifies the comprehension body and deletes this arm and its helpers.
+        if (IsInComprehensionBodyOfReader(reader, id))
         {
-            AddError(DescribeDeclaredLaterRefusal(reader, member),
-                id.LineStart, id.ColumnStart,
-                code: DiagnosticCodes.Semantic.UndefinedVariable,
-                span: id.Span);
-            MarkExpressionAsErrorRecovery(id,
-                ErrorRecoveryReason.AlreadyReported(
-                    "a class-body sibling declared at or after the reading declaration (SPY0200, F1)"));
-            return SemanticType.Unknown;
+            if (!ResolveComprehensionBodySiblingReadAsBeforeD3(id, bound, reader, member, out var yields))
+                return SemanticType.Unknown;
+            if (yields)
+                return null;
         }
-
-        if (!resolves)
+        else if (!ResolveClassBodySiblingRead(id, reader, member))
         {
-            AddError(DescribeClassBodySiblingRefusal(reader, member, id),
-                id.LineStart, id.ColumnStart,
-                code: DiagnosticCodes.Semantic.UndefinedVariable,
-                span: id.Span);
-            MarkExpressionAsErrorRecovery(id,
-                ErrorRecoveryReason.AlreadyReported(
-                    "a class-body sibling the read's position cannot reach (SPY0200, R-JJ)"));
             return SemanticType.Unknown;
-        }
-
-        // A later const read from a static or const initializer may be N2's ambiguous read; whether
-        // the const is a compile-time one (order-free, never ambiguous by this arm) is known only
-        // after the walk, so the read is held for ReportAmbiguousLaterConstReads.
-        if (member.IsConstant
-            && reader.Position is ClassBodyReadPosition.StaticInitializer or ClassBodyReadPosition.ConstInitializer
-            && OrderAgainstReader(member, reader) > 0)
-        {
-            _laterConstReads.Add(new LaterConstRead(id, _currentClass, member.Name, reader,
-                OuterBinds: IsBoundOutsideTheTypeBody(id.Name)));
         }
 
         // The emitter writes the member's C# name bare — what C# resolves in this position — rather
@@ -455,12 +415,26 @@ internal partial class TypeChecker
             case VariableSymbol field:
                 // The binding the type body made, when it made one (the symbol every other read of
                 // the field records); the type's own field symbol for a forward read, and for a read
-                // whose name an outer binding also holds — the member outranks it (F2).
+                // whose name an outer binding also holds — an earlier member outranks it (D3).
                 var fieldSymbol = bound is VariableSymbol typeBodyBinding && IsBoundInTypeBody(id.Name, bound)
                     ? typeBodyBinding
                     : field;
                 _semanticInfo.SetIdentifierSymbol(id, fieldSymbol);
                 type = GetVariableType(fieldSymbol);
+                // A forward read of an unannotated member finds no typed binding yet: the member's own symbol is the
+                // one its first read checks (plan-777361 D2), and that check types the declaration's binding, which
+                // is the type an earlier read finds. So a forward read is typed as an earlier one is.
+                if (type is UnknownType)
+                {
+                    type = GetVariableType(field);
+                    if (type is UnknownType
+                        && FirstDeclarationOf(member.Name) is VariableDeclaration declaration
+                        && _semanticInfo.GetDeclarationSymbol(declaration) is VariableSymbol declared)
+                    {
+                        type = GetVariableType(declared);
+                    }
+                }
+
                 break;
             case FunctionSymbol method:
                 _semanticInfo.SetIdentifierSymbol(id, method);
@@ -526,20 +500,149 @@ internal partial class TypeChecker
             && SymbolTable.ClassifyScope(declaringScope.Name) == SymbolTable.ScopeKind.TypeBody;
 
     /// <summary>
-    /// The order rule (F1): whether <paramref name="member"/>'s declaration in the current type body
-    /// stands at or after the declaration of the reader — the same statement for a self read. A
-    /// member the body does not declare (an inherited one, a synthesized one) is never later.
-    /// A <c>const</c> sibling is exempt here: a compile-time const is order-free (#1795), and the
-    /// compile-time fact is recorded after this walk (<c>ConstEligibility.AnalyzeModule</c>), so a
-    /// forward read of a const that is NOT one (Guarded storage, like a <c>@static</c> field) runs:
-    /// under rule N3 a value is initialized before its first read (plan-775c50 D9) — unless an outer
-    /// binding of its name makes the read ambiguous, N2's shape, which <see cref="ReportAmbiguousLaterConstReads"/>
-    /// refuses once the fact exists.
-    /// Positions are the unwrapped declarations' starts on both sides, so a decorator never moves
-    /// one of them.
+    /// The class-body rule (plan-777361 D3; N1, N2, N4, N7) for a bare read of a member the current type body declares,
+    /// from a position outside a method body. Four facts decide it: the member's level (type or instance), its order
+    /// against the reader, whether a binding outside the type body holds the name, and the position.
+    /// <list type="bullet">
+    /// <item>At or after the reader (a self read is AT its own declaration) while an outer binding holds the name: N2,
+    /// one SPY0619 whatever the member's kind and the position — python's top-to-bottom reading finds the outer binding,
+    /// scope finds the member. Judged before the kind refusal and the constant position.</item>
+    /// <item>Otherwise the member, earlier or forward (N3 initializes it first; a self read is the cycle graph's), where
+    /// the position reaches its level: an instance member keeps its kind refusal and never yields to an outer binding,
+    /// and a parameter default binds a <c>@static</c> member for the constant position (SPY0401) to judge.</item>
+    /// </list>
+    /// The verdict reads no <c>IsConstant</c>, no compile-time fact and no spelling: a <c>const</c> is ordered as every
+    /// member is (N4). Returns false when the read was refused (and reported); true when it binds the member.
     /// </summary>
-    private bool IsDeclaredLater(TypeBodyMember member, ClassBodyReader reader)
-        => !member.IsConstant && OrderAgainstReader(member, reader) >= 0;
+    private bool ResolveClassBodySiblingRead(Identifier id, ClassBodyReader reader, TypeBodyMember member)
+    {
+        if (OrderAgainstReader(member, reader) is >= 0 and var order && IsBoundOutsideTheTypeBody(id.Name))
+        {
+            AddError(DescribeOrderScopeAmbiguity(reader, member, id, isSelfRead: order == 0),
+                id.LineStart, id.ColumnStart,
+                code: DiagnosticCodes.SemanticOverflow.OrderScopeAmbiguousRead,
+                span: id.Span);
+            MarkExpressionAsErrorRecovery(id,
+                ErrorRecoveryReason.AlreadyReported(
+                    "a class-body member at or after its reader under an outer binding of its name (SPY0619, N2)"));
+            return false;
+        }
+
+        if (ClassBodyReadReaches(reader.Position, member))
+            return true;
+
+        ReportClassBodySiblingKindRefusal(id, reader, member);
+        return false;
+    }
+
+    /// <summary>Whether a position reaches a member of this level: the admission table, and a <c>@static</c> member in a
+    /// parameter default, which binds as C# binds it before CS1736 so the constant position (SPY0401) is its verdict.</summary>
+    private static bool ClassBodyReadReaches(ClassBodyReadPosition position, TypeBodyMember member)
+        => ClassBodyReadAdmits(position, member)
+            || (position == ClassBodyReadPosition.ParameterDefault && member.IsStatic && member.Kind != TypeBodyMemberKind.Event);
+
+    private void ReportClassBodySiblingKindRefusal(Identifier id, ClassBodyReader reader, TypeBodyMember member)
+    {
+        AddError(DescribeClassBodySiblingRefusal(reader, member, id),
+            id.LineStart, id.ColumnStart,
+            code: DiagnosticCodes.Semantic.UndefinedVariable,
+            span: id.Span);
+        MarkExpressionAsErrorRecovery(id,
+            ErrorRecoveryReason.AlreadyReported(
+                "a class-body sibling the read's position cannot reach (SPY0200, R-JJ)"));
+    }
+
+    /// <summary>
+    /// The SPY0619 text (N2): the position, both readings — python's (the binding outside the class, which the class body
+    /// has not shadowed yet) and scope's (the member, at or after the reader, or the reader itself) — and the qualified
+    /// spelling of the member where one compiles.
+    /// </summary>
+    private string DescribeOrderScopeAmbiguity(ClassBodyReader reader, TypeBodyMember member, Identifier id, bool isSelfRead)
+    {
+        var name = member.Name;
+        var owner = member.OwnerName;
+        var phrase = ReadPositionPhrase(reader);
+        var noun = member.IsConstant ? "'const'" : $"{(member.IsStatic ? "'@static'" : "instance")} " + member.Kind switch
+        {
+            TypeBodyMemberKind.Property => "property",
+            TypeBodyMemberKind.Event => "event",
+            TypeBodyMemberKind.Method => "method",
+            _ => "attribute",
+        };
+        var readerName = reader.Declaration is { } declaration && TypeBodyMembership.DeclaredMemberName(declaration) is { } declared
+            ? declared
+            : reader.Name;
+        var scope = isSelfRead
+            ? $"'{owner}.{name}' is the {noun} whose declaration holds the read, so the read is of itself"
+            : $"'{owner}.{name}' is {(member.IsStatic ? "a" : "an")} {noun} {DeclaredLaterPhrase} than '{readerName}'";
+        // A self read through the type name reads the member being initialized, a cycle: it is no steer.
+        var steer = member.TypeNameAccess is null || isSelfRead
+            ? "Qualify the outer name, or rename one of them"
+            : $"Write '{(member.Kind == TypeBodyMemberKind.Method ? $"{owner}.{CallAsWritten(id, name)}" : member.TypeNameAccess)}' to read "
+                + "the member, qualify the outer name, or rename one of them";
+        return $"'{name}' is ambiguous in {phrase}: {scope}, and a '{name}' outside the class is in scope. Python reads the "
+            + $"outer '{name}' here, because the class body has not bound '{name}' yet; scope reads the member. {steer}";
+    }
+
+    /// <summary>Whether <paramref name="read"/> lies in the body of a comprehension of the reader's expression (anything
+    /// of it but its first iterable): D4's position, which keeps its verdict from before D3 until plan-777361 T5.</summary>
+    private static bool IsInComprehensionBodyOfReader(ClassBodyReader reader, Identifier read)
+        => ReaderExpression(reader) is { } expression && IsInComprehensionBody(expression, read, inBody: false) == true;
+
+    /// <summary>The expression a class-body reader evaluates: a field's or const's initializer, a property's default, a
+    /// parameter's default.</summary>
+    private static Expression? ReaderExpression(ClassBodyReader reader) => reader.Declaration switch
+    {
+        FunctionDef function when reader.Slot == ClassBodyReadSlot.Parameter =>
+            function.Parameters.FirstOrDefault(p => p.Name == reader.Name)?.DefaultValue,
+        _ => InitializerOf(reader.Declaration),
+    };
+
+    /// <summary>
+    /// The verdict a bare read in a comprehension's body had before the class-body rule (plan-777361 D3), kept until
+    /// plan-777361 T5 (D4) gives the comprehension body its own position: a later non-<c>const</c> member or a self read
+    /// yields to an outer binding (<paramref name="yields"/>) and is otherwise SPY0200 "declared later" (F1); a later
+    /// <c>const</c> read from a static or const initializer is held for <see cref="ReportComprehensionBodyLaterConstReads"/>.
+    /// Returns false when the read was refused.
+    /// </summary>
+    private bool ResolveComprehensionBodySiblingReadAsBeforeD3(
+        Identifier id, Symbol? bound, ClassBodyReader reader, TypeBodyMember member, out bool yields)
+    {
+        // TODO(#2423): plan-777361 T5 (D4) deletes this arm: it reads IsConstant, which D3's verdict never does.
+        bool declaredLater = !member.IsConstant && OrderAgainstReader(member, reader) >= 0;
+        yields = bound != null && !IsBoundInTypeBody(id.Name, bound) && declaredLater;
+        if (yields)
+            return true;
+
+        bool resolves = ClassBodyReadReaches(reader.Position, member);
+        if (resolves && declaredLater)
+        {
+            AddError(DescribeDeclaredLaterRefusal(reader, member),
+                id.LineStart, id.ColumnStart,
+                code: DiagnosticCodes.Semantic.UndefinedVariable,
+                span: id.Span);
+            MarkExpressionAsErrorRecovery(id,
+                ErrorRecoveryReason.AlreadyReported(
+                    "a class-body sibling declared at or after the reading declaration (SPY0200, F1)"));
+            return false;
+        }
+
+        if (!resolves)
+        {
+            ReportClassBodySiblingKindRefusal(id, reader, member);
+            return false;
+        }
+
+        if (member.IsConstant
+            && reader.Position is ClassBodyReadPosition.StaticInitializer or ClassBodyReadPosition.ConstInitializer
+            && OrderAgainstReader(member, reader) > 0)
+        {
+            _laterConstReads.Add(new LaterConstRead(id, _currentClass!, member.Name, reader,
+                OuterBinds: IsBoundOutsideTheTypeBody(id.Name)));
+        }
+
+        return true;
+    }
 
     /// <summary>Where <paramref name="member"/>'s declaration stands against the reader's in the current
     /// type body, under the one anchor rule: 0 for the same anchor (a self read), positive when the
@@ -618,32 +721,26 @@ internal partial class TypeChecker
             : message + $". Use '{spelling}'";
     }
 
-    /// <summary>A bare read of a later <c>const</c> of the type being checked, from a static or const
-    /// initializer: held until <see cref="ConstEligibility"/> says whether the const is a compile-time one.
-    /// <paramref name="OuterBinds"/> is whether a binding outside the type body (the module, a builtin, an
-    /// enclosing scope) holds the name.</summary>
+    /// <summary>A bare read, in a comprehension's body, of a later <c>const</c> of the type being checked, from a static or
+    /// const initializer: held until <see cref="ConstEligibility"/> says whether the const is a compile-time one.
+    /// <paramref name="OuterBinds"/> is whether a binding outside the type body (the module, a builtin, an enclosing
+    /// scope) holds the name.</summary>
     private readonly record struct LaterConstRead(
         Identifier Read, TypeSymbol Owner, string Member, ClassBodyReader Reader, bool OuterBinds);
 
     private readonly List<LaterConstRead> _laterConstReads = new();
 
     /// <summary>
-    /// N2's order-vs-scope refusal (SPY0619), NARROWED by plan-775c50 (owner ruling, P77 T9) to the shape the
-    /// retired SPY0618 refused, until plan-777361 T4 (D3) widens it to every member kind and position: a
-    /// static or const initializer reads, by bare name, a <c>const</c> of its own type that is not a
-    /// compile-time constant and is declared AFTER the reader, while
-    /// <list type="bullet">
-    /// <item>a binding outside the type body holds the name — python reads that outer binding (the class
-    /// body has not bound the name yet), scope reads the later member: N2's ambiguity; or</item>
-    /// <item>the read sits in a comprehension's body (its element, a condition, a later iterable), which
-    /// python resolves outside the class body (N1's class-scope rule).</item>
-    /// </list>
-    /// Runs after <see cref="ConstEligibility"/> has recorded the compile-time fact, before the validation
-    /// pipeline. A compile-time const is order-free (a later literal const outranking an outer binding is
-    /// #2423's, not this arm's), and a forward read with no outer binding runs (N3).
+    /// The verdict a comprehension body's read of a later <c>const</c> that is not a compile-time constant had before the
+    /// class-body rule (plan-777361 D3), kept with <see cref="ResolveComprehensionBodySiblingReadAsBeforeD3"/> until
+    /// plan-777361 T5 (D4): under an outer binding SPY0619 (python reads the outer binding there), with none SPY0200 (a
+    /// comprehension's body does not see the class body's names). Runs after <see cref="ConstEligibility"/> has
+    /// recorded the compile-time fact, before the validation pipeline. Every read outside a comprehension's body is
+    /// decided where it is checked (<see cref="ResolveClassBodySiblingRead"/>).
     /// </summary>
-    private void ReportAmbiguousLaterConstReads()
+    private void ReportComprehensionBodyLaterConstReads()
     {
+        // TODO(#2423): plan-777361 T5 (D4) deletes this pass: it reads the compile-time fact, which D3's verdict never does.
         foreach (var read in _laterConstReads)
         {
             if (read.Owner.Fields.FirstOrDefault(f => f.IsConstant && f.Name == read.Member) is not { } constant
@@ -652,14 +749,7 @@ internal partial class TypeChecker
                 continue;
             }
 
-            var inComprehensionBody = InitializerOf(read.Reader.Declaration) is { } initializer
-                && IsInComprehensionBody(initializer, read.Read, inBody: false) == true;
-            if (!read.OuterBinds && !inComprehensionBody)
-                continue;
-
-            // With an outer binding the two readings differ: N2's own code. With none, a comprehension's body does not
-            // see the class body's names (N1's class-scope rule), so the read is the name check's.
-            AddError(DescribeAmbiguousLaterConstRead(read, inComprehensionBody),
+            AddError(DescribeComprehensionBodyLaterConstRead(read),
                 read.Read.LineStart, read.Read.ColumnStart,
                 code: read.OuterBinds
                     ? DiagnosticCodes.SemanticOverflow.OrderScopeAmbiguousRead
@@ -710,9 +800,9 @@ internal partial class TypeChecker
         return null;
     }
 
-    /// <summary>The SPY0619 text for N2's narrowed shape, and the SPY0200 text for its comprehension-body arm with no outer
-    /// binding (<see cref="ReportAmbiguousLaterConstReads"/>).</summary>
-    private static string DescribeAmbiguousLaterConstRead(LaterConstRead read, bool inComprehensionBody)
+    /// <summary>The SPY0619 text under an outer binding, and the SPY0200 text with none, for a held comprehension-body read
+    /// (<see cref="ReportComprehensionBodyLaterConstReads"/>).</summary>
+    private static string DescribeComprehensionBodyLaterConstRead(LaterConstRead read)
     {
         var name = read.Member;
         var qualified = $"{read.Owner.Name}.{name}";
@@ -720,24 +810,15 @@ internal partial class TypeChecker
             ? declared
             : read.Reader.Name;
         var phrase = ReadPositionPhrase(read.Reader);
-        var later = $"'{qualified}' is a 'const' {DeclaredLaterPhrase} than '{readerName}'";
-        if (inComprehensionBody && !read.OuterBinds)
+        if (!read.OuterBinds)
         {
             return $"Undefined identifier '{name}' in the body of a comprehension in {phrase}: a comprehension's body does "
                 + $"not see the class body's names, so python raises NameError there. Write '{qualified}' to read the member";
         }
 
-        if (inComprehensionBody)
-        {
-            var python = $"python reads the outer '{name}' there";
-            return $"'{name}' is ambiguous in the body of a comprehension in {phrase}: {later}, but a comprehension's "
-                + $"body does not see the class body's names, so {python}. Write '{qualified}' to read the member, or "
-                + "rename one of them";
-        }
-
-        return $"'{name}' is ambiguous in {phrase}: {later}, and a '{name}' outside the class is in scope. Python reads "
-            + $"the outer '{name}' here, because the class body has not bound '{name}' yet; scope reads the later member. "
-            + $"Write '{qualified}' to read the member, qualify the outer name, or rename one of them";
+        return $"'{name}' is ambiguous in the body of a comprehension in {phrase}: '{qualified}' is a 'const' {DeclaredLaterPhrase} "
+            + $"than '{readerName}', but a comprehension's body does not see the class body's names, so python reads the outer "
+            + $"'{name}' there. Write '{qualified}' to read the member, or rename one of them";
     }
 
     /// <summary>The SPY0200 text for a sibling read before its declaration (F1).</summary>

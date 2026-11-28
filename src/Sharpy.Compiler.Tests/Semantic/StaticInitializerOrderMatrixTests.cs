@@ -40,11 +40,8 @@ namespace Sharpy.Compiler.Tests.Semantic;
 /// initializer each print a different number.</para>
 ///
 /// <para><b>The contract in code.</b> <see cref="Cell"/> is this test's OWN literal copy of R-JT and N3, never a call
-/// into the compiler: an earlier read and a forward read run printing the sibling's value; a forward BARE read of a
-/// <c>@static</c> field, property or method, and a bare self read of a non-const reader, are P21h's F1 refusal (one
-/// SPY0200 carrying <see cref="ClassBodyReadPositionMatrixTests.DeclaredLaterPhrase"/>; a name's visibility, N1's,
-/// #2423); every other self read is SPY0278. An F1 refusal names its position's phrase and says "declared
-/// later".</para>
+/// into the compiler: an earlier read and a forward read run printing the sibling's value, in every spelling (the bare
+/// forward read since the class-body rule, plan-777361 D3, deleted P21h's F1 refusal); every self read is SPY0278.</para>
 ///
 /// <para><b>The oracle.</b> <see cref="CSharpRunsStaticInitializersInTextualOrder"/> compiles AND RUNS, with Roslyn,
 /// the C# shapes the layout decides between, so the fact this contract rests on — C# runs static initializers in the
@@ -192,34 +189,29 @@ public class StaticInitializerOrderMatrixTests : IntegrationTestBase
     private static string Id(string host, string reader, string read, string spelling, string order)
         => $"static-init-order × {host} × {reader} × {read} × {spelling} × {order}";
 
-    /// <summary>R-JT and N3 for one sibling read: a forward bare read of a <c>@static</c> member is F1's SPY0200; every
-    /// other read runs.</summary>
+    /// <summary>R-JT and N3 for one sibling read: every read runs (no outer binding holds the name).</summary>
     private static OrderCell Cell(Host host, Reader reader, Read read, string spelling, string order)
     {
         var expression = Prefix(spelling, host.Qualifier) + read.Member + read.Call;
         var (source, line, column) = Program(host.Header, order == "earlier" ? read.Lines : null, reader.Lines, expression,
             order == "forward" ? read.Lines : null, spelling == "alias", $"Host.{reader.ReaderName}");
         var id = Id(host.Name, reader.Name, read.Name, spelling, order);
-        // F1 (P21h) refuses the bare forward read of a @static member: a name's visibility, N1's (#2423), not N3's.
-        if (order == "forward" && read.Ordered && spelling == "bare" && read.Name != "nonliteral-const")
-            return new OrderCell(id, source, new[] { ("SPY0200", line, column) }, reader.Phrase, null);
 
-        // N3 (plan-775c50 D9): every other read runs and sees the sibling's value — an earlier one, and a forward one
-        // in any spelling, which initializes the sibling first (SPY0618 retired).
+        // N3 (plan-775c50 D9): every read runs and sees the sibling's value — an earlier one, and a forward one in any
+        // spelling, which initializes the sibling first. The bare forward read of a @static member runs too since the
+        // class-body rule (plan-777361 D3) deleted F1: with no outer binding of the name, a forward read is the member's.
         return new OrderCell(id, source, Array.Empty<(string, int, int)>(), null, $"{read.Value}\n");
     }
 
-    /// <summary>The reader reading itself: a bare self read of a non-const reader is F1's SPY0200; every other self
-    /// read is the cycle graph's SPY0278 (plan-775c50 D8), a value that reads itself on every run — the const reader
-    /// in every spelling, the alias one included (#2412), and the qualified or alias read of the others.</summary>
+    /// <summary>The reader reading itself: the cycle graph's SPY0278 (plan-775c50 D8), a value that reads itself on every
+    /// run, in every spelling — the alias one included (#2412), and the bare one, which F1 refused as SPY0200 until the
+    /// class-body rule (plan-777361 D3) deleted F1: with no outer binding a self read is the cycle graph's.</summary>
     private static OrderCell SelfCell(Host host, Reader reader, string spelling)
     {
         var expression = Prefix(spelling, host.Qualifier) + reader.ReaderName;
-        var (source, line, column) = Program(host.Header, null, reader.Lines, expression, null, spelling == "alias",
+        var (source, _, _) = Program(host.Header, null, reader.Lines, expression, null, spelling == "alias",
             $"Host.{reader.ReaderName}");
         var id = Id(host.Name, reader.Name, "itself", spelling, "self");
-        if (!reader.IsConst && spelling == "bare")
-            return new OrderCell(id, source, new[] { ("SPY0200", line, column) }, reader.Phrase, null);
         return new OrderCell(id, source, new[] { (ConstCycleCode, 0, 0) }, null, null);
     }
 
@@ -350,23 +342,21 @@ public class StaticInitializerOrderMatrixTests : IntegrationTestBase
         Assert.Equal(3 * 3 * 3 * (5 * 2 + 1) + 17, cells.Count);
         Assert.Equal(cells.Count, cells.Select(c => c.Id).Distinct(StringComparer.Ordinal).Count());
         bool Has(OrderCell c, string code) => c.ExpectedErrors.Any(e => e.Code == code);
-        // Runs: every earlier read (3 × 3 × 3 spellings × 5 reads), every forward literal const (27), every qualified
-        // and alias forward read of the 4 ordered siblings (3 × 3 × 2 × 4 = 72) and the bare forward non-literal const
-        // per host × reader (9) — N3 initializes the sibling first (plan-775c50 D9) — and the axis changes: the generic
-        // host (4), the interface (2), the nested receiver (2), the method group, the split sibling, the split reader
-        // and the five generator cells.
-        Assert.Equal(3 * 3 * 3 * 5 + 27 + 72 + 9 + 4 + 2 + 2 + 1 + 1 + 1 + 5, cells.Count(c => c.ExpectedStdout != null));
+        // Runs: every earlier read (3 × 3 × 3 spellings × 5 reads), every forward literal const (27), every forward read
+        // of the 4 ordered siblings in all three spellings (3 × 3 × 3 × 4 = 108; the bare one since plan-777361 D3 deleted
+        // F1) — N3 initializes the sibling first (plan-775c50 D9) — and the axis changes: the generic host (4), the
+        // interface (2), the nested receiver (2), the method group, the split sibling, the split reader and the five
+        // generator cells.
+        Assert.Equal(3 * 3 * 3 * 5 + 27 + 108 + 4 + 2 + 2 + 1 + 1 + 1 + 5, cells.Count(c => c.ExpectedStdout != null));
         Assert.Equal(27, cells.Count(c => c.Id.Contains("× literal-const ×", StringComparison.Ordinal)
             && c.Id.EndsWith("× forward", StringComparison.Ordinal) && c.ExpectedStdout == "1\n"));
-        // F1 (unchanged; N1's, #2423): the bare forward @static field, property and method per host × reader (27), and
-        // the bare self read of the two non-const readers per host (6).
-        Assert.Equal(27 + 6, cells.Count(c => Has(c, "SPY0200")));
+        // F1 is deleted (plan-777361 D3): no cell is refused for its order.
+        Assert.Equal(0, cells.Count(c => Has(c, "SPY0200")));
         // The forward-read rule is retired (plan-775c50 D9). The one cell that keeps its refusal is the shadowed later
-        // const: N2 (#2423, C08) rules it refused (R-KJ), under N2's code SPY0619 (plan-777361 D9).
+        // const: N2 (#2423, C08) rules it refused (R-KJ), under N2's code SPY0619 (plan-777361 D3, D9).
         Assert.Equal(1, cells.Count(c => Has(c, ForwardReadCode)));
-        // The cycle graph (D8): the const reader reading itself in every spelling (9), and the qualified and alias
-        // self read of the two non-const readers per host (12).
-        Assert.Equal(9 + 12, cells.Count(c => Has(c, ConstCycleCode)));
+        // The cycle graph (D8): every reader reading itself in every spelling, per host (3 × 3 × 3).
+        Assert.Equal(3 * 3 * 3, cells.Count(c => Has(c, ConstCycleCode)));
         foreach (var cell in cells)
         {
             Assert.True(cell.ExpectedErrors.Count <= 1, $"{cell.Id}: the expected set names {cell.ExpectedErrors.Count} codes");

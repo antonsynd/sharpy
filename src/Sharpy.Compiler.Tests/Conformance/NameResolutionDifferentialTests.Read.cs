@@ -110,13 +110,18 @@ public partial class NameResolutionDifferentialTests
         var visible = order == Order.Earlier ? MemberPy() : OuterPy();
 
         // N2 (plan-777361 D3, D9): a member at or after its reader under an outer binding is the ambiguity, whatever the
-        // member's kind and the position, so it is judged before the kind refusal and the constant position.
-        if (outer != BindingKind.None && order != Order.Earlier)
+        // member's kind and the position, so it is judged before the kind refusal and the constant position. A nested type
+        // is no member the class-body rule decides (#2397's cells): at a constant-only position the constant position
+        // answers it first, as before.
+        bool ambiguous = outer != BindingKind.None && order != Order.Earlier;
+        if (ambiguous && t != BindingKind.NestedType)
             return Refuse(visible, "N2");
         if (IsInstance(t))
             return Refuse(visible, "kind:instance-at-initializer");
         if (IsConstantOnly(p) && t != BindingKind.ClassLiteralConst)
             return Refuse(visible, "SPY0401");
+        if (ambiguous)
+            return Refuse(visible, "N2");
 
         if (outer == BindingKind.None)
         {

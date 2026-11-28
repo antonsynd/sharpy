@@ -17,7 +17,7 @@
 # plan-777361 (P78) by splitting the pool on its axes until each part carries one tag and rule, then merging parts
 # that differ on one axis. They are edited by hand from here on.
 
-# --- Read: 131 rows, 6271 cells ---
+# --- Read: 132 rows, 6271 cells ---
 MustRun A3 family=Read route=- relation=Base target!=@CallForm,InstanceField,InstanceProperty outer=@Module,@TypeLevelMember,@Named position!=@ConstantOnly order!=Earlier
 MustRun N1 family=Read route=- relation!=- spelling=Bare target=@TypeLevel outer=None position=StaticInitializer,InstanceFieldInitializer,DataclassInitFieldInitializer,StructInitFieldInitializer,ConstInitializer,StaticPropertyDefault,InstancePropertyDefault order=Earlier nesting=-
 MustRun N1 family=Read route=- relation!=- spelling=Bare target=@TypeLevel outer=None position=StaticInitializer,InstanceFieldInitializer,DataclassInitFieldInitializer,StructInitFieldInitializer,ConstInitializer,StaticPropertyDefault,InstancePropertyDefault order=Earlier nesting=ComprehensionIterable
@@ -81,7 +81,7 @@ MustRefuse N1-type-error family=Read route=- target=ClassLiteralConst outer!=@Va
 MustRefuse N2 family=Read route=- relation!=Base spelling=Bare target=ClassLiteralConst outer!=None position=@ConstantOnly order!=Earlier
 MustRefuse N2 family=Read route=- relation=Self spelling=Bare target!=@Instance outer!=None position=StaticInitializer,InstanceFieldInitializer,DataclassInitFieldInitializer,StructInitFieldInitializer,ConstInitializer,StaticPropertyDefault,InstancePropertyDefault order!=Earlier nesting=-,ComprehensionIterable
 # N2 is judged before the kind refusal and the constant position, for every member kind (plan-777361 D3, D9).
-MustRefuse N2 family=Read route=- relation=Self spelling=Bare target!=@Instance,ClassLiteralConst outer!=None position=@ConstantOnly order!=Earlier
+MustRefuse N2 family=Read route=- relation=Self spelling=Bare target!=@Instance,ClassLiteralConst,NestedType outer!=None position=@ConstantOnly order!=Earlier
 MustRefuse N2 family=Read route=- relation!=- spelling=Bare target=@Instance outer!=None position=@Initializer nesting=- order!=Earlier
 MustRefuse N2 family=Read route=- spelling=Bare target=@Instance outer!=None position=@Initializer nesting=ComprehensionIterable order!=Earlier
 MustRefuse N2-module family=Read route=- relation!=Self,Base readForm=Call target!=@Instance outer=@Module,@TypeLevelMember,@Named position=StaticInitializer,InstanceFieldInitializer,DataclassInitFieldInitializer,StructInitFieldInitializer,ConstInitializer,StaticPropertyDefault,InstancePropertyDefault order!=Earlier
@@ -139,6 +139,7 @@ MustRefuse SPY0401 family=Read route=- relation=Base spelling=Bare target=ClassL
 MustRefuse SPY0401 family=Read route=- relation!=Self target!=@Instance,ClassLiteralConst outer!=None position=@ConstantOnly
 MustRefuse SPY0401 family=Read route=- relation=Self spelling!=Bare target!=@Instance,ClassLiteralConst outer!=None position=@ConstantOnly
 MustRefuse SPY0401 family=Read route=- relation=Self spelling=Bare target!=@Instance,ClassLiteralConst outer!=None position=@ConstantOnly order=Earlier
+MustRefuse SPY0401 family=Read route=- relation=Self spelling=Bare target=NestedType outer!=None position=@ConstantOnly order!=Earlier
 MustRefuse kind:SPY0212 family=Read route=- relation=- readForm!=Call target!=@ValueForm,InstanceMethod outer=@Module,@TypeLevelMember,@Named position!=@ConstantOnly,ModuleInitializer order!=Earlier mark=int
 MustRefuse kind:SPY0212 family=Read route=- spelling!=Qualified readForm=- target=@NonWritableByMeaning outer=@Module,@TypeLevelMember,@Named position!=@Initializer order=Earlier mark=int mark!=arity-mismatch
 MustRefuse kind:SPY0212 family=Read route=- spelling!=Qualified target=@NonWritableByMeaning outer=@Module,@TypeLevelMember,@Named position!=@Initializer order=Earlier mark=arity-mismatch mark=int

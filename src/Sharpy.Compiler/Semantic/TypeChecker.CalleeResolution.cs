@@ -16,7 +16,13 @@ namespace Sharpy.Compiler.Semantic;
 /// Whether the name denotes the builtin: nothing bound it, or what bound it is the registry's own
 /// symbol (a builtin function, or a builtin type whose conversions <see cref="Overloads"/> holds).
 /// </param>
-internal readonly record struct BareCallee(Symbol? Bound, List<FunctionSymbol>? Overloads, bool DenotesBuiltin)
+/// <param name="IsClassBodyMember">
+/// Whether the name is a class-body read of a member its type body declares that the class-body rule (plan-777361 D3)
+/// bound: the call is of the member's VALUE, typed by the read, whatever an outer binding of the name is. A property
+/// or an event has no symbol of its own, so <see cref="Bound"/> is null for one.
+/// </param>
+internal readonly record struct BareCallee(
+    Symbol? Bound, List<FunctionSymbol>? Overloads, bool DenotesBuiltin, bool IsClassBodyMember = false)
 {
     /// <summary>The bound symbol as a function, or null.</summary>
     public FunctionSymbol? Function => Bound as FunctionSymbol;
@@ -47,23 +53,32 @@ internal readonly record struct BareCallee(Symbol? Bound, List<FunctionSymbol>? 
 internal partial class TypeChecker
 {
     /// <summary>
-    /// The bare callee <paramref name="callee"/> as the bare read bound it: a class-body sibling
-    /// METHOD the read admitted (<c>TryResolveClassBodySiblingRead</c>, P21h D8 and F2: the member
-    /// outranks an outer binding of its name), recorded on the identifier with its sibling-read fact,
-    /// else the scope walk. Read after <c>CheckExpression</c> has checked the callee, which records
-    /// the sibling read.
+    /// The bare callee <paramref name="callee"/> as the bare read bound it: a class-body member the
+    /// read bound (<c>TryResolveClassBodySiblingRead</c>, the class-body rule, plan-777361 D3: an
+    /// earlier member, or a forward one no outer binding holds), recorded on the identifier with its
+    /// sibling-read fact, else the scope walk. Read after <c>CheckExpression</c> has checked the
+    /// callee, which records the sibling read. A METHOD is the call's function; any other member (a
+    /// field, a property, an event) is a value the call invokes by its type, never the outer binding
+    /// of its name the walk would find past a member with no type-body binding of its own.
     /// </summary>
     /// <remarks>
-    /// A sibling with no symbol of its own (a property) stays on the walk until D3/D4 (T4, T5): the
-    /// read binds it inside a comprehension element of an initializer too, where R-Y skips the class
-    /// scope, so following it there would refuse a correct program (lead ruling on T3).
+    /// A read in a comprehension's body keeps the walk for a non-method member until D4 (T5): the
+    /// read binds it there too, where R-Y skips the class scope, so following it would refuse a
+    /// correct program (lead ruling on T3; T4 keeps that position's verdict).
     /// </remarks>
     private BareCallee ResolveBareCallee(Identifier callee)
     {
-        if (_semanticInfo.GetClassBodySiblingRead(callee) != null
-            && _semanticInfo.GetIdentifierSymbol(callee) is FunctionSymbol siblingMethod)
+        if (_semanticInfo.GetClassBodySiblingRead(callee) != null)
         {
-            return new BareCallee(siblingMethod, null, DenotesBuiltin: false);
+            if (_semanticInfo.GetIdentifierSymbol(callee) is FunctionSymbol siblingMethod)
+                return new BareCallee(siblingMethod, null, DenotesBuiltin: false);
+
+            // TODO(#2423): plan-777361 T5 (D4) classifies the comprehension body; this condition goes with it.
+            if (ClassifyClassBodyReadPosition() is { } reader && !IsInComprehensionBodyOfReader(reader, callee))
+            {
+                return new BareCallee(_semanticInfo.GetIdentifierSymbol(callee), null, DenotesBuiltin: false,
+                    IsClassBodyMember: true);
+            }
         }
 
         return BareCalleeOf(callee.Name, _symbolTable.Lookup(callee.Name));

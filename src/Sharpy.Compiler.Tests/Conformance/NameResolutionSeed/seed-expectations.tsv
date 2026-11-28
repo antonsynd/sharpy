@@ -62,12 +62,12 @@ B37	Unruled		#1974
 C01	MustRun	3		
 C02	MustRun	3	#2423	
 C03	MustRun	3	#2423	
-C04	MustRefuseOrThrow		#2422	SPY0200
-C05	MustRefuse		#2423	
-C06	MustRefuse		#2423	
+C04	MustRefuseOrThrow		#2422	SPY0278
+C05	MustRefuse		#2423	SPY0619
+C06	MustRefuse		#2423	SPY0619
 C07	MustRun	3		
 C08	MustRefuse		#2423	SPY0619
-C09	MustRefuse		#2423	
+C09	MustRefuse		#2423	SPY0619
 C10	MustRun	3		
 C11	MustRun	8	#2423	
 C12	MustRun	3	#2423	
@@ -80,15 +80,15 @@ C18	MustRun	5
 C19	MustRefuse			SPY0200
 C20	MustRun	5	#2423	
 C21	MustRun	5	#2423	
-C22	MustRefuse		#2423	
-C23	MustRefuse		#2423	
+C22	MustRefuse		#2423	SPY0619
+C23	MustRefuse		#2423	SPY0619
 C24	MustRefuse			SPY0401
 C25	MustRun	4		
 C26	MustRefuse			SPY0401
 C27	MustRun	4		
 C28	MustRun	8		
 C29	MustRefuse			SPY0401
-C30	MustRefuse		#2423	
+C30	MustRefuse		#2423	SPY0619
 C31	MustRun	2		
 C32	MustRefuse			SPY0200
 C33	MustRefuse			SPY0200
@@ -118,8 +118,8 @@ C53	MustRun	8	#2423
 C54	MustRun	4		
 D01	MustRun	5 5 5	#2422	
 D02	MustRun	7 7	#2422	
-D03	MustRefuse		#2423	
-D04	MustRefuse		#2423	
+D03	MustRefuse		#2423	SPY0619
+D04	MustRefuse		#2423	SPY0619
 D05	MustRun	2		
 D06	MustRun	99 0		
 D07	MustRefuse		#2424	

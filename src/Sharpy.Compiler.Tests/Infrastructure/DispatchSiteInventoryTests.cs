@@ -186,6 +186,7 @@ public class DispatchSiteInventoryTests
         // refuse and run by them (a missing comprehension kind runs a refused cell).
         ["Semantic/TypeChecker.ClassScopeRule.cs::TypeChecker.InitializerOf"] = "refusal-net:NameResolutionDifferentialTests",
         ["Semantic/TypeChecker.ClassScopeRule.cs::TypeChecker.IsInComprehensionBody"] = "refusal-net:NameResolutionDifferentialTests",
+        ["Semantic/TypeChecker.ClassScopeRule.cs::TypeChecker.ReaderExpression"] = "refusal-net:NameResolutionDifferentialTests",
         // IsMutableDefault (both copies) folded onto ConstantDefaultClassifier's
         // Collection/Comprehension kinds (#1684, R-A) — the shape-switching dispatch these two rows
         // named is gone, drained here rather than left phantom.

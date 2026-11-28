@@ -420,16 +420,16 @@ def main() -> None:
     print(Box.v)
 ```
 
-<!-- spec-sweep: error SPY0200 -->
+<!-- spec-sweep: output -->
 ```python
 class Counter:
     @static
-    start: int = step     # SPY0200 — "'step' is declared later than 'start' in 'Counter'"
+    start: int = step     # #2423 (N1) landed: a forward read; 'step' is initialized first (N3)
     @static
     step: int = 2
 
 def main() -> None:
-    print(Counter.start)
+    print(Counter.start)  # 2
 ```
 
 In these positions a member the class body declares outranks a module-level (or other outer) binding

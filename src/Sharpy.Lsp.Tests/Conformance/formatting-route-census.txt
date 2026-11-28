@@ -18,10 +18,10 @@
 # total known-limit-S6ok identity ontype rows=13 n=45
 # total known-limit-S6ok identity range-line rows=13 n=45
 # total known-limit-S6ok identity range-whole rows=13 n=39
-# total refused-work identity range-block rows=7 n=9 withwork=2477
+# total refused-work identity range-block rows=7 n=9 withwork=2479
 # total refused-work identity range-line rows=4 n=10 withwork=138
-# total refused-work identity range-statement rows=1 n=1 withwork=1065
-# total refused-work identity range-whole rows=0 n=0 withwork=2299
+# total refused-work identity range-statement rows=1 n=1 withwork=1067
+# total refused-work identity range-whole rows=0 n=0 withwork=2301
 # total s7-parity-exempt identity full rows=493 n=493
 # total s7-parity-exempt identity ontype rows=487 n=487
 # total s7-parity-exempt identity range-line rows=487 n=487
@@ -32,10 +32,10 @@
 # total known-limit-S6ok comment ontype rows=2 n=18
 # total known-limit-S6ok comment range-line rows=2 n=18
 # total known-limit-S6ok comment range-whole rows=2 n=6
-# total refused-work comment range-block rows=1 n=4 withwork=2549
+# total refused-work comment range-block rows=1 n=4 withwork=2551
 # total refused-work comment range-line rows=0 n=0 withwork=33
-# total refused-work comment range-statement rows=0 n=0 withwork=741
-# total refused-work comment range-whole rows=0 n=0 withwork=3447
+# total refused-work comment range-statement rows=0 n=0 withwork=743
+# total refused-work comment range-whole rows=0 n=0 withwork=3450
 # total s7-parity-exempt comment full rows=1682 n=1682
 # total s7-parity-exempt comment ontype rows=1676 n=1676
 # total s7-parity-exempt comment range-line rows=1676 n=1676
@@ -46,10 +46,10 @@
 # total known-limit-S6ok wide ontype rows=13 n=45
 # total known-limit-S6ok wide range-line rows=13 n=45
 # total known-limit-S6ok wide range-whole rows=13 n=39
-# total refused-work wide range-block rows=1201 n=4472 withwork=14200
+# total refused-work wide range-block rows=1203 n=4474 withwork=14208
 # total refused-work wide range-line rows=200 n=2858 withwork=5265
-# total refused-work wide range-statement rows=254 n=374 withwork=7362
-# total refused-work wide range-whole rows=0 n=0 withwork=3441
+# total refused-work wide range-statement rows=256 n=376 withwork=7370
+# total refused-work wide range-whole rows=0 n=0 withwork=3444
 # total s7-parity-exempt wide full rows=493 n=493
 # total s7-parity-exempt wide range-whole rows=493 n=493
 # total known-limit-S6k crlf ontype rows=2 n=2
@@ -9006,8 +9006,10 @@ refused-work wide range-block classes/callable_object_call 2 # #2538
 refused-work wide range-block classes/callable_object_direct_call_refused 2 # #2538
 refused-work wide range-block classes/class_attribute_shadow_local 1 # #2538
 refused-work wide range-block classes/class_bank_account 7 # #2538
+refused-work wide range-block classes/class_body_earlier_property_under_outer_binding 1 # #2538
 refused-work wide range-block classes/class_body_inherited_read_outer_binding_2384 3 # #2538
 refused-work wide range-block classes/class_body_inherited_read_refused_2384 2 # #2538
+refused-work wide range-block classes/class_body_member_call_under_outer_binding 1 # #2538
 refused-work wide range-block classes/class_body_sibling_reads_2384 6 # #2538
 refused-work wide range-block classes/class_const_bare_parameter_default 1 # #2538
 refused-work wide range-block classes/class_field_access_0030 3 # #2538
@@ -10312,7 +10314,9 @@ refused-work wide range-statement builtins/reversed_user_class_no_iter 1 # #2538
 refused-work wide range-statement builtins/reversed_user_class_typed 1 # #2538
 refused-work wide range-statement class_with_init/init_augmented_store_2439 3 # #2538
 refused-work wide range-statement classes/abstract_ellipsis_interface 1 # #2538
+refused-work wide range-statement classes/class_body_earlier_property_under_outer_binding 1 # #2538
 refused-work wide range-statement classes/class_body_inherited_read_refused_2384 1 # #2538
+refused-work wide range-statement classes/class_body_member_call_under_outer_binding 1 # #2538
 refused-work wide range-statement classes/class_body_sibling_reads_2384 1 # #2538
 refused-work wide range-statement classes/class_field_access_0030 1 # #2538
 refused-work wide range-statement classes/class_field_access_0077 2 # #2538

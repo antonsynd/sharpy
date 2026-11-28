@@ -318,8 +318,6 @@ public partial class NameResolutionDifferentialTests
     {
         // `global x` over a const: SPY0134 refuses the declaration until #2424 reinstates it, then SPY0225 is reached.
         [("kind:SPY0225", "SPY0134")] = 6,
-        // A later member in a constant-only initializer: the name is not visible yet, so SPY0401 is not reached.
-        [("SPY0401", "SPY0200")] = 9,
         // `x += 1` on a method's name in a method body: the undefined local is reported, so SPY0606 is not reached.
         [("SPY0606", "SPY0200")] = 4,
         // A comprehension's walrus over a visible module name: SPY0600 refuses the read ahead of the rule's own code (#2425).
@@ -328,11 +326,9 @@ public partial class NameResolutionDifferentialTests
         [("N2-module", "SPY0204")] = 4,
         // D2.9: the imported outer's read is `len(digits)`, and over an int-valued member of the name that is the protocol refusal.
         [("N1-type-error", "SPY0320")] = 21,
-        [("N2", "SPY0320")] = 7,
         // 3 since plan-777361 D2: a later declaration's read is typed, and `len` of it refuses at the later order too.
         [("N2-module", "SPY0320")] = 3,
         // The restored enum outer's read is `.RED`, and on a later const or an earlier int member that is the no-such-member refusal.
-        [("N2", "SPY0203")] = 22,
         [("SPY0401", "SPY0203")] = 9,
         // A bare value in a `T !E` body above an earlier E: the return's type mismatch, the right direction until the kind's own refusal (#2249).
         // 2 since plan-777361 D2: the later order's bare value is typed against its declared `T !E` too (#2249's cell drained).
@@ -358,12 +354,9 @@ public partial class NameResolutionDifferentialTests
         // The outer binding is read and the read is ill-typed. SPY0401 is the default position's own refusal beside it.
         // SPY0320 is `len(7)` over the imported outer's same-named member (D2.9).
         ["N1-type-error"] = new[] { "SPY0200", "SPY0203", "SPY0230", "SPY0320", "SPY0401" },
-        // N2's own code is SPY0619 (plan-777361 D9). INTERIM until plan-777361 T4 (#2423), which narrows this entry to SPY0619
-        // alone: the class-body rule (D3) does not judge N2 before the kind refusal and the constant position yet, so a cell is
-        // still refused by a neighbouring check — SPY0401 (a non-constant in a constant position), SPY0230 (an instance member
-        // or a method read in an initializer), SPY0278 (a self read on the cycle graph), SPY0203 (`.RED` on a later const)
-        // and SPY0320 (`len(7)` over the imported outer's later literal const).
-        ["N2"] = new[] { "SPY0619", "SPY0203", "SPY0230", "SPY0278", "SPY0320", "SPY0401" },
+        // N2 admits its own code alone (plan-777361 D3, D9): the class-body rule judges it before the kind refusal, the
+        // constant position and every read the outer binding would have typed.
+        ["N2"] = new[] { "SPY0619" },
         // SPY0340 is the module `let` declaration refused beside the cycle.
         ["N3-cycle"] = new[] { "SPY0200", "SPY0278", "SPY0340" },
         ["N5"] = new[] { "SPY0200", "SPY0230", "SPY0600" },
@@ -395,7 +388,7 @@ public partial class NameResolutionDifferentialTests
         // S2: a capture past its block over a visible outer runs today, and the refusal's code lands with #2425. Empty, so the entry is a ratchet.
         ["S2"] = Array.Empty<string>(),
         ["S3"] = new[] { "SPY0200", "SPY0230" },
-        ["SPY0401"] = new[] { "SPY0200", "SPY0203", "SPY0230", "SPY0320", "SPY0401" },
+        ["SPY0401"] = new[] { "SPY0203", "SPY0230", "SPY0320", "SPY0401" },
         ["SPY0606"] = new[] { "SPY0200", "SPY0606" },
         ["kind:SPY0212"] = new[] { "SPY0212" },
         ["kind:SPY0606"] = new[] { "SPY0220", "SPY0290", "SPY0606" },
@@ -407,7 +400,7 @@ public partial class NameResolutionDifferentialTests
         ["kind:SPY0340"] = new[] { "SPY0200", "SPY0340", "SPY0401" },
         // An enum member's value that is no constant is the constant position's refusal (plan-777361 D8, D9).
         ["kind:enum-member-constant"] = new[] { "SPY0401" },
-        ["kind:instance-at-initializer"] = new[] { "SPY0200", "SPY0401" },
+        ["kind:instance-at-initializer"] = new[] { "SPY0200" },
     };
 
     /// <summary>Is every error code of this refusal one its rule admits? A rule with no entry admits nothing.</summary>

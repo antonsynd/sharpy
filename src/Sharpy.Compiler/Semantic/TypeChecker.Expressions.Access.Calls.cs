@@ -373,11 +373,13 @@ internal partial class TypeChecker
             funcSymbol = symbol as FunctionSymbol;
 
             // If we found a symbol but it's not a function or type, it's not callable
-            // UNLESS it's a variable with a FunctionType (e.g., a parameter with type (T) -> U)
-            if (symbol != null && funcSymbol == null && symbol is not TypeSymbol)
+            // UNLESS it's a variable with a FunctionType (e.g., a parameter with type (T) -> U).
+            // A class-body member the read bound (D3) that is not a method is a value too, symbol or
+            // none (a property has no symbol of its own): its type decides the call.
+            if ((symbol != null || calleeBinding.IsClassBodyMember) && funcSymbol == null && symbol is not TypeSymbol)
             {
                 // Check if it's an error recovery symbol - suppress cascading errors
-                if (symbol.IsErrorRecovery)
+                if (symbol?.IsErrorRecovery == true)
                 {
                     return SemanticType.Unknown;
                 }
@@ -395,7 +397,7 @@ internal partial class TypeChecker
                 // Check if it's a variable with a FunctionType or delegate type - those are callable.
                 // Use calleeType (the narrowed type) so an Optional function type narrowed via
                 // `is not None` is recognized as callable.
-                if (symbol is VariableSymbol varSym &&
+                if ((symbol is VariableSymbol || calleeBinding.IsClassBodyMember) &&
                     (calleeType is FunctionType
                      || TryGetDelegateInvokeMethod(calleeType) != null))
                 {
