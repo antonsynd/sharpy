@@ -623,10 +623,14 @@ public partial class NameResolutionDifferentialTests
     {
         // `H.x` in H's own body and `A.x` above `type A`: python has no earlier order that runs, because the class is not bound inside its body at either order.
         // 3 are refused (plan-775c50 T4: the 6 that ran with a wrong value now run with the model's; T9: the 36 SPY0618 refused run with it).
-        [UnreadEarlierTwinRaises] = 3,
+        // 20 since plan-777361 T5 (owner ruling Q-T5 (a)): the 17 Later cells of the 34 Q-T5(a) rows make MustRun (a bare nested type with no
+        // outer binding, read from a body that crosses its type body): python's NameError is no twin, and Sharpy does not run them yet
+        // (#2397's CS1955), so nothing reads their model until #2397 lands.
+        [UnreadEarlierTwinRaises] = 20,
         // The Alias cells at the earlier order: the axis spells no twin. The twin would be a program the pool does not hold.
         // (read/str's load-time reads run with their model since plan-775c50 T4, so Sharpy reads it.)
-        [UnreadNoOrderToPair] = 3,
+        // 20 since plan-777361 T5: the 17 Earlier twins of those Q-T5 (a) cells, for the same reason.
+        [UnreadNoOrderToPair] = 20,
         // Seed reads of a later binding: python raises, and the seed table has no earlier order. None is refused (plan-775c50 T4: the 7 that
         // ran with a wrong value now run with the model's; T9: the 5 SPY0618 refused run with it; plan-777361 T1: the 8 that read a
         // later module variable run with it; plan-777361 T4: the 5 F1 refused, forward reads of a later member with no outer
@@ -812,10 +816,10 @@ public partial class NameResolutionDifferentialTests
         AssertNoProblems(RuleTableFailures(pool).Concat(AdmittedRuleFailures(pool)),
             "a cell's tag and rule are its one row's, a row no cell matches rules nothing, and a refusal under a rule says which codes it admits");
 
-        // Measured literals: a table or a generator that stopped citing a rule would otherwise pass an emptier check. 44 rules of this
-        // pool, and the eight only ScopeMeaningDifferentialTests has cells for (R-QI, N1-typed-read, N4, #1938, SPY0425, kind:SPY0336,
-        // N1-alias-target, #2769).
-        RuleTable().Select(r => r.Rule).Distinct(StringComparer.Ordinal).Should().HaveCount(52);
+        // Measured literals: a table or a generator that stopped citing a rule would otherwise pass an emptier check. 45 rules of this
+        // pool (Q-T5(a) since plan-777361 T5), and the eight only ScopeMeaningDifferentialTests has cells for (R-QI, N1-typed-read, N4,
+        // #1938, SPY0425, kind:SPY0336, N1-alias-target, #2769).
+        RuleTable().Select(r => r.Rule).Distinct(StringComparer.Ordinal).Should().HaveCount(53);
         // 29 rules with an entry, and the seeds', which carry their own codes.
         pool.Where(RefusalIsAnOutcome).Select(c => c.Rule).Distinct(StringComparer.Ordinal).Should().HaveCount(30);
     }

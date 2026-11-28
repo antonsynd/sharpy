@@ -866,7 +866,7 @@ internal partial class TypeChecker
             // either (it also returns null AFTER reporting SPY0345), so SPY0202 is this site's to
             // raise — and only when the name really resolves to no type.
             var knownSymbol = _symbolTable.Lookup(annotation.Name) as TypeSymbol
-                ?? _typeResolver.ResolveDottedTypeName(annotation.Name, annotation.IsNameBacktickEscaped);
+                ?? _typeResolver.ResolveDottedTypeName(annotation.Name, annotation.IsNameBacktickEscaped, NameUse.Value);
             if (knownSymbol == null)
             {
                 AddError(
@@ -1369,7 +1369,7 @@ internal partial class TypeChecker
             var lastDot = typeName.LastIndexOf('.');
             var typePart = typeName[..lastDot];
             var caseNamePart = typeName[(lastDot + 1)..];
-            var resolvedPrefix = _typeResolver.ResolveDottedTypeName(typePart, escaped: false);
+            var resolvedPrefix = _typeResolver.ResolveDottedTypeName(typePart, escaped: false, NameUse.Value);
             if (resolvedPrefix == unionSymbol || typePart == unionSymbol.Name)
                 return unionSymbol.UnionCases.FirstOrDefault(c => c.Name == caseNamePart);
         }

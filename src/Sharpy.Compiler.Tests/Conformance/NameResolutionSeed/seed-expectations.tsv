@@ -103,10 +103,10 @@ C38	MustRefuse			SPY0200
 C39	MustRefuse			SPY0200
 C40	MustRefuse			SPY0200
 C41	MustRun	[2, 4]		
-C42	MustRefuse		#2423	
+C42	MustRefuse			SPY0200
 C43	MustRefuse			SPY0200
 C44	MustRun	2		
-C45	MustRefuse		#2398	
+C45	MustRefuse			SPY0200
 C46	MustRun	9		
 C47	MustRefuse			SPY0200
 C48	MustRefuseOrThrow			SPY0278
@@ -140,7 +140,7 @@ D17	MustRun	4
 D18	MustRefuse			SPY0401
 D19	MustRun	4		
 D20	MustRun	3	#2423	
-D21	MustRun	7	#2398	
+D21	MustRun	7		
 D22	MustRun	[1, 2]	#2423	
 E01	MustRun	8 7	#2422	
 E02	MustRun	5	#2423	

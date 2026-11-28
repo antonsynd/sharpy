@@ -1245,7 +1245,7 @@ internal partial class TypeChecker
             return;
         }
 
-        _typeResolver.ResolveTypeAnnotation(annotation, AnnotationPosition.Value);
+        _typeResolver.ResolveEvaluatedType(annotation, AnnotationPosition.Value);
     }
 
     private void RecordCompletedBaseAnnotation(TypeAnnotation? source, ImmutableArray<TypeAnnotation> completed)
@@ -1258,7 +1258,7 @@ internal partial class TypeChecker
         if (_semanticInfo.GetTypeAnnotation(source) != null)
             return;
 
-        var resolved = _typeResolver.ResolveTypeAnnotation(source with { TypeArguments = completed }, AnnotationPosition.Value);
+        var resolved = _typeResolver.ResolveEvaluatedType(source with { TypeArguments = completed }, AnnotationPosition.Value);
         if (resolved is not UnknownType)
             _semanticInfo.SetTypeAnnotation(source, resolved, boundSymbol: null); // cache update — recursive call recorded
     }

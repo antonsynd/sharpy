@@ -1,6 +1,26 @@
 namespace Sharpy.Compiler.Semantic;
 
 /// <summary>
+/// What a bare name read is, for the one walk (<see cref="Scope.ResolveName"/>). It decides one thing:
+/// whether a class-body type or alias yields to a binding outside its type body when the read stands in
+/// a body (plan-777361 T5, lead rulings (d) and (i)). Python's R-Y skips the class scope for an EVALUATED
+/// read, so a value read there reads the outer binding. An annotation is not such a read: a local
+/// annotation is never evaluated (no twin, so C# decides, and there the nested type wins), and a
+/// signature annotation is evaluated in a PEP 649 annotation scope that sees the class
+/// (variable_scoping.md: "the rule applies only to variable and constant bindings ... not to type
+/// declarations"; type_aliases.md, Class-level aliases). No default: every caller of the walk states one.
+/// </summary>
+public enum NameUse
+{
+    /// <summary>An evaluated read: an expression, and a type spelled where python evaluates it — a
+    /// constructor call, a cast or type-test operand, a pattern head, an <c>except</c> type, a base list.</summary>
+    Value,
+
+    /// <summary>A type annotation: a variable's, a parameter's, a return's, or a type alias's target.</summary>
+    Annotation,
+}
+
+/// <summary>
 /// The outcome of one <see cref="Scope.ResolveName"/> walk.
 /// </summary>
 /// <param name="Bound">The symbol the name binds to, or null when nothing bound it.</param>
@@ -92,7 +112,7 @@ public class Scope
         if (!searchParent)
             return _symbols.GetValueOrDefault(name);
 
-        return ResolveName(name, fromFunctionLikeContext: false).Bound;
+        return ResolveName(name, fromFunctionLikeContext: false, NameUse.Value).Bound;
     }
 
     /// <summary>
@@ -104,6 +124,10 @@ public class Scope
     /// Whether a function-like boundary has already been passed before this scope. Callers start a
     /// walk with <c>false</c>; the walk sets it itself as it crosses
     /// <see cref="SymbolTable.IsFunctionLikeScope"/> scopes.
+    /// </param>
+    /// <param name="use">
+    /// Whether the read is evaluated or an annotation (<see cref="NameUse"/>): only an evaluated read
+    /// lets a class-body type or alias yield to an outer binding. Required, so every caller states it.
     /// </param>
     /// <remarks>
     /// <para>
@@ -118,45 +142,127 @@ public class Scope
     /// property-accessor and field-initializer-lambda hosts ICEing.
     /// </para>
     /// <para>
-    /// <b>Variable-only.</b> Once a function-like scope has been passed, a
-    /// <see cref="VariableSymbol"/> found in a class-like scope is NOT bound — it is reported as
-    /// <see cref="NameResolution.CrossedMember"/> and the walk continues outward, so a module-level
-    /// name of the same spelling still binds. Types, type aliases, type parameters and functions
-    /// bind as they always did: nested types and generic parameters scope over the whole class
-    /// body, including its methods, and a bare method name is already an ordinary unresolved-name
-    /// error.
+    /// <b>Variable-only, with one exception.</b> Once a body has been passed — a function-like
+    /// scope, or a comprehension's body (plan-777361 D4) — a <see cref="VariableSymbol"/> found in a
+    /// class-like scope is NOT bound: it is reported as <see cref="NameResolution.CrossedMember"/> and
+    /// the walk continues outward, so a module-level name of the same spelling still binds. A nested
+    /// type's body crosses its enclosing type bodies the same way (D4, R-KG), variable-only. Types,
+    /// type aliases, type parameters and functions bind as they always did — nested types and generic
+    /// parameters scope over the whole class body, including its methods, and a bare method name is
+    /// already an ordinary unresolved-name error — except that from a BODY a class-body type or alias
+    /// yields to a binding a scope outside that type body holds: python's R-Y skips the class scope for
+    /// every name, and the outer binding is what python reads there (lead ruling (d) on plan-777361
+    /// T5). With no outer binding it still binds. A type parameter never yields, and an annotation
+    /// (<see cref="NameUse.Annotation"/>) never makes a type yield: python does not evaluate a local
+    /// annotation and evaluates a signature's where the class is visible (lead ruling (i)).
     /// </para>
     /// </remarks>
-    public NameResolution ResolveName(string name, bool fromFunctionLikeContext)
+    public NameResolution ResolveName(string name, bool fromFunctionLikeContext, NameUse use)
     {
         VariableSymbol? crossedMember = null;
         Scope? crossedScope = null;
-        bool passedFunctionLike = fromFunctionLikeContext;
+        bool passedBody = fromFunctionLikeContext;
+        bool passedTypeBody = false;
 
         for (Scope? scope = this; scope != null; scope = scope._parent)
         {
             if (scope._symbols.TryGetValue(name, out var hit))
             {
-                if (passedFunctionLike
-                    && SymbolTable.IsClassLikeScope(scope.Name)
-                    && hit is VariableSymbol member)
+                bool classLike = SymbolTable.IsClassLikeScope(scope.Name);
+                if ((passedBody || passedTypeBody) && classLike && hit is VariableSymbol member)
                 {
                     // Innermost crossing wins: an inner class's member is the one the reader meant.
                     crossedMember ??= member;
                     crossedScope ??= scope;
                 }
-                else
+                else if (!YieldsToAnOuterBinding(use, passedBody, classLike, hit, scope, name))
                 {
                     return new NameResolution(hit, crossedMember, scope, crossedScope);
                 }
             }
 
-            if (SymbolTable.IsFunctionLikeScope(scope.Name))
-                passedFunctionLike = true;
+            switch (CrossingOf(scope))
+            {
+                case Crossing.Body:
+                    passedBody = true;
+                    break;
+                case Crossing.TypeBody:
+                    passedTypeBody = true;
+                    break;
+                case Crossing.None:
+                    break;
+            }
         }
 
         return new NameResolution(null, crossedMember, null, crossedScope);
     }
+
+    /// <summary>
+    /// The one yield predicate (lead rulings (d) and (i) on plan-777361 T5): a class-body type or alias
+    /// <paramref name="hit"/>, reached by an evaluated read from a body, yields to a binding a scope
+    /// outside its type body holds. An annotation, a type parameter, and a read that crossed no body
+    /// never yield. Both uses are answered, with no default arm (CS8509; CS8524 off as at
+    /// <see cref="CrossingOf"/>).
+    /// </summary>
+#pragma warning disable CS8524
+    private static bool YieldsToAnOuterBinding(NameUse use, bool passedBody, bool classLike, Symbol hit, Scope scope, string name)
+        => use switch
+        {
+            NameUse.Value => passedBody && classLike && hit is (TypeSymbol or TypeAliasSymbol)
+                && scope._parent?.ResolveName(name, fromFunctionLikeContext: true, NameUse.Value).Bound != null,
+            NameUse.Annotation => false,
+        };
+#pragma warning restore CS8524
+
+    /// <summary>What a name read inside a scope crosses on its way to a type body further out.</summary>
+    private enum Crossing
+    {
+        /// <summary>Nothing: a type body further out is read as if the name stood in it.</summary>
+        None,
+
+        /// <summary>A body — a function-like scope (#1786, R-Y) or a comprehension's body (plan-777361 D4, N1).</summary>
+        Body,
+
+        /// <summary>A type's own body, for the type bodies enclosing it (plan-777361 D4, R-KG).</summary>
+        TypeBody,
+    }
+
+    /// <summary>
+    /// What a name read inside <paramref name="scope"/> crosses on its way to a type body further out:
+    /// a function-like scope is a body (#1786, R-Y); a comprehension's body is one (plan-777361 D4, N1:
+    /// all of it but its first iterable, which python evaluates where the comprehension stands;
+    /// <see cref="BeginComprehensionBody"/>); a type body is crossed by its nested types' reads (D4,
+    /// R-KG: python's class bodies do not nest). Every scope kind is answered, with no default arm: a
+    /// new kind is a compile error here (CS8509 under warnings-as-errors). CS8524, the same check for an
+    /// unnamed value (a cast integer), is off: <see cref="SymbolTable.ClassifyScope"/> returns named
+    /// values alone.
+    /// </summary>
+#pragma warning disable CS8524
+    private static Crossing CrossingOf(Scope scope) => SymbolTable.ClassifyScope(scope.Name) switch
+    {
+        SymbolTable.ScopeKind.FunctionLike => Crossing.Body,
+        SymbolTable.ScopeKind.Block => scope.IsComprehensionBody ? Crossing.Body : Crossing.None,
+        SymbolTable.ScopeKind.TypeBody => Crossing.TypeBody,
+        SymbolTable.ScopeKind.InitializerHost => Crossing.None,
+        SymbolTable.ScopeKind.Transparent => Crossing.None,
+        SymbolTable.ScopeKind.Module => Crossing.None,
+        null => Crossing.None,
+    };
+#pragma warning restore CS8524
+
+    /// <summary>
+    /// Whether this comprehension scope's body is being checked: everything of it after its first
+    /// iterable, which python evaluates in a function scope of its own, so a class body's names are not
+    /// visible there by bare name (plan-777361 D4, N1). Set once, by <see cref="BeginComprehensionBody"/>.
+    /// </summary>
+    internal bool IsComprehensionBody { get; private set; }
+
+    /// <summary>
+    /// Marks this comprehension scope's body as begun: called once its first iterable has been checked,
+    /// so the iterable reads the scope the comprehension stands in and the rest of it reads past a type
+    /// body as a function body does (<see cref="CrossingOf"/>).
+    /// </summary>
+    internal void BeginComprehensionBody() => IsComprehensionBody = true;
 
     public bool Contains(string name)
     {

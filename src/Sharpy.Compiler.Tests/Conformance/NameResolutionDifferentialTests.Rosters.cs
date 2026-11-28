@@ -680,7 +680,7 @@ internal static class NameResolutionRosters
 
     internal static string ClassBodyKey(string position, string slot) => $"{position} × {slot}";
 
-    /// <summary>The pairs the dispatch builds. Every other pair of the 5 × 6 product is on <see cref="UnbuiltClassBodyPairs"/>.</summary>
+    /// <summary>The pairs the dispatch builds. Every other pair of the 8 × 6 product is on <see cref="UnbuiltClassBodyPairs"/>.</summary>
     internal static readonly IReadOnlyDictionary<string, RosterEntry<ReadPosition>> ClassBodyPairs = Roster.Map(
         (ClassBodyKey("MethodBody", "Body"), Roster.To(
             ReadPosition.MethodBody, ReadPosition.StaticMethodBody, ReadPosition.InitBody, ReadPosition.AccessorGetBody,
@@ -693,7 +693,12 @@ internal static class NameResolutionRosters
         (ClassBodyKey("ConstInitializer", "Const"), Roster.To(ReadPosition.ConstInitializer)),
         (ClassBodyKey("StaticInitializer", "Property"), Roster.To(ReadPosition.StaticPropertyDefault)),
         (ClassBodyKey("InstanceInitializer", "Property"), Roster.To(ReadPosition.InstancePropertyDefault)),
-        (ClassBodyKey("ParameterDefault", "Parameter"), Roster.To(ReadPosition.ParameterDefault)));
+        (ClassBodyKey("ParameterDefault", "Parameter"), Roster.To(ReadPosition.ParameterDefault)),
+        // plan-777361 D4: the bodies between a class-level read and its type body that hide the type body's variables.
+        (ClassBodyKey("LambdaBody", "Body"), Roster.Refined<ReadPosition>("Nesting.Lambda at a class-level position")),
+        (ClassBodyKey("ComprehensionBody", "Body"), Roster.To(ReadPosition.ComprehensionElement)),
+        (ClassBodyKey("NestedTypeBody", "Body"), Roster.Refined<ReadPosition>(
+            "DeclaringRelation (enclosing / sibling) at a nested type's class-level positions")));
 
     /// <summary>The rest of the product, each a pair no <c>ClassBodyReader</c> construction names.</summary>
     internal static readonly ImmutableArray<string> UnbuiltClassBodyPairs = ImmutableArray.Create(
@@ -718,7 +723,22 @@ internal static class NameResolutionRosters
         ClassBodyKey("ParameterDefault", "Body"),
         ClassBodyKey("ParameterDefault", "Field"),
         ClassBodyKey("ParameterDefault", "Property"),
-        ClassBodyKey("ParameterDefault", "Const"));
+        ClassBodyKey("ParameterDefault", "Const"),
+        ClassBodyKey("LambdaBody", "Field"),
+        ClassBodyKey("LambdaBody", "Property"),
+        ClassBodyKey("LambdaBody", "Const"),
+        ClassBodyKey("LambdaBody", "Parameter"),
+        ClassBodyKey("LambdaBody", "SynthesizedConstructorField"),
+        ClassBodyKey("ComprehensionBody", "Field"),
+        ClassBodyKey("ComprehensionBody", "Property"),
+        ClassBodyKey("ComprehensionBody", "Const"),
+        ClassBodyKey("ComprehensionBody", "Parameter"),
+        ClassBodyKey("ComprehensionBody", "SynthesizedConstructorField"),
+        ClassBodyKey("NestedTypeBody", "Field"),
+        ClassBodyKey("NestedTypeBody", "Property"),
+        ClassBodyKey("NestedTypeBody", "Const"),
+        ClassBodyKey("NestedTypeBody", "Parameter"),
+        ClassBodyKey("NestedTypeBody", "SynthesizedConstructorField"));
 
     // ---------------------------------------------------------------------------------------------------------
     // Roster 4: body positions (D3.c (2))
@@ -2333,7 +2353,7 @@ public partial class NameResolutionDifferentialTests
         var positions = Enum.GetNames(ClassBodyEnum("ClassBodyReadPosition"));
         var slots = Enum.GetNames(ClassBodyEnum("ClassBodyReadSlot"));
         var product = positions.SelectMany(p => slots.Select(s => NameResolutionRosters.ClassBodyKey(p, s))).ToList();
-        product.Should().HaveCount(30, "the two private enums are 5 × 6 @ f1418767d, a measured literal");
+        product.Should().HaveCount(48, "the two private enums are 8 × 6 @ plan-777361 T5 (D4 adds three body positions), a measured literal");
 
         var mapped = NameResolutionRosters.ClassBodyPairs.Keys.Concat(NameResolutionRosters.UnbuiltClassBodyPairs).ToList();
         var problems = Roster.TotalityProblems("ClassBodyReadPosition × ClassBodyReadSlot", product, mapped).ToList();
@@ -2344,7 +2364,7 @@ public partial class NameResolutionDifferentialTests
         problems.AddRange(Roster.TotalityProblems(
             "pair a ClassBodyReader construction names", BuiltClassBodyPairs(), NameResolutionRosters.ClassBodyPairs.Keys));
 
-        AssertNoProblems(problems, "every pair of the 5 × 6 product is mapped to positions or listed unbuilt, and the built list is what the dispatch builds");
+        AssertNoProblems(problems, "every pair of the 8 × 6 product is mapped to positions or listed unbuilt, and the built list is what the dispatch builds");
     }
 
     private static Type ClassBodyEnum(string name)

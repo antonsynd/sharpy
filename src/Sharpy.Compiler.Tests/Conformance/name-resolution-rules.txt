@@ -17,7 +17,7 @@
 # plan-777361 (P78) by splitting the pool on its axes until each part carries one tag and rule, then merging parts
 # that differ on one axis. They are edited by hand from here on.
 
-# --- Read: 132 rows, 6271 cells ---
+# --- Read: 134 rows, 6271 cells ---
 MustRun A3 family=Read route=- relation=Base target!=@CallForm,InstanceField,InstanceProperty outer=@Module,@TypeLevelMember,@Named position!=@ConstantOnly order!=Earlier
 MustRun N1 family=Read route=- relation!=- spelling=Bare target=@TypeLevel outer=None position=StaticInitializer,InstanceFieldInitializer,DataclassInitFieldInitializer,StructInitFieldInitializer,ConstInitializer,StaticPropertyDefault,InstancePropertyDefault order=Earlier nesting=-
 MustRun N1 family=Read route=- relation!=- spelling=Bare target=@TypeLevel outer=None position=StaticInitializer,InstanceFieldInitializer,DataclassInitFieldInitializer,StructInitFieldInitializer,ConstInitializer,StaticPropertyDefault,InstancePropertyDefault order=Earlier nesting=ComprehensionIterable
@@ -54,9 +54,13 @@ MustRun N1-innermost family=Read route=- relation=- spelling=Bare target=@Instan
 MustRun N1-innermost family=Read route=- relation=- target=@Instance outer!=None position!=@Initializer
 MustRun N1-innermost family=Read route=- target!=@Instance,ModuleLet outer=@PositionLocal position!=@ConstantOnly order=Earlier
 MustRefuse N1-methods family=Read route=- relation!=- spelling=Bare target!=@TypeLevel outer=None position=@Initializer nesting=ComprehensionElement,Lambda
-MustRefuse N1-methods family=Read route=- relation!=- spelling=Bare target=@TypeLevel outer=None position=StaticInitializer,InstanceFieldInitializer,DataclassInitFieldInitializer,StructInitFieldInitializer,ConstInitializer,StaticPropertyDefault,InstancePropertyDefault order=Earlier,Later nesting=ComprehensionElement,Lambda
-MustRefuse N1-methods family=Read route=-,sibling,struct relation!=- spelling=Bare outer=None position!=@Initializer order!=-
-MustRefuse N1-methods family=Read route=sibling relation!=- spelling=Bare target=@TypeLevel outer=None position=StaticInitializer,InstanceFieldInitializer,DataclassInitFieldInitializer,StructInitFieldInitializer,ConstInitializer,StaticPropertyDefault,InstancePropertyDefault order=Earlier,Later nesting=-
+MustRefuse N1-methods family=Read route=- relation!=- spelling=Bare target=@TypeLevel target!=NestedType outer=None position=StaticInitializer,InstanceFieldInitializer,DataclassInitFieldInitializer,StructInitFieldInitializer,ConstInitializer,StaticPropertyDefault,InstancePropertyDefault order=Earlier,Later nesting=ComprehensionElement,Lambda
+MustRefuse N1-methods family=Read route=-,sibling,struct relation!=- spelling=Bare target!=NestedType outer=None position!=@Initializer order!=-
+# Owner ruling Q-T5 (a), 2026-11-28: a class-body type binds bare from a nested type's body and from a method-like body when no
+# scope outside the type binds its name (C#'s nested-type visibility; python's NameError there is no twin). These cells were N1-methods.
+MustRun Q-T5(a) family=Read route=-,sibling relation!=- spelling=Bare target=NestedType outer=None position!=@Initializer order!=-
+MustRun Q-T5(a) family=Read route=- relation!=- spelling=Bare target=NestedType outer=None position=StaticInitializer order=Earlier,Later nesting=ComprehensionElement,Lambda
+MustRun Q-T5(a) family=Read route=sibling relation!=- spelling=Bare target=NestedType outer=None position=StaticInitializer order=Earlier,Later nesting=-
 MustRun N1-nesting family=Read route=- relation=- spelling=Bare target!=ModuleLet outer=None position!=@ConstantOnly,ComprehensionElement nesting!=-,Lambda
 MustRun N1-nesting family=Read route=comprehension relation=- target!=ModuleLet outer=None position=ComprehensionElement
 MustRefuse N1-type-error family=Read route=- relation!=- target=InstanceMethod outer!=@CallForm,@CtorForm,ModuleEnum,None position!=@Initializer

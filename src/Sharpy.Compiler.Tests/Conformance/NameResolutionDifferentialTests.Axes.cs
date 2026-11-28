@@ -784,8 +784,9 @@ public partial class NameResolutionDifferentialTests
                     yield return SiblingNestedTypeCell(spelling, position, order);
     }
 
-    /// <summary>A nested type reading its container's other nested type. A class-body name is not bare inside a nested body (N1's methods rule, python's NameError);
-    /// the qualified read is N7's, and at a nested initializer python stops on the container that is still being defined.</summary>
+    /// <summary>A nested type reading its container's other nested type. A class-body TYPE binds bare inside a nested body when nothing outside binds
+    /// its name (owner ruling Q-T5 (a): C#'s nested-type visibility; python's NameError is no twin); the qualified read is N7's, and at a nested
+    /// initializer python stops on the container that is still being defined.</summary>
     private static NameCell SiblingNestedTypeCell(Spelling spelling, ReadPosition position, Order order)
     {
         const int Value = 20;
@@ -796,8 +797,9 @@ public partial class NameResolutionDifferentialTests
             ? new[] { "    class J:", "        def r(self) -> int:", $"            return {read}" }
             : new[] { "    class J:", "        @static", $"        r: int = {read}" };
         var body = order == Order.Earlier ? sibling.Concat(reader) : reader.Concat(sibling);
+        // Bare, the sibling binds: C#'s nested-type visibility, where python's NameError is no twin (owner ruling Q-T5 (a)).
         var expected = spelling == Spelling.Bare
-            ? Refuse(PyOutcome.Name("I"), "N1-methods")
+            ? Run(PyOutcome.Name("I"), Value, NestedTypeVisibleRule)
             : Run(method ? PyOutcome.Ran(Value) : PyOutcome.Name("O"), Value, "N7");
         return new NameCell
         {

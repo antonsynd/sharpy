@@ -62,9 +62,8 @@ internal partial class TypeChecker
     /// of its name the walk would find past a member with no type-body binding of its own.
     /// </summary>
     /// <remarks>
-    /// A read in a comprehension's body keeps the walk for a non-method member until D4 (T5): the
-    /// read binds it there too, where R-Y skips the class scope, so following it would refuse a
-    /// correct program (lead ruling on T3; T4 keeps that position's verdict).
+    /// A read from a body — a method's, a lambda's, a comprehension's — records no sibling read
+    /// (plan-777361 D4): the walk crossed the type body there, and its binding is the callee's.
     /// </remarks>
     private BareCallee ResolveBareCallee(Identifier callee)
     {
@@ -73,12 +72,8 @@ internal partial class TypeChecker
             if (_semanticInfo.GetIdentifierSymbol(callee) is FunctionSymbol siblingMethod)
                 return new BareCallee(siblingMethod, null, DenotesBuiltin: false);
 
-            // TODO(#2423): plan-777361 T5 (D4) classifies the comprehension body; this condition goes with it.
-            if (ClassifyClassBodyReadPosition() is { } reader && !IsInComprehensionBodyOfReader(reader, callee))
-            {
-                return new BareCallee(_semanticInfo.GetIdentifierSymbol(callee), null, DenotesBuiltin: false,
-                    IsClassBodyMember: true);
-            }
+            return new BareCallee(_semanticInfo.GetIdentifierSymbol(callee), null, DenotesBuiltin: false,
+                IsClassBodyMember: true);
         }
 
         return BareCalleeOf(callee.Name, _symbolTable.Lookup(callee.Name));

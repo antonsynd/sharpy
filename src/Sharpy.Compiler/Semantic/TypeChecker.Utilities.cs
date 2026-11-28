@@ -492,7 +492,7 @@ internal partial class TypeChecker
         if (annotation.TypeArguments.Length > 0
             || annotation.IsOptional || annotation.IsCSharpNullable || annotation.IsResult)
         {
-            var spelled = _typeResolver.ResolveTypeAnnotation(annotation, AnnotationPosition.Value);
+            var spelled = _typeResolver.ResolveEvaluatedType(annotation, AnnotationPosition.Value);
             if (spelled is UnknownType)
                 return null;
 
@@ -533,7 +533,7 @@ internal partial class TypeChecker
         // at all (#1799). The one dotted-name resolver answers flat → nested → module-qualified with
         // the #1325 escape gate inside, so this site resolves exactly as an annotation does.
         if (operandSymbol == null)
-            operandSymbol = _typeResolver.ResolveDottedTypeName(annotation.Name, annotation.IsNameBacktickEscaped);
+            operandSymbol = _typeResolver.ResolveDottedTypeName(annotation.Name, annotation.IsNameBacktickEscaped, NameUse.Value);
 
         if (operandSymbol is not TypeSymbol typeSymbol)
             return null;

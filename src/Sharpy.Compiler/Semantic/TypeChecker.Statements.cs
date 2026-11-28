@@ -1849,7 +1849,7 @@ internal partial class TypeChecker
             // maps the written type itself), but it is still a type position: resolved like an
             // annotation, so `except* NoSuchErr:` is SPY0202 rather than raw text behind SPY0908.
             if (handler.IsExceptStar && handler.ExceptionType != null)
-                _typeResolver.ResolveTypeAnnotation(
+                _typeResolver.ResolveEvaluatedType(
                     handler.ExceptionType, AnnotationPosition.Value, bareGenericFillsFromContext: true);
 
             // Register the 'as' variable binding (e.g., except ValueError as e:)
@@ -1877,7 +1877,7 @@ internal partial class TypeChecker
                             // Reached only when classification declined or refused; a bare generic
                             // there already has its own diagnosis, so this fallback must not add the
                             // annotation arity error on top (#1331).
-                            ? _typeResolver.ResolveTypeAnnotation(
+                            ? _typeResolver.ResolveEvaluatedType(
                                 handler.ExceptionType, AnnotationPosition.Value, bareGenericFillsFromContext: true)
                             : _typeResolver.ResolveTypeAnnotation(
                                 new TypeAnnotation { Name = "Exception", LineStart = handler.LineStart, ColumnStart = handler.ColumnStart }, AnnotationPosition.Value));
@@ -2062,7 +2062,7 @@ internal partial class TypeChecker
             || annotation.IsOptional || annotation.IsCSharpNullable || annotation.IsResult)
             return null;
 
-        return _typeResolver.ResolveTypeAnnotation(
+        return _typeResolver.ResolveEvaluatedType(
             annotation, AnnotationPosition.Value, bareGenericFillsFromContext: true);
     }
 

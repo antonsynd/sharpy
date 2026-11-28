@@ -351,7 +351,7 @@ public partial class NameResolutionDifferentialTests
         ["N1-methods"] = new[] { "SPY0200" },
         // The outer binding is read and the read is ill-typed. SPY0401 is the default position's own refusal beside it.
         // SPY0320 is `len(7)` over the imported outer's same-named member (D2.9).
-        ["N1-type-error"] = new[] { "SPY0200", "SPY0203", "SPY0230", "SPY0320", "SPY0401" },
+        ["N1-type-error"] = new[] { "SPY0203", "SPY0230", "SPY0320", "SPY0401" },
         // N2 admits its own code alone (plan-777361 D3, D9): the class-body rule judges it before the kind refusal, the
         // constant position and every read the outer binding would have typed.
         ["N2"] = new[] { "SPY0619" },

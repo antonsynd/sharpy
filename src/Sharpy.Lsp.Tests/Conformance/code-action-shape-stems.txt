@@ -8,7 +8,7 @@
 # GENERATED, HUMAN-REVIEWED: bash build_tools/regenerate_corpus_pins.sh rewrites the rows and the `# total` lines; review
 # the diff (a new stem's rows are its own; a moved row of an existing stem is a finding until explained). A new key's cite row in
 # code-action-shape-allowlist.txt is written by hand (the loader names it), and so is a drained key's deletion.
-# total stems identity keys=14 rows=2140
+# total stems identity keys=14 rows=2146
 # total stems crlf keys=8 rows=285
 # total stems cr keys=8 rows=296
 # total stems comment keys=7 rows=292
@@ -1482,6 +1482,8 @@ extract-variable identity diagnostics basics/backtick_self_member_access # #2294
 extract-variable identity diagnostics basics/backtick_type_decl_keyword_name # #2294
 extract-variable identity diagnostics class_with_init/init_augmented_store_2439 # #2294
 extract-variable identity diagnostics classes/class_body_member_at_or_after_outer_binding_n2 # #2294
+extract-variable identity diagnostics classes/class_body_names_hidden_in_bodies_d4 # #2294
+extract-variable identity diagnostics classes/class_body_names_hidden_in_bodies_outer_d4 # #2294
 extract-variable identity diagnostics classes/class_body_sibling_reads_2384 # #2294
 extract-variable identity diagnostics classes/indexer_setitem_value_param_1529 # #2294
 extract-variable identity diagnostics classes/member_call_shadow_2384 # #2294
@@ -1551,6 +1553,7 @@ extract-variable identity parse builtins/constructor_reference_annotated_rebind 
 extract-variable identity parse builtins/constructor_reference_capture # #2294
 extract-variable identity parse builtins/qualified_constructor_reference_pinned # #2294
 extract-variable identity parse classes/class_body_member_at_or_after_outer_binding_n2 # #2294
+extract-variable identity parse classes/class_body_names_hidden_in_bodies_d4 # #2294
 extract-variable identity parse classes/module_variable_shadowed_by_class_attribute_hosts # #2294
 extract-variable identity parse classes/static_init_source_order_0001 # #2294
 extract-variable identity parse definite_assignment/lambda_assigned_later_ok_1635 # #2294
@@ -1663,6 +1666,7 @@ remove-annotation identity diagnostics builtins/constructor_reference_pinned # #
 remove-annotation identity diagnostics builtins/sorted_empty # #2296
 remove-annotation identity diagnostics builtins/unfamilied_builtin_positions # #2296
 remove-annotation identity diagnostics classes/class_body_inherited_read_outer_binding_2384 # #2296
+remove-annotation identity diagnostics classes/class_body_nested_type_under_outer_binding # #2296
 remove-annotation identity diagnostics classes/dunder_len_0093 # #2296
 remove-annotation identity diagnostics classes/indexer_setitem_value_param_1529 # #2296
 remove-annotation identity diagnostics classes/protocol_surface_name_collision_1499 # #2296
@@ -1754,6 +1758,7 @@ remove-import identity diagnostics import_typing_optional # #2296
 remove-import identity diagnostics imports/import_self # #2296
 rename identity diagnostics basics/parameter_spelling_vs_emitted_name # #2296
 rename identity diagnostics classes/class_body_member_at_or_after_outer_binding_n2 # #2296
+rename identity diagnostics classes/class_body_names_hidden_in_bodies_outer_d4 # #2296
 rename identity diagnostics hoisting/coalesce_assign_rhs_only_when_absent # #2296
 rename identity diagnostics name_collision/collision_enum_member_string # #2296
 rename identity diagnostics name_collision/no_collision_enum_member_string # #2296
@@ -1811,6 +1816,7 @@ wrap-try identity diagnostics builtins/zip_explicit_generics # #2296
 wrap-try identity diagnostics builtins_isinstance_qualified_1381 # #2296
 wrap-try identity diagnostics builtins_isinstance_tuple_qualified_1532 # #2296
 wrap-try identity diagnostics bytes_family_1347 # #2296
+wrap-try identity diagnostics classes/class_body_annotation_names_nested_type # #2296
 wrap-try identity diagnostics classes/class_field_access_0030 # #2296
 wrap-try identity diagnostics classes/class_inheritance # #2296
 wrap-try identity diagnostics classes/class_instance_methods # #2296

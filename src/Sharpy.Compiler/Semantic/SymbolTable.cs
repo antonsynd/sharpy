@@ -514,10 +514,20 @@ public class SymbolTable : IGlobalSymbolTable
     /// Resolves a bare name from the current scope through the ONE walk
     /// (<see cref="Scope.ResolveName"/>), reporting both the binding and any class-body member the
     /// walk passed without binding (#1786, R-Y). <see cref="Lookup"/> returns the binding half, so
-    /// every existing caller inherits the rule; the diagnostic arms read the crossing half.
+    /// every existing caller inherits the rule; the diagnostic arms read the crossing half. Both are
+    /// the EVALUATED read (<see cref="NameUse.Value"/>); an annotation resolves through
+    /// <see cref="LookupAs"/> with <see cref="NameUse.Annotation"/>.
     /// </summary>
     public NameResolution Resolve(string name)
-        => CurrentScope.ResolveName(name, fromFunctionLikeContext: false);
+        => CurrentScope.ResolveName(name, fromFunctionLikeContext: false, NameUse.Value);
+
+    /// <summary>
+    /// The binding of a bare name read as <paramref name="use"/> states (<see cref="NameUse"/>): the
+    /// type resolver's entry, which resolves an annotation and an evaluated type spelling alike
+    /// (lead ruling (i) on plan-777361 T5).
+    /// </summary>
+    internal Symbol? LookupAs(string name, NameUse use)
+        => CurrentScope.ResolveName(name, fromFunctionLikeContext: false, use).Bound;
 
     /// <summary>
     /// Resolves the enclosing SIGNATURE's expressions — a parameter default — in the scope that
@@ -703,6 +713,21 @@ public class SymbolTable : IGlobalSymbolTable
     }
 
     public Scope CurrentScope => _scopeStack.Peek();
+
+    /// <summary>
+    /// Marks the current scope — a comprehension's, its first iterable just checked — as reading its body
+    /// from here on: a class body's names are not visible by bare name there (plan-777361 D4, N1;
+    /// <see cref="Scope.BeginComprehensionBody"/>).
+    /// </summary>
+    internal void BeginComprehensionBody()
+    {
+        System.Diagnostics.Debug.Assert(
+            CurrentScope.Name is "list-comprehension" or "set-comprehension" or "dict-comprehension"
+                or "dict-spread-comprehension" or "generator-expression",
+            "only a comprehension's scope has a body that begins after its first iterable");
+        CurrentScope.BeginComprehensionBody();
+    }
+
     public Scope GlobalScope => _globalScope;
     public int ScopeDepth => _scopeStack.Count;
     internal BuiltinRegistry BuiltinRegistry => _builtins;

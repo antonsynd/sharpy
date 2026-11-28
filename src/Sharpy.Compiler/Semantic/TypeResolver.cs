@@ -37,6 +37,16 @@ internal class TypeResolver
     /// misleading "Type 'T' not found" underneath the SPY0347 that names the actual rule.
     /// </summary>
     private bool _suppressDiagnostics;
+
+    /// <summary>
+    /// What the bare names of the spelling being resolved are (<see cref="NameUse"/>; lead ruling (i) on
+    /// plan-777361 T5), stated to the one walk at each of this resolver's lookups. An annotation unless
+    /// the spelling stands where python evaluates it, which <see cref="ResolveEvaluatedType"/> declares
+    /// for one resolution; an alias's target is an annotation wherever the alias is used
+    /// (<see cref="InDeclaringScope"/>).
+    /// </summary>
+    private NameUse _nameUse = NameUse.Annotation;
+
     private TypeSymbol? _currentTypeContext;
     private bool _isStaticContext;
 
@@ -151,10 +161,20 @@ internal class TypeResolver
     /// use's scope when the table never defined the alias.</summary>
     private SemanticType InDeclaringScope(TypeAliasSymbol alias, Func<SemanticType> resolve)
     {
-        if (_symbolTable.DeclaringScopeOf(alias) is not { } scope)
-            return resolve();
-        using (_symbolTable.ReenterScope(scope))
-            return resolve();
+        // An alias's target is an annotation (lead ruling (i)), even under an evaluated use.
+        var previousUse = _nameUse;
+        _nameUse = NameUse.Annotation;
+        try
+        {
+            if (_symbolTable.DeclaringScopeOf(alias) is not { } scope)
+                return resolve();
+            using (_symbolTable.ReenterScope(scope))
+                return resolve();
+        }
+        finally
+        {
+            _nameUse = previousUse;
+        }
     }
 
     /// <summary>
@@ -201,6 +221,28 @@ internal class TypeResolver
         if (annotation != null && result is UnknownType && _diagnostics.ErrorCount > errorsBefore)
             _semanticInfo.MarkAnnotationErrorRecovery(annotation);
         return result;
+    }
+
+    /// <summary>
+    /// <see cref="ResolveTypeAnnotation"/> for a type spelled where python EVALUATES it — a cast or
+    /// type-test operand, an <c>except</c> type, a base list, a <c>try[E]</c> error type — so its bare
+    /// names are value reads (<see cref="NameUse.Value"/>): a class-body type or alias read from a body
+    /// yields to an outer binding of its name, as python's R-Y reads it (lead rulings (d) and (i) on
+    /// plan-777361 T5). An alias the spelling names still expands as an annotation.
+    /// </summary>
+    public SemanticType ResolveEvaluatedType(
+        TypeAnnotation? annotation, AnnotationPosition position, bool bareGenericFillsFromContext = false)
+    {
+        var previousUse = _nameUse;
+        _nameUse = NameUse.Value;
+        try
+        {
+            return ResolveTypeAnnotation(annotation, position, bareGenericFillsFromContext);
+        }
+        finally
+        {
+            _nameUse = previousUse;
+        }
     }
 
     private SemanticType ResolveTypeAnnotationCore(
@@ -321,7 +363,7 @@ internal class TypeResolver
         // from-imports fine, and `lib.Handle` reported SPY0202 only because the qualified path had
         // no way to answer with an alias (#1436). Gated on a bare spelling, like every other
         // qualified lookup here — an escaped name denotes the user's own declaration (#1325).
-        else if ((_symbolTable.LookupTypeAlias(annotation.Name)
+        else if ((_symbolTable.LookupAs(annotation.Name, _nameUse) as TypeAliasSymbol
                       ?? LookupNestedTypeAlias(annotation.Name)
                       ?? (escaped ? null : LookupModuleQualifiedAlias(annotation.Name)))
                      is TypeAliasSymbol aliasSymbol
@@ -372,7 +414,7 @@ internal class TypeResolver
                 boundSymbol = gt.GenericDefinition;
         }
         // Check for type parameter (e.g., T in class Box[T])
-        else if (_symbolTable.Lookup(annotation.Name) is TypeParameterSymbol typeParamSymbol
+        else if (_symbolTable.LookupAs(annotation.Name, _nameUse) is TypeParameterSymbol typeParamSymbol
                  && (escaped || !typeParamSymbol.IsNameBacktickEscaped))
         {
             boundSymbol = typeParamSymbol;
@@ -462,7 +504,7 @@ internal class TypeResolver
                 {
                     // Check if this is an error recovery symbol (from a failed import).
                     // If so, suppress the "type not found" error - the import error was already reported.
-                    var symbol = _symbolTable.Lookup(annotation.Name);
+                    var symbol = _symbolTable.LookupAs(annotation.Name, _nameUse);
                     if (symbol?.IsErrorRecovery == true)
                     {
                         result = SemanticType.Unknown;
@@ -545,7 +587,7 @@ internal class TypeResolver
         // Handle T? (Optional type) — Sharpy native optional
         // Already handled for type aliases in ExpandTypeAlias
         if (annotation.IsOptional && result != SemanticType.Unknown
-            && _symbolTable.LookupTypeAlias(annotation.Name) == null)
+            && _symbolTable.LookupAs(annotation.Name, _nameUse) is not TypeAliasSymbol)
         {
             result = new OptionalType { UnderlyingType = result };
         }
@@ -576,7 +618,7 @@ internal class TypeResolver
     {
         isModuleQualified = false;
 
-        var typeSymbol = _symbolTable.LookupType(name) ?? LookupNestedType(name);
+        var typeSymbol = _symbolTable.LookupAs(name, _nameUse) as TypeSymbol ?? LookupNestedType(name);
 
         if (typeSymbol == null && !escaped)
         {
@@ -588,9 +630,24 @@ internal class TypeResolver
         return typeSymbol;
     }
 
-    /// <summary>Overload for callers that do not distinguish the module-qualified arm.</summary>
-    internal TypeSymbol? ResolveDottedTypeName(string name, bool escaped)
-        => ResolveDottedTypeName(name, escaped, out _);
+    /// <summary>
+    /// Overload for the checker's callers, which do not distinguish the module-qualified arm: a pattern
+    /// head, a type-test operand, an enum qualifier. <paramref name="use"/> states what the spelling is
+    /// (<see cref="NameUse"/>; lead ruling (i) on plan-777361 T5), with no default.
+    /// </summary>
+    internal TypeSymbol? ResolveDottedTypeName(string name, bool escaped, NameUse use)
+    {
+        var previousUse = _nameUse;
+        _nameUse = use;
+        try
+        {
+            return ResolveDottedTypeName(name, escaped, out _);
+        }
+        finally
+        {
+            _nameUse = previousUse;
+        }
+    }
 
     private TypeSymbol? LookupNestedType(string dottedName)
     {
@@ -598,7 +655,7 @@ internal class TypeResolver
             return null;
 
         var parts = dottedName.Split('.');
-        var outerSymbol = _symbolTable.LookupType(parts[0]);
+        var outerSymbol = _symbolTable.LookupAs(parts[0], _nameUse) as TypeSymbol;
         if (outerSymbol == null)
             return null;
 
@@ -640,7 +697,7 @@ internal class TypeResolver
             return null;
 
         var parts = dottedName.Split('.');
-        var outerSymbol = _symbolTable.LookupType(parts[0]);
+        var outerSymbol = _symbolTable.LookupAs(parts[0], _nameUse) as TypeSymbol;
         if (outerSymbol == null)
             return null;
 

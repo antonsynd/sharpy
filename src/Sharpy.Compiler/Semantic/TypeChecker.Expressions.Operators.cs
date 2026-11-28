@@ -2439,7 +2439,7 @@ internal partial class TypeChecker
                 IsCSharpNullable = false,
                 ErrorType = null
             };
-            var baseTargetType = _typeResolver.ResolveTypeAnnotation(baseAnnotation, AnnotationPosition.Value);
+            var baseTargetType = _typeResolver.ResolveEvaluatedType(baseAnnotation, AnnotationPosition.Value);
             if (baseTargetType is not UnknownType)
             {
                 _semanticInfo.SetTypeTestType(coercion.TargetType, baseTargetType);
@@ -2457,7 +2457,7 @@ internal partial class TypeChecker
             ? (coercion.Mode == CastFailureMode.Null
                 ? new OptionalType { UnderlyingType = decidedTarget }
                 : decidedTarget)
-            : _typeResolver.ResolveTypeAnnotation(targetAnnotation, AnnotationPosition.Value);
+            : _typeResolver.ResolveEvaluatedType(targetAnnotation, AnnotationPosition.Value);
 
         // If either type is unknown, skip validation to avoid cascading errors
         if (sourceType is UnknownType || targetType is UnknownType)
@@ -2778,11 +2778,11 @@ internal partial class TypeChecker
     {
         var parts = annotation.NameParts;
         if (parts.Length < 2 || !annotation.TypeArguments.IsEmpty
-            || _typeResolver.ResolveDottedTypeName(annotation.Name, escaped: false) != null)
+            || _typeResolver.ResolveDottedTypeName(annotation.Name, escaped: false, NameUse.Value) != null)
             return null;
 
         var qualifier = string.Join(".", parts.Take(parts.Length - 1));
-        return _typeResolver.ResolveDottedTypeName(qualifier, escaped: false) is { TypeKind: TypeKind.Enum } enumSymbol
+        return _typeResolver.ResolveDottedTypeName(qualifier, escaped: false, NameUse.Value) is { TypeKind: TypeKind.Enum } enumSymbol
             && enumSymbol.Fields.Any(f => f.Name == parts[^1])
             ? enumSymbol
             : null;
@@ -2927,7 +2927,7 @@ internal partial class TypeChecker
             var exceptionSymbol = _symbolTable.BuiltinRegistry.TryResolveClrType("Exception");
             foreach (var typeAnnotation in tryExpr.ExceptionTypes)
             {
-                var resolvedType = _typeResolver.ResolveTypeAnnotation(typeAnnotation, AnnotationPosition.Value);
+                var resolvedType = _typeResolver.ResolveEvaluatedType(typeAnnotation, AnnotationPosition.Value);
                 if (resolvedType is UnknownType)
                 {
                     resolved.Add(resolvedType);

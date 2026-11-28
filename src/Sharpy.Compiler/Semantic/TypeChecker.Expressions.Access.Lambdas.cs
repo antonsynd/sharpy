@@ -96,7 +96,14 @@ internal partial class TypeChecker
             var param = lambda.Parameters[i];
             if (param.DefaultValue != null)
             {
+                // A lambda's EAGER default, `lambda` or arrow, is not its body: it is evaluated where the
+                // lambda stands, as a `def`'s is (TypeChecker.Definitions: RegisterFunctionParameters), so it
+                // resolves in the scope that holds the lambda, with the lambda's own scope (its parameters)
+                // suspended. In a class-level initializer the class-body rule then decides a bare member
+                // read, by the initializer's position (plan-777361 D4, owner's ruling 19). A LATE-BOUND
+                // default is evaluated at call time, in the body, and keeps the lambda's scope.
                 SemanticType defaultType;
+                using (_symbolTable.ResolveInDeclaringScope(enabled: !param.IsLateBound))
                 using (EnterStore(StorePosition.LambdaParameterDefault, paramTypes[i], param.DefaultValue))
                     defaultType = CheckExpression(param.DefaultValue);
                 if (paramTypes[i] is not UnknownType)
