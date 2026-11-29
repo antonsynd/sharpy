@@ -296,6 +296,8 @@ internal partial class TypeChecker
             if (calleeBinding.Bound != null && id.IsNameBacktickEscaped != calleeBinding.Bound.IsNameBacktickEscaped)
                 calleeBinding = BareCalleeOf(id.Name, bound: null);
             var symbol = calleeBinding.Bound;
+            if (symbol != null)
+                _semanticInfo.SetCalleeBinding(call, symbol);
 
             // A user binding that spells a builtin name shadows it, exactly as any inner binding
             // shadows an outer one — that is what makes `def double`, `def isinstance` and a

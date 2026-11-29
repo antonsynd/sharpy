@@ -350,9 +350,9 @@ public sealed partial class ScopeMeaningDifferentialTests
             Also = new[]
             {
                 Prints(Enclosed("@dataclass\n", "v: int", "def r(self) -> int:\n    return mk(DC)", above: false), "5"),
-                Crashes(Enclosed("@dataclass\n", "v: int", "def r(self) -> int:\n    return DC(5).v", above: true), "CS1955"),
-                Crashes(Enclosed("@dataclass\n", "v: int", "def r(self) -> int:\n    return DC(5).v", above: false), "CS1955"),
-                Crashes(Enclosed("", "v: int = 0\ndef __init__(self, v: int):\n    self.v = v", "def r(self) -> int:\n    return DC(5).v", above: true), "CS1955"),
+                Prints(Enclosed("@dataclass\n", "v: int", "def r(self) -> int:\n    return DC(5).v", above: true), "5"),
+                Prints(Enclosed("@dataclass\n", "v: int", "def r(self) -> int:\n    return DC(5).v", above: false), "5"),
+                Prints(Enclosed("", "v: int = 0\ndef __init__(self, v: int):\n    self.v = v", "def r(self) -> int:\n    return DC(5).v", above: true), "5"),
             },
         },
         [InterfaceStaticIsRefused("method, read uncalled", "#2111")] = new("interface H:\n    @static\n    def x() -> int:\n        return 5\n    def m(self) -> int: ...\ndef main() -> None:\n    f: () -> int = H.x\n    print(f())\n", "SPY0908 CS0120", r => Refused(r, "SPY0908", "CS0120")),
@@ -785,7 +785,7 @@ public sealed partial class ScopeMeaningDifferentialTests
             LocalTarget.OutLet => "`give(out let x)`, its parameter typed through an alias (`type F = () -> int`, `def give(f: out F)`)",
             _ => throw new ArgumentOutOfRangeException(nameof(binder), binder, "a generated binder, or one with a reason of its own"),
         };
-        return $"{binds} binds a function value: called, the name prints `1` with no outer binding, and under a module `x: int = 12` the call is SPY0908 CS1955, the callee lookup's class the generated binders hold red (#2423, which holds the program as a cell). The binder is {ByItem26}";
+        return $"{binds} binds a function value: called, the name prints `1` with no outer binding and under a module `x: int = 12` (plan-777361 D5, the one callee resolver: before it, the call under the module binding was SPY0908 CS1955, the callee lookup's class the generated binders held red). The binder is {ByItem26}";
     }
 
     private const string AnExceptionIsCalled = "`except E as x:` binds an exception, and one whose class declares `__call__` is called: `x()` prints `1` with and without a module `x: int = 12`. The binder is " + ByItem26 + ", and no tracker holds the program, since it is green";
@@ -793,11 +793,11 @@ public sealed partial class ScopeMeaningDifferentialTests
     private const string CallableException = "class E(Exception):\n    def __call__(self) -> int:\n        return 1\ndef main() -> None:\n    try:\n        raise E()\n    except E as x:\n        print(x())\n";
 
     /// <summary>The probe of <see cref="ACalleeBinderIsOut"/>: the binder's statements in <c>main</c> under a module
-    /// <c>x: int = 12</c> (the red program), and the same with no outer binding (its control, which runs).</summary>
+    /// <c>x: int = 12</c>, and the same with no outer binding (its control); both print <c>1</c> since D5.</summary>
     private static BehaviourProbe CalleeBinderProbe(string statements, string declarations = "")
     {
         string program = $"{One}\n{declarations}{Main}    {statements}\n";
-        return new("x: int = 12\n" + program, "SPY0908 CS1955", r => Refused(r, "SPY0908", "CS1955"), Also: new[] { Prints(program, "1") });
+        return Prints("x: int = 12\n" + program, "1") with { Also = new[] { Prints(program, "1") } };
     }
 
     internal static readonly IReadOnlyDictionary<LocalTarget, string> ExcludedCalleeBinders = new Dictionary<LocalTarget, string>
@@ -1818,7 +1818,7 @@ public sealed partial class ScopeMeaningDifferentialTests
         [ScopeInitThrough.DerivingDataclass] = new(ModuleDataclass, "Em", "SPY0342", Args: "5, 6", Params: "int, int", Above: "@dataclass\nclass Em(DC):\n    u: int", Twin: true),
     };
 
-    private const string ABareNestedNameIsAnotherQuestionFirst = "from inside its enclosing type a nested dataclass's BARE name is another question before it is order's, and the owner's ruling 35 (#2423 comment 7181238911) generates the reader there under the qualified name. Handed to a function-typed slot from a method, the bare name runs with the dataclass above the method and below it (D2; N1 keeps a class-body name invisible by its bare name in a method); called as a constructor it is SPY0908 CS1955 at both orders, as the bare name of a nested class that writes its `__init__` is. The owner's ruling 38 (#2423 comment 7183929991) keeps the bare spelling out: whether a method sees a nested class's bare name at all is N1's question, decided in implementation. #2397 holds the construction (its comment 7182693674) and #2423 comment 7182714360 the reference";
+    private const string ABareNestedNameIsAnotherQuestionFirst = "from inside its enclosing type a nested dataclass's BARE name is another question before it is order's, and the owner's ruling 35 (#2423 comment 7181238911) generates the reader there under the qualified name. Handed to a function-typed slot from a method, the bare name runs with the dataclass above the method and below it (D2; N1 keeps a class-body name invisible by its bare name in a method); called as a constructor it runs too (`5`) at both orders, as the bare name of a nested class that writes its `__init__` does (since plan-777361 D5 the emitter dispatches on the binding the checker's walk made, the nested type; before it, SPY0908 CS1955). The owner's ruling 38 (#2423 comment 7183929991) keeps the bare spelling out: whether a method sees a nested class's bare name at all is N1's question, decided in implementation. #2397 holds the construction (its comment 7182693674) and #2423 comment 7182714360 the reference";
 
     /// <summary>The names with no cell, total over <see cref="ScopeDataclassName"/> with <see cref="DataclassNames"/> and the
     /// matrix's own value.</summary>

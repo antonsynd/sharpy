@@ -626,11 +626,14 @@ public partial class NameResolutionDifferentialTests
         // 20 since plan-777361 T5 (owner ruling Q-T5 (a)): the 17 Later cells of the 34 Q-T5(a) rows make MustRun (a bare nested type with no
         // outer binding, read from a body that crosses its type body): python's NameError is no twin, and Sharpy does not run them yet
         // (#2397's CS1955), so nothing reads their model until #2397 lands.
-        [UnreadEarlierTwinRaises] = 20,
+        // 3 again since plan-777361 T3's emitter half (D5): the bare callee emits the nested type the checker bound, so the
+        // 17 run and match their model.
+        [UnreadEarlierTwinRaises] = 3,
         // The Alias cells at the earlier order: the axis spells no twin. The twin would be a program the pool does not hold.
         // (read/str's load-time reads run with their model since plan-775c50 T4, so Sharpy reads it.)
         // 20 since plan-777361 T5: the 17 Earlier twins of those Q-T5 (a) cells, for the same reason.
-        [UnreadNoOrderToPair] = 20,
+        // 3 again since plan-777361 T3's emitter half (D5): those 17 run and match their model.
+        [UnreadNoOrderToPair] = 3,
         // Seed reads of a later binding: python raises, and the seed table has no earlier order. None is refused (plan-775c50 T4: the 7 that
         // ran with a wrong value now run with the model's; T9: the 5 SPY0618 refused run with it; plan-777361 T1: the 8 that read a
         // later module variable run with it; plan-777361 T4: the 5 F1 refused, forward reads of a later member with no outer

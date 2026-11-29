@@ -638,10 +638,12 @@ public class SemanticInfo : ISemanticQuery
         new(ReferenceEqualityComparer.Instance);
 
     // Map function calls by Identifier callee to whether the call resolves to a builtin or a user
-    // symbol. Recorded by the TypeChecker while scopes are live so the emitter (scope-collapsed at
-    // codegen time) applies the routing verbatim instead of re-deriving it from a lookup that can
-    // only see the global builtin (#1326, Critical Rule 2 pattern (b)).
-    private readonly ConcurrentDictionary<FunctionCall, CalleeRouting> _calleeRoutings =
+    // symbol, and to the symbol the scope walk bound for the callee. Recorded by the TypeChecker
+    // while scopes are live so the emitter (scope-collapsed at codegen time) applies the routing and
+    // the binding verbatim instead of re-deriving them from a lookup that can only see the global
+    // builtin and the module's names (#1326; plan-777361 D5: a bare callee dispatches on the symbol
+    // it bound, whatever an outer binding of the name is; Critical Rule 2 pattern (b)).
+    private readonly ConcurrentDictionary<FunctionCall, CalleeFact> _calleeRoutings =
         new(ReferenceEqualityComparer.Instance);
 
     private readonly ConcurrentDictionary<FunctionCall, string> _calleeAliasTargetNames =
@@ -923,13 +925,37 @@ public class SemanticInfo : ISemanticQuery
 
     public void SetCalleeRouting(FunctionCall call, CalleeRouting routing)
     {
-        Put(_calleeRoutings, call, routing);
+        // Guarded before the read of the call's other half: a setter call after the freeze is a
+        // phase violation whatever the entry holds (#2443).
+        ThrowIfFrozen(nameof(_calleeRoutings), call);
+        Put(_calleeRoutings, call, CalleeFactOf(call) with { Routing = routing });
     }
 
     public CalleeRouting? GetCalleeRouting(FunctionCall call)
     {
-        return _calleeRoutings.TryGetValue(call, out var routing) ? routing : null;
+        return _calleeRoutings.TryGetValue(call, out var fact) ? fact.Routing : null;
     }
+
+    /// <summary>
+    /// Records <paramref name="bound"/> as the symbol the scope walk bound for the bare callee of
+    /// <paramref name="call"/> (D5): the binding, not the overload the call selects, which the
+    /// callee identifier's own symbol is re-pointed at.
+    /// </summary>
+    public void SetCalleeBinding(FunctionCall call, Symbol bound)
+    {
+        ThrowIfFrozen(nameof(_calleeRoutings), call);
+        Put(_calleeRoutings, call, CalleeFactOf(call) with { Binding = bound });
+    }
+
+    /// <summary>The symbol the scope walk bound for the bare callee of <paramref name="call"/>, or null
+    /// when the checker recorded none.</summary>
+    public Symbol? GetCalleeBinding(FunctionCall call)
+    {
+        return _calleeRoutings.TryGetValue(call, out var fact) ? fact.Binding : null;
+    }
+
+    private CalleeFact CalleeFactOf(FunctionCall call)
+        => _calleeRoutings.TryGetValue(call, out var fact) ? fact : default;
 
     public void SetCalleeAliasTargetName(FunctionCall call, string targetName)
     {
@@ -3311,6 +3337,13 @@ public enum IndexAccessLowering
     /// </summary>
     NativeUnchecked
 }
+
+/// <summary>
+/// What the checker decided about a call's bare callee (one <see cref="SemanticInfo"/> entry per
+/// call): its <see cref="CalleeRouting"/>, when one was recorded, and the symbol the scope walk bound
+/// for it (plan-777361 D5), when one was.
+/// </summary>
+public readonly record struct CalleeFact(CalleeRouting? Routing, Symbol? Binding);
 
 /// <summary>
 /// Whether a function call by Identifier resolves to a builtin or a user-defined symbol.

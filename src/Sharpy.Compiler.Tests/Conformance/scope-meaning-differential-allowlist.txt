@@ -16,46 +16,6 @@
 # A row whose cell passes fails the test until it is deleted.
 # `wrong-code` is a must-refuse cell refused under a code its cell does not admit. The sweep writes the rows it would
 # list to .claude/tmp/scope-meaning-differential-proposed-allowlist.txt.
-local/callee/Comprehension/outer=ImportedName Ice # #2423 ice
-local/callee/Comprehension/outer=ModuleClass Ice # #2423 ice
-local/callee/Comprehension/outer=ModuleComputedConst Ice # #2423 ice
-local/callee/Comprehension/outer=ModuleDef SilentWrong # #2423 silent-wrong
-local/callee/Comprehension/outer=ModuleEnum Ice # #2423 ice
-local/callee/Comprehension/outer=ModuleLiteralConst Ice # #2423 ice
-local/callee/Comprehension/outer=ModuleProperty Ice # #2423 ice
-local/callee/Comprehension/outer=ModuleStruct Ice # #2423 ice
-local/callee/Comprehension/outer=ModuleUnion Ice # #2423 ice
-local/callee/Comprehension/outer=ModuleVar Ice # #2423 ice
-local/callee/For/outer=ImportedName Ice # #2423 ice
-local/callee/For/outer=ModuleClass SilentWrong # #2423 silent-wrong
-local/callee/For/outer=ModuleComputedConst Ice # #2423 ice
-local/callee/For/outer=ModuleDef SilentWrong # #2423 silent-wrong
-local/callee/For/outer=ModuleEnum Ice # #2423 ice
-local/callee/For/outer=ModuleLiteralConst Ice # #2423 ice
-local/callee/For/outer=ModuleProperty Ice # #2423 ice
-local/callee/For/outer=ModuleStruct SilentWrong # #2423 silent-wrong
-local/callee/For/outer=ModuleUnion Ice # #2423 ice
-local/callee/For/outer=ModuleVar Ice # #2423 ice
-local/callee/Parameter/outer=ImportedName Ice # #2423 ice
-local/callee/Parameter/outer=ModuleClass Ice # #2423 ice
-local/callee/Parameter/outer=ModuleComputedConst Ice # #2423 ice
-local/callee/Parameter/outer=ModuleDef SilentWrong # #2423 silent-wrong
-local/callee/Parameter/outer=ModuleEnum Ice # #2423 ice
-local/callee/Parameter/outer=ModuleLiteralConst Ice # #2423 ice
-local/callee/Parameter/outer=ModuleProperty Ice # #2423 ice
-local/callee/Parameter/outer=ModuleStruct Ice # #2423 ice
-local/callee/Parameter/outer=ModuleUnion Ice # #2423 ice
-local/callee/Parameter/outer=ModuleVar Ice # #2423 ice
-local/callee/WithAs/outer=ImportedName Ice # #2423 ice
-local/callee/WithAs/outer=ModuleClass SilentWrong # #2423 silent-wrong
-local/callee/WithAs/outer=ModuleComputedConst Ice # #2423 ice
-local/callee/WithAs/outer=ModuleDef SilentWrong # #2423 silent-wrong
-local/callee/WithAs/outer=ModuleEnum Ice # #2423 ice
-local/callee/WithAs/outer=ModuleLiteralConst Ice # #2423 ice
-local/callee/WithAs/outer=ModuleProperty Ice # #2423 ice
-local/callee/WithAs/outer=ModuleStruct SilentWrong # #2423 silent-wrong
-local/callee/WithAs/outer=ModuleUnion Ice # #2423 ice
-local/callee/WithAs/outer=ModuleVar Ice # #2423 ice
 read/constant-kind/ConstInitializer/block-const/ClrTypeMethodGroup/Value/Math.abs/from-import FalseRefusal # #2277 false-refusal
 read/constant-kind/ConstInitializer/block-const/ClrTypeMethodGroup/Value/Math.abs/from-import-as FalseRefusal # #2277 false-refusal
 read/constant-kind/ConstInitializer/block-const/ClrTypeMethodGroup/Value/Math.abs/import FalseRefusal # #2277 false-refusal
