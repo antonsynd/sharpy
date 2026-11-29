@@ -1,0 +1,16 @@
+# R-QI (plan-777361 D7): a module auto-property with no initializer is refused at its declaration,
+# once for split auto halves (at the first), which are one property. A function-style property has
+# no storage and is untouched.
+property label: str
+
+property get count: int
+property set count: int
+
+property get answer() -> int:
+    return 42
+
+
+def main() -> None:
+    print(label)
+    print(count)
+    print(answer)

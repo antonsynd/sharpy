@@ -14,22 +14,22 @@ The function type syntax uses an arrow notation:
 
 ```python
 # No parameters, returns int
-counter: () -> int
+counter: () -> int = lambda: 0
 
 # Single parameter
-processor: (str) -> int
+processor: (str) -> int = lambda s: len(s)
 
 # Multiple parameters
-calculator: (int, int) -> int
+calculator: (int, int) -> int = lambda a, b: a + b
 
 # Returns None (void function)
-callback: (str) -> None
+callback: (str) -> None = lambda s: print(s)
 
 # Nullable function type
-handler: ((Event) -> None)?
+handler: ((Event) -> None)? = None()
 
 # Function returning a function
-factory: (str) -> ((int) -> bool)
+factory: (str) -> ((int) -> bool) = lambda s: lambda n: n > len(s)
 
 # Generic function types (in type aliases)
 type Callback[T] = (T) -> None

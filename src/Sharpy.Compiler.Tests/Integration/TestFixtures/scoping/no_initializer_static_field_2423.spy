@@ -1,0 +1,15 @@
+# R-QI (plan-777361 D7): a '@static' field declared with a type and no value is refused at its
+# declaration, in a class and in a struct. python3 raises AttributeError at the read.
+class Counter:
+    @static
+    total: int
+
+
+struct Limits:
+    @static
+    limit: float
+
+
+def main() -> None:
+    print(Counter.total)
+    print(Limits.limit)

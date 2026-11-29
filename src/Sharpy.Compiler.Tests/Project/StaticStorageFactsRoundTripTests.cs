@@ -91,8 +91,18 @@ public class StaticStorageFactsRoundTripTests : IDisposable
         };
         foreach (var host in Hosts.Where(h => h != Host.Module))
             excluded[(Kind.ModuleVariable, host)] = "a type's value is a @static field (Kind.StaticField); a type has no module variable";
+        // R-QI: no Sharpy source declares a module or static value with no initializer. The four kinds' SPY0620 is pinned
+        // by the fixtures scoping/no_initializer_{module_variable,static_field,module_property,static_property}_2423.
+        foreach (var host in Hosts)
+        {
+            excluded[(Kind.PropertyNoDefault, host)] = DeclarationRefusedByD7;
+            excluded[(Kind.NoInitializer, host)] = DeclarationRefusedByD7;
+        }
         return excluded;
     }
+
+    private const string DeclarationRefusedByD7 =
+        "declaration refused by D7 (SPY0620), plan-777361 T7; Plain is reached only by a CLR shape (ByReferenceInteropTests' C# `ref` property)";
 
     internal sealed record Cell(Kind Kind, Host Host)
     {

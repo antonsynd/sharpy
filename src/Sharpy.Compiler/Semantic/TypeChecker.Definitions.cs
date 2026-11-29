@@ -2374,6 +2374,10 @@ internal partial class TypeChecker
                     code: DiagnosticCodes.Semantic.TypeMismatch,
                     span: propDef.Span);
             }
+
+            // R-QI (plan-777361 D7): a module auto-property with no initializer is SPY0620.
+            if (!propDef.IsFunctionStyle)
+                RefuseModulePropertyWithoutInitializer(propDef, propSymbol, GetVariableType(propSymbol));
         }
 
         if (!propDef.IsFunctionStyle)
@@ -2509,6 +2513,9 @@ internal partial class TypeChecker
 
             if (!propDef.Observers.IsEmpty)
                 CheckPropertyObservers(propDef, propertyType, propSymbol);
+
+            // R-QI (plan-777361 D7): a @static auto-property with no initializer is SPY0620.
+            RefuseStaticPropertyWithoutInitializer(propDef, propSymbol, propertyType);
 
             return;
         }

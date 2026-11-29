@@ -99,7 +99,7 @@ public sealed partial class ScopeMeaningDifferentialTests
     private const string TailMain = "def main() -> None:\n    print(1)\n";
 
     private const string ModuleLetRefused = "a module `let` is refused at every order (SPY0340, P21b)";
-    private const string InAnInterfaceEachKindIsOut = "in an interface each declaration kind is out for its own reason. A `@static` value member is SPY0908 CS0120 with its initializer and without (#2383's class), so it has no running control there. An instance field declares no member a read finds: `h.x` through the interface is SPY0203 with its initializer and without (#2383's class too). An instance `property x: T` is a signature an implementing class fills, and it runs (`class C(H): property x: int = 5` prints `5`): that control, of a kind R-QI leaves alone, is " + ByItem26 + ", and no tracker holds it, since it is green";
+    private const string InAnInterfaceEachKindIsOut = "in an interface each declaration kind is out for its own reason. A `@static` value member is SPY0908 CS0120 with its initializer (#2383's class), so it has no running control there; without one a `@static` auto-property is SPY0620 (D7, in every host), and a `@static` field is still SPY0908 CS0120, since the interface walk registers no symbol for an interface's non-const field for D7 to read (#2383's class). An instance field declares no member a read finds: `h.x` through the interface is SPY0203 with its initializer and without (#2383's class too). An instance `property x: T` is a signature an implementing class fills, and it runs (`class C(H): property x: int = 5` prints `5`): that control, of a kind R-QI leaves alone, is " + ByItem26 + ", and no tracker holds it, since it is green";
     private const string EnumBodyHoldsCases = "an enum body holds `NAME = value` cases and nothing else (SPY0101 / SPY0103)";
     private const string UnionBodyHoldsCases = "a union body holds cases and methods and nothing else (SPY0104)";
 
@@ -110,7 +110,7 @@ public sealed partial class ScopeMeaningDifferentialTests
         {
             new("interface H:\n    @static\n    x: int\n    def m(self) -> int: ...\ndef main() -> None:\n    print(H.x)\n", "SPY0908 CS0120", r => Refused(r, "SPY0908", "CS0120")),
             new("interface H:\n    @static\n    property x: int = 5\n    def m(self) -> int: ...\ndef main() -> None:\n    print(H.x)\n", "SPY0908 CS0120", r => Refused(r, "SPY0908", "CS0120")),
-            new("interface H:\n    @static\n    property x: int\n    def m(self) -> int: ...\ndef main() -> None:\n    print(H.x)\n", "SPY0908 CS0120", r => Refused(r, "SPY0908", "CS0120")),
+            new("interface H:\n    @static\n    property x: int\n    def m(self) -> int: ...\ndef main() -> None:\n    print(H.x)\n", "SPY0620", r => Refused(r, "SPY0620")),
             new(InterfaceMember("x: int = 5", "x: int = 5"), "SPY0203", r => Refused(r, "SPY0203")),
             new(InterfaceMember("x: int", "x: int = 5"), "SPY0203", r => Refused(r, "SPY0203")),
             Prints(InterfaceMember("property x: int", "property x: int = 5"), "5"),

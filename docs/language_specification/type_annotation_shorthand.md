@@ -79,8 +79,8 @@ cache: dict[str, list[int]] = {"evens": [2, 4, 6]}
 - `{K: V}` (colon separating two types) → `dict[K, V]`
 
 ```python
-x: {int}        # set[int]
-y: {str: int}   # dict[str, int]
+x: {int} = set()        # set[int]
+y: {str: int} = {}      # dict[str, int]
 ```
 
 ## Tuple Shorthand
@@ -139,10 +139,10 @@ The presence of `->` distinguishes function types from tuple shorthand:
 
 ```python
 # Function type (has ->)
-callback: (int) -> str
+callback: (int) -> str = lambda n: str(n)
 
 # Tuple type (no ->)
-single: (int)
+single: (int) = (42,)
 ```
 
 ## Array Shorthand
@@ -151,11 +151,11 @@ The postfix `[]` syntax creates .NET array types:
 
 ```python
 # These represent .NET arrays (System.Array)
-buffer: int[]
-matrix: int[][]      # Array of arrays
+buffer: int[] = array[int](3)
+matrix: int[][] = [array[int](2)].to_array()  # Array of arrays
 
 # Can combine with other shorthand
-list_array: [int][]  # Array of list[int]
+list_array: [int][] = array[list[int]](2)  # Array of list[int]
 ```
 
 ## Nullability and Result Syntax

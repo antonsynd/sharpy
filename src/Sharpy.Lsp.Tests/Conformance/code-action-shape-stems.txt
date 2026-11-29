@@ -8,9 +8,9 @@
 # GENERATED, HUMAN-REVIEWED: bash build_tools/regenerate_corpus_pins.sh rewrites the rows and the `# total` lines; review
 # the diff (a new stem's rows are its own; a moved row of an existing stem is a finding until explained). A new key's cite row in
 # code-action-shape-allowlist.txt is written by hand (the loader names it), and so is a drained key's deletion.
-# total stems identity keys=14 rows=2146
+# total stems identity keys=14 rows=2148
 # total stems crlf keys=8 rows=285
-# total stems cr keys=8 rows=296
+# total stems cr keys=8 rows=297
 # total stems comment keys=7 rows=292
 extract-method identity diagnostics Formatting/module_docstring_then_statement # #2294
 extract-method identity diagnostics abstract_class_interface_stubs # #2294
@@ -753,6 +753,8 @@ extract-method identity diagnostics properties/property_auto_set_backing_field_c
 extract-method identity diagnostics properties/property_inheritance_0012 # #2294
 extract-method identity diagnostics question_mark_in_finally # #2294
 extract-method identity diagnostics scoping/dataclass_base_either_order_2423 # #2294
+extract-method identity diagnostics scoping/no_initializer_module_property_2423 # #2294
+extract-method identity diagnostics scoping/no_initializer_static_property_2423 # #2294
 extract-method identity diagnostics scoping/store_above_module_variable_interim_2424 # #2294
 extract-method identity diagnostics self_init_positional_only_kw_1810 # #2294
 extract-method identity diagnostics self_type/self_interface_inherited_impl_1342 # #2294
@@ -2539,6 +2541,7 @@ extract-method cr diagnostics properties/auto_property_get_only # #2294
 extract-method cr diagnostics properties/property_auto_set_abstract_2395 # #2294
 extract-method cr diagnostics properties/property_get_form_control # #2294
 extract-method cr diagnostics properties/property_mixed_auto_private_setter # #2294
+extract-method cr diagnostics scoping/no_initializer_static_property_2423 # #2294
 extract-method cr diagnostics self_type/self_type_parameter # #2294
 extract-method cr diagnostics self_type/self_type_struct # #2294
 extract-method cr diagnostics slicing/multi_axis_refuse_user_class_1644 # #2294

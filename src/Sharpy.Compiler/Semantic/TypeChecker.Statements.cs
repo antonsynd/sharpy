@@ -1097,6 +1097,11 @@ internal partial class TypeChecker
                 varDecl.LineStart, varDecl.ColumnStart, code: DiagnosticCodes.Semantic.InvalidAutoVariable,
                 span: varDecl.Span);
         }
+        else if (!annotationErrored)
+        {
+            // R-QI (plan-777361 D7): module or @static storage with no initializer is SPY0620.
+            RefuseStorageWithoutInitializer(varDecl, declaredType);
+        }
 
         // Check if symbol already exists in current scope
         var existingSymbol = _symbolTable.Lookup(varDecl.Name, searchParents: false);

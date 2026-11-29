@@ -1039,8 +1039,8 @@ public static class DiagnosticCodes
         // both readings and the qualified spelling.
         public const string OrderScopeAmbiguousRead = "SPY0619"; // Active (#2423)
         // R-QI (plan-777361 D7): a module variable, a `@static` field, or a module or `@static` auto-property declared
-        // with no initializer reads a CLR default nobody wrote. The refusal lands with plan-777361 T7.
-        public const string DeclarationWithoutInitializer = "SPY0620"; // Reserved — R-QI's refusal, emitted from plan-777361 T7 (#2423)
+        // with no initializer reads a CLR default nobody wrote: refused at the declaration (TypeChecker.DeclarationWithoutInitializer).
+        public const string DeclarationWithoutInitializer = "SPY0620"; // Active (#2423)
     }
 
     /// <summary>

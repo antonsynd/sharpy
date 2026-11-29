@@ -1475,7 +1475,7 @@ public static partial class DiagnosticExplanations
             "and no value (R-QI, plan-777361 D7). Nothing would assign it before its first read, so the read would " +
             "see a default value nobody wrote, which Sharpy never shows (rule N3). An instance field, a local and a " +
             "property with accessor bodies are not affected: a constructor, a definite assignment or the accessor " +
-            "gives them their value. (Reserved: the refusal is emitted from plan-777361 T7.)",
+            "gives them their value. An 'auto' declaration with no initializer is SPY0240 instead.",
             "count: int  # SPY0620\n\ndef main() -> None:\n    print(count)",
             "Give it a value, or make the absence explicit:\n" +
             "  count: int = 0\n" +

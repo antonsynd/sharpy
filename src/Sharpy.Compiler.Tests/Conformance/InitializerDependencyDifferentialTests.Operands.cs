@@ -34,10 +34,8 @@ public sealed partial class InitializerDependencyDifferentialTests
         new("ModuleLiteralConst", BindingKind.ModuleLiteralConst, OperandClass.LiteralConst, new[] { "const k: int = 3" }, "k"),
         new("ModuleComputedConst", BindingKind.ModuleComputedConst, OperandClass.ComputedConst, new[] { "const k: int = three()" }, "k"),
         new("ModuleProperty", BindingKind.ModuleProperty, OperandClass.Property, new[] { "property k: int = 3" }, "k"),
-        new("ModuleProperty.NoDefault", BindingKind.ModuleProperty, OperandClass.Property, new[] { "property k: int" }, "k", StorageDefault),
         new("StaticField", BindingKind.StaticField, OperandClass.Variable, new[] { "class D0:", "    @static", "    k: int = 3" }, "D0.k"),
         new("StaticProperty", BindingKind.StaticProperty, OperandClass.Property, new[] { "class D0:", "    @static", "    property k: int = 3" }, "D0.k"),
-        new("StaticProperty.NoDefault", BindingKind.StaticProperty, OperandClass.Property, new[] { "class D0:", "    @static", "    property k: int" }, "D0.k", StorageDefault),
         new("ClassLiteralConst", BindingKind.ClassLiteralConst, OperandClass.LiteralConst, new[] { "class D0:", "    const k: int = 3" }, "D0.k"),
         new("ClassComputedConst", BindingKind.ClassComputedConst, OperandClass.ComputedConst, new[] { "class D0:", "    const k: int = three()" }, "D0.k"),
         new("InstanceField", BindingKind.InstanceField, OperandClass.Variable, new[] { "class D0:", "    k: int = 3" }.Concat(InstanceHolder).ToArray(), "o.k"),
@@ -160,7 +158,19 @@ public sealed partial class InitializerDependencyDifferentialTests
             .Concat(ExcludedOperandPairs.Select(e => ($"operand {e.Key.Modifier} on {e.Key.Class}", e.Value)))
             .Append((
                 "operand In on a literal",
-                new Exclusion("unruled, as `in` on a literal const is (#2025's class): the literal has no storage to pass, and it is an internal error today", InLiteralProgram, "SPY0908 CS8156")));
+                new Exclusion("unruled, as `in` on a literal const is (#2025's class): the literal has no storage to pass, and it is an internal error today", InLiteralProgram, "SPY0908 CS8156")))
+            // A module or `@static` auto-property with no default: the declaration itself is refused (R-QI), so no
+            // operand of it reaches a call. Q8's refusal holds through the defaulted ModuleProperty and StaticProperty.
+            .Append(("operand ModuleProperty with no default",
+                new Exclusion(DeclarationRefusedByD7, "property k: int\n" + MainPrintingK, "SPY0620")))
+            .Append(("operand StaticProperty with no default",
+                new Exclusion(DeclarationRefusedByD7, "class D0:\n    @static\n    property k: int\n" + MainPrintingD0K, "SPY0620")));
+
+    private const string DeclarationRefusedByD7 = "declaration refused by D7 (SPY0620), plan-777361 T7";
+
+    private const string MainPrintingK = "def main() -> None:\n    print(k)\n";
+
+    private const string MainPrintingD0K = "def main() -> None:\n    print(D0.k)\n";
 
     internal static List<string> OperandTotalityFailures(IReadOnlyList<Cell> pool)
     {
