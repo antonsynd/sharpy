@@ -84,8 +84,9 @@ MustRefuse N1-type-error family=Read route=- spelling=Bare target=InstanceMethod
 MustRefuse N1-type-error family=Read route=- target=ClassLiteralConst outer!=@ValueForm position=@ConstantOnly order=Earlier
 MustRefuse N2 family=Read route=- relation!=Base spelling=Bare target=ClassLiteralConst outer!=None position=@ConstantOnly order!=Earlier
 MustRefuse N2 family=Read route=- relation=Self spelling=Bare target!=@Instance outer!=None position=StaticInitializer,InstanceFieldInitializer,DataclassInitFieldInitializer,StructInitFieldInitializer,ConstInitializer,StaticPropertyDefault,InstancePropertyDefault order!=Earlier nesting=-,ComprehensionIterable
-# N2 is judged before the kind refusal and the constant position, for every member kind (plan-777361 D3, D9).
-MustRefuse N2 family=Read route=- relation=Self spelling=Bare target!=@Instance,ClassLiteralConst,NestedType outer!=None position=@ConstantOnly order!=Earlier
+# N2 is judged before the kind refusal and the constant position, for every member kind, a nested type included
+# (plan-777361 D3, D9; T5b H1).
+MustRefuse N2 family=Read route=- relation=Self spelling=Bare target!=@Instance,ClassLiteralConst outer!=None position=@ConstantOnly order!=Earlier
 MustRefuse N2 family=Read route=- relation!=- spelling=Bare target=@Instance outer!=None position=@Initializer nesting=- order!=Earlier
 MustRefuse N2 family=Read route=- spelling=Bare target=@Instance outer!=None position=@Initializer nesting=ComprehensionIterable order!=Earlier
 MustRefuse N2-module family=Read route=- relation!=Self,Base readForm=Call target!=@Instance outer=@Module,@TypeLevelMember,@Named position=StaticInitializer,InstanceFieldInitializer,DataclassInitFieldInitializer,StructInitFieldInitializer,ConstInitializer,StaticPropertyDefault,InstancePropertyDefault order!=Earlier
@@ -143,7 +144,6 @@ MustRefuse SPY0401 family=Read route=- relation=Base spelling=Bare target=ClassL
 MustRefuse SPY0401 family=Read route=- relation!=Self target!=@Instance,ClassLiteralConst outer!=None position=@ConstantOnly
 MustRefuse SPY0401 family=Read route=- relation=Self spelling!=Bare target!=@Instance,ClassLiteralConst outer!=None position=@ConstantOnly
 MustRefuse SPY0401 family=Read route=- relation=Self spelling=Bare target!=@Instance,ClassLiteralConst outer!=None position=@ConstantOnly order=Earlier
-MustRefuse SPY0401 family=Read route=- relation=Self spelling=Bare target=NestedType outer!=None position=@ConstantOnly order!=Earlier
 MustRefuse kind:SPY0212 family=Read route=- relation=- readForm!=Call target!=@ValueForm,InstanceMethod outer=@Module,@TypeLevelMember,@Named position!=@ConstantOnly,ModuleInitializer order!=Earlier mark=int
 MustRefuse kind:SPY0212 family=Read route=- spelling!=Qualified readForm=- target=@NonWritableByMeaning outer=@Module,@TypeLevelMember,@Named position!=@Initializer order=Earlier mark=int mark!=arity-mismatch
 MustRefuse kind:SPY0212 family=Read route=- spelling!=Qualified target=@NonWritableByMeaning outer=@Module,@TypeLevelMember,@Named position!=@Initializer order=Earlier mark=arity-mismatch mark=int

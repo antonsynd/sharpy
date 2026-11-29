@@ -1802,11 +1802,10 @@ internal partial class TypeChecker
             }
         }
 
-        // Resolve property types
-        ResolvePropertyTypes(interfaceSymbol, interfaceDef.Body);
-
-        // Resolve event types
-        ResolveEventTypes(interfaceSymbol, interfaceDef.Body);
+        // The declared members before any member is checked — const and field types, property and event
+        // types — once: the module's pre-pass resolved them before any body of the module, a nested type's
+        // included (plan-777361 D2, T5b's H3; see CheckClass).
+        ResolveDeclaredMembers(interfaceDef, interfaceSymbol, previousClass);
 
         // Type-check default method bodies (methods with real implementations).
         // _currentClass / the Self context were established above, before signature resolution.
@@ -1822,9 +1821,11 @@ internal partial class TypeChecker
                 // declarations are skipped inside CheckClassProperty (#849)
                 CheckClassProperty(propDef);
             }
-            else if (statement is VariableDeclaration { IsConst: true } varDecl)
+            else if (statement is VariableDeclaration { IsConst: true })
             {
-                CheckVariableDeclaration(varDecl);
+                // Through the statement walk, as a class body's members are: a const its first read
+                // already checked (plan-777361 D2) is checked once.
+                CheckStatement(statement);
             }
             else if (statement.UnwrapDecorated().TryGetNestedDeclaration(out var nested)
                 && nested.Kind != NestedDeclarationKind.Alias)

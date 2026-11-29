@@ -436,7 +436,8 @@ internal static class NameResolutionRosters
             BindingKind.StaticField, BindingKind.InstanceField, BindingKind.ClassLiteralConst, BindingKind.ClassComputedConst)),
         (TypeBodyMemberKind.Property, Roster.To(BindingKind.StaticProperty, BindingKind.InstanceProperty)),
         (TypeBodyMemberKind.Event, Roster.Out<BindingKind>(ExcludedAxis.EventsSplitPropertiesTupleStarStores, "events are #2400 (iii)")),
-        (TypeBodyMemberKind.Method, Roster.To(BindingKind.StaticMethod, BindingKind.InstanceMethod)));
+        (TypeBodyMemberKind.Method, Roster.To(BindingKind.StaticMethod, BindingKind.InstanceMethod)),
+        (TypeBodyMemberKind.NestedType, Roster.To(BindingKind.NestedType)));
 
     internal static readonly IReadOnlyDictionary<ParameterModifier, RosterEntry<BindingKind>> ParameterModifiers = Roster.Map(
         (ParameterModifier.None, Roster.To(BindingKind.Parameter)),
@@ -1572,6 +1573,13 @@ internal static class NameResolutionRosters
 
     private const string UnionBodyHoldsCasesAndMethods = "a union body holds cases and instance methods: SPY0104 (measured @ d076feee7)";
 
+    /// <summary>Why no TYPEMEMBER cell reads a nested type (plan-777361 T5b: the membership predicate names it a member).</summary>
+    private const string ANestedTypeIsATypeDenotingChain =
+        "a nested type is no member of the type's value: `Later.Inner.v` is a type-denoting chain whose read is the nested type's static member, "
+        + "typed at both orders by D2's nested type sites (measured @ c8d507b5e: 1 before and after, for class, struct, dataclass and interface); "
+        + "through an alias (`A.Inner.v`) it is SPY0203 at both orders, which is the alias receiver's question and no order's (python3.15: "
+        + "a TypeAliasType has no attribute 'Inner')";
+
     /// <summary>Which member each declaring kind can declare (D5). An <c>Out</c> entry is a pair the kind cannot declare, measured by
     /// compiling it, or an axis named elsewhere. A pair it can declare is generated, which a roster over the pairs that happened to be
     /// spelled could not say: <c>union × method</c> is in the spec, and <c>interface × field</c> and <c>interface × static-method</c> compile.</summary>
@@ -1583,6 +1591,7 @@ internal static class NameResolutionRosters
         (TypeMemberKey("class", "constructor"), AxisMembership.Everywhere),
         (TypeMemberKey("class", "static-method"), AxisMembership.Everywhere),
         (TypeMemberKey("class", "case"), AxisMembership.Out(ExcludedAxis.NotAKind, NoCaseInThisBody)),
+        (TypeMemberKey("class", "nestedtype"), AxisMembership.Out(ExcludedAxis.NotAKind, ANestedTypeIsATypeDenotingChain)),
 
         (TypeMemberKey("dataclass", "field"), AxisMembership.Everywhere),
         (TypeMemberKey("dataclass", "property"), AxisMembership.Everywhere),
@@ -1591,6 +1600,7 @@ internal static class NameResolutionRosters
         (TypeMemberKey("dataclass", "constructor"), AxisMembership.Everywhere),
         (TypeMemberKey("dataclass", "static-method"), AxisMembership.Everywhere),
         (TypeMemberKey("dataclass", "case"), AxisMembership.Out(ExcludedAxis.NotAKind, NoCaseInThisBody)),
+        (TypeMemberKey("dataclass", "nestedtype"), AxisMembership.Out(ExcludedAxis.NotAKind, ANestedTypeIsATypeDenotingChain)),
 
         (TypeMemberKey("struct", "field"), AxisMembership.Everywhere),
         (TypeMemberKey("struct", "property"), AxisMembership.Everywhere),
@@ -1599,6 +1609,7 @@ internal static class NameResolutionRosters
         (TypeMemberKey("struct", "constructor"), AxisMembership.Everywhere),
         (TypeMemberKey("struct", "static-method"), AxisMembership.Everywhere),
         (TypeMemberKey("struct", "case"), AxisMembership.Out(ExcludedAxis.NotAKind, NoCaseInThisBody)),
+        (TypeMemberKey("struct", "nestedtype"), AxisMembership.Out(ExcludedAxis.NotAKind, ANestedTypeIsATypeDenotingChain)),
 
         (TypeMemberKey("interface", "field"), AxisMembership.Everywhere),
         (TypeMemberKey("interface", "property"), AxisMembership.Everywhere),
@@ -1607,6 +1618,7 @@ internal static class NameResolutionRosters
         (TypeMemberKey("interface", "constructor"), AxisMembership.Out(ExcludedAxis.NotAKind, "an interface has no constructor: SPY0413 (measured @ d076feee7)")),
         (TypeMemberKey("interface", "static-method"), AxisMembership.Everywhere),
         (TypeMemberKey("interface", "case"), AxisMembership.Out(ExcludedAxis.NotAKind, NoCaseInThisBody)),
+        (TypeMemberKey("interface", "nestedtype"), AxisMembership.Out(ExcludedAxis.NotAKind, ANestedTypeIsATypeDenotingChain)),
 
         (TypeMemberKey("enum", "field"), AxisMembership.Out(ExcludedAxis.NotAKind, EnumBodyHoldsCases)),
         (TypeMemberKey("enum", "property"), AxisMembership.Out(ExcludedAxis.NotAKind, EnumBodyHoldsCases)),
@@ -1615,6 +1627,7 @@ internal static class NameResolutionRosters
         (TypeMemberKey("enum", "constructor"), AxisMembership.Out(ExcludedAxis.NotAKind, EnumBodyHoldsCases)),
         (TypeMemberKey("enum", "static-method"), AxisMembership.Out(ExcludedAxis.NotAKind, EnumBodyHoldsCases)),
         (TypeMemberKey("enum", "case"), AxisMembership.Everywhere),
+        (TypeMemberKey("enum", "nestedtype"), AxisMembership.Out(ExcludedAxis.NotAKind, EnumBodyHoldsCases)),
 
         (TypeMemberKey("union", "field"), AxisMembership.Out(ExcludedAxis.NotAKind, UnionBodyHoldsCasesAndMethods)),
         (TypeMemberKey("union", "property"), AxisMembership.Out(ExcludedAxis.NotAKind, UnionBodyHoldsCasesAndMethods)),
@@ -1622,7 +1635,8 @@ internal static class NameResolutionRosters
         (TypeMemberKey("union", "method"), AxisMembership.Everywhere),
         (TypeMemberKey("union", "constructor"), AxisMembership.Everywhere),
         (TypeMemberKey("union", "static-method"), AxisMembership.Out(ExcludedAxis.NotAKind, UnionBodyHoldsCasesAndMethods)),
-        (TypeMemberKey("union", "case"), AxisMembership.Out(ExcludedAxis.NotAKind, "a union's case is read through its constructor call: the union × constructor row")));
+        (TypeMemberKey("union", "case"), AxisMembership.Out(ExcludedAxis.NotAKind, "a union's case is read through its constructor call: the union × constructor row")),
+        (TypeMemberKey("union", "nestedtype"), AxisMembership.Out(ExcludedAxis.NotAKind, UnionBodyHoldsCasesAndMethods)));
 
     /// <summary>The Block family <see cref="StoreNesting.InsideIf"/> stands for.</summary>
     internal const string StoreNestingFamily = "if-then";

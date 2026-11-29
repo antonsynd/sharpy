@@ -98,7 +98,7 @@ public partial class NameResolutionDifferentialTests
         if (host.Methods.FirstOrDefault(m => m.Name == RoundTripName) is { } method)
             return new KindRoundTrip(method, TypeBodyMemberKind.Method, ScopeKind.TypeBody);
         if (host.NestedTypes.FirstOrDefault(t => t.Name == RoundTripName) is { } nested)
-            return new KindRoundTrip(nested, null, ScopeKind.TypeBody);
+            return new KindRoundTrip(nested, TypeBodyMemberKind.NestedType, ScopeKind.TypeBody);
         if (host.Properties.FirstOrDefault(p => p.Name == RoundTripName) is { } property)
             return new KindRoundTrip(null, TypeBodyMemberKind.Property, ScopeKind.TypeBody, PropertyIsStatic: property.IsStatic);
         return null;

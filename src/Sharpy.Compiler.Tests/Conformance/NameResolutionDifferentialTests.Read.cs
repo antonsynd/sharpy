@@ -118,17 +118,14 @@ public partial class NameResolutionDifferentialTests
 
         // N2 (plan-777361 D3, D9): a member at or after its reader under an outer binding is the ambiguity, whatever the
         // member's kind and the position, so it is judged before the kind refusal and the constant position. A nested type
-        // is no member the class-body rule decides (#2397's cells): at a constant-only position the constant position
-        // answers it first, as before.
+        // is a member as every other kind is (T5b's H1, lead ruling: SPY0619 alone, a constant position included).
         bool ambiguous = outer != BindingKind.None && order != Order.Earlier;
-        if (ambiguous && t != BindingKind.NestedType)
+        if (ambiguous)
             return Refuse(visible, "N2");
         if (IsInstance(t))
             return Refuse(visible, "kind:instance-at-initializer");
         if (IsConstantOnly(p) && t != BindingKind.ClassLiteralConst)
             return Refuse(visible, "SPY0401");
-        if (ambiguous)
-            return Refuse(visible, "N2");
 
         if (outer == BindingKind.None)
         {

@@ -505,11 +505,15 @@ internal class ConstantPositionValidator : ValidatingAstWalker
 
         // The error-recovery mark is the refusal's own record. A refused callee may still carry the symbol the call's
         // resolution bound afterwards (`abs(-3)` over a later `@static abs` under the builtin, plan-777361 D3's SPY0619),
-        // so the mark decides, never the symbol.
+        // so the mark decides, never the symbol. A nested type is the one member whose bare read carries a mark that is
+        // no refusal: a type-name qualifier (`T` of `T.v`) is left Unknown on purpose, for the member access to resolve
+        // (TypeChecker.CheckIdentifier, #1676). Its read is never refused by kind, and its N2 refusal is
+        // ReadsOrderScopeAmbiguity's, so the constant position judges every nested-type read the checker bound.
         bool Reads(Node node)
             => (node is Identifier id
                     && semanticInfo.IsErrorRecoveryType(id)
-                    && TypeBodyMembership.FindMember(enclosing, id.Name, reachableThroughSelf: false) != null)
+                    && TypeBodyMembership.FindMember(enclosing, id.Name, reachableThroughSelf: false)
+                        is { Kind: not TypeBodyMemberKind.NestedType })
                 || node.GetChildNodes().Any(Reads);
     }
 

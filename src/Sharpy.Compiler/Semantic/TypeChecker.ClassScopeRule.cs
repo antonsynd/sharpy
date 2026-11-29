@@ -424,6 +424,11 @@ internal partial class TypeChecker
         if (!ResolveClassBodySiblingRead(id, reader, member))
             return SemanticType.Unknown;
 
+        // A nested type the rule admits is the type the walk bound (C#'s nested-type binding, Q-T5 (a)): the
+        // ordinary path types a type reference and records it as one, so nothing here re-spells it.
+        if (member.Kind == TypeBodyMemberKind.NestedType)
+            return null;
+
         // The emitter writes the member's C# name bare — what C# resolves in this position — rather
         // than looking up a local the read does not have (SemanticInfo.MergeFrom carries it to the
         // project's merged info).
@@ -582,13 +587,15 @@ internal partial class TypeChecker
         var name = member.Name;
         var owner = member.OwnerName;
         var phrase = ReadPositionPhrase(reader);
-        var noun = member.IsConstant ? "'const'" : $"{(member.IsStatic ? "'@static'" : "instance")} " + member.Kind switch
-        {
-            TypeBodyMemberKind.Property => "property",
-            TypeBodyMemberKind.Event => "event",
-            TypeBodyMemberKind.Method => "method",
-            _ => "attribute",
-        };
+        var noun = member.IsConstant ? "'const'"
+            : member.Kind == TypeBodyMemberKind.NestedType ? "nested type"
+            : $"{(member.IsStatic ? "'@static'" : "instance")} " + member.Kind switch
+            {
+                TypeBodyMemberKind.Property => "property",
+                TypeBodyMemberKind.Event => "event",
+                TypeBodyMemberKind.Method => "method",
+                _ => "attribute",
+            };
         var readerName = reader.Declaration is { } declaration && TypeBodyMembership.DeclaredMemberName(declaration) is { } declared
             ? declared
             : reader.Name;
@@ -726,6 +733,7 @@ internal partial class TypeChecker
             TypeBodyMemberKind.Property => "'@static' property",
             TypeBodyMemberKind.Event => "'@static' event",
             TypeBodyMemberKind.Method => "'@static' method",
+            TypeBodyMemberKind.NestedType => "nested type",
             _ => "'@static' attribute",
         };
         var spelling = member.Kind == TypeBodyMemberKind.Method

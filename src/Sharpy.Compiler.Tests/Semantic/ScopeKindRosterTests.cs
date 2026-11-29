@@ -44,9 +44,10 @@ public class ScopeKindRosterTests
     /// re-measured @ 10c07bb60 (42) after <c>TypeChecker.Statements.cs</c>'s
     /// <c>CheckVariableDeclaration</c> gained an <c>initializer:</c> push (#1685); 45 since
     /// <c>TypeChecker.DeclarationOrder.cs</c>'s <c>EnterTypeBody</c> enters a class, struct or union body
-    /// (existing families) to resolve its declared members before any body (plan-777361 D2).
+    /// (existing families) to resolve its declared members before any body (plan-777361 D2); 46 since it enters an
+    /// interface body too, the existing <c>interface:</c> family (plan-777361 T5b, H3).
     /// </summary>
-    private const int EnterScopeCallSiteCensus = 45;
+    private const int EnterScopeCallSiteCensus = 46;
 
     /// <summary>
     /// Families the pipeline never reaches through an <c>EnterScope(</c> literal because they are

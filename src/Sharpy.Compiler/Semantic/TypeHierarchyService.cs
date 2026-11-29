@@ -212,8 +212,8 @@ internal static class TypeHierarchyService
         var visited = new HashSet<TypeSymbol>(ReferenceEqualityComparer.Instance);
         for (var current = type; current != null && visited.Add(current); current = ResolveBaseType(current, binding))
         {
-            if (TypeBodyMembership.DescribeMemberOf(current, name, reachableThroughSelf: false, isInherited: false) != null
-                || current.NestedTypes.Any(n => n.Name == name))
+            // The one membership predicate claims every kind, a nested type included (plan-777361 D3).
+            if (TypeBodyMembership.DescribeMemberOf(current, name, reachableThroughSelf: false, isInherited: false) != null)
                 return current;
         }
 

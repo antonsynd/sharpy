@@ -15,7 +15,7 @@ namespace Sharpy.Compiler.Semantic;
 /// </summary>
 internal partial class TypeChecker
 {
-    /// <summary>A class, struct or union declared in a module body or a type body, with the type that encloses it.</summary>
+    /// <summary>A class, struct, interface or union declared in a module body or a type body, with the type that encloses it.</summary>
     private sealed class TypeSite(Statement definition, TypeSymbol symbol, TypeSite? enclosing)
     {
         public Statement Definition { get; } = definition;
@@ -136,9 +136,10 @@ internal partial class TypeChecker
         => declaration.Type is null or { Name: "auto", IsNameBacktickEscaped: false };
 
     /// <summary>
-    /// The sites of the module: its unannotated values with an initializer, and its classes, structs
-    /// and unions with their nested ones, deliberately partial: an interface, enum or delegate holds
-    /// no site (its members are its own checker's, as before; S0b excludes an interface's members).
+    /// The sites of the module: its unannotated values with an initializer, and its classes, structs,
+    /// interfaces and unions with their nested ones, deliberately partial: an enum or delegate holds no
+    /// site (it declares no annotated member). An interface is a site (T5b's H3): a forward read in its
+    /// <c>const</c> initializer of a later member or nested type is typed as an earlier one is.
     /// </summary>
     private void CollectDeclarationSites(Module module)
     {
@@ -151,7 +152,7 @@ internal partial class TypeChecker
                         AddValueSite(symbol, variable, host: null);
                     break;
 
-                case ClassDef or StructDef or UnionDef:
+                case ClassDef or StructDef or InterfaceDef or UnionDef:
                     if (_symbolTable.Lookup(TypeDefinitionName(statement)!, searchParents: false) is TypeSymbol type
                         && IsDeclaredBy(type, statement))
                         AddTypeSite(statement, type, enclosing: null);
@@ -160,20 +161,22 @@ internal partial class TypeChecker
         }
     }
 
-    /// <summary>The name of a site's type definition; deliberately only the three kinds a site holds.</summary>
+    /// <summary>The name of a site's type definition; deliberately only the four kinds a site holds.</summary>
     private static string? TypeDefinitionName(Statement statement) => statement switch
     {
         ClassDef c => c.Name,
         StructDef s => s.Name,
+        InterfaceDef i => i.Name,
         UnionDef u => u.Name,
         _ => null,
     };
 
-    /// <summary>The body of a site's type definition; deliberately only the three kinds a site holds.</summary>
+    /// <summary>The body of a site's type definition; deliberately only the four kinds a site holds.</summary>
     private static ImmutableArray<Statement> TypeDefinitionBody(Statement statement) => statement switch
     {
         ClassDef c => c.Body,
         StructDef s => s.Body,
+        InterfaceDef i => i.Body,
         UnionDef u => u.Body,
         _ => ImmutableArray<Statement>.Empty,
     };
@@ -194,7 +197,7 @@ internal partial class TypeChecker
             {
                 AddValueSite(fieldSymbol, field, site);
             }
-            else if (statement is ClassDef or StructDef or UnionDef
+            else if (statement is ClassDef or StructDef or InterfaceDef or UnionDef
                 && symbol.NestedTypes.FirstOrDefault(t => IsDeclaredBy(t, statement)) is { } nested)
             {
                 AddTypeSite(statement, nested, site);
@@ -298,7 +301,7 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// A type checker's entry to its declared members (CheckClass, CheckStruct, CheckUnion): already
+    /// A type checker's entry to its declared members (CheckClass, CheckStruct, CheckInterface, CheckUnion): already
     /// resolved by the module's pre-pass for a type it holds a site for, else resolved here, once, in
     /// the body context the checker stands in. <paramref name="enclosing"/> is the type around a union,
     /// whose case fields resolve in that context.
@@ -312,8 +315,9 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// One type's declared members, by its kind: deliberately the three kinds a site holds: an
-    /// interface's are its checker's (CheckInterface), and an enum or delegate declares none.
+    /// One type's declared members, by its kind: deliberately the four kinds a site holds, as an enum
+    /// or delegate declares none. An interface's method signatures stay its checker's
+    /// (<c>CheckInterface</c>, which resolves them before any member of the interface is checked).
     /// </summary>
     private void ResolveOwnTypeDeclarations(Statement definition, TypeSymbol symbol, TypeSymbol? enclosing)
     {
@@ -333,6 +337,12 @@ internal partial class TypeChecker
                 ResolvePropertyTypes(symbol, structDef.Body);
                 ResolveEventTypes(symbol, structDef.Body);
                 ResolveClassMethodSignatures(structDef.Body);
+                break;
+
+            case InterfaceDef interfaceDef:
+                ResolveFieldTypes(symbol, interfaceDef.Body);
+                ResolvePropertyTypes(symbol, interfaceDef.Body);
+                ResolveEventTypes(symbol, interfaceDef.Body);
                 break;
 
             case UnionDef unionDef:
@@ -368,7 +378,7 @@ internal partial class TypeChecker
     /// <summary>
     /// A type body's context, entered as its checker enters it: its scope with its type parameters,
     /// aliases and nested types, and the class context the annotation resolutions read, deliberately for
-    /// only the three kinds a site holds.
+    /// only the four kinds a site holds.
     /// </summary>
     private IDisposable EnterTypeBody(TypeSite site)
     {
@@ -383,6 +393,10 @@ internal partial class TypeChecker
             case StructDef s:
                 _symbolTable.EnterScope($"struct:{s.Name}");
                 typeParameters = s.TypeParameters;
+                break;
+            case InterfaceDef i:
+                _symbolTable.EnterScope($"interface:{i.Name}");
+                typeParameters = i.TypeParameters;
                 break;
             case UnionDef u:
                 _symbolTable.EnterScope($"union:{u.Name}");

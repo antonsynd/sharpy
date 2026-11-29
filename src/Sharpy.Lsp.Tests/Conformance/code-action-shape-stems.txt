@@ -8,10 +8,10 @@
 # GENERATED, HUMAN-REVIEWED: bash build_tools/regenerate_corpus_pins.sh rewrites the rows and the `# total` lines; review
 # the diff (a new stem's rows are its own; a moved row of an existing stem is a finding until explained). A new key's cite row in
 # code-action-shape-allowlist.txt is written by hand (the loader names it), and so is a drained key's deletion.
-# total stems identity keys=14 rows=2148
-# total stems crlf keys=8 rows=285
-# total stems cr keys=8 rows=297
-# total stems comment keys=7 rows=292
+# total stems identity keys=14 rows=2152
+# total stems crlf keys=8 rows=288
+# total stems cr keys=8 rows=299
+# total stems comment keys=7 rows=294
 extract-method identity diagnostics Formatting/module_docstring_then_statement # #2294
 extract-method identity diagnostics abstract_class_interface_stubs # #2294
 extract-method identity diagnostics access_modifiers/access_modifiers # #2294
@@ -1536,6 +1536,8 @@ extract-variable identity diagnostics pattern_matching/match_property_pattern_00
 extract-variable identity diagnostics properties/accessor_param_setter_only # #2294
 extract-variable identity diagnostics properties/accessor_param_unreferenced_control # #2294
 extract-variable identity diagnostics properties/property_auto_set_backing_field_collision_2395 # #2294
+extract-variable identity diagnostics scoping/interface_const_forward_read_2423 # #2294
+extract-variable identity diagnostics scoping/nested_type_read_controls_2423 # #2294
 extract-variable identity diagnostics store_conversion_positions_1698 # #2294
 extract-variable identity diagnostics strings/d_string_fstring # #2294
 extract-variable identity diagnostics strings/d_string_fstring_mixed # #2294
@@ -1608,6 +1610,7 @@ extract-variable identity parse operators/comparison_chain_strings_1642 # #2294
 extract-variable identity parse scoping/auto_lambda_ring_2423 # #2294
 extract-variable identity parse scoping/function_body_read_of_redeclared_builtin_2423 # #2294
 extract-variable identity parse scoping/load_time_read_of_redeclared_builtin_2423 # #2294
+extract-variable identity parse scoping/nested_type_read_at_or_after_2423 # #2294
 extract-variable identity parse store_conversion_positions_1698 # #2294
 implement identity diagnostics abstract_class_interface_stubs # #2296
 implement identity diagnostics classes/dunder_len # #2296
@@ -2097,6 +2100,7 @@ wrap-try identity diagnostics properties/property_mixed_auto_custom_setter # #22
 wrap-try identity diagnostics properties/property_with_validation_0011 # #2296
 wrap-try identity diagnostics question_mark_nested_result # #2296
 wrap-try identity diagnostics question_mark_result_error_subtype # #2296
+wrap-try identity diagnostics scoping/own_method_annotation_keeps_nested_2423 # #2296
 wrap-try identity diagnostics slice_str_1608 # #2296
 wrap-try identity diagnostics slicing/multi_axis_refuse_dict_slice_1644 # #2296
 wrap-try identity diagnostics slicing/multi_axis_refuse_nested_bound_diag_1644 # #2296
@@ -2253,6 +2257,8 @@ extract-method crlf diagnostics pattern_matching/match_type_binding_0049 # #2294
 extract-method crlf diagnostics pattern_matching/match_union_basic_0001 # #2294
 extract-method crlf diagnostics properties/property_getter_fstring_format # #2294
 extract-method crlf diagnostics question_mark_result_basic # #2294
+extract-method crlf diagnostics scoping/nested_type_body_reads_outer_binding_2423 # #2294
+extract-method crlf diagnostics scoping/own_method_annotation_keeps_nested_2423 # #2294
 extract-method crlf diagnostics self_type/self_type_interface_parameter # #2294
 extract-method crlf diagnostics slicing/multi_axis_refuse_list_1644 # #2294
 extract-method crlf diagnostics store_target_position_matrix_1655 # #2294
@@ -2357,6 +2363,7 @@ extract-variable crlf diagnostics generics/generic_inferred_wrapper_scoped_paylo
 extract-variable crlf diagnostics narrowing/narrowing_optional_callee # #2294
 extract-variable crlf diagnostics pattern_matching/match_or_member_access_wildcard_0001 # #2294
 extract-variable crlf diagnostics properties/property_auto_set_abstract_2395 # #2294
+extract-variable crlf diagnostics scoping/nested_type_body_reads_outer_binding_2423 # #2294
 extract-variable crlf diagnostics self_type/self_type_struct # #2294
 extract-variable crlf parse builtins/qualified_constructor_reference_pinned # #2294
 extract-variable crlf parse errors/literal_none_element_slotless_1796 # #2294
@@ -2648,6 +2655,7 @@ extract-variable cr diagnostics errors/let_class_body # #2294
 extract-variable cr diagnostics events/event_with_lambda_subscribe_0059 # #2294
 extract-variable cr diagnostics lambdas/higher_order_function_0019 # #2294
 extract-variable cr diagnostics pattern_matching/match_or_member_access_wildcard_0001 # #2294
+extract-variable cr diagnostics scoping/nested_type_body_reads_outer_binding_2423 # #2294
 extract-variable cr parse builtins/qualified_constructor_reference_pinned # #2294
 extract-variable cr parse errors/literal_none_element_slotless_1796 # #2294
 extract-variable cr parse events/event_with_lambda_subscribe_0059 # #2294
@@ -2737,6 +2745,7 @@ wrap-try cr diagnostics pattern_matching/match_type_binding_0049 # #2296
 wrap-try cr diagnostics properties/property_inheritance_0013 # #2296
 wrap-try cr diagnostics question_mark_chained # #2296
 wrap-try cr diagnostics question_mark_result_basic # #2296
+wrap-try cr diagnostics scoping/nested_type_body_reads_outer_binding_2423 # #2296
 wrap-try cr diagnostics self_type/self_interface_inherited_impl_1342 # #2296
 wrap-try cr diagnostics super_init_employee_hierarchy # #2296
 wrap-try cr diagnostics type_aliases/type_alias_class_scope # #2296
@@ -2853,6 +2862,7 @@ extract-method comment diagnostics properties/class_property_body_checked # #229
 extract-method comment diagnostics properties/property_get_form_control # #2294
 extract-method comment diagnostics properties/property_getter_fstring_format # #2294
 extract-method comment diagnostics properties/property_mixed_auto_private_setter # #2294
+extract-method comment diagnostics scoping/nested_type_body_reads_outer_binding_2423 # #2294
 extract-method comment diagnostics self_type/self_interface_inherited_impl_1342 # #2294
 extract-method comment diagnostics self_type/self_type_parameter # #2294
 extract-method comment diagnostics single_evaluation_index_read # #2294
@@ -2955,6 +2965,7 @@ extract-variable comment diagnostics classes/module_variable_shadowed_by_class_a
 extract-variable comment diagnostics lambdas/higher_order_function_0019 # #2294
 extract-variable comment diagnostics nested_types/nested_default_public_1259 # #2294
 extract-variable comment diagnostics pattern_matching/match_member_undefined_type_0001 # #2294
+extract-variable comment diagnostics scoping/nested_type_body_reads_outer_binding_2423 # #2294
 extract-variable comment parse builtins/qualified_constructor_reference_pinned # #2294
 extract-variable comment parse errors/literal_none_element_slotless_1796 # #2294
 extract-variable comment parse events/event_with_lambda_subscribe_0059 # #2294

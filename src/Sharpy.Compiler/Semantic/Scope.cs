@@ -8,7 +8,9 @@ namespace Sharpy.Compiler.Semantic;
 /// annotation is never evaluated (no twin, so C# decides, and there the nested type wins), and a
 /// signature annotation is evaluated in a PEP 649 annotation scope that sees the class
 /// (variable_scoping.md: "the rule applies only to variable and constant bindings ... not to type
-/// declarations"; type_aliases.md, Class-level aliases). No default: every caller of the walk states one.
+/// declarations"; type_aliases.md, Class-level aliases) — the class it stands in, never an enclosing
+/// one, so across a nested type's body an annotation yields as a value read does (ruling A′, T5b).
+/// No default: every caller of the walk states one.
 /// </summary>
 public enum NameUse
 {
@@ -149,12 +151,14 @@ public class Scope
     /// type's body crosses its enclosing type bodies the same way (D4, R-KG), variable-only. Types,
     /// type aliases, type parameters and functions bind as they always did — nested types and generic
     /// parameters scope over the whole class body, including its methods, and a bare method name is
-    /// already an ordinary unresolved-name error — except that from a BODY a class-body type or alias
-    /// yields to a binding a scope outside that type body holds: python's R-Y skips the class scope for
-    /// every name, and the outer binding is what python reads there (lead ruling (d) on plan-777361
-    /// T5). With no outer binding it still binds. A type parameter never yields, and an annotation
-    /// (<see cref="NameUse.Annotation"/>) never makes a type yield: python does not evaluate a local
-    /// annotation and evaluates a signature's where the class is visible (lead ruling (i)).
+    /// already an ordinary unresolved-name error — except that from a BODY, or a nested type's body, a
+    /// class-body type or alias yields to a binding a scope outside that type body holds: python's R-Y
+    /// skips the class scope for every name, and the outer binding is what python reads there (lead
+    /// ruling (d) on plan-777361 T5; T5b's H2). With no outer binding it still binds. A type parameter
+    /// never yields, and an annotation (<see cref="NameUse.Annotation"/>) yields only across a nested
+    /// type's body: python evaluates a signature's or a class variable's annotation in the annotation
+    /// scope of the type it stands in, which sees that type and no enclosing one (ruling A′), and with no
+    /// type body crossed the class is visible to it (lead ruling (i)).
     /// </para>
     /// </remarks>
     public NameResolution ResolveName(string name, bool fromFunctionLikeContext, NameUse use)
@@ -175,7 +179,7 @@ public class Scope
                     crossedMember ??= member;
                     crossedScope ??= scope;
                 }
-                else if (!YieldsToAnOuterBinding(use, passedBody, classLike, hit, scope, name))
+                else if (!YieldsToAnOuterBinding(use, passedBody, passedTypeBody, classLike, hit, scope, name))
                 {
                     return new NameResolution(hit, crossedMember, scope, crossedScope);
                 }
@@ -198,20 +202,27 @@ public class Scope
     }
 
     /// <summary>
-    /// The one yield predicate (lead rulings (d) and (i) on plan-777361 T5): a class-body type or alias
-    /// <paramref name="hit"/>, reached by an evaluated read from a body, yields to a binding a scope
-    /// outside its type body holds. An annotation, a type parameter, and a read that crossed no body
-    /// never yield. Both uses are answered, with no default arm (CS8509; CS8524 off as at
-    /// <see cref="CrossingOf"/>).
+    /// The one yield predicate (lead rulings (d) and (i) on plan-777361 T5; T5b's H2 and ruling A′): a
+    /// class-body type or alias <paramref name="hit"/> yields to a binding a scope outside its type body
+    /// holds when python's sight line does not reach that type body from the read. An evaluated read does
+    /// not reach it from a body (a method's, a lambda's, a comprehension's) nor from a nested type's body,
+    /// whose class scope python does not nest (H2: `class Host: class T; class I: b = T.v` reads the
+    /// module `T`). An annotation is evaluated, if at all, in the PEP 649 annotation scope of the type it
+    /// stands in, which sees that type's own names and no enclosing type's: it yields iff its walk crossed
+    /// a type body below the declaring type (ruling A′); otherwise (ruling A) an annotation does not yield.
+    /// A type parameter never yields, and neither does a read that crossed nothing. Both uses are answered,
+    /// with no default arm (CS8509; CS8524 off as at <see cref="CrossingOf"/>).
     /// </summary>
 #pragma warning disable CS8524
-    private static bool YieldsToAnOuterBinding(NameUse use, bool passedBody, bool classLike, Symbol hit, Scope scope, string name)
-        => use switch
+    private static bool YieldsToAnOuterBinding(
+        NameUse use, bool passedBody, bool passedTypeBody, bool classLike, Symbol hit, Scope scope, string name)
+        => (use switch
         {
-            NameUse.Value => passedBody && classLike && hit is (TypeSymbol or TypeAliasSymbol)
-                && scope._parent?.ResolveName(name, fromFunctionLikeContext: true, NameUse.Value).Bound != null,
-            NameUse.Annotation => false,
-        };
+            NameUse.Value => passedBody || passedTypeBody,
+            NameUse.Annotation => passedTypeBody,
+        })
+            && classLike && hit is (TypeSymbol or TypeAliasSymbol)
+            && scope._parent?.ResolveName(name, fromFunctionLikeContext: true, NameUse.Value).Bound != null;
 #pragma warning restore CS8524
 
     /// <summary>What a name read inside a scope crosses on its way to a type body further out.</summary>

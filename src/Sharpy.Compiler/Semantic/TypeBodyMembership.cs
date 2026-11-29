@@ -13,6 +13,10 @@ internal enum TypeBodyMemberKind
     Property,
     Event,
     Method,
+
+    /// <summary>A nested type (class, struct, interface, enum, union or delegate): type-level, as a
+    /// <c>@static</c> member is (plan-777361 D3, T5b's H1).</summary>
+    NestedType,
 }
 
 /// <summary>
@@ -20,9 +24,9 @@ internal enum TypeBodyMemberKind
 /// </summary>
 /// <param name="Name">The member's name, as written.</param>
 /// <param name="OwnerName">The type whose body declares it.</param>
-/// <param name="Kind">Field, property, event or method.</param>
+/// <param name="Kind">Field, property, event, method or nested type.</param>
 /// <param name="IsConstant">Whether it is a <c>const</c>.</param>
-/// <param name="IsStatic">Whether it is <c>@static</c> (or a const, which is also type-level).</param>
+/// <param name="IsStatic">Whether it is <c>@static</c> (or a const or a nested type, which are also type-level).</param>
 /// <param name="ReachableThroughSelf">
 /// Whether <c>self.Name</c> compiles here: the member is an instance member of the type
 /// <c>self</c> has (its own or an inherited one) and a <c>self</c> is in scope. False in a
@@ -42,9 +46,10 @@ internal enum TypeBodyMemberKind
 /// property or event through <c>NameCasing.ResolveMethod</c> (the property/event emitters), a method
 /// through <c>DunderNameMapping</c> else <c>NameCasing.ResolveMethod</c> (<c>ProcessMethod</c>).
 /// </param>
-/// <param name="Symbol">The member's symbol, when it has one (a field or a method; a property and
-/// an event are standalone records).</param>
-/// <param name="Type">The member's declared type — a method's is its function type.</param>
+/// <param name="Symbol">The member's symbol, when it has one (a field, a method or a nested type; a
+/// property and an event are standalone records).</param>
+/// <param name="Type">The member's declared type — a method's is its function type, a nested type's the
+/// type itself.</param>
 internal sealed record TypeBodyMember(
     string Name,
     string OwnerName,
@@ -80,10 +85,11 @@ internal static class TypeBodyMembership
 {
     /// <summary>
     /// The bare member name a type-body statement declares, or null. Deliberately partial: a field,
-    /// a property half that is not an explicit-interface implementation, an event and a method are
-    /// the members a bare sibling read can denote; every other statement kind — a nested type, an
-    /// alias, a union case, an explicit-interface property, a `pass` — declares no such member, so it
-    /// is never a sibling's declaration (P21h F1).
+    /// a property half that is not an explicit-interface implementation, an event, a method and a
+    /// nested type (plan-777361 D3, T5b's H1: <see cref="DescribeMemberOf"/> claims it) are the members a
+    /// bare sibling read can denote; every other statement kind — an alias, a union case, an
+    /// explicit-interface property, a `pass` — declares no such member, so it is never a sibling's
+    /// declaration (P21h F1).
     /// </summary>
     internal static string? DeclaredMemberName(Node declaration) => declaration switch
     {
@@ -91,6 +97,8 @@ internal static class TypeBodyMembership
         PropertyDef { ExplicitInterface: null } p => p.Name,
         EventDef e => e.Name,
         FunctionDef f => f.Name,
+        Statement s when s.TryGetNestedDeclaration(out var nested) && nested.Kind != NestedDeclarationKind.Alias
+            => nested.Name,
         _ => null,
     };
 
@@ -116,9 +124,10 @@ internal static class TypeBodyMembership
     }
 
     /// <summary>
-    /// Describes <paramref name="name"/> as a field, property, event or method of
+    /// Describes <paramref name="name"/> as a field, property, event, method or nested type of
     /// <paramref name="type"/> itself (not its bases), or null when that type declares no such
-    /// member.
+    /// member. A nested type is a member as every other kind is (plan-777361 D3: N2 "for every member
+    /// kind"; T5b's H1), type-level, so its type-name spelling is the steer.
     /// </summary>
     internal static TypeBodyMember? DescribeMemberOf(
         TypeSymbol type, string name, bool reachableThroughSelf, bool isInherited)
@@ -170,6 +179,18 @@ internal static class TypeBodyMembership
                 DunderNameMapping.ResolveCSharpName(method.Name)
                     ?? NameCasing.ResolveMethod(method.Name, method.IsNameBacktickEscaped),
                 method, FunctionType.FromParameters(method.Parameters, method.ReturnType));
+        }
+
+        foreach (var nested in type.NestedTypes)
+        {
+            if (nested.Name != name)
+                continue;
+            return new TypeBodyMember(
+                name, type.Name, TypeBodyMemberKind.NestedType, IsConstant: false, IsStatic: true,
+                ReachableThroughSelf: false,
+                IsInherited: isInherited,
+                nested.Name,
+                nested, new UserDefinedType { Name = nested.Name, Symbol = nested });
         }
 
         return null;

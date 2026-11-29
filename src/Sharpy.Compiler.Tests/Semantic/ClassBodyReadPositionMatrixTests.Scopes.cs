@@ -431,27 +431,47 @@ public partial class ClassBodyReadPositionMatrixTests
         var api = new CompilerApi(null, new[] { SharpyCoreReference.Location });
         var red = new List<string>();
 
-        // Annotation controls (hard; lead ruling (i), and the positive control of ruling A's yield in a nested type's
-        // body, T9 H2): an ANNOTATION naming the class-body type under a module binding of its name keeps the class-body
-        // type — a value of the module T would be SPY0220 there. No python twin: an annotation is never evaluated.
+        // Annotation controls (hard; lead ruling (i), ruling A, and ruling A′ on plan-777361 T5b, CPython 3.15.2). An annotation
+        // is evaluated, if at all, in the annotation scope of the type it stands in, which sees that type and no enclosing
+        // one: it yields iff its walk crossed a type body below the declaring type; otherwise (ruling A) it does not yield.
+        // (a) In a nested type's body under a module binding of the name the annotation reads the module T, as the value
+        //     does (python: `annotationlib.get_annotations(Host.I)['b'] is T`): `b: T = T()` runs and prints the module's 94.
+        // (b) With no outer binding the annotation there binds the class-body type (Q-T5 (a)): `b: T = Host.T()` prints 4.
+        // (c) The declaring type's own method signature crosses no type body, so under the module binding it keeps the
+        //     class-body type (ruling A): a `Host.T` argument prints 4. The yield is position-keyed, never a blanket one.
+        var annotatedType = ScopeMembers.Single(m => m.Name == "type");
         foreach (var host in ScopeHosts)
-            foreach (var depth in new[] { 1, 2 })
-                foreach (var order in ScopeOrders)
-                {
-                    var type = ScopeMembers.Single(m => m.Name == "type");
-                    var reader = depth == 1
-                        ? new[] { "class I:", "    @static", "    b: T = Host.T()" }
-                        : new[] { "class I:", "    class J:", "        @static", "        b: T = Host.T()" };
-                    var body = order == "before" ? type.Lines.Append("").Concat(reader) : reader.Append("").Concat(type.Lines);
-                    var source = string.Join("\n", type.OuterLines.Concat(new[] { "", "", $"{host.Name} Host:" }).Concat(body.Select(Indent))
-                        .Concat(new[] { "", "", "def main() -> None:", $"    print({(depth == 1 ? "Host.I.b.w" : "Host.I.J.b.w")})", "" }));
-                    var analysis = api.Analyze(source, CancellationToken.None);
-                    var run = CompileAndExecute(source);
-                    if (analysis.Diagnostics.Any(d => d.IsError) || !run.Success || run.StandardOutput != "4\n")
-                        problems.Add($"annotation control {host.Name} × depth {depth} × {order}: errors [{Fingerprint(analysis.Diagnostics.Where(d => d.IsError))}] "
-                            + $"success={run.Success} stdout=[{run.StandardOutput.ReplaceLineEndings("\\n")}], expected 4 "
-                            + string.Join(" | ", run.CompilationErrors).ReplaceLineEndings(" "));
-                }
+            foreach (var order in ScopeOrders)
+            {
+                foreach (var depth in new[] { 1, 2 })
+                    foreach (var (outer, value, expectedValue) in new[] { (true, "T()", "94"), (false, "Host.T()", "4") })
+                    {
+                        var reader = depth == 1
+                            ? new[] { "class I:", "    @static", $"    b: T = {value}" }
+                            : new[] { "class I:", "    class J:", "        @static", $"        b: T = {value}" };
+                        AnnotationControl($"{host.Name} × depth {depth} × {order} × {(outer ? "module" : "none")}", host, order, outer,
+                            reader, depth == 1 ? "Host.I.b.w" : "Host.I.J.b.w", expectedValue);
+                    }
+
+                // Not in the interface host: an interface's '@static' method is SPY0908 CS0120 whatever it reads (#2111, the
+                // NR rows typemember/interface/static-method/*), so it would control nothing here.
+                if (host.Name != "interface")
+                    AnnotationControl($"{host.Name} × own method signature × {order} × module", host, order, outer: true,
+                        new[] { "@static", "def own(x: T) -> int:", "    return x.w" }, "Host.own(Host.T())", "4");
+            }
+
+        void AnnotationControl(string id, ScopeHost host, string order, bool outer, string[] reader, string use, string expectedValue)
+        {
+            var body = order == "before" ? annotatedType.Lines.Append("").Concat(reader) : reader.Append("").Concat(annotatedType.Lines);
+            var source = string.Join("\n", (outer ? annotatedType.OuterLines : Array.Empty<string>()).Concat(new[] { "", "", $"{host.Name} Host:" })
+                .Concat(body.Select(Indent)).Concat(new[] { "", "", "def main() -> None:", $"    print({use})", "" }));
+            var analysis = api.Analyze(source, CancellationToken.None);
+            var run = CompileAndExecute(source);
+            if (analysis.Diagnostics.Any(d => d.IsError) || !run.Success || run.StandardOutput != expectedValue + "\n")
+                problems.Add($"annotation control {id}: errors [{Fingerprint(analysis.Diagnostics.Where(d => d.IsError))}] "
+                    + $"success={run.Success} stdout=[{run.StandardOutput.ReplaceLineEndings("\\n")}], expected {expectedValue} "
+                    + string.Join(" | ", run.CompilationErrors).ReplaceLineEndings(" "));
+        }
 
         var ran = 0;
         foreach (var cell in ScopeCells())
