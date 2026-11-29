@@ -9,7 +9,7 @@
 # the diff (a new stem's rows are its own; a moved row of an existing stem is a finding until explained). A new key's cite row in
 # code-action-shape-allowlist.txt is written by hand (the loader names it), and so is a drained key's deletion.
 # total stems identity keys=14 rows=2153
-# total stems crlf keys=8 rows=288
+# total stems crlf keys=8 rows=289
 # total stems cr keys=8 rows=299
 # total stems comment keys=7 rows=294
 extract-method identity diagnostics Formatting/module_docstring_then_statement # #2294
@@ -2398,6 +2398,7 @@ remove-annotation crlf diagnostics indirect_callee/bound_callable_ref # #2296
 remove-annotation crlf diagnostics operators/membership_none_is_false_lowering_2635 # #2296
 remove-annotation crlf diagnostics optional_result/result_type_0016 # #2296
 remove-annotation crlf diagnostics pattern_matching/match_type_binding_0049 # #2296
+remove-annotation crlf diagnostics scoping/own_method_annotation_keeps_nested_2423 # #2296
 remove-annotation crlf diagnostics store_target_position_matrix_1655 # #2296
 remove-annotation crlf diagnostics type_system/optional_store_wrap_sites # #2296
 wrap-try crlf diagnostics access_modifiers/access_modifiers # #2296
