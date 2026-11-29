@@ -112,6 +112,8 @@ local/LambdaTypedLocal/above/outer=Builtin/NestedDefInFunction/abs SilentWrong #
 local/LambdaTypedLocal/above/outer=Builtin/NestedDefInFunction/int SilentWrong # #2425 missing-refusal
 local/LambdaTypedLocal/above/outer=Builtin/NestedDefInFunction/len SilentWrong # #2425 missing-refusal
 local/LambdaTypedLocal/above/outer=Builtin/NestedDefInFunction/max SilentWrong # #2425 missing-refusal
+# Owner, 2026-11-29 (plan-777361 checklist; #2425 issuecomment-7259732863): accepted Ice -> SilentWrong when D5's emitter half lands; the cure is #2425's.
+# owner-ruling D5 local/LambdaTypedLocal/above/outer=ImportedName/*
 local/LambdaTypedLocal/above/outer=ImportedName/FunctionBody SilentWrong # #2425 missing-refusal
 local/LambdaTypedLocal/above/outer=ImportedName/MethodBody SilentWrong # #2425 missing-refusal
 local/LambdaTypedLocal/above/outer=ImportedName/NestedDefInFunction SilentWrong # #2425 missing-refusal
@@ -166,6 +168,8 @@ local/LocalDef/above/outer=Builtin/NestedDefInFunction/abs SilentWrong # #2425 m
 local/LocalDef/above/outer=Builtin/NestedDefInFunction/int SilentWrong # #2425 missing-refusal
 local/LocalDef/above/outer=Builtin/NestedDefInFunction/len SilentWrong # #2425 missing-refusal
 local/LocalDef/above/outer=Builtin/NestedDefInFunction/max SilentWrong # #2425 missing-refusal
+# Owner, 2026-11-29 (plan-777361 checklist; #2425 issuecomment-7259732863): accepted Ice -> SilentWrong when D5's emitter half lands; the cure is #2425's.
+# owner-ruling D5 local/LocalDef/above/outer=ImportedName/*
 local/LocalDef/above/outer=ImportedName/FunctionBody SilentWrong # #2425 missing-refusal
 local/LocalDef/above/outer=ImportedName/MethodBody SilentWrong # #2425 missing-refusal
 local/LocalDef/above/outer=ImportedName/NestedDefInFunction SilentWrong # #2425 missing-refusal
