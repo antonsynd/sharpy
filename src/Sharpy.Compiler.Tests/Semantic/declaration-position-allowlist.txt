@@ -315,3 +315,40 @@ project × import-identity × two-stars × star × reexport-first × use  # #211
 # run and the qualified/alias self reads are SPY0278. The shadowed later const, N2's order-vs-scope ambiguity (R-KJ;
 # #2423's C08), keeps its refusal, under N2's code SPY0619 since plan-777361 T8 (SPY0618 retired, D9); its row
 # DRAINED in the same follow-up.
+
+# plan-777361 T9 (A6; R-KF, R-KG, rulings 19, Q-T5 (a), A, (i)): the hand control's SCOPE matrix
+# (ClassBodyReadPositionMatrixTests.Scopes.cs), scope {own body, lambda default, comprehension first iterable,
+# lambda body, comprehension body, nested type at depth 1 and 2} x host {class, struct, interface} x member kind
+# {const, @static field, instance field, nested type} x order x outer: 280 ids. Measured @ 38ffbb3e0 (Analyze, then
+# run): 25 red, every one inside the plan (lead rulings on T9 H1-H3), drained by a P78 follow-up semantic task:
+# - H1 (D3): a later sibling nested TYPE under a module binding of its name is not N2's (FindMember does not claim a
+#   nested type): it runs 4 (python 94) or is SPY0401 in a lambda default; SPY0619 is due.
+# - H2 (ruling A): from a nested type's body, the enclosing type's nested type beats a module binding python reads
+#   (runs 4, python 94): the yield covers value reads from a nested type's body as from a method-like body.
+# - H3 (D2): in an interface host, a FORWARD read of a later const or nested type through a comprehension or lambda is
+#   SPY0908 (the earlier order runs, so it is the forward read's type, not the interface's lowering).
+class-body-scope × class × own-body × type × after × module  # #2423 P78 in-contract, D3 nested-type arm: runs 4, SPY0619 due (python 94)
+class-body-scope × class × comprehension-first-iterable × type × after × module  # #2423 P78 in-contract, D3 nested-type arm: runs 4, SPY0619 due (python 94)
+class-body-scope × class × lambda-default × type × after × module  # #2423 P78 in-contract, D3 nested-type arm: SPY0401, SPY0619 due (python 94)
+class-body-scope × struct × own-body × type × after × module  # #2423 P78 in-contract, D3 nested-type arm: runs 4, SPY0619 due (python 94)
+class-body-scope × struct × comprehension-first-iterable × type × after × module  # #2423 P78 in-contract, D3 nested-type arm: runs 4, SPY0619 due (python 94)
+class-body-scope × struct × lambda-default × type × after × module  # #2423 P78 in-contract, D3 nested-type arm: SPY0401, SPY0619 due (python 94)
+class-body-scope × interface × own-body × type × after × module  # #2423 P78 in-contract, D3 nested-type arm: runs 4, SPY0619 due (python 94)
+class-body-scope × interface × comprehension-first-iterable × type × after × module  # #2423 P78 in-contract, D3 nested-type arm: ice SPY0908 CS0266, SPY0619 due (python 94)
+class-body-scope × interface × lambda-default × type × after × module  # #2423 P78 in-contract, D3 nested-type arm: SPY0401, SPY0619 due (python 94)
+class-body-scope × class × nested-type-depth-1 × type × before × module  # #2423 P78 in-contract, ruling A in a nested type's body: runs 4, python and the table 94
+class-body-scope × class × nested-type-depth-1 × type × after × module  # #2423 P78 in-contract, ruling A in a nested type's body: runs 4, python and the table 94
+class-body-scope × class × nested-type-depth-2 × type × before × module  # #2423 P78 in-contract, ruling A in a nested type's body: runs 4, python and the table 94
+class-body-scope × class × nested-type-depth-2 × type × after × module  # #2423 P78 in-contract, ruling A in a nested type's body: runs 4, python and the table 94
+class-body-scope × struct × nested-type-depth-1 × type × before × module  # #2423 P78 in-contract, ruling A in a nested type's body: runs 4, python and the table 94
+class-body-scope × struct × nested-type-depth-1 × type × after × module  # #2423 P78 in-contract, ruling A in a nested type's body: runs 4, python and the table 94
+class-body-scope × struct × nested-type-depth-2 × type × before × module  # #2423 P78 in-contract, ruling A in a nested type's body: runs 4, python and the table 94
+class-body-scope × struct × nested-type-depth-2 × type × after × module  # #2423 P78 in-contract, ruling A in a nested type's body: runs 4, python and the table 94
+class-body-scope × interface × nested-type-depth-1 × type × before × module  # #2423 P78 in-contract, ruling A in a nested type's body: runs 4, python and the table 94
+class-body-scope × interface × nested-type-depth-1 × type × after × module  # #2423 P78 in-contract, ruling A in a nested type's body: runs 4, python and the table 94
+class-body-scope × interface × nested-type-depth-2 × type × before × module  # #2423 P78 in-contract, ruling A in a nested type's body: runs 4, python and the table 94
+class-body-scope × interface × nested-type-depth-2 × type × after × module  # #2423 P78 in-contract, ruling A in a nested type's body: runs 4, python and the table 94
+class-body-scope × interface × comprehension-first-iterable × const × after × none  # #2423 P78 in-contract, D2 interface host: ice SPY0908 CS0266 (forward K typed object), 1 due
+class-body-scope × interface × comprehension-first-iterable × type × after × none  # #2423 P78 in-contract, D2 interface host: ice SPY0908 CS0266, 4 due
+class-body-scope × interface × lambda-body × type × after × none  # #2423 P78 in-contract, D2 interface host: ice SPY0908 CS0149 (untyped lambda), 4 due
+class-body-scope × interface × comprehension-body × type × after × none  # #2423 P78 in-contract, D2 interface host: ice SPY0908 CS0266, 4 due

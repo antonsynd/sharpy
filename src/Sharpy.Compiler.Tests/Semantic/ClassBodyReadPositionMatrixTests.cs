@@ -10,10 +10,15 @@ using Xunit.Abstractions;
 namespace Sharpy.Compiler.Tests.Semantic;
 
 /// <summary>
-/// The generator of the <b>class-body read contract</b> (P21h D8/D9 (v); #2384, ruling R-JJ; owner rulings F1/F2
-/// 2026-10-29): <b>a bare class-body name read from a position that is not a method body resolves exactly the
-/// siblings C# resolves in that position, declared EARLIER in the body, even past a module binding of the same name,
-/// and refuses the rest with ONE diagnostic whose steer names the position</b>. Before it, a bare sibling read from a
+/// The hand control of the <b>class-body read contract</b> (R-KF; plan-777361 A6), its copy of the contract being
+/// plan-777361 <b>D3</b> (one class-body rule: N1, N2, N4, N7) and <b>D4</b> (bodies do not see class variables: N1,
+/// R-KG). This file holds D3's POSITION matrix, the kind table and its C# oracle; D4's SCOPE matrix — own body, a
+/// lambda's default, a comprehension's first iterable, a lambda's body, a comprehension's body and a nested type's body
+/// at two depths, × host {class, struct, interface} (the union excluded with its reason) — is
+/// <c>ClassBodyReadPositionMatrixTests.Scopes.cs</c>, a literal table of its own. History (P21h D8/D9 (v); #2384,
+/// ruling R-JJ; owner rulings F1/F2 2026-10-29, both deleted by D3): <b>a bare class-body name read from a position
+/// that is not a method body resolves exactly the siblings C# resolves in that position, and refuses the rest with ONE
+/// diagnostic whose steer names the position</b>. Before it, a bare sibling read from a
 /// field initializer, a property default, a <c>const</c> initializer or a parameter default had no decided verdict: a
 /// field sibling bound and crashed the emitter (SPY0909 "No CodeGenInfo for local"), a <c>@static</c> property or
 /// method that C# admits was refused with the method-body steer, an event and a method got no description, and a
@@ -68,7 +73,7 @@ namespace Sharpy.Compiler.Tests.Semantic;
 /// red. The controls (each reader with a literal and no sibling runs; each sibling alone and each module binding
 /// alone analyse clean) and the contract self-checks are never exempted.</para>
 /// </summary>
-public class ClassBodyReadPositionMatrixTests : IntegrationTestBase
+public partial class ClassBodyReadPositionMatrixTests : IntegrationTestBase
 {
     public ClassBodyReadPositionMatrixTests(ITestOutputHelper output) : base(output) => MuteCompilePath = true;
 
@@ -369,8 +374,9 @@ public class ClassBodyReadPositionMatrixTests : IntegrationTestBase
             phrase, false, SteerOf(classified, sibling), null);
     }
 
-    /// <summary>Every ratcheted id of this class, as the shared allowlist spells it.</summary>
-    internal static IEnumerable<string> CellIds() => Cells().Select(c => c.Id);
+    /// <summary>Every ratcheted id of this class, as the shared allowlist spells it: the position matrix's and the scope
+    /// matrix's (<see cref="ScopeCellIds"/>).</summary>
+    internal static IEnumerable<string> CellIds() => Cells().Select(c => c.Id).Concat(ScopeCellIds());
 
     [Fact]
     public void Cells_CoverEveryAxis_AnchoredToLiterals()
