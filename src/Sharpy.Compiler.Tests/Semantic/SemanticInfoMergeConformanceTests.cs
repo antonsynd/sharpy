@@ -71,10 +71,13 @@ public class SemanticInfoMergeConformanceTests
     /// makes Python run, node-keyed on the statement.
     /// Owner, 2026-11-18, for 86 and 87: "Raise, not a precedent": both tables move onto IR nodes in
     /// the next P82 tranche, as P93's does.
+    /// 88: <c>_checkedAttributeArguments</c> (P78 D8, plan-777361 T10): the attribute arguments the
+    /// checker type-checked and bound, node-keyed on the argument. Owner, 2026-11-30: "Raise 88, not
+    /// a precedent": the table moves onto an IR node in the next P82 tranche, as 85–87 do.
     /// This pin is raised only on the owner's word, quoted in the pull request body, as a scorecard
     /// baseline is.
     /// </summary>
-    private const int MaximumSideTableFieldCount = 87;
+    private const int MaximumSideTableFieldCount = 88;
 
     /// <summary>
     /// #1887: the real property — an entry recorded on one SemanticInfo survives <c>MergeFrom</c>

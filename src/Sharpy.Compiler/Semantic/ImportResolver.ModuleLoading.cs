@@ -738,6 +738,9 @@ internal partial class ImportResolver
                 Kind = SymbolKind.Variable,
                 Type = fieldType,
                 IsConstant = isConst,
+                // A referenced assembly's literal field is a C# constant (plan-777361 D8): discovery's IsConst is
+                // the fact that travels with the symbol, as an in-project import's does (ConstEligibility).
+                IsCompileTimeConstant = isConst,
                 IsStatic = true,
                 AccessLevel = AccessLevel.Public,
                 NameDeclarationLine = null,

@@ -1,0 +1,16 @@
+# plan-777361 D8 (#2432): a method's attribute argument that reads a later @static sibling under an outer binding
+# of its name is N2's SPY0619 alone; the constant position adds no SPY0425 of its own.
+def x() -> int:
+    return 12
+
+class H:
+    @[system.component_model.default_value(x)]
+    def f(self) -> int:
+        return 1
+
+    @static
+    def x() -> int:
+        return 5
+
+def main() -> None:
+    print(H().f())

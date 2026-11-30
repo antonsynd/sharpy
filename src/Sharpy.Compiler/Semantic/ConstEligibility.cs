@@ -419,6 +419,14 @@ internal sealed class ConstEligibility
     /// </summary>
     private bool ResolvesToCompileTimeConst(Identifier id, ConstEntry from)
     {
+        // A name the checker bound to anything but a `const` is no constant (plan-777361 D8): the declaration index
+        // below is for a name it did not bind, never a second answer for one it did. A class-body sibling read of a
+        // member with no symbol (a property) is a binding too, never the module const of its spelling.
+        var bound = _semanticInfo?.GetIdentifierSymbol(id);
+        if (bound is { } and not VariableSymbol { IsConstant: true }
+            || (bound == null && _semanticInfo?.GetClassBodySiblingRead(id) != null))
+            return false;
+
         if (Resolve(id, from) is { } referenced)
             return ComputeFact(referenced);
 
@@ -436,25 +444,121 @@ internal sealed class ConstEligibility
         => ResolvesToCompileTimeMember(member, _semanticInfo, _semanticBinding);
 
     /// <summary>
-    /// Whether a qualified name in a constant position names something C# will accept there.
-    /// A FIELD of a non-enum type answers from the fact — a plain (non-<c>const</c>) field is never
-    /// a constant expression, and a <c>const</c> field answers from its own fact. Everything else
-    /// (an enum member, a method group, a nested type, a member the checker did not resolve)
-    /// answers null and the classifier's shape rule stands.
+    /// The member hook's ONE answer per member the checker bound (plan-777361 D8, #2432), under every spelling (N7):
+    /// <list type="bullet">
+    /// <item>true for a <c>const</c> whose fact is true, an int enum's member and its <c>.value</c>, and a member of a
+    /// referenced type that C# reads as a constant (a literal field, an enum's member, and except at an attribute
+    /// argument a <c>const decimal</c>: <see cref="ClrMemberConstancy"/>, read from metadata for the CLR member the checker resolved). A
+    /// referenced module's literal is a <c>const</c> whose fact is discovery's (<c>ImportResolver</c>);</item>
+    /// <item>false for every other member it bound: a <c>@static</c> field, property or method, own or inherited; a
+    /// module variable, property or function; a string enum's member, any <c>.name</c>, a string enum's
+    /// <c>.value</c>; a member of a referenced type that is no such constant; any other member read through a value (an instance's field or property);</item>
+    /// <item>null for a member access the checker bound nothing to, where the classifier's shape rule stands.</item>
+    /// </list>
     /// </summary>
     internal static bool? ResolvesToCompileTimeMember(
-        MemberAccess member, SemanticInfo? semanticInfo, SemanticBinding binding)
+        MemberAccess member, SemanticInfo? semanticInfo, SemanticBinding binding, bool atAttributeArgument = false)
     {
-        var resolved = ResolveQualifiedField(member, semanticInfo);
-        if (resolved == null)
+        if (semanticInfo == null)
             return null;
 
-        var (owner, field) = resolved.Value;
-        if (owner.TypeKind == TypeKind.Enum)
-            return null;
+        // `.value` / `.name` of an enum member: only an int enum's value is its underlying integer, a constant.
+        if (semanticInfo.GetEnumMemberAccessLowering(member) is { } enumRead)
+            return enumRead.Kind == EnumMemberAccessKind.IntValue;
 
-        return field.IsConstant && IsCompileTimeConstant(binding, field);
+        // A member of a referenced type the checker bound through its type (`int.max_value`, `Math.PI`): the checker
+        // records the CLR member it resolved, and C# reads it as a constant only as its metadata says.
+        if (semanticInfo.GetResolvedClrMemberNameForIr(member) is { } clrName
+            && semanticInfo.IsTypeReference(member.Object)
+            && ClrOwnerOf(member.Object, semanticInfo) is { } clrOwner)
+        {
+            var clr = Discovery.ClrTypeHelper.StaticFieldConstancy(clrOwner, clrName);
+            return clr == ClrMemberConstancy.Literal || (clr == ClrMemberConstancy.DecimalConstant && !atAttributeArgument);
+        }
+
+        if (ResolveQualifiedField(member, semanticInfo) is { } resolved)
+        {
+            var (owner, field) = resolved;
+            if (owner.TypeKind == TypeKind.Enum)
+                return !owner.IsStringEnum;
+            return field.IsConstant && IsCompileTimeConstant(binding, field);
+        }
+
+        // Any other value the checker bound: a type's method, a module's export. Only a `const` is a constant. A type
+        // (a union's case, a module's class) is no value the hook judges, and its shape rule stands.
+        switch (semanticInfo.GetBoundValueSymbol(member))
+        {
+            case TypeSymbol:
+                return null;
+            case VariableSymbol { IsConstant: true } constant:
+                return IsCompileTimeConstant(binding, constant);
+            case { }:
+                return false;
+        }
+
+        // A member read through a value the checker typed (`self.x`): C# has no constant instance member. A module or a
+        // type-name qualifier left Unknown is no such value. A `const` read through an instance is the const the checker
+        // typed it as, through the same hierarchy walk (TypeHierarchyService.FindField); its C# spelling is #2147's.
+        if (!semanticInfo.IsTypeReference(member.Object)
+            && semanticInfo.GetExpressionType(member.Object) is { } receiverType
+            && receiverType is not (UnknownType or ModuleType))
+        {
+            return receiverType is UserDefinedType { Symbol: TypeSymbol receiverOwner }
+                && TypeHierarchyService.FindField(receiverOwner, member.Member, binding).field is { IsConstant: true } viaInstance
+                && IsCompileTimeConstant(binding, viaInstance);
+        }
+
+        // A member of a class, struct or interface the receiver denotes (`H.p`, `A.f`, `B.f`) that the checker recorded no
+        // symbol for (a property has none; a method read through an alias or a base records none): the checker's binding
+        // is the member access it checked through that type reference, which is no type itself, and the member is the one
+        // the checker's hierarchy walk finds (TypeHierarchyService). An enum's receiver, and a name the type's own
+        // hierarchy does not declare (a member a Sharpy type inherits from a referenced base, which the checker leaves
+        // unbound), keep the shape rule.
+        return semanticInfo.IsTypeReference(member.Object)
+            && !semanticInfo.IsTypeReference(member)
+            && DenotedTypeOf(member.Object, semanticInfo) is { TypeKind: TypeKind.Class or TypeKind.Struct or TypeKind.Interface } denoted
+            && DeclaresMember(denoted, member.Member, binding)
+                ? false
+                : null;
     }
+
+    /// <summary>Whether <paramref name="type"/>'s own hierarchy declares a field, property or method named
+    /// <paramref name="name"/>, by the walk the checker types a member through.</summary>
+    private static bool DeclaresMember(TypeSymbol type, string name, SemanticBinding binding)
+        => TypeHierarchyService.FindProperty(type, name, binding).property != null
+            || TypeHierarchyService.FindMethod(type, name, binding).method != null
+            || TypeHierarchyService.FindField(type, name, binding).field != null;
+
+    /// <summary>The referenced (CLR) type whose static surface a type-denoting receiver reads. A member a Sharpy type
+    /// inherits from a referenced base is no read the checker binds through the Sharpy type (it records no CLR member
+    /// for `G.ADEra` of `class G(GregorianCalendar)`), so the type named is the only owner there is.</summary>
+    private static Type? ClrOwnerOf(Expression receiver, SemanticInfo semanticInfo)
+        => DenotedTypeOf(receiver, semanticInfo)?.ClrType;
+
+    /// <summary>The type a type-denoting receiver names, as the checker recorded it: its denoted type, the type its name
+    /// is bound to, or the type it was typed as.</summary>
+    private static TypeSymbol? DenotedTypeOf(Expression receiver, SemanticInfo semanticInfo)
+        => semanticInfo.GetDenotedType(receiver) is UserDefinedType { Symbol: TypeSymbol denoted } ? denoted
+            : semanticInfo.GetBoundValueSymbol(receiver) is TypeSymbol bound ? bound
+            : semanticInfo.GetExpressionType(receiver) is UserDefinedType { Symbol: TypeSymbol typed } ? typed
+            : null;
+
+    /// <summary>
+    /// The classifier's verdict for a constant position read with the checker's own bindings and nothing else
+    /// (plan-777361 D8): an identifier is a constant only as the <c>const</c> it was bound to is, a member access as
+    /// <see cref="ResolvesToCompileTimeMember"/> answers, an operator as its recorded lowering is. For a consumer with
+    /// no fallback of its own (<c>CodeGenInfoComputer</c>'s struct auto-property): a name the checker did not bind is
+    /// no constant there.
+    /// </summary>
+    internal static Validation.EmittableConstantKind ClassifyBound(
+        Expression expression, SemanticInfo? semanticInfo, SemanticBinding binding)
+        => Validation.ConstantDefaultClassifier.Classify(
+            expression,
+            id => semanticInfo?.GetIdentifierSymbol(id) is VariableSymbol { IsConstant: true } constant
+                && constant.IsNameBacktickEscaped == id.IsNameBacktickEscaped
+                && IsCompileTimeConstant(binding, constant),
+            node => LowersToConstantExpression(node, semanticInfo),
+            member => ResolvesToCompileTimeMember(member, semanticInfo, binding));
 
     /// <summary>
     /// The (owner, field) a qualified name denotes. One level (<c>Holder.A</c>, <c>Color.RED</c>) is
@@ -562,6 +666,20 @@ internal sealed class ConstEligibility
     {
         if (semanticInfo == null)
             return false;
+
+        // A chain lowers to a constant when each link does (plan-777361 D8): a comparison link the checker recorded as
+        // the native operator over constant operands. An identity, None-test or membership link lowers to a call or a
+        // pattern, and an ordinal string compare or a CompareTo is a call: no C# constant.
+        if (node is ComparisonChain chain)
+        {
+            if (semanticInfo.GetComparisonChainLowering(chain) is not { } chainLowering
+                || chainLowering.Links.Length != chain.Operators.Length)
+                return false;
+            return chainLowering.Links.All(link => link.Shape == ComparisonLinkShape.Comparison
+                    && link.Kind == OperatorLoweringKind.Native
+                    && link.Equality is null or BinaryOpLowering.NativeOperator)
+                && chain.Operands.All(operand => IsConstantOperand(operand, semanticInfo));
+        }
 
         if (node is BinaryOp binary)
         {
@@ -708,6 +826,9 @@ internal sealed class ConstEligibility
         UnaryOp unary => unary.Operator is UnaryOperator.Not or UnaryOperator.Minus
             or UnaryOperator.Plus or UnaryOperator.BitwiseNot,
         ConditionalExpression => true,
+        // A chain's ordering links lower by their operands' types (an ordinal string compare is a call), which this
+        // route cannot see.
+        ComparisonChain => false,
         _ => true,
     };
 

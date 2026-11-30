@@ -240,7 +240,8 @@ public class ConstEligibleTypeTotalityTests
     private const int OperandTypeDependentCount = 15;
 
     /// <summary>
-    /// The production roster is a type switch over the three operator node kinds; scanning it keeps
+    /// The production roster is a type switch over the four operator node kinds (a comparison chain since
+    /// plan-777361 D8, #2432: the classifier hands a chain to the operator hook); scanning it keeps
     /// this class's guarded-by claim for
     /// <c>ConstEligibility.IsOperandTypeIndependentNativeOperator</c> honest.
     /// </summary>
@@ -250,8 +251,8 @@ public class ConstEligibleTypeTotalityTests
         var arms = SwitchArmScan.CaseTypeNames(SourceFile, "IsOperandTypeIndependentNativeOperator");
 
         arms.Should().BeEquivalentTo(
-            new[] { nameof(BinaryOp), nameof(UnaryOp), nameof(ConditionalExpression) },
-            "the three node kinds the classifier hands the hook are exactly the ones it answers for");
+            new[] { nameof(BinaryOp), nameof(UnaryOp), nameof(ConditionalExpression), nameof(ComparisonChain) },
+            "the four node kinds the classifier hands the hook are exactly the ones it answers for");
     }
 
     [Fact]

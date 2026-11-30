@@ -919,6 +919,7 @@ internal partial class TypeChecker
         switch (statement)
         {
             case FunctionDef functionDef:
+                CheckMemberAttributeArguments(functionDef);
                 CheckFunction(functionDef);
                 break;
 

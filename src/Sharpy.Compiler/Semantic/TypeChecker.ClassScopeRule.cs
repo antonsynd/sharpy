@@ -189,6 +189,10 @@ internal partial class TypeChecker
         Const,
         Parameter,
         SynthesizedConstructorField,
+
+        /// <summary>A bracket attribute's argument on a member of the type body (plan-777361 D8): a C# attribute
+        /// argument, a constant position as a parameter default is.</summary>
+        AttributeArgument,
     }
 
     /// <summary>
@@ -258,6 +262,13 @@ internal partial class TypeChecker
     /// signature is evaluated where the method is declared.</summary>
     private static ClassBodyReader ParameterDefaultReader(Parameter param, FunctionDef function)
         => new(ClassBodyReadPosition.ParameterDefault, ClassBodyReadSlot.Parameter, param.Name, function);
+
+    /// <summary>The reader of a bracket attribute's argument on a member of the type body (plan-777361 D8): a C#
+    /// constant position, read where the member is declared, so its declaration is the member. C# resolves there what
+    /// it resolves in a parameter default: a <c>const</c>, and a <c>@static</c> member the constant position then
+    /// refuses.</summary>
+    private static ClassBodyReader AttributeArgumentReader(Statement member)
+        => new(ClassBodyReadPosition.ParameterDefault, ClassBodyReadSlot.AttributeArgument, string.Empty, member);
 
     /// <summary>
     /// The ONE position classifier (D8; plan-777361 D4): every scope between the read and the innermost type body is
@@ -648,6 +659,7 @@ internal partial class TypeChecker
         ClassBodyReadPosition.InstanceInitializer => "a field initializer",
         ClassBodyReadPosition.StaticInitializer => "a '@static' initializer",
         ClassBodyReadPosition.ConstInitializer => "a 'const' initializer",
+        ClassBodyReadPosition.ParameterDefault when reader.Slot == ClassBodyReadSlot.AttributeArgument => "an attribute argument",
         ClassBodyReadPosition.ParameterDefault => "a parameter default",
         ClassBodyReadPosition.MethodBody => MethodBodyPhrase,
         ClassBodyReadPosition.LambdaBody => LambdaBodyPhrase,
@@ -746,7 +758,7 @@ internal partial class TypeChecker
         // In a parameter default the class-qualified spelling of a non-const member is SPY0401 in its
         // turn, so it is named as what it is rather than offered as the fix.
         return reader.Position == ClassBodyReadPosition.ParameterDefault && !member.IsConstant
-            ? message + $" ('{spelling}'), but a parameter default must be a compile-time constant (a 'const'), "
+            ? message + $" ('{spelling}'), but {phrase} must be a compile-time constant (a 'const'), "
                 + $"which '{spelling}' is not"
             : message + $". Use '{spelling}'";
     }
@@ -819,6 +831,9 @@ internal partial class TypeChecker
                 + $"compile-time constant (a 'const' of '{owner}')"
                 + Steer($". Assign 'self.{reader.Name} = {selfRead}' in "
                     + $"'{(_currentClass?.TypeKind == TypeKind.Struct ? DunderNames.Init : DunderNames.PostInit)}' instead"),
+            _ when reader.Slot == ClassBodyReadSlot.AttributeArgument =>
+                $"Undefined identifier '{name}' in an attribute argument. {what} — an attribute argument must be a "
+                + $"compile-time constant (a 'const' of '{owner}')",
             _ =>
                 $"Undefined identifier '{name}' in a parameter default. {what} — a parameter default must be a "
                 + $"compile-time constant (a 'const' of '{owner}')"

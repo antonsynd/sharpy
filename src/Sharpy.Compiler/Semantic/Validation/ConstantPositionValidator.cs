@@ -78,15 +78,27 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// </summary>
     private readonly Stack<TypeSymbol?> _enclosingTypes = new();
 
+    // An interface and a union are type bodies too (plan-777361 D8, A10): a default in one of their methods that reads
+    // an instance member the checker refused is that refusal's alone, as in a class or a struct.
     public override void VisitInterfaceDef(InterfaceDef node)
     {
+        _enclosingTypes.Push(Context.DeclaredTypes?.SymbolFor(node, node.Name, Context.SymbolTable));
         ValidateBracketAttributeArguments(node.Decorators);
         base.VisitInterfaceDef(node);
+        _enclosingTypes.Pop();
+    }
+
+    public override void VisitUnionDef(UnionDef node)
+    {
+        _enclosingTypes.Push(Context.DeclaredTypes?.SymbolFor(node, node.Name, Context.SymbolTable));
+        base.VisitUnionDef(node);
+        _enclosingTypes.Pop();
     }
 
     public override void VisitEnumDef(EnumDef node)
     {
         ValidateBracketAttributeArguments(node.Decorators);
+        ValidateEnumMemberValues(node);
         base.VisitEnumDef(node);
     }
 
@@ -135,7 +147,8 @@ internal class ConstantPositionValidator : ValidatingAstWalker
         string Host,
         string Noun,
         string BodySteer,
-        string CaseConstructorSteer);
+        string CaseConstructorSteer,
+        string Lead = "Default value for");
 
     private static DefaultSlot ParameterSlot(Parameter param, string functionName) => new(
         param.Name,
@@ -188,6 +201,24 @@ internal class ConstantPositionValidator : ValidatingAstWalker
         BodySteer: "__init__",
         CaseConstructorSteer:
             $"Use '{field.Name}: {TypeSpelling(field.Type)} = None()' and assign 'self.{field.Name} ??= Some(...)' in __init__ instead.");
+
+    /// <summary>
+    /// An int enum's member value is a C# enum member's initializer (plan-777361 D8): a constant position with no
+    /// default to steer to, judged by <see cref="AdmissionTable.EnumMemberValue"/>.
+    /// </summary>
+    private static DefaultSlot EnumMemberSlot(EnumMember member, string enumName) => new(
+        member.Name,
+        Type: null,
+        member.Value!,
+        member.LineStart,
+        member.ColumnStart,
+        member.Span,
+        Subject: $"member '{member.Name}'",
+        Host: $"enum '{enumName}'",
+        Noun: "member",
+        BodySteer: "a literal or a 'const'",
+        CaseConstructorSteer: $"Use a literal or a 'const' for '{member.Name}' instead.",
+        Lead: "The value of");
 
     /// <summary>
     /// The annotation's SOURCE spelling (<c>int?</c>, <c>list[int]</c>, <c>str | None</c>) for a
@@ -243,6 +274,39 @@ internal class ConstantPositionValidator : ValidatingAstWalker
             ValidateDefaultValue(StructFieldSlot(field, structDef.Name), AdmissionTable.PerInstanceFieldDefault);
         }
     }
+
+    /// <summary>
+    /// An int enum's member values (plan-777361 D8): each is a C# enum member's initializer, which C# admits only as a
+    /// constant (CS0133 behind SPY0908 before). A string enum's member is a singleton object whose value any expression
+    /// may build, and a value of no integer type is <see cref="EnumRulesValidator"/>'s refusal; neither is judged here.
+    /// A value typed Unknown with no refusal behind it (a `@static` property, a field whose type is inferred later) is
+    /// judged. A value whose name the checker already refused is that refusal's alone.
+    /// </summary>
+    private void ValidateEnumMemberValues(EnumDef enumDef)
+    {
+        var symbol = Context.DeclaredTypes?.SymbolFor(enumDef, enumDef.Name, Context.SymbolTable);
+        if (symbol?.IsStringEnum ?? NameResolver.IsStringEnum(enumDef))
+            return;
+
+        foreach (var member in enumDef.Members)
+        {
+            if (member.Value == null
+                || Context.SemanticInfo.GetExpressionType(member.Value) is not { } valueType
+                || (valueType is not UnknownType && !Registry.PrimitiveCatalog.IsSharpyInteger(valueType))
+                || ReadsErrorRecovery(member.Value, Context.SemanticInfo))
+                continue;
+
+            ValidateDefaultValue(EnumMemberSlot(member, enumDef.Name), AdmissionTable.EnumMemberValue);
+        }
+    }
+
+    /// <summary>Whether <paramref name="expression"/> holds a name the checker refused, marked error recovery. A type-name
+    /// qualifier (<c>T</c> of <c>T.v</c>) is left Unknown on purpose for its member access to resolve (#1676), and is no
+    /// refusal.</summary>
+    private static bool ReadsErrorRecovery(Node expression, SemanticInfo semanticInfo)
+        => (expression is Identifier id && semanticInfo.IsErrorRecoveryType(id) && !semanticInfo.IsTypeReference(id)
+                && semanticInfo.GetIdentifierSymbol(id) is not (TypeSymbol or TypeAliasSymbol))
+            || expression.GetChildNodes().Any(child => ReadsErrorRecovery(child, semanticInfo));
 
     private void ValidateFunctionDefaults(FunctionDef functionDef)
     {
@@ -419,7 +483,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
             }
 
             var reason = DescribeRefusalReason(kind, defaultValue, semanticInfo, slot.Noun);
-            var refusal = $"Default value for {slot.Subject} in {slot.Host} must be a compile-time constant expression";
+            var refusal = $"{slot.Lead} {slot.Subject} in {slot.Host} must be a compile-time constant expression";
             var steer = kind switch
             {
                 EmittableConstantKind.CaseConstructor when IsResultConstructor(slot.DefaultValue) =>
@@ -556,12 +620,13 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     }
 
     /// <summary>
-    /// The qualified-name twin of <see cref="IsConstReferenceAdmissible"/>: <c>Holder.A</c> resolves
-    /// iff the member the checker bound is a <c>const</c> whose fact is true. Null when the chain
-    /// names something else (an enum member, a CLR static), where the shape rule stands.
+    /// The qualified-name twin of <see cref="IsConstReferenceAdmissible"/>: the member hook's one answer for the member
+    /// the checker bound (plan-777361 D8, <see cref="ConstEligibility.ResolvesToCompileTimeMember"/>). Null when the
+    /// checker bound none, where the shape rule stands. A <c>const decimal</c> of a referenced type is a constant except
+    /// at an attribute argument.
     /// </summary>
-    private bool? IsMemberConstAdmissible(MemberAccess member, SemanticInfo semanticInfo)
-        => ConstEligibility.ResolvesToCompileTimeMember(member, semanticInfo, Context.SemanticBinding);
+    private bool? IsMemberConstAdmissible(MemberAccess member, SemanticInfo semanticInfo, bool atAttributeArgument = false)
+        => ConstEligibility.ResolvesToCompileTimeMember(member, semanticInfo, Context.SemanticBinding, atAttributeArgument);
 
     /// <summary>
     /// The <c>const</c> symbol an identifier in a constant position denotes, or null.
@@ -640,9 +705,11 @@ internal class ConstantPositionValidator : ValidatingAstWalker
                 return DescribeConstReason(memberSym, noun);
 
             if (ConstEligibility.ResolvesToCompileTimeMember(
-                    member, semanticInfo, Context.SemanticBinding) == false)
+                    member, semanticInfo, Context.SemanticBinding, atAttributeArgument: noun == "argument") == false)
             {
-                return $"'{member.Member}' is a field, not a const, so it is not a compile-time constant";
+                return semanticInfo.GetMemberAccessResolution(member)?.Member is VariableSymbol { IsConstant: false }
+                    ? $"'{member.Member}' is a field, not a const, so it is not a compile-time constant"
+                    : $"'{member.Member}' is not a compile-time constant";
             }
         }
 
@@ -724,14 +791,16 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     {
         var semanticInfo = Context.SemanticInfo;
 
-        foreach (var arg in decorator.Arguments)
+        // A method's attribute argument is checked in its type's body (plan-777361 D8), so N2's SPY0619 is judged there
+        // before the constant position, as at a default: an argument that reads a name N2 refused is that refusal's alone.
+        foreach (var arg in decorator.Arguments.Where(a => !ReadsOrderScopeAmbiguity(a, semanticInfo)))
         {
             var kind = ConstantDefaultClassifier.Classify(
                 arg,
                 constResolver: id => IsConstReferenceAdmissible(id, semanticInfo),
                 operatorLowersToConstant: node =>
                     ConstEligibility.LowersToConstantExpression(node, semanticInfo),
-                memberConstResolver: member => IsMemberConstAdmissible(member, semanticInfo));
+                memberConstResolver: member => IsMemberConstAdmissible(member, semanticInfo, atAttributeArgument: true));
 
             if (!ConstantDefaultClassifier.IsAdmitted(kind, AdmissionTable.DecoratorArgument))
             {
@@ -745,14 +814,14 @@ internal class ConstantPositionValidator : ValidatingAstWalker
             }
         }
 
-        foreach (var kwArg in decorator.KeywordArguments)
+        foreach (var kwArg in decorator.KeywordArguments.Where(a => !ReadsOrderScopeAmbiguity(a.Value, semanticInfo)))
         {
             var kind = ConstantDefaultClassifier.Classify(
                 kwArg.Value,
                 constResolver: id => IsConstReferenceAdmissible(id, semanticInfo),
                 operatorLowersToConstant: node =>
                     ConstEligibility.LowersToConstantExpression(node, semanticInfo),
-                memberConstResolver: member => IsMemberConstAdmissible(member, semanticInfo));
+                memberConstResolver: member => IsMemberConstAdmissible(member, semanticInfo, atAttributeArgument: true));
 
             if (!ConstantDefaultClassifier.IsAdmitted(kind, AdmissionTable.DecoratorArgument))
             {

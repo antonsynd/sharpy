@@ -417,8 +417,6 @@ public partial class NameResolutionDifferentialTests
     {
         // A method's name stored through a member access is the type mismatch or the via-type refusal until the receiver matrix lands the rule's own code.
         [("kind:SPY0606", "SPY0606")] = "#2435",
-        // An enum member's non-constant value reaches C# today (CS0133): the constant position's judgement, plan-777361 D8 (T10).
-        [("kind:enum-member-constant", "SPY0401")] = "#2432",
     };
 
     /// <summary>The ratchet's other direction: an admitted code some cell under the rule produces, or one named as waiting with its cite. A waiting code that is produced now, or

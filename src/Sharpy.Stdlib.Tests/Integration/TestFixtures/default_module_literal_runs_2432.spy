@@ -1,0 +1,10 @@
+# plan-777361 D8 (#2432): a referenced module's literal (discovery's IsConst) is a constant at a parameter
+# default, whichever way it is named (SPY0908 before for the qualified read).
+from subprocess import PIPE
+import subprocess
+
+def e(p: int = PIPE, q: int = subprocess.PIPE) -> int:
+    return p + q
+
+def main() -> None:
+    print(e())

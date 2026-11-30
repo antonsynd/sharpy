@@ -928,16 +928,19 @@ internal class CodeGenInfoComputer
     /// auto-property of a constructor-synthesizing struct is a roster member when its default is an
     /// admitted constant parameter default — the same admission a def parameter default passes, so
     /// the synthesized constructor can carry it as a C# default value (a non-constant one would be
-    /// CS1736). No resolvers are passed (as for <see cref="RequiresPerInstanceDefault"/>): a literal,
-    /// a signed literal or <c>None</c> qualifies; any other default keeps its initializer, and the
-    /// struct still gets its explicit parameterless constructor from the emitter.
+    /// CS1736). The classifier is handed the checker's bindings (plan-777361 D8,
+    /// <see cref="ConstEligibility.ClassifyBound"/>): a constant qualifies, and a bound non-constant
+    /// (<c>H.x</c> of a <c>@static</c> field, <c>math.pi</c>, a CLR static) keeps its initializer, as
+    /// any other default does, and the struct still gets its explicit parameterless constructor from
+    /// the emitter. Without the bindings a member access was admitted by its shape and reached C# as
+    /// a parameter default (CS1736 behind SPY0908).
     /// </summary>
-    private static void MarkStructConstructorProperty(TypeSymbol typeSymbol, PropertyDef propDef)
+    private void MarkStructConstructorProperty(TypeSymbol typeSymbol, PropertyDef propDef)
     {
         if (!MemberClassification.IsConstructorOwnedProperty(propDef))
             return;
 
-        var kind = Validation.ConstantDefaultClassifier.Classify(propDef.DefaultValue!);
+        var kind = ConstEligibility.ClassifyBound(propDef.DefaultValue!, _semanticInfo, _semanticBinding);
         if (!Validation.ConstantDefaultClassifier.IsAdmitted(kind, Validation.AdmissionTable.ParameterDefault))
             return;
 

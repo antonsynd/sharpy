@@ -137,7 +137,7 @@ public sealed partial class ScopeMeaningDifferentialTests
         [LambdaTakesNoCallableSlot] = new("def five() -> int:\n    return 5\ndef main() -> None:\n    f = lambda p: () -> int = five: p\n    print(1)\n", "SPY0103", r => Refused(r, "SPY0103")),
         [AnArrowLambdaHostIsOut] = new("def five() -> int:\n    return 5\ndef main() -> None:\n    f = (p: () -> int = five) -> p\n    print(1)\n", "SPY0401", r => Refused(r, "SPY0401"), Also: new[]
         {
-            new BehaviourProbe("import math\ndef main() -> None:\n    f = (p: (float) -> float = math.sqrt) -> p\n    print(1)\n", "SPY0908 CS1736", r => Refused(r, "SPY0908", "CS1736"), Stdlib: true),
+            new BehaviourProbe("import math\ndef main() -> None:\n    f = (p: (float) -> float = math.sqrt) -> p\n    print(1)\n", "SPY0401", r => Refused(r, "SPY0401"), Stdlib: true),
             Prints("import system\ndef main() -> None:\n    f = (p: system.DayOfWeek = system.DayOfWeek.Monday) -> p\n    print(f())\n", "DayOfWeek.Monday"),
         }),
         [AnIntEnum] = new("enum H:\n    RED = 1.5\n" + TailMain, "SPY0253", r => Refused(r, "SPY0253")),
@@ -953,6 +953,16 @@ public sealed partial class ScopeMeaningDifferentialTests
     internal static IEnumerable<ConstantHost> AllConstSites()
         => ConstSites.OrderBy(e => e.Key).SelectMany(e => e.Key == ScopeKind.TypeBody ? ConstTypeHosts.OrderBy(h => h.Key).SelectMany(h => h.Value) : e.Value);
 
+    /// <summary>An enum member's value: a constant position no classifier call judged until plan-777361 D8 (T10) gave it its
+    /// own table (<c>AdmissionTable.EnumMemberValue</c>), whose reader this host stands under. Other positions have no
+    /// classifier call (/verify-plan pass 4, finding 2): a <c>delegate</c>'s parameter default, a
+    /// signature-only interface method's default, a bracket attribute on anything but a class's method, and a union's attribute
+    /// arguments have none either. Those hosts are #2779's group, out of plan-777361 by the owner's decision (#2423 comment
+    /// 7050154806, item 22): no host is generated for them here, and the census of call sites cannot see them.</summary>
+    // Declared before ConstantReaders, whose initializer reads it.
+    internal static readonly ConstantHost EnumMemberHost = new("enum-member", $"enum H:\n    RED = {{e}}\n{Main}    print(H.RED.value)", "SPY0401", ReadPosition.EnumMemberValue, IntOnly: true,
+        NoInside: EnumBodyHoldsCases);
+
     private const string OutsideOneFile = "the cross-module route: `ModuleLoader` judging a const another module of a project exports, with no SemanticInfo; this type compiles one file, and the route is plan-777361's hand control (A3)";
 
     /// <summary>
@@ -1005,6 +1015,8 @@ public sealed partial class ScopeMeaningDifferentialTests
             new ConstantHost("struct-auto-property", "struct H:\n    property p: {T} = {e}\n" + ShowIn("H().p"), "SPY0401",
                 Inside: "struct H:\n{above}    property p: {T} = {e}\n{below}{after}" + ShowIn("H().p")),
         },
+        // An int enum's member value, judged since plan-777361 D8 (T10) by its own table.
+        ["ConstantPositionValidator.cs:ValidateEnumMemberValues"] = new[] { EnumMemberHost },
     };
 
     internal static readonly IReadOnlyDictionary<string, string> ExcludedConstantReaders = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -1014,30 +1026,20 @@ public sealed partial class ScopeMeaningDifferentialTests
 
     internal static readonly IReadOnlyDictionary<AdmissionTable, string> ExcludedAdmissionTables = new Dictionary<AdmissionTable, string>();
 
-    /// <summary>A constant position no classifier call judges, and the one such position this set generates: an enum member's
-    /// value. A table value added for it has no reader here, which is red until this host moves under it. It is not the only
-    /// position without a classifier call (/verify-plan pass 4, finding 2): a <c>delegate</c>'s parameter default, a
-    /// signature-only interface method's default, a bracket attribute on anything but a class's method, and a union's attribute
-    /// arguments have none either. Those hosts are #2779's group, out of plan-777361 by the owner's decision (#2423 comment
-    /// 7050154806, item 22): no host is generated for them here, and the census of call sites cannot see them.</summary>
-    internal static readonly ConstantHost EnumMemberHost = new("enum-member", $"enum H:\n    RED = {{e}}\n{Main}    print(H.RED.value)", "SPY0401", ReadPosition.EnumMemberValue, IntOnly: true,
-        NoInside: EnumBodyHoldsCases);
-
-    /// <summary>Every host with the table its reader passes; the enum member's value last, with none.</summary>
+    /// <summary>Every host with the table its reader passes.</summary>
     internal static IEnumerable<(AdmissionTable? Table, ConstantHost Host)> AllConstantHosts()
     {
         var census = ClassifierReaders.Value.Sites;
         return ConstantReaders.Where(r => census.ContainsKey(r.Key))
             .SelectMany(r => r.Value.Select(h => (Table: (AdmissionTable?)census[r.Key], Host: h)))
-            .OrderBy(h => h.Table).ThenBy(h => h.Host.Label, StringComparer.Ordinal)
-            .Append((Table: null, Host: EnumMemberHost));
+            .OrderBy(h => h.Table).ThenBy(h => h.Host.Label, StringComparer.Ordinal);
     }
 
     // The lambda host is the `lambda` spelling (`ConstantReaders`), and both reasons are true of that spelling alone (the review
     // of PR #2767, F10): the arrow spelling takes both slots, and has no host (`ExcludedLambdaHostSpellings`).
     private const string LambdaTakesNoCallableSlot = "the host's lambda is the `lambda` spelling, whose parameter annotation cannot be a function type and take a default: `lambda p: () -> int = five: p` is SPY0103. The arrow spelling takes one, and is the host excluded as the reader's other spelling";
     private const string LambdaTakesOneNameForAType = "the host's lambda is the `lambda` spelling, whose parameter annotation is one name: a type spelled through its module (`lambda p: system.DayOfWeek: p`) is SPY0103 with no default at all, so the slot cannot be declared there and the parse error is no constant position's verdict; the same type under a from-import is generated. The arrow spelling takes the dotted type, and is the host excluded as the reader's other spelling";
-    private const string AnArrowLambdaHostIsOut = "the arrow spelling of the lambda host, `(p: T = e) -> p`, which `ValidateLambdaDefaults` judges as it judges the `lambda` spelling the host is written in. It takes the two slots that spelling cannot: a function type, where `(p: () -> int = five) -> p` is SPY0401, the refusal the position owes, and `(p: (float) -> float = math.sqrt) -> p` is SPY0908 CS1736, the defect the `def` host's cell holds red for the same member (#2432, which holds the program as a cell); and a type spelled through its module, where `(p: system.DayOfWeek = system.DayOfWeek.Monday) -> p` prints `DayOfWeek.Monday`, and no tracker holds that program, since it is green. The host is " + ByItem26;
+    private const string AnArrowLambdaHostIsOut = "the arrow spelling of the lambda host, `(p: T = e) -> p`, which `ValidateLambdaDefaults` judges as it judges the `lambda` spelling the host is written in. It takes the two slots that spelling cannot: a function type, where `(p: () -> int = five) -> p` is SPY0401, the refusal the position owes, and `(p: (float) -> float = math.sqrt) -> p` is SPY0401 too, the `def` host's verdict for the same member (a module function is no constant: plan-777361 D8, which cured the CS1736 it was); and a type spelled through its module, where `(p: system.DayOfWeek = system.DayOfWeek.Monday) -> p` prints `DayOfWeek.Monday`, and no tracker holds that program, since it is green. The host is " + ByItem26;
 
     /// <summary>The spellings of a lambda that gives a parameter a default with no constant-kind host, keyed by
     /// <c>LambdaExpression.IsArrowSyntax</c>: total over the flag with the spellings <see cref="LambdasWithADefault"/> reads back
@@ -1103,7 +1105,8 @@ public sealed partial class ScopeMeaningDifferentialTests
         => template.Replace("{m}", module, StringComparison.Ordinal).Replace("{n}", name, StringComparison.Ordinal);
 
     /// <summary>A member of a referenced module, before a spelling: a value or a function, read uncalled.</summary>
-    internal sealed record ModuleMember(string Module, string Name, string Type, string Prints, string Show = "{0}", Harness.Form? Form = null);
+    internal sealed record ModuleMember(string Module, string Name, string Type, string Prints, string Show = "{0}", Harness.Form? Form = null,
+        string[]? Refusals = null);
 
     /// <summary>The members of referenced modules a constant position is handed, one or two per kind (a hand choice: each is
     /// checked against what discovery records for it, <see cref="StdlibModuleMembers"/>); every one is read under every
@@ -1114,7 +1117,9 @@ public sealed partial class ScopeMeaningDifferentialTests
         [ScopeConstantKind.StdlibModuleVariable] = new[] { new ModuleMember("socket", "AF_INET", "int", "2"), new ModuleMember("math", "pi", "float", "3.141592653589793") },
         [ScopeConstantKind.ClrStaticMember] = new[] { new ModuleMember("sys", "maxsize", "int", "2147483647") },
         [ScopeConstantKind.ModuleFunction] = new[] { new ModuleMember("math", "sqrt", "(float) -> float", "5.0", "{0}(25.0)", Harness.Form.Value) },
-        [ScopeConstantKind.ModuleFunctionGroup] = new[] { new ModuleMember("math", "log", "(float) -> float", "0.0", "{0}(1.0)", Harness.Form.Value) },
+        // The group's twin of `Math.abs` below, under the same ruling (the owner's ruling 29, #2423 comment 7052893050): where no
+        // function type stands at the slot, an attribute argument, SPY0336 is the answer.
+        [ScopeConstantKind.ModuleFunctionGroup] = new[] { new ModuleMember("math", "log", "(float) -> float", "0.0", "{0}(1.0)", Harness.Form.Value, new[] { "SPY0336" }) },
     };
 
     /// <summary>A member of a referenced type, before a spelling: the module that exports the type, the type's name there, its
@@ -1225,7 +1230,7 @@ public sealed partial class ScopeMeaningDifferentialTests
         {
             all[kind] = members.SelectMany(m => ImportSpellings.Select(s => new ConstantExpression($"{m.Module}.{m.Name}", Spell(s.Read, m.Module, m.Name), m.Type, m.Prints,
                 Import: Spell(s.Import, m.Module, m.Name), Show: m.Show, Target: s.Form == ImportBindingForm.FromImport ? BindingKind.ImportedName : BindingKind.None,
-                ModuleValue: $"{m.Module}.{m.Name}", Form: m.Form, Spelling: s.Label))).ToArray();
+                ModuleValue: $"{m.Module}.{m.Name}", Refusals: m.Refusals, Form: m.Form, Spelling: s.Label))).ToArray();
         }
         foreach (var (kind, members) in TypeMembers)
         {

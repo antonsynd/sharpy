@@ -53,6 +53,12 @@ internal enum AdmissionTable
     /// admits any host to use.
     /// </summary>
     PerInstanceFieldDefault,
+
+    /// <summary>
+    /// An enum member's value (plan-777361 D8, #2432): a C# enum member's initializer, which takes a constant
+    /// expression and nothing else (CS0133 for a non-constant).
+    /// </summary>
+    EnumMemberValue,
 }
 
 /// <summary>
@@ -123,6 +129,19 @@ internal static class ConstantDefaultClassifier
             case Parenthesized paren:
                 return Classify(paren.Expression, constResolver, operatorLowersToConstant, memberConstResolver);
 
+            // A chain is admitted when each link is (plan-777361 D8): every link lowers to a C# constant operator
+            // (the operator hook, which reads the checker's recorded link lowerings) over operands that are
+            // themselves admitted, so `1 < 2 < 3` is the constant `1 < 2 && 2 < 3` and `0 < 2 in [1, 2]` is not.
+            case ComparisonChain chain:
+                {
+                    if (operatorLowersToConstant != null && !operatorLowersToConstant(chain))
+                        return EmittableConstantKind.Other;
+                    return chain.Operands.All(operand =>
+                            IsAdmittedForFolding(Classify(operand, constResolver, operatorLowersToConstant, memberConstResolver)))
+                        ? EmittableConstantKind.FoldedOfAdmitted
+                        : EmittableConstantKind.Other;
+                }
+
             case ConditionalExpression cond:
                 {
                     if (operatorLowersToConstant != null && !operatorLowersToConstant(cond))
@@ -149,6 +168,10 @@ internal static class ConstantDefaultClassifier
             // C# resolves exactly that spelling in a constant position (#1791) — and, when it names
             // a `const`, that const's own fact decides. Without the second half a class const with a
             // call initializer was admitted by SHAPE and refused by Roslyn (CS1736 behind SPY0908).
+            //
+            // The member hook answers for every member the checker bound (plan-777361 D8): false for a bound
+            // non-constant (a `@static` member, a module variable, a CLR static that is no literal), so the shape
+            // rule keeps only what the checker did not bind.
             case MemberAccess member when RootsInIdentifier(member):
                 return memberConstResolver?.Invoke(member) == false
                     ? EmittableConstantKind.Other
@@ -233,6 +256,16 @@ internal static class ConstantDefaultClassifier
                 EmittableConstantKind.ConditionalOfAdmitted,
 
             AdmissionTable.ConstInitializer => kind is
+                EmittableConstantKind.Literal or
+                EmittableConstantKind.NegatedLiteral or
+                EmittableConstantKind.FoldedOfAdmitted or
+                EmittableConstantKind.ConstReference or
+                EmittableConstantKind.EnumMember or
+                EmittableConstantKind.ConditionalOfAdmitted,
+
+            // An enum member's value (plan-777361 D8): C# admits a constant expression of the enum's underlying
+            // type there and nothing else (CS0133), which is what a const initializer admits.
+            AdmissionTable.EnumMemberValue => kind is
                 EmittableConstantKind.Literal or
                 EmittableConstantKind.NegatedLiteral or
                 EmittableConstantKind.FoldedOfAdmitted or

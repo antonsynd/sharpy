@@ -1,0 +1,3 @@
+SPY0401: Default value for parameter 'p' in function 'h' must be a compile-time constant expression @5:7
+SPY0401: Default value for parameter 'p' in function 'k' must be a compile-time constant expression @8:7
+!count 2

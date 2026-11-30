@@ -2786,6 +2786,53 @@ internal partial class TypeChecker
     private static bool ContainsYield(System.Collections.Immutable.ImmutableArray<Statement> statements)
         => StatementWalker.Any(statements, stmt => stmt is YieldStatement);
 
+    /// <summary>
+    /// A method's bracket-attribute arguments, each type-checked as an expression in the scope the method is declared
+    /// in, its type's body (plan-777361 D8, #2432): so the class-body rule (D3, D4) decides a bare name there, a
+    /// qualified one binds as it does anywhere, and the constant position judges what the checker bound. The emitter
+    /// then prints the argument by the ordinary read route (<see cref="SemanticInfo.IsCheckedAttributeArgument"/>).
+    /// A source generator's attribute takes run-time values and is no constant position. Attributes anywhere else, and
+    /// a union's, are #2779's (out of plan-777361 by the owner's ruling 22): they stay unchecked.
+    /// </summary>
+    private void CheckMemberAttributeArguments(FunctionDef method)
+    {
+        if (_currentClass is not { TypeKind: TypeKind.Class or TypeKind.Struct or TypeKind.Interface }
+            || SymbolTable.ClassifyScope(_symbolTable.CurrentScope.Name) != SymbolTable.ScopeKind.TypeBody)
+            return;
+
+        var previousOwner = _initializerOwner;
+        _initializerOwner = AttributeArgumentReader(method);
+        try
+        {
+            foreach (var decorator in method.Decorators)
+            {
+                if (!decorator.IsBracketAttribute || _symbolTable.LookupType(decorator.Name) is { IsSourceGenerator: true })
+                    continue;
+                foreach (var argument in decorator.Arguments)
+                    CheckAttributeArgument(argument);
+                foreach (var keywordArgument in decorator.KeywordArguments)
+                    CheckAttributeArgument(keywordArgument.Value);
+            }
+        }
+        finally
+        {
+            _initializerOwner = previousOwner;
+        }
+    }
+
+    private void CheckAttributeArgument(Expression argument)
+    {
+        CheckExpression(argument);
+
+        // A member access the checker bound no member to keeps the attribute printer's own spelling: a .NET enum's member
+        // written snake_case (`StringComparison.ordinal`, decorators.md) is mangled there, and the ordinary read route
+        // does not spell it (CS0117 in a function body too, a defect of its own).
+        if (AstHelper.UnwrapParenthesized(argument) is MemberAccess member
+            && ConstEligibility.ResolvesToCompileTimeMember(member, _semanticInfo, SemanticBinding) == null)
+            return;
+        _semanticInfo.MarkCheckedAttributeArgument(argument);
+    }
+
     private void DetectGeneratorAttributes(Statement declaration)
     {
         var decorators = declaration switch

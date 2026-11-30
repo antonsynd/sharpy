@@ -8,10 +8,10 @@
 # GENERATED, HUMAN-REVIEWED: bash build_tools/regenerate_corpus_pins.sh rewrites the rows and the `# total` lines; review
 # the diff (a new stem's rows are its own; a moved row of an existing stem is a finding until explained). A new key's cite row in
 # code-action-shape-allowlist.txt is written by hand (the loader names it), and so is a drained key's deletion.
-# total stems identity keys=14 rows=2153
+# total stems identity keys=14 rows=2158
 # total stems crlf keys=8 rows=289
-# total stems cr keys=8 rows=299
-# total stems comment keys=7 rows=294
+# total stems cr keys=8 rows=301
+# total stems comment keys=7 rows=295
 extract-method identity diagnostics Formatting/module_docstring_then_statement # #2294
 extract-method identity diagnostics abstract_class_interface_stubs # #2294
 extract-method identity diagnostics access_modifiers/access_modifiers # #2294
@@ -224,7 +224,11 @@ extract-method identity diagnostics const_ref_expr_init_uint8 # #2294
 extract-method identity diagnostics const_ref_shadowed_by_local_refused # #2294
 extract-method identity diagnostics const_ref_uint8_declaration # #2294
 extract-method identity diagnostics const_ref_uint8_param_default # #2294
+extract-method identity diagnostics constants/attr_arg_bound_reads_run_2432 # #2294
 extract-method identity diagnostics constants/const_class_level_chain_runs_1728 # #2294
+extract-method identity diagnostics constants/const_given_clr_static_computed_2432 # #2294
+extract-method identity diagnostics constants/default_clr_static_refused_2432 # #2294
+extract-method identity diagnostics constants/struct_prop_static_default_runs_2432 # #2294
 extract-method identity diagnostics context_managers/context_manager_exit_3arg_propagate # #2294
 extract-method identity diagnostics context_managers/context_manager_exit_nullable_val_quoted # #2294
 extract-method identity diagnostics context_managers/exit_order_disposable_break # #2294
@@ -1494,6 +1498,7 @@ extract-variable identity diagnostics classes/module_variable_shadowed_by_class_
 extract-variable identity diagnostics const_ref_function_level # #2294
 extract-variable identity diagnostics const_ref_uint8_declaration # #2294
 extract-variable identity diagnostics const_ref_uint8_expr # #2294
+extract-variable identity diagnostics constants/attr_arg_bound_reads_run_2432 # #2294
 extract-variable identity diagnostics constants/const_class_level_chain_runs_1728 # #2294
 extract-variable identity diagnostics control_flow/lambda_intervening_redeclare_1560 # #2294
 extract-variable identity diagnostics dataclasses/dataclass_default_list_per_instance_1684 # #2294
@@ -2650,6 +2655,7 @@ extract-variable cr diagnostics class_with_init/init_augmented_store_2439 # #229
 extract-variable cr diagnostics classes/class_static_field_method # #2294
 extract-variable cr diagnostics classes/module_variable_shadowed_by_class_attribute_stores # #2294
 extract-variable cr diagnostics collections/user_both_augmented_store_ok_1620 # #2294
+extract-variable cr diagnostics constants/default_instance_member_refused_2432 # #2294
 extract-variable cr diagnostics dataclass_optional_field_default_1504 # #2294
 extract-variable cr diagnostics decorators/must_use_class_discarded_1536 # #2294
 extract-variable cr diagnostics errors/class_attribute_bare_store_inherited # #2294
@@ -2673,6 +2679,7 @@ remove-annotation cr diagnostics builtins/min_max_mixed_signedness_refused # #22
 remove-annotation cr diagnostics class_with_init/init_augmented_store_2439 # #2296
 remove-annotation cr diagnostics collections/user_both_augmented_store_ok_1620 # #2296
 remove-annotation cr diagnostics comprehensions/comprehension_empty_iterable # #2296
+remove-annotation cr diagnostics constants/default_instance_member_refused_2432 # #2296
 remove-annotation cr diagnostics dataclass_ordering # #2296
 remove-annotation cr diagnostics decorators/must_use_class_discarded_1536 # #2296
 remove-annotation cr diagnostics errors/cast_operator_bare_collection_refused # #2296
@@ -2984,6 +2991,7 @@ remove-annotation comment diagnostics basics/decimal_literal_exponent_forms # #2
 remove-annotation comment diagnostics basics/tuple_unpack_none_declared_slot_1812 # #2296
 remove-annotation comment diagnostics class_with_init/init_augmented_store_2439 # #2296
 remove-annotation comment diagnostics collections/user_both_augmented_store_ok_1620 # #2296
+remove-annotation comment diagnostics constants/default_instance_member_refused_2432 # #2296
 remove-annotation comment diagnostics dataclass_optional_field_default_1504 # #2296
 remove-annotation comment diagnostics dataclass_ordering # #2296
 remove-annotation comment diagnostics decorators/must_use_class_discarded_1536 # #2296

@@ -348,6 +348,12 @@ public class SemanticInfo : ISemanticQuery
     private readonly ConcurrentDictionary<MemberAccess, EnumMemberAccessLowering> _enumMemberAccessLowerings =
         new(ReferenceEqualityComparer.Instance);
 
+    // The bracket-attribute arguments the checker type-checked, in the scope their declaration stands in, and bound
+    // (plan-777361 D8): the emitter prints such an argument by the ordinary read route, which reads what the checker
+    // recorded for it. A member access the checker bound nothing to is not one.
+    private readonly ConcurrentDictionary<Expression, bool> _checkedAttributeArguments =
+        new(ReferenceEqualityComparer.Instance);
+
     // The module-as-namespace layout of a module the file names without a ModuleSymbol (#2039,
     // Decision 28 (e)): keyed on the file's own Module root (the module being emitted has no
     // ModuleSymbol) and on each FromImportStatement (its source module). Recorded by
@@ -1913,6 +1919,13 @@ public class SemanticInfo : ISemanticQuery
     public EnumMemberAccessLowering? GetEnumMemberAccessLowering(MemberAccess access) =>
         _enumMemberAccessLowerings.TryGetValue(access, out var lowering) ? lowering : null;
 
+    /// <summary>Records that the checker type-checked a bracket-attribute argument in its declaration's scope (plan-777361 D8).</summary>
+    public void MarkCheckedAttributeArgument(Expression argument) =>
+        Put(_checkedAttributeArguments, argument, true);
+
+    /// <summary>Whether the checker type-checked this bracket-attribute argument (plan-777361 D8).</summary>
+    public bool IsCheckedAttributeArgument(Expression argument) => _checkedAttributeArguments.ContainsKey(argument);
+
     /// <summary>Records the module layout of <paramref name="node"/> — the own <see cref="Module"/> root, or a <see cref="FromImportStatement"/>'s source module (#2039).</summary>
     public void SetModuleLayout(Node node, ModuleLayout layout) =>
         Put(_moduleLayouts, node, layout);
@@ -2617,6 +2630,9 @@ public class SemanticInfo : ISemanticQuery
 
         foreach (var kvp in other._enumMemberAccessLowerings)
             MergeEntry(_enumMemberAccessLowerings, kvp, other);
+
+        foreach (var kvp in other._checkedAttributeArguments)
+            MergeEntry(_checkedAttributeArguments, kvp, other);
 
         foreach (var kvp in other._moduleLayouts)
             MergeEntry(_moduleLayouts, kvp, other);
@@ -3515,6 +3531,24 @@ public enum EnumMemberAccessKind
 /// where it types the access (#2007, #2069). Not on the incremental-cache wire (a per-node fact).
 /// </summary>
 public sealed record EnumMemberAccessLowering(EnumMemberAccessKind Kind);
+
+/// <summary>
+/// Whether a member of a referenced (CLR) type, read in value position, is one C# reads as a constant (plan-777361
+/// D8, #2432): a literal field (<c>FieldInfo.IsLiteral</c>, an enum's members included), a <c>const decimal</c>
+/// (<c>DecimalConstantAttribute</c>, a constant wherever a decimal can be one but never at an attribute argument), or
+/// any other member. Computed on demand by the constant positions from metadata through <c>ClrTypeHelper</c>.
+/// </summary>
+public enum ClrMemberConstancy
+{
+    /// <summary>A static property, a <c>static readonly</c> field, a method: no constant.</summary>
+    NotConstant,
+
+    /// <summary>A literal field: a C# constant everywhere.</summary>
+    Literal,
+
+    /// <summary>A <c>const decimal</c>: a C# constant at a default and a <c>const</c>, never at an attribute argument.</summary>
+    DecimalConstant,
+}
 
 public enum ReturnLoweringKind
 {

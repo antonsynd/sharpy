@@ -1489,6 +1489,12 @@ public sealed partial class ScopeMeaningDifferentialTests : IntegrationTestBase
     /// <summary>The refusal that is #2277's symptom there.</summary>
     internal const string MethodGroupRefusal = "SPY0336";
 
+    /// <summary>The class of a member read through a type alias (#1925; the owner's ruling of 2026-11-29): the checker binds
+    /// nothing through the alias (`A.RED` of `type A = E0` is Unknown under SPY0459, `A.Monday` of `type A = DayOfWeek` has no
+    /// CLR member record), so a constant position's hooks have no binding to judge (plan-777361 D8 answers for every spelling
+    /// the checker binds). A constant position's cell read through an alias that is red waits on that tracker.</summary>
+    internal const string AliasReceiverUnbound = "#1925";
+
     internal sealed record Result(Case Case, Harness.SharpyRun Run, SharpyKind Kind, VerdictClass Class, bool WrongCode, string? PythonFailure);
 
     /// <summary>The harness's table, and one more red: a must-refuse cell refused under a code it does not admit.</summary>
@@ -1539,6 +1545,8 @@ public sealed partial class ScopeMeaningDifferentialTests : IntegrationTestBase
             issue = ClassBodyRule;
         if (r.Case.Cell.Key.Route == "constant-kind" && r.Case.Cell.Key.Part<Harness.Spelling>() == Harness.Spelling.SelfDot && r.Run.CsCode == StaticThroughInstanceCs)
             issue = StaticThroughInstance;
+        if (r.Case.Cell.Key.Route == "constant-kind" && r.Case.Cell.Key.Parts.Contains(TypeAliasSpelling))
+            issue = AliasReceiverUnbound;
         // A method group that must run and is refused as a group: no overload was selected, whatever the position.
         if (r.Case.Cell.Key.Part<ScopeConstantKind>() == ScopeConstantKind.ClrTypeMethodGroup && r.Case.Cell.Tag == SharpyTag.MustRun && r.Run.ErrorCodes.Contains(MethodGroupRefusal))
             issue = OverloadByTargetType;
@@ -1863,6 +1871,15 @@ public sealed partial class ScopeMeaningDifferentialTests : IntegrationTestBase
         Assert.Empty(RatchetFailures(new[] { Of(group, Refused(MethodGroupRefusal)) }, Rows((group, VerdictClass.FalseRefusal, "#2277 false-refusal"))));
         Assert.Contains("the route says '#2277", Assert.Single(RatchetFailures(new[] { Of(group, Refused(MethodGroupRefusal)) }, Rows((group, VerdictClass.FalseRefusal, "#2432 false-refusal")))));
         Assert.Contains("the route says '#2432", Assert.Single(RatchetFailures(new[] { Of(group, Ice("CS1736")) }, Rows((group, VerdictClass.Ice, "#2277 ice")))));
+        // A read through a type alias is #1925's whatever dies of it; the same read through the type's own import is the
+        // position's own.
+        var throughAlias = pool.First(c => Constant(c) && c.Cell.Key!.Part<ScopeConstantKind>() == ScopeConstantKind.ClrTypeEnumMember
+            && c.Cell.Key.Parts.Contains(TypeAliasSpelling));
+        var throughName = pool.Single(c => Constant(c) && c.Cell.Key!.Parts.SequenceEqual(
+            throughAlias.Cell.Key!.Parts.Select(p => p is string s && s == TypeAliasSpelling ? (object)ImportSpellings[0].Label : p)));
+        Assert.Empty(RatchetFailures(new[] { Of(throughAlias, Ice("CS1736")) }, Rows((throughAlias, VerdictClass.Ice, $"{AliasReceiverUnbound} ice"))));
+        Assert.Contains($"the route says '{AliasReceiverUnbound}", Assert.Single(RatchetFailures(new[] { Of(throughAlias, Ice("CS1736")) }, Rows((throughAlias, VerdictClass.Ice, "#2432 ice")))));
+        Assert.Contains("the route says '#2432", Assert.Single(RatchetFailures(new[] { Of(throughName, Ice("CS1736")) }, Rows((throughName, VerdictClass.Ice, $"{AliasReceiverUnbound} ice")))));
         // A bare sibling read red BELOW its member alone is the class-body rule's order (#2423); red above it too, no order
         // cures it and it is the position's own (#2432).
         var below = pool.First(c => Constant(c) && c.Cell.Tag == SharpyTag.MustRun && c.Cell.Rule != "N2" && SiblingAboveTwinId(c.Cell) != null);
