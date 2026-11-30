@@ -74,13 +74,12 @@ public class RequiredIrCoverageTests
     };
 
     /// <summary>
-    /// Matrix cells that already ICE on origin/dev (a553d7bcc) for a reason that is not a lowering-IR
-    /// read: an enum member whose value holds a generator expression has no CodeGenInfo for the
-    /// generator's loop variable. Not an IR fact; drains when that is fixed.
+    /// Matrix cells that already ICE on origin/dev for a reason that is not a lowering-IR read; each
+    /// drains when its cause is fixed. Empty since plan-777361 D8: an enum member whose value holds a
+    /// generator expression is refused SPY0401 (not a compile-time constant) before lowering.
     /// </summary>
     private static readonly (string Cell, string Message)[] PreexistingInternalErrors =
     {
-        ("enum-value×generator", "No CodeGenInfo for local 'x'"),
     };
 
     private const string Prelude = "XS: list[int] = [1, 2, 3]\n\n";
