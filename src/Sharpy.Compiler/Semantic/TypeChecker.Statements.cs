@@ -1124,11 +1124,8 @@ internal partial class TypeChecker
         // creates none, so an importer's export and a body above the declaration read this object.
         var declaresModuleVariable = IsModuleVariableDeclaration(varDecl);
         // The file is part of the identity: an imported variable declared at the same span of
-        // another file is not this declaration's symbol.
-        if (declaresModuleVariable && existingSymbol is VariableSymbol declaredVariable
-            && declaredVariable.IsDeclaredAt(varDecl)
-            && string.Equals(declaredVariable.DeclaringFilePath, _currentFilePath, StringComparison.Ordinal)
-            && _symbolTable.CurrentScope.LookupImportBinding(varDecl.Name) == null)
+        // another file is not this declaration's symbol (DeclaredModuleVariable).
+        if (declaresModuleVariable && DeclaredModuleVariable(varDecl) is { } declaredVariable)
         {
             CompleteDeclaredVariable(varDecl, declaredVariable, declaredType);
             return;
@@ -1254,20 +1251,28 @@ internal partial class TypeChecker
     // TODO(#2424): interim — P79's N6 refusal replaces this (owner ruling (b), P78 T1)
     private bool TryRefuseStoreAboveModuleVariable(string name, int line, int column, Text.TextSpan? span)
     {
-        if (_currentFunctionReturnType == null
-            || _symbolTable.Lookup(name) is not VariableSymbol { IsConstant: false, IsModuleProperty: false } variable
-            || !string.Equals(variable.DeclaringFilePath, _currentFilePath, StringComparison.Ordinal)
-            || variable.DeclarationLine is not int declarationLine)
+        if (_currentFunctionReturnType == null)
             return false;
 
-        Scope? module = _symbolTable.CurrentScope;
-        while (module != null && SymbolTable.ClassifyScope(module.Name) != SymbolTable.ScopeKind.Module)
-            module = module.Parent;
-        if (module == null || !ReferenceEquals(module.Lookup(name, searchParent: false), variable)
+        // The module's own variable of the name, by the cheap facts first: the scope walk that decides whether the
+        // store binds it runs last.
+        var module = _declarationModuleScope;
+        if (module == null)
+        {
+            module = _symbolTable.CurrentScope;
+            while (module != null && module.Kind != SymbolTable.ScopeKind.Module)
+                module = module.Parent;
+        }
+        if (module?.Lookup(name, searchParent: false) is not VariableSymbol { IsConstant: false, IsModuleProperty: false } variable
+            || !string.Equals(variable.DeclaringFilePath, _currentFilePath, StringComparison.Ordinal)
+            || variable.DeclarationLine is not int declarationLine
             || module.LookupImportBinding(name) != null)
             return false;
 
         if (declarationLine < line || (declarationLine == line && (variable.DeclarationColumn ?? 0) <= column))
+            return false;
+
+        if (!ReferenceEquals(_symbolTable.Lookup(name), variable))
             return false;
 
         AddError($"Undefined identifier '{name}'", line, column,

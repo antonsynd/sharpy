@@ -22,10 +22,13 @@ internal partial class TypeChecker
         public Statement Definition { get; } = definition;
         public TypeSymbol Symbol { get; } = symbol;
         public TypeSite? Enclosing { get; } = enclosing;
-        public bool Resolving { get; set; }
-        public bool Resolved { get; set; }
+
+        /// <summary>Its declared members' resolution: pending, being resolved, or resolved.</summary>
+        public ValueState State { get; set; }
     }
 
+    /// <summary>Where a site's one-time work stands: a value's check (<see cref="ValueSite"/>) or a type's declared-member
+    /// resolution (<see cref="TypeSite"/>).</summary>
     private enum ValueState
     {
         Pending,
@@ -188,16 +191,41 @@ internal partial class TypeChecker
         {
             var statement = member.UnwrapDecorated();
             if (statement is VariableDeclaration { InitialValue: not null } field && IsUnannotated(field)
-                && symbol.Fields.FirstOrDefault(f => f.Name == field.Name && f.IsDeclaredAt(field)) is { } fieldSymbol)
+                && FieldDeclaredAt(symbol, field) is { } fieldSymbol)
             {
                 AddValueSite(fieldSymbol, field, site);
             }
             else if (TryGetTypeBodyDeclaration(statement, out _)
-                && symbol.NestedTypes.FirstOrDefault(t => IsDeclaredBy(t, statement)) is { } nested)
+                && NestedTypeDeclaredBy(symbol, statement) is { } nested)
             {
                 AddTypeSite(statement, nested, site);
             }
         }
+    }
+
+    /// <summary>The field of <paramref name="symbol"/> that <paramref name="field"/> declares, or null.</summary>
+    private static VariableSymbol? FieldDeclaredAt(TypeSymbol symbol, VariableDeclaration field)
+    {
+        for (var i = 0; i < symbol.Fields.Count; i++)
+        {
+            var candidate = symbol.Fields[i];
+            if (candidate.Name == field.Name && candidate.IsDeclaredAt(field))
+                return candidate;
+        }
+
+        return null;
+    }
+
+    /// <summary>The nested type of <paramref name="symbol"/> that <paramref name="definition"/> declares, or null.</summary>
+    private TypeSymbol? NestedTypeDeclaredBy(TypeSymbol symbol, Statement definition)
+    {
+        for (var i = 0; i < symbol.NestedTypes.Count; i++)
+        {
+            if (IsDeclaredBy(symbol.NestedTypes[i], definition))
+                return symbol.NestedTypes[i];
+        }
+
+        return null;
     }
 
     private void AddValueSite(VariableSymbol symbol, VariableDeclaration declaration, TypeSite? host)
@@ -274,13 +302,13 @@ internal partial class TypeChecker
     /// </summary>
     private void ResolveTypeDeclarations(TypeSymbol symbol)
     {
-        if (!_typeSites.TryGetValue(symbol, out var site) || site.Resolved || site.Resolving)
+        if (!_typeSites.TryGetValue(symbol, out var site) || site.State != ValueState.Pending)
             return;
-        site.Resolving = true;
+        site.State = ValueState.InProgress;
         try
         {
             if (symbol.BaseType is { } baseType && _typeSites.TryGetValue(baseType, out var baseSite)
-                && !baseSite.Resolved && !baseSite.Resolving)
+                && baseSite.State == ValueState.Pending)
             {
                 using (EnterDeclarationContext(baseSite))
                     ResolveTypeDeclarations(baseType);
@@ -290,8 +318,7 @@ internal partial class TypeChecker
         }
         finally
         {
-            site.Resolving = false;
-            site.Resolved = true;
+            site.State = ValueState.Done;
         }
     }
 

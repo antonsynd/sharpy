@@ -722,8 +722,7 @@ public class SymbolTable : IGlobalSymbolTable
     internal void BeginComprehensionBody()
     {
         System.Diagnostics.Debug.Assert(
-            CurrentScope.Name is "list-comprehension" or "set-comprehension" or "dict-comprehension"
-                or "dict-spread-comprehension" or "generator-expression",
+            GetBlockTypeFromScopeName(CurrentScope.Name) == "comprehension",
             "only a comprehension's scope has a body that begins after its first iterable");
         CurrentScope.BeginComprehensionBody();
     }

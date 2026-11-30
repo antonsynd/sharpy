@@ -1315,13 +1315,16 @@ internal partial class TypeChecker
     /// </summary>
     private bool TryRefuseLoadTimeReadOfRedeclaredBuiltin(Identifier id, Symbol symbol)
     {
+        // The cheap position test first: a read in a function body is never evaluated at load, and the scope walk below
+        // is the costly part. Every predicate here is pure, so the order decides nothing but the cost.
         var registry = _symbolTable.BuiltinRegistry;
         if (_loadTimeModuleBody.IsDefaultOrEmpty
             || registry.IsBuiltinSymbol(symbol)
             || !string.Equals(symbol.DeclaringFilePath, _currentFilePath, StringComparison.Ordinal)
+            || !IsReadEvaluatedAtLoad()
             || _symbolTable.Resolve(id.Name) is not { DeclaringScope: { } declaringScope } resolution
             || !ReferenceEquals(resolution.Bound, symbol)
-            || SymbolTable.ClassifyScope(declaringScope.Name) != SymbolTable.ScopeKind.Module)
+            || declaringScope.Kind != SymbolTable.ScopeKind.Module)
         {
             return false;
         }
@@ -1329,11 +1332,8 @@ internal partial class TypeChecker
         // The outer binding python reads at load: an import of the name, or the builtin. An import the module redeclares
         // was refused at the import (SPY0204), so its record is the refused one; the declaration holds the name.
         bool redeclaresImport = declaringScope.LookupRefusedImportBinding(id.Name) != null;
-        if ((!redeclaresImport && registry.GetFunction(id.Name) == null && registry.GetType(id.Name) == null)
-            || !IsReadEvaluatedAtLoad())
-        {
+        if (!redeclaresImport && registry.GetFunction(id.Name) == null && registry.GetType(id.Name) == null)
             return false;
-        }
 
         var declarations = symbol is FunctionSymbol
             && declaringScope.LookupFunctionOverloads(id.Name, searchParent: false) is { Count: > 0 } overloads
@@ -1384,7 +1384,7 @@ internal partial class TypeChecker
     {
         for (var scope = _symbolTable.CurrentScope; scope != null; scope = scope.Parent)
         {
-            switch (SymbolTable.ClassifyScope(scope.Name))
+            switch (scope.Kind)
             {
                 case SymbolTable.ScopeKind.Module:
                     return true;
@@ -1422,7 +1422,9 @@ internal partial class TypeChecker
     /// <summary>The SPY0619 text for D6, in the one N2 sentence (<see cref="OrderScopeAmbiguityText"/>).</summary>
     private string DescribeLoadTimeReadOfRedeclaredBuiltin(string name, Symbol declaration, bool isSelfRead)
     {
-        var phrase = ClassifyClassBodyReadPosition() is { Position: not ClassBodyReadPosition.MethodBody } reader
+        // The read is evaluated at load (IsReadEvaluatedAtLoad), so no function-like scope lies between it and the module,
+        // and the classifier never answers a method body here.
+        var phrase = ClassifyClassBodyReadPosition() is { } reader
             ? ReadPositionPhrase(reader)
             : _initializerOwner is { Slot: ClassBodyReadSlot.Parameter }
                 ? "a parameter default"

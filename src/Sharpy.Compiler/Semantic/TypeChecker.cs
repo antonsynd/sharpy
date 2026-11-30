@@ -528,13 +528,12 @@ internal partial class TypeChecker
         if (_valueSites.Count > 0)
             CheckValueAtFirstRead(symbol);
 
-        var bindingType = SemanticBinding.GetVariableType(symbol);
-        if (bindingType != SemanticType.Unknown)
-            return bindingType;
-        if (symbol.OriginSymbol != null && symbol.DeclarationRoot() is VariableSymbol { Type: not UnknownType } declaration
+        // An import clone the binding has not typed reads its declaration's type.
+        if (symbol.OriginSymbol != null && SemanticBinding.GetVariableType(symbol) == SemanticType.Unknown
+            && symbol.DeclarationRoot() is VariableSymbol { Type: not UnknownType } declaration
             && !ReferenceEquals(declaration, symbol))
             return declaration.Type;
-        return symbol.Type;
+        return GetVariableTypeRaw(symbol);
     }
 
     /// <summary>

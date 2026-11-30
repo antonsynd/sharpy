@@ -255,17 +255,9 @@ internal static class ConstantDefaultClassifier
                 EmittableConstantKind.FoldedOfAdmitted or
                 EmittableConstantKind.ConditionalOfAdmitted,
 
-            AdmissionTable.ConstInitializer => kind is
-                EmittableConstantKind.Literal or
-                EmittableConstantKind.NegatedLiteral or
-                EmittableConstantKind.FoldedOfAdmitted or
-                EmittableConstantKind.ConstReference or
-                EmittableConstantKind.EnumMember or
-                EmittableConstantKind.ConditionalOfAdmitted,
-
             // An enum member's value (plan-777361 D8): C# admits a constant expression of the enum's underlying
             // type there and nothing else (CS0133), which is what a const initializer admits.
-            AdmissionTable.EnumMemberValue => kind is
+            AdmissionTable.ConstInitializer or AdmissionTable.EnumMemberValue => kind is
                 EmittableConstantKind.Literal or
                 EmittableConstantKind.NegatedLiteral or
                 EmittableConstantKind.FoldedOfAdmitted or

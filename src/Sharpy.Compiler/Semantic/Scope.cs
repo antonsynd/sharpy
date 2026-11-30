@@ -66,6 +66,27 @@ public class Scope
     public int Id { get; }
     public int ParentId { get; }
 
+    private SymbolTable.ScopeKind? _kind;
+    private bool _kindClassified;
+
+    /// <summary>
+    /// This scope's kind, <see cref="SymbolTable.ClassifyScope"/> of its <see cref="Name"/>, classified once on first
+    /// read: the name never changes, and a scope walk asks it at every step.
+    /// </summary>
+    internal SymbolTable.ScopeKind? Kind
+    {
+        get
+        {
+            if (!_kindClassified)
+            {
+                _kind = SymbolTable.ClassifyScope(Name);
+                _kindClassified = true;
+            }
+
+            return _kind;
+        }
+    }
+
     public Scope(string name, Scope? parent = null, int id = -1)
     {
         Name = name;
@@ -172,8 +193,10 @@ public class Scope
         {
             if (scope._symbols.TryGetValue(name, out var hit))
             {
-                bool classLike = SymbolTable.IsClassLikeScope(scope.Name);
-                if ((passedBody || passedTypeBody) && classLike && hit is VariableSymbol member)
+                // Only a read that crossed a body or a type body asks whether the hit's scope is a type body: with
+                // neither, YieldsToAnOuterBinding is false whatever it is.
+                bool classLike = (passedBody || passedTypeBody) && scope.Kind == SymbolTable.ScopeKind.TypeBody;
+                if (classLike && hit is VariableSymbol member)
                 {
                     // Innermost crossing wins: an inner class's member is the one the reader meant.
                     crossedMember ??= member;
@@ -249,7 +272,7 @@ public class Scope
     /// values alone.
     /// </summary>
 #pragma warning disable CS8524
-    private static Crossing CrossingOf(Scope scope) => SymbolTable.ClassifyScope(scope.Name) switch
+    private static Crossing CrossingOf(Scope scope) => scope.Kind switch
     {
         SymbolTable.ScopeKind.FunctionLike => Crossing.Body,
         SymbolTable.ScopeKind.Block => scope.IsComprehensionBody ? Crossing.Body : Crossing.None,

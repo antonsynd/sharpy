@@ -43,7 +43,7 @@ internal class TypeResolver
     /// plan-777361 T5), stated to the one walk at each of this resolver's lookups. An annotation unless
     /// the spelling stands where python evaluates it, which <see cref="ResolveEvaluatedType"/> declares
     /// for one resolution; an alias's target is an annotation wherever the alias is used
-    /// (<see cref="InDeclaringScope"/>).
+    /// (<see cref="ResolveAliasTarget"/>).
     /// </summary>
     private NameUse _nameUse = NameUse.Annotation;
 
@@ -153,50 +153,78 @@ internal class TypeResolver
     /// expression (the checker's callee, constructor-reference, receiver and export reads).
     /// </summary>
     internal SemanticType ResolveAliasTarget(TypeAliasSymbol alias, AnnotationPosition position)
-        => alias.TypeAnnotation == null
-            ? SemanticType.Unknown
-            : InDeclaringScope(alias, () => ResolveTypeAnnotation(alias.TypeAnnotation, position));
-
-    /// <summary>Runs <paramref name="resolve"/> with <paramref name="alias"/>'s declaring scope current; in the
-    /// use's scope when the table never defined the alias.</summary>
-    private SemanticType InDeclaringScope(TypeAliasSymbol alias, Func<SemanticType> resolve)
     {
-        // An alias's target is an annotation (lead ruling (i)), even under an evaluated use.
-        var previousUse = _nameUse;
-        _nameUse = NameUse.Annotation;
-        try
+        if (alias.TypeAnnotation == null)
+            return SemanticType.Unknown;
+
+        // An alias's target is an annotation (lead ruling (i)), even under an evaluated use; it resolves in the
+        // alias's declaring scope, or in the use's when the table never defined the alias.
+        using (UseNames(NameUse.Annotation))
         {
             if (_symbolTable.DeclaringScopeOf(alias) is not { } scope)
-                return resolve();
+                return ResolveTypeAnnotation(alias.TypeAnnotation, position);
             using (_symbolTable.ReenterScope(scope))
-                return resolve();
-        }
-        finally
-        {
-            _nameUse = previousUse;
+                return ResolveTypeAnnotation(alias.TypeAnnotation, position);
         }
     }
 
     /// <summary>
-    /// Runs <paramref name="expand"/> for <paramref name="aliasSymbol"/> unless a judgement
-    /// (<see cref="JudgeTypeAliasTarget"/>) is already expanding it: then the alias reaches itself and
-    /// stands as <see cref="SemanticType.Unknown"/>, with no diagnostic (#2769). Outside a judgement
-    /// every expansion runs as before.
+    /// <see cref="ResolveTypeAnnotation"/>'s alias arm: <paramref name="alias"/> expanded at a use, with the
+    /// use's <paramref name="typeArgs"/> (null for a non-generic alias), as <see cref="ResolveAliasTarget"/>
+    /// resolves a target — an annotation, in the alias's declaring scope. A judgement
+    /// (<see cref="JudgeTypeAliasTarget"/>) already expanding the alias makes it reach itself: it stands as
+    /// <see cref="SemanticType.Unknown"/>, with no diagnostic (#2769). Outside a judgement every expansion runs.
     /// </summary>
-    private SemanticType ExpandUnlessSelfReaching(TypeAliasSymbol aliasSymbol, Func<SemanticType> expand)
+    private SemanticType ExpandAliasAtUse(TypeAliasSymbol alias, IReadOnlyList<SemanticType>? typeArgs, bool isOptional)
     {
-        if (_aliasesUnderJudgement == null)
-            return expand();
-        if (!_aliasesUnderJudgement.Add(aliasSymbol))
+        var judging = _aliasesUnderJudgement;
+        if (judging != null && !judging.Add(alias))
             return SemanticType.Unknown;
         try
         {
-            return expand();
+            using (UseNames(NameUse.Annotation))
+            {
+                if (_symbolTable.DeclaringScopeOf(alias) is not { } scope)
+                    return ExpandAlias(alias, typeArgs, isOptional);
+                using (_symbolTable.ReenterScope(scope))
+                    return ExpandAlias(alias, typeArgs, isOptional);
+            }
         }
         finally
         {
-            _aliasesUnderJudgement.Remove(aliasSymbol);
+            judging?.Remove(alias);
         }
+    }
+
+    private SemanticType ExpandAlias(TypeAliasSymbol alias, IReadOnlyList<SemanticType>? typeArgs, bool isOptional)
+        => typeArgs == null
+            ? ExpandTypeAlias(alias, isOptional)
+            : ExpandGenericTypeAlias(alias, typeArgs, isOptional);
+
+    /// <summary>
+    /// Sets what the bare names of the spelling being resolved are (<see cref="_nameUse"/>) until the returned token is
+    /// disposed, which restores the previous use. A struct, so a resolution on the hot path allocates nothing.
+    /// </summary>
+    private NameUseScope UseNames(NameUse use)
+    {
+        var token = new NameUseScope(this, _nameUse);
+        _nameUse = use;
+        return token;
+    }
+
+    /// <summary>The token <see cref="UseNames"/> returns.</summary>
+    private readonly struct NameUseScope : IDisposable
+    {
+        private readonly TypeResolver _resolver;
+        private readonly NameUse _previous;
+
+        public NameUseScope(TypeResolver resolver, NameUse previous)
+        {
+            _resolver = resolver;
+            _previous = previous;
+        }
+
+        public void Dispose() => _resolver._nameUse = _previous;
     }
 
     /// <param name="position">
@@ -233,16 +261,8 @@ internal class TypeResolver
     public SemanticType ResolveEvaluatedType(
         TypeAnnotation? annotation, AnnotationPosition position, bool bareGenericFillsFromContext = false)
     {
-        var previousUse = _nameUse;
-        _nameUse = NameUse.Value;
-        try
-        {
+        using (UseNames(NameUse.Value))
             return ResolveTypeAnnotation(annotation, position, bareGenericFillsFromContext);
-        }
-        finally
-        {
-            _nameUse = previousUse;
-        }
     }
 
     private SemanticType ResolveTypeAnnotationCore(
@@ -394,14 +414,12 @@ internal class TypeResolver
                 {
                     var typeArgs = annotation.TypeArguments.Select(ta => ResolveTypeAnnotation(ta, AnnotationPosition.Value)).ToList();
                     // The arguments are the use's; the body is the declaration's (ResolveAliasTarget).
-                    result = ExpandUnlessSelfReaching(aliasSymbol,
-                        () => InDeclaringScope(aliasSymbol, () => ExpandGenericTypeAlias(aliasSymbol, typeArgs, annotation.IsOptional)));
+                    result = ExpandAliasAtUse(aliasSymbol, typeArgs, annotation.IsOptional);
                 }
             }
             else
             {
-                result = ExpandUnlessSelfReaching(aliasSymbol,
-                    () => InDeclaringScope(aliasSymbol, () => ExpandTypeAlias(aliasSymbol, annotation.IsOptional)));
+                result = ExpandAliasAtUse(aliasSymbol, typeArgs: null, annotation.IsOptional);
             }
         }
         // Check for generic type
@@ -637,16 +655,8 @@ internal class TypeResolver
     /// </summary>
     internal TypeSymbol? ResolveDottedTypeName(string name, bool escaped, NameUse use)
     {
-        var previousUse = _nameUse;
-        _nameUse = use;
-        try
-        {
+        using (UseNames(use))
             return ResolveDottedTypeName(name, escaped, out _);
-        }
-        finally
-        {
-            _nameUse = previousUse;
-        }
     }
 
     private TypeSymbol? LookupNestedType(string dottedName)

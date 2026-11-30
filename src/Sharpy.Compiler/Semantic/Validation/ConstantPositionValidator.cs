@@ -35,8 +35,32 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     {
         _logger = context.Logger;
         _logger.LogDebug("Starting constant-position validation");
+        _orderScopeAmbiguityPositions = null;
 
         base.Validate(module, context);
+    }
+
+    /// <summary>
+    /// The positions of the checker's SPY0619 errors (N2), read from the diagnostics once per run, on first need
+    /// (<see cref="ReadsOrderScopeAmbiguity"/>). Only the TypeChecker reports SPY0619, and it has finished before any
+    /// validator runs, so the set is whole when it is built.
+    /// </summary>
+    private HashSet<(int Line, int Column)>? _orderScopeAmbiguityPositions;
+
+    private HashSet<(int Line, int Column)> OrderScopeAmbiguityPositions()
+    {
+        if (_orderScopeAmbiguityPositions != null)
+            return _orderScopeAmbiguityPositions;
+
+        var positions = new HashSet<(int Line, int Column)>();
+        foreach (var error in Context.Diagnostics.GetErrors())
+        {
+            if (error.Code == DiagnosticCodes.SemanticOverflow.OrderScopeAmbiguousRead
+                && error.Line is { } line && error.Column is { } column)
+                positions.Add((line, column));
+        }
+
+        return _orderScopeAmbiguityPositions = positions;
     }
 
     // ── Parameter defaults ──────────────────────────────────────────────
@@ -304,9 +328,8 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// qualifier (<c>T</c> of <c>T.v</c>) is left Unknown on purpose for its member access to resolve (#1676), and is no
     /// refusal.</summary>
     private static bool ReadsErrorRecovery(Node expression, SemanticInfo semanticInfo)
-        => (expression is Identifier id && semanticInfo.IsErrorRecoveryType(id) && !semanticInfo.IsTypeReference(id)
-                && semanticInfo.GetIdentifierSymbol(id) is not (TypeSymbol or TypeAliasSymbol))
-            || expression.GetChildNodes().Any(child => ReadsErrorRecovery(child, semanticInfo));
+        => ContainsIdentifier(expression, id => semanticInfo.IsErrorRecoveryType(id) && !semanticInfo.IsTypeReference(id)
+            && semanticInfo.GetIdentifierSymbol(id) is not (TypeSymbol or TypeAliasSymbol));
 
     private void ValidateFunctionDefaults(FunctionDef functionDef)
     {
@@ -565,20 +588,15 @@ internal class ConstantPositionValidator : ValidatingAstWalker
         if (_enclosingTypes.Count == 0 || _enclosingTypes.Peek() is not { } enclosing)
             return false;
 
-        return Reads(expression);
-
         // The error-recovery mark is the refusal's own record. A refused callee may still carry the symbol the call's
         // resolution bound afterwards (`abs(-3)` over a later `@static abs` under the builtin, plan-777361 D3's SPY0619),
         // so the mark decides, never the symbol. A nested type is the one member whose bare read carries a mark that is
         // no refusal: a type-name qualifier (`T` of `T.v`) is left Unknown on purpose, for the member access to resolve
         // (TypeChecker.CheckIdentifier, #1676). Its read is never refused by kind, and its N2 refusal is
         // ReadsOrderScopeAmbiguity's, so the constant position judges every nested-type read the checker bound.
-        bool Reads(Node node)
-            => (node is Identifier id
-                    && semanticInfo.IsErrorRecoveryType(id)
-                    && TypeBodyMembership.FindMember(enclosing, id.Name, reachableThroughSelf: false)
-                        is { Kind: not TypeBodyMemberKind.NestedType })
-                || node.GetChildNodes().Any(Reads);
+        return ContainsIdentifier(expression, id => semanticInfo.IsErrorRecoveryType(id)
+            && TypeBodyMembership.FindMember(enclosing, id.Name, reachableThroughSelf: false)
+                is { Kind: not TypeBodyMemberKind.NestedType });
     }
 
     /// <summary>
@@ -587,17 +605,14 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// error, not the name, so it re-derives none of the rule.
     /// </summary>
     private bool ReadsOrderScopeAmbiguity(Expression expression, SemanticInfo semanticInfo)
-    {
-        var errors = Context.Diagnostics.GetErrors();
-        return Reads(expression);
+        => ContainsIdentifier(expression, id => semanticInfo.IsErrorRecoveryType(id)
+            && OrderScopeAmbiguityPositions().Contains((id.LineStart, id.ColumnStart)));
 
-        bool Reads(Node node)
-            => (node is Identifier id
-                    && semanticInfo.IsErrorRecoveryType(id)
-                    && errors.Any(e => e.Code == DiagnosticCodes.SemanticOverflow.OrderScopeAmbiguousRead
-                        && e.Line == id.LineStart && e.Column == id.ColumnStart))
-                || node.GetChildNodes().Any(Reads);
-    }
+    /// <summary>Whether <paramref name="node"/> is, or holds at any depth, an identifier <paramref name="matches"/>
+    /// accepts: the one walk the error-recovery and refusal skips read an expression with.</summary>
+    private static bool ContainsIdentifier(Node node, Func<Identifier, bool> matches)
+        => (node is Identifier id && matches(id))
+            || node.GetChildNodes().Any(child => ContainsIdentifier(child, matches));
 
     /// <summary>
     /// The constResolver, for every constant position: an <see cref="Identifier"/> resolves iff the

@@ -292,7 +292,9 @@ internal partial class TypeChecker
             // have to agree: when they did not, the checker validated a bare `len()` against a
             // user `` class `len` `` while codegen emitted Sharpy.Builtins.Len() — a SPY0908 ICE
             // where a declaration elsewhere in the file changed the diagnosis of an unrelated call.
-            var calleeBinding = ResolveBareCallee(id);
+            // Once: the arguments are checked, so nothing rebinds the name before the overload resolvers below.
+            var resolvedCallee = ResolveBareCallee(id);
+            var calleeBinding = resolvedCallee;
             if (calleeBinding.Bound != null && id.IsNameBacktickEscaped != calleeBinding.Bound.IsNameBacktickEscaped)
                 calleeBinding = BareCalleeOf(id.Name, bound: null);
             var symbol = calleeBinding.Bound;
@@ -448,14 +450,14 @@ internal partial class TypeChecker
             }
 
             // Special handling for builtin functions with overloads
-            var overloadResult = ResolveBuiltinOverload(id, argTypes, kwargTypes, totalArgCount, call);
+            var overloadResult = ResolveBuiltinOverload(id, calleeBinding, argTypes, kwargTypes, totalArgCount, call);
             if (overloadResult != null)
                 return overloadResult;
 
             // Resolve user-defined module-level function overloads (same compilation)
             {
                 var userOverloadResult = ResolveUserDefinedFunctionOverload(kwargTypes,
-                    id, argTypes, totalArgCount, call);
+                    id, resolvedCallee, argTypes, totalArgCount, call);
                 if (userOverloadResult != null)
                     return userOverloadResult;
             }
@@ -463,7 +465,7 @@ internal partial class TypeChecker
             // Resolve imported function overloads (e.g., from os.path import join)
             {
                 var importedOverloadResult = ResolveImportedFunctionOverload(kwargTypes,
-                    id, argTypes, totalArgCount, call);
+                    id, resolvedCallee, argTypes, totalArgCount, call);
                 if (importedOverloadResult != null)
                     return importedOverloadResult;
             }
@@ -1952,17 +1954,15 @@ internal partial class TypeChecker
     /// or null if no overload resolution is needed.
     /// </summary>
     private SemanticType? ResolveBuiltinOverload(
-        Identifier id, List<SemanticType> argTypes, Dictionary<string, SemanticType> kwargTypes, int totalArgCount, FunctionCall call)
+        Identifier id, BareCallee callee, List<SemanticType> argTypes, Dictionary<string, SemanticType> kwargTypes,
+        int totalArgCount, FunctionCall call)
     {
         // Identity decides (D5's resolver): ANY non-builtin symbol the walk binds shadows the
         // builtin, regardless of symbol kind. The old `as FunctionSymbol` let a VariableSymbol shadow
-        // fall through (funcSymbol == null → builtin wins silently, #1326). The escape filter
-        // is critical: a lookup for bare `str` may answer the user's escaped `class \`str\`` —
-        // that is not a shadow, it's a different namespace (#1241) — so a binding of the other
-        // spelling leaves the name to the builtin.
-        var callee = ResolveBareCallee(id);
-        if (callee.Bound != null && id.IsNameBacktickEscaped != callee.Bound.IsNameBacktickEscaped)
-            callee = BareCalleeOf(id.Name, bound: null);
+        // fall through (funcSymbol == null → builtin wins silently, #1326). The caller has applied
+        // the escape filter to `callee`, and it is critical: a lookup for bare `str`
+        // may answer the user's escaped `class \`str\`` — that is not a shadow, it's a different
+        // namespace (#1241) — so a binding of the other spelling leaves the name to the builtin.
         if (callee.BuiltinOverloads is not { Count: > 1 } overloads)
             return null;
 
@@ -2782,9 +2782,9 @@ internal partial class TypeChecker
     /// </summary>
     private SemanticType? ResolveUserDefinedFunctionOverload(
         Dictionary<string, SemanticType> kwargTypes,
-        Identifier id, List<SemanticType> argTypes, int totalArgCount, FunctionCall call)
+        Identifier id, BareCallee callee, List<SemanticType> argTypes, int totalArgCount, FunctionCall call)
     {
-        var overloads = ResolveBareCallee(id).UserOverloads;
+        var overloads = callee.UserOverloads;
         if (overloads == null || overloads.Count <= 1)
             return null;
 
@@ -2823,7 +2823,7 @@ internal partial class TypeChecker
     /// </summary>
     private SemanticType? ResolveImportedFunctionOverload(
         Dictionary<string, SemanticType> kwargTypes,
-        Identifier id, List<SemanticType> argTypes, int totalArgCount, FunctionCall call)
+        Identifier id, BareCallee callee, List<SemanticType> argTypes, int totalArgCount, FunctionCall call)
     {
         // The shadow check (#1525) is the resolver's: it answers the list the BOUND symbol belongs
         // to (the bound symbol IS one of the overloads, or both are clones of the same declaration,
@@ -2831,7 +2831,7 @@ internal partial class TypeChecker
         // the imported overloads. Pure reference identity through the chain; no path agreement
         // anywhere (the DeclaringFilePath comparison an earlier check replaced disabled itself
         // silently when the extraction left the path null).
-        var overloads = ResolveBareCallee(id).UserOverloads;
+        var overloads = callee.UserOverloads;
         if (overloads == null || overloads.Count <= 1)
             return null;
 

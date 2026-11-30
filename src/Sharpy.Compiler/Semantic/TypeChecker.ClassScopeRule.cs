@@ -278,24 +278,25 @@ internal partial class TypeChecker
     /// With no body between them, an <c>initializer:</c> scope or the type body itself is the declaration
     /// <see cref="_initializerOwner"/> names. Null for any other class-body expression (a decorator argument), outside
     /// a type, and for a scope no family claims (<c>ScopeKindRosterTests</c> is what goes red for one). The nested
-    /// type's body is the position of a read of an ENCLOSING type's member (<see cref="ResolveEnclosingTypeMemberRead"/>),
-    /// never of the reader type's own.
+    /// type's body is the position of a read of an ENCLOSING type's member (<see cref="NestedTypeBodyReader"/>, decided by
+    /// <see cref="ResolveBodyRead"/>), never of the reader type's own.
     /// </summary>
     private ClassBodyReader? ClassifyClassBodyReadPosition()
     {
-        ClassBodyReadPosition? body = null;
+        // The body between the read and the type body, if any: a lambda's outranks a comprehension's.
+        ClassBodyReader? body = null;
         for (var scope = _symbolTable.CurrentScope; scope != null; scope = scope.Parent)
         {
-            switch (SymbolTable.ClassifyScope(scope.Name))
+            switch (scope.Kind)
             {
                 case SymbolTable.ScopeKind.Block:
-                    if (scope.IsComprehensionBody && body != ClassBodyReadPosition.LambdaBody)
-                        body = ClassBodyReadPosition.ComprehensionBody;
+                    if (scope.IsComprehensionBody && body != LambdaBodyReader)
+                        body = ComprehensionBodyReader;
                     continue;
                 case SymbolTable.ScopeKind.Transparent:
                     continue;
                 case SymbolTable.ScopeKind.FunctionLike when scope.Name == LambdaScopeName:
-                    body = ClassBodyReadPosition.LambdaBody;
+                    body = LambdaBodyReader;
                     continue;
                 case SymbolTable.ScopeKind.FunctionLike:
                     return MethodBodyReader;
@@ -303,9 +304,9 @@ internal partial class TypeChecker
                     Debug.Assert(_currentClass == null || _initializerOwner != null,
                         "an initializer: scope inside a type body is pushed only by CheckVariableDeclaration, "
                         + "which names its owner — a new push site must name one too");
-                    return BodyOrInitializer(body);
+                    return body ?? _initializerOwner;
                 case SymbolTable.ScopeKind.TypeBody:
-                    return BodyOrInitializer(body);
+                    return body ?? _initializerOwner;
                 case SymbolTable.ScopeKind.Module:
                     return null;
                 case null:
@@ -320,17 +321,14 @@ internal partial class TypeChecker
     /// function-like.</summary>
     private const string LambdaScopeName = "lambda";
 
-    /// <summary>The reader of a read with <paramref name="body"/> between it and the type body — a body position, named with
-    /// the declaration whose expression holds it — or, with none, the declaration <see cref="_initializerOwner"/> names.</summary>
-    private ClassBodyReader? BodyOrInitializer(ClassBodyReadPosition? body) => body switch
-    {
-        ClassBodyReadPosition.LambdaBody =>
-            new ClassBodyReader(ClassBodyReadPosition.LambdaBody, ClassBodyReadSlot.Body, string.Empty, Declaration: null),
-        ClassBodyReadPosition.ComprehensionBody =>
-            new ClassBodyReader(ClassBodyReadPosition.ComprehensionBody, ClassBodyReadSlot.Body, string.Empty, Declaration: null),
-        null => _initializerOwner,
-        _ => throw new InvalidOperationException($"{body} is no body ClassifyClassBodyReadPosition accumulates"),
-    };
+    /// <summary>The reader of a read from a lambda's body in a class-level initializer (plan-777361 D4).</summary>
+    private static readonly ClassBodyReader LambdaBodyReader =
+        new(ClassBodyReadPosition.LambdaBody, ClassBodyReadSlot.Body, string.Empty, Declaration: null);
+
+    /// <summary>The reader of a read from a comprehension's body (all of it but its first iterable) in a class-level
+    /// initializer (plan-777361 D4).</summary>
+    private static readonly ClassBodyReader ComprehensionBodyReader =
+        new(ClassBodyReadPosition.ComprehensionBody, ClassBodyReadSlot.Body, string.Empty, Declaration: null);
 
     /// <summary>The reader of a read from a nested type's body for a member of a type that encloses it (plan-777361 D4).</summary>
     private static readonly ClassBodyReader NestedTypeBodyReader =
@@ -367,12 +365,15 @@ internal partial class TypeChecker
         };
 
     /// <summary>
-    /// Resolves a bare read of a class-body sibling by the position it sits in (P21h D8, R-JJ), or
-    /// returns null when the read is not one — outside a type, a name nothing in the type declares,
-    /// or a name a scope INSIDE the position binds (a comprehension variable, a lambda parameter)
-    /// or one outside the type body binds (a module variable keeps its own meaning).
+    /// Resolves a bare read by the position it sits in, in or under a type body (P21h D8; plan-777361 D3, D4), or
+    /// returns null when the read is not one — outside a type, or a name a scope INSIDE the position binds (a
+    /// comprehension variable, a lambda parameter).
     /// <list type="bullet">
-    /// <item>A method body: today's crossing steer (#1786, R-Y), now for every member kind.</item>
+    /// <item>A body between the read and the type body — a method's, a lambda's, a comprehension's (D4): the walk
+    /// crossed the type body, so what it bound is the read's (R-Y), and a member it would have found is one SPY0200
+    /// naming the body (<see cref="ResolveBodyRead"/>).</item>
+    /// <item>A name no member of this type declares: a nested type's body reading an enclosing type's member, decided
+    /// as a body read (<see cref="NestedTypeBodyReader"/>).</item>
     /// <item>A member this type body declares: the class-body rule (plan-777361 D3,
     /// <see cref="ResolveClassBodySiblingRead"/>) — N2's SPY0619 at or after the reader under an outer
     /// binding; otherwise the member, where the position reaches its level (a <c>@static</c> member in a
@@ -503,7 +504,7 @@ internal partial class TypeChecker
 
         for (var scope = _symbolTable.CurrentScope; scope != null; scope = scope.Parent)
         {
-            if (SymbolTable.ClassifyScope(scope.Name) == SymbolTable.ScopeKind.TypeBody)
+            if (scope.Kind == SymbolTable.ScopeKind.TypeBody)
                 return false;
             if (ReferenceEquals(scope, declaringScope))
                 return true;
@@ -519,7 +520,7 @@ internal partial class TypeChecker
     {
         for (var scope = _symbolTable.CurrentScope; scope != null; scope = scope.Parent)
         {
-            if (SymbolTable.ClassifyScope(scope.Name) != SymbolTable.ScopeKind.TypeBody)
+            if (scope.Kind != SymbolTable.ScopeKind.TypeBody)
                 continue;
             return scope.Parent?.ResolveName(name, fromFunctionLikeContext: false, NameUse.Value).Bound != null
                 || _symbolTable.BuiltinRegistry.GetFunction(name) != null
@@ -588,6 +589,22 @@ internal partial class TypeChecker
                 "a class-body sibling the read's position cannot reach (SPY0200, R-JJ)"));
     }
 
+    /// <summary>A member kind as a class-body refusal names it: property, event, method, else attribute.</summary>
+    private static string MemberKindNoun(TypeBodyMemberKind kind) => kind switch
+    {
+        TypeBodyMemberKind.Property => "property",
+        TypeBodyMemberKind.Event => "event",
+        TypeBodyMemberKind.Method => "method",
+        _ => "attribute",
+    };
+
+    /// <summary>What a class-body refusal calls <paramref name="member"/>: a <c>'const'</c>, a nested type, or its
+    /// <paramref name="level"/> and kind (<see cref="MemberKindNoun"/>).</summary>
+    private static string MemberNoun(TypeBodyMember member, string level)
+        => member.IsConstant ? "'const'"
+            : member.Kind == TypeBodyMemberKind.NestedType ? "nested type"
+            : $"{level} {MemberKindNoun(member.Kind)}";
+
     /// <summary>
     /// The SPY0619 text (N2): the position, both readings — python's (the binding outside the class, which the class body
     /// has not shadowed yet) and scope's (the member, at or after the reader, or the reader itself) — and the qualified
@@ -598,15 +615,7 @@ internal partial class TypeChecker
         var name = member.Name;
         var owner = member.OwnerName;
         var phrase = ReadPositionPhrase(reader);
-        var noun = member.IsConstant ? "'const'"
-            : member.Kind == TypeBodyMemberKind.NestedType ? "nested type"
-            : $"{(member.IsStatic ? "'@static'" : "instance")} " + member.Kind switch
-            {
-                TypeBodyMemberKind.Property => "property",
-                TypeBodyMemberKind.Event => "event",
-                TypeBodyMemberKind.Method => "method",
-                _ => "attribute",
-            };
+        var noun = MemberNoun(member, member.IsStatic ? "'@static'" : "instance");
         var readerName = reader.Declaration is { } declaration && TypeBodyMembership.DeclaredMemberName(declaration) is { } declared
             ? declared
             : reader.Name;
@@ -740,14 +749,7 @@ internal partial class TypeChecker
     private string DescribeInheritedMemberRefusal(ClassBodyReader reader, TypeBodyMember member, Identifier id)
     {
         var phrase = ReadPositionPhrase(reader);
-        var noun = member.IsConstant ? "'const'" : member.Kind switch
-        {
-            TypeBodyMemberKind.Property => "'@static' property",
-            TypeBodyMemberKind.Event => "'@static' event",
-            TypeBodyMemberKind.Method => "'@static' method",
-            TypeBodyMemberKind.NestedType => "nested type",
-            _ => "'@static' attribute",
-        };
+        var noun = MemberNoun(member, "'@static'");
         var spelling = member.Kind == TypeBodyMemberKind.Method
             ? $"{member.OwnerName}.{CallAsWritten(id, member.Name)}"
             : $"{member.OwnerName}.{member.Name}";
@@ -779,7 +781,8 @@ internal partial class TypeChecker
     /// </summary>
     private FunctionCall? _currentCall;
 
-    /// <summary>The phrase a declared-later refusal carries (F1).</summary>
+    /// <summary>The phrase N2's SPY0619 carries for a declaration at or after the reader, in a type body
+    /// (<see cref="DescribeOrderScopeAmbiguity"/>) and at module level (D6).</summary>
     internal const string DeclaredLaterPhrase = "declared later";
 
     /// <summary>
@@ -793,14 +796,7 @@ internal partial class TypeChecker
         var name = member.Name;
         var owner = member.OwnerName;
         var level = member.IsStatic ? "'@static'" : "instance";
-        var noun = member.Kind switch
-        {
-            TypeBodyMemberKind.Property => "property",
-            TypeBodyMemberKind.Event => "event",
-            TypeBodyMemberKind.Method => "method",
-            _ => "attribute",
-        };
-        var what = $"'{name}' is {(member.IsStatic ? "a" : "an")} {level} {noun} of '{owner}'";
+        var what = $"'{name}' is {(member.IsStatic ? "a" : "an")} {level} {MemberKindNoun(member.Kind)} of '{owner}'";
         var reachable = $"a 'const' or '@static' member of '{owner}'";
         var selfRead = member.IsStatic ? null
             : member.Kind == TypeBodyMemberKind.Method ? $"self.{CallAsWritten(id, name)}" : $"self.{name}";

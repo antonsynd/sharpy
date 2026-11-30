@@ -114,12 +114,26 @@ internal partial class TypeChecker
         for (var scope = _symbolTable.CurrentScope; scope != null; scope = scope.Parent)
         {
             if (scope.LookupFunctionOverloads(name, searchParent: false) is { } overloads
-                && overloads.Any(o => ReferenceEquals(o, function) || ReferenceEquals(o.DeclarationRoot(), root)))
+                && ContainsDeclaration(overloads, function, root))
             {
                 return overloads;
             }
         }
 
         return null;
+    }
+
+    /// <summary>Whether <paramref name="overloads"/> holds <paramref name="function"/>, or a symbol whose declaration
+    /// root is <paramref name="root"/> (the function's).</summary>
+    private static bool ContainsDeclaration(List<FunctionSymbol> overloads, FunctionSymbol function, Symbol root)
+    {
+        for (var i = 0; i < overloads.Count; i++)
+        {
+            var overload = overloads[i];
+            if (ReferenceEquals(overload, function) || ReferenceEquals(overload.DeclarationRoot(), root))
+                return true;
+        }
+
+        return false;
     }
 }
