@@ -248,7 +248,7 @@ property set size(self, value: int) -> None:
     self._size = value
 
 # RIGHT — auto-property
-property size: int
+property size: int = 0
 ```
 
 ## See Also

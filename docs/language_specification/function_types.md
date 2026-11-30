@@ -45,10 +45,10 @@ Parameter names are **optional** in function type annotations. When provided, th
 
 ```python
 # Without parameter names (currently the only supported form)
-handler: (int, str) -> bool
+handler: (int, str) -> bool = lambda count, message: count > 0
 
 # With parameter names (for documentation) — NOT YET IMPLEMENTED
-handler: (count: int, message: str) -> bool
+handler: (count: int, message: str) -> bool = lambda count, message: count > 0
 
 # Both forms are equivalent types
 # The names do not affect type compatibility

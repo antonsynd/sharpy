@@ -24,8 +24,9 @@ Default parameter values must be compile-time constants, matching C# semantics. 
 | Boolean literals | `True`, `False` | |
 | `None` | `None` | Only for nullable parameter types (`T \| None`) |
 | `None()` | `None()` | Only for Optional parameter types (`T?`) |
-| Enum values | `Color.RED`, `HttpMethod.GET` | |
+| Enum values | `Color.RED`, `HttpMethod.GET`, `Level.HIGH.value` | A member of any enum; the `.value` of an int enum's member |
 | Constant references | `MAX_SIZE`, `DEFAULT_NAME`, `Holder.A` | Must reference a `const` declaration that is itself a compile-time constant, at any host |
+| Referenced constants | `int.max_value`, `DayOfWeek.Monday`, `decimal.one`, `subprocess.PIPE` | A field C# reads as a constant: a referenced type's literal field or enum member, a `const decimal` (never at an attribute argument), an imported module's literal. A module value that is not a C# constant (`math.pi`) is refused |
 | Negated literals | `-1`, `-3.14` | |
 | Conditional of constants | `1 if DEBUG else 0` | Both branches must be constants |
 
@@ -34,6 +35,45 @@ Default parameter values must be compile-time constants, matching C# semantics. 
 A `const` declaration is a compile-time constant only when its **declared type** is C#-const-eligible
 (a numeric primitive, `char`, `str`, `bool`, or an enum) **and** its **initializer** folds to a
 constant expression without runtime calls.
+
+Every other name the checker binds is not a constant, whatever its spelling (bare, qualified or
+imported), and a default naming one is refused (SPY0401): a `@static` member, its own or an
+inherited one; a module variable, property or function; a string enum's member, and any enum
+member's `.name`; a static of a referenced type or module that C# does not read as a constant (`str.empty`, `math.pi`).
+A member read through a type alias (`type L = Level`, then `L.HIGH.value`) is not decided yet
+(#1925).
+
+<!-- spec-sweep: error SPY0401 -->
+```python
+V: int = 3
+
+class Holder:
+    @static
+    v: int = 1
+
+def f(x: int = V) -> None: ...          # ERROR SPY0401: a module variable is not a constant
+def g(x: int = Holder.v) -> None: ...   # ERROR SPY0401: a '@static' field is not a constant
+def h(s: str = str.empty) -> None: ...  # ERROR SPY0401: 'String.Empty' is 'static readonly', not 'const'
+```
+
+<!-- spec-sweep: output -->
+```python
+import subprocess
+
+enum Level:
+    LOW = 1
+    HIGH = 2
+
+def f(top: int = int.max_value, level: int = Level.HIGH.value, pipe: int = subprocess.PIPE) -> None:
+    print(top, level, pipe)
+
+def main() -> None:
+    f()
+```
+
+```output
+2147483647 2 -1
+```
 
 The answer does not depend on where the `const` is declared. One analysis decides it for every host —
 the module body, a function body or nested block, a class field, a struct field, and the body of a

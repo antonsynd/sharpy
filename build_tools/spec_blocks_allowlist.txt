@@ -14,7 +14,7 @@ exception_handling.md::c5d218e0c6  # SPY0215 first #1952
 feature_roadmap.md::7c312e3306  # SPY0301 first #2527
 feature_roadmap.md::9efeda4500  # SPY0343 first #2526
 feature_roadmap.md::efebf56c1b  # SPY0202 first #1952
-function_types.md::24acd11b25  # SPY0104 first #1977
+function_types.md::a6054f32e1  # SPY0104 first #1977
 function_types.md::e891fe1fdc  # SPY0104 first #1977
 function_variadic_arguments.md::17c2cd6add  # SPY0354 first #1931
 function_variadic_arguments.md::dd9c3284b0  # SPY0909 first #2021
