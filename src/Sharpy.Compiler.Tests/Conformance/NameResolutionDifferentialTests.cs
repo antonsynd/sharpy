@@ -581,8 +581,9 @@ public partial class NameResolutionDifferentialTests
                     // A position that needs a constant was handed something else and nothing refused it.
                     "CS0133" or "CS1736" => "#2432",
                     "CS0149" or "CS0266" or "CS1061" when cell.Target == BindingKind.NestedType => "#2397",
-                    // `.RED` on a method's own name: the member is what the name means here, and nothing refused the read of it.
-                    "CS1061" when cell.Target == BindingKind.StaticMethod => "#2423",
+                    // `.RED` on a method's own name: the method is what the name means here (N1 binds it), and nothing refuses a
+                    // member access on a function value, in any host (#2814's class; lead ruling (b) on plan-777361 T5c, 2026-11-29).
+                    "CS1061" when cell.Target == BindingKind.StaticMethod => "#2814",
                     "CS0149" or "CS0266" when cell.Target == BindingKind.StaticProperty => "#2417",
                     // A later binding reaches the emitter untyped; N1's order-free resolution types it. CS0019 and CS1950 are the
                     // same untyped read in a comprehension's filter and a dict spread, once the later module variable binds (plan-777361 D1).

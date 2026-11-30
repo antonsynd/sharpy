@@ -495,8 +495,13 @@ internal partial class RoslynEmitter
         if (_context.SemanticInfo?.ModuleAccessCrossesClassMember(name) == true)
         {
             // #1786: a bare name in a type body that binds to a module variable shadowed by a
-            // same-named class member — the checker decided it denotes the module variable.
-            expr = ModuleQualified(mangledName);
+            // same-named class member — the checker decided it denotes the module variable. The
+            // members class that OWNS the binding spells it, for every outer-binding kind: this
+            // module's variable or a from-imported one, through the one containment authority the
+            // uncrossed read below uses (plan-777361 D4, R-Y). Spelled from this module's class,
+            // `from string import digits` read past a same-named member was CS0117 behind SPY0908.
+            expr = (resolvedSymbol != null ? QualifyModuleMember(resolvedSymbol, mangledName) : null)
+                ?? ModuleQualified(mangledName);
         }
         else
         {
