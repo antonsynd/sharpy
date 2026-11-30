@@ -10,7 +10,9 @@ public static partial class DiagnosticExplanations
         // ── Semantic errors: Name resolution (SPY0200-SPY0219) ──────────
 
         Add(dict, DiagnosticCodes.Semantic.UndefinedVariable, "Undefined variable", "Semantic",
-            "A variable was referenced that has not been declared in the current scope or any enclosing scope. Variables must be declared with a type annotation before use.",
+            "A variable was referenced that has not been declared in the current scope or any enclosing scope. Variables must be declared with a type annotation before use. "
+            + "The code also refuses, for now, a bare store (plain, augmented or ':=') from a function to a module variable of the same module declared below the function: the variable is declared, "
+            + "but such a store is refused until bare stores to module variables get their rule (N6, #2424). Declare the variable above the function, or use a local of another name.",
             "def main():\n    print(x)  # x is not defined",
             "Declare the variable before using it:\ndef main():\n    x: int = 42\n    print(x)");
 

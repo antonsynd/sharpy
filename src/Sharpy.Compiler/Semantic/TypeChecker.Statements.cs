@@ -1242,11 +1242,14 @@ internal partial class TypeChecker
 
     /// <summary>
     /// A bare store with no <c>global</c>, in any assignment form, from a function-like scope to a
-    /// module variable of this module declared BELOW the store: SPY0200, the code and message it drew
-    /// while a module variable was declared only when the checker reached it. N1 makes the variable
-    /// visible to every read above it (plan-777361 D1); a store is N6's, which refuses it at both
-    /// orders once P79 lands, and until then nothing refused before may run with a meaning python
-    /// gives it no way to have (tie-break 1).
+    /// module variable of this module declared BELOW the store: SPY0200, refused until N6 gives a bare
+    /// store to a module variable its rule (P79, #2424). The variable is declared (N1 makes it visible
+    /// to every read above it, plan-777361 D1), so the message says the store is refused, never that the
+    /// name is undefined (owner ruling, 2026-11-30).
+    /// <para>At the dev merge-base cd2d9cd40 only an augmented store was SPY0200 (an undefined read); a
+    /// plain or walrus store declared a function local and printed python's value. Owner ruling (b), P78
+    /// T1, refuses every form here, so that no store binds the module variable at one order and a local
+    /// at the other before N6 decides both.</para>
     /// </summary>
     // TODO(#2424): interim — P79's N6 refusal replaces this (owner ruling (b), P78 T1)
     private bool TryRefuseStoreAboveModuleVariable(string name, int line, int column, Text.TextSpan? span)
@@ -1275,8 +1278,11 @@ internal partial class TypeChecker
         if (!ReferenceEquals(_symbolTable.Lookup(name), variable))
             return false;
 
-        AddError($"Undefined identifier '{name}'", line, column,
-            code: DiagnosticCodes.Semantic.UndefinedVariable, span: span);
+        AddError(
+            $"A store to module variable '{name}', declared below this function, is refused until bare stores to "
+            + $"module variables get their rule (N6, #2424); declare '{name}' above the function, or use a local of "
+            + "another name",
+            line, column, code: DiagnosticCodes.Semantic.UndefinedVariable, span: span);
         return true;
     }
 

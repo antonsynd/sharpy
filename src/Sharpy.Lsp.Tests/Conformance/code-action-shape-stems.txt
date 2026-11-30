@@ -8,7 +8,7 @@
 # GENERATED, HUMAN-REVIEWED: bash build_tools/regenerate_corpus_pins.sh rewrites the rows and the `# total` lines; review
 # the diff (a new stem's rows are its own; a moved row of an existing stem is a finding until explained). A new key's cite row in
 # code-action-shape-allowlist.txt is written by hand (the loader names it), and so is a drained key's deletion.
-# total stems identity keys=14 rows=2159
+# total stems identity keys=14 rows=2160
 # total stems crlf keys=8 rows=289
 # total stems cr keys=8 rows=302
 # total stems comment keys=7 rows=297
@@ -759,7 +759,6 @@ extract-method identity diagnostics question_mark_in_finally # #2294
 extract-method identity diagnostics scoping/dataclass_base_either_order_2423 # #2294
 extract-method identity diagnostics scoping/no_initializer_module_property_2423 # #2294
 extract-method identity diagnostics scoping/no_initializer_static_property_2423 # #2294
-extract-method identity diagnostics scoping/store_above_module_variable_interim_2424 # #2294
 extract-method identity diagnostics self_init_positional_only_kw_1810 # #2294
 extract-method identity diagnostics self_type/self_interface_inherited_impl_1342 # #2294
 extract-method identity diagnostics self_type/self_interface_variant_self_1342 # #2294
@@ -1420,6 +1419,8 @@ extract-method identity parse scoping/function_body_read_of_redeclared_builtin_2
 extract-method identity parse scoping/load_time_read_of_redeclared_builtin_2423 # #2294
 extract-method identity parse scoping/module_variable_forward_read_2423 # #2294
 extract-method identity parse scoping/store_above_module_variable_interim_2424 # #2294
+extract-method identity parse scoping/store_above_module_variable_plain_2424 # #2294
+extract-method identity parse scoping/store_above_module_variable_walrus_2424 # #2294
 extract-method identity parse scoping/typed_read_later_auto_variable_2423 # #2294
 extract-method identity parse scoping/typed_read_later_method_return_2423 # #2294
 extract-method identity parse scoping/typed_read_later_module_variable_2423 # #2294

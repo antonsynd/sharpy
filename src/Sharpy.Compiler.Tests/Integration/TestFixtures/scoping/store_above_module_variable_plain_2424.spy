@@ -1,0 +1,13 @@
+# plan-777361 T1, owner ruling (b) and the ruling of 2026-11-30: a plain store from a function to a
+# module variable declared BELOW it declared a function local at cd2d9cd40 (python's value, 7 then 5).
+# It is refused until N6 gives bare stores to module variables their rule (#2424); the message says
+# so, and never calls the declared name undefined.
+def bump() -> None:
+    count = 7
+    print(count)
+
+count: int = 5
+
+def main() -> None:
+    bump()
+    print(count)
