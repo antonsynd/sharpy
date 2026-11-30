@@ -150,7 +150,7 @@
     "vsce:publish": "vsce publish --no-dependencies"
   },
   "dependencies": {
-    "vscode-languageclient": "^11.0.0"
+    "vscode-languageclient": "^11.0.1"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
