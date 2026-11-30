@@ -21,7 +21,7 @@
 # total refused-work identity range-block rows=7 n=9 withwork=2499
 # total refused-work identity range-line rows=4 n=10 withwork=139
 # total refused-work identity range-statement rows=1 n=1 withwork=1088
-# total refused-work identity range-whole rows=0 n=0 withwork=2328
+# total refused-work identity range-whole rows=0 n=0 withwork=2329
 # total s7-parity-exempt identity full rows=496 n=496
 # total s7-parity-exempt identity ontype rows=490 n=490
 # total s7-parity-exempt identity range-line rows=490 n=490
@@ -35,7 +35,7 @@
 # total refused-work comment range-block rows=1 n=4 withwork=2567
 # total refused-work comment range-line rows=0 n=0 withwork=33
 # total refused-work comment range-statement rows=0 n=0 withwork=757
-# total refused-work comment range-whole rows=0 n=0 withwork=3489
+# total refused-work comment range-whole rows=0 n=0 withwork=3491
 # total s7-parity-exempt comment full rows=1690 n=1690
 # total s7-parity-exempt comment ontype rows=1684 n=1684
 # total s7-parity-exempt comment range-line rows=1684 n=1684
@@ -46,10 +46,10 @@
 # total known-limit-S6ok wide ontype rows=13 n=45
 # total known-limit-S6ok wide range-line rows=13 n=45
 # total known-limit-S6ok wide range-whole rows=13 n=39
-# total refused-work wide range-block rows=1225 n=4539 withwork=14387
-# total refused-work wide range-line rows=205 n=2934 withwork=5353
-# total refused-work wide range-statement rows=263 n=388 withwork=7493
-# total refused-work wide range-whole rows=0 n=0 withwork=3483
+# total refused-work wide range-block rows=1226 n=4552 withwork=14415
+# total refused-work wide range-line rows=206 n=2976 withwork=5412
+# total refused-work wide range-statement rows=263 n=388 withwork=7504
+# total refused-work wide range-whole rows=0 n=0 withwork=3485
 # total s7-parity-exempt wide full rows=496 n=496
 # total s7-parity-exempt wide range-whole rows=496 n=496
 # total known-limit-S6k crlf ontype rows=2 n=2
@@ -10060,6 +10060,7 @@ refused-work wide range-block type_aliases/type_alias_class_scope_shadow 1 # #25
 refused-work wide range-block type_aliases/type_alias_multiple_scopes 1 # #2538
 refused-work wide range-block type_aliases/type_alias_struct_scope 1 # #2538
 refused-work wide range-block type_aliases/type_alias_struct_scope_shadow 1 # #2538
+refused-work wide range-block type_aliases/type_body_self_alias_2423 13 # #2538
 refused-work wide range-block type_body_member_pair_2360 13 # #2538
 refused-work wide range-block type_system/as_cast_class_hierarchy 2 # #2538
 refused-work wide range-block type_system/as_cast_question_mark 5 # #2538
@@ -10344,6 +10345,7 @@ refused-work wide range-line structs/struct_str_override 7 # #2538
 refused-work wide range-line super_init_employee_hierarchy 26 # #2538
 refused-work wide range-line tuple_index_nested 15 # #2538
 refused-work wide range-line type_aliases/type_alias_class_scope 4 # #2538
+refused-work wide range-line type_aliases/type_body_self_alias_2423 42 # #2538
 refused-work wide range-line type_system/generic_class_0001 7 # #2538
 refused-work wide range-line type_system/isinstance_0004 11 # #2538
 refused-work wide range-line type_system/mixed_type_declarations 5 # #2538

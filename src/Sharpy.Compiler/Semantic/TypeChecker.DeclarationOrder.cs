@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Shared;
 
@@ -152,8 +153,9 @@ internal partial class TypeChecker
                         AddValueSite(symbol, variable, host: null);
                     break;
 
-                case ClassDef or StructDef or InterfaceDef or UnionDef:
-                    if (_symbolTable.Lookup(TypeDefinitionName(statement)!, searchParents: false) is TypeSymbol type
+                default:
+                    if (TryGetTypeBodyDeclaration(statement, out var declaration)
+                        && _symbolTable.Lookup(declaration.Name, searchParents: false) is TypeSymbol type
                         && IsDeclaredBy(type, statement))
                         AddTypeSite(statement, type, enclosing: null);
                     break;
@@ -161,25 +163,16 @@ internal partial class TypeChecker
         }
     }
 
-    /// <summary>The name of a site's type definition; deliberately only the four kinds a site holds.</summary>
-    private static string? TypeDefinitionName(Statement statement) => statement switch
-    {
-        ClassDef c => c.Name,
-        StructDef s => s.Name,
-        InterfaceDef i => i.Name,
-        UnionDef u => u.Name,
-        _ => null,
-    };
-
-    /// <summary>The body of a site's type definition; deliberately only the four kinds a site holds.</summary>
-    private static ImmutableArray<Statement> TypeDefinitionBody(Statement statement) => statement switch
-    {
-        ClassDef c => c.Body,
-        StructDef s => s.Body,
-        InterfaceDef i => i.Body,
-        UnionDef u => u.Body,
-        _ => ImmutableArray<Statement>.Empty,
-    };
+    /// <summary>
+    /// A type site's definition, decoded by the one classifier
+    /// (<see cref="StatementExtensions.TryGetNestedDeclaration"/>): deliberately only the four kinds a
+    /// site holds, as an enum or delegate declares no body to check.
+    /// </summary>
+    private static bool TryGetTypeBodyDeclaration(
+        Statement statement, [MaybeNullWhen(false)] out NestedDeclaration declaration)
+        => statement.TryGetNestedDeclaration(out declaration)
+            && declaration.Kind is NestedDeclarationKind.Class or NestedDeclarationKind.Struct
+                or NestedDeclarationKind.Interface or NestedDeclarationKind.Union;
 
     private void AddTypeSite(Statement definition, TypeSymbol symbol, TypeSite? enclosing)
     {
@@ -189,7 +182,9 @@ internal partial class TypeChecker
         _typeSites[symbol] = site;
         _typeSitesInOrder.Add(site);
 
-        foreach (var member in TypeDefinitionBody(definition))
+        if (!TryGetTypeBodyDeclaration(definition, out var declaration))
+            return;
+        foreach (var member in declaration.Body)
         {
             var statement = member.UnwrapDecorated();
             if (statement is VariableDeclaration { InitialValue: not null } field && IsUnannotated(field)
@@ -197,7 +192,7 @@ internal partial class TypeChecker
             {
                 AddValueSite(fieldSymbol, field, site);
             }
-            else if (statement is ClassDef or StructDef or InterfaceDef or UnionDef
+            else if (TryGetTypeBodyDeclaration(statement, out _)
                 && symbol.NestedTypes.FirstOrDefault(t => IsDeclaredBy(t, statement)) is { } nested)
             {
                 AddTypeSite(statement, nested, site);
@@ -376,36 +371,47 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// A type body's context, entered as its checker enters it: its scope with its type parameters,
-    /// aliases and nested types, and the class context the annotation resolutions read, deliberately for
-    /// only the four kinds a site holds.
+    /// The one entry into a type body, for its checker (<c>CheckClass</c>, <c>CheckStruct</c>,
+    /// <c>CheckInterface</c>, <c>CheckUnion</c>) and for D2's pre-pass (<see cref="EnterDeclarationContext"/>):
+    /// its scope, its type parameters, the class context, then its aliases and nested types.
+    /// <para>The context is set before an alias is registered: the alias's target judgement
+    /// (<see cref="AwaitTargetJudgement"/>) resolves <c>Self</c> against the context the alias is
+    /// registered in, and is recorded once per declaration, by whichever entry meets it first. A hand
+    /// copy of this entry registered a type body's aliases before its context, so the pre-pass judged
+    /// <c>type Me = Self</c> outside any type: SPY0384 at a program that ran (P78).</para>
+    /// <para><paramref name="validateTypeParameterDefaults"/> is a checker's: the type parameter
+    /// defaults are reported once, in the body's scope and the context around the type.</para>
+    /// Disposing restores the class context and leaves the scope.
     /// </summary>
-    private IDisposable EnterTypeBody(TypeSite site)
+    private IDisposable EnterTypeBodyScope(Statement definition, TypeSymbol symbol, bool validateTypeParameterDefaults)
     {
-        var symbol = site.Symbol;
-        ImmutableArray<TypeParameterDef> typeParameters;
-        switch (site.Definition)
+        if (!TryGetTypeBodyDeclaration(definition, out var declaration))
+            throw new InvalidOperationException($"no type body for {definition.GetType().Name}");
+
+        // The scope's name is the family SymbolTable.ClassifyScope reads (a literal prefix per kind,
+        // which ScopeKindRosterTests scans).
+        switch (declaration.Kind)
         {
-            case ClassDef c:
-                _symbolTable.EnterScope($"class:{c.Name}");
-                typeParameters = c.TypeParameters;
+            case NestedDeclarationKind.Class:
+                _symbolTable.EnterScope($"class:{declaration.Name}");
                 break;
-            case StructDef s:
-                _symbolTable.EnterScope($"struct:{s.Name}");
-                typeParameters = s.TypeParameters;
+            case NestedDeclarationKind.Struct:
+                _symbolTable.EnterScope($"struct:{declaration.Name}");
                 break;
-            case InterfaceDef i:
-                _symbolTable.EnterScope($"interface:{i.Name}");
-                typeParameters = i.TypeParameters;
-                break;
-            case UnionDef u:
-                _symbolTable.EnterScope($"union:{u.Name}");
-                typeParameters = u.TypeParameters;
+            case NestedDeclarationKind.Interface:
+                _symbolTable.EnterScope($"interface:{declaration.Name}");
                 break;
             default:
-                throw new InvalidOperationException($"no type body for {site.Definition.GetType().Name}");
+                _symbolTable.EnterScope($"union:{declaration.Name}");
+                break;
         }
-        foreach (var typeParam in typeParameters)
+
+        if (validateTypeParameterDefaults)
+            ValidateTypeParameterDefaultOrdering(symbol.TypeParameters.ToImmutableArray());
+
+        // The type parameters, so a field, method or alias annotation resolves them. The symbol's
+        // list is the definition's (NameResolver copies it).
+        foreach (var typeParam in symbol.TypeParameters)
         {
             _symbolTable.Define(new TypeParameterSymbol
             {
@@ -421,24 +427,27 @@ internal partial class TypeChecker
             });
         }
 
-        // A union's checker registers neither aliases nor nested types (CheckUnion).
-        if (site.Definition is not UnionDef)
-        {
-            foreach (var statement in TypeDefinitionBody(site.Definition))
-            {
-                if (statement is TypeAlias typeAlias && IsDeclaredTypeBodyAlias(symbol, typeAlias))
-                    RegisterScopedTypeAlias(typeAlias);
-            }
-            foreach (var nestedType in symbol.NestedTypes)
-                _symbolTable.Define(nestedType);
-        }
-
+        // The class context before EVERY annotation resolution and alias registration in the body:
+        // `Self` resolves against it, and an annotation's result is cached the first time it is
+        // resolved, so a later assignment cannot repair it (#1285).
         var previousClass = _currentClass;
         var previousTypeBody = _currentTypeBody;
         var previousTypeContext = _typeResolver.CurrentTypeContext;
         _currentClass = symbol;
-        _currentTypeBody = TypeDefinitionBody(site.Definition);
+        _currentTypeBody = declaration.Body;
         _typeResolver.SetCurrentTypeContext(symbol);
+
+        // The body's aliases and nested types. NameResolver declared them in a scope that no longer
+        // exists, so they are registered again here. A union body declares neither (a `type` there
+        // is the parser's SPY0104).
+        foreach (var statement in declaration.Body)
+        {
+            if (statement is TypeAlias typeAlias && IsDeclaredTypeBodyAlias(symbol, typeAlias))
+                RegisterScopedTypeAlias(typeAlias);
+        }
+        foreach (var nestedType in symbol.NestedTypes)
+            _symbolTable.Define(nestedType);
+
         return new Restore(() =>
         {
             _currentClass = previousClass;
@@ -469,7 +478,7 @@ internal partial class TypeChecker
             chain.Insert(0, site);
         var bodies = new List<IDisposable>();
         foreach (var site in chain)
-            bodies.Add(EnterTypeBody(site));
+            bodies.Add(EnterTypeBodyScope(site.Definition, site.Symbol, validateTypeParameterDefaults: false));
 
         return new Restore(() =>
         {

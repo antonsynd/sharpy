@@ -45,9 +45,11 @@ public class ScopeKindRosterTests
     /// <c>CheckVariableDeclaration</c> gained an <c>initializer:</c> push (#1685); 45 since
     /// <c>TypeChecker.DeclarationOrder.cs</c>'s <c>EnterTypeBody</c> enters a class, struct or union body
     /// (existing families) to resolve its declared members before any body (plan-777361 D2); 46 since it enters an
-    /// interface body too, the existing <c>interface:</c> family (plan-777361 T5b, H3).
+    /// interface body too, the existing <c>interface:</c> family (plan-777361 T5b, H3); 42 since the four type
+    /// checkers and that pre-pass enter a type body through one helper, <c>EnterTypeBodyScope</c>, which pushes
+    /// the same four families (P78 final verification: the eight hand copies were five, and one drifted).
     /// </summary>
-    private const int EnterScopeCallSiteCensus = 46;
+    private const int EnterScopeCallSiteCensus = 42;
 
     /// <summary>
     /// Families the pipeline never reaches through an <c>EnterScope(</c> literal because they are

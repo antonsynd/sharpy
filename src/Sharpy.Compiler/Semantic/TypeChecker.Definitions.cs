@@ -1286,82 +1286,30 @@ internal partial class TypeChecker
             return;
         }
 
-        // Enter class scope
-        _symbolTable.EnterScope($"class:{classDef.Name}");
-
-        ValidateTypeParameterDefaultOrdering(classDef.TypeParameters);
-
-        // Register type parameters in the scope so they can be resolved in field/method types
-        foreach (var typeParam in classDef.TypeParameters)
-        {
-            var typeParamSymbol = new TypeParameterSymbol
-            {
-                Name = typeParam.Name,
-                Kind = SymbolKind.TypeParameter,
-                DeclaringType = classSymbol,
-                Constraints = typeParam.Constraints,
-                Variance = typeParam.Variance,
-                DeclarationLine = typeParam.LineStart,
-                DeclarationColumn = typeParam.ColumnStart,
-                NameDeclarationLine = typeParam.LineStart,
-                NameDeclarationColumn = typeParam.ColumnStart
-            };
-            _symbolTable.Define(typeParamSymbol);
-        }
-
-        // Re-register class-scoped type aliases in this scope
-        // (aliases are first registered during NameResolver Pass 1, but that scope is destroyed;
-        // we re-register here so they're visible during type checking)
-        foreach (var statement in classDef.Body)
-        {
-            if (statement is TypeAlias typeAlias && IsDeclaredTypeBodyAlias(classSymbol, typeAlias))
-            {
-                RegisterScopedTypeAlias(typeAlias, typeBodyHost: classSymbol);
-            }
-        }
-
-        // Re-register nested type symbols in this scope
-        foreach (var nestedType in classSymbol.NestedTypes)
-        {
-            _symbolTable.Define(nestedType);
-        }
-
-        // Set current class for method type checking (used for self parameter typing and Self
-        // type resolution). This must precede EVERY annotation resolution below — field types,
-        // property types, event types and the method-signature pre-pass all resolve `Self`
-        // against this context, and each annotation's result is cached the first time it is
-        // resolved, so a later assignment cannot repair it (#1285).
+        // The class body, entered as every type body is (EnterTypeBodyScope): its scope, type
+        // parameters, the class context (self, Self), then its aliases and nested types.
         var previousClass = _currentClass;
-        _currentClass = classSymbol;
-        var previousTypeBody = _currentTypeBody;
-        _currentTypeBody = classDef.Body;
-        _typeResolver.SetCurrentTypeContext(classSymbol);
-
-        RecordCompletedBaseAnnotations(classSymbol);
-        RecordBaseListReferences(classSymbol);
-
-        // Detect bracket attributes that are source generators
-        DetectGeneratorAttributes(classDef);
-
-        // The declared members before any member is checked — field types, then the @dataclass
-        // members, property, event and method signature types (forward references between methods
-        // see resolved return types) — once: the module's pre-pass resolved them before any body of
-        // the module (plan-777361 D2).
-        ResolveDeclaredMembers(classDef, classSymbol, previousClass);
-
-        // Check all members
-        foreach (var statement in classDef.Body)
+        using (EnterTypeBodyScope(classDef, classSymbol, validateTypeParameterDefaults: true))
         {
-            CheckStatement(statement);
+            RecordCompletedBaseAnnotations(classSymbol);
+            RecordBaseListReferences(classSymbol);
+
+            // Detect bracket attributes that are source generators
+            DetectGeneratorAttributes(classDef);
+
+            // The declared members before any member is checked — field types, then the @dataclass
+            // members, property, event and method signature types (forward references between methods
+            // see resolved return types) — once: the module's pre-pass resolved them before any body of
+            // the module (plan-777361 D2).
+            ResolveDeclaredMembers(classDef, classSymbol, previousClass);
+
+            // Check all members
+            foreach (var statement in classDef.Body)
+            {
+                CheckStatement(statement);
+            }
+            // Access validation is handled by AccessValidator in the validation pipeline
         }
-
-        // Restore previous class
-        _currentClass = previousClass;
-        _currentTypeBody = previousTypeBody;
-        _typeResolver.SetCurrentTypeContext(previousClass);
-        // Access validation is handled by AccessValidator in the validation pipeline
-
-        _symbolTable.ExitScope();
 
         RecordForwardingConstructors(classSymbol);
         RecordSelfInterfaceBridges(classSymbol);
@@ -1559,74 +1507,26 @@ internal partial class TypeChecker
             return;
         }
 
-        // Enter struct scope
-        _symbolTable.EnterScope($"struct:{structDef.Name}");
-
-        ValidateTypeParameterDefaultOrdering(structDef.TypeParameters);
-
-        // Register type parameters in the scope so they can be resolved in field/method types
-        foreach (var typeParam in structDef.TypeParameters)
-        {
-            var typeParamSymbol = new TypeParameterSymbol
-            {
-                Name = typeParam.Name,
-                Kind = SymbolKind.TypeParameter,
-                DeclaringType = structSymbol,
-                Constraints = typeParam.Constraints,
-                Variance = typeParam.Variance,
-                DeclarationLine = typeParam.LineStart,
-                DeclarationColumn = typeParam.ColumnStart,
-                NameDeclarationLine = typeParam.LineStart,
-                NameDeclarationColumn = typeParam.ColumnStart
-            };
-            _symbolTable.Define(typeParamSymbol);
-        }
-
-        // Re-register struct-scoped type aliases in this scope
-        foreach (var statement in structDef.Body)
-        {
-            if (statement is TypeAlias typeAlias && IsDeclaredTypeBodyAlias(structSymbol, typeAlias))
-            {
-                RegisterScopedTypeAlias(typeAlias, typeBodyHost: structSymbol);
-            }
-        }
-
-        // Re-register nested type symbols in this scope
-        foreach (var nestedType in structSymbol.NestedTypes)
-        {
-            _symbolTable.Define(nestedType);
-        }
-
-        // Set current struct before any annotation resolution — same cached-resolution
-        // discipline as the class path (#1285).
+        // The struct body, entered as every type body is (EnterTypeBodyScope; see CheckClass).
         var previousClass = _currentClass;
-        _currentClass = structSymbol;
-        var previousTypeBody = _currentTypeBody;
-        _currentTypeBody = structDef.Body;
-        _typeResolver.SetCurrentTypeContext(structSymbol);
-
-        RecordCompletedBaseAnnotations(structSymbol);
-        RecordBaseListReferences(structSymbol);
-
-        // Detect bracket attributes that are source generators
-        DetectGeneratorAttributes(structDef);
-
-        // The declared members before any member is checked, once (plan-777361 D2; see CheckClass).
-        ResolveDeclaredMembers(structDef, structSymbol, previousClass);
-
-        // Check all members
-        foreach (var statement in structDef.Body)
+        using (EnterTypeBodyScope(structDef, structSymbol, validateTypeParameterDefaults: true))
         {
-            CheckStatement(statement);
+            RecordCompletedBaseAnnotations(structSymbol);
+            RecordBaseListReferences(structSymbol);
+
+            // Detect bracket attributes that are source generators
+            DetectGeneratorAttributes(structDef);
+
+            // The declared members before any member is checked, once (plan-777361 D2; see CheckClass).
+            ResolveDeclaredMembers(structDef, structSymbol, previousClass);
+
+            // Check all members
+            foreach (var statement in structDef.Body)
+            {
+                CheckStatement(statement);
+            }
+            // Access validation is handled by AccessValidator in the validation pipeline
         }
-
-        // Restore previous class
-        _currentClass = previousClass;
-        _currentTypeBody = previousTypeBody;
-        _typeResolver.SetCurrentTypeContext(previousClass);
-        // Access validation is handled by AccessValidator in the validation pipeline
-
-        _symbolTable.ExitScope();
     }
 
     private void CheckInterface(InterfaceDef interfaceDef)
@@ -1641,55 +1541,13 @@ internal partial class TypeChecker
             return;
         }
 
-        // Enter interface scope to resolve type parameters
-        _symbolTable.EnterScope($"interface:{interfaceDef.Name}");
-
-        ValidateTypeParameterDefaultOrdering(interfaceDef.TypeParameters);
-
-        // Register type parameters in the scope so they can be resolved in method signatures
-        foreach (var typeParam in interfaceDef.TypeParameters)
-        {
-            var typeParamSymbol = new TypeParameterSymbol
-            {
-                Name = typeParam.Name,
-                Kind = SymbolKind.TypeParameter,
-                DeclaringType = interfaceSymbol,
-                Constraints = typeParam.Constraints,
-                Variance = typeParam.Variance,
-                DeclarationLine = typeParam.LineStart,
-                DeclarationColumn = typeParam.ColumnStart,
-                NameDeclarationLine = typeParam.LineStart,
-                NameDeclarationColumn = typeParam.ColumnStart
-            };
-            _symbolTable.Define(typeParamSymbol);
-        }
-
-        // Re-register interface-scoped type aliases in this scope, exactly as the class and struct
-        // paths do (the NameResolver scope is destroyed between passes). Without this a nested alias
-        // used bare inside the interface — `type Id = int` then `-> Id` — was SPY0202 (#1729, n09b).
-        foreach (var statement in interfaceDef.Body)
-        {
-            if (statement is TypeAlias typeAlias && IsDeclaredTypeBodyAlias(interfaceSymbol, typeAlias))
-            {
-                RegisterScopedTypeAlias(typeAlias, typeBodyHost: interfaceSymbol);
-            }
-        }
-
-        // Re-register nested type symbols in this scope
-        foreach (var nestedType in interfaceSymbol.NestedTypes)
-        {
-            _symbolTable.Define(nestedType);
-        }
-
-        // Set _currentClass/Self context BEFORE signature, property and event resolution so
-        // `Self` in an abstract interface method resolves to the interface instead of drawing
-        // SPY0384 — whose own message names interfaces as a legal context (#1285). Annotation
-        // resolutions are cached, so the context has to be right on this first pass.
+        // The interface body, entered as every type body is (EnterTypeBodyScope; see CheckClass): its
+        // aliases are registered, so a nested alias used bare inside the interface — `type Id = int`
+        // then `-> Id` — is no SPY0202 (#1729, n09b), and the Self context is set BEFORE signature,
+        // property and event resolution, so `Self` in an abstract interface method resolves to the
+        // interface instead of drawing SPY0384 (#1285).
         var previousClass = _currentClass;
-        _currentClass = interfaceSymbol;
-        var previousTypeBody = _currentTypeBody;
-        _currentTypeBody = interfaceDef.Body;
-        _typeResolver.SetCurrentTypeContext(interfaceSymbol);
+        using var body = EnterTypeBodyScope(interfaceDef, interfaceSymbol, validateTypeParameterDefaults: true);
 
         RecordCompletedBaseAnnotations(interfaceSymbol);
         RecordBaseListReferences(interfaceSymbol);
@@ -1843,12 +1701,6 @@ internal partial class TypeChecker
                 CheckStatement(statement);
             }
         }
-
-        _currentClass = previousClass;
-        _currentTypeBody = previousTypeBody;
-        _typeResolver.SetCurrentTypeContext(previousClass);
-
-        _symbolTable.ExitScope();
     }
 
     private void CheckEnum(EnumDef enumDef)
@@ -1888,37 +1740,12 @@ internal partial class TypeChecker
             return;
         }
 
-        // Enter a scope for type parameter resolution
-        _symbolTable.EnterScope($"union:{unionDef.Name}");
-
-        try
+        // The union body, entered as every type body is (EnterTypeBodyScope; see CheckClass), so
+        // 'self' and Self resolve to the union type. Its type parameter defaults are not validated
+        // here, as before.
+        var previousClass = _currentClass;
+        using (EnterTypeBodyScope(unionDef, unionSymbol, validateTypeParameterDefaults: false))
         {
-            // Register type parameters in the scope
-            foreach (var typeParam in unionDef.TypeParameters)
-            {
-                var typeParamSymbol = new TypeParameterSymbol
-                {
-                    Name = typeParam.Name,
-                    Kind = SymbolKind.TypeParameter,
-                    DeclaringType = unionSymbol,
-                    Constraints = typeParam.Constraints,
-                    Variance = typeParam.Variance,
-                    DeclarationLine = typeParam.LineStart,
-                    DeclarationColumn = typeParam.ColumnStart,
-                    NameDeclarationLine = typeParam.LineStart,
-                    NameDeclarationColumn = typeParam.ColumnStart
-                };
-                _symbolTable.Define(typeParamSymbol);
-            }
-
-            // Type-check union body methods. Set the current type context so 'self'
-            // and Self resolve to the union type (mirrors CheckClass).
-            var previousClass = _currentClass;
-            _currentClass = unionSymbol;
-            var previousTypeBody = _currentTypeBody;
-            _currentTypeBody = unionDef.Body;
-            _typeResolver.SetCurrentTypeContext(unionSymbol);
-
             // Its case fields and method signatures, once (plan-777361 D2): the case fields in the
             // context around the union, as before.
             ResolveDeclaredMembers(unionDef, unionSymbol, previousClass);
@@ -1927,14 +1754,6 @@ internal partial class TypeChecker
             {
                 CheckStatement(statement);
             }
-
-            _currentClass = previousClass;
-            _currentTypeBody = previousTypeBody;
-            _typeResolver.SetCurrentTypeContext(previousClass);
-        }
-        finally
-        {
-            _symbolTable.ExitScope();
         }
     }
 

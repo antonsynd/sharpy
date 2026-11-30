@@ -479,8 +479,10 @@ public partial class NameResolutionDifferentialTests
 
         // Measured literals: 41 declared kinds judged, 5 of them TryDeclareMember's Symbol-typed wrapper (a field or a method), 11 written forms and targets, 8 type definitions.
         // 41 and 31 since NameResolver declares a module variable and a module `let` (plan-777361 D1) and D2's type body re-registers a nested type.
-        (declaring, baseTyped, written, typeDefinitions).Should().Be((41, 5, 11, 8));
-        declaringRows.Should().Be(31, "the declared kinds on declaring rows, read against their phase and node");
+        // 38, 5 and 28 since the type checkers and D2's pre-pass re-register a nested type through one entry
+        // (EnterTypeBodyScope), where CheckClass, CheckStruct and CheckInterface each had their own.
+        (declaring, baseTyped, written, typeDefinitions).Should().Be((38, 5, 11, 5));
+        declaringRows.Should().Be(28, "the declared kinds on declaring rows, read against their phase and node");
     }
 
     // ------------------------------------------------------------------------------------------- //

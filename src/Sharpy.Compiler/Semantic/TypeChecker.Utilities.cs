@@ -3214,7 +3214,7 @@ internal partial class TypeChecker
     /// did not declare.</para>
     ///
     /// <para><b>The same declaration, not the same name.</b> A class/struct/interface body
-    /// pre-registers its aliases before field type resolution (<c>TypeChecker.Definitions.cs</c>), and
+    /// pre-registers its aliases before field type resolution (<see cref="EnterTypeBodyScope"/>), and
     /// <c>CheckStatement</c> then meets the SAME <see cref="TypeAlias"/> node again in the body pass;
     /// that second visit is the only one skipped, and it is recognised by declaration identity
     /// (<see cref="Symbol.IsDeclaredAt"/>). A same-named SECOND alias in the scope is a redeclaration
@@ -3224,7 +3224,7 @@ internal partial class TypeChecker
     /// a declaring position the second alias is NameResolver's SPY0204 and stays unreported here; a
     /// nested block opens its own scope, so an inner alias of the same name still shadows (B2).</para>
     /// </remarks>
-    private void RegisterScopedTypeAlias(TypeAlias typeAlias, TypeSymbol? typeBodyHost = null)
+    private void RegisterScopedTypeAlias(TypeAlias typeAlias)
     {
         // The same node met a second time (type-body pre-registration, then the body pass): already
         // registered. A same-NAMED alias declared at another node is a redeclaration (see remarks).
@@ -3232,7 +3232,7 @@ internal partial class TypeChecker
         if (_symbolTable.Lookup(typeAlias.Name, searchParents: false) is TypeAliasSymbol registered
             && registered.IsDeclaredAt(typeAlias))
         {
-            AwaitTargetJudgement(typeAlias, registered, typeBodyHost);
+            AwaitTargetJudgement(typeAlias, registered);
             return;
         }
 
@@ -3280,7 +3280,7 @@ internal partial class TypeChecker
 
         _symbolTable.Define(TypeAliasSymbol.CreateFrom(typeAlias, _currentFilePath));
         if (_symbolTable.Lookup(typeAlias.Name, searchParents: false) is TypeAliasSymbol defined)
-            AwaitTargetJudgement(typeAlias, defined, typeBodyHost);
+            AwaitTargetJudgement(typeAlias, defined);
     }
 
     /// <summary>An alias whose target <see cref="JudgePendingTypeAliasTargets"/> judges: the scope it is
@@ -3298,17 +3298,17 @@ internal partial class TypeChecker
     /// in the current scope — for <see cref="JudgePendingTypeAliasTargets"/>. The judgement waits
     /// because the scope is not yet whole: a later sibling alias or a later type of the module may be
     /// what the target names (<c>type K0 = K1</c> above <c>type K1 = int</c> in one function body;
-    /// ruling 9: judge once every type and import is declared). A type body's alias resolves
-    /// <c>Self</c> against its host, as a use inside the body does; any other against the context
-    /// the resolver holds where the alias stands.
+    /// ruling 9: judge once every type and import is declared). <c>Self</c> resolves against the
+    /// context the resolver holds where the alias stands: a type body's alias against its host, which
+    /// the one type-body entry (<see cref="EnterTypeBodyScope"/>) sets before it registers the alias,
+    /// as a use inside the body does. The first registration of a node records it.
     /// </summary>
-    private void AwaitTargetJudgement(TypeAlias typeAlias, TypeAliasSymbol alias, TypeSymbol? typeBodyHost)
+    private void AwaitTargetJudgement(TypeAlias typeAlias, TypeAliasSymbol alias)
     {
         if (!_aliasesAwaitingJudgement.Add(typeAlias))
             return;
-        _pendingAliasJudgements.Add(typeBodyHost != null
-            ? new PendingAliasJudgement(alias, _symbolTable.CurrentScope, typeBodyHost, IsStaticContext: false)
-            : new PendingAliasJudgement(alias, _symbolTable.CurrentScope, _typeResolver.CurrentTypeContext, _typeResolver.IsStaticContext));
+        _pendingAliasJudgements.Add(new PendingAliasJudgement(
+            alias, _symbolTable.CurrentScope, _typeResolver.CurrentTypeContext, _typeResolver.IsStaticContext));
     }
 
     /// <summary>

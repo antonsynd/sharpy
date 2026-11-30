@@ -8,10 +8,10 @@
 # GENERATED, HUMAN-REVIEWED: bash build_tools/regenerate_corpus_pins.sh rewrites the rows and the `# total` lines; review
 # the diff (a new stem's rows are its own; a moved row of an existing stem is a finding until explained). A new key's cite row in
 # code-action-shape-allowlist.txt is written by hand (the loader names it), and so is a drained key's deletion.
-# total stems identity keys=14 rows=2158
+# total stems identity keys=14 rows=2159
 # total stems crlf keys=8 rows=289
-# total stems cr keys=8 rows=301
-# total stems comment keys=7 rows=295
+# total stems cr keys=8 rows=302
+# total stems comment keys=7 rows=297
 extract-method identity diagnostics Formatting/module_docstring_then_statement # #2294
 extract-method identity diagnostics abstract_class_interface_stubs # #2294
 extract-method identity diagnostics access_modifiers/access_modifiers # #2294
@@ -1448,6 +1448,7 @@ extract-method identity parse type_aliases/alias_target_missing_unused # #2294
 extract-method identity parse type_aliases/alias_target_shadowed_at_use # #2294
 extract-method identity parse type_aliases/alias_target_shadowed_at_use_twin # #2294
 extract-method identity parse type_aliases/generic_alias_func_type # #2294
+extract-method identity parse type_aliases/module_alias_to_self_after_type_refused_2423 # #2294
 extract-method identity parse type_system/clr_namespace_snake_case_access # #2294
 extract-method identity parse type_system/clr_pascal_case_access # #2294
 extract-method identity parse type_system/comparison_chaining_0023 # #2294
@@ -2758,6 +2759,7 @@ wrap-try cr diagnostics scoping/nested_type_body_reads_outer_binding_2423 # #229
 wrap-try cr diagnostics self_type/self_interface_inherited_impl_1342 # #2296
 wrap-try cr diagnostics super_init_employee_hierarchy # #2296
 wrap-try cr diagnostics type_aliases/type_alias_class_scope # #2296
+wrap-try cr diagnostics type_aliases/type_body_self_alias_2423 # #2296
 wrap-try cr diagnostics type_system/result_basic # #2296
 wrap-try cr diagnostics user_getitem_overloads_ok_1654 # #2296
 extract-method comment diagnostics Formatting/block_end_and_eof_comments # #2294
@@ -2881,6 +2883,7 @@ extract-method comment diagnostics strings/str_padding_fill_2347 # #2294
 extract-method comment diagnostics strings/str_predicates # #2294
 extract-method comment diagnostics super_init_employee_hierarchy # #2294
 extract-method comment diagnostics suppression/suppress_silences_warning # #2294
+extract-method comment diagnostics type_aliases/type_body_self_alias_2423 # #2294
 extract-method comment diagnostics type_system/mixed_type_declarations # #2294
 extract-method comment diagnostics type_system/nullable_types_0075 # #2294
 extract-method comment diagnostics type_system/optional_or_no_narrowing # #2294
@@ -2975,6 +2978,7 @@ extract-variable comment diagnostics lambdas/higher_order_function_0019 # #2294
 extract-variable comment diagnostics nested_types/nested_default_public_1259 # #2294
 extract-variable comment diagnostics pattern_matching/match_member_undefined_type_0001 # #2294
 extract-variable comment diagnostics scoping/nested_type_body_reads_outer_binding_2423 # #2294
+extract-variable comment diagnostics type_aliases/type_body_self_alias_2423 # #2294
 extract-variable comment parse builtins/qualified_constructor_reference_pinned # #2294
 extract-variable comment parse errors/literal_none_element_slotless_1796 # #2294
 extract-variable comment parse events/event_with_lambda_subscribe_0059 # #2294
