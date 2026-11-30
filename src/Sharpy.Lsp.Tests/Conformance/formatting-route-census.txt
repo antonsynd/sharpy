@@ -35,7 +35,7 @@
 # total refused-work comment range-block rows=1 n=4 withwork=2568
 # total refused-work comment range-line rows=0 n=0 withwork=33
 # total refused-work comment range-statement rows=0 n=0 withwork=757
-# total refused-work comment range-whole rows=0 n=0 withwork=3493
+# total refused-work comment range-whole rows=0 n=0 withwork=3496
 # total s7-parity-exempt comment full rows=1691 n=1691
 # total s7-parity-exempt comment ontype rows=1685 n=1685
 # total s7-parity-exempt comment range-line rows=1685 n=1685
@@ -46,10 +46,10 @@
 # total known-limit-S6ok wide ontype rows=13 n=45
 # total known-limit-S6ok wide range-line rows=13 n=45
 # total known-limit-S6ok wide range-whole rows=13 n=39
-# total refused-work wide range-block rows=1226 n=4552 withwork=14420
+# total refused-work wide range-block rows=1226 n=4552 withwork=14432
 # total refused-work wide range-line rows=206 n=2976 withwork=5412
-# total refused-work wide range-statement rows=263 n=388 withwork=7508
-# total refused-work wide range-whole rows=0 n=0 withwork=3487
+# total refused-work wide range-statement rows=263 n=388 withwork=7520
+# total refused-work wide range-whole rows=0 n=0 withwork=3490
 # total s7-parity-exempt wide full rows=497 n=497
 # total s7-parity-exempt wide range-whole rows=497 n=497
 # total known-limit-S6k crlf ontype rows=2 n=2

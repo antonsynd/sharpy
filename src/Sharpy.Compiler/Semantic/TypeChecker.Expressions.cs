@@ -1299,7 +1299,8 @@ internal partial class TypeChecker
     /// <summary>
     /// N2 at module level (plan-777361 D6, R-LJ). A bare read evaluated at load, of a builtin name its module declares at
     /// or after the reader, is one SPY0619. A read is evaluated at load when it sits in a module-level or class-level
-    /// initializer or default, never in a function body. Python's top-to-bottom reading finds the builtin there, because
+    /// initializer or default, never in a function body nor in a generator expression's body
+    /// (<see cref="IsReadEvaluatedAtLoad"/>). Python's top-to-bottom reading finds the builtin there, because
     /// the module has not bound the name yet, and scope (N1) finds the module's declaration. The facts all come from the
     /// symbol table:
     /// <list type="bullet">
@@ -1308,7 +1309,7 @@ internal partial class TypeChecker
     /// its module redeclares stays the import's SPY0204 (R-LJ): such a read is marked error recovery and reports nothing
     /// of its own;</item>
     /// <item>the module's first declaration of the name stands in the reader's top-level statement or a later one;</item>
-    /// <item>no function-like scope lies between the read and the module.</item>
+    /// <item>no function-like scope, and no generator expression's body, lies between the read and the module.</item>
     /// </list>
     /// Returns true when the read was refused and reported. The read is then marked as error recovery, so the call or
     /// the constant position around it reports nothing more.
@@ -1376,9 +1377,14 @@ internal partial class TypeChecker
 
     /// <summary>
     /// Whether the read being checked is evaluated at load: no function-like scope (a function, method, lambda or accessor
-    /// body) lies between it and the module. A type body, an initializer, a block or a comprehension is evaluated where it
-    /// stands. A default is checked in its function's declaring scope, so a module function's default is evaluated at load,
-    /// and a nested function's default is evaluated in the enclosing body.
+    /// body) and no generator expression's body lies between it and the module. A type body, an initializer, a block, a
+    /// list, set or dict comprehension and a generator expression's first iterable are evaluated where they stand. A
+    /// default is checked in its function's declaring scope, so a module function's default is evaluated at load, and a
+    /// nested function's default is evaluated in the enclosing body.
+    /// <para>A generator expression's body — its element, its conditions and every iterable after the first — is a
+    /// deferred body: it runs when the generator is iterated, never where it is written, so it reads the binding scope
+    /// gives, as C# binds the lowered iterator's lambdas (owner ruling, 2026-11-30, on P78's final verification). Python
+    /// agrees whenever the generator is consumed after the declaration.</para>
     /// </summary>
     private bool IsReadEvaluatedAtLoad()
     {
@@ -1388,6 +1394,8 @@ internal partial class TypeChecker
             {
                 case SymbolTable.ScopeKind.Module:
                     return true;
+                case SymbolTable.ScopeKind.Block when scope.IsComprehensionBody && scope.Name == GeneratorExpressionScopeName:
+                    return false;
                 case SymbolTable.ScopeKind.TypeBody:
                 case SymbolTable.ScopeKind.Block:
                 case SymbolTable.ScopeKind.Transparent:
@@ -1403,6 +1411,10 @@ internal partial class TypeChecker
 
         return false;
     }
+
+    /// <summary>The scope name <see cref="CheckGeneratorExpression"/> enters, which <see cref="SymbolTable.ClassifyScope"/>
+    /// classifies as a block.</summary>
+    private const string GeneratorExpressionScopeName = "generator-expression";
 
     /// <summary>The index of the module's top-level statement that holds the position, or -1 before the first one.</summary>
     private int TopLevelStatementIndexAt(int line, int column)
@@ -1423,12 +1435,16 @@ internal partial class TypeChecker
     private string DescribeLoadTimeReadOfRedeclaredBuiltin(string name, Symbol declaration, bool isSelfRead)
     {
         // The read is evaluated at load (IsReadEvaluatedAtLoad), so no function-like scope lies between it and the module,
-        // and the classifier never answers a method body here.
-        var phrase = ClassifyClassBodyReadPosition() is { } reader
-            ? ReadPositionPhrase(reader)
-            : _initializerOwner is { Slot: ClassBodyReadSlot.Parameter }
+        // and the classifier never answers a method or lambda body here. A comprehension's body is one: ReadPositionPhrase
+        // words it for "not visible by bare name inside ...", and this sentence takes the noun ("ambiguous in ...").
+        var phrase = ClassifyClassBodyReadPosition() switch
+        {
+            { Position: ClassBodyReadPosition.ComprehensionBody } => "a comprehension's body",
+            { } reader => ReadPositionPhrase(reader),
+            null => _initializerOwner is { Slot: ClassBodyReadSlot.Parameter }
                 ? "a parameter default"
-                : "a module-level initializer";
+                : "a module-level initializer",
+        };
         var noun = declaration switch
         {
             VariableSymbol { IsConstant: true } => "'const'",

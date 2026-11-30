@@ -109,8 +109,11 @@ property initializer, a parameter default, and a method's bracket-attribute argu
 kind does not matter (a field, a property, a method, a literal or computed `const`, a nested type, an
 instance member), and a member read in its own initializer counts as read at its declaration. The
 module place is a module-level or class-level initializer or default that reads a builtin name its
-module declares at or after the reader; a function body never counts. An import its module
-redeclares stays SPY0204 at the declaration.
+module declares at or after the reader; a function body never counts, and neither does a generator
+expression's body: its element, conditions and every iterable after the first run when the generator
+is iterated, so they read the module's declaration, as C# binds them (owner ruling, 2026-11-30). A
+list, set or dict comprehension and a generator's first iterable run where they are written and still
+count. An import its module redeclares stays SPY0204 at the declaration.
 
 ### N3. Values are ready before use
 

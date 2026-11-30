@@ -15,7 +15,7 @@ Adopted 2026-11-01. The rationale, the measured comparison with Python, C#, Rust
 | Rule | Statement | Status |
 |---|---|---|
 | **N1** | Module-level and class-level names are visible throughout their scope, above and below the declaration; the innermost scope wins. Class-body names are not visible by bare name inside methods (Python). | **Implemented** (plan-777361, #2423): see [Scope Decides Meaning](#scope-decides-meaning-n1). |
-| **N2** | If top-to-bottom reading (Python) and scope (N1) would give a name different meanings — a class-body position reading a member at or before its declaration while an outer binding of the name exists — the program is refused. A module-level initializer that reads a builtin or imported name at or before its own same-named declaration is refused. | **Implemented** (plan-777361, #2423) as SPY0619: see [An ambiguous read is refused](#an-ambiguous-read-is-refused-n2). An import its module redeclares is already refused at the declaration (SPY0204). |
+| **N2** | If top-to-bottom reading (Python) and scope (N1) would give a name different meanings — a class-body position reading a member at or before its declaration while an outer binding of the name exists — the program is refused. A module-level initializer that reads a builtin or imported name at or before its own same-named declaration is refused; a generator expression's body (all of it but its first iterable) runs when the generator is iterated, so it reads the declaration, as a function body does. | **Implemented** (plan-777361, #2423) as SPY0619: see [An ambiguous read is refused](#an-ambiguous-read-is-refused-n2). An import its module redeclares is already refused at the declaration (SPY0204). |
 | **N3** | Every module-level and class-level value is initialized before its first read, by any spelling or path; module initializers run top to bottom before `main`; a cycle is a compile-time or run-time error, never a default value. | **Implemented** (plan-775c50, #2422): see [Values Are Ready Before Use](#values-are-ready-before-use-n3), with its residue. |
 | **N4** | A `const` follows N1–N3 like every other binding. | **Implemented** (plan-777361, #2423): see [Constants are not special](#constants-are-not-special-n4). |
 | **N5** | A local is visible from its declaration to the end of its block. `for`, `except`, `with` and comprehension targets are fresh bindings, fresh per iteration; reusing a name that is read after the construct is refused. A local `def` is ordered. | Block scoping is implemented. **The refusal is pending #2425.** |
@@ -625,6 +625,40 @@ class Box:
 
 def main() -> None:
     print(Box().m())
+```
+
+The module is such a place too. A module-level or class-level initializer or default that reads a
+builtin name its module declares at or after the reader is SPY0619: read top to bottom it is the
+builtin, read by scope it is the module's declaration. A list, set or dict comprehension and a
+generator expression's first iterable run where they are written, so they count:
+
+<!-- spec-sweep: error SPY0619 -->
+```python
+r: list[int] = [abs(x) for x in [-1, -2]]    # SPY0619 — python3 reads the builtin 'abs' ([1, 2]); scope reads the module's later 'abs'
+
+def abs(n: int) -> int:
+    return n * 100
+
+def main() -> None:
+    print(r)
+```
+
+A function body never counts, and neither does a generator expression's body: its element, its
+conditions and every iterable after the first run when the generator is iterated, so they read the
+module's declaration, as C# binds them. python3 prints the same when the generator is iterated after
+the module has bound the name:
+
+<!-- spec-sweep: output -->
+```python
+g: Iterator[int] = (abs(x) for x in [-1, -2])            # runs when 'g' is iterated
+c: Iterator[int] = (x for x in [1, 2] if abs(x) > 150)
+
+def abs(n: int) -> int:
+    return n * 100
+
+def main() -> None:
+    print(list(g))    # [-100, -200]
+    print(list(c))    # [2]
 ```
 
 #### Constants are not special (N4)
