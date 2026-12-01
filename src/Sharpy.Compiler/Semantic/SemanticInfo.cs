@@ -1158,11 +1158,21 @@ public class SemanticInfo : ISemanticQuery
     /// filter over these: <c>catch (Base e) when (e is A || e is B)</c> (#1235). <c>null</c> for every
     /// other operand.
     /// </param>
+    /// <param name="bareSpellingShadowed">See <see cref="TypeTestType.BareSpellingShadowed"/> (P78 review F7).</param>
     public void SetTypeTestType(
-        Node typeOperand, SemanticType testType, IReadOnlyList<SemanticType>? alternatives = null)
+        Node typeOperand, SemanticType testType, IReadOnlyList<SemanticType>? alternatives = null,
+        bool bareSpellingShadowed = false)
     {
-        Put(_typeTestTypes, typeOperand, new TypeTestType(testType, alternatives));
+        Put(_typeTestTypes, typeOperand, new TypeTestType(testType, alternatives, bareSpellingShadowed));
     }
+
+    /// <summary>
+    /// Whether the type recorded for <paramref name="typeOperand"/> must be spelled qualified at that
+    /// operand, because its short spelling there names a nested type its binding yielded past
+    /// (<see cref="TypeTestType.BareSpellingShadowed"/>, P78 review F7). False when nothing was recorded.
+    /// </summary>
+    public bool IsTypeTestBareSpellingShadowed(Node typeOperand)
+        => _typeTestTypes.TryGetValue(typeOperand, out var recorded) && recorded.BareSpellingShadowed;
 
     /// <summary>
     /// Gets the type recorded for a type operand — the type it tests and the narrowing target (for an
@@ -3122,9 +3132,17 @@ public sealed record UnionCaseConstruction(
 /// <c>catch (Base e) when (e is A || e is B)</c> (#1235). The isinstance tuple form denotes
 /// <c>tuple[A, B]</c> (#1532) — one closed type — so only an <c>except</c> binding records a list.
 /// </param>
+/// <param name="BareSpellingShadowed">
+/// Whether the operand's bare name bound <see cref="TestType"/> by yielding past a same-named nested
+/// type of a type enclosing the operand (<see cref="NameResolution.YieldedType"/>; plan-777361 D4,
+/// ruling A). C# looks a bare name up through the enclosing types' nested types first, so at this site
+/// the short spelling names that nested type, not <see cref="TestType"/>: the emitter spells it
+/// qualified (P78 review F7). False everywhere else, where the short spelling is kept, as before.
+/// </param>
 public sealed record TypeTestType(
     SemanticType TestType,
-    IReadOnlyList<SemanticType>? Alternatives = null);
+    IReadOnlyList<SemanticType>? Alternatives = null,
+    bool BareSpellingShadowed = false);
 
 /// <summary>
 /// The emission shape codegen applies for a cast (<c>value to T?</c> / <c>value as? T</c> /

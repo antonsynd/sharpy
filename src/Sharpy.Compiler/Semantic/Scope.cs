@@ -37,11 +37,19 @@ public enum NameUse
 /// The class-like scope that declared <paramref name="CrossedMember"/>, or null. Its name carries
 /// the owning type's spelling, which the <c>self.</c>/<c>C.</c> steers quote.
 /// </param>
+/// <param name="YieldedType">
+/// The innermost class-body TYPE the walk passed without binding because it yielded to an outer
+/// binding (<see cref="Scope.ResolveName"/>; plan-777361 D4, ruling A), or null when none did. A
+/// yielded type is a nested type of a type enclosing the read, so C#'s bare-name lookup at the read
+/// finds it first: the checker records this on what it decides from the name, so the emitter spells
+/// the outer binding qualified (P78 review F7). An alias is not reported: it declares no C# type.
+/// </param>
 public readonly record struct NameResolution(
     Symbol? Bound,
     VariableSymbol? CrossedMember,
     Scope? DeclaringScope,
-    Scope? CrossedScope)
+    Scope? CrossedScope,
+    TypeSymbol? YieldedType = null)
 {
     /// <summary>
     /// The spelling of the type whose body declared <see cref="CrossedMember"/>, or null when
@@ -186,6 +194,7 @@ public class Scope
     {
         VariableSymbol? crossedMember = null;
         Scope? crossedScope = null;
+        TypeSymbol? yieldedType = null;
         bool passedBody = fromFunctionLikeContext;
         bool passedTypeBody = false;
 
@@ -204,7 +213,12 @@ public class Scope
                 }
                 else if (!YieldsToAnOuterBinding(use, passedBody, passedTypeBody, classLike, hit, scope, name))
                 {
-                    return new NameResolution(hit, crossedMember, scope, crossedScope);
+                    return new NameResolution(hit, crossedMember, scope, crossedScope, yieldedType);
+                }
+                else if (hit is TypeSymbol yielded)
+                {
+                    // Innermost yield wins, as for a crossed member: it is the type C# finds first.
+                    yieldedType ??= yielded;
                 }
             }
 
@@ -221,7 +235,7 @@ public class Scope
             }
         }
 
-        return new NameResolution(null, crossedMember, null, crossedScope);
+        return new NameResolution(null, crossedMember, null, crossedScope, yieldedType);
     }
 
     /// <summary>

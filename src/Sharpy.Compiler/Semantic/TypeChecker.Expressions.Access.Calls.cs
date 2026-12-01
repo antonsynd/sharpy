@@ -794,7 +794,7 @@ internal partial class TypeChecker
             {
                 ClassifyResolvedTypeOperand(
                     call, element, element, openDef, DescribeTypeOperand(element), subjectType,
-                    isNameEscaped: false);
+                    isNameEscaped: false, bareSpellingShadowed: false);
                 return;
             }
 
@@ -875,7 +875,7 @@ internal partial class TypeChecker
             // A module-qualified spelling (`mod.Box`) is never backtick-escaped in this arm.
             ClassifyResolvedTypeOperand(
                 call, operandNode, typeOperand, openDefinition, DescribeTypeOperand(typeOperand),
-                subjectType, isNameEscaped: false);
+                subjectType, isNameEscaped: false, bareSpellingShadowed: false);
             return;
         }
 
@@ -903,7 +903,8 @@ internal partial class TypeChecker
             return;
         }
 
-        var operandSymbol = _symbolTable.Lookup(typeId.Name);
+        var resolution = _symbolTable.Resolve(typeId.Name);
+        var operandSymbol = resolution.Bound;
         if (operandSymbol != null)
         {
             if (typeId.IsNameBacktickEscaped && _symbolTable.BuiltinRegistry.IsBuiltinSymbol(operandSymbol))
@@ -916,7 +917,8 @@ internal partial class TypeChecker
             return;
 
         ClassifyResolvedTypeOperand(
-            call, operandNode, typeId, typeSymbol, typeId.Name, subjectType, typeId.IsNameBacktickEscaped);
+            call, operandNode, typeId, typeSymbol, typeId.Name, subjectType, typeId.IsNameBacktickEscaped,
+            BareSpellingShadowed(resolution, typeSymbol));
     }
 
     /// <summary>
@@ -939,14 +941,16 @@ internal partial class TypeChecker
     /// </param>
     /// <param name="isNameEscaped">Whether the operand was backtick-escaped — gates the bare
     /// <c>list</c> array interop, which must not fire for an escaped user class named <c>list</c>.</param>
+    /// <param name="bareSpellingShadowed">Whether a bare operand bound <paramref name="typeSymbol"/> past a
+    /// same-named nested type (<see cref="BareSpellingShadowed"/>, P78 review F7); false for a qualified one.</param>
     private void ClassifyResolvedTypeOperand(
         FunctionCall call, Expression operandNode, Node reportOn, TypeSymbol typeSymbol,
-        string writtenName, SemanticType? subjectType, bool isNameEscaped)
+        string writtenName, SemanticType? subjectType, bool isNameEscaped, bool bareSpellingShadowed)
     {
         DecideBoundTypeTest(
             reportAt: reportOn, writtenName: writtenName, isNameEscaped: isNameEscaped,
             lodgeOn: operandNode, subjectType: subjectType, site: TypeTestSite.Isinstance,
-            typeSymbol: typeSymbol, out _, fallbackSpan: call.Span);
+            typeSymbol: typeSymbol, bareSpellingShadowed: bareSpellingShadowed, out _, fallbackSpan: call.Span);
     }
 
     /// <summary>

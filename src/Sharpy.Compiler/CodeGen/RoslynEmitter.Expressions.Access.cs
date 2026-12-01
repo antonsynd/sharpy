@@ -1362,7 +1362,7 @@ internal partial class RoslynEmitter
     /// </summary>
     private TypeSyntax? TypeTestTypeSyntax(Node operand)
         => _context.SemanticInfo?.GetTypeTestType(operand) is { } testType
-            ? MapTypeTestTypeName(testType)
+            ? MapTypeTestTypeName(testType, _context.SemanticInfo.IsTypeTestBareSpellingShadowed(operand))
             : null;
 
     /// <summary>
@@ -1371,11 +1371,30 @@ internal partial class RoslynEmitter
     /// (#903) and the one <c>TypeSyntaxMapper</c> documents for isinstance and except clauses. Going
     /// through <c>MapSemanticType</c> instead would take the reference position and re-qualify
     /// non-generic CLR types differently (#1139).
+    /// <para>
+    /// The construction position spells a same-file top-level type by its short name. Where the
+    /// checker recorded that the short name is shadowed at this site (<paramref name="bareSpellingShadowed"/>:
+    /// the operand's binding yielded past a same-named nested type of an enclosing type, which C#
+    /// finds first), it is qualified through the module shape, as a construction is (#1683): the
+    /// emitted test names the type the checker bound (P78 review F7). Everywhere else the short
+    /// spelling is kept.
+    /// </para>
     /// </summary>
-    private TypeSyntax MapTypeTestTypeName(SemanticType testType)
-        => testType is UserDefinedType { Symbol: { } typeSymbol } userDefined
-            ? BuildTypeNameFromFqn(GetFullyQualifiedTypeName(typeSymbol, userDefined.Name))
-            : _typeMapper.MapSemanticType(testType);
+    private TypeSyntax MapTypeTestTypeName(SemanticType testType, bool bareSpellingShadowed)
+    {
+        if (testType is not UserDefinedType { Symbol: { } typeSymbol } userDefined)
+            return _typeMapper.MapSemanticType(testType);
+
+        var name = GetFullyQualifiedTypeName(typeSymbol, userDefined.Name);
+        if (bareSpellingShadowed
+            && !name.Contains('.', StringComparison.Ordinal)
+            && _typeMapper.QualifySameFileTypeName(typeSymbol, name) is { } qualifiedSameFile)
+        {
+            name = qualifiedSameFile;
+        }
+
+        return BuildTypeNameFromFqn(name);
+    }
 
     /// <summary>
     /// Resolves a member access of the form <c>module.TypeName</c> (or nested

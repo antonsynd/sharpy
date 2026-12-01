@@ -2092,7 +2092,13 @@ internal partial class TypeChecker
 
             var commonBase = ClampToExceptionBase(
                 FindCommonExceptionBase(alternatives, exceptionSymbol), exceptionSymbol);
-            _semanticInfo.SetTypeTestType(annotation, commonBase, alternatives);
+
+            // The base the clause binds at is spelled at this site too, written or not: its short name
+            // is shadowed here exactly when a read of that name from here yields past a same-named
+            // nested type (P78 review F7). Each element carries its own fact, recorded above.
+            var bindAtShadowed = commonBase is UserDefinedType { Symbol: { } baseSymbol }
+                && BareSpellingShadowed(_symbolTable.Resolve(baseSymbol.Name), baseSymbol);
+            _semanticInfo.SetTypeTestType(annotation, commonBase, alternatives, bindAtShadowed);
             return commonBase;
         }
 

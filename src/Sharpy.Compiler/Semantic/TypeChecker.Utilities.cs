@@ -516,7 +516,8 @@ internal partial class TypeChecker
             return primitive;
         }
 
-        var operandSymbol = _symbolTable.Lookup(annotation.Name);
+        var resolution = _symbolTable.Resolve(annotation.Name);
+        var operandSymbol = resolution.Bound;
         if (operandSymbol != null)
         {
             if (annotation.IsNameBacktickEscaped && _symbolTable.BuiltinRegistry.IsBuiltinSymbol(operandSymbol))
@@ -542,6 +543,7 @@ internal partial class TypeChecker
             reportAt: annotation, writtenName: annotation.Name,
             isNameEscaped: annotation.IsNameBacktickEscaped,
             lodgeOn: lodgeOn, subjectType: subjectType, site: site, typeSymbol: typeSymbol,
+            bareSpellingShadowed: BareSpellingShadowed(resolution, typeSymbol),
             out refused);
 
         // The spelling is a type POSITION and it named `typeSymbol`, so it is a reference to it
@@ -554,6 +556,17 @@ internal partial class TypeChecker
 
         return decided;
     }
+
+    /// <summary>
+    /// Whether a bare type-test operand that <paramref name="resolution"/> bound to
+    /// <paramref name="typeSymbol"/> got there by yielding past a same-named nested type of a type
+    /// enclosing the operand (plan-777361 D4, ruling A). C# finds that nested type first by the short
+    /// name, so the decided test must be spelled qualified (<see cref="TypeTestType.BareSpellingShadowed"/>,
+    /// P78 review F7). False when the escape rule replaced the binding, or for a dotted spelling (the
+    /// flat walk binds nothing for it).
+    /// </summary>
+    private static bool BareSpellingShadowed(NameResolution resolution, TypeSymbol typeSymbol)
+        => resolution.YieldedType != null && ReferenceEquals(resolution.Bound, typeSymbol);
 
     /// <summary>
     /// The type a BOUND bare type-test name decides on, in three arms (#1708/#1619, erasure retired):
@@ -576,6 +589,7 @@ internal partial class TypeChecker
         SemanticType? subjectType,
         TypeTestSite site,
         TypeSymbol typeSymbol,
+        bool bareSpellingShadowed,
         out bool refused,
         Text.TextSpan? fallbackSpan = null)
     {
@@ -589,7 +603,7 @@ internal partial class TypeChecker
             && !isNameEscaped
             && subjectType is GenericType { Name: BuiltinNames.Array } arrayScrutinee)
         {
-            _semanticInfo.SetTypeTestType(lodgeOn, arrayScrutinee);
+            _semanticInfo.SetTypeTestType(lodgeOn, arrayScrutinee, bareSpellingShadowed: bareSpellingShadowed);
             return arrayScrutinee;
         }
 
@@ -597,14 +611,14 @@ internal partial class TypeChecker
         if (!typeSymbol.IsGeneric)
         {
             var closed = BuildClosedTypeTestType(typeSymbol);
-            _semanticInfo.SetTypeTestType(lodgeOn, closed);
+            _semanticInfo.SetTypeTestType(lodgeOn, closed, bareSpellingShadowed: bareSpellingShadowed);
             return closed;
         }
 
         // Arm 1b — fill the generic vector from the subject's own static type.
         if (FillTypeArgumentsFromSubject(typeSymbol, subjectType) is { } closedGeneric)
         {
-            _semanticInfo.SetTypeTestType(lodgeOn, closedGeneric);
+            _semanticInfo.SetTypeTestType(lodgeOn, closedGeneric, bareSpellingShadowed: bareSpellingShadowed);
             return closedGeneric;
         }
 

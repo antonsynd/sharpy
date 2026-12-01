@@ -1,0 +1,62 @@
+# A class pattern's head read from a body binds the module type past a same-named nested type of an
+# enclosing type (plan-777361 D4, ruling A: a pattern head is an evaluated read, and python reads the
+# module T there). The emitted pattern names that module type too: `case T():` was the nested type in C#
+# and never matched (prints 0 where python prints 3), and `case T(only_mod=v):` read a member the nested
+# type lacks, CS0117 behind SPY0908 (P78 review F7, #2812). In a method and a @static method, under a
+# nested class, enum and struct of the same name.
+class T:
+    only_mod: int = 3
+
+
+class Outer:
+    class Inner:
+        class T:
+            only_inner: int = 2
+
+        def by_class_pattern(self, o: object) -> int:
+            match o:
+                case T():
+                    return 3
+                case _:
+                    return 0
+
+        @static
+        def by_keyword_pattern(o: object) -> int:
+            match o:
+                case T(only_mod=v):
+                    return v
+                case _:
+                    return 0
+
+
+class EnumHost:
+    enum T:
+        A = 1
+
+    def by_keyword_pattern(self, o: object) -> int:
+        match o:
+            case T(only_mod=v):
+                return v
+            case _:
+                return 0
+
+
+class StructHost:
+    struct T:
+        only_inner: int
+
+    @static
+    def by_class_pattern(o: object) -> int:
+        match o:
+            case T():
+                return 3
+            case _:
+                return 0
+
+
+def main() -> None:
+    print(Outer.Inner().by_class_pattern(T()))
+    print(Outer.Inner().by_class_pattern(Outer.Inner.T()))
+    print(Outer.Inner.by_keyword_pattern(T()))
+    print(EnumHost().by_keyword_pattern(T()))
+    print(StructHost.by_class_pattern(T()))
