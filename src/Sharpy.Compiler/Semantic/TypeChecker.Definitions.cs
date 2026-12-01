@@ -168,6 +168,7 @@ internal partial class TypeChecker
     private void CheckFunction(FunctionDef functionDef)
     {
         _logger.LogDebug($"Type checking function: {functionDef.Name}");
+        using var enclosingBody = EnterFunctionBody(functionDef.Body);
 
         // A def NameResolver did not declare declares its OWN symbol here, in the scope it appears in.
         // NameResolver walks only the direct members of a module or type body, so a def nested in a
@@ -2048,6 +2049,7 @@ internal partial class TypeChecker
 
         // Function-style events: enter accessor scope and register parameters
         _symbolTable.EnterScope($"event:{eventDef.Name}:{eventDef.Accessor}");
+        using var enclosingBody = EnterFunctionBody(eventDef.Body);
 
         // Register parameters in scope (self, handler)
         for (int i = 0; i < eventDef.Parameters.Length; i++)
@@ -2219,6 +2221,7 @@ internal partial class TypeChecker
 
         // Function-style: type-check the accessor body like a function body
         _symbolTable.EnterScope($"property:{propDef.Name}:{propDef.Accessor}");
+        using var enclosingBody = EnterFunctionBody(propDef.Body);
 
         // Isolate control-flow narrowing from the enclosing scope (see CheckFunction)
         using var _ = _narrowingContext.EnterIsolatedScope();
@@ -2348,6 +2351,7 @@ internal partial class TypeChecker
 
         // Function-style: type-check the accessor body like a method body
         _symbolTable.EnterScope($"property:{propDef.Name}:{propDef.Accessor}");
+        using var enclosingBody = EnterFunctionBody(propDef.Body);
 
         // Isolate control-flow narrowing from the enclosing scope (see CheckFunction)
         using var _ = _narrowingContext.EnterIsolatedScope();
@@ -2445,6 +2449,7 @@ internal partial class TypeChecker
         foreach (var observer in propDef.Observers)
         {
             _symbolTable.EnterScope($"observer:{propDef.Name}:{observer.Kind}");
+            using var enclosingBody = EnterFunctionBody(observer.Body);
             using var isolatedNarrowing = _narrowingContext.EnterIsolatedScope();
 
             // Instance auto-properties expose `self`; static ones do not.

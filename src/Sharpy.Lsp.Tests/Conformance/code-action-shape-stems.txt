@@ -8,7 +8,7 @@
 # GENERATED, HUMAN-REVIEWED: bash build_tools/regenerate_corpus_pins.sh rewrites the rows and the `# total` lines; review
 # the diff (a new stem's rows are its own; a moved row of an existing stem is a finding until explained). A new key's cite row in
 # code-action-shape-allowlist.txt is written by hand (the loader names it), and so is a drained key's deletion.
-# total stems identity keys=14 rows=2183
+# total stems identity keys=14 rows=2198
 # total stems crlf keys=8 rows=291
 # total stems cr keys=8 rows=304
 # total stems comment keys=7 rows=301
@@ -758,6 +758,9 @@ extract-method identity diagnostics properties/property_inheritance_0012 # #2294
 extract-method identity diagnostics question_mark_in_finally # #2294
 extract-method identity diagnostics scoping/class_pattern_past_nested_type_2812 # #2294
 extract-method identity diagnostics scoping/dataclass_base_either_order_2423 # #2294
+extract-method identity diagnostics scoping/later_module_read_before_block_2425 # #2294
+extract-method identity diagnostics scoping/later_module_read_block_kinds_2425 # #2294
+extract-method identity diagnostics scoping/later_module_read_sibling_block_2425 # #2294
 extract-method identity diagnostics scoping/no_initializer_module_property_2423 # #2294
 extract-method identity diagnostics scoping/no_initializer_static_property_2423 # #2294
 extract-method identity diagnostics scoping/read_of_later_module_variable_without_block_2425 # #2294
@@ -1422,6 +1425,14 @@ extract-method identity parse question_mark_result_wrong_return # #2294
 extract-method identity parse question_mark_with_coalesce # #2294
 extract-method identity parse scoping/callee_innermost_over_overloaded_def_2423 # #2294
 extract-method identity parse scoping/function_body_read_of_redeclared_builtin_2423 # #2294
+extract-method identity parse scoping/later_module_read_block_kinds_2425 # #2294
+extract-method identity parse scoping/later_module_read_def_before_2425 # #2294
+extract-method identity parse scoping/later_module_read_for_else_2425 # #2294
+extract-method identity parse scoping/later_module_read_lambda_before_2425 # #2294
+extract-method identity parse scoping/later_module_read_loop_carried_2425 # #2294
+extract-method identity parse scoping/later_module_read_sibling_block_2425 # #2294
+extract-method identity parse scoping/later_module_read_then_comp_2425 # #2294
+extract-method identity parse scoping/later_module_read_while_else_2425 # #2294
 extract-method identity parse scoping/load_time_read_of_redeclared_builtin_2423 # #2294
 extract-method identity parse scoping/module_variable_forward_read_2423 # #2294
 extract-method identity parse scoping/nested_type_reads_module_binding_over_both_2423 # #2294
@@ -1630,6 +1641,7 @@ extract-variable identity parse operators/comparison_chain_mixed_lowerings_1642 
 extract-variable identity parse operators/comparison_chain_strings_1642 # #2294
 extract-variable identity parse scoping/auto_lambda_ring_2423 # #2294
 extract-variable identity parse scoping/function_body_read_of_redeclared_builtin_2423 # #2294
+extract-variable identity parse scoping/later_module_read_lambda_before_2425 # #2294
 extract-variable identity parse scoping/load_time_read_of_redeclared_builtin_2423 # #2294
 extract-variable identity parse scoping/nested_type_read_at_or_after_2423 # #2294
 extract-variable identity parse scoping/nested_type_reads_module_binding_over_both_2423 # #2294
@@ -1762,6 +1774,9 @@ remove-annotation identity diagnostics pattern_matching/match_expression_0042 # 
 remove-annotation identity diagnostics pattern_matching/match_type_binding_0004 # #2296
 remove-annotation identity diagnostics properties/property_auto_set_backing_field_collision_2395 # #2296
 remove-annotation identity diagnostics scoping/auto_lambda_ring_2423 # #2296
+remove-annotation identity diagnostics scoping/later_module_read_block_kinds_2425 # #2296
+remove-annotation identity diagnostics scoping/later_module_read_for_else_2425 # #2296
+remove-annotation identity diagnostics scoping/later_module_read_loop_carried_2425 # #2296
 remove-annotation identity diagnostics scoping/load_time_generator_body_reads_declaration_2423 # #2296
 remove-annotation identity diagnostics scoping/read_past_block_of_later_module_variable_closure_2425 # #2296
 remove-annotation identity diagnostics scoping/read_past_block_of_later_module_variable_if_2425 # #2296

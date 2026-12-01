@@ -39,6 +39,12 @@ internal partial class TypeChecker
     // Track current function return type for return statement checking
     private SemanticType? _currentFunctionReturnType = null;
 
+    // The block-scoped bindings of the function-like body being checked and of every enclosing one, innermost first
+    // (P78 review F2b, #2425): TryRefuseReadPastBlockOfLaterModuleVariable asks them whether python would read a local
+    // where a bare read binds a module variable declared below. Lambdas and comprehensions push nothing: they bind no
+    // block-scoped name.
+    private ImmutableStack<FunctionBlockBindings> _enclosingFunctionBodies = ImmutableStack<FunctionBlockBindings>.Empty;
+
     // Expected type for constructor inference (Some/None()/Ok/Err)
     // Set temporarily when checking initializers, return values, and arguments
     private SemanticType? _expectedType = null;

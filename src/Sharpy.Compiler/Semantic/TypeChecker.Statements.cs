@@ -1299,37 +1299,60 @@ internal partial class TypeChecker
 
     /// <summary>
     /// A bare read in a function body that binds a module variable declared BELOW the function
-    /// (<see cref="ModuleVariableDeclaredBelow"/>), where the function's own same-named block-scoped variable — a
-    /// <c>for</c> or <c>while</c> body's, an <c>if</c> branch's, a <c>match</c> capture's — went out of scope before
-    /// the read: SPY0200, interim until N5 rules these reads (#2425; P78 review F2, lead ruling). At the dev merge-base
-    /// cd2d9cd40 the read was SPY0200 because the later module variable was invisible to the function (with this
-    /// block-scoping note); plan-777361 D1 made it visible, so the read ran and printed the module's value where python
-    /// reads the block's (`for x in range(3)` then `return x`: python 2, the read 10). The message says the block's
-    /// variable is out of scope and the module read is refused; it never calls the declared name undefined.
-    /// <para>A comprehension's variable is no such binding: python's does not leak either, so python reads the module
-    /// variable too. A module variable declared ABOVE the function is the same read at the other order and keeps
+    /// (<see cref="ModuleVariableDeclaredBelow"/>), where the reading function or an enclosing one binds the same name
+    /// in a block-scoped position ANYWHERE in its body (<see cref="FunctionBlockBindings"/>: a <c>for</c> target, an
+    /// <c>if</c>/<c>while</c>/<c>try</c>/<c>with</c>/<c>match</c>/<c>defer</c> block's declaration, a capture, an
+    /// <c>except</c>/<c>with</c> name), before the read or after it: SPY0200, interim until N5 rules these reads
+    /// (#2425; P78 review F2 and F2b, lead ruling). Python's rule is function-wide — such a name is the function's
+    /// local throughout it and its closures — so python reads (or fails to read) that local where Sharpy's read would
+    /// bind the module variable. At the dev merge-base cd2d9cd40 the read was SPY0200 because the later module
+    /// variable was invisible to the function; plan-777361 D1 made it visible. The message names the first such
+    /// binding and says the module read is refused; it never calls the declared name undefined.
+    /// <para>No such binding: a comprehension's variable (python's does not leak either, so python reads the module
+    /// variable too), a nested def's own binding (python's enclosing function reads the module variable), a sibling
+    /// function's. A module variable declared ABOVE the function is the same read at the other order and keeps
     /// today's verdict (it runs; #2425).</para>
     /// </summary>
     // TODO(#2425): interim — N5's S2 refusal replaces this (P78 review F2, lead ruling)
     private bool TryRefuseReadPastBlockOfLaterModuleVariable(Identifier id, Symbol symbol)
     {
         if (symbol is not VariableSymbol
-            || !_symbolTable.TryGetExitedVariable(id.Name, out var blockKind, out var blockLine)
-            || blockKind == "comprehension"
+            || _enclosingFunctionBodies.IsEmpty
             || !ReferenceEquals(ModuleVariableDeclaredBelow(id.Name, id.LineStart, id.ColumnStart), symbol))
+            return false;
+
+        string? blockKind = null;
+        var blockLine = 0;
+        foreach (var body in _enclosingFunctionBodies)
+        {
+            if (body.TryGetFirst(id.Name, out var kind, out var line))
+            {
+                (blockKind, blockLine) = (kind, line);
+                break;
+            }
+        }
+        if (blockKind == null)
             return false;
 
         AddError(
             $"'{id.Name}' declared inside the {blockKind} block at line {blockLine} is out of scope here — in Sharpy, "
-            + "block-scoped variables are not accessible outside their block (unlike Python) — and reading module "
-            + $"variable '{id.Name}', declared below this function, in its place is refused until such reads get their "
-            + "rule (N5, #2425); give the block's variable or the module variable another name",
+            + "a block-scoped variable is visible only inside its block, after its declaration, while Python makes "
+            + $"'{id.Name}' a local of the whole function that binds it, its nested functions included — and reading "
+            + $"module variable '{id.Name}', declared below this function, in its place is refused until such reads get "
+            + "their rule (N5, #2425); give the block's variable or the module variable another name",
             id.LineStart, id.ColumnStart, code: DiagnosticCodes.Semantic.UndefinedVariable, span: id.Span);
         MarkExpressionAsErrorRecovery(id,
             ErrorRecoveryReason.AlreadyReported(
                 "a read past a block-scoped variable of a module variable declared below the function (SPY0200, #2425)"));
         return true;
     }
+
+    /// <summary>
+    /// Pushes a function-like body (a def's, a property or event accessor's, an observer's) onto
+    /// <see cref="_enclosingFunctionBodies"/> until the returned scope is disposed.
+    /// </summary>
+    private ScopedValue<ImmutableStack<FunctionBlockBindings>> EnterFunctionBody(ImmutableArray<Statement> body)
+        => ScopedValue.Push(ref _enclosingFunctionBodies, _enclosingFunctionBodies.Push(new FunctionBlockBindings(body)));
 
     /// <summary>
     /// Whether <paramref name="varDecl"/> declares a module variable (plan-777361 D1): a non-const

@@ -1,0 +1,13 @@
+# P78 review F2b (lead ruling, interim until N5, #2425): a lambda textually BEFORE the function's block.
+# Python's lambda reads the function's local, bound anywhere in it (2); the read would bind the module
+# variable declared below (100). It is refused.
+def f() -> int:
+    g = lambda: x
+    for x in range(3):
+        pass
+    return g()
+
+x: int = 100
+
+def main() -> None:
+    print(f())

@@ -50,16 +50,10 @@ public class SymbolTable : IGlobalSymbolTable
     /// variable was block-scoped (unlike Python, where for-loop and except variables
     /// leak into the enclosing function).
     ///
-    /// Cleared when entering a top-level function-like scope so that exited variables from
-    /// one function aren't surfaced in a sibling function. A NESTED body (a lambda, a local
-    /// def) starts with its enclosing body's records, as a python closure sees the enclosing
-    /// function's leaked locals, and leaving any body restores what its encloser had, so a
-    /// nested body's own blocks never surface in the enclosing body (P78 review F2).
+    /// Cleared when entering a new function-like scope so that exited variables from
+    /// one function aren't surfaced as suggestions in a sibling/nested function.
     /// </summary>
     private readonly Dictionary<string, (string BlockType, int Line)> _exitedVariables = new();
-
-    /// <summary>The enclosing bodies' <see cref="_exitedVariables"/>, one per ledger-owning scope entered.</summary>
-    private readonly Stack<KeyValuePair<string, (string BlockType, int Line)>[]> _exitedVariablesOfEnclosingBodies = new();
 
     internal SymbolTable(BuiltinRegistry builtins)
     {
@@ -106,9 +100,7 @@ public class SymbolTable : IGlobalSymbolTable
     {
         if (OwnsLedger(name))
         {
-            _exitedVariablesOfEnclosingBodies.Push(_exitedVariables.ToArray());
-            if (_functionOwnerStack.Count == 0)
-                _exitedVariables.Clear();
+            _exitedVariables.Clear();
         }
 
         var scopeId = _nextScopeId++;
@@ -193,14 +185,8 @@ public class SymbolTable : IGlobalSymbolTable
 
                 // Skip if a same-named symbol is still visible in an outer active
                 // scope — in that case the identifier resolves successfully and
-                // the hint would be misleading (false positive for shadowing). A module
-                // variable is the exception: a read of one declared below the function,
-                // after this block, is refused with this record (P78 review F2,
-                // TypeChecker.TryRefuseReadPastBlockOfLaterModuleVariable), as it was when
-                // that variable was invisible; a read that binds it otherwise never asks.
-                if (parent?.ResolveName(symbol.Name, fromFunctionLikeContext: false, NameUse.Value) is
-                    { Bound: { } visible, DeclaringScope: var visibleScope }
-                    && !(visible is VariableSymbol && visibleScope?.Kind == ScopeKind.Module))
+                // the hint would be misleading (false positive for shadowing).
+                if (parent != null && parent.Lookup(symbol.Name) != null)
                     continue;
 
                 // Last writer wins: the most recently exited block is the most
@@ -218,13 +204,6 @@ public class SymbolTable : IGlobalSymbolTable
         {
             _functionOwnerStack.Pop();
             _currentFunctionScopeId = _functionOwnerStack.Count > 0 ? _functionOwnerStack.Peek() : -1;
-
-            if (_exitedVariablesOfEnclosingBodies.TryPop(out var enclosing))
-            {
-                _exitedVariables.Clear();
-                foreach (var (exitedName, info) in enclosing)
-                    _exitedVariables[exitedName] = info;
-            }
         }
     }
 
