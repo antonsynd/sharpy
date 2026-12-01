@@ -1,0 +1,25 @@
+# A nested type's forward read of its own @static member is not N2 when only an ENCLOSING type body binds
+# the name (P78 review F4; plan-777361 D3). Python's class bodies do not nest, so Outer's k is no binding
+# outside Inner's body: Inner reads its own k forward (N3), as a top-level class does with no module k (6).
+# Python raises NameError for both (no twin). The N2 refusal under a binding python does see is
+# class_body_member_at_or_after_outer_binding_n2's.
+class Outer:
+    @static
+    k: int = 1
+
+    class Inner:
+        @static
+        a: int = k + 1
+        @static
+        k: int = 5
+
+
+class Top:
+    @static
+    a: int = k + 1
+    @static
+    k: int = 5
+
+
+def main() -> None:
+    print(Outer.Inner.a, Top.a)

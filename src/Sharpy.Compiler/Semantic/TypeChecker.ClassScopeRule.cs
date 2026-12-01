@@ -514,15 +514,19 @@ internal partial class TypeChecker
     }
 
     /// <summary>Whether a scope outside the type body being checked binds <paramref name="name"/> — the
-    /// module, an enclosing function or type, a builtin — whatever the type body itself binds: the binding
-    /// python's class body reads before the class binds the name.</summary>
+    /// module, an enclosing function, a builtin — whatever the type body itself binds: the binding python's
+    /// class body reads before the class binds the name. An enclosing TYPE body's binding is none: python's
+    /// class bodies do not nest, so a nested type's body never reads it (P78 review F4; `class Outer: k = 1;
+    /// class Inner: a = k + 1; k = 5` is NameError in python, and Inner reads its own k forward, as a
+    /// top-level class does). <see cref="Scope.IsBoundOutsideTypeBodies"/> is the one predicate, shared with
+    /// the walk's yield (F1).</summary>
     private bool IsBoundOutsideTheTypeBody(string name)
     {
         for (var scope = _symbolTable.CurrentScope; scope != null; scope = scope.Parent)
         {
             if (scope.Kind != SymbolTable.ScopeKind.TypeBody)
                 continue;
-            return scope.Parent?.ResolveName(name, fromFunctionLikeContext: false, NameUse.Value).Bound != null
+            return scope.Parent?.IsBoundOutsideTypeBodies(name) == true
                 || _symbolTable.BuiltinRegistry.GetFunction(name) != null
                 || _symbolTable.BuiltinRegistry.GetType(name) != null;
         }
