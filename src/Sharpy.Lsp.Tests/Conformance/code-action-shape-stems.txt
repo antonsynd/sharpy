@@ -8,7 +8,7 @@
 # GENERATED, HUMAN-REVIEWED: bash build_tools/regenerate_corpus_pins.sh rewrites the rows and the `# total` lines; review
 # the diff (a new stem's rows are its own; a moved row of an existing stem is a finding until explained). A new key's cite row in
 # code-action-shape-allowlist.txt is written by hand (the loader names it), and so is a drained key's deletion.
-# total stems identity keys=14 rows=2215
+# total stems identity keys=14 rows=2218
 # total stems crlf keys=8 rows=291
 # total stems cr keys=8 rows=304
 # total stems comment keys=7 rows=301
@@ -1428,6 +1428,7 @@ extract-method identity parse question_mark_result_wrong_return # #2294
 extract-method identity parse question_mark_with_coalesce # #2294
 extract-method identity parse scoping/callee_innermost_over_overloaded_def_2423 # #2294
 extract-method identity parse scoping/function_body_read_of_redeclared_builtin_2423 # #2294
+extract-method identity parse scoping/later_module_read_block_alias_2425 # #2294
 extract-method identity parse scoping/later_module_read_block_kinds_2425 # #2294
 extract-method identity parse scoping/later_module_read_def_before_2425 # #2294
 extract-method identity parse scoping/later_module_read_for_else_2425 # #2294
@@ -1435,6 +1436,7 @@ extract-method identity parse scoping/later_module_read_lambda_before_2425 # #22
 extract-method identity parse scoping/later_module_read_loop_carried_2425 # #2294
 extract-method identity parse scoping/later_module_read_sibling_block_2425 # #2294
 extract-method identity parse scoping/later_module_read_then_comp_2425 # #2294
+extract-method identity parse scoping/later_module_read_top_alias_2425 # #2294
 extract-method identity parse scoping/later_module_read_top_bare_2425 # #2294
 extract-method identity parse scoping/later_module_read_top_before_2425 # #2294
 extract-method identity parse scoping/later_module_read_top_const_2425 # #2294
@@ -2161,6 +2163,7 @@ wrap-try identity diagnostics properties/property_mixed_auto_custom_setter # #22
 wrap-try identity diagnostics properties/property_with_validation_0011 # #2296
 wrap-try identity diagnostics question_mark_nested_result # #2296
 wrap-try identity diagnostics question_mark_result_error_subtype # #2296
+wrap-try identity diagnostics scoping/later_module_read_block_alias_2425 # #2296
 wrap-try identity diagnostics scoping/later_module_read_top_bare_2425 # #2296
 wrap-try identity diagnostics scoping/own_method_annotation_keeps_nested_2423 # #2296
 wrap-try identity diagnostics scoping/type_test_operand_past_nested_type_2812 # #2296
