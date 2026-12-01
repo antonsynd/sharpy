@@ -8,7 +8,7 @@
 # GENERATED, HUMAN-REVIEWED: bash build_tools/regenerate_corpus_pins.sh rewrites the rows and the `# total` lines; review
 # the diff (a new stem's rows are its own; a moved row of an existing stem is a finding until explained). A new key's cite row in
 # code-action-shape-allowlist.txt is written by hand (the loader names it), and so is a drained key's deletion.
-# total stems identity keys=14 rows=2198
+# total stems identity keys=14 rows=2215
 # total stems crlf keys=8 rows=291
 # total stems cr keys=8 rows=304
 # total stems comment keys=7 rows=301
@@ -759,8 +759,11 @@ extract-method identity diagnostics question_mark_in_finally # #2294
 extract-method identity diagnostics scoping/class_pattern_past_nested_type_2812 # #2294
 extract-method identity diagnostics scoping/dataclass_base_either_order_2423 # #2294
 extract-method identity diagnostics scoping/later_module_read_before_block_2425 # #2294
+extract-method identity diagnostics scoping/later_module_read_block_def_2425 # #2294
 extract-method identity diagnostics scoping/later_module_read_block_kinds_2425 # #2294
 extract-method identity diagnostics scoping/later_module_read_sibling_block_2425 # #2294
+extract-method identity diagnostics scoping/later_module_read_top_let_2425 # #2294
+extract-method identity diagnostics scoping/later_module_read_top_self_init_2425 # #2294
 extract-method identity diagnostics scoping/no_initializer_module_property_2423 # #2294
 extract-method identity diagnostics scoping/no_initializer_static_property_2423 # #2294
 extract-method identity diagnostics scoping/read_of_later_module_variable_without_block_2425 # #2294
@@ -1432,6 +1435,14 @@ extract-method identity parse scoping/later_module_read_lambda_before_2425 # #22
 extract-method identity parse scoping/later_module_read_loop_carried_2425 # #2294
 extract-method identity parse scoping/later_module_read_sibling_block_2425 # #2294
 extract-method identity parse scoping/later_module_read_then_comp_2425 # #2294
+extract-method identity parse scoping/later_module_read_top_bare_2425 # #2294
+extract-method identity parse scoping/later_module_read_top_before_2425 # #2294
+extract-method identity parse scoping/later_module_read_top_const_2425 # #2294
+extract-method identity parse scoping/later_module_read_top_decl_2425 # #2294
+extract-method identity parse scoping/later_module_read_top_def_2425 # #2294
+extract-method identity parse scoping/later_module_read_top_let_2425 # #2294
+extract-method identity parse scoping/later_module_read_top_nested_2425 # #2294
+extract-method identity parse scoping/later_module_read_top_self_init_2425 # #2294
 extract-method identity parse scoping/later_module_read_while_else_2425 # #2294
 extract-method identity parse scoping/load_time_read_of_redeclared_builtin_2423 # #2294
 extract-method identity parse scoping/module_variable_forward_read_2423 # #2294
@@ -1642,6 +1653,7 @@ extract-variable identity parse operators/comparison_chain_strings_1642 # #2294
 extract-variable identity parse scoping/auto_lambda_ring_2423 # #2294
 extract-variable identity parse scoping/function_body_read_of_redeclared_builtin_2423 # #2294
 extract-variable identity parse scoping/later_module_read_lambda_before_2425 # #2294
+extract-variable identity parse scoping/later_module_read_top_nested_2425 # #2294
 extract-variable identity parse scoping/load_time_read_of_redeclared_builtin_2423 # #2294
 extract-variable identity parse scoping/nested_type_read_at_or_after_2423 # #2294
 extract-variable identity parse scoping/nested_type_reads_module_binding_over_both_2423 # #2294
@@ -1684,6 +1696,7 @@ inline-variable identity diagnostics logical/or_result_into_str_1819 # #2296
 inline-variable identity diagnostics operators/floor_div_modulo_lowering_matrix_1658 # #2296
 inline-variable identity diagnostics operators/optional_operator_lowering_matrix_1623 # #2296
 inline-variable identity diagnostics pattern_matching/match_guard_0010 # #2296
+inline-variable identity diagnostics scoping/later_module_read_top_const_2425 # #2296
 inline-variable identity diagnostics tuple_index_non_constant # #2296
 inline-variable identity diagnostics type_system/explicit_interface_bare_pair_2390 # #2296
 inline-variable identity diagnostics type_system/nullable_null_coalesce # #2296
@@ -1774,9 +1787,12 @@ remove-annotation identity diagnostics pattern_matching/match_expression_0042 # 
 remove-annotation identity diagnostics pattern_matching/match_type_binding_0004 # #2296
 remove-annotation identity diagnostics properties/property_auto_set_backing_field_collision_2395 # #2296
 remove-annotation identity diagnostics scoping/auto_lambda_ring_2423 # #2296
+remove-annotation identity diagnostics scoping/later_module_read_block_def_2425 # #2296
 remove-annotation identity diagnostics scoping/later_module_read_block_kinds_2425 # #2296
 remove-annotation identity diagnostics scoping/later_module_read_for_else_2425 # #2296
 remove-annotation identity diagnostics scoping/later_module_read_loop_carried_2425 # #2296
+remove-annotation identity diagnostics scoping/later_module_read_top_let_2425 # #2296
+remove-annotation identity diagnostics scoping/later_module_read_top_self_init_2425 # #2296
 remove-annotation identity diagnostics scoping/load_time_generator_body_reads_declaration_2423 # #2296
 remove-annotation identity diagnostics scoping/read_past_block_of_later_module_variable_closure_2425 # #2296
 remove-annotation identity diagnostics scoping/read_past_block_of_later_module_variable_if_2425 # #2296
@@ -2145,6 +2161,7 @@ wrap-try identity diagnostics properties/property_mixed_auto_custom_setter # #22
 wrap-try identity diagnostics properties/property_with_validation_0011 # #2296
 wrap-try identity diagnostics question_mark_nested_result # #2296
 wrap-try identity diagnostics question_mark_result_error_subtype # #2296
+wrap-try identity diagnostics scoping/later_module_read_top_bare_2425 # #2296
 wrap-try identity diagnostics scoping/own_method_annotation_keeps_nested_2423 # #2296
 wrap-try identity diagnostics scoping/type_test_operand_past_nested_type_2812 # #2296
 wrap-try identity diagnostics slice_str_1608 # #2296

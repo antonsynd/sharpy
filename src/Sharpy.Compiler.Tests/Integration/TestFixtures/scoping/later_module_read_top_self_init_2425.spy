@@ -1,0 +1,11 @@
+# P78 review F2b (lead ruling, interim until N5, #2425): a top-level declaration's own initializer reads the
+# name before the declaration binds it: python raises UnboundLocalError; Sharpy's read would bind the module
+# variable declared below (101). It is refused.
+def f() -> int:
+    x: int = x + 1
+    return x
+
+x: int = 100
+
+def main() -> None:
+    print(f())

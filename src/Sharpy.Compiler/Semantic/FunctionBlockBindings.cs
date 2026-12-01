@@ -8,8 +8,9 @@ namespace Sharpy.Compiler.Semantic;
 /// <c>except ... as</c> name, a <c>with ... as</c> target, a <c>match</c> capture, and a declaration (<c>x: T = v</c>,
 /// <c>x: T</c>, <c>let x = v</c>, <c>const</c>) inside any block of an <c>if</c>/<c>elif</c>/<c>else</c>,
 /// <c>while</c>/<c>for</c> (their <c>else</c> included), <c>try</c>/<c>except</c>/<c>else</c>/<c>finally</c>,
-/// <c>with</c>, <c>match</c> case or <c>defer</c>. Each name maps to its FIRST such binding in source order, the
-/// block kind and line a diagnostic names.
+/// <c>with</c>, <c>match</c> case or <c>defer</c>; and, with the kind <see cref="TopLevel"/>, a declaration or a
+/// nested <c>def</c> at the body's own top level. Each name maps to its FIRST such binding in source order, the
+/// kind and line a diagnostic names.
 /// <para>Python's rule is function-wide: a name a function binds anywhere is that function's local throughout it,
 /// before the binding as after it, and its closures see that local. Sharpy's block-scoped variable is visible only in
 /// its block, so a bare read of the name elsewhere in the function binds an outer variable instead. The type checker
@@ -17,19 +18,27 @@ namespace Sharpy.Compiler.Semantic;
 /// (<c>TypeChecker.TryRefuseReadPastBlockOfLaterModuleVariable</c>, P78 review F2b, #2425). Unlike the symbol table's
 /// exited-block record it holds the bindings after the read too, and no later block or comprehension overwrites
 /// it.</para>
+/// <para>A top-level declaration is recorded for the same rule (P78 review F2b, lead ruling): one BEFORE a read makes
+/// the read bind the local, so only a read before it, or a nested body's read of an enclosing body's later
+/// declaration, can ask; there python reads the local (or raises UnboundLocalError) where Sharpy's read would bind
+/// the module variable.</para>
 /// <para>Not a binding of the body: a nested def's or class's own bindings (python binds them in the nested scope),
 /// a lambda's or a comprehension's variables (expressions; python's comprehension variable does not leak either), a
-/// top-level declaration of the body (an ordinary local of the function), and a plain or augmented assignment (with
-/// the name visible, a store, which the store refusal owns).</para>
+/// nested class or an import (refused inside a function, SPY0708), and a plain or augmented assignment (with the
+/// name visible, a store, which the store refusal owns).</para>
 /// </summary>
 internal sealed class FunctionBlockBindings
 {
+    /// <summary>The kind of a binding at the body's own top level: a declaration or a nested <c>def</c>.</summary>
+    public const string TopLevel = "top-level";
+
     private readonly ImmutableArray<Statement> _body;
     private Dictionary<string, (string BlockKind, int Line)>? _first;
 
     public FunctionBlockBindings(ImmutableArray<Statement> body) => _body = body;
 
-    /// <summary>The block kind and line of the body's first block-scoped binding of <paramref name="name"/>.</summary>
+    /// <summary>The kind (a block kind, or <see cref="TopLevel"/>) and line of the body's first recorded binding of
+    /// <paramref name="name"/>.</summary>
     public bool TryGetFirst(string name, out string blockKind, out int line)
     {
         if (_first == null)
@@ -55,19 +64,28 @@ internal sealed class FunctionBlockBindings
             _first!.TryAdd(name, (blockKind, line));
     }
 
-    // blockKind is null at the body's top level, where a declaration is an ordinary local of the function.
+    // blockKind is null at the body's top level, where a binding is recorded as TopLevel.
     private void Collect(ImmutableArray<Statement> statements, string? blockKind)
     {
         foreach (var statement in statements)
         {
             switch (statement)
             {
-                case VariableDeclaration declaration when blockKind != null:
-                    Add(declaration.Name, blockKind, declaration.LineStart);
+                case VariableDeclaration declaration:
+                    Add(declaration.Name, blockKind ?? TopLevel, declaration.LineStart);
                     break;
 
-                case Assignment { IsLet: true } letStatement when blockKind != null:
-                    AddTarget(letStatement.Target, blockKind);
+                case Assignment { IsLet: true } letStatement:
+                    AddTarget(letStatement.Target, blockKind ?? TopLevel);
+                    break;
+
+                // A nested def binds its name here; its body is its own scope and is not walked.
+                case FunctionDef nestedDef:
+                    Add(nestedDef.Name, blockKind ?? TopLevel, nestedDef.NameLineStart);
+                    break;
+
+                case DecoratedStatement { Statement: FunctionDef decoratedDef }:
+                    Add(decoratedDef.Name, blockKind ?? TopLevel, decoratedDef.NameLineStart);
                     break;
 
                 case IfStatement ifStatement:

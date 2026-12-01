@@ -1,0 +1,14 @@
+# P78 review F2b (lead ruling, interim until N5, #2425): a nested def named x inside a block makes the name
+# the function's local in python, so the earlier read raises UnboundLocalError; Sharpy's read would bind the
+# module variable declared below (100). It is refused.
+def f(flag: bool) -> int:
+    y: int = x
+    if flag:
+        def x() -> int:
+            return 3
+    return y
+
+x: int = 100
+
+def main() -> None:
+    print(f(True))

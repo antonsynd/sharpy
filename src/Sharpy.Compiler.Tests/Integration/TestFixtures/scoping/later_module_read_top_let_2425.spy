@@ -1,0 +1,12 @@
+# P78 review F2b (lead ruling, interim until N5, #2425): a top-level `let` AFTER the read makes the name the
+# function's local in python, so the read raises UnboundLocalError; Sharpy's read would bind the module
+# variable declared below (103). It is refused.
+def f() -> int:
+    y: int = x
+    let x = 3
+    return y + x
+
+x: int = 100
+
+def main() -> None:
+    print(f())

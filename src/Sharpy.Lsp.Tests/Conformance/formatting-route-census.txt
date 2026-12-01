@@ -18,60 +18,60 @@
 # total known-limit-S6ok identity ontype rows=13 n=45
 # total known-limit-S6ok identity range-line rows=13 n=45
 # total known-limit-S6ok identity range-whole rows=13 n=39
-# total refused-work identity range-block rows=7 n=9 withwork=2517
+# total refused-work identity range-block rows=7 n=9 withwork=2522
 # total refused-work identity range-line rows=4 n=10 withwork=139
-# total refused-work identity range-statement rows=1 n=1 withwork=1102
-# total refused-work identity range-whole rows=0 n=0 withwork=2353
-# total s7-parity-exempt identity full rows=506 n=506
-# total s7-parity-exempt identity ontype rows=500 n=500
-# total s7-parity-exempt identity range-line rows=500 n=500
-# total s7-parity-exempt identity range-whole rows=506 n=506
+# total refused-work identity range-statement rows=1 n=1 withwork=1107
+# total refused-work identity range-whole rows=0 n=0 withwork=2362
+# total s7-parity-exempt identity full rows=507 n=507
+# total s7-parity-exempt identity ontype rows=501 n=501
+# total s7-parity-exempt identity range-line rows=501 n=501
+# total s7-parity-exempt identity range-whole rows=507 n=507
 # total known-limit-S6k comment ontype rows=2 n=2
 # total known-limit-S6k comment range-line rows=2 n=2
 # total known-limit-S6ok comment full rows=2 n=6
 # total known-limit-S6ok comment ontype rows=2 n=18
 # total known-limit-S6ok comment range-line rows=2 n=18
 # total known-limit-S6ok comment range-whole rows=2 n=6
-# total refused-work comment range-block rows=1 n=4 withwork=2582
+# total refused-work comment range-block rows=1 n=4 withwork=2587
 # total refused-work comment range-line rows=0 n=0 withwork=33
-# total refused-work comment range-statement rows=0 n=0 withwork=770
-# total refused-work comment range-whole rows=0 n=0 withwork=3521
-# total s7-parity-exempt comment full rows=1700 n=1700
-# total s7-parity-exempt comment ontype rows=1694 n=1694
-# total s7-parity-exempt comment range-line rows=1694 n=1694
-# total s7-parity-exempt comment range-whole rows=1700 n=1700
+# total refused-work comment range-statement rows=0 n=0 withwork=775
+# total refused-work comment range-whole rows=0 n=0 withwork=3530
+# total s7-parity-exempt comment full rows=1701 n=1701
+# total s7-parity-exempt comment ontype rows=1695 n=1695
+# total s7-parity-exempt comment range-line rows=1695 n=1695
+# total s7-parity-exempt comment range-whole rows=1701 n=1701
 # total known-limit-S6k wide ontype rows=2 n=2
 # total known-limit-S6k wide range-line rows=2 n=2
 # total known-limit-S6ok wide full rows=13 n=39
 # total known-limit-S6ok wide ontype rows=13 n=45
 # total known-limit-S6ok wide range-line rows=13 n=45
 # total known-limit-S6ok wide range-whole rows=13 n=39
-# total refused-work wide range-block rows=1238 n=4663 withwork=14662
+# total refused-work wide range-block rows=1241 n=4671 withwork=14689
 # total refused-work wide range-line rows=207 n=3008 withwork=5455
-# total refused-work wide range-statement rows=268 n=394 withwork=7610
-# total refused-work wide range-whole rows=0 n=0 withwork=3515
-# total s7-parity-exempt wide full rows=506 n=506
-# total s7-parity-exempt wide range-whole rows=506 n=506
+# total refused-work wide range-statement rows=271 n=398 withwork=7631
+# total refused-work wide range-whole rows=0 n=0 withwork=3524
+# total s7-parity-exempt wide full rows=507 n=507
+# total s7-parity-exempt wide range-whole rows=507 n=507
 # total known-limit-S6k crlf ontype rows=2 n=2
 # total known-limit-S6k crlf range-line rows=2 n=2
 # total known-limit-S6ok crlf full rows=13 n=39
 # total known-limit-S6ok crlf ontype rows=13 n=45
 # total known-limit-S6ok crlf range-line rows=13 n=45
 # total known-limit-S6ok crlf range-whole rows=13 n=39
-# total s7-parity-exempt crlf full rows=506 n=506
-# total s7-parity-exempt crlf ontype rows=500 n=500
-# total s7-parity-exempt crlf range-line rows=500 n=500
-# total s7-parity-exempt crlf range-whole rows=506 n=506
+# total s7-parity-exempt crlf full rows=507 n=507
+# total s7-parity-exempt crlf ontype rows=501 n=501
+# total s7-parity-exempt crlf range-line rows=501 n=501
+# total s7-parity-exempt crlf range-whole rows=507 n=507
 # total known-limit-S6k cr ontype rows=2 n=2
 # total known-limit-S6k cr range-line rows=2 n=2
 # total known-limit-S6ok cr full rows=13 n=39
 # total known-limit-S6ok cr ontype rows=13 n=45
 # total known-limit-S6ok cr range-line rows=13 n=45
 # total known-limit-S6ok cr range-whole rows=13 n=39
-# total s7-parity-exempt cr full rows=506 n=506
-# total s7-parity-exempt cr ontype rows=500 n=500
-# total s7-parity-exempt cr range-line rows=500 n=500
-# total s7-parity-exempt cr range-whole rows=506 n=506
+# total s7-parity-exempt cr full rows=507 n=507
+# total s7-parity-exempt cr ontype rows=501 n=501
+# total s7-parity-exempt cr range-line rows=501 n=501
+# total s7-parity-exempt cr range-whole rows=507 n=507
 known-limit-S6k identity ontype Formatting/byte_multiline_string 1 # #2274
 known-limit-S6k identity ontype Formatting/raw_multiline_string 1 # #2274
 known-limit-S6k identity range-line Formatting/byte_multiline_string 1 # #2274
@@ -578,6 +578,7 @@ s7-parity-exempt identity full scoping/later_module_read_def_before_2425 1 # #22
 s7-parity-exempt identity full scoping/later_module_read_for_else_2425 1 # #2279
 s7-parity-exempt identity full scoping/later_module_read_sibling_block_2425 1 # #2279
 s7-parity-exempt identity full scoping/later_module_read_then_comp_2425 1 # #2279
+s7-parity-exempt identity full scoping/later_module_read_top_nested_2425 1 # #2279
 s7-parity-exempt identity full scoping/own_method_annotation_keeps_nested_2423 1 # #2279
 s7-parity-exempt identity full scoping/read_past_block_of_later_module_variable_closure_2425 1 # #2279
 s7-parity-exempt identity full scoping/read_past_block_of_later_module_variable_for_2425 1 # #2279
@@ -1078,6 +1079,7 @@ s7-parity-exempt identity ontype scoping/later_module_read_def_before_2425 1 # #
 s7-parity-exempt identity ontype scoping/later_module_read_for_else_2425 1 # #2279
 s7-parity-exempt identity ontype scoping/later_module_read_sibling_block_2425 1 # #2279
 s7-parity-exempt identity ontype scoping/later_module_read_then_comp_2425 1 # #2279
+s7-parity-exempt identity ontype scoping/later_module_read_top_nested_2425 1 # #2279
 s7-parity-exempt identity ontype scoping/own_method_annotation_keeps_nested_2423 1 # #2279
 s7-parity-exempt identity ontype scoping/read_past_block_of_later_module_variable_closure_2425 1 # #2279
 s7-parity-exempt identity ontype scoping/read_past_block_of_later_module_variable_for_2425 1 # #2279
@@ -1578,6 +1580,7 @@ s7-parity-exempt identity range-line scoping/later_module_read_def_before_2425 1
 s7-parity-exempt identity range-line scoping/later_module_read_for_else_2425 1 # #2279
 s7-parity-exempt identity range-line scoping/later_module_read_sibling_block_2425 1 # #2279
 s7-parity-exempt identity range-line scoping/later_module_read_then_comp_2425 1 # #2279
+s7-parity-exempt identity range-line scoping/later_module_read_top_nested_2425 1 # #2279
 s7-parity-exempt identity range-line scoping/own_method_annotation_keeps_nested_2423 1 # #2279
 s7-parity-exempt identity range-line scoping/read_past_block_of_later_module_variable_closure_2425 1 # #2279
 s7-parity-exempt identity range-line scoping/read_past_block_of_later_module_variable_for_2425 1 # #2279
@@ -2084,6 +2087,7 @@ s7-parity-exempt identity range-whole scoping/later_module_read_def_before_2425 
 s7-parity-exempt identity range-whole scoping/later_module_read_for_else_2425 1 # #2279
 s7-parity-exempt identity range-whole scoping/later_module_read_sibling_block_2425 1 # #2279
 s7-parity-exempt identity range-whole scoping/later_module_read_then_comp_2425 1 # #2279
+s7-parity-exempt identity range-whole scoping/later_module_read_top_nested_2425 1 # #2279
 s7-parity-exempt identity range-whole scoping/own_method_annotation_keeps_nested_2423 1 # #2279
 s7-parity-exempt identity range-whole scoping/read_past_block_of_later_module_variable_closure_2425 1 # #2279
 s7-parity-exempt identity range-whole scoping/read_past_block_of_later_module_variable_for_2425 1 # #2279
@@ -3603,6 +3607,7 @@ s7-parity-exempt comment full scoping/later_module_read_def_before_2425 1 # #227
 s7-parity-exempt comment full scoping/later_module_read_for_else_2425 1 # #2279
 s7-parity-exempt comment full scoping/later_module_read_sibling_block_2425 1 # #2279
 s7-parity-exempt comment full scoping/later_module_read_then_comp_2425 1 # #2279
+s7-parity-exempt comment full scoping/later_module_read_top_nested_2425 1 # #2279
 s7-parity-exempt comment full scoping/load_time_read_without_import_control_2423 1 # #2279
 s7-parity-exempt comment full scoping/module_variable_forward_read_2423 1 # #2279
 s7-parity-exempt comment full scoping/no_initializer_module_variable_2423 1 # #2279
@@ -5297,6 +5302,7 @@ s7-parity-exempt comment ontype scoping/later_module_read_def_before_2425 1 # #2
 s7-parity-exempt comment ontype scoping/later_module_read_for_else_2425 1 # #2279
 s7-parity-exempt comment ontype scoping/later_module_read_sibling_block_2425 1 # #2279
 s7-parity-exempt comment ontype scoping/later_module_read_then_comp_2425 1 # #2279
+s7-parity-exempt comment ontype scoping/later_module_read_top_nested_2425 1 # #2279
 s7-parity-exempt comment ontype scoping/load_time_read_without_import_control_2423 1 # #2279
 s7-parity-exempt comment ontype scoping/module_variable_forward_read_2423 1 # #2279
 s7-parity-exempt comment ontype scoping/no_initializer_module_variable_2423 1 # #2279
@@ -6991,6 +6997,7 @@ s7-parity-exempt comment range-line scoping/later_module_read_def_before_2425 1 
 s7-parity-exempt comment range-line scoping/later_module_read_for_else_2425 1 # #2279
 s7-parity-exempt comment range-line scoping/later_module_read_sibling_block_2425 1 # #2279
 s7-parity-exempt comment range-line scoping/later_module_read_then_comp_2425 1 # #2279
+s7-parity-exempt comment range-line scoping/later_module_read_top_nested_2425 1 # #2279
 s7-parity-exempt comment range-line scoping/load_time_read_without_import_control_2423 1 # #2279
 s7-parity-exempt comment range-line scoping/module_variable_forward_read_2423 1 # #2279
 s7-parity-exempt comment range-line scoping/no_initializer_module_variable_2423 1 # #2279
@@ -8691,6 +8698,7 @@ s7-parity-exempt comment range-whole scoping/later_module_read_def_before_2425 1
 s7-parity-exempt comment range-whole scoping/later_module_read_for_else_2425 1 # #2279
 s7-parity-exempt comment range-whole scoping/later_module_read_sibling_block_2425 1 # #2279
 s7-parity-exempt comment range-whole scoping/later_module_read_then_comp_2425 1 # #2279
+s7-parity-exempt comment range-whole scoping/later_module_read_top_nested_2425 1 # #2279
 s7-parity-exempt comment range-whole scoping/load_time_read_without_import_control_2423 1 # #2279
 s7-parity-exempt comment range-whole scoping/module_variable_forward_read_2423 1 # #2279
 s7-parity-exempt comment range-whole scoping/no_initializer_module_variable_2423 1 # #2279
@@ -10072,6 +10080,9 @@ refused-work wide range-block scoping/class_pattern_past_nested_type_2812 19 # #
 refused-work wide range-block scoping/interface_const_forward_read_2423 1 # #2538
 refused-work wide range-block scoping/later_module_read_block_kinds_2425 2 # #2538
 refused-work wide range-block scoping/later_module_read_def_before_2425 3 # #2538
+refused-work wide range-block scoping/later_module_read_top_before_2425 4 # #2538
+refused-work wide range-block scoping/later_module_read_top_def_2425 2 # #2538
+refused-work wide range-block scoping/later_module_read_top_nested_2425 2 # #2538
 refused-work wide range-block scoping/nested_type_body_reads_outer_binding_2423 16 # #2538
 refused-work wide range-block scoping/nested_type_forward_read_under_enclosing_member_2423 2 # #2538
 refused-work wide range-block scoping/nested_type_read_at_or_after_2423 3 # #2538
@@ -10692,6 +10703,9 @@ refused-work wide range-statement question_mark_result_error_subtype 1 # #2538
 refused-work wide range-statement scoping/callee_innermost_over_overloaded_def_2423 5 # #2538
 refused-work wide range-statement scoping/later_module_read_block_kinds_2425 1 # #2538
 refused-work wide range-statement scoping/later_module_read_def_before_2425 1 # #2538
+refused-work wide range-statement scoping/later_module_read_top_before_2425 2 # #2538
+refused-work wide range-statement scoping/later_module_read_top_def_2425 1 # #2538
+refused-work wide range-statement scoping/later_module_read_top_nested_2425 1 # #2538
 refused-work wide range-statement scoping/nested_type_forward_read_under_enclosing_member_2423 2 # #2538
 refused-work wide range-statement scoping/nested_type_read_controls_2423 2 # #2538
 refused-work wide range-statement scoping/no_initializer_static_property_2423 1 # #2538
@@ -11160,6 +11174,7 @@ s7-parity-exempt wide full scoping/later_module_read_def_before_2425 1 # #2279
 s7-parity-exempt wide full scoping/later_module_read_for_else_2425 1 # #2279
 s7-parity-exempt wide full scoping/later_module_read_sibling_block_2425 1 # #2279
 s7-parity-exempt wide full scoping/later_module_read_then_comp_2425 1 # #2279
+s7-parity-exempt wide full scoping/later_module_read_top_nested_2425 1 # #2279
 s7-parity-exempt wide full scoping/own_method_annotation_keeps_nested_2423 1 # #2279
 s7-parity-exempt wide full scoping/read_past_block_of_later_module_variable_closure_2425 1 # #2279
 s7-parity-exempt wide full scoping/read_past_block_of_later_module_variable_for_2425 1 # #2279
@@ -11666,6 +11681,7 @@ s7-parity-exempt wide range-whole scoping/later_module_read_def_before_2425 1 # 
 s7-parity-exempt wide range-whole scoping/later_module_read_for_else_2425 1 # #2279
 s7-parity-exempt wide range-whole scoping/later_module_read_sibling_block_2425 1 # #2279
 s7-parity-exempt wide range-whole scoping/later_module_read_then_comp_2425 1 # #2279
+s7-parity-exempt wide range-whole scoping/later_module_read_top_nested_2425 1 # #2279
 s7-parity-exempt wide range-whole scoping/own_method_annotation_keeps_nested_2423 1 # #2279
 s7-parity-exempt wide range-whole scoping/read_past_block_of_later_module_variable_closure_2425 1 # #2279
 s7-parity-exempt wide range-whole scoping/read_past_block_of_later_module_variable_for_2425 1 # #2279
@@ -12228,6 +12244,7 @@ s7-parity-exempt crlf full scoping/later_module_read_def_before_2425 1 # #2279
 s7-parity-exempt crlf full scoping/later_module_read_for_else_2425 1 # #2279
 s7-parity-exempt crlf full scoping/later_module_read_sibling_block_2425 1 # #2279
 s7-parity-exempt crlf full scoping/later_module_read_then_comp_2425 1 # #2279
+s7-parity-exempt crlf full scoping/later_module_read_top_nested_2425 1 # #2279
 s7-parity-exempt crlf full scoping/own_method_annotation_keeps_nested_2423 1 # #2279
 s7-parity-exempt crlf full scoping/read_past_block_of_later_module_variable_closure_2425 1 # #2279
 s7-parity-exempt crlf full scoping/read_past_block_of_later_module_variable_for_2425 1 # #2279
@@ -12728,6 +12745,7 @@ s7-parity-exempt crlf ontype scoping/later_module_read_def_before_2425 1 # #2279
 s7-parity-exempt crlf ontype scoping/later_module_read_for_else_2425 1 # #2279
 s7-parity-exempt crlf ontype scoping/later_module_read_sibling_block_2425 1 # #2279
 s7-parity-exempt crlf ontype scoping/later_module_read_then_comp_2425 1 # #2279
+s7-parity-exempt crlf ontype scoping/later_module_read_top_nested_2425 1 # #2279
 s7-parity-exempt crlf ontype scoping/own_method_annotation_keeps_nested_2423 1 # #2279
 s7-parity-exempt crlf ontype scoping/read_past_block_of_later_module_variable_closure_2425 1 # #2279
 s7-parity-exempt crlf ontype scoping/read_past_block_of_later_module_variable_for_2425 1 # #2279
@@ -13228,6 +13246,7 @@ s7-parity-exempt crlf range-line scoping/later_module_read_def_before_2425 1 # #
 s7-parity-exempt crlf range-line scoping/later_module_read_for_else_2425 1 # #2279
 s7-parity-exempt crlf range-line scoping/later_module_read_sibling_block_2425 1 # #2279
 s7-parity-exempt crlf range-line scoping/later_module_read_then_comp_2425 1 # #2279
+s7-parity-exempt crlf range-line scoping/later_module_read_top_nested_2425 1 # #2279
 s7-parity-exempt crlf range-line scoping/own_method_annotation_keeps_nested_2423 1 # #2279
 s7-parity-exempt crlf range-line scoping/read_past_block_of_later_module_variable_closure_2425 1 # #2279
 s7-parity-exempt crlf range-line scoping/read_past_block_of_later_module_variable_for_2425 1 # #2279
@@ -13734,6 +13753,7 @@ s7-parity-exempt crlf range-whole scoping/later_module_read_def_before_2425 1 # 
 s7-parity-exempt crlf range-whole scoping/later_module_read_for_else_2425 1 # #2279
 s7-parity-exempt crlf range-whole scoping/later_module_read_sibling_block_2425 1 # #2279
 s7-parity-exempt crlf range-whole scoping/later_module_read_then_comp_2425 1 # #2279
+s7-parity-exempt crlf range-whole scoping/later_module_read_top_nested_2425 1 # #2279
 s7-parity-exempt crlf range-whole scoping/own_method_annotation_keeps_nested_2423 1 # #2279
 s7-parity-exempt crlf range-whole scoping/read_past_block_of_later_module_variable_closure_2425 1 # #2279
 s7-parity-exempt crlf range-whole scoping/read_past_block_of_later_module_variable_for_2425 1 # #2279
@@ -14296,6 +14316,7 @@ s7-parity-exempt cr full scoping/later_module_read_def_before_2425 1 # #2279
 s7-parity-exempt cr full scoping/later_module_read_for_else_2425 1 # #2279
 s7-parity-exempt cr full scoping/later_module_read_sibling_block_2425 1 # #2279
 s7-parity-exempt cr full scoping/later_module_read_then_comp_2425 1 # #2279
+s7-parity-exempt cr full scoping/later_module_read_top_nested_2425 1 # #2279
 s7-parity-exempt cr full scoping/own_method_annotation_keeps_nested_2423 1 # #2279
 s7-parity-exempt cr full scoping/read_past_block_of_later_module_variable_closure_2425 1 # #2279
 s7-parity-exempt cr full scoping/read_past_block_of_later_module_variable_for_2425 1 # #2279
@@ -14796,6 +14817,7 @@ s7-parity-exempt cr ontype scoping/later_module_read_def_before_2425 1 # #2279
 s7-parity-exempt cr ontype scoping/later_module_read_for_else_2425 1 # #2279
 s7-parity-exempt cr ontype scoping/later_module_read_sibling_block_2425 1 # #2279
 s7-parity-exempt cr ontype scoping/later_module_read_then_comp_2425 1 # #2279
+s7-parity-exempt cr ontype scoping/later_module_read_top_nested_2425 1 # #2279
 s7-parity-exempt cr ontype scoping/own_method_annotation_keeps_nested_2423 1 # #2279
 s7-parity-exempt cr ontype scoping/read_past_block_of_later_module_variable_closure_2425 1 # #2279
 s7-parity-exempt cr ontype scoping/read_past_block_of_later_module_variable_for_2425 1 # #2279
@@ -15296,6 +15318,7 @@ s7-parity-exempt cr range-line scoping/later_module_read_def_before_2425 1 # #22
 s7-parity-exempt cr range-line scoping/later_module_read_for_else_2425 1 # #2279
 s7-parity-exempt cr range-line scoping/later_module_read_sibling_block_2425 1 # #2279
 s7-parity-exempt cr range-line scoping/later_module_read_then_comp_2425 1 # #2279
+s7-parity-exempt cr range-line scoping/later_module_read_top_nested_2425 1 # #2279
 s7-parity-exempt cr range-line scoping/own_method_annotation_keeps_nested_2423 1 # #2279
 s7-parity-exempt cr range-line scoping/read_past_block_of_later_module_variable_closure_2425 1 # #2279
 s7-parity-exempt cr range-line scoping/read_past_block_of_later_module_variable_for_2425 1 # #2279
@@ -15802,6 +15825,7 @@ s7-parity-exempt cr range-whole scoping/later_module_read_def_before_2425 1 # #2
 s7-parity-exempt cr range-whole scoping/later_module_read_for_else_2425 1 # #2279
 s7-parity-exempt cr range-whole scoping/later_module_read_sibling_block_2425 1 # #2279
 s7-parity-exempt cr range-whole scoping/later_module_read_then_comp_2425 1 # #2279
+s7-parity-exempt cr range-whole scoping/later_module_read_top_nested_2425 1 # #2279
 s7-parity-exempt cr range-whole scoping/own_method_annotation_keeps_nested_2423 1 # #2279
 s7-parity-exempt cr range-whole scoping/read_past_block_of_later_module_variable_closure_2425 1 # #2279
 s7-parity-exempt cr range-whole scoping/read_past_block_of_later_module_variable_for_2425 1 # #2279

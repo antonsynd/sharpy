@@ -1302,8 +1302,9 @@ internal partial class TypeChecker
     /// (<see cref="ModuleVariableDeclaredBelow"/>), where the reading function or an enclosing one binds the same name
     /// in a block-scoped position ANYWHERE in its body (<see cref="FunctionBlockBindings"/>: a <c>for</c> target, an
     /// <c>if</c>/<c>while</c>/<c>try</c>/<c>with</c>/<c>match</c>/<c>defer</c> block's declaration, a capture, an
-    /// <c>except</c>/<c>with</c> name), before the read or after it: SPY0200, interim until N5 rules these reads
-    /// (#2425; P78 review F2 and F2b, lead ruling). Python's rule is function-wide — such a name is the function's
+    /// <c>except</c>/<c>with</c> name), before the read or after it, or declares it at its own top level after the read
+    /// (a declaration or a nested <c>def</c>; an enclosing body's, for a nested body's read): SPY0200, interim until N5
+    /// rules these reads (#2425; P78 review F2 and F2b, lead ruling). Python's rule is function-wide — such a name is the function's
     /// local throughout it and its closures — so python reads (or fails to read) that local where Sharpy's read would
     /// bind the module variable. At the dev merge-base cd2d9cd40 the read was SPY0200 because the later module
     /// variable was invisible to the function; plan-777361 D1 made it visible. The message names the first such
@@ -1323,6 +1324,7 @@ internal partial class TypeChecker
 
         string? blockKind = null;
         var blockLine = 0;
+        var inReadingBody = true;
         foreach (var body in _enclosingFunctionBodies)
         {
             if (body.TryGetFirst(id.Name, out var kind, out var line))
@@ -1330,16 +1332,24 @@ internal partial class TypeChecker
                 (blockKind, blockLine) = (kind, line);
                 break;
             }
+            inReadingBody = false;
         }
         if (blockKind == null)
             return false;
 
+        // A top-level declaration names no block: it is the function's own local, declared after this read (one
+        // before it would have bound the read), or an enclosing function's.
+        var binding = blockKind == FunctionBlockBindings.TopLevel
+            ? $"'{id.Name}' is declared {(inReadingBody ? "later in this function" : "in an enclosing function")} at "
+              + $"line {blockLine}, and Sharpy reads a local only after its declaration, while Python makes '{id.Name}' "
+              + "a local of the whole function that declares it, its nested functions included"
+            : $"'{id.Name}' declared inside the {blockKind} block at line {blockLine} is out of scope here — in "
+              + "Sharpy, a block-scoped variable is visible only inside its block, after its declaration, while Python "
+              + $"makes '{id.Name}' a local of the whole function that binds it, its nested functions included";
         AddError(
-            $"'{id.Name}' declared inside the {blockKind} block at line {blockLine} is out of scope here — in Sharpy, "
-            + "a block-scoped variable is visible only inside its block, after its declaration, while Python makes "
-            + $"'{id.Name}' a local of the whole function that binds it, its nested functions included — and reading "
-            + $"module variable '{id.Name}', declared below this function, in its place is refused until such reads get "
-            + "their rule (N5, #2425); give the block's variable or the module variable another name",
+            binding + $" — and reading module variable '{id.Name}', declared below this function, in its place is "
+            + "refused until such reads get their rule (N5, #2425); give the function's variable or the module variable "
+            + "another name",
             id.LineStart, id.ColumnStart, code: DiagnosticCodes.Semantic.UndefinedVariable, span: id.Span);
         MarkExpressionAsErrorRecovery(id,
             ErrorRecoveryReason.AlreadyReported(
