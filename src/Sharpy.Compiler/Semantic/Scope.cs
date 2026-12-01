@@ -226,8 +226,9 @@ public class Scope
 
     /// <summary>
     /// The one yield predicate (lead rulings (d) and (i) on plan-777361 T5; T5b's H2 and ruling A′): a
-    /// class-body type or alias <paramref name="hit"/> yields to a binding a scope outside its type body
-    /// holds when python's sight line does not reach that type body from the read. An evaluated read does
+    /// class-body type or alias <paramref name="hit"/> yields to a binding a scope outside every type body
+    /// holds (<see cref="IsBoundOutsideTypeBodies"/>; an enclosing type body's binding is none, P78 review F1)
+    /// when python's sight line does not reach that type body from the read. An evaluated read does
     /// not reach it from a body (a method's, a lambda's, a comprehension's) nor from a nested type's body,
     /// whose class scope python does not nest (H2: `class Host: class T; class I: b = T.v` reads the
     /// module `T`). An annotation is evaluated, if at all, in the PEP 649 annotation scope of the type it
@@ -245,8 +246,21 @@ public class Scope
             NameUse.Annotation => passedTypeBody,
         })
             && classLike && hit is (TypeSymbol or TypeAliasSymbol)
-            && scope._parent?.ResolveName(name, fromFunctionLikeContext: true, NameUse.Value).Bound != null;
+            && scope._parent?.IsBoundOutsideTypeBodies(name) == true;
 #pragma warning restore CS8524
+
+    /// <summary>
+    /// Whether a scope from this one outward binds <paramref name="name"/> where python's nested scopes see it: a
+    /// module, a function, a comprehension or a builtin, never a type body. Python's class bodies do not nest, so a
+    /// name an enclosing type body binds — a nested type, an alias, a method, a field, a <c>const</c> — is invisible
+    /// to every body and every type body inside it, and is no outer binding for <see cref="YieldsToAnOuterBinding"/>
+    /// (P78 review F1: `class Outer: class T; class Inner: class T; def m(self): T` reads Inner.T, as C# binds it, Q-T5
+    /// (a)) nor for the class-body rule's N2 (F4). The walk crosses a type body as a body does, so an enclosing type
+    /// body's type or alias holds the name only when a binding beyond it does.
+    /// </summary>
+    internal bool IsBoundOutsideTypeBodies(string name)
+        => ResolveName(name, fromFunctionLikeContext: true, NameUse.Value) is { Bound: not null } resolution
+            && resolution.DeclaringScope?.Kind != SymbolTable.ScopeKind.TypeBody;
 
     /// <summary>What a name read inside a scope crosses on its way to a type body further out.</summary>
     private enum Crossing
