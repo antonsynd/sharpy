@@ -8,8 +8,9 @@ namespace Sharpy.Compiler.Semantic;
 /// <c>except ... as</c> name, a <c>with ... as</c> target, a <c>match</c> capture, and a declaration (<c>x: T = v</c>,
 /// <c>x: T</c>, <c>let x = v</c>, <c>const</c>) inside any block of an <c>if</c>/<c>elif</c>/<c>else</c>,
 /// <c>while</c>/<c>for</c> (their <c>else</c> included), <c>try</c>/<c>except</c>/<c>else</c>/<c>finally</c>,
-/// <c>with</c>, <c>match</c> case or <c>defer</c>; and, with the kind <see cref="TopLevel"/>, a declaration or a
-/// nested <c>def</c> at the body's own top level. Each name maps to its FIRST such binding in source order, the
+/// <c>with</c>, <c>match</c> case or <c>defer</c>; and, with the kind <see cref="TopLevel"/>, a declaration, a
+/// nested <c>def</c> or a local <c>type</c> alias at the body's own top level (a def or alias in a block takes the
+/// block's kind). Each name maps to its FIRST such binding in source order, the
 /// kind and line a diagnostic names.
 /// <para>Python's rule is function-wide: a name a function binds anywhere is that function's local throughout it,
 /// before the binding as after it, and its closures see that local. Sharpy's block-scoped variable is visible only in
@@ -29,7 +30,7 @@ namespace Sharpy.Compiler.Semantic;
 /// </summary>
 internal sealed class FunctionBlockBindings
 {
-    /// <summary>The kind of a binding at the body's own top level: a declaration or a nested <c>def</c>.</summary>
+    /// <summary>The kind of a binding at the body's own top level: a declaration, a nested <c>def</c> or a local <c>type</c> alias.</summary>
     public const string TopLevel = "top-level";
 
     private readonly ImmutableArray<Statement> _body;
@@ -86,6 +87,11 @@ internal sealed class FunctionBlockBindings
 
                 case DecoratedStatement { Statement: FunctionDef decoratedDef }:
                     Add(decoratedDef.Name, blockKind ?? TopLevel, decoratedDef.NameLineStart);
+                    break;
+
+                // A local `type x = ...` binds x for the whole function in python too (P78 second review, finding 3).
+                case TypeAlias alias:
+                    Add(alias.Name, blockKind ?? TopLevel, alias.NameLineStart > 0 ? alias.NameLineStart : alias.LineStart);
                     break;
 
                 case IfStatement ifStatement:
