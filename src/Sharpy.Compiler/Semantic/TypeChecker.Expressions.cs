@@ -764,6 +764,11 @@ internal partial class TypeChecker
         if (TryRefuseLoadTimeReadOfRedeclaredBuiltin(id, symbol))
             return SemanticType.Unknown;
 
+        // A read past a function's own block-scoped variable of a module variable declared below the function: SPY0200,
+        // interim until N5 rules it (#2425; P78 review F2).
+        if (TryRefuseReadPastBlockOfLaterModuleVariable(id, symbol))
+            return SemanticType.Unknown;
+
         // #1786 (R-Y): the name bound, but the walk passed a class/struct body that declares the
         // same name. The binding is right — Python resolves the module variable too — and the
         // EMISSION is not: a bare name in a C# method body binds the field. Record the crossing so

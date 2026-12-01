@@ -1254,11 +1254,30 @@ internal partial class TypeChecker
     // TODO(#2424): interim — P79's N6 refusal replaces this (owner ruling (b), P78 T1)
     private bool TryRefuseStoreAboveModuleVariable(string name, int line, int column, Text.TextSpan? span)
     {
-        if (_currentFunctionReturnType == null)
+        if (ModuleVariableDeclaredBelow(name, line, column) == null)
             return false;
 
+        AddError(
+            $"A store to module variable '{name}', declared below this function, is refused until bare stores to "
+            + $"module variables get their rule (N6, #2424); declare '{name}' above the function, or use a local of "
+            + "another name",
+            line, column, code: DiagnosticCodes.Semantic.UndefinedVariable, span: span);
+        return true;
+    }
+
+    /// <summary>
+    /// The module variable of this module that a bare <paramref name="name"/> in a function-like scope binds, when it is
+    /// declared BELOW (<paramref name="line"/>, <paramref name="column"/>) — and so below the function: a plain, non-
+    /// imported module variable of this file. Null otherwise, and outside a function. The one "declared below this
+    /// function" predicate of the interim refusals (P78 T1 ruling (b) for a store, review F2 for a read past a block).
+    /// </summary>
+    private VariableSymbol? ModuleVariableDeclaredBelow(string name, int line, int column)
+    {
+        if (_currentFunctionReturnType == null)
+            return null;
+
         // The module's own variable of the name, by the cheap facts first: the scope walk that decides whether the
-        // store binds it runs last.
+        // name binds it runs last.
         var module = _declarationModuleScope;
         if (module == null)
         {
@@ -1270,19 +1289,45 @@ internal partial class TypeChecker
             || !string.Equals(variable.DeclaringFilePath, _currentFilePath, StringComparison.Ordinal)
             || variable.DeclarationLine is not int declarationLine
             || module.LookupImportBinding(name) != null)
-            return false;
+            return null;
 
         if (declarationLine < line || (declarationLine == line && (variable.DeclarationColumn ?? 0) <= column))
-            return false;
+            return null;
 
-        if (!ReferenceEquals(_symbolTable.Lookup(name), variable))
+        return ReferenceEquals(_symbolTable.Lookup(name), variable) ? variable : null;
+    }
+
+    /// <summary>
+    /// A bare read in a function body that binds a module variable declared BELOW the function
+    /// (<see cref="ModuleVariableDeclaredBelow"/>), where the function's own same-named block-scoped variable — a
+    /// <c>for</c> or <c>while</c> body's, an <c>if</c> branch's, a <c>match</c> capture's — went out of scope before
+    /// the read: SPY0200, interim until N5 rules these reads (#2425; P78 review F2, lead ruling). At the dev merge-base
+    /// cd2d9cd40 the read was SPY0200 because the later module variable was invisible to the function (with this
+    /// block-scoping note); plan-777361 D1 made it visible, so the read ran and printed the module's value where python
+    /// reads the block's (`for x in range(3)` then `return x`: python 2, the read 10). The message says the block's
+    /// variable is out of scope and the module read is refused; it never calls the declared name undefined.
+    /// <para>A comprehension's variable is no such binding: python's does not leak either, so python reads the module
+    /// variable too. A module variable declared ABOVE the function is the same read at the other order and keeps
+    /// today's verdict (it runs; #2425).</para>
+    /// </summary>
+    // TODO(#2425): interim — N5's S2 refusal replaces this (P78 review F2, lead ruling)
+    private bool TryRefuseReadPastBlockOfLaterModuleVariable(Identifier id, Symbol symbol)
+    {
+        if (symbol is not VariableSymbol
+            || !_symbolTable.TryGetExitedVariable(id.Name, out var blockKind, out var blockLine)
+            || blockKind == "comprehension"
+            || !ReferenceEquals(ModuleVariableDeclaredBelow(id.Name, id.LineStart, id.ColumnStart), symbol))
             return false;
 
         AddError(
-            $"A store to module variable '{name}', declared below this function, is refused until bare stores to "
-            + $"module variables get their rule (N6, #2424); declare '{name}' above the function, or use a local of "
-            + "another name",
-            line, column, code: DiagnosticCodes.Semantic.UndefinedVariable, span: span);
+            $"'{id.Name}' declared inside the {blockKind} block at line {blockLine} is out of scope here — in Sharpy, "
+            + "block-scoped variables are not accessible outside their block (unlike Python) — and reading module "
+            + $"variable '{id.Name}', declared below this function, in its place is refused until such reads get their "
+            + "rule (N5, #2425); give the block's variable or the module variable another name",
+            id.LineStart, id.ColumnStart, code: DiagnosticCodes.Semantic.UndefinedVariable, span: id.Span);
+        MarkExpressionAsErrorRecovery(id,
+            ErrorRecoveryReason.AlreadyReported(
+                "a read past a block-scoped variable of a module variable declared below the function (SPY0200, #2425)"));
         return true;
     }
 
