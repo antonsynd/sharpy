@@ -107,7 +107,13 @@ internal partial class TypeChecker
         var (resultType, effectiveLeftType, effectiveRightType) = InferOperatorResult(
             OperatorSite.Of(binOp), leftType, rightType, operandSlot, isChainLink: false);
         if (resultType == null)
+        {
+            // The refusal (SPY0222) is reported: the Unknown is error recovery, which a later constant-position check
+            // reads so it does not refuse the same value again (P78 review F5).
+            MarkExpressionAsErrorRecovery(binOp,
+                ErrorRecoveryReason.AlreadyReported("the binary operator was refused (SPY0222)"));
             return SemanticType.Unknown;
+        }
 
         // Constant-fold integer exponentiation so a result that fits a wider integer type
         // widens (e.g. `10 ** 18` → long) and an out-of-range result is diagnosed (SPY0328)

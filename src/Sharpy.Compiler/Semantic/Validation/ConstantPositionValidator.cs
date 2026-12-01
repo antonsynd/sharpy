@@ -304,7 +304,8 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// constant (CS0133 behind SPY0908 before). A string enum's member is a singleton object whose value any expression
     /// may build, and a value of no integer type is <see cref="EnumRulesValidator"/>'s refusal; neither is judged here.
     /// A value typed Unknown with no refusal behind it (a `@static` property, a field whose type is inferred later) is
-    /// judged. A value whose name the checker already refused is that refusal's alone.
+    /// judged. A value whose name or operator the checker already refused is that refusal's alone (an operator: P78
+    /// review F5, `ALL = Perm.RW | 4` is SPY0222 alone, as at cd2d9cd40).
     /// </summary>
     private void ValidateEnumMemberValues(EnumDef enumDef)
     {
@@ -317,12 +318,19 @@ internal class ConstantPositionValidator : ValidatingAstWalker
             if (member.Value == null
                 || Context.SemanticInfo.GetExpressionType(member.Value) is not { } valueType
                 || (valueType is not UnknownType && !Registry.PrimitiveCatalog.IsSharpyInteger(valueType))
-                || ReadsErrorRecovery(member.Value, Context.SemanticInfo))
+                || ReadsErrorRecovery(member.Value, Context.SemanticInfo)
+                || AppliesRefusedOperator(member.Value, Context.SemanticInfo))
                 continue;
 
             ValidateDefaultValue(EnumMemberSlot(member, enumDef.Name), AdmissionTable.EnumMemberValue);
         }
     }
+
+    /// <summary>Whether <paramref name="node"/> is, or holds at any depth, a binary operator the checker refused (SPY0222),
+    /// marked error recovery.</summary>
+    private static bool AppliesRefusedOperator(Node node, SemanticInfo semanticInfo)
+        => (node is BinaryOp binOp && semanticInfo.IsErrorRecoveryType(binOp))
+            || node.GetChildNodes().Any(child => AppliesRefusedOperator(child, semanticInfo));
 
     /// <summary>Whether <paramref name="expression"/> holds a name the checker refused, marked error recovery. A type-name
     /// qualifier (<c>T</c> of <c>T.v</c>) is left Unknown on purpose for its member access to resolve (#1676), and is no

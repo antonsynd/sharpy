@@ -8,7 +8,7 @@
 # GENERATED, HUMAN-REVIEWED: bash build_tools/regenerate_corpus_pins.sh rewrites the rows and the `# total` lines; review
 # the diff (a new stem's rows are its own; a moved row of an existing stem is a finding until explained). A new key's cite row in
 # code-action-shape-allowlist.txt is written by hand (the loader names it), and so is a drained key's deletion.
-# total stems identity keys=14 rows=2163
+# total stems identity keys=14 rows=2178
 # total stems crlf keys=8 rows=290
 # total stems cr keys=8 rows=303
 # total stems comment keys=7 rows=298
@@ -759,6 +759,8 @@ extract-method identity diagnostics question_mark_in_finally # #2294
 extract-method identity diagnostics scoping/dataclass_base_either_order_2423 # #2294
 extract-method identity diagnostics scoping/no_initializer_module_property_2423 # #2294
 extract-method identity diagnostics scoping/no_initializer_static_property_2423 # #2294
+extract-method identity diagnostics scoping/read_of_later_module_variable_without_block_2425 # #2294
+extract-method identity diagnostics scoping/read_past_block_of_later_module_variable_while_2425 # #2294
 extract-method identity diagnostics self_init_positional_only_kw_1810 # #2294
 extract-method identity diagnostics self_type/self_interface_inherited_impl_1342 # #2294
 extract-method identity diagnostics self_type/self_interface_variant_self_1342 # #2294
@@ -1420,6 +1422,12 @@ extract-method identity parse scoping/callee_innermost_over_overloaded_def_2423 
 extract-method identity parse scoping/function_body_read_of_redeclared_builtin_2423 # #2294
 extract-method identity parse scoping/load_time_read_of_redeclared_builtin_2423 # #2294
 extract-method identity parse scoping/module_variable_forward_read_2423 # #2294
+extract-method identity parse scoping/nested_type_reads_module_binding_over_both_2423 # #2294
+extract-method identity parse scoping/nested_type_reads_own_nested_type_over_enclosing_2423 # #2294
+extract-method identity parse scoping/read_of_later_module_variable_without_block_2425 # #2294
+extract-method identity parse scoping/read_past_block_of_later_module_variable_closure_2425 # #2294
+extract-method identity parse scoping/read_past_block_of_later_module_variable_for_2425 # #2294
+extract-method identity parse scoping/read_past_block_of_later_module_variable_while_2425 # #2294
 extract-method identity parse scoping/store_above_module_variable_interim_2424 # #2294
 extract-method identity parse scoping/store_above_module_variable_plain_2424 # #2294
 extract-method identity parse scoping/store_above_module_variable_walrus_2424 # #2294
@@ -1621,6 +1629,9 @@ extract-variable identity parse scoping/auto_lambda_ring_2423 # #2294
 extract-variable identity parse scoping/function_body_read_of_redeclared_builtin_2423 # #2294
 extract-variable identity parse scoping/load_time_read_of_redeclared_builtin_2423 # #2294
 extract-variable identity parse scoping/nested_type_read_at_or_after_2423 # #2294
+extract-variable identity parse scoping/nested_type_reads_module_binding_over_both_2423 # #2294
+extract-variable identity parse scoping/nested_type_reads_own_nested_type_over_enclosing_2423 # #2294
+extract-variable identity parse scoping/read_past_block_of_later_module_variable_closure_2425 # #2294
 extract-variable identity parse store_conversion_positions_1698 # #2294
 implement identity diagnostics abstract_class_interface_stubs # #2296
 implement identity diagnostics classes/dunder_len # #2296
@@ -1662,6 +1673,7 @@ inline-variable identity diagnostics type_system/explicit_interface_bare_pair_23
 inline-variable identity diagnostics type_system/nullable_null_coalesce # #2296
 inline-variable identity diagnostics unittest/test_isinstance_assert_collections # #2296
 inline-variable identity parse classes/class_body_inherited_read_outer_binding_2384 # #2232
+inline-variable identity parse scoping/nested_type_forward_read_under_enclosing_member_2423 # #2232
 prefix-underscore identity diagnostics exception_handling/except_when_bool_expr # #2296
 remove-annotation identity diagnostics algorithms/binary_search_tree # #2296
 remove-annotation identity diagnostics algorithms/merge_sort # #2296
@@ -1747,6 +1759,9 @@ remove-annotation identity diagnostics pattern_matching/match_type_binding_0004 
 remove-annotation identity diagnostics properties/property_auto_set_backing_field_collision_2395 # #2296
 remove-annotation identity diagnostics scoping/auto_lambda_ring_2423 # #2296
 remove-annotation identity diagnostics scoping/load_time_generator_body_reads_declaration_2423 # #2296
+remove-annotation identity diagnostics scoping/read_past_block_of_later_module_variable_closure_2425 # #2296
+remove-annotation identity diagnostics scoping/read_past_block_of_later_module_variable_if_2425 # #2296
+remove-annotation identity diagnostics scoping/read_past_block_of_later_module_variable_while_2425 # #2296
 remove-annotation identity diagnostics screaming_snake_constants # #2296
 remove-annotation identity diagnostics single_evaluation_augmented_target # #2296
 remove-annotation identity diagnostics structs/struct_default_all # #2296
