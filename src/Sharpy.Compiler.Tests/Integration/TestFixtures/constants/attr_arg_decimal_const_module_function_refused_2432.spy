@@ -1,0 +1,15 @@
+# plan-777361 D8 (#2432): a decimal constant is never an attribute argument, on a module-level function
+# too, whose attribute is not type-checked yet (#2779): a module 'const' and a decimal literal are SPY0425,
+# where they were SPY0908 CS0182 at ae31cbb1f. (A class 'const' read through its type there is #2779's.)
+const D: decimal = 1.5
+
+@[system.component_model.default_value(D)]
+def a() -> int:
+    return 1
+
+@[system.component_model.default_value(1.5m)]
+def c() -> int:
+    return 3
+
+def main() -> None:
+    print(a())

@@ -141,6 +141,9 @@ public class DispatchSiteInventoryTests
         ["Semantic/Validation/ConstantDefaultClassifier.cs::ConstantDefaultClassifier.Classify"] = "guarded-by:ParameterDefaultConstantMatrixTests",
         ["Semantic/Validation/ConstantDefaultClassifier.cs::ConstantDefaultClassifier.RootsInIdentifier"] = "guarded-by:ParameterDefaultConstantMatrixTests",
         ["Semantic/Validation/ConstantPositionValidator.cs::ConstantPositionValidator.CollectIdentifierNamesInto"] = "walker-default-contract",
+        // plan-777361 D8: the value an admitted attribute argument passes, for an argument the checker did not type
+        // (#2779's hosts); every shape the classifier admits that is no decimal answers false.
+        ["Semantic/Validation/ConstantPositionValidator.cs::ConstantPositionValidator.PassesDecimal"] = "documented-by-design:Semantic/Validation/ConstantPositionValidator.cs:PassesDecimal",
         // The F1 order rule's "which bare member name does this type-body statement declare": a
         // statement kind that declares no member (a nested type, an alias, a pass) names none, so
         // it is never a sibling's declaration (P21h, owner ruling F1 2026-10-29).

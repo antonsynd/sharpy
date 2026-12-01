@@ -827,6 +827,11 @@ internal class ConstantPositionValidator : ValidatingAstWalker
                     code: DiagnosticCodes.Validation.NonConstantDecoratorArgument,
                     span: arg.Span);
             }
+            else if (PassesDecimal(arg, semanticInfo))
+            {
+                AddError(DecimalAttributeArgumentRefusal, arg.LineStart, arg.ColumnStart,
+                    code: DiagnosticCodes.Validation.NonConstantDecoratorArgument, span: arg.Span);
+            }
         }
 
         foreach (var kwArg in decorator.KeywordArguments.Where(a => !ReadsOrderScopeAmbiguity(a.Value, semanticInfo)))
@@ -848,7 +853,56 @@ internal class ConstantPositionValidator : ValidatingAstWalker
                     code: DiagnosticCodes.Validation.NonConstantDecoratorArgument,
                     span: kwArg.Value.Span);
             }
+            else if (PassesDecimal(kwArg.Value, semanticInfo))
+            {
+                AddError(DecimalAttributeArgumentRefusal, kwArg.Value.LineStart, kwArg.Value.ColumnStart,
+                    code: DiagnosticCodes.Validation.NonConstantDecoratorArgument, span: kwArg.Value.Span);
+            }
         }
+    }
+
+    /// <summary>The SPY0425 text for an admitted constant that passes a <c>decimal</c> (<see cref="PassesDecimal"/>).</summary>
+    private const string DecimalAttributeArgumentRefusal =
+        "Decorator argument must be a constant of an attribute parameter type: a decimal constant is never an attribute "
+        + "argument, since C# has no decimal attribute parameter. Pass an int, float or str constant";
+
+    /// <summary>
+    /// Whether an attribute argument the classifier admitted passes a <c>decimal</c> (plan-777361 D8, #2432). A C# attribute
+    /// parameter is never <c>decimal</c>, so a <c>decimal</c> constant is no attribute argument (CS0182) whatever spells it: a
+    /// Sharpy <c>const</c>, bare or through its type, a literal (<c>1.5m</c>), or a fold of them. The check reads the value the
+    /// argument passes, not its operands: a <c>decimal</c> compared in a constant condition passes a <c>bool</c>, which C#
+    /// admits. The type is the checker's where it typed the argument (a method's attribute, D8). An attribute the checker does
+    /// not type yet (#2779) answers from the constant the argument names, read as <see cref="ResolveConstSymbol"/> reads it. A
+    /// referenced type's <c>const decimal</c> (<c>decimal.one</c>) never reaches here: the member hook refuses it first.
+    /// <para>The untyped walk is deliberately partial: it names the shapes the classifier admits that can pass a
+    /// <c>decimal</c> (a literal, a <c>const</c>, a sign, an arithmetic fold, a conditional), and every other admitted shape
+    /// (a comparison, an enum member, <c>type(X)</c>, <c>None</c>, a string) passes no <c>decimal</c>.</para>
+    /// </summary>
+    private bool PassesDecimal(Expression arg, SemanticInfo semanticInfo)
+    {
+        if (semanticInfo.GetExpressionType(arg) is { } typed and not UnknownType)
+            return typed == SemanticType.Decimal;
+
+        return AstHelper.UnwrapParenthesized(arg) switch
+        {
+            FloatLiteral literal => FloatLiteralClassifier.TypeOf(literal.Suffix) == SemanticType.Decimal,
+            Identifier id => ResolveConstSymbol(id, semanticInfo) is { } constant && IsDecimalConstant(constant),
+            MemberAccess member => ConstEligibility.MemberConstSymbol(member, semanticInfo) is { } constant
+                && IsDecimalConstant(constant),
+            UnaryOp { Operator: UnaryOperator.Minus or UnaryOperator.Plus } unary => PassesDecimal(unary.Operand, semanticInfo),
+            BinaryOp { Operator: BinaryOperator.Add or BinaryOperator.Subtract or BinaryOperator.Multiply or BinaryOperator.Divide } binary =>
+                PassesDecimal(binary.Left, semanticInfo) || PassesDecimal(binary.Right, semanticInfo),
+            ConditionalExpression conditional =>
+                PassesDecimal(conditional.ThenValue, semanticInfo) || PassesDecimal(conditional.ElseValue, semanticInfo),
+            _ => false,
+        };
+    }
+
+    /// <summary>Whether a <c>const</c> is of type <c>decimal</c>, by the type the analysis recorded for it.</summary>
+    private bool IsDecimalConstant(VariableSymbol constant)
+    {
+        var type = Context.SemanticBinding.GetVariableType(constant);
+        return (type is UnknownType ? constant.Type : type) == SemanticType.Decimal;
     }
 
     /// <summary>

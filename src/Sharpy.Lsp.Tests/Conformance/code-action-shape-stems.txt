@@ -8,10 +8,10 @@
 # GENERATED, HUMAN-REVIEWED: bash build_tools/regenerate_corpus_pins.sh rewrites the rows and the `# total` lines; review
 # the diff (a new stem's rows are its own; a moved row of an existing stem is a finding until explained). A new key's cite row in
 # code-action-shape-allowlist.txt is written by hand (the loader names it), and so is a drained key's deletion.
-# total stems identity keys=14 rows=2161
-# total stems crlf keys=8 rows=289
-# total stems cr keys=8 rows=302
-# total stems comment keys=7 rows=297
+# total stems identity keys=14 rows=2163
+# total stems crlf keys=8 rows=290
+# total stems cr keys=8 rows=303
+# total stems comment keys=7 rows=298
 extract-method identity diagnostics Formatting/module_docstring_then_statement # #2294
 extract-method identity diagnostics abstract_class_interface_stubs # #2294
 extract-method identity diagnostics access_modifiers/access_modifiers # #2294
@@ -1054,6 +1054,8 @@ extract-method identity parse collections/set_literal_0025 # #2294
 extract-method identity parse collections/spread_dict_0009 # #2294
 extract-method identity parse comprehensions/single_for_generator_source # #2294
 extract-method identity parse comprehensions/walrus_comprehension_scope # #2294
+extract-method identity parse constants/attr_arg_decimal_const_module_function_refused_2432 # #2294
+extract-method identity parse constants/attr_arg_int_const_control_2432 # #2294
 extract-method identity parse context_managers/exit_order_disposable_return # #2294
 extract-method identity parse context_managers/exit_order_dunder1_return # #2294
 extract-method identity parse context_managers/exit_order_dunder1_sole_return # #2294
@@ -2306,6 +2308,7 @@ extract-method crlf parse builtins/map_multi_unannotated # #2294
 extract-method crlf parse builtins/qualified_constructor_reference_pinned # #2294
 extract-method crlf parse builtins/zip_basic # #2294
 extract-method crlf parse class_with_init/init_augmented_store_2439 # #2294
+extract-method crlf parse constants/attr_arg_decimal_const_module_function_refused_2432 # #2294
 extract-method crlf parse context_managers/exit_order_dunder1_sole_return # #2294
 extract-method crlf parse decorators/decorator_args_basic_0001 # #2294
 extract-method crlf parse decorators/decorator_args_non_const_error_0001 # #2294
@@ -2597,6 +2600,7 @@ extract-method cr parse builtins/map_multi_unannotated # #2294
 extract-method cr parse builtins/qualified_constructor_reference_pinned # #2294
 extract-method cr parse builtins/zip_basic # #2294
 extract-method cr parse class_with_init/init_augmented_store_2439 # #2294
+extract-method cr parse constants/attr_arg_decimal_const_module_function_refused_2432 # #2294
 extract-method cr parse context_managers/exit_order_dunder1_sole_return # #2294
 extract-method cr parse decorators/decorator_args_basic_0001 # #2294
 extract-method cr parse decorators/decorator_args_non_const_error_0001 # #2294
@@ -2915,6 +2919,7 @@ extract-method comment parse builtins/map_multi_unannotated # #2294
 extract-method comment parse builtins/qualified_constructor_reference_pinned # #2294
 extract-method comment parse builtins/zip_basic # #2294
 extract-method comment parse class_with_init/init_augmented_store_2439 # #2294
+extract-method comment parse constants/attr_arg_decimal_const_module_function_refused_2432 # #2294
 extract-method comment parse context_managers/exit_order_dunder1_sole_return # #2294
 extract-method comment parse decorators/decorator_args_basic_0001 # #2294
 extract-method comment parse decorators/decorator_args_non_const_error_0001 # #2294

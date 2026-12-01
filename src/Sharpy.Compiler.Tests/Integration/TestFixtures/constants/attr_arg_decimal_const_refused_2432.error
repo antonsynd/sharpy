@@ -1,0 +1,2 @@
+SPY0425: Decorator argument must be a constant of an attribute parameter type: a decimal constant is never an attribute argument, since C# has no decimal attribute parameter @18:44
+!count 7
