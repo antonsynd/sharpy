@@ -327,7 +327,8 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     }
 
     /// <summary>Whether <paramref name="node"/> is, or holds at any depth, a binary operator the checker refused (SPY0222),
-    /// marked error recovery.</summary>
+    /// marked error recovery. The mark is <c>CheckExpression</c>'s propagation: a refused operator is Unknown after a
+    /// reported error, which marks the BinaryOp (P78 review F5).</summary>
     private static bool AppliesRefusedOperator(Node node, SemanticInfo semanticInfo)
         => (node is BinaryOp binOp && semanticInfo.IsErrorRecoveryType(binOp))
             || node.GetChildNodes().Any(child => AppliesRefusedOperator(child, semanticInfo));
