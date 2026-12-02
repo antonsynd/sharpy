@@ -40,6 +40,7 @@ public partial class NameResolutionDifferentialTests
         {
             BindingKind.ImportedName => ImportedStoreCell(form, body, declared),
             BindingKind.EnclosingLocal => EnclosingStoreCell(form, body, declared, insideIf: false, N6InnerName(body)),
+            _ when IsEnclosingKindBesideTheLocal(target) => EnclosingKindStoreCell(form, body, target, declared),
             _ when IsModuleLevel(target) => ModuleStoreCell(form, target, body, declared, laterRead: true, Order.Earlier, insideIf: false),
             _ => throw new ArgumentOutOfRangeException(nameof(target), target, "N6StoreTargets names a kind the product has no cell builder for"),
         };
@@ -50,9 +51,302 @@ public partial class NameResolutionDifferentialTests
     {
         foreach (var form in N6Spellings())
             foreach (var body in StoreBodiesFor(FormEnum(form)))
-                foreach (var target in N6Targets())
+                foreach (var target in N6Targets().Where(t => IsHeldBy(t, body)))
                     foreach (var declared in new[] { false, true })
                         yield return N6StoreCell(form, body, target, declared);
+    }
+
+    /// <summary>A kind of the enclosing function beside its variable (finding V2 of the plan's second verify pass).</summary>
+    private static bool IsEnclosingKindBesideTheLocal(BindingKind k) =>
+        k != BindingKind.EnclosingLocal && NameResolutionRosters.N6EnclosingTargetKinds.Contains(k);
+
+    /// <summary>Is <paramref name="target"/> generated from <paramref name="body"/>? Every target is, from every body, but a kind of the enclosing
+    /// function beside its variable, whose holders are <see cref="NameResolutionRosters.N6EnclosingKindHolders"/>.</summary>
+    private static bool IsHeldBy(BindingKind target, ReadPosition body) =>
+        !IsEnclosingKindBesideTheLocal(target) || (NameResolutionRosters.N6EnclosingKindHolders.TryGetValue(body, out var holder) && holder.Generated);
+
+    /// <summary><see cref="Host"/> with one parameter on the host function and its argument at the call: the two holders of
+    /// <see cref="NameResolutionRosters.N6EnclosingKindHolders"/>.</summary>
+    private static (List<string> Lines, List<string> Call) HostWithParameter(ReadPosition holder, IReadOnlyList<string> body, string parameter, string argument)
+    {
+        var (lines, call) = Host(holder, body);
+        var (def, withParameter, invoke, withArgument) = holder switch
+        {
+            ReadPosition.FunctionBody => ("def f() -> None:", $"def f({parameter}) -> None:", "f()", $"f({argument})"),
+            ReadPosition.MethodBody => ("    def f(self) -> None:", $"    def f(self, {parameter}) -> None:", "H().f()", $"H().f({argument})"),
+            _ => throw new ArgumentOutOfRangeException(nameof(holder), holder, "N6EnclosingKindHolders generates a body the parameter host has no signature for"),
+        };
+        lines[lines.IndexOf(def)] = withParameter;
+        call[call.IndexOf(invoke)] = withArgument;
+        return (lines, call);
+    }
+
+    /// <summary>The mark of a modified parameter in a cell's id.</summary>
+    private static string ModifierMark(ParameterModifier modifier) => modifier.ToString().ToLowerInvariant() + "-parameter";
+
+    /// <summary>A nested def's store over a binding of the function that encloses it, by the binding's kind (finding V2 of the plan's second verify pass;
+    /// the owner's answers, #2424 comment 7359112885). The kind decides the verdict, declared or not: a plain parameter is N6's, as the variable is; a
+    /// <c>let</c> or a constant is refused as any write to it is (a constant as an <c>out</c> / <c>ref</c> argument is SPY0389, as at module level); a
+    /// nested def is R-KY's, "one rule for every def name". A modified parameter (<paramref name="modifier"/>) is refused under <c>nonlocal</c> by the
+    /// declaration ("Refuse (Recommended)"), and undeclared by N6 (today an <c>in</c> parameter's own read-only refusal answers first, SPY0390).
+    /// Python has no modifier: the twin of a modified parameter's cell is the plain parameter's program.</summary>
+    private static NameCell EnclosingKindStoreCell(StoreSpelling s, ReadPosition holder, BindingKind kind, bool declared, ParameterModifier modifier = ParameterModifier.None)
+    {
+        var (decl, value, read) = kind switch
+        {
+            BindingKind.Parameter => (Array.Empty<string>(), 21, "x"),
+            BindingKind.LocalLet => (new[] { "let x = 13" }, 13, "x"),
+            BindingKind.LocalLiteralConst => (new[] { "const x: int = 27" }, 27, "x"),
+            BindingKind.LocalComputedConst => (new[] { "const x: int = eleven()" }, 11, "x"),
+            BindingKind.LocalDef => (new[] { "def x() -> int:", "    return 7" }, 7, "x()"),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "N6EnclosingTargets generates a kind the product has no program for"),
+        };
+
+        string Program(ParameterModifier m)
+        {
+            var stmts = new List<string>(decl);
+            if (m == ParameterModifier.Out)
+                stmts.Add("x = 21");
+            stmts.Add("def g() -> None:");
+            if (declared)
+                stmts.Add("    nonlocal x");
+            stmts.Add("    " + StoreText(s, "x"));
+            stmts.Add("    print(x)");
+            stmts.Add("g()");
+            stmts.Add($"print({read})");
+            var main = new List<string>();
+            List<string> host, call;
+            if (kind == BindingKind.Parameter)
+            {
+                var (parameter, argument) = m switch
+                {
+                    ParameterModifier.None => ("x: int", "21"),
+                    ParameterModifier.Ref => ("x: ref int", "ref y0"),
+                    ParameterModifier.Out => ("x: out int", "out let y0"),
+                    ParameterModifier.In => ("x: in int", "y0"),
+                    _ => throw new ArgumentOutOfRangeException(nameof(m), m, "no parameter spelling"),
+                };
+                if (m is ParameterModifier.Ref or ParameterModifier.In)
+                    main.Add("y0: int = 21");
+                (host, call) = HostWithParameter(holder, stmts, parameter, argument);
+            }
+            else
+            {
+                (host, call) = Host(holder, stmts);
+            }
+            main.AddRange(call);
+            return WithHelpers(Join(StoreHelper(s).Concat(host)) + MainBlock(main.ToArray()));
+        }
+
+        var local = PyOutcome.Ran(JoinOut(15, value));
+        var pyNoDecl = ReadsItsTarget(s) ? PyOutcome.Unbound("x") : local;
+        object written = ReadsItsTarget(s) ? value + 1 : 15;
+        // Under `nonlocal` python stores the enclosing binding, whatever Sharpy calls it; a def then read as a call, or read by the store, raises.
+        var pyDeclared = kind == BindingKind.LocalDef ? PyOutcome.Other("TypeError") : PyOutcome.Ran(JoinOut(written, written));
+        var python = declared ? pyDeclared : pyNoDecl;
+
+        Expected expected;
+        if (IsFreshBinding(s))
+            expected = new Expected(SharpyTag.MustRun, local.Value, local, FreshBinderRule(s));
+        else if (modifier != ParameterModifier.None)
+            expected = Refuse(python, declared ? "N6-declaration" : "N6");
+        else
+            expected = kind switch
+            {
+                BindingKind.Parameter => declared ? new Expected(SharpyTag.MustRun, pyDeclared.Value, pyDeclared, "N6") : Refuse(python, "N6"),
+                BindingKind.LocalLet => Refuse(python, "kind:SPY0225"),
+                BindingKind.LocalLiteralConst or BindingKind.LocalComputedConst =>
+                    Refuse(python, !declared && s is StoreSpelling.OutArg or StoreSpelling.RefArg ? "kind:SPY0389" : "kind:SPY0225"),
+                _ => Refuse(python, "N6-type-kind"),
+            };
+
+        DeclarationShapes? shape = modifier != ParameterModifier.None && declared
+            ? NameResolutionRosters.N6EnclosingParameterModifiers[modifier].Image.Single()
+            : null;
+        return new NameCell
+        {
+            Key = shape is DeclarationShapes refused
+                ? CellId("store", "declaration", refused, s, holder)
+                : CellId("store", s, "outer=EnclosingLocal", kind, holder, declared ? "nonlocal" : "no-decl", modifier == ParameterModifier.None ? null : ModifierMark(modifier)),
+            Family = Family.Store,
+            Source = Program(modifier),
+            TwinSource = modifier == ParameterModifier.None ? null : Program(ParameterModifier.None),
+            Tag = expected.Tag,
+            Model = expected.Model,
+            Python = expected.Python,
+            Rule = expected.Rule,
+            Target = kind,
+            Outer = BindingKind.EnclosingLocal,
+            Position = holder,
+            Form = FormEnum(s),
+            Declaration = shape,
+        };
+    }
+
+    /// <summary>The enclosing function's modified parameters (<see cref="NameResolutionRosters.N6EnclosingParameterModifiers"/>): the undeclared store in
+    /// every form of axis 13, and the declaration that is refused, in axis 12's two forms, each from the two holders.</summary>
+    private static IEnumerable<NameCell> N6EnclosingParameterModifierCells()
+    {
+        var holders = NameResolutionRosters.N6EnclosingKindHolders.Where(e => e.Value.Generated).Select(e => e.Key).OrderBy(p => p).ToList();
+        foreach (var modifier in NameResolutionRosters.N6EnclosingParameterModifiers.Where(e => e.Value.Image.Count > 0).Select(e => e.Key).OrderBy(m => m))
+            foreach (var holder in holders)
+            {
+                foreach (var form in N6Spellings())
+                    yield return EnclosingKindStoreCell(form, holder, BindingKind.Parameter, declared: false, modifier);
+                foreach (var form in DeclarationForms)
+                    yield return EnclosingKindStoreCell(form, holder, BindingKind.Parameter, declared: true, modifier);
+            }
+    }
+
+    /// <summary>The mark of an imported binding in a cell's id.</summary>
+    private static string ImportedMark(ImportedBinding binding) => "imported-" + binding.ToString().ToLowerInvariant();
+
+    /// <summary>A function's store over what an import binds, beside the variable (<see cref="ImportedStoreCell"/>): a constant, a def, a class and the
+    /// module's own name (finding V3 of the plan's second verify pass; the owner's answer, #2424 comment 7359112885). Each is a Stdlib name python also
+    /// has. Undeclared, python makes a local and the import stays; under <c>global</c> python rebinds the importer's name, and the read after it then
+    /// raises on the int. Sharpy refuses both by the kind: a constant as any write to it (SPY0225; as an <c>out</c> / <c>ref</c> argument SPY0389), a
+    /// def, a class or a module name as no variable (R-KY).</summary>
+    private static NameCell ImportedKindStoreCell(StoreSpelling s, ReadPosition body, ImportedBinding binding, bool declared)
+    {
+        var (import, name, read, value, afterStore) = binding switch
+        {
+            ImportedBinding.Constant => ("from logging import DEBUG", "DEBUG", "DEBUG", (object)10, (string?)null),
+            ImportedBinding.Def => ("from math import sqrt", "sqrt", "sqrt(4.0)", "2.0", "TypeError"),
+            ImportedBinding.Class => ("from fractions import Fraction", "Fraction", "Fraction(1, 2)", "1/2", "TypeError"),
+            ImportedBinding.Module => ("import math", "math", "math.sqrt(4.0)", "2.0", "AttributeError"),
+            _ => throw new ArgumentOutOfRangeException(nameof(binding), binding, "N6ImportedTargets generates a binding the product has no program for"),
+        };
+        var stmts = new List<string>();
+        if (declared)
+            stmts.Add($"global {name}");
+        stmts.Add(StoreText(s, name));
+        stmts.Add($"print({name})");
+        var (host, call) = Host(body, stmts);
+        var main = new List<string>(call) { $"print({read})" };
+
+        PyOutcome python;
+        if (!declared)
+            python = ReadsItsTarget(s) ? PyOutcome.Unbound(name) : PyOutcome.Ran(JoinOut(15, value));
+        else if (binding == ImportedBinding.Constant)
+            python = PyOutcome.Ran(ReadsItsTarget(s) ? JoinOut(11, 11) : JoinOut(15, 15));
+        else
+            python = PyOutcome.Other(ReadsItsTarget(s) ? "TypeError" : afterStore!);
+        string rule = binding != ImportedBinding.Constant ? "N6-type-kind"
+            : !declared && s is StoreSpelling.OutArg or StoreSpelling.RefArg ? "kind:SPY0389" : "kind:SPY0225";
+        return new NameCell
+        {
+            Key = CellId("store", s, "outer=ImportedName", body, declared ? "global" : null, ImportedMark(binding)),
+            Family = Family.Store,
+            Source = import + "\n" + WithHelpers(Join(StoreHelper(s).Concat(host)) + MainBlock(main.ToArray())),
+            NeedsStdlib = true,
+            Tag = SharpyTag.MustRefuse,
+            Python = python,
+            Rule = rule,
+            Target = BindingKind.ImportedName,
+            Outer = BindingKind.ImportedName,
+            Position = body,
+            Form = FormEnum(s),
+        };
+    }
+
+    /// <summary>binding × form × body × declaration over the bindings <see cref="NameResolutionRosters.N6ImportedTargets"/> generates beside the variable,
+    /// from axis 12's two bodies: the variable's cells are axis 13's, from every body.</summary>
+    private static IEnumerable<NameCell> N6ImportedKindCells()
+    {
+        foreach (var binding in Roster.ImageOf(NameResolutionRosters.N6ImportedTargets).Where(b => b != ImportedBinding.Variable).OrderBy(b => b))
+            foreach (var form in N6Spellings())
+                foreach (var body in DeclarationBodies)
+                    foreach (var declared in new[] { false, true })
+                        yield return ImportedKindStoreCell(form, body, binding, declared);
+    }
+
+    /// <summary>A use of a name under what the scope chain holds between its function and the binding its declaration names (finding V1 of the plan's
+    /// second verify pass; R-RK). <paramref name="s"/> null is the read alone: under a declaration every use of the name is the declared binding, so
+    /// the read prints the target past a nearer binding of the name, which today's nearest-binding lookup would print instead. <c>nonlocal</c> names
+    /// the nearest enclosing function that BINDS the name, through one that does not. The undeclared store is N6's refusal whatever the chain holds.</summary>
+    private static NameCell ScopeChainCell(StoreSpelling? s, ReadPosition holder, StoreTargetScope scope, N6Chain chain, bool declared)
+    {
+        bool module = scope == StoreTargetScope.Module;
+        bool binds = chain == N6Chain.NearerFunctionBinds;
+        var use = s is StoreSpelling store ? new[] { StoreText(store, "x") } : Array.Empty<string>();
+        bool reads = s is StoreSpelling spelling && ReadsItsTarget(spelling);
+        var stmts = new List<string>();
+        var lines = new List<string>();
+        var later = new List<string>();
+        PyOutcome python;
+        if (module)
+        {
+            // The module holds the target (5); the function between holds 13, or nothing of the name.
+            if (binds)
+                stmts.Add("x: int = 13");
+            stmts.Add("def g() -> None:");
+            if (declared)
+                stmts.Add("    global x");
+            stmts.AddRange(Indent(use));
+            stmts.AddRange(new[] { "    print(x)", "g()", "print(x)" });
+            lines.Add("x: int = 5");
+            later.Add("print(x)");
+            object written = s == null ? 5 : reads ? 6 : 15;
+            python = declared ? PyOutcome.Ran(JoinOut(written, binds ? 13 : written, written))
+                : reads ? PyOutcome.Unbound("x")
+                : PyOutcome.Ran(JoinOut(15, binds ? 13 : 5, 5));
+        }
+        else
+        {
+            // The outermost function holds 13; the function between holds 7, and is then the target, or nothing of the name.
+            stmts.AddRange(new[] { "x: int = 13", "def g() -> None:" });
+            if (binds)
+                stmts.Add("    x: int = 7");
+            stmts.Add("    def k() -> None:");
+            if (declared)
+                stmts.Add("        nonlocal x");
+            stmts.AddRange(Indent(use, 8));
+            stmts.AddRange(new[] { "        print(x)", "    k()", "    print(x)", "g()", "print(x)" });
+            int target = binds ? 7 : 13;
+            object written = s == null ? target : reads ? target + 1 : 15;
+            python = declared ? PyOutcome.Ran(JoinOut(written, written, binds ? 13 : written))
+                : reads ? PyOutcome.Unbound("x")
+                : PyOutcome.Ran(JoinOut(15, target, 13));
+        }
+
+        var (host, call) = Host(holder, stmts);
+        var position = holder == ReadPosition.MethodBody ? ReadPosition.NestedDefInMethod : ReadPosition.NestedDefInFunction;
+        var outer = module ? BindingKind.ModuleVar : BindingKind.EnclosingLocal;
+        string mark = declared ? module ? "global" : "nonlocal" : "no-decl";
+        var helper = s is StoreSpelling form ? StoreHelper(form) : Array.Empty<string>();
+        var expected = declared ? new Expected(SharpyTag.MustRun, python.Value, python, "N6") : Refuse(python, "N6");
+        return new NameCell
+        {
+            Key = s is StoreSpelling stored
+                ? CellId("store", stored, $"outer={outer}", position, mark, chain)
+                : CellId("store", "declared-read", $"outer={outer}", position, mark, chain),
+            Family = Family.Store,
+            Source = WithHelpers(Join(helper.Concat(lines).Concat(host)) + MainBlock(call.Concat(later).ToArray())),
+            Tag = expected.Tag,
+            Model = expected.Model,
+            Python = expected.Python,
+            Rule = expected.Rule,
+            Target = outer,
+            Outer = outer,
+            Position = position,
+            Form = s is StoreSpelling f ? FormEnum(f) : null,
+        };
+    }
+
+    /// <summary>scope × chain × holder × use × declaration, each axis read from its roster: the uses are axis 13's spellings and the read alone, which
+    /// has no undeclared half here (an undeclared read is READ's).</summary>
+    private static IEnumerable<NameCell> N6ScopeChainCells()
+    {
+        var holders = NameResolutionRosters.N6EnclosingKindHolders.Where(e => e.Value.Generated).Select(e => e.Key).OrderBy(p => p).ToList();
+        foreach (var (scope, entry) in NameResolutionRosters.N6ScopeChains.Where(e => e.Value.Excluded == null).OrderBy(e => e.Key))
+            foreach (var chain in entry.Image)
+                foreach (var holder in holders)
+                {
+                    foreach (var form in N6Spellings())
+                        foreach (var declared in new[] { false, true })
+                            yield return ScopeChainCell(form, holder, scope, chain, declared);
+                    yield return ScopeChainCell(null, holder, scope, chain, declared: true);
+                }
     }
 
     /// <summary>Axis 14's spellings, in the roster's order.</summary>
@@ -76,7 +370,7 @@ public partial class NameResolutionDifferentialTests
         foreach (var form in N6InlineOutForms())
         {
             foreach (var body in StoreBodiesFor(StoreForm.OutLet))
-                foreach (var target in N6Targets())
+                foreach (var target in N6Targets().Where(t => IsHeldBy(t, body)))
                     yield return N6StoreCell(form, body, target, declared: false);
             foreach (var kind in N6InlineOutModuleKinds())
                 foreach (var body in new[] { ReadPosition.FunctionBody, ReadPosition.MethodBody })
@@ -108,7 +402,7 @@ public partial class NameResolutionDifferentialTests
         NameResolutionRosters.N6StoreForms.Where(e => e.Value.Excluded != null).Select(e => e.Key).Should().Equal("CoalesceAssign");
         NameResolutionRosters.N6ArgumentStoreForms.Where(e => e.Value.Excluded != null).Select(e => e.Key).Should().BeEquivalentTo(new[] { ParameterModifier.None, ParameterModifier.In });
         N6Targets().Should().Equal(
-            BindingKind.EnclosingLocal,
+            BindingKind.EnclosingLocal, BindingKind.Parameter, BindingKind.LocalLet, BindingKind.LocalLiteralConst, BindingKind.LocalComputedConst, BindingKind.LocalDef,
             BindingKind.ModuleVar, BindingKind.ModuleLiteralConst, BindingKind.ModuleComputedConst, BindingKind.ModuleProperty, BindingKind.ModuleDef,
             BindingKind.ModuleClass, BindingKind.ModuleStruct, BindingKind.ModuleEnum, BindingKind.ModuleUnion, BindingKind.ModuleInterface,
             BindingKind.ModuleTypeAlias, BindingKind.ImportedName);
@@ -122,7 +416,9 @@ public partial class NameResolutionDifferentialTests
     public void N6StoreTargets_AreTheWholeOuterRoster()
     {
         var everywhere = NameResolutionRosters.StoreOuter.Where(e => e.Value.Generated && !e.Value.ClassEnclosedBodiesOnly).Select(e => e.Key).ToList();
-        var product = N6Targets().ToList();
+        // The kinds of the enclosing function beside its variable are no outer of STORE's roster (a same-function binding there): their source is
+        // ScopeSplit's FunctionLike row, held by N6EnclosingTargets_AreTheKindsAFunctionScopeHolds.
+        var product = N6Targets().Where(k => !IsEnclosingKindBesideTheLocal(k)).ToList();
         var outside = NameResolutionRosters.N6TargetsOutsideTheProduct;
         var problems = new List<string>();
         foreach (var kind in everywhere.Where(k => !product.Contains(k) && !outside.ContainsKey(k)))
@@ -426,5 +722,175 @@ public partial class NameResolutionDifferentialTests
 
         // Literals, not the roster again.
         NameResolutionRosters.N6ArgumentStoreNestings.Where(e => e.Value.Excluded == null).Select(e => e.Key).Should().Equal(Nesting.Direct);
+    }
+
+    /// <summary>
+    /// Finding V2 of the plan's second verify pass: the enclosing-function scope's targets are the image of the kinds a function scope holds
+    /// (<c>ScopeSplit</c>'s <c>FunctionLike</c> row, itself held to the compiler's <c>ScopeKind</c>), never the hand single <c>EnclosingLocal</c>; their
+    /// holders are total over roster 4's statement bodies, and the parameter's modifier over the parser's <c>ParameterModifier</c>. The pool holds
+    /// kind × form × holder × declaration, the inline spellings over each kind, and each modified parameter's cells, written here from literals and
+    /// never from the cell builders, each by its id with its kind's verdict written a second time. The count is a literal.
+    /// </summary>
+    [Fact]
+    public void N6EnclosingTargets_AreTheKindsAFunctionScopeHolds()
+    {
+        var problems = Roster.TotalityProblems("N6EnclosingTargets", NameResolutionRosters.ScopeSplit[ScopeKind.FunctionLike].Image, NameResolutionRosters.N6EnclosingTargets.Keys).ToList();
+        var statementBodies = NameResolutionRosters.StoreBodies
+            .Where(e => e.Value.Image.Contains(StoreForm.Assign) && e.Value.Image.Contains(StoreForm.Augmented) && e.Value.Image.Count > 1)
+            .Select(e => e.Key).ToList();
+        problems.AddRange(Roster.TotalityProblems("N6EnclosingKindHolders", statementBodies, NameResolutionRosters.N6EnclosingKindHolders.Keys));
+        problems.AddRange(Roster.TotalityProblems("N6EnclosingParameterModifiers", Enum.GetValues<ParameterModifier>(), NameResolutionRosters.N6EnclosingParameterModifiers.Keys));
+        problems.AddRange(Roster.ShapeProblems(NameResolutionRosters.N6EnclosingParameterModifiers));
+        foreach (var (kind, member) in NameResolutionRosters.N6EnclosingTargets.Where(e => !e.Value.Generated && string.IsNullOrWhiteSpace(e.Value.Reason)))
+            problems.Add($"N6EnclosingTargets: {kind} is out with no reason");
+        foreach (var (body, member) in NameResolutionRosters.N6EnclosingKindHolders.Where(e => !e.Value.Generated && string.IsNullOrWhiteSpace(e.Value.Reason)))
+            problems.Add($"N6EnclosingKindHolders: {body} is out with no reason");
+
+        var pool = GeneratedCells().ToDictionary(c => c.Id, StringComparer.Ordinal);
+        var owedCells = new List<(string Id, string Rule, SharpyTag Tag, string? Shape)>();
+        var holders = new[] { "FunctionBody", "MethodBody" };
+        var forms = new[] { "Assign", "Augmented", "Walrus", "TupleLeaf", "StarHead", "RefArg", "OutArg" };
+        foreach (var kind in new[] { "Parameter", "LocalLet", "LocalLiteralConst", "LocalComputedConst", "LocalDef" })
+            foreach (var holder in holders)
+            {
+                foreach (var form in forms)
+                    foreach (var declared in new[] { false, true })
+                    {
+                        // The verdict is the kind's, declared or not: a plain parameter is N6's as the variable is; a `let` or a constant is never
+                        // written (a constant is no `out` / `ref` argument); a def is no variable (R-KY, the owner's answer of 2026-12-02).
+                        var verdict = kind switch
+                        {
+                            "Parameter" => ("N6", declared ? SharpyTag.MustRun : SharpyTag.MustRefuse),
+                            "LocalLet" => ("kind:SPY0225", SharpyTag.MustRefuse),
+                            "LocalLiteralConst" or "LocalComputedConst" => (!declared && form is "RefArg" or "OutArg" ? "kind:SPY0389" : "kind:SPY0225", SharpyTag.MustRefuse),
+                            _ => ("N6-type-kind", SharpyTag.MustRefuse),
+                        };
+                        owedCells.Add(($"store/{form}/outer=EnclosingLocal/{kind}/{holder}/{(declared ? "nonlocal" : "no-decl")}", verdict.Item1, verdict.Item2, null));
+                    }
+                foreach (var inline in new[] { "OutTyped", "OutAuto", "OutLet", "OutLetTyped", "OutLetAuto" })
+                    owedCells.Add(($"store/{inline}/outer=EnclosingLocal/{kind}/{holder}/no-decl",
+                        inline.StartsWith("OutLet", StringComparison.Ordinal) ? "R-BM" : "N6-inline-out", SharpyTag.MustRun, null));
+            }
+        foreach (var modifier in new[] { "Ref", "Out", "In" })
+            foreach (var holder in holders)
+            {
+                foreach (var form in forms)
+                    owedCells.Add(($"store/{form}/outer=EnclosingLocal/Parameter/{holder}/no-decl/{modifier.ToLowerInvariant()}-parameter", "N6", SharpyTag.MustRefuse, null));
+                foreach (var form in new[] { "Assign", "Augmented" })
+                    owedCells.Add(($"store/declaration/NonlocalOver{modifier}Parameter/{form}/{holder}", "N6-declaration", SharpyTag.MustRefuse, $"NonlocalOver{modifier}Parameter"));
+            }
+        foreach (var (id, rule, tag, shape) in owedCells)
+        {
+            if (!pool.TryGetValue(id, out var cell))
+                problems.Add($"{id} is owed by a kind of the enclosing function and is not in the pool");
+            else if (cell.Rule != rule || cell.Tag != tag || cell.Declaration?.ToString() != shape)
+                problems.Add($"{id} is {cell.Tag} under {cell.Rule}: the kind owes {tag} under {rule}");
+        }
+        AssertNoProblems(problems, "every kind a function scope holds is a target of a nested def's store, or is out with its reason");
+
+        // Literals, not the rosters again.
+        NameResolutionRosters.N6EnclosingTargetKinds.Should().Equal(
+            BindingKind.EnclosingLocal, BindingKind.Parameter, BindingKind.LocalLet, BindingKind.LocalLiteralConst, BindingKind.LocalComputedConst, BindingKind.LocalDef);
+        NameResolutionRosters.N6EnclosingTargets.Where(e => !e.Value.Generated).Select(e => e.Key)
+            .Should().BeEquivalentTo(new[] { BindingKind.Inner, BindingKind.LocalVar, BindingKind.LambdaTypedLocal });
+        NameResolutionRosters.N6EnclosingKindHolders.Where(e => e.Value.Generated).Select(e => e.Key)
+            .Should().BeEquivalentTo(new[] { ReadPosition.FunctionBody, ReadPosition.MethodBody });
+        statementBodies.Should().HaveCount(11, "a measured literal: the statement bodies of roster 4");
+        owedCells.Should().HaveCount(5 * 2 * (7 * 2 + 5) + 3 * 2 * (7 + 2));
+    }
+
+    /// <summary>
+    /// Finding V1 of the plan's second verify pass: what the scope chain holds between the declaring function and the declared binding is the image
+    /// of <see cref="StoreTargetScope"/>. The pool holds scope × chain × holder × use × declaration, written here from literals and never from the
+    /// cell builder, each by its id: the declared half must-run, the undeclared store must-refuse, both N6's. The declared read past a nearer binding
+    /// prints the TARGET's value, a literal here: the nearest-binding lookup prints 13 (module) or the same 7 with the wrong store beside it, and
+    /// a read that followed it would agree with no cell of this axis. The count is a literal.
+    /// </summary>
+    [Fact]
+    public void N6ScopeChains_AreTotalOverTheStoreTargetScopes()
+    {
+        var problems = Roster.TotalityProblems("N6ScopeChains", Enum.GetValues<StoreTargetScope>(), NameResolutionRosters.N6ScopeChains.Keys).ToList();
+        problems.AddRange(Roster.ShapeProblems(NameResolutionRosters.N6ScopeChains));
+
+        var pool = GeneratedCells().ToDictionary(c => c.Id, StringComparer.Ordinal);
+        int owed = 0;
+        foreach (var (outer, keyword) in new[] { ("ModuleVar", "global"), ("EnclosingLocal", "nonlocal") })
+            foreach (var chain in new[] { "NearerFunctionBinds", "NearerFunctionPasses" })
+                foreach (var position in new[] { "NestedDefInFunction", "NestedDefInMethod" })
+                {
+                    var ids = new[] { "Assign", "Augmented", "Walrus", "TupleLeaf", "StarHead", "RefArg", "OutArg" }
+                        .SelectMany(form => new[]
+                        {
+                            (Id: $"store/{form}/outer={outer}/{position}/no-decl/{chain}", Tag: SharpyTag.MustRefuse),
+                            (Id: $"store/{form}/outer={outer}/{position}/{keyword}/{chain}", Tag: SharpyTag.MustRun),
+                        })
+                        .Append((Id: $"store/declared-read/outer={outer}/{position}/{keyword}/{chain}", Tag: SharpyTag.MustRun));
+                    foreach (var (id, tag) in ids)
+                    {
+                        owed++;
+                        if (!pool.TryGetValue(id, out var cell))
+                            problems.Add($"{id} is owed by the scope chain and is not in the pool");
+                        else if (cell.Rule != "N6" || cell.Tag != tag)
+                            problems.Add($"{id} is {cell.Tag} under {cell.Rule}: the chain owes {tag} under N6");
+                    }
+                }
+        foreach (var position in new[] { "NestedDefInFunction", "NestedDefInMethod" })
+        {
+            if (pool.TryGetValue($"store/declared-read/outer=ModuleVar/{position}/global/NearerFunctionBinds", out var global) && global.Model != "5\n13\n5")
+                problems.Add($"{global.Id} models '{global.Model}': a read under `global` prints the module's 5 past the enclosing function's 13");
+            if (pool.TryGetValue($"store/Assign/outer=ModuleVar/{position}/global/NearerFunctionBinds", out var stored) && stored.Model != "15\n13\n15")
+                problems.Add($"{stored.Id} models '{stored.Model}': the read after a store under `global` prints the stored 15, and the enclosing function keeps its 13");
+            if (pool.TryGetValue($"store/Augmented/outer=EnclosingLocal/{position}/nonlocal/NearerFunctionPasses", out var passed) && passed.Model != "14\n14\n14")
+                problems.Add($"{passed.Id} models '{passed.Model}': `nonlocal` names the nearest enclosing function that BINDS the name, through one that does not");
+        }
+        AssertNoProblems(problems, "every scope a declaration can name holds its chain's cells, or is out with its reason");
+
+        // Literals, not the roster again.
+        NameResolutionRosters.N6ScopeChains.Where(e => e.Value.Excluded != null).Select(e => e.Key)
+            .Should().BeEquivalentTo(new[] { StoreTargetScope.SameBlock, StoreTargetScope.EnclosingBlock });
+        Enum.GetNames<N6Chain>().Should().Equal("NearerFunctionBinds", "NearerFunctionPasses");
+        owed.Should().Be(2 * 2 * 2 * (7 * 2 + 1));
+    }
+
+    /// <summary>
+    /// Finding V3 of the plan's second verify pass: what an import binds is the image of the module-level kinds axis 13 targets and the module's own
+    /// name, never the one variable. Each is a generated binding or out to the two-file matrix with its reason; the pool holds binding × form × body ×
+    /// declaration, written here from literals and never from the cell builder, each by its id with its kind's verdict. The count is a literal.
+    /// </summary>
+    [Fact]
+    public void N6ImportedTargets_AreTheKindsAnImportBinds()
+    {
+        var source = NameResolutionRosters.N6ModuleTargets.Where(IsModuleLevel).Select(k => k.ToString()).Append(NameResolutionRosters.ImportedModuleKey).ToList();
+        var problems = Roster.TotalityProblems("N6ImportedTargets", source, NameResolutionRosters.N6ImportedTargets.Keys).ToList();
+        problems.AddRange(Roster.ShapeProblems(NameResolutionRosters.N6ImportedTargets));
+
+        var pool = GeneratedCells().ToDictionary(c => c.Id, StringComparer.Ordinal);
+        int owed = 0;
+        foreach (var form in new[] { "Assign", "Augmented", "Walrus", "TupleLeaf", "StarHead", "RefArg", "OutArg" })
+            foreach (var body in new[] { "FunctionBody", "MethodBody" })
+                foreach (var declared in new[] { false, true })
+                {
+                    var owedCells = new[] { "def", "class", "module" }.Select(b => (Mark: "imported-" + b, Rule: "N6-type-kind", Tag: SharpyTag.MustRefuse))
+                        .Append(("imported-constant", !declared && form is "RefArg" or "OutArg" ? "kind:SPY0389" : "kind:SPY0225", SharpyTag.MustRefuse))
+                        // The variable: axis 13's own cells, N6's.
+                        .Append(("", "N6", declared ? SharpyTag.MustRun : SharpyTag.MustRefuse));
+                    foreach (var (mark, rule, tag) in owedCells)
+                    {
+                        owed++;
+                        var id = $"store/{form}/outer=ImportedName/{body}{(declared ? "/global" : "")}{(mark.Length == 0 ? "" : "/" + mark)}";
+                        if (!pool.TryGetValue(id, out var cell))
+                            problems.Add($"{id} is owed by an imported binding and is not in the pool");
+                        else if (cell.Rule != rule || cell.Tag != tag || !cell.NeedsStdlib)
+                            problems.Add($"{id} is {cell.Tag} under {cell.Rule}: the binding owes {tag} under {rule}");
+                    }
+                }
+        AssertNoProblems(problems, "everything an import binds is a target of a function's store, or is out to the two-file matrix with its reason");
+
+        // Literals, not the roster again.
+        source.Should().HaveCount(12, "a measured literal: the eleven module-level kinds and the module's own name");
+        Roster.ImageOf(NameResolutionRosters.N6ImportedTargets).Should().Equal(
+            ImportedBinding.Variable, ImportedBinding.Constant, ImportedBinding.Def, ImportedBinding.Class, ImportedBinding.Module);
+        Enum.GetValues<ImportedBinding>().Should().HaveCount(5);
+        owed.Should().Be(7 * 2 * 2 * 5);
     }
 }

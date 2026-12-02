@@ -166,22 +166,29 @@ MustRefuse N5 family=Store route=builtin form=LetOrVar
 MustRefuse N5 family=Store route=walrus-in-comprehension form=-,Assign,Augmented,Walrus target!=@TypeLevelMember,@NonWritableByMeaning outer=None
 MustRun N5 family=Store route=- form=-,Assign,Walrus target!=@TypeLevelMember,@NonWritableByMeaning outer=None
 MustRun N5 family=Store route=builtin form!=LetOrVar target!=@TypeLevelMember,@NonWritableByMeaning outer=@Named mark=assign/no-binding mark!=no-decl
-MustRefuse N6 family=Store route=- form=-,Assign,Augmented,Walrus target=@PositionLocal,ModuleVar,NestedType,ImportedName,None outer!=None mark=no-decl
+# A kind of the ENCLOSING function is a target of axis 13 (plan-074752's second verify pass, V2): a let, a constant and a nested def carry their kind's rule below.
+MustRefuse N6 family=Store route=- form=-,Assign,Augmented,Walrus target=@PositionLocal,ModuleVar,NestedType,ImportedName,None target!=LocalLet,LocalLiteralConst,LocalComputedConst,LocalDef outer!=None mark=no-decl
 MustRefuse N6 family=Store route=- form=-,Assign,Augmented,Walrus storeSpelling!=OutArg,RefArg target=ModuleProperty outer!=None mark=no-decl
-MustRefuse N6 family=Store route=-,builtin form=-,Assign,Augmented,Walrus target!=@TypeLevelMember,@NonWritableByMeaning outer=@Named mark!=Assign/global,Augmented/global,Walrus/global,assign/no-binding,global,no-decl,walrus/call
+MustRefuse N6 family=Store route=-,builtin form=-,Assign,Augmented,Walrus target!=@TypeLevelMember,@NonWritableByMeaning outer=@Named mark!=Assign/global,Augmented/global,Walrus/global,assign/no-binding,global,no-decl,walrus/call,imported-constant,imported-def,imported-class,imported-module
 MustRefuse N6 family=Store route=lambda-walrus form!=LetOrVar target!=@TypeLevelMember,@NonWritableByMeaning outer!=@Named,None mark!=no-decl
-MustRun N6 family=Store route=- form!=LetOrVar target!=@TypeLevelMember,@NonWritableByMeaning,ModuleLiteralConst,ModuleComputedConst,ModuleProperty,LocalVar outer!=@Named,None mark!=no-decl
+MustRun N6 family=Store route=- form!=LetOrVar target!=@TypeLevelMember,@NonWritableByMeaning,ModuleLiteralConst,ModuleComputedConst,ModuleProperty,LocalVar,LocalLet,LocalLiteralConst,LocalComputedConst,LocalDef outer!=@Named,None mark!=no-decl
+# R-RK (plan-074752's second verify pass, V1): a READ of a declared name is the declared binding, past a nearer binding of the name.
+MustRun N6 family=Store route=declared-read
 MustRun N6 family=Store route=- form!=LetOrVar storeSpelling!=OutArg,RefArg target=ModuleProperty outer!=@Named,None mark!=no-decl
 MustRun N6 family=Store route=builtin form=-,Assign,Augmented,Walrus target!=@TypeLevelMember,@NonWritableByMeaning outer=@Named mark=Assign/global mark!=assign/no-binding,no-decl,walrus/call
 MustRun N6 family=Store route=builtin form=-,Assign,Augmented,Walrus target!=@TypeLevelMember,@NonWritableByMeaning outer=@Named mark=Augmented/global mark!=Assign/global,assign/no-binding,no-decl,walrus/call
 MustRun N6 family=Store route=builtin form=-,Assign,Augmented,Walrus target!=@TypeLevelMember,@NonWritableByMeaning outer=@Named mark=Walrus/global mark!=Assign/global,Augmented/global,assign/no-binding,no-decl,walrus/call
 # Owner ruling Q3, 2026-12-02 (#2424 comment 7346027657): `global` over a from-imported variable is allowed and writes the binding the import names.
-MustRun N6 family=Store route=- form=-,Assign,Augmented,Walrus target=ImportedName outer=ImportedName mark=global
+MustRun N6 family=Store route=- form=-,Assign,Augmented,Walrus target=ImportedName outer=ImportedName mark=global mark!=imported-constant,imported-def,imported-class,imported-module
 MustRefuse N6-declaration family=Store route=declaration form!=LetOrVar target!=@TypeLevelMember,@NonWritableByMeaning outer=None
 MustRefuse N6-declaration family=Store route=declaration form!=LetOrVar target!=@TypeLevelMember,@NonWritableByMeaning outer!=@Named,None mark!=no-decl
 MustRefuse N6-declaration family=Store route=declaration form=LetOrVar
 MustRun N6-same-function family=Store route=- form!=LetOrVar target=LocalVar outer!=@Named,None mark!=no-decl
 MustRefuse N6-type-kind family=Store route=- form=-,Assign,Augmented,Walrus target=@NonWritableByMeaning
+# Owner, 2026-12-02 (#2424 comment 7359112885, "Refuse, SPY0622 (Recommended)"): R-KY reaches a def nested in the enclosing function.
+MustRefuse N6-type-kind family=Store route=- form=-,Assign,Augmented,Walrus target=LocalDef outer=EnclosingLocal
+# The same answer: a function's store over an imported def or class, or over an imported module's own name (V3).
+MustRefuse N6-type-kind family=Store route=- form=-,Assign,Augmented,Walrus target=ImportedName mark=imported-def,imported-class,imported-module
 MustRun N7 family=Store route=attribute form!=LetOrVar receiver=-,SelfDot,InstanceLocal target=InstanceField,InstanceProperty shape!=MemberAccess,TupleLiteral
 MustRun N7 family=Store route=attribute form!=LetOrVar receiver=TypeName,Alias target=StaticField,StaticProperty shape!=MemberAccess
 MustRun N7 family=Store route=attribute form!=LetOrVar target=StaticField,StaticProperty,ClassLiteralConst,ClassComputedConst,InstanceField,InstanceProperty shape=MemberAccess
@@ -196,12 +203,18 @@ MustRun R-BM family=Store route=- form=OutLet storeSpelling!=OutTyped,OutAuto ta
 MustRefuse R-KU family=Store route=attribute form!=LetOrVar receiver!=TypeName,Alias target=StaticField,StaticProperty shape!=MemberAccess
 MustRefuse S2-walrus family=Store route=walrus-in-comprehension form!=LetOrVar target!=@TypeLevelMember,@NonWritableByMeaning outer!=None mark!=no-decl
 MustRefuse SPY0606 family=Store route=- form=-,Assign,Augmented,Walrus target=@TypeLevelMember
-MustRefuse kind:SPY0225 family=Store route=- form!=LetOrVar target=ModuleLiteralConst,ModuleComputedConst outer!=@Named,None mark!=no-decl
-MustRefuse kind:SPY0225 family=Store route=- form=-,Assign,Augmented,Walrus storeSpelling!=OutArg,RefArg target=ModuleLet,ModuleLiteralConst,ModuleComputedConst outer!=None mark=no-decl
+MustRefuse kind:SPY0225 family=Store route=- form!=LetOrVar target=ModuleLiteralConst,ModuleComputedConst,LocalLet,LocalLiteralConst,LocalComputedConst outer!=@Named,None mark!=no-decl
+MustRefuse kind:SPY0225 family=Store route=- form=-,Assign,Augmented,Walrus storeSpelling!=OutArg,RefArg target=ModuleLet,ModuleLiteralConst,ModuleComputedConst,LocalLiteralConst,LocalComputedConst outer!=None mark=no-decl
+# The enclosing function's `let`: no store writes it, an `out` / `ref` argument included, declared or not.
+MustRefuse kind:SPY0225 family=Store route=- form=-,Assign,Augmented,Walrus target=LocalLet outer=EnclosingLocal mark=no-decl
 # A property or a constant is no `out` / `ref` argument (SPY0389, the modifier requires a variable): the kind's refusal, which N6 leaves as it is.
 # Under `global` a constant is the declaration's refusal (the kind:SPY0225 row above), and a property stays SPY0389.
-MustRefuse kind:SPY0389 family=Store route=- storeSpelling=OutArg,RefArg target=ModuleLiteralConst,ModuleComputedConst mark=no-decl
+MustRefuse kind:SPY0389 family=Store route=- storeSpelling=OutArg,RefArg target=ModuleLiteralConst,ModuleComputedConst,LocalLiteralConst,LocalComputedConst mark=no-decl
 MustRefuse kind:SPY0389 family=Store route=- storeSpelling=OutArg,RefArg target=ModuleProperty
+# An imported constant (V3; Q3: "an imported const stays refused as immutable"): the constant's rows, by its mark.
+MustRefuse kind:SPY0225 family=Store route=- form=-,Assign,Augmented,Walrus target=ImportedName mark=imported-constant mark=global
+MustRefuse kind:SPY0225 family=Store route=- form=-,Assign,Augmented,Walrus storeSpelling!=OutArg,RefArg target=ImportedName mark=imported-constant mark!=global
+MustRefuse kind:SPY0389 family=Store route=- storeSpelling=OutArg,RefArg target=ImportedName mark=imported-constant mark!=global
 MustRefuse kind:SPY0225 family=Store route=attribute form!=LetOrVar target=ClassLiteralConst,ClassComputedConst shape!=MemberAccess
 MustRefuse kind:SPY0225 family=Store route=attribute form!=LetOrVar target=InstanceField,InstanceProperty shape=TupleLiteral
 MustRefuse kind:SPY0290 family=Store route=attribute form!=LetOrVar receiver=TypeName,Alias,DerivedType target=InstanceField,InstanceProperty shape!=MemberAccess,TupleLiteral

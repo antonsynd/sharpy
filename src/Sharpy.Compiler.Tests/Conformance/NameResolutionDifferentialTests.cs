@@ -159,7 +159,7 @@ public partial class NameResolutionDifferentialTests
     internal const string StrideEnv = "NAME_RES_DIFF_LIMIT";
 
     /// <summary>D3's budget: the pool's size, with the 13-minute wall as its other half.</summary>
-    private const int CellBudget = 11621;
+    private const int CellBudget = 12097;
 
     /// <summary>Edit-loop only: a JSON file of Sharpy arm results keyed by source hash. A run that reads it prints the
     /// CACHED banner and is never a gate: a cached verdict cannot see a compiler change.</summary>
@@ -317,7 +317,7 @@ public partial class NameResolutionDifferentialTests
     private static readonly IReadOnlyDictionary<(string Rule, string Seen), int> EarlierRefusals = new Dictionary<(string, string), int>
     {
         // `global x` over a const: SPY0134 refuses the declaration until #2424 reinstates it, then SPY0225 is reached.
-        [("kind:SPY0225", "SPY0134")] = 154,
+        [("kind:SPY0225", "SPY0134")] = 210,
         // `global x` over a property passed as an `out` / `ref` argument: the same, then SPY0389 is reached.
         [("kind:SPY0389", "SPY0134")] = 22,
         // `x += 1` on a method's name in a method body: the undefined local is reported, so SPY0606 is not reached.
@@ -334,14 +334,14 @@ public partial class NameResolutionDifferentialTests
         // 2 since plan-777361 D2: the later order's bare value is typed against its declared `T !E` too (#2249's cell drained).
         [("kind:result-wrap", "SPY0260")] = 2,
         // N6's declaration shapes: `global` / `nonlocal` is refused whatever it names, until #2424 reinstates them and reaches the rule's own refusal.
-        [("N6-declaration", "SPY0134")] = 170,
+        [("N6-declaration", "SPY0134")] = 182,
         // A method's name stored through a member access: the type mismatch or the via-type refusal, until #2424 and #2435 land SPY0606 there.
         [("kind:SPY0606", "SPY0220")] = 6,
         [("kind:SPY0606", "SPY0290")] = 3,
         // R-KY's neighbouring refusals until #2424 lands the rule's own.
-        [("N6-type-kind", "SPY0134")] = 539,
-        [("N6-type-kind", "SPY0222")] = 11,
-        [("N6-type-kind", "SPY0342")] = 99,
+        [("N6-type-kind", "SPY0134")] = 595,
+        [("N6-type-kind", "SPY0222")] = 17,
+        [("N6-type-kind", "SPY0342")] = 105,
         [("N6-type-kind", "SPY0346")] = 99,
     };
 
@@ -377,7 +377,8 @@ public partial class NameResolutionDifferentialTests
         // SPY0200: a store above a module variable of its name is refused by the interim check of the owner's ruling (b) on P78 T1
         // (plan-777361), until #2424's own refusal; the builtin it read before (`abs += 1` SPY0222, `max += 1` SPY0336,
         // `int += 1` SPY0342) is no longer what the name means there.
-        ["N6"] = new[] { "SPY0200" },
+        // SPY0390: a nested def's store over the enclosing function's `in` parameter, refused as a write to a read-only parameter until #2424's own refusal.
+        ["N6"] = new[] { "SPY0200", "SPY0390" },
         // N1-arity: nothing refuses today (the CS1729 ICE is #2021's, ruling 47), so the entry is a ratchet: a refusal under this rule is red until it names its code.
         ["N1-arity"] = Array.Empty<string>(),
         // The owner's ruling on a comprehension's walrus: SPY0600 refuses the read today, by accident of #2144's gap; the rule's own code lands with #2425.
@@ -564,6 +565,8 @@ public partial class NameResolutionDifferentialTests
                     "CS0103" or "CS0206" when cell.Rule == "N6-inline-out" => "#2424",
                     // A store over an import names the imported value unqualified. There is no write-through to qualify, and N6's refusal is the cure.
                     "CS0103" when cell.Family == Family.Store && cell.Outer == BindingKind.ImportedName => "#2424",
+                    // A nested def's store over the enclosing function's `ref` / `out` parameter: the emitted local function captures it. N6 refuses the store first.
+                    "CS1628" when cell.Family == Family.Store => "#2424",
                     "CS0103" when cell.Family == Family.Store => "#2151",
                     "CS0103" when cell.Source.Contains("lambda", StringComparison.Ordinal) => "#2420",
                     // A nested type's bare constructor read as a member invocation: #2397's cell, whichever nested type the reader sits in.

@@ -79,6 +79,11 @@ public partial class NameResolutionDifferentialTests
         cells.AddRange(N6StoreCells().Where(c => generated.Add(c.Id)));
         // Axis 14: the inline `out` declarations. `out let x` is hand-placed above over the module kinds and the two representative bodies.
         cells.AddRange(N6InlineOutCells().Where(c => generated.Add(c.Id)));
+        // The second verify pass of plan-074752: the enclosing function's modified parameters (V2), the scope chain between a declaration and its binding (V1).
+        cells.AddRange(N6EnclosingParameterModifierCells());
+        cells.AddRange(N6ScopeChainCells());
+        // What an import binds beside the variable (V3).
+        cells.AddRange(N6ImportedKindCells());
         cells.AddRange(SeedCells());
         return cells.Select(WithModuleAccessorTwin).ToList();
     });

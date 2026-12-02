@@ -214,6 +214,32 @@ internal enum DeclarationShapes
     NonlocalInTypeBody,
     GlobalInBlock,
     NonlocalInBlock,
+
+    // The second verify pass of plan-074752 (2026-12-02), finding V2, and the owner's answer (#2424 comment 7359112885, "Refuse (Recommended)"):
+    // `nonlocal p` over the enclosing function's `ref` / `out` / `in` parameter (<see cref="NameResolutionRosters.N6EnclosingParameterModifiers"/>).
+    NonlocalOverRefParameter,
+    NonlocalOverOutParameter,
+    NonlocalOverInParameter,
+}
+
+/// <summary>What a single-file import binds in the importing module (the second verify pass of plan-074752, finding V3): the image of
+/// <see cref="NameResolutionRosters.N6ImportedTargets"/>, each a name of a Stdlib module python also has.</summary>
+internal enum ImportedBinding
+{
+    Variable,
+    Constant,
+    Def,
+    Class,
+    Module,
+}
+
+/// <summary>What the scope chain holds between a declaring function and the binding its declaration names (the second verify pass of plan-074752,
+/// finding V1): an enclosing function nearer than the target that binds the name, or one that does not. Named closed: the two answers a function
+/// scope gives a name lookup. <see cref="NameResolutionRosters.N6ScopeChains"/> maps every <see cref="StoreTargetScope"/> to them or out.</summary>
+internal enum N6Chain
+{
+    NearerFunctionBinds,
+    NearerFunctionPasses,
 }
 
 /// <summary>The receiver of a store through a member access (P77b axis 8). Named closed: N7's spellings restricted to stores, plus #2435's derived type and instance local;
@@ -1069,7 +1095,7 @@ internal static class NameResolutionRosters
         (ReadPosition.LambdaImmediate, Roster.Out<LocalTarget>(ExcludedAxis.PrunedRepresentative, LambdaShapePruned)),
         (ReadPosition.LambdaPassed, Roster.Out<LocalTarget>(ExcludedAxis.PrunedRepresentative, LambdaShapePruned)));
 
-    private const string SameFunctionIsTargetScope = "a binding of the same function is the target-scope axis, not an outer: EnclosingLocal keeps the arm that crosses a boundary";
+    private const string SameFunctionIsTargetScope = "a binding of the same function is the target-scope axis, not an outer: EnclosingLocal keeps the arm that crosses a boundary, and as an ENCLOSING function's binding the kind is N6EnclosingTargets' (axis 13)";
 
     private const string NoSelfOrBareSpelling = "TYPEMEMBER's member axis only: never a bare-name binding";
 
@@ -1459,12 +1485,101 @@ internal static class NameResolutionRosters
         .OrderBy(k => k)
         .ToImmutableArray();
 
+    /// <summary>The enclosing-function scope's image on axis 13 (the second verify pass of plan-074752, finding V2: it was the hand single
+    /// <c>EnclosingLocal</c>): every kind a function scope holds, read from <see cref="ScopeSplit"/>'s <c>FunctionLike</c> row
+    /// (<c>N6EnclosingTargets_AreTheKindsAFunctionScopeHolds</c>), as the binding of a function that ENCLOSES the storing one. The verdict is the kind's:
+    /// a variable or a plain parameter is N6's; a <c>let</c> or a constant is refused as any write to it is, declared or not; a nested def is R-KY's
+    /// (the owner's answer, #2424 comment 7359112885: "Refuse, SPY0622 (Recommended)").</summary>
+    internal static readonly IReadOnlyDictionary<BindingKind, AxisMembership> N6EnclosingTargets = Roster.Map(
+        (BindingKind.EnclosingLocal, AxisMembership.Everywhere),
+        (BindingKind.Parameter, AxisMembership.Everywhere),
+        (BindingKind.Inner, AxisMembership.Out(ExcludedAxis.NotAKind,
+            "a lambda's parameter or a comprehension's variable: no def statement nests inside either, so no function can declare over it; a nested lambda's walrus is the lambda-walrus cells' (plan-074752 A7)")),
+        (BindingKind.LocalVar, AxisMembership.Pruned("a variable of the enclosing function IS EnclosingLocal: LocalVar names it from its own function")),
+        (BindingKind.LocalLet, AxisMembership.Everywhere),
+        (BindingKind.LocalLiteralConst, AxisMembership.Everywhere),
+        (BindingKind.LocalComputedConst, AxisMembership.Everywhere),
+        (BindingKind.LocalDef, AxisMembership.Everywhere),
+        (BindingKind.LambdaTypedLocal, AxisMembership.Pruned(
+            "a variable of function type: the store spellings write an int, so every cell would be the type verdict; its N6 verdict is EnclosingLocal's (VariableCube maps both from Variable × FunctionLike × NoFlag)")));
+
+    /// <summary>The kinds <see cref="N6EnclosingTargets"/> generates, in the vocabulary's order.</summary>
+    internal static readonly ImmutableArray<BindingKind> N6EnclosingTargetKinds = N6EnclosingTargets
+        .Where(e => e.Value.Generated)
+        .Select(e => e.Key)
+        .OrderBy(k => k)
+        .ToImmutableArray();
+
+    private const string HolderIsEnclosingLocalsAxis = "the function that HOLDS the binding: EnclosingLocal is generated from every statement body, the storing function is a nested def in each, and no rule of N6 reads the holder's kind, so the kinds beside it are read from the two representative bodies (the whole kind × holder product is 630 more cells against the 13-minute wall)";
+
+    /// <summary>The bodies that hold a binding of a kind beside <c>EnclosingLocal</c> (finding V2): total over roster 4's statement bodies, each generated
+    /// or pruned with its reason. <c>EnclosingLocal</c> itself is held by every one of them (<c>N6StoreProduct_ThePoolHoldsTheWholeProduct</c>).</summary>
+    internal static readonly IReadOnlyDictionary<ReadPosition, AxisMembership> N6EnclosingKindHolders = Roster.Map(
+        (ReadPosition.FunctionBody, AxisMembership.Everywhere),
+        (ReadPosition.MethodBody, AxisMembership.Everywhere),
+        (ReadPosition.StaticMethodBody, AxisMembership.Pruned(HolderIsEnclosingLocalsAxis)),
+        (ReadPosition.InitBody, AxisMembership.Pruned(HolderIsEnclosingLocalsAxis)),
+        (ReadPosition.AccessorGetBody, AxisMembership.Pruned(HolderIsEnclosingLocalsAxis)),
+        (ReadPosition.AccessorSetBody, AxisMembership.Pruned(HolderIsEnclosingLocalsAxis)),
+        (ReadPosition.ModuleAccessorBody, AxisMembership.Pruned(HolderIsEnclosingLocalsAxis)),
+        (ReadPosition.NestedClassMethodBody, AxisMembership.Pruned(HolderIsEnclosingLocalsAxis)),
+        (ReadPosition.NestedDefInMethod, AxisMembership.Pruned(HolderIsEnclosingLocalsAxis)),
+        (ReadPosition.NestedDefInFunction, AxisMembership.Pruned(HolderIsEnclosingLocalsAxis)),
+        (ReadPosition.GeneratorBody, AxisMembership.Pruned(HolderIsEnclosingLocalsAxis)));
+
+    /// <summary>The enclosing function's parameter by its modifier (finding V2; the owner's answer, #2424 comment 7359112885: <c>nonlocal p</c> over the
+    /// enclosing function's <c>ref</c> / <c>out</c> / <c>in</c> parameter, "Refuse (Recommended)"; "a plain parameter still takes <c>nonlocal</c>"): the
+    /// image of the parser's <see cref="ParameterModifier"/>. A modified parameter's image is the declaration shape that refuses it; its undeclared store
+    /// is generated beside it, N6's refusal.</summary>
+    internal static readonly IReadOnlyDictionary<ParameterModifier, RosterEntry<DeclarationShapes>> N6EnclosingParameterModifiers = Roster.Map(
+        (ParameterModifier.None, Roster.Refined<DeclarationShapes>("N6EnclosingTargets' Parameter: a plain parameter is a target of the product, and `nonlocal` writes it")),
+        (ParameterModifier.Ref, Roster.To(DeclarationShapes.NonlocalOverRefParameter)),
+        (ParameterModifier.Out, Roster.To(DeclarationShapes.NonlocalOverOutParameter)),
+        (ParameterModifier.In, Roster.To(DeclarationShapes.NonlocalOverInParameter)));
+
+    private const string NeedsAUserModule = "no Stdlib name with a python twin is generated for it: it needs a user module, the project route (i); StoreTargetMatrixTests' two-file kind axis (plan-074752 A4)";
+
+    /// <summary>The symbol an import binds, as the target of a function's store (the second verify pass of plan-074752, finding V3: the imported target
+    /// was one kind, the variable <c>string.digits</c>): the module-level kinds of <see cref="N6ModuleTargets"/>, which is what a <c>from</c>-import can
+    /// bind, and the module's own name, which <c>import m</c> binds (<c>SymbolKind.Module</c>). The verdict is the kind's: a variable is N6's, with
+    /// <c>global</c> allowed (Q3); a constant is refused as immutable; a def, a class and the module's own name are R-KY's (the owner's answer, #2424
+    /// comment 7359112885: "Refuse, SPY0622 (Recommended)"). A kind with no single-file route is the plan's two-file matrix, which reads this axis.</summary>
+    internal static readonly IReadOnlyDictionary<string, RosterEntry<ImportedBinding>> N6ImportedTargets = Roster.Map(
+        (nameof(BindingKind.ModuleVar), Roster.To(ImportedBinding.Variable)),
+        (nameof(BindingKind.ModuleLiteralConst), Roster.To(ImportedBinding.Constant)),
+        (nameof(BindingKind.ModuleComputedConst), Roster.Out<ImportedBinding>(ExcludedAxis.PrunedRepresentative,
+            "an importer sees a constant: literal or computed is a fact of its declaring module, and ModuleLiteralConst keeps the arm")),
+        (nameof(BindingKind.ModuleProperty), Roster.Out<ImportedBinding>(ExcludedAxis.ProjectRoute, NeedsAUserModule)),
+        (nameof(BindingKind.ModuleDef), Roster.To(ImportedBinding.Def)),
+        (nameof(BindingKind.ModuleClass), Roster.To(ImportedBinding.Class)),
+        (nameof(BindingKind.ModuleStruct), Roster.Out<ImportedBinding>(ExcludedAxis.ProjectRoute, NeedsAUserModule)),
+        (nameof(BindingKind.ModuleEnum), Roster.Out<ImportedBinding>(ExcludedAxis.ProjectRoute, NeedsAUserModule)),
+        (nameof(BindingKind.ModuleUnion), Roster.Out<ImportedBinding>(ExcludedAxis.ProjectRoute, NeedsAUserModule)),
+        (nameof(BindingKind.ModuleInterface), Roster.Out<ImportedBinding>(ExcludedAxis.ProjectRoute, NeedsAUserModule)),
+        (nameof(BindingKind.ModuleTypeAlias), Roster.Out<ImportedBinding>(ExcludedAxis.ProjectRoute, NeedsAUserModule)),
+        (ImportedModuleKey, Roster.To(ImportedBinding.Module)));
+
+    /// <summary>The key of <see cref="N6ImportedTargets"/> for the module's own name.</summary>
+    internal const string ImportedModuleKey = "SymbolKind.Module";
+
+    /// <summary>What the scope chain holds between the declaring function and the declared binding (the second verify pass of plan-074752, finding V1;
+    /// R-RK: "within one function a name is <c>global</c>, <c>nonlocal</c> or neither for the whole function"): the image of <see cref="StoreTargetScope"/>.
+    /// A target reached across a function boundary has enclosing functions nearer than it, and each either binds the name or passes it on. Every USE of a
+    /// declared name follows the declaration past a nearer binding, the read as well as the store; <c>nonlocal</c> names the nearest enclosing function
+    /// that BINDS the name. A binder of the declaring function itself is axis 12's (<see cref="N6DeclaredBinders"/>).</summary>
+    internal static readonly IReadOnlyDictionary<StoreTargetScope, RosterEntry<N6Chain>> N6ScopeChains = Roster.Map(
+        (StoreTargetScope.SameBlock, Roster.Out<N6Chain>(ExcludedAxis.NotAKind, "no function boundary lies between a store and a binding of its own block")),
+        (StoreTargetScope.EnclosingBlock, Roster.Out<N6Chain>(ExcludedAxis.NotAKind, "no function boundary lies between a store and a binding of its own function")),
+        (StoreTargetScope.EnclosingFunction, Roster.To(N6Chain.NearerFunctionBinds, N6Chain.NearerFunctionPasses)),
+        (StoreTargetScope.Module, Roster.To(N6Chain.NearerFunctionBinds, N6Chain.NearerFunctionPasses)));
+
     /// <summary>Axis 13's targets: the two scopes of <see cref="StoreTargetScope"/> a store reaches only across a function boundary, each by the kinds the
-    /// product writes there. The module scope's are <see cref="N6ModuleTargets"/>. The two same-function scopes are <c>SameFunctionStoreCell</c>'s.</summary>
+    /// product writes there. The module scope's are <see cref="N6ModuleTargets"/>, the enclosing function's <see cref="N6EnclosingTargetKinds"/>. The two
+    /// same-function scopes are <c>SameFunctionStoreCell</c>'s.</summary>
     internal static readonly IReadOnlyDictionary<StoreTargetScope, RosterEntry<BindingKind>> N6StoreTargets = Roster.Map(
         (StoreTargetScope.SameBlock, Roster.Out<BindingKind>(ExcludedAxis.NotAKind, "no function boundary is crossed: N6-same-function's cells")),
         (StoreTargetScope.EnclosingBlock, Roster.Out<BindingKind>(ExcludedAxis.NotAKind, "no function boundary is crossed: N6-same-function's cells")),
-        (StoreTargetScope.EnclosingFunction, Roster.To(BindingKind.EnclosingLocal)),
+        (StoreTargetScope.EnclosingFunction, Roster.To(N6EnclosingTargetKinds.ToArray())),
         (StoreTargetScope.Module, Roster.To(N6ModuleTargets.ToArray())));
 
     /// <summary>The kinds STORE's outer roster generates at every body that are no target of axis 13's product, each with where its cells are. With the
@@ -3283,7 +3398,8 @@ public partial class NameResolutionDifferentialTests
             "GlobalOverImportedConst", "GlobalOverComprehensionTarget", "NonlocalOverComprehensionTarget",
             "LetAfterNonlocal", "AnnotatedAfterNonlocal", "GlobalOverLocalConst", "NonlocalOverLocalConst", "GlobalOverNestedDef", "NonlocalOverNestedDef",
             "GlobalOverLocalTypeAlias", "NonlocalOverLocalTypeAlias", "GlobalOverParameter", "NonlocalOverParameter", "DeclaredBothWays",
-            "GlobalAtModuleLevel", "NonlocalAtModuleLevel", "GlobalInTypeBody", "NonlocalInTypeBody", "GlobalInBlock", "NonlocalInBlock");
+            "GlobalAtModuleLevel", "NonlocalAtModuleLevel", "GlobalInTypeBody", "NonlocalInTypeBody", "GlobalInBlock", "NonlocalInBlock",
+            "NonlocalOverRefParameter", "NonlocalOverOutParameter", "NonlocalOverInParameter");
     }
 
     [Fact]
