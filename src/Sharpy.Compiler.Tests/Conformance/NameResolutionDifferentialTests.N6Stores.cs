@@ -118,7 +118,8 @@ public partial class NameResolutionDifferentialTests
     /// <summary>
     /// The owner's Q4 answer ("every fresh binder"): the declared-target shapes are the image of the binder census's LOCAL-target class, never a list beside
     /// it. Each target the roster generates has its <c>global</c> and its <c>nonlocal</c> cell in the pool from both declaration bodies, must-refuse under
-    /// N6-declaration, each by its id; the one target that is out is named by a literal.
+    /// N6-declaration, each by its id. The owner's O1 answer (2026-12-02, #2424 comment 7348898643) leaves no target out: the comprehension's cells are
+    /// its kind × clause-shape product, written here from the kinds roster and the clause enumeration and never from the cell builder.
     /// </summary>
     [Fact]
     public void N6DeclaredTargets_AreTotalOverTheLocalTargets()
@@ -135,21 +136,26 @@ public partial class NameResolutionDifferentialTests
                 problems.Add($"N6DeclaredTargets {target} maps to {entry.Image.Count} shapes: the image is the pair (global, nonlocal)");
                 continue;
             }
+            var variants = target == LocalTarget.Comprehension
+                ? NameResolutionRosters.ComprehensionKinds.Keys.SelectMany(kind => Enum.GetNames<ComprehensionClauseShape>().Select(clause => $"/{kind}/{clause}")).ToArray()
+                : new[] { "" };
             foreach (var shape in entry.Image)
                 foreach (var body in new[] { "FunctionBody", "MethodBody" })
-                {
-                    owed++;
-                    var id = $"store/declaration/{shape}/Assign/{body}";
-                    if (!pool.TryGetValue(id, out var cell))
-                        problems.Add($"{id} is owed by {target} and is not in the pool");
-                    else if (cell.Rule != "N6-declaration" || cell.Tag != SharpyTag.MustRefuse || cell.Declaration != shape)
-                        problems.Add($"{id} is {cell.Tag} under {cell.Rule}: a declared name is no construct's target");
-                }
+                    foreach (var variant in variants)
+                    {
+                        owed++;
+                        var id = $"store/declaration/{shape}/Assign/{body}{variant}";
+                        if (!pool.TryGetValue(id, out var cell))
+                            problems.Add($"{id} is owed by {target} and is not in the pool");
+                        else if (cell.Rule != "N6-declaration" || cell.Tag != SharpyTag.MustRefuse || cell.Declaration != shape)
+                            problems.Add($"{id} is {cell.Tag} under {cell.Rule}: a declared name is no construct's target");
+                    }
         }
         AssertNoProblems(problems, "every construct that binds a fresh name refuses a declared name as its target, or is out with its reason");
 
         // Literals, not the roster again.
-        NameResolutionRosters.N6DeclaredTargets.Where(e => e.Value.Excluded != null).Select(e => e.Key).Should().Equal(LocalTarget.Comprehension);
-        owed.Should().Be(6 * 2 * 2);
+        NameResolutionRosters.N6DeclaredTargets.Where(e => e.Value.Excluded != null).Select(e => e.Key).Should().BeEmpty();
+        NameResolutionRosters.ComprehensionKinds.Should().HaveCount(5, "a measured literal: the comprehension kinds of axis 1");
+        owed.Should().Be(6 * 2 * 2 + 5 * 3 * 2 * 2);
     }
 }

@@ -159,7 +159,7 @@ public partial class NameResolutionDifferentialTests
     internal const string StrideEnv = "NAME_RES_DIFF_LIMIT";
 
     /// <summary>D3's budget: the pool's size, with the 13-minute wall as its other half.</summary>
-    private const int CellBudget = 9407;
+    private const int CellBudget = 9467;
 
     /// <summary>Edit-loop only: a JSON file of Sharpy arm results keyed by source hash. A run that reads it prints the
     /// CACHED banner and is never a gate: a cached verdict cannot see a compiler change.</summary>
@@ -332,7 +332,7 @@ public partial class NameResolutionDifferentialTests
         // 2 since plan-777361 D2: the later order's bare value is typed against its declared `T !E` too (#2249's cell drained).
         [("kind:result-wrap", "SPY0260")] = 2,
         // N6's declaration shapes: `global` / `nonlocal` is refused whatever it names, until #2424 reinstates them and reaches the rule's own refusal.
-        [("N6-declaration", "SPY0134")] = 64,
+        [("N6-declaration", "SPY0134")] = 124,
         // A method's name stored through a member access: the type mismatch or the via-type refusal, until #2424 and #2435 land SPY0606 there.
         [("kind:SPY0606", "SPY0220")] = 6,
         [("kind:SPY0606", "SPY0290")] = 3,

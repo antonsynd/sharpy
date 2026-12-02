@@ -185,16 +185,19 @@ public partial class NameResolutionDifferentialTests
         };
     }
 
+    /// <summary>The clauses whose target is <c>x</c>, one text per clause shape: the first <c>for</c>'s, a second <c>for</c>'s, and one an <c>if</c> reads.</summary>
+    private static string ComprehensionTargetClauses(ComprehensionClauseShape shape) => shape switch
+    {
+        ComprehensionClauseShape.OneFor => "for x in [1, 2]",
+        ComprehensionClauseShape.SecondFor => "for v0 in [1] for x in [1, 2]",
+        ComprehensionClauseShape.IfClause => "for x in [1, 2] if x > 0",
+        _ => throw new ArgumentOutOfRangeException(nameof(shape)),
+    };
+
     /// <summary>The comprehension's own target read after its bracket: a fresh binding of the bracket, in both languages.</summary>
     private static NameCell ComprehensionTargetCell(string family, ComprehensionClauseShape shape, BindingKind outer)
     {
-        var clauses = shape switch
-        {
-            ComprehensionClauseShape.OneFor => "for x in [1, 2]",
-            ComprehensionClauseShape.SecondFor => "for v0 in [1] for x in [1, 2]",
-            ComprehensionClauseShape.IfClause => "for x in [1, 2] if x > 0",
-            _ => throw new ArgumentOutOfRangeException(nameof(shape)),
-        };
+        var clauses = ComprehensionTargetClauses(shape);
         var e = outer == BindingKind.None ? Refuse(PyOutcome.Name("x"), "N5") : Run(ValueOf(outer), "N1");
         NameCell Program(bool twin) => LocalProgram(
             CellId("local", "comprehension-target", family, shape, $"outer={outer}"),
@@ -1012,6 +1015,12 @@ public partial class NameResolutionDifferentialTests
             foreach (var (target, shapes) in NameResolutionRosters.N6DeclaredTargets.Where(e => e.Value.Excluded == null).OrderBy(e => e.Key))
             {
                 var (global, nonlocal) = (shapes.Image[0], shapes.Image[1]);
+                if (target == LocalTarget.Comprehension)
+                {
+                    foreach (var cell in DeclaredComprehensionTargetCells(global, nonlocal, body))
+                        yield return cell;
+                    continue;
+                }
                 var (construct, last) = ConstructOf(target, "x");
                 var manager = target switch
                 {
@@ -1027,6 +1036,34 @@ public partial class NameResolutionDifferentialTests
                     new[] { "x: int = 13", "def g() -> None:", "    nonlocal x" }.Concat(Indent(construct)).Append("g()").Append("print(x)").ToList(), Array.Empty<string>(),
                     Refuse(last == null ? PyOutcome.Unbound("x") : PyOutcome.Ran(last), "N6-declaration"));
                 yield return overNonlocal;
+            }
+        }
+    }
+
+    /// <summary>The owner's O1 answer (2026-12-02, #2424 comment 7348898643: "i'm going with refused just because that's how for with except etc work"): a
+    /// comprehension's target is a fresh binder like the others, so a declared name may not be one. The construct is axis 1's product, kind × clause shape, read
+    /// from its two rosters. Python binds the target in the comprehension's own scope, so the declared outer keeps its value: each cell predicts the outer's
+    /// value unchanged, and the refusal is Sharpy's alone.</summary>
+    private static IEnumerable<NameCell> DeclaredComprehensionTargetCells(DeclarationShapes global, DeclarationShapes nonlocal, ReadPosition body)
+    {
+        foreach (var family in NameResolutionRosters.ComprehensionKinds.Keys)
+        {
+            foreach (var shape in Roster.ImageOf(NameResolutionRosters.ComprehensionClauses))
+            {
+                string Line(bool twin) => $"c0: {ComprehensionAnnotation(family)} = {ComprehensionText(family, "x", "x", "x", ComprehensionTargetClauses(shape), twin)}";
+                NameCell OverGlobal(bool twin) => DeclarationCell(global, StoreSpelling.Assign, body, BindingKind.ModuleVar, BindingKind.ModuleVar, new[] { "x: int = 5" },
+                    new[] { "global x", Line(twin), "print(x)" }, new[] { "print(x)" }, Refuse(PyOutcome.Ran(JoinOut(5, 5)), "N6-declaration"));
+                NameCell OverNonlocal(bool twin) => DeclarationCell(nonlocal, StoreSpelling.Assign, body, BindingKind.EnclosingLocal, BindingKind.EnclosingLocal, Array.Empty<string>(),
+                    new[] { "x: int = 13", "def g() -> None:", "    nonlocal x", "    " + Line(twin), "g()", "print(x)" }, Array.Empty<string>(),
+                    Refuse(PyOutcome.Ran(13), "N6-declaration"));
+                foreach (var (declared, program) in new (DeclarationShapes, Func<bool, NameCell>)[] { (global, OverGlobal), (nonlocal, OverNonlocal) })
+                {
+                    yield return program(false) with
+                    {
+                        Key = CellId("store", "declaration", declared, StoreSpelling.Assign, body, family, shape),
+                        TwinSource = family == "dict-spread-comprehension" ? program(true).Source : null,
+                    };
+                }
             }
         }
     }

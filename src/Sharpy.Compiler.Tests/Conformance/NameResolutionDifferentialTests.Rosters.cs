@@ -186,6 +186,10 @@ internal enum DeclarationShapes
 
     /// <summary>The owner's Q3 answer (2026-12-02): <c>global</c> may name an imported variable, and an imported <c>const</c> stays refused as immutable.</summary>
     GlobalOverImportedConst,
+
+    /// <summary>The owner's O1 answer (2026-12-02, #2424 comment 7348898643): a comprehension's target is refused like every other fresh binder.</summary>
+    GlobalOverComprehensionTarget,
+    NonlocalOverComprehensionTarget,
 }
 
 /// <summary>The receiver of a store through a member access (P77b axis 8). Named closed: N7's spellings restricted to stores, plus #2435's derived type and instance local;
@@ -1441,14 +1445,13 @@ internal static class NameResolutionRosters
 
     /// <summary>Axis 12's declared-target shapes (R-MI, R-LS, and the owner's Q4 answer of 2026-12-02, "every fresh binder"): every construct of the binder
     /// census's LOCAL-target class binds a fresh name, so a name the function declared <c>global</c> / <c>nonlocal</c> may not be its target. The image is the
-    /// pair (global shape, nonlocal shape).</summary>
+    /// pair (global shape, nonlocal shape). The owner's O1 answer of 2026-12-02 (#2424 comment 7348898643) puts the comprehension's target in with the rest,
+    /// against python, which binds it in the comprehension's own scope: the map has no value out.</summary>
     internal static readonly IReadOnlyDictionary<LocalTarget, RosterEntry<DeclarationShapes>> N6DeclaredTargets = Roster.Map(
         (LocalTarget.For, Roster.To(DeclarationShapes.GlobalOverForTarget, DeclarationShapes.NonlocalOverForTarget)),
         (LocalTarget.ExceptAs, Roster.To(DeclarationShapes.GlobalOverExceptTarget, DeclarationShapes.NonlocalOverExceptTarget)),
         (LocalTarget.WithAs, Roster.To(DeclarationShapes.GlobalOverWithTarget, DeclarationShapes.NonlocalOverWithTarget)),
-        (LocalTarget.Comprehension, Roster.Out<DeclarationShapes>(ExcludedAxis.NotAKind,
-            "its target binds in the comprehension's own scope, which ends at its bracket, and never in the function's (N1's comprehension-target cells): "
-            + "whether \"every fresh binder\" reaches it is not ruled, and no cell decides it")),
+        (LocalTarget.Comprehension, Roster.To(DeclarationShapes.GlobalOverComprehensionTarget, DeclarationShapes.NonlocalOverComprehensionTarget)),
         (LocalTarget.MatchCapture, Roster.To(DeclarationShapes.GlobalOverMatchCapture, DeclarationShapes.NonlocalOverMatchCapture)),
         (LocalTarget.AsPatternCapture, Roster.To(DeclarationShapes.GlobalOverAsPatternCapture, DeclarationShapes.NonlocalOverAsPatternCapture)),
         (LocalTarget.OutLet, Roster.To(DeclarationShapes.GlobalOverOutLet, DeclarationShapes.NonlocalOverOutLet)));
@@ -3135,7 +3138,7 @@ public partial class NameResolutionDifferentialTests
             "ReadBeforeGlobal", "ReadBeforeNonlocal", "LetAfterGlobal", "AnnotatedAfterGlobal", "GlobalFromInit", "GlobalFromAccessorSet", "GlobalFromNestedDef",
             "GlobalOverForTarget", "GlobalOverWithTarget", "GlobalOverExceptTarget", "NonlocalOverForTarget", "NonlocalOverWithTarget", "NonlocalOverExceptTarget",
             "GlobalOverMatchCapture", "GlobalOverAsPatternCapture", "GlobalOverOutLet", "NonlocalOverMatchCapture", "NonlocalOverAsPatternCapture", "NonlocalOverOutLet",
-            "GlobalOverImportedConst");
+            "GlobalOverImportedConst", "GlobalOverComprehensionTarget", "NonlocalOverComprehensionTarget");
     }
 
     [Fact]

@@ -55,7 +55,7 @@ public partial class NameResolutionDifferentialTests
             [(Family.Store, SharpyTag.MustRefuse, "N5")] = 44,
             [(Family.Store, SharpyTag.MustRefuse, "S2-walrus")] = 25,
             [(Family.Store, SharpyTag.MustRefuse, "N6")] = 279,
-            [(Family.Store, SharpyTag.MustRefuse, "N6-declaration")] = 64,
+            [(Family.Store, SharpyTag.MustRefuse, "N6-declaration")] = 124,
             [(Family.Store, SharpyTag.MustRefuse, "N6-type-kind")] = 84,
             [(Family.Store, SharpyTag.MustRefuse, "R-KU")] = 9,
             [(Family.Store, SharpyTag.MustRefuse, "SPY0606")] = 48,
