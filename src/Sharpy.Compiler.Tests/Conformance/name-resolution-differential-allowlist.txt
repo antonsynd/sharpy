@@ -669,6 +669,8 @@ seed/E08 Ice # #2151 ice
 seed/E09 SilentWrong # #2424 missing-refusal
 store/Annotated/outer=ModuleTypeAlias/FunctionBody/no-decl/Earlier/later-read Ice # #1925 ice
 store/Annotated/outer=ModuleTypeAlias/MethodBody/no-decl/Earlier/later-read Ice # #1925 ice
+# Owner, 2026-12-02 (plan-074752; #2424 issuecomment-7357121231): R-RK covers the new SilentWrong rows of this store form; the cure is #2424's.
+# owner-ruling R-RK store/Assign/*
 store/Assign/outer=EnclosingLocal/AccessorGetBody/no-decl SilentWrong # #2424 missing-refusal
 store/Assign/outer=EnclosingLocal/AccessorGetBody/nonlocal FalseRefusal # #2424 false-refusal
 store/Assign/outer=EnclosingLocal/AccessorSetBody/no-decl SilentWrong # #2424 missing-refusal
@@ -849,6 +851,8 @@ store/Assign/outer=ModuleVar/StaticMethodBody/global/Earlier/later-read FalseRef
 store/Assign/outer=ModuleVar/StaticMethodBody/no-decl/Earlier/later-read Ice # #2151 ice
 store/Assign/outer=StaticMethod/MethodBody/no-decl/Earlier/later-read SilentWrong # #2424 missing-refusal
 store/Assign/outer=StaticMethod/StaticMethodBody/no-decl/Earlier/later-read SilentWrong # #2424 missing-refusal
+# Owner, 2026-12-02 (plan-074752; #2424 issuecomment-7357121231): R-RK covers the new SilentWrong rows of this store form; the cure is #2424's.
+# owner-ruling R-RK store/Augmented/*
 store/Augmented/outer=EnclosingLocal/AccessorGetBody/no-decl SilentWrong # #2424 missing-refusal
 store/Augmented/outer=EnclosingLocal/AccessorGetBody/nonlocal FalseRefusal # #2424 false-refusal
 store/Augmented/outer=EnclosingLocal/AccessorSetBody/no-decl SilentWrong # #2424 missing-refusal
@@ -942,6 +946,8 @@ store/Augmented/outer=ModuleVar/StaticMethodBody/global/Earlier/later-read False
 store/Augmented/outer=ModuleVar/StaticMethodBody/no-decl/Earlier/later-read Ice # #2151 ice
 store/Let/outer=ModuleTypeAlias/FunctionBody/no-decl/Earlier/later-read Ice # #1925 ice
 store/Let/outer=ModuleTypeAlias/MethodBody/no-decl/Earlier/later-read Ice # #1925 ice
+# Owner, 2026-12-02 (plan-074752; #2424 issuecomment-7357121231): R-RK covers the new SilentWrong rows of this store form; the cure is #2424's.
+# owner-ruling R-RK store/OutArg/*
 store/OutArg/outer=EnclosingLocal/AccessorGetBody/no-decl SilentWrong # #2424 missing-refusal
 store/OutArg/outer=EnclosingLocal/AccessorGetBody/nonlocal FalseRefusal # #2424 false-refusal
 store/OutArg/outer=EnclosingLocal/AccessorSetBody/no-decl SilentWrong # #2424 missing-refusal
@@ -1008,6 +1014,8 @@ store/OutArg/outer=ModuleVar/NestedDefInMethod/global/Earlier/later-read FalseRe
 store/OutArg/outer=ModuleVar/NestedDefInMethod/no-decl/Earlier/later-read SilentWrong # #2424 missing-refusal
 store/OutArg/outer=ModuleVar/StaticMethodBody/global/Earlier/later-read FalseRefusal # #2424 false-refusal
 store/OutArg/outer=ModuleVar/StaticMethodBody/no-decl/Earlier/later-read SilentWrong # #2424 missing-refusal
+# Owner, 2026-12-02 (plan-074752; #2424 issuecomment-7357121231): R-RK covers the new SilentWrong rows of this store form; the cure is #2424's.
+# owner-ruling R-RK store/OutAuto/*
 store/OutAuto/outer=EnclosingLocal/AccessorGetBody/no-decl SilentWrong # #2424 silent-wrong
 store/OutAuto/outer=EnclosingLocal/AccessorSetBody/no-decl SilentWrong # #2424 silent-wrong
 store/OutAuto/outer=EnclosingLocal/FunctionBody/no-decl SilentWrong # #2424 silent-wrong
@@ -1118,6 +1126,8 @@ store/OutLetTyped/outer=ModuleTypeAlias/NestedClassMethodBody/no-decl/Earlier/la
 store/OutLetTyped/outer=ModuleTypeAlias/NestedDefInFunction/no-decl/Earlier/later-read Ice # #1925 ice
 store/OutLetTyped/outer=ModuleTypeAlias/NestedDefInMethod/no-decl/Earlier/later-read Ice # #1925 ice
 store/OutLetTyped/outer=ModuleTypeAlias/StaticMethodBody/no-decl/Earlier/later-read Ice # #1925 ice
+# Owner, 2026-12-02 (plan-074752; #2424 issuecomment-7357121231): R-RK covers the new SilentWrong rows of this store form; the cure is #2424's.
+# owner-ruling R-RK store/OutTyped/*
 store/OutTyped/outer=EnclosingLocal/AccessorGetBody/no-decl SilentWrong # #2424 silent-wrong
 store/OutTyped/outer=EnclosingLocal/AccessorSetBody/no-decl SilentWrong # #2424 silent-wrong
 store/OutTyped/outer=EnclosingLocal/FunctionBody/no-decl SilentWrong # #2424 silent-wrong
@@ -1195,6 +1205,8 @@ store/OutTyped/outer=ModuleVar/NestedClassMethodBody/no-decl/Earlier/later-read 
 store/OutTyped/outer=ModuleVar/NestedDefInFunction/no-decl/Earlier/later-read SilentWrong # #2424 silent-wrong
 store/OutTyped/outer=ModuleVar/NestedDefInMethod/no-decl/Earlier/later-read Ice # #2424 ice
 store/OutTyped/outer=ModuleVar/StaticMethodBody/no-decl/Earlier/later-read Ice # #2424 ice
+# Owner, 2026-12-02 (plan-074752; #2424 issuecomment-7357121231): R-RK covers the new SilentWrong rows of this store form; the cure is #2424's.
+# owner-ruling R-RK store/RefArg/*
 store/RefArg/outer=EnclosingLocal/AccessorGetBody/no-decl SilentWrong # #2424 missing-refusal
 store/RefArg/outer=EnclosingLocal/AccessorGetBody/nonlocal FalseRefusal # #2424 false-refusal
 store/RefArg/outer=EnclosingLocal/AccessorSetBody/no-decl SilentWrong # #2424 missing-refusal
@@ -1261,6 +1273,8 @@ store/RefArg/outer=ModuleVar/NestedDefInMethod/global/Earlier/later-read FalseRe
 store/RefArg/outer=ModuleVar/NestedDefInMethod/no-decl/Earlier/later-read SilentWrong # #2424 missing-refusal
 store/RefArg/outer=ModuleVar/StaticMethodBody/global/Earlier/later-read FalseRefusal # #2424 false-refusal
 store/RefArg/outer=ModuleVar/StaticMethodBody/no-decl/Earlier/later-read SilentWrong # #2424 missing-refusal
+# Owner, 2026-12-02 (plan-074752; #2424 issuecomment-7357121231): R-RK covers the new SilentWrong rows of this store form; the cure is #2424's.
+# owner-ruling R-RK store/StarHead/*
 store/StarHead/outer=EnclosingLocal/AccessorGetBody/no-decl SilentWrong # #2424 missing-refusal
 store/StarHead/outer=EnclosingLocal/AccessorGetBody/nonlocal FalseRefusal # #2424 false-refusal
 store/StarHead/outer=EnclosingLocal/AccessorSetBody/no-decl SilentWrong # #2424 missing-refusal
@@ -1426,6 +1440,8 @@ store/StarHead/outer=ModuleVar/NestedDefInMethod/global/Earlier/later-read False
 store/StarHead/outer=ModuleVar/NestedDefInMethod/no-decl/Earlier/later-read Ice # #2151 ice
 store/StarHead/outer=ModuleVar/StaticMethodBody/global/Earlier/later-read FalseRefusal # #2424 false-refusal
 store/StarHead/outer=ModuleVar/StaticMethodBody/no-decl/Earlier/later-read Ice # #2151 ice
+# Owner, 2026-12-02 (plan-074752; #2424 issuecomment-7357121231): R-RK covers the new SilentWrong rows of this store form; the cure is #2424's.
+# owner-ruling R-RK store/TupleLeaf/*
 store/TupleLeaf/outer=EnclosingLocal/AccessorGetBody/no-decl SilentWrong # #2424 missing-refusal
 store/TupleLeaf/outer=EnclosingLocal/AccessorGetBody/nonlocal FalseRefusal # #2424 false-refusal
 store/TupleLeaf/outer=EnclosingLocal/AccessorSetBody/no-decl SilentWrong # #2424 missing-refusal
@@ -1591,6 +1607,8 @@ store/TupleLeaf/outer=ModuleVar/NestedDefInMethod/global/Earlier/later-read Fals
 store/TupleLeaf/outer=ModuleVar/NestedDefInMethod/no-decl/Earlier/later-read Ice # #2151 ice
 store/TupleLeaf/outer=ModuleVar/StaticMethodBody/global/Earlier/later-read FalseRefusal # #2424 false-refusal
 store/TupleLeaf/outer=ModuleVar/StaticMethodBody/no-decl/Earlier/later-read Ice # #2151 ice
+# Owner, 2026-12-02 (plan-074752; #2424 issuecomment-7357121231): R-RK covers the new SilentWrong rows of this store form; the cure is #2424's.
+# owner-ruling R-RK store/Walrus/*
 store/Walrus/outer=EnclosingLocal/AccessorGetBody/no-decl SilentWrong # #2424 missing-refusal
 store/Walrus/outer=EnclosingLocal/AccessorGetBody/nonlocal FalseRefusal # #2424 false-refusal
 store/Walrus/outer=EnclosingLocal/AccessorSetBody/no-decl SilentWrong # #2424 missing-refusal
