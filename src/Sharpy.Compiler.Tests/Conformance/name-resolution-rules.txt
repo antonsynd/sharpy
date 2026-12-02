@@ -205,7 +205,8 @@ MustRefuse S2-walrus family=Store route=walrus-in-comprehension form!=LetOrVar t
 MustRefuse SPY0606 family=Store route=- form=-,Assign,Augmented,Walrus target=@TypeLevelMember
 MustRefuse kind:SPY0225 family=Store route=- form!=LetOrVar target=ModuleLiteralConst,ModuleComputedConst,LocalLet,LocalLiteralConst,LocalComputedConst outer!=@Named,None mark!=no-decl
 MustRefuse kind:SPY0225 family=Store route=- form=-,Assign,Augmented,Walrus storeSpelling!=OutArg,RefArg target=ModuleLet,ModuleLiteralConst,ModuleComputedConst,LocalLiteralConst,LocalComputedConst outer!=None mark=no-decl
-# The enclosing function's `let`: no store writes it, an `out` / `ref` argument included, declared or not.
+# The enclosing function's `let`: no store writes it, an `out` / `ref` argument included, declared or not. The undeclared bare store is
+# SPY0225 too, by the owner's answer (#2424 comment 7360624467): "SPY0225 (Recommended)".
 MustRefuse kind:SPY0225 family=Store route=- form=-,Assign,Augmented,Walrus target=LocalLet outer=EnclosingLocal mark=no-decl
 # A property or a constant is no `out` / `ref` argument (SPY0389, the modifier requires a variable): the kind's refusal, which N6 leaves as it is.
 # Under `global` a constant is the declaration's refusal (the kind:SPY0225 row above), and a property stays SPY0389.

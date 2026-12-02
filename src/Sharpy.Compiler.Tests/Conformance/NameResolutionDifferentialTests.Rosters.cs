@@ -402,6 +402,17 @@ internal sealed record AxisMembership(bool Generated, bool ClassEnclosedBodiesOn
     internal static AxisMembership Pruned(string reason) => new(false, false, ExcludedAxis.PrunedRepresentative, reason);
 }
 
+/// <summary>A body as the holder of an enclosing function's parameter (axis 13, <c>N6EnclosingKindHolders</c>): the plain parameter and the modified
+/// one, each generated or out with the structural reason the body's signature gives.</summary>
+internal sealed record ParameterHolder(AxisMembership Parameter, AxisMembership Modified)
+{
+    internal static readonly ParameterHolder Any = new(AxisMembership.Everywhere, AxisMembership.Everywhere);
+
+    internal static ParameterHolder PlainOnly(string reason) => new(AxisMembership.Everywhere, AxisMembership.Out(ExcludedAxis.NotAKind, reason));
+
+    internal static ParameterHolder None(string reason) => new(AxisMembership.Out(ExcludedAxis.NotAKind, reason), AxisMembership.Out(ExcludedAxis.NotAKind, reason));
+}
+
 /// <summary>
 /// The eight rosters of P77a D3 as data: each compiler enumeration under an explicit map with no default arm. The
 /// generator asserts its axes against these; the <c>*Roster_*</c> facts assert these against the compiler's
@@ -1510,22 +1521,27 @@ internal static class NameResolutionRosters
         .OrderBy(k => k)
         .ToImmutableArray();
 
-    private const string HolderIsEnclosingLocalsAxis = "the function that HOLDS the binding: EnclosingLocal is generated from every statement body, the storing function is a nested def in each, and no rule of N6 reads the holder's kind, so the kinds beside it are read from the two representative bodies (the whole kind × holder product is 630 more cells against the 13-minute wall)";
+    private const string AGetterDeclaresNoParameter = "a getter's signature has no parameter (`property get f(self)`, `property get f()`): the function that holds the binding cannot hold this kind";
+    private const string ASettersValueTakesNoModifier = "a setter's one parameter is the assigned value: `h.f = v` has no argument to spell `ref` / `out` on, and a C# setter's `value` takes no modifier";
+    private const string AnIteratorTakesNoModifiedParameter = "the CLR's iterators cannot have ref, in or out parameters (CS1623): no generator with one is a program";
 
-    /// <summary>The bodies that hold a binding of a kind beside <c>EnclosingLocal</c> (finding V2): total over roster 4's statement bodies, each generated
-    /// or pruned with its reason. <c>EnclosingLocal</c> itself is held by every one of them (<c>N6StoreProduct_ThePoolHoldsTheWholeProduct</c>).</summary>
-    internal static readonly IReadOnlyDictionary<ReadPosition, AxisMembership> N6EnclosingKindHolders = Roster.Map(
-        (ReadPosition.FunctionBody, AxisMembership.Everywhere),
-        (ReadPosition.MethodBody, AxisMembership.Everywhere),
-        (ReadPosition.StaticMethodBody, AxisMembership.Pruned(HolderIsEnclosingLocalsAxis)),
-        (ReadPosition.InitBody, AxisMembership.Pruned(HolderIsEnclosingLocalsAxis)),
-        (ReadPosition.AccessorGetBody, AxisMembership.Pruned(HolderIsEnclosingLocalsAxis)),
-        (ReadPosition.AccessorSetBody, AxisMembership.Pruned(HolderIsEnclosingLocalsAxis)),
-        (ReadPosition.ModuleAccessorBody, AxisMembership.Pruned(HolderIsEnclosingLocalsAxis)),
-        (ReadPosition.NestedClassMethodBody, AxisMembership.Pruned(HolderIsEnclosingLocalsAxis)),
-        (ReadPosition.NestedDefInMethod, AxisMembership.Pruned(HolderIsEnclosingLocalsAxis)),
-        (ReadPosition.NestedDefInFunction, AxisMembership.Pruned(HolderIsEnclosingLocalsAxis)),
-        (ReadPosition.GeneratorBody, AxisMembership.Pruned(HolderIsEnclosingLocalsAxis)));
+    /// <summary>The bodies that hold a binding of a kind beside <c>EnclosingLocal</c> (finding V2; the owner's answer, #2424 comment 7360624467: "Full
+    /// product"): total over roster 4's statement bodies, every one of them a holder of every kind. A <c>let</c>, a constant and a nested def are
+    /// statements of the body, so each body holds them as it holds <c>EnclosingLocal</c>; the parameter is the body's own signature, and a body is out
+    /// for it only where that signature cannot declare one, with the structural reason. <c>Parameter</c> is the plain parameter, <c>Modified</c> the
+    /// <c>ref</c> / <c>out</c> / <c>in</c> one (<see cref="N6EnclosingParameterModifiers"/>).</summary>
+    internal static readonly IReadOnlyDictionary<ReadPosition, ParameterHolder> N6EnclosingKindHolders = Roster.Map(
+        (ReadPosition.FunctionBody, ParameterHolder.Any),
+        (ReadPosition.MethodBody, ParameterHolder.Any),
+        (ReadPosition.StaticMethodBody, ParameterHolder.Any),
+        (ReadPosition.InitBody, ParameterHolder.Any),
+        (ReadPosition.AccessorGetBody, ParameterHolder.None(AGetterDeclaresNoParameter)),
+        (ReadPosition.AccessorSetBody, ParameterHolder.PlainOnly(ASettersValueTakesNoModifier)),
+        (ReadPosition.ModuleAccessorBody, ParameterHolder.None(AGetterDeclaresNoParameter)),
+        (ReadPosition.NestedClassMethodBody, ParameterHolder.Any),
+        (ReadPosition.NestedDefInMethod, ParameterHolder.Any),
+        (ReadPosition.NestedDefInFunction, ParameterHolder.Any),
+        (ReadPosition.GeneratorBody, ParameterHolder.PlainOnly(AnIteratorTakesNoModifiedParameter)));
 
     /// <summary>The enclosing function's parameter by its modifier (finding V2; the owner's answer, #2424 comment 7359112885: <c>nonlocal p</c> over the
     /// enclosing function's <c>ref</c> / <c>out</c> / <c>in</c> parameter, "Refuse (Recommended)"; "a plain parameter still takes <c>nonlocal</c>"): the

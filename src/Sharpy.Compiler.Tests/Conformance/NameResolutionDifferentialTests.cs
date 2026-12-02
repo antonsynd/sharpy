@@ -158,8 +158,9 @@ public partial class NameResolutionDifferentialTests
     private const string AllowlistFileName = "name-resolution-differential-allowlist.txt";
     internal const string StrideEnv = "NAME_RES_DIFF_LIMIT";
 
-    /// <summary>D3's budget: the pool's size, with the 13-minute wall as its other half.</summary>
-    private const int CellBudget = 12097;
+    /// <summary>D3's budget: the pool's size, with the wall as its other half: 840 s uncached on a dev machine (the owner's answer of 2026-12-02,
+    /// #2424 comment 7360624467: "Raise to 840 s (Recommended)"; it was 13 minutes), measured by hand and enforced by no test.</summary>
+    private const int CellBudget = 13049;
 
     /// <summary>Edit-loop only: a JSON file of Sharpy arm results keyed by source hash. A run that reads it prints the
     /// CACHED banner and is never a gate: a cached verdict cannot see a compiler change.</summary>
@@ -317,7 +318,7 @@ public partial class NameResolutionDifferentialTests
     private static readonly IReadOnlyDictionary<(string Rule, string Seen), int> EarlierRefusals = new Dictionary<(string, string), int>
     {
         // `global x` over a const: SPY0134 refuses the declaration until #2424 reinstates it, then SPY0225 is reached.
-        [("kind:SPY0225", "SPY0134")] = 210,
+        [("kind:SPY0225", "SPY0134")] = 399,
         // `global x` over a property passed as an `out` / `ref` argument: the same, then SPY0389 is reached.
         [("kind:SPY0389", "SPY0134")] = 22,
         // `x += 1` on a method's name in a method body: the undefined local is reported, so SPY0606 is not reached.
@@ -334,13 +335,13 @@ public partial class NameResolutionDifferentialTests
         // 2 since plan-777361 D2: the later order's bare value is typed against its declared `T !E` too (#2249's cell drained).
         [("kind:result-wrap", "SPY0260")] = 2,
         // N6's declaration shapes: `global` / `nonlocal` is refused whatever it names, until #2424 reinstates them and reaches the rule's own refusal.
-        [("N6-declaration", "SPY0134")] = 182,
+        [("N6-declaration", "SPY0134")] = 212,
         // A method's name stored through a member access: the type mismatch or the via-type refusal, until #2424 and #2435 land SPY0606 there.
         [("kind:SPY0606", "SPY0220")] = 6,
         [("kind:SPY0606", "SPY0290")] = 3,
         // R-KY's neighbouring refusals until #2424 lands the rule's own.
-        [("N6-type-kind", "SPY0134")] = 595,
-        [("N6-type-kind", "SPY0222")] = 17,
+        [("N6-type-kind", "SPY0134")] = 658,
+        [("N6-type-kind", "SPY0222")] = 26,
         [("N6-type-kind", "SPY0342")] = 105,
         [("N6-type-kind", "SPY0346")] = 99,
     };
@@ -562,6 +563,9 @@ public partial class NameResolutionDifferentialTests
                     "CS0103" when IsAliasConstructorCell(cell) => "#1925",
                     // An inline `out` declaration over an outer name emitted as a store of it: the module member unqualified from a type body
                     // (CS0103), a property passed as `out` (CS0206). The owner's O2 ruling makes it a fresh local, so no store is left to spell.
+                    // A setter's value parameter is rewritten by name (#2153): a nested def's fresh local of that name is spelled as the parameter, which the
+                    // local function does not hold. Where the cell must refuse, N6 refuses the store first.
+                    "CS0103" when IsOverASettersValueParameter(cell) => cell.Tag == SharpyTag.MustRun ? "#2153" : "#2424",
                     "CS0103" or "CS0206" when cell.Rule == "N6-inline-out" => "#2424",
                     // A store over an import names the imported value unqualified. There is no write-through to qualify, and N6's refusal is the cure.
                     "CS0103" when cell.Family == Family.Store && cell.Outer == BindingKind.ImportedName => "#2424",
@@ -640,6 +644,9 @@ public partial class NameResolutionDifferentialTests
                     return cell.Tag == SharpyTag.MustRun ? "#2439" : "#2435";
                 if (cell.Rule == "S2-walrus")
                     return "#2425";
+                // A fresh local over a setter's value parameter reads the parameter (#2153's rewrite by name); N6 has nothing to refuse there.
+                if (cell.Tag == SharpyTag.MustRun && IsOverASettersValueParameter(cell))
+                    return "#2153";
                 if (cell.Family == Family.Store)
                     return "#2424";
                 if (cell.Family == Family.Local)
@@ -659,6 +666,11 @@ public partial class NameResolutionDifferentialTests
             return false;
         return cell.AxisCell == null || cell.AxisCell.Split(" × ").TakeLast(2).All(k => k.EndsWith("ComputedConst", StringComparison.Ordinal));
     }
+
+    /// <summary>A nested def's store over the value parameter of the setter that encloses it (axis 13, <c>N6EnclosingKindHolders</c>' setter).</summary>
+    private static bool IsOverASettersValueParameter(NameCell cell) =>
+        cell.Family == Family.Store && cell.Target == BindingKind.Parameter && cell.Outer == BindingKind.EnclosingLocal
+        && cell.Position == ReadPosition.AccessorSetBody;
 
     private static bool IsAugmentedStaticPropertyStore(NameCell cell) =>
         cell.Id.StartsWith("store/attribute/augmented/", StringComparison.Ordinal)

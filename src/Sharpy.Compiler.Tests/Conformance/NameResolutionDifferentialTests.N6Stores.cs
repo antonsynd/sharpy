@@ -60,24 +60,42 @@ public partial class NameResolutionDifferentialTests
     private static bool IsEnclosingKindBesideTheLocal(BindingKind k) =>
         k != BindingKind.EnclosingLocal && NameResolutionRosters.N6EnclosingTargetKinds.Contains(k);
 
-    /// <summary>Is <paramref name="target"/> generated from <paramref name="body"/>? Every target is, from every body, but a kind of the enclosing
-    /// function beside its variable, whose holders are <see cref="NameResolutionRosters.N6EnclosingKindHolders"/>.</summary>
+    /// <summary>Is <paramref name="target"/> generated from <paramref name="body"/>? Every target is, from every body (the owner's answer, #2424 comment
+    /// 7360624467: "Full product"), but the enclosing function's parameter where the body's signature declares none
+    /// (<see cref="NameResolutionRosters.N6EnclosingKindHolders"/>, each exclusion with its structural reason).</summary>
     private static bool IsHeldBy(BindingKind target, ReadPosition body) =>
-        !IsEnclosingKindBesideTheLocal(target) || (NameResolutionRosters.N6EnclosingKindHolders.TryGetValue(body, out var holder) && holder.Generated);
+        target != BindingKind.Parameter || (NameResolutionRosters.N6EnclosingKindHolders.TryGetValue(body, out var holder) && holder.Parameter.Generated);
 
-    /// <summary><see cref="Host"/> with one parameter on the host function and its argument at the call: the two holders of
-    /// <see cref="NameResolutionRosters.N6EnclosingKindHolders"/>.</summary>
-    private static (List<string> Lines, List<string> Call) HostWithParameter(ReadPosition holder, IReadOnlyList<string> body, string parameter, string argument)
+    /// <summary><see cref="Host"/> with one parameter on the function that holds <paramref name="body"/> and its argument at that function's call, for
+    /// every holder of <see cref="NameResolutionRosters.N6EnclosingKindHolders"/>. <paramref name="before"/> are statements the argument reads: they
+    /// run just ahead of the call, in <c>main</c> or, for a nested def, in the function that calls it.</summary>
+    private static (List<string> Lines, List<string> Call) HostWithParameter(
+        ReadPosition holder, IReadOnlyList<string> body, string parameter, string argument, IReadOnlyList<string> before)
     {
         var (lines, call) = Host(holder, body);
-        var (def, withParameter, invoke, withArgument) = holder switch
+        // The signature line and the call line of the host, as Host spells them; the call is in the host's own lines for a nested def.
+        var (def, withParameter, invoke, withArgument, callInLines) = holder switch
         {
-            ReadPosition.FunctionBody => ("def f() -> None:", $"def f({parameter}) -> None:", "f()", $"f({argument})"),
-            ReadPosition.MethodBody => ("    def f(self) -> None:", $"    def f(self, {parameter}) -> None:", "H().f()", $"H().f({argument})"),
+            ReadPosition.FunctionBody => ("def f() -> None:", $"def f({parameter}) -> None:", "f()", $"f({argument})", false),
+            ReadPosition.GeneratorBody => ("def f() -> int:", $"def f({parameter}) -> int:",
+                "v0: list[int] = [g0 for g0 in f()]", $"v0: list[int] = [g0 for g0 in f({argument})]", false),
+            ReadPosition.MethodBody => ("    def f(self) -> None:", $"    def f(self, {parameter}) -> None:", "H().f()", $"H().f({argument})", false),
+            ReadPosition.StaticMethodBody => ("    def f() -> None:", $"    def f({parameter}) -> None:", "H.f()", $"H.f({argument})", false),
+            ReadPosition.InitBody => ("    def __init__(self) -> None:", $"    def __init__(self, {parameter}) -> None:", "h0: H = H()", $"h0: H = H({argument})", false),
+            // A setter's parameter is the assigned value: Host names it v9, and this kind names it.
+            ReadPosition.AccessorSetBody => ("    property set f(self, v9: int) -> None:", $"    property set f(self, {parameter}) -> None:", "h0.f = 1", $"h0.f = {argument}", false),
+            ReadPosition.NestedClassMethodBody => ("        def f(self) -> None:", $"        def f(self, {parameter}) -> None:", "H.I().f()", $"H.I().f({argument})", false),
+            ReadPosition.NestedDefInFunction => ("    def g() -> None:", $"    def g({parameter}) -> None:", "    g()", $"    g({argument})", true),
+            ReadPosition.NestedDefInMethod => ("        def g() -> None:", $"        def g({parameter}) -> None:", "        g()", $"        g({argument})", true),
             _ => throw new ArgumentOutOfRangeException(nameof(holder), holder, "N6EnclosingKindHolders generates a body the parameter host has no signature for"),
         };
         lines[lines.IndexOf(def)] = withParameter;
-        call[call.IndexOf(invoke)] = withArgument;
+        var site = callInLines ? lines : call;
+        // The host's own call is its last line of that spelling: a nested def's body may hold a call of the same text.
+        int at = site.LastIndexOf(invoke);
+        site[at] = withArgument;
+        string indent = new(' ', invoke.Length - invoke.TrimStart().Length);
+        site.InsertRange(at, before.Select(b => indent + b));
         return (lines, call);
     }
 
@@ -107,14 +125,15 @@ public partial class NameResolutionDifferentialTests
             var stmts = new List<string>(decl);
             if (m == ParameterModifier.Out)
                 stmts.Add("x = 21");
-            stmts.Add("def g() -> None:");
+            // A nested def's own body already holds a `g`: the storing function takes another name there, as EnclosingLocal's does.
+            string inner = N6InnerName(holder);
+            stmts.Add($"def {inner}() -> None:");
             if (declared)
                 stmts.Add("    nonlocal x");
             stmts.Add("    " + StoreText(s, "x"));
             stmts.Add("    print(x)");
-            stmts.Add("g()");
+            stmts.Add($"{inner}()");
             stmts.Add($"print({read})");
-            var main = new List<string>();
             List<string> host, call;
             if (kind == BindingKind.Parameter)
             {
@@ -126,16 +145,14 @@ public partial class NameResolutionDifferentialTests
                     ParameterModifier.In => ("x: in int", "y0"),
                     _ => throw new ArgumentOutOfRangeException(nameof(m), m, "no parameter spelling"),
                 };
-                if (m is ParameterModifier.Ref or ParameterModifier.In)
-                    main.Add("y0: int = 21");
-                (host, call) = HostWithParameter(holder, stmts, parameter, argument);
+                var before = m is ParameterModifier.Ref or ParameterModifier.In ? new[] { "y0: int = 21" } : Array.Empty<string>();
+                (host, call) = HostWithParameter(holder, stmts, parameter, argument, before);
             }
             else
             {
                 (host, call) = Host(holder, stmts);
             }
-            main.AddRange(call);
-            return WithHelpers(Join(StoreHelper(s).Concat(host)) + MainBlock(main.ToArray()));
+            return WithHelpers(Join(StoreHelper(s).Concat(host)) + MainBlock(call.ToArray()));
         }
 
         var local = PyOutcome.Ran(JoinOut(15, value));
@@ -184,10 +201,11 @@ public partial class NameResolutionDifferentialTests
     }
 
     /// <summary>The enclosing function's modified parameters (<see cref="NameResolutionRosters.N6EnclosingParameterModifiers"/>): the undeclared store in
-    /// every form of axis 13, and the declaration that is refused, in axis 12's two forms, each from the two holders.</summary>
+    /// every form of axis 13, and the declaration that is refused, in axis 12's two forms, each from every holder whose signature takes a modified
+    /// parameter (<see cref="NameResolutionRosters.N6EnclosingKindHolders"/>).</summary>
     private static IEnumerable<NameCell> N6EnclosingParameterModifierCells()
     {
-        var holders = NameResolutionRosters.N6EnclosingKindHolders.Where(e => e.Value.Generated).Select(e => e.Key).OrderBy(p => p).ToList();
+        var holders = NameResolutionRosters.N6EnclosingKindHolders.Where(e => e.Value.Modified.Generated).Select(e => e.Key).OrderBy(p => p).ToList();
         foreach (var modifier in NameResolutionRosters.N6EnclosingParameterModifiers.Where(e => e.Value.Image.Count > 0).Select(e => e.Key).OrderBy(m => m))
             foreach (var holder in holders)
             {
@@ -334,10 +352,12 @@ public partial class NameResolutionDifferentialTests
     }
 
     /// <summary>scope × chain × holder × use × declaration, each axis read from its roster: the uses are axis 13's spellings and the read alone, which
-    /// has no undeclared half here (an undeclared read is READ's).</summary>
+    /// has no undeclared half here (an undeclared read is READ's). The holder is the function the chain starts in, from axis 12's two bodies: the
+    /// storing function is a nested def (roster 4's <c>NestedDefInFunction</c> / <c>NestedDefInMethod</c>, the two positions a chain has), never one
+    /// of the eleven bodies that hold a kind.</summary>
     private static IEnumerable<NameCell> N6ScopeChainCells()
     {
-        var holders = NameResolutionRosters.N6EnclosingKindHolders.Where(e => e.Value.Generated).Select(e => e.Key).OrderBy(p => p).ToList();
+        var holders = DeclarationBodies.OrderBy(p => p).ToList();
         foreach (var (scope, entry) in NameResolutionRosters.N6ScopeChains.Where(e => e.Value.Excluded == null).OrderBy(e => e.Key))
             foreach (var chain in entry.Image)
                 foreach (var holder in holders)
@@ -727,9 +747,10 @@ public partial class NameResolutionDifferentialTests
     /// <summary>
     /// Finding V2 of the plan's second verify pass: the enclosing-function scope's targets are the image of the kinds a function scope holds
     /// (<c>ScopeSplit</c>'s <c>FunctionLike</c> row, itself held to the compiler's <c>ScopeKind</c>), never the hand single <c>EnclosingLocal</c>; their
-    /// holders are total over roster 4's statement bodies, and the parameter's modifier over the parser's <c>ParameterModifier</c>. The pool holds
-    /// kind × form × holder × declaration, the inline spellings over each kind, and each modified parameter's cells, written here from literals and
-    /// never from the cell builders, each by its id with its kind's verdict written a second time. The count is a literal.
+    /// holders are roster 4's statement bodies, every one (the owner's answer, #2424 comment 7360624467: "Full product"), and the parameter's
+    /// modifier is total over the parser's <c>ParameterModifier</c>. The pool holds kind × form × holder × declaration, the inline spellings over
+    /// each kind, and each modified parameter's cells, written here from literals and never from the cell builders, each by its id with its kind's
+    /// verdict written a second time. A body is no holder only of a parameter its signature cannot declare. The count is a literal.
     /// </summary>
     [Fact]
     public void N6EnclosingTargets_AreTheKindsAFunctionScopeHolds()
@@ -743,15 +764,29 @@ public partial class NameResolutionDifferentialTests
         problems.AddRange(Roster.ShapeProblems(NameResolutionRosters.N6EnclosingParameterModifiers));
         foreach (var (kind, member) in NameResolutionRosters.N6EnclosingTargets.Where(e => !e.Value.Generated && string.IsNullOrWhiteSpace(e.Value.Reason)))
             problems.Add($"N6EnclosingTargets: {kind} is out with no reason");
-        foreach (var (body, member) in NameResolutionRosters.N6EnclosingKindHolders.Where(e => !e.Value.Generated && string.IsNullOrWhiteSpace(e.Value.Reason)))
-            problems.Add($"N6EnclosingKindHolders: {body} is out with no reason");
+        foreach (var (body, holder) in NameResolutionRosters.N6EnclosingKindHolders)
+        {
+            foreach (var (what, member) in new[] { ("a parameter", holder.Parameter), ("a modified parameter", holder.Modified) })
+                if (!member.Generated && (member.Excluded != ExcludedAxis.NotAKind || string.IsNullOrWhiteSpace(member.Reason)))
+                    problems.Add($"N6EnclosingKindHolders: {body} is out for {what} with no structural reason (a pruned representative is a sample)");
+            if (holder.Modified.Generated && !holder.Parameter.Generated)
+                problems.Add($"N6EnclosingKindHolders: {body} holds a modified parameter and no plain one");
+        }
 
         var pool = GeneratedCells().ToDictionary(c => c.Id, StringComparer.Ordinal);
         var owedCells = new List<(string Id, string Rule, SharpyTag Tag, string? Shape)>();
-        var holders = new[] { "FunctionBody", "MethodBody" };
+        // Literals, not the rosters again: the eleven statement bodies, the nine whose signature declares a parameter (no getter), and the seven
+        // whose parameter takes a modifier (no setter's value, no iterator).
+        var holders = new[]
+        {
+            "FunctionBody", "MethodBody", "StaticMethodBody", "InitBody", "NestedClassMethodBody", "NestedDefInMethod", "NestedDefInFunction",
+            "GeneratorBody", "AccessorSetBody", "AccessorGetBody", "ModuleAccessorBody",
+        };
+        var parameterHolders = holders.Take(9).ToArray();
+        var modifiedParameterHolders = holders.Take(7).ToArray();
         var forms = new[] { "Assign", "Augmented", "Walrus", "TupleLeaf", "StarHead", "RefArg", "OutArg" };
         foreach (var kind in new[] { "Parameter", "LocalLet", "LocalLiteralConst", "LocalComputedConst", "LocalDef" })
-            foreach (var holder in holders)
+            foreach (var holder in kind == "Parameter" ? parameterHolders : holders)
             {
                 foreach (var form in forms)
                     foreach (var declared in new[] { false, true })
@@ -772,7 +807,7 @@ public partial class NameResolutionDifferentialTests
                         inline.StartsWith("OutLet", StringComparison.Ordinal) ? "R-BM" : "N6-inline-out", SharpyTag.MustRun, null));
             }
         foreach (var modifier in new[] { "Ref", "Out", "In" })
-            foreach (var holder in holders)
+            foreach (var holder in modifiedParameterHolders)
             {
                 foreach (var form in forms)
                     owedCells.Add(($"store/{form}/outer=EnclosingLocal/Parameter/{holder}/no-decl/{modifier.ToLowerInvariant()}-parameter", "N6", SharpyTag.MustRefuse, null));
@@ -793,10 +828,23 @@ public partial class NameResolutionDifferentialTests
             BindingKind.EnclosingLocal, BindingKind.Parameter, BindingKind.LocalLet, BindingKind.LocalLiteralConst, BindingKind.LocalComputedConst, BindingKind.LocalDef);
         NameResolutionRosters.N6EnclosingTargets.Where(e => !e.Value.Generated).Select(e => e.Key)
             .Should().BeEquivalentTo(new[] { BindingKind.Inner, BindingKind.LocalVar, BindingKind.LambdaTypedLocal });
-        NameResolutionRosters.N6EnclosingKindHolders.Where(e => e.Value.Generated).Select(e => e.Key)
-            .Should().BeEquivalentTo(new[] { ReadPosition.FunctionBody, ReadPosition.MethodBody });
-        statementBodies.Should().HaveCount(11, "a measured literal: the statement bodies of roster 4");
-        owedCells.Should().HaveCount(5 * 2 * (7 * 2 + 5) + 3 * 2 * (7 + 2));
+        // No cell above may be in the pool from a body that is out: an id of the product's shape over a body outside its literal list is a phantom.
+        var owedIds = owedCells.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var id in pool.Keys.Where(id => id.Contains("/outer=EnclosingLocal/Parameter/", StringComparison.Ordinal)
+            || id.Contains("/outer=EnclosingLocal/LocalLet/", StringComparison.Ordinal)
+            || id.Contains("/outer=EnclosingLocal/LocalLiteralConst/", StringComparison.Ordinal)
+            || id.Contains("/outer=EnclosingLocal/LocalComputedConst/", StringComparison.Ordinal)
+            || id.Contains("/outer=EnclosingLocal/LocalDef/", StringComparison.Ordinal)
+            || new[] { "Ref", "Out", "In" }.Any(m => id.StartsWith($"store/declaration/NonlocalOver{m}Parameter/", StringComparison.Ordinal))))
+            if (!owedIds.Contains(id))
+                problems.Add($"{id} is in the pool and no kind of the enclosing function owes it");
+        AssertNoProblems(problems, "the pool holds a kind of the enclosing function from its holders and from no other body");
+        NameResolutionRosters.N6EnclosingKindHolders.Where(e => !e.Value.Parameter.Generated).Select(e => e.Key)
+            .Should().BeEquivalentTo(new[] { ReadPosition.AccessorGetBody, ReadPosition.ModuleAccessorBody });
+        NameResolutionRosters.N6EnclosingKindHolders.Where(e => !e.Value.Modified.Generated).Select(e => e.Key)
+            .Should().BeEquivalentTo(new[] { ReadPosition.AccessorGetBody, ReadPosition.ModuleAccessorBody, ReadPosition.AccessorSetBody, ReadPosition.GeneratorBody });
+        statementBodies.Should().BeEquivalentTo(holders.Select(Enum.Parse<ReadPosition>), "a measured literal: the eleven statement bodies of roster 4");
+        owedCells.Should().HaveCount((4 * 11 + 9) * (7 * 2 + 5) + 3 * 7 * (7 + 2));
     }
 
     /// <summary>
