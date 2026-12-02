@@ -972,6 +972,7 @@ public partial class NameResolutionDifferentialTests
                 yield return GlobalOverCell(DeclarationShapes.GlobalOverConst, BindingKind.ModuleLiteralConst, s, body);
                 yield return NonlocalOverCell(DeclarationShapes.NonlocalOverLet, "let x = 13", BindingKind.LocalLet, s, body);
                 yield return NonlocalOverCell(DeclarationShapes.NonlocalOverConst, "const x: int = 13", BindingKind.LocalLiteralConst, s, body);
+                yield return GlobalOverImportedConstCell(s, body);
 
                 var noBinding = s == StoreSpelling.Assign ? "q = 15" : "q += 1";
                 yield return DeclarationCell(DeclarationShapes.NonlocalNoBinding, s, body, BindingKind.None, BindingKind.None, Array.Empty<string>(),
@@ -1005,19 +1006,19 @@ public partial class NameResolutionDifferentialTests
             // The renderer strips the annotation that makes this python's refusal, so the twin puts it back.
             yield return annotated with { RawPythonTwin = TwinRenderer.Render(annotated.Source).Replace("x = 3", "x: int = 3", StringComparison.Ordinal) };
 
-            // R-MI (`global`) and R-LS (`nonlocal`): a declared name used as a construct target is refused, with one steer. Python stores
-            // through a `for` and a `with`, and unbinds the name after an `except`, which is the outcome each cell predicts.
-            foreach (var (target, global, nonlocal) in new[]
+            // R-MI (`global`), R-LS (`nonlocal`) and the owner's Q4 answer (2026-12-02, "every fresh binder"): a declared name used as a construct's
+            // target is refused, with one steer, for every construct of the binder census the roster generates. Python stores through a `for`, a `with`, a
+            // capture and an `out`'s return, and unbinds the name after an `except`, which is the outcome each cell predicts.
+            foreach (var (target, shapes) in NameResolutionRosters.N6DeclaredTargets.Where(e => e.Value.Excluded == null).OrderBy(e => e.Key))
             {
-                (LocalTarget.For, DeclarationShapes.GlobalOverForTarget, DeclarationShapes.NonlocalOverForTarget),
-                (LocalTarget.WithAs, DeclarationShapes.GlobalOverWithTarget, DeclarationShapes.NonlocalOverWithTarget),
-                (LocalTarget.ExceptAs, DeclarationShapes.GlobalOverExceptTarget, DeclarationShapes.NonlocalOverExceptTarget),
-            })
-            {
+                var (global, nonlocal) = (shapes.Image[0], shapes.Image[1]);
                 var (construct, last) = ConstructOf(target, "x");
-                var manager = target == LocalTarget.WithAs
-                    ? new[] { "class CM:", "    def __enter__(self) -> int:", "        return 7", "    def __exit__(self) -> None:", "        pass" }
-                    : Array.Empty<string>();
+                var manager = target switch
+                {
+                    LocalTarget.WithAs => new[] { "class CM:", "    def __enter__(self) -> int:", "        return 7", "    def __exit__(self) -> None:", "        pass" },
+                    LocalTarget.OutLet => OutLetHelper,
+                    _ => Array.Empty<string>(),
+                };
                 var overGlobal = DeclarationCell(global, StoreSpelling.Assign, body, BindingKind.ModuleVar, BindingKind.ModuleVar, manager.Append("x: int = 5").ToList(),
                     new[] { "global x" }.Concat(construct).Append("print(x)").ToList(), new[] { "print(x)" },
                     Refuse(last == null ? PyOutcome.Name("x") : PyOutcome.Ran(JoinOut(last, last)), "N6-declaration"));
@@ -1059,6 +1060,17 @@ public partial class NameResolutionDifferentialTests
         return DeclarationCell(shape, s, body, binding, BindingKind.None, ModuleDecl(binding, ReadName.Plain),
             new[] { "global x", StoreText(s, "x"), "print(x)" }, new[] { "print(x)" },
             Refuse(PyOutcome.Ran(JoinOut(written, written)), "N6-declaration"));
+    }
+
+    /// <summary>The owner's Q3 answer (2026-12-02): <c>global</c> over an imported <c>const</c> is refused as any write to a constant is. The import is
+    /// <c>logging</c>'s <c>DEBUG</c> (10), a constant of a Stdlib module; python rebinds the importer's name.</summary>
+    private static NameCell GlobalOverImportedConstCell(StoreSpelling s, ReadPosition body)
+    {
+        object written = s == StoreSpelling.Augmented ? 11 : 15;
+        var cell = DeclarationCell(DeclarationShapes.GlobalOverImportedConst, s, body, BindingKind.ImportedName, BindingKind.None, Array.Empty<string>(),
+            new[] { "global DEBUG", StoreText(s, "DEBUG"), "print(DEBUG)" }, new[] { "print(DEBUG)" },
+            Refuse(PyOutcome.Ran(JoinOut(written, written)), "N6-declaration"));
+        return cell with { Source = "from logging import DEBUG\n" + cell.Source, NeedsStdlib = true };
     }
 
     private static NameCell NonlocalOverCell(DeclarationShapes shape, string decl, BindingKind binding, StoreSpelling s, ReadPosition body)

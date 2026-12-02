@@ -153,7 +153,9 @@ internal enum ResultValueForm
 
 /// <summary>N6's declaration shapes (P77b axis 12). Named closed by N6's own bullets (<c>name-resolution.md</c>): a declaration over a binding it cannot write, with
 /// nothing to name, after a use, before a same-scope declaration (R-KX), and from each body a function can be; and, since P79's stage 0, by the two
-/// rulings that add a bullet: a declared name used as a <c>for</c> / <c>with</c> / <c>except</c> target (R-MI for <c>global</c>, R-LS for <c>nonlocal</c>).</summary>
+/// rulings that add a bullet: a declared name used as a <c>for</c> / <c>with</c> / <c>except</c> target (R-MI for <c>global</c>, R-LS for <c>nonlocal</c>); and, since
+/// the owner's Q4 answer of 2026-12-02 (#2424 comment 7346027657, "every fresh binder"), as a <c>match</c> capture, an <c>as</c> pattern or an <c>out let</c>:
+/// <see cref="NameResolutionRosters.N6DeclaredTargets"/> maps every <see cref="LocalTarget"/> to its pair of shapes or out.</summary>
 internal enum DeclarationShapes
 {
     GlobalOverLet,
@@ -175,6 +177,15 @@ internal enum DeclarationShapes
     NonlocalOverForTarget,
     NonlocalOverWithTarget,
     NonlocalOverExceptTarget,
+    GlobalOverMatchCapture,
+    GlobalOverAsPatternCapture,
+    GlobalOverOutLet,
+    NonlocalOverMatchCapture,
+    NonlocalOverAsPatternCapture,
+    NonlocalOverOutLet,
+
+    /// <summary>The owner's Q3 answer (2026-12-02): <c>global</c> may name an imported variable, and an imported <c>const</c> stays refused as immutable.</summary>
+    GlobalOverImportedConst,
 }
 
 /// <summary>The receiver of a store through a member access (P77b axis 8). Named closed: N7's spellings restricted to stores, plus #2435's derived type and instance local;
@@ -1408,15 +1419,39 @@ internal static class NameResolutionRosters
         ("Walrus", Roster.To("Walrus")),
         ("TupleElement", Roster.To("TupleLeaf", "StarHead")),
         ("CoalesceAssign", Roster.Out<string>(ExcludedAxis.NotAKind,
-            "`??=` has no python spelling, so no twin: a hand matrix carries it (the one axis value the differential cannot enumerate)")));
+            "`??=` has no python spelling, so no twin: a hand matrix carries it (a form the differential cannot enumerate)")));
 
-    /// <summary>Axis 13's targets: the two scopes of <see cref="StoreTargetScope"/> a store reaches only across a function boundary, each by the kind the
-    /// product writes there. The two same-function scopes are <c>SameFunctionStoreCell</c>'s.</summary>
+    /// <summary>Axis 13's targets: the two scopes of <see cref="StoreTargetScope"/> a store reaches only across a function boundary, each by the kinds the
+    /// product writes there. The module scope holds two: the module's own variable and, since the owner's Q3 answer (2026-12-02), a from-imported one, which
+    /// <c>global</c> may name. The two same-function scopes are <c>SameFunctionStoreCell</c>'s.</summary>
     internal static readonly IReadOnlyDictionary<StoreTargetScope, RosterEntry<BindingKind>> N6StoreTargets = Roster.Map(
         (StoreTargetScope.SameBlock, Roster.Out<BindingKind>(ExcludedAxis.NotAKind, "no function boundary is crossed: N6-same-function's cells")),
         (StoreTargetScope.EnclosingBlock, Roster.Out<BindingKind>(ExcludedAxis.NotAKind, "no function boundary is crossed: N6-same-function's cells")),
         (StoreTargetScope.EnclosingFunction, Roster.To(BindingKind.EnclosingLocal)),
-        (StoreTargetScope.Module, Roster.To(BindingKind.ModuleVar)));
+        (StoreTargetScope.Module, Roster.To(BindingKind.ModuleVar, BindingKind.ImportedName)));
+
+    /// <summary>Axis 13's argument forms (the owner's Q2 answer, 2026-12-02, #2424 comment 7346027657: <c>out x</c> and <c>ref x</c> over an outer binding are N6
+    /// stores): the image of the parser's <see cref="ParameterModifier"/>, the compiler's enumeration of what an argument may do to the variable it names.
+    /// <c>TypeChecker.BareStoreForm</c> has no value for them until the rule lands, and <see cref="N6StoreForms"/> goes red when it gains one.</summary>
+    internal static readonly IReadOnlyDictionary<ParameterModifier, RosterEntry<string>> N6ArgumentStoreForms = Roster.Map(
+        (ParameterModifier.None, Roster.Out<string>(ExcludedAxis.NotAKind, "a plain argument reads its variable")),
+        (ParameterModifier.Ref, Roster.To("RefArg")),
+        (ParameterModifier.Out, Roster.To("OutArg")),
+        (ParameterModifier.In, Roster.Out<string>(ExcludedAxis.NotAKind, "a read-only reference: the callee cannot store through it")));
+
+    /// <summary>Axis 12's declared-target shapes (R-MI, R-LS, and the owner's Q4 answer of 2026-12-02, "every fresh binder"): every construct of the binder
+    /// census's LOCAL-target class binds a fresh name, so a name the function declared <c>global</c> / <c>nonlocal</c> may not be its target. The image is the
+    /// pair (global shape, nonlocal shape).</summary>
+    internal static readonly IReadOnlyDictionary<LocalTarget, RosterEntry<DeclarationShapes>> N6DeclaredTargets = Roster.Map(
+        (LocalTarget.For, Roster.To(DeclarationShapes.GlobalOverForTarget, DeclarationShapes.NonlocalOverForTarget)),
+        (LocalTarget.ExceptAs, Roster.To(DeclarationShapes.GlobalOverExceptTarget, DeclarationShapes.NonlocalOverExceptTarget)),
+        (LocalTarget.WithAs, Roster.To(DeclarationShapes.GlobalOverWithTarget, DeclarationShapes.NonlocalOverWithTarget)),
+        (LocalTarget.Comprehension, Roster.Out<DeclarationShapes>(ExcludedAxis.NotAKind,
+            "its target binds in the comprehension's own scope, which ends at its bracket, and never in the function's (N1's comprehension-target cells): "
+            + "whether \"every fresh binder\" reaches it is not ruled, and no cell decides it")),
+        (LocalTarget.MatchCapture, Roster.To(DeclarationShapes.GlobalOverMatchCapture, DeclarationShapes.NonlocalOverMatchCapture)),
+        (LocalTarget.AsPatternCapture, Roster.To(DeclarationShapes.GlobalOverAsPatternCapture, DeclarationShapes.NonlocalOverAsPatternCapture)),
+        (LocalTarget.OutLet, Roster.To(DeclarationShapes.GlobalOverOutLet, DeclarationShapes.NonlocalOverOutLet)));
 
     /// <summary>The members an attribute store reaches: roster 1's type-level and instance kinds, each a row or out.</summary>
     internal static readonly IReadOnlyDictionary<BindingKind, AxisMembership> AttributeStoreMembers = Roster.Map(
@@ -3098,7 +3133,9 @@ public partial class NameResolutionDifferentialTests
         Enum.GetNames<DeclarationShapes>().Should().Equal(
             "GlobalOverLet", "GlobalOverConst", "NonlocalOverLet", "NonlocalOverConst", "GlobalCreatesBinding", "NonlocalNoBinding",
             "ReadBeforeGlobal", "ReadBeforeNonlocal", "LetAfterGlobal", "AnnotatedAfterGlobal", "GlobalFromInit", "GlobalFromAccessorSet", "GlobalFromNestedDef",
-            "GlobalOverForTarget", "GlobalOverWithTarget", "GlobalOverExceptTarget", "NonlocalOverForTarget", "NonlocalOverWithTarget", "NonlocalOverExceptTarget");
+            "GlobalOverForTarget", "GlobalOverWithTarget", "GlobalOverExceptTarget", "NonlocalOverForTarget", "NonlocalOverWithTarget", "NonlocalOverExceptTarget",
+            "GlobalOverMatchCapture", "GlobalOverAsPatternCapture", "GlobalOverOutLet", "NonlocalOverMatchCapture", "NonlocalOverAsPatternCapture", "NonlocalOverOutLet",
+            "GlobalOverImportedConst");
     }
 
     [Fact]

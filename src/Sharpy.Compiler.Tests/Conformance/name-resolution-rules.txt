@@ -167,12 +167,14 @@ MustRefuse N5 family=Store route=walrus-in-comprehension form=-,Assign,Augmented
 MustRun N5 family=Store route=- form=-,Assign,Walrus target!=@TypeLevelMember,@NonWritableByMeaning outer=None
 MustRun N5 family=Store route=builtin form!=LetOrVar target!=@TypeLevelMember,@NonWritableByMeaning outer=@Named mark=assign/no-binding mark!=no-decl
 MustRefuse N6 family=Store route=- form=-,Assign,Augmented,Walrus target=@PositionLocal,ModuleVar,ModuleProperty,NestedType,ImportedName,None outer!=None mark=no-decl
-MustRefuse N6 family=Store route=-,builtin form=-,Assign,Augmented,Walrus target!=@TypeLevelMember,@NonWritableByMeaning outer=@Named mark!=Assign/global,Augmented/global,Walrus/global,assign/no-binding,no-decl,walrus/call
+MustRefuse N6 family=Store route=-,builtin form=-,Assign,Augmented,Walrus target!=@TypeLevelMember,@NonWritableByMeaning outer=@Named mark!=Assign/global,Augmented/global,Walrus/global,assign/no-binding,global,no-decl,walrus/call
 MustRefuse N6 family=Store route=lambda-walrus form!=LetOrVar target!=@TypeLevelMember,@NonWritableByMeaning outer!=@Named,None mark!=no-decl
 MustRun N6 family=Store route=- form!=LetOrVar target!=@TypeLevelMember,@NonWritableByMeaning,ModuleLiteralConst,ModuleComputedConst,LocalVar outer!=@Named,None mark!=no-decl
 MustRun N6 family=Store route=builtin form=-,Assign,Augmented,Walrus target!=@TypeLevelMember,@NonWritableByMeaning outer=@Named mark=Assign/global mark!=assign/no-binding,no-decl,walrus/call
 MustRun N6 family=Store route=builtin form=-,Assign,Augmented,Walrus target!=@TypeLevelMember,@NonWritableByMeaning outer=@Named mark=Augmented/global mark!=Assign/global,assign/no-binding,no-decl,walrus/call
 MustRun N6 family=Store route=builtin form=-,Assign,Augmented,Walrus target!=@TypeLevelMember,@NonWritableByMeaning outer=@Named mark=Walrus/global mark!=Assign/global,Augmented/global,assign/no-binding,no-decl,walrus/call
+# Owner ruling Q3, 2026-12-02 (#2424 comment 7346027657): `global` over a from-imported variable is allowed and writes the binding the import names.
+MustRun N6 family=Store route=- form=-,Assign,Augmented,Walrus target=ImportedName outer=ImportedName mark=global
 MustRefuse N6-declaration family=Store route=declaration form!=LetOrVar target!=@TypeLevelMember,@NonWritableByMeaning outer=None
 MustRefuse N6-declaration family=Store route=declaration form!=LetOrVar target!=@TypeLevelMember,@NonWritableByMeaning outer!=@Named,None mark!=no-decl
 MustRefuse N6-declaration family=Store route=declaration form=LetOrVar

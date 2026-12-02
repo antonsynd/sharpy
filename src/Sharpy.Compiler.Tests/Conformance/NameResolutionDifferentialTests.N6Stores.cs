@@ -2,6 +2,7 @@ using System.Reflection;
 using FluentAssertions;
 using Sharpy.Compiler.Semantic;
 using Xunit;
+using ParameterModifier = Sharpy.Compiler.Parser.Ast.ParameterModifier;
 
 namespace Sharpy.Compiler.Tests.Conformance;
 
@@ -12,12 +13,18 @@ namespace Sharpy.Compiler.Tests.Conformance;
 /// <c>nonlocal</c>, the outer binding written with it. The hand-placed STORE cells named three forms, and a declaration
 /// from four of the eleven bodies; the declared half is where a store's target is spelled through the module from a
 /// type body (#2151: one emitter arm per form), so the product is generated whole.
+/// <para>The owner's answers of 2026-12-02 (#2424 comment 7346027657) widen two axes. Q2: an <c>out</c> or <c>ref</c> argument naming an outer binding is a
+/// store like any other, so the form axis is the bare forms and the argument forms (<c>N6ArgumentStoreForms</c>, total over the parser's
+/// <c>ParameterModifier</c>). Q3: a from-imported variable is a binding <c>global</c> may name, so the module scope's image is the module variable and the
+/// imported name.</para>
 /// </summary>
 public partial class NameResolutionDifferentialTests
 {
     /// <summary>The spellings the roster generates, in the roster's order.</summary>
     private static IEnumerable<StoreSpelling> N6Spellings() =>
-        NameResolutionRosters.N6StoreForms.Values.SelectMany(e => e.Image).Select(Enum.Parse<StoreSpelling>);
+        NameResolutionRosters.N6StoreForms.Values.SelectMany(e => e.Image)
+            .Concat(NameResolutionRosters.N6ArgumentStoreForms.OrderBy(e => e.Key).SelectMany(e => e.Value.Image))
+            .Select(Enum.Parse<StoreSpelling>);
 
     private static IEnumerable<BindingKind> N6Targets() =>
         NameResolutionRosters.N6StoreTargets.Values.SelectMany(e => e.Image);
@@ -27,11 +34,16 @@ public partial class NameResolutionDifferentialTests
         body is ReadPosition.NestedDefInFunction or ReadPosition.NestedDefInMethod ? "k" : "g";
 
     private static NameCell N6StoreCell(StoreSpelling form, ReadPosition body, BindingKind target, bool declared) =>
-        target == BindingKind.ModuleVar
-            ? ModuleStoreCell(form, BindingKind.ModuleVar, body, declared, laterRead: true, Order.Earlier, insideIf: false)
-            : EnclosingStoreCell(form, body, declared, insideIf: false, N6InnerName(body));
+        target switch
+        {
+            BindingKind.ModuleVar => ModuleStoreCell(form, BindingKind.ModuleVar, body, declared, laterRead: true, Order.Earlier, insideIf: false),
+            BindingKind.ImportedName => ImportedStoreCell(form, body, declared),
+            BindingKind.EnclosingLocal => EnclosingStoreCell(form, body, declared, insideIf: false, N6InnerName(body)),
+            _ => throw new ArgumentOutOfRangeException(nameof(target), target, "N6StoreTargets names a kind the product has no cell builder for"),
+        };
 
-    /// <summary>form × body × target × declaration, each axis read from its roster.</summary>
+    /// <summary>form × body × target × declaration, each axis read from its roster. An argument store is a statement here: in a lambda's one expression
+    /// it has no twin row (the <c>out</c> pair renders in statement position only), and that host is the hand matrix's.</summary>
     private static IEnumerable<NameCell> N6StoreCells()
     {
         foreach (var form in N6Spellings())
@@ -56,12 +68,15 @@ public partial class NameResolutionDifferentialTests
         problems.AddRange(Roster.ShapeProblems(NameResolutionRosters.N6StoreForms));
         problems.AddRange(Roster.TotalityProblems("N6StoreTargets", Enum.GetValues<StoreTargetScope>(), NameResolutionRosters.N6StoreTargets.Keys));
         problems.AddRange(Roster.ShapeProblems(NameResolutionRosters.N6StoreTargets));
-        AssertNoProblems(problems, "every form of a bare store the compiler names is generated or out with its reason, and so is every scope a store targets");
+        problems.AddRange(Roster.TotalityProblems("N6ArgumentStoreForms", Enum.GetValues<ParameterModifier>(), NameResolutionRosters.N6ArgumentStoreForms.Keys));
+        problems.AddRange(Roster.ShapeProblems(NameResolutionRosters.N6ArgumentStoreForms));
+        AssertNoProblems(problems, "every form of a bare store the compiler names is generated or out with its reason, and so are every argument modifier and every scope a store targets");
 
-        // Literals, not the rosters again: what is generated, and the one form that is out.
-        N6Spellings().Select(s => s.ToString()).Should().Equal("Assign", "Augmented", "Walrus", "TupleLeaf", "StarHead");
+        // Literals, not the rosters again: what is generated, and what is out.
+        N6Spellings().Select(s => s.ToString()).Should().Equal("Assign", "Augmented", "Walrus", "TupleLeaf", "StarHead", "RefArg", "OutArg");
         NameResolutionRosters.N6StoreForms.Where(e => e.Value.Excluded != null).Select(e => e.Key).Should().Equal("CoalesceAssign");
-        N6Targets().Should().Equal(BindingKind.EnclosingLocal, BindingKind.ModuleVar);
+        NameResolutionRosters.N6ArgumentStoreForms.Where(e => e.Value.Excluded != null).Select(e => e.Key).Should().BeEquivalentTo(new[] { ParameterModifier.None, ParameterModifier.In });
+        N6Targets().Should().Equal(BindingKind.EnclosingLocal, BindingKind.ModuleVar, BindingKind.ImportedName);
     }
 
     /// <summary>
@@ -78,13 +93,14 @@ public partial class NameResolutionDifferentialTests
             .Select(e => e.Key).ToList();
         var problems = new List<string>();
         int owed = 0;
-        foreach (var form in new[] { "Assign", "Augmented", "Walrus", "TupleLeaf", "StarHead" })
+        foreach (var form in new[] { "Assign", "Augmented", "Walrus", "TupleLeaf", "StarHead", "RefArg", "OutArg" })
             foreach (var body in bodies)
                 foreach (var declared in new[] { false, true })
                     foreach (var id in new[]
                     {
                         $"store/{form}/outer=ModuleVar/{body}/{(declared ? "global" : "no-decl")}/Earlier/later-read",
                         $"store/{form}/outer=EnclosingLocal/{body}/{(declared ? "nonlocal" : "no-decl")}",
+                        $"store/{form}/outer=ImportedName/{body}{(declared ? "/global" : "")}",
                     })
                     {
                         owed++;
@@ -95,7 +111,45 @@ public partial class NameResolutionDifferentialTests
                     }
 
         bodies.Should().HaveCount(11, "a measured literal: the statement bodies of roster 4");
-        owed.Should().Be(5 * 11 * 2 * 2);
+        owed.Should().Be(7 * 11 * 3 * 2);
         AssertNoProblems(problems, "form × body × target × declaration is generated whole");
+    }
+
+    /// <summary>
+    /// The owner's Q4 answer ("every fresh binder"): the declared-target shapes are the image of the binder census's LOCAL-target class, never a list beside
+    /// it. Each target the roster generates has its <c>global</c> and its <c>nonlocal</c> cell in the pool from both declaration bodies, must-refuse under
+    /// N6-declaration, each by its id; the one target that is out is named by a literal.
+    /// </summary>
+    [Fact]
+    public void N6DeclaredTargets_AreTotalOverTheLocalTargets()
+    {
+        var problems = Roster.TotalityProblems("N6DeclaredTargets", Enum.GetValues<LocalTarget>(), NameResolutionRosters.N6DeclaredTargets.Keys).ToList();
+        problems.AddRange(Roster.ShapeProblems(NameResolutionRosters.N6DeclaredTargets));
+
+        var pool = GeneratedCells().ToDictionary(c => c.Id, StringComparer.Ordinal);
+        int owed = 0;
+        foreach (var (target, entry) in NameResolutionRosters.N6DeclaredTargets.Where(e => e.Value.Excluded == null))
+        {
+            if (entry.Image.Count != 2)
+            {
+                problems.Add($"N6DeclaredTargets {target} maps to {entry.Image.Count} shapes: the image is the pair (global, nonlocal)");
+                continue;
+            }
+            foreach (var shape in entry.Image)
+                foreach (var body in new[] { "FunctionBody", "MethodBody" })
+                {
+                    owed++;
+                    var id = $"store/declaration/{shape}/Assign/{body}";
+                    if (!pool.TryGetValue(id, out var cell))
+                        problems.Add($"{id} is owed by {target} and is not in the pool");
+                    else if (cell.Rule != "N6-declaration" || cell.Tag != SharpyTag.MustRefuse || cell.Declaration != shape)
+                        problems.Add($"{id} is {cell.Tag} under {cell.Rule}: a declared name is no construct's target");
+                }
+        }
+        AssertNoProblems(problems, "every construct that binds a fresh name refuses a declared name as its target, or is out with its reason");
+
+        // Literals, not the roster again.
+        NameResolutionRosters.N6DeclaredTargets.Where(e => e.Value.Excluded != null).Select(e => e.Key).Should().Equal(LocalTarget.Comprehension);
+        owed.Should().Be(6 * 2 * 2);
     }
 }

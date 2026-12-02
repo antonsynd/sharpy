@@ -366,10 +366,11 @@ internal static class TwinRenderer
                 }
             }
 
-            var outParameters = function.Parameters.Where(p => p.Modifier == ParameterModifier.Out).ToList();
+            // The `out` / `ref` pair: the one parameter the callee stores through. An `out` leaves the twin's parameters, a `ref` stays as a plain one.
+            var outParameters = function.Parameters.Where(p => p.Modifier is ParameterModifier.Out or ParameterModifier.Ref).ToList();
             var parameters = function.Parameters
                 .Where(p => p.Modifier != ParameterModifier.Out)
-                .Select(ParameterText)
+                .Select(p => p.Modifier == ParameterModifier.Ref ? ParameterText(p with { Modifier = ParameterModifier.None }) : ParameterText(p))
                 .ToList();
 
             // context_managers.md: Sharpy's __exit__ takes no arguments, python passes three.
@@ -386,7 +387,7 @@ internal static class TwinRenderer
                 WriteOutBody(function, outParameters, indent + 1);
         }
 
-        /// <summary>The <c>out</c> pair, callee half: python's idiom is a return, so the final <c>v = E</c> is <c>return E</c>.</summary>
+        /// <summary>The <c>out</c> / <c>ref</c> pair, callee half: python's idiom is a return, so the final <c>v = E</c> is <c>return E</c>.</summary>
         private void WriteOutBody(FunctionDef function, List<Parameter> outParameters, int indent)
         {
             var last = function.Body.IsEmpty ? null : function.Body[^1];
@@ -395,7 +396,7 @@ internal static class TwinRenderer
                 || target.Name != outParameters[0].Name)
             {
                 throw new NotSupportedException(
-                    $"TwinRenderer: the out row needs one out parameter whose final statement assigns it ('{function.Name}', L{function.LineStart}).");
+                    $"TwinRenderer: the out row needs one out or ref parameter whose final statement assigns it ('{function.Name}', L{function.LineStart}).");
             }
 
             foreach (var statement in function.Body.RemoveAt(function.Body.Length - 1))
@@ -403,14 +404,18 @@ internal static class TwinRenderer
             Line(indent, $"return {Expr(assignment.Value)}");
         }
 
-        /// <summary>The <c>out</c> pair, call half: <c>f(out let v)</c> → <c>v = f()</c>, in statement position only.</summary>
+        /// <summary>The <c>out</c> / <c>ref</c> pair, call half: <c>f(out let v)</c> and <c>f(out v)</c> → <c>v = f()</c>, <c>f(ref v)</c> → <c>v = f(v)</c> (the callee
+        /// reads what it is handed), in statement position only.</summary>
         private void WriteOutCall(FunctionCall call, int indent)
         {
             var modified = call.Arguments.OfType<ModifiedArgument>().ToList();
-            if (modified.Count != 1 || modified[0].Modifier != ParameterModifier.Out)
+            if (modified.Count != 1 || modified[0].Modifier is not (ParameterModifier.Out or ParameterModifier.Ref)
+                || (modified[0].Modifier == ParameterModifier.Ref && modified[0].InlineName != null))
                 throw NoRow(modified[0]);
             var name = modified[0].InlineName ?? Expr(modified[0].Argument);
-            var rest = call.Arguments.Where(a => a is not ModifiedArgument).Select(Expr)
+            var rest = call.Arguments
+                .Where(a => a is not ModifiedArgument { Modifier: ParameterModifier.Out })
+                .Select(a => a is ModifiedArgument ? name : Expr(a))
                 .Concat(call.KeywordArguments.Select(KeywordText));
             Line(indent, $"{name} = {Expr(call.Function)}({string.Join(", ", rest)})");
         }
@@ -1081,6 +1086,33 @@ public partial class NameResolutionDifferentialTests
             main()
             """,
             "15 15\n"),
+        ["out_ref_store"] = new(
+            """
+            x: int = 1
+            def f(v: out int) -> None:
+                v = 15
+            def r(v: ref int) -> None:
+                v = v + 1
+            def main() -> None:
+                n: int = 1
+                f(out n)
+                r(ref n)
+                print(n)
+            """,
+            """
+            x = 1
+            def f():
+                return 15
+            def r(v):
+                return v + 1
+            def main():
+                n = 1
+                n = f()
+                n = r(n)
+                print(n)
+            main()
+            """,
+            "16\n"),
         ["type_body_fields"] = new(
             """
             e: int = 5
