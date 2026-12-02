@@ -11707,3 +11707,58 @@ rulings:
   door: two-way
   breaks_running: false
   undo_breaks: false
+- id: R-SM
+  date: '2026-12-02'
+  issue: '#1925'
+  kind: language
+  rule: 'A type alias whose target is a class or a constructed generic class may be written as a base class and is its target there.'
+  options:
+  - text: 'allowed: the alias is its target as a base class'
+    chosen: true
+    recommended: true
+  - text: 'refused with a message that names the alias'
+  basis: choice
+  considered:
+  - id: R-QT
+    why: 'R-QT lets Sharpy accept what C# accepts where Python refuses; python3 raises TypeError here'
+  decided_by: owner
+  source: 'session 2026-12-02'
+  owner_words:
+  - 'a'
+  door: one-way
+  breaks_running: false
+  undo_breaks: true
+  cases:
+  - family: alias-position
+    coords:
+      position: base-class
+      target: class
+    verdict: run
+    evidence:
+      program: |
+        class DC:
+            v: int = 5
+
+        type A = DC
+
+        class E(A):
+            pass
+
+        def main() -> None:
+            print(E().v)
+      twin: |
+        class DC:
+            v: int = 5
+
+        type A = DC
+
+        class E(A):
+            pass
+
+        def main() -> None:
+            print(E().v)
+        main()
+      sharpy: refused:SPY0202
+      python: raises:TypeError
+      after: |
+        runs:5

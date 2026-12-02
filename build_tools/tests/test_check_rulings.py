@@ -1204,6 +1204,7 @@ STRICT_RULINGS = {
     "R-SJ": ("2026-12-02", "54870adb63a758d7"),
     "R-SK": ("2026-12-02", "54870adb63a758d7"),
     "R-SL": ("2026-12-02", "54870adb63a758d7"),
+    "R-SM": ("2026-12-02", "ca978112ca1bbdca"),
 }
 
 
@@ -1242,6 +1243,7 @@ def test_the_families_are_pinned(real):
         "auto-property-assignment", "dataclass-base-init",
         "fraction-integer-conversion", "constructor-reference", "alias-target-defect", "attribute-target",
         "dataclass-generated-member",
+        "alias-position",
     ]
 
 

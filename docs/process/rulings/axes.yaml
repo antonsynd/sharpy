@@ -4,7 +4,7 @@
 #
 # The first five families are the ones the 2026-11-21 audit's verified conflicts needed; the rest were
 # added for the owner's rulings of 2026-11-24 (R-QS to R-RN), of 2026-11-25 (R-RO to R-RU) and of 2026-11-26
-# (R-RV), and at call 47, 2026-12-02 (R-RX to R-SK). All are listed by hand.
+# (R-RV), and at call 47, 2026-12-02 (R-RX to R-SM). All are listed by hand.
 # Contract section 11 wants each axis to be the image of a compiler enumeration; #2486, #2487 and #2733
 # are where that is built, and these lists should be replaced by theirs as they land.
 families:
@@ -155,3 +155,8 @@ families:
     doc: A member a `@dataclass` generates, by the question asked of it.
     axes:
       cell: [eq-written-alone, hash-written-alone, subclass-equality-and-repr]
+  alias-position:
+    doc: A type alias read where a type is expected, by the position and by what the alias names.
+    axes:
+      position: [annotation, callee, base-class]
+      target: [class, constructed-generic]
