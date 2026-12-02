@@ -159,7 +159,7 @@ public partial class NameResolutionDifferentialTests
     internal const string StrideEnv = "NAME_RES_DIFF_LIMIT";
 
     /// <summary>D3's budget: the pool's size, with the 13-minute wall as its other half.</summary>
-    private const int CellBudget = 8951;
+    private const int CellBudget = 9159;
 
     /// <summary>Edit-loop only: a JSON file of Sharpy arm results keyed by source hash. A run that reads it prints the
     /// CACHED banner and is never a gate: a cached verdict cannot see a compiler change.</summary>
@@ -317,7 +317,7 @@ public partial class NameResolutionDifferentialTests
     private static readonly IReadOnlyDictionary<(string Rule, string Seen), int> EarlierRefusals = new Dictionary<(string, string), int>
     {
         // `global x` over a const: SPY0134 refuses the declaration until #2424 reinstates it, then SPY0225 is reached.
-        [("kind:SPY0225", "SPY0134")] = 6,
+        [("kind:SPY0225", "SPY0134")] = 12,
         // `x += 1` on a method's name in a method body: the undefined local is reported, so SPY0606 is not reached.
         [("SPY0606", "SPY0200")] = 4,
         // A comprehension's walrus over a visible module name: SPY0600 refuses the read ahead of the rule's own code (#2425).
@@ -332,12 +332,12 @@ public partial class NameResolutionDifferentialTests
         // 2 since plan-777361 D2: the later order's bare value is typed against its declared `T !E` too (#2249's cell drained).
         [("kind:result-wrap", "SPY0260")] = 2,
         // N6's declaration shapes: `global` / `nonlocal` is refused whatever it names, until #2424 reinstates them and reaches the rule's own refusal.
-        [("N6-declaration", "SPY0134")] = 32,
+        [("N6-declaration", "SPY0134")] = 48,
         // A method's name stored through a member access: the type mismatch or the via-type refusal, until #2424 and #2435 land SPY0606 there.
         [("kind:SPY0606", "SPY0220")] = 6,
         [("kind:SPY0606", "SPY0290")] = 3,
         // R-KY's neighbouring refusals until #2424 lands the rule's own.
-        [("N6-type-kind", "SPY0134")] = 21,
+        [("N6-type-kind", "SPY0134")] = 42,
         [("N6-type-kind", "SPY0222")] = 2,
         [("N6-type-kind", "SPY0342")] = 6,
         [("N6-type-kind", "SPY0346")] = 6,

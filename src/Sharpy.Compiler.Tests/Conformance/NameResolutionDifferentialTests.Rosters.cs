@@ -152,7 +152,8 @@ internal enum ResultValueForm
 }
 
 /// <summary>N6's declaration shapes (P77b axis 12). Named closed by N6's own bullets (<c>name-resolution.md</c>): a declaration over a binding it cannot write, with
-/// nothing to name, after a use, before a same-scope declaration (R-KX), and from each body a function can be.</summary>
+/// nothing to name, after a use, before a same-scope declaration (R-KX), and from each body a function can be; and, since P79's stage 0, by the two
+/// rulings that add a bullet: a declared name used as a <c>for</c> / <c>with</c> / <c>except</c> target (R-MI for <c>global</c>, R-LS for <c>nonlocal</c>).</summary>
 internal enum DeclarationShapes
 {
     GlobalOverLet,
@@ -168,6 +169,12 @@ internal enum DeclarationShapes
     GlobalFromInit,
     GlobalFromAccessorSet,
     GlobalFromNestedDef,
+    GlobalOverForTarget,
+    GlobalOverWithTarget,
+    GlobalOverExceptTarget,
+    NonlocalOverForTarget,
+    NonlocalOverWithTarget,
+    NonlocalOverExceptTarget,
 }
 
 /// <summary>The receiver of a store through a member access (P77b axis 8). Named closed: N7's spellings restricted to stores, plus #2435's derived type and instance local;
@@ -1389,8 +1396,27 @@ internal static class NameResolutionRosters
         ("Identifier", Roster.To("the bare forms of STORE")),
         ("MemberAccess", Roster.To("the attribute store")),
         ("IndexAccess", Roster.Out<string>(ExcludedAxis.NotAKind, "the receiver is a read and the element is a value, no name is stored")),
-        ("TupleLiteral", Roster.Out<string>(ExcludedAxis.EventsSplitPropertiesTupleStarStores, "tuple stores are #2154/#2156/P21d's (iii)")),
-        ("StarExpression", Roster.Out<string>(ExcludedAxis.EventsSplitPropertiesTupleStarStores, "star stores are #2154/#2156/P21d's (iii)")));
+        ("TupleLiteral", Roster.To("axis 13's TupleLeaf: a store over an outer binding (N6); a tuple that declares its names stays (iii), BinderSites' rows")),
+        ("StarExpression", Roster.To("axis 13's StarHead: a store over an outer binding beside a starred target (N6); the starred leaf's own slot stays (iii), BlockScopeRedeclarationMatrixTests' spelling")));
+
+    /// <summary>Axis 13 (P79 stage 0; #2424, #2151): the forms a bare store crosses a function boundary in, the image of the compiler's own enumeration of
+    /// them, <c>TypeChecker.BareStoreForm</c> (read by reflection: <c>N6StoreForms_AreTotalOverTheCompilersBareStoreForms</c>). A value is the spellings the
+    /// product generates for it, or out with its reason.</summary>
+    internal static readonly IReadOnlyDictionary<string, RosterEntry<string>> N6StoreForms = Roster.Map(
+        ("Plain", Roster.To("Assign")),
+        ("Augmented", Roster.To("Augmented")),
+        ("Walrus", Roster.To("Walrus")),
+        ("TupleElement", Roster.To("TupleLeaf", "StarHead")),
+        ("CoalesceAssign", Roster.Out<string>(ExcludedAxis.NotAKind,
+            "`??=` has no python spelling, so no twin: a hand matrix carries it (the one axis value the differential cannot enumerate)")));
+
+    /// <summary>Axis 13's targets: the two scopes of <see cref="StoreTargetScope"/> a store reaches only across a function boundary, each by the kind the
+    /// product writes there. The two same-function scopes are <c>SameFunctionStoreCell</c>'s.</summary>
+    internal static readonly IReadOnlyDictionary<StoreTargetScope, RosterEntry<BindingKind>> N6StoreTargets = Roster.Map(
+        (StoreTargetScope.SameBlock, Roster.Out<BindingKind>(ExcludedAxis.NotAKind, "no function boundary is crossed: N6-same-function's cells")),
+        (StoreTargetScope.EnclosingBlock, Roster.Out<BindingKind>(ExcludedAxis.NotAKind, "no function boundary is crossed: N6-same-function's cells")),
+        (StoreTargetScope.EnclosingFunction, Roster.To(BindingKind.EnclosingLocal)),
+        (StoreTargetScope.Module, Roster.To(BindingKind.ModuleVar)));
 
     /// <summary>The members an attribute store reaches: roster 1's type-level and instance kinds, each a row or out.</summary>
     internal static readonly IReadOnlyDictionary<BindingKind, AxisMembership> AttributeStoreMembers = Roster.Map(
@@ -3071,7 +3097,8 @@ public partial class NameResolutionDifferentialTests
         // A literal, not the enum again: N6's bullets, and a shape the literal does not name is a decision.
         Enum.GetNames<DeclarationShapes>().Should().Equal(
             "GlobalOverLet", "GlobalOverConst", "NonlocalOverLet", "NonlocalOverConst", "GlobalCreatesBinding", "NonlocalNoBinding",
-            "ReadBeforeGlobal", "ReadBeforeNonlocal", "LetAfterGlobal", "AnnotatedAfterGlobal", "GlobalFromInit", "GlobalFromAccessorSet", "GlobalFromNestedDef");
+            "ReadBeforeGlobal", "ReadBeforeNonlocal", "LetAfterGlobal", "AnnotatedAfterGlobal", "GlobalFromInit", "GlobalFromAccessorSet", "GlobalFromNestedDef",
+            "GlobalOverForTarget", "GlobalOverWithTarget", "GlobalOverExceptTarget", "NonlocalOverForTarget", "NonlocalOverWithTarget", "NonlocalOverExceptTarget");
     }
 
     [Fact]

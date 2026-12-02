@@ -136,6 +136,12 @@ public partial class NameResolutionDifferentialTests
         OutLet,
         Let,
         Annotated,
+
+        /// <summary>A tuple target's first leaf (axis 13): <c>x, t0 = 15, 0</c>.</summary>
+        TupleLeaf,
+
+        /// <summary>The head beside a starred target (axis 13): <c>x, *t0 = [15, 0]</c>.</summary>
+        StarHead,
     }
 
     private static string StoreText(StoreSpelling s, string name) => s switch
@@ -146,6 +152,8 @@ public partial class NameResolutionDifferentialTests
         StoreSpelling.OutLet => $"f0(out let {name})",
         StoreSpelling.Let => $"let {name} = 15",
         StoreSpelling.Annotated => $"{name}: int = 15",
+        StoreSpelling.TupleLeaf => $"{name}, t0 = 15, 0",
+        StoreSpelling.StarHead => $"{name}, *t0 = [15, 0]",
         _ => throw new ArgumentOutOfRangeException(nameof(s)),
     };
 
@@ -155,6 +163,8 @@ public partial class NameResolutionDifferentialTests
         StoreSpelling.Augmented => StoreForm.Augmented,
         StoreSpelling.Walrus => StoreForm.Walrus,
         StoreSpelling.OutLet => StoreForm.OutLet,
+        // A tuple or star target is an `=` statement: the operator is the form, the target's shape is axis 13's.
+        StoreSpelling.TupleLeaf or StoreSpelling.StarHead => StoreForm.Assign,
         _ => StoreForm.LetOrVar,
     };
 
@@ -271,10 +281,10 @@ public partial class NameResolutionDifferentialTests
         return ReadText(FormOf(k), prefix, n);
     }
 
-    private static NameCell EnclosingStoreCell(StoreSpelling s, ReadPosition body, bool declared, bool insideIf)
+    private static NameCell EnclosingStoreCell(StoreSpelling s, ReadPosition body, bool declared, bool insideIf, string innerName = "g")
     {
         // The host's OUTER function holds the enclosing local; the store crosses into it from a nested def.
-        var inner = new List<string> { "def g() -> None:" };
+        var inner = new List<string> { $"def {innerName}() -> None:" };
         if (declared)
             inner.Add("    nonlocal x");
         if (insideIf)
@@ -284,7 +294,7 @@ public partial class NameResolutionDifferentialTests
         inner.Add("    print(x)");
         var stmts = new List<string> { "x: int = 13" };
         stmts.AddRange(inner);
-        stmts.Add("g()");
+        stmts.Add($"{innerName}()");
         stmts.Add("print(x)");
         var (host, call) = Host(body, stmts);
         var lines = new List<string>();
@@ -389,11 +399,12 @@ public partial class NameResolutionDifferentialTests
         // The declarations.
         foreach (var s in crossing)
         {
+            // Every module-level outer under `global`, from the two representative bodies the undeclared arm above uses: a declared
+            // store from a type body spells its target through the module (#2151), whatever the outer's kind. ModuleVar × the whole
+            // body roster × every form is axis 13's product (N6StoreCells).
             foreach (var u in moduleOuters)
-                yield return ModuleStoreCell(s, u, ReadPosition.FunctionBody, true, true, Order.Earlier, false);
-            // Assign and Augmented from a nested def are axis 12's shape, generated with the two other bodies it names.
-            foreach (var body in s == StoreSpelling.Walrus ? new[] { ReadPosition.MethodBody, ReadPosition.NestedDefInFunction } : new[] { ReadPosition.MethodBody })
-                yield return ModuleStoreCell(s, BindingKind.ModuleVar, body, true, true, Order.Earlier, false);
+                foreach (var body in new[] { ReadPosition.FunctionBody, ReadPosition.MethodBody })
+                    yield return ModuleStoreCell(s, u, body, true, true, Order.Earlier, false);
             yield return ModuleStoreCell(s, BindingKind.ModuleVar, ReadPosition.FunctionBody, true, true, Order.Later, false);
             foreach (var body in new[] { ReadPosition.FunctionBody, ReadPosition.MethodBody })
                 yield return EnclosingStoreCell(s, body, true, false);
@@ -420,8 +431,9 @@ public partial class NameResolutionDifferentialTests
             yield return cell;
     }
 
-    /// <summary>Axis 12's one open door: `global y` with no module binding. Python creates the binding; N6 leaves the question to
-    /// #2424's plan, default no. Today SPY0134 refuses every `global` until that plan reinstates it.</summary>
+    /// <summary>Axis 12's shape `global y` with no module binding. Python creates the binding; R-RK (owner, 2026-11-24) closes the door
+    /// N6 left open: `global` never creates a module binding, so the declaration is refused. Today SPY0134 refuses every `global`
+    /// until #2424 reinstates it.</summary>
     private static IEnumerable<NameCell> GlobalCreatesBindingCells()
     {
         foreach (var s in new[] { StoreSpelling.Assign, StoreSpelling.Augmented })
@@ -434,14 +446,13 @@ public partial class NameResolutionDifferentialTests
                     Key = CellId("store", "declaration", "global-creates-binding", s, body),
                     Family = Family.Store,
                     Source = Join(host) + MainBlock(main.ToArray()),
-                    Tag = SharpyTag.Unruled,
+                    Tag = SharpyTag.MustRefuse,
                     Python = s == StoreSpelling.Assign ? PyOutcome.Ran(JoinOut(15, 15)) : PyOutcome.Name("y"),
-                    Rule = "unruled:global-creates-binding",
+                    Rule = "N6-declaration",
                     Target = BindingKind.None,
                     Outer = BindingKind.None,
                     Position = body,
                     Form = FormEnum(s),
-                    Shape = "global-creates-binding",
                     Declaration = DeclarationShapes.GlobalCreatesBinding,
                 };
             }
@@ -1163,6 +1174,8 @@ public partial class NameResolutionDifferentialTests
                     StoreSpelling.Assign => "digits = \"ab\"",
                     StoreSpelling.Augmented => "digits += \"c\"",
                     StoreSpelling.Walrus => "(digits := \"ab\")",
+                    StoreSpelling.TupleLeaf => "digits, t0 = \"ab\", 0",
+                    StoreSpelling.StarHead => "digits, *t0 = [\"ab\", \"c\"]",
                     _ => StoreText(s, Imported.Name),
                 };
                 var (host, call) = Host(body, new[] { text, $"print({Imported.Name})" });
@@ -1176,7 +1189,8 @@ public partial class NameResolutionDifferentialTests
                 Expected expected = s switch
                 {
                     StoreSpelling.Augmented => Refuse(PyOutcome.Unbound(Imported.Name), "N6"),
-                    StoreSpelling.Assign or StoreSpelling.Walrus => Refuse(PyOutcome.Ran(JoinOut("ab", result)), "N6"),
+                    StoreSpelling.Assign or StoreSpelling.Walrus or StoreSpelling.TupleLeaf or StoreSpelling.StarHead
+                        => Refuse(PyOutcome.Ran(JoinOut("ab", result)), "N6"),
                     _ => new Expected(SharpyTag.MustRun, JoinOut(15, result), PyOutcome.Ran(JoinOut(15, result)), s == StoreSpelling.OutLet ? "R-BM" : "#1974"),
                 };
                 yield return WithImport(new NameCell
@@ -1286,7 +1300,6 @@ public partial class NameResolutionDifferentialTests
     /// not answered. The count is what stops an arm widening under a listed name: every cell it retags moves one of these.</summary>
     internal static readonly IReadOnlyDictionary<string, int> UnruledShapeCounts = new Dictionary<string, int>(StringComparer.Ordinal)
     {
-        ["global-creates-binding"] = 4,
         ["same-block-redeclaration-after-closure"] = 2,
     };
 
@@ -1297,10 +1310,6 @@ public partial class NameResolutionDifferentialTests
         var shape = c.Shape ?? "";
         switch (shape)
         {
-            case "global-creates-binding":
-                return c.Family == Family.Store && c.Outer == BindingKind.None
-                    && c.Form is StoreForm.Assign or StoreForm.Augmented
-                    && c.Id.StartsWith("store/declaration/global-creates-binding/", StringComparison.Ordinal);
             case "same-block-redeclaration-after-closure":
                 return c.Family == Family.Seed && c.Id.StartsWith("seed/", StringComparison.Ordinal)
                     && SeedUnruledShapes.GetValueOrDefault(c.Id["seed/".Length..]) == shape;

@@ -626,9 +626,8 @@ public partial class NameResolutionDifferentialTests
 
     /// <summary>The unruled tag's closed set reads the cell's axes, not its label: a listed shape on the wrong axes is red.</summary>
     [Theory]
-    [InlineData("global-creates-binding", Family.Local, BindingKind.None, BindingKind.None, "store/declaration/global-creates-binding/Assign/FunctionBody")]
-    [InlineData("global-creates-binding", Family.Store, BindingKind.ModuleVar, BindingKind.ModuleVar, "store/declaration/global-creates-binding/Assign/FunctionBody")]
-    [InlineData("global-creates-binding", Family.Store, BindingKind.None, BindingKind.None, "store/Assign/outer=None/FunctionBody/no-decl")]
+    // R-RK closed `global-creates-binding`: the label is no longer a listed shape, on its old axes or any other.
+    [InlineData("global-creates-binding", Family.Store, BindingKind.None, BindingKind.None, "store/declaration/global-creates-binding/Assign/FunctionBody")]
     [InlineData("same-block-redeclaration-after-closure", Family.Read, BindingKind.None, BindingKind.None, "seed/B36")]
     [InlineData("same-block-redeclaration-after-closure", Family.Seed, BindingKind.None, BindingKind.None, "seed/B35")]
     [InlineData("seed:A12", Family.Seed, BindingKind.None, BindingKind.None, "seed/A12")]
@@ -640,14 +639,14 @@ public partial class NameResolutionDifferentialTests
     }
 
     /// <summary>The closed set's own positive control: the theory above only reads false, so this reads the real cells true, and pins
-    /// the set to the two questions D6 leaves open.</summary>
+    /// the set to the one question left open: R-RK (2026-11-24) answered `global-creates-binding`, the other of D6's two.</summary>
     [Fact]
-    public void ClosedSet_TheTwoOpenQuestions_AreTheOnlyUnruledCells()
+    public void ClosedSet_TheOneOpenQuestion_IsTheOnlyUnruledCell()
     {
         var unruled = GeneratedCells().Where(c => c.Tag == SharpyTag.Unruled).ToList();
 
-        Assert.Equal(new[] { "global-creates-binding", "same-block-redeclaration-after-closure" }, UnruledShapeCounts.Keys.OrderBy(k => k, StringComparer.Ordinal));
-        Assert.Equal(new[] { "global-creates-binding", "same-block-redeclaration-after-closure" }, unruled.Select(c => c.Shape!).Distinct().OrderBy(k => k, StringComparer.Ordinal));
+        Assert.Equal(new[] { "same-block-redeclaration-after-closure" }, UnruledShapeCounts.Keys.OrderBy(k => k, StringComparer.Ordinal));
+        Assert.Equal(new[] { "same-block-redeclaration-after-closure" }, unruled.Select(c => c.Shape!).Distinct().OrderBy(k => k, StringComparer.Ordinal));
         Assert.All(unruled, c => Assert.True(UnruledAxesHold(c), $"{c.Id} is labelled '{c.Shape}' and its axes are not that question's"));
     }
 

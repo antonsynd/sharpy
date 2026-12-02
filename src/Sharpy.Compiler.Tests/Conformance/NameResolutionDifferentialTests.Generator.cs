@@ -74,6 +74,9 @@ public partial class NameResolutionDifferentialTests
         cells.AddRange(StructHostCells());
         cells.AddRange(AttributeStoreCells());
         cells.AddRange(AugmentedInitCells());
+        // Axis 13 last among the generated families: its product repeats the hand-placed STORE cells above, and a cell is generated once.
+        var generated = cells.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        cells.AddRange(N6StoreCells().Where(c => generated.Add(c.Id)));
         cells.AddRange(SeedCells());
         return cells.Select(WithModuleAccessorTwin).ToList();
     });

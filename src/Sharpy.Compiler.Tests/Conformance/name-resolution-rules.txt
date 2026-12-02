@@ -173,7 +173,7 @@ MustRun N6 family=Store route=- form!=LetOrVar target!=@TypeLevelMember,@NonWrit
 MustRun N6 family=Store route=builtin form=-,Assign,Augmented,Walrus target!=@TypeLevelMember,@NonWritableByMeaning outer=@Named mark=Assign/global mark!=assign/no-binding,no-decl,walrus/call
 MustRun N6 family=Store route=builtin form=-,Assign,Augmented,Walrus target!=@TypeLevelMember,@NonWritableByMeaning outer=@Named mark=Augmented/global mark!=Assign/global,assign/no-binding,no-decl,walrus/call
 MustRun N6 family=Store route=builtin form=-,Assign,Augmented,Walrus target!=@TypeLevelMember,@NonWritableByMeaning outer=@Named mark=Walrus/global mark!=Assign/global,Augmented/global,assign/no-binding,no-decl,walrus/call
-MustRefuse N6-declaration family=Store route=declaration form!=LetOrVar declaration!=GlobalCreatesBinding target!=@TypeLevelMember,@NonWritableByMeaning outer=None
+MustRefuse N6-declaration family=Store route=declaration form!=LetOrVar target!=@TypeLevelMember,@NonWritableByMeaning outer=None
 MustRefuse N6-declaration family=Store route=declaration form!=LetOrVar target!=@TypeLevelMember,@NonWritableByMeaning outer!=@Named,None mark!=no-decl
 MustRefuse N6-declaration family=Store route=declaration form=LetOrVar
 MustRun N6-same-function family=Store route=- form!=LetOrVar target=LocalVar outer!=@Named,None mark!=no-decl
@@ -195,7 +195,6 @@ MustRefuse kind:SPY0225 family=Store route=attribute form!=LetOrVar target=Class
 MustRefuse kind:SPY0225 family=Store route=attribute form!=LetOrVar target=InstanceField,InstanceProperty shape=TupleLiteral
 MustRefuse kind:SPY0290 family=Store route=attribute form!=LetOrVar receiver=TypeName,Alias,DerivedType target=InstanceField,InstanceProperty shape!=MemberAccess,TupleLiteral
 MustRefuse kind:SPY0606 family=Store route=attribute form!=LetOrVar target=StaticMethod,InstanceMethod
-Unruled unruled:global-creates-binding family=Store route=declaration form!=LetOrVar declaration=GlobalCreatesBinding target!=@TypeLevelMember,@NonWritableByMeaning outer=None
 
 # --- Local: 21 rows, 1346 cells ---
 MustRun #1974 family=Local route=let-in construct=- outer=LocalVar deviation!=-

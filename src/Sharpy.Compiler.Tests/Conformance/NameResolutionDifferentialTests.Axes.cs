@@ -1004,6 +1004,29 @@ public partial class NameResolutionDifferentialTests
                 new[] { "global x", "x: int = 3", "print(x)" }, Array.Empty<string>(), Refuse(PythonRefuses("annotated name 'x' can't be global"), "N6-declaration"));
             // The renderer strips the annotation that makes this python's refusal, so the twin puts it back.
             yield return annotated with { RawPythonTwin = TwinRenderer.Render(annotated.Source).Replace("x = 3", "x: int = 3", StringComparison.Ordinal) };
+
+            // R-MI (`global`) and R-LS (`nonlocal`): a declared name used as a construct target is refused, with one steer. Python stores
+            // through a `for` and a `with`, and unbinds the name after an `except`, which is the outcome each cell predicts.
+            foreach (var (target, global, nonlocal) in new[]
+            {
+                (LocalTarget.For, DeclarationShapes.GlobalOverForTarget, DeclarationShapes.NonlocalOverForTarget),
+                (LocalTarget.WithAs, DeclarationShapes.GlobalOverWithTarget, DeclarationShapes.NonlocalOverWithTarget),
+                (LocalTarget.ExceptAs, DeclarationShapes.GlobalOverExceptTarget, DeclarationShapes.NonlocalOverExceptTarget),
+            })
+            {
+                var (construct, last) = ConstructOf(target, "x");
+                var manager = target == LocalTarget.WithAs
+                    ? new[] { "class CM:", "    def __enter__(self) -> int:", "        return 7", "    def __exit__(self) -> None:", "        pass" }
+                    : Array.Empty<string>();
+                var overGlobal = DeclarationCell(global, StoreSpelling.Assign, body, BindingKind.ModuleVar, BindingKind.ModuleVar, manager.Append("x: int = 5").ToList(),
+                    new[] { "global x" }.Concat(construct).Append("print(x)").ToList(), new[] { "print(x)" },
+                    Refuse(last == null ? PyOutcome.Name("x") : PyOutcome.Ran(JoinOut(last, last)), "N6-declaration"));
+                yield return overGlobal;
+                var overNonlocal = DeclarationCell(nonlocal, StoreSpelling.Assign, body, BindingKind.EnclosingLocal, BindingKind.EnclosingLocal, manager,
+                    new[] { "x: int = 13", "def g() -> None:", "    nonlocal x" }.Concat(Indent(construct)).Append("g()").Append("print(x)").ToList(), Array.Empty<string>(),
+                    Refuse(last == null ? PyOutcome.Unbound("x") : PyOutcome.Ran(last), "N6-declaration"));
+                yield return overNonlocal;
+            }
         }
     }
 
