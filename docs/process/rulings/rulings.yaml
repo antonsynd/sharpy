@@ -11276,7 +11276,7 @@ rulings:
   basis: choice
   considered: []
   decided_by: owner
-  source: 'session 2026-12-02'
+  source: 'session 2026-12-02; session 2026-12-01; #2769 comment 7283723338'
   owner_words:
   - 'all your recs, I read them and agree'
   door: two-way
@@ -11379,7 +11379,7 @@ rulings:
   date: '2026-12-02'
   issue: '#2507'
   kind: process
-  rule: 'P86 is dissolved into P105: #2507 and #2508 are members of the constructor-order group.'
+  rule: 'P86 is dissolved into P105: #2508, and the landed refusal of the closed #2507, belong to the constructor-order group.'
   options:
   - text: 'dissolve P86 into P105'
     chosen: true

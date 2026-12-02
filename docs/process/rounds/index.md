@@ -26,7 +26,7 @@
 | membership lane, after P21c (R-PM; was NEXT under ~~R-PH~~) | **P93b** — operator sequences: order, short-circuit and the chain twin (§3.20w′) | full (b, c, d) | **#2686 FIRST** · #2694 · #2648 | OPEN | R-OY · R-PD · R-PE · R-PF · R-PH → R-PM · R-QL |
 | after P93b (R-PM carries ~~R-PH~~'s relative order) | **P98** — iteration ring: one decider, the class's own `__iter__` (§3.20y) | full (b, c) | **#2703 FIRST** · #2702 · #2698 · #1915 · ~~#1916~~ closed · #2584 · #1931 | OPEN | R-BB · R-OA · R-PG · R-PH → R-PM |
 | after P98 (R-PM carries ~~R-PH~~'s relative order; was "after P93") | **P94** — nullability: the ledger matches its target (§3.20x) | full (a, c) | **#2674 FIRST** · #2644 · #2672 · #2675 · #2676 | OPEN | R-OB · R-OD · R-OP · R-OQ · R-OS · R-OT · R-OU · R-OV · R-PI · R-QN · R-QV |
-| 6c⁶⁷⁗ | **DISSOLVED into P105 at call 47 (R-SC)** (§3.20q) | full (c) | ~~#2507~~ → P105 · ~~#2508~~ → P105 | OPEN | R-ML · R-MM · R-SC |
+| 6c⁶⁷⁗ | **DISSOLVED into P105 at call 47 (R-SC)** (§3.20q) | full (c) | ~~#2508~~ → P105 · ~~#2507~~ closed | OPEN | R-ML · R-MM · R-SC |
 | 6c⁶⁷⁗″ | **P95** — operator-site totality (§3.20u) | full (b, c, d) | **#2657 FIRST** · #2656 | OPEN | R-OG · R-OH |
 | 6c⁶⁷⁗″′ | **P99** — operator admission: accepted compiles, refused draws one code (§3.20z) | full (b, c) | **#2695 FIRST** · #2687 | OPEN | R-OY · R-PI · R-PJ |
 | compiler lane, FIRST (call 47) | **P108** — the emitter prints the binding the checker made (§3.20aa) | full (b, c) | #2812 | OPEN | R-SH |
@@ -35,7 +35,7 @@
 | after P106 (call 47) | **P109** — every declaration host visits its constant slots and decorators (§3.20ab) | full (b, c) | **#2779 FIRST** · #2797 · #2432 · #2120 | OPEN | R-RW · R-SF |
 | after P109 (call 47) | **P107** — `@dataclass` generated members (§3.20af) | full (b, c) | **#2803 FIRST** · #2804 | OPEN | R-SG |
 | arc, directly after P21c (call 47) | **P104** — every storage slot is assigned before it is read (§3.22b) | full (b, c) | **#2788 FIRST** · #2790 | OPEN | R-RH · R-RM · R-RN · R-RP · R-RQ · R-RR · R-RT · R-RU · R-SD |
-| arc, directly after P104 (call 47) | **P105** — own fields ahead of `super().__init__(...)`; the call is written (§3.20ac) | full (b, c) | **#2789 FIRST** · #2507 · #2508 | OPEN | R-RO · R-RS · R-RV · R-SC · R-SK |
+| arc, directly after P104 (call 47) | **P105** — own fields ahead of `super().__init__(...)`; the call is written (§3.20ac) | full (b, c) | **#2789 FIRST** · #2508 · ~~#2507~~ closed | OPEN | R-RO · R-RS · R-RV · R-SC · R-SK |
 | beside any lane (call 47) | **the six no-plan lanes** (§3.0) | band | #2806 · #2801 · #2787 · #2770 · #2769 · #2782 | OPEN | R-RX · R-RY · R-RZ · R-SI |
 | 6c⁶⁷⁗″″ | **P77d** — N3 residue: one storage spelling, one classification, the unswept host (§3.20k′) | full (c, d) | #2752 | OPEN | R-OG · R-QM · R-QO |
 | 6c⁶⁷⁗′ | **P90** — program exit unwinds (§3.20s) | full (c) | #2591 | OPEN | R-NF |
