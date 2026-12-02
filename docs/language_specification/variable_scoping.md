@@ -18,8 +18,8 @@ Adopted 2026-11-01. The rationale, the measured comparison with Python, C#, Rust
 | **N2** | If top-to-bottom reading (Python) and scope (N1) would give a name different meanings — a class-body position reading a member at or before its declaration while an outer binding of the name exists — the program is refused. A module-level initializer that reads a builtin or imported name at or before its own same-named declaration is refused; a generator expression's body (all of it but its first iterable) runs when the generator is iterated, so it reads the declaration, as a function body does. | **Implemented** (plan-777361, #2423) as SPY0619: see [An ambiguous read is refused](#an-ambiguous-read-is-refused-n2). An import its module redeclares is already refused at the declaration (SPY0204). |
 | **N3** | Every module-level and class-level value is initialized before its first read, by any spelling or path; module initializers run top to bottom before `main`; a cycle is a compile-time or run-time error, never a default value. | **Implemented** (plan-775c50, #2422): see [Values Are Ready Before Use](#values-are-ready-before-use-n3), with its residue. |
 | **N4** | A `const` follows N1–N3 like every other binding. | **Implemented** (plan-777361, #2423): see [Constants are not special](#constants-are-not-special-n4). |
-| **N5** | A local is visible from its declaration to the end of its block. `for`, `except`, `with` and comprehension targets are fresh bindings, fresh per iteration; reusing a name that is read after the construct is refused. A local `def` is ordered. | Block scoping is implemented. **The refusal is pending #2425.** |
-| **N6** | Writing a binding outside the current function takes `global x` (module) or `nonlocal x` (enclosing function). A bare store that would cross a function boundary is refused. | **Pending #2424.** Today `global`/`nonlocal` are refused (SPY0134) and a bare store writes through. |
+| **N5** | A local is visible from its declaration to the end of its block. `for`, `except`, `with` and comprehension targets are fresh bindings, fresh per iteration; reusing a name that is read after the construct is refused. A local `def` is ordered. | Block scoping is implemented. **The refusal is pending #2425.** Interim: a read past a block-scoped binding never binds a module variable declared below the function (SPY0200). |
+| **N6** | Writing a binding outside the current function takes `global x` (module) or `nonlocal x` (enclosing function). A bare store that would cross a function boundary is refused. | **Pending #2424.** Today `global`/`nonlocal` are refused (SPY0134) and a bare store writes through, except a store to a module variable declared below the function, which is refused (SPY0200) until N6. |
 | **N7** | Bare, qualified, aliased, lambda, generator or call: the same read gets the same answer and the same diagnostic. | **Implemented**: readiness is kept at the value (N3), and a bare read is decided by the same rules as a qualified one (plan-777361): see [Spelling never changes the verdict](#spelling-never-changes-the-verdict-n7). |
 
 The sections for N5 and N6 describe **today's** behavior and mark where the pending rule will change it.
@@ -157,6 +157,26 @@ outer
 > program becomes a compile-time error with the steer "rename the loop variable". Without the later
 > read it stays legal.
 
+**Interim refusal, until N5 (#2425).** Inside a function, a read past a block-scoped binding of the
+same name (a `for`, `while`, `if`, `try`, `with`, `match`, `except` or `defer` block, a closure, or a
+later declaration or nested `def` in the function) never binds a module variable declared *below*
+the function. Python makes that name a local of the whole function, so the read is refused (SPY0200)
+rather than reading the module variable in the local's place. A module variable declared above the
+function keeps today's behaviour, shown above.
+
+<!-- spec-sweep: error SPY0200 -->
+```python
+def f() -> int:
+    for x in range(3):
+        pass
+    return x            # ERROR: 'x' is out of scope; the module 'x' below is not read in its place
+
+x: int = 10
+
+def main() -> None:
+    print(f())
+```
+
 ### Write-Through Assignment
 
 Assignment to a name that already exists in an enclosing scope writes through to it — no `nonlocal` keyword needed:
@@ -180,6 +200,24 @@ Within one function this stays the rule. Across a function boundary it is pendin
 
 > **Pending #2424 (N6):** the nested-function write-through below becomes a refusal; write
 > `nonlocal n` in `double_it` to write the outer `n` (Python's rule). Reads are unaffected.
+
+**Interim refusal, until N6 (#2424).** A bare store from a function to a module variable declared
+*below* that function (a plain `=`, an augmented `+=`, a tuple target, a walrus) is refused (SPY0200):
+Python would make the name a function local, and Sharpy would write the module variable. Declare the
+module variable above the function, or give the local another name.
+
+<!-- spec-sweep: error SPY0200 -->
+```python
+def bump() -> None:
+    count = 7           # ERROR: a store to module variable 'count', declared below, is refused until N6
+    print(count)
+
+count: int = 5
+
+def main() -> None:
+    bump()
+    print(count)
+```
 
 This applies to nested functions too (C# closure semantics — captured by reference):
 
