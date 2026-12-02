@@ -1,0 +1,2 @@
+SPY0401: The value of member 'A' in enum 'H' must be a compile-time constant expression @6:5
+!count 1

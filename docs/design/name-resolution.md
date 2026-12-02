@@ -1,9 +1,15 @@
 # Name resolution, shadowing and initialization order
 
 > **Status:** Principle — ruled by the owner 2026-11-01 (model **B**; sub-rulings **S1 a**, **S2 a**,
-> **S3**). **N3 is implemented** (plan-775c50, #2422; N7 follows from it for every spelling that
-> compiles). The other rules are **not yet implemented**: each names the issue that implements it and
-> today's behavior until then. Tracker: #2427.
+> **S3**). **N1, N2, N3, N4 and N7 are implemented** (N3 by plan-775c50, #2422; N1, N2, N4 and N7 by
+> plan-777361, #2423). N5's refusals and N6 are **not yet implemented**: each names the issue that
+> implements it and today's behavior until then. Tracker: #2427.
+> **The rules as data:** the rule table
+> [`name-resolution-rules.txt`](../../src/Sharpy.Compiler.Tests/Conformance/name-resolution-rules.txt)
+> (#2487) gives every generated cell of the two differential harnesses its tag and the rule it answers
+> to ([gap-discovery-contracts.md](gap-discovery-contracts.md)). The examples in this file are not
+> run by `check_spec_blocks.sh`, which reads `docs/language_specification/` only; each rule's executed
+> example is in [variable_scoping.md](../language_specification/variable_scoping.md).
 > **Supersedes as the governing rule:** R-JJ ("resolve what C# resolves in that position"), F1,
 > F1-const / L16, F2, L20, R-JT's forward refusal, R-JV(b), #1974 ruling D and its B9 write-through
 > amendment, and the CLAUDE.md axiom row "`global`/`nonlocal`: Axiom 1 wins". See
@@ -65,7 +71,12 @@ def main() -> None:
     show()              # 3
 ```
 
-*Today:* a function reading a module variable declared below it is SPY0200. Implemented by #2423.
+*Implemented* by plan-777361 (#2423): the example prints `3`. A body here is a method, an accessor,
+a nested `def`, a lambda, a comprehension's body (all but its first iterable) and a nested type's
+body, which does not see its enclosing type's variables either (R-KG). A class-body type or alias
+read from one of them yields to a binding outside the type body, as python reads it; with none it
+binds, as C# binds a nested type (Q-T5 (a)). The spec's statement is
+[variable_scoping.md](../language_specification/variable_scoping.md#scope-decides-meaning-n1).
 
 ### N2. Ambiguity is an error
 
@@ -92,12 +103,17 @@ Without the outer binding there is no ambiguity, and the forward read simply wor
 The second: **a module-level initializer that reads a builtin or imported name at or before its own
 same-named declaration is refused.**
 
-*Today:* a later `@static`, property or method yields to the outer binding (prints `64`, Python's
-value). A later `const` whose initializer is not a compile-time constant is refused as ambiguous
-(SPY0618, narrowed to this shape by plan-775c50 until N2's own code replaces it), and so is a bare
-read of one in a comprehension's body. A later literal `const` still outranks the outer binding
-(prints Sharpy's value, not Python's), and the instance positions are not refused yet. Census @
-d2d5cbcab: 2 sites in the corpus, both in the fixture written for the old rule. Implemented by #2423.
+*Implemented* by plan-777361 (#2423), under N2's own code, SPY0619. The class-body place is every
+position the class body evaluates, not only an initializer: a field, `@static` field, `const` or
+property initializer, a parameter default, and a method's bracket-attribute argument. The member's
+kind does not matter (a field, a property, a method, a literal or computed `const`, a nested type, an
+instance member), and a member read in its own initializer counts as read at its declaration. The
+module place is a module-level or class-level initializer or default that reads a builtin name its
+module declares at or after the reader; a function body never counts, and neither does a generator
+expression's body: its element, conditions and every iterable after the first run when the generator
+is iterated, so they read the module's declaration, as C# binds them (owner ruling, 2026-11-30). A
+list, set or dict comprehension and a generator's first iterable run where they are written and still
+count. An import its module redeclares stays SPY0204 at the declaration.
 
 ### N3. Values are ready before use
 
@@ -124,10 +140,9 @@ def main() -> None:
     print(total)          # compute / 14   (python3: NameError — an order-only error)
 ```
 
-*Implemented* by plan-775c50 (#2422; see [How N3 is emitted](#how-n3-is-emitted)). The example above
-is still refused, because a module variable's initializer may not read a later module variable by bare
-name (SPY0200; N1, #2423). The same forward read of a later computed `const` runs and prints
-`compute` then `14`, and so does a forward `@static` read through the type name. Module initializers
+*Implemented* by plan-775c50 (#2422; see [How N3 is emitted](#how-n3-is-emitted)). Since N1 landed
+(plan-777361, #2423) the example above runs and prints `compute` then `14`, and so does the same
+forward read of a later computed `const` or `@static` member, bare or through the type name. Module initializers
 run before `main`, in source order. A cycle is SPY0278 where every read on it is evaluated whenever
 its initializer is, or where it lies among `const`s alone, and `NameError` at run time otherwise. The
 spec's statement, with its residue, is
@@ -139,8 +154,8 @@ A `const` is an immutable value the compiler may also fold. It follows N1–N3 l
 binding. There is no separate ordering rule for literal and computed constants, and a constant never
 outranks an outer binding by being a constant.
 
-*Today:* a literal `const` is unordered and outranks outer bindings; a computed `const` is ordered.
-Implemented by #2423.
+*Implemented* by plan-777361 (#2423): a later literal `const` under an outer binding of its name is
+SPY0619, as a later computed one is, and with no outer binding either is read forward.
 
 ### N5. Locals are ordered
 
@@ -226,7 +241,9 @@ def make_counter() -> () -> int:
 *Today:* `global` / `nonlocal` are refused (SPY0134), and a bare store writes through to the module
 variable or enclosing local — where Python makes a new local (`5` / `1`). Census @ d2d5cbcab: 49
 module stores in 25 files (at most 29 `global` lines; 2 in the `.spy` stdlib), 2 enclosing stores.
-Implemented by #2424.
+Implemented by #2424. A `let` local is mutable today (`let x = 1; x = 2` prints `2`, as
+`statements.md` says), so the clause above that refuses a write to a `let`, and N5's walrus over a
+`let`, wait on the `let` / `var` split (#1974, P21b).
 
 ### N7. Spelling never changes the verdict
 
@@ -330,7 +347,7 @@ are lazily ready", and Python's run order and write declarations.
 
 | Ruling or behavior | Was | Now |
 |---|---|---|
-| R-JT forward refusal (P75, SPY0618) | Forward static read refused | Works (N3). P75's source-order emission stays as the sweep order. SPY0618 is kept only for N2's computed-const shape until #2423. |
+| R-JT forward refusal (P75, SPY0618) | Forward static read refused | Works (N3). P75's source-order emission stays as the sweep order. SPY0618 is retired; N2's ambiguity is SPY0619 (plan-777361 D9). |
 | F1: initializers read only earlier siblings (SPY0200 "declared later") | Refused | Works (N1 + N3) |
 | F1-const / L16: a literal const is unordered and outranks the outer binding | Sharpy's value, not Python's | Refused as ambiguous (N2 + N4) |
 | F2: a later member yields to the outer binding | Python's value by a special rule | Refused as ambiguous (N2) |
@@ -359,9 +376,9 @@ behavior already fits "same or refuse", and the sentence is replaced by this pri
 |---|---|---|
 | #2421 | Generative differential harness: Sharpy vs python3, "same output or compile-time refusal", over binding kind × read position × order × spelling × outer binding | **First** |
 | #2422 | N3: per-value state, folded readiness flag, load-order sweep, cycle and retry semantics | After #2421 (implemented: plan-775c50) |
-| #2423 | N1, N2, N4, N7 | After #2422 (forward reads need N3 to be safe) |
+| #2423 | N1, N2, N4, N7 | After #2422 (forward reads need N3 to be safe) (implemented: plan-777361) |
 | #2424 | N6: `global` / `nonlocal` | Independent |
-| #2425 | S2: refuse a construct target whose outer name is read after | Independent |
+| #2425 | S2: refuse a construct target whose outer name is read after; S3: a local `def` called above its definition (def-only, R-LI); R-KX: a read above a same-scope declaration under an outer binding | Independent |
 | #2426 | This file, the `variable_scoping.md` rewrite, stale spec and deviation rows | Rolling, with each rule |
 
 Placement into plans happens at `/batch-issues`; the tracker is #2427.

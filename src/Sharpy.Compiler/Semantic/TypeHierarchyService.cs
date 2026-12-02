@@ -212,8 +212,8 @@ internal static class TypeHierarchyService
         var visited = new HashSet<TypeSymbol>(ReferenceEqualityComparer.Instance);
         for (var current = type; current != null && visited.Add(current); current = ResolveBaseType(current, binding))
         {
-            if (TypeBodyMembership.DescribeMemberOf(current, name, reachableThroughSelf: false, isInherited: false) != null
-                || current.NestedTypes.Any(n => n.Name == name))
+            // The one membership predicate claims every kind, a nested type included (plan-777361 D3).
+            if (TypeBodyMembership.DescribeMemberOf(current, name, reachableThroughSelf: false, isInherited: false) != null)
                 return current;
         }
 
@@ -338,12 +338,15 @@ internal static class TypeHierarchyService
         if (a.DefiningFilePath != null && b.DefiningFilePath != null)
             return a.DefiningFilePath == b.DefiningFilePath && SameNestedName(a, b);
 
-        // Neither symbol has module/file context — this happens for CLR-discovered types
-        // (e.g., Exception, List<T>) which are identified by name alone. User-defined types
-        // always have DefiningFilePath set, so they never reach this path.
+        // Neither symbol has module/file context: a CLR-discovered type (e.g., Exception, List<T>),
+        // or a source type of an entry file analyzed WITHOUT path identity — AnalyzeDocument and
+        // the path-less Analyze null the entry file's paths (#1087, NullifyEntryFilePath), so its
+        // types arrive here too. The name is compared with its declaring types, as in the two
+        // branches above: a module's `T` and its `Host.T` stay two types whether or not the file
+        // carries a path, so the editor reports the SPY0220 compile reports (P78 a1 control).
         if (a.DefiningModule == null && a.DefiningFilePath == null
             && b.DefiningModule == null && b.DefiningFilePath == null)
-            return a.Name == b.Name;
+            return SameNestedName(a, b);
 
         // Mixed context (one has module/file, the other doesn't) — conservative false
         return false;

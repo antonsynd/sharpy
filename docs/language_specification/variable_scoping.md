@@ -14,15 +14,17 @@ Adopted 2026-11-01. The rationale, the measured comparison with Python, C#, Rust
 
 | Rule | Statement | Status |
 |---|---|---|
-| **N1** | Module-level and class-level names are visible throughout their scope, above and below the declaration; the innermost scope wins. Class-body names are not visible by bare name inside methods (Python). | **Pending #2423.** Today a module variable is visible only below its declaration (SPY0200 above it). |
-| **N2** | If top-to-bottom reading (Python) and scope (N1) would give a name different meanings — a class-body initializer reading a member at or before its declaration while an outer binding of the name exists — the program is refused. A module-level initializer that reads a builtin or imported name at or before its own same-named declaration is refused. | **Pending #2423.** Today a later member yields to the outer binding, and a later literal `const` outranks it. |
-| **N3** | Every module-level and class-level value is initialized before its first read, by any spelling or path; module initializers run top to bottom before `main`; a cycle is a compile-time or run-time error, never a default value. | **Implemented** (plan-775c50, #2422): see [Values Are Ready Before Use](#values-are-ready-before-use-n3), with its residue. A bare forward read of a module variable or a `@static` member is still SPY0200, which N1 removes (#2423). |
-| **N4** | A `const` follows N1–N3 like every other binding. | **Pending #2423.** Today a literal `const` is order-free and a computed one is ordered. |
-| **N5** | A local is visible from its declaration to the end of its block. `for`, `except`, `with` and comprehension targets are fresh bindings, fresh per iteration; reusing a name that is read after the construct is refused. A local `def` is ordered. | Block scoping is implemented. **The refusal is pending #2425.** |
-| **N6** | Writing a binding outside the current function takes `global x` (module) or `nonlocal x` (enclosing function). A bare store that would cross a function boundary is refused. | **Pending #2424.** Today `global`/`nonlocal` are refused (SPY0134) and a bare store writes through. |
-| **N7** | Bare, qualified, aliased, lambda, generator or call: the same read gets the same answer and the same diagnostic. | Holds for every spelling that compiles: readiness is kept at the value (N3). **Pending #2423** for the bare forward read, which is SPY0200 where the qualified one runs. |
+| **N1** | Module-level and class-level names are visible throughout their scope, above and below the declaration; the innermost scope wins. Class-body names are not visible by bare name inside methods (Python). | **Implemented** (plan-777361, #2423): see [Scope Decides Meaning](#scope-decides-meaning-n1). |
+| **N2** | If top-to-bottom reading (Python) and scope (N1) would give a name different meanings — a class-body position reading a member at or before its declaration while an outer binding of the name exists — the program is refused. A module-level initializer that reads a builtin or imported name at or before its own same-named declaration is refused; a generator expression's body (all of it but its first iterable) runs when the generator is iterated, so it reads the declaration, as a function body does. | **Implemented** (plan-777361, #2423) as SPY0619: see [An ambiguous read is refused](#an-ambiguous-read-is-refused-n2). An import its module redeclares is already refused at the declaration (SPY0204). |
+| **N3** | Every module-level and class-level value is initialized before its first read, by any spelling or path; module initializers run top to bottom before `main`; a cycle is a compile-time or run-time error, never a default value. | **Implemented** (plan-775c50, #2422): see [Values Are Ready Before Use](#values-are-ready-before-use-n3), with its residue. |
+| **N4** | A `const` follows N1–N3 like every other binding. | **Implemented** (plan-777361, #2423): see [Constants are not special](#constants-are-not-special-n4). |
+| **N5** | A local is visible from its declaration to the end of its block. `for`, `except`, `with` and comprehension targets are fresh bindings, fresh per iteration; reusing a name that is read after the construct is refused. A local `def` is ordered. | Block scoping is implemented. **The refusal is pending #2425.** Interim: a read of a name the function binds in a block-scoped position, before or after the read, never binds a module variable declared below the function (SPY0200). |
+| **N6** | Writing a binding outside the current function takes `global x` (module) or `nonlocal x` (enclosing function). A bare store that would cross a function boundary is refused. | **Pending #2424.** Today `global`/`nonlocal` are refused (SPY0134) and a bare store writes through, except a store to a module variable declared below the function, which is refused (SPY0200) until N6. |
+| **N7** | Bare, qualified, aliased, lambda, generator or call: the same read gets the same answer and the same diagnostic. | **Implemented**: readiness is kept at the value (N3), and a bare read is decided by the same rules as a qualified one (plan-777361): see [Spelling never changes the verdict](#spelling-never-changes-the-verdict-n7). |
 
-Sections below describe **today's** behavior; each marks where a pending rule will change it.
+The sections for N5 and N6 describe **today's** behavior and mark where the pending rule will change it.
+The rules as data are the rule table `src/Sharpy.Compiler.Tests/Conformance/name-resolution-rules.txt`
+(#2487), which the name-resolution differential harnesses check every generated program against.
 
 ## No `global` or `nonlocal` Keywords
 
@@ -46,14 +48,33 @@ Sharpy uses C#-style block scoping: **all compound statement bodies introduce a 
 
 **Block-Scoped Compound Statements** (variables declared inside don't leak):
 - `if` / `elif` / `else` bodies
-- `while` body
-- `for` body (including the loop variable itself)
+- `while` body, and its `else` body
+- `for` body (including the loop variable itself), and its `else` body
+- each `case` body of a `match` statement
 - `try` body
 - `except` body (including the `as` binding)
 - `else` body (in `try`/`except`/`else`)
 - `finally` body
 - `with` body
 - Comprehensions (including walrus assignments inside comprehensions)
+
+A `let`, an annotated declaration, a `const`, a local `def` and a lambda-typed local behave alike in
+each of these bodies (`docs/deviations.yaml`, the `block-scoping-*` rows):
+
+<!-- spec-sweep: error SPY0200 -->
+```python
+def main() -> None:
+    match 1:
+        case 1:
+            let a = 1
+        case _:
+            pass
+    for i in range(1):
+        pass
+    else:
+        let b = 2
+    print(a, b)    # SPY0200 — 'a' and 'b' are scoped to the case body and the else body
+```
 
 **Note on `try`/`except`/`else`/`finally`**: Variables declared in the `try` body are **not** visible in `except`, `else`, or `finally` handlers. If a variable must be accessible across all clauses, declare it before the `try` statement:
 
@@ -136,6 +157,29 @@ outer
 > program becomes a compile-time error with the steer "rename the loop variable". Without the later
 > read it stays legal.
 
+**Interim refusal, until N5 (#2425).** Inside a function, a bare read of a name that the function
+binds anywhere in its body in a block-scoped position — before the read or after it: a `for`,
+`while`, `if`, `try`, `with`, `match` or `except` block (or a `defer` block, when that experimental
+feature is enabled), or a declaration or nested `def` placed after the read — never binds a module
+variable of that name declared *below* the function. Python makes such a name a local of the whole
+function, so the read is refused (SPY0200) rather than reading the module variable in the local's
+place; `defer` has no Python twin and follows the same rule as every other block. A read inside a
+lambda or nested `def` of the function is judged the same way. A module variable declared *above*
+the function is unaffected: the read binds it, as N1 describes.
+
+<!-- spec-sweep: error SPY0200 -->
+```python
+def f() -> int:
+    for x in range(3):
+        pass
+    return x            # ERROR: 'x' is out of scope; the module 'x' below is not read in its place
+
+x: int = 10
+
+def main() -> None:
+    print(f())
+```
+
 ### Write-Through Assignment
 
 Assignment to a name that already exists in an enclosing scope writes through to it — no `nonlocal` keyword needed:
@@ -182,6 +226,24 @@ def main():
 11
 ```
 
+**Interim refusal, until N6 (#2424).** A bare store from a function to a module variable declared
+*below* that function (a plain `=`, an augmented `+=`, a tuple target, a walrus) is refused (SPY0200):
+Python would make the name a function local, and Sharpy would write the module variable. Declare the
+module variable above the function, or give the local another name.
+
+<!-- spec-sweep: error SPY0200 -->
+```python
+def bump() -> None:
+    count = 7           # ERROR: a store to module variable 'count', declared below, is refused until N6
+    print(count)
+
+count: int = 5
+
+def main() -> None:
+    bump()
+    print(count)
+```
+
 To create a **new** local that shadows an outer name, use `let`:
 
 <!-- spec-sweep: output -->
@@ -203,6 +265,55 @@ def main():
 A bare `x = 2` in `shadow_it` would instead write through and print `2` twice. In Stage 1 an
 annotated declaration (`x: int = 2`) also creates the new local (#1974).
 
+## Scope Decides Meaning (N1)
+
+Every module-level declaration — a variable, a property, a `const`, a `def`, a type — is visible
+throughout its module, above and below the declaration. A function reads a module variable declared
+below it, as python3 3.15.2 does when `main()` runs after the module body:
+
+<!-- spec-sweep: output -->
+```python
+def show() -> None:
+    print(limit)        # 3
+
+limit: int = 3
+
+def main() -> None:
+    show()
+```
+
+Two interim refusals narrow this until their rules land: a function that also binds the name in a
+block-scoped position does not read the module variable declared below it
+([until N5](#block-scoping), #2425), and a bare *store* from a function to a module variable
+declared below it is refused ([until N6](#write-through-assignment), #2424).
+
+The same holds where the read runs at load: a module variable's initializer may read a module
+variable declared below it, and the read runs that variable's initializer first
+([N3](#values-are-ready-before-use-n3)). python3 raises `NameError: name 'base' is not defined`
+here, an error that exists only because of declaration order:
+
+<!-- spec-sweep: output -->
+```python
+total: int = base * 2      # base's initializer runs first
+base: int = compute()
+
+def compute() -> int:
+    print("compute")
+    return 7
+
+def main() -> None:
+    print(total)
+```
+
+```output
+compute
+14
+```
+
+The innermost scope wins: a member a class body declares outranks a module-level binding of the
+same name in the class body's own positions (below). A class body is not a scope for the bodies
+inside it, which is the next rule.
+
 ## Class-Body Names Are Not Visible by Bare Name Inside Methods
 
 Class and struct bodies define their own scope, but this scope is **not** a closure scope for methods. Methods cannot read or write class-body names by bare name — they must use `self.name`, or `ClassName.name` for a `const` or `@static` member. This matches Python's class-scope semantics. The rule is about **members**, not about the lines of the body in front of you: a field or property the class inherits, and a property the body declares, are members too and get the same treatment (see [Inherited members and properties](#inherited-members-and-properties-are-members-too)).
@@ -220,6 +331,25 @@ class Counter:
         self.count += 1       # OK — instance attribute via self
         let count = 99        # OK — 'let' creates a new local
         print(count)          # 99
+```
+
+A bare name in a method that a module-level binding also holds is that module binding, as in
+python3: the class member is not in the method's scope chain. Read by C#'s rule, the method would
+read the member and print `1 1`:
+
+<!-- spec-sweep: output -->
+```python
+count: int = 5
+
+class Tally:
+    @static
+    count: int = 1
+
+    def read(self) -> int:
+        return count          # the module 'count'
+
+def main() -> None:
+    print(Tally().read(), Tally.count)    # 5 1
 ```
 
 The SPY0606 refusal steers to the member spelling first (`self.count = ...` for an instance
@@ -276,6 +406,66 @@ class C:
 
 Every function-like body: methods, property accessors, event accessors, property observers, nested
 `def`s, and lambdas — including a lambda in a class-field initializer, which has no `self` at all.
+Two more bodies cross the class body the same way, as python's do:
+
+- **a comprehension's body**, everything but its first iterable (which python evaluates where the
+  comprehension stands), including a comprehension in a `@static` initializer;
+- **a nested type's body**: a nested class, struct, interface or union does not see its enclosing
+  type's fields, `const`s or properties by bare name (R-KG).
+
+Each refusal is SPY0200, and the diagnostic names the position and the spelling that compiles
+(`Host.k`). With a module-level binding of the name the read is that binding, as in python:
+
+<!-- spec-sweep: error SPY0200 -->
+```python
+class Host:
+    @static
+    k: int = 2
+    @static
+    xs: list[int] = [k * i for i in [1, 2]]    # SPY0200 — a comprehension's body: write 'Host.k'
+
+def main() -> None:
+    print(Host.xs)
+```
+
+<!-- spec-sweep: error SPY0200 -->
+```python
+class Outer:
+    const K: int = 7
+
+    class Inner:
+        @static
+        v: int = K            # SPY0200 — a nested type's body: write 'Outer.K'
+
+def main() -> None:
+    print(Outer.Inner.v)
+```
+
+<!-- spec-sweep: error SPY0200 -->
+```python
+class Host:
+    @static
+    k: int = 2
+    @static
+    f: () -> int = lambda: k    # SPY0200 — a lambda's body: write 'Host.k'
+
+def main() -> None:
+    print(Host.f())
+```
+
+<!-- spec-sweep: output -->
+```python
+k: int = 10
+
+class Host:
+    @static
+    k: int = 2
+    @static
+    xs: list[int] = [k * i for i in [1, 2]]    # the module 'k', as python3 reads it
+
+def main() -> None:
+    print(Host.xs)    # [10, 20]
+```
 
 ```python
 class Config:
@@ -322,19 +512,24 @@ class Derived(Base):
 An inherited `const` or `@static` field is steered to the **declaring** class's name, which is the
 spelling that compiles: `Base.K`, not `Derived.K`.
 
-### Initializers and parameter defaults see the class body by position
+### The class body's own positions read every member it declares
 
-A class-body position outside a method body reads a sibling by bare name exactly when C# resolves
-that name in the position the declaration becomes:
+A class body evaluates some positions itself, outside any body: a field's, a `@static` field's or a
+`const`'s initializer, a property default, a parameter default, and a method's bracket-attribute
+argument. By N1 such a position reads by bare name every member the body declares, **above or below
+it**, and the innermost scope wins: the member outranks a module-level (or other outer) binding of
+the same name. What a position may read depends on the member's kind, as the C# the declaration
+becomes requires:
 
-- **An initializer** reads a `const` or `@static` sibling (field, property or method) by bare name.
-  That covers a field initializer in a plain class, a `@static` field's initializer, every property
-  default (instance or `@static`, in every host), and a `const` whose initializer is not a
-  compile-time constant (it is emitted `static readonly`, so it runs as a static initializer).
+- **An initializer** reads a `const` or `@static` member (field, property or method). That covers a
+  field initializer in a plain class, a `@static` field's initializer, every property default
+  (instance or `@static`, in every host), and a `const` whose initializer is not a compile-time
+  constant (it is emitted `static readonly`, so it runs as a static initializer).
 - **A parameter default** belongs to the method's **signature**, and C# requires it to be a
-  compile-time constant, so it reads a `const` only. A `@static` sibling resolves but is not
+  compile-time constant, so it reads a `const` only. A `@static` member resolves but is not
   constant (SPY0401). An instance field's initializer in a `struct` or a `@dataclass` is the
-  synthesized constructor's parameter default, so the same rule applies to it.
+  synthesized constructor's parameter default, so the same rule applies to it. A bracket-attribute
+  argument is a constant too ([Decorators](decorators.md#argument-restrictions)).
 - **An instance member** (a field, property, event or method that is not `@static`) is refused
   (SPY0200) in every one of these positions. No instance exists when they run. The diagnostic names
   the position and says where the value can be read instead.
@@ -365,12 +560,16 @@ def main() -> None:
 
 A parameter default reads a `const`:
 
+<!-- spec-sweep: output -->
 ```python
 class Grid:
     const SIZE: int = 8
 
-    def resize(self, n: int = SIZE) -> None:   # OK — the default is resolved in class scope
-        print(n)
+    def resize(self, n: int = SIZE) -> int:   # the default is resolved in the class body
+        return n
+
+def main() -> None:
+    print(Grid().resize())    # 8
 ```
 
 An instance sibling is refused in every position outside a method body:
@@ -385,58 +584,160 @@ def main() -> None:
     print(Grid().total)
 ```
 
-By bare name, a position reads a `@static` sibling only if it is **declared earlier** in the body. A
-`@static` field, property or method declared later, or the member being initialized itself, is refused
-(SPY0200, "declared later"); Python raises `NameError` there. **Pending #2423 (N1):** the bare forward
-read runs, as the same read through the type name already does (below). A `const` sibling is read by
-bare name in any order: a compile-time-constant `const` (`const SIZE: int = 8`) because a type body
-resolves its constants in dependency order, and a `const` whose initializer is not a compile-time
-constant (`const K: int = seven()`) because the read runs its initializer first
-([N3](#values-are-ready-before-use-n3)). When an outer binding of the name exists, a later `@static`
-sibling and the member itself yield to it instead (below). A later `const` does not, because the
-outer binding (Python's reading) and the class's `const` (scope's reading) would give the name two
-meanings (rule N2):
+A member declared **earlier** than the position is read, and it outranks an outer binding of its
+name, as in python3:
 
-- a later `const` whose initializer is not a compile-time constant is refused as ambiguous
-  (SPY0618), and so is a bare read of it in a comprehension's body, where Python reads the outer
-  binding or, with none, raises `NameError`. `Box.LIMIT` reads the member;
-- a later compile-time-constant `const` is read as the class's value (`7` below, where python3
-  3.15.2 prints the outer `9`). **Pending #2423 (N2):** this read is refused as well, under N2's own
-  code, which also replaces SPY0618.
+<!-- spec-sweep: output -->
+```python
+size: int = 7
 
-<!-- spec-sweep: error SPY0618 -->
+class Box:
+    @static
+    property size: int = 2
+
+    @static
+    property doubled: int = size * 2    # the @static property, not the module variable
+
+def main() -> None:
+    print(Box.doubled)    # 4
+```
+
+#### A forward read runs
+
+With no outer binding of its name, a member declared **later** than the position, of any kind, is
+read too, and its initializer runs first ([N3](#values-are-ready-before-use-n3)). python3 raises
+`NameError: name 'step' is not defined` for the same class body, an error that exists only because
+of declaration order:
+
+<!-- spec-sweep: output -->
+```python
+class Counter:
+    @static
+    start: int = step + 1     # a forward read: 'step' is initialized first
+    @static
+    step: int = 2
+
+def main() -> None:
+    print(Counter.start)  # 3
+```
+
+#### An ambiguous read is refused (N2)
+
+When a binding outside the class body holds the name — a module variable, function, class or
+import, or a builtin — and the member is declared **at or after** the position, the two readings
+disagree. Read top to bottom, as python does, the name is still the outer binding there, because the
+class body has not bound it yet; read by scope, it is the member. The read is refused (SPY0619)
+rather than given either meaning silently. This holds for every member kind (a field, a property, a
+method, a literal or computed `const`, a nested type, an instance member) and in every position
+above, and a member read in its own initializer counts as read at its declaration. Write `Box.size`
+for the member, or rename one of the two:
+
+<!-- spec-sweep: error SPY0619 -->
+```python
+size: int = 8
+
+class Box:
+    @static
+    area: int = size * size   # SPY0619 — python3 reads the module 'size' (64); scope reads the later 'Box.size' (4)
+    @static
+    size: int = 2
+
+def main() -> None:
+    print(Box.area)
+```
+
+<!-- spec-sweep: error SPY0619 -->
+```python
+x: int = 5
+
+class Own:
+    @static
+    x: int = x + 1    # SPY0619 — python3 reads the module 'x' (6); scope reads 'Own.x' itself
+
+def main() -> None:
+    print(Own.x)
+```
+
+A parameter default is a class-body position too:
+
+<!-- spec-sweep: error SPY0619 -->
+```python
+K: int = 7
+
+class Box:
+    def m(self, x: int = K) -> int:    # SPY0619 — python3 binds the module 'K' (7); scope reads 'Box.K' (2)
+        return x
+    const K: int = 2
+
+def main() -> None:
+    print(Box().m())
+```
+
+The module is such a place too. A module-level or class-level initializer or default that reads a
+builtin name its module declares at or after the reader is SPY0619: read top to bottom it is the
+builtin, read by scope it is the module's declaration. A list, set or dict comprehension and a
+generator expression's first iterable run where they are written, so they count:
+
+<!-- spec-sweep: error SPY0619 -->
+```python
+r: list[int] = [abs(x) for x in [-1, -2]]    # SPY0619 — python3 reads the builtin 'abs' ([1, 2]); scope reads the module's later 'abs'
+
+def abs(n: int) -> int:
+    return n * 100
+
+def main() -> None:
+    print(r)
+```
+
+A function body never counts, and neither does a generator expression's body: its element, its
+conditions and every iterable after the first run when the generator is iterated, so they read the
+module's declaration, as C# binds them. python3 prints the same when the generator is iterated after
+the module has bound the name:
+
+<!-- spec-sweep: output -->
+```python
+g: Iterator[int] = (abs(x) for x in [-1, -2])            # runs when 'g' is iterated
+c: Iterator[int] = (x for x in [1, 2] if abs(x) > 150)
+
+def abs(n: int) -> int:
+    return n * 100
+
+def main() -> None:
+    print(list(g))    # [-100, -200]
+    print(list(c))    # [2]
+```
+
+#### Constants are not special (N4)
+
+A `const` follows the same rules as every other member. A later `const` is read forward when no
+outer binding holds its name, and is ambiguous when one does, whether its initializer is a
+compile-time constant or not:
+
+<!-- spec-sweep: output -->
+```python
+class Box:
+    @static
+    v: int = LIMIT * 2    # a forward read of a later const
+    const LIMIT: int = 7
+
+def main() -> None:
+    print(Box.v)    # 14
+```
+
+<!-- spec-sweep: error SPY0619 -->
 ```python
 LIMIT: int = 9
 
 class Box:
     @static
-    v: int = LIMIT              # SPY0618 — "'LIMIT' is ambiguous in a '@static' initializer: 'Box.LIMIT' is a 'const' declared later than 'v', and a 'LIMIT' outside the class is in scope"
-    const LIMIT: int = seven()
-
-def seven() -> int:
-    return 7
+    v: int = LIMIT        # SPY0619 — python3 reads the module 'LIMIT' (9); scope reads 'Box.LIMIT' (7)
+    const LIMIT: int = 7
 
 def main() -> None:
     print(Box.v)
 ```
 
-<!-- spec-sweep: error SPY0200 -->
-```python
-class Counter:
-    @static
-    start: int = step     # SPY0200 — "'step' is declared later than 'start' in 'Counter'"
-    @static
-    step: int = 2
-
-def main() -> None:
-    print(Counter.start)
-```
-
-In these positions a member the class body declares outranks a module-level (or other outer) binding
-of the same name, for every member kind, as in C# and Python. A member declared later — or the member
-being initialized, read in its own initializer (`x: int = 5` at module level, then
-`@static x: int = x + 1` gives 6) — does not exist yet where the position runs, so the outer binding is
-what it reads. Inside a method body the module binding still wins (the rule above).
+#### Inherited members
 
 An **inherited** member is never read by bare name in these positions: only a member the body in
 front of you declares is. With an outer binding of the name, the outer binding is what the position
@@ -460,21 +761,6 @@ def main() -> None:
     print(c.a, c.b)           # 9 3
 ```
 
-<!-- spec-sweep: output -->
-```python
-size: int = 7
-
-class Box:
-    @static
-    property size: int = 2
-
-    @static
-    property doubled: int = size * 2    # the @static property, not the module variable
-
-def main() -> None:
-    print(Box.doubled)    # 4
-```
-
 **Static initializers run in source order.** A `@static` field's initializer, a `@static` property's
 default and a `const` whose initializer is not a compile-time constant are the type's static
 initializers. They run once, top to bottom, in the order the body declares them — C#'s rule for the
@@ -496,8 +782,13 @@ def main() -> None:
 A static sibling declared later — a `@static` field, a `@static` property, a non-compile-time `const`
 — read through the type name (`Host.b`, or an alias of `Host`) is initialized first: the read runs
 that sibling's initializer and sees its value ([N3](#values-are-ready-before-use-n3)). Calling a
-`@static` method declared later through the type name runs too. The bare spelling of a later `@static`
-member is still SPY0200 (above, pending #2423). A compile-time `const` is order-free in every spelling.
+`@static` method declared later through the type name runs too.
+
+#### Spelling never changes the verdict (N7)
+
+The bare spelling of the same read gets the same answer: a forward read runs bare and qualified
+alike. Where the bare read is ambiguous (N2), the qualified one is not: `Host.b` names the member,
+which is what the refusal steers to.
 
 <!-- spec-sweep: output -->
 ```python
@@ -505,10 +796,12 @@ class Host:
     @static
     a: int = Host.b     # 'b' is initialized first
     @static
+    c: int = b          # the same read, bare
+    @static
     b: int = 2
 
 def main() -> None:
-    print(Host.a)    # 2
+    print(Host.a, Host.c)    # 2 2
 ```
 
 A member read through the type name in its own initializer has no value to read: that is a cycle, and
@@ -576,10 +869,26 @@ def main() -> None:
     print(Host.firsts, Host.total)    # [2] 7
 ```
 
-Decorator arguments and type annotations are resolved in the class body as well. Names in the
-method's **body** are resolved by the rule above. Python resolves class scope in every one of these positions
-(`class C: a = 1; b = a` binds `b` to `1`). Sharpy resolves only what C# resolves there (deviation
-`class-body-bare-name-read`).
+**Attribute arguments.** A bracket-attribute argument on a method of a class, struct or interface is
+type-checked in the type body, so its bare names follow this section like a parameter default's: a
+member declared earlier or later is read, and one that an outer binding also names is SPY0619. Its
+value must be a constant ([Decorators](decorators.md#argument-restrictions)). An attribute argument
+anywhere else is not type-checked yet (#2779). Names in the method's **body** are resolved by the
+methods rule above. Python reads a class attribute in these positions where Sharpy reads only a
+`const` or `@static` member (deviation `class-body-bare-name-read`).
+
+<!-- spec-sweep: output -->
+```python
+class Box:
+    @[obsolete(MSG)]          # the later 'const MSG', read forward
+    def m(self) -> int:
+        return 1
+
+    const MSG: str = "use n()"
+
+def main() -> None:
+    print(Box().m())    # 1
+```
 
 ### Pattern heads are not reads
 
@@ -597,12 +906,89 @@ class C:
                 print("miss")
 ```
 
-**Nested types and module names** remain visible inside methods — the rule applies only to variable
-and constant bindings in a class or struct body, not to type declarations or to names from the
-enclosing module or global scope. When a module-level variable and a class attribute share a name,
-a bare use inside a method binds the **module** variable, exactly as Python does. Today a module
-variable is visible only if it is declared above the method's class (SPY0200 otherwise; python3
-reads it). **Pending #2423 (N1):** module variables are visible throughout the module.
+### Nested types inside methods
+
+**Nested types and module names** remain visible inside methods — the rule applies to the variable
+and constant bindings of a class or struct body, not to its type declarations, and never to names
+from the enclosing module. When a module-level variable and a class attribute share a name, a bare
+use inside a method binds the **module** variable, as Python does (above).
+
+A nested type is visible bare in a method unless a scope outside the type body binds the name. If one
+does, the method reads that outer binding, which is what python3 reads (N1, R-Y):
+
+<!-- spec-sweep: output -->
+```python
+class T:
+    @static
+    v: int = 94
+
+class Host:
+    class T:
+        @static
+        v: int = 4
+
+    def read(self) -> int:
+        return T.v    # the module 'T': a scope outside Host binds the name
+
+def main() -> None:
+    print(Host().read())    # 94
+```
+
+With no outer binding, the nested type binds, as C# binds it. python3 raises `NameError` for this
+read, since a class body is not a scope for its methods, so there is no Python program to match:
+
+<!-- spec-sweep: output -->
+```python
+class Host:
+    class T:
+        @static
+        v: int = 4
+
+    def read(self) -> int:
+        return T.v    # Host.T: nothing outside Host binds 'T'
+
+def main() -> None:
+    print(Host().read())    # 4
+```
+
+### Type annotations
+
+An annotation names a type, so of a class body's members only a nested type or a type alias can be
+what it names. Where a value read would yield to an outer binding of the name (above), an annotation
+follows the scope python evaluates it in (PEP 649), and a local annotation, which python never
+evaluates, keeps C#'s binding:
+
+- **The declaring type's own annotations** — a class variable's annotation, and a method's parameter
+  and return annotations — see that type's members, so they name the nested type.
+- **An annotation in a nested type's body** — its class variables' annotations and its methods'
+  signatures — is evaluated in that nested type's own annotation scope, which never sees the
+  enclosing type's names. Under an outer binding of the name it names the outer binding, as a value
+  read there does. With no outer binding it names the enclosing type's nested type.
+- **A local annotation** in a method body names the nested type, whatever binds the name outside.
+
+<!-- spec-sweep: output -->
+```python
+class T:
+    w: int = 94
+
+class Host:
+    class T:
+        w: int = 4
+
+    class I:
+        @static
+        b: T = T()    # both 'T's are the module 'T': I's annotation scope does not see Host
+
+    def make(self) -> T:          # Host.T: Host's own signature sees its nested type
+        let t: T = Host.T()       # Host.T: a local annotation is never evaluated
+        return t
+
+def main() -> None:
+    print(Host.I.b.w, Host().make().w)    # 94 4
+```
+
+python3 3.15.2 prints `94 4` for the same program, and
+`annotationlib.get_annotations(Host.I)['b']` is the module `T`.
 
 ## Values Are Ready Before Use (N3)
 

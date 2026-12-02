@@ -39,6 +39,12 @@ internal partial class TypeChecker
     // Track current function return type for return statement checking
     private SemanticType? _currentFunctionReturnType = null;
 
+    // The block-scoped bindings of the function-like body being checked and of every enclosing one, innermost first
+    // (P78 review F2b, #2425): TryRefuseReadPastBlockOfLaterModuleVariable asks them whether python would read a local
+    // where a bare read binds a module variable declared below. Lambdas and comprehensions push nothing: they bind no
+    // block-scoped name.
+    private ImmutableStack<FunctionBlockBindings> _enclosingFunctionBodies = ImmutableStack<FunctionBlockBindings>.Empty;
+
     // Expected type for constructor inference (Some/None()/Ok/Err)
     // Set temporarily when checking initializers, return values, and arguments
     private SemanticType? _expectedType = null;
@@ -516,10 +522,24 @@ internal partial class TypeChecker
     /// Gets the type for a VariableSymbol from SemanticBinding.
     /// Falls back to symbol.Type for symbols not tracked by this binding.
     /// </summary>
+    /// <remarks>
+    /// An aliased from-import binds a clone of the export, made at import binding, before any
+    /// declaration is checked; its own type is that moment's copy (for a module variable's
+    /// <c>auto</c>, ModuleLoader's unresolved annotation). The export is the declared symbol
+    /// (plan-777361 D1), so the clone reads the type its declaration was checked to.
+    /// </remarks>
     private SemanticType GetVariableType(VariableSymbol symbol)
     {
-        var bindingType = SemanticBinding.GetVariableType(symbol);
-        return bindingType != SemanticType.Unknown ? bindingType : symbol.Type;
+        // An unannotated module-level or type-level value is typed at its first read (plan-777361 D2).
+        if (_valueSites.Count > 0)
+            CheckValueAtFirstRead(symbol);
+
+        // An import clone the binding has not typed reads its declaration's type.
+        if (symbol.OriginSymbol != null && SemanticBinding.GetVariableType(symbol) == SemanticType.Unknown
+            && symbol.DeclarationRoot() is VariableSymbol { Type: not UnknownType } declaration
+            && !ReferenceEquals(declaration, symbol))
+            return declaration.Type;
+        return GetVariableTypeRaw(symbol);
     }
 
     /// <summary>
@@ -663,6 +683,7 @@ internal partial class TypeChecker
         _isEntryPoint = isEntryPoint;
         _cancellationToken = cancellationToken;
         _cancellationCheckCounter = 0;
+        _loadTimeModuleBody = module.Body;
 
         // Propagate SemanticBinding to sub-services
         _genericInference.SemanticBinding = SemanticBinding;
@@ -735,14 +756,23 @@ internal partial class TypeChecker
         // its own narrowing scope; nested functions/lambdas get their own flow when checked.
         var previousFlow = _narrowingFlow;
         var previousFacts = _currentFacts;
-        _narrowingFlow = ComputeNarrowingFlow(module.Body);
+        _moduleNarrowingFlow = ComputeNarrowingFlow(module.Body);
+        _narrowingFlow = _moduleNarrowingFlow;
         _currentFacts = System.Array.Empty<Analysis.ControlFlow.NarrowingFact>();
+
+        // Pre-pass (plan-777361 D2): every declared type — annotated module variables and properties,
+        // each type's annotated members, nested types included — before any body or initializer, so
+        // no read is untyped because of where its declaration stands.
+        ResolveDeclaredTypesBeforeBodies(module);
 
         foreach (var statement in module.Body)
         {
             _cancellationToken.ThrowIfCancellationRequested();
             CheckStatement(statement);
         }
+
+        // D10: every alias's target, judged where the alias is declared, now that every scope is whole.
+        JudgePendingTypeAliasTargets();
 
         _narrowingFlow = previousFlow;
         _currentFacts = previousFacts;
@@ -752,10 +782,6 @@ internal partial class TypeChecker
         // the validation pipeline, so CodeGenInfoComputer copies a frozen fact.
         new ConstEligibility(_symbolTable, SemanticBinding, _semanticInfo)
             .AnalyzeModule(module);
-
-        // N2's order-vs-scope reads of a later const, held by the class-scope rule until the
-        // compile-time fact above exists (SPY0618, narrowed until P78; TypeChecker.ClassScopeRule).
-        ReportAmbiguousLaterConstReads();
 
         // Run pipeline validators (always enabled)
         var context = CreateSemanticContext();
@@ -898,6 +924,7 @@ internal partial class TypeChecker
         switch (statement)
         {
             case FunctionDef functionDef:
+                CheckMemberAttributeArguments(functionDef);
                 CheckFunction(functionDef);
                 break;
 
@@ -930,7 +957,18 @@ internal partial class TypeChecker
                 break;
 
             case VariableDeclaration varDecl:
-                CheckVariableDeclaration(varDecl);
+                // A value its first read already checked is checked once (plan-777361 D2).
+                if (ClaimValueDeclarationCheck(varDecl))
+                {
+                    try
+                    {
+                        CheckVariableDeclaration(varDecl);
+                    }
+                    finally
+                    {
+                        CompleteValueDeclarationCheck(varDecl);
+                    }
+                }
                 break;
 
             case ReturnStatement returnStmt:

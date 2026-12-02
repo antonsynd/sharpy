@@ -123,31 +123,43 @@ internal partial class TypeChecker
         // Using `with` would create a new record, breaking reference sharing.
         functionSymbol.ReturnType = returnType;
 
-        // Generator wrap: if the body yields, wrap the return type so forward
-        // references see IEnumerable<T> before the def is visited. The visit-time
-        // ProcessGeneratorMetadata re-wraps after UpdateFunctionSymbol clobbers
-        // back to the element type, so this is idempotent-by-clobber — no skip guard.
-        if (ContainsYield(functionDef.Body)
-            && !DunderDetector.IsDunderMethod(functionDef.Name)
-            && returnType is not (VoidType or UnknownType))
+        // The body-derived signature facts, as the visit derives them (ProcessGeneratorMetadata,
+        // ProcessAsyncMetadata), so a use above the def — or above its class, which D2 types before
+        // any body (plan-777361, #2249) — reads what a use below it reads. The visit re-derives each
+        // after UpdateFunctionSymbol clobbers the return type back to the annotation's, so this is
+        // idempotent-by-clobber — no skip guard.
+        // Generator: every def whose body yields. A non-dunder's return type is wrapped so callers see
+        // IEnumerable<T>/IAsyncEnumerable<T>; a dunder (`__iter__`, `__reversed__`) keeps its element
+        // type, which SynthesisAnalyzer and the iteration arms read beside IsGenerator.
+        var isGenerator = ContainsYield(functionDef.Body);
+        if (isGenerator)
         {
-            var enumerableName = functionDef.IsAsync
-                ? CSharpTypeNames.IAsyncEnumerable
-                : CSharpTypeNames.IEnumerable;
-            functionSymbol.ReturnType = new GenericType
-            {
-                Name = enumerableName,
-                TypeArguments = new List<SemanticType> { returnType }
-            };
             functionSymbol.IsGenerator = true;
+            if (!DunderDetector.IsDunderMethod(functionDef.Name) && returnType is not (VoidType or UnknownType))
+            {
+                var enumerableName = functionDef.IsAsync
+                    ? CSharpTypeNames.IAsyncEnumerable
+                    : CSharpTypeNames.IEnumerable;
+                functionSymbol.ReturnType = new GenericType
+                {
+                    Name = enumerableName,
+                    TypeArguments = new List<SemanticType> { returnType }
+                };
+            }
         }
-        else if (functionDef.IsAsync
-            && functionDef.Name != DunderNames.Init
-            && !DunderDetector.IsDunderMethod(functionDef.Name)
-            && returnType is not (VoidType or UnknownType))
+
+        // Async: every async def but `__init__` (refused at the visit), a dunder included; a
+        // non-generator's return type is a Task, `-> None` a result-less one.
+        if (functionDef.IsAsync && functionDef.Name != DunderNames.Init)
         {
-            functionSymbol.ReturnType = new TaskType { ResultType = returnType };
             functionSymbol.IsAsync = true;
+            if (!isGenerator)
+            {
+                functionSymbol.ReturnType = new TaskType
+                {
+                    ResultType = returnType is VoidType or UnknownType ? null : returnType
+                };
+            }
         }
 
         _symbolTable.ExitScope();
@@ -156,6 +168,7 @@ internal partial class TypeChecker
     private void CheckFunction(FunctionDef functionDef)
     {
         _logger.LogDebug($"Type checking function: {functionDef.Name}");
+        using var enclosingBody = EnterFunctionBody(functionDef.Body);
 
         // A def NameResolver did not declare declares its OWN symbol here, in the scope it appears in.
         // NameResolver walks only the direct members of a module or type body, so a def nested in a
@@ -1233,7 +1246,7 @@ internal partial class TypeChecker
             return;
         }
 
-        _typeResolver.ResolveTypeAnnotation(annotation, AnnotationPosition.Value);
+        _typeResolver.ResolveEvaluatedType(annotation, AnnotationPosition.Value);
     }
 
     private void RecordCompletedBaseAnnotation(TypeAnnotation? source, ImmutableArray<TypeAnnotation> completed)
@@ -1246,7 +1259,7 @@ internal partial class TypeChecker
         if (_semanticInfo.GetTypeAnnotation(source) != null)
             return;
 
-        var resolved = _typeResolver.ResolveTypeAnnotation(source with { TypeArguments = completed }, AnnotationPosition.Value);
+        var resolved = _typeResolver.ResolveEvaluatedType(source with { TypeArguments = completed }, AnnotationPosition.Value);
         if (resolved is not UnknownType)
             _semanticInfo.SetTypeAnnotation(source, resolved, boundSymbol: null); // cache update — recursive call recorded
     }
@@ -1274,112 +1287,30 @@ internal partial class TypeChecker
             return;
         }
 
-        // Enter class scope
-        _symbolTable.EnterScope($"class:{classDef.Name}");
-
-        ValidateTypeParameterDefaultOrdering(classDef.TypeParameters);
-
-        // Register type parameters in the scope so they can be resolved in field/method types
-        foreach (var typeParam in classDef.TypeParameters)
-        {
-            var typeParamSymbol = new TypeParameterSymbol
-            {
-                Name = typeParam.Name,
-                Kind = SymbolKind.TypeParameter,
-                DeclaringType = classSymbol,
-                Constraints = typeParam.Constraints,
-                Variance = typeParam.Variance,
-                DeclarationLine = typeParam.LineStart,
-                DeclarationColumn = typeParam.ColumnStart,
-                NameDeclarationLine = typeParam.LineStart,
-                NameDeclarationColumn = typeParam.ColumnStart
-            };
-            _symbolTable.Define(typeParamSymbol);
-        }
-
-        // Re-register class-scoped type aliases in this scope
-        // (aliases are first registered during NameResolver Pass 1, but that scope is destroyed;
-        // we re-register here so they're visible during type checking)
-        foreach (var statement in classDef.Body)
-        {
-            if (statement is TypeAlias typeAlias && IsDeclaredTypeBodyAlias(classSymbol, typeAlias))
-            {
-                RegisterScopedTypeAlias(typeAlias);
-            }
-        }
-
-        // Re-register nested type symbols in this scope
-        foreach (var nestedType in classSymbol.NestedTypes)
-        {
-            _symbolTable.Define(nestedType);
-        }
-
-        // Set current class for method type checking (used for self parameter typing and Self
-        // type resolution). This must precede EVERY annotation resolution below — field types,
-        // property types, event types and the method-signature pre-pass all resolve `Self`
-        // against this context, and each annotation's result is cached the first time it is
-        // resolved, so a later assignment cannot repair it (#1285).
+        // The class body, entered as every type body is (EnterTypeBodyScope): its scope, type
+        // parameters, the class context (self, Self), then its aliases and nested types.
         var previousClass = _currentClass;
-        _currentClass = classSymbol;
-        var previousTypeBody = _currentTypeBody;
-        _currentTypeBody = classDef.Body;
-        _typeResolver.SetCurrentTypeContext(classSymbol);
-
-        RecordCompletedBaseAnnotations(classSymbol);
-        RecordBaseListReferences(classSymbol);
-
-        // Resolve field types first (before checking methods that might reference them)
-        for (int i = 0; i < classSymbol.Fields.Count; i++)
+        using (EnterTypeBodyScope(classDef, classSymbol, validateTypeParameterDefaults: true))
         {
-            var fieldSymbol = classSymbol.Fields[i];
-            if (GetVariableType(fieldSymbol) == SemanticType.Unknown)
+            RecordCompletedBaseAnnotations(classSymbol);
+            RecordBaseListReferences(classSymbol);
+
+            // Detect bracket attributes that are source generators
+            DetectGeneratorAttributes(classDef);
+
+            // The declared members before any member is checked — field types, then the @dataclass
+            // members, property, event and method signature types (forward references between methods
+            // see resolved return types) — once: the module's pre-pass resolved them before any body of
+            // the module (plan-777361 D2).
+            ResolveDeclaredMembers(classDef, classSymbol, previousClass);
+
+            // Check all members
+            foreach (var statement in classDef.Body)
             {
-                // Find the corresponding VariableDeclaration in the AST
-                var fieldDecl = classDef.Body
-                    .OfType<VariableDeclaration>()
-                    .FirstOrDefault(v => v.Name == fieldSymbol.Name);
-
-                if (fieldDecl != null)
-                {
-                    // In place, never a copy: a use checked before this body (a function declared above the
-                    // type) already bound this symbol, and the emitter reads the facts CodeGenInfoComputer
-                    // records on it (plan-775c50 D2, D4). A copy left that use on a symbol with none.
-                    var resolvedType = _typeResolver.ResolveTypeAnnotation(fieldDecl.Type, AnnotationPosition.Value);
-                    fieldSymbol.Type = resolvedType;
-                    SemanticBinding.SetVariableType(fieldSymbol, resolvedType);
-                }
+                CheckStatement(statement);
             }
+            // Access validation is handled by AccessValidator in the validation pipeline
         }
-
-        // Detect bracket attributes that are source generators
-        DetectGeneratorAttributes(classDef);
-
-        // Process @dataclass decorator (after field types are resolved)
-        ProcessDataclassDecorator(classSymbol, classDef);
-
-        // Resolve property types (before checking methods that might reference them)
-        ResolvePropertyTypes(classSymbol, classDef.Body);
-
-        // Resolve event types (before checking methods that might reference them)
-        ResolveEventTypes(classSymbol, classDef.Body);
-
-        // Pre-pass: resolve method signatures so forward references between methods
-        // (e.g., __init__ calling a method declared later) see resolved return types.
-        ResolveClassMethodSignatures(classDef.Body);
-
-        // Check all members
-        foreach (var statement in classDef.Body)
-        {
-            CheckStatement(statement);
-        }
-
-        // Restore previous class
-        _currentClass = previousClass;
-        _currentTypeBody = previousTypeBody;
-        _typeResolver.SetCurrentTypeContext(previousClass);
-        // Access validation is handled by AccessValidator in the validation pipeline
-
-        _symbolTable.ExitScope();
 
         RecordForwardingConstructors(classSymbol);
         RecordSelfInterfaceBridges(classSymbol);
@@ -1577,104 +1508,26 @@ internal partial class TypeChecker
             return;
         }
 
-        // Enter struct scope
-        _symbolTable.EnterScope($"struct:{structDef.Name}");
-
-        ValidateTypeParameterDefaultOrdering(structDef.TypeParameters);
-
-        // Register type parameters in the scope so they can be resolved in field/method types
-        foreach (var typeParam in structDef.TypeParameters)
-        {
-            var typeParamSymbol = new TypeParameterSymbol
-            {
-                Name = typeParam.Name,
-                Kind = SymbolKind.TypeParameter,
-                DeclaringType = structSymbol,
-                Constraints = typeParam.Constraints,
-                Variance = typeParam.Variance,
-                DeclarationLine = typeParam.LineStart,
-                DeclarationColumn = typeParam.ColumnStart,
-                NameDeclarationLine = typeParam.LineStart,
-                NameDeclarationColumn = typeParam.ColumnStart
-            };
-            _symbolTable.Define(typeParamSymbol);
-        }
-
-        // Re-register struct-scoped type aliases in this scope
-        foreach (var statement in structDef.Body)
-        {
-            if (statement is TypeAlias typeAlias && IsDeclaredTypeBodyAlias(structSymbol, typeAlias))
-            {
-                RegisterScopedTypeAlias(typeAlias);
-            }
-        }
-
-        // Re-register nested type symbols in this scope
-        foreach (var nestedType in structSymbol.NestedTypes)
-        {
-            _symbolTable.Define(nestedType);
-        }
-
-        // Set current struct before any annotation resolution — same cached-resolution
-        // discipline as the class path (#1285).
+        // The struct body, entered as every type body is (EnterTypeBodyScope; see CheckClass).
         var previousClass = _currentClass;
-        _currentClass = structSymbol;
-        var previousTypeBody = _currentTypeBody;
-        _currentTypeBody = structDef.Body;
-        _typeResolver.SetCurrentTypeContext(structSymbol);
-
-        RecordCompletedBaseAnnotations(structSymbol);
-        RecordBaseListReferences(structSymbol);
-
-        // Detect bracket attributes that are source generators
-        DetectGeneratorAttributes(structDef);
-
-        // Resolve field types first (before checking methods that might reference them)
-        for (int i = 0; i < structSymbol.Fields.Count; i++)
+        using (EnterTypeBodyScope(structDef, structSymbol, validateTypeParameterDefaults: true))
         {
-            var fieldSymbol = structSymbol.Fields[i];
-            if (GetVariableType(fieldSymbol) == SemanticType.Unknown)
+            RecordCompletedBaseAnnotations(structSymbol);
+            RecordBaseListReferences(structSymbol);
+
+            // Detect bracket attributes that are source generators
+            DetectGeneratorAttributes(structDef);
+
+            // The declared members before any member is checked, once (plan-777361 D2; see CheckClass).
+            ResolveDeclaredMembers(structDef, structSymbol, previousClass);
+
+            // Check all members
+            foreach (var statement in structDef.Body)
             {
-                // Find the corresponding VariableDeclaration in the AST
-                var fieldDecl = structDef.Body
-                    .OfType<VariableDeclaration>()
-                    .FirstOrDefault(v => v.Name == fieldSymbol.Name);
-
-                if (fieldDecl != null)
-                {
-                    // In place, never a copy: a use checked before this body (a function declared above the
-                    // type) already bound this symbol, and the emitter reads the facts CodeGenInfoComputer
-                    // records on it (plan-775c50 D2, D4). A copy left that use on a symbol with none.
-                    var resolvedType = _typeResolver.ResolveTypeAnnotation(fieldDecl.Type, AnnotationPosition.Value);
-                    fieldSymbol.Type = resolvedType;
-                    SemanticBinding.SetVariableType(fieldSymbol, resolvedType);
-                }
+                CheckStatement(statement);
             }
+            // Access validation is handled by AccessValidator in the validation pipeline
         }
-
-        // Resolve property types (before checking methods that might reference them)
-        ResolvePropertyTypes(structSymbol, structDef.Body);
-
-        // Resolve event types (before checking methods that might reference them)
-        ResolveEventTypes(structSymbol, structDef.Body);
-
-        // Pre-pass: resolve method signatures so forward references between methods
-        // (e.g., a method calling another declared later) see resolved return types.
-        ResolveClassMethodSignatures(structDef.Body);
-
-        // Check all members
-        foreach (var statement in structDef.Body)
-        {
-            CheckStatement(statement);
-        }
-
-        // Restore previous class
-        _currentClass = previousClass;
-        _currentTypeBody = previousTypeBody;
-        _typeResolver.SetCurrentTypeContext(previousClass);
-        // Access validation is handled by AccessValidator in the validation pipeline
-
-        _symbolTable.ExitScope();
     }
 
     private void CheckInterface(InterfaceDef interfaceDef)
@@ -1689,55 +1542,13 @@ internal partial class TypeChecker
             return;
         }
 
-        // Enter interface scope to resolve type parameters
-        _symbolTable.EnterScope($"interface:{interfaceDef.Name}");
-
-        ValidateTypeParameterDefaultOrdering(interfaceDef.TypeParameters);
-
-        // Register type parameters in the scope so they can be resolved in method signatures
-        foreach (var typeParam in interfaceDef.TypeParameters)
-        {
-            var typeParamSymbol = new TypeParameterSymbol
-            {
-                Name = typeParam.Name,
-                Kind = SymbolKind.TypeParameter,
-                DeclaringType = interfaceSymbol,
-                Constraints = typeParam.Constraints,
-                Variance = typeParam.Variance,
-                DeclarationLine = typeParam.LineStart,
-                DeclarationColumn = typeParam.ColumnStart,
-                NameDeclarationLine = typeParam.LineStart,
-                NameDeclarationColumn = typeParam.ColumnStart
-            };
-            _symbolTable.Define(typeParamSymbol);
-        }
-
-        // Re-register interface-scoped type aliases in this scope, exactly as the class and struct
-        // paths do (the NameResolver scope is destroyed between passes). Without this a nested alias
-        // used bare inside the interface — `type Id = int` then `-> Id` — was SPY0202 (#1729, n09b).
-        foreach (var statement in interfaceDef.Body)
-        {
-            if (statement is TypeAlias typeAlias && IsDeclaredTypeBodyAlias(interfaceSymbol, typeAlias))
-            {
-                RegisterScopedTypeAlias(typeAlias);
-            }
-        }
-
-        // Re-register nested type symbols in this scope
-        foreach (var nestedType in interfaceSymbol.NestedTypes)
-        {
-            _symbolTable.Define(nestedType);
-        }
-
-        // Set _currentClass/Self context BEFORE signature, property and event resolution so
-        // `Self` in an abstract interface method resolves to the interface instead of drawing
-        // SPY0384 — whose own message names interfaces as a legal context (#1285). Annotation
-        // resolutions are cached, so the context has to be right on this first pass.
+        // The interface body, entered as every type body is (EnterTypeBodyScope; see CheckClass): its
+        // aliases are registered, so a nested alias used bare inside the interface — `type Id = int`
+        // then `-> Id` — is no SPY0202 (#1729, n09b), and the Self context is set BEFORE signature,
+        // property and event resolution, so `Self` in an abstract interface method resolves to the
+        // interface instead of drawing SPY0384 (#1285).
         var previousClass = _currentClass;
-        _currentClass = interfaceSymbol;
-        var previousTypeBody = _currentTypeBody;
-        _currentTypeBody = interfaceDef.Body;
-        _typeResolver.SetCurrentTypeContext(interfaceSymbol);
+        using var body = EnterTypeBodyScope(interfaceDef, interfaceSymbol, validateTypeParameterDefaults: true);
 
         RecordCompletedBaseAnnotations(interfaceSymbol);
         RecordBaseListReferences(interfaceSymbol);
@@ -1850,11 +1661,10 @@ internal partial class TypeChecker
             }
         }
 
-        // Resolve property types
-        ResolvePropertyTypes(interfaceSymbol, interfaceDef.Body);
-
-        // Resolve event types
-        ResolveEventTypes(interfaceSymbol, interfaceDef.Body);
+        // The declared members before any member is checked — const and field types, property and event
+        // types — once: the module's pre-pass resolved them before any body of the module, a nested type's
+        // included (plan-777361 D2, T5b's H3; see CheckClass).
+        ResolveDeclaredMembers(interfaceDef, interfaceSymbol, previousClass);
 
         // Type-check default method bodies (methods with real implementations).
         // _currentClass / the Self context were established above, before signature resolution.
@@ -1870,9 +1680,11 @@ internal partial class TypeChecker
                 // declarations are skipped inside CheckClassProperty (#849)
                 CheckClassProperty(propDef);
             }
-            else if (statement is VariableDeclaration { IsConst: true } varDecl)
+            else if (statement is VariableDeclaration { IsConst: true })
             {
-                CheckVariableDeclaration(varDecl);
+                // Through the statement walk, as a class body's members are: a const its first read
+                // already checked (plan-777361 D2) is checked once.
+                CheckStatement(statement);
             }
             else if (statement.UnwrapDecorated().TryGetNestedDeclaration(out var nested)
                 && nested.Kind != NestedDeclarationKind.Alias)
@@ -1890,12 +1702,6 @@ internal partial class TypeChecker
                 CheckStatement(statement);
             }
         }
-
-        _currentClass = previousClass;
-        _currentTypeBody = previousTypeBody;
-        _typeResolver.SetCurrentTypeContext(previousClass);
-
-        _symbolTable.ExitScope();
     }
 
     private void CheckEnum(EnumDef enumDef)
@@ -1935,31 +1741,36 @@ internal partial class TypeChecker
             return;
         }
 
-        // Enter a scope for type parameter resolution
-        _symbolTable.EnterScope($"union:{unionDef.Name}");
+        // The union body, entered as every type body is (EnterTypeBodyScope; see CheckClass), so
+        // 'self' and Self resolve to the union type. Its type parameter defaults are not validated
+        // here, as before.
+        var previousClass = _currentClass;
+        using (EnterTypeBodyScope(unionDef, unionSymbol, validateTypeParameterDefaults: false))
+        {
+            // Its case fields and method signatures, once (plan-777361 D2): the case fields in the
+            // context around the union, as before.
+            ResolveDeclaredMembers(unionDef, unionSymbol, previousClass);
 
+            foreach (var statement in unionDef.Body)
+            {
+                CheckStatement(statement);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A union's case fields, resolved in the context around the union (<paramref name="outer"/>), as
+    /// CheckUnion has always resolved them. A case over a held name (an earlier case, a type
+    /// parameter) was refused by the member seam (SPY0204, P21h D6) and is not a case of the union.
+    /// </summary>
+    private void ResolveUnionCaseFields(UnionDef unionDef, TypeSymbol unionSymbol, TypeSymbol? outer)
+    {
+        var previousClass = _currentClass;
+        var previousTypeContext = _typeResolver.CurrentTypeContext;
+        _currentClass = outer;
+        _typeResolver.SetCurrentTypeContext(outer);
         try
         {
-            // Register type parameters in the scope
-            foreach (var typeParam in unionDef.TypeParameters)
-            {
-                var typeParamSymbol = new TypeParameterSymbol
-                {
-                    Name = typeParam.Name,
-                    Kind = SymbolKind.TypeParameter,
-                    DeclaringType = unionSymbol,
-                    Constraints = typeParam.Constraints,
-                    Variance = typeParam.Variance,
-                    DeclarationLine = typeParam.LineStart,
-                    DeclarationColumn = typeParam.ColumnStart,
-                    NameDeclarationLine = typeParam.LineStart,
-                    NameDeclarationColumn = typeParam.ColumnStart
-                };
-                _symbolTable.Define(typeParamSymbol);
-            }
-
-            // Resolve field types. A case over a held name (an earlier case, a type parameter) was
-            // refused by the member seam (SPY0204, P21h D6) and is not a case of the union.
             for (int i = 0; i < unionDef.Cases.Length; i++)
             {
                 var caseDef = unionDef.Cases[i];
@@ -1996,27 +1807,11 @@ internal partial class TypeChecker
                     });
                 }
             }
-
-            // Type-check union body methods. Set the current type context so 'self'
-            // and Self resolve to the union type (mirrors CheckClass).
-            var previousClass = _currentClass;
-            _currentClass = unionSymbol;
-            var previousTypeBody = _currentTypeBody;
-            _currentTypeBody = unionDef.Body;
-            _typeResolver.SetCurrentTypeContext(unionSymbol);
-
-            foreach (var statement in unionDef.Body)
-            {
-                CheckStatement(statement);
-            }
-
-            _currentClass = previousClass;
-            _currentTypeBody = previousTypeBody;
-            _typeResolver.SetCurrentTypeContext(previousClass);
         }
         finally
         {
-            _symbolTable.ExitScope();
+            _currentClass = previousClass;
+            _typeResolver.SetCurrentTypeContext(previousTypeContext);
         }
     }
 
@@ -2254,6 +2049,7 @@ internal partial class TypeChecker
 
         // Function-style events: enter accessor scope and register parameters
         _symbolTable.EnterScope($"event:{eventDef.Name}:{eventDef.Accessor}");
+        using var enclosingBody = EnterFunctionBody(eventDef.Body);
 
         // Register parameters in scope (self, handler)
         for (int i = 0; i < eventDef.Parameters.Length; i++)
@@ -2400,6 +2196,10 @@ internal partial class TypeChecker
                     code: DiagnosticCodes.Semantic.TypeMismatch,
                     span: propDef.Span);
             }
+
+            // R-QI (plan-777361 D7): a module auto-property with no initializer is SPY0620.
+            if (!propDef.IsFunctionStyle)
+                RefuseModulePropertyWithoutInitializer(propDef, propSymbol, GetVariableType(propSymbol));
         }
 
         if (!propDef.IsFunctionStyle)
@@ -2421,6 +2221,7 @@ internal partial class TypeChecker
 
         // Function-style: type-check the accessor body like a function body
         _symbolTable.EnterScope($"property:{propDef.Name}:{propDef.Accessor}");
+        using var enclosingBody = EnterFunctionBody(propDef.Body);
 
         // Isolate control-flow narrowing from the enclosing scope (see CheckFunction)
         using var _ = _narrowingContext.EnterIsolatedScope();
@@ -2536,6 +2337,9 @@ internal partial class TypeChecker
             if (!propDef.Observers.IsEmpty)
                 CheckPropertyObservers(propDef, propertyType, propSymbol);
 
+            // R-QI (plan-777361 D7): a @static auto-property with no initializer is SPY0620.
+            RefuseStaticPropertyWithoutInitializer(propDef, propSymbol, propertyType);
+
             return;
         }
 
@@ -2547,6 +2351,7 @@ internal partial class TypeChecker
 
         // Function-style: type-check the accessor body like a method body
         _symbolTable.EnterScope($"property:{propDef.Name}:{propDef.Accessor}");
+        using var enclosingBody = EnterFunctionBody(propDef.Body);
 
         // Isolate control-flow narrowing from the enclosing scope (see CheckFunction)
         using var _ = _narrowingContext.EnterIsolatedScope();
@@ -2644,6 +2449,7 @@ internal partial class TypeChecker
         foreach (var observer in propDef.Observers)
         {
             _symbolTable.EnterScope($"observer:{propDef.Name}:{observer.Kind}");
+            using var enclosingBody = EnterFunctionBody(observer.Body);
             using var isolatedNarrowing = _narrowingContext.EnterIsolatedScope();
 
             // Instance auto-properties expose `self`; static ones do not.
@@ -2803,6 +2609,53 @@ internal partial class TypeChecker
 
     private static bool ContainsYield(System.Collections.Immutable.ImmutableArray<Statement> statements)
         => StatementWalker.Any(statements, stmt => stmt is YieldStatement);
+
+    /// <summary>
+    /// A method's bracket-attribute arguments, each type-checked as an expression in the scope the method is declared
+    /// in, its type's body (plan-777361 D8, #2432): so the class-body rule (D3, D4) decides a bare name there, a
+    /// qualified one binds as it does anywhere, and the constant position judges what the checker bound. The emitter
+    /// then prints the argument by the ordinary read route (<see cref="SemanticInfo.IsCheckedAttributeArgument"/>).
+    /// A source generator's attribute takes run-time values and is no constant position. Attributes anywhere else, and
+    /// a union's, are #2779's (out of plan-777361 by the owner's ruling 22): they stay unchecked.
+    /// </summary>
+    private void CheckMemberAttributeArguments(FunctionDef method)
+    {
+        if (_currentClass is not { TypeKind: TypeKind.Class or TypeKind.Struct or TypeKind.Interface }
+            || SymbolTable.ClassifyScope(_symbolTable.CurrentScope.Name) != SymbolTable.ScopeKind.TypeBody)
+            return;
+
+        var previousOwner = _initializerOwner;
+        _initializerOwner = AttributeArgumentReader(method);
+        try
+        {
+            foreach (var decorator in method.Decorators)
+            {
+                if (!decorator.IsBracketAttribute || _symbolTable.LookupType(decorator.Name) is { IsSourceGenerator: true })
+                    continue;
+                foreach (var argument in decorator.Arguments)
+                    CheckAttributeArgument(argument);
+                foreach (var keywordArgument in decorator.KeywordArguments)
+                    CheckAttributeArgument(keywordArgument.Value);
+            }
+        }
+        finally
+        {
+            _initializerOwner = previousOwner;
+        }
+    }
+
+    private void CheckAttributeArgument(Expression argument)
+    {
+        CheckExpression(argument);
+
+        // A member access the checker bound no member to keeps the attribute printer's own spelling: a .NET enum's member
+        // written snake_case (`StringComparison.ordinal`, decorators.md) is mangled there, and the ordinary read route
+        // does not spell it (CS0117 in a function body too, a defect of its own).
+        if (AstHelper.UnwrapParenthesized(argument) is MemberAccess member
+            && ConstEligibility.ResolvesToCompileTimeMember(member, _semanticInfo, SemanticBinding) == null)
+            return;
+        _semanticInfo.MarkCheckedAttributeArgument(argument);
+    }
 
     private void DetectGeneratorAttributes(Statement declaration)
     {

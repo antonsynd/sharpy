@@ -1,0 +1,14 @@
+# plan-777361 A14 (#2432), importer form `from lib import K as k0, Box as B0`: an imported literal const is a constant at a parameter
+# default and at a class method's attribute argument, and so is an imported class's const.
+from lib import K as k0, Box as B0
+
+class H:
+    @[system.component_model.default_value(k0)]
+    def f(self, p: int = k0) -> int:
+        return p
+
+def g(p: int = B0.N) -> int:
+    return p
+
+def main() -> None:
+    print(H().f(), g())

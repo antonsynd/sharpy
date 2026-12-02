@@ -492,7 +492,7 @@ internal partial class TypeChecker
         if (annotation.TypeArguments.Length > 0
             || annotation.IsOptional || annotation.IsCSharpNullable || annotation.IsResult)
         {
-            var spelled = _typeResolver.ResolveTypeAnnotation(annotation, AnnotationPosition.Value);
+            var spelled = _typeResolver.ResolveEvaluatedType(annotation, AnnotationPosition.Value);
             if (spelled is UnknownType)
                 return null;
 
@@ -516,7 +516,8 @@ internal partial class TypeChecker
             return primitive;
         }
 
-        var operandSymbol = _symbolTable.Lookup(annotation.Name);
+        var resolution = _symbolTable.Resolve(annotation.Name);
+        var operandSymbol = resolution.Bound;
         if (operandSymbol != null)
         {
             if (annotation.IsNameBacktickEscaped && _symbolTable.BuiltinRegistry.IsBuiltinSymbol(operandSymbol))
@@ -533,7 +534,7 @@ internal partial class TypeChecker
         // at all (#1799). The one dotted-name resolver answers flat → nested → module-qualified with
         // the #1325 escape gate inside, so this site resolves exactly as an annotation does.
         if (operandSymbol == null)
-            operandSymbol = _typeResolver.ResolveDottedTypeName(annotation.Name, annotation.IsNameBacktickEscaped);
+            operandSymbol = _typeResolver.ResolveDottedTypeName(annotation.Name, annotation.IsNameBacktickEscaped, NameUse.Value);
 
         if (operandSymbol is not TypeSymbol typeSymbol)
             return null;
@@ -542,6 +543,7 @@ internal partial class TypeChecker
             reportAt: annotation, writtenName: annotation.Name,
             isNameEscaped: annotation.IsNameBacktickEscaped,
             lodgeOn: lodgeOn, subjectType: subjectType, site: site, typeSymbol: typeSymbol,
+            bareSpellingShadowed: BareSpellingShadowed(resolution, typeSymbol),
             out refused);
 
         // The spelling is a type POSITION and it named `typeSymbol`, so it is a reference to it
@@ -554,6 +556,17 @@ internal partial class TypeChecker
 
         return decided;
     }
+
+    /// <summary>
+    /// Whether a bare type-test operand that <paramref name="resolution"/> bound to
+    /// <paramref name="typeSymbol"/> got there by yielding past a same-named nested type of a type
+    /// enclosing the operand (plan-777361 D4, ruling A). C# finds that nested type first by the short
+    /// name, so the decided test must be spelled qualified (<see cref="TypeTestType.BareSpellingShadowed"/>,
+    /// P78 review F7). False when the escape rule replaced the binding, or for a dotted spelling (the
+    /// flat walk binds nothing for it).
+    /// </summary>
+    private static bool BareSpellingShadowed(NameResolution resolution, TypeSymbol typeSymbol)
+        => resolution.YieldedType != null && ReferenceEquals(resolution.Bound, typeSymbol);
 
     /// <summary>
     /// The type a BOUND bare type-test name decides on, in three arms (#1708/#1619, erasure retired):
@@ -576,6 +589,7 @@ internal partial class TypeChecker
         SemanticType? subjectType,
         TypeTestSite site,
         TypeSymbol typeSymbol,
+        bool bareSpellingShadowed,
         out bool refused,
         Text.TextSpan? fallbackSpan = null)
     {
@@ -589,7 +603,7 @@ internal partial class TypeChecker
             && !isNameEscaped
             && subjectType is GenericType { Name: BuiltinNames.Array } arrayScrutinee)
         {
-            _semanticInfo.SetTypeTestType(lodgeOn, arrayScrutinee);
+            _semanticInfo.SetTypeTestType(lodgeOn, arrayScrutinee, bareSpellingShadowed: bareSpellingShadowed);
             return arrayScrutinee;
         }
 
@@ -597,14 +611,14 @@ internal partial class TypeChecker
         if (!typeSymbol.IsGeneric)
         {
             var closed = BuildClosedTypeTestType(typeSymbol);
-            _semanticInfo.SetTypeTestType(lodgeOn, closed);
+            _semanticInfo.SetTypeTestType(lodgeOn, closed, bareSpellingShadowed: bareSpellingShadowed);
             return closed;
         }
 
         // Arm 1b — fill the generic vector from the subject's own static type.
         if (FillTypeArgumentsFromSubject(typeSymbol, subjectType) is { } closedGeneric)
         {
-            _semanticInfo.SetTypeTestType(lodgeOn, closedGeneric);
+            _semanticInfo.SetTypeTestType(lodgeOn, closedGeneric, bareSpellingShadowed: bareSpellingShadowed);
             return closedGeneric;
         }
 
@@ -3214,7 +3228,7 @@ internal partial class TypeChecker
     /// did not declare.</para>
     ///
     /// <para><b>The same declaration, not the same name.</b> A class/struct/interface body
-    /// pre-registers its aliases before field type resolution (<c>TypeChecker.Definitions.cs</c>), and
+    /// pre-registers its aliases before field type resolution (<see cref="EnterTypeBodyScope"/>), and
     /// <c>CheckStatement</c> then meets the SAME <see cref="TypeAlias"/> node again in the body pass;
     /// that second visit is the only one skipped, and it is recognised by declaration identity
     /// (<see cref="Symbol.IsDeclaredAt"/>). A same-named SECOND alias in the scope is a redeclaration
@@ -3228,9 +3242,13 @@ internal partial class TypeChecker
     {
         // The same node met a second time (type-body pre-registration, then the body pass): already
         // registered. A same-NAMED alias declared at another node is a redeclaration (see remarks).
+        // At module level this is NameResolver's symbol, met here first.
         if (_symbolTable.Lookup(typeAlias.Name, searchParents: false) is TypeAliasSymbol registered
             && registered.IsDeclaredAt(typeAlias))
+        {
+            AwaitTargetJudgement(typeAlias, registered);
             return;
+        }
 
         // NameResolver owns the verdicts at a declaring position (see remarks).
         var reportHere = AtNonDeclaringPosition;
@@ -3275,6 +3293,54 @@ internal partial class TypeChecker
         }
 
         _symbolTable.Define(TypeAliasSymbol.CreateFrom(typeAlias, _currentFilePath));
+        if (_symbolTable.Lookup(typeAlias.Name, searchParents: false) is TypeAliasSymbol defined)
+            AwaitTargetJudgement(typeAlias, defined);
+    }
+
+    /// <summary>An alias whose target <see cref="JudgePendingTypeAliasTargets"/> judges: the scope it is
+    /// declared in and the context <c>Self</c> resolves against there.</summary>
+    private sealed record PendingAliasJudgement(TypeAliasSymbol Alias, Scope Scope, TypeSymbol? TypeContext, bool IsStaticContext);
+
+    private readonly List<PendingAliasJudgement> _pendingAliasJudgements = new();
+
+    /// <summary>The alias declarations already awaiting judgement, by node: a type body's alias is met at
+    /// its pre-registration and again in the body pass, and is judged once.</summary>
+    private readonly HashSet<TypeAlias> _aliasesAwaitingJudgement = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
+    /// D10 (plan-777361): records <paramref name="alias"/> — declared at <paramref name="typeAlias"/>
+    /// in the current scope — for <see cref="JudgePendingTypeAliasTargets"/>. The judgement waits
+    /// because the scope is not yet whole: a later sibling alias or a later type of the module may be
+    /// what the target names (<c>type K0 = K1</c> above <c>type K1 = int</c> in one function body;
+    /// ruling 9: judge once every type and import is declared). <c>Self</c> resolves against the
+    /// context the resolver holds where the alias stands: a type body's alias against its host, which
+    /// the one type-body entry (<see cref="EnterTypeBodyScope"/>) sets before it registers the alias,
+    /// as a use inside the body does. The first registration of a node records it.
+    /// </summary>
+    private void AwaitTargetJudgement(TypeAlias typeAlias, TypeAliasSymbol alias)
+    {
+        if (!_aliasesAwaitingJudgement.Add(typeAlias))
+            return;
+        _pendingAliasJudgements.Add(new PendingAliasJudgement(
+            alias, _symbolTable.CurrentScope, _typeResolver.CurrentTypeContext, _typeResolver.IsStaticContext));
+    }
+
+    /// <summary>
+    /// D10 (plan-777361): an alias names a type that exists. Judges the target of every alias the
+    /// module declares — at module level, in a type body, a function or a block, named or not — in
+    /// the scope the alias is declared in, now that every scope of the module is whole. A target that
+    /// names a missing type is SPY0202 at the alias (<see cref="TypeResolver.JudgeTypeAliasTarget"/>).
+    /// </summary>
+    private void JudgePendingTypeAliasTargets()
+    {
+        foreach (var pending in _pendingAliasJudgements)
+        {
+            _cancellationToken.ThrowIfCancellationRequested();
+            using (_symbolTable.ReenterScope(pending.Scope))
+                _typeResolver.JudgeTypeAliasTarget(pending.Alias, pending.TypeContext, pending.IsStaticContext);
+        }
+
+        _pendingAliasJudgements.Clear();
     }
 
     /// <summary>

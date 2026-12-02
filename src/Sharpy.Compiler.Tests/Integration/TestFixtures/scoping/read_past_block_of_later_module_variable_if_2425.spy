@@ -1,0 +1,18 @@
+# P78 review F2 (lead ruling, interim until N5, #2425): a read past an if branch's declaration of a module
+# variable declared BELOW the function. Python reads the branch's value (3); the read would bind the module
+# variable (10). A `let` declaration is the same binding.
+def f(flag: bool) -> int:
+    if flag:
+        x: int = 3
+    return x
+
+def g(flag: bool) -> int:
+    if flag:
+        let y = 4
+    return y
+
+x: int = 10
+y: int = 20
+
+def main() -> None:
+    print(f(True), g(True))

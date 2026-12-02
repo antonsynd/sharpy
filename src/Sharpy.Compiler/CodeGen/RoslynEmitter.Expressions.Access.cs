@@ -55,6 +55,11 @@ internal partial class RoslynEmitter
         while (callee is Parenthesized parenCallee)
             callee = parenCallee.Expression;
 
+        // The binding the checker recorded for the written bare callee (D5), read only for that node:
+        // the rewrites below synthesize an Identifier the checker never saw.
+        var writtenCallee = callee;
+        var writtenCalleeBinding = _context.SemanticInfo?.GetCalleeBinding(call);
+
         // A generic reference — callee[T, ...] — lowers off the single GenericReference fact the
         // semantic phase materialized on the callee node: Box[int](42), identity[int](42),
         // json.loads[int](text), difflib.SequenceMatcher[str](...), recv.convert[int](x),
@@ -101,7 +106,11 @@ internal partial class RoslynEmitter
         if (_context.SemanticInfo?.GetCalleeRouting(call) == CalleeRouting.Builtin
             && callee is Identifier aliasId)
         {
-            var aliasSymbol = _context.LookupSymbol(aliasId.Name) as TypeAliasSymbol;
+            // The alias the checker bound for the callee (D5): a function-scoped alias is invisible
+            // to the collapsed-scope lookup, which answers only for a callee the checker recorded
+            // no binding on.
+            var aliasSymbol = ((ReferenceEquals(aliasId, writtenCallee) ? writtenCalleeBinding : null)
+                ?? _context.LookupSymbol(aliasId.Name)) as TypeAliasSymbol;
             if (aliasSymbol?.TypeAnnotation != null)
             {
                 callee = new Identifier
@@ -135,12 +144,22 @@ internal partial class RoslynEmitter
                                 && !funcName.IsNameBacktickEscaped;
             }
 
-            var symbol = _context.LookupSymbol(funcName.Name);
+            // The symbol the checker bound for this callee while scopes were live (plan-777361 D5:
+            // a bare callee dispatches on the symbol the scope walk bound, whatever an outer
+            // binding of the name is). The collapsed-scope lookup sees only module-level names, so
+            // reading it first called the module's `x` for a local, parameter or loop variable
+            // `x` (CS1955 behind SPY0908, or the outer function's value). It answers only for a
+            // callee the checker recorded no binding on. A class-body sibling with no symbol of
+            // its own (a property) is bound too, by its recorded read, which emits it.
+            var symbol = (ReferenceEquals(funcName, writtenCallee) ? writtenCalleeBinding : null)
+                ?? (_context.SemanticInfo?.GetClassBodySiblingRead(funcName) != null
+                    ? null
+                    : _context.LookupSymbol(funcName.Name));
             if (symbol != null && funcName.IsNameBacktickEscaped != symbol.IsNameBacktickEscaped)
                 symbol = null;
 
-            // A bare call the checker resolved to a class-body sibling method (P21h D8; owner ruling
-            // F2): the recorded fact and the node-keyed symbol name the member, which outranks the
+            // A bare call the checker resolved to a class-body sibling method (P21h D8; plan-777361
+            // D3): the recorded fact and the node-keyed symbol name the member, which outranks the
             // module function or builtin a scope lookup by name would find.
             if (_context.SemanticInfo?.GetClassBodySiblingRead(funcName) != null
                 && _context.SemanticInfo.GetIdentifierSymbol(funcName) is FunctionSymbol siblingMethod)
@@ -1343,7 +1362,7 @@ internal partial class RoslynEmitter
     /// </summary>
     private TypeSyntax? TypeTestTypeSyntax(Node operand)
         => _context.SemanticInfo?.GetTypeTestType(operand) is { } testType
-            ? MapTypeTestTypeName(testType)
+            ? MapTypeTestTypeName(testType, _context.SemanticInfo.IsTypeTestBareSpellingShadowed(operand))
             : null;
 
     /// <summary>
@@ -1352,11 +1371,30 @@ internal partial class RoslynEmitter
     /// (#903) and the one <c>TypeSyntaxMapper</c> documents for isinstance and except clauses. Going
     /// through <c>MapSemanticType</c> instead would take the reference position and re-qualify
     /// non-generic CLR types differently (#1139).
+    /// <para>
+    /// The construction position spells a same-file top-level type by its short name. Where the
+    /// checker recorded that the short name is shadowed at this site (<paramref name="bareSpellingShadowed"/>:
+    /// the operand's binding yielded past a same-named nested type of an enclosing type, which C#
+    /// finds first), it is qualified through the module shape, as a construction is (#1683): the
+    /// emitted test names the type the checker bound (P78 review F7). Everywhere else the short
+    /// spelling is kept.
+    /// </para>
     /// </summary>
-    private TypeSyntax MapTypeTestTypeName(SemanticType testType)
-        => testType is UserDefinedType { Symbol: { } typeSymbol } userDefined
-            ? BuildTypeNameFromFqn(GetFullyQualifiedTypeName(typeSymbol, userDefined.Name))
-            : _typeMapper.MapSemanticType(testType);
+    private TypeSyntax MapTypeTestTypeName(SemanticType testType, bool bareSpellingShadowed)
+    {
+        if (testType is not UserDefinedType { Symbol: { } typeSymbol } userDefined)
+            return _typeMapper.MapSemanticType(testType);
+
+        var name = GetFullyQualifiedTypeName(typeSymbol, userDefined.Name);
+        if (bareSpellingShadowed
+            && !name.Contains('.', StringComparison.Ordinal)
+            && _typeMapper.QualifySameFileTypeName(typeSymbol, name) is { } qualifiedSameFile)
+        {
+            name = qualifiedSameFile;
+        }
+
+        return BuildTypeNameFromFqn(name);
+    }
 
     /// <summary>
     /// Resolves a member access of the form <c>module.TypeName</c> (or nested

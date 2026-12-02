@@ -1,0 +1,6 @@
+SPY0200: Undefined identifier 'k'. 'k' is a class attribute of 'H' — class-body names are not visible by bare name inside a lambda's body. Use 'H.k' to access it @13:31
+SPY0200: Undefined identifier 's'. 's' is a class attribute of 'H' — class-body names are not visible by bare name inside a comprehension's body. Use 'H.s' to access it @15:36
+SPY0200: Undefined identifier 'k'. 'k' is a class attribute of 'H' — class-body names are not visible by bare name inside a nested type's body. Use 'H.k' to access it @21:18
+!count 3
+!inside methods
+!SPY0909

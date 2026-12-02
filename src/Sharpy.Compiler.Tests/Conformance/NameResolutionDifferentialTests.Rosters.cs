@@ -350,8 +350,12 @@ internal static class NameResolutionRosters
     internal const int FunctionSymbolDeclaredBoolCensus = 10;
 
     /// <summary>Binder sites whose receiver type is <c>SymbolTable</c> or <c>Scope</c> (finding 6): the plan's 67 on the
-    /// four <c>SymbolTable</c> receivers, plus <c>_globalScope</c> ×3, <c>merged</c> and <c>CurrentScope</c> ×2.</summary>
-    internal const int BinderSiteCensus = 73;
+    /// four <c>SymbolTable</c> receivers, plus <c>_globalScope</c> ×3, <c>merged</c> and <c>CurrentScope</c> ×2; plus
+    /// NameResolver's module variable (plan-777361 D1) and the type body D2's pre-pass enters (×2). 69 since the four
+    /// type checkers and that pre-pass enter a type body through one entry, <c>EnterTypeBodyScope</c>: its nested-type
+    /// and type-parameter binders replace CheckClass's, CheckStruct's and CheckInterface's nested-type binders (3) and
+    /// the four checkers' type-parameter binders (4).</summary>
+    internal const int BinderSiteCensus = 69;
 
     /// <summary><c>TypeAnnotation</c>-typed AST properties: 23 since P93 D4 added <c>ComparisonChain.HeadCheckType</c>.</summary>
     internal const int TypeAnnotationScalarCensus = 23;
@@ -435,7 +439,8 @@ internal static class NameResolutionRosters
             BindingKind.StaticField, BindingKind.InstanceField, BindingKind.ClassLiteralConst, BindingKind.ClassComputedConst)),
         (TypeBodyMemberKind.Property, Roster.To(BindingKind.StaticProperty, BindingKind.InstanceProperty)),
         (TypeBodyMemberKind.Event, Roster.Out<BindingKind>(ExcludedAxis.EventsSplitPropertiesTupleStarStores, "events are #2400 (iii)")),
-        (TypeBodyMemberKind.Method, Roster.To(BindingKind.StaticMethod, BindingKind.InstanceMethod)));
+        (TypeBodyMemberKind.Method, Roster.To(BindingKind.StaticMethod, BindingKind.InstanceMethod)),
+        (TypeBodyMemberKind.NestedType, Roster.To(BindingKind.NestedType)));
 
     internal static readonly IReadOnlyDictionary<ParameterModifier, RosterEntry<BindingKind>> ParameterModifiers = Roster.Map(
         (ParameterModifier.None, Roster.To(BindingKind.Parameter)),
@@ -562,7 +567,8 @@ internal static class NameResolutionRosters
     internal static readonly IReadOnlyDictionary<string, BinderImage> BinderSites = Roster.Map(
         // STORE forms
         ("TypeChecker.Statements.cs:CheckAssignment(newSymbol)", BinderImage.Store(StoreForm.Assign, BindingKind.LocalVar, BindingKind.LocalLet, BindingKind.LambdaTypedLocal)),
-        ("TypeChecker.Statements.cs:CheckVariableDeclaration(newSymbol)", BinderImage.Store(StoreForm.LetOrVar, BindingKind.ModuleVar, BindingKind.ModuleLet, BindingKind.LocalVar, BindingKind.LocalLet, BindingKind.LambdaTypedLocal)),
+        // A module variable or `let` is NameResolver's declaration (plan-777361 D1): this store declares locals only.
+        ("TypeChecker.Statements.cs:CheckVariableDeclaration(newSymbol)", BinderImage.Store(StoreForm.LetOrVar, BindingKind.LocalVar, BindingKind.LocalLet, BindingKind.LambdaTypedLocal)),
         ("TypeChecker.Expressions.cs:CheckWalrusExpression(newSymbol)", BinderImage.Store(StoreForm.Walrus, BindingKind.LocalVar, BindingKind.Inner)),
         (CheckModifiedArgumentSite, BinderImage.StoreAndLocal(StoreForm.OutLet, LocalTarget.OutLet, BindingKind.LocalLet)),
 
@@ -585,14 +591,15 @@ internal static class NameResolutionRosters
         ("NameResolver.Members.cs:TryDeclareMember(member)", BinderImage.Declaring(
             BindingKind.StaticField, BindingKind.StaticMethod, BindingKind.InstanceField, BindingKind.InstanceMethod, BindingKind.Constructor)),
         ("NameResolver.Members.cs:ResolveConstantDeclaration(varSymbol)", BinderImage.Declaring(BindingKind.ModuleLiteralConst, BindingKind.ModuleComputedConst)),
+        ("NameResolver.Members.cs:ResolveModuleVariableDeclaration(new VariableSymbol)", BinderImage.Declaring(BindingKind.ModuleVar, BindingKind.ModuleLet)),
         ("TypeChecker.Statements.cs:CheckVariableDeclaration(constSymbol)", BinderImage.Declaring(BindingKind.LocalLiteralConst, BindingKind.LocalComputedConst)),
         ("TypeChecker.Statements.cs:DefineTypeBodyConstFields(field)", BinderImage.Declaring(BindingKind.ClassLiteralConst, BindingKind.ClassComputedConst)),
         ("NameResolver.Members.cs:ResolveModulePropertyDeclaration(propSymbol)", BinderImage.Declaring(BindingKind.ModuleProperty)),
         ("NameResolver.Members.cs:ResolveTypeAliasDeclaration(TypeAliasSymbol.CreateFrom(typeAlias, _currentFilePath))", BinderImage.Declaring(BindingKind.ModuleTypeAlias)),
         ("TypeChecker.Definitions.cs:CheckFunction(nestedFuncSymbol)", BinderImage.Declaring(BindingKind.LocalDef)),
-        ("TypeChecker.Definitions.cs:CheckClass(nestedType)", BinderImage.Declaring(BindingKind.NestedType)),
-        ("TypeChecker.Definitions.cs:CheckStruct(nestedType)", BinderImage.Declaring(BindingKind.NestedType)),
-        ("TypeChecker.Definitions.cs:CheckInterface(nestedType)", BinderImage.Declaring(BindingKind.NestedType)),
+        // The one type-body entry: a type's checker, and D2's pre-pass entering a body to resolve its declared
+        // members or to check a value at its first read (plan-777361 D2).
+        ("TypeChecker.DeclarationOrder.cs:EnterTypeBodyScope(nestedType)", BinderImage.Declaring(BindingKind.NestedType)),
         ("TypeChecker.Definitions.cs:RegisterFunctionParameters(paramSymbol)", BinderImage.Declaring(BindingKind.Parameter)),
         ("TypeChecker.Expressions.Access.Lambdas.cs:CheckLambda(paramSymbol)", BinderImage.Declaring(BindingKind.Inner)),
         ("TypeChecker.Definitions.cs:CheckModuleProperty(paramSymbol)", BinderImage.Declaring(BindingKind.Parameter)),
@@ -611,7 +618,7 @@ internal static class NameResolutionRosters
         ("SymbolTable.cs:Define(symbol)", BinderImage.Out(ExcludedAxis.CompilerInternal, "the SymbolTable.Define wrapper over Scope.Define: every other row is its caller")),
         ("SymbolTable.cs:TryDefine(symbol)", BinderImage.Out(ExcludedAxis.CompilerInternal, "the SymbolTable.TryDefine wrapper over Scope.Define: every other row is its caller")),
 
-        // Excluded: type parameters (16)
+        // Excluded: type parameters (13)
         ("NameResolver.Declarations.cs:ResolveClassDeclaration(typeParamSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
         ("NameResolver.Declarations.cs:ResolveStructDeclaration(typeParamSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
         ("NameResolver.Declarations.cs:ResolveInterfaceDeclaration(typeParamSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
@@ -622,12 +629,9 @@ internal static class NameResolutionRosters
         ("GenericTypeInferenceService.cs:PushConstraintScope(new TypeParameterSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
         ("TypeChecker.Definitions.cs:ResolveFunctionSignatureInto(typeParamSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
         ("TypeChecker.Definitions.cs:CheckFunction(typeParamSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
-        ("TypeChecker.Definitions.cs:CheckClass(typeParamSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
-        ("TypeChecker.Definitions.cs:CheckStruct(typeParamSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
         ("TypeChecker.Definitions.cs:CheckInterface(typeParamSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
-        ("TypeChecker.Definitions.cs:CheckInterface(typeParamSymbol)#2", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
-        ("TypeChecker.Definitions.cs:CheckUnion(typeParamSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
         ("TypeChecker.Definitions.cs:CheckDelegate(typeParamSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
+        ("TypeChecker.DeclarationOrder.cs:EnterTypeBodyScope(new TypeParameterSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
 
         // Excluded: each with its axis
         ("NameResolver.Declarations.cs:ResolveDelegateDeclaration(typeSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, "the delegate kind has no value spelling (x)")),
@@ -674,7 +678,7 @@ internal static class NameResolutionRosters
 
     internal static string ClassBodyKey(string position, string slot) => $"{position} × {slot}";
 
-    /// <summary>The pairs the dispatch builds. Every other pair of the 5 × 6 product is on <see cref="UnbuiltClassBodyPairs"/>.</summary>
+    /// <summary>The pairs the dispatch builds. Every other pair of the 8 × 6 product is on <see cref="UnbuiltClassBodyPairs"/>.</summary>
     internal static readonly IReadOnlyDictionary<string, RosterEntry<ReadPosition>> ClassBodyPairs = Roster.Map(
         (ClassBodyKey("MethodBody", "Body"), Roster.To(
             ReadPosition.MethodBody, ReadPosition.StaticMethodBody, ReadPosition.InitBody, ReadPosition.AccessorGetBody,
@@ -687,7 +691,16 @@ internal static class NameResolutionRosters
         (ClassBodyKey("ConstInitializer", "Const"), Roster.To(ReadPosition.ConstInitializer)),
         (ClassBodyKey("StaticInitializer", "Property"), Roster.To(ReadPosition.StaticPropertyDefault)),
         (ClassBodyKey("InstanceInitializer", "Property"), Roster.To(ReadPosition.InstancePropertyDefault)),
-        (ClassBodyKey("ParameterDefault", "Parameter"), Roster.To(ReadPosition.ParameterDefault)));
+        (ClassBodyKey("ParameterDefault", "Parameter"), Roster.To(ReadPosition.ParameterDefault)),
+        // plan-777361 D4: the bodies between a class-level read and its type body that hide the type body's variables.
+        (ClassBodyKey("LambdaBody", "Body"), Roster.Refined<ReadPosition>("Nesting.Lambda at a class-level position")),
+        (ClassBodyKey("ComprehensionBody", "Body"), Roster.To(ReadPosition.ComprehensionElement)),
+        (ClassBodyKey("NestedTypeBody", "Body"), Roster.Refined<ReadPosition>(
+            "DeclaringRelation (enclosing / sibling) at a nested type's class-level positions")),
+        // plan-777361 D8: a type's method's bracket-attribute argument, read where the method is declared. This pool has
+        // no attribute position: the cells are ScopeMeaningDifferentialTests' constant-kind attribute hosts.
+        (ClassBodyKey("ParameterDefault", "AttributeArgument"), Roster.Refined<ReadPosition>(
+            "ScopeMeaningDifferentialTests' constant-kind DecoratorArgument hosts (plan-777361 D8)")));
 
     /// <summary>The rest of the product, each a pair no <c>ClassBodyReader</c> construction names.</summary>
     internal static readonly ImmutableArray<string> UnbuiltClassBodyPairs = ImmutableArray.Create(
@@ -712,7 +725,29 @@ internal static class NameResolutionRosters
         ClassBodyKey("ParameterDefault", "Body"),
         ClassBodyKey("ParameterDefault", "Field"),
         ClassBodyKey("ParameterDefault", "Property"),
-        ClassBodyKey("ParameterDefault", "Const"));
+        ClassBodyKey("ParameterDefault", "Const"),
+        ClassBodyKey("LambdaBody", "Field"),
+        ClassBodyKey("LambdaBody", "Property"),
+        ClassBodyKey("LambdaBody", "Const"),
+        ClassBodyKey("LambdaBody", "Parameter"),
+        ClassBodyKey("LambdaBody", "SynthesizedConstructorField"),
+        ClassBodyKey("ComprehensionBody", "Field"),
+        ClassBodyKey("ComprehensionBody", "Property"),
+        ClassBodyKey("ComprehensionBody", "Const"),
+        ClassBodyKey("ComprehensionBody", "Parameter"),
+        ClassBodyKey("ComprehensionBody", "SynthesizedConstructorField"),
+        ClassBodyKey("NestedTypeBody", "Field"),
+        ClassBodyKey("NestedTypeBody", "Property"),
+        ClassBodyKey("NestedTypeBody", "Const"),
+        ClassBodyKey("NestedTypeBody", "Parameter"),
+        ClassBodyKey("NestedTypeBody", "SynthesizedConstructorField"),
+        ClassBodyKey("MethodBody", "AttributeArgument"),
+        ClassBodyKey("InstanceInitializer", "AttributeArgument"),
+        ClassBodyKey("StaticInitializer", "AttributeArgument"),
+        ClassBodyKey("ConstInitializer", "AttributeArgument"),
+        ClassBodyKey("LambdaBody", "AttributeArgument"),
+        ClassBodyKey("ComprehensionBody", "AttributeArgument"),
+        ClassBodyKey("NestedTypeBody", "AttributeArgument"));
 
     // ---------------------------------------------------------------------------------------------------------
     // Roster 4: body positions (D3.c (2))
@@ -1546,6 +1581,13 @@ internal static class NameResolutionRosters
 
     private const string UnionBodyHoldsCasesAndMethods = "a union body holds cases and instance methods: SPY0104 (measured @ d076feee7)";
 
+    /// <summary>Why no TYPEMEMBER cell reads a nested type (plan-777361 T5b: the membership predicate names it a member).</summary>
+    private const string ANestedTypeIsATypeDenotingChain =
+        "a nested type is no member of the type's value: `Later.Inner.v` is a type-denoting chain whose read is the nested type's static member, "
+        + "typed at both orders by D2's nested type sites (measured @ c8d507b5e: 1 before and after, for class, struct, dataclass and interface); "
+        + "through an alias (`A.Inner.v`) it is SPY0203 at both orders, which is the alias receiver's question and no order's (python3.15: "
+        + "a TypeAliasType has no attribute 'Inner')";
+
     /// <summary>Which member each declaring kind can declare (D5). An <c>Out</c> entry is a pair the kind cannot declare, measured by
     /// compiling it, or an axis named elsewhere. A pair it can declare is generated, which a roster over the pairs that happened to be
     /// spelled could not say: <c>union × method</c> is in the spec, and <c>interface × field</c> and <c>interface × static-method</c> compile.</summary>
@@ -1557,6 +1599,7 @@ internal static class NameResolutionRosters
         (TypeMemberKey("class", "constructor"), AxisMembership.Everywhere),
         (TypeMemberKey("class", "static-method"), AxisMembership.Everywhere),
         (TypeMemberKey("class", "case"), AxisMembership.Out(ExcludedAxis.NotAKind, NoCaseInThisBody)),
+        (TypeMemberKey("class", "nestedtype"), AxisMembership.Out(ExcludedAxis.NotAKind, ANestedTypeIsATypeDenotingChain)),
 
         (TypeMemberKey("dataclass", "field"), AxisMembership.Everywhere),
         (TypeMemberKey("dataclass", "property"), AxisMembership.Everywhere),
@@ -1565,6 +1608,7 @@ internal static class NameResolutionRosters
         (TypeMemberKey("dataclass", "constructor"), AxisMembership.Everywhere),
         (TypeMemberKey("dataclass", "static-method"), AxisMembership.Everywhere),
         (TypeMemberKey("dataclass", "case"), AxisMembership.Out(ExcludedAxis.NotAKind, NoCaseInThisBody)),
+        (TypeMemberKey("dataclass", "nestedtype"), AxisMembership.Out(ExcludedAxis.NotAKind, ANestedTypeIsATypeDenotingChain)),
 
         (TypeMemberKey("struct", "field"), AxisMembership.Everywhere),
         (TypeMemberKey("struct", "property"), AxisMembership.Everywhere),
@@ -1573,6 +1617,7 @@ internal static class NameResolutionRosters
         (TypeMemberKey("struct", "constructor"), AxisMembership.Everywhere),
         (TypeMemberKey("struct", "static-method"), AxisMembership.Everywhere),
         (TypeMemberKey("struct", "case"), AxisMembership.Out(ExcludedAxis.NotAKind, NoCaseInThisBody)),
+        (TypeMemberKey("struct", "nestedtype"), AxisMembership.Out(ExcludedAxis.NotAKind, ANestedTypeIsATypeDenotingChain)),
 
         (TypeMemberKey("interface", "field"), AxisMembership.Everywhere),
         (TypeMemberKey("interface", "property"), AxisMembership.Everywhere),
@@ -1581,6 +1626,7 @@ internal static class NameResolutionRosters
         (TypeMemberKey("interface", "constructor"), AxisMembership.Out(ExcludedAxis.NotAKind, "an interface has no constructor: SPY0413 (measured @ d076feee7)")),
         (TypeMemberKey("interface", "static-method"), AxisMembership.Everywhere),
         (TypeMemberKey("interface", "case"), AxisMembership.Out(ExcludedAxis.NotAKind, NoCaseInThisBody)),
+        (TypeMemberKey("interface", "nestedtype"), AxisMembership.Out(ExcludedAxis.NotAKind, ANestedTypeIsATypeDenotingChain)),
 
         (TypeMemberKey("enum", "field"), AxisMembership.Out(ExcludedAxis.NotAKind, EnumBodyHoldsCases)),
         (TypeMemberKey("enum", "property"), AxisMembership.Out(ExcludedAxis.NotAKind, EnumBodyHoldsCases)),
@@ -1589,6 +1635,7 @@ internal static class NameResolutionRosters
         (TypeMemberKey("enum", "constructor"), AxisMembership.Out(ExcludedAxis.NotAKind, EnumBodyHoldsCases)),
         (TypeMemberKey("enum", "static-method"), AxisMembership.Out(ExcludedAxis.NotAKind, EnumBodyHoldsCases)),
         (TypeMemberKey("enum", "case"), AxisMembership.Everywhere),
+        (TypeMemberKey("enum", "nestedtype"), AxisMembership.Out(ExcludedAxis.NotAKind, EnumBodyHoldsCases)),
 
         (TypeMemberKey("union", "field"), AxisMembership.Out(ExcludedAxis.NotAKind, UnionBodyHoldsCasesAndMethods)),
         (TypeMemberKey("union", "property"), AxisMembership.Out(ExcludedAxis.NotAKind, UnionBodyHoldsCasesAndMethods)),
@@ -1596,7 +1643,8 @@ internal static class NameResolutionRosters
         (TypeMemberKey("union", "method"), AxisMembership.Everywhere),
         (TypeMemberKey("union", "constructor"), AxisMembership.Everywhere),
         (TypeMemberKey("union", "static-method"), AxisMembership.Out(ExcludedAxis.NotAKind, UnionBodyHoldsCasesAndMethods)),
-        (TypeMemberKey("union", "case"), AxisMembership.Out(ExcludedAxis.NotAKind, "a union's case is read through its constructor call: the union × constructor row")));
+        (TypeMemberKey("union", "case"), AxisMembership.Out(ExcludedAxis.NotAKind, "a union's case is read through its constructor call: the union × constructor row")),
+        (TypeMemberKey("union", "nestedtype"), AxisMembership.Out(ExcludedAxis.NotAKind, UnionBodyHoldsCasesAndMethods)));
 
     /// <summary>The Block family <see cref="StoreNesting.InsideIf"/> stands for.</summary>
     internal const string StoreNestingFamily = "if-then";
@@ -2327,7 +2375,7 @@ public partial class NameResolutionDifferentialTests
         var positions = Enum.GetNames(ClassBodyEnum("ClassBodyReadPosition"));
         var slots = Enum.GetNames(ClassBodyEnum("ClassBodyReadSlot"));
         var product = positions.SelectMany(p => slots.Select(s => NameResolutionRosters.ClassBodyKey(p, s))).ToList();
-        product.Should().HaveCount(30, "the two private enums are 5 × 6 @ f1418767d, a measured literal");
+        product.Should().HaveCount(56, "the two private enums are 8 × 7 @ plan-777361 T10 (D4 adds three body positions, D8 the attribute argument's slot), a measured literal");
 
         var mapped = NameResolutionRosters.ClassBodyPairs.Keys.Concat(NameResolutionRosters.UnbuiltClassBodyPairs).ToList();
         var problems = Roster.TotalityProblems("ClassBodyReadPosition × ClassBodyReadSlot", product, mapped).ToList();
@@ -2338,7 +2386,7 @@ public partial class NameResolutionDifferentialTests
         problems.AddRange(Roster.TotalityProblems(
             "pair a ClassBodyReader construction names", BuiltClassBodyPairs(), NameResolutionRosters.ClassBodyPairs.Keys));
 
-        AssertNoProblems(problems, "every pair of the 5 × 6 product is mapped to positions or listed unbuilt, and the built list is what the dispatch builds");
+        AssertNoProblems(problems, "every pair of the 8 × 7 product is mapped to positions or listed unbuilt, and the built list is what the dispatch builds");
     }
 
     private static Type ClassBodyEnum(string name)

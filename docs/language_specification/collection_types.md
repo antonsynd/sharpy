@@ -26,10 +26,10 @@ All collection types support [shorthand syntax](type_annotation_shorthand.md) fo
 
 ```python
 # These pairs are equivalent:
-items: [int]           # items: list[int]
-scores: {str: int}     # scores: dict[str, int]
-unique: {int}          # unique: set[int]
-point: (int, int)      # point: tuple[int, int]
+items: [int] = []             # items: list[int]
+scores: {str: int} = {}       # scores: dict[str, int]
+unique: {int} = set()         # unique: set[int]
+point: (int, int) = (0, 0)    # point: tuple[int, int]
 ```
 
 ## Optional and Error Handling Conventions

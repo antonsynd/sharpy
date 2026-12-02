@@ -11,6 +11,11 @@ using Xunit.Abstractions;
 using Harness = Sharpy.Compiler.Tests.Conformance.NameResolutionDifferentialTests;
 using TypeKind = Sharpy.Compiler.Semantic.TypeKind;
 
+// A switch over an axis enum of this file names every value and has no default arm, so a value the enum gains is CS8509
+// here, an error under warnings-as-errors, until its arm is written. CS8524 is the same check for an UNNAMED value (a cast
+// integer), which no generator meets: `Enum.GetValues` yields the named ones alone.
+#pragma warning disable CS8524
+
 namespace Sharpy.Compiler.Tests.Conformance;
 
 /// <summary>Whether a declaration says its first value: R-QI's axis. Closed: a declaration has an initializer, has
@@ -160,6 +165,15 @@ internal enum ScopeDefaultOwner
     ArrowLambda,
 }
 
+/// <summary>How a lambda that gives a parameter a default is used, read back from its parsed program
+/// (<c>ScopeMeaningDifferentialTests.LambdaUses</c>). Closed: it is the callee of a call where it stands, or it is not, and
+/// is then a value (stored, handed or returned) whose later call goes through a function type.</summary>
+internal enum ScopeLambdaUse
+{
+    CalledWhereItStands,
+    AValue,
+}
+
 /// <summary>How a program reads the <c>__init__</c> a <c>@dataclass</c> synthesizes (the owner's ruling 30, #2423 comment
 /// 7179278898). Closed: a call that constructs the type; the type's name as a function value; <c>super().__init__</c> in a
 /// class deriving from it; <c>self.__init__</c> in the type itself; a deriving class that declares no <c>__init__</c> and is
@@ -194,7 +208,7 @@ internal enum ScopeInitFit
 /// field and no initializer carry the verdicts of the cells with no base; under <c>Exception</c>, as under a class with an
 /// <c>__init__</c> and under a dataclass, a class that forwards to the dataclass from above it does not run (the third
 /// review of PR #2798). The compiler has no enumeration of what a class derives from, so a base named nowhere here has no
-/// cell.
+/// cell: the set is closed by decision (rulings 35 and 40).
 /// <see cref="ScopeInitReader.InheritedFields"/> is the other half of a dataclass over a dataclass: there the generated
 /// dataclass is the base, and the deriving one is the reader.</summary>
 internal enum ScopeDataclassBase
@@ -220,9 +234,9 @@ internal enum ScopeFieldDefault
 }
 
 /// <summary>The typed slot a constructor reference is handed to (ruling 35: the two reviews of PR #2798 ran each). A
-/// literal set and an open one, since the compiler has no enumeration of the places a function type stands at; the values
-/// are the slots measured, and a slot named nowhere here has no cell. A function's parameter (the base matrix), a keyword
-/// argument, an annotated local, a module variable, an instance field, a return, a list element, a tuple element, a
+/// literal set, closed by decision (rulings 35 and 40), since the compiler has no enumeration of the places a function type
+/// stands at; the values are the slots measured, and a slot named nowhere here has no cell. A function's parameter (the
+/// base matrix), a keyword argument, an annotated local, a module variable, an instance field, a return, a list element, a tuple element, a
 /// parameter whose function type returns the callee's own type parameter, and the same of a builtin (<c>map</c>); from the
 /// second review, a method's parameter, a constructor's, a local typed by an alias of the function type, a dict value, a
 /// <c>@static</c> field, a conditional's branch, a lambda's return and a re-assignment; and, from the third review by the
@@ -483,7 +497,7 @@ public sealed partial class ScopeMeaningDifferentialTests : IntegrationTestBase
                         {
                             ScopeInitializer.Present => F(d.Text) + " = " + type.Literal,
                             ScopeInitializer.Absent => F(d.Text),
-                            _ => F(d.Accessor!),
+                            ScopeInitializer.AccessorBodies => F(d.Accessor!),
                         };
                         var lines = new List<string>();
                         if (type.Prelude != null)
@@ -763,7 +777,7 @@ public sealed partial class ScopeMeaningDifferentialTests : IntegrationTestBase
                     ScopeOverloadCaller.InitDelegation => ("def __init__(self):\n    self.__init__(7)", null, "P().x"),
                     ScopeOverloadCaller.MethodBody => ("def mk(self) -> int:\n    return P(7).x", null, "P(1).mk()"),
                     ScopeOverloadCaller.StaticInitializer => ("@static\nd: int = P(7).x", null, "P.d"),
-                    _ => ((string?)null, "def mk() -> int:\n    return P(7).x", "mk()"),
+                    ScopeOverloadCaller.ModuleFunction => ((string?)null, "def mk() -> int:\n    return P(7).x", "mk()"),
                 };
                 var members = new List<string> { "x: int = 0" };
                 if (member == null)
@@ -1220,7 +1234,7 @@ public sealed partial class ScopeMeaningDifferentialTests : IntegrationTestBase
     {
         ScopeAliasTarget.Declared => new[] { Harness.Order.Earlier, Harness.Order.Later },
         ScopeAliasTarget.Missing => new[] { Harness.Order.Earlier },
-        _ => new[] { Harness.Order.Self, Harness.Order.Cycle },
+        ScopeAliasTarget.Itself => new[] { Harness.Order.Self, Harness.Order.Cycle },
     };
 
     private static IEnumerable<Case> AliasTargetCases()
@@ -1247,8 +1261,8 @@ public sealed partial class ScopeMeaningDifferentialTests : IntegrationTestBase
                             {
                                 ScopeAliasTarget.Declared => shape.Declared,
                                 ScopeAliasTarget.Missing => "nosuch",
-                                _ when order == Harness.Order.Self => "K0" + generic,
-                                _ => "K1",
+                                ScopeAliasTarget.Itself when order == Harness.Order.Self => "K0" + generic,
+                                ScopeAliasTarget.Itself => "K1",
                             };
                             var aliases = new List<string> { $"type K0{generic} = " + shape.Target.Replace("{N}", named, StringComparison.Ordinal) };
                             if (target == ScopeAliasTarget.Itself && order == Harness.Order.Cycle)
@@ -1475,6 +1489,12 @@ public sealed partial class ScopeMeaningDifferentialTests : IntegrationTestBase
     /// <summary>The refusal that is #2277's symptom there.</summary>
     internal const string MethodGroupRefusal = "SPY0336";
 
+    /// <summary>The class of a member read through a type alias (#1925; the owner's ruling of 2026-11-29): the checker binds
+    /// nothing through the alias (`A.RED` of `type A = E0` is Unknown under SPY0459, `A.Monday` of `type A = DayOfWeek` has no
+    /// CLR member record), so a constant position's hooks have no binding to judge (plan-777361 D8 answers for every spelling
+    /// the checker binds). A constant position's cell read through an alias that is red waits on that tracker.</summary>
+    internal const string AliasReceiverUnbound = "#1925";
+
     internal sealed record Result(Case Case, Harness.SharpyRun Run, SharpyKind Kind, VerdictClass Class, bool WrongCode, string? PythonFailure);
 
     /// <summary>The harness's table, and one more red: a must-refuse cell refused under a code it does not admit.</summary>
@@ -1525,6 +1545,8 @@ public sealed partial class ScopeMeaningDifferentialTests : IntegrationTestBase
             issue = ClassBodyRule;
         if (r.Case.Cell.Key.Route == "constant-kind" && r.Case.Cell.Key.Part<Harness.Spelling>() == Harness.Spelling.SelfDot && r.Run.CsCode == StaticThroughInstanceCs)
             issue = StaticThroughInstance;
+        if (r.Case.Cell.Key.Route == "constant-kind" && r.Case.Cell.Key.Parts.Contains(TypeAliasSpelling))
+            issue = AliasReceiverUnbound;
         // A method group that must run and is refused as a group: no overload was selected, whatever the position.
         if (r.Case.Cell.Key.Part<ScopeConstantKind>() == ScopeConstantKind.ClrTypeMethodGroup && r.Case.Cell.Tag == SharpyTag.MustRun && r.Run.ErrorCodes.Contains(MethodGroupRefusal))
             issue = OverloadByTargetType;
@@ -1849,6 +1871,15 @@ public sealed partial class ScopeMeaningDifferentialTests : IntegrationTestBase
         Assert.Empty(RatchetFailures(new[] { Of(group, Refused(MethodGroupRefusal)) }, Rows((group, VerdictClass.FalseRefusal, "#2277 false-refusal"))));
         Assert.Contains("the route says '#2277", Assert.Single(RatchetFailures(new[] { Of(group, Refused(MethodGroupRefusal)) }, Rows((group, VerdictClass.FalseRefusal, "#2432 false-refusal")))));
         Assert.Contains("the route says '#2432", Assert.Single(RatchetFailures(new[] { Of(group, Ice("CS1736")) }, Rows((group, VerdictClass.Ice, "#2277 ice")))));
+        // A read through a type alias is #1925's whatever dies of it; the same read through the type's own import is the
+        // position's own.
+        var throughAlias = pool.First(c => Constant(c) && c.Cell.Key!.Part<ScopeConstantKind>() == ScopeConstantKind.ClrTypeEnumMember
+            && c.Cell.Key.Parts.Contains(TypeAliasSpelling));
+        var throughName = pool.Single(c => Constant(c) && c.Cell.Key!.Parts.SequenceEqual(
+            throughAlias.Cell.Key!.Parts.Select(p => p is string s && s == TypeAliasSpelling ? (object)ImportSpellings[0].Label : p)));
+        Assert.Empty(RatchetFailures(new[] { Of(throughAlias, Ice("CS1736")) }, Rows((throughAlias, VerdictClass.Ice, $"{AliasReceiverUnbound} ice"))));
+        Assert.Contains($"the route says '{AliasReceiverUnbound}", Assert.Single(RatchetFailures(new[] { Of(throughAlias, Ice("CS1736")) }, Rows((throughAlias, VerdictClass.Ice, "#2432 ice")))));
+        Assert.Contains("the route says '#2432", Assert.Single(RatchetFailures(new[] { Of(throughName, Ice("CS1736")) }, Rows((throughName, VerdictClass.Ice, $"{AliasReceiverUnbound} ice")))));
         // A bare sibling read red BELOW its member alone is the class-body rule's order (#2423); red above it too, no order
         // cures it and it is the position's own (#2432).
         var below = pool.First(c => Constant(c) && c.Cell.Tag == SharpyTag.MustRun && c.Cell.Rule != "N2" && SiblingAboveTwinId(c.Cell) != null);

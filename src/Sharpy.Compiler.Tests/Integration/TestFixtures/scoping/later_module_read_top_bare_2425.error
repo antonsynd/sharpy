@@ -1,0 +1,4 @@
+SPY0200: 'x' is declared later in this function at line 6 @5:14
+SPY0600: Variable 'x' is used before being assigned @5:14
+!Undefined identifier
+!count 2

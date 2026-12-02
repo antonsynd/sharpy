@@ -759,6 +759,16 @@ internal partial class TypeChecker
             return SemanticType.Unknown;
         }
 
+        // N2 at module level (plan-777361 D6, R-LJ): a read evaluated at load of a builtin its module declares at or
+        // after the reader. Python's top-to-bottom reading finds the builtin, and scope finds the declaration.
+        if (TryRefuseLoadTimeReadOfRedeclaredBuiltin(id, symbol))
+            return SemanticType.Unknown;
+
+        // A read past a function's own block-scoped variable of a module variable declared below the function: SPY0200,
+        // interim until N5 rules it (#2425; P78 review F2).
+        if (TryRefuseReadPastBlockOfLaterModuleVariable(id, symbol))
+            return SemanticType.Unknown;
+
         // #1786 (R-Y): the name bound, but the walk passed a class/struct body that declares the
         // same name. The binding is right — Python resolves the module variable too — and the
         // EMISSION is not: a bare name in a C# method body binds the field. Record the crossing so
@@ -920,7 +930,7 @@ internal partial class TypeChecker
         if (aliasSymbol.TypeAnnotation == null)
             return SemanticType.Unknown;
 
-        var expanded = _typeResolver.ResolveTypeAnnotation(aliasSymbol.TypeAnnotation, AnnotationPosition.Value);
+        var expanded = _typeResolver.ResolveAliasTarget(aliasSymbol, AnnotationPosition.Value);
         if (expanded is BuiltinType bt)
         {
             var registryType = _symbolTable.BuiltinRegistry.GetType(bt.Name);
@@ -947,7 +957,7 @@ internal partial class TypeChecker
         if (aliasSymbol.TypeAnnotation == null)
             return SemanticType.Unknown;
 
-        var expanded = _typeResolver.ResolveTypeAnnotation(aliasSymbol.TypeAnnotation, AnnotationPosition.Value);
+        var expanded = _typeResolver.ResolveAliasTarget(aliasSymbol, AnnotationPosition.Value);
         if (expanded is BuiltinType)
         {
             var lookupName = aliasSymbol.TypeAnnotation.Name;
@@ -1283,6 +1293,179 @@ internal partial class TypeChecker
         }
 
         return resultType ?? SemanticType.Void;
+    }
+
+    /// <summary>The body of the module being checked: the top-level statements whose order D6 compares.</summary>
+    private System.Collections.Immutable.ImmutableArray<Statement> _loadTimeModuleBody;
+
+    /// <summary>The reads D6 refused. A call of one is error recovery, so it does not dispatch on the declaration.</summary>
+    private readonly HashSet<Identifier> _loadTimeAmbiguousReads = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
+    /// N2 at module level (plan-777361 D6, R-LJ). A bare read evaluated at load, of a builtin name its module declares at
+    /// or after the reader, is one SPY0619. A read is evaluated at load when it sits in a module-level or class-level
+    /// initializer or default, never in a function body nor in a generator expression's body
+    /// (<see cref="IsReadEvaluatedAtLoad"/>). Python's top-to-bottom reading finds the builtin there, because
+    /// the module has not bound the name yet, and scope (N1) finds the module's declaration. The facts all come from the
+    /// symbol table:
+    /// <list type="bullet">
+    /// <item>the read bound a symbol of this module's own scope;</item>
+    /// <item>the name also resolves as a builtin in the registry, or the module refused an explicit import of it. An import
+    /// its module redeclares stays the import's SPY0204 (R-LJ): such a read is marked error recovery and reports nothing
+    /// of its own;</item>
+    /// <item>the module's first declaration of the name stands in the reader's top-level statement or a later one;</item>
+    /// <item>no function-like scope, and no generator expression's body, lies between the read and the module.</item>
+    /// </list>
+    /// Returns true when the read was refused and reported. The read is then marked as error recovery, so the call or
+    /// the constant position around it reports nothing more.
+    /// </summary>
+    private bool TryRefuseLoadTimeReadOfRedeclaredBuiltin(Identifier id, Symbol symbol)
+    {
+        // The cheap position test first: a read in a function body is never evaluated at load, and the scope walk below
+        // is the costly part. Every predicate here is pure, so the order decides nothing but the cost.
+        var registry = _symbolTable.BuiltinRegistry;
+        if (_loadTimeModuleBody.IsDefaultOrEmpty
+            || registry.IsBuiltinSymbol(symbol)
+            || !string.Equals(symbol.DeclaringFilePath, _currentFilePath, StringComparison.Ordinal)
+            || !IsReadEvaluatedAtLoad()
+            || _symbolTable.Resolve(id.Name) is not { DeclaringScope: { } declaringScope } resolution
+            || !ReferenceEquals(resolution.Bound, symbol)
+            || declaringScope.Kind != SymbolTable.ScopeKind.Module)
+        {
+            return false;
+        }
+
+        // The outer binding python reads at load: an import of the name, or the builtin. An import the module redeclares
+        // was refused at the import (SPY0204), so its record is the refused one; the declaration holds the name.
+        bool redeclaresImport = declaringScope.LookupRefusedImportBinding(id.Name) != null;
+        if (!redeclaresImport && registry.GetFunction(id.Name) == null && registry.GetType(id.Name) == null)
+            return false;
+
+        var declarations = symbol is FunctionSymbol
+            && declaringScope.LookupFunctionOverloads(id.Name, searchParent: false) is { Count: > 0 } overloads
+                ? overloads.Cast<Symbol>()
+                : new[] { symbol };
+        int? declarationIndex = null;
+        foreach (var declaration in declarations)
+        {
+            if (declaration.EffectiveNameLine is not { } line || declaration.EffectiveNameColumn is not { } column)
+                return false;
+            var index = TopLevelStatementIndexAt(line, column);
+            declarationIndex = declarationIndex is { } earliest ? Math.Min(earliest, index) : index;
+        }
+
+        var readerIndex = TopLevelStatementIndexAt(id.LineStart, id.ColumnStart);
+        if (declarationIndex is not { } declared || readerIndex < 0 || declared < readerIndex)
+            return false;
+
+        // An import its module redeclares is refused (SPY0204, R-LJ). That refusal is the program's one verdict, so the read
+        // reports nothing of its own and is not typed by the declaration.
+        if (redeclaresImport)
+        {
+            MarkExpressionAsErrorRecovery(id,
+                ErrorRecoveryReason.AlreadyReported(
+                    "a load-time read of an import its module redeclares, already refused (SPY0204, R-LJ)"));
+            _loadTimeAmbiguousReads.Add(id);
+            return true;
+        }
+
+        AddError(DescribeLoadTimeReadOfRedeclaredBuiltin(id.Name, symbol, isSelfRead: declared == readerIndex),
+            id.LineStart, id.ColumnStart,
+            code: DiagnosticCodes.SemanticOverflow.OrderScopeAmbiguousRead,
+            span: id.Span);
+        MarkExpressionAsErrorRecovery(id,
+            ErrorRecoveryReason.AlreadyReported(
+                "a load-time read of a builtin its module declares at or after the reader (SPY0619, N2, R-LJ)"));
+        _loadTimeAmbiguousReads.Add(id);
+        return true;
+    }
+
+    /// <summary>
+    /// Whether the read being checked is evaluated at load: no function-like scope (a function, method, lambda or accessor
+    /// body) and no generator expression's body lies between it and the module. A type body, an initializer, a block, a
+    /// list, set or dict comprehension and a generator expression's first iterable are evaluated where they stand. A
+    /// default is checked in its function's declaring scope, so a module function's default is evaluated at load, and a
+    /// nested function's default is evaluated in the enclosing body.
+    /// <para>A generator expression's body — its element, its conditions and every iterable after the first — is a
+    /// deferred body: it runs when the generator is iterated, never where it is written, so it reads the binding scope
+    /// gives, as C# binds the lowered iterator's lambdas (owner ruling, 2026-11-30, on P78's final verification). Python
+    /// agrees whenever the generator is consumed after the declaration.</para>
+    /// </summary>
+    private bool IsReadEvaluatedAtLoad()
+    {
+        for (var scope = _symbolTable.CurrentScope; scope != null; scope = scope.Parent)
+        {
+            switch (scope.Kind)
+            {
+                case SymbolTable.ScopeKind.Module:
+                    return true;
+                case SymbolTable.ScopeKind.Block when scope.IsComprehensionBody && scope.Name == GeneratorExpressionScopeName:
+                    return false;
+                case SymbolTable.ScopeKind.TypeBody:
+                case SymbolTable.ScopeKind.Block:
+                case SymbolTable.ScopeKind.Transparent:
+                case SymbolTable.ScopeKind.InitializerHost:
+                    continue;
+                case SymbolTable.ScopeKind.FunctionLike:
+                    return false;
+                case null:
+                    // An unclassified scope is the roster guard's red, never a refusal here.
+                    return false;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>The scope name <see cref="CheckGeneratorExpression"/> enters, which <see cref="SymbolTable.ClassifyScope"/>
+    /// classifies as a block.</summary>
+    private const string GeneratorExpressionScopeName = "generator-expression";
+
+    /// <summary>The index of the module's top-level statement that holds the position, or -1 before the first one.</summary>
+    private int TopLevelStatementIndexAt(int line, int column)
+    {
+        var index = -1;
+        for (var i = 0; i < _loadTimeModuleBody.Length; i++)
+        {
+            var statement = _loadTimeModuleBody[i];
+            if ((statement.LineStart, statement.ColumnStart).CompareTo((line, column)) > 0)
+                break;
+            index = i;
+        }
+
+        return index;
+    }
+
+    /// <summary>The SPY0619 text for D6, in the one N2 sentence (<see cref="OrderScopeAmbiguityText"/>).</summary>
+    private string DescribeLoadTimeReadOfRedeclaredBuiltin(string name, Symbol declaration, bool isSelfRead)
+    {
+        // The read is evaluated at load (IsReadEvaluatedAtLoad), so no function-like scope lies between it and the module,
+        // and the classifier never answers a method or lambda body here. A comprehension's body is one: ReadPositionPhrase
+        // words it for "not visible by bare name inside ...", and this sentence takes the noun ("ambiguous in ...").
+        var phrase = ClassifyClassBodyReadPosition() switch
+        {
+            { Position: ClassBodyReadPosition.ComprehensionBody } => "a comprehension's body",
+            { } reader => ReadPositionPhrase(reader),
+            null => _initializerOwner is { Slot: ClassBodyReadSlot.Parameter }
+                ? "a parameter default"
+                : "a module-level initializer",
+        };
+        var noun = declaration switch
+        {
+            VariableSymbol { IsConstant: true } => "'const'",
+            VariableSymbol { IsModuleProperty: true } => "property",
+            VariableSymbol => "variable",
+            FunctionSymbol => "function",
+            TypeAliasSymbol => "type alias",
+            TypeSymbol => "type",
+            _ => "declaration",
+        };
+        var scope = isSelfRead
+            ? $"the module's '{name}' is the {noun} whose declaration holds the read, so the read is of itself"
+            : $"the module's '{name}' is a {noun} {DeclaredLaterPhrase} than the read";
+        return OrderScopeAmbiguityText(name, phrase, scope, $"the builtin '{name}'", $"the builtin '{name}'", "the module",
+            $"the module's '{name}'",
+            $"Write 'builtins.{name}' (after 'import builtins') to read the builtin, or rename the module's '{name}'");
     }
 
     /// <summary>

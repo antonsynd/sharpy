@@ -1,0 +1,29 @@
+# plan-777361 D3 (rule N2, SPY0619): a class-body read of a member its type body declares AT or after the
+# reader, while a binding outside the class holds the name, means the outer binding read top to bottom
+# (python: the class body has not bound the name yet) and the member read by scope. The program is
+# refused, whatever the member's kind: a self read (`x`, python 6), an instance self read (`f`), a later
+# @static field (`size`, python 16) and a later literal const (`K`, python 10). Each is one SPY0619 at the
+# read, and the instance member's kind refusal does not join it. Without the outer binding a forward read
+# runs (static_init_forward_read_2396, split_property_reader_declared_later_2384).
+
+x: int = 5
+f: int = 5
+size: int = 8
+K: int = 9
+
+
+class Own:
+    @static
+    x: int = x + 1
+    f: int = f + 1
+    @static
+    area: int = size * 2
+    @static
+    v: int = K + 1
+    @static
+    size: int = 2
+    const K: int = 3
+
+
+def main() -> None:
+    print(Own.x, Own().f, Own.area, Own.v)

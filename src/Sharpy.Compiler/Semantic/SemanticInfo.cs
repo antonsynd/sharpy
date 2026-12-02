@@ -348,6 +348,12 @@ public class SemanticInfo : ISemanticQuery
     private readonly ConcurrentDictionary<MemberAccess, EnumMemberAccessLowering> _enumMemberAccessLowerings =
         new(ReferenceEqualityComparer.Instance);
 
+    // The bracket-attribute arguments the checker type-checked, in the scope their declaration stands in, and bound
+    // (plan-777361 D8): the emitter prints such an argument by the ordinary read route, which reads what the checker
+    // recorded for it. A member access the checker bound nothing to is not one.
+    private readonly ConcurrentDictionary<Expression, bool> _checkedAttributeArguments =
+        new(ReferenceEqualityComparer.Instance);
+
     // The module-as-namespace layout of a module the file names without a ModuleSymbol (#2039,
     // Decision 28 (e)): keyed on the file's own Module root (the module being emitted has no
     // ModuleSymbol) and on each FromImportStatement (its source module). Recorded by
@@ -638,10 +644,12 @@ public class SemanticInfo : ISemanticQuery
         new(ReferenceEqualityComparer.Instance);
 
     // Map function calls by Identifier callee to whether the call resolves to a builtin or a user
-    // symbol. Recorded by the TypeChecker while scopes are live so the emitter (scope-collapsed at
-    // codegen time) applies the routing verbatim instead of re-deriving it from a lookup that can
-    // only see the global builtin (#1326, Critical Rule 2 pattern (b)).
-    private readonly ConcurrentDictionary<FunctionCall, CalleeRouting> _calleeRoutings =
+    // symbol, and to the symbol the scope walk bound for the callee. Recorded by the TypeChecker
+    // while scopes are live so the emitter (scope-collapsed at codegen time) applies the routing and
+    // the binding verbatim instead of re-deriving them from a lookup that can only see the global
+    // builtin and the module's names (#1326; plan-777361 D5: a bare callee dispatches on the symbol
+    // it bound, whatever an outer binding of the name is; Critical Rule 2 pattern (b)).
+    private readonly ConcurrentDictionary<FunctionCall, CalleeFact> _calleeRoutings =
         new(ReferenceEqualityComparer.Instance);
 
     private readonly ConcurrentDictionary<FunctionCall, string> _calleeAliasTargetNames =
@@ -923,13 +931,37 @@ public class SemanticInfo : ISemanticQuery
 
     public void SetCalleeRouting(FunctionCall call, CalleeRouting routing)
     {
-        Put(_calleeRoutings, call, routing);
+        // Guarded before the read of the call's other half: a setter call after the freeze is a
+        // phase violation whatever the entry holds (#2443).
+        ThrowIfFrozen(nameof(_calleeRoutings), call);
+        Put(_calleeRoutings, call, CalleeFactOf(call) with { Routing = routing });
     }
 
     public CalleeRouting? GetCalleeRouting(FunctionCall call)
     {
-        return _calleeRoutings.TryGetValue(call, out var routing) ? routing : null;
+        return _calleeRoutings.TryGetValue(call, out var fact) ? fact.Routing : null;
     }
+
+    /// <summary>
+    /// Records <paramref name="bound"/> as the symbol the scope walk bound for the bare callee of
+    /// <paramref name="call"/> (D5): the binding, not the overload the call selects, which the
+    /// callee identifier's own symbol is re-pointed at.
+    /// </summary>
+    public void SetCalleeBinding(FunctionCall call, Symbol bound)
+    {
+        ThrowIfFrozen(nameof(_calleeRoutings), call);
+        Put(_calleeRoutings, call, CalleeFactOf(call) with { Binding = bound });
+    }
+
+    /// <summary>The symbol the scope walk bound for the bare callee of <paramref name="call"/>, or null
+    /// when the checker recorded none.</summary>
+    public Symbol? GetCalleeBinding(FunctionCall call)
+    {
+        return _calleeRoutings.TryGetValue(call, out var fact) ? fact.Binding : null;
+    }
+
+    private CalleeFact CalleeFactOf(FunctionCall call)
+        => _calleeRoutings.TryGetValue(call, out var fact) ? fact : default;
 
     public void SetCalleeAliasTargetName(FunctionCall call, string targetName)
     {
@@ -1126,11 +1158,21 @@ public class SemanticInfo : ISemanticQuery
     /// filter over these: <c>catch (Base e) when (e is A || e is B)</c> (#1235). <c>null</c> for every
     /// other operand.
     /// </param>
+    /// <param name="bareSpellingShadowed">See <see cref="TypeTestType.BareSpellingShadowed"/> (P78 review F7).</param>
     public void SetTypeTestType(
-        Node typeOperand, SemanticType testType, IReadOnlyList<SemanticType>? alternatives = null)
+        Node typeOperand, SemanticType testType, IReadOnlyList<SemanticType>? alternatives = null,
+        bool bareSpellingShadowed = false)
     {
-        Put(_typeTestTypes, typeOperand, new TypeTestType(testType, alternatives));
+        Put(_typeTestTypes, typeOperand, new TypeTestType(testType, alternatives, bareSpellingShadowed));
     }
+
+    /// <summary>
+    /// Whether the type recorded for <paramref name="typeOperand"/> must be spelled qualified at that
+    /// operand, because its short spelling there names a nested type its binding yielded past
+    /// (<see cref="TypeTestType.BareSpellingShadowed"/>, P78 review F7). False when nothing was recorded.
+    /// </summary>
+    public bool IsTypeTestBareSpellingShadowed(Node typeOperand)
+        => _typeTestTypes.TryGetValue(typeOperand, out var recorded) && recorded.BareSpellingShadowed;
 
     /// <summary>
     /// Gets the type recorded for a type operand — the type it tests and the narrowing target (for an
@@ -1887,6 +1929,13 @@ public class SemanticInfo : ISemanticQuery
     public EnumMemberAccessLowering? GetEnumMemberAccessLowering(MemberAccess access) =>
         _enumMemberAccessLowerings.TryGetValue(access, out var lowering) ? lowering : null;
 
+    /// <summary>Records that the checker type-checked a bracket-attribute argument in its declaration's scope (plan-777361 D8).</summary>
+    public void MarkCheckedAttributeArgument(Expression argument) =>
+        Put(_checkedAttributeArguments, argument, true);
+
+    /// <summary>Whether the checker type-checked this bracket-attribute argument (plan-777361 D8).</summary>
+    public bool IsCheckedAttributeArgument(Expression argument) => _checkedAttributeArguments.ContainsKey(argument);
+
     /// <summary>Records the module layout of <paramref name="node"/> — the own <see cref="Module"/> root, or a <see cref="FromImportStatement"/>'s source module (#2039).</summary>
     public void SetModuleLayout(Node node, ModuleLayout layout) =>
         Put(_moduleLayouts, node, layout);
@@ -2592,6 +2641,9 @@ public class SemanticInfo : ISemanticQuery
         foreach (var kvp in other._enumMemberAccessLowerings)
             MergeEntry(_enumMemberAccessLowerings, kvp, other);
 
+        foreach (var kvp in other._checkedAttributeArguments)
+            MergeEntry(_checkedAttributeArguments, kvp, other);
+
         foreach (var kvp in other._moduleLayouts)
             MergeEntry(_moduleLayouts, kvp, other);
 
@@ -3080,9 +3132,17 @@ public sealed record UnionCaseConstruction(
 /// <c>catch (Base e) when (e is A || e is B)</c> (#1235). The isinstance tuple form denotes
 /// <c>tuple[A, B]</c> (#1532) — one closed type — so only an <c>except</c> binding records a list.
 /// </param>
+/// <param name="BareSpellingShadowed">
+/// Whether the operand's bare name bound <see cref="TestType"/> by yielding past a same-named nested
+/// type of a type enclosing the operand (<see cref="NameResolution.YieldedType"/>; plan-777361 D4,
+/// ruling A). C# looks a bare name up through the enclosing types' nested types first, so at this site
+/// the short spelling names that nested type, not <see cref="TestType"/>: the emitter spells it
+/// qualified (P78 review F7). False everywhere else, where the short spelling is kept, as before.
+/// </param>
 public sealed record TypeTestType(
     SemanticType TestType,
-    IReadOnlyList<SemanticType>? Alternatives = null);
+    IReadOnlyList<SemanticType>? Alternatives = null,
+    bool BareSpellingShadowed = false);
 
 /// <summary>
 /// The emission shape codegen applies for a cast (<c>value to T?</c> / <c>value as? T</c> /
@@ -3313,6 +3373,13 @@ public enum IndexAccessLowering
 }
 
 /// <summary>
+/// What the checker decided about a call's bare callee (one <see cref="SemanticInfo"/> entry per
+/// call): its <see cref="CalleeRouting"/>, when one was recorded, and the symbol the scope walk bound
+/// for it (plan-777361 D5), when one was.
+/// </summary>
+public readonly record struct CalleeFact(CalleeRouting? Routing, Symbol? Binding);
+
+/// <summary>
 /// Whether a function call by Identifier resolves to a builtin or a user-defined symbol.
 /// Recorded by the TypeChecker (scope live) so the emitter (scope collapsed) applies it
 /// verbatim (#1326, Critical Rule 2 pattern (b)).
@@ -3482,6 +3549,24 @@ public enum EnumMemberAccessKind
 /// where it types the access (#2007, #2069). Not on the incremental-cache wire (a per-node fact).
 /// </summary>
 public sealed record EnumMemberAccessLowering(EnumMemberAccessKind Kind);
+
+/// <summary>
+/// Whether a member of a referenced (CLR) type, read in value position, is one C# reads as a constant (plan-777361
+/// D8, #2432): a literal field (<c>FieldInfo.IsLiteral</c>, an enum's members included), a <c>const decimal</c>
+/// (<c>DecimalConstantAttribute</c>, a constant wherever a decimal can be one but never at an attribute argument), or
+/// any other member. Computed on demand by the constant positions from metadata through <c>ClrTypeHelper</c>.
+/// </summary>
+public enum ClrMemberConstancy
+{
+    /// <summary>A static property, a <c>static readonly</c> field, a method: no constant.</summary>
+    NotConstant,
+
+    /// <summary>A literal field: a C# constant everywhere.</summary>
+    Literal,
+
+    /// <summary>A <c>const decimal</c>: a C# constant at a default and a <c>const</c>, never at an attribute argument.</summary>
+    DecimalConstant,
+}
 
 public enum ReturnLoweringKind
 {

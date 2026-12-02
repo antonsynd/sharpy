@@ -1,0 +1,26 @@
+# N2 at module level (plan-777361 D6) refuses only a read evaluated at load. A function, method or
+# lambda body runs when it is called. By then the module has bound every name, so python and scope
+# both read the module's declaration. An earlier declaration is read the same way by both.
+def f() -> int:
+    return abs(-3)
+
+
+class Box:
+    def size(self) -> int:
+        return len + 1
+
+
+h: function[int] = lambda : abs(-5)
+
+
+def abs(x: int) -> int:
+    return 7
+
+
+const len: int = 2
+
+r: int = abs(-6) + len
+
+
+def main() -> None:
+    print(f(), Box().size(), h(), r)

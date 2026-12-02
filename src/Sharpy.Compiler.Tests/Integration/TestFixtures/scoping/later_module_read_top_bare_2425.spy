@@ -1,0 +1,13 @@
+# P78 review F2b (lead ruling, interim until N5, #2425): a top-level declaration with no initializer AFTER the
+# read makes the name the function's local in python, so the read raises UnboundLocalError. The read is
+# refused as the module read (as at cd2d9cd40), beside the definite-assignment error it already had.
+def f() -> int:
+    y: int = x
+    x: int
+    x = 3
+    return y + x
+
+x: int = 100
+
+def main() -> None:
+    print(f())

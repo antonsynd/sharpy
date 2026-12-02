@@ -39,6 +39,10 @@ public partial class NameResolutionDifferentialTests
     private sealed record Expected(SharpyTag Tag, string? Model, PyOutcome Python, string Rule, string? Deviation = null);
 
     private static Expected Run(PyOutcome python, int value, string rule) => new(SharpyTag.MustRun, Str(value), python, rule);
+
+    /// <summary>The owner's ruling Q-T5 (a) (2026-11-28): a class-body type binds bare from a nested type's body and from a
+    /// method-like body when no scope outside the type binds its name. Its cells run, where python raises NameError (no twin).</summary>
+    internal const string NestedTypeVisibleRule = "Q-T5(a)";
     private static Expected Run(int value, string rule) => Run(PyOutcome.Ran(value), value, rule);
     private static Expected Refuse(PyOutcome python, string rule) => new(SharpyTag.MustRefuse, null, python, rule);
     private static Expected Cycle(PyOutcome python, string rule) => new(SharpyTag.MustRefuseOrThrow, null, python, rule);
@@ -97,8 +101,11 @@ public partial class NameResolutionDifferentialTests
 
         if (!classVisible)
         {
+            // A nested type binds bare from a body when no scope outside the type binds its name: C#'s nested-type
+            // visibility, where python's NameError is no twin (owner ruling Q-T5 (a), 2026-11-28; lead ruling (d) on
+            // plan-777361 T5). The program prints the nested type's value.
             if (outer == BindingKind.None)
-                return Refuse(PyOutcome.Name(n.Name), "N1-methods");
+                return t == BindingKind.NestedType ? Run(PyOutcome.Name(n.Name), member, NestedTypeVisibleRule) : Refuse(PyOutcome.Name(n.Name), "N1-methods");
             var py = OuterPy();
             if (outer is BindingKind.Builtin or BindingKind.ImportedName)
                 return Run(n.BuiltinResult!.Value, "R-Y");
@@ -109,6 +116,12 @@ public partial class NameResolutionDifferentialTests
 
         var visible = order == Order.Earlier ? MemberPy() : OuterPy();
 
+        // N2 (plan-777361 D3, D9): a member at or after its reader under an outer binding is the ambiguity, whatever the
+        // member's kind and the position, so it is judged before the kind refusal and the constant position. A nested type
+        // is a member as every other kind is (T5b's H1, lead ruling: SPY0619 alone, a constant position included).
+        bool ambiguous = outer != BindingKind.None && order != Order.Earlier;
+        if (ambiguous)
+            return Refuse(visible, "N2");
         if (IsInstance(t))
             return Refuse(visible, "kind:instance-at-initializer");
         if (IsConstantOnly(p) && t != BindingKind.ClassLiteralConst)
@@ -124,8 +137,6 @@ public partial class NameResolutionDifferentialTests
             };
         }
 
-        if (order != Order.Earlier)
-            return Refuse(visible, "N2");
         return !imported && FormOf(t) == form ? Run(member, "N1") : Refuse(visible, "N1-type-error");
     }
 

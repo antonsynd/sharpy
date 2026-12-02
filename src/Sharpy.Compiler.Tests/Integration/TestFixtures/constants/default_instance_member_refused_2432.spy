@@ -1,0 +1,11 @@
+# plan-777361 D8 (#2432): a member read through a value the checker typed (`self.x`) is no constant at a lambda's
+# parameter default: SPY0401 (CS1736 behind SPY0908 before). C# has no constant instance member.
+class H:
+    x: int = 5
+
+    def r(self) -> int:
+        f = lambda p: int = self.x: p
+        return f()
+
+def main() -> None:
+    print(H().r())

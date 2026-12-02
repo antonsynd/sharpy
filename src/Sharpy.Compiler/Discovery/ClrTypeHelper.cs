@@ -43,6 +43,26 @@ internal static class ClrTypeHelper
             && a.ConstructorArguments.Count == 1
             && Convert.ToInt32(a.ConstructorArguments[0].Value, System.Globalization.CultureInfo.InvariantCulture) == GuardedStorageKindValue);
 
+    /// <summary>
+    /// Whether C# reads the public static field <paramref name="clrName"/> of <paramref name="owner"/> as a constant
+    /// (plan-777361 D8, #2432): a literal field (<c>const</c>, an enum's members included) is one everywhere; a
+    /// <c>const decimal</c>, which metadata holds as a <c>static readonly</c> field carrying
+    /// <c>DecimalConstantAttribute</c>, is one wherever a decimal can be one. Read by metadata (the attribute may come
+    /// from a reference context's own core library); anything else, or no such field, is no constant.
+    /// </summary>
+    internal static ClrMemberConstancy StaticFieldConstancy(Type owner, string clrName)
+    {
+        var field = owner.GetField(clrName, BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy);
+        if (field == null)
+            return ClrMemberConstancy.NotConstant;
+        if (field.IsLiteral)
+            return ClrMemberConstancy.Literal;
+        return field.IsInitOnly
+            && field.CustomAttributes.Any(a => a.AttributeType.FullName == "System.Runtime.CompilerServices.DecimalConstantAttribute")
+                ? ClrMemberConstancy.DecimalConstant
+                : ClrMemberConstancy.NotConstant;
+    }
+
     /// <summary><c>Sharpy.StaticStorageKind.Guarded</c>'s value, read by metadata (the attribute may come
     /// from a reference context's own Sharpy.Core).</summary>
     private const int GuardedStorageKindValue = 1;

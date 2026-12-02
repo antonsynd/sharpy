@@ -1,0 +1,5 @@
+SPY0200: 'x' declared inside the if block at line 6 is out of scope here @7:12
+SPY0200: 'y' declared inside the if block at line 11 is out of scope here @12:12
+reading module variable 'y', declared below this function, in its place is refused until such reads get their rule (N5, #2425)
+!Undefined identifier
+!count 2

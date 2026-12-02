@@ -1,0 +1,1 @@
+A store to module variable 'later', declared below this function, is refused until bare stores to module variables get their rule (N6, #2424) @6:5

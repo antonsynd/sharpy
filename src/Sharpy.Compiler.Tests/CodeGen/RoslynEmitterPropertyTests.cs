@@ -213,11 +213,15 @@ def main():
     public void Property_LoneAutoSetHalf_DefaultAndStaticGoOnTheField()
     {
         var type = EmittedType(
-            "class Host:\n    property set level: int = 6\n    @static\n    property set shared: int\n", "Host");
+            "class Host:\n    property set level: int = 6\n    @static\n    property set shared: int = 0\n", "Host");
 
         var fields = type.Members.OfType<FieldDeclarationSyntax>()
             .ToDictionary(f => f.Declaration.Variables.Single().Identifier.Text);
-        Assert.Equal(new[] { "_Level", "_Shared" }, fields.Keys.OrderBy(k => k, StringComparer.Ordinal));
+        // D7 (plan-777361): a @static half needs a default, so its storage is Guarded: the backing field
+        // plus the guard's state field and the type's host field (RoslynEmitter.StaticValues).
+        Assert.Equal(
+            new[] { "Shared__state", "_Level", "_Shared", "__host" },
+            fields.Keys.OrderBy(k => k, StringComparer.Ordinal));
         Assert.Equal("6", fields["_Level"].Declaration.Variables[0].Initializer?.Value.ToString());
         Assert.DoesNotContain(fields["_Level"].Modifiers, m => m.IsKind(SyntaxKind.StaticKeyword));
         Assert.Contains(fields["_Shared"].Modifiers, m => m.IsKind(SyntaxKind.StaticKeyword));

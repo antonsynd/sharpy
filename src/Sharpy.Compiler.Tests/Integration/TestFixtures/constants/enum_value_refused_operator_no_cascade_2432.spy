@@ -1,0 +1,10 @@
+# P78 review F5 (#2432): an int enum's member value whose operator the checker refused (SPY0222) is that
+# refusal's alone, as at cd2d9cd40: the constant position (plan-777361 D8) does not refuse it again (SPY0401).
+enum Perm:
+    R = 1
+    W = 2
+    RW = 3
+    ALL = Perm.RW | 4
+
+def main() -> None:
+    print(Perm.RW.value)

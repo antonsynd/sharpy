@@ -3272,7 +3272,9 @@ internal partial class TypeChecker
         if (fallback.TypeParameters.Count == typeArgCount)
             return fallback;
 
-        var overloads = _symbolTable.BuiltinRegistry.GetFunctionOverloads(name);
+        // The set the bound symbol denotes (the callee resolver, D5): the registry's, only when
+        // `fallback` is the registry's own symbol.
+        var overloads = BareCalleeOf(name, fallback).BuiltinOverloads;
         if (overloads == null)
             return fallback;
 
@@ -3403,7 +3405,7 @@ internal partial class TypeChecker
             };
             // A type-operand position, so a bare generic name is fillable from the subject and the
             // classifier owns its refusal; the annotation arity error (#1331) must not fire here.
-            var resolved = _typeResolver.ResolveTypeAnnotation(
+            var resolved = _typeResolver.ResolveEvaluatedType(
                 typeAnnotation, AnnotationPosition.Value, bareGenericFillsFromContext: true);
             RecordTypeArgumentIdentifierSymbol(typeId, resolved);
             return resolved != SemanticType.Unknown ? resolved : null;

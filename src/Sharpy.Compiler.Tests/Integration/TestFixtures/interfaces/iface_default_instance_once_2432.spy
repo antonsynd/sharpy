@@ -1,0 +1,9 @@
+# plan-777361 A10 (#2398, #2432): an interface method's parameter default that reads an instance member bare is the
+# checker's one refusal (SPY0200); the constant position does not report the same read again (SPY0401).
+interface I:
+    def m(self, p: int = q) -> int:
+        return p
+    def q(self) -> int: ...
+
+def main() -> None:
+    print(1)

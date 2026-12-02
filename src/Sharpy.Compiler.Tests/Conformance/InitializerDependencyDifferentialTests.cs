@@ -345,9 +345,10 @@ public sealed partial class InitializerDependencyDifferentialTests : Integration
             "t: int = 3\nclass C0(t):\n    v: int = 1\n" + MainPrintingT,
             "SPY0202"),
         [ReadPosition.EnumMemberValue] = new(
-            "a module variable there is an internal error with a literal initializer too (#2432): no cell isolates the dependency",
+            "a constant position (plan-777361 D8, #2432): a module variable there is SPY0401 whatever its initializer, its control's "
+            + "literal included, so no cell isolates the dependency",
             "t: int = 3\nenum R0:\n    RED = t\ndef main() -> None:\n    print(R0.RED.value)\n",
-            "SPY0908"),
+            "SPY0401"),
     };
 
     private const string PlacementProbe = "E0";

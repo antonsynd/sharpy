@@ -1029,12 +1029,18 @@ public static class DiagnosticCodes
         // accessors are all abstract or all default implementations (Roslyn's CS0525 for
         // `{ get; set { … } }`). Refused at the later half (#2382, R-JG).
         public const string InterfaceAccessorsMustAgreeOnBody = "SPY0617"; // Active (#2382)
-        // Narrowed by plan-775c50 (rule N3 retired the forward-read rule, D9) to N2's order-vs-scope shape
-        // until P78 (#2423) replaces it with N2's own code: a static or const initializer reads, by bare
-        // name, a later non-compile-time `const` of its own type while a binding outside the type holds the
-        // name, or from a comprehension's body. Every other forward read runs (N3); a value that reads itself
-        // on every run is the cycle graph's SPY0278.
-        public const string StaticInitializerForwardRead = "SPY0618"; // Active (#2396; narrowed to N2's shape until P78, #2423)
+        // Retired by plan-777361 (P78, D9): the forward-read rule P75 added it for went with rule N3 (plan-775c50 D9),
+        // and the order-vs-scope shape it was narrowed to is rule N2's, whose own code is SPY0619. Never reused.
+        public const string StaticInitializerForwardRead = "SPY0618"; // Retired — superseded by SPY0619 (N2, plan-777361 D9, #2423)
+        // Rule N2 (docs/design/name-resolution.md; plan-777361 D3, D6): a read evaluated at load — a class-body
+        // initializer or default, a module-level initializer — whose name means one thing read top to bottom (python's
+        // reading: the binding outside, which the scope has not shadowed yet) and another read by scope (N1: the member
+        // or module declaration at or after the reader). Refused rather than given either meaning; the message names
+        // both readings and the qualified spelling.
+        public const string OrderScopeAmbiguousRead = "SPY0619"; // Active (#2423)
+        // R-QI (plan-777361 D7): a module variable, a `@static` field, or a module or `@static` auto-property declared
+        // with no initializer reads a CLR default nobody wrote: refused at the declaration (TypeChecker.DeclarationWithoutInitializer).
+        public const string DeclarationWithoutInitializer = "SPY0620"; // Active (#2423)
     }
 
     /// <summary>

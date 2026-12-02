@@ -98,7 +98,7 @@ public partial class NameResolutionDifferentialTests
         if (host.Methods.FirstOrDefault(m => m.Name == RoundTripName) is { } method)
             return new KindRoundTrip(method, TypeBodyMemberKind.Method, ScopeKind.TypeBody);
         if (host.NestedTypes.FirstOrDefault(t => t.Name == RoundTripName) is { } nested)
-            return new KindRoundTrip(nested, null, ScopeKind.TypeBody);
+            return new KindRoundTrip(nested, TypeBodyMemberKind.NestedType, ScopeKind.TypeBody);
         if (host.Properties.FirstOrDefault(p => p.Name == RoundTripName) is { } property)
             return new KindRoundTrip(null, TypeBodyMemberKind.Property, ScopeKind.TypeBody, PropertyIsStatic: property.IsStatic);
         return null;
@@ -477,8 +477,11 @@ public partial class NameResolutionDifferentialTests
         }
         AssertNoProblems(problems, "a binder row says what the call site binds");
 
-        // Measured literals: 40 declared kinds judged, 5 of them TryDeclareMember's Symbol-typed wrapper (a field or a method), 11 written forms and targets, 8 type definitions.
-        (declaring, baseTyped, written, typeDefinitions).Should().Be((40, 5, 11, 8));
+        // Measured literals: 41 declared kinds judged, 5 of them TryDeclareMember's Symbol-typed wrapper (a field or a method), 11 written forms and targets, 8 type definitions.
+        // 41 and 31 since NameResolver declares a module variable and a module `let` (plan-777361 D1) and D2's type body re-registers a nested type.
+        // 38, 5 and 28 since the type checkers and D2's pre-pass re-register a nested type through one entry
+        // (EnterTypeBodyScope), where CheckClass, CheckStruct and CheckInterface each had their own.
+        (declaring, baseTyped, written, typeDefinitions).Should().Be((38, 5, 11, 5));
         declaringRows.Should().Be(28, "the declared kinds on declaring rows, read against their phase and node");
     }
 
@@ -622,13 +625,22 @@ public partial class NameResolutionDifferentialTests
     {
         // `H.x` in H's own body and `A.x` above `type A`: python has no earlier order that runs, because the class is not bound inside its body at either order.
         // 3 are refused (plan-775c50 T4: the 6 that ran with a wrong value now run with the model's; T9: the 36 SPY0618 refused run with it).
+        // 20 since plan-777361 T5 (owner ruling Q-T5 (a)): the 17 Later cells of the 34 Q-T5(a) rows make MustRun (a bare nested type with no
+        // outer binding, read from a body that crosses its type body): python's NameError is no twin, and Sharpy does not run them yet
+        // (#2397's CS1955), so nothing reads their model until #2397 lands.
+        // 3 again since plan-777361 T3's emitter half (D5): the bare callee emits the nested type the checker bound, so the
+        // 17 run and match their model.
         [UnreadEarlierTwinRaises] = 3,
         // The Alias cells at the earlier order: the axis spells no twin. The twin would be a program the pool does not hold.
         // (read/str's load-time reads run with their model since plan-775c50 T4, so Sharpy reads it.)
+        // 20 since plan-777361 T5: the 17 Earlier twins of those Q-T5 (a) cells, for the same reason.
+        // 3 again since plan-777361 T3's emitter half (D5): those 17 run and match their model.
         [UnreadNoOrderToPair] = 3,
-        // Seed reads of a later binding: python raises, and the seed table has no earlier order. 13 are refused (plan-775c50 T4: the 7 that
-        // ran with a wrong value now run with the model's; T9: the 5 SPY0618 refused run with it).
-        [UnreadSeedRaises] = 13,
+        // Seed reads of a later binding: python raises, and the seed table has no earlier order. None is refused (plan-775c50 T4: the 7 that
+        // ran with a wrong value now run with the model's; T9: the 5 SPY0618 refused run with it; plan-777361 T1: the 8 that read a
+        // later module variable run with it; plan-777361 T4: the 5 F1 refused, forward reads of a later member with no outer
+        // binding, run with it).
+        [UnreadSeedRaises] = 0,
         [UnreadDeviationRow] = 1,
     };
 
@@ -809,10 +821,10 @@ public partial class NameResolutionDifferentialTests
         AssertNoProblems(RuleTableFailures(pool).Concat(AdmittedRuleFailures(pool)),
             "a cell's tag and rule are its one row's, a row no cell matches rules nothing, and a refusal under a rule says which codes it admits");
 
-        // Measured literals: a table or a generator that stopped citing a rule would otherwise pass an emptier check. 44 rules of this
-        // pool, and the eight only ScopeMeaningDifferentialTests has cells for (R-QI, N1-typed-read, N4, #1938, SPY0425, kind:SPY0336,
-        // N1-alias-target, #2769).
-        RuleTable().Select(r => r.Rule).Distinct(StringComparer.Ordinal).Should().HaveCount(52);
+        // Measured literals: a table or a generator that stopped citing a rule would otherwise pass an emptier check. 45 rules of this
+        // pool (Q-T5(a) since plan-777361 T5), and the eight only ScopeMeaningDifferentialTests has cells for (R-QI, N1-typed-read, N4,
+        // #1938, SPY0425, kind:SPY0336, N1-alias-target, #2769).
+        RuleTable().Select(r => r.Rule).Distinct(StringComparer.Ordinal).Should().HaveCount(53);
         // 29 rules with an entry, and the seeds', which carry their own codes.
         pool.Where(RefusalIsAnOutcome).Select(c => c.Rule).Distinct(StringComparer.Ordinal).Should().HaveCount(30);
     }

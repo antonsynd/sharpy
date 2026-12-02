@@ -318,26 +318,19 @@ public partial class NameResolutionDifferentialTests
     {
         // `global x` over a const: SPY0134 refuses the declaration until #2424 reinstates it, then SPY0225 is reached.
         [("kind:SPY0225", "SPY0134")] = 6,
-        // A later member in a constant-only initializer: the name is not visible yet, so SPY0401 is not reached.
-        [("SPY0401", "SPY0200")] = 9,
         // `x += 1` on a method's name in a method body: the undefined local is reported, so SPY0606 is not reached.
         [("SPY0606", "SPY0200")] = 4,
         // A comprehension's walrus over a visible module name: SPY0600 refuses the read ahead of the rule's own code (#2425).
         [("S2-walrus", "SPY0600")] = 21,
-        // R-LJ: a module declaration re-declaring an imported name is refused as a collision before N2's own refusal exists.
+        // R-LJ: an import its module redeclares is refused at the declaration, the collision, before the read (plan-777361 D6).
         [("N2-module", "SPY0204")] = 4,
         // D2.9: the imported outer's read is `len(digits)`, and over an int-valued member of the name that is the protocol refusal.
         [("N1-type-error", "SPY0320")] = 21,
-        [("N2", "SPY0320")] = 7,
-        [("N2-module", "SPY0320")] = 2,
         // The restored enum outer's read is `.RED`, and on a later const or an earlier int member that is the no-such-member refusal.
-        [("N2", "SPY0203")] = 19,
-        [("SPY0401", "SPY0203")] = 12,
-        // R-KP's restored builtins: the read of an overloaded function or a type constructor as a value, ahead of N6.
-        [("N6", "SPY0336")] = 1,
-        [("N6", "SPY0342")] = 1,
+        [("SPY0401", "SPY0203")] = 9,
         // A bare value in a `T !E` body above an earlier E: the return's type mismatch, the right direction until the kind's own refusal (#2249).
-        [("kind:result-wrap", "SPY0260")] = 1,
+        // 2 since plan-777361 D2: the later order's bare value is typed against its declared `T !E` too (#2249's cell drained).
+        [("kind:result-wrap", "SPY0260")] = 2,
         // N6's declaration shapes: `global` / `nonlocal` is refused whatever it names, until #2424 reinstates them and reaches the rule's own refusal.
         [("N6-declaration", "SPY0134")] = 32,
         // A method's name stored through a member access: the type mismatch or the via-type refusal, until #2424 and #2435 land SPY0606 there.
@@ -355,22 +348,19 @@ public partial class NameResolutionDifferentialTests
     /// by the neighbouring checks named here, because the rule's own diagnostic lands with #2423, #2422 and #2424.</summary>
     private static readonly IReadOnlyDictionary<string, string[]> AdmittedRefusals = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
-        // SPY0618 is N2's narrowed refusal until P78 (plan-775c50, owner ruling at T9): it refuses a later computed const read
-        // from a comprehension's body in a static initializer, the class-scope rule's cell, before the name check exists.
-        ["N1-methods"] = new[] { "SPY0200", "SPY0618" },
+        ["N1-methods"] = new[] { "SPY0200" },
         // The outer binding is read and the read is ill-typed. SPY0401 is the default position's own refusal beside it.
         // SPY0320 is `len(7)` over the imported outer's same-named member (D2.9).
-        ["N1-type-error"] = new[] { "SPY0200", "SPY0203", "SPY0230", "SPY0320", "SPY0401" },
-        // SPY0320: a later literal const outranks the import today, so its read is `len(7)`.
-        // SPY0203: over a later const, the enum outer's read is `.RED` on an int.
-        // SPY0618 is N2's refusal, narrowed to a later computed const under an outer binding, until P78 (#2423) adds N2's code.
-        ["N2"] = new[] { "SPY0203", "SPY0230", "SPY0278", "SPY0320", "SPY0401", "SPY0618" },
+        ["N1-type-error"] = new[] { "SPY0203", "SPY0230", "SPY0320", "SPY0401" },
+        // N2 admits its own code alone (plan-777361 D3, D9): the class-body rule judges it before the kind refusal, the
+        // constant position and every read the outer binding would have typed.
+        ["N2"] = new[] { "SPY0619" },
         // SPY0340 is the module `let` declaration refused beside the cycle.
         ["N3-cycle"] = new[] { "SPY0200", "SPY0278", "SPY0340" },
         ["N5"] = new[] { "SPY0200", "SPY0230", "SPY0600" },
-        // R-LJ: SPY0204 is a same-named module declaration refused over the import until #2423 lands the rule's own refusal.
-        // SPY0320 sits beside it when the later declaration is a literal const or a def: the read is then `len` of that.
-        ["N2-module"] = new[] { "SPY0204", "SPY0230", "SPY0320" },
+        // N2 at module level admits its own code, SPY0619 (a load-time read of a builtin its module declares at or after the
+        // reader), and SPY0204: an import its module redeclares is refused at the declaration (R-LJ; plan-777361 D6, D9).
+        ["N2-module"] = new[] { "SPY0204", "SPY0619" },
         // R-KX: a local read above its own binding, with no outer the read could mean, is the name check today.
         ["N5-declared-later"] = new[] { "SPY0200", "SPY0230" },
         // R-LE: a lambda-typed local reading itself stays refused, as C# refuses `Func<int> f = () => f();`.
@@ -380,9 +370,10 @@ public partial class NameResolutionDifferentialTests
         // N6's bullets: the declaration itself is SPY0134 until #2424 reinstates it.
         ["N6-declaration"] = new[] { "SPY0134" },
         ["N6-type-kind"] = new[] { "SPY0134", "SPY0222", "SPY0342", "SPY0346" },
-        // SPY0222: `abs += 1` under a builtin is refused as a type error before N6's own refusal exists (#2424).
-        // SPY0336 / SPY0342: `max += 1` / `int += 1` above the module binding reads the builtin as a value, and that refuses first.
-        ["N6"] = new[] { "SPY0200", "SPY0222", "SPY0336", "SPY0342" },
+        // SPY0200: a store above a module variable of its name is refused by the interim check of the owner's ruling (b) on P78 T1
+        // (plan-777361), until #2424's own refusal; the builtin it read before (`abs += 1` SPY0222, `max += 1` SPY0336,
+        // `int += 1` SPY0342) is no longer what the name means there.
+        ["N6"] = new[] { "SPY0200" },
         // N1-arity: nothing refuses today (the CS1729 ICE is #2021's, ruling 47), so the entry is a ratchet: a refusal under this rule is red until it names its code.
         ["N1-arity"] = Array.Empty<string>(),
         // The owner's ruling on a comprehension's walrus: SPY0600 refuses the read today, by accident of #2144's gap; the rule's own code lands with #2425.
@@ -394,7 +385,7 @@ public partial class NameResolutionDifferentialTests
         // S2: a capture past its block over a visible outer runs today, and the refusal's code lands with #2425. Empty, so the entry is a ratchet.
         ["S2"] = Array.Empty<string>(),
         ["S3"] = new[] { "SPY0200", "SPY0230" },
-        ["SPY0401"] = new[] { "SPY0200", "SPY0203", "SPY0230", "SPY0320", "SPY0401" },
+        ["SPY0401"] = new[] { "SPY0203", "SPY0230", "SPY0320", "SPY0401" },
         ["SPY0606"] = new[] { "SPY0200", "SPY0606" },
         ["kind:SPY0212"] = new[] { "SPY0212" },
         ["kind:SPY0606"] = new[] { "SPY0220", "SPY0290", "SPY0606" },
@@ -404,8 +395,9 @@ public partial class NameResolutionDifferentialTests
         ["kind:SPY0225"] = new[] { "SPY0134", "SPY0225" },
         ["kind:SPY0290"] = new[] { "SPY0290", "SPY0401" },
         ["kind:SPY0340"] = new[] { "SPY0200", "SPY0340", "SPY0401" },
-        ["kind:enum-member-constant"] = new[] { "SPY0200" },
-        ["kind:instance-at-initializer"] = new[] { "SPY0200", "SPY0230", "SPY0401" },
+        // An enum member's value that is no constant is the constant position's refusal (plan-777361 D8, D9).
+        ["kind:enum-member-constant"] = new[] { "SPY0401" },
+        ["kind:instance-at-initializer"] = new[] { "SPY0200" },
     };
 
     /// <summary>Is every error code of this refusal one its rule admits? A rule with no entry admits nothing.</summary>
@@ -587,11 +579,13 @@ public partial class NameResolutionDifferentialTests
                     // A position that needs a constant was handed something else and nothing refused it.
                     "CS0133" or "CS1736" => "#2432",
                     "CS0149" or "CS0266" or "CS1061" when cell.Target == BindingKind.NestedType => "#2397",
-                    // `.RED` on a method's own name: the member is what the name means here, and nothing refused the read of it.
-                    "CS1061" when cell.Target == BindingKind.StaticMethod => "#2423",
+                    // `.RED` on a method's own name: the method is what the name means here (N1 binds it), and nothing refuses a
+                    // member access on a function value, in any host (#2814's class; lead ruling (b) on plan-777361 T5c, 2026-11-29).
+                    "CS1061" when cell.Target == BindingKind.StaticMethod => "#2814",
                     "CS0149" or "CS0266" when cell.Target == BindingKind.StaticProperty => "#2417",
-                    // A later binding reaches the emitter untyped; N1's order-free resolution types it.
-                    "CS0149" or "CS0266" or "CS1503" => "#2423",
+                    // A later binding reaches the emitter untyped; N1's order-free resolution types it. CS0019 and CS1950 are the
+                    // same untyped read in a comprehension's filter and a dict spread, once the later module variable binds (plan-777361 D1).
+                    "CS0149" or "CS0266" or "CS1503" or "CS0019" or "CS1950" => "#2423",
                     // No default arm: an ICE nobody has triaged is red until a route names the check that cures it.
                     _ => $"UNROUTED({run.CsCode})",
                 };

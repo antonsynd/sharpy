@@ -198,4 +198,12 @@ internal sealed record IrHandlerPlan(bool Emitted, ImmutableArray<bool> EmittedT
 /// <param name="Alternatives">The alternatives the catch filters on, in source order, already
 /// restricted to the ones the plan emits (a tuple type an earlier handler or an earlier element of
 /// the same tuple covers is left out, aligned with <see cref="IrHandlerPlan.EmittedTypes"/>).</param>
-internal sealed record IrAlternationCatch(SemanticType BindAt, ImmutableArray<SemanticType> Alternatives);
+/// <param name="BindAtSpellingShadowed">Whether <paramref name="BindAt"/>'s short spelling names another
+/// type at the handler (<see cref="TypeTestType.BareSpellingShadowed"/>, P78 review F7).</param>
+/// <param name="AlternativeSpellingsShadowed">The same fact per alternative, aligned with
+/// <paramref name="Alternatives"/>.</param>
+internal sealed record IrAlternationCatch(
+    SemanticType BindAt,
+    ImmutableArray<SemanticType> Alternatives,
+    bool BindAtSpellingShadowed,
+    ImmutableArray<bool> AlternativeSpellingsShadowed);

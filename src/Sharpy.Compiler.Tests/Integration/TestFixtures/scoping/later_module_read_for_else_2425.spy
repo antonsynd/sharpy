@@ -1,0 +1,14 @@
+# P78 review F2b (lead ruling, interim until N5, #2425): a declaration in a for loop's else block makes the
+# name the function's local in python, which reads it (7); Sharpy's is block-scoped, so the read would bind
+# the module variable declared below (100). It is refused, never called undefined.
+def f() -> int:
+    for i in range(2):
+        pass
+    else:
+        x: int = 7
+    return x
+
+x: int = 100
+
+def main() -> None:
+    print(f())

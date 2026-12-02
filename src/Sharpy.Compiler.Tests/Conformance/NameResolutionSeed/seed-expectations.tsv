@@ -1,7 +1,7 @@
 # P77a D7: the Sharpy tag of each seed cell. id<TAB>tag<TAB>model (| = newline)<TAB>the issue a red row cites<TAB>the error codes a refusal may carry
 A01	MustRun	2		
 A02	MustRun	2	#2423	
-A03	MustRefuseOrThrow		#2422	SPY0200
+A03	MustRefuseOrThrow		#2422	SPY0278
 A04	MustRun	5		
 A05	MustRun	7 7	#2423	
 A06	MustRun	2		
@@ -62,12 +62,12 @@ B37	Unruled		#1974
 C01	MustRun	3		
 C02	MustRun	3	#2423	
 C03	MustRun	3	#2423	
-C04	MustRefuseOrThrow		#2422	SPY0200
-C05	MustRefuse		#2423	
-C06	MustRefuse		#2423	
+C04	MustRefuseOrThrow		#2422	SPY0278
+C05	MustRefuse		#2423	SPY0619
+C06	MustRefuse		#2423	SPY0619
 C07	MustRun	3		
-C08	MustRefuse		#2423	SPY0618
-C09	MustRefuse		#2423	
+C08	MustRefuse		#2423	SPY0619
+C09	MustRefuse		#2423	SPY0619
 C10	MustRun	3		
 C11	MustRun	8	#2423	
 C12	MustRun	3	#2423	
@@ -80,15 +80,15 @@ C18	MustRun	5
 C19	MustRefuse			SPY0200
 C20	MustRun	5	#2423	
 C21	MustRun	5	#2423	
-C22	MustRefuse		#2423	
-C23	MustRefuse		#2423	
+C22	MustRefuse		#2423	SPY0619
+C23	MustRefuse		#2423	SPY0619
 C24	MustRefuse			SPY0401
 C25	MustRun	4		
 C26	MustRefuse			SPY0401
 C27	MustRun	4		
 C28	MustRun	8		
 C29	MustRefuse			SPY0401
-C30	MustRefuse		#2423	
+C30	MustRefuse		#2423	SPY0619
 C31	MustRun	2		
 C32	MustRefuse			SPY0200
 C33	MustRefuse			SPY0200
@@ -103,10 +103,10 @@ C38	MustRefuse			SPY0200
 C39	MustRefuse			SPY0200
 C40	MustRefuse			SPY0200
 C41	MustRun	[2, 4]		
-C42	MustRefuse		#2423	
+C42	MustRefuse			SPY0200
 C43	MustRefuse			SPY0200
 C44	MustRun	2		
-C45	MustRefuse		#2398	
+C45	MustRefuse			SPY0200
 C46	MustRun	9		
 C47	MustRefuse			SPY0200
 C48	MustRefuseOrThrow			SPY0278
@@ -118,8 +118,8 @@ C53	MustRun	8	#2423
 C54	MustRun	4		
 D01	MustRun	5 5 5	#2422	
 D02	MustRun	7 7	#2422	
-D03	MustRefuse		#2423	
-D04	MustRefuse		#2423	
+D03	MustRefuse		#2423	SPY0619
+D04	MustRefuse		#2423	SPY0619
 D05	MustRun	2		
 D06	MustRun	99 0		
 D07	MustRefuse		#2424	
@@ -140,7 +140,7 @@ D17	MustRun	4
 D18	MustRefuse			SPY0401
 D19	MustRun	4		
 D20	MustRun	3	#2423	
-D21	MustRun	7	#2398	
+D21	MustRun	7		
 D22	MustRun	[1, 2]	#2423	
 E01	MustRun	8 7	#2422	
 E02	MustRun	5	#2423	
@@ -159,7 +159,7 @@ M04	MustRefuse		#2424	SPY0200
 M05	MustRun	1 2		
 M06	MustRun	4		
 M07	MustRun	5	#2423	
-M08	MustRefuse		#2424	
+M08	MustRefuse		#2424	SPY0200
 M09	MustRun	6	#2423	
 M10	MustRun	5	#2423	
 M11	MustRun	5		

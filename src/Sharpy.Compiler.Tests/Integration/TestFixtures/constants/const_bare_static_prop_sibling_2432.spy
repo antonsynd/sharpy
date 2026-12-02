@@ -1,0 +1,11 @@
+# plan-777361 D8 (#2432): a class const's bare read of an earlier @static property sibling is the property (D3),
+# never the module const of its spelling, so the const is a computed one and runs (CS0133 behind SPY0908 before).
+const x: int = 12
+
+class H:
+    @static
+    property x: int = 5
+    const c: int = x
+
+def main() -> None:
+    print(H.c, x)
