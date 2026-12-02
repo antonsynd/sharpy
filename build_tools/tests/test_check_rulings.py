@@ -1188,6 +1188,22 @@ STRICT_RULINGS = {
     "R-RT": ("2026-11-25", "479f26d81c62cc42"),
     "R-RU": ("2026-11-25", "fb8a7a1eed92fcec"),
     "R-RV": ("2026-11-26", "0659dfbf517c4d6c"),
+    "R-RW": ("2026-11-20", "74d94a27b914887b"),
+    "R-RX": ("2026-11-21", "8a798890fe938171"),
+    "R-RY": ("2026-11-26", "b7bd56f6f00657d9"),
+    "R-RZ": ("2026-12-02", "54870adb63a758d7"),
+    "R-SA": ("2026-12-02", "54870adb63a758d7"),
+    "R-SB": ("2026-12-02", "54870adb63a758d7"),
+    "R-SC": ("2026-12-02", "54870adb63a758d7"),
+    "R-SD": ("2026-12-02", "54870adb63a758d7"),
+    "R-SE": ("2026-12-02", "54870adb63a758d7"),
+    "R-SF": ("2026-12-02", "54870adb63a758d7"),
+    "R-SG": ("2026-12-02", "54870adb63a758d7"),
+    "R-SH": ("2026-12-02", "54870adb63a758d7"),
+    "R-SI": ("2026-12-02", "54870adb63a758d7"),
+    "R-SJ": ("2026-12-02", "54870adb63a758d7"),
+    "R-SK": ("2026-12-02", "54870adb63a758d7"),
+    "R-SL": ("2026-12-02", "54870adb63a758d7"),
 }
 
 
@@ -1224,6 +1240,8 @@ def test_the_families_are_pinned(real):
         "outer-name-use", "repr-placeholder", "none-needle", "module-name-collision", "field-assignment",
         "self-before-fields", "struct-field-assignment", "super-call-presence", "super-call-order",
         "auto-property-assignment", "dataclass-base-init",
+        "fraction-integer-conversion", "constructor-reference", "alias-target-defect", "attribute-target",
+        "dataclass-generated-member",
     ]
 
 
@@ -1232,15 +1250,15 @@ def _owner_required(inputs: mod.Inputs, rid: str) -> List[str]:
 
 
 def test_an_owners_record_copied_under_a_new_id_does_not_quote_its_row(real):
-    # R-RO copied as R-RY with its cases in a family of its own, and a charter row that quotes nobody.
+    # R-RO copied as R-ZZY with its cases in a family of its own, and a charter row that quotes nobody.
     copied = copy.deepcopy(next(r for r in real.rulings if r["id"] == "R-RO"))
-    copied.update(id="R-RY", amends=[], date="2026-11-27")
+    copied.update(id="R-ZZY", amends=[], date="2026-11-27")
     copied.pop("amended_by", None)
     for item in copied["cases"]:
         item["family"] = "own-family"
     families = dict(real.families, **{"own-family": real.families["super-call-order"]})
-    charter = dict(real.charter, **{"R-RY": (False, " #1 (agent) | x |")})
-    found = _owner_required(real._replace(rulings=real.rulings + [copied], families=families, charter=charter), "R-RY")
+    charter = dict(real.charter, **{"R-ZZY": (False, " #1 (agent) | x |")})
+    found = _owner_required(real._replace(rulings=real.rulings + [copied], families=families, charter=charter), "R-ZZY")
     assert len(found) == 2 and all("is not a quote in its charter row's lead cell" in m for m in found)
 
 

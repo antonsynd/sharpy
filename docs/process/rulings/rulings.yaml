@@ -11141,3 +11141,569 @@ rulings:
         runs:5 hi
       after: |
         runs:5 hi
+- id: R-RW
+  date: '2026-11-20'
+  issue: '#2779'
+  kind: process
+  rule: 'The constant slots and bracket attributes on declarations that P78''s generator does not cover are their own group under #2779, enumerated by a generator and not by a hand list.'
+  options:
+  - text: 'their own group under #2779, enumerated by a generator'
+    chosen: true
+    recommended: true
+  - text: 'hand-listed host cells inside P78''s plan'
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: '#2423 comment 7050154806'
+  owner_words:
+  - 'Split finding 2''s extra cases into their own group under #2779, enumerated by a generator rather than a hand list.'
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-RX
+  date: '2026-11-21'
+  issue: '#2782'
+  kind: library
+  rule: '`Fraction.to_long` and `floor_div` keep their `long` return and raise Python''s `OverflowError` past int64; `mod` computes its floor in `BigInteger`; `to_double` and `hash` use CPython''s algorithms.'
+  options:
+  - text: 'keep `long`; raise `OverflowError` past int64; CPython''s algorithms for `to_double`, `mod` and `hash`'
+    chosen: true
+    recommended: true
+  - text: 'return `BigInteger` from `to_long` and `floor_div`'
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: '#2782 comment 7057929166'
+  owner_words:
+  - 'yes'
+  door: one-way
+  breaks_running: true
+  undo_breaks: true
+  cases:
+  - family: fraction-integer-conversion
+    coords:
+      member: to_long
+      value: past-int64
+    verdict: run
+    evidence:
+      program: |
+        from fractions import Fraction
+
+        def main() -> None:
+            f = Fraction("-100000000000000000000000000001/3")
+            print(f.to_long())
+      twin: |
+        from fractions import Fraction
+
+        def main() -> None:
+            f = Fraction("-100000000000000000000000000001/3")
+            print(int(f))
+        main()
+      sharpy: raises:OverflowException
+      python: |
+        runs:-33333333333333333333333333333
+      after: raises:OverflowError
+- id: R-RY
+  date: '2026-11-26'
+  issue: '#2801'
+  kind: language
+  rule: 'A written constructed generic (`G[int]`) in a slot that expects a function type is a constructor reference, pinned by assignability as the bare name is, so a base-typed target is allowed; with no function-typed target it stays SPY0339.'
+  options:
+  - text: 'accept it as a constructor reference; a base-typed target is allowed'
+    chosen: true
+    recommended: true
+  - text: 'accept it with exact pinning only'
+  - text: 'keep SPY0339 for every written constructed generic'
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: '#2801 comment 7198843303; #2801 comment 7199472302'
+  owner_words:
+  - 'it would be good to accept the constructed generic'
+  - 'allow base'
+  door: one-way
+  breaks_running: false
+  undo_breaks: true
+  cases:
+  - family: constructor-reference
+    coords:
+      spelling: constructed-generic
+      target: exact
+    verdict: run
+    evidence:
+      program: |
+        class G[T]:
+            v: T
+
+            def __init__(self, v: T):
+                self.v = v
+
+        def mk(f: (int) -> G[int]) -> int:
+            return f(5).v
+
+        def main() -> None:
+            print(mk(G[int]))
+      twin: |
+        from typing import Callable
+
+        class G[T]:
+            v: T
+
+            def __init__(self, v: T):
+                self.v = v
+
+        def mk(f: Callable[[int], G[int]]) -> int:
+            return f(5).v
+
+        def main() -> None:
+            print(mk(G[int]))
+        main()
+      sharpy: refused:SPY0339
+      python: |
+        runs:5
+      after: |
+        runs:5
+- id: R-RZ
+  date: '2026-12-02'
+  issue: '#2769'
+  kind: language
+  rule: 'A type alias whose target is defective, one that reaches its own alias included, is refused at its declaration, used or not.'
+  options:
+  - text: 'refuse every self-reaching alias at its declaration'
+    chosen: true
+    recommended: true
+  - text: 'admit an alias that reaches itself through a type argument'
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: 'session 2026-12-02'
+  owner_words:
+  - 'all your recs, I read them and agree'
+  door: two-way
+  breaks_running: true
+  undo_breaks: false
+  cases:
+  - family: alias-target-defect
+    coords:
+      defect: self-reaching
+      use: unused
+    verdict: refuse
+    evidence:
+      program: |
+        type K0 = list[K0]
+
+        def main() -> None:
+            print(1)
+      twin: |
+        type K0 = list[K0]
+
+        def main() -> None:
+            print(1)
+        main()
+      sharpy: |
+        runs:1
+      python: |
+        runs:1
+      after: refused:code_not_ruled
+- id: R-SA
+  date: '2026-12-02'
+  issue: '#1974'
+  kind: process
+  rule: 'The diagnostic code of a refusal ruled without one is chosen by the plan that implements it: a new code per new rule, an existing code only where its message is already true word for word, each listed in the plan''s pull request.'
+  options:
+  - text: 'each plan picks, under one rule, and lists its codes in the pull request'
+    chosen: true
+    recommended: true
+  - text: 'the owner rules each code at a batching call'
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: 'session 2026-12-02'
+  owner_words:
+  - 'all your recs, I read them and agree'
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-SB
+  date: '2026-12-02'
+  issue: '#2793'
+  kind: language
+  rule: 'A parameter default that C# cannot store as a constant because it is a Stdlib module constant or a non-constant enum member is a per-call default under R-RG and runs.'
+  options:
+  - text: 'every non-constant default is per-call, module constants and enum members included'
+    chosen: true
+    recommended: true
+  - text: 'module constants and enum members stay refused until they are real constants'
+  basis: follows
+  laws: [R-RG]
+  considered:
+  - id: R-RG
+    why: 'R-RG rules the per-call evaluation; this ruling says its text reaches the defaults #2768 and #2772 hold'
+  decided_by: owner
+  source: 'session 2026-12-02'
+  owner_words:
+  - 'all your recs, I read them and agree'
+  door: one-way
+  breaks_running: false
+  undo_breaks: true
+  cases:
+  - family: parameter-default
+    coords:
+      default: module-constant
+      spelling: equals
+    verdict: run
+    evidence:
+      program: |
+        import math
+
+        def area(r: float = math.pi) -> float:
+            return r
+
+        def main() -> None:
+            print(area())
+      twin: |
+        import math
+
+        def area(r: float = math.pi) -> float:
+            return r
+
+        def main() -> None:
+            print(area())
+        main()
+      sharpy: refused:SPY0401
+      python: |
+        runs:3.141592653589793
+      after: |
+        runs:3.141592653589793
+- id: R-SC
+  date: '2026-12-02'
+  issue: '#2507'
+  kind: process
+  rule: 'P86 is dissolved into P105: #2507 and #2508 are members of the constructor-order group.'
+  options:
+  - text: 'dissolve P86 into P105'
+    chosen: true
+    recommended: true
+  - text: 'keep P86 as its own plan ahead of P105'
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: 'session 2026-12-02'
+  owner_words:
+  - 'all your recs, I read them and agree'
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-SD
+  date: '2026-12-02'
+  issue: '#2788'
+  kind: process
+  rule: 'The initialization rules are their own group, P104, directly after P21c.'
+  options:
+  - text: 'its own group directly after P21c'
+    chosen: true
+    recommended: true
+  - text: 'inside P21c'
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: 'session 2026-12-02'
+  owner_words:
+  - 'all your recs, I read them and agree'
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-SE
+  date: '2026-12-02'
+  issue: '#2792'
+  kind: process
+  rule: '#2792 (`str` of an Optional, R-QY) is a member of P11g.'
+  options:
+  - text: 'a member of P11g'
+    chosen: true
+    recommended: true
+  - text: 'its own Core group now'
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: 'session 2026-12-02'
+  owner_words:
+  - 'all your recs, I read them and agree'
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-SF
+  date: '2026-12-02'
+  issue: '#2779'
+  kind: language
+  rule: 'A bracket attribute on an `enum` and on a local `def` is emitted.'
+  options:
+  - text: 'emit the attribute on both'
+    chosen: true
+    recommended: true
+  - text: 'refuse both with a diagnostic'
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: 'session 2026-12-02'
+  owner_words:
+  - 'all your recs, I read them and agree'
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+  cases:
+  - family: attribute-target
+    coords:
+      host: enum
+    verdict: run
+    evidence:
+      program: |
+        from system import Attribute
+
+        class Mark(Attribute):
+            w: object = 0
+
+        @[Mark(w=1)]
+        enum E:
+            RED = 1
+
+        def main() -> None:
+            print(E.RED.value)
+      sharpy: |
+        runs:1
+      python: no-twin
+      after: |
+        runs:1
+- id: R-SG
+  date: '2026-12-02'
+  issue: '#2803'
+  kind: language
+  rule: 'In a `@dataclass`, a generated `__eq__` or `__hash__` satisfies the pairing rule for the half the programmer wrote; generated equality compares the exact run-time type and the generated `repr` names the run-time type.'
+  options:
+  - text: 'the generated half satisfies the pairing rule; exact-type equality and the run-time type''s name'
+    chosen: true
+    recommended: true
+  - text: 'both halves must be written; today''s subclass equality and `repr` are recorded as deviations'
+  basis: follows
+  laws: [R-RE]
+  considered: []
+  decided_by: owner
+  source: 'session 2026-12-02'
+  owner_words:
+  - 'all your recs, I read them and agree'
+  door: one-way
+  breaks_running: true
+  undo_breaks: true
+  cases:
+  - family: dataclass-generated-member
+    coords:
+      cell: eq-written-alone
+    verdict: run
+    evidence:
+      program: |
+        @dataclass
+        class DC:
+            v: int
+
+            def __eq__(self, other: object) -> bool:
+                return True
+
+        def main() -> None:
+            print(DC(5) == DC(6))
+      twin: |
+        from dataclasses import dataclass
+
+        @dataclass
+        class DC:
+            v: int
+
+            def __eq__(self, other: object) -> bool:
+                return True
+
+        def main() -> None:
+            print(DC(5) == DC(6))
+        main()
+      sharpy: refused:SPY0455
+      python: |
+        runs:True
+      after: |
+        runs:True
+  - family: dataclass-generated-member
+    coords:
+      cell: subclass-equality-and-repr
+    verdict: run
+    evidence:
+      program: |
+        @dataclass
+        class DC:
+            v: int
+
+        class D(DC):
+            pass
+
+        def main() -> None:
+            print(DC(5) == D(5))
+            print(repr(D(5)))
+      twin: |
+        from dataclasses import dataclass
+
+        @dataclass
+        class DC:
+            v: int
+
+        class D(DC):
+            pass
+
+        def main() -> None:
+            print(DC(5) == D(5))
+            print(repr(D(5)))
+        main()
+      sharpy: |
+        runs:True
+        DC(v=5)
+      python: |
+        runs:False
+        D(v=5)
+      after: |
+        runs:False
+        D(v=5)
+- id: R-SH
+  date: '2026-12-02'
+  issue: '#2812'
+  kind: process
+  rule: '#2812 is its own group, P108, first in the compiler lane.'
+  options:
+  - text: 'its own group, first in the compiler lane'
+    chosen: true
+    recommended: true
+  - text: 'cells of P82 tranche 4'
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: 'session 2026-12-02'
+  owner_words:
+  - 'all your recs, I read them and agree'
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-SI
+  date: '2026-12-02'
+  issue: '#2806'
+  kind: process
+  rule: '#2806, #2801, #2787, #2770, #2769 and #2782 run as no-plan lanes, each a pull request with a generated or differential test and its mutation record.'
+  options:
+  - text: 'all six as no-plan lanes'
+    chosen: true
+    recommended: true
+  - text: 'only #2806 and #2782; the rest join P60, P74 and P16'
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: 'session 2026-12-02'
+  owner_words:
+  - 'all your recs, I read them and agree'
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-SJ
+  date: '2026-12-02'
+  issue: '#2113'
+  kind: implementation
+  rule: 'R-RA''s collision error considers only what the project references: an assembly that is loaded and not referenced does not collide.'
+  options:
+  - text: 'only what the project references can collide'
+    chosen: true
+    recommended: true
+  - text: 'any loaded assembly''s namespace collides'
+  basis: precedent
+  laws: [R-CV]
+  considered: []
+  decided_by: owner
+  source: 'session 2026-12-02'
+  owner_words:
+  - 'all your recs, I read them and agree'
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-SK
+  date: '2026-12-02'
+  issue: '#2789'
+  kind: language
+  rule: 'A `@dataclass` whose base class has an explicit `__init__`, whatever its parameters, is refused at its declaration with a steer to write `__init__` by hand; so is one over a Core type with no parameterless constructor.'
+  options:
+  - text: 'refuse whenever the base has an explicit `__init__`'
+    chosen: true
+    recommended: true
+  - text: 'refuse only when the base cannot be called with no argument'
+  basis: precedent
+  laws: [R-RS, R-RV]
+  considered:
+  - id: R-RV
+    why: 'R-RV refuses the needs-argument base; this ruling widens the refusal to every explicit base `__init__`'
+  decided_by: owner
+  source: 'session 2026-12-02'
+  owner_words:
+  - 'all your recs, I read them and agree'
+  door: two-way
+  breaks_running: true
+  undo_breaks: false
+  cases:
+  - family: dataclass-base-init
+    coords:
+      base-init: parameterless
+    verdict: refuse
+    evidence:
+      program: |
+        class Base:
+            n: int
+
+            def __init__(self):
+                self.n = 1
+
+        @dataclass
+        class Point(Base):
+            x: int
+
+        def main() -> None:
+            p = Point(5)
+            print(p.x, p.n)
+      twin: |
+        from dataclasses import dataclass
+
+        class Base:
+            n: int
+
+            def __init__(self):
+                self.n = 1
+
+        @dataclass
+        class Point(Base):
+            x: int
+
+        def main() -> None:
+            p = Point(5)
+            print(p.x, p.n)
+        main()
+      sharpy: |
+        runs:5 1
+      python: raises:AttributeError
+      after: refused:code_not_ruled
+- id: R-SL
+  date: '2026-12-02'
+  issue: '#2794'
+  kind: diagnostic
+  rule: 'R-RJ''s lint on a conditional expression used as a statement is a warning with its own code, on by default.'
+  options:
+  - text: 'a warning, on by default'
+    chosen: true
+    recommended: true
+  - text: 'opt-in'
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: 'session 2026-12-02'
+  owner_words:
+  - 'all your recs, I read them and agree'
+  door: two-way
+  breaks_running: false
+  undo_breaks: false

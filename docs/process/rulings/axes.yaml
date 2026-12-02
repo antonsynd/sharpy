@@ -4,7 +4,7 @@
 #
 # The first five families are the ones the 2026-11-21 audit's verified conflicts needed; the rest were
 # added for the owner's rulings of 2026-11-24 (R-QS to R-RN), of 2026-11-25 (R-RO to R-RU) and of 2026-11-26
-# (R-RV). All are listed by hand.
+# (R-RV), and at call 47, 2026-12-02 (R-RX to R-SK). All are listed by hand.
 # Contract section 11 wants each axis to be the image of a compiler enumeration; #2486, #2487 and #2733
 # are where that is built, and these lists should be replaced by theirs as they land.
 families:
@@ -52,7 +52,7 @@ families:
   parameter-default:
     doc: A parameter default that C# cannot store as a constant, by what it is and how it is spelled.
     axes:
-      default: [collection-literal, call, tuple, earlier-parameter]
+      default: [collection-literal, call, tuple, earlier-parameter, module-constant]
       spelling: [equals, fat-arrow]
   declaration-initializer:
     doc: 'A declaration with no initializer, by where it stands, how it is declared (`keywordless` is today''s
@@ -128,4 +128,30 @@ families:
   dataclass-base-init:
     doc: A `@dataclass` that leaves its `__init__` to be generated, by what the `__init__` of its base class is.
     axes:
-      base-init: [none, needs-argument]
+      base-init: [none, parameterless, needs-argument]
+  fraction-integer-conversion:
+    doc: A `Fraction` member that answers in a fixed-width integer, by the member and by the size of the exact
+      value.
+    axes:
+      member: [to_long, floor_div]
+      value: [past-int64]
+  constructor-reference:
+    doc: A generic class used as a value where a function type is expected, by how it is spelled and by what the
+      target's return type is.
+    axes:
+      spelling: [bare-name, constructed-generic]
+      target: [exact, base-typed, none]
+  alias-target-defect:
+    doc: A type alias whose target cannot be resolved to a type, by what is wrong with it and by whether anything
+      names the alias.
+    axes:
+      defect: [missing, wrong-arity, self-out-of-place, self-reaching]
+      use: [unused, used]
+  attribute-target:
+    doc: A bracket attribute, by the declaration it is written on.
+    axes:
+      host: [class, method, enum, interface-method, local-def]
+  dataclass-generated-member:
+    doc: A member a `@dataclass` generates, by the question asked of it.
+    axes:
+      cell: [eq-written-alone, hash-written-alone, subclass-equality-and-repr]
