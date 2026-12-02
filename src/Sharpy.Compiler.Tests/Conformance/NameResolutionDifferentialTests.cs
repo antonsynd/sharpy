@@ -159,7 +159,7 @@ public partial class NameResolutionDifferentialTests
     internal const string StrideEnv = "NAME_RES_DIFF_LIMIT";
 
     /// <summary>D3's budget: the pool's size, with the 13-minute wall as its other half.</summary>
-    private const int CellBudget = 9713;
+    private const int CellBudget = 11621;
 
     /// <summary>Edit-loop only: a JSON file of Sharpy arm results keyed by source hash. A run that reads it prints the
     /// CACHED banner and is never a gate: a cached verdict cannot see a compiler change.</summary>
@@ -317,7 +317,9 @@ public partial class NameResolutionDifferentialTests
     private static readonly IReadOnlyDictionary<(string Rule, string Seen), int> EarlierRefusals = new Dictionary<(string, string), int>
     {
         // `global x` over a const: SPY0134 refuses the declaration until #2424 reinstates it, then SPY0225 is reached.
-        [("kind:SPY0225", "SPY0134")] = 12,
+        [("kind:SPY0225", "SPY0134")] = 154,
+        // `global x` over a property passed as an `out` / `ref` argument: the same, then SPY0389 is reached.
+        [("kind:SPY0389", "SPY0134")] = 22,
         // `x += 1` on a method's name in a method body: the undefined local is reported, so SPY0606 is not reached.
         [("SPY0606", "SPY0200")] = 4,
         // A comprehension's walrus over a visible module name: SPY0600 refuses the read ahead of the rule's own code (#2425).
@@ -332,15 +334,15 @@ public partial class NameResolutionDifferentialTests
         // 2 since plan-777361 D2: the later order's bare value is typed against its declared `T !E` too (#2249's cell drained).
         [("kind:result-wrap", "SPY0260")] = 2,
         // N6's declaration shapes: `global` / `nonlocal` is refused whatever it names, until #2424 reinstates them and reaches the rule's own refusal.
-        [("N6-declaration", "SPY0134")] = 140,
+        [("N6-declaration", "SPY0134")] = 170,
         // A method's name stored through a member access: the type mismatch or the via-type refusal, until #2424 and #2435 land SPY0606 there.
         [("kind:SPY0606", "SPY0220")] = 6,
         [("kind:SPY0606", "SPY0290")] = 3,
         // R-KY's neighbouring refusals until #2424 lands the rule's own.
-        [("N6-type-kind", "SPY0134")] = 42,
-        [("N6-type-kind", "SPY0222")] = 2,
-        [("N6-type-kind", "SPY0342")] = 6,
-        [("N6-type-kind", "SPY0346")] = 6,
+        [("N6-type-kind", "SPY0134")] = 539,
+        [("N6-type-kind", "SPY0222")] = 11,
+        [("N6-type-kind", "SPY0342")] = 99,
+        [("N6-type-kind", "SPY0346")] = 99,
     };
 
     /// <summary>The error codes a refusal may carry, per rule. A refusal is only agreement when it is THIS rule's refusal: a
@@ -368,8 +370,10 @@ public partial class NameResolutionDifferentialTests
         // R-KY: `global` over a def or type is SPY0134 until #2424 reinstates the declaration. A bare `+=` reads the def or type as a
         // value first: SPY0222, SPY0342 or SPY0346. Each is the right direction under a neighbouring check.
         // N6's bullets: the declaration itself is SPY0134 until #2424 reinstates it.
-        ["N6-declaration"] = new[] { "SPY0134" },
-        ["N6-type-kind"] = new[] { "SPY0134", "SPY0222", "SPY0342", "SPY0346" },
+        // In an enum or union body the member parser meets the keyword first: SPY0101, SPY0104.
+        ["N6-declaration"] = new[] { "SPY0101", "SPY0104", "SPY0134" },
+        // An `out` / `ref` argument naming a def is the argument's type mismatch, SPY0220.
+        ["N6-type-kind"] = new[] { "SPY0134", "SPY0220", "SPY0222", "SPY0342", "SPY0346" },
         // SPY0200: a store above a module variable of its name is refused by the interim check of the owner's ruling (b) on P78 T1
         // (plan-777361), until #2424's own refusal; the builtin it read before (`abs += 1` SPY0222, `max += 1` SPY0336,
         // `int += 1` SPY0342) is no longer what the name means there.
@@ -394,6 +398,8 @@ public partial class NameResolutionDifferentialTests
         ["kind:result-wrap"] = new[] { "SPY0260" },
         ["kind:SPY0225"] = new[] { "SPY0134", "SPY0225" },
         ["kind:SPY0290"] = new[] { "SPY0290", "SPY0401" },
+        // A property or constant named by an `out` / `ref` argument; under `global` SPY0134 refuses the declaration until #2424 reinstates it.
+        ["kind:SPY0389"] = new[] { "SPY0134", "SPY0389" },
         ["kind:SPY0340"] = new[] { "SPY0200", "SPY0340", "SPY0401" },
         // An enum member's value that is no constant is the constant position's refusal (plan-777361 D8, D9).
         ["kind:enum-member-constant"] = new[] { "SPY0401" },

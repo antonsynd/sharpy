@@ -158,7 +158,7 @@ MustRefuse kind:instance-at-initializer family=Read route=- relation!=- spelling
 MustRefuse kind:instance-at-initializer family=Read route=- spelling=Bare target=@Instance outer!=None position=@Initializer nesting=ComprehensionIterable order=Earlier
 MustRefuse kind:result-wrap family=Read route=result-form relation=- resultForm!=-,Err spelling!=Bare target=@NonWritableByMeaning,ModuleVar,ModuleLiteralConst,ModuleComputedConst,ModuleProperty outer=None position!=@Initializer,ComprehensionElement,ModuleInitializer
 
-# --- Store: 38 rows, 962 cells ---
+# --- Store: 42 rows, 3386 cells ---
 MustRun #1974 family=Store route=- form=LetOrVar
 MustRefuse N5 family=Store route=- form=Augmented target!=@TypeLevelMember,@NonWritableByMeaning outer=None
 MustRefuse N5 family=Store route=builtin form!=LetOrVar target!=@TypeLevelMember,@NonWritableByMeaning outer=@Named mark=walrus/call mark!=assign/no-binding,no-decl
@@ -166,10 +166,12 @@ MustRefuse N5 family=Store route=builtin form=LetOrVar
 MustRefuse N5 family=Store route=walrus-in-comprehension form=-,Assign,Augmented,Walrus target!=@TypeLevelMember,@NonWritableByMeaning outer=None
 MustRun N5 family=Store route=- form=-,Assign,Walrus target!=@TypeLevelMember,@NonWritableByMeaning outer=None
 MustRun N5 family=Store route=builtin form!=LetOrVar target!=@TypeLevelMember,@NonWritableByMeaning outer=@Named mark=assign/no-binding mark!=no-decl
-MustRefuse N6 family=Store route=- form=-,Assign,Augmented,Walrus target=@PositionLocal,ModuleVar,ModuleProperty,NestedType,ImportedName,None outer!=None mark=no-decl
+MustRefuse N6 family=Store route=- form=-,Assign,Augmented,Walrus target=@PositionLocal,ModuleVar,NestedType,ImportedName,None outer!=None mark=no-decl
+MustRefuse N6 family=Store route=- form=-,Assign,Augmented,Walrus storeSpelling!=OutArg,RefArg target=ModuleProperty outer!=None mark=no-decl
 MustRefuse N6 family=Store route=-,builtin form=-,Assign,Augmented,Walrus target!=@TypeLevelMember,@NonWritableByMeaning outer=@Named mark!=Assign/global,Augmented/global,Walrus/global,assign/no-binding,global,no-decl,walrus/call
 MustRefuse N6 family=Store route=lambda-walrus form!=LetOrVar target!=@TypeLevelMember,@NonWritableByMeaning outer!=@Named,None mark!=no-decl
-MustRun N6 family=Store route=- form!=LetOrVar target!=@TypeLevelMember,@NonWritableByMeaning,ModuleLiteralConst,ModuleComputedConst,LocalVar outer!=@Named,None mark!=no-decl
+MustRun N6 family=Store route=- form!=LetOrVar target!=@TypeLevelMember,@NonWritableByMeaning,ModuleLiteralConst,ModuleComputedConst,ModuleProperty,LocalVar outer!=@Named,None mark!=no-decl
+MustRun N6 family=Store route=- form!=LetOrVar storeSpelling!=OutArg,RefArg target=ModuleProperty outer!=@Named,None mark!=no-decl
 MustRun N6 family=Store route=builtin form=-,Assign,Augmented,Walrus target!=@TypeLevelMember,@NonWritableByMeaning outer=@Named mark=Assign/global mark!=assign/no-binding,no-decl,walrus/call
 MustRun N6 family=Store route=builtin form=-,Assign,Augmented,Walrus target!=@TypeLevelMember,@NonWritableByMeaning outer=@Named mark=Augmented/global mark!=Assign/global,assign/no-binding,no-decl,walrus/call
 MustRun N6 family=Store route=builtin form=-,Assign,Augmented,Walrus target!=@TypeLevelMember,@NonWritableByMeaning outer=@Named mark=Walrus/global mark!=Assign/global,Augmented/global,assign/no-binding,no-decl,walrus/call
@@ -195,7 +197,11 @@ MustRefuse R-KU family=Store route=attribute form!=LetOrVar receiver!=TypeName,A
 MustRefuse S2-walrus family=Store route=walrus-in-comprehension form!=LetOrVar target!=@TypeLevelMember,@NonWritableByMeaning outer!=None mark!=no-decl
 MustRefuse SPY0606 family=Store route=- form=-,Assign,Augmented,Walrus target=@TypeLevelMember
 MustRefuse kind:SPY0225 family=Store route=- form!=LetOrVar target=ModuleLiteralConst,ModuleComputedConst outer!=@Named,None mark!=no-decl
-MustRefuse kind:SPY0225 family=Store route=- form=-,Assign,Augmented,Walrus target=ModuleLet,ModuleLiteralConst,ModuleComputedConst outer!=None mark=no-decl
+MustRefuse kind:SPY0225 family=Store route=- form=-,Assign,Augmented,Walrus storeSpelling!=OutArg,RefArg target=ModuleLet,ModuleLiteralConst,ModuleComputedConst outer!=None mark=no-decl
+# A property or a constant is no `out` / `ref` argument (SPY0389, the modifier requires a variable): the kind's refusal, which N6 leaves as it is.
+# Under `global` a constant is the declaration's refusal (the kind:SPY0225 row above), and a property stays SPY0389.
+MustRefuse kind:SPY0389 family=Store route=- storeSpelling=OutArg,RefArg target=ModuleLiteralConst,ModuleComputedConst mark=no-decl
+MustRefuse kind:SPY0389 family=Store route=- storeSpelling=OutArg,RefArg target=ModuleProperty
 MustRefuse kind:SPY0225 family=Store route=attribute form!=LetOrVar target=ClassLiteralConst,ClassComputedConst shape!=MemberAccess
 MustRefuse kind:SPY0225 family=Store route=attribute form!=LetOrVar target=InstanceField,InstanceProperty shape=TupleLiteral
 MustRefuse kind:SPY0290 family=Store route=attribute form!=LetOrVar receiver=TypeName,Alias,DerivedType target=InstanceField,InstanceProperty shape!=MemberAccess,TupleLiteral

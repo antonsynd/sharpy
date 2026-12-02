@@ -3,6 +3,8 @@ using FluentAssertions;
 using Sharpy.Compiler.Semantic;
 using Xunit;
 using ParameterModifier = Sharpy.Compiler.Parser.Ast.ParameterModifier;
+using ScopeKind = Sharpy.Compiler.Semantic.SymbolTable.ScopeKind;
+using TypeKind = Sharpy.Compiler.Semantic.TypeKind;
 
 namespace Sharpy.Compiler.Tests.Conformance;
 
@@ -36,9 +38,9 @@ public partial class NameResolutionDifferentialTests
     private static NameCell N6StoreCell(StoreSpelling form, ReadPosition body, BindingKind target, bool declared) =>
         target switch
         {
-            BindingKind.ModuleVar => ModuleStoreCell(form, BindingKind.ModuleVar, body, declared, laterRead: true, Order.Earlier, insideIf: false),
             BindingKind.ImportedName => ImportedStoreCell(form, body, declared),
             BindingKind.EnclosingLocal => EnclosingStoreCell(form, body, declared, insideIf: false, N6InnerName(body)),
+            _ when IsModuleLevel(target) => ModuleStoreCell(form, target, body, declared, laterRead: true, Order.Earlier, insideIf: false),
             _ => throw new ArgumentOutOfRangeException(nameof(target), target, "N6StoreTargets names a kind the product has no cell builder for"),
         };
 
@@ -105,13 +107,47 @@ public partial class NameResolutionDifferentialTests
         N6Spellings().Select(s => s.ToString()).Should().Equal("Assign", "Augmented", "Walrus", "TupleLeaf", "StarHead", "RefArg", "OutArg");
         NameResolutionRosters.N6StoreForms.Where(e => e.Value.Excluded != null).Select(e => e.Key).Should().Equal("CoalesceAssign");
         NameResolutionRosters.N6ArgumentStoreForms.Where(e => e.Value.Excluded != null).Select(e => e.Key).Should().BeEquivalentTo(new[] { ParameterModifier.None, ParameterModifier.In });
-        N6Targets().Should().Equal(BindingKind.EnclosingLocal, BindingKind.ModuleVar, BindingKind.ImportedName);
+        N6Targets().Should().Equal(
+            BindingKind.EnclosingLocal,
+            BindingKind.ModuleVar, BindingKind.ModuleLiteralConst, BindingKind.ModuleComputedConst, BindingKind.ModuleProperty, BindingKind.ModuleDef,
+            BindingKind.ModuleClass, BindingKind.ModuleStruct, BindingKind.ModuleEnum, BindingKind.ModuleUnion, BindingKind.ModuleInterface,
+            BindingKind.ModuleTypeAlias, BindingKind.ImportedName);
+    }
+
+    /// <summary>The target axis is STORE's outer roster and nothing beside it (the first verify pass's finding F5: the module scope was a hand pair, and
+    /// the other module-level kinds rode three forms from two bodies). Every kind the roster generates at every body is a target of the product or is
+    /// named outside it with where its cells are, and no kind is both. The roster itself is total over <see cref="BindingKind"/>
+    /// (<c>StoreOuterRoster_IsTotalOverBindingKind</c>), so a kind the compiler's cube gains reaches this fact.</summary>
+    [Fact]
+    public void N6StoreTargets_AreTheWholeOuterRoster()
+    {
+        var everywhere = NameResolutionRosters.StoreOuter.Where(e => e.Value.Generated && !e.Value.ClassEnclosedBodiesOnly).Select(e => e.Key).ToList();
+        var product = N6Targets().ToList();
+        var outside = NameResolutionRosters.N6TargetsOutsideTheProduct;
+        var problems = new List<string>();
+        foreach (var kind in everywhere.Where(k => !product.Contains(k) && !outside.ContainsKey(k)))
+            problems.Add($"StoreOuter generates {kind} at every body: it is no target of axis 13 and is not named outside it");
+        foreach (var kind in product.Where(k => !everywhere.Contains(k)))
+            problems.Add($"axis 13 targets {kind}, which StoreOuter does not generate at every body");
+        foreach (var (kind, reason) in outside)
+        {
+            if (product.Contains(kind) || !everywhere.Contains(kind))
+                problems.Add($"{kind} is named outside the product and is a target of it, or is not on StoreOuter");
+            if (string.IsNullOrWhiteSpace(reason))
+                problems.Add($"{kind} is outside the product with no reason");
+        }
+        AssertNoProblems(problems, "axis 13's targets and the kinds named outside it are STORE's outer roster");
+
+        // Literals, not the rosters again.
+        everywhere.Should().HaveCount(15, "a measured literal: eleven module-level kinds, the enclosing local, the builtin, the import and no binding");
+        outside.Keys.Should().BeEquivalentTo(new[] { BindingKind.Builtin, BindingKind.None });
     }
 
     /// <summary>
     /// The totality assertion: the pool holds the whole product, written here a second time from the rosters' sources and
-    /// never from <see cref="N6StoreCells"/>, each cell by its id, and each cell's verdict is N6's: must-refuse with no
-    /// declaration, must-run with one. The count is a literal.
+    /// never from <see cref="N6StoreCells"/>, each cell by its id, and each cell's verdict is its target kind's, written here
+    /// a second time: over a variable, a property, an enclosing local or an import, N6's (must-refuse with no declaration,
+    /// must-run with one); over any other module-level kind, that kind's refusal with or without one. The count is a literal.
     /// </summary>
     [Fact]
     public void N6StoreProduct_ThePoolHoldsTheWholeProduct()
@@ -122,25 +158,40 @@ public partial class NameResolutionDifferentialTests
             .Select(e => e.Key).ToList();
         var problems = new List<string>();
         int owed = 0;
+        // The module-level kinds from the vocabulary, never from the roster: ModuleLet is refused at its own declaration (SPY0340).
+        var kinds = Enum.GetValues<BindingKind>().Where(k => k.ToString().StartsWith("Module", StringComparison.Ordinal) && k != BindingKind.ModuleLet).ToList();
         foreach (var form in new[] { "Assign", "Augmented", "Walrus", "TupleLeaf", "StarHead", "RefArg", "OutArg" })
             foreach (var body in bodies)
                 foreach (var declared in new[] { false, true })
-                    foreach (var id in new[]
-                    {
-                        $"store/{form}/outer=ModuleVar/{body}/{(declared ? "global" : "no-decl")}/Earlier/later-read",
-                        $"store/{form}/outer=EnclosingLocal/{body}/{(declared ? "nonlocal" : "no-decl")}",
-                        $"store/{form}/outer=ImportedName/{body}{(declared ? "/global" : "")}",
-                    })
+                {
+                    var n6 = ("N6", declared ? SharpyTag.MustRun : SharpyTag.MustRefuse);
+                    var owedCells = kinds.Select(kind => (
+                            Id: $"store/{form}/outer={kind}/{body}/{(declared ? "global" : "no-decl")}/Earlier/later-read",
+                            // The verdict is the kind's, declared or not: a constant is never written, a def or type is no variable (R-KY), and neither
+                            // a property nor a constant is an `out` / `ref` argument. A variable and a property are N6's.
+                            Verdict: kind switch
+                            {
+                                BindingKind.ModuleVar => n6,
+                                BindingKind.ModuleProperty => form is "RefArg" or "OutArg" ? ("kind:SPY0389", SharpyTag.MustRefuse) : n6,
+                                BindingKind.ModuleLiteralConst or BindingKind.ModuleComputedConst =>
+                                    (!declared && form is "RefArg" or "OutArg" ? "kind:SPY0389" : "kind:SPY0225", SharpyTag.MustRefuse),
+                                _ => ("N6-type-kind", SharpyTag.MustRefuse),
+                            }))
+                        .Append(($"store/{form}/outer=EnclosingLocal/{body}/{(declared ? "nonlocal" : "no-decl")}", n6))
+                        .Append(($"store/{form}/outer=ImportedName/{body}{(declared ? "/global" : "")}", n6));
+                    foreach (var (id, (rule, tag)) in owedCells)
                     {
                         owed++;
                         if (!pool.TryGetValue(id, out var cell))
                             problems.Add($"{id} is owed by the product and is not in the pool");
-                        else if (cell.Rule != "N6" || cell.Tag != (declared ? SharpyTag.MustRun : SharpyTag.MustRefuse))
-                            problems.Add($"{id} is {cell.Tag} under {cell.Rule}: N6 refuses the undeclared store and runs the declared one");
+                        else if (cell.Rule != rule || cell.Tag != tag)
+                            problems.Add($"{id} is {cell.Tag} under {cell.Rule}: the product owes {tag} under {rule}");
                     }
+                }
 
         bodies.Should().HaveCount(11, "a measured literal: the statement bodies of roster 4");
-        owed.Should().Be(7 * 11 * 3 * 2);
+        kinds.Should().HaveCount(11, "a measured literal: the module-level kinds, ModuleLet pruned at its own declaration");
+        owed.Should().Be(7 * 11 * (11 + 2) * 2);
         AssertNoProblems(problems, "form × body × target × declaration is generated whole");
     }
 
@@ -276,5 +327,104 @@ public partial class NameResolutionDifferentialTests
         NameResolutionRosters.N6DeclaredTargets.Where(e => e.Value.Excluded != null).Select(e => e.Key).Should().BeEmpty();
         NameResolutionRosters.ComprehensionKinds.Should().HaveCount(5, "a measured literal: the comprehension kinds of axis 1");
         owed.Should().Be(5 * 2 * 2 + 5 * 2 * 2 + 5 * 3 * 2 * 2);
+    }
+
+    /// <summary>
+    /// Finding F1 of the plan's first verify pass: the declared-name axis is the image of the checker's binder sites, read from the compiler scan
+    /// (<c>CompilerBinders</c>, the census every other binder fact reads), never of the construct targets alone. Every site the checker binds at is a
+    /// pair of shapes, is refined by the construct-target roster, or is out with its reason; each generated shape has its cell in the pool from both
+    /// declaration bodies, by its id, must-refuse under N6-declaration.
+    /// </summary>
+    [Fact]
+    public void N6DeclaredBinders_AreTotalOverTheCheckersBinderSites()
+    {
+        var sites = CompilerBinders.Value.Sites.Select(s => s.Key).Where(k => k.StartsWith("TypeChecker.", StringComparison.Ordinal)).ToList();
+        var problems = Roster.TotalityProblems("N6DeclaredBinders", sites, NameResolutionRosters.N6DeclaredBinders.Keys).ToList();
+        problems.AddRange(Roster.ShapeProblems(NameResolutionRosters.N6DeclaredBinders));
+        foreach (var (site, entry) in NameResolutionRosters.N6DeclaredBinders.Where(e => e.Value.RefinedBy != null))
+        {
+            if (!NameResolutionRosters.BinderSites.TryGetValue(site, out var image) || image.Target is not LocalTarget target)
+                problems.Add($"{site} is refined by N6DeclaredTargets and its BinderSites row names no LocalTarget");
+            else if (NameResolutionRosters.N6DeclaredTargets[target].Image.Count != 2)
+                problems.Add($"{site} is refined by N6DeclaredTargets, which generates no pair for {target}");
+        }
+
+        var pool = GeneratedCells().ToDictionary(c => c.Id, StringComparer.Ordinal);
+        int owed = 0;
+        foreach (var shape in Roster.ImageOf(NameResolutionRosters.N6DeclaredBinders).Append(DeclarationShapes.DeclaredBothWays))
+        {
+            // The store-form part of the id is the statement that binds: R-KX's two are a `let` and an annotated declaration.
+            var name = shape.ToString();
+            var spelling = name.StartsWith("LetAfter", StringComparison.Ordinal) ? "Let" : name.StartsWith("AnnotatedAfter", StringComparison.Ordinal) ? "Annotated" : "Assign";
+            foreach (var body in new[] { "FunctionBody", "MethodBody" })
+            {
+                owed++;
+                var id = $"store/declaration/{shape}/{spelling}/{body}";
+                if (!pool.TryGetValue(id, out var cell))
+                    problems.Add($"{id} is owed by a binder site and is not in the pool");
+                else if (cell.Rule != "N6-declaration" || cell.Tag != SharpyTag.MustRefuse || cell.Declaration != shape)
+                    problems.Add($"{id} is {cell.Tag} under {cell.Rule}: a declared name is bound by no binder of its function");
+            }
+        }
+        AssertNoProblems(problems, "every binder site of the checker refuses a declared name, is a construct target, or is out with its reason");
+
+        // Literals, not the roster again.
+        sites.Should().HaveCount(33, "a measured literal: the checker's binder sites in the compiler scan");
+        NameResolutionRosters.N6DeclaredBinders.Count(e => e.Value.Image.Count > 0).Should().Be(5);
+        NameResolutionRosters.N6DeclaredBinders.Count(e => e.Value.RefinedBy != null).Should().Be(7);
+        owed.Should().Be((4 + 2 * 4 + 1) * 2);
+    }
+
+    /// <summary>
+    /// Finding F2 of the plan's first verify pass: where the declaration itself sits is the image of the compiler's <c>ScopeKind</c>, and a type
+    /// body's of its <c>TypeKind</c>. Outside a function the statement is refused (the owner's answer of 2026-12-02, #2424 comment 7355081315); in a
+    /// block of a function it is the function's and the store runs. Each cell by its id; the counts are literals.
+    /// </summary>
+    [Fact]
+    public void N6DeclarationPositions_AreTotalOverTheScopeKinds()
+    {
+        var problems = Roster.TotalityProblems("N6DeclarationPositions", Enum.GetValues<ScopeKind>(), NameResolutionRosters.N6DeclarationPositions.Keys).ToList();
+        problems.AddRange(Roster.ShapeProblems(NameResolutionRosters.N6DeclarationPositions));
+        problems.AddRange(Roster.TotalityProblems("N6DeclarationTypeBodies", Enum.GetValues<TypeKind>(), NameResolutionRosters.N6DeclarationTypeBodies.Keys));
+        problems.AddRange(Roster.ShapeProblems(NameResolutionRosters.N6DeclarationTypeBodies));
+
+        var pool = GeneratedCells().ToDictionary(c => c.Id, StringComparer.Ordinal);
+        var owedCells = new List<(string Id, string Rule, SharpyTag Tag)>();
+        foreach (var keyword in new[] { "Global", "Nonlocal" })
+        {
+            owedCells.Add(($"store/declaration/{keyword}AtModuleLevel/Assign/module-level", "N6-declaration", SharpyTag.MustRefuse));
+            foreach (var typeBody in new[] { "class", "struct", "interface", "enum", "union" })
+                owedCells.Add(($"store/declaration/{keyword}InTypeBody/Assign/{typeBody}", "N6-declaration", SharpyTag.MustRefuse));
+            foreach (var body in new[] { "FunctionBody", "MethodBody" })
+                owedCells.Add((keyword == "Global" ? $"store/Assign/outer=ModuleVar/{body}/global/in-block" : $"store/Assign/outer=EnclosingLocal/{body}/nonlocal/in-block",
+                    "N6", SharpyTag.MustRun));
+        }
+        foreach (var (id, rule, tag) in owedCells)
+        {
+            if (!pool.TryGetValue(id, out var cell))
+                problems.Add($"{id} is owed by a declaration position and is not in the pool");
+            else if (cell.Rule != rule || cell.Tag != tag || cell.Declaration == null)
+                problems.Add($"{id} is {cell.Tag} under {cell.Rule}: the position owes {tag} under {rule}");
+        }
+        AssertNoProblems(problems, "every scope a statement can sit in holds the declaration's verdict, or is out with its reason");
+
+        // Literals, not the rosters again.
+        Roster.ImageOf(NameResolutionRosters.N6DeclarationTypeBodies).Select(e => e.Keyword).Should().Equal("class", "struct", "interface", "enum", "union");
+        NameResolutionRosters.N6DeclarationPositions.Where(e => e.Value.Excluded != null).Select(e => e.Key)
+            .Should().BeEquivalentTo(new[] { ScopeKind.InitializerHost, ScopeKind.Transparent });
+        owedCells.Should().HaveCount(2 * (1 + 5 + 2));
+    }
+
+    /// <summary>Finding F6 of the plan's first verify pass: an argument store in an expression host (a comprehension, a lambda) is out of the
+    /// differential with its reason, never by silence: every <see cref="Nesting"/> is generated or names the hand matrix that carries it.</summary>
+    [Fact]
+    public void N6ArgumentStoreNestings_AreTotalOverTheNestings()
+    {
+        var problems = Roster.TotalityProblems("N6ArgumentStoreNestings", Enum.GetValues<Nesting>(), NameResolutionRosters.N6ArgumentStoreNestings.Keys).ToList();
+        problems.AddRange(Roster.ShapeProblems(NameResolutionRosters.N6ArgumentStoreNestings));
+        AssertNoProblems(problems, "every nesting of an argument store is generated or out with its reason");
+
+        // Literals, not the roster again.
+        NameResolutionRosters.N6ArgumentStoreNestings.Where(e => e.Value.Excluded == null).Select(e => e.Key).Should().Equal(Nesting.Direct);
     }
 }

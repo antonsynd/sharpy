@@ -248,12 +248,15 @@ public partial class NameResolutionDifferentialTests
                 return Refuse(through, "kind:SPY0225");
             if (IsNonWritableByMeaning(outer))
             {
-                // `x += 1` on a def or type raises. `x = 15` runs, and the later read then spells the type's own read on an int.
-                var overwritten = s == StoreSpelling.Augmented || laterRead
-                    ? PyOutcome.Other(s != StoreSpelling.Augmented && outer == BindingKind.ModuleEnum ? "AttributeError" : "TypeError")
+                // A store that reads its target (`x += 1`, `r0(ref x)`) raises on a def or type. `x = 15` runs, and the later read then spells the
+                // type's own read on an int.
+                var overwritten = ReadsItsTarget(s) || laterRead
+                    ? PyOutcome.Other(!ReadsItsTarget(s) && outer == BindingKind.ModuleEnum ? "AttributeError" : "TypeError")
                     : through;
                 return Refuse(overwritten, "N6-type-kind");
             }
+            if (IsArgumentStoreOfNoVariable(s, outer))
+                return Refuse(through, "kind:SPY0389");
             return new Expected(SharpyTag.MustRun, through.Value, through, "N6");
         }
 
@@ -273,12 +276,20 @@ public partial class NameResolutionDifferentialTests
             // python makes it a local. R-LH: a method's name is a class member like any other.
             return Refuse(pyNoDecl, "SPY0606");
         }
+        if (IsArgumentStoreOfNoVariable(s, outer))
+            return Refuse(pyNoDecl, "kind:SPY0389");
         if (IsConstKind(outer))
             return Refuse(pyNoDecl, "kind:SPY0225");
         if (IsNonWritableByMeaning(outer))
             return Refuse(pyNoDecl, "N6-type-kind");
         return Refuse(pyNoDecl, "N6");
     }
+
+    /// <summary>A property or a constant is no <c>out</c> / <c>ref</c> argument (SPY0389: the modifier requires a variable): the kind's refusal, and N6
+    /// changes nothing about it. A property stays so under <c>global</c>; a constant under <c>global</c> is the declaration's own refusal (SPY0225),
+    /// which <see cref="ExpectStore"/> answers first.</summary>
+    private static bool IsArgumentStoreOfNoVariable(StoreSpelling s, BindingKind outer) =>
+        (outer == BindingKind.ModuleProperty || IsConstKind(outer)) && s is StoreSpelling.OutArg or StoreSpelling.RefArg;
 
     private static NameCell ModuleStoreCell(StoreSpelling s, BindingKind outer, ReadPosition body, bool declared, bool laterRead, Order order, bool insideIf)
     {

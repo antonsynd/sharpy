@@ -824,8 +824,8 @@ public partial class NameResolutionDifferentialTests
         // Measured literals: a table or a generator that stopped citing a rule would otherwise pass an emptier check. 45 rules of this
         // pool (Q-T5(a) since plan-777361 T5; `unruled:global-creates-binding` left at P79's stage 0, R-RK; N6-inline-out joined with the owner's O2 ruling), and the eight only ScopeMeaningDifferentialTests has cells for (R-QI, N1-typed-read, N4,
         // #1938, SPY0425, kind:SPY0336, N1-alias-target, #2769).
-        RuleTable().Select(r => r.Rule).Distinct(StringComparer.Ordinal).Should().HaveCount(53);
+        RuleTable().Select(r => r.Rule).Distinct(StringComparer.Ordinal).Should().HaveCount(54);
         // 29 rules with an entry, and the seeds', which carry their own codes.
-        pool.Where(RefusalIsAnOutcome).Select(c => c.Rule).Distinct(StringComparer.Ordinal).Should().HaveCount(30);
+        pool.Where(RefusalIsAnOutcome).Select(c => c.Rule).Distinct(StringComparer.Ordinal).Should().HaveCount(31);
     }
 }
