@@ -1,0 +1,14 @@
+# P78 verify (F2b's defer arm, lead ruling interim until N5, #2425): a name declared inside a defer block is,
+# like every other block-scoped binding, the function's in python's reading, so a read of it after the block
+# would bind the module variable declared below. It is refused, naming the block. With the defer arm off the
+# program runs and prints `7 100`; that is the mutation this fixture pins.
+def f() -> int:
+    defer:
+        x: int = 7
+        print(x)
+    return x
+
+x: int = 100
+
+def main() -> None:
+    print(f())
