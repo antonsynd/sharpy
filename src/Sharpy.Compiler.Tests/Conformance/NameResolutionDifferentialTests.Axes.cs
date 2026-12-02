@@ -1028,14 +1028,22 @@ public partial class NameResolutionDifferentialTests
                     LocalTarget.OutLet => OutLetHelper,
                     _ => Array.Empty<string>(),
                 };
-                var overGlobal = DeclarationCell(global, StoreSpelling.Assign, body, BindingKind.ModuleVar, BindingKind.ModuleVar, manager.Append("x: int = 5").ToList(),
-                    new[] { "global x" }.Concat(construct).Append("print(x)").ToList(), new[] { "print(x)" },
-                    Refuse(last == null ? PyOutcome.Name("x") : PyOutcome.Ran(JoinOut(last, last)), "N6-declaration"));
-                yield return overGlobal;
-                var overNonlocal = DeclarationCell(nonlocal, StoreSpelling.Assign, body, BindingKind.EnclosingLocal, BindingKind.EnclosingLocal, manager,
-                    new[] { "x: int = 13", "def g() -> None:", "    nonlocal x" }.Concat(Indent(construct)).Append("g()").Append("print(x)").ToList(), Array.Empty<string>(),
-                    Refuse(last == null ? PyOutcome.Unbound("x") : PyOutcome.Ran(last), "N6-declaration"));
-                yield return overNonlocal;
+                // The `out` binder is one site with five spellings (axis 14's roster): `out let x` keeps the cell's id, each other spelling is the same
+                // pair with its name. By the owner's O2 ruling (2026-12-02, #2424 comment 7350088330) the spellings with no `let` declare as well.
+                var spellings = target == LocalTarget.OutLet ? N6InlineOutForms().OrderBy(s => s != StoreSpelling.OutLet).ToArray() : new[] { StoreSpelling.OutLet };
+                foreach (var spelling in spellings)
+                {
+                    var lines = target == LocalTarget.OutLet ? new[] { StoreText(spelling, "x") } : construct;
+                    string? variant = spelling == StoreSpelling.OutLet ? null : spelling.ToString();
+                    var overGlobal = DeclarationCell(global, StoreSpelling.Assign, body, BindingKind.ModuleVar, BindingKind.ModuleVar, manager.Append("x: int = 5").ToList(),
+                        new[] { "global x" }.Concat(lines).Append("print(x)").ToList(), new[] { "print(x)" },
+                        Refuse(last == null ? PyOutcome.Name("x") : PyOutcome.Ran(JoinOut(last, last)), "N6-declaration"));
+                    yield return variant == null ? overGlobal : overGlobal with { Key = CellId("store", "declaration", global, StoreSpelling.Assign, body, variant) };
+                    var overNonlocal = DeclarationCell(nonlocal, StoreSpelling.Assign, body, BindingKind.EnclosingLocal, BindingKind.EnclosingLocal, manager,
+                        new[] { "x: int = 13", "def g() -> None:", "    nonlocal x" }.Concat(Indent(lines)).Append("g()").Append("print(x)").ToList(), Array.Empty<string>(),
+                        Refuse(last == null ? PyOutcome.Unbound("x") : PyOutcome.Ran(last), "N6-declaration"));
+                    yield return variant == null ? overNonlocal : overNonlocal with { Key = CellId("store", "declaration", nonlocal, StoreSpelling.Assign, body, variant) };
+                }
             }
         }
     }

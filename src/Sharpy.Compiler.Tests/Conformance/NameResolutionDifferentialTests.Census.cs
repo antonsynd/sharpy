@@ -55,7 +55,7 @@ public partial class NameResolutionDifferentialTests
             [(Family.Store, SharpyTag.MustRefuse, "N5")] = 44,
             [(Family.Store, SharpyTag.MustRefuse, "S2-walrus")] = 25,
             [(Family.Store, SharpyTag.MustRefuse, "N6")] = 279,
-            [(Family.Store, SharpyTag.MustRefuse, "N6-declaration")] = 124,
+            [(Family.Store, SharpyTag.MustRefuse, "N6-declaration")] = 140,
             [(Family.Store, SharpyTag.MustRefuse, "N6-type-kind")] = 84,
             [(Family.Store, SharpyTag.MustRefuse, "R-KU")] = 9,
             [(Family.Store, SharpyTag.MustRefuse, "SPY0606")] = 48,
@@ -65,9 +65,10 @@ public partial class NameResolutionDifferentialTests
             [(Family.Store, SharpyTag.MustRun, "#1974")] = 132,
             [(Family.Store, SharpyTag.MustRun, "N5")] = 26,
             [(Family.Store, SharpyTag.MustRun, "N6")] = 252,
+            [(Family.Store, SharpyTag.MustRun, "N6-inline-out")] = 106,
             [(Family.Store, SharpyTag.MustRun, "N6-same-function")] = 12,
             [(Family.Store, SharpyTag.MustRun, "N7")] = 67,
-            [(Family.Store, SharpyTag.MustRun, "R-BM")] = 66,
+            [(Family.Store, SharpyTag.MustRun, "R-BM")] = 190,
             [(Family.TypeMember, SharpyTag.MustRun, "P52")] = 450,
         };
 

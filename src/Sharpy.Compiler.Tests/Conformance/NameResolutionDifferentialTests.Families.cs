@@ -121,9 +121,9 @@ public partial class NameResolutionDifferentialTests
     /// <summary>The module-level callee a store spelling calls, or nothing.</summary>
     private static string[] StoreHelper(StoreSpelling s) => s switch
     {
-        StoreSpelling.OutLet or StoreSpelling.OutArg => OutLetHelper,
+        StoreSpelling.OutArg => OutLetHelper,
         StoreSpelling.RefArg => RefArgHelper,
-        _ => Array.Empty<string>(),
+        _ => IsInlineOut(s) ? OutLetHelper : Array.Empty<string>(),
     };
 
     /// <summary>The module-side read of an outer value after the store, in the form the kind admits.</summary>
@@ -159,6 +159,19 @@ public partial class NameResolutionDifferentialTests
 
         /// <summary>A <c>ref</c> argument (axis 13, the owner's Q2 answer): <c>r0(ref x)</c>, python's <c>x = r0(x)</c>.</summary>
         RefArg,
+
+        /// <summary><c>f0(out let x: int)</c>: <see cref="OutLet"/> with its annotation (axis 14).</summary>
+        OutLetTyped,
+
+        /// <summary><c>f0(out let x: auto)</c>: the parser takes the annotation after <c>let</c> too (axis 14).</summary>
+        OutLetAuto,
+
+        /// <summary><c>f0(out x: int)</c>: the inline declaration with no <c>let</c>. Over a name bound outside the calling function it declares a fresh
+        /// local (axis 14, the owner's O2 ruling of 2026-12-02, #2424 comment 7350088330); python's twin is <c>x = f0()</c>, a local.</summary>
+        OutTyped,
+
+        /// <summary><c>f0(out x: auto)</c>: the deprecated spelling of <c>out let x</c>, ruled as <see cref="OutTyped"/> is.</summary>
+        OutAuto,
     }
 
     private static string StoreText(StoreSpelling s, string name) => s switch
@@ -173,6 +186,10 @@ public partial class NameResolutionDifferentialTests
         StoreSpelling.StarHead => $"{name}, *t0 = [15, 0]",
         StoreSpelling.OutArg => $"f0(out {name})",
         StoreSpelling.RefArg => $"r0(ref {name})",
+        StoreSpelling.OutLetTyped => $"f0(out let {name}: int)",
+        StoreSpelling.OutLetAuto => $"f0(out let {name}: auto)",
+        StoreSpelling.OutTyped => $"f0(out {name}: int)",
+        StoreSpelling.OutAuto => $"f0(out {name}: auto)",
         _ => throw new ArgumentOutOfRangeException(nameof(s)),
     };
 
@@ -181,7 +198,8 @@ public partial class NameResolutionDifferentialTests
         StoreSpelling.Assign => StoreForm.Assign,
         StoreSpelling.Augmented => StoreForm.Augmented,
         StoreSpelling.Walrus => StoreForm.Walrus,
-        StoreSpelling.OutLet => StoreForm.OutLet,
+        // Every inline `out` declaration is one binder site (CheckModifiedArgument), whatever it spells after the name.
+        StoreSpelling.OutLet or StoreSpelling.OutLetTyped or StoreSpelling.OutLetAuto or StoreSpelling.OutTyped or StoreSpelling.OutAuto => StoreForm.OutLet,
         // A tuple or star target is an `=` statement: the operator is the form, the target's shape is axis 13's.
         StoreSpelling.TupleLeaf or StoreSpelling.StarHead => StoreForm.Assign,
         // An argument store is a statement whose python twin is a store: `x = f0()` for `out`, and for `ref`, which reads the variable first, `x = r0(x)`.
@@ -193,7 +211,20 @@ public partial class NameResolutionDifferentialTests
     /// <summary>A store that reads its target first: python's twin is unbound where the name became a local.</summary>
     private static bool ReadsItsTarget(StoreSpelling s) => s is StoreSpelling.Augmented or StoreSpelling.RefArg;
 
-    private static bool IsFreshBinding(StoreSpelling s) => s is StoreSpelling.OutLet or StoreSpelling.Let or StoreSpelling.Annotated;
+    private static bool IsFreshBinding(StoreSpelling s) => IsInlineOut(s) || s is StoreSpelling.Let or StoreSpelling.Annotated;
+
+    /// <summary>The inline <c>out</c> declarations: the spellings of <see cref="NameResolutionRosters.N6InlineOutSpellings"/>.</summary>
+    private static bool IsInlineOut(StoreSpelling s) =>
+        s is StoreSpelling.OutLet or StoreSpelling.OutLetTyped or StoreSpelling.OutLetAuto or StoreSpelling.OutTyped or StoreSpelling.OutAuto;
+
+    /// <summary>The rule a fresh binder runs under: <c>out let</c> is R-BM's, the inline declaration with no <c>let</c> is the owner's O2 ruling
+    /// (2026-12-02, #2424 comment 7350088330), and a statement declaration is #1974's.</summary>
+    private static string FreshBinderRule(StoreSpelling s) => s switch
+    {
+        StoreSpelling.OutLet or StoreSpelling.OutLetTyped or StoreSpelling.OutLetAuto => "R-BM",
+        StoreSpelling.OutTyped or StoreSpelling.OutAuto => "N6-inline-out",
+        _ => "#1974",
+    };
 
     private static bool IsWritableModule(BindingKind k) => k is BindingKind.ModuleVar or BindingKind.ModuleProperty;
     private static bool IsConstKind(BindingKind k) => k is BindingKind.ModuleLiteralConst or BindingKind.ModuleComputedConst;
@@ -227,7 +258,7 @@ public partial class NameResolutionDifferentialTests
         }
 
         if (IsFreshBinding(s))
-            return new Expected(SharpyTag.MustRun, local.Value, local, s == StoreSpelling.OutLet ? "R-BM" : "#1974");
+            return new Expected(SharpyTag.MustRun, local.Value, local, FreshBinderRule(s));
 
         if (outer == BindingKind.None)
         {
@@ -1190,7 +1221,8 @@ public partial class NameResolutionDifferentialTests
 
         // STORE: every spelling the hand-placed cells name × the two representative bodies, undeclared. Axis 13's product (N6StoreCells) generates the
         // crossing spellings over the whole body roster, declared and not.
-        foreach (var s in Enum.GetValues<StoreSpelling>().Where(s => s is not (StoreSpelling.OutArg or StoreSpelling.RefArg)))
+        // Axis 14's product (N6InlineOutCells) generates the other inline `out` spellings over the same roster.
+        foreach (var s in Enum.GetValues<StoreSpelling>().Where(s => s is not (StoreSpelling.OutArg or StoreSpelling.RefArg) && (s == StoreSpelling.OutLet || !IsInlineOut(s))))
             foreach (var body in new[] { ReadPosition.FunctionBody, ReadPosition.MethodBody })
                 yield return ImportedStoreCell(s, body, declared: false);
 
@@ -1239,10 +1271,9 @@ public partial class NameResolutionDifferentialTests
         var lines = new List<string>();
         lines.AddRange(s switch
         {
-            StoreSpelling.OutLet => OutLetHelper,
             StoreSpelling.OutArg => ImportedOutArgHelper,
             StoreSpelling.RefArg => ImportedRefArgHelper,
-            _ => Array.Empty<string>(),
+            _ => IsInlineOut(s) ? OutLetHelper : Array.Empty<string>(),
         });
         lines.AddRange(host);
         var main = new List<string>(call) { $"print({ImportedReadText})" };
@@ -1251,7 +1282,7 @@ public partial class NameResolutionDifferentialTests
         Expected expected;
         if (IsFreshBinding(s))
         {
-            expected = new Expected(SharpyTag.MustRun, JoinOut(15, result), PyOutcome.Ran(JoinOut(15, result)), s == StoreSpelling.OutLet ? "R-BM" : "#1974");
+            expected = new Expected(SharpyTag.MustRun, JoinOut(15, result), PyOutcome.Ran(JoinOut(15, result)), FreshBinderRule(s));
         }
         else if (declared)
         {

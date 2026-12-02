@@ -77,6 +77,8 @@ public partial class NameResolutionDifferentialTests
         // Axis 13 last among the generated families: its product repeats the hand-placed STORE cells above, and a cell is generated once.
         var generated = cells.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
         cells.AddRange(N6StoreCells().Where(c => generated.Add(c.Id)));
+        // Axis 14: the inline `out` declarations. `out let x` is hand-placed above over the module kinds and the two representative bodies.
+        cells.AddRange(N6InlineOutCells().Where(c => generated.Add(c.Id)));
         cells.AddRange(SeedCells());
         return cells.Select(WithModuleAccessorTwin).ToList();
     });

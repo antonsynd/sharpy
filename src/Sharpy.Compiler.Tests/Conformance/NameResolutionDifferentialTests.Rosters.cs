@@ -690,9 +690,9 @@ internal static class NameResolutionRosters
         ("out let v", Roster.To(StoreForm.OutLet)),
         ("out let v: int", Roster.To(StoreForm.OutLet)),
         ("out v: int", Roster.Out<StoreForm>(ExcludedAxis.EventsSplitPropertiesTupleStarStores,
-            "rebinds an existing variable: an out store of (iii), #2154 / #2156 / P21d")),
+            "rebinds a variable of the same function: an out store of (iii), #2154 / #2156 / P21d; over an outer binding it declares (axis 14)")),
         ("out v: auto", Roster.Out<StoreForm>(ExcludedAxis.EventsSplitPropertiesTupleStarStores,
-            "rebinds an existing variable: an out store of (iii), #2154 / #2156 / P21d")));
+            "rebinds a variable of the same function: an out store of (iii), #2154 / #2156 / P21d; over an outer binding it declares (axis 14)")));
 
     // ---------------------------------------------------------------------------------------------------------
     // Roster 3: class-body positions (D3.c (1))
@@ -1442,6 +1442,18 @@ internal static class NameResolutionRosters
         (ParameterModifier.Ref, Roster.To("RefArg")),
         (ParameterModifier.Out, Roster.To("OutArg")),
         (ParameterModifier.In, Roster.Out<string>(ExcludedAxis.NotAKind, "a read-only reference: the callee cannot store through it")));
+
+    /// <summary>Axis 14 (the owner's O2 ruling, 2026-12-02, #2424 comment 7350088330: an inline <c>out</c> declaration over a name bound outside the calling
+    /// function "is a new local x that setit() created"): what the parser admits after <c>out</c> at a call, its two dimensions (<c>let</c> or none; no
+    /// annotation, a type, <c>auto</c>), each a spelling the product generates or out with its reason. <c>N6InlineOutSpellings_AreTheParsersInlineDeclarations</c>
+    /// reads each key back through the parser. What a spelling does over a local of the SAME function is #1974's and is not this axis.</summary>
+    internal static readonly IReadOnlyDictionary<(bool Let, string Annotation), RosterEntry<string>> N6InlineOutSpellings = Roster.Map(
+        ((false, ""), Roster.Out<string>(ExcludedAxis.NotAKind, "`out x` declares nothing: it names a variable that exists, axis 13's OutArg")),
+        ((false, "int"), Roster.To("OutTyped")),
+        ((false, "auto"), Roster.To("OutAuto")),
+        ((true, ""), Roster.To("OutLet")),
+        ((true, "int"), Roster.To("OutLetTyped")),
+        ((true, "auto"), Roster.To("OutLetAuto")));
 
     /// <summary>Axis 12's declared-target shapes (R-MI, R-LS, and the owner's Q4 answer of 2026-12-02, "every fresh binder"): every construct of the binder
     /// census's LOCAL-target class binds a fresh name, so a name the function declared <c>global</c> / <c>nonlocal</c> may not be its target. The image is the

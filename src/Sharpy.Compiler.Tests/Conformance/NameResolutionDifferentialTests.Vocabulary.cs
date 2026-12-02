@@ -151,7 +151,8 @@ internal enum ExcludedAxis
     InterfaceUnionEnumGenericHosts,
 
     /// <summary>(iii) events, split properties, out/tuple/star stores: #2400, #2154/#2156/P21d. Axis 13 took back the stores over an OUTER binding: a tuple
-    /// leaf and a star head (P79 stage 0), and <c>f(out x)</c> (the owner's Q2 answer, 2026-12-02). The typed spellings <c>out x: T</c> / <c>out x: auto</c> stay here.</summary>
+    /// leaf and a star head (P79 stage 0), and <c>f(out x)</c> (the owner's Q2 answer, 2026-12-02). The typed spellings <c>out x: T</c> / <c>out x: auto</c> stay here
+    /// over a local of the same function (#1974); over an outer binding they are axis 14's (the owner's O2 ruling, 2026-12-02).</summary>
     EventsSplitPropertiesTupleStarStores,
 
     /// <summary>(iv) property observers: experimental; the harness deploys no feature flags.</summary>

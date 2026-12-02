@@ -53,6 +53,35 @@ public partial class NameResolutionDifferentialTests
                         yield return N6StoreCell(form, body, target, declared);
     }
 
+    /// <summary>Axis 14's spellings, in the roster's order.</summary>
+    private static IEnumerable<StoreSpelling> N6InlineOutForms() =>
+        NameResolutionRosters.N6InlineOutSpellings.Values.SelectMany(e => e.Image).Select(Enum.Parse<StoreSpelling>);
+
+    /// <summary>The module-level kinds beside the variable: STORE's outer roster, as the hand-placed fresh binders read it.</summary>
+    private static IEnumerable<BindingKind> N6InlineOutModuleKinds() =>
+        NameResolutionRosters.StoreOuter
+            .Where(e => e.Value.Generated && !e.Value.ClassEnclosedBodiesOnly && IsModuleLevel(e.Key) && e.Key != BindingKind.ModuleVar)
+            .Select(e => e.Key)
+            .OrderBy(k => k);
+
+    /// <summary>Axis 14 (the owner's O2 ruling, 2026-12-02, #2424 comment 7350088330): an inline <c>out</c> declaration over a name bound outside the calling
+    /// function declares a fresh local and never writes the outer binding. spelling × body × axis 13's targets, undeclared, and spelling × module-level kind
+    /// from the two representative bodies. There is no python <c>out</c>: the twin renders every inline spelling as <c>x = f0()</c>, which python binds in
+    /// the function, so each cell prints the fresh local's value and then the outer binding's own, unchanged. The declared half is axis 12's
+    /// (<c>N6DeclaredTargets</c>' <c>OutLet</c>, one cell per spelling).</summary>
+    private static IEnumerable<NameCell> N6InlineOutCells()
+    {
+        foreach (var form in N6InlineOutForms())
+        {
+            foreach (var body in StoreBodiesFor(StoreForm.OutLet))
+                foreach (var target in N6Targets())
+                    yield return N6StoreCell(form, body, target, declared: false);
+            foreach (var kind in N6InlineOutModuleKinds())
+                foreach (var body in new[] { ReadPosition.FunctionBody, ReadPosition.MethodBody })
+                    yield return ModuleStoreCell(form, kind, body, declared: false, laterRead: true, Order.Earlier, insideIf: false);
+        }
+    }
+
     /// <summary>The compiler's own names for the forms of a bare store.</summary>
     private static string[] CompilerBareStoreForms()
     {
@@ -115,6 +144,94 @@ public partial class NameResolutionDifferentialTests
         AssertNoProblems(problems, "form × body × target × declaration is generated whole");
     }
 
+    /// <summary>The roster's keys are what the parser admits: each generated spelling parses as an inline declaration with the key's <c>let</c> and
+    /// annotation, and the key that is out parses as no declaration. A sixth spelling would be a third annotation or a second introducer, which the
+    /// two literal axes below would not hold.</summary>
+    [Fact]
+    public void N6InlineOutSpellings_AreTheParsersInlineDeclarations()
+    {
+        var problems = Roster.ShapeProblems(NameResolutionRosters.N6InlineOutSpellings).ToList();
+        var owed = new[] { false, true }.SelectMany(let => new[] { "", "int", "auto" }.Select(annotation => (let, annotation))).ToList();
+        problems.AddRange(Roster.TotalityProblems("N6InlineOutSpellings", owed, NameResolutionRosters.N6InlineOutSpellings.Keys));
+        foreach (var ((let, annotation), entry) in NameResolutionRosters.N6InlineOutSpellings)
+        {
+            var text = $"out {(let ? "let " : "")}x{(annotation.Length == 0 ? "" : ": " + annotation)}";
+            var argument = ParseCall($"def g() -> None:\n    f0({text})\n").Arguments.OfType<Sharpy.Compiler.Parser.Ast.ModifiedArgument>().Single();
+            bool declares = argument.InlineName != null;
+            if (declares != (entry.Excluded == null))
+                problems.Add($"'{text}': the parser says it {(declares ? "declares" : "declares nothing")}, the roster says the opposite");
+            if (!declares)
+                continue;
+            if (argument.IsLet != let || (argument.InlineType?.Name ?? "") != annotation)
+                problems.Add($"'{text}' parses as let={argument.IsLet}, annotation='{argument.InlineType?.Name}'");
+            var spelling = Enum.Parse<StoreSpelling>(entry.Image.Single());
+            if (StoreText(spelling, "x") != $"f0({text})")
+                problems.Add($"'{text}' maps to {spelling}, which spells '{StoreText(spelling, "x")}'");
+        }
+        AssertNoProblems(problems, "every inline out declaration the parser admits is a generated spelling or out with its reason");
+
+        // Literals, not the roster again.
+        N6InlineOutForms().Select(s => s.ToString()).Should().Equal("OutTyped", "OutAuto", "OutLet", "OutLetTyped", "OutLetAuto");
+    }
+
+    private static Sharpy.Compiler.Parser.Ast.FunctionCall ParseCall(string source)
+    {
+        var lexer = new Sharpy.Compiler.Lexer.Lexer(source);
+        var tokens = new List<Sharpy.Compiler.Lexer.Token>();
+        Sharpy.Compiler.Lexer.Token token;
+        do
+        {
+            token = lexer.NextToken();
+            tokens.Add(token);
+        }
+        while (token.Type != Sharpy.Compiler.Lexer.TokenType.Eof);
+        var module = new Sharpy.Compiler.Parser.Parser(tokens).ParseModule();
+        var function = (Sharpy.Compiler.Parser.Ast.FunctionDef)module.Body.Single();
+        return (Sharpy.Compiler.Parser.Ast.FunctionCall)((Sharpy.Compiler.Parser.Ast.ExpressionStatement)function.Body.Single()).Expression;
+    }
+
+    /// <summary>
+    /// Axis 14's totality assertion: the pool holds spelling × body × target and spelling × module-level kind × the two representative bodies, written
+    /// here from the axes' sources and never from <see cref="N6InlineOutCells"/>, each cell by its id, must-run: the fresh local's value, then the outer
+    /// binding's. A spelling with <c>let</c> runs under R-BM, one without under the O2 ruling. The count is a literal.
+    /// </summary>
+    [Fact]
+    public void N6InlineOutProduct_ThePoolHoldsTheWholeProduct()
+    {
+        var pool = GeneratedCells().ToDictionary(c => c.Id, StringComparer.Ordinal);
+        var bodies = NameResolutionRosters.StoreBodies
+            .Where(e => e.Value.Image.Contains(StoreForm.OutLet) && e.Value.Image.Count > 1)
+            .Select(e => e.Key).ToList();
+        var kinds = Enum.GetValues<BindingKind>().Where(k => k.ToString().StartsWith("Module", StringComparison.Ordinal)
+            && k is not (BindingKind.ModuleVar or BindingKind.ModuleLet)).ToList();
+        var problems = new List<string>();
+        int owed = 0;
+        foreach (var form in new[] { "OutTyped", "OutAuto", "OutLet", "OutLetTyped", "OutLetAuto" })
+        {
+            var ids = bodies.SelectMany(body => new[]
+                {
+                    $"store/{form}/outer=ModuleVar/{body}/no-decl/Earlier/later-read",
+                    $"store/{form}/outer=EnclosingLocal/{body}/no-decl",
+                    $"store/{form}/outer=ImportedName/{body}",
+                })
+                .Concat(kinds.SelectMany(kind => new[] { "FunctionBody", "MethodBody" }.Select(body => $"store/{form}/outer={kind}/{body}/no-decl/Earlier/later-read")));
+            foreach (var id in ids)
+            {
+                owed++;
+                var rule = form.StartsWith("OutLet", StringComparison.Ordinal) ? "R-BM" : "N6-inline-out";
+                if (!pool.TryGetValue(id, out var cell))
+                    problems.Add($"{id} is owed by the product and is not in the pool");
+                else if (cell.Rule != rule || cell.Tag != SharpyTag.MustRun)
+                    problems.Add($"{id} is {cell.Tag} under {cell.Rule}: an inline out declaration over an outer binding is a fresh local ({rule})");
+            }
+        }
+
+        bodies.Should().HaveCount(11, "a measured literal: the statement bodies of roster 4");
+        kinds.Should().HaveCount(10, "a measured literal: the module-level kinds beside the variable, ModuleLet pruned at its own declaration");
+        owed.Should().Be(5 * (11 * 3 + 10 * 2));
+        AssertNoProblems(problems, "spelling × body × target and spelling × module-level kind are generated whole");
+    }
+
     /// <summary>
     /// The owner's Q4 answer ("every fresh binder"): the declared-target shapes are the image of the binder census's LOCAL-target class, never a list beside
     /// it. Each target the roster generates has its <c>global</c> and its <c>nonlocal</c> cell in the pool from both declaration bodies, must-refuse under
@@ -136,8 +253,10 @@ public partial class NameResolutionDifferentialTests
                 problems.Add($"N6DeclaredTargets {target} maps to {entry.Image.Count} shapes: the image is the pair (global, nonlocal)");
                 continue;
             }
+            // The `out` binder's variants are its spellings beside `out let x`, literals here and never axis 14's roster again.
             var variants = target == LocalTarget.Comprehension
                 ? NameResolutionRosters.ComprehensionKinds.Keys.SelectMany(kind => Enum.GetNames<ComprehensionClauseShape>().Select(clause => $"/{kind}/{clause}")).ToArray()
+                : target == LocalTarget.OutLet ? new[] { "", "/OutTyped", "/OutAuto", "/OutLetTyped", "/OutLetAuto" }
                 : new[] { "" };
             foreach (var shape in entry.Image)
                 foreach (var body in new[] { "FunctionBody", "MethodBody" })
@@ -156,6 +275,6 @@ public partial class NameResolutionDifferentialTests
         // Literals, not the roster again.
         NameResolutionRosters.N6DeclaredTargets.Where(e => e.Value.Excluded != null).Select(e => e.Key).Should().BeEmpty();
         NameResolutionRosters.ComprehensionKinds.Should().HaveCount(5, "a measured literal: the comprehension kinds of axis 1");
-        owed.Should().Be(6 * 2 * 2 + 5 * 3 * 2 * 2);
+        owed.Should().Be(5 * 2 * 2 + 5 * 2 * 2 + 5 * 3 * 2 * 2);
     }
 }

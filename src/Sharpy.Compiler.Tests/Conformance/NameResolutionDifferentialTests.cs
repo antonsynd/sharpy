@@ -159,7 +159,7 @@ public partial class NameResolutionDifferentialTests
     internal const string StrideEnv = "NAME_RES_DIFF_LIMIT";
 
     /// <summary>D3's budget: the pool's size, with the 13-minute wall as its other half.</summary>
-    private const int CellBudget = 9467;
+    private const int CellBudget = 9713;
 
     /// <summary>Edit-loop only: a JSON file of Sharpy arm results keyed by source hash. A run that reads it prints the
     /// CACHED banner and is never a gate: a cached verdict cannot see a compiler change.</summary>
@@ -332,7 +332,7 @@ public partial class NameResolutionDifferentialTests
         // 2 since plan-777361 D2: the later order's bare value is typed against its declared `T !E` too (#2249's cell drained).
         [("kind:result-wrap", "SPY0260")] = 2,
         // N6's declaration shapes: `global` / `nonlocal` is refused whatever it names, until #2424 reinstates them and reaches the rule's own refusal.
-        [("N6-declaration", "SPY0134")] = 124,
+        [("N6-declaration", "SPY0134")] = 140,
         // A method's name stored through a member access: the type mismatch or the via-type refusal, until #2424 and #2435 land SPY0606 there.
         [("kind:SPY0606", "SPY0220")] = 6,
         [("kind:SPY0606", "SPY0290")] = 3,
@@ -553,6 +553,9 @@ public partial class NameResolutionDifferentialTests
                     "CS0120" when cell.Family == Family.TypeMember && cell.Target == BindingKind.ModuleInterface => "#2111",
                     // Checked first: `x().v` through `type x = T` is CS0103 in a plain main, with no store, lambda or order in it.
                     "CS0103" when IsAliasConstructorCell(cell) => "#1925",
+                    // An inline `out` declaration over an outer name emitted as a store of it: the module member unqualified from a type body
+                    // (CS0103), a property passed as `out` (CS0206). The owner's O2 ruling makes it a fresh local, so no store is left to spell.
+                    "CS0103" or "CS0206" when cell.Rule == "N6-inline-out" => "#2424",
                     // A store over an import names the imported value unqualified. There is no write-through to qualify, and N6's refusal is the cure.
                     "CS0103" when cell.Family == Family.Store && cell.Outer == BindingKind.ImportedName => "#2424",
                     "CS0103" when cell.Family == Family.Store => "#2151",
@@ -592,6 +595,10 @@ public partial class NameResolutionDifferentialTests
             case VerdictClass.FalseRefusal:
                 if (cell.Family == Family.TypeMember)
                     return IsAliasConstructorCell(cell) ? "#1925" : "#2249";
+                // An inline `out` declaration over an outer name refused as a store of it (its type, its constness, its kind): the owner's O2 ruling
+                // (2026-12-02, #2424 comment 7350088330) makes it a fresh local, in P79.
+                if (cell.Rule == "N6-inline-out")
+                    return "#2424";
                 if (cell.Family == Family.Store)
                     return run.AllCodes.Contains("SPY0134") ? "#2424"
                         : run.AllCodes.Contains("SPY0600") ? "#2144"
