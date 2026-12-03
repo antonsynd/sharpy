@@ -160,7 +160,7 @@ public partial class NameResolutionDifferentialTests
 
     /// <summary>D3's budget: the pool's size, with the wall as its other half: 840 s uncached on a dev machine (the owner's answer of 2026-12-02,
     /// #2424 comment 7360624467: "Raise to 840 s (Recommended)"; it was 13 minutes), measured by hand and enforced by no test.</summary>
-    private const int CellBudget = 13049;
+    private const int CellBudget = 13589;
 
     /// <summary>Edit-loop only: a JSON file of Sharpy arm results keyed by source hash. A run that reads it prints the
     /// CACHED banner and is never a gate: a cached verdict cannot see a compiler change.</summary>

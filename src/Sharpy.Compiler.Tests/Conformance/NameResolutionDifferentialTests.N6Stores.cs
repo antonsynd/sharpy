@@ -281,9 +281,15 @@ public partial class NameResolutionDifferentialTests
     /// <summary>A use of a name under what the scope chain holds between its function and the binding its declaration names (finding V1 of the plan's
     /// second verify pass; R-RK). <paramref name="s"/> null is the read alone: under a declaration every use of the name is the declared binding, so
     /// the read prints the target past a nearer binding of the name, which today's nearest-binding lookup would print instead. <c>nonlocal</c> names
-    /// the nearest enclosing function that BINDS the name, through one that does not. The undeclared store is N6's refusal whatever the chain holds.</summary>
+    /// the nearest enclosing function that BINDS the name, through one that does not. The undeclared store is N6's refusal whatever the chain holds.
+    /// <paramref name="holder"/> is the body the chain starts in, any of <see cref="NameResolutionRosters.N6ScopeChainHolders"/>: the program below
+    /// is its statements, so no verdict reads it. A cell's id names the storing def's position, which axis 12's two bodies decide alone; from
+    /// another body the id ends in the body (<c>in-StaticMethodBody</c>), so the two bodies' ids are the ones the axis had.</summary>
     private static NameCell ScopeChainCell(StoreSpelling? s, ReadPosition holder, StoreTargetScope scope, N6Chain chain, bool declared)
     {
+        // A nested def's own body already holds a `g`: the chain's functions take the next names there, as EnclosingLocal's storing function does.
+        string between = N6InnerName(holder);
+        string storing = between == "g" ? "k" : "m";
         bool module = scope == StoreTargetScope.Module;
         bool binds = chain == N6Chain.NearerFunctionBinds;
         var use = s is StoreSpelling store ? new[] { StoreText(store, "x") } : Array.Empty<string>();
@@ -297,11 +303,11 @@ public partial class NameResolutionDifferentialTests
             // The module holds the target (5); the function between holds 13, or nothing of the name.
             if (binds)
                 stmts.Add("x: int = 13");
-            stmts.Add("def g() -> None:");
+            stmts.Add($"def {between}() -> None:");
             if (declared)
                 stmts.Add("    global x");
             stmts.AddRange(Indent(use));
-            stmts.AddRange(new[] { "    print(x)", "g()", "print(x)" });
+            stmts.AddRange(new[] { "    print(x)", $"{between}()", "print(x)" });
             lines.Add("x: int = 5");
             later.Add("print(x)");
             object written = s == null ? 5 : reads ? 6 : 15;
@@ -312,14 +318,14 @@ public partial class NameResolutionDifferentialTests
         else
         {
             // The outermost function holds 13; the function between holds 7, and is then the target, or nothing of the name.
-            stmts.AddRange(new[] { "x: int = 13", "def g() -> None:" });
+            stmts.AddRange(new[] { "x: int = 13", $"def {between}() -> None:" });
             if (binds)
                 stmts.Add("    x: int = 7");
-            stmts.Add("    def k() -> None:");
+            stmts.Add($"    def {storing}() -> None:");
             if (declared)
                 stmts.Add("        nonlocal x");
             stmts.AddRange(Indent(use, 8));
-            stmts.AddRange(new[] { "        print(x)", "    k()", "    print(x)", "g()", "print(x)" });
+            stmts.AddRange(new[] { "        print(x)", $"    {storing}()", "    print(x)", $"{between}()", "print(x)" });
             int target = binds ? 7 : 13;
             object written = s == null ? target : reads ? target + 1 : 15;
             python = declared ? PyOutcome.Ran(JoinOut(written, written, binds ? 13 : written))
@@ -328,18 +334,23 @@ public partial class NameResolutionDifferentialTests
         }
 
         var (host, call) = Host(holder, stmts);
-        var position = holder == ReadPosition.MethodBody ? ReadPosition.NestedDefInMethod : ReadPosition.NestedDefInFunction;
+        // The storing function is a nested def whatever the body: in a function a class encloses, or in one it does not.
+        var position = NameResolutionRosters.ClassEnclosedBodies.Contains(holder) ? ReadPosition.NestedDefInMethod : ReadPosition.NestedDefInFunction;
+        string? from = DeclarationBodies.Contains(holder) ? null : $"in-{holder}";
         var outer = module ? BindingKind.ModuleVar : BindingKind.EnclosingLocal;
         string mark = declared ? module ? "global" : "nonlocal" : "no-decl";
         var helper = s is StoreSpelling form ? StoreHelper(form) : Array.Empty<string>();
         var expected = declared ? new Expected(SharpyTag.MustRun, python.Value, python, "N6") : Refuse(python, "N6");
+        string source = WithHelpers(Join(helper.Concat(lines).Concat(host)) + MainBlock(call.Concat(later).ToArray()));
         return new NameCell
         {
             Key = s is StoreSpelling stored
-                ? CellId("store", stored, $"outer={outer}", position, mark, chain)
-                : CellId("store", "declared-read", $"outer={outer}", position, mark, chain),
+                ? CellId("store", stored, $"outer={outer}", position, mark, chain, from)
+                : CellId("store", "declared-read", $"outer={outer}", position, mark, chain, from),
             Family = Family.Store,
-            Source = WithHelpers(Join(helper.Concat(lines).Concat(host)) + MainBlock(call.Concat(later).ToArray())),
+            Source = source,
+            // Python has no module-level property: the cell's position is the storing def's, so the twin is made here and not by the pool's pass.
+            TwinSource = holder == ReadPosition.ModuleAccessorBody ? ModuleAccessorTwin(source) : null,
             Tag = expected.Tag,
             Model = expected.Model,
             Python = expected.Python,
@@ -352,12 +363,12 @@ public partial class NameResolutionDifferentialTests
     }
 
     /// <summary>scope × chain × holder × use × declaration, each axis read from its roster: the uses are axis 13's spellings and the read alone, which
-    /// has no undeclared half here (an undeclared read is READ's). The holder is the function the chain starts in, from axis 12's two bodies: the
-    /// storing function is a nested def (roster 4's <c>NestedDefInFunction</c> / <c>NestedDefInMethod</c>, the two positions a chain has), never one
-    /// of the eleven bodies that hold a kind.</summary>
+    /// has no undeclared half here (an undeclared read is READ's). The holder is the function the chain starts in: every body of
+    /// <see cref="NameResolutionRosters.N6ScopeChainHolders"/> (the owner's answer, #2424 comment 7361993746: "Widen to every body"), which is every
+    /// statement body the store axis generates from. The storing function is a nested def in it.</summary>
     private static IEnumerable<NameCell> N6ScopeChainCells()
     {
-        var holders = DeclarationBodies.OrderBy(p => p).ToList();
+        var holders = NameResolutionRosters.N6ScopeChainHolders.Where(e => e.Value.Generated).Select(e => e.Key).OrderBy(p => p).ToList();
         foreach (var (scope, entry) in NameResolutionRosters.N6ScopeChains.Where(e => e.Value.Excluded == null).OrderBy(e => e.Key))
             foreach (var chain in entry.Image)
                 foreach (var holder in holders)
@@ -849,46 +860,84 @@ public partial class NameResolutionDifferentialTests
 
     /// <summary>
     /// Finding V1 of the plan's second verify pass: what the scope chain holds between the declaring function and the declared binding is the image
-    /// of <see cref="StoreTargetScope"/>. The pool holds scope × chain × holder × use × declaration, written here from literals and never from the
-    /// cell builder, each by its id: the declared half must-run, the undeclared store must-refuse, both N6's. The declared read past a nearer binding
-    /// prints the TARGET's value, a literal here: the nearest-binding lookup prints 13 (module) or the same 7 with the wrong store beside it, and
-    /// a read that followed it would agree with no cell of this axis. The count is a literal.
+    /// of <see cref="StoreTargetScope"/>, and the body the chain starts in is total over the store axis's body roster, every statement body a holder
+    /// (the owner's answer, #2424 comment 7361993746: "Widen to every body"): a body is out only for a structural reason, never as a pruned
+    /// representative. The pool holds scope × chain × holder × use × declaration, written here from literals and never from the cell builder, each
+    /// by its id: the declared half must-run, the undeclared store must-refuse, both N6's, and no chain cell from a body outside the literal list.
+    /// The declared read past a nearer binding prints the TARGET's value, a literal here: the nearest-binding lookup prints 13 (module) or the same 7
+    /// with the wrong store beside it, and a read that followed it would agree with no cell of this axis. The count is a literal.
     /// </summary>
     [Fact]
     public void N6ScopeChains_AreTotalOverTheStoreTargetScopes()
     {
         var problems = Roster.TotalityProblems("N6ScopeChains", Enum.GetValues<StoreTargetScope>(), NameResolutionRosters.N6ScopeChains.Keys).ToList();
         problems.AddRange(Roster.ShapeProblems(NameResolutionRosters.N6ScopeChains));
+        problems.AddRange(Roster.TotalityProblems("N6ScopeChainHolders", NameResolutionRosters.StoreBodies.Keys, NameResolutionRosters.N6ScopeChainHolders.Keys));
+        foreach (var (body, member) in NameResolutionRosters.N6ScopeChainHolders)
+        {
+            if (!member.Generated && (member.Excluded != ExcludedAxis.NotAKind || string.IsNullOrWhiteSpace(member.Reason)))
+                problems.Add($"N6ScopeChainHolders: {body} is out with no structural reason (a pruned representative is a sample)");
+            if (member.ClassEnclosedBodiesOnly)
+                problems.Add($"N6ScopeChainHolders: {body} is a holder under a condition, and a chain has none");
+        }
+        // The holders are the statement bodies the store axis generates from, form by form: no narrower, no wider.
+        var storeAxisBodies = N6Spellings().SelectMany(form => StoreBodiesFor(FormEnum(form))).Distinct().ToList();
+        var generatedHolders = NameResolutionRosters.N6ScopeChainHolders.Where(e => e.Value.Generated).Select(e => e.Key).ToList();
+        foreach (var body in storeAxisBodies.Except(generatedHolders))
+            problems.Add($"N6ScopeChainHolders: {body} is a body of the store axis and no chain starts in it");
+        foreach (var body in generatedHolders.Except(storeAxisBodies))
+            problems.Add($"N6ScopeChainHolders: {body} holds a chain and the store axis generates no store from it");
 
         var pool = GeneratedCells().ToDictionary(c => c.Id, StringComparer.Ordinal);
-        int owed = 0;
+        var owedIds = new HashSet<string>(StringComparer.Ordinal);
+        // Literals, not the rosters again: the body, the position of the def nested in it, and the id's last part. Axis 12's two bodies are named
+        // by the position alone, the ids the axis had from them.
+        var holders = new[]
+        {
+            (Body: "FunctionBody", Position: "NestedDefInFunction", Last: ""),
+            (Body: "MethodBody", Position: "NestedDefInMethod", Last: ""),
+            (Body: "NestedDefInFunction", Position: "NestedDefInFunction", Last: "/in-NestedDefInFunction"),
+            (Body: "GeneratorBody", Position: "NestedDefInFunction", Last: "/in-GeneratorBody"),
+            (Body: "ModuleAccessorBody", Position: "NestedDefInFunction", Last: "/in-ModuleAccessorBody"),
+            (Body: "StaticMethodBody", Position: "NestedDefInMethod", Last: "/in-StaticMethodBody"),
+            (Body: "InitBody", Position: "NestedDefInMethod", Last: "/in-InitBody"),
+            (Body: "AccessorGetBody", Position: "NestedDefInMethod", Last: "/in-AccessorGetBody"),
+            (Body: "AccessorSetBody", Position: "NestedDefInMethod", Last: "/in-AccessorSetBody"),
+            (Body: "NestedClassMethodBody", Position: "NestedDefInMethod", Last: "/in-NestedClassMethodBody"),
+            (Body: "NestedDefInMethod", Position: "NestedDefInMethod", Last: "/in-NestedDefInMethod"),
+        };
         foreach (var (outer, keyword) in new[] { ("ModuleVar", "global"), ("EnclosingLocal", "nonlocal") })
             foreach (var chain in new[] { "NearerFunctionBinds", "NearerFunctionPasses" })
-                foreach (var position in new[] { "NestedDefInFunction", "NestedDefInMethod" })
+                foreach (var (_, position, last) in holders)
                 {
                     var ids = new[] { "Assign", "Augmented", "Walrus", "TupleLeaf", "StarHead", "RefArg", "OutArg" }
                         .SelectMany(form => new[]
                         {
-                            (Id: $"store/{form}/outer={outer}/{position}/no-decl/{chain}", Tag: SharpyTag.MustRefuse),
-                            (Id: $"store/{form}/outer={outer}/{position}/{keyword}/{chain}", Tag: SharpyTag.MustRun),
+                            (Id: $"store/{form}/outer={outer}/{position}/no-decl/{chain}{last}", Tag: SharpyTag.MustRefuse),
+                            (Id: $"store/{form}/outer={outer}/{position}/{keyword}/{chain}{last}", Tag: SharpyTag.MustRun),
                         })
-                        .Append((Id: $"store/declared-read/outer={outer}/{position}/{keyword}/{chain}", Tag: SharpyTag.MustRun));
+                        .Append((Id: $"store/declared-read/outer={outer}/{position}/{keyword}/{chain}{last}", Tag: SharpyTag.MustRun));
                     foreach (var (id, tag) in ids)
                     {
-                        owed++;
+                        if (!owedIds.Add(id))
+                            problems.Add($"{id} is owed twice: two bodies of the chain share an id");
                         if (!pool.TryGetValue(id, out var cell))
                             problems.Add($"{id} is owed by the scope chain and is not in the pool");
                         else if (cell.Rule != "N6" || cell.Tag != tag)
                             problems.Add($"{id} is {cell.Tag} under {cell.Rule}: the chain owes {tag} under N6");
                     }
                 }
-        foreach (var position in new[] { "NestedDefInFunction", "NestedDefInMethod" })
+        // No chain cell may be in the pool from a body outside the literal list: an id of the axis's shape that nothing above owes is a phantom.
+        foreach (var id in pool.Keys.Where(id => Enum.GetNames<N6Chain>().Any(chain => id.Contains("/" + chain, StringComparison.Ordinal))))
+            if (!owedIds.Contains(id))
+                problems.Add($"{id} is in the pool and no body of the scope chain owes it");
+        foreach (var (_, position, last) in holders)
         {
-            if (pool.TryGetValue($"store/declared-read/outer=ModuleVar/{position}/global/NearerFunctionBinds", out var global) && global.Model != "5\n13\n5")
+            if (pool.TryGetValue($"store/declared-read/outer=ModuleVar/{position}/global/NearerFunctionBinds{last}", out var global) && global.Model != "5\n13\n5")
                 problems.Add($"{global.Id} models '{global.Model}': a read under `global` prints the module's 5 past the enclosing function's 13");
-            if (pool.TryGetValue($"store/Assign/outer=ModuleVar/{position}/global/NearerFunctionBinds", out var stored) && stored.Model != "15\n13\n15")
+            if (pool.TryGetValue($"store/Assign/outer=ModuleVar/{position}/global/NearerFunctionBinds{last}", out var stored) && stored.Model != "15\n13\n15")
                 problems.Add($"{stored.Id} models '{stored.Model}': the read after a store under `global` prints the stored 15, and the enclosing function keeps its 13");
-            if (pool.TryGetValue($"store/Augmented/outer=EnclosingLocal/{position}/nonlocal/NearerFunctionPasses", out var passed) && passed.Model != "14\n14\n14")
+            if (pool.TryGetValue($"store/Augmented/outer=EnclosingLocal/{position}/nonlocal/NearerFunctionPasses{last}", out var passed) && passed.Model != "14\n14\n14")
                 problems.Add($"{passed.Id} models '{passed.Model}': `nonlocal` names the nearest enclosing function that BINDS the name, through one that does not");
         }
         AssertNoProblems(problems, "every scope a declaration can name holds its chain's cells, or is out with its reason");
@@ -897,7 +946,10 @@ public partial class NameResolutionDifferentialTests
         NameResolutionRosters.N6ScopeChains.Where(e => e.Value.Excluded != null).Select(e => e.Key)
             .Should().BeEquivalentTo(new[] { StoreTargetScope.SameBlock, StoreTargetScope.EnclosingBlock });
         Enum.GetNames<N6Chain>().Should().Equal("NearerFunctionBinds", "NearerFunctionPasses");
-        owed.Should().Be(2 * 2 * 2 * (7 * 2 + 1));
+        generatedHolders.Should().BeEquivalentTo(holders.Select(h => Enum.Parse<ReadPosition>(h.Body)), "a measured literal: the eleven statement bodies of roster 4");
+        NameResolutionRosters.N6ScopeChainHolders.Where(e => !e.Value.Generated).Select(e => e.Key)
+            .Should().BeEquivalentTo(new[] { ReadPosition.LambdaStored, ReadPosition.LambdaImmediate, ReadPosition.LambdaPassed });
+        owedIds.Should().HaveCount(2 * 2 * 11 * (7 * 2 + 1));
     }
 
     /// <summary>

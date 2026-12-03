@@ -1589,6 +1589,27 @@ internal static class NameResolutionRosters
         (StoreTargetScope.EnclosingFunction, Roster.To(N6Chain.NearerFunctionBinds, N6Chain.NearerFunctionPasses)),
         (StoreTargetScope.Module, Roster.To(N6Chain.NearerFunctionBinds, N6Chain.NearerFunctionPasses)));
 
+    private const string ALambdaHoldsNoDef = "a lambda's body is one expression: it holds no statement, so no def of a chain is declared in it and no `global` / `nonlocal` is written there";
+
+    /// <summary>The bodies a scope chain starts in (the owner's answer, #2424 comment 7361993746: "Widen to every body"; the axis was generated from
+    /// axis 12's two): total over <see cref="StoreBodies"/>, the store axis's own body roster. The chain's functions are defs nested in the body, so a
+    /// body holds a chain when it holds a statement, and it is out only where it cannot, with the structural reason.</summary>
+    internal static readonly IReadOnlyDictionary<ReadPosition, AxisMembership> N6ScopeChainHolders = Roster.Map(
+        (ReadPosition.FunctionBody, AxisMembership.Everywhere),
+        (ReadPosition.NestedDefInFunction, AxisMembership.Everywhere),
+        (ReadPosition.GeneratorBody, AxisMembership.Everywhere),
+        (ReadPosition.MethodBody, AxisMembership.Everywhere),
+        (ReadPosition.StaticMethodBody, AxisMembership.Everywhere),
+        (ReadPosition.InitBody, AxisMembership.Everywhere),
+        (ReadPosition.AccessorGetBody, AxisMembership.Everywhere),
+        (ReadPosition.AccessorSetBody, AxisMembership.Everywhere),
+        (ReadPosition.ModuleAccessorBody, AxisMembership.Everywhere),
+        (ReadPosition.NestedClassMethodBody, AxisMembership.Everywhere),
+        (ReadPosition.NestedDefInMethod, AxisMembership.Everywhere),
+        (ReadPosition.LambdaStored, AxisMembership.Out(ExcludedAxis.NotAKind, ALambdaHoldsNoDef)),
+        (ReadPosition.LambdaImmediate, AxisMembership.Out(ExcludedAxis.NotAKind, ALambdaHoldsNoDef)),
+        (ReadPosition.LambdaPassed, AxisMembership.Out(ExcludedAxis.NotAKind, ALambdaHoldsNoDef)));
+
     /// <summary>Axis 13's targets: the two scopes of <see cref="StoreTargetScope"/> a store reaches only across a function boundary, each by the kinds the
     /// product writes there. The module scope's are <see cref="N6ModuleTargets"/>, the enclosing function's <see cref="N6EnclosingTargetKinds"/>. The two
     /// same-function scopes are <c>SameFunctionStoreCell</c>'s.</summary>

@@ -92,13 +92,14 @@ public partial class NameResolutionDifferentialTests
     /// accessor is twinned as the same body in a function, read by a call.</summary>
     private static NameCell WithModuleAccessorTwin(NameCell c) =>
         c.Position == ReadPosition.ModuleAccessorBody && c.TwinSource == null && c.Source.Contains("property get f() -> int:", StringComparison.Ordinal)
-            ? c with
-            {
-                TwinSource = c.Source
-                    .Replace("property get f() -> int:", "def f() -> int:", StringComparison.Ordinal)
-                    .Replace("v0: int = f\n", "v0: int = f()\n", StringComparison.Ordinal),
-            }
+            ? c with { TwinSource = ModuleAccessorTwin(c.Source) }
             : c;
+
+    /// <summary><see cref="Host"/>'s module accessor as the function python has: the same body, read by a call.</summary>
+    private static string ModuleAccessorTwin(string source) =>
+        source
+            .Replace("property get f() -> int:", "def f() -> int:", StringComparison.Ordinal)
+            .Replace("v0: int = f\n", "v0: int = f()\n", StringComparison.Ordinal);
 
     internal static IReadOnlyList<NameCell> GeneratedCells() => Pool.Value;
 
