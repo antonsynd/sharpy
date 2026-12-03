@@ -409,7 +409,7 @@ deviations:
     audience: python
     severity: none
     python_behavior: "`global x` over a name a `from m import x` binds rebinds only the importer's module-level name: `m.x` keeps its value."
-    sharpy_behavior: "An import binding is a binding (owner's Q3, #2424 comment 7346027657): a store declared `global` over an imported variable writes the source module's variable, its only storage, so every reader of `m.x` sees the stored value. The importer's own read agrees with Python; the source module's later read differs (plan-074752 D3, D6)."
+    sharpy_behavior: "An import binding is a binding (owner's Q3, #2424 comment 7346027657): a store declared `global` over an imported variable writes the source module's variable, its only storage, so every reader of `m.x` sees the stored value. Every import binding of `m.x` reads that one storage, so the importer's read agrees with Python only while no other binding wrote it: `m.x` itself, the source module, another importer, or a second import of the same variable (`from m import x` and `from m import x as y`: after `global x; x = 2` and `global y; y = y + 100`, Sharpy prints `102 102` for `x, y` where Python prints `2 100`). A declared store over a standard-library variable (`from math import pi`) rewrites it for the whole program (plan-074752 D3, D6)."
     spec_ref: docs/language_specification/import_statements.md
     existing_diagnostic: null
     planned_diagnostic: null
