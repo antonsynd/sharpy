@@ -82,6 +82,8 @@ public sealed class StructuralEqualityComparer : IEqualityComparer<Node>
             VariableDeclaration a => VarDeclEquals(a, (VariableDeclaration)y),
             AssertStatement a => Equals(a.Test, ((AssertStatement)y).Test) && NullableNodeEquals(a.Message, ((AssertStatement)y).Message),
             PassStatement => true,
+            GlobalStatement a => DeclaredNamesEqual(a.Names, ((GlobalStatement)y).Names),
+            NonlocalStatement a => DeclaredNamesEqual(a.Names, ((NonlocalStatement)y).Names),
             BreakStatement => true,
             ContinueStatement => true,
             ReturnStatement a => NullableNodeEquals(a.Value, ((ReturnStatement)y).Value),
@@ -436,6 +438,11 @@ public sealed class StructuralEqualityComparer : IEqualityComparer<Node>
 
     private bool ImportEquals(ImportStatement a, ImportStatement b) =>
         ImportAliasesEqual(a.Names, b.Names);
+
+    /// <summary>A <c>global</c> / <c>nonlocal</c> name list: the names and their escape spelling, in order.</summary>
+    private static bool DeclaredNamesEqual(ImmutableArray<DeclaredName> a, ImmutableArray<DeclaredName> b) =>
+        a.Length == b.Length
+        && a.Zip(b).All(p => p.First.Name == p.Second.Name && p.First.IsNameBacktickEscaped == p.Second.IsNameBacktickEscaped);
 
     private bool FromImportEquals(FromImportStatement a, FromImportStatement b) =>
         a.Module == b.Module && a.ImportAll == b.ImportAll

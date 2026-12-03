@@ -50,6 +50,8 @@ public class DeferBodyControlFlowTotalityTests
         nameof(ImportStatement),
         nameof(FromImportStatement),
         nameof(PassStatement),
+        nameof(GlobalStatement),
+        nameof(NonlocalStatement),
         nameof(RaiseStatement),
         nameof(AssertStatement),
         nameof(PropertyDef),

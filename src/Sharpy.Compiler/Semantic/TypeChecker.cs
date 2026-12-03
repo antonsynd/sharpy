@@ -1106,6 +1106,12 @@ internal partial class TypeChecker
                 // No type checking needed
                 break;
 
+            case GlobalStatement:
+            case NonlocalStatement:
+                // N6 declarations (#2424) bind nothing and check nothing here: the function's
+                // status map reads them before its body is checked (plan-074752 D2).
+                break;
+
             case BreakStatement breakStmt:
                 if (_inExceptStarBlock)
                 {

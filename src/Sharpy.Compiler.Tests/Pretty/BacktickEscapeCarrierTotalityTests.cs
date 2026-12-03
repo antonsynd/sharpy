@@ -72,6 +72,8 @@ public class BacktickEscapeCarrierTotalityTests
         ["WalrusExpression.Target"] = Name,
         ["TupleLiteral.ElementNames"] = "ElementNamesBacktickEscaped",
         ["ExceptHandler.Name"] = Name,
+        // A `global` / `nonlocal` name (plan-074752 D1).
+        ["DeclaredName.Name"] = Name,
         ["PropertyPatternField.Name"] = Name,
         ["MemberAccessPattern.Parts"] = Parts,
         // Types

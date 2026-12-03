@@ -179,7 +179,7 @@ public static class DiagnosticCodes
 
         #region Rejected Python keywords (SPY0134)
 
-        public const string RejectedPythonKeyword = "SPY0134";   // Active
+        public const string RejectedPythonKeyword = "SPY0134";   // Retired — 'global'/'nonlocal' are statements under N6 (plan-074752 D1, #2424); it refused no other word; reserved, never reused
 
         #endregion
 

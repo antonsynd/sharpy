@@ -115,6 +115,14 @@ internal class ModuleLevelValidator : SemanticValidatorBase
                     executableStatements.Add(stmt);
                     break;
 
+                case GlobalStatement:
+                case NonlocalStatement:
+                    // N6 (#2424): a declaration with nothing to declare at module level. Refused here, as
+                    // python's own module-level `global` is never needed (O3), until the declaration's own
+                    // refusal (plan-074752 D2, SPY0623) claims it.
+                    executableStatements.Add(stmt);
+                    break;
+
                 default:
                     // Unknown statement type - treat as executable
                     executableStatements.Add(stmt);

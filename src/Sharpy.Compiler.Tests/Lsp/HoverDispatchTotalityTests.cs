@@ -125,6 +125,8 @@ public class HoverDispatchTotalityTests
         [nameof(BreakStatement)] = KeywordOnly,
         [nameof(ContinueStatement)] = KeywordOnly,
         [nameof(PassStatement)] = KeywordOnly,
+        [nameof(GlobalStatement)] = "MISS #2424: hover on a declared name reaches the outer binding with plan-074752 T8 (A8)",
+        [nameof(NonlocalStatement)] = "MISS #2424: hover on a declared name reaches the outer binding with plan-074752 T8 (A8)",
         [nameof(AssertStatement)] = ContainerStatement,
         [nameof(Assignment)] = ContainerStatement,
         [nameof(DeferStatement)] = ContainerStatement,

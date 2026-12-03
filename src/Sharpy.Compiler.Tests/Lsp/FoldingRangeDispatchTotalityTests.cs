@@ -62,6 +62,8 @@ public class FoldingRangeDispatchTotalityTests
         [nameof(BreakStatement)] = "CONTRACTUAL: keyword-only statement",
         [nameof(ContinueStatement)] = "CONTRACTUAL: keyword-only statement",
         [nameof(PassStatement)] = "CONTRACTUAL: keyword-only statement",
+        [nameof(GlobalStatement)] = "CONTRACTUAL: a one-line declaration — nothing to fold",
+        [nameof(NonlocalStatement)] = "CONTRACTUAL: a one-line declaration — nothing to fold",
         [nameof(DecoratedStatement)] = "UNREACHABLE: as a suite — the parser wraps only import / from-import / expression / assignment statements (statement-scoped @suppress, Parser.cs), none of which fold",
     };
 

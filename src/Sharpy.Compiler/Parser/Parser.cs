@@ -904,6 +904,8 @@ public partial class Parser
         TokenType.Raise => true,
         TokenType.Assert => true,
         TokenType.Pass => true,
+        TokenType.Global => true,
+        TokenType.Nonlocal => true,
         TokenType.Break => true,
         TokenType.Continue => true,
         TokenType.Const => true,
@@ -1085,11 +1087,6 @@ public partial class Parser
         if (Current.Type == TokenType.Async)
             return ParseAsyncStatement();
 
-        // Rejected Python keywords with helpful error messages
-        if (Current.Type == TokenType.Global)
-            throw ReportError("Sharpy does not support 'global' — C# scoping rules apply (Axiom 1)", Current.Line, Current.Column, DiagnosticCodes.Parser.RejectedPythonKeyword, span: CurrentSpan);
-        if (Current.Type == TokenType.Nonlocal)
-            throw ReportError("Sharpy does not support 'nonlocal' — C# scoping rules apply (Axiom 1)", Current.Line, Current.Column, DiagnosticCodes.Parser.RejectedPythonKeyword, span: CurrentSpan);
         if (Current.Type == TokenType.Del)
         {
             var delLine = Current.Line;
@@ -1158,6 +1155,8 @@ public partial class Parser
             TokenType.Raise => ParseRaiseStatement(),
             TokenType.Assert => ParseAssertStatement(),
             TokenType.Pass => ParsePassStatement(),
+            TokenType.Global => ParseGlobalStatement(),
+            TokenType.Nonlocal => ParseNonlocalStatement(),
             TokenType.Break => ParseBreakStatement(),
             TokenType.Continue => ParseContinueStatement(),
             TokenType.Import => ParseImportStatement(),

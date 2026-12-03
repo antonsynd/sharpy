@@ -448,7 +448,8 @@ internal static class NameResolutionRosters
 
     internal const int PatternSubclassCensus = 15;
 
-    internal const int StatementSubclassCensus = 30;
+    /// <summary>32 since plan-074752 D1 added <c>GlobalStatement</c> and <c>NonlocalStatement</c>.</summary>
+    internal const int StatementSubclassCensus = 32;
 
     internal const int BlockFamilyCensus = 20;
 
@@ -932,6 +933,8 @@ internal static class NameResolutionRosters
         (nameof(ContinueStatement), Roster.Out<ReadPosition>(ExcludedAxis.RefusedByKind, Executable)),
         (nameof(RaiseStatement), Roster.Out<ReadPosition>(ExcludedAxis.RefusedByKind, Executable)),
         (nameof(PassStatement), Roster.Out<ReadPosition>(ExcludedAxis.RefusedByKind, Executable)),
+        (nameof(GlobalStatement), Roster.Out<ReadPosition>(ExcludedAxis.RefusedByKind, Executable)),
+        (nameof(NonlocalStatement), Roster.Out<ReadPosition>(ExcludedAxis.RefusedByKind, Executable)),
         (nameof(MatchStatement), Roster.Out<ReadPosition>(ExcludedAxis.RefusedByKind, Executable)),
         (nameof(YieldStatement), Roster.Out<ReadPosition>(ExcludedAxis.RefusedByKind, Executable)),
         (nameof(DeferStatement), Roster.Out<ReadPosition>(ExcludedAxis.RefusedByKind, Executable)));
