@@ -300,7 +300,7 @@ public class N6DeclarationTests : IntegrationTestBase
                 f()
             """, "SPY0623", "for t in" },
         { "ExceptTarget", """
-            e: Exception? = None
+            e: Exception | None = None
 
             def f() -> None:
                 global e
@@ -497,6 +497,20 @@ public class N6DeclarationTests : IntegrationTestBase
                 k: int = 1
                 f(ref k)
             """, "SPY0623", "'ref'" },
+        // An `out` parameter the enclosing function assigns before the nested def: the declaration finds the
+        // assignment's rebinding, whose ROOT is the parameter (the differential's NonlocalOverOutParameter, CS1628).
+        { "NonlocalOverOutParameterAssignedFirst", """
+            def f(p: out int) -> None:
+                p = 0
+                def g() -> None:
+                    nonlocal p
+                    p = 15
+                g()
+
+            def main() -> None:
+                f(out r: int)
+                print(r)
+            """, "SPY0623", "'out'" },
 
         // Over a const or a let: SPY0225.
         { "GlobalOverConst", """
@@ -533,5 +547,8 @@ public class N6DeclarationTests : IntegrationTestBase
         Assert.True(
             result.RawDiagnostics.Any(d => d.IsError && d.Code == code && d.Message.Contains(fragment)),
             cell + ": expected " + code + " containing '" + fragment + "'; got " + all);
+        // One refused declaration, one error: its stores and reads are not reported again (no SPY0200 on a read of
+        // the name `global` would have created).
+        Assert.True(result.RawDiagnostics.Count(d => d.IsError) == 1, cell + ": one refusal, one error; got " + all);
     }
 }

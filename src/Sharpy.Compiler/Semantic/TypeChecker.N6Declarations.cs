@@ -217,7 +217,10 @@ internal partial class TypeChecker
                     $"Cannot declare '{keyword} {name}': '{name}' is a 'let' binding of the enclosing function, which "
                     + "no store from a nested function may write",
                     target, DiagnosticCodes.Semantic.InvalidAssignmentTarget);
-            case VariableSymbol { IsParameter: true, ParameterModifier: not ParameterModifier.None } parameter:
+            // The ROOT of the binding: an `out` parameter the enclosing function assigned before the nested def is
+            // found as the assignment's rebinding, and is still the parameter (CS1628 otherwise).
+            case VariableSymbol variable when _semanticInfo.GetRootBinding(variable) is
+            { IsParameter: true, ParameterModifier: not ParameterModifier.None } parameter:
                 var modifier = parameter.ParameterModifier.ToString().ToLowerInvariant();
                 return Refuse(
                     $"'nonlocal {name}' names the enclosing function's '{modifier}' parameter, which a nested function "
