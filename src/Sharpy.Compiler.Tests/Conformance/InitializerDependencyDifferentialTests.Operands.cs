@@ -122,11 +122,23 @@ public sealed partial class InitializerDependencyDifferentialTests
 
     private static string OperandId(Site site, ParameterModifier modifier, OperandSpec operand) => $"Operand/{site.Key}/{modifier}/{operand.Key}";
 
-    /// <summary>A declaration, an expression placed at a site, and a <c>main</c> that prints it.</summary>
-    private static string PlacedProgram(IEnumerable<string> declaration, Site site, string e)
+    /// <summary>A declaration, an expression placed at a site, and a <c>main</c> that prints it. <paramref name="global"/> names a module
+    /// variable the expression stores to (an <c>out</c> / <c>ref</c> operand): the placing function declares it <c>global</c> on the line
+    /// before the expression's (N6, plan-074752 D6: undeclared, a store crossing the function boundary is SPY0621).</summary>
+    private static string PlacedProgram(IEnumerable<string> declaration, Site site, string e, string? global = null)
     {
         var placed = Place(site.Host, site.Position!.Value, site.Nesting, e) ?? throw new InvalidOperationException($"{site.Key} has no placement");
-        return WithHelpers(Harness.Join(declaration.Concat(placed.Lines)) + Harness.MainPrinting(placed.Access, placed.Setup));
+        var lines = placed.Lines.ToList();
+        if (global != null)
+        {
+            var at = lines.FindIndex(l => l.Contains(e, StringComparison.Ordinal));
+            if (at <= 0)
+                throw new InvalidOperationException($"{site.Key}: the expression is in no function body to declare `global {global}` in");
+            var indent = lines[at][..(lines[at].Length - lines[at].TrimStart().Length)];
+            lines.Insert(at, indent + "global " + global);
+        }
+
+        return WithHelpers(Harness.Join(declaration.Concat(lines)) + Harness.MainPrinting(placed.Access, placed.Setup));
     }
 
     private static IEnumerable<(Site Site, ParameterModifier Modifier, OperandSpec Operand)> OperandProduct() =>
@@ -143,7 +155,9 @@ public sealed partial class InitializerDependencyDifferentialTests
             var (text, model) = OperandUse(modifier, operand.Text, operand.Value);
             var refusal = OperandRefusal(modifier, operand.Class);
             // Python has no parameter modifier: the model is the rule's.
-            yield return new Cell(OperandId(site, modifier, operand), Family.Operand, PlacedProgram(operand.Declaration, site, text), null, model.ToString(CultureInfo.InvariantCulture))
+            // An `out` / `ref` operand stores its variable: over the module variable the placing function declares it (N6).
+            var global = operand.Kind == BindingKind.ModuleVar && modifier is ParameterModifier.Ref or ParameterModifier.Out ? operand.Text : null;
+            yield return new Cell(OperandId(site, modifier, operand), Family.Operand, PlacedProgram(operand.Declaration, site, text, global), null, model.ToString(CultureInfo.InvariantCulture))
             {
                 RefusalCode = refusal,
                 IsControl = modifier == ParameterModifier.None,
