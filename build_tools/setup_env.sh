@@ -59,6 +59,11 @@ while (($#)); do
   shift
 done
 
+# --with-codex fails here, before the slow steps, when npm is missing and codex is not installed.
+if ((WITH_CODEX)) && ! command -v codex >/dev/null 2>&1 && ! command -v npm >/dev/null 2>&1; then
+  echo "setup_env.sh: --with-codex needs npm on PATH (or codex already installed)" >&2; exit 1
+fi
+
 log() { printf '\033[1;34m[setup-env]\033[0m %s\n' "$*" >&2; }
 die() { printf '\033[1;31m[setup-env]\033[0m %s\n' "$*" >&2; exit 1; }
 
@@ -262,10 +267,13 @@ if ((WITH_CODEX)); then
   if command -v codex >/dev/null 2>&1; then
     log "codex already installed: $(codex --version 2>&1 | head -n 1)"
   else
-    command -v npm >/dev/null 2>&1 || die "--with-codex needs npm on PATH"
     log "installing @openai/codex"
     npm install -g @openai/codex >&2 || die "npm install -g @openai/codex failed"
-    log "installed $(codex --version 2>&1 | head -n 1); log in with: codex login --device-auth"
+    if command -v codex >/dev/null 2>&1; then
+      log "installed $(codex --version 2>&1 | head -n 1); log in with: codex login --device-auth"
+    else
+      log "warning: installed, but codex is not on PATH; add $(npm prefix -g)/bin to PATH"
+    fi
   fi
 fi
 
