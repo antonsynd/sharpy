@@ -40,28 +40,6 @@ deviations:
   # Hard-rejected Python syntax (already produces errors)
   # ============================================================
 
-  - id: global-nonlocal-keywords
-    code: SPY0134
-    category: syntax
-    audience: python
-    severity: error
-    python_behavior: "`global` and `nonlocal` declarations rebind names in outer scopes."
-    sharpy_behavior: "`global` and `nonlocal` are rejected (SPY0134). A bare store to a module variable or an enclosing function's local from inside a function writes through to it, where Python creates a new local: `x: int = 1` at module level, `def f() -> None: x = 2`, then `f(); print(x)` prints `2` (python3 `1`). PENDING REVERSAL (owner ruling 2026-11-01, docs/design/name-resolution.md N6, #2424): `global`/`nonlocal` are reinstated with Python's meaning, and a bare store across a function boundary is refused; this row is deleted when that lands."
-    spec_ref: docs/language_specification/variable_scoping.md
-    existing_diagnostic: SPY0134
-    planned_diagnostic: null
-    example:
-      python: |
-        x = 1
-        def f():
-            global x
-            x = 2
-      sharpy: |
-        x = 1
-        def f():
-            global x  # ERROR SPY0134: 'global' keyword is not supported in Sharpy
-            x = 2
-
   - id: raise-from
     code: SPY0122
     category: syntax
