@@ -861,13 +861,23 @@ internal partial class TypeChecker
     private bool TryRefuseBareClassAttributeStore(
         string targetName, Node bindingNode, BareStoreForm form, int line, int column, TextSpan? span)
     {
-        // The store set stays fields and properties (#1803; lead ruling (a), 2026-10-28). The ONE
-        // membership predicate also names methods and events now (P21h D8, for the read steer), and
-        // this refusal filters on the member's KIND: a method or event is not storage, so a bare store
-        // of its name in a method body declares a local, as it did before D8 and as C# and Python
-        // both do.
-        if (DescribeCrossedClassMember(targetName) is not
-            { Kind: TypeBodyMemberKind.Field or TypeBodyMemberKind.Property } member)
+        // The store set is fields and properties (#1803; lead ruling (a), 2026-10-28), and a bare `=`
+        // over a method's name (R-LH, plan-074752 D4). The ONE membership predicate also names events
+        // (P21h D8, for the read steer), and this refusal filters on the member's KIND: an event is not
+        // storage, so a bare store of its name in a method body declares a local, as C# and Python do.
+        var member = DescribeCrossedClassMember(targetName);
+        if (member is { Kind: TypeBodyMemberKind.Method } method && form == BareStoreForm.Plain)
+        {
+            _semanticInfo.SetTargetBinding(bindingNode, new TargetBinding(TargetBindingKind.Rebinds));
+            AddError(
+                $"Cannot assign to {(method.IsInherited ? "inherited " : string.Empty)}method '{targetName}' by bare name — "
+                + "a method is not storage, and class-body names are not visible inside methods (R-LH). "
+                + $"Use 'let {targetName} = ...' to declare a new local",
+                line, column, code: DiagnosticCodes.SemanticOverflow.ClassAttributeBareStore, span: span);
+            return true;
+        }
+
+        if (member is not { Kind: TypeBodyMemberKind.Field or TypeBodyMemberKind.Property })
             return false;
 
         _semanticInfo.SetTargetBinding(bindingNode, new TargetBinding(TargetBindingKind.Rebinds));

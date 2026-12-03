@@ -399,8 +399,10 @@ internal partial class TypeChecker
         {
             // N6 (plan-074752 D3, Q2): the callee writes an `out x` / `ref x` operand, so it is a store and
             // asks the one bare-store seam: an undeclared operand of another function or the module is
-            // SPY0621; a declared one writes the declared binding the read above bound.
-            TryRefuseArgumentStore(modArg, storedId);
+            // SPY0621; a declared one writes the declared binding the read above bound. A refused
+            // operand is error recovery: a definition's type (SPY0622) never meets the parameter's.
+            if (TryRefuseArgumentStore(modArg, storedId))
+                return SemanticType.Unknown;
         }
         return operandType;
     }

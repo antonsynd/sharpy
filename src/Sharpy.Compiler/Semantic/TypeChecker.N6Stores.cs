@@ -36,6 +36,10 @@ internal partial class TypeChecker
 
         /// <summary>Undeclared, the name binds an enclosing function's variable or parameter: SPY0621, steer <c>nonlocal</c>.</summary>
         CrossesToEnclosingFunction,
+
+        /// <summary>The name binds, outside the function, something that is no variable — a def, a type, an alias or a
+        /// module name (D4, R-KY): SPY0622.</summary>
+        NonVariable,
     }
 
     /// <summary>
@@ -66,8 +70,10 @@ internal partial class TypeChecker
                 break;
         }
 
-        // A builtin (no declaration of this program) and a non-variable are not N6's: a builtin's name is
-        // a fresh local's to take, and a def, type or module name is D4's (SPY0622).
+        // A def, type, alias or module name is no storage (D4, SPY0622). A builtin is no declaration of this
+        // program: its name is a fresh local's to take.
+        if (IsNonVariableStoreTarget(bound))
+            return (StoreReach.NonVariable, bound, null);
         if (bound is not VariableSymbol { DeclarationLine: not null } variable)
             return (StoreReach.Unbound, bound, null);
 
@@ -127,12 +133,18 @@ internal partial class TypeChecker
                     return true;
                 }
 
+                if (IsNonVariableStoreTarget(declaration.Target))
+                    return RefuseNonVariableStore(name, bindingNode, declaration.Target!, line, column, span);
+
                 // A binder (plain, walrus, tuple and star element) records the written binding itself
                 // (StoreTargetBinding); a form that binds no new symbol records it here: its target
                 // identifier, read as the declared binding, is the store target.
                 if (form is null or BareStoreForm.Augmented or BareStoreForm.CoalesceAssign)
                     _semanticInfo.SetTargetBinding(bindingNode, new TargetBinding(TargetBindingKind.Rebinds, declaration.Target));
                 return false;
+
+            case StoreReach.NonVariable:
+                return RefuseNonVariableStore(name, bindingNode, bound!, line, column, span);
 
             case StoreReach.CrossesToModule:
             case StoreReach.CrossesToEnclosingFunction:
@@ -203,6 +215,45 @@ internal partial class TypeChecker
         AddError(
             $"{store} would write {owner} {what} '{name}', and a bare store stays in its own function (N6): {steer}",
             line, column, code: DiagnosticCodes.SemanticOverflow.UndeclaredCrossingStore, span: span);
+        return true;
+    }
+
+    /// <summary>
+    /// Whether a store's binding is a name that is no variable (D4, R-KY): a def, a class, struct, enum,
+    /// union or interface, a type alias, or a module name, of this program or imported — never a builtin's.
+    /// </summary>
+    private bool IsNonVariableStoreTarget(Symbol? bound)
+        => bound is FunctionSymbol or TypeSymbol or TypeAliasSymbol or ModuleSymbol
+            && !_symbolTable.BuiltinRegistry.IsBuiltinSymbol(bound);
+
+    /// <summary>
+    /// D4 (R-KY): a store, in any form and declared or not, to a name that is no variable is SPY0622. A
+    /// definition is not storage a value can replace; <c>let</c> declares the new local the store meant.
+    /// </summary>
+    private bool RefuseNonVariableStore(string name, Node bindingNode, Symbol bound, int line, int column, TextSpan? span)
+    {
+        _semanticInfo.SetTargetBinding(bindingNode, new TargetBinding(TargetBindingKind.Rebinds));
+
+        var kind = bound switch
+        {
+            FunctionSymbol => "a function",
+            TypeSymbol type => type.TypeKind switch
+            {
+                TypeKind.Struct => "a struct",
+                TypeKind.Enum => "an enum",
+                TypeKind.Union => "a union",
+                TypeKind.Interface => "an interface",
+                TypeKind.Delegate => "a delegate",
+                _ => "a class",
+            },
+            TypeAliasSymbol => "a type alias",
+            ModuleSymbol => "a module",
+            _ => "a definition",
+        };
+        AddError(
+            $"Cannot store to '{name}': it is {kind}, not a variable, and a store cannot replace a definition (R-KY). "
+            + $"Declare a new local with 'let {name} = ...'",
+            line, column, code: DiagnosticCodes.SemanticOverflow.StoreToNonVariableName, span: span);
         return true;
     }
 

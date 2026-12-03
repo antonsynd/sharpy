@@ -1509,8 +1509,8 @@ public static partial class DiagnosticExplanations
             "name is SPY0606 instead (R-LH).",
             "def answer() -> int:\n    return 42\n\ndef main() -> None:\n    answer = 3  # SPY0622: 'answer' is a function\n" +
             "    print(answer)",
-            "Declare a new local of another name:\n" +
-            "  def main() -> None:\n      let value = 3\n      print(value)");
+            "Declare the new local with 'let', which binds a fresh name over the definition (this prints 3):\n" +
+            "  def main() -> None:\n      let answer = 3\n      print(answer)");
 
         Add(dict, DiagnosticCodes.SemanticOverflow.InvalidN6Declaration,
             "Invalid 'global' or 'nonlocal' declaration",
