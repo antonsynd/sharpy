@@ -78,9 +78,8 @@ public class SemanticInfoMergeConformanceTests
     /// <c>global</c> / <c>nonlocal</c> statement declares, keyed on the <c>DeclaredName</c> — an
     /// LSP-only fact (hover, go-to-definition, references, rename), no emitter reads it. The plan's
     /// D5 names it ("a new SemanticInfo dictionary, A8's included, joins MergeFrom and the
-    /// semanticinfo pin"). Raised at implementation under that sentence; the owner's "Proceed"
-    /// (2026-12-03) answered whether to implement the unstamped plan, not this raise, so the raise
-    /// is put to the owner on the pull request before merge.
+    /// semanticinfo pin"). Raised at implementation under that sentence and approved by the owner,
+    /// "Approve 89 (Recommended)" (2026-12-03, #2424 issuecomment-7388070048).
     /// This pin is raised only on the owner's word, quoted in the pull request body, as a scorecard
     /// baseline is.
     /// </summary>
