@@ -1,1 +1,1 @@
-A store to module variable 'count', declared below this function, is refused until bare stores to module variables get their rule (N6, #2424) @6:9
+The ':=' store to 'count' would write the module's variable 'count', and a bare store stays in its own function (N6) @6:9

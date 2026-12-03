@@ -1,1 +1,1 @@
-A store to module variable 'count', declared below this function, is refused until bare stores to module variables get their rule (N6, #2424); declare 'count' above the function, or use a local of another name @6:5
+The store to 'count' would write the module's variable 'count', and a bare store stays in its own function (N6): declare 'global count' in this function to write it, or bind a new local with 'let count = ...' @6:5

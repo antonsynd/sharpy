@@ -275,12 +275,14 @@ internal partial class TypeChecker
                 return SemanticType.Unknown;
 
             // `out let v` introduces (#1974, R-BM): it has no predecessor and, like a `let`
-            // statement, is refused only by a const of the name in the SAME scope; `out v: T`
-            // keeps today's rebinding of an existing variable.
+            // statement, is refused only by a const of the name in the SAME scope. `out v: T` /
+            // `out v: auto` rebind an existing variable only where it is the calling function's own
+            // (N6 D8, the owner's O2 ruling): a name bound outside the function is no predecessor, so
+            // the declaration is a fresh local, reaching no const, type or N6 check of the outer name.
             var candidate = modArg.IsLet
                 ? _symbolTable.Lookup(modArg.InlineName, searchParents: false)
                 : _symbolTable.Lookup(modArg.InlineName, searchParents: false)
-                    ?? _symbolTable.Lookup(modArg.InlineName, searchParents: true);
+                    ?? InlineOutSameFunctionBinding(modArg.InlineName);
             if (candidate is VariableSymbol { IsConstant: true })
             {
                 AddError(modArg.IsLet
@@ -391,6 +393,14 @@ internal partial class TypeChecker
                 modArg.Argument.LineStart, modArg.Argument.ColumnStart,
                 code: DiagnosticCodes.Semantic.ModifierRequiresVariable,
                 span: modArg.Argument.Span);
+        }
+        else if (modArg.Modifier is Parser.Ast.ParameterModifier.Ref or Parser.Ast.ParameterModifier.Out
+            && modArg.Argument is Identifier storedId)
+        {
+            // N6 (plan-074752 D3, Q2): the callee writes an `out x` / `ref x` operand, so it is a store and
+            // asks the one bare-store seam: an undeclared operand of another function or the module is
+            // SPY0621; a declared one writes the declared binding the read above bound.
+            TryRefuseArgumentStore(modArg, storedId);
         }
         return operandType;
     }
@@ -1024,7 +1034,7 @@ internal partial class TypeChecker
         // Python class-scope rule (#1786, R-Y): ':=' is a store, so a bare walrus onto a name the
         // enclosing class body declares is refused like every other store form. Without this it
         // declared a fresh local and the program compiled, writing nothing the reader meant.
-        if (TryRefuseBareClassAttributeStore(
+        if (TryRefuseBareStore(
                 walrus.Target, walrus, BareStoreForm.Walrus,
                 walrus.LineStart, walrus.ColumnStart, walrus.Span))
         {
@@ -1183,8 +1193,7 @@ internal partial class TypeChecker
     {
         if (predecessor != null)
             _semanticInfo.SetRebindingPredecessor(symbol, predecessor);
-        _semanticInfo.SetTargetBinding(bindingNode,
-            new TargetBinding(predecessor != null ? TargetBindingKind.Rebinds : TargetBindingKind.Declares));
+        _semanticInfo.SetTargetBinding(bindingNode, StoreTargetBinding(symbol.Name, rebinds: predecessor != null));
         SemanticBinding.SetVariableType(symbol, type);
     }
 

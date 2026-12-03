@@ -843,8 +843,9 @@ internal partial class TypeChecker
 
     /// <summary>
     /// Refuses a bare STORE whose target names an enclosing type's member (R-Y, R-AA), and reports
-    /// true when it did. Called from every store form — plain, augmented, <c>??=</c>, walrus and
-    /// tuple element — before the target is otherwise resolved, so the write is refused by name
+    /// true when it did. Asked by the one bare-store seam (<see cref="TryRefuseStore"/>) for every
+    /// store form — plain, augmented, <c>??=</c>, walrus and tuple element — before the target is
+    /// otherwise resolved, so the write is refused by name
     /// rather than being reported as an unresolved READ (augmented, <c>??=</c>) or silently
     /// declaring a fresh local (walrus, tuple element). Every member the description names is
     /// refused: own or inherited, field or property (#1803).
@@ -860,9 +861,6 @@ internal partial class TypeChecker
     private bool TryRefuseBareClassAttributeStore(
         string targetName, Node bindingNode, BareStoreForm form, int line, int column, TextSpan? span)
     {
-        if (TryRefuseStoreAboveModuleVariable(targetName, line, column, span))
-            return true;
-
         // The store set stays fields and properties (#1803; lead ruling (a), 2026-10-28). The ONE
         // membership predicate also names methods and events now (P21h D8, for the read steer), and
         // this refusal filters on the member's KIND: a method or event is not storage, so a bare store

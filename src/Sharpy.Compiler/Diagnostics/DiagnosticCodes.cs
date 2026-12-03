@@ -1045,7 +1045,7 @@ public static class DiagnosticCodes
         // operator, `??=`, a walrus, a tuple or star element, an `out` / `ref` argument — whose name binds a module
         // variable or property, an imported variable, or an enclosing function's variable, with no `global` /
         // `nonlocal` declaring it. Refused at the store; the steer names the declaration and `let` for a new local.
-        public const string UndeclaredCrossingStore = "SPY0621"; // Reserved (#2424): emitted from P79 T4 (D3)
+        public const string UndeclaredCrossingStore = "SPY0621"; // Active (#2424)
         // R-KY, R-LH (plan-074752 D4): a store in any form, declared or not, to a name that is no variable — a def, a
         // class, struct, enum, union, interface or alias, an enclosing function's nested def, an imported def or class,
         // or an imported module's own name. The steer declares a new local of another spelling.

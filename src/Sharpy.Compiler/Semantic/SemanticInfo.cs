@@ -3879,7 +3879,17 @@ public sealed record InterfaceCastLowering(string InterfaceTypeName, IReadOnlyLi
 
 public enum TargetBindingKind { Declares, Rebinds }
 
-public sealed record TargetBinding(TargetBindingKind Kind);
+/// <summary>
+/// What a store target binds (#1974): a fresh binding or a write into an existing one.
+/// </summary>
+/// <param name="Kind">Whether the store declares a binding or writes through to one.</param>
+/// <param name="Writes">
+/// The binding a store under the function's <c>global</c> / <c>nonlocal</c> declaration writes (N6,
+/// plan-074752 D3): the module's variable or property, an imported variable's source-module symbol
+/// (Q3), or the enclosing function's variable. The emitter's store target (D5); null for every
+/// other store, which writes its own function's binding.
+/// </param>
+public sealed record TargetBinding(TargetBindingKind Kind, Symbol? Writes = null);
 
 /// <summary>
 /// Recorded on a <see cref="FunctionCall"/> whose callee resolves through <c>__call__</c>.
