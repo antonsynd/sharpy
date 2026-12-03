@@ -491,6 +491,7 @@ public class ModuleCalleeQualificationMatrixTests : IntegrationTestBase
         ["RoslynEmitter.Expressions.Operators.cs::GeneratePipeCallTarget"] =
             new("callee arm: every pipe target", new[] { CalleeMember, Qualify }, new[] { CalleeForm.PipeCall, CalleeForm.PipeBare, CalleeForm.PipePartial }),
         ["RoslynEmitter.Expressions.cs::GenerateIdentifierExpression"] = new("the identifier read arm", new[] { Qualify }, NoForms),
+        ["RoslynEmitter.Expressions.cs::StoreTargetName"] = new("the bare-name store arm (plan-074752 D5): the read arm's container", new[] { Qualify }, NoForms),
         ["RoslynEmitter.Patterns.cs::GenerateMatchPattern"] = new("a module const in a constant pattern", new[] { Qualify }, NoForms),
         ["RoslynEmitter.Expressions.cs::QualifyModuleMember"] = new("the container helper", new[] { Container }, NoForms),
         ["RoslynEmitter.Expressions.cs::ModuleFunctionMember"] = new("the callee-name helper", new[] { CalleeName }, NoForms),

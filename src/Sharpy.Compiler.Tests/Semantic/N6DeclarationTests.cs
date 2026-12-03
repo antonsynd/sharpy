@@ -178,10 +178,11 @@ public class N6DeclarationTests : IntegrationTestBase
     }
 
     /// <summary>
-    /// The declared store from a method body: the checker accepts it and records the module variable;
-    /// the emitter's store target from a type body is T6's (D5, #2151), whose landing un-skips this cell.
+    /// The declared store from a method body: the checker accepts it and records the module variable,
+    /// and the emitter's store target names it through the module's members class from the type body
+    /// (D5, #2151).
     /// </summary>
-    [Fact(Skip = "P79 T6 (D5, #2151): the store target from a type body is not yet qualified (CS0103)")]
+    [Fact]
     public void GlobalFromMethod_Runs()
     {
         var result = CompileAndExecute("""

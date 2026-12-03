@@ -556,6 +556,20 @@ internal partial class RoslynEmitter
         if (_importedMemberContainers.TryGetValue(symbol, out var imported))
             return imported;
 
+        // A rebinding of an imported variable IS that variable: the chain member a store under the
+        // function's `global` declaration leaves in the function scope answers every later read of the
+        // name there (N6, plan-074752 D2 and Q3; the checker's DeclarationGoverning), and it was
+        // declared as the import — its recorded chain root, whose CodeGenInfo (an import's) it shares.
+        // The root's members class owns it, as it owns the import; spelled bare, a read after a
+        // declared plain, walrus or tuple store over `from string import digits` was CS0103 behind
+        // SPY0908 (D5).
+        if (GetCodeGenInfo(symbol) is { ImportKind: not ImportKind.None }
+            && _context.SemanticInfo?.GetBindingChain(symbol) is { Count: > 1 } chain
+            && _importedMemberContainers.TryGetValue(chain[0], out imported))
+        {
+            return imported;
+        }
+
         if (GetCodeGenInfo(symbol) is { IsModuleLevel: true, ImportKind: ImportKind.None })
             return OwnModuleContainerSegments();
 
@@ -619,19 +633,35 @@ internal partial class RoslynEmitter
 
     /// <summary>
     /// The store-target twin of the read arm above: the C# spelling of a bare-name STORE target
-    /// (plain, augmented, <c>??=</c>, walrus, tuple element). Module-qualified iff semantic
-    /// analysis recorded <c>SetModuleAccessCrossesClassMember</c> on <paramref name="node"/> — the
-    /// assignment's target identifier, the walrus expression, or the tuple element's identifier,
-    /// the same node the checker keyed — so a write-through store to a module variable shadowed by
-    /// a same-named class member lands on the module variable, as the read already does. One
-    /// helper for every store form: a sixth form cannot skip it by construction, which is why the
-    /// recording side has one point too. Unqualified, every store form wrote the class field
-    /// (`V = 5;` inside the method) and left the module variable at 99 (#1786).
+    /// (plain, augmented, <c>??=</c>, walrus, tuple or star element, a loop target). The ONE store
+    /// spelling (plan-074752 D5, "Qualify everywhere"): a store the function's <c>global</c>
+    /// declaration sends to a module binding names the binding semantic analysis recorded on
+    /// <paramref name="node"/> (<see cref="TargetBinding.Writes"/>; the assignment's or element's
+    /// target identifier, the walrus expression — the node the checker keyed), and that binding is
+    /// spelled through <see cref="QualifyModuleMember"/>, as the read arm spells it, in every host:
+    /// a plain function's body, a method's, an accessor's, a nested def's. The members class that
+    /// owns the binding is named, this module's or, for a declared import (Q3), the source module's
+    /// — whose Guarded <c>N__set</c> (<see cref="GuardedMember"/>) or public accessor is then the
+    /// store, as the qualified <c>lib.x = v</c> spells it. A <c>nonlocal</c> store's binding is an
+    /// enclosing function's local, which <see cref="QualifyModuleMember"/> does not answer: its
+    /// spelling is unchanged. Spelled bare from a type body, the store was CS0103 behind SPY0908
+    /// (<c>Total__set</c>, #2151); a declared import's from any body (<c>Digits</c>).
+    /// <para>Else the module-shadow crossing (#1786): qualified iff the checker recorded
+    /// <c>SetModuleAccessCrossesClassMember</c> on the node, so a store to a module variable shadowed
+    /// by a same-named class member lands on the module variable, as the read does.</para>
     /// </summary>
     private ExpressionSyntax StoreTargetName(Expression node, string mangledName)
-        => _context.SemanticInfo?.ModuleAccessCrossesClassMember(node) == true
+    {
+        if (_context.SemanticInfo?.GetTargetBinding(node)?.Writes is { } written
+            && QualifyModuleMember(written, EscapedIdentifierName(GetCSharpNameForSymbol(written))) is { } qualified)
+        {
+            return qualified;
+        }
+
+        return _context.SemanticInfo?.ModuleAccessCrossesClassMember(node) == true
             ? ModuleQualified(mangledName)
             : EscapedIdentifierName(mangledName);
+    }
 
     /// <summary>
     /// Emits a builtin constructor reference that semantic analysis pinned to a concrete signature
