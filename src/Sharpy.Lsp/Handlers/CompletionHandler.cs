@@ -74,10 +74,12 @@ internal sealed class SharpyCompletionHandler : CompletionHandlerBase
     }
 
     /// <summary>
-    /// <c>global</c> and <c>nonlocal</c> (N6, plan-074752 A8) are statement keywords of a function
-    /// body: <c>global</c> is offered in any function body, <c>nonlocal</c> only in a function
-    /// nested directly in another (no type body between), the one place it can name a binding.
-    /// Neither is offered at module level or in a type body, where N6 refuses both (SPY0623).
+    /// <c>global</c> and <c>nonlocal</c> (N6, plan-074752 A8) are statement keywords of a
+    /// function-like body, offered where the checker accepts them: <c>global</c> in every
+    /// function-like body (<see cref="FunctionLikeBodies"/>), <c>nonlocal</c> only where another
+    /// function-like body encloses that one with no type body between, the one place it can name a
+    /// binding (the checker's <c>FindNonlocalBinding</c> walk). Neither is offered at module level,
+    /// in a type body, or in a body's header (its name, parameters or return annotation).
     /// </summary>
     private static void AddN6KeywordCompletions(
         Module ast, int line, int col, System.Collections.Generic.List<CompletionItem> items)
@@ -87,8 +89,11 @@ internal sealed class SharpyCompletionHandler : CompletionHandlerBase
         int innermost = -1;
         for (var i = containing.Count - 1; i >= 0; i--)
         {
-            if (containing[i] is FunctionDef)
+            if (FunctionLikeBodies(containing[i]) is { } bodies)
             {
+                // The innermost host decides: off its bodies (on its header) is no statement position.
+                if (!InAnyBody(bodies, line, col))
+                    return;
                 innermost = i;
                 break;
             }
@@ -97,16 +102,11 @@ internal sealed class SharpyCompletionHandler : CompletionHandlerBase
         if (innermost < 0)
             return;
 
-        // In the body, not on the header (its name, parameters or return annotation).
-        var function = (FunctionDef)containing[innermost];
-        if (function.Body.IsDefaultOrEmpty || line < function.Body[0].LineStart)
-            return;
-
         items.Add(KeywordCompletionItem("global"));
 
         for (var i = innermost - 1; i >= 0; i--)
         {
-            if (containing[i] is FunctionDef)
+            if (FunctionLikeBodies(containing[i]) is { } bodies && InAnyBody(bodies, line, col))
             {
                 items.Add(KeywordCompletionItem("nonlocal"));
                 return;
@@ -115,6 +115,51 @@ internal sealed class SharpyCompletionHandler : CompletionHandlerBase
             if (containing[i] is ClassDef or StructDef or InterfaceDef or EnumDef or UnionDef)
                 return;
         }
+    }
+
+    /// <summary>
+    /// The statement bodies a node holds that the checker checks in a function-like scope of their
+    /// own (<c>SymbolTable.ClassifyScope</c>'s <c>FunctionLike</c> family, each a
+    /// <c>DeclareN6Names</c> call site): a def's (a method and an interface default method are
+    /// defs), a property accessor's, a property observer's and an event accessor's. A lambda is
+    /// function-like too but holds no statement. Null for a node that holds none; an empty body
+    /// (an auto-property's, an auto-event's) holds no position.
+    /// </summary>
+    private static System.Collections.Generic.IEnumerable<(int HeaderLineEnd, int LineEnd, System.Collections.Immutable.ImmutableArray<Statement> Body)>?
+        FunctionLikeBodies(Node node) => node switch
+        {
+            FunctionDef def => new[] { (def.HeaderLineEnd, def.LineEnd, def.Body) },
+            PropertyDef property => property.Observers
+                .Select(o => (o.HeaderLineEnd, o.LineEnd, o.Body))
+                .Prepend((property.HeaderLineEnd, property.LineEnd, property.Body)),
+            EventDef evt => new[] { (evt.HeaderLineEnd, evt.LineEnd, evt.Body) },
+            _ => null,
+        };
+
+    /// <summary>
+    /// Whether a position is a statement position of one of <paramref name="bodies"/>: at or after
+    /// its first statement, or on a line after its header colon (a blank first line of the body),
+    /// and not past its last line.
+    /// </summary>
+    private static bool InAnyBody(
+        System.Collections.Generic.IEnumerable<(int HeaderLineEnd, int LineEnd, System.Collections.Immutable.ImmutableArray<Statement> Body)> bodies,
+        int line, int col)
+    {
+        foreach (var (headerLineEnd, lineEnd, body) in bodies)
+        {
+            if (body.IsDefaultOrEmpty || line > lineEnd)
+                continue;
+
+            var first = body[0];
+            if (line > first.LineStart
+                || (line == first.LineStart && col >= first.ColumnStart)
+                || (headerLineEnd > 0 && line > headerLineEnd))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static CompletionItem KeywordCompletionItem(string keyword) => new()

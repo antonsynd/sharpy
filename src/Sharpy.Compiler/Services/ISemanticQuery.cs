@@ -180,6 +180,12 @@ public interface ISemanticQuery
     Symbol? GetDeclaredStoreBinding(Parser.Ast.Node storeTarget);
 
     /// <summary>
+    /// Gets the variable symbol a walrus expression binds, keyed on the walrus node (#1560 R2). Its
+    /// target is a name, not a child <c>Identifier</c>, so a cursor on it resolves to the walrus.
+    /// </summary>
+    VariableSymbol? GetWalrusSymbol(Parser.Ast.WalrusExpression walrus);
+
+    /// <summary>
     /// Every binding of one variable, in source order, for a spelling that is plainly reassigned.
     /// </summary>
     /// <remarks>

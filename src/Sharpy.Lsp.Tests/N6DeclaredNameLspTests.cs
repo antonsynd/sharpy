@@ -273,6 +273,237 @@ public class N6DeclaredNameLspTests : IDisposable
             "N6 refuses both words at module level (SPY0623)");
     }
 
+    // ── Completion matrix: body host × keyword × cursor ─────────────────────
+    //
+    // The checker accepts both declarations in every function-like body (each DeclareN6Names call
+    // site: a def, a property accessor, a property observer, an event accessor), `nonlocal` naming
+    // a binding only where another function-like body encloses that one before a type body or the
+    // module. `@@` marks the host body's first line; `Nested` says whether a function-like body
+    // encloses the host's.
+
+    private static readonly (string Name, bool Nested, string Source)[] CompletionHosts =
+    {
+        ("function", false,
+            "def host() -> None:\n"
+            + "    @@\n"
+            + "    pass\n"),
+        ("method", false,
+            "class C:\n"
+            + "    def host(self) -> None:\n"
+            + "        @@\n"
+            + "        pass\n"),
+        ("nestedDefInFunction", true,
+            "def outer() -> None:\n"
+            + "    def host() -> None:\n"
+            + "        @@\n"
+            + "        pass\n"
+            + "    host()\n"),
+        ("nestedDefInMethod", true,
+            "class C:\n"
+            + "    def m(self) -> None:\n"
+            + "        def host() -> None:\n"
+            + "            @@\n"
+            + "            pass\n"
+            + "        host()\n"),
+        ("nestedDefInSetter", true,
+            "class C:\n"
+            + "    _v: int = 0\n"
+            + "\n"
+            + "    property set v(self, value: int):\n"
+            + "        def host() -> None:\n"
+            + "            @@\n"
+            + "            pass\n"
+            + "        host()\n"
+            + "        self._v = value\n"),
+        ("nestedDefInModuleSetter", true,
+            "_backing: int = 0\n"
+            + "\n"
+            + "property set level(v: int):\n"
+            + "    def host() -> None:\n"
+            + "        @@\n"
+            + "        pass\n"
+            + "    host()\n"),
+        ("classGetter", false,
+            "class C:\n"
+            + "    property get v(self) -> int:\n"
+            + "        @@\n"
+            + "        return 1\n"),
+        ("classSetter", false,
+            "class C:\n"
+            + "    _v: int = 0\n"
+            + "\n"
+            + "    property set v(self, value: int):\n"
+            + "        @@\n"
+            + "        self._v = value\n"),
+        ("moduleSetter", false,
+            "_backing: int = 0\n"
+            + "\n"
+            + "property set level(v: int):\n"
+            + "    @@\n"
+            + "    pass\n"),
+        ("eventAdd", false,
+            "delegate Handler() -> None\n"
+            + "\n"
+            + "class P:\n"
+            + "    _hs: list[Handler] = []\n"
+            + "\n"
+            + "    event add on_x(self, handler: Handler):\n"
+            + "        @@\n"
+            + "        self._hs.append(handler)\n"
+            + "\n"
+            + "    event remove on_x(self, handler: Handler):\n"
+            + "        self._hs.remove(handler)\n"),
+        ("observer", false,
+            "class C:\n"
+            + "    property health: int = 100\n"
+            + "        before_set(new_value):\n"
+            + "            @@\n"
+            + "            print(new_value)\n"),
+        ("nestedDefInObserver", true,
+            "class C:\n"
+            + "    property health: int = 100\n"
+            + "        after_set(old_value):\n"
+            + "            def host() -> None:\n"
+            + "                @@\n"
+            + "                pass\n"
+            + "            host()\n"),
+    };
+
+    public static TheoryData<string, string, string> CompletionMatrix()
+    {
+        var data = new TheoryData<string, string, string>();
+        foreach (var host in CompletionHosts)
+        {
+            foreach (var keyword in new[] { "global", "nonlocal" })
+            {
+                foreach (var cursor in new[] { "typedPrefix", "blankFirstLine" })
+                    data.Add(host.Name, keyword, cursor);
+            }
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(CompletionMatrix))]
+    public async Task Completion_Matrix_OffersEachKeywordWhereTheCheckerAcceptsIt(
+        string hostName, string keyword, string cursor)
+    {
+        var host = CompletionHosts.Single(h => h.Name == hostName);
+        var lines = host.Source.Split('\n');
+        var line = Array.FindIndex(lines, l => l.Contains("@@", StringComparison.Ordinal));
+        var indent = lines[line].IndexOf("@@", StringComparison.Ordinal);
+        var typed = cursor == "typedPrefix" ? keyword[..3] : "";
+        var source = host.Source.Replace("@@", typed, StringComparison.Ordinal);
+
+        var labels = await KeywordCompletionsAsync(source, line, indent + typed.Length);
+
+        var offered = keyword == "global" || host.Nested;
+        if (offered)
+        {
+            labels.Should().Contain(keyword,
+                "`{0}` is a statement of the {1} body, which is function-like", keyword, hostName);
+        }
+        else
+        {
+            labels.Should().NotContain(keyword,
+                "no function-like body encloses the {0} body, so `nonlocal` has nothing to name", hostName);
+            labels.Should().Contain("global", "positive control: the same position offers `global`");
+        }
+    }
+
+    public static TheoryData<string> UngatedCompletionHosts()
+    {
+        var data = new TheoryData<string>();
+        foreach (var host in CompletionHosts.Where(h => !h.Source.Contains("_set(", StringComparison.Ordinal)))
+            data.Add(host.Name);
+        return data;
+    }
+
+    /// <summary>The matrix's oracle: the checker accepts `global` in each host body (observers sit
+    /// behind their feature gate, SPY0331, so they are left out here).</summary>
+    [Theory]
+    [MemberData(nameof(UngatedCompletionHosts))]
+    public void Completion_Matrix_TheCheckerAcceptsGlobalInEachHost(string hostName)
+    {
+        var host = CompletionHosts.Single(h => h.Name == hostName);
+        var analysis = _api.Analyze("g: int = 0\n" + host.Source.Replace("@@", "global g", StringComparison.Ordinal));
+        analysis.Success.Should().BeTrue(
+            "the checker accepts `global` in the {0} body: {1}",
+            hostName, string.Join("; ", analysis.Diagnostics.Select(d => d.Message)));
+    }
+
+    // ── Definition matrix: occurrence × declaration × store form ────────────
+
+    // 0-based: `x` is bound at 0:0 / 1:4; the store is on line 4, the read `print(x)` on line 5.
+    private const string GlobalStoreTemplate =
+        "x: int = 0\n"
+        + "\n"
+        + "def f() -> None:\n"
+        + "    global x\n"
+        + "    @@\n"
+        + "    print(x)\n";
+
+    private const string NonlocalStoreTemplate =
+        "def outer() -> None:\n"
+        + "    x = 0\n"
+        + "    def f() -> None:\n"
+        + "        nonlocal x\n"
+        + "        @@\n"
+        + "        print(x)\n"
+        + "    f()\n";
+
+    // The store and the column of its target within the statement.
+    private static readonly (string Name, string Store, int TargetOffset)[] StoreForms =
+    {
+        ("plain", "x = 5", 0),
+        ("augmented", "x += 5", 0),
+        ("tuple", "x, y = 5, 6", 0),
+        ("walrus", "print((x := 5))", 7),
+    };
+
+    public static TheoryData<string, string, string> DefinitionMatrix()
+    {
+        var data = new TheoryData<string, string, string>();
+        foreach (var occurrence in new[] { "readAfter", "target" })
+        {
+            foreach (var declaration in new[] { "global", "nonlocal" })
+            {
+                foreach (var form in StoreForms)
+                    data.Add(occurrence, declaration, form.Name);
+            }
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(DefinitionMatrix))]
+    public async Task Definition_Matrix_ADeclaredStoreAndTheReadAfterItReachTheOuterBinding(
+        string occurrence, string declaration, string formName)
+    {
+        var form = StoreForms.Single(f => f.Name == formName);
+        var isGlobal = declaration == "global";
+        var source = (isGlobal ? GlobalStoreTemplate : NonlocalStoreTemplate)
+            .Replace("@@", form.Store, StringComparison.Ordinal);
+        var indent = isGlobal ? 4 : 8;
+
+        var analysis = _api.Analyze(source);
+        analysis.Success.Should().BeTrue(
+            "the probe is valid N6: {0}", string.Join("; ", analysis.Diagnostics.Select(d => d.Message)));
+
+        var (line, col) = occurrence == "target"
+            ? (4, indent + form.TargetOffset)
+            : (5, indent + "print(".Length);
+        var location = await DefinitionAsync(source, line, col);
+
+        location.Should().NotBeNull("the {0} at {1}:{2} names the outer `x`", occurrence, line, col);
+        (location!.Range.Start.Line, location.Range.Start.Character).Should().Be(
+            isGlobal ? (0, 0) : (1, 4),
+            "under `{0} x` the {1} store writes the outer `x`, and a read after it reads it",
+            declaration, formName);
+    }
+
     // ── Helpers ─────────────────────────────────────────────────────────────
 
     private async Task<Location?> DefinitionAsync(string source, int line, int col)

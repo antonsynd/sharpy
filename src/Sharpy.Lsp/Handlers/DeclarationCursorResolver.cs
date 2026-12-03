@@ -177,24 +177,35 @@ internal static class DeclarationCursorResolver
     /// go-to-definition (N6, plan-074752 A8). A declared store's target binds a chain member of the
     /// outer binding in the function (the checker's flow-typing record), and a later read binds that
     /// member: the store answers from its own record, the read from the record of the store that
-    /// bound its member, found at the member's name position. Null for every other occurrence.
+    /// bound its member, found at the member's name position. A store target is an identifier or a
+    /// walrus (whose target is no child node, so the cursor and the position search both land on the
+    /// walrus itself). Null for every other occurrence.
     /// </summary>
     public static Symbol? DeclaredStoreOuterBinding(
-        Identifier id, Module ast, ISemanticQuery query, Sharpy.Compiler.CompilerApi api)
+        Node node, Module ast, ISemanticQuery query, Sharpy.Compiler.CompilerApi api)
     {
-        if (query.GetDeclaredStoreBinding(id) is { } written)
+        if (query.GetDeclaredStoreBinding(node) is { } written)
             return written;
 
-        if (query.GetIdentifierSymbol(id) is VariableSymbol { EffectiveNameLine: int line, EffectiveNameColumn: int col } bound
-            && api.FindNodeAtPosition(ast, line, col) is Identifier store
+        if (node is Identifier id
+            && query.GetIdentifierSymbol(id) is VariableSymbol { EffectiveNameLine: int line, EffectiveNameColumn: int col } bound
+            && api.FindNodeAtPosition(ast, line, col) is { } store
             && !ReferenceEquals(store, id)
-            && ReferenceEquals(query.GetIdentifierSymbol(store), bound))
+            && ReferenceEquals(StoreTargetBinding(store, query), bound))
         {
             return query.GetDeclaredStoreBinding(store);
         }
 
         return null;
     }
+
+    /// <summary>The variable a store target binds: an identifier's symbol, a walrus's own record.</summary>
+    private static Symbol? StoreTargetBinding(Node store, ISemanticQuery query) => store switch
+    {
+        Identifier target => query.GetIdentifierSymbol(target),
+        WalrusExpression walrus => query.GetWalrusSymbol(walrus),
+        _ => null,
+    };
 
     private static Symbol? ResolveParameterSymbol(
         System.Collections.Immutable.ImmutableArray<Parameter> parameters,
