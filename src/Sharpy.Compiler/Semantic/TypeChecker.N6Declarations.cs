@@ -151,6 +151,14 @@ internal partial class TypeChecker
         foreach (var declaration in declarations.Values)
             function.RecordN6Declaration(declaration);
 
+        // A8: each declared name, the declaration line's spelling of the outer binding, is an
+        // occurrence of that binding for hover, go-to-definition, references and rename.
+        foreach (var (_, declared, _) in statements)
+        {
+            if (declarations[declared.Name].Target is { } target)
+                _semanticInfo.SetDeclaredNameSymbol(declared, target);
+        }
+
         CheckN6DeclaredNameUses(body, declarations);
     }
 

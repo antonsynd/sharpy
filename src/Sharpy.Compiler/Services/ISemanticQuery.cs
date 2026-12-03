@@ -163,6 +163,23 @@ public interface ISemanticQuery
     VariableSymbol? GetParameterSymbol(Parser.Ast.Parameter parameter);
 
     /// <summary>
+    /// Gets the outer binding one name of a <c>global</c> / <c>nonlocal</c> statement declares (N6,
+    /// plan-074752 A8), keyed on the <see cref="Parser.Ast.DeclaredName"/>. Null when the declaration
+    /// names nothing (SPY0623). <c>DeclaredName</c> is not a <c>Node</c>, so a cursor on one resolves
+    /// to the enclosing statement — the caller scans its names for a name-extent hit and asks here.
+    /// </summary>
+    Symbol? GetDeclaredNameSymbol(Parser.Ast.DeclaredName declaredName);
+
+    /// <summary>
+    /// The outer binding a store under the function's <c>global</c> / <c>nonlocal</c> declaration
+    /// writes (<see cref="Semantic.TargetBinding.Writes"/>, N6), keyed on the store target; null for
+    /// every other store and for a node that is no store target. The checker binds such a store's
+    /// target to a chain member of that binding (<see cref="GetBindingChain"/>), so navigation asks
+    /// here for the binding the store names (plan-074752 A8).
+    /// </summary>
+    Symbol? GetDeclaredStoreBinding(Parser.Ast.Node storeTarget);
+
+    /// <summary>
     /// Every binding of one variable, in source order, for a spelling that is plainly reassigned.
     /// </summary>
     /// <remarks>
