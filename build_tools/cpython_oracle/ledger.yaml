@@ -373,6 +373,14 @@ deviations:
   spec_ref: docs/language_specification/generators.md
   existing_diagnostic: null
   planned_diagnostic: null
+- id: global-import-writes-source
+  category: scoping
+  audience: python
+  severity: none
+  code: null
+  spec_ref: docs/language_specification/import_statements.md
+  existing_diagnostic: null
+  planned_diagnostic: null
 - id: global-nonlocal-keywords
   category: syntax
   audience: python
