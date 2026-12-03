@@ -76,6 +76,82 @@ public class N6NonVariableStoreTests : IntegrationTestBase
         Assert.True(result.RawDiagnostics.Count(d => d.IsError) == 1, cell + ": one store, one diagnostic; got " + all);
     }
 
+    /// <summary>
+    /// R-LH, one verdict per member kind: every bare store form the field arm refuses (plain, augmented,
+    /// <c>??=</c>, walrus, tuple and star element) over a method's name (instance, static, inherited) in a
+    /// method or static-method body is exactly one SPY0606, never a fresh local. The product is generated,
+    /// method kind × host × form.
+    /// </summary>
+    public static TheoryData<string, string, string> MethodNameStoreCells()
+    {
+        var methods = new[] { ("x", "method 'x'"), ("s", "method 's'"), ("inh", "inherited method 'inh'") };
+        var hosts = new[] { ("MethodBody", "    def f(self) -> None:"), ("StaticMethodBody", "    @static\n    def f() -> None:") };
+        var forms = new[]
+        {
+            ("Plain", "{0} = 5", "Cannot assign to"),
+            ("Augmented", "{0} += 5", "Cannot augment-assign to"),
+            ("CoalesceAssign", "{0} ??= 5", "Cannot assign with '??=' to"),
+            ("Walrus", "({0} := 15)", "Cannot bind with ':=' to"),
+            ("TupleLeaf", "{0}, b = 1, 2", "Cannot unpack into"),
+            ("StarHead", "*{0}, b = [1, 2]", "Cannot unpack into"),
+        };
+        var cells = new TheoryData<string, string, string>();
+        foreach (var (name, member) in methods)
+            foreach (var (host, header) in hosts)
+                foreach (var (form, store, verb) in forms)
+                {
+                    var source = "class Base:\n    def inh(self) -> int:\n        return 1\n\n"
+                        + "class H(Base):\n    def x(self) -> int:\n        return 26\n\n"
+                        + "    @static\n    def s() -> int:\n        return 2\n\n"
+                        + header + "\n        " + string.Format(store, name) + "\n"
+                        + "\ndef main() -> None:\n    pass\n";
+                    cells.Add(name + "/" + host + "/" + form, source, verb + " " + member);
+                }
+        return cells;
+    }
+
+    [Theory]
+    [MemberData(nameof(MethodNameStoreCells))]
+    public void StoreOverAMethodsName_IsSpy0606_InEveryForm(string cell, string source, string fragment)
+    {
+        var result = CompileAndExecute(source);
+
+        Assert.False(result.Success, cell + " compiled; output: " + result.StandardOutput);
+        var all = string.Join(" | ", result.RawDiagnostics.Select(d => d.Code + " " + d.Message));
+        Assert.True(
+            result.RawDiagnostics.Any(d => d.IsError && d.Code == "SPY0606" && d.Message.Contains(fragment)),
+            cell + ": expected SPY0606 containing '" + fragment + "'; got " + all);
+        Assert.True(result.RawDiagnostics.Count(d => d.IsError) == 1, cell + ": one store, one diagnostic; got " + all);
+    }
+
+    /// <summary>The R-LH steer: <c>let x</c> declares a new local over a method's name, in a method and a static method.</summary>
+    [Fact]
+    public void TheMethodSteer_LetDeclaresANewLocal_Runs()
+    {
+        var result = CompileAndExecute("""
+            class H:
+                def x(self) -> int:
+                    return 26
+
+                def f(self) -> None:
+                    let x = 15
+                    print(x)
+
+                @static
+                def g() -> None:
+                    let x = 16
+                    print(x)
+
+            def main() -> None:
+                H().f()
+                H.g()
+                print(H().x())
+            """);
+
+        Assert.True(result.Success, string.Join(" | ", result.CompilationErrors));
+        Assert.Equal("15\n16\n26\n", result.StandardOutput);
+    }
+
     [Fact]
     public void TheSteer_LetDeclaresANewLocal_Runs()
     {

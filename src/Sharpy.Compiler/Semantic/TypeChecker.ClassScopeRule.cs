@@ -861,16 +861,29 @@ internal partial class TypeChecker
     private bool TryRefuseBareClassAttributeStore(
         string targetName, Node bindingNode, BareStoreForm form, int line, int column, TextSpan? span)
     {
-        // The store set is fields and properties (#1803; lead ruling (a), 2026-10-28), and a bare `=`
-        // over a method's name (R-LH, plan-074752 D4). The ONE membership predicate also names events
+        // The store set is fields and properties (#1803; lead ruling (a), 2026-10-28), and methods, in
+        // every bare form (R-LH, plan-074752 D4). The ONE membership predicate also names events
         // (P21h D8, for the read steer), and this refusal filters on the member's KIND: an event is not
         // storage, so a bare store of its name in a method body declares a local, as C# and Python do.
         var member = DescribeCrossedClassMember(targetName);
-        if (member is { Kind: TypeBodyMemberKind.Method } method && form == BareStoreForm.Plain)
+        var write = form switch
+        {
+            BareStoreForm.Plain => "Cannot assign to",
+            BareStoreForm.Augmented => "Cannot augment-assign to",
+            BareStoreForm.Walrus => "Cannot bind with ':=' to",
+            BareStoreForm.TupleElement => "Cannot unpack into",
+            BareStoreForm.CoalesceAssign => "Cannot assign with '??=' to",
+            _ => "Cannot assign to",
+        };
+
+        // R-LH: one verdict per member kind, in every store form the field arm refuses (plain, augmented, `??=`,
+        // walrus, tuple and star element). An `out x` / `ref x` operand never reaches this rule: the seam asks it for
+        // the bare forms only, and the operand's read is refused first (SPY0200), for a method as for a field.
+        if (member is { Kind: TypeBodyMemberKind.Method } method)
         {
             _semanticInfo.SetTargetBinding(bindingNode, new TargetBinding(TargetBindingKind.Rebinds));
             AddError(
-                $"Cannot assign to {(method.IsInherited ? "inherited " : string.Empty)}method '{targetName}' by bare name — "
+                $"{write} {(method.IsInherited ? "inherited " : string.Empty)}method '{targetName}' by bare name — "
                 + "a method is not storage, and class-body names are not visible inside methods (R-LH). "
                 + $"Use 'let {targetName} = ...' to declare a new local",
                 line, column, code: DiagnosticCodes.SemanticOverflow.ClassAttributeBareStore, span: span);
@@ -881,16 +894,6 @@ internal partial class TypeChecker
             return false;
 
         _semanticInfo.SetTargetBinding(bindingNode, new TargetBinding(TargetBindingKind.Rebinds));
-
-        var write = form switch
-        {
-            BareStoreForm.Plain => "Cannot assign to",
-            BareStoreForm.Augmented => "Cannot augment-assign to",
-            BareStoreForm.Walrus => "Cannot bind with ':=' to",
-            BareStoreForm.TupleElement => "Cannot unpack into",
-            BareStoreForm.CoalesceAssign => "Cannot assign with '??=' to",
-            _ => "Cannot assign to",
-        };
 
         var kind = (member.IsInherited ? "inherited " : string.Empty)
             + (member.IsConstant ? "class constant" : "class attribute");
