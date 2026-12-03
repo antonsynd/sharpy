@@ -1,0 +1,11 @@
+# The running twin of store_above_module_variable_interim_2424 (N6, plan-074752, #2424): under
+# `global later` the augmented store above the variable's declaration writes the module variable.
+def bump() -> None:
+    global later
+    later += 1
+
+later: int = 5
+
+def main() -> None:
+    bump()
+    print(later)

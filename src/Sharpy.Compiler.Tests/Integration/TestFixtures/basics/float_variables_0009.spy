@@ -23,6 +23,7 @@ threshold: float = 50.0
 accumulator: float = 1.0
 
 def main():
+    global accumulator
     print(x)
     print(y)
 

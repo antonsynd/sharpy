@@ -86,15 +86,15 @@ namespace AccessorParamModuleLevel
         {
             set
             {
-#line (11, 5) - (11, 21) 16 "accessor_param_module_level.spy"
-                _Backing__set(value + 1);
+#line (12, 5) - (12, 21) 16 "accessor_param_module_level.spy"
+                global::AccessorParamModuleLevel.AccessorParamModuleLevelModule._Backing__set(value + 1);
 #line hidden
             }
         }
 
         public static int ReadLevel()
         {
-#line (15, 5) - (15, 21) 12 "accessor_param_module_level.spy"
+#line (16, 5) - (16, 21) 12 "accessor_param_module_level.spy"
             return global::AccessorParamModuleLevel.AccessorParamModuleLevelModule._Backing;
 #line hidden
         }
@@ -102,9 +102,9 @@ namespace AccessorParamModuleLevel
         public static void Main()
         {
             __Load();
-#line (19, 5) - (19, 14) 12 "accessor_param_module_level.spy"
-            Level = 6;
-#line (20, 5) - (20, 24) 12 "accessor_param_module_level.spy"
+#line (21, 5) - (21, 14) 12 "accessor_param_module_level.spy"
+            global::AccessorParamModuleLevel.AccessorParamModuleLevelModule.Level = 6;
+#line (22, 5) - (22, 24) 12 "accessor_param_module_level.spy"
             global::Sharpy.Builtins.Print(global::AccessorParamModuleLevel.AccessorParamModuleLevelModule.ReadLevel());
 #line hidden
         }

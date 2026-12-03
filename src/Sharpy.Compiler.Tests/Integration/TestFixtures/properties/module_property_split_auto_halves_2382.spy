@@ -10,6 +10,7 @@ property set label: str = "start"
 property get label: str
 
 def main():
+    global count, limit, label
     print(count)
     count = 7
     print(count)

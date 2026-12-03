@@ -54,6 +54,7 @@ async def two() -> int:
     return 2
 
 def main():
+    global g, h, k
     ok = try_parse("5", out g, out v: int)
     print(ok, g, v)
     setv(out h, out w: int)

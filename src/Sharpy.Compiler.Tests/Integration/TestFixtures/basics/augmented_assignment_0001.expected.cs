@@ -86,25 +86,25 @@ namespace AugmentedAssignment0001
         public static void Main()
         {
             __Load();
-#line (5, 5) - (5, 22) 12 "augmented_assignment_0001.spy"
-            CurrentTemp__set(CurrentTemp + 5);
-#line (6, 5) - (6, 24) 12 "augmented_assignment_0001.spy"
+#line (6, 5) - (6, 22) 12 "augmented_assignment_0001.spy"
+            global::AugmentedAssignment0001.AugmentedAssignment0001Module.CurrentTemp__set(global::AugmentedAssignment0001.AugmentedAssignment0001Module.CurrentTemp + 5);
+#line (7, 5) - (7, 24) 12 "augmented_assignment_0001.spy"
             global::Sharpy.Builtins.Print(global::AugmentedAssignment0001.AugmentedAssignment0001Module.CurrentTemp);
-#line (8, 5) - (8, 22) 12 "augmented_assignment_0001.spy"
-            CurrentTemp__set(CurrentTemp - 3);
-#line (9, 5) - (9, 24) 12 "augmented_assignment_0001.spy"
+#line (9, 5) - (9, 22) 12 "augmented_assignment_0001.spy"
+            global::AugmentedAssignment0001.AugmentedAssignment0001Module.CurrentTemp__set(global::AugmentedAssignment0001.AugmentedAssignment0001Module.CurrentTemp - 3);
+#line (10, 5) - (10, 24) 12 "augmented_assignment_0001.spy"
             global::Sharpy.Builtins.Print(global::AugmentedAssignment0001.AugmentedAssignment0001Module.CurrentTemp);
-#line (11, 5) - (11, 22) 12 "augmented_assignment_0001.spy"
-            CurrentTemp__set(CurrentTemp * 2);
-#line (12, 5) - (12, 24) 12 "augmented_assignment_0001.spy"
+#line (12, 5) - (12, 22) 12 "augmented_assignment_0001.spy"
+            global::AugmentedAssignment0001.AugmentedAssignment0001Module.CurrentTemp__set(global::AugmentedAssignment0001.AugmentedAssignment0001Module.CurrentTemp * 2);
+#line (13, 5) - (13, 24) 12 "augmented_assignment_0001.spy"
             global::Sharpy.Builtins.Print(global::AugmentedAssignment0001.AugmentedAssignment0001Module.CurrentTemp);
-#line (14, 5) - (14, 23) 12 "augmented_assignment_0001.spy"
-            CurrentTemp__set(global::Sharpy.Builtins.FloorDiv(CurrentTemp, 4));
-#line (15, 5) - (15, 24) 12 "augmented_assignment_0001.spy"
+#line (15, 5) - (15, 23) 12 "augmented_assignment_0001.spy"
+            global::AugmentedAssignment0001.AugmentedAssignment0001Module.CurrentTemp__set(global::Sharpy.Builtins.FloorDiv(global::AugmentedAssignment0001.AugmentedAssignment0001Module.CurrentTemp, 4));
+#line (16, 5) - (16, 24) 12 "augmented_assignment_0001.spy"
             global::Sharpy.Builtins.Print(global::AugmentedAssignment0001.AugmentedAssignment0001Module.CurrentTemp);
-#line (17, 5) - (17, 22) 12 "augmented_assignment_0001.spy"
-            CurrentTemp__set(global::Sharpy.Builtins.FloorMod(CurrentTemp, 7));
-#line (18, 5) - (18, 24) 12 "augmented_assignment_0001.spy"
+#line (18, 5) - (18, 22) 12 "augmented_assignment_0001.spy"
+            global::AugmentedAssignment0001.AugmentedAssignment0001Module.CurrentTemp__set(global::Sharpy.Builtins.FloorMod(global::AugmentedAssignment0001.AugmentedAssignment0001Module.CurrentTemp, 7));
+#line (19, 5) - (19, 24) 12 "augmented_assignment_0001.spy"
             global::Sharpy.Builtins.Print(global::AugmentedAssignment0001.AugmentedAssignment0001Module.CurrentTemp);
 #line hidden
         }

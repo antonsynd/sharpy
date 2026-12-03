@@ -1,0 +1,12 @@
+# The running twin of store_above_module_variable_walrus_2424 (N6, plan-074752, #2424): under
+# `global count` the walrus store above the variable's declaration writes the module variable.
+def bump() -> None:
+    global count
+    if (count := 7) > 0:
+        print(count)
+
+count: int = 5
+
+def main() -> None:
+    bump()
+    print(count)

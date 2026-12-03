@@ -1,0 +1,20 @@
+# The running twin of nested_block_store_refused_1768 (#1768; N6, #2424): the same stores, each
+# of its binding's type, write the binding they name — a nested block's the function's local,
+# `global x` the module variable, `nonlocal c` the enclosing function's local.
+x: int = 42
+
+def bump() -> None:
+    global x
+    x = 7
+
+def main() -> None:
+    d: float = 1.0
+    if True:
+        d = 2.5
+    c: bool = True
+    def inner() -> None:
+        nonlocal c
+        c = False
+    inner()
+    bump()
+    print(d, c, x)

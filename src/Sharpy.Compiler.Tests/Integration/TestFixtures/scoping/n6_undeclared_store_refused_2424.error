@@ -1,0 +1,1 @@
+SPY0621: The augmented store to 'x' would write the module's variable 'x', and a bare store stays in its own function (N6): declare 'global x' in this function to write it @9:5
