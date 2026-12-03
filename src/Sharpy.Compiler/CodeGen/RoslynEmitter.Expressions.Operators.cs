@@ -734,15 +734,19 @@ internal partial class RoslynEmitter
             // the members class that owns it (#2151, plan-074752 D7). Spelled bare, every pipe
             // target named nothing from a type body or for any from-import, and a local or a
             // parameter came out PascalCased (CS0103 both).
+            // The function-local target falls through to the one read below: this method generates
+            // exactly one user expression on every path.
             var bound = _context.SemanticInfo?.GetIdentifierSymbol(funcName) ?? symbol;
             var boundInfo = bound != null ? GetCodeGenInfo(bound) : null;
-            if (boundInfo is { IsModuleLevel: false })
-                return GenerateExpression(funcName);
-            var callee = ModuleFunctionMember(boundInfo, GetClrMethodName(bound), funcName);
-            return (bound != null ? QualifyModuleMember(bound, callee) : null) ?? callee;
+            if (boundInfo is not { IsModuleLevel: false })
+            {
+                var callee = ModuleFunctionMember(boundInfo, GetClrMethodName(bound), funcName);
+                return (bound != null ? QualifyModuleMember(bound, callee) : null) ?? callee;
+            }
         }
 
-        // For member access and other expressions, use standard expression generation
+        // A member access, any other expression, and a function-local identifier target: a value
+        // read through standard expression generation.
         return GenerateExpression(expr);
     }
 

@@ -474,6 +474,7 @@ public sealed partial class InitializerDependencyDifferentialTests : Integration
         ("fill(", new[] { "def fill(a: out int) -> int:", "    a = 42", "    return 1" }),
         ("peek(", new[] { "def peek(a: in int) -> int:", "    return a" }),
         ("peek0(", new[] { "def peek0(a: int) -> int:", "    return a" }),
+        ("add2(", new[] { "def add2(a: int, b: int) -> int:", "    return a + b" }),
         ("grow(", new[] { "def grow(a: ref int, by: int) -> int:", "    a = a + by", "    return a" }),
         ("one()", new[] { "async def one() -> int:", "    return 1" }),
         ("ap0(", new[] { "def ap0(f: () -> int) -> int:", "    return 5" }),

@@ -204,6 +204,9 @@ public sealed partial class InitializerDependencyDifferentialTests
         [BinaryOperator.NotIn] = Always("int(4 not in [{d}])"),
         [BinaryOperator.IsNot] = Always("int(3 is not {d})"),
         [BinaryOperator.NullCoalesce] = Conditionally("opt(5) ?? {d}", 5, twin: "opt(5) or {d}"),
+        // The right side is a call the left operand joins as its first argument; python has no pipe, so the twin is the call.
+        // Excluded until plan-074752 T1 (#2151): a type body's pipe into a module function was CS0103 behind SPY0908.
+        [BinaryOperator.PipeForward] = Always("3 |> add2({d})", twin: "add2(3, {d})"),
     };
 
     /// <summary>The operand of a <see cref="ModifiedArgument"/> is its modifier's to classify: the slot's cases are the image of
@@ -235,10 +238,6 @@ public sealed partial class InitializerDependencyDifferentialTests
             "refused in every program: `x is y` compares references, and the parser reads it as a retired type test",
             OperatorProbeHead + "t: int = int(3 is B.q)\n" + MainPrintingT,
             "SPY0349"),
-        [BinaryOperator.PipeForward] = new(
-            "its right side is a call the left operand joins, and a type body's pipe into a module function is an internal error with no read in it: no cell isolates the slot",
-            "def add2(a: int, b: int) -> int:\n    return a + b\nclass A:\n    @static\n    x: int = 3 |> add2(4)\ndef main() -> None:\n    print(A.x)\n",
-            "SPY0908 CS0103"),
         [BinaryOperator.MatMul] = new(
             "behind an experimental feature: the harness deploys none",
             OperatorProbeHead + "t: int = B.q @ 2\n" + MainPrintingT,
