@@ -445,6 +445,11 @@ public class DispatchSiteInventoryTests
         // The one unpacking-leaf binder: star / identifier / nested tuple / complex-store dispatch,
         // exercised across every target shape by the UnpackingPositionMatrix (#1846, 5492fad00).
         ["Semantic/TypeChecker.Statements.Unpacking.cs::TypeChecker.BindUnpackingLeaf"] = "refusal-net:UnpackingPositionMatrixTests",
+        // N6's declaration walk (plan-074752 D2): collects `global` / `nonlocal` names, refuses every binder of a
+        // declared name, and reads a construct target's names; each arm is a refusal or run cell there.
+        ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.DeclareN6Names"] = "refusal-net:N6DeclarationTests",
+        ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.CheckN6DeclaredNameUses"] = "refusal-net:N6DeclarationTests",
+        ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.TargetIdentifiers"] = "refusal-net:N6DeclarationTests",
         // DecoratorValidator.ValidateLruCacheMaxSizeValue: dispatch moved to AstHelper.TryGetLiteralValue (#1716)
         ["Semantic/Validation/EventValidator.cs::EventValidator.EnumerateAllEvents"] = "guarded-by:MemberKindValidatorTotalityTests",
         ["Semantic/Validation/EventValidator.cs::EventValidator.ValidateInterfaceEvents"] = "guarded-by:MemberKindValidatorTotalityTests",
