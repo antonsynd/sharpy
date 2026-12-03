@@ -1,0 +1,24 @@
+# P79 D2 (#2424; Q4, O1, R-MI): the `as` capture of `assert_raises` is a binder site like every
+# `with` target, so a name declared `global` is refused there (SPY0623) and steered to assign inside.
+# The harness cannot render this cell (it needs the stdlib), so it is a hand cell. The running twin
+# follows the steer: n6_assert_raises_capture_assigned_2424.
+from unittest import assert_raises
+
+last: str = ""
+
+
+def parse(text: str) -> int:
+    if text == "":
+        raise ValueError("empty input")
+    return len(text)
+
+
+def check() -> None:
+    global last
+    with assert_raises(ValueError) as last:
+        parse("")
+
+
+def main() -> None:
+    check()
+    print(last)

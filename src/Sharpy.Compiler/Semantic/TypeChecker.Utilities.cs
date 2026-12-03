@@ -3374,7 +3374,11 @@ internal partial class TypeChecker
     /// </remarks>
     private (Symbol? Symbol, bool EscapeDeclaredShadow) LookupBySpelling(Identifier id)
     {
-        var symbol = _symbolTable.Lookup(id.Name);
+        // N6 (plan-074752 D2): a name a function declares `global` / `nonlocal` is the declared binding for
+        // every use in that function; a nearer binding of the name never answers for it.
+        var symbol = DeclarationGoverning(id.Name) is { Target: { } declared }
+            ? declared
+            : _symbolTable.Lookup(id.Name);
 
         if (symbol == null || id.IsNameBacktickEscaped || !symbol.IsNameBacktickEscaped)
             return (symbol, false);

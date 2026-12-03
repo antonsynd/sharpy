@@ -890,6 +890,10 @@ internal static class NameResolutionRosters
 
     private const string Executable = "refused by kind at every order: ModuleLevelValidator files it SPY0340 (fidelity row 2)";
 
+    /// <summary>A declaration (N6) is refused at module level by the type checker, SPY0623 (plan-074752 D2), which replaced
+    /// ModuleLevelValidator's interim SPY0340: the validator admits it and the checker's arm refuses it, both checked.</summary>
+    internal const string RefusedByTheChecker = "refused by kind at every order: the type checker files it SPY0623 (plan-074752 D2)";
+
     private static readonly ReadPosition[] CommonClassBody =
     {
         ReadPosition.BaseList, ReadPosition.StaticInitializer, ReadPosition.ConstInitializer,
@@ -933,8 +937,8 @@ internal static class NameResolutionRosters
         (nameof(ContinueStatement), Roster.Out<ReadPosition>(ExcludedAxis.RefusedByKind, Executable)),
         (nameof(RaiseStatement), Roster.Out<ReadPosition>(ExcludedAxis.RefusedByKind, Executable)),
         (nameof(PassStatement), Roster.Out<ReadPosition>(ExcludedAxis.RefusedByKind, Executable)),
-        (nameof(GlobalStatement), Roster.Out<ReadPosition>(ExcludedAxis.RefusedByKind, Executable)),
-        (nameof(NonlocalStatement), Roster.Out<ReadPosition>(ExcludedAxis.RefusedByKind, Executable)),
+        (nameof(GlobalStatement), Roster.Out<ReadPosition>(ExcludedAxis.RefusedByKind, RefusedByTheChecker)),
+        (nameof(NonlocalStatement), Roster.Out<ReadPosition>(ExcludedAxis.RefusedByKind, RefusedByTheChecker)),
         (nameof(MatchStatement), Roster.Out<ReadPosition>(ExcludedAxis.RefusedByKind, Executable)),
         (nameof(YieldStatement), Roster.Out<ReadPosition>(ExcludedAxis.RefusedByKind, Executable)),
         (nameof(DeferStatement), Roster.Out<ReadPosition>(ExcludedAxis.RefusedByKind, Executable)));
@@ -2829,6 +2833,7 @@ public partial class NameResolutionDifferentialTests
         problems.AddRange(Roster.ShapeProblems(NameResolutionRosters.Statements));
 
         var split = ModuleLevelValidatorSplit();
+        var checker = File.ReadAllText(Path.Combine(CompilerSourceDir(), "Semantic", "TypeChecker.cs"));
         foreach (var (statement, entry) in NameResolutionRosters.Statements)
         {
             bool executable = split.Executable.Contains(statement) || !split.Admitted.Contains(statement);
@@ -2841,6 +2846,16 @@ public partial class NameResolutionDifferentialTests
             }
 
             bool refused = entry.Excluded == ExcludedAxis.RefusedByKind;
+            if (entry.Reason == NameResolutionRosters.RefusedByTheChecker)
+            {
+                if (executable)
+                    problems.Add($"{statement}: the roster says the type checker refuses it, but ModuleLevelValidator files it executable");
+                if (!checker.Contains($"case {statement} ", StringComparison.Ordinal)
+                    || !System.Text.RegularExpressions.Regex.IsMatch(checker, $@"case {statement} \w+:\s*(//[^\n]*\s*)*RefuseN6DeclarationOutsideAFunction\("))
+                    problems.Add($"{statement}: the roster says the type checker refuses it, but its CheckStatementCore arm does not call RefuseN6DeclarationOutsideAFunction");
+                continue;
+            }
+
             if (refused != executable)
                 problems.Add($"{statement}: the roster says refused-by-kind={refused}, ModuleLevelValidator says executable={executable}");
         }

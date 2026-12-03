@@ -345,6 +345,9 @@ internal partial class TypeChecker
         // Python class-scope rule (#1786, R-Y): class-body names are invisible by bare name inside
         // function bodies. Nothing is set here — the rule is a property of the scope chain, decided
         // in Scope.ResolveName, so every lookup from inside this `function:` scope inherits it.
+        // N6 (plan-074752 D2): every declared name's status, before any statement is checked.
+        DeclareN6Names(functionDef.Body);
+
         using (ScopedValue.Push(ref _inTestFunction,
                    _inTestFunction || functionDef.Decorators.Any(DecoratorNames.IsTestDecorator)))
         {
@@ -1686,6 +1689,11 @@ internal partial class TypeChecker
                 // already checked (plan-777361 D2) is checked once.
                 CheckStatement(statement);
             }
+            else if (statement is GlobalStatement or NonlocalStatement)
+            {
+                // N6 (plan-074752 D2): a declaration in a type body is refused, an interface's as a class's.
+                CheckStatement(statement);
+            }
             else if (statement.UnwrapDecorated().TryGetNestedDeclaration(out var nested)
                 && nested.Kind != NestedDeclarationKind.Alias)
             {
@@ -2100,6 +2108,8 @@ internal partial class TypeChecker
 
         // Type-check the accessor body. The `event:` scope is function-like, so the class-scope
         // rule (#1786, R-Y) applies through the walk without anything being set here.
+        DeclareN6Names(eventDef.Body);
+
         foreach (var stmt in eventDef.Body)
         {
             CheckStatement(stmt);
@@ -2268,6 +2278,8 @@ internal partial class TypeChecker
         _narrowingFlow = ComputeNarrowingFlow(propDef.Body);
         _currentFacts = System.Array.Empty<Analysis.ControlFlow.NarrowingFact>();
 
+        DeclareN6Names(propDef.Body);
+
         foreach (var stmt in propDef.Body)
         {
             CheckStatement(stmt);
@@ -2414,6 +2426,8 @@ internal partial class TypeChecker
         _narrowingFlow = ComputeNarrowingFlow(propDef.Body);
         _currentFacts = System.Array.Empty<Analysis.ControlFlow.NarrowingFact>();
 
+        DeclareN6Names(propDef.Body);
+
         foreach (var stmt in propDef.Body)
         {
             CheckStatement(stmt);
@@ -2507,6 +2521,8 @@ internal partial class TypeChecker
             var previousFacts = _currentFacts;
             _narrowingFlow = ComputeNarrowingFlow(observer.Body);
             _currentFacts = System.Array.Empty<Analysis.ControlFlow.NarrowingFact>();
+
+            DeclareN6Names(observer.Body);
 
             foreach (var stmt in observer.Body)
             {

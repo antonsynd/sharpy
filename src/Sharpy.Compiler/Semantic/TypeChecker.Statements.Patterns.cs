@@ -1786,6 +1786,8 @@ internal partial class TypeChecker
                     AccessLevel = AccessLevel.Public
                 };
                 _symbolTable.Define(newSymbol);
+                if (introduces)
+                    RecordLetBinding(newSymbol);
                 SemanticBinding.SetVariableType(newSymbol, elementType);
                 _semanticInfo.SetIdentifierSymbol(tupleTargetId, newSymbol);
 

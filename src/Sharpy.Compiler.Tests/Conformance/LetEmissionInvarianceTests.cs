@@ -405,19 +405,26 @@ internal static class Instrument
         }
     }
 
+    /// <remarks>A declaring store of a name some nested function declares <c>nonlocal</c> is no site (N6, plan-074752 D2):
+    /// that binding is written from the nested function, and <c>nonlocal</c> over a <c>let</c> is SPY0225, so its twin is
+    /// a different program, as a write-through site's is. The exclusion is by name, file-wide: it can only drop sites.</remarks>
     internal static List<Site> TwinSites(Module module, SemanticInfo info)
     {
         var sites = new List<Site>();
+        var nonlocalNames = NonlocalNames(module);
         foreach (var store in FunctionScopeStores(module))
         {
             switch (store)
             {
+                case VariableDeclaration { Name: var declared } when nonlocalNames.Contains(declared):
+                    break;
                 case Assignment { Operator: AssignmentOperator.Assign, IsLet: false } assignment:
                     {
                         var names = new List<Identifier>();
                         if (TargetNames(assignment.Target, names)
                             && names.Count > 0
-                            && names.All(id => info.GetTargetBinding(id)?.Kind == TargetBindingKind.Declares))
+                            && names.All(id => info.GetTargetBinding(id)?.Kind == TargetBindingKind.Declares
+                                && !nonlocalNames.Contains(id.Name)))
                         {
                             sites.Add(new Site(assignment.LineStart, assignment.ColumnStart, "Assignment"));
                         }
@@ -431,6 +438,23 @@ internal static class Instrument
         }
 
         return sites;
+    }
+
+    /// <summary>Every name a <c>nonlocal</c> statement in the module declares.</summary>
+    private static HashSet<string> NonlocalNames(Module module)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        var stack = new Stack<Node>(new Node[] { module });
+        while (stack.Count > 0)
+        {
+            var node = stack.Pop();
+            if (node is NonlocalStatement nonlocal)
+                names.UnionWith(nonlocal.Names.Select(n => n.Name));
+            foreach (var child in node.GetChildNodes())
+                stack.Push(child);
+        }
+
+        return names;
     }
 
     /// <summary>The identifiers under a store target, or false when the target is not names-only (a member or index target cannot take <c>let</c>).</summary>

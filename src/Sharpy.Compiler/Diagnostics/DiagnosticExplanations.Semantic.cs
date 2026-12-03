@@ -1482,5 +1482,52 @@ public static partial class DiagnosticExplanations
             "Give it a value, or make the absence explicit:\n" +
             "  count: int = 0\n" +
             "  count: int | None = None");
+
+        Add(dict, DiagnosticCodes.SemanticOverflow.UndeclaredCrossingStore,
+            "Store crosses a function boundary without 'global' or 'nonlocal'",
+            "Semantic",
+            "A store in a function binds a name of that same function (rule N6, docs/design/name-resolution.md). " +
+            "This one names a binding outside the function: a module variable or property, a variable an import " +
+            "binds, or a variable or parameter of an enclosing function. Every store form is covered: '=', an " +
+            "augmented operator, '??=', a walrus, a tuple or star element, and an 'out' or 'ref' argument. Python " +
+            "would make the name a new local of the function here, and Sharpy does not guess which one you meant: " +
+            "declare the outer binding to write it, or declare a new local with 'let'. Reading an outer name needs " +
+            "no declaration, and a comprehension is not a function: its store is its containing function's.",
+            "count: int = 0\n\ndef bump() -> None:\n    count += 1  # SPY0621: 'count' is the module's\n\n" +
+            "def main() -> None:\n    bump()\n    print(count)",
+            "Declare the outer binding to write it (this prints 1):\n" +
+            "  def bump() -> None:\n      global count\n      count += 1\n" +
+            "For an enclosing function's variable write 'nonlocal count'; for a new local, 'let count = 1'.");
+
+        Add(dict, DiagnosticCodes.SemanticOverflow.StoreToNonVariableName,
+            "Store to a name that is not a variable",
+            "Semantic",
+            "A store, in any form and with or without 'global' / 'nonlocal', names something that is not a " +
+            "variable: a function, a class, struct, enum, union or interface, a type alias, an enclosing " +
+            "function's nested def, an imported function or class, or an imported module's own name (R-KY). A " +
+            "definition is not storage that a value can replace. In a method body a bare '=' over a method's " +
+            "name is SPY0606 instead (R-LH).",
+            "def answer() -> int:\n    return 42\n\ndef main() -> None:\n    answer = 3  # SPY0622: 'answer' is a function\n" +
+            "    print(answer)",
+            "Declare a new local of another name:\n" +
+            "  def main() -> None:\n      let value = 3\n      print(value)");
+
+        Add(dict, DiagnosticCodes.SemanticOverflow.InvalidN6Declaration,
+            "Invalid 'global' or 'nonlocal' declaration",
+            "Semantic",
+            "A 'global' or 'nonlocal' declaration gives a name one status for the whole function it is in (rule " +
+            "N6, R-RK), and this one is refused. A declaration belongs in a function body: at module level or in " +
+            "a type body it is refused. 'global x' names the module's own variable or property, or one an import " +
+            "binds, and never creates one. 'nonlocal x' names the nearest enclosing function that binds 'x', and " +
+            "not a 'ref', 'out' or 'in' parameter, which a nested function cannot capture. A name may not be " +
+            "declared both ways, be the function's own parameter, be used in the function before its " +
+            "declaration, or be bound again in it: by 'let', an annotation, a 'for' / 'with' / 'except' target, " +
+            "a match capture, an inline 'out' declaration, a comprehension's target, a nested def, or a local " +
+            "'const' or 'type'. Declaring a 'const' or 'let' binding is SPY0225, as any write to it is.",
+            "total: int = 0\n\ndef add_all() -> None:\n    global total\n" +
+            "    for total in [1, 2, 3]:  # SPY0623: 'total' is declared global here\n        pass\n\n" +
+            "def main() -> None:\n    add_all()\n    print(total)",
+            "Bind the loop to another name and assign inside the loop (this prints 3):\n" +
+            "  def add_all() -> None:\n      global total\n      for t in [1, 2, 3]:\n          total = t");
     }
 }

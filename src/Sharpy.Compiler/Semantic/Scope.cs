@@ -331,6 +331,24 @@ public class Scope
         return _symbols.ContainsKey(name);
     }
 
+    private Dictionary<string, N6Declaration>? _n6Declarations;
+
+    /// <summary>
+    /// Records this function scope's N6 status for one name (plan-074752 D2, R-RK): <c>global</c> or
+    /// <c>nonlocal</c>, decided once before the body is checked. Written only by
+    /// <c>TypeChecker.DeclareN6Names</c>; a scope that is not function-like holds none.
+    /// </summary>
+    internal void RecordN6Declaration(N6Declaration declaration)
+        => (_n6Declarations ??= new Dictionary<string, N6Declaration>(StringComparer.Ordinal))[declaration.Name] = declaration;
+
+    /// <summary>
+    /// This function scope's N6 status of <paramref name="name"/>, or null when the function declares
+    /// it neither <c>global</c> nor <c>nonlocal</c>. The ONE map every use of the name in the
+    /// function asks (D2's predicate): the read arm and the store seam alike.
+    /// </summary>
+    internal N6Declaration? LookupN6Declaration(string name)
+        => _n6Declarations != null && _n6Declarations.TryGetValue(name, out var declaration) ? declaration : null;
+
     private Dictionary<string, ImportBinding>? _importBindings;
 
     /// <summary>

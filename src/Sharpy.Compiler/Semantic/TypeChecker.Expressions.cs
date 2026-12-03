@@ -335,6 +335,8 @@ internal partial class TypeChecker
                 DeclaringFilePath = _currentFilePath
             };
             _symbolTable.Define(newSymbol);
+            if (modArg.IsLet)
+                RecordLetBinding(newSymbol);
             RecordExpressionBinding(modArg, newSymbol, predecessor, bindingType);
             _semanticInfo.SetInlineOutSymbol(modArg, newSymbol);
 
@@ -661,6 +663,15 @@ internal partial class TypeChecker
         // (which has no C# local behind it — SPY0909 at emission).
         if (!escapeDeclaredShadow && TryResolveClassBodySiblingRead(id, symbol) is { } siblingReadType)
             return siblingReadType;
+
+        if (symbol == null && DeclarationGoverning(id.Name) is { Refused: true })
+        {
+            // N6 (plan-074752 D2): the name's declaration was refused for naming no binding; that refusal
+            // is the one diagnostic, so a read under it is not "undefined" a second time.
+            MarkExpressionAsErrorRecovery(id,
+                ErrorRecoveryReason.AlreadyReported("its 'global' / 'nonlocal' declaration was refused (SPY0623)"));
+            return SemanticType.Unknown;
+        }
 
         if (symbol == null)
         {
@@ -1022,8 +1033,11 @@ internal partial class TypeChecker
 
         RecordModuleAccessCrossingClassMember(walrus.Target, walrus);
 
+        // N6 (plan-074752 D2): a declared name's candidate is the binding its declaration names.
         var candidate = _symbolTable.Lookup(walrus.Target, searchParents: false)
-            ?? _symbolTable.Lookup(walrus.Target, searchParents: true);
+            ?? (DeclarationGoverning(walrus.Target) is { } walrusDeclaration
+                ? walrusDeclaration.Target
+                : _symbolTable.Lookup(walrus.Target, searchParents: true));
         if (candidate is VariableSymbol { IsConstant: true })
         {
             AddError($"Cannot reassign constant variable '{walrus.Target}'",

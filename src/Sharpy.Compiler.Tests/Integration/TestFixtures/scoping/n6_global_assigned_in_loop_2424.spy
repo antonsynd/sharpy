@@ -1,0 +1,12 @@
+# P79 D2 (#2424; R-MI): the steer for a declared name as a construct target, `for t in ...: total = t`
+# (python 3.15: 3). The refused twin is n6_global_binder_target_2424.
+total: int = 0
+
+def f() -> None:
+    global total
+    for t in [1, 2, 3]:
+        total = t
+
+def main() -> None:
+    f()
+    print(total)

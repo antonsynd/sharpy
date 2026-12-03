@@ -273,6 +273,8 @@ internal partial class TypeChecker
                 DeclaringFilePath = _currentFilePath
             };
             _symbolTable.Define(newSymbol);
+            if (assignment.IsLet)
+                RecordLetBinding(newSymbol);
 
             // Link the rebinding — same scope or cross-scope write-through (owner ruling option 1).
             // A `let` store has no predecessor: a fresh chain root (#1974).
@@ -974,7 +976,11 @@ internal partial class TypeChecker
                 : new StatementStoreBinding(null, null);
         }
 
-        var reached = _symbolTable.Lookup(name, searchParents: true) as VariableSymbol;
+        // N6 (plan-074752 D2): a declared name's predecessor is the binding its declaration names, never a
+        // nearer one; the bare-store seam (TryRefuseStore) has already refused a store it does not admit.
+        var reached = (DeclarationGoverning(name) is { } declaration
+            ? declaration.Target
+            : _symbolTable.Lookup(name, searchParents: true)) as VariableSymbol;
         return reached is { IsConstant: true }
             ? new StatementStoreBinding(null, reached)
             : new StatementStoreBinding(reached, null);
@@ -1217,6 +1223,8 @@ internal partial class TypeChecker
             DeclaringFilePath = _currentFilePath
         };
         _symbolTable.Define(newSymbol);
+        if (varDecl.IsLet)
+            RecordLetBinding(newSymbol);
         CompleteDeclaredVariable(varDecl, newSymbol, declaredType);
     }
 

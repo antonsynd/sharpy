@@ -346,6 +346,8 @@ internal partial class TypeChecker
         DefineUnpackingSymbol(id, boundType,
             predecessor != null ? TargetBindingKind.Rebinds : TargetBindingKind.Declares,
             predecessor);
+        if (introduces && _semanticInfo.GetIdentifierSymbol(id) is VariableSymbol letSymbol)
+            RecordLetBinding(letSymbol);
         return boundType;
     }
 
