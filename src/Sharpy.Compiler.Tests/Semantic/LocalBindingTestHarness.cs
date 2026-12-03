@@ -15,7 +15,11 @@ namespace Sharpy.Compiler.Tests.Semantic;
 /// </summary>
 internal static class LocalBindingTestHarness
 {
-    internal sealed record Analysis(Module Module, SymbolTable SymbolTable, SemanticInfo Info, SemanticBinding Binding);
+    internal sealed record Analysis(Module Module, SymbolTable SymbolTable, SemanticInfo Info, SemanticBinding Binding)
+    {
+        /// <summary>The checker's error codes, so a cell can tell a recorded binding from a refused store.</summary>
+        public IReadOnlyList<string> ErrorCodes { get; init; } = new List<string>();
+    }
 
     public static Analysis Analyze(string source, bool computeCodeGenInfo = false)
     {
@@ -40,7 +44,10 @@ internal static class LocalBindingTestHarness
         };
         checker.CheckModule(module, computeCodeGenInfo: computeCodeGenInfo, isEntryPoint: false);
 
-        return new Analysis(module, symbolTable, info, binding);
+        return new Analysis(module, symbolTable, info, binding)
+        {
+            ErrorCodes = checker.Diagnostics.GetErrors().Select(d => d.Code ?? "").ToList(),
+        };
     }
 
     /// <summary>The single ledger whose owner scope is named <paramref name="ownerScopeName"/>.</summary>
