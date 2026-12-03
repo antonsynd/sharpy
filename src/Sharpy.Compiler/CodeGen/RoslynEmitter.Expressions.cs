@@ -565,9 +565,8 @@ internal partial class RoslynEmitter
         // SPY0908 (D5).
         var info = GetCodeGenInfo(symbol);
         if (info is { ImportKind: not ImportKind.None }
-            && symbol is VariableSymbol variable
-            && _context.SemanticInfo?.GetRootBinding(variable) is { } root
-            && _importedMemberContainers.TryGetValue(root, out imported))
+            && _context.SemanticInfo?.GetBindingChain(symbol) is { Count: > 1 } chain
+            && _importedMemberContainers.TryGetValue(chain[0], out imported))
         {
             return imported;
         }
