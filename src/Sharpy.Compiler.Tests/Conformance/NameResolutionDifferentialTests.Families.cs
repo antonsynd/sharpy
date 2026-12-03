@@ -115,6 +115,17 @@ public partial class NameResolutionDifferentialTests
 
     private static readonly string[] OutLetHelper = { "def f0(v: out int) -> None:", "    v = 15" };
 
+    /// <summary>The callee of axis 13's <c>ref</c> store: it reads the variable it is handed and stores through it, as <c>+=</c> does.</summary>
+    private static readonly string[] RefArgHelper = { "def r0(v: ref int) -> None:", "    v = v + 1" };
+
+    /// <summary>The module-level callee a store spelling calls, or nothing.</summary>
+    private static string[] StoreHelper(StoreSpelling s) => s switch
+    {
+        StoreSpelling.OutArg => OutLetHelper,
+        StoreSpelling.RefArg => RefArgHelper,
+        _ => IsInlineOut(s) ? OutLetHelper : Array.Empty<string>(),
+    };
+
     /// <summary>The module-side read of an outer value after the store, in the form the kind admits.</summary>
     private static string? OuterRead(BindingKind outer, ReadName n) => outer switch
     {
@@ -136,6 +147,31 @@ public partial class NameResolutionDifferentialTests
         OutLet,
         Let,
         Annotated,
+
+        /// <summary>A tuple target's first leaf (axis 13): <c>x, t0 = 15, 0</c>.</summary>
+        TupleLeaf,
+
+        /// <summary>The head beside a starred target (axis 13): <c>x, *t0 = [15, 0]</c>.</summary>
+        StarHead,
+
+        /// <summary>An <c>out</c> argument naming an existing variable (axis 13, the owner's Q2 answer): <c>f0(out x)</c>, python's <c>x = f0()</c>.</summary>
+        OutArg,
+
+        /// <summary>A <c>ref</c> argument (axis 13, the owner's Q2 answer): <c>r0(ref x)</c>, python's <c>x = r0(x)</c>.</summary>
+        RefArg,
+
+        /// <summary><c>f0(out let x: int)</c>: <see cref="OutLet"/> with its annotation (axis 14).</summary>
+        OutLetTyped,
+
+        /// <summary><c>f0(out let x: auto)</c>: the parser takes the annotation after <c>let</c> too (axis 14).</summary>
+        OutLetAuto,
+
+        /// <summary><c>f0(out x: int)</c>: the inline declaration with no <c>let</c>. Over a name bound outside the calling function it declares a fresh
+        /// local (axis 14, the owner's O2 ruling of 2026-12-02, #2424 comment 7350088330); python's twin is <c>x = f0()</c>, a local.</summary>
+        OutTyped,
+
+        /// <summary><c>f0(out x: auto)</c>: the deprecated spelling of <c>out let x</c>, ruled as <see cref="OutTyped"/> is.</summary>
+        OutAuto,
     }
 
     private static string StoreText(StoreSpelling s, string name) => s switch
@@ -146,6 +182,14 @@ public partial class NameResolutionDifferentialTests
         StoreSpelling.OutLet => $"f0(out let {name})",
         StoreSpelling.Let => $"let {name} = 15",
         StoreSpelling.Annotated => $"{name}: int = 15",
+        StoreSpelling.TupleLeaf => $"{name}, t0 = 15, 0",
+        StoreSpelling.StarHead => $"{name}, *t0 = [15, 0]",
+        StoreSpelling.OutArg => $"f0(out {name})",
+        StoreSpelling.RefArg => $"r0(ref {name})",
+        StoreSpelling.OutLetTyped => $"f0(out let {name}: int)",
+        StoreSpelling.OutLetAuto => $"f0(out let {name}: auto)",
+        StoreSpelling.OutTyped => $"f0(out {name}: int)",
+        StoreSpelling.OutAuto => $"f0(out {name}: auto)",
         _ => throw new ArgumentOutOfRangeException(nameof(s)),
     };
 
@@ -154,11 +198,33 @@ public partial class NameResolutionDifferentialTests
         StoreSpelling.Assign => StoreForm.Assign,
         StoreSpelling.Augmented => StoreForm.Augmented,
         StoreSpelling.Walrus => StoreForm.Walrus,
-        StoreSpelling.OutLet => StoreForm.OutLet,
+        // Every inline `out` declaration is one binder site (CheckModifiedArgument), whatever it spells after the name.
+        StoreSpelling.OutLet or StoreSpelling.OutLetTyped or StoreSpelling.OutLetAuto or StoreSpelling.OutTyped or StoreSpelling.OutAuto => StoreForm.OutLet,
+        // A tuple or star target is an `=` statement: the operator is the form, the target's shape is axis 13's.
+        StoreSpelling.TupleLeaf or StoreSpelling.StarHead => StoreForm.Assign,
+        // An argument store is a statement whose python twin is a store: `x = f0()` for `out`, and for `ref`, which reads the variable first, `x = r0(x)`.
+        StoreSpelling.OutArg => StoreForm.Assign,
+        StoreSpelling.RefArg => StoreForm.Augmented,
         _ => StoreForm.LetOrVar,
     };
 
-    private static bool IsFreshBinding(StoreSpelling s) => s is StoreSpelling.OutLet or StoreSpelling.Let or StoreSpelling.Annotated;
+    /// <summary>A store that reads its target first: python's twin is unbound where the name became a local.</summary>
+    private static bool ReadsItsTarget(StoreSpelling s) => s is StoreSpelling.Augmented or StoreSpelling.RefArg;
+
+    private static bool IsFreshBinding(StoreSpelling s) => IsInlineOut(s) || s is StoreSpelling.Let or StoreSpelling.Annotated;
+
+    /// <summary>The inline <c>out</c> declarations: the spellings of <see cref="NameResolutionRosters.N6InlineOutSpellings"/>.</summary>
+    private static bool IsInlineOut(StoreSpelling s) =>
+        s is StoreSpelling.OutLet or StoreSpelling.OutLetTyped or StoreSpelling.OutLetAuto or StoreSpelling.OutTyped or StoreSpelling.OutAuto;
+
+    /// <summary>The rule a fresh binder runs under: <c>out let</c> is R-BM's, the inline declaration with no <c>let</c> is the owner's O2 ruling
+    /// (2026-12-02, #2424 comment 7350088330), and a statement declaration is #1974's.</summary>
+    private static string FreshBinderRule(StoreSpelling s) => s switch
+    {
+        StoreSpelling.OutLet or StoreSpelling.OutLetTyped or StoreSpelling.OutLetAuto => "R-BM",
+        StoreSpelling.OutTyped or StoreSpelling.OutAuto => "N6-inline-out",
+        _ => "#1974",
+    };
 
     private static bool IsWritableModule(BindingKind k) => k is BindingKind.ModuleVar or BindingKind.ModuleProperty;
     private static bool IsConstKind(BindingKind k) => k is BindingKind.ModuleLiteralConst or BindingKind.ModuleComputedConst;
@@ -172,27 +238,30 @@ public partial class NameResolutionDifferentialTests
     {
         string After(object first) => laterRead ? JoinOut(first, outerValue) : JoinOut(first);
         var local = PyOutcome.Ran(After(15));
-        var pyNoDecl = s == StoreSpelling.Augmented ? PyOutcome.Unbound("x") : local;
+        var pyNoDecl = ReadsItsTarget(s) ? PyOutcome.Unbound("x") : local;
 
         if (declared)
         {
-            object written = s == StoreSpelling.Augmented ? outerValue + 1 : 15;
+            object written = ReadsItsTarget(s) ? outerValue + 1 : 15;
             var through = PyOutcome.Ran(laterRead ? JoinOut(written, written) : JoinOut(written));
             if (IsConstKind(outer))
                 return Refuse(through, "kind:SPY0225");
             if (IsNonWritableByMeaning(outer))
             {
-                // `x += 1` on a def or type raises. `x = 15` runs, and the later read then spells the type's own read on an int.
-                var overwritten = s == StoreSpelling.Augmented || laterRead
-                    ? PyOutcome.Other(s != StoreSpelling.Augmented && outer == BindingKind.ModuleEnum ? "AttributeError" : "TypeError")
+                // A store that reads its target (`x += 1`, `r0(ref x)`) raises on a def or type. `x = 15` runs, and the later read then spells the
+                // type's own read on an int.
+                var overwritten = ReadsItsTarget(s) || laterRead
+                    ? PyOutcome.Other(!ReadsItsTarget(s) && outer == BindingKind.ModuleEnum ? "AttributeError" : "TypeError")
                     : through;
                 return Refuse(overwritten, "N6-type-kind");
             }
+            if (IsArgumentStoreOfNoVariable(s, outer))
+                return Refuse(through, "kind:SPY0389");
             return new Expected(SharpyTag.MustRun, through.Value, through, "N6");
         }
 
         if (IsFreshBinding(s))
-            return new Expected(SharpyTag.MustRun, local.Value, local, s == StoreSpelling.OutLet ? "R-BM" : "#1974");
+            return new Expected(SharpyTag.MustRun, local.Value, local, FreshBinderRule(s));
 
         if (outer == BindingKind.None)
         {
@@ -207,12 +276,20 @@ public partial class NameResolutionDifferentialTests
             // python makes it a local. R-LH: a method's name is a class member like any other.
             return Refuse(pyNoDecl, "SPY0606");
         }
+        if (IsArgumentStoreOfNoVariable(s, outer))
+            return Refuse(pyNoDecl, "kind:SPY0389");
         if (IsConstKind(outer))
             return Refuse(pyNoDecl, "kind:SPY0225");
         if (IsNonWritableByMeaning(outer))
             return Refuse(pyNoDecl, "N6-type-kind");
         return Refuse(pyNoDecl, "N6");
     }
+
+    /// <summary>A property or a constant is no <c>out</c> / <c>ref</c> argument (SPY0389: the modifier requires a variable): the kind's refusal, and N6
+    /// changes nothing about it. A property stays so under <c>global</c>; a constant under <c>global</c> is the declaration's own refusal (SPY0225),
+    /// which <see cref="ExpectStore"/> answers first.</summary>
+    private static bool IsArgumentStoreOfNoVariable(StoreSpelling s, BindingKind outer) =>
+        (outer == BindingKind.ModuleProperty || IsConstKind(outer)) && s is StoreSpelling.OutArg or StoreSpelling.RefArg;
 
     private static NameCell ModuleStoreCell(StoreSpelling s, BindingKind outer, ReadPosition body, bool declared, bool laterRead, Order order, bool insideIf)
     {
@@ -229,8 +306,7 @@ public partial class NameResolutionDifferentialTests
         var members = IsTypeLevelMember(outer) ? MemberDecl(outer, n) : new List<string>();
         var (host, call) = Host(body, stmts, members);
         var lines = new List<string>();
-        if (s == StoreSpelling.OutLet)
-            lines.AddRange(OutLetHelper);
+        lines.AddRange(StoreHelper(s));
         var decl = outer == BindingKind.None || IsTypeLevelMember(outer) ? new List<string>()
             : outer == BindingKind.ModuleUnion ? new List<string> { "union x:", "    case V(f: int)", "    case L()" }
             : outer == BindingKind.ModuleInterface ? new List<string> { "interface x:", "    def m(self) -> int: ..." }
@@ -271,10 +347,10 @@ public partial class NameResolutionDifferentialTests
         return ReadText(FormOf(k), prefix, n);
     }
 
-    private static NameCell EnclosingStoreCell(StoreSpelling s, ReadPosition body, bool declared, bool insideIf)
+    private static NameCell EnclosingStoreCell(StoreSpelling s, ReadPosition body, bool declared, bool insideIf, string innerName = "g")
     {
         // The host's OUTER function holds the enclosing local; the store crosses into it from a nested def.
-        var inner = new List<string> { "def g() -> None:" };
+        var inner = new List<string> { $"def {innerName}() -> None:" };
         if (declared)
             inner.Add("    nonlocal x");
         if (insideIf)
@@ -284,12 +360,11 @@ public partial class NameResolutionDifferentialTests
         inner.Add("    print(x)");
         var stmts = new List<string> { "x: int = 13" };
         stmts.AddRange(inner);
-        stmts.Add("g()");
+        stmts.Add($"{innerName}()");
         stmts.Add("print(x)");
         var (host, call) = Host(body, stmts);
         var lines = new List<string>();
-        if (s == StoreSpelling.OutLet)
-            lines.AddRange(OutLetHelper);
+        lines.AddRange(StoreHelper(s));
         lines.AddRange(host);
         var expected = ExpectStore(s, BindingKind.EnclosingLocal, declared, 13, laterRead: true);
         return new NameCell
@@ -389,11 +464,12 @@ public partial class NameResolutionDifferentialTests
         // The declarations.
         foreach (var s in crossing)
         {
+            // Every module-level outer under `global`, from the two representative bodies the undeclared arm above uses: a declared
+            // store from a type body spells its target through the module (#2151), whatever the outer's kind. ModuleVar × the whole
+            // body roster × every form is axis 13's product (N6StoreCells).
             foreach (var u in moduleOuters)
-                yield return ModuleStoreCell(s, u, ReadPosition.FunctionBody, true, true, Order.Earlier, false);
-            // Assign and Augmented from a nested def are axis 12's shape, generated with the two other bodies it names.
-            foreach (var body in s == StoreSpelling.Walrus ? new[] { ReadPosition.MethodBody, ReadPosition.NestedDefInFunction } : new[] { ReadPosition.MethodBody })
-                yield return ModuleStoreCell(s, BindingKind.ModuleVar, body, true, true, Order.Earlier, false);
+                foreach (var body in new[] { ReadPosition.FunctionBody, ReadPosition.MethodBody })
+                    yield return ModuleStoreCell(s, u, body, true, true, Order.Earlier, false);
             yield return ModuleStoreCell(s, BindingKind.ModuleVar, ReadPosition.FunctionBody, true, true, Order.Later, false);
             foreach (var body in new[] { ReadPosition.FunctionBody, ReadPosition.MethodBody })
                 yield return EnclosingStoreCell(s, body, true, false);
@@ -420,8 +496,9 @@ public partial class NameResolutionDifferentialTests
             yield return cell;
     }
 
-    /// <summary>Axis 12's one open door: `global y` with no module binding. Python creates the binding; N6 leaves the question to
-    /// #2424's plan, default no. Today SPY0134 refuses every `global` until that plan reinstates it.</summary>
+    /// <summary>Axis 12's shape `global y` with no module binding. Python creates the binding; R-RK (owner, 2026-11-24) closes the door
+    /// N6 left open: `global` never creates a module binding, so the declaration is refused. Today SPY0134 refuses every `global`
+    /// until #2424 reinstates it.</summary>
     private static IEnumerable<NameCell> GlobalCreatesBindingCells()
     {
         foreach (var s in new[] { StoreSpelling.Assign, StoreSpelling.Augmented })
@@ -434,14 +511,13 @@ public partial class NameResolutionDifferentialTests
                     Key = CellId("store", "declaration", "global-creates-binding", s, body),
                     Family = Family.Store,
                     Source = Join(host) + MainBlock(main.ToArray()),
-                    Tag = SharpyTag.Unruled,
+                    Tag = SharpyTag.MustRefuse,
                     Python = s == StoreSpelling.Assign ? PyOutcome.Ran(JoinOut(15, 15)) : PyOutcome.Name("y"),
-                    Rule = "unruled:global-creates-binding",
+                    Rule = "N6-declaration",
                     Target = BindingKind.None,
                     Outer = BindingKind.None,
                     Position = body,
                     Form = FormEnum(s),
-                    Shape = "global-creates-binding",
                     Declaration = DeclarationShapes.GlobalCreatesBinding,
                 };
             }
@@ -1154,46 +1230,12 @@ public partial class NameResolutionDifferentialTests
             });
         }
 
-        // STORE: the import's type is str, so a crossing store is spelled in str: `digits = 15` would be a type verdict.
-        foreach (var s in Enum.GetValues<StoreSpelling>())
+        // STORE: every spelling the hand-placed cells name × the two representative bodies, undeclared. Axis 13's product (N6StoreCells) generates the
+        // crossing spellings over the whole body roster, declared and not.
+        // Axis 14's product (N6InlineOutCells) generates the other inline `out` spellings over the same roster.
+        foreach (var s in Enum.GetValues<StoreSpelling>().Where(s => s is not (StoreSpelling.OutArg or StoreSpelling.RefArg) && (s == StoreSpelling.OutLet || !IsInlineOut(s))))
             foreach (var body in new[] { ReadPosition.FunctionBody, ReadPosition.MethodBody })
-            {
-                var text = s switch
-                {
-                    StoreSpelling.Assign => "digits = \"ab\"",
-                    StoreSpelling.Augmented => "digits += \"c\"",
-                    StoreSpelling.Walrus => "(digits := \"ab\")",
-                    _ => StoreText(s, Imported.Name),
-                };
-                var (host, call) = Host(body, new[] { text, $"print({Imported.Name})" });
-                var lines = new List<string>();
-                if (s == StoreSpelling.OutLet)
-                    lines.AddRange(OutLetHelper);
-                lines.AddRange(host);
-                var main = new List<string>(call) { $"print({ImportedReadText})" };
-
-                var result = Imported.BuiltinResult!.Value;
-                Expected expected = s switch
-                {
-                    StoreSpelling.Augmented => Refuse(PyOutcome.Unbound(Imported.Name), "N6"),
-                    StoreSpelling.Assign or StoreSpelling.Walrus => Refuse(PyOutcome.Ran(JoinOut("ab", result)), "N6"),
-                    _ => new Expected(SharpyTag.MustRun, JoinOut(15, result), PyOutcome.Ran(JoinOut(15, result)), s == StoreSpelling.OutLet ? "R-BM" : "#1974"),
-                };
-                yield return WithImport(new NameCell
-                {
-                    Key = CellId("store", s, "outer=ImportedName", body),
-                    Family = Family.Store,
-                    Source = WithHelpers(Join(lines) + MainBlock(main.ToArray())),
-                    Tag = expected.Tag,
-                    Model = expected.Model,
-                    Python = expected.Python,
-                    Rule = expected.Rule,
-                    Target = BindingKind.ImportedName,
-                    Outer = BindingKind.ImportedName,
-                    Position = body,
-                    Form = FormEnum(s),
-                });
-            }
+                yield return ImportedStoreCell(s, body, declared: false);
 
         // LOCAL: a local binder spelled like the import, read below it and above it.
         foreach (var k in LocalKinds)
@@ -1210,6 +1252,73 @@ public partial class NameResolutionDifferentialTests
                 yield return WithImport(LocalProgram(Id("above"), k, BindingKind.ImportedName, body, above,
                     Refuse(PyOutcome.Unbound(Imported.Name), AboveBindingRule(k, BindingKind.ImportedName)), null, Imported));
             }
+    }
+
+    /// <summary>The callees of an argument store over the import, which is a <c>str</c>.</summary>
+    private static readonly string[] ImportedOutArgHelper = { "def f0(v: out str) -> None:", "    v = \"ab\"" };
+    private static readonly string[] ImportedRefArgHelper = { "def r0(v: ref str) -> None:", "    v = v + \"c\"" };
+
+    /// <summary>A store over the import's name from a body, and the import read again from <c>main</c>. The import's type is str, so a crossing store is
+    /// spelled in str: <c>digits = 15</c> would be a type verdict. Undeclared it is N6's refusal. Under <c>global</c> it is a write of the binding the import
+    /// names (the owner's Q3 answer, 2026-12-02, #2424 comment 7346027657): python rebinds the importer's name, and both print the stored value from the
+    /// importer. What the source module then reads differs from python by that ruling and is not this cell's observation.</summary>
+    private static NameCell ImportedStoreCell(StoreSpelling s, ReadPosition body, bool declared)
+    {
+        var text = s switch
+        {
+            StoreSpelling.Assign => "digits = \"ab\"",
+            StoreSpelling.Augmented => "digits += \"c\"",
+            StoreSpelling.Walrus => "(digits := \"ab\")",
+            StoreSpelling.TupleLeaf => "digits, t0 = \"ab\", 0",
+            StoreSpelling.StarHead => "digits, *t0 = [\"ab\", \"c\"]",
+            _ => StoreText(s, Imported.Name),
+        };
+        var stmts = new List<string>();
+        if (declared)
+            stmts.Add($"global {Imported.Name}");
+        stmts.Add(text);
+        stmts.Add($"print({Imported.Name})");
+        var (host, call) = Host(body, stmts);
+        var lines = new List<string>();
+        lines.AddRange(s switch
+        {
+            StoreSpelling.OutArg => ImportedOutArgHelper,
+            StoreSpelling.RefArg => ImportedRefArgHelper,
+            _ => IsInlineOut(s) ? OutLetHelper : Array.Empty<string>(),
+        });
+        lines.AddRange(host);
+        var main = new List<string>(call) { $"print({ImportedReadText})" };
+
+        var result = Imported.BuiltinResult!.Value;
+        Expected expected;
+        if (IsFreshBinding(s))
+        {
+            expected = new Expected(SharpyTag.MustRun, JoinOut(15, result), PyOutcome.Ran(JoinOut(15, result)), FreshBinderRule(s));
+        }
+        else if (declared)
+        {
+            var written = ReadsItsTarget(s) ? "0123456789c" : "ab";
+            var through = PyOutcome.Ran(JoinOut(written, written.Length));
+            expected = new Expected(SharpyTag.MustRun, through.Value, through, "N6");
+        }
+        else
+        {
+            expected = Refuse(ReadsItsTarget(s) ? PyOutcome.Unbound(Imported.Name) : PyOutcome.Ran(JoinOut("ab", result)), "N6");
+        }
+        return WithImport(new NameCell
+        {
+            Key = CellId("store", s, "outer=ImportedName", body, declared ? "global" : null),
+            Family = Family.Store,
+            Source = WithHelpers(Join(lines) + MainBlock(main.ToArray())),
+            Tag = expected.Tag,
+            Model = expected.Model,
+            Python = expected.Python,
+            Rule = expected.Rule,
+            Target = BindingKind.ImportedName,
+            Outer = BindingKind.ImportedName,
+            Position = body,
+            Form = FormEnum(s),
+        });
     }
 
     // ------------------------------------------------------------------------------------------- //
@@ -1286,7 +1395,6 @@ public partial class NameResolutionDifferentialTests
     /// not answered. The count is what stops an arm widening under a listed name: every cell it retags moves one of these.</summary>
     internal static readonly IReadOnlyDictionary<string, int> UnruledShapeCounts = new Dictionary<string, int>(StringComparer.Ordinal)
     {
-        ["global-creates-binding"] = 4,
         ["same-block-redeclaration-after-closure"] = 2,
     };
 
@@ -1297,10 +1405,6 @@ public partial class NameResolutionDifferentialTests
         var shape = c.Shape ?? "";
         switch (shape)
         {
-            case "global-creates-binding":
-                return c.Family == Family.Store && c.Outer == BindingKind.None
-                    && c.Form is StoreForm.Assign or StoreForm.Augmented
-                    && c.Id.StartsWith("store/declaration/global-creates-binding/", StringComparison.Ordinal);
             case "same-block-redeclaration-after-closure":
                 return c.Family == Family.Seed && c.Id.StartsWith("seed/", StringComparison.Ordinal)
                     && SeedUnruledShapes.GetValueOrDefault(c.Id["seed/".Length..]) == shape;

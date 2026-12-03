@@ -74,6 +74,16 @@ public partial class NameResolutionDifferentialTests
         cells.AddRange(StructHostCells());
         cells.AddRange(AttributeStoreCells());
         cells.AddRange(AugmentedInitCells());
+        // Axis 13 last among the generated families: its product repeats the hand-placed STORE cells above, and a cell is generated once.
+        var generated = cells.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        cells.AddRange(N6StoreCells().Where(c => generated.Add(c.Id)));
+        // Axis 14: the inline `out` declarations. `out let x` is hand-placed above over the module kinds and the two representative bodies.
+        cells.AddRange(N6InlineOutCells().Where(c => generated.Add(c.Id)));
+        // The second verify pass of plan-074752: the enclosing function's modified parameters (V2), the scope chain between a declaration and its binding (V1).
+        cells.AddRange(N6EnclosingParameterModifierCells());
+        cells.AddRange(N6ScopeChainCells());
+        // What an import binds beside the variable (V3).
+        cells.AddRange(N6ImportedKindCells());
         cells.AddRange(SeedCells());
         return cells.Select(WithModuleAccessorTwin).ToList();
     });
@@ -82,13 +92,14 @@ public partial class NameResolutionDifferentialTests
     /// accessor is twinned as the same body in a function, read by a call.</summary>
     private static NameCell WithModuleAccessorTwin(NameCell c) =>
         c.Position == ReadPosition.ModuleAccessorBody && c.TwinSource == null && c.Source.Contains("property get f() -> int:", StringComparison.Ordinal)
-            ? c with
-            {
-                TwinSource = c.Source
-                    .Replace("property get f() -> int:", "def f() -> int:", StringComparison.Ordinal)
-                    .Replace("v0: int = f\n", "v0: int = f()\n", StringComparison.Ordinal),
-            }
+            ? c with { TwinSource = ModuleAccessorTwin(c.Source) }
             : c;
+
+    /// <summary><see cref="Host"/>'s module accessor as the function python has: the same body, read by a call.</summary>
+    private static string ModuleAccessorTwin(string source) =>
+        source
+            .Replace("property get f() -> int:", "def f() -> int:", StringComparison.Ordinal)
+            .Replace("v0: int = f\n", "v0: int = f()\n", StringComparison.Ordinal);
 
     internal static IReadOnlyList<NameCell> GeneratedCells() => Pool.Value;
 

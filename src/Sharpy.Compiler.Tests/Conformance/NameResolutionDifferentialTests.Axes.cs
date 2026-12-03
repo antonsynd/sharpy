@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using ScopeKind = Sharpy.Compiler.Semantic.SymbolTable.ScopeKind;
 
 namespace Sharpy.Compiler.Tests.Conformance;
 
@@ -185,16 +186,19 @@ public partial class NameResolutionDifferentialTests
         };
     }
 
+    /// <summary>The clauses whose target is <c>x</c>, one text per clause shape: the first <c>for</c>'s, a second <c>for</c>'s, and one an <c>if</c> reads.</summary>
+    private static string ComprehensionTargetClauses(ComprehensionClauseShape shape) => shape switch
+    {
+        ComprehensionClauseShape.OneFor => "for x in [1, 2]",
+        ComprehensionClauseShape.SecondFor => "for v0 in [1] for x in [1, 2]",
+        ComprehensionClauseShape.IfClause => "for x in [1, 2] if x > 0",
+        _ => throw new ArgumentOutOfRangeException(nameof(shape)),
+    };
+
     /// <summary>The comprehension's own target read after its bracket: a fresh binding of the bracket, in both languages.</summary>
     private static NameCell ComprehensionTargetCell(string family, ComprehensionClauseShape shape, BindingKind outer)
     {
-        var clauses = shape switch
-        {
-            ComprehensionClauseShape.OneFor => "for x in [1, 2]",
-            ComprehensionClauseShape.SecondFor => "for v0 in [1] for x in [1, 2]",
-            ComprehensionClauseShape.IfClause => "for x in [1, 2] if x > 0",
-            _ => throw new ArgumentOutOfRangeException(nameof(shape)),
-        };
+        var clauses = ComprehensionTargetClauses(shape);
         var e = outer == BindingKind.None ? Refuse(PyOutcome.Name("x"), "N5") : Run(ValueOf(outer), "N1");
         NameCell Program(bool twin) => LocalProgram(
             CellId("local", "comprehension-target", family, shape, $"outer={outer}"),
@@ -972,6 +976,7 @@ public partial class NameResolutionDifferentialTests
                 yield return GlobalOverCell(DeclarationShapes.GlobalOverConst, BindingKind.ModuleLiteralConst, s, body);
                 yield return NonlocalOverCell(DeclarationShapes.NonlocalOverLet, "let x = 13", BindingKind.LocalLet, s, body);
                 yield return NonlocalOverCell(DeclarationShapes.NonlocalOverConst, "const x: int = 13", BindingKind.LocalLiteralConst, s, body);
+                yield return GlobalOverImportedConstCell(s, body);
 
                 var noBinding = s == StoreSpelling.Assign ? "q = 15" : "q += 1";
                 yield return DeclarationCell(DeclarationShapes.NonlocalNoBinding, s, body, BindingKind.None, BindingKind.None, Array.Empty<string>(),
@@ -1004,6 +1009,195 @@ public partial class NameResolutionDifferentialTests
                 new[] { "global x", "x: int = 3", "print(x)" }, Array.Empty<string>(), Refuse(PythonRefuses("annotated name 'x' can't be global"), "N6-declaration"));
             // The renderer strips the annotation that makes this python's refusal, so the twin puts it back.
             yield return annotated with { RawPythonTwin = TwinRenderer.Render(annotated.Source).Replace("x = 3", "x: int = 3", StringComparison.Ordinal) };
+
+            // R-MI (`global`), R-LS (`nonlocal`) and the owner's Q4 answer (2026-12-02, "every fresh binder"): a declared name used as a construct's
+            // target is refused, with one steer, for every construct of the binder census the roster generates. Python stores through a `for`, a `with`, a
+            // capture and an `out`'s return, and unbinds the name after an `except`, which is the outcome each cell predicts.
+            foreach (var (target, shapes) in NameResolutionRosters.N6DeclaredTargets.Where(e => e.Value.Excluded == null).OrderBy(e => e.Key))
+            {
+                var (global, nonlocal) = (shapes.Image[0], shapes.Image[1]);
+                if (target == LocalTarget.Comprehension)
+                {
+                    foreach (var cell in DeclaredComprehensionTargetCells(global, nonlocal, body))
+                        yield return cell;
+                    continue;
+                }
+                var (construct, last) = ConstructOf(target, "x");
+                var manager = target switch
+                {
+                    LocalTarget.WithAs => new[] { "class CM:", "    def __enter__(self) -> int:", "        return 7", "    def __exit__(self) -> None:", "        pass" },
+                    LocalTarget.OutLet => OutLetHelper,
+                    _ => Array.Empty<string>(),
+                };
+                // The `out` binder is one site with five spellings (axis 14's roster): `out let x` keeps the cell's id, each other spelling is the same
+                // pair with its name. By the owner's O2 ruling (2026-12-02, #2424 comment 7350088330) the spellings with no `let` declare as well.
+                var spellings = target == LocalTarget.OutLet ? N6InlineOutForms().OrderBy(s => s != StoreSpelling.OutLet).ToArray() : new[] { StoreSpelling.OutLet };
+                foreach (var spelling in spellings)
+                {
+                    var lines = target == LocalTarget.OutLet ? new[] { StoreText(spelling, "x") } : construct;
+                    string? variant = spelling == StoreSpelling.OutLet ? null : spelling.ToString();
+                    var overGlobal = DeclarationCell(global, StoreSpelling.Assign, body, BindingKind.ModuleVar, BindingKind.ModuleVar, manager.Append("x: int = 5").ToList(),
+                        new[] { "global x" }.Concat(lines).Append("print(x)").ToList(), new[] { "print(x)" },
+                        Refuse(last == null ? PyOutcome.Name("x") : PyOutcome.Ran(JoinOut(last, last)), "N6-declaration"));
+                    yield return variant == null ? overGlobal : overGlobal with { Key = CellId("store", "declaration", global, StoreSpelling.Assign, body, variant) };
+                    var overNonlocal = DeclarationCell(nonlocal, StoreSpelling.Assign, body, BindingKind.EnclosingLocal, BindingKind.EnclosingLocal, manager,
+                        new[] { "x: int = 13", "def g() -> None:", "    nonlocal x" }.Concat(Indent(lines)).Append("g()").Append("print(x)").ToList(), Array.Empty<string>(),
+                        Refuse(last == null ? PyOutcome.Unbound("x") : PyOutcome.Ran(last), "N6-declaration"));
+                    yield return variant == null ? overNonlocal : overNonlocal with { Key = CellId("store", "declaration", nonlocal, StoreSpelling.Assign, body, variant) };
+                }
+            }
+
+            // Finding F1 of the plan's first verify pass: the declared name bound by every other binder site of the checker (N6DeclaredBinders). R-KX's
+            // pair under `global` is spelled above.
+            foreach (var shape in Roster.ImageOf(NameResolutionRosters.N6DeclaredBinders)
+                .Where(v => v is not (DeclarationShapes.LetAfterGlobal or DeclarationShapes.AnnotatedAfterGlobal)))
+                yield return DeclaredBinderCell(shape, body);
+            yield return DeclarationCell(DeclarationShapes.DeclaredBothWays, StoreSpelling.Assign, body, BindingKind.ModuleVar, BindingKind.ModuleVar, new[] { "x: int = 5" },
+                new[] { "x: int = 13", "def g() -> None:", "    global x", "    nonlocal x", "    x = 15", "g()" }, Array.Empty<string>(),
+                Refuse(PythonRefuses("name 'x' is nonlocal and global"), "N6-declaration"));
+
+            // Finding F2: a declaration in a block of a function is the function's, as python reads it.
+            foreach (var cell in DeclaredInBlockCells(body))
+                yield return cell;
+        }
+
+        foreach (var cell in DeclarationOutsideAFunctionCells())
+            yield return cell;
+    }
+
+    /// <summary>A declared name bound again by a binder site of the checker (the owner's Q4 answer, "every fresh binder"): refused under N6-declaration.
+    /// Python's twin stores the declared binding (a const, a def and a type alias are assignments there) or refuses on its own (a parameter, an
+    /// annotation); the binder's own read is inside the declaring function, so no later read can add a second refusal.</summary>
+    private static NameCell DeclaredBinderCell(DeclarationShapes shape, ReadPosition body)
+    {
+        bool global = shape.ToString().StartsWith("Global", StringComparison.Ordinal);
+        string keyword = global ? "global" : "nonlocal";
+        if (shape is DeclarationShapes.GlobalOverParameter or DeclarationShapes.NonlocalOverParameter)
+        {
+            var inner = new[] { "def k(x: int) -> None:", $"    {keyword} x", "    x = 15", "k(1)" };
+            return DeclarationCell(shape, StoreSpelling.Assign, body, global ? BindingKind.ModuleVar : BindingKind.EnclosingLocal,
+                global ? BindingKind.ModuleVar : BindingKind.EnclosingLocal, global ? new[] { "x: int = 5" } : Array.Empty<string>(),
+                global ? inner : inner.Prepend("x: int = 13").ToArray(), Array.Empty<string>(),
+                Refuse(PythonRefuses($"name 'x' is parameter and {keyword}"), "N6-declaration"));
+        }
+
+        var (spelling, lines, python) = shape switch
+        {
+            DeclarationShapes.LetAfterNonlocal => (StoreSpelling.Let, new[] { "let x = 3", "print(x)" }, PyOutcome.Ran(3)),
+            DeclarationShapes.AnnotatedAfterNonlocal => (StoreSpelling.Annotated, new[] { "x: int = 3", "print(x)" }, PythonRefuses("annotated name 'x' can't be nonlocal")),
+            DeclarationShapes.GlobalOverLocalConst or DeclarationShapes.NonlocalOverLocalConst =>
+                (StoreSpelling.Assign, new[] { "const x: int = 7", "print(x)" }, PyOutcome.Ran(7)),
+            DeclarationShapes.GlobalOverNestedDef or DeclarationShapes.NonlocalOverNestedDef =>
+                (StoreSpelling.Assign, new[] { "def x() -> int:", "    return 7", "print(x())" }, PyOutcome.Ran(7)),
+            DeclarationShapes.GlobalOverLocalTypeAlias or DeclarationShapes.NonlocalOverLocalTypeAlias =>
+                (StoreSpelling.Assign, new[] { "type x = int", "y: x = 7", "print(y)" }, PyOutcome.Ran(7)),
+            _ => throw new ArgumentOutOfRangeException(nameof(shape), shape, "N6DeclaredBinders names a shape the generator has no program for"),
+        };
+        var cell = global
+            ? DeclarationCell(shape, spelling, body, BindingKind.ModuleVar, BindingKind.ModuleVar, new[] { "x: int = 5" },
+                lines.Prepend("global x").ToList(), Array.Empty<string>(), Refuse(python, "N6-declaration"))
+            : DeclarationCell(shape, spelling, body, BindingKind.EnclosingLocal, BindingKind.EnclosingLocal, Array.Empty<string>(),
+                new[] { "x: int = 13", "def g() -> None:", "    nonlocal x" }.Concat(Indent(lines)).Append("g()").ToList(), Array.Empty<string>(),
+                Refuse(python, "N6-declaration"));
+        // The renderer strips the annotation that makes this python's refusal, so the twin puts it back (as AnnotatedAfterGlobal's does).
+        return shape == DeclarationShapes.AnnotatedAfterNonlocal
+            ? cell with { RawPythonTwin = TwinRenderer.Render(cell.Source).Replace("x = 3", "x: int = 3", StringComparison.Ordinal) }
+            : cell;
+    }
+
+    /// <summary><c>global x</c> / <c>nonlocal x</c> written in a block: python's declaration is the function's wherever it sits, and N6 keeps that. The
+    /// store beside it writes the outer binding, which the read after the function prints.</summary>
+    private static IEnumerable<NameCell> DeclaredInBlockCells(ReadPosition body)
+    {
+        NameCell Cell(DeclarationShapes shape, BindingKind outer, string keyword, IReadOnlyList<string> module, IReadOnlyList<string> stmts, IReadOnlyList<string> later, PyOutcome python)
+        {
+            var (host, call) = Host(body, stmts);
+            return new NameCell
+            {
+                Key = CellId("store", StoreSpelling.Assign, $"outer={outer}", body, keyword, "in-block"),
+                Family = Family.Store,
+                Source = Join(module.Concat(host)) + MainBlock(call.Concat(later).ToArray()),
+                Tag = SharpyTag.MustRun,
+                Model = python.Value,
+                Python = python,
+                Rule = "N6",
+                Target = outer,
+                Outer = outer,
+                Position = body,
+                Form = StoreForm.Assign,
+                Declaration = shape,
+            };
+        }
+
+        yield return Cell(DeclarationShapes.GlobalInBlock, BindingKind.ModuleVar, "global", new[] { "x: int = 5" },
+            new[] { "if True:", "    global x", "    x = 15", "print(x)" }, new[] { "print(x)" }, PyOutcome.Ran(JoinOut(15, 15)));
+        yield return Cell(DeclarationShapes.NonlocalInBlock, BindingKind.EnclosingLocal, "nonlocal", Array.Empty<string>(),
+            new[] { "x: int = 13", "def g() -> None:", "    if True:", "        nonlocal x", "        x = 15", "g()", "print(x)" }, Array.Empty<string>(), PyOutcome.Ran(15));
+    }
+
+    /// <summary>A declaration outside a function (finding F2; the owner's answer of 2026-12-02, #2424 comment 7355081315, "Refuse it"): at module level
+    /// and in each type body the compiler's <c>TypeKind</c> has. The declared status is a function's (R-RK), so each is refused. Python gives
+    /// <c>global</c> in a class body a meaning and runs it; the twin is written here, since the renderer carries the line as a call and a type body
+    /// hosts none.</summary>
+    private static IEnumerable<NameCell> DeclarationOutsideAFunctionCells()
+    {
+        NameCell Cell(DeclarationShapes shape, string label, IReadOnlyList<string> lines, string twin, PyOutcome python) => new()
+        {
+            Key = CellId("store", "declaration", shape, StoreSpelling.Assign, label),
+            Family = Family.Store,
+            Source = Join(lines) + MainBlock("print(x)"),
+            Tag = SharpyTag.MustRefuse,
+            Python = python,
+            Rule = "N6-declaration",
+            Target = BindingKind.ModuleVar,
+            Outer = BindingKind.ModuleVar,
+            Form = StoreForm.Assign,
+            Declaration = shape,
+            RawPythonTwin = twin,
+        };
+
+        const string Main = "def main():\n    print(x)\nmain()\n";
+        var module = NameResolutionRosters.N6DeclarationPositions[ScopeKind.Module].Image;
+        yield return Cell(module[0], "module-level", new[] { "x: int = 5", "global x" }, "x = 5\nglobal x\n" + Main,
+            PythonRefuses("name 'x' is assigned to before global declaration"));
+        yield return Cell(module[1], "module-level", new[] { "x: int = 5", "nonlocal x" }, "x = 5\nnonlocal x\n" + Main,
+            PythonRefuses("name 'x' is assigned to before nonlocal declaration"));
+
+        var typeBody = NameResolutionRosters.N6DeclarationPositions[ScopeKind.TypeBody].Image;
+        foreach (var (keyword, member) in Roster.ImageOf(NameResolutionRosters.N6DeclarationTypeBodies))
+        {
+            yield return Cell(typeBody[0], keyword, new[] { "x: int = 5", $"{keyword} H:", "    global x", "    " + member },
+                "x = 5\nclass H:\n    global x\n    v = 2\n" + Main, PyOutcome.Ran(5));
+            yield return Cell(typeBody[1], keyword, new[] { "x: int = 5", $"{keyword} H:", "    nonlocal x", "    " + member },
+                "x = 5\nclass H:\n    nonlocal x\n    v = 2\n" + Main, PythonRefuses("no binding for nonlocal 'x' found"));
+        }
+    }
+
+    /// <summary>The owner's O1 answer (2026-12-02, #2424 comment 7348898643: "i'm going with refused just because that's how for with except etc work"): a
+    /// comprehension's target is a fresh binder like the others, so a declared name may not be one. The construct is axis 1's product, kind × clause shape, read
+    /// from its two rosters. Python binds the target in the comprehension's own scope, so the declared outer keeps its value: each cell predicts the outer's
+    /// value unchanged, and the refusal is Sharpy's alone.</summary>
+    private static IEnumerable<NameCell> DeclaredComprehensionTargetCells(DeclarationShapes global, DeclarationShapes nonlocal, ReadPosition body)
+    {
+        foreach (var family in NameResolutionRosters.ComprehensionKinds.Keys)
+        {
+            foreach (var shape in Roster.ImageOf(NameResolutionRosters.ComprehensionClauses))
+            {
+                string Line(bool twin) => $"c0: {ComprehensionAnnotation(family)} = {ComprehensionText(family, "x", "x", "x", ComprehensionTargetClauses(shape), twin)}";
+                NameCell OverGlobal(bool twin) => DeclarationCell(global, StoreSpelling.Assign, body, BindingKind.ModuleVar, BindingKind.ModuleVar, new[] { "x: int = 5" },
+                    new[] { "global x", Line(twin), "print(x)" }, new[] { "print(x)" }, Refuse(PyOutcome.Ran(JoinOut(5, 5)), "N6-declaration"));
+                NameCell OverNonlocal(bool twin) => DeclarationCell(nonlocal, StoreSpelling.Assign, body, BindingKind.EnclosingLocal, BindingKind.EnclosingLocal, Array.Empty<string>(),
+                    new[] { "x: int = 13", "def g() -> None:", "    nonlocal x", "    " + Line(twin), "g()", "print(x)" }, Array.Empty<string>(),
+                    Refuse(PyOutcome.Ran(13), "N6-declaration"));
+                foreach (var (declared, program) in new (DeclarationShapes, Func<bool, NameCell>)[] { (global, OverGlobal), (nonlocal, OverNonlocal) })
+                {
+                    yield return program(false) with
+                    {
+                        Key = CellId("store", "declaration", declared, StoreSpelling.Assign, body, family, shape),
+                        TwinSource = family == "dict-spread-comprehension" ? program(true).Source : null,
+                    };
+                }
+            }
         }
     }
 
@@ -1036,6 +1230,17 @@ public partial class NameResolutionDifferentialTests
         return DeclarationCell(shape, s, body, binding, BindingKind.None, ModuleDecl(binding, ReadName.Plain),
             new[] { "global x", StoreText(s, "x"), "print(x)" }, new[] { "print(x)" },
             Refuse(PyOutcome.Ran(JoinOut(written, written)), "N6-declaration"));
+    }
+
+    /// <summary>The owner's Q3 answer (2026-12-02): <c>global</c> over an imported <c>const</c> is refused as any write to a constant is. The import is
+    /// <c>logging</c>'s <c>DEBUG</c> (10), a constant of a Stdlib module; python rebinds the importer's name.</summary>
+    private static NameCell GlobalOverImportedConstCell(StoreSpelling s, ReadPosition body)
+    {
+        object written = s == StoreSpelling.Augmented ? 11 : 15;
+        var cell = DeclarationCell(DeclarationShapes.GlobalOverImportedConst, s, body, BindingKind.ImportedName, BindingKind.None, Array.Empty<string>(),
+            new[] { "global DEBUG", StoreText(s, "DEBUG"), "print(DEBUG)" }, new[] { "print(DEBUG)" },
+            Refuse(PyOutcome.Ran(JoinOut(written, written)), "N6-declaration"));
+        return cell with { Source = "from logging import DEBUG\n" + cell.Source, NeedsStdlib = true };
     }
 
     private static NameCell NonlocalOverCell(DeclarationShapes shape, string decl, BindingKind binding, StoreSpelling s, ReadPosition body)
