@@ -33,7 +33,7 @@ namespace GenericFunction
         {
             __Load();
 #line (12, 5) - (12, 41) 12 "generic_function.spy"
-            int resultInt = Identity<int>(42);
+            int resultInt = global::GenericFunction.GenericFunctionModule.Identity<int>(42);
 #line (13, 5) - (13, 22) 12 "generic_function.spy"
             global::Sharpy.Builtins.Print(resultInt);
 #line (16, 5) - (16, 17) 12 "generic_function.spy"
@@ -41,7 +41,7 @@ namespace GenericFunction
 #line (17, 5) - (17, 18) 12 "generic_function.spy"
             int y = 100;
 #line (18, 5) - (18, 35) 12 "generic_function.spy"
-            int result = Swap<int>(x, y);
+            int result = global::GenericFunction.GenericFunctionModule.Swap<int>(x, y);
 #line (19, 5) - (19, 18) 12 "generic_function.spy"
             global::Sharpy.Builtins.Print(result);
 #line (22, 5) - (22, 21) 12 "generic_function.spy"
@@ -49,7 +49,7 @@ namespace GenericFunction
 #line (23, 5) - (23, 21) 12 "generic_function.spy"
             double b = 2.71d;
 #line (24, 5) - (24, 41) 12 "generic_function.spy"
-            double resultF = Swap<double>(a, b);
+            double resultF = global::GenericFunction.GenericFunctionModule.Swap<double>(a, b);
 #line (25, 5) - (25, 20) 12 "generic_function.spy"
             global::Sharpy.Builtins.Print(resultF);
 #line hidden
