@@ -18,10 +18,10 @@
 # total known-limit-S6ok identity ontype rows=13 n=45
 # total known-limit-S6ok identity range-line rows=13 n=45
 # total known-limit-S6ok identity range-whole rows=13 n=39
-# total refused-work identity range-block rows=7 n=9 withwork=2528
+# total refused-work identity range-block rows=7 n=9 withwork=2530
 # total refused-work identity range-line rows=4 n=10 withwork=139
-# total refused-work identity range-statement rows=1 n=1 withwork=1112
-# total refused-work identity range-whole rows=0 n=0 withwork=2375
+# total refused-work identity range-statement rows=1 n=1 withwork=1113
+# total refused-work identity range-whole rows=0 n=0 withwork=2380
 # total s7-parity-exempt identity full rows=510 n=510
 # total s7-parity-exempt identity ontype rows=504 n=504
 # total s7-parity-exempt identity range-line rows=504 n=504
@@ -32,24 +32,24 @@
 # total known-limit-S6ok comment ontype rows=2 n=18
 # total known-limit-S6ok comment range-line rows=2 n=18
 # total known-limit-S6ok comment range-whole rows=2 n=6
-# total refused-work comment range-block rows=1 n=4 withwork=2591
+# total refused-work comment range-block rows=1 n=4 withwork=2593
 # total refused-work comment range-line rows=0 n=0 withwork=33
-# total refused-work comment range-statement rows=0 n=0 withwork=778
-# total refused-work comment range-whole rows=0 n=0 withwork=3543
-# total s7-parity-exempt comment full rows=1704 n=1704
-# total s7-parity-exempt comment ontype rows=1698 n=1698
-# total s7-parity-exempt comment range-line rows=1698 n=1698
-# total s7-parity-exempt comment range-whole rows=1704 n=1704
+# total refused-work comment range-statement rows=0 n=0 withwork=779
+# total refused-work comment range-whole rows=0 n=0 withwork=3548
+# total s7-parity-exempt comment full rows=1702 n=1702
+# total s7-parity-exempt comment ontype rows=1696 n=1696
+# total s7-parity-exempt comment range-line rows=1696 n=1696
+# total s7-parity-exempt comment range-whole rows=1702 n=1702
 # total known-limit-S6k wide ontype rows=2 n=2
 # total known-limit-S6k wide range-line rows=2 n=2
 # total known-limit-S6ok wide full rows=13 n=39
 # total known-limit-S6ok wide ontype rows=13 n=45
 # total known-limit-S6ok wide range-line rows=13 n=45
 # total known-limit-S6ok wide range-whole rows=13 n=39
-# total refused-work wide range-block rows=1243 n=4675 withwork=14722
-# total refused-work wide range-line rows=207 n=3008 withwork=5458
-# total refused-work wide range-statement rows=273 n=400 withwork=7658
-# total refused-work wide range-whole rows=0 n=0 withwork=3537
+# total refused-work wide range-block rows=1243 n=4675 withwork=14735
+# total refused-work wide range-line rows=207 n=3013 withwork=5465
+# total refused-work wide range-statement rows=273 n=400 withwork=7668
+# total refused-work wide range-whole rows=0 n=0 withwork=3542
 # total s7-parity-exempt wide full rows=510 n=510
 # total s7-parity-exempt wide range-whole rows=510 n=510
 # total known-limit-S6k crlf ontype rows=2 n=2
@@ -2238,8 +2238,6 @@ s7-parity-exempt comment full bare_method_group_statement_bytes_1617 1 # #2279
 s7-parity-exempt comment full basics/abs_builtin_0001 1 # #2279
 s7-parity-exempt comment full basics/arithmetic 1 # #2279
 s7-parity-exempt comment full basics/arithmetic_operators 1 # #2279
-s7-parity-exempt comment full basics/augmented_assignment_0004 1 # #2279
-s7-parity-exempt comment full basics/augmented_assignment_0011 1 # #2279
 s7-parity-exempt comment full basics/augmented_collection_mutation_targets 1 # #2279
 s7-parity-exempt comment full basics/backtick_dotted_import 1 # #2279
 s7-parity-exempt comment full basics/backtick_inline_clr_access 1 # #2279
@@ -3597,7 +3595,6 @@ s7-parity-exempt comment full properties/accessor_param_interface_default 1 # #2
 s7-parity-exempt comment full properties/error_method_name_conflict 1 # #2279
 s7-parity-exempt comment full properties/inline_paren_ellipsis_interface_property_stub 1 # #2279
 s7-parity-exempt comment full properties/module_level_auto_property 1 # #2279
-s7-parity-exempt comment full properties/module_property_split_auto_halves_2382 1 # #2279
 s7-parity-exempt comment full properties/paren_ellipsis_interface_property_stub 1 # #2279
 s7-parity-exempt comment full question_mark_chained 1 # #2279
 s7-parity-exempt comment full question_mark_in_expression 1 # #2279
@@ -3625,6 +3622,7 @@ s7-parity-exempt comment full scoping/later_module_read_then_comp_2425 1 # #2279
 s7-parity-exempt comment full scoping/later_module_read_top_nested_2425 1 # #2279
 s7-parity-exempt comment full scoping/load_time_read_without_import_control_2423 1 # #2279
 s7-parity-exempt comment full scoping/module_variable_forward_read_2423 1 # #2279
+s7-parity-exempt comment full scoping/n6_undeclared_store_refused_2424 1 # #2279
 s7-parity-exempt comment full scoping/no_initializer_module_variable_2423 1 # #2279
 s7-parity-exempt comment full scoping/own_method_annotation_keeps_nested_2423 1 # #2279
 s7-parity-exempt comment full scoping/read_past_block_of_later_module_variable_closure_2425 1 # #2279
@@ -3941,8 +3939,6 @@ s7-parity-exempt comment ontype bare_method_group_statement_bytes_1617 1 # #2279
 s7-parity-exempt comment ontype basics/abs_builtin_0001 1 # #2279
 s7-parity-exempt comment ontype basics/arithmetic 1 # #2279
 s7-parity-exempt comment ontype basics/arithmetic_operators 1 # #2279
-s7-parity-exempt comment ontype basics/augmented_assignment_0004 1 # #2279
-s7-parity-exempt comment ontype basics/augmented_assignment_0011 1 # #2279
 s7-parity-exempt comment ontype basics/augmented_collection_mutation_targets 1 # #2279
 s7-parity-exempt comment ontype basics/backtick_dotted_import 1 # #2279
 s7-parity-exempt comment ontype basics/backtick_inline_clr_access 1 # #2279
@@ -5295,7 +5291,6 @@ s7-parity-exempt comment ontype properties/accessor_param_interface_default 1 # 
 s7-parity-exempt comment ontype properties/error_method_name_conflict 1 # #2279
 s7-parity-exempt comment ontype properties/inline_paren_ellipsis_interface_property_stub 1 # #2279
 s7-parity-exempt comment ontype properties/module_level_auto_property 1 # #2279
-s7-parity-exempt comment ontype properties/module_property_split_auto_halves_2382 1 # #2279
 s7-parity-exempt comment ontype properties/paren_ellipsis_interface_property_stub 1 # #2279
 s7-parity-exempt comment ontype question_mark_chained 1 # #2279
 s7-parity-exempt comment ontype question_mark_in_expression 1 # #2279
@@ -5323,6 +5318,7 @@ s7-parity-exempt comment ontype scoping/later_module_read_then_comp_2425 1 # #22
 s7-parity-exempt comment ontype scoping/later_module_read_top_nested_2425 1 # #2279
 s7-parity-exempt comment ontype scoping/load_time_read_without_import_control_2423 1 # #2279
 s7-parity-exempt comment ontype scoping/module_variable_forward_read_2423 1 # #2279
+s7-parity-exempt comment ontype scoping/n6_undeclared_store_refused_2424 1 # #2279
 s7-parity-exempt comment ontype scoping/no_initializer_module_variable_2423 1 # #2279
 s7-parity-exempt comment ontype scoping/own_method_annotation_keeps_nested_2423 1 # #2279
 s7-parity-exempt comment ontype scoping/read_past_block_of_later_module_variable_closure_2425 1 # #2279
@@ -5639,8 +5635,6 @@ s7-parity-exempt comment range-line bare_method_group_statement_bytes_1617 1 # #
 s7-parity-exempt comment range-line basics/abs_builtin_0001 1 # #2279
 s7-parity-exempt comment range-line basics/arithmetic 1 # #2279
 s7-parity-exempt comment range-line basics/arithmetic_operators 1 # #2279
-s7-parity-exempt comment range-line basics/augmented_assignment_0004 1 # #2279
-s7-parity-exempt comment range-line basics/augmented_assignment_0011 1 # #2279
 s7-parity-exempt comment range-line basics/augmented_collection_mutation_targets 1 # #2279
 s7-parity-exempt comment range-line basics/backtick_dotted_import 1 # #2279
 s7-parity-exempt comment range-line basics/backtick_inline_clr_access 1 # #2279
@@ -6993,7 +6987,6 @@ s7-parity-exempt comment range-line properties/accessor_param_interface_default 
 s7-parity-exempt comment range-line properties/error_method_name_conflict 1 # #2279
 s7-parity-exempt comment range-line properties/inline_paren_ellipsis_interface_property_stub 1 # #2279
 s7-parity-exempt comment range-line properties/module_level_auto_property 1 # #2279
-s7-parity-exempt comment range-line properties/module_property_split_auto_halves_2382 1 # #2279
 s7-parity-exempt comment range-line properties/paren_ellipsis_interface_property_stub 1 # #2279
 s7-parity-exempt comment range-line question_mark_chained 1 # #2279
 s7-parity-exempt comment range-line question_mark_in_expression 1 # #2279
@@ -7021,6 +7014,7 @@ s7-parity-exempt comment range-line scoping/later_module_read_then_comp_2425 1 #
 s7-parity-exempt comment range-line scoping/later_module_read_top_nested_2425 1 # #2279
 s7-parity-exempt comment range-line scoping/load_time_read_without_import_control_2423 1 # #2279
 s7-parity-exempt comment range-line scoping/module_variable_forward_read_2423 1 # #2279
+s7-parity-exempt comment range-line scoping/n6_undeclared_store_refused_2424 1 # #2279
 s7-parity-exempt comment range-line scoping/no_initializer_module_variable_2423 1 # #2279
 s7-parity-exempt comment range-line scoping/own_method_annotation_keeps_nested_2423 1 # #2279
 s7-parity-exempt comment range-line scoping/read_past_block_of_later_module_variable_closure_2425 1 # #2279
@@ -7338,8 +7332,6 @@ s7-parity-exempt comment range-whole bare_method_group_statement_bytes_1617 1 # 
 s7-parity-exempt comment range-whole basics/abs_builtin_0001 1 # #2279
 s7-parity-exempt comment range-whole basics/arithmetic 1 # #2279
 s7-parity-exempt comment range-whole basics/arithmetic_operators 1 # #2279
-s7-parity-exempt comment range-whole basics/augmented_assignment_0004 1 # #2279
-s7-parity-exempt comment range-whole basics/augmented_assignment_0011 1 # #2279
 s7-parity-exempt comment range-whole basics/augmented_collection_mutation_targets 1 # #2279
 s7-parity-exempt comment range-whole basics/backtick_dotted_import 1 # #2279
 s7-parity-exempt comment range-whole basics/backtick_inline_clr_access 1 # #2279
@@ -8697,7 +8689,6 @@ s7-parity-exempt comment range-whole properties/accessor_param_interface_default
 s7-parity-exempt comment range-whole properties/error_method_name_conflict 1 # #2279
 s7-parity-exempt comment range-whole properties/inline_paren_ellipsis_interface_property_stub 1 # #2279
 s7-parity-exempt comment range-whole properties/module_level_auto_property 1 # #2279
-s7-parity-exempt comment range-whole properties/module_property_split_auto_halves_2382 1 # #2279
 s7-parity-exempt comment range-whole properties/paren_ellipsis_interface_property_stub 1 # #2279
 s7-parity-exempt comment range-whole question_mark_chained 1 # #2279
 s7-parity-exempt comment range-whole question_mark_in_expression 1 # #2279
@@ -8725,6 +8716,7 @@ s7-parity-exempt comment range-whole scoping/later_module_read_then_comp_2425 1 
 s7-parity-exempt comment range-whole scoping/later_module_read_top_nested_2425 1 # #2279
 s7-parity-exempt comment range-whole scoping/load_time_read_without_import_control_2423 1 # #2279
 s7-parity-exempt comment range-whole scoping/module_variable_forward_read_2423 1 # #2279
+s7-parity-exempt comment range-whole scoping/n6_undeclared_store_refused_2424 1 # #2279
 s7-parity-exempt comment range-whole scoping/no_initializer_module_variable_2423 1 # #2279
 s7-parity-exempt comment range-whole scoping/own_method_annotation_keeps_nested_2423 1 # #2279
 s7-parity-exempt comment range-whole scoping/read_past_block_of_later_module_variable_closure_2425 1 # #2279
@@ -10289,7 +10281,7 @@ refused-work wide range-line access_modifiers/access_naming_convention_fields 19
 refused-work wide range-line ascii_builtin 10 # #2538
 refused-work wide range-line async/async_with_generators_0076 16 # #2538
 refused-work wide range-line basics/arithmetic_operators_0015 52 # #2538
-refused-work wide range-line basics/augmented_assignment_0011 15 # #2538
+refused-work wide range-line basics/augmented_assignment_0011 16 # #2538
 refused-work wide range-line basics/backtick_type_base_reference 6 # #2538
 refused-work wide range-line basics/bool_variables_0002 26 # #2538
 refused-work wide range-line basics/comparison_operators 11 # #2538
@@ -10330,7 +10322,7 @@ refused-work wide range-line classes/dunder_len_override_inheritance 13 # #2538
 refused-work wide range-line classes/dunder_len_truthiness 7 # #2538
 refused-work wide range-line classes/dunder_ne_only_1719 3 # #2538
 refused-work wide range-line classes/iterator_name_collision_0004 10 # #2538
-refused-work wide range-line classes/module_variable_shadowed_by_class_attribute_stores 26 # #2538
+refused-work wide range-line classes/module_variable_shadowed_by_class_attribute_stores 30 # #2538
 refused-work wide range-line classes/overload_exact_arity 11 # #2538
 refused-work wide range-line classes/pass_no_warning_0001 4 # #2538
 refused-work wide range-line classes/static_prop_default_calls_static_method_2396 9 # #2538
