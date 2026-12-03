@@ -107,13 +107,15 @@ public partial class NameResolutionDifferentialTests
     }
 
     /// <summary>The positive control of "never SPY0908": a C#-compile failure reaches the classifier through the mapped
-    /// diagnostics as Ice, and the same program is never read as a refusal. The specimen is seed C36, #2151's store arm
-    /// (CS0103), out of P77's contract; it was #2420's stored lambda until plan-775c50 T1 made that program run.</summary>
+    /// diagnostics as Ice, and the same program is never read as a refusal. The specimen is #1925's alias constructor read in a
+    /// module initializer (CS0103), the pool's cell <c>read/ModuleTypeAlias/ModuleInitializer/Earlier/Bare/outer=None</c>. It was
+    /// #2420's stored lambda until plan-775c50 T1 made that program run, then seed C36's store from a type body (#2151) until
+    /// plan-074752 made that store SPY0621 (N6) and its declared twin run (D5).</summary>
     [Fact]
     public void Classifier_AGeneratedCSharpFailure_IsIce()
     {
-        // #2151's store arm (P79): when P79 makes this program run, swap the specimen again for one still SPY0908.
-        var run = RunSharpy("x: int = 1\nclass H:\n    def m(self) -> None:\n        x = 5\ndef main() -> None:\n    H().m()\n    print(x)\n");
+        // #1925's alias arm: when its fix makes this program run, swap the specimen again for one still SPY0908.
+        var run = RunSharpy("class Tgt:\n    v: int = 14\ntype x = Tgt\nr: int = x().v\ndef main() -> None:\n    print(r)\n");
 
         Assert.Contains("SPY0908", run.AllCodes);
         Assert.Equal(SharpyKind.Ice, ClassifySharpy(run));
@@ -331,8 +333,9 @@ public partial class NameResolutionDifferentialTests
     [InlineData(Family.Read, BindingKind.ModuleTypeAlias, BindingKind.None, "read/ModuleTypeAlias/LambdaStored/Later/Bare/outer=None", VerdictClass.Ice, "CS0103", "#1925")]
     [InlineData(Family.Store, BindingKind.ModuleTypeAlias, BindingKind.ModuleTypeAlias, "store/Assign/outer=ModuleTypeAlias", VerdictClass.Ice, "CS0103", "#1925")]
     [InlineData(Family.TypeMember, BindingKind.None, BindingKind.None, "typemember/class/constructor/alias/bare/after", VerdictClass.Ice, "CS0103", "#1925")]
-    [InlineData(Family.Store, BindingKind.ModuleVar, BindingKind.ModuleVar, "store/Assign/outer=ModuleVar", VerdictClass.Ice, "CS0103", "#2151")]
-    [InlineData(Family.Store, BindingKind.ImportedName, BindingKind.ImportedName, "store/Assign/outer=ImportedName/FunctionBody", VerdictClass.Ice, "CS0103", "#2424")]
+    // A store ICE has no route since plan-074752 (N6 refuses or the emitter qualifies every crossing store): it is red until triaged.
+    [InlineData(Family.Store, BindingKind.ModuleVar, BindingKind.ModuleVar, "store/Assign/outer=ModuleVar", VerdictClass.Ice, "CS0103", "UNROUTED(CS0103)")]
+    [InlineData(Family.Store, BindingKind.ImportedName, BindingKind.ImportedName, "store/Assign/outer=ImportedName/FunctionBody", VerdictClass.Ice, "CS0103", "UNROUTED(CS0103)")]
     [InlineData(Family.Read, BindingKind.StaticField, BindingKind.ImportedName, "read/StaticField/MethodBody/Earlier/Bare/outer=ImportedName/digits", VerdictClass.Ice, "CS0117", "#2423")]
     [InlineData(Family.Read, BindingKind.StaticField, BindingKind.ModuleVar, "read/StaticField/field-init", VerdictClass.SilentWrong, null, "#2423")]
     [InlineData(Family.Read, BindingKind.StaticField, BindingKind.None, "read/StaticField/StaticInitializer", VerdictClass.SilentWrong, null, "#2422")]
@@ -362,7 +365,8 @@ public partial class NameResolutionDifferentialTests
     }
 
     [Theory]
-    [InlineData("SPY0134", "#2424")]
+    // N6's own refusal of a must-run store is a regression of the rule (plan-074752 T7): no route.
+    [InlineData("SPY0621", "UNROUTED(SPY0621)")]
     [InlineData("SPY0600", "#2144")]
     [InlineData("SPY0999", "UNROUTED(SPY0999)")]
     internal void Cite_AStoreRefusal_RoutesByItsCode(string code, string expected)
@@ -431,8 +435,8 @@ public partial class NameResolutionDifferentialTests
     [Theory]
     [InlineData("N1-methods", "SPY0200", true)]
     [InlineData("N1-methods", "SPY0202", false)]
-    [InlineData("N6", "SPY0200", true)]
-    [InlineData("N6", "SPY0200,SPY0202", false)]
+    [InlineData("N6", "SPY0621", true)]
+    [InlineData("N6", "SPY0621,SPY0202", false)]
     [InlineData("kind:SPY0290", "SPY0290,SPY0401", true)]
     [InlineData("no-such-rule", "SPY0200", false)]
     internal void RefusalReason_ReadsEveryErrorCode(string rule, string codes, bool admitted)
@@ -567,6 +571,8 @@ public partial class NameResolutionDifferentialTests
                 ("block-scoping-try-except", 28, 28),
                 ("block-scoping-while", 14, 14),
                 ("block-scoping-with", 10, 7),
+                // plan-074752 D6: axis 13's declared stores over the import, seven forms from eleven bodies.
+                ("global-import-writes-source", 0, 77),
                 ("loop-variable-fresh-per-iteration", 0, 80),
                 ("walrus-in-comprehension-scope", 50, 0),
             },
@@ -580,6 +586,7 @@ public partial class NameResolutionDifferentialTests
             "local/For/after-block/outer=None/MethodBody",
             "local/closure-in-loop/FunctionBody",
             "store/walrus-in-comprehension/outer=None/FunctionBody",
+            "store/Assign/outer=ImportedName/FunctionBody/global",
             "seed/D15",
         })
         {

@@ -1668,6 +1668,17 @@ internal static class NameResolutionRosters
         (LocalTarget.AsPatternCapture, Roster.To(DeclarationShapes.GlobalOverAsPatternCapture, DeclarationShapes.NonlocalOverAsPatternCapture)),
         (LocalTarget.OutLet, Roster.To(DeclarationShapes.GlobalOverOutLet, DeclarationShapes.NonlocalOverOutLet)));
 
+    /// <summary>Axis 12's shapes no program can spell without a second error, each out with its reason as STORE's outer roster prunes
+    /// <c>ModuleLet</c>: a module <c>let</c> is refused at its own declaration (SPY0340), so <c>global</c> over it never reaches the
+    /// declaration's own refusal (plan-074752 T7; the lead's ruling of 2026-12-03, option (a)). "A declaration over a <c>let</c> or a
+    /// constant" stays covered by <c>NonlocalOverLet</c>, <c>GlobalOverConst</c> and <c>GlobalOverImportedConst</c>. Every shape not
+    /// named here is generated (<c>DeclarationShapeFedFailures</c>), and a shape named here that has a cell is red.</summary>
+    internal static readonly IReadOnlyDictionary<DeclarationShapes, AxisMembership> N6PrunedDeclarationShapes = new Dictionary<DeclarationShapes, AxisMembership>
+    {
+        [DeclarationShapes.GlobalOverLet] = AxisMembership.Pruned(
+            "refused at its own declaration (SPY0340): a module `let` is no binding, so `global` over it never reaches its own refusal; as STORE's outer ModuleLet"),
+    };
+
     private const string StoreWritesTheDeclaredBinding = "under a declaration this store writes the declared binding and binds nothing: axis 13's declared half";
 
     private const string BindsInATypeBody = "binds in a type body, where a declaration is itself refused (N6DeclarationPositions)";
@@ -3455,6 +3466,9 @@ public partial class NameResolutionDifferentialTests
             "GlobalOverLocalTypeAlias", "NonlocalOverLocalTypeAlias", "GlobalOverParameter", "NonlocalOverParameter", "DeclaredBothWays",
             "GlobalAtModuleLevel", "NonlocalAtModuleLevel", "GlobalInTypeBody", "NonlocalInTypeBody", "GlobalInBlock", "NonlocalInBlock",
             "NonlocalOverRefParameter", "NonlocalOverOutParameter", "NonlocalOverInParameter");
+        // The one shape out of the pool, with its reason: a module `let` is refused at its own declaration (plan-074752 T7).
+        NameResolutionRosters.N6PrunedDeclarationShapes.Keys.Should().Equal(DeclarationShapes.GlobalOverLet);
+        NameResolutionRosters.N6PrunedDeclarationShapes.Values.Should().OnlyContain(m => !m.Generated && m.Excluded == ExcludedAxis.PrunedRepresentative);
     }
 
     [Fact]

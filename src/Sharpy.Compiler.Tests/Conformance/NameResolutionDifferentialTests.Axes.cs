@@ -972,7 +972,7 @@ public partial class NameResolutionDifferentialTests
         {
             foreach (var body in DeclarationBodies)
             {
-                yield return GlobalOverCell(DeclarationShapes.GlobalOverLet, BindingKind.ModuleLet, s, body);
+                // GlobalOverLet is pruned (NameResolutionRosters.N6PrunedDeclarationShapes): a module `let` is SPY0340 at its own declaration.
                 yield return GlobalOverCell(DeclarationShapes.GlobalOverConst, BindingKind.ModuleLiteralConst, s, body);
                 yield return NonlocalOverCell(DeclarationShapes.NonlocalOverLet, "let x = 13", BindingKind.LocalLet, s, body);
                 yield return NonlocalOverCell(DeclarationShapes.NonlocalOverConst, "const x: int = 13", BindingKind.LocalLiteralConst, s, body);
@@ -1137,8 +1137,8 @@ public partial class NameResolutionDifferentialTests
 
     /// <summary>A declaration outside a function (finding F2; the owner's answer of 2026-12-02, #2424 comment 7355081315, "Refuse it"): at module level
     /// and in each type body the compiler's <c>TypeKind</c> has. The declared status is a function's (R-RK), so each is refused. Python gives
-    /// <c>global</c> in a class body a meaning and runs it; the twin is written here, since the renderer carries the line as a call and a type body
-    /// hosts none.</summary>
+    /// <c>global</c> in a class body a meaning and runs it; the twin is written here, since the parser refuses the keyword in an enum or union
+    /// body (SPY0101, SPY0104) before the renderer sees a node, and python has one class body for the five kinds.</summary>
     private static IEnumerable<NameCell> DeclarationOutsideAFunctionCells()
     {
         NameCell Cell(DeclarationShapes shape, string label, IReadOnlyList<string> lines, string twin, PyOutcome python) => new()
@@ -1254,8 +1254,16 @@ public partial class NameResolutionDifferentialTests
     private static IEnumerable<string> DeclarationShapeFedFailures(IReadOnlyList<NameCell> pool)
     {
         var shapes = pool.Where(c => c.Declaration != null).Select(c => c.Declaration!.Value).ToHashSet();
-        foreach (var shape in Enum.GetValues<DeclarationShapes>().Where(v => !shapes.Contains(v)))
+        var pruned = NameResolutionRosters.N6PrunedDeclarationShapes;
+        foreach (var shape in Enum.GetValues<DeclarationShapes>().Where(v => !shapes.Contains(v) && !pruned.ContainsKey(v)))
             yield return $"DeclarationShapes {shape} has no generated cell";
+        foreach (var (shape, membership) in pruned)
+        {
+            if (shapes.Contains(shape))
+                yield return $"DeclarationShapes {shape} is pruned ({membership.Reason}) and has a generated cell";
+            if (membership.Generated || string.IsNullOrWhiteSpace(membership.Reason))
+                yield return $"DeclarationShapes {shape} is named pruned and is generated, or carries no reason";
+        }
     }
 
     // ------------------------------------------------------------------------------------------- //

@@ -38,24 +38,10 @@ internal static class TwinRenderer
     /// <summary>M6: every annotation stripped; false passes each through verbatim from the source.</summary>
     private static readonly bool RowStripAnnotations = true;
 
-    /// <summary>The placeholder call carrying a <c>global</c>/<c>nonlocal</c> line through the parser.</summary>
-    private const string ScopeStatementMarker = "__twin_scope_statement__";
-
-    /// <summary>
-    /// The one line-level row. The parser refuses <c>global</c>/<c>nonlocal</c> with SPY0134 and yields no node
-    /// (<c>Parser.cs</c>'s statement dispatch; seed A20), so for this row alone the line is rewritten to a placeholder
-    /// call before parsing and printed back verbatim from the AST. A keyword at the start of a statement line cannot
-    /// mean anything else; the placeholder is a name no source declares.
-    /// </summary>
-    private static readonly Regex ScopeStatementLine = new(
-        @"^(?<indent>[ \t]*)(?<statement>(?:global|nonlocal)[ \t]+[^#\r\n]*?)[ \t]*(?:#[^\r\n]*)?$",
-        RegexOptions.Multiline | RegexOptions.CultureInvariant);
-
     /// <summary>The python twin of <paramref name="spySource"/>. A parser refusal or a construct with no row throws.</summary>
     public static string Render(string spySource)
     {
-        var source = ScopeStatementLine.Replace(
-            spySource, m => $"{m.Groups["indent"].Value}{ScopeStatementMarker}(\"{m.Groups["statement"].Value}\")");
+        var source = spySource;
         var lexer = new SharpyLexer(source);
         var tokens = lexer.TokenizeAll();
         var parser = new SharpyParser(tokens);
@@ -126,8 +112,12 @@ internal static class TwinRenderer
         {
             switch (statement)
             {
-                case ExpressionStatement { Expression: FunctionCall { Function: Identifier { Name: ScopeStatementMarker } } scope }:
-                    Line(indent, ((StringLiteral)scope.Arguments[0]).Value);
+                // N6 (plan-074752 D1): the parser yields both declarations as nodes, and python spells them alike.
+                case GlobalStatement global:
+                    Line(indent, "global " + string.Join(", ", global.Names.Select(n => n.Name)));
+                    break;
+                case NonlocalStatement nonlocal:
+                    Line(indent, "nonlocal " + string.Join(", ", nonlocal.Names.Select(n => n.Name)));
                     break;
                 case ExpressionStatement { Expression: FunctionCall call } when call.Arguments.Any(a => a is ModifiedArgument):
                     WriteOutCall(call, indent);

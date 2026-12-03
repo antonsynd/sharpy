@@ -314,15 +314,10 @@ public partial class NameResolutionDifferentialTests
     /// reason, so it is read here: a code drifting (SPY0290 to SPY0200) stays visible, which the verdict class cannot show.</summary>
     private static readonly Regex RuleNamesCode = new(@"^(?:kind:)?(SPY\d{4})$", RegexOptions.CultureInvariant);
 
-    /// <summary>The refusals that fire before the rule's own code today, with their counts. Anything else is red.</summary>
+    /// <summary>The refusals that fire before the rule's own code today, with their counts. Anything else is red. No N6 rule has an entry
+    /// (plan-074752 A5): since P79 every N6 cell is refused by N6's own codes, or by the program's own other line its rule admits.</summary>
     private static readonly IReadOnlyDictionary<(string Rule, string Seen), int> EarlierRefusals = new Dictionary<(string, string), int>
     {
-        // `global x` over a const: SPY0134 refuses the declaration until #2424 reinstates it, then SPY0225 is reached.
-        [("kind:SPY0225", "SPY0134")] = 399,
-        // `global x` over a property passed as an `out` / `ref` argument: the same, then SPY0389 is reached.
-        [("kind:SPY0389", "SPY0134")] = 22,
-        // `x += 1` on a method's name in a method body: the undefined local is reported, so SPY0606 is not reached.
-        [("SPY0606", "SPY0200")] = 4,
         // A comprehension's walrus over a visible module name: SPY0600 refuses the read ahead of the rule's own code (#2425).
         [("S2-walrus", "SPY0600")] = 21,
         // R-LJ: an import its module redeclares is refused at the declaration, the collision, before the read (plan-777361 D6).
@@ -334,21 +329,16 @@ public partial class NameResolutionDifferentialTests
         // A bare value in a `T !E` body above an earlier E: the return's type mismatch, the right direction until the kind's own refusal (#2249).
         // 2 since plan-777361 D2: the later order's bare value is typed against its declared `T !E` too (#2249's cell drained).
         [("kind:result-wrap", "SPY0260")] = 2,
-        // N6's declaration shapes: `global` / `nonlocal` is refused whatever it names, until #2424 reinstates them and reaches the rule's own refusal.
-        [("N6-declaration", "SPY0134")] = 212,
-        // A method's name stored through a member access: the type mismatch or the via-type refusal, until #2424 and #2435 land SPY0606 there.
+        // A method's name stored through a member access: the type mismatch or the via-type refusal, until #2435 lands SPY0606 there.
         [("kind:SPY0606", "SPY0220")] = 6,
         [("kind:SPY0606", "SPY0290")] = 3,
-        // R-KY's neighbouring refusals until #2424 lands the rule's own.
-        [("N6-type-kind", "SPY0134")] = 658,
-        [("N6-type-kind", "SPY0222")] = 26,
-        [("N6-type-kind", "SPY0342")] = 105,
-        [("N6-type-kind", "SPY0346")] = 99,
     };
 
     /// <summary>The error codes a refusal may carry, per rule. A refusal is only agreement when it is THIS rule's refusal: a
-    /// program refused for an unrelated reason would otherwise read Match and hide the cell. Today N2, N3 and N6 are refused
-    /// by the neighbouring checks named here, because the rule's own diagnostic lands with #2423, #2422 and #2424.</summary>
+    /// program refused for an unrelated reason would otherwise read Match and hide the cell. N2 and N3 are refused by the
+    /// neighbouring checks named here where the rule's own diagnostic is #2423's and #2422's; N6 by its own codes since P79
+    /// (plan-074752 D6): SPY0621 (an undeclared crossing store), SPY0622 (a store to no variable), SPY0623 (a declaration
+    /// misused) and SPY0225 (a write to a `let` or a constant, declared or not).</summary>
     private static readonly IReadOnlyDictionary<string, string[]> AdmittedRefusals = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["N1-methods"] = new[] { "SPY0200" },
@@ -368,22 +358,20 @@ public partial class NameResolutionDifferentialTests
         ["N5-declared-later"] = new[] { "SPY0200", "SPY0230" },
         // R-LE: a lambda-typed local reading itself stays refused, as C# refuses `Func<int> f = () => f();`.
         ["N5-self"] = new[] { "SPY0200" },
-        // R-KY: `global` over a def or type is SPY0134 until #2424 reinstates the declaration. A bare `+=` reads the def or type as a
-        // value first: SPY0222, SPY0342 or SPY0346. Each is the right direction under a neighbouring check.
-        // N6's bullets: the declaration itself is SPY0134 until #2424 reinstates it.
-        // In an enum or union body the member parser meets the keyword first: SPY0101, SPY0104.
-        ["N6-declaration"] = new[] { "SPY0101", "SPY0104", "SPY0134" },
-        // An `out` / `ref` argument naming a def is the argument's type mismatch, SPY0220.
-        ["N6-type-kind"] = new[] { "SPY0134", "SPY0220", "SPY0222", "SPY0342", "SPY0346" },
-        // SPY0200: a store above a module variable of its name is refused by the interim check of the owner's ruling (b) on P78 T1
-        // (plan-777361), until #2424's own refusal; the builtin it read before (`abs += 1` SPY0222, `max += 1` SPY0336,
-        // `int += 1` SPY0342) is no longer what the name means there.
-        // SPY0390: a nested def's store over the enclosing function's `in` parameter, refused as a write to a read-only parameter until #2424's own refusal.
-        ["N6"] = new[] { "SPY0200", "SPY0390" },
+        // N6's declaration shapes (plan-074752 D2): SPY0623, and SPY0225 over a `let` or a constant. SPY0200 is the program's own read in
+        // `main` of the module binding `global` does not create (R-RK's cells: python creates it, so the twin's `main` reads it). In an enum
+        // or union body the member parser meets the keyword first: SPY0101, SPY0104.
+        ["N6-declaration"] = new[] { "SPY0101", "SPY0104", "SPY0200", "SPY0225", "SPY0623" },
+        // R-KY (plan-074752 D4): SPY0622. The cell's own `print(x)` after the refused store reads the class, struct, alias, enum, union,
+        // interface or imported class it names as a value: SPY0342 or SPY0346 on that line, the right direction under the value-position check.
+        ["N6-type-kind"] = new[] { "SPY0342", "SPY0346", "SPY0622" },
+        // N6's own refusal of an undeclared crossing store (plan-074752 D3).
+        ["N6"] = new[] { "SPY0621" },
         // N1-arity: nothing refuses today (the CS1729 ICE is #2021's, ruling 47), so the entry is a ratchet: a refusal under this rule is red until it names its code.
         ["N1-arity"] = Array.Empty<string>(),
-        // The owner's ruling on a comprehension's walrus: SPY0600 refuses the read today, by accident of #2144's gap; the rule's own code lands with #2425.
-        ["S2-walrus"] = new[] { "SPY0600" },
+        // A comprehension's walrus over a module or enclosing name is N6's store of the containing function (R-QS): SPY0621. SPY0600 refuses
+        // the read first where #2144's gap leaves one, until the rule's own code lands with #2425.
+        ["S2-walrus"] = new[] { "SPY0600", "SPY0621" },
         ["R-KG"] = new[] { "SPY0200" },
         // R-KT: nothing refuses a struct `self` capture today, and the refusal's code lands with #2434.
         ["R-KT"] = Array.Empty<string>(),
@@ -398,10 +386,12 @@ public partial class NameResolutionDifferentialTests
         // R-KU: nothing refuses a @static store through self or a derived type today, and the refusal's code lands with #2435.
         ["R-KU"] = Array.Empty<string>(),
         ["kind:result-wrap"] = new[] { "SPY0260" },
-        ["kind:SPY0225"] = new[] { "SPY0134", "SPY0225" },
+        // A constant passed as an `out` / `ref` argument under `global` / `nonlocal` keeps SPY0389 beside the declaration's SPY0225, by design:
+        // the modifier requires a variable whatever the declaration says (plan-074752 D3).
+        ["kind:SPY0225"] = new[] { "SPY0225", "SPY0389" },
         ["kind:SPY0290"] = new[] { "SPY0290", "SPY0401" },
-        // A property or constant named by an `out` / `ref` argument; under `global` SPY0134 refuses the declaration until #2424 reinstates it.
-        ["kind:SPY0389"] = new[] { "SPY0134", "SPY0389" },
+        // A property or constant named by an `out` / `ref` argument (plan-074752 D3: it stays SPY0389).
+        ["kind:SPY0389"] = new[] { "SPY0389" },
         ["kind:SPY0340"] = new[] { "SPY0200", "SPY0340", "SPY0401" },
         // An enum member's value that is no constant is the constant position's refusal (plan-777361 D8, D9).
         ["kind:enum-member-constant"] = new[] { "SPY0401" },
@@ -561,17 +551,11 @@ public partial class NameResolutionDifferentialTests
                     "CS0120" when cell.Family == Family.TypeMember && cell.Target == BindingKind.ModuleInterface => "#2111",
                     // Checked first: `x().v` through `type x = T` is CS0103 in a plain main, with no store, lambda or order in it.
                     "CS0103" when IsAliasConstructorCell(cell) => "#1925",
-                    // An inline `out` declaration over an outer name emitted as a store of it: the module member unqualified from a type body
-                    // (CS0103), a property passed as `out` (CS0206). The owner's O2 ruling makes it a fresh local, so no store is left to spell.
-                    // A setter's value parameter is rewritten by name (#2153): a nested def's fresh local of that name is spelled as the parameter, which the
-                    // local function does not hold. Where the cell must refuse, N6 refuses the store first.
-                    "CS0103" when IsOverASettersValueParameter(cell) => cell.Tag == SharpyTag.MustRun ? "#2153" : "#2424",
-                    "CS0103" or "CS0206" when cell.Rule == "N6-inline-out" => "#2424",
-                    // A store over an import names the imported value unqualified. There is no write-through to qualify, and N6's refusal is the cure.
-                    "CS0103" when cell.Family == Family.Store && cell.Outer == BindingKind.ImportedName => "#2424",
-                    // A nested def's store over the enclosing function's `ref` / `out` parameter: the emitted local function captures it. N6 refuses the store first.
-                    "CS1628" when cell.Family == Family.Store => "#2424",
-                    "CS0103" when cell.Family == Family.Store => "#2151",
+                    // A setter's value parameter is rewritten by name (#2153): a nested def's fresh local of that name, or the enclosing binding
+                    // `nonlocal` names, is spelled as the parameter, which the local function does not hold.
+                    "CS0103" when IsOverASettersValueParameter(cell) && cell.Tag == SharpyTag.MustRun => "#2153",
+                    // No store route to #2424 or #2151 (plan-074752 T7): N6 refuses every undeclared crossing store and the emitter spells every
+                    // declared one through the module (D3, D5), so a store ICE here is a regression of the rule, red until it is triaged.
                     "CS0103" when cell.Source.Contains("lambda", StringComparison.Ordinal) => "#2420",
                     // A nested type's bare constructor read as a member invocation: #2397's cell, whichever nested type the reader sits in.
                     "CS1955" when cell.Target == BindingKind.NestedType => "#2397",
@@ -608,13 +592,10 @@ public partial class NameResolutionDifferentialTests
             case VerdictClass.FalseRefusal:
                 if (cell.Family == Family.TypeMember)
                     return IsAliasConstructorCell(cell) ? "#1925" : "#2249";
-                // An inline `out` declaration over an outer name refused as a store of it (its type, its constness, its kind): the owner's O2 ruling
-                // (2026-12-02, #2424 comment 7350088330) makes it a fresh local, in P79.
-                if (cell.Rule == "N6-inline-out")
-                    return "#2424";
+                // A must-run store refused: SPY0600 is #2144's gap. N6's own codes have no route (plan-074752 T7): a declared store, a fresh
+                // binder or an inline `out` declaration refused by them is a regression of the rule, red until it is triaged.
                 if (cell.Family == Family.Store)
-                    return run.AllCodes.Contains("SPY0134") ? "#2424"
-                        : run.AllCodes.Contains("SPY0600") ? "#2144"
+                    return run.AllCodes.Contains("SPY0600") ? "#2144"
                         : $"UNROUTED({string.Join(",", run.ErrorCodes)})";
                 // An alias at a type position is refused as an unknown type (p17): #1925's class, the alias positions.
                 if (cell.TypeAt != null && cell.Target == BindingKind.ModuleTypeAlias)
@@ -647,8 +628,9 @@ public partial class NameResolutionDifferentialTests
                 // A fresh local over a setter's value parameter reads the parameter (#2153's rewrite by name); N6 has nothing to refuse there.
                 if (cell.Tag == SharpyTag.MustRun && IsOverASettersValueParameter(cell))
                     return "#2153";
+                // Every other store that prints a value is a regression of N6 (plan-074752 T7), red until it is triaged.
                 if (cell.Family == Family.Store)
-                    return "#2424";
+                    return "UNROUTED(store)";
                 if (cell.Family == Family.Local)
                     return cell.Rule.StartsWith("S2", StringComparison.Ordinal) || cell.Rule is "S3" or "N5-declared-later" ? "#2425" : "#2423";
                 // Only a read with no other binding can print a storage default; values-ready cannot change which binding is read.
