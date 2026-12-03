@@ -1,9 +1,9 @@
 # Name resolution, shadowing and initialization order
 
 > **Status:** Principle — ruled by the owner 2026-11-01 (model **B**; sub-rulings **S1 a**, **S2 a**,
-> **S3**). **N1, N2, N3, N4 and N7 are implemented** (N3 by plan-775c50, #2422; N1, N2, N4 and N7 by
-> plan-777361, #2423). N5's refusals and N6 are **not yet implemented**: each names the issue that
-> implements it and today's behavior until then. Tracker: #2427.
+> **S3**). **N1, N2, N3, N4, N6 and N7 are implemented** (N3 by plan-775c50, #2422; N1, N2, N4 and
+> N7 by plan-777361, #2423; N6 by plan-074752, #2424). N5's refusals are **not yet implemented**: they
+> name the issue that implements them and today's behavior until then. Tracker: #2427.
 > **The rules as data:** the rule table
 > [`name-resolution-rules.txt`](../../src/Sharpy.Compiler.Tests/Conformance/name-resolution-rules.txt)
 > (#2487) gives every generated cell of the two differential harnesses its tag and the rule it answers
@@ -229,7 +229,7 @@ def make_counter() -> () -> int:
 ```
 
 - This is Python's rule. On .NET it costs nothing: a static field write and a by-reference capture.
-  It was never a .NET constraint, so the CLAUDE.md axiom row that said so is removed when N6 lands.
+  It was never a .NET constraint, so the CLAUDE.md axiom row that said so is removed (plan-074752).
 - **Module properties are module bindings.** Assigning a module-level property from a function
   calls its setter only under `global`; spelling never changes the verdict (N7).
 - The declared name must resolve to a writable binding in the named scope; `global` or `nonlocal`
@@ -238,12 +238,26 @@ def make_counter() -> () -> int:
 - Python's own errors are kept: `nonlocal` with no enclosing binding, and a name used before its
   `global` / `nonlocal` declaration in the same function.
 
-*Today:* `global` / `nonlocal` are refused (SPY0134), and a bare store writes through to the module
-variable or enclosing local — where Python makes a new local (`5` / `1`). Census @ d2d5cbcab: 49
-module stores in 25 files (at most 29 `global` lines; 2 in the `.spy` stdlib), 2 enclosing stores.
-Implemented by #2424. A `let` local is mutable today (`let x = 1; x = 2` prints `2`, as
-`statements.md` says), so the clause above that refuses a write to a `let`, and N5's walrus over a
-`let`, wait on the `let` / `var` split (#1974, P21b).
+*Implemented* (plan-074752, #2424): one status per name per function (R-RK), held by the checker for
+every use of the name in that function. The codes:
+- **SPY0621:** an undeclared store that would cross a function boundary, in every store form (plain,
+  augmented, `??=`, walrus, tuple and star element, an `out` / `ref` argument). A comprehension is not
+  a function: its stores are its containing function's (R-QS). A lambda cannot declare, so its
+  crossing walrus, `out` or `ref` is always SPY0621.
+- **SPY0622:** a store to a name that is not a variable: a def, a type, an alias, an enclosing
+  function's nested def, an imported def or class, or an imported module's own name (R-KY).
+- **SPY0623:** a declaration that names nothing or is used wrongly. That covers module level and type
+  bodies, no binding (`global` creates none), `nonlocal` outside a nested function, a name declared
+  both ways, the function's own parameter, `nonlocal` over an enclosing `ref` / `out` / `in`
+  parameter, a use before the declaration (R-KX), or the declared name as a binder's target (R-MI).
+- **SPY0225:** a store or declaration over a `const` or a `let`, an imported or enclosing one too
+  ("Refuse now", 7360624467).
+
+A declared store over an imported variable writes the source module's variable, its only storage
+(Q3; python rebinds the importer's name instead: the `global-import-writes-source` deviation). An
+inline `out x: T` declaration is always a fresh local and never crosses (O2). The census @ d2d5cbcab
+(49 module stores in 25 files, 2 enclosing stores) was restated under the rule by plan-074752's
+direction pass (A9).
 
 ### N7. Spelling never changes the verdict
 
@@ -359,7 +373,7 @@ are lazily ready", and Python's run order and write declarations.
 | Module variable visible only below (#2207's premise) | SPY0200 | Visible (N1) |
 | Module initializers run after `main` starts | Yes | Before `main`, in source order (N3) |
 | #1974 ruling D and the B9 write-through | A bare store writes the outer binding | `global` / `nonlocal` required (N6) |
-| CLAUDE.md axiom row "`global`/`nonlocal`: Axiom 1 wins" | Refused (SPY0134) | Row removed when N6 lands |
+| CLAUDE.md axiom row "`global`/`nonlocal`: Axiom 1 wins" | Refused (SPY0134, retired) | Row removed (plan-074752) |
 
 **Unchanged:** the methods rule (class names are not bare in methods); block scoping; #1974's
 `let` / `var` / `const` and shadowing; SPY0278 static cycle detection (it becomes N3's compile-time
@@ -377,7 +391,7 @@ behavior already fits "same or refuse", and the sentence is replaced by this pri
 | #2421 | Generative differential harness: Sharpy vs python3, "same output or compile-time refusal", over binding kind × read position × order × spelling × outer binding | **First** |
 | #2422 | N3: per-value state, folded readiness flag, load-order sweep, cycle and retry semantics | After #2421 (implemented: plan-775c50) |
 | #2423 | N1, N2, N4, N7 | After #2422 (forward reads need N3 to be safe) (implemented: plan-777361) |
-| #2424 | N6: `global` / `nonlocal` | Independent |
+| #2424 | N6: `global` / `nonlocal` | Independent (implemented: plan-074752) |
 | #2425 | S2: refuse a construct target whose outer name is read after; S3: a local `def` called above its definition (def-only, R-LI); R-KX: a read above a same-scope declaration under an outer binding | Independent |
 | #2426 | This file, the `variable_scoping.md` rewrite, stale spec and deviation rows | Rolling, with each rule |
 
