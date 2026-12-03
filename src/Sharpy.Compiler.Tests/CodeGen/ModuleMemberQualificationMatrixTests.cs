@@ -93,6 +93,7 @@ public class ModuleMemberQualificationMatrixTests : StdlibAwareIntegrationTestBa
             return x
 
         def main() -> None:
+            global count
             print(helper())
             print(LIMIT)
             print(count)
@@ -662,6 +663,7 @@ public class ModuleMemberQualificationMatrixTests : StdlibAwareIntegrationTestBa
         + "property get GS_P() -> int:\n"
         + "    return _gs\n"
         + "property set GS_P(v: int):\n"
+        + "    global _gs\n"
         + "    _gs = v\n"
         + "CAP_V: int = 7\n";
 

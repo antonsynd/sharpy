@@ -194,6 +194,7 @@ _backing: int = 0
 
 
 property set level({SharedName}: int):
+    global _backing
 {{BODY}}
     _backing = probe
 
@@ -203,6 +204,7 @@ def read_level() -> int:
 
 
 def main() -> None:
+    global level
     level = {IncomingValue}
     print(read_level())
 ", 4, LeakedOutput, Array.Empty<string>()),

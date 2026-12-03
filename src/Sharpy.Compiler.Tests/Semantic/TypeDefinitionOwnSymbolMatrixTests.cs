@@ -1710,7 +1710,8 @@ public class TypeDefinitionOwnSymbolMatrixTests : IntegrationTestBase
         new("var", new[] { "A: int = 3" }, At.Name, new[] { "print(A)" }, "3"),
         new("property-field", new[] { "property A: int = 5" }, At.Keyword, new[] { "print(A)" }, "5"),
         new("property-get", new[] { "property get A() -> int:", "    return 6" }, At.Keyword, new[] { "print(A)" }, "6"),
-        new("property-set", new[] { "property set A(v: int):", "    print(v)" }, At.Keyword, new[] { "A = 7" }, "7"),
+        // `main`'s store to the module property crosses the function boundary: declared `global` (N6, plan-074752).
+        new("property-set", new[] { "property set A(v: int):", "    print(v)" }, At.Keyword, new[] { "global A", "A = 7" }, "7"),
     };
 
     /// <summary>The type-body hosts of the pair matrix (every one generic-capable, measured: <c>class Host[A]</c>,
@@ -1749,7 +1750,8 @@ public class TypeDefinitionOwnSymbolMatrixTests : IntegrationTestBase
     {
         var receiver = host == "module" ? "" : "h.";
         var pair = string.Join("+", new[] { a, b }.OrderBy(k => k, StringComparer.Ordinal));
-        var write = new[] { $"{receiver}A = 7", $"print({receiver}A)" };
+        // At module level `main`'s store to the property crosses the function boundary: declared `global` (N6, plan-074752).
+        var write = host == "module" ? new[] { "global A", "A = 7", "print(A)" } : new[] { $"{receiver}A = 7", $"print({receiver}A)" };
         var events = new[] { "h.A += show", "h.A -= show", "print(8)" };
         var read = new[] { "print(h.A)" };
         var writeOnly = new[] { "h.A = 7", "print(\"ok\")" };

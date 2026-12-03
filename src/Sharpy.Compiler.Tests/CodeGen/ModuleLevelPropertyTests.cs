@@ -40,6 +40,7 @@ property get debug_mode() -> bool:
     return _debug_mode
 
 property set debug_mode(value: bool):
+    global _debug_mode
     _debug_mode = value
 
 def main():

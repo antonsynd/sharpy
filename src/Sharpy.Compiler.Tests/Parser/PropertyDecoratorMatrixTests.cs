@@ -306,14 +306,17 @@ public class PropertyDecoratorMatrixTests : IntegrationTestBase
                 + "    print(b.size)\n",
                 "3");
 
-            // Module-level accessors take no 'self' — the clause the steer states.
+            // Module-level accessors take no 'self' — the clause the steer states. The stores that cross a
+            // function boundary are declared `global` (N6, plan-074752).
             data.Add("module", "module-level get + set",
                 "_count: int = 3\n\n"
                 + "property get count() -> int:\n"
                 + "    return _count\n\n"
                 + "property set count(value: int) -> None:\n"
+                + "    global _count\n"
                 + "    _count = value\n\n"
                 + "def main() -> None:\n"
+                + "    global count\n"
                 + "    print(count)\n"
                 + "    count = 7\n"
                 + "    print(count)\n",

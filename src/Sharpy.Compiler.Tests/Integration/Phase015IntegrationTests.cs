@@ -394,13 +394,12 @@ def main():
     }
 
     /// <summary>
-    /// Tests that the 'global' keyword is NOT supported in Sharpy.
-    /// Sharpy deliberately does not include Python's global keyword.
-    /// Instead, module-level variables can be accessed directly from functions,
-    /// but cannot be reassigned (they shadow the outer variable).
+    /// <c>global</c> is Sharpy's (N6, plan-074752; superseding the old "no <c>global</c>" rule this test pinned as a parse error): a
+    /// function that declares a module variable <c>global</c> writes it, and <c>main</c> reads the written value. Python 3.15.2 prints
+    /// <c>1</c> on the same program.
     /// </summary>
     [Fact]
-    public void GlobalKeyword_NotSupported_ProducesParseError()
+    public void GlobalKeyword_DeclaredStore_WritesTheModuleVariable()
     {
         var source = @"
 counter: int = 0
@@ -416,10 +415,29 @@ def main():
 
         var result = CompileAndExecute(source);
 
-        // Sharpy does not support the 'global' keyword by design
-        Assert.False(result.Success, "Expected compilation to fail for unsupported 'global' keyword");
-        Assert.True(result.CompilationErrors.Count > 0,
-            $"Expected parse or compilation error for unsupported 'global' keyword, but got no errors");
+        Assert.True(result.Success, $"Compilation failed: {string.Join(", ", result.CompilationErrors)}");
+        Assert.Equal("1\n", result.StandardOutput);
+    }
+
+    /// <summary>The undeclared twin: the same store with no <c>global</c> crosses the function boundary, and N6 refuses it (SPY0621).</summary>
+    [Fact]
+    public void GlobalKeyword_UndeclaredStore_IsRefused()
+    {
+        var source = @"
+counter: int = 0
+
+def increment():
+    counter += 1
+
+def main():
+    increment()
+    print(counter)
+";
+
+        var result = CompileAndExecute(source);
+
+        Assert.False(result.Success, "an undeclared store over a module variable is refused");
+        Assert.Contains(result.RawDiagnostics, d => d.Code == "SPY0621");
     }
 
     [Fact]

@@ -247,6 +247,8 @@ public class AsyncGuardedOutCallPathTests
                     yield return "    s: int = 1";
                 }
                 yield return "    def __init__(self) -> None:";
+                foreach (var line in Globals())
+                    yield return "        " + line;
                 yield return $"        super().__init__({Argument}, out {G}, {Await}, {Operand})";
                 yield return $"        self.shown = show(0, {AName}, {G})";
             }
@@ -313,19 +315,33 @@ public class AsyncGuardedOutCallPathTests
         /// <summary>The call's value: a constructor call is read for it.</summary>
         private string ValuedCall => Cell.Callee == Callee.Constructor ? $"{Call(false)}.r" : Call(false);
 
+        /// <summary>The <c>global</c> declaration of the module variables the call stores to through <c>out</c> (the bare
+        /// Guarded value and the Guarded operand beside it): a store crossing the function boundary is refused undeclared
+        /// (N6, plan-074752), and declared it writes the module variable, the store this generator's cells are about.</summary>
+        private IEnumerable<string> Globals()
+        {
+            var names = new List<string>();
+            if (Cell.Spelling == Spelling.ModuleBare)
+                names.Add($"g{Key}");
+            if (Cell.Inline == Inline.Guarded)
+                names.Add(H);
+            if (names.Count > 0)
+                yield return "global " + string.Join(", ", names);
+        }
+
         /// <summary>The cell's body: the call in its form, then the values it stored.</summary>
         private IEnumerable<string> Body()
         {
             if (Cell.Route == Route.ConstructorChain)
                 return new[] { $"return Chain{Key}().shown" };
-            return Cell.Form switch
+            return Globals().Concat(Cell.Form switch
             {
                 Form.Valued => new[] { $"r = {ValuedCall}", $"return show(r, {AName}, {G})" },
                 Form.Statement => new[] { Call(false), $"return show(0, {AName}, {G})" },
                 Form.VoidStatement => new[] { Call(true), $"return show(0, {AName}, {G})" },
                 Form.Nested => new[] { $"return show({ValuedCall}, {AName}, {G})" },
                 _ => throw new ArgumentOutOfRangeException(),
-            };
+            });
         }
 
         public string Model => $"{(Cell.Form is Form.Statement or Form.VoidStatement ? 0 : 10)} {A} 7";
