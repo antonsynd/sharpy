@@ -37,7 +37,7 @@ membership_operators.md::b85e7711be  # SPY0202 first #1952
 name_shadowing.md::96ff2030c9  # SPY0240 first #2097
 named_tuples.md::eed0d63b87  # SPY0104 first #2525
 nested_types.md::8483aeaf95  # SPY0604 first #1952
-null_coalescing_assignment.md::08665fc90b  # SPY0227 first #2162
+null_coalescing_assignment.md::c875f07baa  # SPY0227 first #2162
 null_coalescing_assignment.md::cd359cda6e  # SPY0227 first #2162
 null_coalescing_operator.md::91ae075292  # SPY0222 first #1952
 operator_precedence.md::6e254f0cc2  # SPY0103 first #2525
