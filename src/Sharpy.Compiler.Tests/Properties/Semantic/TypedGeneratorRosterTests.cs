@@ -1904,10 +1904,13 @@ public class TypedGeneratorRosterTests
         new KnownRedSpecCode("#2324", "variable_scoping.md", "SPY0468"),
         new KnownRedSpecCode("#2324", "variable_scoping.md", "SPY0606"),
         new KnownRedSpecCode("#2324", "variable_scoping.md", "SPY0619"),
+        new KnownRedSpecCode("#2324", "variable_scoping.md", "SPY0621"),
+        new KnownRedSpecCode("#2324", "variable_scoping.md", "SPY0623"),
         new KnownRedSpecCode("#2324", "walrus_operator.md", "SPY0104"),
         new KnownRedSpecCode("#2324", "walrus_operator.md", "SPY0200"),
         new KnownRedSpecCode("#2324", "walrus_operator.md", "SPY0227"),
         new KnownRedSpecCode("#2287", "walrus_operator.md", "SPY0600"),
+        new KnownRedSpecCode("#2324", "walrus_operator.md", "SPY0621"),
         new KnownRedSpecCode("#2287", "walrus_operator.md", "SPY0704"),
     };
 

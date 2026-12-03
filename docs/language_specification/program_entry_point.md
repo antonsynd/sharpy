@@ -90,6 +90,7 @@ counter: int = 0
 const VERSION: str = "1.0.0"
 
 def increment() -> None:
+    global counter
     counter = counter + 1
 
 class Config:
@@ -115,6 +116,7 @@ Library modules (files that are imported, not executed directly) follow the same
 call_count: int = 0
 
 def utility() -> int:
+    global call_count
     call_count = call_count + 1
     return call_count
 

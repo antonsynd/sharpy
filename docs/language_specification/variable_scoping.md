@@ -33,11 +33,11 @@ The rules as data are the rule table `src/Sharpy.Compiler.Tests/Conformance/name
 
 Sharpy does not support Python's `global` or `nonlocal` keywords. This aligns with C# scoping semantics:
 
-<!-- spec-sweep: error SPY0134 -->
+<!-- spec-sweep: error SPY0623 -->
 ```python
-# ❌ Invalid - these keywords don't exist in Sharpy
-global x       # ERROR: unexpected 'global'
-nonlocal y     # ERROR: unexpected 'nonlocal'
+# ❌ Invalid - a declaration belongs in a function body, never at module level
+global x       # ERROR: SPY0623, 'global x' at module level
+nonlocal y     # ERROR: SPY0623, 'nonlocal y' at module level
 ```
 
 Assignment to a name bound in an enclosing scope — including an enclosing function's local — writes through to that binding; use `let` (`let x = ...`) or a new name to shadow instead. In Stage 1 an annotated declaration (`x: T = ...`) also shadows (#1974). This applies uniformly to blocks and nested functions (C# closure semantics).
@@ -211,6 +211,7 @@ This applies to nested functions too (C# closure semantics — captured by refer
 def main():
     n: int = 1
     def double_it():
+        nonlocal n
         n = n * 2        # Writes through to outer 'n'
     double_it()
     print(n)             # 2
@@ -226,15 +227,14 @@ def main():
 11
 ```
 
-**Interim refusal, until N6 (#2424).** A bare store from a function to a module variable declared
-*below* that function (a plain `=`, an augmented `+=`, a tuple target, a walrus) is refused (SPY0200):
-Python would make the name a function local, and Sharpy would write the module variable. Declare the
-module variable above the function, or give the local another name.
+**Under N6 (#2424).** A bare store from a function to a module variable, declared above or
+*below* that function (a plain `=`, an augmented `+=`, a tuple target, a walrus), is refused
+(SPY0621). Declare `global count` to write the module variable, or bind a new local with `let count`.
 
-<!-- spec-sweep: error SPY0200 -->
+<!-- spec-sweep: error SPY0621 -->
 ```python
 def bump() -> None:
-    count = 7           # ERROR: a store to module variable 'count', declared below, is refused until N6
+    count = 7           # ERROR: SPY0621, a store to module variable 'count' without 'global count'
     print(count)
 
 count: int = 5
