@@ -215,6 +215,11 @@ def main() -> None:
     bump(ref Box.size)    # SPY0389 — "'ref' argument must be a variable; 'Box.size' is a property"
 ```
 
+From a function, a module variable passed by `ref` or `out` is a store across the function
+boundary, so the function declares it `global` ([N6](variable_scoping.md#global-and-nonlocal-declarations));
+without the declaration the argument is refused (SPY0621). An inline `out x: T` declaration is a fresh
+local and needs none.
+
 A module variable or `@static` field passed by `ref` or `in` is initialized first, like any other read
 ([N3](variable_scoping.md#values-are-ready-before-use-n3)), so the callee never sees a storage
 default, even when the call runs before the module has reached the value's declaration:
