@@ -165,6 +165,24 @@ public class N6DeclarationTests : IntegrationTestBase
             """,
             "[4, 5]\n"
         },
+        {
+            // A read in a comprehension's element, a later 'for' or an 'if' is the comprehension's own scope,
+            // so it is not a use before the declaration (CPython 3.15.2 prints the same).
+            "DeclaredNameReadInComprehensionBeforeTheDeclaration",
+            """
+            x: list[int] = [3]
+
+            def f() -> None:
+                print([x[0] + i for j in [0] for i in x if x[0] > 0])
+                global x
+                x = [4]
+
+            def main() -> None:
+                f()
+                print(x)
+            """,
+            "[6]\n[4]\n"
+        },
     };
 
     [Theory]
@@ -419,6 +437,42 @@ public class N6DeclarationTests : IntegrationTestBase
             def main() -> None:
                 f()
             """, "SPY0623", "used prior to global declaration" },
+        // A comprehension's outermost iterator runs in the enclosing scope (python: "used prior to global declaration").
+        { "ReadBeforeGlobalInListComprehensionOutermostIterator", """
+            x: list[int] = [1]
+
+            def f() -> None:
+                print([i for i in x])
+                global x
+                x = [2]
+
+            def main() -> None:
+                f()
+            """, "SPY0623", "used prior to global declaration" },
+        // A comprehension's outermost iterator runs in the enclosing scope (python: "used prior to global declaration").
+        { "ReadBeforeGlobalInDictComprehensionOutermostIterator", """
+            x: list[int] = [1]
+
+            def f() -> None:
+                print({i: 1 for i in x})
+                global x
+                x = [2]
+
+            def main() -> None:
+                f()
+            """, "SPY0623", "used prior to global declaration" },
+        // A comprehension's outermost iterator runs in the enclosing scope (python: "used prior to global declaration").
+        { "ReadBeforeGlobalInGeneratorExpressionOutermostIterator", """
+            x: list[int] = [1]
+
+            def f() -> None:
+                print(list(i for i in x))
+                global x
+                x = [2]
+
+            def main() -> None:
+                f()
+            """, "SPY0623", "used prior to global declaration" },
         { "StoreBeforeGlobal", """
             x: int = 1
 
@@ -536,6 +590,34 @@ public class N6DeclarationTests : IntegrationTestBase
                 v()
             """, "SPY0225", "z" },
     };
+
+    /// <summary>
+    /// A binder refused under a declaration is reported at its name, not at the statement that holds it
+    /// (an <c>except ... as</c> handler, a nested <c>def</c>): the location is where the fix goes.
+    /// </summary>
+    [Theory]
+    [InlineData("ExceptTarget", "except ValueError as e:", "e:")]
+    [InlineData("NestedDef", "def e() -> int:", "e()")]
+    public void BinderRefusal_IsReportedAtTheName(string cell, string binderLine, string nameText)
+    {
+        var source = "e: int = 1\n\ndef f() -> None:\n    global e\n"
+            + (cell == "ExceptTarget"
+                ? "    try:\n        raise ValueError(\"v\")\n    " + binderLine + "\n        pass\n"
+                : "    " + binderLine + "\n        return 2\n")
+            + "\ndef main() -> None:\n    f()\n";
+        var lines = source.Split('\n');
+        var lineIndex = Array.FindIndex(lines, l => l.Contains(binderLine));
+        var expectedColumn = lines[lineIndex].IndexOf(nameText, lines[lineIndex].IndexOf(' ', 4), StringComparison.Ordinal) + 1;
+
+        var result = CompileAndExecute(source);
+
+        var refusal = Assert.Single(result.RawDiagnostics, d => d.IsError && d.Code == "SPY0623");
+        Assert.Equal((lineIndex + 1, expectedColumn), (refusal.Line, refusal.Column));
+        // The rendered location reads the span when there is one, so a span must not start at the statement.
+        var nameOffset = lines.Take(lineIndex).Sum(l => l.Length + 1) + expectedColumn - 1;
+        Assert.True(refusal.Span is null || refusal.Span.Value.Start == nameOffset,
+            cell + ": span starts at " + refusal.Span?.Start + ", the name at " + nameOffset);
+    }
 
     [Theory]
     [MemberData(nameof(RefusalCells))]

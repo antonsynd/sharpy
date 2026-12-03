@@ -320,7 +320,8 @@ internal partial class TypeChecker
     /// def, a local <c>const</c> or <c>type</c> (Q4) — is SPY0623, the construct targets with the
     /// steer to assign inside the construct (R-MI, R-LS). A store (<c>=</c>, an augmented operator,
     /// a walrus, a tuple element) is no binder: under the declaration it writes the declared binding.
-    /// A read inside a comprehension or a lambda is a scope of its own in python and is not "prior".
+    /// A read inside a comprehension or a lambda is a scope of its own in python and is not "prior", except in
+    /// a comprehension's outermost iterator, which python evaluates in the enclosing scope.
     /// </summary>
     private void CheckN6DeclaredNameUses(ImmutableArray<Statement> body, IReadOnlyDictionary<string, N6Declaration> declared)
     {
@@ -372,7 +373,7 @@ internal partial class TypeChecker
                     return;
 
                 case FunctionDef def:
-                    Use(def.Name, def.NameLineStart, def.NameColumnStart, def.Span, "def", inComprehension);
+                    Use(def.Name, def.NameLineStart, def.NameColumnStart, def.NameLineStart > 0 ? null : def.Span, "def", inComprehension);
                     return;
 
                 case TypeAlias alias:
@@ -420,7 +421,8 @@ internal partial class TypeChecker
                         if (handler.Name != null)
                         {
                             Use(handler.Name, handler.NameLineStart > 0 ? handler.NameLineStart : handler.LineStart,
-                                handler.NameColumnStart > 0 ? handler.NameColumnStart : handler.ColumnStart, handler.Span,
+                                handler.NameColumnStart > 0 ? handler.NameColumnStart : handler.ColumnStart,
+                                handler.NameLineStart > 0 ? null : handler.Span,
                                 "'except ... as'", inComprehension);
                         }
                         if (handler.Filter != null)
@@ -449,8 +451,22 @@ internal partial class TypeChecker
                     return;
 
                 case ListComprehension or SetComprehension or DictComprehension or DictSpreadComprehension or GeneratorExpression:
+                    // The outermost iterator runs in the enclosing scope (python evaluates it before the
+                    // comprehension's own scope exists), so a read there before the declaration is prior.
+                    var outermost = node.GetChildNodes().OfType<ForClause>().FirstOrDefault();
                     foreach (var child in node.GetChildNodes())
-                        Visit(child, true);
+                    {
+                        if (ReferenceEquals(child, outermost))
+                        {
+                            foreach (var target in TargetIdentifiers(outermost.Target))
+                                Use(target.Name, target.LineStart, target.ColumnStart, target.Span, "a comprehension's 'for'", true);
+                            Visit(outermost.Iterator, inComprehension);
+                        }
+                        else
+                        {
+                            Visit(child, true);
+                        }
+                    }
                     return;
 
                 case ModifiedArgument { InlineName: not null } inlineOut:
