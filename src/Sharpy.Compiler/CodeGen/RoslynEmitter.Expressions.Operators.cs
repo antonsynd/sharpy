@@ -725,7 +725,21 @@ internal partial class RoslynEmitter
             {
                 return MakeGlobalQualifiedName("Sharpy", "Builtins", NameCasing.ResolveMethod(funcName.Name, funcName.IsNameBacktickEscaped));
             }
-            return ParseQualifiedName(NameCasing.ResolveMethod(funcName.Name, funcName.IsNameBacktickEscaped));
+
+            // A target the checker bound to a function-local binding (materialized IsModuleLevel:
+            // false — a local or parameter holding a callable) is a value read: the identifier read
+            // arm's, which spells it as its declaration does. Any other target — a module-level
+            // function or variable, own or imported, aliased or not — is the plain call's callee:
+            // named by the one callee-name helper from the symbol the checker bound and put behind
+            // the members class that owns it (#2151, plan-074752 D7). Spelled bare, every pipe
+            // target named nothing from a type body or for any from-import, and a local or a
+            // parameter came out PascalCased (CS0103 both).
+            var bound = _context.SemanticInfo?.GetIdentifierSymbol(funcName) ?? symbol;
+            var boundInfo = bound != null ? GetCodeGenInfo(bound) : null;
+            if (boundInfo is { IsModuleLevel: false })
+                return GenerateExpression(funcName);
+            var callee = ModuleFunctionMember(boundInfo, GetClrMethodName(bound), funcName);
+            return (bound != null ? QualifyModuleMember(bound, callee) : null) ?? callee;
         }
 
         // For member access and other expressions, use standard expression generation

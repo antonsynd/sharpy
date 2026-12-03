@@ -308,7 +308,7 @@ public partial class NameResolutionDifferentialTests
     internal sealed record Placed(IReadOnlyList<string> Members, string Access, string[]? Setup = null, IReadOnlyList<string>? Inits = null);
 
     /// <summary>The class-body positions of roster 1 × the host only where the dispatch routes on it.</summary>
-    private static readonly ReadPosition[] ClassBodyInitializers =
+    internal static readonly ReadPosition[] ClassBodyInitializers =
     {
         ReadPosition.StaticInitializer,
         ReadPosition.InstanceFieldInitializer,
@@ -323,7 +323,7 @@ public partial class NameResolutionDifferentialTests
     };
 
     /// <summary>The body positions of roster 4 hosted in a type.</summary>
-    private static readonly ReadPosition[] ClassBodies =
+    internal static readonly ReadPosition[] ClassBodies =
     {
         ReadPosition.MethodBody,
         ReadPosition.StaticMethodBody,

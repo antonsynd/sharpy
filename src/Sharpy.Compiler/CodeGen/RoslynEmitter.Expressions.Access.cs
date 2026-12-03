@@ -444,7 +444,7 @@ internal partial class RoslynEmitter
             }
             else if (resolvedCalleeSymbol is FunctionSymbol)
             {
-                funcCSharpName = NameCasing.ResolveMethod(funcName.Name, funcName.IsNameBacktickEscaped, GetClrMethodName(symbol));
+                funcCSharpName = ModuleFunctionCSharpName(codeGenInfo, GetClrMethodName(resolvedCalleeSymbol), funcName);
             }
             else
             {
@@ -461,10 +461,6 @@ internal partial class RoslynEmitter
             // global::[Namespace.]ModuleClass.Func so no `using` set can shadow it or collide with a
             // same-named namespace (#1683) — the callee twin of the identifier read arm. Null for a
             // local/parameter/class-member callee, which keeps its bare spelling.
-            var calleeContainer = resolvedCalleeSymbol != null
-                ? ModuleMemberContainerSegments(resolvedCalleeSymbol)
-                : null;
-
             ExpressionSyntax calleeExpr;
             if (funcCSharpName == null || _context.SemanticInfo?.GetNarrowedReadLowering(callee) != null)
             {
@@ -484,23 +480,14 @@ internal partial class RoslynEmitter
                 // GenericName (a SimpleNameSyntax) that can ride behind the module container.
                 var genericName = (SimpleNameSyntax)TypeSyntaxMapper.QualifiedGenericName(funcCSharpName,
                     inferredFnTypeArgs.Select(t => _typeMapper.MapSemanticType(t)).ToArray());
-                calleeExpr = calleeContainer != null
-                    ? MemberAccessExpression(
-                        SyntaxKind.SimpleMemberAccessExpression,
-                        MakeGlobalQualifiedName(calleeContainer),
-                        genericName)
-                    : genericName;
-            }
-            else if (calleeContainer != null)
-            {
-                calleeExpr = MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    MakeGlobalQualifiedName(calleeContainer),
-                    EscapedIdentifierName(funcCSharpName));
+                calleeExpr = QualifyModuleMember(resolvedCalleeSymbol, genericName) ?? genericName;
             }
             else
             {
-                calleeExpr = ParseQualifiedName(funcCSharpName);
+                calleeExpr = (resolvedCalleeSymbol != null
+                        ? QualifyModuleMember(resolvedCalleeSymbol, EscapedIdentifierName(funcCSharpName))
+                        : null)
+                    ?? ParseQualifiedName(funcCSharpName);
             }
             return InvocationExpression(calleeExpr)
                 .WithArgumentList(ArgumentList(SeparatedList(allArgs)));
@@ -1096,22 +1083,27 @@ internal partial class RoslynEmitter
         FunctionSymbol genericFuncSymbol, bool isBuiltin, FunctionCall call)
     {
         var typeArgsSyntax = MapTypeReferenceTypeArguments(indexAccess, reference);
-        var genericFuncSyntax = GenericName(
-                NameCasing.ResolveMethod(funcName.Name, funcName.IsNameBacktickEscaped, GetClrMethodName(genericFuncSymbol)))
-            .WithTypeArgumentList(TypeArgumentList(SeparatedList(typeArgsSyntax)));
 
         // Generate arguments (reorder for C# compliance if needed)
         var allArgs = GenerateReorderedCallArguments(call, genericFuncSymbol);
 
         if (isBuiltin)
         {
+            var genericFuncSyntax = GenericName(
+                    NameCasing.ResolveMethod(funcName.Name, funcName.IsNameBacktickEscaped, GetClrMethodName(genericFuncSymbol)))
+                .WithTypeArgumentList(TypeArgumentList(SeparatedList(typeArgsSyntax)));
             var qualifiedBase = MakeGlobalQualifiedName("Sharpy", "Builtins");
             return InvocationExpression(
                 MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, qualifiedBase, genericFuncSyntax))
                 .WithArgumentList(ArgumentList(SeparatedList(allArgs)));
         }
 
-        return InvocationExpression(genericFuncSyntax)
+        // A user function is the plain call's callee with its type arguments written: named by the
+        // one callee-name helper, behind the members class that owns it (#2151, plan-074752 D7).
+        // Bare, `ident[int](3)` named nothing from a type body or for any from-import (CS0103).
+        var callee = ModuleFunctionMember(
+            GetCodeGenInfo(genericFuncSymbol), GetClrMethodName(genericFuncSymbol), funcName, typeArgsSyntax);
+        return InvocationExpression(QualifyModuleMember(genericFuncSymbol, callee) ?? callee)
             .WithArgumentList(ArgumentList(SeparatedList(allArgs)));
     }
 

@@ -500,7 +500,7 @@ internal partial class RoslynEmitter
             // module's variable or a from-imported one, through the one containment authority the
             // uncrossed read below uses (plan-777361 D4, R-Y). Spelled from this module's class,
             // `from string import digits` read past a same-named member was CS0117 behind SPY0908.
-            expr = (resolvedSymbol != null ? QualifyModuleMember(resolvedSymbol, mangledName) : null)
+            expr = (resolvedSymbol != null ? QualifyModuleMember(resolvedSymbol, EscapedIdentifierName(mangledName)) : null)
                 ?? ModuleQualified(mangledName);
         }
         else
@@ -508,7 +508,7 @@ internal partial class RoslynEmitter
             // Every module-level member (function/variable/const, own module or imported) is emitted
             // fully qualified so no `using` set can shadow it or collide with a same-named namespace
             // (#1683). A local, parameter, class member or type keeps its bare spelling.
-            expr = (resolvedSymbol != null ? QualifyModuleMember(resolvedSymbol, mangledName) : null)
+            expr = (resolvedSymbol != null ? QualifyModuleMember(resolvedSymbol, EscapedIdentifierName(mangledName)) : null)
                 ?? EscapedIdentifierName(mangledName);
         }
 
@@ -569,14 +569,16 @@ internal partial class RoslynEmitter
     private string[] OwnModuleContainerSegments() => CurrentModuleShape.MembersClassPath;
 
     /// <summary>
-    /// A from-imported module-level member reference (function/variable/const), emitted fully
-    /// qualified as <c>global::[Namespace.]ModuleClass.Member</c> so no bare member name is written
-    /// and the <c>using static</c> directive's namespace collision (CS0118) never triggers (#1683).
-    /// Returns <c>null</c> when <paramref name="symbol"/> is not a from-imported member, so the
-    /// caller keeps the bare spelling. The single member-qualification seam: the read arm and the
-    /// call callee both route through it.
+    /// A module-level member reference (function/variable/const/property, own module or imported),
+    /// emitted fully qualified as <c>global::[Namespace.]ModuleClass.Member</c> so no bare member name
+    /// is written and the <c>using static</c> directive's namespace collision (CS0118) never triggers
+    /// (#1683). Returns <c>null</c> when <paramref name="symbol"/> is not a module-level member, so the
+    /// caller keeps the bare spelling. The single member-qualification seam: the identifier read arm
+    /// and every callee arm route through it (the plain call, the generic call and every pipe target,
+    /// plan-074752 D7). <paramref name="member"/> is the member's simple name — a generic method name
+    /// (<c>Ident&lt;int&gt;</c>) rides behind the container exactly as a plain one does.
     /// </summary>
-    private ExpressionSyntax? QualifyModuleMember(Symbol symbol, string memberCSharpName)
+    private ExpressionSyntax? QualifyModuleMember(Symbol symbol, SimpleNameSyntax member)
     {
         var segs = ModuleMemberContainerSegments(symbol);
         if (segs == null)
@@ -584,7 +586,35 @@ internal partial class RoslynEmitter
         return MemberAccessExpression(
             SyntaxKind.SimpleMemberAccessExpression,
             MakeGlobalQualifiedName(segs),
-            EscapedIdentifierName(memberCSharpName));
+            member);
+    }
+
+    /// <summary>
+    /// The C# method name of a function callee written as the bare identifier
+    /// <paramref name="spelled"/>: the name its declaration is emitted with (the bound symbol's
+    /// materialized <c>CodeGenInfo.CSharpName</c> — the source module's own name for an aliased
+    /// from-import, <c>MainFunc</c> for a non-entry <c>main</c>), else the spelling cased as a method,
+    /// a CLR function's reflected name first. The one place a callee's function name is spelled; every
+    /// callee arm reads it and puts the result behind <see cref="QualifyModuleMember"/> (plan-074752
+    /// D7, #2151: spelled bare, the generic call and every pipe target named nothing from a type body,
+    /// where the members class <c>&lt;X&gt;</c> holds the function, nor for any import — CS0103).
+    /// </summary>
+    private static string ModuleFunctionCSharpName(CodeGenInfo? bound, string? clrMethodName, Identifier spelled)
+        => bound?.CSharpName
+            ?? NameCasing.ResolveMethod(spelled.Name, spelled.IsNameBacktickEscaped, clrMethodName);
+
+    /// <summary>
+    /// <see cref="ModuleFunctionCSharpName"/> as the simple name a callee arm qualifies, with the
+    /// type arguments the call writes (<c>f[int](3)</c> → <c>F&lt;long&gt;</c>).
+    /// </summary>
+    private static SimpleNameSyntax ModuleFunctionMember(
+        CodeGenInfo? bound, string? clrMethodName, Identifier spelled, IReadOnlyList<TypeSyntax>? typeArguments = null)
+    {
+        var csharpName = ModuleFunctionCSharpName(bound, clrMethodName, spelled);
+        return typeArguments is { Count: > 0 }
+            ? GenericName(EscapedIdentifierName(csharpName).Identifier)
+                .WithTypeArgumentList(TypeArgumentList(SeparatedList(typeArguments)))
+            : EscapedIdentifierName(csharpName);
     }
 
     /// <summary>
