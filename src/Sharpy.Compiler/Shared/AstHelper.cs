@@ -395,8 +395,7 @@ internal static class AstHelper
         int count = 0;
         for (int i = 0; i < initializerIndex && i < body.Length; i++)
         {
-            var stmt = body[i] is DecoratedStatement decorated ? decorated.Statement : body[i];
-            if (stmt is not (GlobalStatement or NonlocalStatement))
+            if (body[i].UnwrapDecorated() is not (GlobalStatement or NonlocalStatement))
                 count++;
         }
 

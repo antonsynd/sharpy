@@ -2827,7 +2827,7 @@ internal partial class TypeChecker
         var aheadCount = AstHelper.CountStatementsRunAheadOfConstructorInitializer(constructor.Body, index);
         // A chaining call earlier in the body (nested, so not the hoisted one) already refused this call
         // as a repeat (SPY0292 "only once") or a conflict (SPY0351): one diagnostic at the call is enough.
-        if (index < 0 || aheadCount == 0 || _hoistedInitializerCallRepeated
+        if (aheadCount == 0 || _hoistedInitializerCallRepeated
             || !AstHelper.TryGetConstructorInitializerCall(constructor.Body[index], out var call, out var chainsToBase))
             return;
 

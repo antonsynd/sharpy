@@ -31,28 +31,16 @@ internal partial class TypeChecker
 
     private void RecordLetBinding(VariableSymbol symbol) => _letBindings.Add(symbol);
 
+    /// <summary>Whether <see cref="DeclareN6Names"/> has recorded any declaration in this module.</summary>
+    private bool _anyN6Declarations;
+
     private bool IsLetBinding(VariableSymbol symbol) => _letBindings.Contains(_semanticInfo.GetRootBinding(symbol));
 
     /// <summary>
     /// The innermost function-like scope of the current position, or null when a type body or the
     /// module is reached first (module-level code, a type body, a field or module initializer).
     /// </summary>
-    private Scope? InnermostFunctionScope()
-    {
-        for (var scope = _symbolTable.CurrentScope; scope != null; scope = scope.Parent)
-        {
-            switch (scope.Kind)
-            {
-                case SymbolTable.ScopeKind.FunctionLike:
-                    return scope;
-                case SymbolTable.ScopeKind.TypeBody:
-                case SymbolTable.ScopeKind.Module:
-                    return null;
-            }
-        }
-
-        return null;
-    }
+    private Scope? InnermostFunctionScope() => OwningFunctionScope(_symbolTable.CurrentScope);
 
     /// <summary>The module scope of the current position: the one <c>global</c> names.</summary>
     private Scope? CurrentModuleScope()
@@ -76,6 +64,10 @@ internal partial class TypeChecker
     /// </summary>
     private N6Declaration? DeclarationGoverning(string name)
     {
+        // Most programs declare nothing: the walk below would find no declaration on any scope.
+        if (!_anyN6Declarations)
+            return null;
+
         for (var scope = _symbolTable.CurrentScope; scope != null; scope = scope.Parent)
         {
             if (scope.Lookup(name, searchParent: false) != null)
@@ -123,6 +115,7 @@ internal partial class TypeChecker
 
         if (statements.Count == 0)
             return;
+        _anyN6Declarations = true;
 
         var function = _symbolTable.CurrentScope;
         var declarations = new Dictionary<string, N6Declaration>(StringComparer.Ordinal);
@@ -250,16 +243,7 @@ internal partial class TypeChecker
     /// </summary>
     private static (Symbol? Found, bool Enclosed) FindNonlocalBinding(string name, Scope function)
     {
-        bool enclosed = false;
-        for (var scope = function.Parent; scope != null; scope = scope.Parent)
-        {
-            if (scope.Kind is SymbolTable.ScopeKind.TypeBody or SymbolTable.ScopeKind.Module)
-                break;
-            if (scope.Kind == SymbolTable.ScopeKind.FunctionLike)
-                enclosed = true;
-        }
-
-        if (!enclosed)
+        if (function.Parent is not { } parent || OwningFunctionScope(parent) == null)
             return (null, false);
 
         for (var scope = function.Parent; scope != null; scope = scope.Parent)
@@ -301,9 +285,10 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// The nodes of a function body that are the function's own: statements in every block, the
-    /// expressions in them and the comprehensions they hold — never a nested def's, type's or
-    /// lambda's body, which is a scope of its own (the def itself is yielded, its body is not).
+    /// The statements of a function body that are the function's own, in every block — never a nested
+    /// def's or type's body, which is a scope of its own (the def itself is yielded, its body is not).
+    /// An expression or a pattern is yielded but not entered: neither holds a statement, so neither
+    /// holds a declaration.
     /// </summary>
     private static IEnumerable<Node> N6OwnNodes(IEnumerable<Node> roots)
     {
@@ -319,9 +304,12 @@ internal partial class TypeChecker
         }
     }
 
-    /// <summary>Whether a node's children are the enclosing function's own (see <see cref="N6OwnNodes"/>).</summary>
-    private static bool N6DescendsInto(Node node) => node is not (FunctionDef or LambdaExpression or ClassDef
-        or StructDef or InterfaceDef or EnumDef or UnionDef or PropertyDef or EventDef or DelegateDef);
+    /// <summary>Whether a node's children may hold the enclosing function's own declarations (see <see cref="N6OwnNodes"/>).</summary>
+    private static bool N6DescendsInto(Node node) => node is not (FunctionDef or Expression or Pattern) && !IsScopeOfItsOwn(node);
+
+    /// <summary>A node whose body is a scope of its own, not the enclosing function's (a nested <c>def</c> aside).</summary>
+    private static bool IsScopeOfItsOwn(Node node) => node is LambdaExpression or ClassDef or StructDef or InterfaceDef
+        or EnumDef or UnionDef or PropertyDef or EventDef or DelegateDef;
 
     /// <summary>
     /// D2's use check: a use of a declared name before its declaration (python's "used prior to
@@ -379,8 +367,7 @@ internal partial class TypeChecker
                 case GlobalStatement or NonlocalStatement:
                     return;
 
-                case LambdaExpression or ClassDef or StructDef or InterfaceDef or EnumDef or UnionDef or PropertyDef
-                    or EventDef or DelegateDef:
+                case var own when IsScopeOfItsOwn(own):
                     return;
 
                 case FunctionDef def:

@@ -1271,13 +1271,7 @@ internal partial class TypeChecker
 
         // The module's own variable of the name, by the cheap facts first: the scope walk that decides whether the
         // name binds it runs last.
-        var module = _declarationModuleScope;
-        if (module == null)
-        {
-            module = _symbolTable.CurrentScope;
-            while (module != null && module.Kind != SymbolTable.ScopeKind.Module)
-                module = module.Parent;
-        }
+        var module = _declarationModuleScope ?? CurrentModuleScope();
         if (module?.Lookup(name, searchParent: false) is not VariableSymbol { IsConstant: false, IsModuleProperty: false } variable
             || !string.Equals(variable.DeclaringFilePath, _currentFilePath, StringComparison.Ordinal)
             || variable.DeclarationLine is not int declarationLine

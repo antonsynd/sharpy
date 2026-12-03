@@ -203,7 +203,7 @@ internal partial class TypeChecker
             : toModule && CurrentModuleScope()?.LookupImportBinding(name) != null ? "imported variable"
             : "variable";
         string steer;
-        if (InnermostFunctionScope() is { Name: "lambda" })
+        if (InnermostFunctionScope() is { Name: LambdaScopeName })
         {
             steer = $"a lambda cannot declare it; write it from a def that declares '{keyword} {name}', or bind another name";
         }

@@ -563,14 +563,16 @@ internal partial class RoslynEmitter
         // The root's members class owns it, as it owns the import; spelled bare, a read after a
         // declared plain, walrus or tuple store over `from string import digits` was CS0103 behind
         // SPY0908 (D5).
-        if (GetCodeGenInfo(symbol) is { ImportKind: not ImportKind.None }
-            && _context.SemanticInfo?.GetBindingChain(symbol) is { Count: > 1 } chain
-            && _importedMemberContainers.TryGetValue(chain[0], out imported))
+        var info = GetCodeGenInfo(symbol);
+        if (info is { ImportKind: not ImportKind.None }
+            && symbol is VariableSymbol variable
+            && _context.SemanticInfo?.GetRootBinding(variable) is { } root
+            && _importedMemberContainers.TryGetValue(root, out imported))
         {
             return imported;
         }
 
-        if (GetCodeGenInfo(symbol) is { IsModuleLevel: true, ImportKind: ImportKind.None })
+        if (info is { IsModuleLevel: true, ImportKind: ImportKind.None })
             return OwnModuleContainerSegments();
 
         return null;
