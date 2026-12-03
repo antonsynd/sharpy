@@ -172,6 +172,74 @@ public class ModuleStoreTargetQualificationTests : IntegrationTestBase
         Normalize(result.StandardOutput).Should().Be("q\nqa\nqab\nqabc\nqabcd\nqabcd\n", host.ToString());
     }
 
+    /// <summary>
+    /// A constructor's chaining call storing a declared module variable through <c>out</c> (plan-074752 D1, A3): the
+    /// declaration must precede every use of its name (SPY0623), so it stands ahead of the call, and it runs nothing —
+    /// the call is still the first statement the constructor runs, hoisted into <c>: base(…)</c> / <c>: this(…)</c>.
+    /// python3 3.15.2 prints 7 and 9 for the twin (the callee's store written in the constructor after the chaining call).
+    /// Counted as a statement ahead of the call, both cells were SPY0292, with no legal spelling.
+    /// </summary>
+    [Fact]
+    public void DeclarationAheadOfAConstructorChainingCall_RunsNothing()
+    {
+        var result = CompileAndExecute("""
+            g: int = 0
+            h: int = 0
+
+            class Base:
+                def __init__(self, a: out int) -> None:
+                    a = 7
+
+            class Chain(Base):
+                def __init__(self) -> None:
+                    global g
+                    super().__init__(out g)
+
+            class Own:
+                def __init__(self, a: out int) -> None:
+                    a = 9
+                def __init__(self) -> None:
+                    global h
+                    self.__init__(out h)
+
+            def main() -> None:
+                Chain()
+                print(g)
+                Own()
+                print(h)
+            """);
+
+        result.Success.Should().BeTrue(result.FailureSummary(1500));
+        Normalize(result.StandardOutput).Should().Be("7\n9\n");
+    }
+
+    /// <summary>The control: a statement that runs, ahead of the chaining call, is still SPY0292 (it would run after the
+    /// hoisted initializer), with the declaration beside it.</summary>
+    [Fact]
+    public void ExecutableStatementAheadOfAConstructorChainingCall_IsRefused()
+    {
+        var result = CompileAndExecute("""
+            g: int = 0
+
+            class Base:
+                def __init__(self, a: int) -> None:
+                    pass
+
+            class Chain(Base):
+                def __init__(self) -> None:
+                    global g
+                    g = 3
+                    super().__init__(g)
+
+            def main() -> None:
+                Chain()
+                print(g)
+            """);
+
+        result.Success.Should().BeFalse();
+        result.RawDiagnostics.Where(d => d.IsError).Select(d => d.Code).Should().Equal("SPY0292");
+    }
+
     private bool _needsStdlib;
 
     protected override IEnumerable<string> GetAdditionalReferenceAssemblyPaths()
