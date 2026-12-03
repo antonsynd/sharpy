@@ -501,6 +501,12 @@ public class DispatchSiteInventoryTests
         // DeclarationCursorMatrixTests (src/Sharpy.Lsp.Tests) exercises the resolver behaviorally:
         // rename/references parity across the declaration-cursor matrix.
         ["Sharpy.Lsp/Handlers/DeclarationCursorResolver.cs::DeclarationCursorResolver.Resolve"] = "refusal-net:DeclarationCursorMatrixTests",
+        // plan-074752 A8 (N6): the binding a store target names (an identifier's symbol, a walrus's
+        // record); any other node binds nothing, so a declared name's go-to falls through.
+        ["Sharpy.Lsp/Handlers/DeclarationCursorResolver.cs::DeclarationCursorResolver.StoreTargetBinding"] = "walker-default-contract",
+        // plan-074752 A8 (N6): the function-like bodies where `global` / `nonlocal` complete
+        // (FunctionDef, PropertyDef and its observers, EventDef); any other node has none.
+        ["Sharpy.Lsp/Handlers/CompletionHandler.cs::SharpyCompletionHandler.FunctionLikeBodies"] = "walker-default-contract",
 
         // Refactoring providers — documented-by-design partial dispatch
         ["Sharpy.Lsp/Refactoring/ConvertFormsProvider.cs::ConvertFormsProvider.FormatLiteral"] = "documented-by-design:Sharpy.Lsp/Refactoring/ConvertFormsProvider.cs:FormatLiteral",
