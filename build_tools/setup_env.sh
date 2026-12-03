@@ -28,6 +28,8 @@
 #   --no-auto-builder     skip sharpy_auto_builder (LangGraph); most build_tools tests then fail to import.
 #   --profile             source .venv/sharpy-env.sh from the first line of ~/.bashrc (and ~/.zshrc under zsh).
 #   --build               build sharpy.sln and run the README hello-world smoke test.
+#   --with-codex          also `npm install -g @openai/codex` (needs node/npm; skipped if `codex` is
+#                         already on PATH). Login stays manual: `codex login --device-auth`.
 #
 # Afterwards: `source .venv/sharpy-env.sh`
 set -euo pipefail
@@ -36,7 +38,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RUFF_VERSION="0.16.9"   # keep in sync with .github/workflows/python-build-tools.yml
 
 PYTHON_VERSION="3.15"; DOTNET_DIR="${DOTNET_INSTALL_DIR:-$HOME/.dotnet}"; DOTNET11_DIR="$HOME/.dotnet11"
-DOTNET11=1; WITH_DOCS=0; AUTO_BUILDER=1; PROFILE=0; BUILD=0
+DOTNET11=1; WITH_DOCS=0; AUTO_BUILDER=1; PROFILE=0; BUILD=0; WITH_CODEX=0
 while (($#)); do
   case "$1" in
     --python) PYTHON_VERSION="${2:?--python needs a version}"; shift ;;
@@ -50,7 +52,8 @@ while (($#)); do
     --no-auto-builder) AUTO_BUILDER=0 ;;
     --profile) PROFILE=1 ;;
     --build) BUILD=1 ;;
-    -h|--help) sed -n '2,29p' "$0"; exit 0 ;;
+    --with-codex) WITH_CODEX=1 ;;
+    -h|--help) sed -n '2,32p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1 (see --help)" >&2; exit 2 ;;
   esac
   shift
@@ -252,6 +255,18 @@ if ((PROFILE)); then
     rm -f "$tmp"
     log "added $ENV_FILE as the first line of $rc"
   done
+fi
+
+# 6b. optional Codex CLI ------------------------------------------------------------------
+if ((WITH_CODEX)); then
+  if command -v codex >/dev/null 2>&1; then
+    log "codex already installed: $(codex --version 2>&1 | head -n 1)"
+  else
+    command -v npm >/dev/null 2>&1 || die "--with-codex needs npm on PATH"
+    log "installing @openai/codex"
+    npm install -g @openai/codex >&2 || die "npm install -g @openai/codex failed"
+    log "installed $(codex --version 2>&1 | head -n 1); log in with: codex login --device-auth"
+  fi
 fi
 
 # 7. optional build + smoke --------------------------------------------------------------
