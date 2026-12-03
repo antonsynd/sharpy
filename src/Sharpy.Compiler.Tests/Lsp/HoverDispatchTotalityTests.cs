@@ -72,6 +72,10 @@ public class HoverDispatchTotalityTests
         // seam, and the member-access pattern head answers per part from its recorded extents.
         nameof(PositionalPattern),
         nameof(MemberAccessPattern),
+        // plan-074752 T8 (A8, #2424): a declared name of `global` / `nonlocal` hovers as the outer
+        // binding it names (MISS → hit; cells in N6DeclaredNameLspTests).
+        nameof(GlobalStatement),
+        nameof(NonlocalStatement),
     };
 
     /// <summary>
@@ -125,8 +129,6 @@ public class HoverDispatchTotalityTests
         [nameof(BreakStatement)] = KeywordOnly,
         [nameof(ContinueStatement)] = KeywordOnly,
         [nameof(PassStatement)] = KeywordOnly,
-        [nameof(GlobalStatement)] = "MISS #2424: hover on a declared name reaches the outer binding with plan-074752 T8 (A8)",
-        [nameof(NonlocalStatement)] = "MISS #2424: hover on a declared name reaches the outer binding with plan-074752 T8 (A8)",
         [nameof(AssertStatement)] = ContainerStatement,
         [nameof(Assignment)] = ContainerStatement,
         [nameof(DeferStatement)] = ContainerStatement,
@@ -186,6 +188,9 @@ public class HoverDispatchTotalityTests
         nameof(UnionDef),
         nameof(DelegateDef),
         nameof(EventDef),
+        // plan-074752 T8 (A8): a declared name of `global` / `nonlocal` narrows to that name.
+        nameof(GlobalStatement),
+        nameof(NonlocalStatement),
         nameof(AwaitExpression),
         nameof(ReturnStatement),
     };

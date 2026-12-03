@@ -55,10 +55,15 @@ internal sealed class SharpyDefinitionHandler : DefinitionHandlerBase
 
         return node switch
         {
-            Identifier id => query.GetIdentifierSymbol(id),
+            // Under `global x` / `nonlocal x` a store, or a read after one, names the outer binding (N6, A8).
+            Identifier id => DeclarationCursorResolver.DeclaredStoreOuterBinding(id, analysis.Ast!, query, _api)
+                ?? query.GetIdentifierSymbol(id),
             FunctionCall call => query.GetCallTarget(call),
             MemberAccess ma => MemberAccessSymbolResolver.Resolve(query, ma,
                 _api.FindNodeOfType<FunctionCall>(analysis.Ast!, line, col)),
+            // A name of `global x` / `nonlocal x` goes to the outer binding it declares (N6, A8).
+            GlobalStatement or NonlocalStatement =>
+                DeclarationCursorResolver.ResolveDeclaredNameSymbol(node, query, line, col),
             _ => null
         };
     }

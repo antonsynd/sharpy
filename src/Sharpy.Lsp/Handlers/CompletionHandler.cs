@@ -4,6 +4,7 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using Sharpy.Compiler;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Semantic;
+using Sharpy.Compiler.Services;
 using Sharpy.Compiler.Text;
 
 namespace Sharpy.Lsp.Handlers;
@@ -66,8 +67,61 @@ internal sealed class SharpyCompletionHandler : CompletionHandlerBase
             items.Add(SymbolToCompletionItem(symbol));
         }
 
+        if (analysis.Ast != null)
+            AddN6KeywordCompletions(analysis.Ast, line, col, items);
+
         return new CompletionList(items);
     }
+
+    /// <summary>
+    /// <c>global</c> and <c>nonlocal</c> (N6, plan-074752 A8) are statement keywords of a function
+    /// body: <c>global</c> is offered in any function body, <c>nonlocal</c> only in a function
+    /// nested directly in another (no type body between), the one place it can name a binding.
+    /// Neither is offered at module level or in a type body, where N6 refuses both (SPY0623).
+    /// </summary>
+    private static void AddN6KeywordCompletions(
+        Module ast, int line, int col, System.Collections.Generic.List<CompletionItem> items)
+    {
+        var containing = new AstPositionService().FindAllContainingNodes(ast, line, col);
+
+        int innermost = -1;
+        for (var i = containing.Count - 1; i >= 0; i--)
+        {
+            if (containing[i] is FunctionDef)
+            {
+                innermost = i;
+                break;
+            }
+        }
+
+        if (innermost < 0)
+            return;
+
+        // In the body, not on the header (its name, parameters or return annotation).
+        var function = (FunctionDef)containing[innermost];
+        if (function.Body.IsDefaultOrEmpty || line < function.Body[0].LineStart)
+            return;
+
+        items.Add(KeywordCompletionItem("global"));
+
+        for (var i = innermost - 1; i >= 0; i--)
+        {
+            if (containing[i] is FunctionDef)
+            {
+                items.Add(KeywordCompletionItem("nonlocal"));
+                return;
+            }
+
+            if (containing[i] is ClassDef or StructDef or InterfaceDef or EnumDef or UnionDef)
+                return;
+        }
+    }
+
+    private static CompletionItem KeywordCompletionItem(string keyword) => new()
+    {
+        Label = keyword,
+        Kind = CompletionItemKind.Keyword,
+    };
 
     /// <summary>
     /// Adds the completions reachable through the dot at <paramref name="col"/>, returning false

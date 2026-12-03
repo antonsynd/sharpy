@@ -52,6 +52,10 @@ public class SemanticTokensDispatchTotalityTests
         nameof(UnionDef),
         nameof(DelegateDef),
         nameof(EventDef),
+        // plan-074752 T8 (A8, #2424): the `global` / `nonlocal` keyword and each declared name
+        // (MISS → hit; cells in SemanticTokensTests).
+        nameof(GlobalStatement),
+        nameof(NonlocalStatement),
     };
 
     private static readonly Dictionary<string, string> CollectStatementTokensDefault = new()
@@ -59,8 +63,6 @@ public class SemanticTokensDispatchTotalityTests
         [nameof(BreakStatement)] = "CONTRACTUAL: keyword-only statement — the legend carries no keyword token for plain keywords; the client grammar colors them",
         [nameof(ContinueStatement)] = "CONTRACTUAL: keyword-only statement — the client grammar colors it",
         [nameof(PassStatement)] = "CONTRACTUAL: keyword-only statement — the client grammar colors it",
-        [nameof(GlobalStatement)] = "MISS #2424: the declared names' tokens land with plan-074752 T8 (A8)",
-        [nameof(NonlocalStatement)] = "MISS #2424: the declared names' tokens land with plan-074752 T8 (A8)",
         [nameof(ImportStatement)] = "CONTRACTUAL: the legend has no namespace/module token type; imported names are left to the client grammar",
         [nameof(FromImportStatement)] = "CONTRACTUAL: the legend has no namespace/module token type; imported names are left to the client grammar",
     };
