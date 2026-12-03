@@ -9270,10 +9270,10 @@ rulings:
             setup()
             print(created)
         main()
-      sharpy: refused:SPY0134
+      sharpy: refused:SPY0623
       python: |
         runs:1
-      after: refused:code_not_ruled
+      after: refused:SPY0623
 - id: R-RL
   date: '2026-11-24'
   issue: '#2785'
