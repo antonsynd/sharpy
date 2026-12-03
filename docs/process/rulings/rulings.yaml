@@ -8001,11 +8001,10 @@ rulings:
         def main() -> None:
             print(g(), m)
         main()
-      sharpy: |
-        runs:5 5
+      sharpy: refused:SPY0621
       python: |
         runs:5 1
-      after: refused:code_not_ruled
+      after: refused:SPY0621
   - family: walrus-target
     coords:
       position: statement
@@ -8029,11 +8028,10 @@ rulings:
                 return x
             print(g(), x)
         main()
-      sharpy: |
-        runs:5 5
+      sharpy: refused:SPY0621
       python: |
         runs:5 1
-      after: refused:code_not_ruled
+      after: refused:SPY0621
   - family: walrus-target
     coords:
       position: comprehension-element
@@ -8057,11 +8055,10 @@ rulings:
         def main() -> None:
             print(g([1, 2, 3]), m)
         main()
-      sharpy: |
-        runs:[1, 2, 3] 3
+      sharpy: refused:SPY0621
       python: |
         runs:[1, 2, 3] 0
-      after: refused:code_not_ruled
+      after: refused:SPY0621
 - id: R-QT
   date: '2026-11-24'
   issue: '#2785'
