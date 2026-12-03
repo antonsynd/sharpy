@@ -83,7 +83,8 @@ A declaration gives the name one meaning for the whole function (R-RK), so it mu
 use of the name in that function. It writes an existing binding and never creates one:
 
 - `global x` must name a module variable or module property; `nonlocal x` a local of an enclosing
-  function. A declaration that names nothing, appears at module level or in a type body, uses
+  function. A declaration that names nothing, appears at module level or in a class, struct or interface body,
+  uses
   `nonlocal` outside a nested function, names the function's own parameter, or follows a use of
   the name is refused (SPY0623).
 - A store, declared or not, to a name that is not a variable (a `def`, a type, an alias, an

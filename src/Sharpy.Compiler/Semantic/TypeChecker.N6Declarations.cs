@@ -215,8 +215,9 @@ internal partial class TypeChecker
                     target, DiagnosticCodes.Semantic.InvalidAssignmentTarget);
             case VariableSymbol variable when IsLetBinding(variable):
                 return Refuse(
-                    $"Cannot declare '{keyword} {name}': '{name}' is a 'let' binding of the enclosing function, which "
-                    + "no store from a nested function may write",
+                    $"Cannot declare '{keyword} {name}': '{name}' is a 'let' binding of "
+                    + (kind == N6DeclarationKind.Global ? "the module" : "the enclosing function")
+                    + ", which no store from another function may write",
                     target, DiagnosticCodes.Semantic.InvalidAssignmentTarget);
             // The ROOT of the binding: an `out` parameter the enclosing function assigned before the nested def is
             // found as the assignment's rebinding, and is still the parameter (CS1628 otherwise).
@@ -346,7 +347,7 @@ internal partial class TypeChecker
             var message = binder switch
             {
                 "let" or "annotated" =>
-                    $"'{name}' is declared '{declaration.Keyword} {name}' in this function, so a {(binder == "let" ? "'let'" : "annotated")} "
+                    $"'{name}' is declared '{declaration.Keyword} {name}' in this function, so {(binder == "let" ? "a 'let'" : "an annotated")} "
                     + $"declaration of it after the declaration is refused (R-KX): '{name}' is {outer} binding for the whole "
                     + $"function. Assign it with '{name} = ...', or declare a local of another name",
                 "def" or "const" or "type" =>
