@@ -6,7 +6,7 @@
 
 ## Commands
 
-Needs the .NET 10 runtime (projects target `net10.0` until #2548), Python 3.9+. Prefer skills: `/build`, `/run-tests`, `/spy-run`, `/spy-emit`, `/quick-check`, `/ci-gate`, `/commit`, `/push`.
+Needs the .NET 10 runtime, Python 3.9+. Prefer skills: `/build`, `/run-tests`, `/spy-run`, `/spy-emit`, `/quick-check`, `/ci-gate`, `/commit`, `/push`.
 
 ```bash
 .claude/scripts/dotnet-serialized build sharpy.sln
@@ -18,7 +18,7 @@ src/Sharpy.Cli/bin/Debug/net10.0/sharpyc project x.spyproj
 
 **Inner loop:**
 1. Build once (`/build`).
-2. Probe with the built `sharpyc` (a stale one reproduces fixed bugs).
+2. Probe with the built `sharpyc`.
 3. One fixture: the `DisplayName~` line above.
 4. The owning test project, filtered (`FullyQualifiedName~X`).
 5. `/ci-gate` at phase close.
@@ -31,23 +31,23 @@ src/Sharpy.Cli/bin/Debug/net10.0/sharpyc project x.spyproj
 
 ## Operational Contracts
 
-- **Serialized dotnet:** `dotnet` only via `.claude/scripts/dotnet-serialized` (same args, output, exit code; hook-enforced).
-- **Parallel agents share one working tree:** contract §9; its block goes in every brief (hook-enforced, as are its git/`rm` bans in the main worktree). Commit in small slices; re-check `git diff --stat` after each wave.
-- **Test logs:** each wrapper call tees to its own `.claude/tmp/dotnet-serialized-*.log` and first prints `dotnet-serialized: log -> <path>`. Grep your own printed path (`-latest.path` may be a peer's) instead of re-running.
+- **Serialized dotnet:** `dotnet` only via `.claude/scripts/dotnet-serialized`.
+- **Parallel agents share one working tree:** contract §9; its block goes in every brief. Commit in small slices; re-check `git diff --stat` after each wave.
+- **Test logs:** each wrapper call first prints its own log (`dotnet-serialized: log -> <path>`); grep that path instead of re-running.
 
 ## Critical Rules
 
 1. **Never modify expected values to make tests pass**; fix the implementation.
-2. **RoslynEmitter is a pure translator**: `SyntaxFactory` only, no type/lowering decisions or reflection. Semantic analysis materializes (a) symbol-keyed on `Symbol.CodeGenInfo` (frozen at `MaterializeCodeGenInfo`) or (b) node-keyed in `SemanticInfo`, where **a new dictionary must join `MergeFrom`** or its entries are dropped. CLR inspection: `ClrTypeBridge`/`ClrTypeHelper`. [Guards](docs/architecture.md#code-generation).
+2. **RoslynEmitter is a pure translator**: `SyntaxFactory` only, no type/lowering decisions or reflection. Semantic analysis materializes (a) symbol-keyed on `Symbol.CodeGenInfo` (frozen at `MaterializeCodeGenInfo`) or (b) node-keyed in `SemanticInfo`, where **a new dictionary must join `MergeFrom`**. CLR inspection: `ClrTypeBridge`/`ClrTypeHelper`. [Guards](docs/architecture.md#code-generation).
 3. **Immutable AST**: annotations go in `SemanticInfo`.
 4. **Axiom precedence**: .NET > Type Safety > Python Syntax.
 5. **C# 9.0 minimum for Sharpy.Core**: Core/Stdlib also target `netstandard2.1` (no global usings, file-scoped namespaces, record structs); net10.0-only code goes under `#if NET10_0_OR_GREATER`.
-6. **Verify Python behavior first** (`python3 -c` or `/verify-python`). The oracle is CPython 3.15 (`.python-version`, #2537): never an older minor by choice; say which you ran.
+6. **Verify Python behavior first** (`python3 -c` or `/verify-python`). The oracle is CPython 3.15: never an older minor by choice; say which you ran.
 7. **The spec is authoritative**: read `docs/language_specification/` first; change the implementation, never the spec.
 8. **TODO/BUG/FIXME need an issue**, created first: `// TODO(#123): ...`.
 9. **Warnings are errors** (`Directory.Build.props`).
 10. **Every active diagnostic code has a `DiagnosticExplanations` entry.**
-11. **Fix the class, not the cell**: name the contract and its cell matrix; a repro list is a symptom report (contract §1).
+11. **Fix the class, not the cell**: name the contract and its cell matrix (contract §1).
 12. **Guards are falsifiable**: mutation-test every new guard (break -> red, restore -> green, both in the commit body); the exemption is never the subject; absences need a positive control; refusals are verified by direction with `run` (contract §2–§3).
 13. **One group per plan, one gate**: chores only when seam-free; output/layout changes land alone; a residue group or ≥2-axis × ≥3-value matrix builds a generator first; the tier (`band`/`light`/`full`) is a charter fact, never lowered (contract §11–§12).
 14. **File by class, label at creation** (`lane:*` + `reach:*`): a cell is a comment on its open class tracker, a new issue (cell table) only where contract §10 allows; agents append to the ledger, the lead files per wave; a DEVIATION-by-default divergence is a `docs/deviations.yaml` row ([fidelity scope](docs/design/python-fidelity-scope.md)).
@@ -102,4 +102,6 @@ Report `passed/failed/skipped @ sha (measured)`; a red needs a control run at th
 
 ## Git & Release
 
-Work on `claude/<lane>` cut from `origin/dev`; land it by PR into `dev`, merged on green by its opening session (never over a red, nor before a required independent review: Process item 6). Plan stages: `docs/process/plans/<id>.md` commits and a `full` generator's stage 0 (§11); `full`: one plan PR, `light`: the implementation PR. A ruled `band` bug (or no charter row, no §12 letter) with a contained fix needs no plan: a PR with a generated or differential test and its mutation record. Implementation and no-plan PRs list issues closed and filed. `mainline` takes only the owner's merge of `dev`, after the bump lane. Force-push (flags, `claude/*` only: hook-enforced) only a branch this session created, to rewrite its own unmerged commits (an over-long subject), never one holding another session's commits. Say so on the PR; its review line stays current only if `git diff <old> <new>` is empty. [Process](docs/process/README.md).
+Work on `claude/<lane>` cut from `origin/dev`; land it by PR into `dev`, merged on green by its opening session (never over a red, nor before a required independent review: Process item 6). Plan stages: `docs/process/plans/<id>.md` commits and a `full` generator's stage 0 (§11); `full`: one plan PR, `light`: the implementation PR. A ruled `band` bug (or no charter row, no §12 letter) with a contained fix needs no plan: a PR with a generated or differential test and its mutation record. Implementation and no-plan PRs list issues closed and filed. `mainline` takes only the owner's merge of `dev`, after the bump lane. Force-push (flags, `claude/*` only: hook-enforced) only a branch this session created, to rewrite its own unmerged commits, never one holding another session's commits. Say so on the PR; its review line stays current only if `git diff <old> <new>` is empty. [Process](docs/process/README.md).
+
+**Codex review:** every PR also gets a read-only GPT-Sol review of its diff, never its plan; reproduce every finding first; file by class ([how](docs/process/README.md#codex-gpt-sol-review)). No `codex`: ask the user to run `build_tools/setup_env.sh --with-codex` unless they said "no codex this session"; logged out: hand them the code from a background `codex login --device-auth`.

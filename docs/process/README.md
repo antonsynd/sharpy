@@ -79,6 +79,34 @@ no verify stage, the body and the independent review as in item 5, with `Refs #N
 `sharpy-issues` block (`build_tools/issue_block.py`) that `/close-issues pr:<N>` reads. A `light` or `full` group takes the plan path
 (contract §12: no tier is lowered). After the merge, `/close-issues` closes the issue on evidence.
 
+### Codex GPT-Sol review
+
+Every pull request also gets a review by the Codex CLI on GPT-Sol (owner, 2026-12-04: "every PR gets
+reviewed by GPT Sol too (if codex is available; prompt the user to install codex if not, unless they
+say no codex this session)"). It is one more signal beside the independent review (item 6), never
+in its place, and its findings are evidence, not verdicts.
+
+1. **Setup.** No `codex` on PATH: ask the user to install it (`build_tools/setup_env.sh --with-codex`)
+   unless they said "no codex this session". `codex login status` not logged in: start
+   `codex login --device-auth` in the background and hand the user its URL and one-time code (valid
+   15 minutes); they sign in in a browser.
+2. **Run** in the background (10–20 minutes on a 7k-line diff), read-only, in a worktree at the head,
+   on the newest `*-sol` slug `codex debug models` lists (`gpt-6.2-sol` on 2026-12-04):
+   `codex exec -m <sol-model> -c model_reasoning_effort='"high"' -s read-only -C <worktree> -o <scratchpad>/codex-final.md - < <scratchpad>/codex-prompt.md`.
+   `codex review --base` takes no prompt. The prompt names `git diff <base>...HEAD`, what the change
+   does and the directions to hunt (wrong values, false refusals, crashes, emitter output that does
+   not compile), and points at CLAUDE.md's Rule 2, the built `sharpyc` and `python3.15` as the
+   oracle. It gets the diff, never the plan, so its read is independent (`/verify-plan` gives it the
+   plan: that is what it reviews).
+3. **Findings.** Each is reproduced with the built `sharpyc` and `python3.15` before it is acted on;
+   one CPython agrees with is dismissed, one already filed is cited. A reproduced finding is applied
+   or declined like the independent review's; a cell outside the change's contract is filed by
+   class (contract §10).
+4. **Record.** The body carries
+   `Codex review @ <sha>: <model>; <n> findings, <r> reproduced, <a> applied, <f> filed, <d> dismissed`
+   or `Codex review: not run (<the user's words>)`. The review-line check reads only the
+   `Independent review @` line.
+
 ### Every other change, and the release
 
 The same lane shape holds for every change that is not a plan stage — a `/batch-issues` charter

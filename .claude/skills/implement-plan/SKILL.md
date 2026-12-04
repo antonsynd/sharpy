@@ -24,7 +24,7 @@ Before spawning any agents, perform these checks yourself.
 
 ### 1. Read the plan file completely
 
-Note its **Defect Class** and **Adversarial Review** sections (if any), its **Issues to Close** rows with their close criteria, the **blast-radius** line, the **generated artifacts touched** line, and any spec examples it promises. Record the plan's **base sha** — the commit it was verified against (the `@ <sha>` in the stamp) or the commit before its first implementation commit. Every scope check below uses `<base>..HEAD`, never the branch-vs-`mainline` range (on `dev` that spans every batch since the last release).
+Note its **Defect Class** and **Adversarial Review** sections (if any), its **Issues to Close** rows with their close criteria, the **blast-radius** line, the **generated artifacts touched** line, and any spec examples it promises. Record the plan's **base sha** — the commit it was verified against (the `@ <sha>` in the stamp) or the commit before its first implementation commit. Every scope check below uses `<base>..HEAD`, never the branch-vs-`mainline` range.
 
 ### 2. Check the tier and the verification stamp
 - Run `python3 build_tools/check_plan_ready.py <plan>` (unsandboxed: `gh`) and act on its verdict; its docstring holds the rules (§11, §12). **READY** → go on; copy its `Implementation Summary header:` line; a light plan's final `/verify-implementation` runs its light auditor set. **REFUSE** → stop with its message (a bad override record: fix or delete it). **ASK** → ask its question once; "proceed or stop" is answered in chat, unrecorded; the lead answers "which inputs?" in the Implementation Summary; with no Scope line the lead derives it and proceeds on one group. **UNVERIFIED** → re-run with GitHub reachable.
@@ -70,7 +70,7 @@ Determine which agents to spawn based on what the plan touches:
 | LSP | `lsp-expert` | Sharpy.Lsp/, handlers, hover/completion/semantic tokens |
 | Tests | `test-expert` | Always spawned — every plan needs tests, and every guard needs its mutation step |
 
-`verification-expert` is **not** a teammate (no `SendMessage`/task tools). The lead spawns it **standalone** at the end (§Final Verification) and reads its report. For any refutation brief (regression control run, sibling-cell probing) pass `model` explicitly at spawn time — its default `haiku` is for "run this filter and report counts" only.
+`verification-expert` is **not** a teammate. The lead spawns it **standalone** at the end (§Final Verification) and reads its report. For any refutation brief (regression control run, sibling-cell probing) pass `model` explicitly at spawn time — its default `haiku` is for "run this filter and report counts" only.
 
 Spawn teammates with `run_in_background`; give each its task text, the relevant plan section, and the Agent Instructions block below. Never run more than one agent that needs the same files.
 
@@ -79,7 +79,7 @@ Spawn teammates with `run_in_background`; give each its task text, the relevant 
 Break the plan into commit-sized tasks (via `TaskCreate` or the plan-file checklist). Rules:
 
 1. **Ordering**: Lexer → Parser → Semantic → Validation → Lowering → CodeGen → LSP, each blocked by the one before (`addBlockedBy` or the checklist's `blocked by`); Tests per item 3
-2. **Granularity**: one logical commit per task (e.g., "Add FormatStringExpression AST node")
+2. **Granularity**: one logical commit per task
 3. **Test tasks**: alongside or immediately after each implementation task, never all at the end; each test task includes its **mutation step** (§Guard Delivery Rule)
 4. **Class tasks** — if the plan has a **Defect Class** section: create the **matrix/sweep task** (the sibling cells the plan enumerated go green, or the standing harness gains the cells) and the **drain task** (every allowlist row the fix drains is deleted, stale rows fail; with stage 0, the plan's known-red rows, never a matrix re-derived from the plan), both blocked by the fix tasks. A bug-fix plan with a Defect Class section but no matrix task is incomplete — add it.
 5. **Regen task** — immediately after the **first** task that touches `Semantic/`, `Lowering/`, or `CodeGen/`, not at the end: regenerate spy-stdlib C# (`build_tools/regenerate_spy_stdlib.sh`), spy-test C#, stdlib docs (`build_tools stdlib generate --force`), and the oracle ledger (`/regenerate-snapshots` covers the C# snapshots). Read the regen diff as **findings**: a newly red regenerated test is a live regression until disproven.
@@ -110,7 +110,7 @@ before committing; never `git add -A` or `git add .`. Restore a mutation-test fr
 made (`cp`), never from git. Never run `dotnet` directly — use `.claude/scripts/dotnet-serialized`
 with `dangerouslyDisableSandbox: true`.
 
-SERIALIZED DOTNET: CLAUDE.md › Operational Contracts. A whole-solution run is ~30 min; grep the
+SERIALIZED DOTNET: CLAUDE.md › Operational Contracts. Grep the
 log the wrapper printed before re-running.
 
 WORKFLOW:
@@ -129,7 +129,7 @@ WORKFLOW:
    commit body: "mutation: broken → red (N failed), restored → green". If it stays green when
    broken, do NOT ship it as a guard — report it as a finding to the lead. An absence assertion
    needs a positive control on the same input.
-7. Run `.claude/scripts/dotnet-serialized format whitespace sharpy.sln` (raw `dotnet format` is hook-blocked; the save hook is per-file and best-effort, so a file a peer created can still be unformatted)
+7. Run `.claude/scripts/dotnet-serialized format whitespace sharpy.sln`
 8. Stage ONLY the specific files you changed by explicit pathspec; check `git diff --cached --stat`
 9. Commit with a descriptive message referencing the plan section; use the commit trailer(s) the
    harness provides for this session
@@ -161,10 +161,10 @@ After each task is completed by an agent:
 
 After all implementation tasks are complete, the lead runs the gate and spawns `verification-expert` standalone (pass `model` explicitly; it refutes, it does not confirm):
 
-1. `.claude/scripts/dotnet-serialized build sharpy.sln` — must succeed. Before every push (workers' filtered runs miss these):
+1. `.claude/scripts/dotnet-serialized build sharpy.sln` — must succeed. Before every push:
    - tests filtered `FullyQualifiedName~Sharpy.Compiler.Tests.Infrastructure|FullyQualifiedName~Sharpy.Compiler.Tests.Conformance`;
    - `/push`'s whitespace gate (`--verify-no-changes`; fix with `/format`);
-   - `bash build_tools/check_commit_subjects.sh "$(git rev-parse --abbrev-ref --symbolic-full-name @{upstream} 2>/dev/null || echo origin/dev)..HEAD"`: a long subject cannot be fixed after a push without rewriting history.
+   - `bash build_tools/check_commit_subjects.sh "$(git rev-parse --abbrev-ref --symbolic-full-name @{upstream} 2>/dev/null || echo origin/dev)..HEAD"`.
 2. **`/simplify`** over the branch's product diff (`git diff origin/dev...HEAD -- src/`), before the gate, so the gate and the independent review (Cleanup step 4) measure its fixes; run after the review, a fix makes the review line stale. Apply what keeps behaviour, re-run item 1, commit by pathspec, and list the skipped findings with reasons in the PR body
 3. **Whole-solution gate** in the background: push the branch and run `/ci-gate` (the local fallback on exit 3) — compare against the baseline `@ <sha> (measured)`; every new red gets a **control run** at the plan's base sha (`/ci-gate` › Control runs) before it is attributed. No do-not-merge PR
 4. **Blast-radius sweeps** the plan named: `FrontEndParityTests` (LSP parity), and the GapDiscovery sweeps CI runs as separate steps — `--filter "Category=GapDiscovery&FullyQualifiedName~InteropConformance"`, `~MetamorphicCorpus`, `~DifferentialExecution` — for any change under `Semantic/`, `Lowering/`, or `CodeGen/`
@@ -188,6 +188,8 @@ After final verification:
    - return merge / merge after fixes / do not merge, findings ranked by severity, each with file:line, a concrete scenario, the smallest fix, and verified-by-running, verified-by-reading or inferred.
 
    Put these constraints in its prompt AND in the `code-review` arguments: read-only; no checkout, switch, worktree, restore, clean, stash or reset; no dotnet or build unless this prompt states the dotnet lock is free; no `--comment`, no `--fix`; nothing posted on GitHub. Apply each finding or decline it with a reason; declined findings go to the owner, and a `do not merge` verdict stands until a second review clears it. A fix round needs a second review if it adds an abstraction or guard, changes a public surface, or exceeds 100 changed lines outside tests, fixtures, snapshots and generated files; so does a `/verify-implementation` remediation commit that adds code. When the last round is settled, write the body line `Independent review @ <sha>: <verdict>; <n> applied, <m> declined (reasons below); fixes <sha>..<head> read by the lead`; until then the PR does not merge. Stale when code other than its fixes or a `dev` merge landed after its sha, or the fixes needed a second review, whose sha then heads the line. A no-plan pull request then merges on green (README item 6); a plan's pull request merges at `/verify-implementation` step 5.
+
+   Beside it, start the Codex GPT-Sol review (`docs/process/README.md` › Codex GPT-Sol review); reproduced findings take the same apply-or-decline path.
 5. Present a summary report to the user:
 
 ```markdown

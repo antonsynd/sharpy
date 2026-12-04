@@ -23,17 +23,27 @@ If `$ARGUMENTS` is non-empty, use it as the path to the plan file.
 
 If `$ARGUMENTS` is empty, list the three newest plans (stage trail item 1) and ask which — never pick silently. The pass edits the working copy `.claude/plans/<plan-id>.md` and commits it over the file of record (Output §4; working-copy rules: `docs/process/README.md` › The stage trail). A plan that already carries a stamp is a re-verification: the new stamp and summary replace the old ones.
 
-Read the plan file completely before proceeding. Record `git rev-parse --short HEAD` — every check below is made against that sha, and the stamp names it (line numbers drift; a sha does not).
+Read the plan file completely before proceeding. Record `git rev-parse --short HEAD` — every check below is made against that sha, and the stamp names it.
 
 **Paraphrase first**, before any probe or grade, from the plan's body alone (never a prior Verification Summary): a few sentences each on what the plan changes and how the code works today by its account, into the Verification Summary's `### Paraphrase` for the author and owner to check against the intent. A section you cannot paraphrase is a Dimension 4 error: NEEDS REVISION, never corrected inline. A wrong paraphrase is evidence against the text, not the reader. A nine-dimension pass by the plan's own session writes `not written: author's session`.
 
 ## Probing rules
 
 - `dotnet` via `.claude/scripts/dotnet-serialized` (hook-enforced; `dangerouslyDisableSandbox: true`), or `/spy-run` / `/spy-emit` / `/quick-check` for inline Sharpy source.
-- An ICE claim (SPY0908 / CS-leak) is confirmed or refuted with **`run`**, never `emit` — `emit csharp` succeeds on broken C#, and `emit diagnostics` cannot see the C# stage. A failing `run` cannot show warnings; use `emit diagnostics` for those.
+- An ICE claim (SPY0908 / CS-leak) is confirmed or refuted with **`run`**, never `emit`. A failing `run` cannot show warnings; use `emit diagnostics` for those.
 - `python3 -c "..."` for every claimed Python behavior; `print(x)` is never a type probe — bind to a deliberately wrong annotation (`b: bool = expr`).
-- `gh` needs `dangerouslyDisableSandbox: true` (TLS in the sandbox).
-- **Run the mechanical check first:** `python3 build_tools/check_plan_refs.py <plan> --issues` (`--issues` needs `gh`, so run it outside the sandbox). It checks every repo path, `file:line`, `SPY` code, PascalCase symbol and `#issue` the plan names (Dimension 1 starts from its report). Spend the model's time on Dimensions 4, 6, 7 and 9 — those change decisions.
+- `gh` needs `dangerouslyDisableSandbox: true`.
+- **Run the mechanical check first:** `python3 build_tools/check_plan_refs.py <plan> --issues` (`--issues` needs `gh`, so run it outside the sandbox). It checks every repo path, `file:line`, `SPY` code, PascalCase symbol and `#issue` the plan names (Dimension 1 starts from its report). Spend the model's time on Dimensions 4, 6, 7 and 9.
+
+## Codex GPT-Sol reader
+
+Each pass also starts Codex in the background as a read-only refuting reader of the plan and the code it cites (`docs/process/README.md` › Codex GPT-Sol review). No `codex`: ask the user to run `build_tools/setup_env.sh --with-codex` unless they said "no codex this session"; logged out: hand them the code from a background `codex login --device-auth`. Worktree at the recorded sha, newest `*-sol` in `codex debug models`, a prompt naming the plan:
+
+```bash
+codex exec -m <sol-model> -c model_reasoning_effort='"high"' -s read-only -C <worktree> -o <scratchpad>/codex-final.md - < <scratchpad>/codex-prompt.md
+```
+
+A finding enters the Verification Summary only under the dimension where your own probe reproduces it; the summary names the model and the counts reported and reproduced, or `Codex: not run (<why>)`.
 
 ## Verification Dimensions
 
@@ -69,7 +79,7 @@ Flag as warning: any convention violation. Add a note explaining the correct con
 
 - **Pipeline phase ordering**: claimed dependencies match the actual pipeline (NameResolver -> ImportResolver -> TypeResolver -> TypeChecker -> ValidationPipeline -> Lowering -> RoslynEmitter)
 - **SemanticInfo vs AST**: no computed data on AST nodes
-- **Materialization boundaries**: symbol-owned facts on `Symbol.CodeGenInfo` frozen at `MaterializeCodeGenInfo`; node-owned facts in a `SemanticInfo` dictionary — and **every new node-keyed dictionary is added to `SemanticInfo.MergeFrom`** (otherwise its entries vanish in the per-file → project merge). Grep `MergeFrom` for each dictionary the plan introduces.
+- **Materialization boundaries**: symbol-owned facts on `Symbol.CodeGenInfo` frozen at `MaterializeCodeGenInfo`; node-owned facts in a `SemanticInfo` dictionary — and **every new node-keyed dictionary is added to `SemanticInfo.MergeFrom`**. Grep `MergeFrom` for each dictionary the plan introduces.
 - **Validation pipeline placement**: proposed validator `Order` values don't collide; TypeChecker (type mismatches, in-progress inference) vs ValidationPipeline (self-contained AST analyses) split respected
 - **Symbol lifecycle**: progressive symbol population across passes respected
 - **One fact, one producer**: a fact two phases read is classified once, before its first reader; a second derivation of it (a validator re-deriving what `CodeGenInfoComputer` records later) is an error
@@ -234,9 +244,9 @@ Present a brief summary to the user: the paraphrase, result, adequacy verdict, t
 
 ### 4. Commit the stamped plan
 
-Every pass is committed, whatever its result: a NEEDS REVISION summary left in the gitignored working copy is lost with its container. Copy the working copy over `docs/process/plans/<plan-id>.md` and commit that one file on the plan's branch (`docs/process/README.md` › The stage trail: `claude/<group>-plan` with its pull request for a `full` plan; `claude/<group>`, no pull request yet, for a `light` one), then `/push`. In a fresh container, `git fetch origin && git switch <branch>` first; if a `full` plan's plan PR already merged, cut `claude/<group>-plan` again from `origin/dev` with a new PR; a plan held only as a working copy is committed here for the first time.
+Every pass is committed, whatever its result. Copy the working copy over `docs/process/plans/<plan-id>.md` and commit that one file on the plan's branch (`docs/process/README.md` › The stage trail: `claude/<group>-plan` with its pull request for a `full` plan; `claude/<group>`, no pull request yet, for a `light` one), then `/push`. In a fresh container, `git fetch origin && git switch <branch>` first; if a `full` plan's plan PR already merged, cut `claude/<group>-plan` again from `origin/dev` with a new PR; a plan held only as a working copy is committed here for the first time.
 
-**Never commit a pass on `dev`**: its ruleset takes pull requests only, so the stamp could not leave the container. Settle the branch before the first edit: `git fetch origin`, then `git switch <branch> && git merge --ff-only` if `origin/<branch>` exists, else `git switch -c <branch> origin/dev`. A commit already made on local `dev`: get onto the branch the same way, `git cherry-pick origin/dev..dev`, then `git branch -f dev origin/dev`. Pushing that branch and opening a `full` plan's pull request is this stage's own step: do it unasked and name both in the summary. If the session's instructions forbid another branch or a pull request, ask once, before the pass starts.
+**Never commit a pass on `dev`**. Settle the branch before the first edit: `git fetch origin`, then `git switch <branch> && git merge --ff-only` if `origin/<branch>` exists, else `git switch -c <branch> origin/dev`. A commit already made on local `dev`: get onto the branch the same way, `git cherry-pick origin/dev..dev`, then `git branch -f dev origin/dev`. Pushing that branch and opening a `full` plan's pull request is this stage's own step: do it unasked and name both in the summary. If the session's instructions forbid another branch or a pull request, ask once, before the pass starts.
 
 ```bash
 git add docs/process/plans/<plan-id>.md     # explicit pathspec; `git diff --cached --stat` shows this one file

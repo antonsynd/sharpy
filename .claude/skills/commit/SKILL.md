@@ -48,7 +48,7 @@ EOF
 )"
 ```
 
-End the message with the commit trailer(s) the harness provides for this session (currently a `Co-Authored-By:` line naming the active model and a `Claude-Session:` URL). Never hard-code a model name — it drifts across sessions.
+End the message with the commit trailer(s) the harness provides for this session (currently a `Co-Authored-By:` line naming the active model and a `Claude-Session:` URL). Never hard-code a model name.
 
 ### 5. Verify
 
