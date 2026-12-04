@@ -11,9 +11,10 @@ namespace Sharpy.Compiler.Tests.Lexer;
 /// <summary>
 /// #2300 row C7 (P68): every keyword the SPEC lists is pinned to its <see cref="TokenType"/> inside
 /// the Lexer namespaces. <see cref="Roster"/> is a literal spelled from
-/// <c>docs/language_specification/keywords.md</c>'s three tables — Hard Keywords (49 rows; the stale
-/// <c>to</c> row, removed in 0.8.0 per <c>type_casting.md</c>, is gone), Reserved Rejected Keywords
-/// (<c>global</c>, <c>nonlocal</c>) and Future Keywords (<c>defer</c>, <c>do</c>) — plus the
+/// <c>docs/language_specification/keywords.md</c>'s two tables — Hard Keywords (51 rows; the stale
+/// <c>to</c> row, removed in 0.8.0 per <c>type_casting.md</c>, is gone; <c>global</c> and
+/// <c>nonlocal</c> joined it from the retired Reserved Rejected table when N6 gave them their
+/// meaning, plan-074752) and Future Keywords (<c>defer</c>, <c>do</c>) — plus the
 /// contextual <c>self</c>, which is in <c>Lexer.KeywordNames</c> but always lexes as an
 /// <see cref="TokenType.Identifier"/>. It is anchored to the spec, not to the lexer's
 /// <c>Keywords</c> table or the <see cref="TokenType"/> enum: a roster read from the table under
@@ -37,7 +38,6 @@ namespace Sharpy.Compiler.Tests.Lexer;
 public class KeywordRosterTests
 {
     private const string Hard = "Hard Keywords";
-    private const string Rejected = "Reserved Rejected Keywords";
     private const string Future = "Future Keywords";
     private const string Contextual = "contextual — KeywordNames only";
 
@@ -97,9 +97,8 @@ public class KeywordRosterTests
         ("super", TokenType.Super, Hard),
         ("union", TokenType.Union, Hard),
         ("Self", TokenType.SelfType, Hard),
-
-        ("global", TokenType.Global, Rejected),
-        ("nonlocal", TokenType.Nonlocal, Rejected),
+        ("global", TokenType.Global, Hard),
+        ("nonlocal", TokenType.Nonlocal, Hard),
 
         ("defer", TokenType.Defer, Future),
         ("do", TokenType.Do, Future),
@@ -149,13 +148,12 @@ public class KeywordRosterTests
     public void KeywordNames_IsTheSpecRoster()
     {
         Roster.Select(r => r.Keyword).Should().OnlyHaveUniqueItems();
-        Roster.Count(r => r.SpecTable == Hard).Should().Be(49, "keywords.md Hard Keywords");
-        Roster.Count(r => r.SpecTable == Rejected).Should().Be(2, "keywords.md Reserved Rejected Keywords");
+        Roster.Count(r => r.SpecTable == Hard).Should().Be(51, "keywords.md Hard Keywords");
         Roster.Count(r => r.SpecTable == Future).Should().Be(2, "keywords.md Future Keywords");
         Roster.Count(r => r.SpecTable == Contextual).Should().Be(1, "self");
 
         LexerNs.Lexer.KeywordNames.Should().BeEquivalentTo(Roster.Select(r => r.Keyword),
-            "the lexer's keyword set is exactly the spec's three tables plus the contextual self");
+            "the lexer's keyword set is exactly the spec's two tables plus the contextual self");
 
         _output.WriteLine($"KEYWORD-ROSTER rows {Roster.Length}");
     }

@@ -29,7 +29,7 @@ Specializes in Sharpy semantic analysis. Handles symbol tables, type inference, 
 
 - **Immutable AST** - annotations stored in `SemanticInfo`, never on AST nodes
 - **Static typing** - explicit nullability, non-nullable by default
-- **C# scoping rules** - no Python `global`/`nonlocal`
+- **Block scoping (C#-style); writes across a function need `global`/`nonlocal`** - N6 of `docs/design/name-resolution.md` (SPY0621–SPY0623)
 - **.NET type system** - compatible with .NET generics and interfaces
 - **Reflection before names** (layer ladder, CLAUDE.md › Core & Stdlib Conventions) - protocol and operator facts about CLR-backed types come from `ProtocolMembership.HasClrProtocol` and `TypeInferenceService.TryInferClrBinaryOp` (which unions operators from BOTH operand types), keyed on CLR identity, never from a `BuiltinNames.X` alias. Before adding a name-keyed arm, check whether Core/Stdlib can express the fact in the dunder table's spelling and report that instead (the #1933 `defaultdict → dict` alias is the anti-pattern). Read the caller of any `*Fallback` before citing it as the seam
 

@@ -63,21 +63,24 @@ internal partial class RoslynEmitter
         // the constructor initializer (: base(...) / : this(...)). The classification is the shared
         // AstHelper authority the checker also uses: grouping is transparent (#1147, #1170, #1197),
         // and the checker refuses any statement ahead of the call (it would run after the hoisted
-        // initializer, SPY0292), so for an accepted program the call is the body's first statement.
-        // Reaching a later index means the checker let a reordering through: fail loudly rather than
+        // initializer, SPY0292), so for an accepted program nothing the body runs is ahead of the
+        // call — only `global` / `nonlocal` declarations, which emit nothing (plan-074752 D1), may be:
+        // both sides read AstHelper.CountStatementsRunAheadOfConstructorInitializer. A statement it
+        // counts reaching here means the checker let a reordering through: fail loudly rather than
         // emit statements that run after the initializer they were written before.
         ConstructorInitializerSyntax? constructorInitializer = null;
         List<OutCommit>? initializerCommits = null;
         int initializerCallIndex = Shared.AstHelper.FindConstructorInitializerIndex(func.Body);
-        if (initializerCallIndex > 0)
+        int statementsRunAhead = Shared.AstHelper.CountStatementsRunAheadOfConstructorInitializer(func.Body, initializerCallIndex);
+        if (statementsRunAhead > 0)
         {
             throw new InternalCompilerErrorException("RoslynEmitter",
-                $"constructor chaining call at body index {initializerCallIndex} reached the emitter; "
-                + "the checker refuses a statement ahead of it (SPY0292, #2507)",
+                $"constructor chaining call at body index {initializerCallIndex} reached the emitter behind "
+                + $"{statementsRunAhead} statement(s) it would run ahead of; the checker refuses them (SPY0292, #2507)",
                 func.Body[initializerCallIndex]);
         }
 
-        if (initializerCallIndex == 0
+        if (initializerCallIndex >= 0
             && Shared.AstHelper.TryGetConstructorInitializerCall(
                 func.Body[initializerCallIndex], out var initCall, out var chainsToBase))
         {
@@ -115,8 +118,9 @@ internal partial class RoslynEmitter
                 ArgumentList(SeparatedList(initArgs)));
         }
 
-        // The initializer call, when present, is the first statement: skip it in the body.
-        var bodyStartIndex = initializerCallIndex == 0 ? 1 : 0;
+        // The initializer call, when present, is hoisted: skip it, at its own index, in the body (the
+        // declarations ahead of it emit nothing).
+        var hoistedCallIndex = constructorInitializer != null ? initializerCallIndex : -1;
 
         // Generate constructor body.
         // In Python __init__, assignments like self.name = name set instance fields;
@@ -199,8 +203,11 @@ internal partial class RoslynEmitter
         }
 
         var constructorBody = new List<Statement>();
-        for (int i = bodyStartIndex; i < func.Body.Length; i++)
-            constructorBody.Add(func.Body[i]);
+        for (int i = 0; i < func.Body.Length; i++)
+        {
+            if (i != hoistedCallIndex)
+                constructorBody.Add(func.Body[i]);
+        }
 
         var bodyStatements = GenerateSuite(constructorBody, GenerateConstructorBodyStatement);
         if (initializerCommits != null)

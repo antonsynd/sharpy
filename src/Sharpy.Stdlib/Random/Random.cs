@@ -169,7 +169,7 @@ namespace Sharpy.RandomModule
                 __ctx_0.Enter();
                 try
                 {
-                    _Random__set(new global::System.Random(s));
+                    global::Sharpy.RandomModule.RandomModuleModule._Random__set(new global::System.Random(s));
                 }
                 finally
                 {

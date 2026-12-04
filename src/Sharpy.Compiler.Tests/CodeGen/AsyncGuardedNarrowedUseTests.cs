@@ -191,18 +191,25 @@ public class AsyncGuardedNarrowedUseTests
             _ => throw new ArgumentOutOfRangeException(),
         };
 
+        /// <summary>Whether the cell stores to the bare name (a walrus test, an <c>out</c> / <c>ref</c> operand): a store crossing
+        /// the function boundary is refused undeclared (N6, plan-074752), so the function declares the name <c>global</c>, and
+        /// declared the store writes the module variable (over a from-imported name, the source module's: Q3).</summary>
+        private bool StoresTheBareName => Cell.Spelling is Spelling.ModuleBare or Spelling.FromImport
+            && (Cell.Narrowing == Narrowing.Walrus || Cell.Use is Use.OutOperand or Use.RefOperand);
+
         /// <summary>The use's function body: the use where the narrowing holds; 1 when it ran.</summary>
         public IEnumerable<string> Body(string n)
         {
             var use = Statement(n);
+            var declaration = StoresTheBareName ? new[] { $"global {Name}" } : Array.Empty<string>();
             switch (Cell.Narrowing)
             {
                 case Narrowing.EarlyReturn:
-                    return new[] { $"if {Text} is None:", "    return 0", use, "return 1" };
+                    return declaration.Concat(new[] { $"if {Text} is None:", "    return 0", use, "return 1" });
                 case Narrowing.Assert:
-                    return new[] { $"assert {Text} is not None", use, "return 1" };
+                    return declaration.Concat(new[] { $"assert {Text} is not None", use, "return 1" });
                 case Narrowing.Match:
-                    return new[]
+                    return declaration.Concat(new[]
                     {
                         $"match {Text}:",
                         $"    case {(Cell.IsList ? "list[int]" : "Q")}():",
@@ -210,9 +217,9 @@ public class AsyncGuardedNarrowedUseTests
                         "        return 1",
                         "    case _:",
                         "        return 0",
-                    };
+                    });
                 default:
-                    return new[] { $"if {Test}:", "    " + use, "    return 1", "return 0" };
+                    return declaration.Concat(new[] { $"if {Test}:", "    " + use, "    return 1", "return 0" });
             }
         }
 

@@ -51,7 +51,6 @@ needs `pass` — a comment alone is a parse error (SPY0104).
 |---|---|
 | `from typing import ...` | Nothing — SPY0310. Native syntax: `Optional[X]`→`X?`, `List[X]`→`list[X]`, `Dict[K,V]`→`dict[K,V]`, `Callable[[X],Y]`→`(X) -> Y`, `TypeVar`→`def f[T](...)`, `Protocol`→`interface`, `Any`→concrete types or generics |
 | `**kwargs` (param or call) | Named args with defaults, or an options struct |
-| `global` / `nonlocal` | Compile error — C# scoping applies |
 | `@classmethod` / `cls` | Does not exist; instance or static methods only |
 | `@property` / `@x.setter` | `property` keyword (see Properties) — `@property` is a parse error |
 | `class C(A, B):` (two classes) | Single base class + any number of interfaces |
@@ -95,6 +94,10 @@ def add(x: int, y: int) -> int:   # params always annotated; return type
   anything declared inside `if`/`for`/`while`/`try` bodies **do not leak out**.
   Declare before the block: `x: int` then assign in each branch. Comprehension
   variables and walrus targets inside comprehensions never leak either.
+- Writing a module variable or an enclosing function's local from a function
+  needs `global x` / `nonlocal x` (Python's rule); a bare store that would
+  cross the function boundary is SPY0621. Use `let x = …` for a new local of
+  the same name. `global x` never creates a module variable.
 - Collection annotations: `list[int]`, `dict[str, int]`, `set[int]`,
   `tuple[int, str]` — or shorthand `[int]`, `{str: int}`, `{int}`, `(int, str)`.
 - Named tuples are type aliases: `type Point = tuple[x: float, y: float]`,

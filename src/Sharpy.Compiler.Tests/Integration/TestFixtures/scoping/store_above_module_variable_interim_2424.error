@@ -1,1 +1,1 @@
-A store to module variable 'later', declared below this function, is refused until bare stores to module variables get their rule (N6, #2424) @6:5
+The augmented store to 'later' would write the module's variable 'later', and a bare store stays in its own function (N6): declare 'global later' in this function to write it @6:5

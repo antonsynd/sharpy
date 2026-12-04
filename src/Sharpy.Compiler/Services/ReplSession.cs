@@ -342,37 +342,225 @@ public class ReplSession
     {
         var sb = new StringBuilder();
 
-        foreach (var snippet in _moduleLevelSnippets)
-        {
-            sb.AppendLine(snippet);
-            sb.AppendLine();
-        }
+        var moduleSnippets = new List<string>(_moduleLevelSnippets);
         if (extraModuleLevel != null)
+            moduleSnippets.Add(extraModuleLevel);
+        var statementSnippets = new List<string>(_statementSnippets);
+        if (extraStatement != null)
+            statementSnippets.Add(extraStatement);
+
+        var promptGlobals = PromptGlobalDeclaration(moduleSnippets, statementSnippets);
+
+        for (var i = 0; i < moduleSnippets.Count; i++)
         {
-            sb.AppendLine(extraModuleLevel);
-            sb.AppendLine();
+            sb.AppendLine(moduleSnippets[i]);
+            // The blank separator after the last module snippet is where `def main()` would stand;
+            // when the `global` line is added below, `def main()` moves up into the separator so every
+            // main-body line — and so every diagnostic in a user's input — keeps its line number.
+            if (promptGlobals == null || i + 1 < moduleSnippets.Count)
+                sb.AppendLine();
         }
 
         sb.AppendLine("def main() -> None:");
-
-        bool wroteAnyStatement = false;
-        foreach (var snippet in _statementSnippets)
+        if (promptGlobals != null)
         {
+            sb.Append("    ");
+            sb.AppendLine(promptGlobals);
+        }
+
+        foreach (var snippet in statementSnippets)
             AppendIndented(sb, snippet, "    ");
-            wroteAnyStatement = true;
-        }
-        if (extraStatement != null)
-        {
-            AppendIndented(sb, extraStatement, "    ");
-            wroteAnyStatement = true;
-        }
 
-        if (!wroteAnyStatement)
+        if (statementSnippets.Count == 0)
         {
             sb.AppendLine("    pass");
         }
 
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// The prompt is the module scope to the user, so a prompt-level store over a name the session
+    /// bound at module level writes that binding, as python's prompt does. The synthesized
+    /// <c>main()</c> is a function, where N6 keeps a bare store over a module binding in its own
+    /// function (SPY0621) unless the function declares <c>global</c>; the REPL states the declaration
+    /// the user cannot write. Returns <c>global a, b, ...</c>, or null when no name needs it.
+    /// </summary>
+    /// <remarks>
+    /// A name is declared when (a) a module-level snippet binds it as a module variable (not a
+    /// <c>const</c> or a <c>let</c>, which no store writes: SPY0225) or a module property — never an
+    /// import, whose store has its own ruled meaning, nor a def or a type (SPY0622); (b) a main-body
+    /// statement stores it with a bare store form (<c>=</c>, an augmented operator, <c>??=</c>, a
+    /// tuple / list / star leaf, a walrus, an <c>out</c> / <c>ref</c> argument); and (c) no main-body
+    /// statement binds it with a fresh binder (a <c>for</c>, <c>with ... as</c>, <c>except ... as</c>,
+    /// match capture or comprehension target, a <c>let</c>, an annotated or <c>const</c> declaration,
+    /// an inline <c>out</c> declaration, a nested <c>def</c> or <c>type</c>), which N6 refuses under
+    /// the declaration (SPY0623) and which therefore keeps today's meaning. The switch over module
+    /// snippets is deliberately partial (contract): only a variable declaration or a property is a
+    /// module binding a prompt store writes.
+    /// </remarks>
+    private string? PromptGlobalDeclaration(IReadOnlyList<string> moduleSnippets, IReadOnlyList<string> statementSnippets)
+    {
+        // Module binding name -> its spelling in source (backticked when the declaration escaped it).
+        var moduleBindings = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var snippet in moduleSnippets)
+        {
+            foreach (var statement in ParseSnippet(snippet))
+            {
+                switch (statement.UnwrapDecorated())
+                {
+                    case VariableDeclaration { IsConst: false, IsLet: false } variable:
+                        moduleBindings[variable.Name] = Spelling(variable.Name, variable.IsNameBacktickEscaped);
+                        break;
+                    case PropertyDef property:
+                        moduleBindings[property.Name] = Spelling(property.Name, property.IsNameBacktickEscaped);
+                        break;
+                }
+            }
+        }
+
+        if (moduleBindings.Count == 0)
+            return null;
+
+        var stores = new List<string>();
+        var binders = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var snippet in statementSnippets)
+        {
+            foreach (var statement in ParseSnippet(snippet))
+                CollectPromptStores(statement, stores, binders);
+        }
+
+        var declared = stores
+            .Where(name => moduleBindings.ContainsKey(name) && !binders.Contains(name))
+            .Distinct(StringComparer.Ordinal)
+            .Select(name => moduleBindings[name])
+            .ToList();
+        return declared.Count == 0 ? null : "global " + string.Join(", ", declared);
+
+        static string Spelling(string name, bool escaped) => escaped ? $"`{name}`" : name;
+    }
+
+    /// <summary>
+    /// Parses an accepted snippet (it parsed when <see cref="ClassifyInput"/> accepted it) to its
+    /// top-level statements; empty if it no longer parses on its own.
+    /// </summary>
+    private IReadOnlyList<Statement> ParseSnippet(string snippet)
+    {
+        var lexer = new Sharpy.Compiler.Lexer.Lexer(snippet, _logger);
+        var tokens = lexer.TokenizeAll();
+        if (lexer.Diagnostics.HasErrors)
+            return Array.Empty<Statement>();
+
+        var parser = new Sharpy.Compiler.Parser.Parser(tokens, _logger);
+        var statements = parser.ParseStatements();
+        return parser.Diagnostics.HasErrors ? Array.Empty<Statement>() : statements;
+    }
+
+    /// <summary>
+    /// Walks one main-body node, collecting the names it stores with a bare store form into
+    /// <paramref name="stores"/> (in source order) and the names it binds afresh into
+    /// <paramref name="binders"/> — the binder sites N6's use check refuses under a declaration.
+    /// A nested def's, lambda's or type's body is a function of its own: its stores are its own.
+    /// The dispatch is deliberately partial (contract): only the store forms and binder sites listed
+    /// below collect a name; every other node is a read or holds none, and the walk only descends.
+    /// </summary>
+    private static void CollectPromptStores(Node node, List<string> stores, HashSet<string> binders)
+    {
+        switch (node)
+        {
+            case FunctionDef def:
+                binders.Add(def.Name);
+                return;
+            case LambdaExpression or ClassDef or StructDef or InterfaceDef or EnumDef or UnionDef
+                or PropertyDef or EventDef or DelegateDef:
+                return;
+            case TypeAlias alias:
+                binders.Add(alias.Name);
+                return;
+            case VariableDeclaration declaration:
+                binders.Add(declaration.Name);
+                break;
+            case Assignment assignment:
+                foreach (var target in TargetNames(assignment.Target))
+                {
+                    if (assignment.IsLet)
+                        binders.Add(target);
+                    else
+                        stores.Add(target);
+                }
+                break;
+            case WalrusExpression walrus:
+                stores.Add(walrus.Target);
+                break;
+            case ModifiedArgument { InlineName: { } inline }:
+                binders.Add(inline);
+                return;
+            case ModifiedArgument { Modifier: Parser.Ast.ParameterModifier.Out or Parser.Ast.ParameterModifier.Ref } modified:
+                foreach (var target in TargetNames(modified.Argument))
+                    stores.Add(target);
+                break;
+            case ForStatement forStatement:
+                binders.UnionWith(TargetNames(forStatement.Target));
+                break;
+            case ForClause clause:
+                binders.UnionWith(TargetNames(clause.Target));
+                break;
+            case WithStatement withStatement:
+                foreach (var item in withStatement.Items)
+                {
+                    if (item.Target != null)
+                        binders.UnionWith(TargetNames(item.Target));
+                }
+                break;
+            case TryStatement tryStatement:
+                foreach (var handler in tryStatement.Handlers)
+                {
+                    if (handler.Name != null)
+                        binders.Add(handler.Name);
+                }
+                break;
+            case BindingPattern binding:
+                binders.Add(binding.Name.Name);
+                break;
+            case AsPattern asPattern:
+                binders.Add(asPattern.Name.Name);
+                break;
+        }
+
+        // A target identifier visited below is a read to this walk, which collects nothing for it.
+        foreach (var child in node.GetChildNodes())
+            CollectPromptStores(child, stores, binders);
+    }
+
+    /// <summary>
+    /// The names a store or binder target names: a name, or each name of a tuple, list, star or
+    /// parenthesized target. Deliberately partial (contract): an attribute or subscript target is
+    /// not a bare store of a name, so it yields none.
+    /// </summary>
+    private static IEnumerable<string> TargetNames(Expression target)
+    {
+        switch (target)
+        {
+            case Identifier id:
+                yield return id.Name;
+                break;
+            case TupleLiteral tuple:
+                foreach (var name in tuple.Elements.SelectMany(TargetNames))
+                    yield return name;
+                break;
+            case ListLiteral list:
+                foreach (var name in list.Elements.SelectMany(TargetNames))
+                    yield return name;
+                break;
+            case Parenthesized parenthesized:
+                foreach (var name in TargetNames(parenthesized.Expression))
+                    yield return name;
+                break;
+            case StarExpression star:
+                foreach (var name in TargetNames(star.Operand))
+                    yield return name;
+                break;
+        }
     }
 
     private static void AppendIndented(StringBuilder sb, string snippet, string indent)

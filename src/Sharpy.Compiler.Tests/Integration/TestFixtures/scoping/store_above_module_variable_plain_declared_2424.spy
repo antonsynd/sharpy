@@ -1,0 +1,19 @@
+# The running twins of store_above_module_variable_plain_2424 (N6, plan-074752, #2424): under
+# `global count` the store above the variable's declaration writes the module variable; under
+# `let count` it binds a new local and the module variable keeps its value.
+def bump() -> None:
+    global count
+    count = 7
+    print(count)
+
+def fresh() -> None:
+    let count = 3
+    print(count)
+
+count: int = 5
+
+def main() -> None:
+    fresh()
+    print(count)
+    bump()
+    print(count)

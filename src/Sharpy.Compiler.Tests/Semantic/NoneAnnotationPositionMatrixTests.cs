@@ -125,7 +125,7 @@ public class NoneAnnotationPositionMatrixTests : IntegrationTestBase
         switch (host)
         {
             case "module":
-                return members + "\ndef main() -> None:\n    fresh = 5\n" + read;
+                return members + "\ndef main() -> None:\n    global fresh\n    fresh = 5\n" + read;
             case "interface":
                 // The interface declares the same accessors body-less; the class implements them.
                 string declared = shape switch

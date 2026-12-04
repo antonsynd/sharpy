@@ -241,6 +241,11 @@ internal partial class RoslynEmitter
                     // Ignore pass in class body
                     break;
 
+                case Sharpy.Compiler.Parser.Ast.GlobalStatement:
+                case NonlocalStatement:
+                    // N6 declarations emit nothing (a type body's is the checker's refusal, #2424)
+                    break;
+
                 case ExpressionStatement exprStmt when AstHelper.TryGetEllipsisStub(exprStmt, out _):
                     // Ignore ellipsis in class body
                     break;
@@ -580,6 +585,11 @@ internal partial class RoslynEmitter
 
                 case PassStatement:
                     // Ignore pass in interface body
+                    break;
+
+                case Sharpy.Compiler.Parser.Ast.GlobalStatement:
+                case NonlocalStatement:
+                    // N6 declarations emit nothing (a type body's is the checker's refusal, #2424)
                     break;
 
                 case ExpressionStatement exprStmt when AstHelper.TryGetEllipsisStub(exprStmt, out _):

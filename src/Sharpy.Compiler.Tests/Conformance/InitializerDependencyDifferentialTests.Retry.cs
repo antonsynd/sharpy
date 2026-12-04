@@ -156,13 +156,13 @@ public sealed partial class InitializerDependencyDifferentialTests
 
     /// <summary>The program: a counter, the catcher's module value where it is an earlier initializer (in a module host,
     /// right before the failing value), the host's values (<c>z</c> storing <c>a</c> first, <c>a</c>, and <c>c</c> reading
-    /// <c>a</c>, as the scenario needs), the functions after them (rule N1), and <c>main</c>. Python's twin runs top to bottom, so its functions come first, and a function that
-    /// stores a module name declares it global.</summary>
+    /// <c>a</c>, as the scenario needs), the functions after them (rule N1), and <c>main</c>. Python's twin runs top to bottom, so its functions come first; a function that
+    /// stores a module name declares it global on both sides (N6, plan-074752 D6).</summary>
     private static string RetryProgram(RetryHost host, RetryCatcher catcher, RetryScenario scenario, bool fails, bool twin)
     {
         var a = CrossName("H", host.Cross, "a");
         var c = CrossName("H", host.Cross, "c");
-        var global = twin && host.IsModule ? new[] { "    global a" } : Array.Empty<string>();
+        var global = SpellsGlobal(host.Cross.Holder, twin) ? new[] { "    global a" } : Array.Empty<string>();
         var own = scenario is RetryScenario.OwnStoreEveryAttempt or RetryScenario.OwnStoreFailedAttemptOnly;
 
         var values = new List<(string Name, string Initializer)>();

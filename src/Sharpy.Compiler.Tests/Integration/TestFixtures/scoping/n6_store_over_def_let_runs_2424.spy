@@ -1,0 +1,12 @@
+# P79 D4, R-KY (#2424): the steer SPY0622 gives (n6_store_over_def_refused_2424) runs: `let greet`
+# binds a new local of main, and the module def is untouched for every other caller.
+def greet() -> str:
+    return "hi"
+
+def call_greet() -> str:
+    return greet()
+
+def main() -> None:
+    let greet = "bye"
+    print(greet)
+    print(call_greet())

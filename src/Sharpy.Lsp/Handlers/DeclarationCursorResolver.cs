@@ -86,6 +86,9 @@ internal static class DeclarationCursorResolver
                 return lambdaParameterSymbol;
         }
 
+        if (node is GlobalStatement or NonlocalStatement)
+            return ResolveDeclaredNameSymbol((Statement)node, query, line, col);
+
         if (node is TryStatement tryStmt)
             return ResolveExceptHandlerSymbol(tryStmt, query, line, col, logger);
 
@@ -140,6 +143,69 @@ internal static class DeclarationCursorResolver
             && cursorCol >= nameColStart
             && cursorCol < nameColEnd;
     }
+
+    /// <summary>
+    /// The name of a <c>global</c> / <c>nonlocal</c> statement under the cursor, or null when the
+    /// cursor is on the keyword or a comma, or the node is neither statement. Its names are not
+    /// child nodes, so the innermost-node search lands on the statement itself (N6, plan-074752 A8).
+    /// </summary>
+    public static DeclaredName? DeclaredNameAt(Node node, int line, int col)
+    {
+        var names = node is GlobalStatement global ? global.Names
+            : node is NonlocalStatement nonlocal ? nonlocal.Names
+            : System.Collections.Immutable.ImmutableArray<DeclaredName>.Empty;
+
+        foreach (var declared in names)
+        {
+            if (IsOnNameExtent(line, col, declared.LineStart, declared.ColumnStart, declared.ColumnEnd))
+                return declared;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The outer binding a declared name under the cursor names (the checker's node-keyed record,
+    /// <see cref="ISemanticQuery.GetDeclaredNameSymbol"/>), shared by every navigation handler and
+    /// hover. Null off a name, or for a declaration that names nothing (SPY0623).
+    /// </summary>
+    public static Symbol? ResolveDeclaredNameSymbol(Node node, ISemanticQuery query, int line, int col)
+        => DeclaredNameAt(node, line, col) is { } declared ? query.GetDeclaredNameSymbol(declared) : null;
+
+    /// <summary>
+    /// The outer binding an occurrence under <c>global x</c> / <c>nonlocal x</c> names, for
+    /// go-to-definition (N6, plan-074752 A8). A declared store's target binds a chain member of the
+    /// outer binding in the function (the checker's flow-typing record), and a later read binds that
+    /// member: the store answers from its own record, the read from the record of the store that
+    /// bound its member, found at the member's name position. A store target is an identifier or a
+    /// walrus (whose target is no child node, so the cursor and the position search both land on the
+    /// walrus itself). Null for every other occurrence.
+    /// </summary>
+    public static Symbol? DeclaredStoreOuterBinding(
+        Node node, Module ast, ISemanticQuery query, Sharpy.Compiler.CompilerApi api)
+    {
+        if (query.GetDeclaredStoreBinding(node) is { } written)
+            return written;
+
+        if (node is Identifier id
+            && query.GetIdentifierSymbol(id) is VariableSymbol { EffectiveNameLine: int line, EffectiveNameColumn: int col } bound
+            && api.FindNodeAtPosition(ast, line, col) is { } store
+            && !ReferenceEquals(store, id)
+            && ReferenceEquals(StoreTargetBinding(store, query), bound))
+        {
+            return query.GetDeclaredStoreBinding(store);
+        }
+
+        return null;
+    }
+
+    /// <summary>The variable a store target binds: an identifier's symbol, a walrus's own record.</summary>
+    private static Symbol? StoreTargetBinding(Node store, ISemanticQuery query) => store switch
+    {
+        Identifier target => query.GetIdentifierSymbol(target),
+        WalrusExpression walrus => query.GetWalrusSymbol(walrus),
+        _ => null,
+    };
 
     private static Symbol? ResolveParameterSymbol(
         System.Collections.Immutable.ImmutableArray<Parameter> parameters,

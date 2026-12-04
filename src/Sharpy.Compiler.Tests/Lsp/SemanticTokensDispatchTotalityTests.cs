@@ -52,6 +52,10 @@ public class SemanticTokensDispatchTotalityTests
         nameof(UnionDef),
         nameof(DelegateDef),
         nameof(EventDef),
+        // plan-074752 T8 (A8, #2424): the `global` / `nonlocal` keyword and each declared name
+        // (MISS → hit; cells in SemanticTokensTests).
+        nameof(GlobalStatement),
+        nameof(NonlocalStatement),
     };
 
     private static readonly Dictionary<string, string> CollectStatementTokensDefault = new()

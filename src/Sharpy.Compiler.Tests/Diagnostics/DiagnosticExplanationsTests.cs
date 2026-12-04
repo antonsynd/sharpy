@@ -252,6 +252,20 @@ public class DiagnosticExplanationsTests
     }
 
     [Fact]
+    public void InvalidN6Declaration_StatesRRkAndTheConstructSteer()
+    {
+        // SPY0623 is N6's declaration refusal (plan-074752 D2, R-RK, R-MI): 'global' never creates a
+        // binding, and a declared name bound by a construct is steered to assign inside it.
+        var explanation = DiagnosticExplanations.Get(DiagnosticCodes.SemanticOverflow.InvalidN6Declaration);
+
+        Assert.NotNull(explanation);
+        Assert.Equal("SPY0623", explanation!.Code);
+        Assert.Contains("never creates one", explanation.Description);
+        Assert.Contains("SPY0225", explanation.Description);
+        Assert.Contains("for t in [1, 2, 3]:\n          total = t", explanation.Fix);
+    }
+
+    [Fact]
     public void GenericTypeInPattern_IsRetiredIntoTheClosedSpelling()
     {
         // SPY0125 retired (#1708/#1619): explicit type arguments in a pattern head are now accepted;

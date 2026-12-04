@@ -1106,6 +1106,17 @@ internal partial class TypeChecker
                 // No type checking needed
                 break;
 
+            case GlobalStatement globalStatement:
+                // N6 declarations (#2424) bind nothing here: in a function body the status map read
+                // them before the body was checked (DeclareN6Names, plan-074752 D2); outside one they
+                // are refused.
+                RefuseN6DeclarationOutsideAFunction("global", globalStatement.Names);
+                break;
+
+            case NonlocalStatement nonlocalStatement:
+                RefuseN6DeclarationOutsideAFunction("nonlocal", nonlocalStatement.Names);
+                break;
+
             case BreakStatement breakStmt:
                 if (_inExceptStarBlock)
                 {

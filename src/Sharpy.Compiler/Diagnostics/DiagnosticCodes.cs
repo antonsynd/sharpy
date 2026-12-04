@@ -179,7 +179,7 @@ public static class DiagnosticCodes
 
         #region Rejected Python keywords (SPY0134)
 
-        public const string RejectedPythonKeyword = "SPY0134";   // Active
+        public const string RejectedPythonKeyword = "SPY0134";   // Retired — 'global'/'nonlocal' are statements under N6 (plan-074752 D1, #2424); it refused no other word; reserved, never reused
 
         #endregion
 
@@ -1041,6 +1041,21 @@ public static class DiagnosticCodes
         // R-QI (plan-777361 D7): a module variable, a `@static` field, or a module or `@static` auto-property declared
         // with no initializer reads a CLR default nobody wrote: refused at the declaration (TypeChecker.DeclarationWithoutInitializer).
         public const string DeclarationWithoutInitializer = "SPY0620"; // Active (#2423)
+        // Rule N6 (docs/design/name-resolution.md; plan-074752 D3): a bare store in a function — `=`, an augmented
+        // operator, `??=`, a walrus, a tuple or star element, an `out` / `ref` argument — whose name binds a module
+        // variable or property, an imported variable, or an enclosing function's variable, with no `global` /
+        // `nonlocal` declaring it. Refused at the store; the steer names the declaration and `let` for a new local.
+        public const string UndeclaredCrossingStore = "SPY0621"; // Active (#2424)
+        // R-KY, R-LH (plan-074752 D4): a store in any form, declared or not, to a name that is no variable — a def, a
+        // class, struct, enum, union, interface or alias, an enclosing function's nested def, an imported def or class,
+        // or an imported module's own name. The steer declares a new local of another spelling.
+        public const string StoreToNonVariableName = "SPY0622"; // Active (#2424)
+        // A `global` / `nonlocal` declaration N6 refuses (plan-074752 D2): outside a function body, naming no
+        // binding (`global` never creates one, R-RK), `nonlocal` with no enclosing function, a name declared both
+        // ways or that is the function's own parameter, `nonlocal` over a `ref` / `out` / `in` parameter, a use of
+        // the name before the declaration, or the name bound again in the function (`let`, an annotation, a
+        // construct target, a nested def, a local const or alias; R-KX, R-MI, R-LS, Q4).
+        public const string InvalidN6Declaration = "SPY0623"; // Active (#2424)
     }
 
     /// <summary>

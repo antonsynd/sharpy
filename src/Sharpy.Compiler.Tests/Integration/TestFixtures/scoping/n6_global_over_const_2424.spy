@@ -1,0 +1,12 @@
+# P79 D2 (#2424; ruling 7360624467): `global K` over a module `const` is SPY0225, the code an
+# undeclared store over a const gets too: no store may write a constant. The running twin declares
+# `global limit` over a variable: n6_global_over_variable_2424.
+const K: int = 3
+
+def f() -> None:
+    global K
+    K = 4
+
+def main() -> None:
+    f()
+    print(K)

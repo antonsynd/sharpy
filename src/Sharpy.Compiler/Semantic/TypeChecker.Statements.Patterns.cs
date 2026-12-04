@@ -1640,7 +1640,7 @@ internal partial class TypeChecker
                 // the program compiled silently. A `let` element is the explicit new local the
                 // refusal steers to (#1974), so it is exempt.
                 if (!introduces
-                    && TryRefuseBareClassAttributeStore(
+                    && TryRefuseBareStore(
                         tupleTargetId.Name, tupleTargetId, BareStoreForm.TupleElement,
                         tupleTargetId.LineStart, tupleTargetId.ColumnStart, tupleTargetId.Span))
                 {
@@ -1786,13 +1786,15 @@ internal partial class TypeChecker
                     AccessLevel = AccessLevel.Public
                 };
                 _symbolTable.Define(newSymbol);
+                if (introduces)
+                    RecordLetBinding(newSymbol);
                 SemanticBinding.SetVariableType(newSymbol, elementType);
                 _semanticInfo.SetIdentifierSymbol(tupleTargetId, newSymbol);
 
                 if (storePredecessor is { } predecessor)
                 {
                     _semanticInfo.SetRebindingPredecessor(newSymbol, predecessor);
-                    _semanticInfo.SetTargetBinding(tupleTargetId, new TargetBinding(TargetBindingKind.Rebinds));
+                    _semanticInfo.SetTargetBinding(tupleTargetId, StoreTargetBinding(tupleTargetId.Name, rebinds: true));
                 }
                 else
                 {

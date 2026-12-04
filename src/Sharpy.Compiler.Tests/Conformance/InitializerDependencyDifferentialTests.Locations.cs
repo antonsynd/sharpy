@@ -141,15 +141,11 @@ public sealed partial class InitializerDependencyDifferentialTests
 
     internal const string NoFunctionToPlace = "the use sits in the value's own initializer text: there is no function to place";
 
-    private const string AStoreAboveAModuleVariableIsRefused =
-        "ruling (b), TODO(#2424): P79's N6 replaces this. A bare store with no `global` from a function declared above a module variable is refused (SPY0200), the interim of the owner's ruling (b) on P78 T1 (plan-777361), so a control of it, which runs today, has no cell; its other cells are rows citing #2424, and its reads have their cells (rule N1)";
-
-    /// <summary>The route of a bare store into a module variable from a function above it: ruling (b)'s interim refusal, #2424's.</summary>
-    private static readonly Route InterimStoreRoute = static (verdict, _, _) =>
-        verdict == VerdictClass.FalseRefusal ? "#2424 false-refusal" : ValueRoute(verdict);
-
-    private static bool IsInterimStore(FunctionPosition position, BindingKind holder, LocationUse use) =>
-        position != FunctionPosition.AfterHost && holder == BindingKind.ModuleVar && IsBareStore(use);
+    /// <summary>N6 (plan-074752 D6): whether a program's use function declares the module value <c>global</c>. The twin does over every module
+    /// holder, as python binds a bare store's name in the function otherwise; Sharpy does over the module variable, the one module holder a use
+    /// stores to, since <c>global</c> over a const is refused as a write is (SPY0225). M6: answering the twin's arm alone leaves every Sharpy
+    /// store into the module variable undeclared, SPY0621.</summary>
+    private static bool SpellsGlobal(BindingKind holder, bool twin) => twin ? IsModuleHolder(holder) : holder == BindingKind.ModuleVar;
 
     /// <summary>Whether a location cell is a control: a use of a ready value, or a plain store before the value's initializer
     /// (kept, then replaced) or from a function that initializer calls (replaced by its result).</summary>
@@ -162,18 +158,12 @@ public sealed partial class InitializerDependencyDifferentialTests
     private static bool CrossIsControl(CrossHost user, CrossHost target, CrossOrder order, bool readBack) =>
         !readBack && !UseRunsInsideTheTargetSweep(user, target, order);
 
-    /// <summary>The uses that store into the holder by its bare name, the forms the interim refusal of ruling (b) covers.</summary>
-    private static bool IsBareStore(LocationUse use) =>
-        use is LocationUse.Assign or LocationUse.Augmented or LocationUse.Walrus or LocationUse.TupleLeaf or LocationUse.NestedTupleLeaf
-            or LocationUse.StarLeaf;
-
     /// <summary>Why a cell has no copy at <paramref name="position"/>, or null. The first layout always has one.</summary>
     internal static string? PositionExclusion(FunctionPosition position, BindingKind holder, When when = When.Ready, LocationUse? use = null, bool control = false) =>
         position == FunctionPosition.AfterHost ? null
+        // A module variable is visible above its declaration since rule N1 (plan-777361 D1), and a function above it stores it under
+        // `global` (N6, plan-074752 D6): ruling (b)'s interim refusal and its excluded controls are gone, so every other cell has its copy.
         : when == When.InInitializerText ? NoFunctionToPlace
-        // A module variable is visible above its declaration since rule N1 (plan-777361 D1): a function above it reads it, and
-        // its bare store is ruling (b)'s interim refusal, a row citing #2424 except where the cell is a control.
-        : control && use is { } stored && IsInterimStore(position, holder, stored) ? AStoreAboveAModuleVariableIsRefused
         : null;
 
     // ------------------------------------------------------------------------------------------- //
@@ -401,7 +391,8 @@ public sealed partial class InitializerDependencyDifferentialTests
 
     private const string WalrusTargetIsABareName = "a walrus target is a bare name, which a `@static` value is not outside its type";
 
-    private const string BareNameDeclaresALocal = "a bare name there declares a local of the loop, the block or the comprehension: it stores no module value";
+    private const string BareNameDeclaresALocal =
+        "a bare name there is a fresh binder of the loop, the block or the comprehension: it stores no module value, and under the `global` the family spells it is refused (SPY0623; R-MI, the owner's O1)";
 
     /// <summary>The reasons of <see cref="UseExclusion"/> that say what the compiler does with the use, each with what
     /// the excluded cell's own program does: the code it draws, or what it prints when the store misses the value
@@ -409,7 +400,7 @@ public sealed partial class InitializerDependencyDifferentialTests
     private static readonly IReadOnlyDictionary<string, (string? Code, string? Prints)> UseExclusionProbes = new Dictionary<string, (string?, string?)>
     {
         [WalrusTargetIsABareName] = ("SPY0143", null),
-        [BareNameDeclaresALocal] = (null, $"{InitialValue} {InitialValue}"),
+        [BareNameDeclaresALocal] = ("SPY0623", null),
     };
 
     /// <summary>Every use and holder <see cref="UseExclusion"/> leaves out for a reason with a probe, as the program the
@@ -583,8 +574,9 @@ public sealed partial class InitializerDependencyDifferentialTests
         if (!inText)
         {
             function.Add($"{def} use() -> int:");
-            // Python binds a bare store's name in the function unless it is declared global: the twin says so, Sharpy has no such line.
-            if (twin && module)
+            // N6 (plan-074752 D6): a store into a module variable from a function is declared `global` on both sides, as python spells it.
+            // A const takes no store, and `global` over it is refused as a write is (SPY0225): only the twin spells it there.
+            if (SpellsGlobal(holder, twin))
                 function.Add("    global t");
             function.AddRange(statement.Split('\n').Select(l => "    " + l));
             function.Add($"    return {returned?.Text ?? (when == When.DuringInitializer ? "1" : readBack)}");
@@ -694,7 +686,7 @@ public sealed partial class InitializerDependencyDifferentialTests
                     Python = python,
                     // The twin's value is a module name: python reaches it before its line has run.
                     NameErrorOn = python == PythonExpectation.NameError ? "t" : null,
-                    Route = IsInterimStore(position, holder, use) ? InterimStoreRoute : LocationRoute(use, when),
+                    Route = LocationRoute(use, when),
                 };
             }
     }
@@ -828,8 +820,8 @@ public sealed partial class InitializerDependencyDifferentialTests
         if (observed is { } callee)
             function.AddRange(ObservedCallee(callee, p));
         function.Add("def use() -> int:");
-        // Python binds a bare store's name in the function unless it is declared global, as the location family's twin says.
-        if (twin && target.IsModule)
+        // N6 (plan-074752 D6): the function declares the module value it uses `global`, on both sides, as the location family does.
+        if (SpellsGlobal(target.Holder, twin))
             function.Add("    global p");
         function.AddRange(statement.Split('\n').Select(l => "    " + l));
         function.Add($"    return {returned?.Text ?? p}");
@@ -882,7 +874,7 @@ public sealed partial class InitializerDependencyDifferentialTests
                     Python = python,
                     // With the user first its function runs before the target host exists; with the target first, the read back names a user that does not.
                     NameErrorOn = python != PythonExpectation.NameError ? null : RootName(order == CrossOrder.UserFirst ? CrossName("B", target, "p") : CrossName("A", user, "x")),
-                    Route = IsInterimStore(position, target.Holder, use) ? InterimStoreRoute : static (verdict, _, _) => ValueRoute(verdict),
+                    Route = static (verdict, _, _) => ValueRoute(verdict),
                 };
             }
     }
@@ -1299,23 +1291,11 @@ public sealed partial class InitializerDependencyDifferentialTests
         return failures;
     }
 
-    /// <summary>The programs the position axis's exclusions rest on: a control's bare store into a module variable from a
-    /// function above it, in one host and from a class's method with the module first, is refused (ruling (b)'s interim,
-    /// #2424). The initializer's own text holds no function, which <see cref="ReasonsNoProgramShows"/> carries.</summary>
+    /// <summary>The program the position axis's one exclusion rests on: the initializer's own text holds no function, which
+    /// <see cref="ReasonsNoProgramShows"/> carries. Ruling (b)'s interim exclusion of a control's store above a module variable is gone
+    /// with the interim refusal (N6, plan-074752 D6): those controls are cells again.</summary>
     private static IEnumerable<(string What, Exclusion Exclusion)> PositionExclusions()
     {
-        foreach (var holder in LocationHolders.Where(h => PositionExclusion(FunctionPosition.BeforeHost, h, use: LocationUse.Assign, control: true) != null))
-        {
-            var reason = PositionExclusion(FunctionPosition.BeforeHost, holder, use: LocationUse.Assign, control: true)!;
-            yield return ($"position BeforeHost of BindingKind.{holder}, a control's store",
-                new Exclusion(reason, LocationProgram(holder, HostForm.Plain, ValueKind.Int, LocationUse.Assign, When.Ready, twin: false, position: FunctionPosition.BeforeHost), "SPY0200"));
-            foreach (var user in CrossHosts().Where(u => !u.IsModule))
-            {
-                var target = new CrossHost(holder, HostForm.Plain);
-                yield return ($"position BeforeHost of cross {user.Key}>{target.Key}, a control's store",
-                    new Exclusion(reason, CrossProgram(user, target, CrossOrder.TargetFirst, LocationUse.Assign, readBack: false, twin: false, position: FunctionPosition.BeforeHost), "SPY0200"));
-            }
-        }
         yield return ("position BeforeHost in an initializer's own text", new Exclusion(NoFunctionToPlace));
     }
 

@@ -28,6 +28,7 @@ class C:
     sb: Box | None = Box(3)
 
 async def main():
+    global w
     if g is not None:
         print(g.upper())
     if items is not None:

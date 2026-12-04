@@ -169,8 +169,8 @@ body grammar's parser error.
 ### Type Annotation Required
 
 Annotated module-level variables are accepted. (An earlier plan to make module scope `const`-only was
-superseded by #1974's B9 amendment: module `var` is kept.) Writing one from a function will take
-`global` (pending #2424; see [Variable Scoping](variable_scoping.md#governing-principle)).
+superseded by #1974's B9 amendment: module `var` is kept.) Writing one from a function takes
+`global` (see [Variable Scoping](variable_scoping.md#global-and-nonlocal-declarations)).
 Module-level variables MUST have explicit type annotations:
 
 ```python

@@ -19,28 +19,114 @@ Adopted 2026-11-01. The rationale, the measured comparison with Python, C#, Rust
 | **N3** | Every module-level and class-level value is initialized before its first read, by any spelling or path; module initializers run top to bottom before `main`; a cycle is a compile-time or run-time error, never a default value. | **Implemented** (plan-775c50, #2422): see [Values Are Ready Before Use](#values-are-ready-before-use-n3), with its residue. |
 | **N4** | A `const` follows N1–N3 like every other binding. | **Implemented** (plan-777361, #2423): see [Constants are not special](#constants-are-not-special-n4). |
 | **N5** | A local is visible from its declaration to the end of its block. `for`, `except`, `with` and comprehension targets are fresh bindings, fresh per iteration; reusing a name that is read after the construct is refused. A local `def` is ordered. | Block scoping is implemented. **The refusal is pending #2425.** Interim: a read of a name the function binds in a block-scoped position, before or after the read, never binds a module variable declared below the function (SPY0200). |
-| **N6** | Writing a binding outside the current function takes `global x` (module) or `nonlocal x` (enclosing function). A bare store that would cross a function boundary is refused. | **Pending #2424.** Today `global`/`nonlocal` are refused (SPY0134) and a bare store writes through, except a store to a module variable declared below the function, which is refused (SPY0200) until N6. |
+| **N6** | Writing a binding outside the current function takes `global x` (module) or `nonlocal x` (enclosing function). A bare store that would cross a function boundary is refused. | **Implemented** (plan-074752, #2424) as SPY0621–SPY0623 and SPY0225: see [`global` and `nonlocal` Declarations](#global-and-nonlocal-declarations). |
 | **N7** | Bare, qualified, aliased, lambda, generator or call: the same read gets the same answer and the same diagnostic. | **Implemented**: readiness is kept at the value (N3), and a bare read is decided by the same rules as a qualified one (plan-777361): see [Spelling never changes the verdict](#spelling-never-changes-the-verdict-n7). |
 
-The sections for N5 and N6 describe **today's** behavior and mark where the pending rule will change it.
+The section for N5 describes **today's** behavior and marks where the pending rule will change it.
 The rules as data are the rule table `src/Sharpy.Compiler.Tests/Conformance/name-resolution-rules.txt`
 (#2487), which the name-resolution differential harnesses check every generated program against.
 
-## No `global` or `nonlocal` Keywords
+## `global` and `nonlocal` Declarations
 
-> **Pending #2424 (N6):** `global` and `nonlocal` are reinstated with Python's meaning, and a bare
-> store across a function boundary becomes a refusal. This section describes today's behavior.
+A store (`=`, an augmented `+=`, `??=`, a tuple or star target, a walrus, an `out` or `ref`
+argument) assigns a binding of the **same function**. To write a module variable from a function,
+declare `global x`; to write a local of an enclosing function, declare `nonlocal x`. This is
+Python's rule, and on .NET it is a static field write and a by-reference capture.
 
-Sharpy does not support Python's `global` or `nonlocal` keywords. This aligns with C# scoping semantics:
-
-<!-- spec-sweep: error SPY0134 -->
+<!-- spec-sweep: output -->
 ```python
-# ❌ Invalid - these keywords don't exist in Sharpy
-global x       # ERROR: unexpected 'global'
-nonlocal y     # ERROR: unexpected 'nonlocal'
+count: int = 0
+
+def bump() -> None:
+    global count
+    count += 1
+
+def make_counter() -> () -> int:
+    n: int = 0
+    def step() -> int:
+        nonlocal n
+        n += 1
+        return n
+    return step
+
+def main() -> None:
+    bump()
+    bump()
+    print(count)        # 2
+    step = make_counter()
+    step()
+    print(step())       # 2
 ```
 
-Assignment to a name bound in an enclosing scope — including an enclosing function's local — writes through to that binding; use `let` (`let x = ...`) or a new name to shadow instead. In Stage 1 an annotated declaration (`x: T = ...`) also shadows (#1974). This applies uniformly to blocks and nested functions (C# closure semantics).
+```output
+2
+2
+```
+
+A bare store that would cross a function boundary is refused (SPY0621), whether the module variable
+is declared above or below the function. Declare the name, or bind a new local with `let`:
+
+<!-- spec-sweep: error SPY0621 -->
+```python
+def bump() -> None:
+    count = 7           # ERROR: SPY0621, a store to module variable 'count' without 'global count'
+    print(count)
+
+count: int = 5
+
+def main() -> None:
+    bump()
+    print(count)
+```
+
+A declaration gives the name one meaning for the whole function (R-RK), so it must precede every
+use of the name in that function. It writes an existing binding and never creates one:
+
+- `global x` must name a module variable or module property; `nonlocal x` a local of an enclosing
+  function. A declaration that names nothing, appears at module level or in a class, struct or interface body,
+  uses
+  `nonlocal` outside a nested function, names the function's own parameter, or follows a use of
+  the name is refused (SPY0623).
+- A store, declared or not, to a name that is not a variable (a `def`, a type, an alias, an
+  imported module) is refused (SPY0622).
+- A `const` or a `let` binding is never written from another function: declaring it, or storing to
+  it, is refused (SPY0225).
+- Assigning a module property from a function calls its setter under `global`, as a module
+  variable is written.
+- A declared store over an imported variable writes the variable in the module that declares it.
+- An inline `out x: T` argument is a fresh local of its function and needs no declaration.
+
+<!-- spec-sweep: error SPY0623 -->
+```python
+global x       # ERROR: SPY0623, 'global x' at module level
+nonlocal y     # ERROR: SPY0623, 'nonlocal y' at module level
+```
+
+<!-- spec-sweep: error SPY0623 -->
+```python
+def fresh() -> None:
+    global created      # ERROR: SPY0623, the module declares no 'created'
+    created = 1
+
+def main() -> None:
+    fresh()
+```
+
+<!-- spec-sweep: error SPY0225 -->
+```python
+const LIMIT: int = 3
+
+def raise_limit() -> None:
+    global LIMIT        # ERROR: SPY0225, 'LIMIT' is a constant
+    LIMIT = 4
+
+def main() -> None:
+    raise_limit()
+```
+
+Within one function, a store to a name bound in an enclosing block writes through to that binding;
+use `let` (`let x = ...`) or a new name to shadow instead. In Stage 1 an annotated declaration
+(`x: T = ...`) also shadows (#1974).
 
 ## Block Scoping
 
@@ -182,7 +268,7 @@ def main() -> None:
 
 ### Write-Through Assignment
 
-Assignment to a name that already exists in an enclosing scope writes through to it — no `nonlocal` keyword needed:
+Within one function, assignment to a name that already exists in an enclosing block writes through to it:
 
 <!-- spec-sweep: output -->
 ```python
@@ -199,18 +285,15 @@ for i in range(5):
 print(i)                # ERROR: 'i' is block-scoped
 ```
 
-Within one function this stays the rule. Across a function boundary it is pending change:
-
-> **Pending #2424 (N6):** the nested-function write-through below becomes a refusal; write
-> `nonlocal n` in `double_it` to write the outer `n` (Python's rule). Reads are unaffected.
-
-This applies to nested functions too (C# closure semantics — captured by reference):
+Across a function boundary a nested function writes the outer local only under `nonlocal`
+(the capture is by reference, as in a C# closure). Reads need no declaration:
 
 <!-- spec-sweep: output -->
 ```python
 def main():
     n: int = 1
     def double_it():
+        nonlocal n
         n = n * 2        # Writes through to outer 'n'
     double_it()
     print(n)             # 2
@@ -224,24 +307,6 @@ def main():
 ```output
 2
 11
-```
-
-**Interim refusal, until N6 (#2424).** A bare store from a function to a module variable declared
-*below* that function (a plain `=`, an augmented `+=`, a tuple target, a walrus) is refused (SPY0200):
-Python would make the name a function local, and Sharpy would write the module variable. Declare the
-module variable above the function, or give the local another name.
-
-<!-- spec-sweep: error SPY0200 -->
-```python
-def bump() -> None:
-    count = 7           # ERROR: a store to module variable 'count', declared below, is refused until N6
-    print(count)
-
-count: int = 5
-
-def main() -> None:
-    bump()
-    print(count)
 ```
 
 To create a **new** local that shadows an outer name, use `let`:
@@ -262,8 +327,9 @@ def main():
 1
 ```
 
-A bare `x = 2` in `shadow_it` would instead write through and print `2` twice. In Stage 1 an
-annotated declaration (`x: int = 2`) also creates the new local (#1974).
+A bare `x = 2` in `shadow_it` is refused (SPY0225: the outer `x` is a `let`, which no other
+function may write; over a `var` local it is SPY0621). In Stage 1 an annotated declaration
+(`x: int = 2`) also creates the new local (#1974).
 
 ## Scope Decides Meaning (N1)
 
@@ -282,10 +348,10 @@ def main() -> None:
     show()
 ```
 
-Two interim refusals narrow this until their rules land: a function that also binds the name in a
+One interim refusal narrows this until its rule lands: a function that also binds the name in a
 block-scoped position does not read the module variable declared below it
-([until N5](#block-scoping), #2425), and a bare *store* from a function to a module variable
-declared below it is refused ([until N6](#write-through-assignment), #2424).
+([until N5](#block-scoping), #2425). A *store* from a function to a module variable, above or below
+it, needs `global` ([N6](#global-and-nonlocal-declarations)).
 
 The same holds where the read runs at load: a module variable's initializer may read a module
 variable declared below it, and the read runs that variable's initializer first

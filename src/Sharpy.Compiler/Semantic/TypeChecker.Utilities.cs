@@ -2816,20 +2816,24 @@ internal partial class TypeChecker
     /// before any statement of the body. A statement written ahead of the call would therefore run
     /// after it, against source order, so it is refused at the call with the steer to move the call
     /// first. The call is located by the same <see cref="AstHelper.FindConstructorInitializerIndex"/>
-    /// the emitter hoists by. A docstring is not a body statement (the parser lifts it out).
+    /// the emitter hoists by, and "ahead" is the statements it runs ahead of the call
+    /// (<see cref="AstHelper.CountStatementsRunAheadOfConstructorInitializer"/>: a <c>global</c> /
+    /// <c>nonlocal</c> declaration runs nothing, plan-074752 D1). A docstring is not a body statement
+    /// (the parser lifts it out).
     /// </summary>
     private void ValidateConstructorInitializerPosition(FunctionDef constructor)
     {
         var index = AstHelper.FindConstructorInitializerIndex(constructor.Body);
+        var aheadCount = AstHelper.CountStatementsRunAheadOfConstructorInitializer(constructor.Body, index);
         // A chaining call earlier in the body (nested, so not the hoisted one) already refused this call
         // as a repeat (SPY0292 "only once") or a conflict (SPY0351): one diagnostic at the call is enough.
-        if (index <= 0 || _hoistedInitializerCallRepeated
+        if (aheadCount == 0 || _hoistedInitializerCallRepeated
             || !AstHelper.TryGetConstructorInitializerCall(constructor.Body[index], out var call, out var chainsToBase))
             return;
 
         var callText = chainsToBase ? "super().__init__(...)" : "self.__init__(...)";
         var initializer = chainsToBase ? ": base(...)" : ": this(...)";
-        var ahead = index == 1 ? "the statement" : $"the {index} statements";
+        var ahead = aheadCount == 1 ? "the statement" : $"the {aheadCount} statements";
         AddError(
             $"{callText} must be the first statement in the constructor: it runs as the constructor "
             + $"initializer '{initializer}', before {ahead} written ahead of it; move the call first. If an "
@@ -3374,7 +3378,11 @@ internal partial class TypeChecker
     /// </remarks>
     private (Symbol? Symbol, bool EscapeDeclaredShadow) LookupBySpelling(Identifier id)
     {
-        var symbol = _symbolTable.Lookup(id.Name);
+        // N6 (plan-074752 D2): a name a function declares `global` / `nonlocal` is the declared binding for
+        // every use in that function; a nearer binding of the name never answers for it.
+        var symbol = DeclarationGoverning(id.Name) is { Target: { } declared }
+            ? declared
+            : _symbolTable.Lookup(id.Name);
 
         if (symbol == null || id.IsNameBacktickEscaped || !symbol.IsNameBacktickEscaped)
             return (symbol, false);

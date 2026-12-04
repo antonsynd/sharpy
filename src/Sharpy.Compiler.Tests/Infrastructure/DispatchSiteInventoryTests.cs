@@ -445,6 +445,11 @@ public class DispatchSiteInventoryTests
         // The one unpacking-leaf binder: star / identifier / nested tuple / complex-store dispatch,
         // exercised across every target shape by the UnpackingPositionMatrix (#1846, 5492fad00).
         ["Semantic/TypeChecker.Statements.Unpacking.cs::TypeChecker.BindUnpackingLeaf"] = "refusal-net:UnpackingPositionMatrixTests",
+        // N6's declaration walk (plan-074752 D2): collects `global` / `nonlocal` names, refuses every binder of a
+        // declared name, and reads a construct target's names; each arm is a refusal or run cell there.
+        ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.DeclareN6Names"] = "refusal-net:N6DeclarationTests",
+        ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.CheckN6DeclaredNameUses"] = "refusal-net:N6DeclarationTests",
+        ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.TargetIdentifiers"] = "refusal-net:N6DeclarationTests",
         // DecoratorValidator.ValidateLruCacheMaxSizeValue: dispatch moved to AstHelper.TryGetLiteralValue (#1716)
         ["Semantic/Validation/EventValidator.cs::EventValidator.EnumerateAllEvents"] = "guarded-by:MemberKindValidatorTotalityTests",
         ["Semantic/Validation/EventValidator.cs::EventValidator.ValidateInterfaceEvents"] = "guarded-by:MemberKindValidatorTotalityTests",
@@ -461,6 +466,11 @@ public class DispatchSiteInventoryTests
         ["Semantic/NameResolver.Declarations.cs::NameResolver.RefuseBuiltinTypeNameShadowing"] = "guarded-by:DeclarationKindDispatchTotalityTests",
         ["Project/ProjectCompiler.Generators.cs::ProjectCompiler.GetDeclarationName"] = "guarded-by:DeclarationKindDispatchTotalityTests",
         ["Services/ReplSession.cs::ReplSession.IsModuleLevelStatement"] = "guarded-by:DeclarationKindDispatchTotalityTests",
+        // The REPL's prompt-store walk (verify round of plan-074752): a store or binder of a prompt
+        // input names a module variable the synthesized main() declares `global`; partial by contract.
+        ["Services/ReplSession.cs::ReplSession.PromptGlobalDeclaration"] = "documented-by-design:Services/ReplSession.cs:PromptGlobalDeclaration",
+        ["Services/ReplSession.cs::ReplSession.CollectPromptStores"] = "documented-by-design:Services/ReplSession.cs:CollectPromptStores",
+        ["Services/ReplSession.cs::ReplSession.TargetNames"] = "documented-by-design:Services/ReplSession.cs:TargetNames",
         ["Shared/AssertRaisesForm.cs::AssertRaisesForm.NamesTheMarker"] = "walker-default-contract",
         ["Shared/AstHelper.cs::AstHelper.ExtractIndexComponentKey"] = "guarded-by:NarrowingKeyTotalityTests",
         ["Pretty/StructuralEqualityComparer.cs::StructuralEqualityComparer.Equals"] = "guarded-by:StructuralEqualityComparerTotalityTests",
@@ -496,6 +506,12 @@ public class DispatchSiteInventoryTests
         // DeclarationCursorMatrixTests (src/Sharpy.Lsp.Tests) exercises the resolver behaviorally:
         // rename/references parity across the declaration-cursor matrix.
         ["Sharpy.Lsp/Handlers/DeclarationCursorResolver.cs::DeclarationCursorResolver.Resolve"] = "refusal-net:DeclarationCursorMatrixTests",
+        // plan-074752 A8 (N6): the binding a store target names (an identifier's symbol, a walrus's
+        // record); any other node binds nothing, so a declared name's go-to falls through.
+        ["Sharpy.Lsp/Handlers/DeclarationCursorResolver.cs::DeclarationCursorResolver.StoreTargetBinding"] = "walker-default-contract",
+        // plan-074752 A8 (N6): the function-like bodies where `global` / `nonlocal` complete
+        // (FunctionDef, PropertyDef and its observers, EventDef); any other node has none.
+        ["Sharpy.Lsp/Handlers/CompletionHandler.cs::SharpyCompletionHandler.FunctionLikeBodies"] = "walker-default-contract",
 
         // Refactoring providers — documented-by-design partial dispatch
         ["Sharpy.Lsp/Refactoring/ConvertFormsProvider.cs::ConvertFormsProvider.FormatLiteral"] = "documented-by-design:Sharpy.Lsp/Refactoring/ConvertFormsProvider.cs:FormatLiteral",

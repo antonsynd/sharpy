@@ -48,8 +48,25 @@ public class TargetBindingRecordingTests
         BlockKinds.Cell(kind, "OuterReassignRecorded", () =>
         {
             a.BindingOf(a.AssignmentTarget("x", 0)).Should().Be(TargetBindingKind.Declares, kind);
-            a.BindingOf(a.AssignmentTarget("x", 1)).Should().Be(TargetBindingKind.Rebinds, kind);
+            // The nested def's store crosses a function boundary: refused undeclared (N6, SPY0621, plan-074752 D6);
+            // its `nonlocal` twin records Rebinds (below).
+            if (kind == "nested-def")
+                a.ErrorCodes.Should().Contain("SPY0621", kind);
+            else
+                a.BindingOf(a.AssignmentTarget("x", 1)).Should().Be(TargetBindingKind.Rebinds, kind);
         });
+    }
+
+    /// <summary>The nested def's declared twin of <see cref="OuterDeclaredReassignInside_Rebinds"/>: under <c>nonlocal x</c> the
+    /// store rebinds the enclosing local (plan-074752 D6).</summary>
+    [Fact]
+    public void OuterDeclaredReassignInsideNestedDef_Nonlocal_Rebinds()
+    {
+        var source = BlockKinds.Program("    x = 10\n" + BlockKinds.Wrap("nested-def", 1, "nonlocal x\nx = 20") + "    print(x)\n");
+        var a = LocalBindingTestHarness.Analyze(source);
+        a.ErrorCodes.Should().BeEmpty();
+        a.BindingOf(a.AssignmentTarget("x", 0)).Should().Be(TargetBindingKind.Declares);
+        a.BindingOf(a.AssignmentTarget("x", 1)).Should().Be(TargetBindingKind.Rebinds);
     }
 
     // ================================================================
@@ -162,20 +179,44 @@ public class TargetBindingRecordingTests
         }
     }
 
+    /// <summary>
+    /// A nested def's store over its enclosing function's local crosses a function boundary: under N6 (plan-074752 D6,
+    /// superseding the undeclared write-through this fact pinned) it rebinds only under <c>nonlocal</c>, and records the
+    /// enclosing local as its predecessor. Undeclared it is refused (SPY0621), the twin below.
+    /// </summary>
     [Fact]
-    public void NestedDefAssignmentToOuter_Rebinds()
+    public void NestedDefAssignmentToOuter_Nonlocal_Rebinds()
     {
         var a = LocalBindingTestHarness.Analyze(
-            "def main() -> None:\n    x = 10\n    def inner() -> None:\n        x = 20\n    inner()\n    print(x)\n");
+            "def main() -> None:\n    x = 10\n    def inner() -> None:\n        nonlocal x\n        x = 20\n    inner()\n    print(x)\n");
+        a.ErrorCodes.Should().BeEmpty();
         a.BindingOf(a.AssignmentTarget("x", 1)).Should().Be(TargetBindingKind.Rebinds);
         a.Info.GetBindingChain(a.Info.GetIdentifierSymbol(a.AssignmentTarget("x", 1))!).Should().HaveCount(2);
     }
 
     [Fact]
-    public void ModuleVariableAssignedInFunction_Rebinds()
+    public void NestedDefAssignmentToOuter_Undeclared_IsRefused()
+    {
+        var a = LocalBindingTestHarness.Analyze(
+            "def main() -> None:\n    x = 10\n    def inner() -> None:\n        x = 20\n    inner()\n    print(x)\n");
+        a.ErrorCodes.Should().Contain("SPY0621");
+    }
+
+    /// <summary>A function's store over a module variable: rebinds under <c>global</c> (N6, plan-074752 D6); undeclared it is
+    /// refused (SPY0621), the twin below.</summary>
+    [Fact]
+    public void ModuleVariableAssignedInFunction_Global_Rebinds()
+    {
+        var a = LocalBindingTestHarness.Analyze("counter: int = 0\n\ndef bump() -> None:\n    global counter\n    counter = 1\n");
+        a.ErrorCodes.Should().BeEmpty();
+        a.BindingOf(a.AssignmentTarget("counter", 0)).Should().Be(TargetBindingKind.Rebinds);
+    }
+
+    [Fact]
+    public void ModuleVariableAssignedInFunction_Undeclared_IsRefused()
     {
         var a = LocalBindingTestHarness.Analyze("counter: int = 0\n\ndef bump() -> None:\n    counter = 1\n");
-        a.BindingOf(a.AssignmentTarget("counter", 0)).Should().Be(TargetBindingKind.Rebinds);
+        a.ErrorCodes.Should().Contain("SPY0621");
     }
 
     [Fact]

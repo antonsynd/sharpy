@@ -316,7 +316,7 @@ internal partial class RoslynEmitter
                         // module class like every other module-member reference — no `using static`
                         // binds the bare name anymore (#1683), so an imported const `PRIMARY` must be
                         // `global::<ModuleClass>.PRIMARY` or the pattern is CS0103.
-                        var qualified = QualifyModuleMember(constSymbol, constName)
+                        var qualified = QualifyModuleMember(constSymbol, EscapedIdentifierName(constName))
                             ?? (ExpressionSyntax)IdentifierName(constName);
                         return ConstantPattern(qualified);
                     }

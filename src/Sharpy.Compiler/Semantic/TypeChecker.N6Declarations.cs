@@ -1,0 +1,549 @@
+using System.Collections.Immutable;
+using Sharpy.Compiler.Diagnostics;
+using Sharpy.Compiler.Parser.Ast;
+using Sharpy.Compiler.Text;
+
+namespace Sharpy.Compiler.Semantic;
+
+/// <summary>
+/// TypeChecker partial class: rule N6's declarations (docs/design/name-resolution.md; plan-074752 D2, R-RK).
+/// </summary>
+/// <remarks>
+/// Before a function body is checked, its statements are walked once — blocks in, nested defs,
+/// types and lambdas out — and each name a <c>global</c> / <c>nonlocal</c> statement declares gets
+/// ONE status for the whole function (<see cref="N6Declaration"/>), held on the function's scope
+/// (<see cref="Scope.LookupN6Declaration"/>). Every use of the name asks that map: the read arm
+/// (<see cref="DeclarationGoverning"/>, through <c>LookupBySpelling</c>), the store predecessor
+/// (<c>StatementStorePredecessor</c>) and the bare-store seam (<c>TryRefuseStore</c>), so a nearer
+/// binding of the name never answers for a declared one. <c>global</c> names the module scope's
+/// own binding or one an import binds (Q3); <c>nonlocal</c> names the nearest enclosing function
+/// scope that binds the name, past one that does not. Every refusal of the declaration itself is
+/// SPY0623 — or SPY0225 over a <c>const</c> or a <c>let</c>, as any write to them is ("Refuse now").
+/// </remarks>
+internal partial class TypeChecker
+{
+    /// <summary>
+    /// The bindings a <c>let</c> declared (#1974): a store from a nested function never writes one,
+    /// declared or not (SPY0225, plan-074752 D2). A chain member of one is a <c>let</c> too
+    /// (<see cref="IsLetBinding"/> asks the root).
+    /// </summary>
+    private readonly HashSet<VariableSymbol> _letBindings = new(ReferenceEqualityComparer.Instance);
+
+    private void RecordLetBinding(VariableSymbol symbol) => _letBindings.Add(symbol);
+
+    /// <summary>Whether <see cref="DeclareN6Names"/> has recorded any declaration in this module.</summary>
+    private bool _anyN6Declarations;
+
+    private bool IsLetBinding(VariableSymbol symbol) => _letBindings.Contains(_semanticInfo.GetRootBinding(symbol));
+
+    /// <summary>
+    /// The innermost function-like scope of the current position, or null when a type body or the
+    /// module is reached first (module-level code, a type body, a field or module initializer).
+    /// </summary>
+    private Scope? InnermostFunctionScope() => OwningFunctionScope(_symbolTable.CurrentScope);
+
+    /// <summary>The module scope of the current position: the one <c>global</c> names.</summary>
+    private Scope? CurrentModuleScope()
+    {
+        for (var scope = _symbolTable.CurrentScope; scope != null; scope = scope.Parent)
+        {
+            if (scope.Kind == SymbolTable.ScopeKind.Module)
+                return scope;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The declaration that governs a use of <paramref name="name"/> at the current position: the
+    /// N6 status of the nearest function that declares it, when no scope nearer than that function's
+    /// own scope binds the name (a chain member an earlier declared store left there IS the declared
+    /// binding, and the ordinary lookup answers it). Null when no enclosing function declares the
+    /// name. A function nested in the declaring one, or a lambda in it, that does not bind the name
+    /// sees the declared binding as python's free variable does.
+    /// </summary>
+    private N6Declaration? DeclarationGoverning(string name)
+    {
+        // Most programs declare nothing: the walk below would find no declaration on any scope.
+        if (!_anyN6Declarations)
+            return null;
+
+        for (var scope = _symbolTable.CurrentScope; scope != null; scope = scope.Parent)
+        {
+            if (scope.Lookup(name, searchParent: false) != null)
+                return null;
+
+            switch (scope.Kind)
+            {
+                case SymbolTable.ScopeKind.FunctionLike:
+                    if (scope.LookupN6Declaration(name) is { } declaration)
+                        return declaration;
+                    break;
+                case SymbolTable.ScopeKind.TypeBody:
+                case SymbolTable.ScopeKind.Module:
+                    return null;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// D2: walks a function body once, before it is checked, and records each declared name's
+    /// status on the current scope — the function-like scope the caller has just entered and
+    /// registered the parameters in. Reports SPY0623 (SPY0225 over a <c>const</c> or a <c>let</c>)
+    /// for every declaration N6 refuses, and for every use of a declared name the declaration
+    /// forbids: a use before it, or a fresh binding of the name anywhere in the function.
+    /// </summary>
+    private void DeclareN6Names(ImmutableArray<Statement> body)
+    {
+        var statements = new List<(N6DeclarationKind Kind, DeclaredName Name, Statement Statement)>();
+        foreach (var node in N6OwnNodes(body))
+        {
+            switch (node)
+            {
+                case GlobalStatement global:
+                    foreach (var declared in global.Names)
+                        statements.Add((N6DeclarationKind.Global, declared, global));
+                    break;
+                case NonlocalStatement nonlocal:
+                    foreach (var declared in nonlocal.Names)
+                        statements.Add((N6DeclarationKind.Nonlocal, declared, nonlocal));
+                    break;
+            }
+        }
+
+        if (statements.Count == 0)
+            return;
+        _anyN6Declarations = true;
+
+        var function = _symbolTable.CurrentScope;
+        var declarations = new Dictionary<string, N6Declaration>(StringComparer.Ordinal);
+        foreach (var (kind, declared, statement) in statements)
+        {
+            if (declarations.TryGetValue(declared.Name, out var earlier))
+            {
+                // The same keyword again restates the status; the other keyword contradicts it (python's
+                // "name 'x' is nonlocal and global").
+                if (earlier.Kind != kind && !earlier.Refused)
+                {
+                    AddError(
+                        $"name '{declared.Name}' is nonlocal and global: a name has one status for the whole function "
+                        + "(R-RK); keep one of the two declarations",
+                        declared.LineStart, declared.ColumnStart,
+                        code: DiagnosticCodes.SemanticOverflow.InvalidN6Declaration, span: declared.Span);
+                    declarations[declared.Name] = earlier with { Target = null, Refused = true };
+                }
+
+                continue;
+            }
+
+            declarations[declared.Name] = ResolveN6Declaration(kind, declared, statement, function);
+        }
+
+        foreach (var declaration in declarations.Values)
+            function.RecordN6Declaration(declaration);
+
+        // A8: each declared name, the declaration line's spelling of the outer binding, is an
+        // occurrence of that binding for hover, go-to-definition, references and rename.
+        foreach (var (_, declared, _) in statements)
+        {
+            if (declarations[declared.Name].Target is { } target)
+                _semanticInfo.SetDeclaredNameSymbol(declared, target);
+        }
+
+        CheckN6DeclaredNameUses(body, declarations);
+    }
+
+    /// <summary>
+    /// The binding one declaration names, or its refusal. <c>global</c>: the module scope's own
+    /// binding of the name, a module variable, property, or a binding an import made (Q3).
+    /// <c>nonlocal</c>: the nearest enclosing function scope that binds it
+    /// (<see cref="FindNonlocalBinding"/>). Neither creates a binding (R-RK).
+    /// </summary>
+    private N6Declaration ResolveN6Declaration(
+        N6DeclarationKind kind, DeclaredName declared, Statement statement, Scope function)
+    {
+        var name = declared.Name;
+        var keyword = kind == N6DeclarationKind.Global ? "global" : "nonlocal";
+
+        N6Declaration Refuse(string message, Symbol? target = null, string code = DiagnosticCodes.SemanticOverflow.InvalidN6Declaration)
+        {
+            AddError(message, declared.LineStart, declared.ColumnStart, code: code, span: declared.Span);
+            return new N6Declaration(kind, name, target, Refused: true, statement.LineStart, statement.ColumnStart);
+        }
+
+        if (function.Lookup(name, searchParent: false) is VariableSymbol { IsParameter: true })
+        {
+            return Refuse(
+                $"name '{name}' is parameter and {keyword}: a parameter is the function's own binding, so "
+                + $"'{keyword} {name}' cannot name another one; rename the parameter");
+        }
+
+        Symbol? target;
+        if (kind == N6DeclarationKind.Global)
+        {
+            target = CurrentModuleScope()?.Lookup(name, searchParent: false);
+            if (target == null)
+            {
+                return Refuse(
+                    $"'global {name}' names no module binding: the module declares no '{name}', and 'global' never "
+                    + $"creates one (R-RK). Declare it at module level ('{name}: <type> = ...'), or use a local with "
+                    + $"'let {name} = ...'");
+            }
+        }
+        else
+        {
+            var (found, enclosed) = FindNonlocalBinding(name, function);
+            if (found == null)
+            {
+                return Refuse(enclosed
+                    ? $"no binding for nonlocal '{name}' found: no enclosing function binds '{name}' before this "
+                      + $"function. Bind it in the enclosing function first, or use 'global {name}' for a module variable"
+                    : $"'nonlocal {name}' outside a nested function: no enclosing function binds '{name}'. Use "
+                      + $"'global {name}' for a module variable");
+            }
+
+            target = found;
+        }
+
+        switch (target)
+        {
+            case VariableSymbol { IsConstant: true }:
+                return Refuse(
+                    $"Cannot declare '{keyword} {name}': '{name}' is a constant, which no store may write",
+                    target, DiagnosticCodes.Semantic.InvalidAssignmentTarget);
+            case VariableSymbol variable when IsLetBinding(variable):
+                return Refuse(
+                    $"Cannot declare '{keyword} {name}': '{name}' is a 'let' binding of "
+                    + (kind == N6DeclarationKind.Global ? "the module" : "the enclosing function")
+                    + ", which no store from another function may write",
+                    target, DiagnosticCodes.Semantic.InvalidAssignmentTarget);
+            // The ROOT of the binding: an `out` parameter the enclosing function assigned before the nested def is
+            // found as the assignment's rebinding, and is still the parameter (CS1628 otherwise).
+            case VariableSymbol variable when _semanticInfo.GetRootBinding(variable) is
+            { IsParameter: true, ParameterModifier: not ParameterModifier.None } parameter:
+                var modifier = parameter.ParameterModifier.ToString().ToLowerInvariant();
+                return Refuse(
+                    $"'nonlocal {name}' names the enclosing function's '{modifier}' parameter, which a nested function "
+                    + $"cannot capture; copy it into a variable of the enclosing function and declare that");
+            default:
+                // A variable, a property, an import's variable — or a name that is no variable (a def, a type, an
+                // alias, a module), which every store under the declaration refuses (D4).
+                return new N6Declaration(kind, name, target, Refused: false, statement.LineStart, statement.ColumnStart);
+        }
+    }
+
+    /// <summary>
+    /// <c>nonlocal</c>'s binding: the nearest enclosing function scope — its own scope or a block of
+    /// it the nested def stands in — that binds <paramref name="name"/>, past a function that does
+    /// not (python's rule). A function that declares the name <c>global</c> binds none of its own
+    /// (python: "no binding for nonlocal"); one that declares it <c>nonlocal</c> passes its own
+    /// target on. The walk stops at a type body or the module. <c>Enclosed</c> says whether any
+    /// enclosing function was passed at all.
+    /// </summary>
+    private static (Symbol? Found, bool Enclosed) FindNonlocalBinding(string name, Scope function)
+    {
+        if (function.Parent is not { } parent || OwningFunctionScope(parent) == null)
+            return (null, false);
+
+        for (var scope = function.Parent; scope != null; scope = scope.Parent)
+        {
+            if (scope.Kind is SymbolTable.ScopeKind.TypeBody or SymbolTable.ScopeKind.Module)
+                break;
+
+            var owner = OwningFunctionScope(scope);
+            if (owner?.LookupN6Declaration(name) is { } declaration)
+            {
+                return declaration.Kind == N6DeclarationKind.Nonlocal && !declaration.Refused
+                    ? (declaration.Target, true)
+                    : (null, true);
+            }
+
+            if (scope.Lookup(name, searchParent: false) is { } bound)
+                return (bound, true);
+        }
+
+        return (null, true);
+    }
+
+    /// <summary>The function-like scope a scope belongs to: itself, or the nearest one enclosing a block.</summary>
+    private static Scope? OwningFunctionScope(Scope scope)
+    {
+        for (var current = scope; current != null; current = current.Parent)
+        {
+            switch (current.Kind)
+            {
+                case SymbolTable.ScopeKind.FunctionLike:
+                    return current;
+                case SymbolTable.ScopeKind.TypeBody:
+                case SymbolTable.ScopeKind.Module:
+                    return null;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The statements of a function body that are the function's own, in every block — never a nested
+    /// def's or type's body, which is a scope of its own (the def itself is yielded, its body is not).
+    /// An expression or a pattern is yielded but not entered: neither holds a statement, so neither
+    /// holds a declaration.
+    /// </summary>
+    private static IEnumerable<Node> N6OwnNodes(IEnumerable<Node> roots)
+    {
+        var stack = new Stack<Node>(roots.Reverse());
+        while (stack.Count > 0)
+        {
+            var node = stack.Pop();
+            yield return node;
+            if (!N6DescendsInto(node))
+                continue;
+            foreach (var child in node.GetChildNodes().Reverse())
+                stack.Push(child);
+        }
+    }
+
+    /// <summary>Whether a node's children may hold the enclosing function's own declarations (see <see cref="N6OwnNodes"/>).</summary>
+    private static bool N6DescendsInto(Node node) => node is not (FunctionDef or Expression or Pattern) && !IsScopeOfItsOwn(node);
+
+    /// <summary>A node whose body is a scope of its own, not the enclosing function's (a nested <c>def</c> aside).</summary>
+    private static bool IsScopeOfItsOwn(Node node) => node is LambdaExpression or ClassDef or StructDef or InterfaceDef
+        or EnumDef or UnionDef or PropertyDef or EventDef or DelegateDef;
+
+    /// <summary>
+    /// D2's use check: a use of a declared name before its declaration (python's "used prior to
+    /// global declaration"), and every fresh binder of a declared name anywhere in the function —
+    /// a <c>let</c> or annotated declaration (R-KX), a <c>for</c> / <c>with</c> / <c>except</c> target,
+    /// a match capture, an inline <c>out</c> declaration, a comprehension's target (O1), a nested
+    /// def, a local <c>const</c> or <c>type</c> (Q4) — is SPY0623, the construct targets with the
+    /// steer to assign inside the construct (R-MI, R-LS). A store (<c>=</c>, an augmented operator,
+    /// a walrus, a tuple element) is no binder: under the declaration it writes the declared binding.
+    /// A read inside a comprehension or a lambda is a scope of its own in python and is not "prior", except in
+    /// a comprehension's outermost iterator, which python evaluates in the enclosing scope.
+    /// </summary>
+    private void CheckN6DeclaredNameUses(ImmutableArray<Statement> body, IReadOnlyDictionary<string, N6Declaration> declared)
+    {
+        void Use(string name, int line, int column, TextSpan? span, string? binder, bool inComprehension)
+        {
+            if (!declared.TryGetValue(name, out var declaration))
+                return;
+
+            bool prior = line < declaration.Line || (line == declaration.Line && column < declaration.Column);
+            if (prior && (binder != null || !inComprehension))
+            {
+                AddError(
+                    $"name '{name}' is used prior to {declaration.Keyword} declaration: the declaration gives "
+                    + $"'{name}' one meaning for the whole function (R-RK); move '{declaration.Keyword} {name}' above "
+                    + "its first use",
+                    line, column, code: DiagnosticCodes.SemanticOverflow.InvalidN6Declaration, span: span);
+                return;
+            }
+
+            if (binder == null || prior)
+                return;
+
+            var outer = declaration.Kind == N6DeclarationKind.Global ? "the module's" : "the enclosing function's";
+            var message = binder switch
+            {
+                "let" or "annotated" =>
+                    $"'{name}' is declared '{declaration.Keyword} {name}' in this function, so {(binder == "let" ? "a 'let'" : "an annotated")} "
+                    + $"declaration of it after the declaration is refused (R-KX): '{name}' is {outer} binding for the whole "
+                    + $"function. Assign it with '{name} = ...', or declare a local of another name",
+                "def" or "const" or "type" =>
+                    $"'{name}' is declared '{declaration.Keyword} {name}' in this function, so a local "
+                    + $"'{binder} {name}' cannot bind it again; give the local another name",
+                _ =>
+                    $"'{name}' is declared '{declaration.Keyword} {name}' in this function, so it cannot be the target of "
+                    + $"{binder} (R-MI): '{name}' is {outer} binding, and the construct binds a fresh name. Bind another "
+                    + $"name and assign it inside, as in 'for t in ...: {name} = t'",
+            };
+            AddError(message, line, column, code: DiagnosticCodes.SemanticOverflow.InvalidN6Declaration, span: span);
+        }
+
+        void Visit(Node node, bool inComprehension)
+        {
+            switch (node)
+            {
+                case GlobalStatement or NonlocalStatement:
+                    return;
+
+                case var own when IsScopeOfItsOwn(own):
+                    return;
+
+                case FunctionDef def:
+                    Use(def.Name, def.NameLineStart, def.NameColumnStart, def.NameLineStart > 0 ? null : def.Span, "def", inComprehension);
+                    return;
+
+                case TypeAlias alias:
+                    Use(alias.Name, alias.NameLineStart, alias.NameColumnStart, alias.Span, "type", inComprehension);
+                    return;
+
+                case VariableDeclaration declaration:
+                    Use(declaration.Name, declaration.NameLineStart, declaration.NameColumnStart, declaration.Span,
+                        declaration.IsConst ? "const" : declaration.IsLet ? "let" : "annotated", inComprehension);
+                    if (declaration.InitialValue != null)
+                        Visit(declaration.InitialValue, inComprehension);
+                    return;
+
+                case Assignment { IsLet: true } letAssignment:
+                    foreach (var target in TargetIdentifiers(letAssignment.Target))
+                        Use(target.Name, target.LineStart, target.ColumnStart, target.Span, "let", inComprehension);
+                    Visit(letAssignment.Value, inComprehension);
+                    return;
+
+                case ForStatement forStatement:
+                    foreach (var target in TargetIdentifiers(forStatement.Target))
+                        Use(target.Name, target.LineStart, target.ColumnStart, target.Span, "a 'for' loop", inComprehension);
+                    Visit(forStatement.Iterator, inComprehension);
+                    VisitAll(forStatement.Body, inComprehension);
+                    VisitAll(forStatement.ElseBody, inComprehension);
+                    return;
+
+                case WithStatement withStatement:
+                    foreach (var item in withStatement.Items)
+                    {
+                        Visit(item.ContextExpression, inComprehension);
+                        if (item.Target != null)
+                        {
+                            foreach (var target in TargetIdentifiers(item.Target))
+                                Use(target.Name, target.LineStart, target.ColumnStart, target.Span, "'with ... as'", inComprehension);
+                        }
+                    }
+                    VisitAll(withStatement.Body, inComprehension);
+                    return;
+
+                case TryStatement tryStatement:
+                    VisitAll(tryStatement.Body, inComprehension);
+                    foreach (var handler in tryStatement.Handlers)
+                    {
+                        if (handler.Name != null)
+                        {
+                            Use(handler.Name, handler.NameLineStart > 0 ? handler.NameLineStart : handler.LineStart,
+                                handler.NameColumnStart > 0 ? handler.NameColumnStart : handler.ColumnStart,
+                                handler.NameLineStart > 0 ? null : handler.Span,
+                                "'except ... as'", inComprehension);
+                        }
+                        if (handler.Filter != null)
+                            Visit(handler.Filter, inComprehension);
+                        VisitAll(handler.Body, inComprehension);
+                    }
+                    VisitAll(tryStatement.ElseBody, inComprehension);
+                    VisitAll(tryStatement.FinallyBody, inComprehension);
+                    return;
+
+                case BindingPattern binding:
+                    Use(binding.Name.Name, binding.Name.LineStart, binding.Name.ColumnStart, binding.Name.Span,
+                        "a match capture", inComprehension);
+                    return;
+
+                case AsPattern asPattern:
+                    Visit(asPattern.Inner, inComprehension);
+                    Use(asPattern.Name.Name, asPattern.Name.LineStart, asPattern.Name.ColumnStart, asPattern.Name.Span,
+                        "a match capture", inComprehension);
+                    return;
+
+                case ForClause clause:
+                    foreach (var target in TargetIdentifiers(clause.Target))
+                        Use(target.Name, target.LineStart, target.ColumnStart, target.Span, "a comprehension's 'for'", true);
+                    Visit(clause.Iterator, true);
+                    return;
+
+                case ListComprehension or SetComprehension or DictComprehension or DictSpreadComprehension or GeneratorExpression:
+                    // The outermost iterator runs in the enclosing scope (python evaluates it before the
+                    // comprehension's own scope exists), so a read there before the declaration is prior.
+                    var outermost = node.GetChildNodes().OfType<ForClause>().FirstOrDefault();
+                    foreach (var child in node.GetChildNodes())
+                    {
+                        if (ReferenceEquals(child, outermost))
+                        {
+                            foreach (var target in TargetIdentifiers(outermost.Target))
+                                Use(target.Name, target.LineStart, target.ColumnStart, target.Span, "a comprehension's 'for'", true);
+                            Visit(outermost.Iterator, inComprehension);
+                        }
+                        else
+                        {
+                            Visit(child, true);
+                        }
+                    }
+                    return;
+
+                case ModifiedArgument { InlineName: not null } inlineOut:
+                    Use(inlineOut.InlineName, inlineOut.Argument.LineStart, inlineOut.Argument.ColumnStart, inlineOut.Span,
+                        "an inline 'out' declaration", inComprehension);
+                    return;
+
+                case WalrusExpression walrus:
+                    Use(walrus.Target, walrus.LineStart, walrus.ColumnStart, walrus.Span, null, inComprehension: false);
+                    Visit(walrus.Value, inComprehension);
+                    return;
+
+                case Identifier identifier:
+                    Use(identifier.Name, identifier.LineStart, identifier.ColumnStart, identifier.Span, null, inComprehension);
+                    return;
+            }
+
+            foreach (var child in node.GetChildNodes())
+                Visit(child, inComprehension);
+        }
+
+        void VisitAll(ImmutableArray<Statement> statements, bool inComprehension)
+        {
+            foreach (var statement in statements)
+                Visit(statement, inComprehension);
+        }
+
+        VisitAll(body, inComprehension: false);
+    }
+
+    /// <summary>The identifiers a binder's target names: a name, or each name of a tuple, list, star or parenthesized target.</summary>
+    private static IEnumerable<Identifier> TargetIdentifiers(Expression target)
+    {
+        switch (target)
+        {
+            case Identifier id:
+                yield return id;
+                break;
+            case TupleLiteral tuple:
+                foreach (var element in tuple.Elements)
+                    foreach (var id in TargetIdentifiers(element))
+                        yield return id;
+                break;
+            case ListLiteral list:
+                foreach (var element in list.Elements)
+                    foreach (var id in TargetIdentifiers(element))
+                        yield return id;
+                break;
+            case Parenthesized parenthesized:
+                foreach (var id in TargetIdentifiers(parenthesized.Expression))
+                    yield return id;
+                break;
+            case StarExpression star:
+                foreach (var id in TargetIdentifiers(star.Operand))
+                    yield return id;
+                break;
+        }
+    }
+
+    /// <summary>
+    /// A <c>global</c> / <c>nonlocal</c> statement outside a function body (D2; the owner's answer of
+    /// 2026-12-02, "Refuse it"): at module level it has nothing to declare, and in a type body the
+    /// status it would give belongs to a function (R-RK). SPY0623 at each name.
+    /// </summary>
+    private void RefuseN6DeclarationOutsideAFunction(string keyword, ImmutableArray<DeclaredName> names)
+    {
+        if (InnermostFunctionScope() != null)
+            return;
+
+        var where = _currentClass != null ? "in a type body" : "at module level";
+        foreach (var declared in names)
+        {
+            AddError(
+                $"'{keyword} {declared.Name}' {where} is refused: a declaration gives a name its status in a function "
+                + $"body (N6), and {(_currentClass != null ? "a type body is none; write the module variable from a method under 'global " + declared.Name + "'" : "module-level code binds the module's names already")}",
+                declared.LineStart, declared.ColumnStart,
+                code: DiagnosticCodes.SemanticOverflow.InvalidN6Declaration, span: declared.Span);
+        }
+    }
+}

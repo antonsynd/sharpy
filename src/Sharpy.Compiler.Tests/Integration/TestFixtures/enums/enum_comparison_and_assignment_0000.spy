@@ -30,6 +30,7 @@ def can_cancel(status: OrderStatus) -> bool:
 current_status: OrderStatus = OrderStatus.PENDING
 
 def main():
+    global current_status
     print(get_status_description(current_status))
     print(can_cancel(current_status))
 

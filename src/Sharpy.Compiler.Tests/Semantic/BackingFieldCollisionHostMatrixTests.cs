@@ -62,7 +62,7 @@ public class BackingFieldCollisionHostMatrixTests : IntegrationTestBase
             _ => throw new ArgumentOutOfRangeException(nameof(form), form, null),
         };
         if (module)
-            return declared + members + "\ndef main() -> None:\n    level = 5\n    print(\"ok\")\n";
+            return declared + members + "\ndef main() -> None:\n    global level\n    level = 5\n    print(\"ok\")\n";
 
         static string Indent(string s) => string.Join("\n", s.Split('\n').Select(l => l.Length == 0 ? l : "    " + l));
         return $"{host} Host:\n" + Indent("tag: int = 0\n" + declared + members)

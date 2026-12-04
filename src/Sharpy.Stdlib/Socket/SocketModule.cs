@@ -1757,7 +1757,7 @@ namespace Sharpy.SocketModule
                 __ctx_3.Enter();
                 try
                 {
-                    _DefaultTimeout__set(timeout);
+                    global::Sharpy.SocketModule.SocketModuleModule._DefaultTimeout__set(timeout);
                 }
                 finally
                 {

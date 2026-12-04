@@ -40,6 +40,28 @@ internal partial class TypeChecker
             return;
         }
 
+        // The one bare-store seam (N6, plan-074752 D3; the class-scope rule, #1786, R-Y): a bare
+        // STORE that would cross a function boundary undeclared, or names an enclosing class body's
+        // member, is refused by name, in EVERY assignment form. Before the target is resolved,
+        // because the augmented and '??=' forms read their target first and would otherwise report
+        // the READ code (SPY0200) for a write, and before the 'in' parameter check, which is the
+        // same function's (an enclosing function's 'in' parameter is a crossing). A `let` target is
+        // exempt: it is the explicit new local the refusals' steers ask for (#1974).
+        if (assignment.Target is Identifier bareStoreTarget
+            && !assignment.IsLet
+            && TryRefuseBareStore(
+                bareStoreTarget.Name, bareStoreTarget,
+                assignment.Operator switch
+                {
+                    AssignmentOperator.Assign => BareStoreForm.Plain,
+                    AssignmentOperator.NullCoalesceAssign => BareStoreForm.CoalesceAssign,
+                    _ => BareStoreForm.Augmented,
+                },
+                assignment.LineStart, assignment.ColumnStart, assignment.Span))
+        {
+            return;
+        }
+
         // Validate that 'in' parameters cannot be reassigned
         if (assignment.Target is Identifier inParamId)
         {
@@ -51,26 +73,6 @@ internal partial class TypeChecker
                     span: assignment.Span);
                 return;
             }
-        }
-
-        // Python class-scope rule (#1786, R-Y): a bare STORE to a name the enclosing class body
-        // declares is refused by name, in EVERY assignment form. Before the target is resolved,
-        // because the augmented and '??=' forms read their target first and would otherwise report
-        // the READ code (SPY0200) for a write. A `let` target is exempt: it is the explicit new
-        // local the refusal's steer asks for (#1974), as the annotated form already is.
-        if (assignment.Target is Identifier bareStoreTarget
-            && !assignment.IsLet
-            && TryRefuseBareClassAttributeStore(
-                bareStoreTarget.Name, bareStoreTarget,
-                assignment.Operator switch
-                {
-                    AssignmentOperator.Assign => BareStoreForm.Plain,
-                    AssignmentOperator.NullCoalesceAssign => BareStoreForm.CoalesceAssign,
-                    _ => BareStoreForm.Augmented,
-                },
-                assignment.LineStart, assignment.ColumnStart, assignment.Span))
-        {
-            return;
         }
 
         // The store REACHES a module variable a class body shadows: the write-through goes to the
@@ -273,6 +275,8 @@ internal partial class TypeChecker
                 DeclaringFilePath = _currentFilePath
             };
             _symbolTable.Define(newSymbol);
+            if (assignment.IsLet)
+                RecordLetBinding(newSymbol);
 
             // Link the rebinding — same scope or cross-scope write-through (owner ruling option 1).
             // A `let` store has no predecessor: a fresh chain root (#1974).
@@ -282,8 +286,7 @@ internal partial class TypeChecker
                 _semanticInfo.SetRebindingPredecessor(newSymbol, predecessor);
             }
 
-            var bindingKind = predecessor != null ? TargetBindingKind.Rebinds : TargetBindingKind.Declares;
-            _semanticInfo.SetTargetBinding(targetId, new TargetBinding(bindingKind));
+            _semanticInfo.SetTargetBinding(targetId, StoreTargetBinding(targetId.Name, rebinds: predecessor != null));
 
             SemanticBinding.SetVariableType(newSymbol, inferredType);
             _semanticInfo.SetIdentifierSymbol(targetId, newSymbol);
@@ -963,7 +966,9 @@ internal partial class TypeChecker
     ///     redefinition, as <c>x: T = e</c> is); an outer <c>const</c> is shadowed.</item>
     /// </list>
     /// Stage 2 of #1974 turns a write-through store with no predecessor into a refusal HERE, so the
-    /// flip is one arm, not one per binder.
+    /// flip is one arm, not one per binder. N6 (plan-074752 D3) narrows "any enclosing scope" to the
+    /// store's own function, or the binding its <c>global</c> / <c>nonlocal</c> declaration names;
+    /// the seam (<see cref="TryRefuseStore"/>) refuses the rest before a binder asks here.
     /// </summary>
     private StatementStoreBinding StatementStorePredecessor(string name, bool introduces)
     {
@@ -974,7 +979,18 @@ internal partial class TypeChecker
                 : new StatementStoreBinding(null, null);
         }
 
-        var reached = _symbolTable.Lookup(name, searchParents: true) as VariableSymbol;
+        // N6 (plan-074752 D2, D3): a declared name's predecessor is the binding its declaration names, never
+        // a nearer one. An undeclared store reaches no other function's binding: the bare-store seam
+        // (TryRefuseStore) has refused it, and a caller that only types a slot (CheckStarValueElements,
+        // StarRestElementType) finds none there — except a const, whose SPY0225 the caller reports.
+        var (reach, bound, declaration) = ClassifyStoreReach(name);
+        var reached = reach switch
+        {
+            StoreReach.Declared => declaration!.Target,
+            StoreReach.CrossesToModule or StoreReach.CrossesToEnclosingFunction =>
+                bound is VariableSymbol { IsConstant: true } ? bound : null,
+            _ => _symbolTable.Lookup(name, searchParents: true),
+        } as VariableSymbol;
         return reached is { IsConstant: true }
             ? new StatementStoreBinding(null, reached)
             : new StatementStoreBinding(reached, null);
@@ -1217,6 +1233,8 @@ internal partial class TypeChecker
             DeclaringFilePath = _currentFilePath
         };
         _symbolTable.Define(newSymbol);
+        if (varDecl.IsLet)
+            RecordLetBinding(newSymbol);
         CompleteDeclaredVariable(varDecl, newSymbol, declaredType);
     }
 
@@ -1241,35 +1259,10 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// A bare store with no <c>global</c>, in any assignment form, from a function-like scope to a
-    /// module variable of this module declared BELOW the store: SPY0200, refused until N6 gives a bare
-    /// store to a module variable its rule (P79, #2424). The variable is declared (N1 makes it visible
-    /// to every read above it, plan-777361 D1), so the message says the store is refused, never that the
-    /// name is undefined (owner ruling, 2026-11-30).
-    /// <para>At the dev merge-base cd2d9cd40 only an augmented store was SPY0200 (an undefined read); a
-    /// plain or walrus store declared a function local and printed python's value. Owner ruling (b), P78
-    /// T1, refuses every form here, so that no store binds the module variable at one order and a local
-    /// at the other before N6 decides both.</para>
-    /// </summary>
-    // TODO(#2424): interim — P79's N6 refusal replaces this (owner ruling (b), P78 T1)
-    private bool TryRefuseStoreAboveModuleVariable(string name, int line, int column, Text.TextSpan? span)
-    {
-        if (ModuleVariableDeclaredBelow(name, line, column) == null)
-            return false;
-
-        AddError(
-            $"A store to module variable '{name}', declared below this function, is refused until bare stores to "
-            + $"module variables get their rule (N6, #2424); declare '{name}' above the function, or use a local of "
-            + "another name",
-            line, column, code: DiagnosticCodes.Semantic.UndefinedVariable, span: span);
-        return true;
-    }
-
-    /// <summary>
     /// The module variable of this module that a bare <paramref name="name"/> in a function-like scope binds, when it is
     /// declared BELOW (<paramref name="line"/>, <paramref name="column"/>) — and so below the function: a plain, non-
     /// imported module variable of this file. Null otherwise, and outside a function. The one "declared below this
-    /// function" predicate of the interim refusals (P78 T1 ruling (b) for a store, review F2 for a read past a block).
+    /// function" predicate of the interim read refusal (review F2, a read past a block; #2425).
     /// </summary>
     private VariableSymbol? ModuleVariableDeclaredBelow(string name, int line, int column)
     {
@@ -1278,13 +1271,7 @@ internal partial class TypeChecker
 
         // The module's own variable of the name, by the cheap facts first: the scope walk that decides whether the
         // name binds it runs last.
-        var module = _declarationModuleScope;
-        if (module == null)
-        {
-            module = _symbolTable.CurrentScope;
-            while (module != null && module.Kind != SymbolTable.ScopeKind.Module)
-                module = module.Parent;
-        }
+        var module = _declarationModuleScope ?? CurrentModuleScope();
         if (module?.Lookup(name, searchParent: false) is not VariableSymbol { IsConstant: false, IsModuleProperty: false } variable
             || !string.Equals(variable.DeclaringFilePath, _currentFilePath, StringComparison.Ordinal)
             || variable.DeclarationLine is not int declarationLine

@@ -140,6 +140,8 @@ public class ConstEligibleTypeTotalityTests
         nameof(Assignment),
         nameof(AssertStatement),
         nameof(PassStatement),
+        nameof(GlobalStatement),
+        nameof(NonlocalStatement),
         nameof(BreakStatement),
         nameof(ContinueStatement),
         nameof(ReturnStatement),

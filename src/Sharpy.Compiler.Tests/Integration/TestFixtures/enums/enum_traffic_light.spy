@@ -8,6 +8,7 @@ enum TrafficLight:
 current: TrafficLight = TrafficLight.RED
 
 def main():
+    global current
     print(current == TrafficLight.RED)
     print(current == TrafficLight.GREEN)
 

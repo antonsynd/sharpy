@@ -1,0 +1,13 @@
+# P79 D2 (#2424; "Refuse now", 7355081315): `nonlocal count` over an enclosing `let count` is SPY0225:
+# a `let` binding is never stored to. The running twin binds it as a variable: n6_nonlocal_counter_2424.
+def make_counter() -> () -> int:
+    let count = 0
+    def step() -> int:
+        nonlocal count
+        count += 1
+        return count
+    return step
+
+def main() -> None:
+    step: () -> int = make_counter()
+    print(step())

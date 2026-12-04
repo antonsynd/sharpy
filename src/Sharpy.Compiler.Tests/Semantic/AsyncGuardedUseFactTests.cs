@@ -179,6 +179,15 @@ public class AsyncGuardedUseFactTests
             {
                 var await = isAsync ? "await one()" : "1";
                 lines.Add($"{(isAsync ? "async def" : "def")} {cell.Function(isAsync)}() -> int:");
+                // A store of the whole bare module value (an assignment, a tuple leaf, a `ref` / `out` operand)
+                // crosses the function boundary: it writes the module's variable only declared (N6,
+                // plan-074752; undeclared it is SPY0621). A for target binds a fresh name, and under `global`
+                // would be SPY0623 (R-MI), so it stays undeclared.
+                // A from-imported name is a binding too: its `ref` / `out` operand writes the source module's variable,
+                // declared (Q3).
+                if (cell.Spelling.Name is "ModuleBare" or "FromImport" or "FromImportAliased"
+                    && cell.Use.Name is "Assign" or "TupleLeaf" or "RefOperand" or "OutOperand")
+                    lines.Add($"    global {cell.Value}");
                 lines.Add("    " + cell.Statement(await));
                 lines.Add("    return 0");
                 lines.Add("");
@@ -249,7 +258,8 @@ public class AsyncGuardedUseFactTests
             foreach (var isAsync in new[] { true, false })
             {
                 var function = functions[cell.Function(isAsync)];
-                var nodes = AstDescendants.SelfAndDescendants(function.Body[0])
+                // The use's statement: the first one, past the `global` declaration a stored module value takes (N6).
+                var nodes = AstDescendants.SelfAndDescendants(function.Body.First(st => st is not GlobalStatement))
                     .OfType<Expression>()
                     .Where(e => e is Identifier or MemberAccess && Spell(e) == cell.Value)
                     .ToList();

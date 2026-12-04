@@ -1084,6 +1084,81 @@ public partial class Parser
         };
     }
 
+    /// <summary><c>global a, b</c> (N6): one or more names, comma-separated, no trailing comma.</summary>
+    private GlobalStatement ParseGlobalStatement()
+    {
+        var startToken = Current;
+        Expect(TokenType.Global);
+        var names = ParseDeclaredNames();
+        var endToken = Previous;
+        ExpectStatementEnd();
+
+        return new GlobalStatement
+        {
+            Names = names,
+            LineStart = startToken.Line,
+            ColumnStart = startToken.Column,
+            LineEnd = endToken.Line,
+            ColumnEnd = endToken.Column + endToken.Length,
+            Span = GetSpanFromTokens(startToken, endToken)
+        };
+    }
+
+    /// <summary><c>nonlocal a, b</c> (N6): one or more names, comma-separated, no trailing comma.</summary>
+    private NonlocalStatement ParseNonlocalStatement()
+    {
+        var startToken = Current;
+        Expect(TokenType.Nonlocal);
+        var names = ParseDeclaredNames();
+        var endToken = Previous;
+        ExpectStatementEnd();
+
+        return new NonlocalStatement
+        {
+            Names = names,
+            LineStart = startToken.Line,
+            ColumnStart = startToken.Column,
+            LineEnd = endToken.Line,
+            ColumnEnd = endToken.Column + endToken.Length,
+            Span = GetSpanFromTokens(startToken, endToken)
+        };
+    }
+
+    /// <summary>
+    /// The name list of a <c>global</c> / <c>nonlocal</c> declaration: as python's grammar,
+    /// <c>NAME (',' NAME)*</c> — at least one name, no parentheses, no trailing comma. Each name
+    /// keeps its own token's extent.
+    /// </summary>
+    private ImmutableArray<DeclaredName> ParseDeclaredNames()
+    {
+        var names = ImmutableArray.CreateBuilder<DeclaredName>();
+        _lastLoopPosition = -1;
+        while (true)
+        {
+            if (!CheckLoopProgress())
+                break;
+
+            var nameToken = Current;
+            var name = ExpectIdentifier();
+            names.Add(new DeclaredName
+            {
+                Name = name,
+                IsNameBacktickEscaped = nameToken.IsBacktickEscaped,
+                LineStart = nameToken.Line,
+                ColumnStart = nameToken.Column,
+                LineEnd = nameToken.Line,
+                ColumnEnd = nameToken.Column + nameToken.Length,
+                Span = GetSpanFromToken(nameToken)
+            });
+
+            if (Current.Type != TokenType.Comma)
+                break;
+            Advance();
+        }
+
+        return names.ToImmutable();
+    }
+
     private BreakStatement ParseBreakStatement()
     {
         var startLine = Current.Line;

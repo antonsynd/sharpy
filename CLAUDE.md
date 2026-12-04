@@ -64,7 +64,6 @@ Satisfy all three when free. Axiom 1 governs the implementation, not the Pythoni
 |---|---|
 | `//`, `%` | Floored, as Python (`Builtins.FloorDiv`/`FloorMod`) |
 | String indexing | Axiom 1: UTF-16 code units, helper methods |
-| `global`/`nonlocal` | Superseded by R-KD: N6 (#2424) reinstates them; SPY0134 until it lands ([name-resolution](docs/design/name-resolution.md)) |
 | Duck typing | Axioms 1+3: explicit interfaces |
 
 ## Design Anti-Patterns

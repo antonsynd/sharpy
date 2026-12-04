@@ -215,6 +215,11 @@ def main() -> None:
     bump(ref Box.size)    # SPY0389 — "'ref' argument must be a variable; 'Box.size' is a property"
 ```
 
+From a function, a module variable passed by `ref` or `out` is a store across the function
+boundary, so the function declares it `global` ([N6](variable_scoping.md#global-and-nonlocal-declarations));
+without the declaration the argument is refused (SPY0621). An inline `out x: T` declaration is a fresh
+local and needs none.
+
 A module variable or `@static` field passed by `ref` or `in` is initialized first, like any other read
 ([N3](variable_scoping.md#values-are-ready-before-use-n3)), so the callee never sees a storage
 default, even when the call runs before the module has reached the value's declaration:
@@ -239,6 +244,7 @@ def peek(a: in int) -> int:
     return a
 
 def early() -> int:
+    global count
     bump(ref count)          # `count` is initialized to 1 here, then bumped
     bump(ref Box.size)
     return peek(in LIMIT)    # `LIMIT` is initialized here
@@ -266,6 +272,7 @@ def fill(a: out int) -> None:
     raise ValueError("late")
 
 def main() -> None:
+    global total
     try:
         fill(out total)
     except ValueError:
@@ -292,11 +299,13 @@ def fill_then_raise(a: out int) -> None:
     raise ValueError("late")
 
 def early() -> int:
+    global total
     fill(out total)
     print(total)    # 42
     return 1
 
 def later() -> int:
+    global total
     try:
         fill_then_raise(out total)
     except ValueError:
@@ -322,6 +331,7 @@ def fill_and_read(a: out int) -> int:
     return total    # 7: this read initializes `total`; the store is still in the temporary
 
 def early() -> int:
+    global total
     return fill_and_read(out total)
 
 def main() -> None:

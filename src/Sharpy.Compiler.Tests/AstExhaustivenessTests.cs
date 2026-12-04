@@ -81,6 +81,8 @@ public class AstExhaustivenessTests
             // DecoratedStatement (#1024): unwrapped to its inner statement in GenerateBodyStatements.
             "DecoratedStatement",
             "AssertStatement", "PassStatement", "BreakStatement",
+            // N6 declarations (plan-074752 D1): no emission, allowlisted in GenerateBodyStatements.
+            "GlobalStatement", "NonlocalStatement",
             "ContinueStatement", "ReturnStatement",
             "YieldStatement", "RaiseStatement",
             // Compound

@@ -843,8 +843,9 @@ internal partial class TypeChecker
 
     /// <summary>
     /// Refuses a bare STORE whose target names an enclosing type's member (R-Y, R-AA), and reports
-    /// true when it did. Called from every store form — plain, augmented, <c>??=</c>, walrus and
-    /// tuple element — before the target is otherwise resolved, so the write is refused by name
+    /// true when it did. Asked by the one bare-store seam (<see cref="TryRefuseStore"/>) for every
+    /// store form — plain, augmented, <c>??=</c>, walrus and tuple element — before the target is
+    /// otherwise resolved, so the write is refused by name
     /// rather than being reported as an unresolved READ (augmented, <c>??=</c>) or silently
     /// declaring a fresh local (walrus, tuple element). Every member the description names is
     /// refused: own or inherited, field or property (#1803).
@@ -860,20 +861,11 @@ internal partial class TypeChecker
     private bool TryRefuseBareClassAttributeStore(
         string targetName, Node bindingNode, BareStoreForm form, int line, int column, TextSpan? span)
     {
-        if (TryRefuseStoreAboveModuleVariable(targetName, line, column, span))
-            return true;
-
-        // The store set stays fields and properties (#1803; lead ruling (a), 2026-10-28). The ONE
-        // membership predicate also names methods and events now (P21h D8, for the read steer), and
-        // this refusal filters on the member's KIND: a method or event is not storage, so a bare store
-        // of its name in a method body declares a local, as it did before D8 and as C# and Python
-        // both do.
-        if (DescribeCrossedClassMember(targetName) is not
-            { Kind: TypeBodyMemberKind.Field or TypeBodyMemberKind.Property } member)
-            return false;
-
-        _semanticInfo.SetTargetBinding(bindingNode, new TargetBinding(TargetBindingKind.Rebinds));
-
+        // The store set is fields and properties (#1803; lead ruling (a), 2026-10-28), and methods, in
+        // every bare form (R-LH, plan-074752 D4). The ONE membership predicate also names events
+        // (P21h D8, for the read steer), and this refusal filters on the member's KIND: an event is not
+        // storage, so a bare store of its name in a method body declares a local, as C# and Python do.
+        var member = DescribeCrossedClassMember(targetName);
         var write = form switch
         {
             BareStoreForm.Plain => "Cannot assign to",
@@ -883,6 +875,25 @@ internal partial class TypeChecker
             BareStoreForm.CoalesceAssign => "Cannot assign with '??=' to",
             _ => "Cannot assign to",
         };
+
+        // R-LH: one verdict per member kind, in every store form the field arm refuses (plain, augmented, `??=`,
+        // walrus, tuple and star element). An `out x` / `ref x` operand never reaches this rule: the seam asks it for
+        // the bare forms only, and the operand's read is refused first (SPY0200), for a method as for a field.
+        if (member is { Kind: TypeBodyMemberKind.Method } method)
+        {
+            _semanticInfo.SetTargetBinding(bindingNode, new TargetBinding(TargetBindingKind.Rebinds));
+            AddError(
+                $"{write} {(method.IsInherited ? "inherited " : string.Empty)}method '{targetName}' by bare name — "
+                + "a method is not storage, and class-body names are not visible inside methods (R-LH). "
+                + $"Use 'let {targetName} = ...' to declare a new local",
+                line, column, code: DiagnosticCodes.SemanticOverflow.ClassAttributeBareStore, span: span);
+            return true;
+        }
+
+        if (member is not { Kind: TypeBodyMemberKind.Field or TypeBodyMemberKind.Property })
+            return false;
+
+        _semanticInfo.SetTargetBinding(bindingNode, new TargetBinding(TargetBindingKind.Rebinds));
 
         var kind = (member.IsInherited ? "inherited " : string.Empty)
             + (member.IsConstant ? "class constant" : "class attribute");

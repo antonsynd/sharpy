@@ -14,7 +14,7 @@ namespace Sharpy.Compiler.Tests.Integration;
 /// starred) either compiles and runs or is refused with the expected diagnostic.
 /// Guards the ParseStoreTarget / GenerateStore routing (#1672 E2).
 /// </summary>
-public class StoreTargetMatrixTests : IntegrationTestBase
+public partial class StoreTargetMatrixTests : IntegrationTestBase
 {
     public StoreTargetMatrixTests(ITestOutputHelper output) : base(output) { }
 
@@ -1153,7 +1153,7 @@ def main() -> None:
     /// </summary>
     private static void AppendScopedStore(
         List<string> lines, MistypedStoreScope scope, string targetRead,
-        IReadOnlyList<string> storeLines, string indent)
+        IReadOnlyList<string> storeLines, string indent, string? otherStoredName = null)
     {
         var inner = indent + "    ";
         void Body(string bodyIndent)
@@ -1206,6 +1206,12 @@ def main() -> None:
                 break;
             case MistypedStoreScope.NestedDef:
                 lines.Add($"{indent}def inner() -> None:");
+                // A bare name stored from the nested def crosses a function boundary: it writes through
+                // only declared (N6, plan-074752; undeclared SPY0621 is StoreTargetMatrixTests.N6's).
+                var crossing = new[] { targetRead, otherStoredName }
+                    .Where(n => n != null && n.All(c => char.IsLetterOrDigit(c) || c == '_')).ToList();
+                if (crossing.Count > 0)
+                    lines.Add($"{inner}nonlocal {string.Join(", ", crossing)}");
                 Body(inner);
                 lines.Add($"{indent}inner()");
                 break;
@@ -1260,6 +1266,9 @@ def main() -> None:
                             lines.Add($"a: {slot} = {narrowedSeed}");
                         lines.Add("");
                         lines.Add("def store() -> None:");
+                        // N6 (plan-074752): the store crosses the function boundary, so it writes the module's
+                        // `x` only declared; the seam's type decision stays the subject.
+                        lines.Add("    global x");
                         if (needsNarrowedRead)
                             lines.Add("    assert a is not None");
                         lines.Add($"    {storeLine}");
@@ -1305,7 +1314,8 @@ def main() -> None:
                         lines.Add("    n: int = 0");
                     DeclareNarrowedRead("    ");
                     var store = target == StoreTargetKind.ObjField ? $"b.v = {v}" : $"b.v, n = {v}, 1";
-                    AppendScopedStore(lines, scope, "b.v", new[] { store }, "    ");
+                    AppendScopedStore(lines, scope, "b.v", new[] { store }, "    ",
+                        target == StoreTargetKind.TupleElementAttribute ? "n" : null);
                     lines.Add("    print(b.v)");
                     break;
                 }
@@ -2038,10 +2048,13 @@ def main() -> None:
     {
         // @ dff55b2cd and @ 852bf488b: SPY0908 / CS0029 — the checker treated the store as a new
         // local while the emitter assigned the static field (variable_scoping.md §Write-Through).
+        // Under N6 (plan-074752) the store writes through only declared `global`; undeclared it is
+        // SPY0621 (StoreTargetMatrixTests.N6's cells), so the declaration keeps the type check the subject.
         var result = CompileAndExecute(@"
 x: int = 42
 
 def bump() -> None:
+    global x
     x = ""s""
 
 def main() -> None:
@@ -2062,6 +2075,7 @@ def main() -> None:
 d: int? = Some(1)
 
 def f() -> None:
+    global d
     d = 5
 
 def main() -> None:
