@@ -98,7 +98,7 @@
 | 30 | **P42** — reference-assembly loading & target surface (§3.30) | light | **#2182 FIRST** · #2322 · #2183 · #2191 · #2222 | OPEN | R-DN · R-DO · R-HI · R-HN |
 | 30b | **P46b** — project-file item & reference-recording residue (§3.5b) | full (b) | #2313 | OPEN | R-HE · R-HF · R-HG |
 | 32 | **P15** — producer & protocol ring on hosts (§3.32) | full (c) | #1912 · #1914 · ~~#1915~~ → P98 · #1918 · #1927 · ~~#1931~~ → P98 · #1982 · #1994 · #2072 · #2121 · #2081 · #2198 · #2241 · #2315 | OPEN | R-BB · R-BT · R-CU · R-DX · R-PG |
-| 33 | **P16** — type-denoting reference totality (§3.33) | full (c) | #1941 · #1909 · #1894 · #1886 · #1926 · #1925 · ~~#1928~~ → P21k · #1971 · #2038 · #2082 · #2202 · #2212 · #2397 · #2401 · #2414 | OPEN | R-GX · R-JW (in part → R-KF) · R-JY · R-LQ · R-MG · R-OX · R-SM · R-TE |
+| 33 | **P16** — type-denoting reference totality (§3.33) | full (c) | #1941 · #1909 · #1894 · #1886 · #1926 · ~~#1925~~ → P111 · ~~#1928~~ → P21k · #1971 · #2038 · #2082 · #2202 · #2212 · #2397 · #2401 · #2414 | OPEN | R-GX · R-JW (in part → R-KF) · R-JY · R-LQ · R-MG · R-OX · R-SM · R-TE |
 | 35 | **P17** — call-route parity: sentinel, constructor ring, shadowing, coercion forms (§3.35) | full (c) | **#1946 FIRST** · #1931 · #1881 · #1892 · #1947 · #1951 · #1993 · #2075 · #2079 · #2365 · #2410 · #2351 | OPEN | R-AY · R-AZ · R-BV · R-IT · R-JE · R-KL |
 | 36 | **P17b** — params-tail binding parity (§3.36) | full (c) | #1985 · #1990 · #1992 · #2011 | OPEN | — |
 | 37 | **P17c** — pipe-route parity (§3.37) | full (c) | #1999 · #2000 · #2001 · #2745 | OPEN | R-MW |

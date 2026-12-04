@@ -3437,7 +3437,7 @@ rulings:
     law_cited: false
     confidence: medium
   amends: [R-CN, R-BK, R-BL]
-  amended_by: [R-RM, R-RR]
+  amended_by: [R-RM, R-RR, R-TB]
   cases:
   - family: walrus-target
     coords:
@@ -12073,7 +12073,7 @@ rulings:
   date: '2026-12-02'
   issue: '#2424'
   kind: language
-  rule: '`global x` or `nonlocal x` written directly in a class body is a compile error.'
+  rule: '`global x` written directly in a class body is a compile error.'
   options:
   - text: refuse it
     chosen: true
@@ -12143,7 +12143,7 @@ rulings:
   - id: R-ST
     why: R-ST is the class-body position
   decided_by: owner
-  source: '#2424 comment 7359112885'
+  source: '#2424 comment 7355081315'
   owner_words:
   - Refuse now
   - Refuse (Recommended)
@@ -12370,7 +12370,7 @@ rulings:
   considered: []
   decided_by: owner
   source: session 2026-12-04
-  owner_words: &id001
+  owner_words:
   - all your recs
   door: two-way
   breaks_running: false
@@ -12425,7 +12425,8 @@ rulings:
     why: R-SU is what kind of binding is named, not when it is bound
   decided_by: owner
   source: session 2026-12-04
-  owner_words: *id001
+  owner_words:
+  - all your recs
   door: two-way
   breaks_running: true
   undo_breaks: false
@@ -12519,15 +12520,16 @@ rulings:
   considered: []
   decided_by: owner
   source: session 2026-12-04
-  owner_words: *id001
-  door: two-way
+  owner_words:
+  - all your recs
+  door: one-way
   breaks_running: true
-  undo_breaks: false
+  undo_breaks: true
   cases:
   - family: declared-binding-narrowing
     coords:
       declaration: global
-    verdict: refuse
+    verdict: run
     evidence:
       program: |
         x: int | None = 3
@@ -12539,7 +12541,7 @@ rulings:
         def main() -> None:
             if x is not None:
                 reset()
-                print(x + 1)
+                print(x)
       twin: |
         x: int | None = 3
 
@@ -12550,15 +12552,17 @@ rulings:
         def main() -> None:
             if x is not None:
                 reset()
-                print(x + 1)
+                print(x)
         main()
       sharpy: raises:InvalidOperationException
-      python: raises:TypeError
-      after: refused:code_not_ruled
+      python: |
+        runs:None
+      after: |
+        runs:None
   - family: declared-binding-narrowing
     coords:
       declaration: nonlocal
-    verdict: refuse
+    verdict: run
     evidence:
       program: |
         def main() -> None:
@@ -12582,7 +12586,8 @@ rulings:
       sharpy: raises:InvalidOperationException
       python: |
         runs:None
-      after: refused:code_not_ruled
+      after: |
+        runs:None
 - id: R-TB
   date: '2026-12-04'
   issue: '#2153'
@@ -12597,10 +12602,12 @@ rulings:
   considered: []
   decided_by: owner
   source: session 2026-12-04
-  owner_words: *id001
+  owner_words:
+  - all your recs
   door: two-way
   breaks_running: false
   undo_breaks: false
+  amends: [R-GV]
 - id: R-TC
   date: '2026-12-04'
   issue: '#2427'
@@ -12639,7 +12646,8 @@ rulings:
   considered: []
   decided_by: owner
   source: session 2026-12-04
-  owner_words: *id001
+  owner_words:
+  - all your recs
   door: two-way
   breaks_running: false
   undo_breaks: false
@@ -12657,7 +12665,8 @@ rulings:
   considered: []
   decided_by: owner
   source: session 2026-12-04
-  owner_words: *id001
+  owner_words:
+  - all your recs
   door: two-way
   breaks_running: false
   undo_breaks: false
@@ -12676,7 +12685,8 @@ rulings:
   considered: []
   decided_by: owner
   source: session 2026-12-04
-  owner_words: *id001
+  owner_words:
+  - all your recs
   door: two-way
   breaks_running: false
   undo_breaks: false
@@ -12697,7 +12707,8 @@ rulings:
   considered: []
   decided_by: owner
   source: session 2026-12-04
-  owner_words: *id001
+  owner_words:
+  - all your recs
   door: two-way
   breaks_running: false
   undo_breaks: false
@@ -12721,7 +12732,8 @@ rulings:
     why: R-SQ makes the inline declaration a fresh local of a function; module level has none
   decided_by: owner
   source: session 2026-12-04
-  owner_words: *id001
+  owner_words:
+  - all your recs
   door: two-way
   breaks_running: true
   undo_breaks: false
