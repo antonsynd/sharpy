@@ -2,6 +2,7 @@
 current_temp: int = 20
 
 def main():
+    global current_temp
     current_temp += 5
     print(current_temp)
 

@@ -57,11 +57,12 @@ public class BackingFieldCollisionHostMatrixTests : IntegrationTestBase
         {
             "mixed" => $"property level: int = 1\nproperty get level({selfOnly}) -> int:\n    return 7\n",
             "observer" => "property level: int = 1\n    after_set(old_value):\n        print(old_value)\n",
-            "lone_set" => "property set level: int\n",
+            // A module auto half with no initializer is SPY0620 (R-QI, plan-777361 D7): the module form says one.
+            "lone_set" => module ? "property set level: int = 0\n" : "property set level: int\n",
             _ => throw new ArgumentOutOfRangeException(nameof(form), form, null),
         };
         if (module)
-            return declared + members + "\ndef main() -> None:\n    level = 5\n    print(\"ok\")\n";
+            return declared + members + "\ndef main() -> None:\n    global level\n    level = 5\n    print(\"ok\")\n";
 
         static string Indent(string s) => string.Join("\n", s.Split('\n').Select(l => l.Length == 0 ? l : "    " + l));
         return $"{host} Host:\n" + Indent("tag: int = 0\n" + declared + members)

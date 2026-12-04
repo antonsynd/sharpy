@@ -1,0 +1,5 @@
+# Known-red cells of InitializerDependencyDifferentialTests (plan-775c50; verification contract §11):
+#   <cell-id> <Ice|FalseRefusal|SilentWrong|RuntimeThrow> # #<issue> <lane>
+# A row whose cell passes fails the test until it is deleted. Rows are admitted here only for a ruled interim refusal
+# with an open issue. Empty: N6 (plan-074752 T7, #2424) drained ruling (b)'s 27 rows (P78 T1, plan-777361): a function
+# above a module variable now spells `global` on the Sharpy side, and the undeclared spelling is SPY0621 (M6).

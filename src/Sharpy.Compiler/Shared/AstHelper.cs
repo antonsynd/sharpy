@@ -381,6 +381,28 @@ internal static class AstHelper
     }
 
     /// <summary>
+    /// The statements a constructor body runs ahead of its chaining call at
+    /// <paramref name="initializerIndex"/> (<see cref="FindConstructorInitializerIndex"/>): those at a
+    /// lower index, less the N6 declarations (<c>global</c> / <c>nonlocal</c>), which run nothing
+    /// (plan-074752 D1). The call is hoisted into the C# constructor initializer, so a statement it
+    /// counts would run after the call, against source order: the checker refuses a count above zero
+    /// (SPY0292) and the emitter hoists the call only at zero. A declaration must precede every use of
+    /// its name (SPY0623), so <c>global g</c> ahead of <c>super().__init__(out g)</c> is the only
+    /// spelling the program has. Zero when there is no chaining call.
+    /// </summary>
+    public static int CountStatementsRunAheadOfConstructorInitializer(ImmutableArray<Statement> body, int initializerIndex)
+    {
+        int count = 0;
+        for (int i = 0; i < initializerIndex && i < body.Length; i++)
+        {
+            if (body[i].UnwrapDecorated() is not (GlobalStatement or NonlocalStatement))
+                count++;
+        }
+
+        return count;
+    }
+
+    /// <summary>
     /// Whole-body convenience over <see cref="TryGetEllipsisStub"/>: true when <paramref name="body"/>
     /// is a single ellipsis-stub statement. Ellipsis-only — for the seams that accept <c>pass</c> as
     /// an equally valid stub body, use <see cref="IsAbstractStubBody"/>.

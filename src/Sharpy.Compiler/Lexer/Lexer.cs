@@ -305,7 +305,7 @@ public partial class Lexer
         { "defer", TokenType.Defer },
         { "do", TokenType.Do },
 
-        // Rejected Keywords (Python keywords not supported in Sharpy)
+        // N6 declarations (docs/design/name-resolution.md): write an outer binding from a function
         { "global", TokenType.Global },
         { "nonlocal", TokenType.Nonlocal },
 

@@ -1,0 +1,16 @@
+# An interface's const initializer reads a later const or nested type through a comprehension or a
+# lambda, typed as an earlier one is (plan-777361 D2, T5b's H3): the class host's values, 1 and 4.
+interface Host:
+    const B: int = [v0 for v0 in [K]][0]
+    const C: int = [v0 for v0 in [T.v]][0]
+    const D: int = (lambda: T.v)()
+    const E: int = [T.v for v0 in [1]][0]
+    const K: int = 1
+
+    class T:
+        @static
+        v: int = 4
+
+
+def main():
+    print(Host.B, Host.C, Host.D, Host.E)

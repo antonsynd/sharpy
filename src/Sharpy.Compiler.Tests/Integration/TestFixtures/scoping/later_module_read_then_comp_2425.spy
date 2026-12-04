@@ -1,0 +1,14 @@
+# P78 review F2b (lead ruling, interim until N5, #2425): a later comprehension over the same name does not
+# mask the for loop's binding. Python reads the loop's last value (2): the comprehension's variable is its
+# own, and the comprehension's read of x is that variable (no refusal there). The return's read would bind
+# the module variable declared below (100). It is refused.
+def f() -> int:
+    for x in range(3):
+        pass
+    ys: list[int] = [x for x in range(20)]
+    return x + len(ys) * 0
+
+x: int = 100
+
+def main() -> None:
+    print(f())

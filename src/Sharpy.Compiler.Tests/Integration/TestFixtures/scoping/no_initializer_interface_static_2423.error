@@ -1,0 +1,5 @@
+SPY0620: '@static' property 'name' is declared without an initializer @7:5
+SPY0620: '@static' property 'count' is declared without an initializer @10:5
+!count 2
+!SPY0908
+!SPY0200

@@ -1,0 +1,11 @@
+# plan-777361 D8 (#2432): a method's attribute argument that reads an imported module literal is a constant
+# there, printed by the ordinary read route (SPY0425 before).
+from subprocess import PIPE
+
+class H:
+    @[system.component_model.default_value(PIPE)]
+    def c(self) -> int:
+        return PIPE
+
+def main() -> None:
+    print(H().c())

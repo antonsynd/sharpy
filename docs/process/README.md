@@ -61,8 +61,9 @@ The shared rules for `/create-plan`, `/verify-plan`, `/implement-plan` and `/ver
    it once every check at its tip has completed green (where path filters start no gate, the subject
    check alone) and, if it changes code, its `Independent review @ <sha>` line is current and its
    verdict is not `do not merge` (`/implement-plan` › Cleanup and Report step 4). It changes code when
-   its diff touches `src/`, `build_tools/`, `.claude/scripts/`, `.claude/hooks/`, `.github/` or
-   `docs/language_specification/`; any other pull request needs green alone. Green never stands in
+   its diff touches `src/`, `build_tools/`, `.claude/scripts/`, `.claude/hooks/`, `.github/`,
+   `docs/language_specification/` or the root `Directory.Build.props`, `Directory.Build.targets` or
+   `global.json` (owner, 2026-11-20); any other pull request needs green alone. Green never stands in
    for a required review. A Dependabot pull request that changes only package manifests under `src/`
    (`*.csproj`, `packages.lock.json`) needs green alone (owner, 2026-11-17). Merge with a merge commit, the head sha the gate measured as the expected
    head, so a later push cannot ride in unmeasured. A red or a pending check is never merged over:
@@ -78,6 +79,34 @@ no verify stage, the body and the independent review as in item 5, with `Refs #N
 `sharpy-issues` block (`build_tools/issue_block.py`) that `/close-issues pr:<N>` reads. A `light` or `full` group takes the plan path
 (contract §12: no tier is lowered). After the merge, `/close-issues` closes the issue on evidence.
 
+### Codex GPT-Sol review
+
+Every pull request also gets a review by the Codex CLI on GPT-Sol (owner, 2026-12-04: "every PR gets
+reviewed by GPT Sol too (if codex is available; prompt the user to install codex if not, unless they
+say no codex this session)"). It is one more signal beside the independent review (item 6), never
+in its place, and its findings are evidence, not verdicts.
+
+1. **Setup.** No `codex` on PATH: ask the user to install it (`build_tools/setup_env.sh --with-codex`)
+   unless they said "no codex this session". `codex login status` not logged in: start
+   `codex login --device-auth` in the background and hand the user its URL and one-time code (valid
+   15 minutes); they sign in in a browser.
+2. **Run** in the background (10–20 minutes on a 7k-line diff), read-only, in a worktree at the head,
+   on the newest `*-sol` slug `codex debug models` lists (`gpt-6.2-sol` on 2026-12-04):
+   `codex exec -m <sol-model> -c model_reasoning_effort='"high"' -s read-only -C <worktree> -o <scratchpad>/codex-final.md - < <scratchpad>/codex-prompt.md`.
+   `codex review --base` takes no prompt. The prompt names `git diff <base>...HEAD`, what the change
+   does and the directions to hunt (wrong values, false refusals, crashes, emitter output that does
+   not compile), and points at CLAUDE.md's Rule 2, the built `sharpyc` and `python3.15` as the
+   oracle. It gets the diff, never the plan, so its read is independent (`/verify-plan` gives it the
+   plan: that is what it reviews).
+3. **Findings.** Each is reproduced with the built `sharpyc` and `python3.15` before it is acted on;
+   one CPython agrees with is dismissed, one already filed is cited. A reproduced finding is applied
+   or declined like the independent review's; a cell outside the change's contract is filed by
+   class (contract §10).
+4. **Record.** The body carries
+   `Codex review @ <sha>: <model>; <n> findings, <r> reproduced, <a> applied, <f> filed, <d> dismissed`
+   or `Codex review: not run (<the user's words>)`. The review-line check reads only the
+   `Independent review @` line.
+
 ### Every other change, and the release
 
 The same lane shape holds for every change that is not a plan stage — a `/batch-issues` charter
@@ -85,7 +114,8 @@ call, a chore or band commit, a skill or doc edit, a version bump (owner, 2026-1
 `claude/<lane>` from `origin/dev`, commit there, `/push`, open a pull request into `dev`, and merge it
 as item 6 says (a band commit that changes code waits for its review). `dev`
 is the integration branch; nothing is pushed to it directly, and local `dev` advances only by
-`git pull origin dev` after a merge.
+`git pull origin dev` after a merge. A process-mechanism change reads `rulings/mechanisms.yaml` whole
+and appends its attempt in its pull request.
 
 `mainline` is the release branch and is reached from `dev` only, never from a lane: the owner merges
 `dev` into `mainline` (`Merge dev into mainline — release X.Y.Z`, or a pull request with base

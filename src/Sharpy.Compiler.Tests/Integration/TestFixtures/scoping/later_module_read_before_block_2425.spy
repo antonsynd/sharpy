@@ -1,0 +1,13 @@
+# P78 review F2b (lead ruling, interim until N5, #2425): a plain read BEFORE the function's block. Python
+# makes x the function's local throughout it, so the read raises UnboundLocalError; the read would bind the
+# module variable declared below and print 100. It is refused.
+def f(flag: bool) -> int:
+    y: int = x
+    if flag:
+        x: int = 3
+    return y
+
+x: int = 100
+
+def main() -> None:
+    print(f(True))

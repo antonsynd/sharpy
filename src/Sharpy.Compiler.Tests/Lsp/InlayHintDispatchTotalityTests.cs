@@ -68,6 +68,8 @@ public class InlayHintDispatchTotalityTests
         [nameof(BreakStatement)] = "CONTRACTUAL: keyword-only statement",
         [nameof(ContinueStatement)] = "CONTRACTUAL: keyword-only statement",
         [nameof(PassStatement)] = "CONTRACTUAL: keyword-only statement",
+        [nameof(GlobalStatement)] = "CONTRACTUAL: names an outer binding, infers no type — nothing to hint",
+        [nameof(NonlocalStatement)] = "CONTRACTUAL: names an outer binding, infers no type — nothing to hint",
     };
 
     [Fact]

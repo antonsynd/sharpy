@@ -34,10 +34,8 @@ public sealed partial class InitializerDependencyDifferentialTests
         new("ModuleLiteralConst", BindingKind.ModuleLiteralConst, OperandClass.LiteralConst, new[] { "const k: int = 3" }, "k"),
         new("ModuleComputedConst", BindingKind.ModuleComputedConst, OperandClass.ComputedConst, new[] { "const k: int = three()" }, "k"),
         new("ModuleProperty", BindingKind.ModuleProperty, OperandClass.Property, new[] { "property k: int = 3" }, "k"),
-        new("ModuleProperty.NoDefault", BindingKind.ModuleProperty, OperandClass.Property, new[] { "property k: int" }, "k", StorageDefault),
         new("StaticField", BindingKind.StaticField, OperandClass.Variable, new[] { "class D0:", "    @static", "    k: int = 3" }, "D0.k"),
         new("StaticProperty", BindingKind.StaticProperty, OperandClass.Property, new[] { "class D0:", "    @static", "    property k: int = 3" }, "D0.k"),
-        new("StaticProperty.NoDefault", BindingKind.StaticProperty, OperandClass.Property, new[] { "class D0:", "    @static", "    property k: int" }, "D0.k", StorageDefault),
         new("ClassLiteralConst", BindingKind.ClassLiteralConst, OperandClass.LiteralConst, new[] { "class D0:", "    const k: int = 3" }, "D0.k"),
         new("ClassComputedConst", BindingKind.ClassComputedConst, OperandClass.ComputedConst, new[] { "class D0:", "    const k: int = three()" }, "D0.k"),
         new("InstanceField", BindingKind.InstanceField, OperandClass.Variable, new[] { "class D0:", "    k: int = 3" }.Concat(InstanceHolder).ToArray(), "o.k"),
@@ -124,11 +122,23 @@ public sealed partial class InitializerDependencyDifferentialTests
 
     private static string OperandId(Site site, ParameterModifier modifier, OperandSpec operand) => $"Operand/{site.Key}/{modifier}/{operand.Key}";
 
-    /// <summary>A declaration, an expression placed at a site, and a <c>main</c> that prints it.</summary>
-    private static string PlacedProgram(IEnumerable<string> declaration, Site site, string e)
+    /// <summary>A declaration, an expression placed at a site, and a <c>main</c> that prints it. <paramref name="global"/> names a module
+    /// variable the expression stores to (an <c>out</c> / <c>ref</c> operand): the placing function declares it <c>global</c> on the line
+    /// before the expression's (N6, plan-074752 D6: undeclared, a store crossing the function boundary is SPY0621).</summary>
+    private static string PlacedProgram(IEnumerable<string> declaration, Site site, string e, string? global = null)
     {
         var placed = Place(site.Host, site.Position!.Value, site.Nesting, e) ?? throw new InvalidOperationException($"{site.Key} has no placement");
-        return WithHelpers(Harness.Join(declaration.Concat(placed.Lines)) + Harness.MainPrinting(placed.Access, placed.Setup));
+        var lines = placed.Lines.ToList();
+        if (global != null)
+        {
+            var at = lines.FindIndex(l => l.Contains(e, StringComparison.Ordinal));
+            if (at <= 0)
+                throw new InvalidOperationException($"{site.Key}: the expression is in no function body to declare `global {global}` in");
+            var indent = lines[at][..(lines[at].Length - lines[at].TrimStart().Length)];
+            lines.Insert(at, indent + "global " + global);
+        }
+
+        return WithHelpers(Harness.Join(declaration.Concat(lines)) + Harness.MainPrinting(placed.Access, placed.Setup));
     }
 
     private static IEnumerable<(Site Site, ParameterModifier Modifier, OperandSpec Operand)> OperandProduct() =>
@@ -145,7 +155,9 @@ public sealed partial class InitializerDependencyDifferentialTests
             var (text, model) = OperandUse(modifier, operand.Text, operand.Value);
             var refusal = OperandRefusal(modifier, operand.Class);
             // Python has no parameter modifier: the model is the rule's.
-            yield return new Cell(OperandId(site, modifier, operand), Family.Operand, PlacedProgram(operand.Declaration, site, text), null, model.ToString(CultureInfo.InvariantCulture))
+            // An `out` / `ref` operand stores its variable: over the module variable the placing function declares it (N6).
+            var global = operand.Kind == BindingKind.ModuleVar && modifier is ParameterModifier.Ref or ParameterModifier.Out ? operand.Text : null;
+            yield return new Cell(OperandId(site, modifier, operand), Family.Operand, PlacedProgram(operand.Declaration, site, text, global), null, model.ToString(CultureInfo.InvariantCulture))
             {
                 RefusalCode = refusal,
                 IsControl = modifier == ParameterModifier.None,
@@ -160,7 +172,19 @@ public sealed partial class InitializerDependencyDifferentialTests
             .Concat(ExcludedOperandPairs.Select(e => ($"operand {e.Key.Modifier} on {e.Key.Class}", e.Value)))
             .Append((
                 "operand In on a literal",
-                new Exclusion("unruled, as `in` on a literal const is (#2025's class): the literal has no storage to pass, and it is an internal error today", InLiteralProgram, "SPY0908 CS8156")));
+                new Exclusion("unruled, as `in` on a literal const is (#2025's class): the literal has no storage to pass, and it is an internal error today", InLiteralProgram, "SPY0908 CS8156")))
+            // A module or `@static` auto-property with no default: the declaration itself is refused (R-QI), so no
+            // operand of it reaches a call. Q8's refusal holds through the defaulted ModuleProperty and StaticProperty.
+            .Append(("operand ModuleProperty with no default",
+                new Exclusion(DeclarationRefusedByD7, "property k: int\n" + MainPrintingK, "SPY0620")))
+            .Append(("operand StaticProperty with no default",
+                new Exclusion(DeclarationRefusedByD7, "class D0:\n    @static\n    property k: int\n" + MainPrintingD0K, "SPY0620")));
+
+    private const string DeclarationRefusedByD7 = "declaration refused by D7 (SPY0620), plan-777361 T7";
+
+    private const string MainPrintingK = "def main() -> None:\n    print(k)\n";
+
+    private const string MainPrintingD0K = "def main() -> None:\n    print(D0.k)\n";
 
     internal static List<string> OperandTotalityFailures(IReadOnlyList<Cell> pool)
     {

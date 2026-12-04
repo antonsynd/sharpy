@@ -1,0 +1,87 @@
+# A nested type's body does not see its enclosing type's names: python's class scopes do not nest
+# (plan-777361 ruling A in a nested type's body, T5b's H2). So where a scope outside the enclosing type
+# binds T, a nested type's body reads that outer T, at any depth and in either order, as python does
+# (94). An annotation there is evaluated in the nested type's own annotation scope, which sees no
+# enclosing type's names either, so it reads the outer T too (ruling A′): a class variable's, a method
+# parameter's, and a local's in the nested type's method.
+class T:
+    @static
+    v: int = 94
+
+    def tag(self) -> int:
+        return 94
+
+
+class Host:
+    class I:
+        @static
+        later: int = T.v
+
+    class T:
+        @static
+        v: int = 4
+
+        def tag(self) -> int:
+            return 4
+
+    class J:
+        @static
+        earlier: int = T.v
+        @static
+        annotated: T = T()
+
+        class K:
+            @static
+            deep: int = T.v
+
+        def param(self, x: T) -> int:
+            return x.tag()
+
+        def local(self) -> int:
+            x: T = T()
+            return x.tag()
+
+    # Controls. Host's own method signature sees Host's T: no type body lies between them (ruling A).
+    def own(self, x: T) -> int:
+        return x.tag()
+
+    # With no outer binding of the name the nested type binds bare, as C# binds it (Q-T5 (a)).
+    class U:
+        @static
+        v: int = 5
+
+        def tag(self) -> int:
+            return 5
+
+    class W:
+        @static
+        bare: int = U.v
+        @static
+        annotated: U = Host.U()
+
+
+struct Box:
+    class T:
+        @static
+        v: int = 4
+
+    class I:
+        @static
+        b: int = T.v
+
+
+interface Face:
+    class I:
+        @static
+        b: int = T.v
+
+    class T:
+        @static
+        v: int = 4
+
+
+def main():
+    print(Host.I.later, Host.J.earlier, Host.J.annotated.tag(), Host.J.K.deep)
+    print(Host.J().param(T()), Host.J().local())
+    print(Box.I.b, Face.I.b)
+    print(Host().own(Host.T()), Host.W.bare, Host.W.annotated.tag())

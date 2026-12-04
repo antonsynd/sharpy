@@ -461,6 +461,7 @@ public class SymbolTable : IGlobalSymbolTable
     public void Define(Symbol symbol)
     {
         CurrentScope.Define(symbol);
+        RecordAliasDeclaringScope(symbol);
 
         if (_currentFunctionScopeId >= 0
             && _functionLedgers.TryGetValue(_currentFunctionScopeId, out var ledger))
@@ -478,8 +479,29 @@ public class SymbolTable : IGlobalSymbolTable
         if (CurrentScope.Contains(symbol.Name))
             return false;
         CurrentScope.Define(symbol);
+        RecordAliasDeclaringScope(symbol);
         return true;
     }
+
+    /// <summary>
+    /// The scope each type alias was first defined in: where it is declared (D10, plan-777361). A later
+    /// definition of the same symbol elsewhere — an import binding it into an importer's scope — is not
+    /// its declaration and does not move it.
+    /// </summary>
+    private readonly Dictionary<TypeAliasSymbol, Scope> _aliasDeclaringScopes = new(ReferenceEqualityComparer.Instance);
+
+    private void RecordAliasDeclaringScope(Symbol symbol)
+    {
+        if (symbol is TypeAliasSymbol alias)
+            _aliasDeclaringScopes.TryAdd(alias, CurrentScope);
+    }
+
+    /// <summary>
+    /// The scope <paramref name="alias"/> is declared in, or null for an alias this table never
+    /// defined (one restored from a cache, or another table's).
+    /// </summary>
+    internal Scope? DeclaringScopeOf(TypeAliasSymbol alias)
+        => _aliasDeclaringScopes.TryGetValue(alias, out var scope) ? scope : null;
 
     public Symbol? Lookup(string name, bool searchParents = true)
     {
@@ -492,10 +514,20 @@ public class SymbolTable : IGlobalSymbolTable
     /// Resolves a bare name from the current scope through the ONE walk
     /// (<see cref="Scope.ResolveName"/>), reporting both the binding and any class-body member the
     /// walk passed without binding (#1786, R-Y). <see cref="Lookup"/> returns the binding half, so
-    /// every existing caller inherits the rule; the diagnostic arms read the crossing half.
+    /// every existing caller inherits the rule; the diagnostic arms read the crossing half. Both are
+    /// the EVALUATED read (<see cref="NameUse.Value"/>); an annotation resolves through
+    /// <see cref="LookupAs"/> with <see cref="NameUse.Annotation"/>.
     /// </summary>
     public NameResolution Resolve(string name)
-        => CurrentScope.ResolveName(name, fromFunctionLikeContext: false);
+        => CurrentScope.ResolveName(name, fromFunctionLikeContext: false, NameUse.Value);
+
+    /// <summary>
+    /// The binding of a bare name read as <paramref name="use"/> states (<see cref="NameUse"/>): the
+    /// type resolver's entry, which resolves an annotation and an evaluated type spelling alike
+    /// (lead ruling (i) on plan-777361 T5).
+    /// </summary>
+    internal Symbol? LookupAs(string name, NameUse use)
+        => CurrentScope.ResolveName(name, fromFunctionLikeContext: false, use).Bound;
 
     /// <summary>
     /// Resolves the enclosing SIGNATURE's expressions — a parameter default — in the scope that
@@ -541,6 +573,90 @@ public class SymbolTable : IGlobalSymbolTable
         {
             if (_table != null && _suspended != null)
                 _table._scopeStack.Push(_suspended);
+        }
+    }
+
+    /// <summary>
+    /// Makes <paramref name="declaringScope"/> — a module scope — the current scope with nothing
+    /// pushed above it and no enclosing function ledger, as it is when the module's own statements
+    /// are checked, until the token is disposed, which restores the stack, the ledger owner and the
+    /// exited-variable hints exactly (plan-777361 D2). The checker infers a module-level or
+    /// type-level value at its first read in its own declaration's scope state, wherever the read
+    /// stands.
+    /// </summary>
+    internal DeclarationScope EnterDeclarationScope(Scope declaringScope) => new(this, declaringScope);
+
+    /// <summary>The token <see cref="EnterDeclarationScope"/> returns.</summary>
+    internal readonly struct DeclarationScope : IDisposable
+    {
+        private readonly SymbolTable _table;
+        private readonly Scope[] _stack;
+        private readonly int[] _owners;
+        private readonly int _currentOwner;
+        private readonly KeyValuePair<string, (string BlockType, int Line)>[] _exited;
+
+        internal DeclarationScope(SymbolTable table, Scope declaringScope)
+        {
+            _table = table;
+            _stack = table._scopeStack.ToArray();
+            _owners = table._functionOwnerStack.ToArray();
+            _currentOwner = table._currentFunctionScopeId;
+            _exited = table._exitedVariables.ToArray();
+
+            var chain = new Stack<Scope>();
+            for (var scope = declaringScope; scope != null; scope = scope.Parent)
+                chain.Push(scope);
+            table._scopeStack.Clear();
+            foreach (var scope in chain)
+                table._scopeStack.Push(scope);
+            table._functionOwnerStack.Clear();
+            table._currentFunctionScopeId = -1;
+            table._exitedVariables.Clear();
+        }
+
+        public void Dispose()
+        {
+            // Stack.ToArray lists the top first, so the restore pushes from the bottom.
+            _table._scopeStack.Clear();
+            for (int i = _stack.Length - 1; i >= 0; i--)
+                _table._scopeStack.Push(_stack[i]);
+            _table._functionOwnerStack.Clear();
+            for (int i = _owners.Length - 1; i >= 0; i--)
+                _table._functionOwnerStack.Push(_owners[i]);
+            _table._currentFunctionScopeId = _currentOwner;
+            _table._exitedVariables.Clear();
+            foreach (var (name, info) in _exited)
+                _table._exitedVariables[name] = info;
+        }
+    }
+
+    /// <summary>
+    /// Makes <paramref name="scope"/> — one already exited, its symbols and parent chain intact —
+    /// the current scope until the token is disposed, so a name is resolved where it was written
+    /// once everything that scope declares exists (D10: an alias's target is judged in the scope the
+    /// alias is declared in, after its later siblings are declared). Owns no ledger and records no
+    /// exited variable: nothing is defined in it.
+    /// </summary>
+    internal ScopeReentry ReenterScope(Scope scope) => new(this, scope);
+
+    /// <summary>The token returned by <see cref="ReenterScope"/>: pops the re-entered scope on dispose.</summary>
+    internal readonly struct ScopeReentry : IDisposable
+    {
+        private readonly SymbolTable _table;
+        private readonly Scope _scope;
+
+        internal ScopeReentry(SymbolTable table, Scope scope)
+        {
+            _table = table;
+            _scope = scope;
+            table._scopeStack.Push(scope);
+        }
+
+        public void Dispose()
+        {
+            if (!ReferenceEquals(_table._scopeStack.Peek(), _scope))
+                throw new InvalidOperationException($"The re-entered scope '{_scope.Name}' is not the current scope");
+            _table._scopeStack.Pop();
         }
     }
 
@@ -597,6 +713,20 @@ public class SymbolTable : IGlobalSymbolTable
     }
 
     public Scope CurrentScope => _scopeStack.Peek();
+
+    /// <summary>
+    /// Marks the current scope — a comprehension's, its first iterable just checked — as reading its body
+    /// from here on: a class body's names are not visible by bare name there (plan-777361 D4, N1;
+    /// <see cref="Scope.BeginComprehensionBody"/>).
+    /// </summary>
+    internal void BeginComprehensionBody()
+    {
+        System.Diagnostics.Debug.Assert(
+            GetBlockTypeFromScopeName(CurrentScope.Name) == "comprehension",
+            "only a comprehension's scope has a body that begins after its first iterable");
+        CurrentScope.BeginComprehensionBody();
+    }
+
     public Scope GlobalScope => _globalScope;
     public int ScopeDepth => _scopeStack.Count;
     internal BuiltinRegistry BuiltinRegistry => _builtins;

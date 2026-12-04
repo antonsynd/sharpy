@@ -74,6 +74,16 @@ public partial class NameResolutionDifferentialTests
         cells.AddRange(StructHostCells());
         cells.AddRange(AttributeStoreCells());
         cells.AddRange(AugmentedInitCells());
+        // Axis 13 last among the generated families: its product repeats the hand-placed STORE cells above, and a cell is generated once.
+        var generated = cells.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        cells.AddRange(N6StoreCells().Where(c => generated.Add(c.Id)));
+        // Axis 14: the inline `out` declarations. `out let x` is hand-placed above over the module kinds and the two representative bodies.
+        cells.AddRange(N6InlineOutCells().Where(c => generated.Add(c.Id)));
+        // The second verify pass of plan-074752: the enclosing function's modified parameters (V2), the scope chain between a declaration and its binding (V1).
+        cells.AddRange(N6EnclosingParameterModifierCells());
+        cells.AddRange(N6ScopeChainCells());
+        // What an import binds beside the variable (V3).
+        cells.AddRange(N6ImportedKindCells());
         cells.AddRange(SeedCells());
         return cells.Select(WithModuleAccessorTwin).ToList();
     });
@@ -82,13 +92,14 @@ public partial class NameResolutionDifferentialTests
     /// accessor is twinned as the same body in a function, read by a call.</summary>
     private static NameCell WithModuleAccessorTwin(NameCell c) =>
         c.Position == ReadPosition.ModuleAccessorBody && c.TwinSource == null && c.Source.Contains("property get f() -> int:", StringComparison.Ordinal)
-            ? c with
-            {
-                TwinSource = c.Source
-                    .Replace("property get f() -> int:", "def f() -> int:", StringComparison.Ordinal)
-                    .Replace("v0: int = f\n", "v0: int = f()\n", StringComparison.Ordinal),
-            }
+            ? c with { TwinSource = ModuleAccessorTwin(c.Source) }
             : c;
+
+    /// <summary><see cref="Host"/>'s module accessor as the function python has: the same body, read by a call.</summary>
+    private static string ModuleAccessorTwin(string source) =>
+        source
+            .Replace("property get f() -> int:", "def f() -> int:", StringComparison.Ordinal)
+            .Replace("v0: int = f\n", "v0: int = f()\n", StringComparison.Ordinal);
 
     internal static IReadOnlyList<NameCell> GeneratedCells() => Pool.Value;
 
@@ -297,7 +308,7 @@ public partial class NameResolutionDifferentialTests
     internal sealed record Placed(IReadOnlyList<string> Members, string Access, string[]? Setup = null, IReadOnlyList<string>? Inits = null);
 
     /// <summary>The class-body positions of roster 1 × the host only where the dispatch routes on it.</summary>
-    private static readonly ReadPosition[] ClassBodyInitializers =
+    internal static readonly ReadPosition[] ClassBodyInitializers =
     {
         ReadPosition.StaticInitializer,
         ReadPosition.InstanceFieldInitializer,
@@ -312,7 +323,7 @@ public partial class NameResolutionDifferentialTests
     };
 
     /// <summary>The body positions of roster 4 hosted in a type.</summary>
-    private static readonly ReadPosition[] ClassBodies =
+    internal static readonly ReadPosition[] ClassBodies =
     {
         ReadPosition.MethodBody,
         ReadPosition.StaticMethodBody,
@@ -457,8 +468,11 @@ public partial class NameResolutionDifferentialTests
         }
     }
 
-    private static string CellId(params object?[] parts)
-        => string.Join("/", parts.Where(p => p != null).Select(p => Convert.ToString(p, CultureInfo.InvariantCulture)!.Replace(' ', '_')));
+    private static CellKey CellId(params object?[] parts)
+    {
+        var kept = parts.Where(p => p != null).Select(p => p!).ToArray();
+        return new CellKey(string.Join("/", kept.Select(p => Convert.ToString(p, CultureInfo.InvariantCulture)!.Replace(' ', '_'))), kept);
+    }
 
     internal static string MainPrinting(string access, string[]? setup)
         => MainBlock((setup ?? Array.Empty<string>()).Append($"print({access})").ToArray());

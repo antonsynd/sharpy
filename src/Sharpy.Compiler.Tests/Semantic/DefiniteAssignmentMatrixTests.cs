@@ -1139,10 +1139,13 @@ def main() -> None:
         // blocks) — a nested def's write-through assignment is exactly as CFG-invisible as its reads,
         // for the same reason (ControlFlowGraphBuilder never walks a FunctionDef's body). Without
         // CollectNestedDefWriteThroughs this refuses with SPY0600 instead of printing 1.
+        // Under N6 (plan-074752 D6) the write-through is the declared store: `nonlocal x` (undeclared
+        // it is SPY0621, NestedDefWriteThrough_Undeclared_IsSpy0621NotSpy0600).
         var source = @"
 def main() -> None:
     x: int
     def inner1() -> None:
+        nonlocal x
         x = 1
     inner1()
     def inner2() -> None:
@@ -1154,6 +1157,26 @@ def main() -> None:
             "inner1's write-through assignment satisfies the 'assigned anywhere' rule for inner2's read");
         result.Success.Should().BeTrue(string.Join("; ", result.CompilationErrors));
         result.StandardOutput.Trim().Should().Be("1");
+    }
+
+    /// <summary>The undeclared twin (N6, plan-074752 D6): inner1's bare store crosses the function boundary and is refused
+    /// with N6's code, not DA's.</summary>
+    [Fact]
+    public void NestedDefWriteThrough_Undeclared_IsSpy0621NotSpy0600()
+    {
+        var result = CompileAndExecute(@"
+def main() -> None:
+    x: int
+    def inner1() -> None:
+        x = 1
+    inner1()
+    def inner2() -> None:
+        print(x)
+    inner2()
+");
+        result.Success.Should().BeFalse();
+        result.RawDiagnostics.Should().Contain(d => d.Code == "SPY0621");
+        result.RawDiagnostics.Should().NotContain(d => d.Code == "SPY0600");
     }
 
     [Fact]
@@ -1322,15 +1345,9 @@ def main() -> None:
             return str(k)
     print(inner())
 ", "boom" },
-        new object[] { "walrus-target", "nested-def", @"
-def main() -> None:
-    k: int
-    def inner() -> int:
-        if (k := 5) > 0:
-            return k
-        return 0
-    print(inner())
-", "5" },
+        // "walrus-target|nested-def" left the axis under N6 (plan-074752 D6): a walrus binds no name of its own
+        // in a nested def over an enclosing local, it is a store crossing the function boundary (SPY0621
+        // undeclared, a write of the enclosing `k` under `nonlocal`): WalrusInNestedDef_* below.
         // The two forms the pre-#1910 two-source seeding already covered, kept as controls: they
         // must stay green, so a regression that empties the shadow set fails here too.
         new object[] { "nested-def-parameter (control)", "nested-def", @"
@@ -1444,7 +1461,6 @@ def main() -> None:
             "lambda-parameter|nested-def",
             "with-as-target|nested-def",
             "except-as-name|nested-def",
-            "walrus-target|nested-def",
             "nested-def-parameter (control)|nested-def",
             "own-declaration (control)|nested-def",
             "list-comp-target|lambda-body",
@@ -1463,7 +1479,48 @@ def main() -> None:
             .ToHashSet();
 
         actualPairs.Should().BeEquivalentTo(expectedPairs);
-        expectedPairs.Count.Should().Be(24, "the axis is 24 live cells; shrinking it needs a reason");
+        expectedPairs.Count.Should().Be(23,
+            "the axis is 23 live cells; shrinking it needs a reason (walrus-target|nested-def: N6 made it a crossing store, plan-074752 D6)");
+    }
+
+    /// <summary>
+    /// The walrus that left <see cref="ScopeBindingFormCases"/> (N6, plan-074752 D6): in a nested def over the enclosing
+    /// function's unassigned local it is no shadowing binding but a store crossing the function boundary, refused undeclared
+    /// (SPY0621, not SPY0600), and declared <c>nonlocal</c> it assigns the enclosing <c>k</c>, which the def then reads.
+    /// Python 3.15.2 prints 5 on the declared program.
+    /// </summary>
+    [Fact]
+    public void WalrusInNestedDef_OverOuterUnassigned_Undeclared_IsSpy0621()
+    {
+        var result = CompileAndExecute(@"
+def main() -> None:
+    k: int
+    def inner() -> int:
+        if (k := 5) > 0:
+            return k
+        return 0
+    print(inner())
+");
+        result.Success.Should().BeFalse();
+        result.RawDiagnostics.Should().Contain(d => d.Code == "SPY0621");
+        result.RawDiagnostics.Should().NotContain(d => d.Code == "SPY0600");
+    }
+
+    [Fact]
+    public void WalrusInNestedDef_OverOuterUnassigned_Nonlocal_AssignsIt()
+    {
+        var result = CompileAndExecute(@"
+def main() -> None:
+    k: int
+    def inner() -> int:
+        nonlocal k
+        if (k := 5) > 0:
+            return k
+        return 0
+    print(inner())
+");
+        result.Success.Should().BeTrue(string.Join("; ", result.CompilationErrors));
+        result.StandardOutput.Trim().Should().Be("5");
     }
 
     public static IEnumerable<object[]> ScopeBindingFormPositiveControls => new[]
@@ -1557,15 +1614,18 @@ def main() -> None:
         result.RawDiagnostics.Should().Contain(d => d.Code == "SPY0600" && d.Message.Contains("'k'"));
     }
 
+    /// <summary>
+    /// The counterpart that makes the cell above non-vacuous, and the reason each binding form is scoped to its own
+    /// SUB-TREE rather than flat over the def body: <c>k = 5</c> is OUTSIDE the loop, where the loop variable is out of
+    /// scope (C# scoping, Axiom 1), so it still reaches the enclosing local, not the loop's binding. Restated under N6
+    /// (plan-074752 D6; it ran and printed 5 at 322fbd20e by the undeclared write-through ruling N6 supersedes): reaching
+    /// the enclosing local is a store crossing the function boundary, refused undeclared with N6's SPY0621 and neither
+    /// SPY0600 (the shadow set flat over the body) nor a run. Declared, <c>nonlocal k</c> makes the loop's target a
+    /// declared name, SPY0623 (R-MI), so the cell has no running twin: the twin below pins that.
+    /// </summary>
     [Fact]
-    public void AssignmentAfterNestedDefForLoop_StaysAWriteThrough_SiblingReadPrintsIt()
+    public void AssignmentAfterNestedDefForLoop_ReachesTheEnclosingLocal_IsSpy0621()
     {
-        // The counterpart that makes the cell above non-vacuous, and the reason each binding form is
-        // scoped to its own SUB-TREE rather than flat over the def body: `k = 5` is OUTSIDE the
-        // loop, where the loop variable is out of scope (C# scoping, Axiom 1), so it still writes
-        // through to the enclosing local. Seeding the shadow set flat over the whole body would
-        // refuse this — the same class of false refusal #1910 is about. Runs and prints 5 at HEAD
-        // 322fbd20e (measured); python3 diverges here by design (the write-through ruling).
         var source = @"
 def main() -> None:
     k: int
@@ -1579,8 +1639,28 @@ def main() -> None:
     inner2()
 ";
         var result = CompileAndExecute(source);
+        result.Success.Should().BeFalse();
         result.RawDiagnostics.Should().NotContain(d => d.Code == "SPY0600");
-        result.Success.Should().BeTrue(string.Join("; ", result.CompilationErrors));
-        result.StandardOutput.Trim().Should().Be("5");
+        result.RawDiagnostics.Should().Contain(d => d.Code == "SPY0621");
+    }
+
+    [Fact]
+    public void AssignmentAfterNestedDefForLoop_Nonlocal_LoopTargetIsADeclaredName_IsSpy0623()
+    {
+        var result = CompileAndExecute(@"
+def main() -> None:
+    k: int
+    def inner1() -> None:
+        nonlocal k
+        for k in [1, 2, 3]:
+            pass
+        k = 5
+    inner1()
+    def inner2() -> None:
+        print(k)
+    inner2()
+");
+        result.Success.Should().BeFalse();
+        result.RawDiagnostics.Should().Contain(d => d.Code == "SPY0623");
     }
 }

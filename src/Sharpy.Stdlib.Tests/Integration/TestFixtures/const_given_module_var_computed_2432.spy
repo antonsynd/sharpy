@@ -1,0 +1,9 @@
+# plan-777361 D8 (#2432): a class const handed a referenced module's variable is a computed constant (static
+# readonly), never C#'s const (CS0133 behind SPY0908 before).
+import math
+
+class H:
+    const P: float = math.pi
+
+def main() -> None:
+    print(H.P)

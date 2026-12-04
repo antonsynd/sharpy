@@ -1,0 +1,14 @@
+SPY0619: 'T' is ambiguous in a '@static' initializer: 'Cls.T' is a nested type declared later than 'a' @12:14
+SPY0619: 'T' is ambiguous in a '@static' initializer: 'Cls.T' is a nested type declared later than 'b' @14:29
+SPY0619: 'T' is ambiguous in a '@static' initializer: 'Cls.T' is a nested type declared later than 'c' @16:31
+SPY0619: 'T' is ambiguous in a '@static' initializer: 'S.T' is a nested type declared later than 'a' @25:14
+SPY0619: 'T' is ambiguous in a '@static' initializer: 'S.T' is a nested type declared later than 'b' @27:29
+SPY0619: 'T' is ambiguous in a '@static' initializer: 'S.T' is a nested type declared later than 'c' @29:31
+SPY0619: 'T' is ambiguous in a 'const' initializer: 'I.T' is a nested type declared later than 'A' @37:20
+SPY0619: 'T' is ambiguous in a 'const' initializer: 'I.T' is a nested type declared later than 'B' @38:35
+SPY0619: 'T' is ambiguous in a 'const' initializer: 'I.T' is a nested type declared later than 'C' @39:37
+Write 'Cls.T' to read the member, qualify the outer name, or rename one of them
+!count 9
+!SPY0200
+!SPY0401
+!SPY0908

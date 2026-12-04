@@ -341,9 +341,22 @@ A C# attribute argument *is* a constant expression, so this list is the same one
 reads, decided by the same fact (see
 [Function Default Parameters](function_default_parameters.md)). Everything else is rejected at
 compile time with SPY0425: variable references, function calls other than `type()`, and operators
-that lower to runtime calls. Because an attribute argument is not type-checked, the operators whose
-lowering depends on operand types — `*` (string repetition), `//`, `%`, `**`, and ordering
-comparisons — are refused here even when their operands are literals; write the folded value.
+that lower to runtime calls.
+
+An attribute on a method of a class, struct or interface has its arguments type-checked in the
+type body, each as an expression in the scope the method's declaration stands in. A bare name there
+reads the type's members as any class-body position does
+([Variable Scoping](variable_scoping.md#the-class-bodys-own-positions-read-every-member-it-declares)):
+a sibling `const` declared earlier or later is read, and one that an outer binding also names is
+SPY0619. The constants it accepts are a parameter default's (a `const`, an int enum's member and its
+`.value`, a referenced type's literal field or enum member, an imported module's literal), except that a
+`decimal` constant is never an attribute argument, since C# has no `decimal` attribute argument.
+Every other bound name is SPY0425.
+
+An attribute anywhere else — on a module-level function, a type, a field — is not type-checked yet
+(#2779). There, the operators whose lowering depends on operand types — `*` (string repetition),
+`//`, `%`, `**`, and ordering comparisons — are refused even when their operands are literals;
+write the folded value.
 
 ```python
 const MSG: str = "Use bar() instead"

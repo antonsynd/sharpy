@@ -10,7 +10,9 @@ public static partial class DiagnosticExplanations
         // ── Semantic errors: Name resolution (SPY0200-SPY0219) ──────────
 
         Add(dict, DiagnosticCodes.Semantic.UndefinedVariable, "Undefined variable", "Semantic",
-            "A variable was referenced that has not been declared in the current scope or any enclosing scope. Variables must be declared with a type annotation before use.",
+            "A variable was referenced that has not been declared in the current scope or any enclosing scope. Variables must be declared with a type annotation before use. "
+            + "The code also refuses, for now, a bare store (plain, augmented or ':=') from a function to a module variable of the same module declared below the function: the variable is declared, "
+            + "but such a store is refused until bare stores to module variables get their rule (N6, #2424). Declare the variable above the function, or use a local of another name.",
             "def main():\n    print(x)  # x is not defined",
             "Declare the variable before using it:\ndef main():\n    x: int = 42\n    print(x)");
 
@@ -1435,24 +1437,97 @@ public static partial class DiagnosticExplanations
             "      property set level(self, v: int): ...");
 
         Add(dict, DiagnosticCodes.SemanticOverflow.StaticInitializerForwardRead,
-            "Class-body initializer reads a later 'const' whose name is ambiguous there",
+            "Class-body initializer reads a later 'const' whose name is ambiguous there (retired)",
             "Semantic",
-            "Narrowed by plan-775c50 to N2's order-vs-scope shape until P78 (#2423) replaces it with N2's own code. " +
-            "A '@static' field's initializer, a '@static' property's default or a 'const' initializer reads, by " +
-            "bare name, a 'const' of its own type that is not a compile-time constant and is declared LATER, while " +
-            "a binding outside the class (a module value, a function, a builtin, an enclosing scope) holds the " +
-            "same name. Python reads the outer binding there, because the class body has not bound the name yet; " +
-            "reading by scope finds the later member. The two give the name different meanings, so the read is " +
-            "refused rather than given either one silently. The same read inside a comprehension's body (its " +
-            "element, a condition, a later iterable) is refused with or without an outer binding: a " +
-            "comprehension's body does not see the class body's names. Every other forward read runs — each " +
-            "value is initialized before its first read (rule N3) — and a value that reads itself on every run " +
-            "is SPY0278.",
-            "def seven() -> int:\n    return 7\n\nk: int = 9\n\nclass Host:\n    @static\n" +
-            "    a: int = k + 1  # SPY0618: the module 'k' or the later 'Host.k'?\n" +
-            "    const k: int = seven()",
+            "RETIRED (plan-777361 D9, #2423): superseded by SPY0619. SPY0618 refused a forward read of a later " +
+            "class-body member from a '@static' or 'const' initializer (P75, #2396); rule N3 retired that rule, since " +
+            "every value is initialized before its first read, and the one shape it kept, a bare read whose name an " +
+            "outer binding also holds, is rule N2's ambiguity, which SPY0619 reports. No site emits SPY0618 any " +
+            "longer; this explanation is retained only for old build logs.",
+            "k: int = 9\n\nclass Host:\n    @static\n" +
+            "    a: int = k + 1  # SPY0619 today: the module 'k' or the later 'Host.k'?\n" +
+            "    const k: int = 3",
+            "See SPY0619: write 'Host.k' for the member, or rename one of the two.");
+
+        Add(dict, DiagnosticCodes.SemanticOverflow.OrderScopeAmbiguousRead,
+            "Name means one thing read top to bottom and another read by scope",
+            "Semantic",
+            "A read evaluated when the class or module loads (a class-body initializer, a property or parameter " +
+            "default, a module-level initializer) names something declared in the same body AT OR AFTER the read, " +
+            "while a binding outside that body (a module value, a function, an import, a builtin) holds the same " +
+            "name. Read top to bottom, as python does, the name is still the outer binding there, because the body " +
+            "has not bound it yet; read by scope (rule N1), it is the later declaration. The two readings give the " +
+            "name different meanings, so the program is refused rather than given either one silently (rule N2, " +
+            "docs/design/name-resolution.md). The member's kind does not matter (a field, a property, a method, a " +
+            "'const', an instance member), nor does the position, and a member read in its own initializer counts " +
+            "as read at its declaration. Without the outer binding there is no ambiguity and the forward read runs " +
+            "(rule N3).",
+            "size: int = 8\n\nclass Box:\n    @static\n" +
+            "    area: int = size * size  # SPY0619: python reads the module 'size' (8), scope the later 'Box.size' (2)\n" +
+            "    @static\n    size: int = 2",
             "Say which one you mean, or rename one of them:\n" +
-            "  class Host:\n      @static\n      a: int = Host.k + 1  # the member: 8\n" +
-            "      const k: int = seven()");
+            "  class Box:\n      @static\n      area: int = Box.size * Box.size  # the member: 4\n" +
+            "      @static\n      size: int = 2\n" +
+            "Write a module-qualified name (or rename) to read the outer binding instead.");
+
+        Add(dict, DiagnosticCodes.SemanticOverflow.DeclarationWithoutInitializer,
+            "Module or '@static' storage declared without an initializer",
+            "Semantic",
+            "A module variable, a '@static' field, or a module or '@static' auto-property is declared with a type " +
+            "and no value (R-QI, plan-777361 D7). Nothing would assign it before its first read, so the read would " +
+            "see a default value nobody wrote, which Sharpy never shows (rule N3). An instance field, a local and a " +
+            "property with accessor bodies are not affected: a constructor, a definite assignment or the accessor " +
+            "gives them their value. An 'auto' declaration with no initializer is SPY0240 instead.",
+            "count: int  # SPY0620\n\ndef main() -> None:\n    print(count)",
+            "Give it a value, or make the absence explicit:\n" +
+            "  count: int = 0\n" +
+            "  count: int | None = None");
+
+        Add(dict, DiagnosticCodes.SemanticOverflow.UndeclaredCrossingStore,
+            "Store crosses a function boundary without 'global' or 'nonlocal'",
+            "Semantic",
+            "A store in a function binds a name of that same function (rule N6, docs/design/name-resolution.md). " +
+            "This one names a binding outside the function: a module variable or property, a variable an import " +
+            "binds, or a variable or parameter of an enclosing function. Every store form is covered: '=', an " +
+            "augmented operator, '??=', a walrus, a tuple or star element, and an 'out' or 'ref' argument. Python " +
+            "would make the name a new local of the function here, and Sharpy does not guess which one you meant: " +
+            "declare the outer binding to write it, or declare a new local with 'let'. Reading an outer name needs " +
+            "no declaration, and a comprehension is not a function: its store is its containing function's.",
+            "count: int = 0\n\ndef bump() -> None:\n    count += 1  # SPY0621: 'count' is the module's\n\n" +
+            "def main() -> None:\n    bump()\n    print(count)",
+            "Declare the outer binding to write it (this prints 1):\n" +
+            "  def bump() -> None:\n      global count\n      count += 1\n" +
+            "For an enclosing function's variable write 'nonlocal count'; for a new local, 'let count = 1'.");
+
+        Add(dict, DiagnosticCodes.SemanticOverflow.StoreToNonVariableName,
+            "Store to a name that is not a variable",
+            "Semantic",
+            "A store, in any form and with or without 'global' / 'nonlocal', names something that is not a " +
+            "variable: a function, a class, struct, enum, union or interface, a type alias, an enclosing " +
+            "function's nested def, an imported function or class, or an imported module's own name (R-KY). A " +
+            "definition is not storage that a value can replace. In a method body a bare '=' over a method's " +
+            "name is SPY0606 instead (R-LH).",
+            "def answer() -> int:\n    return 42\n\ndef main() -> None:\n    answer = 3  # SPY0622: 'answer' is a function\n" +
+            "    print(answer)",
+            "Declare the new local with 'let', which binds a fresh name over the definition (this prints 3):\n" +
+            "  def main() -> None:\n      let answer = 3\n      print(answer)");
+
+        Add(dict, DiagnosticCodes.SemanticOverflow.InvalidN6Declaration,
+            "Invalid 'global' or 'nonlocal' declaration",
+            "Semantic",
+            "A 'global' or 'nonlocal' declaration gives a name one status for the whole function it is in (rule " +
+            "N6, R-RK), and this one is refused. A declaration belongs in a function body: at module level or in " +
+            "a type body it is refused. 'global x' names the module's own variable or property, or one an import " +
+            "binds, and never creates one. 'nonlocal x' names the nearest enclosing function that binds 'x', and " +
+            "not a 'ref', 'out' or 'in' parameter, which a nested function cannot capture. A name may not be " +
+            "declared both ways, be the function's own parameter, be used in the function before its " +
+            "declaration, or be bound again in it: by 'let', an annotation, a 'for' / 'with' / 'except' target, " +
+            "a match capture, an inline 'out' declaration, a comprehension's target, a nested def, or a local " +
+            "'const' or 'type'. Declaring a 'const' or 'let' binding is SPY0225, as any write to it is.",
+            "total: int = 0\n\ndef add_all() -> None:\n    global total\n" +
+            "    for total in [1, 2, 3]:  # SPY0623: 'total' is declared global here\n        pass\n\n" +
+            "def main() -> None:\n    add_all()\n    print(total)",
+            "Bind the loop to another name and assign inside the loop (this prints 3):\n" +
+            "  def add_all() -> None:\n      global total\n      for t in [1, 2, 3]:\n          total = t");
     }
 }

@@ -107,13 +107,15 @@ public partial class NameResolutionDifferentialTests
     }
 
     /// <summary>The positive control of "never SPY0908": a C#-compile failure reaches the classifier through the mapped
-    /// diagnostics as Ice, and the same program is never read as a refusal. The specimen is seed C36, #2151's store arm
-    /// (CS0103), out of P77's contract; it was #2420's stored lambda until plan-775c50 T1 made that program run.</summary>
+    /// diagnostics as Ice, and the same program is never read as a refusal. The specimen is #1925's alias constructor read in a
+    /// module initializer (CS0103), the pool's cell <c>read/ModuleTypeAlias/ModuleInitializer/Earlier/Bare/outer=None</c>. It was
+    /// #2420's stored lambda until plan-775c50 T1 made that program run, then seed C36's store from a type body (#2151) until
+    /// plan-074752 made that store SPY0621 (N6) and its declared twin run (D5).</summary>
     [Fact]
     public void Classifier_AGeneratedCSharpFailure_IsIce()
     {
-        // #2151's store arm (P79): when P79 makes this program run, swap the specimen again for one still SPY0908.
-        var run = RunSharpy("x: int = 1\nclass H:\n    def m(self) -> None:\n        x = 5\ndef main() -> None:\n    H().m()\n    print(x)\n");
+        // #1925's alias arm: when its fix makes this program run, swap the specimen again for one still SPY0908.
+        var run = RunSharpy("class Tgt:\n    v: int = 14\ntype x = Tgt\nr: int = x().v\ndef main() -> None:\n    print(r)\n");
 
         Assert.Contains("SPY0908", run.AllCodes);
         Assert.Equal(SharpyKind.Ice, ClassifySharpy(run));
@@ -331,8 +333,9 @@ public partial class NameResolutionDifferentialTests
     [InlineData(Family.Read, BindingKind.ModuleTypeAlias, BindingKind.None, "read/ModuleTypeAlias/LambdaStored/Later/Bare/outer=None", VerdictClass.Ice, "CS0103", "#1925")]
     [InlineData(Family.Store, BindingKind.ModuleTypeAlias, BindingKind.ModuleTypeAlias, "store/Assign/outer=ModuleTypeAlias", VerdictClass.Ice, "CS0103", "#1925")]
     [InlineData(Family.TypeMember, BindingKind.None, BindingKind.None, "typemember/class/constructor/alias/bare/after", VerdictClass.Ice, "CS0103", "#1925")]
-    [InlineData(Family.Store, BindingKind.ModuleVar, BindingKind.ModuleVar, "store/Assign/outer=ModuleVar", VerdictClass.Ice, "CS0103", "#2151")]
-    [InlineData(Family.Store, BindingKind.ImportedName, BindingKind.ImportedName, "store/Assign/outer=ImportedName/FunctionBody", VerdictClass.Ice, "CS0103", "#2424")]
+    // A store ICE has no route since plan-074752 (N6 refuses or the emitter qualifies every crossing store): it is red until triaged.
+    [InlineData(Family.Store, BindingKind.ModuleVar, BindingKind.ModuleVar, "store/Assign/outer=ModuleVar", VerdictClass.Ice, "CS0103", "UNROUTED(CS0103)")]
+    [InlineData(Family.Store, BindingKind.ImportedName, BindingKind.ImportedName, "store/Assign/outer=ImportedName/FunctionBody", VerdictClass.Ice, "CS0103", "UNROUTED(CS0103)")]
     [InlineData(Family.Read, BindingKind.StaticField, BindingKind.ImportedName, "read/StaticField/MethodBody/Earlier/Bare/outer=ImportedName/digits", VerdictClass.Ice, "CS0117", "#2423")]
     [InlineData(Family.Read, BindingKind.StaticField, BindingKind.ModuleVar, "read/StaticField/field-init", VerdictClass.SilentWrong, null, "#2423")]
     [InlineData(Family.Read, BindingKind.StaticField, BindingKind.None, "read/StaticField/StaticInitializer", VerdictClass.SilentWrong, null, "#2422")]
@@ -362,7 +365,8 @@ public partial class NameResolutionDifferentialTests
     }
 
     [Theory]
-    [InlineData("SPY0134", "#2424")]
+    // N6's own refusal of a must-run store is a regression of the rule (plan-074752 T7): no route.
+    [InlineData("SPY0621", "UNROUTED(SPY0621)")]
     [InlineData("SPY0600", "#2144")]
     [InlineData("SPY0999", "UNROUTED(SPY0999)")]
     internal void Cite_AStoreRefusal_RoutesByItsCode(string code, string expected)
@@ -376,10 +380,9 @@ public partial class NameResolutionDifferentialTests
     [Theory]
     [InlineData("CS1955", BindingKind.ModuleVar, "#2423")]
     [InlineData("CS8917", BindingKind.ModuleVar, "#2423")]
-    [InlineData("CS1729", BindingKind.ModuleClass, "#2423")]
     [InlineData("CS0029", BindingKind.LocalVar, "#2423")]
     [InlineData("CS1501", BindingKind.ModuleVar, "#2423")]
-    [InlineData("CS1061", BindingKind.StaticMethod, "#2423")]
+    [InlineData("CS1061", BindingKind.StaticMethod, "#2814")]
     [InlineData("CS0133", BindingKind.ModuleVar, "#2432")]
     [InlineData("CS1736", BindingKind.StaticProperty, "#2432")]
     [InlineData("CS0149", BindingKind.StaticProperty, "#2417")]
@@ -387,6 +390,8 @@ public partial class NameResolutionDifferentialTests
     [InlineData("CS0149", BindingKind.ModuleClass, "#2423")]
     [InlineData("CS0266", BindingKind.ModuleClass, "#2423")]
     [InlineData("CS1503", BindingKind.ModuleClass, "#2423")]
+    [InlineData("CS0019", BindingKind.ModuleVar, "#2423")]
+    [InlineData("CS1950", BindingKind.ModuleVar, "#2423")]
     [InlineData("CS1061", BindingKind.NestedType, "#2397")]
     [InlineData("CS0149", BindingKind.NestedType, "#2397")]
     [InlineData("CS0266", BindingKind.NestedType, "#2397")]
@@ -398,6 +403,20 @@ public partial class NameResolutionDifferentialTests
         var cell = CellTagged(SharpyTag.MustRun, "1") with { Target = target };
 
         Assert.StartsWith(expected + " ", ProposedCite(cell, VerdictClass.Ice, Literal("SPY0908") with { CsCode = cs }), StringComparison.Ordinal);
+    }
+
+    /// <summary>The owner's ruling 47 (#2423 comment 7208261340): a class that declares no <c>__init__</c>, called with an argument, is
+    /// CS1729 whatever it is named, so its cell is #2021's and no name's. The control is the same code under any other rule, which
+    /// has no route: a constructor call a name decides is not sent to #2021 with it.</summary>
+    [Theory]
+    [InlineData("N1-arity", "#2021")]
+    [InlineData("N1", "UNROUTED(CS1729)")]
+    [InlineData("N1-type-error", "UNROUTED(CS1729)")]
+    internal void Cite_AConstructorNobodyWrote_RoutesByItsRule(string rule, string expected)
+    {
+        var cell = CellTagged(SharpyTag.MustRefuse, null) with { Target = BindingKind.ModuleClass, Outer = BindingKind.Builtin, Rule = rule };
+
+        Assert.StartsWith(expected + " ", ProposedCite(cell, VerdictClass.Ice, Literal("SPY0908") with { CsCode = "CS1729" }), StringComparison.Ordinal);
     }
 
     /// <summary>A union case reached through an alias refuses at both orders: the alias is the cause, not the order (#1925, not #2249).</summary>
@@ -416,8 +435,8 @@ public partial class NameResolutionDifferentialTests
     [Theory]
     [InlineData("N1-methods", "SPY0200", true)]
     [InlineData("N1-methods", "SPY0202", false)]
-    [InlineData("N6", "SPY0222", true)]
-    [InlineData("N6", "SPY0200,SPY0202", false)]
+    [InlineData("N6", "SPY0621", true)]
+    [InlineData("N6", "SPY0621,SPY0202", false)]
     [InlineData("kind:SPY0290", "SPY0290,SPY0401", true)]
     [InlineData("no-such-rule", "SPY0200", false)]
     internal void RefusalReason_ReadsEveryErrorCode(string rule, string codes, bool admitted)
@@ -552,6 +571,8 @@ public partial class NameResolutionDifferentialTests
                 ("block-scoping-try-except", 28, 28),
                 ("block-scoping-while", 14, 14),
                 ("block-scoping-with", 10, 7),
+                // plan-074752 D6: axis 13's declared stores over the import, seven forms from eleven bodies.
+                ("global-import-writes-source", 0, 77),
                 ("loop-variable-fresh-per-iteration", 0, 80),
                 ("walrus-in-comprehension-scope", 50, 0),
             },
@@ -565,6 +586,7 @@ public partial class NameResolutionDifferentialTests
             "local/For/after-block/outer=None/MethodBody",
             "local/closure-in-loop/FunctionBody",
             "store/walrus-in-comprehension/outer=None/FunctionBody",
+            "store/Assign/outer=ImportedName/FunctionBody/global",
             "seed/D15",
         })
         {
@@ -611,9 +633,8 @@ public partial class NameResolutionDifferentialTests
 
     /// <summary>The unruled tag's closed set reads the cell's axes, not its label: a listed shape on the wrong axes is red.</summary>
     [Theory]
-    [InlineData("global-creates-binding", Family.Local, BindingKind.None, BindingKind.None, "store/declaration/global-creates-binding/Assign/FunctionBody")]
-    [InlineData("global-creates-binding", Family.Store, BindingKind.ModuleVar, BindingKind.ModuleVar, "store/declaration/global-creates-binding/Assign/FunctionBody")]
-    [InlineData("global-creates-binding", Family.Store, BindingKind.None, BindingKind.None, "store/Assign/outer=None/FunctionBody/no-decl")]
+    // R-RK closed `global-creates-binding`: the label is no longer a listed shape, on its old axes or any other.
+    [InlineData("global-creates-binding", Family.Store, BindingKind.None, BindingKind.None, "store/declaration/global-creates-binding/Assign/FunctionBody")]
     [InlineData("same-block-redeclaration-after-closure", Family.Read, BindingKind.None, BindingKind.None, "seed/B36")]
     [InlineData("same-block-redeclaration-after-closure", Family.Seed, BindingKind.None, BindingKind.None, "seed/B35")]
     [InlineData("seed:A12", Family.Seed, BindingKind.None, BindingKind.None, "seed/A12")]
@@ -625,14 +646,14 @@ public partial class NameResolutionDifferentialTests
     }
 
     /// <summary>The closed set's own positive control: the theory above only reads false, so this reads the real cells true, and pins
-    /// the set to the two questions D6 leaves open.</summary>
+    /// the set to the one question left open: R-RK (2026-11-24) answered `global-creates-binding`, the other of D6's two.</summary>
     [Fact]
-    public void ClosedSet_TheTwoOpenQuestions_AreTheOnlyUnruledCells()
+    public void ClosedSet_TheOneOpenQuestion_IsTheOnlyUnruledCell()
     {
         var unruled = GeneratedCells().Where(c => c.Tag == SharpyTag.Unruled).ToList();
 
-        Assert.Equal(new[] { "global-creates-binding", "same-block-redeclaration-after-closure" }, UnruledShapeCounts.Keys.OrderBy(k => k, StringComparer.Ordinal));
-        Assert.Equal(new[] { "global-creates-binding", "same-block-redeclaration-after-closure" }, unruled.Select(c => c.Shape!).Distinct().OrderBy(k => k, StringComparer.Ordinal));
+        Assert.Equal(new[] { "same-block-redeclaration-after-closure" }, UnruledShapeCounts.Keys.OrderBy(k => k, StringComparer.Ordinal));
+        Assert.Equal(new[] { "same-block-redeclaration-after-closure" }, unruled.Select(c => c.Shape!).Distinct().OrderBy(k => k, StringComparer.Ordinal));
         Assert.All(unruled, c => Assert.True(UnruledAxesHold(c), $"{c.Id} is labelled '{c.Shape}' and its axes are not that question's"));
     }
 

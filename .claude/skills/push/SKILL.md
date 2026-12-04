@@ -62,8 +62,8 @@ Then run the matching regeneration checks (use `dangerouslyDisableSandbox` — t
 | `src/Sharpy.Stdlib/spy/` or `src/Sharpy.Compiler/` or `src/Sharpy.Core/` | `bash build_tools/check_spy_staleness.sh` |
 | `src/Sharpy.Stdlib.Tests/Spy/` or `src/Sharpy.Compiler/` or `src/Sharpy.Core/` | `bash build_tools/check_spy_tests_staleness.sh` |
 | `src/Sharpy.Core/` or `src/Sharpy.Stdlib/` (public API / doc comments) | `python3 -m build_tools stdlib generate --force` then `git status --short -- docs/stdlib` |
-| **any `.cs` file** (hand-written OR generated) | `.claude/scripts/dotnet-serialized format whitespace sharpy.sln --verify-no-changes` — the CI step "Verify generated C# is whitespace-clean (#1641)" runs this over the **whole solution**, so a file no agent formatted (a peer's) fails it too. Fix hand-written C# with `/format` and commit; for generated C# fix the emitter and regenerate, never hand-format. |
-| `docs/deviations.yaml` or `src/Sharpy.Stdlib.Tests/Spy/cpython/` | `python3 -m build_tools.cpython_oracle ledger --write` then `git status --short -- build_tools/cpython_oracle/ledger.yaml` (commit if dirty — the pytest gate `test_committed_ledger_is_up_to_date` and the dual-execute-oracle CI job both fail on a stale ledger) |
+| **any `.cs` file** (hand-written OR generated) | `.claude/scripts/dotnet-serialized format whitespace sharpy.sln --verify-no-changes`. Fix hand-written C# with `/format` and commit; for generated C# fix the emitter and regenerate, never hand-format. |
+| `docs/deviations.yaml` or `src/Sharpy.Stdlib.Tests/Spy/cpython/` | `python3 -m build_tools.cpython_oracle ledger --write` then `git status --short -- build_tools/cpython_oracle/ledger.yaml` (commit if dirty) |
 | `src/**/Conformance/*-allowlist.txt` or any `*.Tests/**/*.cs` | `bash build_tools/check_allowlist_issue_state.sh` (exit 1 = a row or Skip cites a CLOSED issue; drain it) |
 | `docs/language_specification/**` or `build_tools/spec_blocks*` | `bash build_tools/check_spec_blocks.sh` (exit 1 = an unmarked failing block or a stale allowlist entry) |
 
@@ -77,7 +77,7 @@ Then run the matching regeneration checks (use `dangerouslyDisableSandbox` — t
 git push -u origin <current-branch>
 ```
 
-If the push fails due to diverged history, **do not force push**: report the error and suggest `git pull --rebase` or ask the user how to proceed. The one exception is CLAUDE.md › Git & Release: `git push --force-with-lease --force-if-includes` on a `claude/*` branch this session created, after it rewrote its own unmerged commits. A `GH013: Repository rule violations` refusal on `dev` is the PR-only ruleset, not a transient: move the commits to a lane branch (`git branch claude/<lane>` then open the PR) rather than retrying.
+If the push fails due to diverged history, **do not force push**: report the error and suggest `git pull --rebase` or ask the user how to proceed. The one exception is CLAUDE.md › Git & Release (its flags and refs enforced by `.claude/hooks/guard-shared-tree.sh`). A `GH013: Repository rule violations` refusal on `dev` is the PR-only ruleset, not a transient: move the commits to a lane branch (`git branch claude/<lane>` then open the PR) rather than retrying.
 
 ### 3. Report
 

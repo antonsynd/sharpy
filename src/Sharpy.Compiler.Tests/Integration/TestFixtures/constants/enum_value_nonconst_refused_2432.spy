@@ -1,0 +1,18 @@
+# plan-777361 D8 (#2432): an int enum's member value is a constant position: a static field or a module variable
+# is SPY0401 (CS0133 behind SPY0908 before). An int enum's .value is a constant.
+v: int = 3
+
+class Q:
+    @static
+    x: int = 4
+
+enum E0:
+    RED = 5
+
+enum H:
+    A = Q.x
+    B = v
+    C = E0.RED.value
+
+def main() -> None:
+    print(H.C.value)

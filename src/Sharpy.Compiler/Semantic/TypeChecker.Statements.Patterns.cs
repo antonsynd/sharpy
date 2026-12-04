@@ -866,7 +866,7 @@ internal partial class TypeChecker
             // either (it also returns null AFTER reporting SPY0345), so SPY0202 is this site's to
             // raise — and only when the name really resolves to no type.
             var knownSymbol = _symbolTable.Lookup(annotation.Name) as TypeSymbol
-                ?? _typeResolver.ResolveDottedTypeName(annotation.Name, annotation.IsNameBacktickEscaped);
+                ?? _typeResolver.ResolveDottedTypeName(annotation.Name, annotation.IsNameBacktickEscaped, NameUse.Value);
             if (knownSymbol == null)
             {
                 AddError(
@@ -1369,7 +1369,7 @@ internal partial class TypeChecker
             var lastDot = typeName.LastIndexOf('.');
             var typePart = typeName[..lastDot];
             var caseNamePart = typeName[(lastDot + 1)..];
-            var resolvedPrefix = _typeResolver.ResolveDottedTypeName(typePart, escaped: false);
+            var resolvedPrefix = _typeResolver.ResolveDottedTypeName(typePart, escaped: false, NameUse.Value);
             if (resolvedPrefix == unionSymbol || typePart == unionSymbol.Name)
                 return unionSymbol.UnionCases.FirstOrDefault(c => c.Name == caseNamePart);
         }
@@ -1640,7 +1640,7 @@ internal partial class TypeChecker
                 // the program compiled silently. A `let` element is the explicit new local the
                 // refusal steers to (#1974), so it is exempt.
                 if (!introduces
-                    && TryRefuseBareClassAttributeStore(
+                    && TryRefuseBareStore(
                         tupleTargetId.Name, tupleTargetId, BareStoreForm.TupleElement,
                         tupleTargetId.LineStart, tupleTargetId.ColumnStart, tupleTargetId.Span))
                 {
@@ -1786,13 +1786,15 @@ internal partial class TypeChecker
                     AccessLevel = AccessLevel.Public
                 };
                 _symbolTable.Define(newSymbol);
+                if (introduces)
+                    RecordLetBinding(newSymbol);
                 SemanticBinding.SetVariableType(newSymbol, elementType);
                 _semanticInfo.SetIdentifierSymbol(tupleTargetId, newSymbol);
 
                 if (storePredecessor is { } predecessor)
                 {
                     _semanticInfo.SetRebindingPredecessor(newSymbol, predecessor);
-                    _semanticInfo.SetTargetBinding(tupleTargetId, new TargetBinding(TargetBindingKind.Rebinds));
+                    _semanticInfo.SetTargetBinding(tupleTargetId, StoreTargetBinding(tupleTargetId.Name, rebinds: true));
                 }
                 else
                 {

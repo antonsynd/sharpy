@@ -1,6 +1,8 @@
-# P21h verify C2 (F1 × split halves): a split property is emitted as ONE C# property where its FIRST half
-# stands, so a default carried by a later half runs there. The setter half's `= sp` below runs before
-# `sp` is initialized (C# would read 0): it is 'declared later' than 'a', judged from a's first half.
+# P21h verify C2 (split halves): a split property is emitted as ONE C# property where its FIRST half
+# stands, so a default carried by a later half runs there. The setter half's `= sp` below runs where
+# 'a' stands, before 'sp' is declared: a forward read, judged from a's first half. P21h's F1 refused it
+# ('declared later'); the class-body rule (plan-777361 D3) runs it, and rule N3 initializes 'sp' first,
+# so it prints 4 (C# alone would read 0).
 
 
 class C:

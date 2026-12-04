@@ -7,6 +7,10 @@ with `SharpyVersion`), so several releases below contain no extension-facing cha
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-04
+
+No extension-facing changes beyond a dependency bump (`vscode-languageclient` 11.0.1); version bumped with the toolchain.
+
 ## [0.25.1] - 2026-11-19
 
 No extension-facing changes; version bumped with the toolchain.

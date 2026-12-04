@@ -1,0 +1,16 @@
+# A generator expression's element and conditions are a deferred body: they run when the generator is
+# iterated, so they read the module's 'abs' whatever the order, as C# binds them (owner ruling,
+# 2026-11-30, P78 final verification; plan-777361 D6 does not apply). Python 3.15.2 prints the same:
+# both generators are consumed in main, after the module bound 'abs'. Refused SPY0619 at ae31cbb1f.
+g: Iterator[int] = (abs(x) for x in [-1, -2])
+
+c: Iterator[int] = (x for x in [1, 2] if abs(x) > 150)
+
+
+def abs(n: int) -> int:
+    return n * 100
+
+
+def main() -> None:
+    print(list(g))
+    print(list(c))

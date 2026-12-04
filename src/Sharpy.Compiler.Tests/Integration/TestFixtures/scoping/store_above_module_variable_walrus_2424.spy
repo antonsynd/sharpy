@@ -1,0 +1,13 @@
+# N6 (plan-074752 D3, #2424): a walrus store from a function to a module variable declared BELOW it
+# declared a function local at cd2d9cd40 (python's value, 7 then 5) and was refused in the interim
+# (plan-777361 T1). With no `global count` it is SPY0621, as every bare
+# store form is.
+def bump() -> None:
+    if (count := 7) > 0:
+        print(count)
+
+count: int = 5
+
+def main() -> None:
+    bump()
+    print(count)

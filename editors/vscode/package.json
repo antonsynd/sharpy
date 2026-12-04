@@ -2,7 +2,7 @@
   "name": "sharpy-lang",
   "displayName": "Sharpy",
   "description": "Sharpy language support — diagnostics, hover, go-to-definition, and syntax highlighting",
-  "version": "0.25.1",
+  "version": "0.26.0",
   "publisher": "antonsynd",
   "license": "MIT OR Apache-2.0",
   "engines": {
@@ -150,7 +150,7 @@
     "vsce:publish": "vsce publish --no-dependencies"
   },
   "dependencies": {
-    "vscode-languageclient": "^11.0.0"
+    "vscode-languageclient": "^11.0.1"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",

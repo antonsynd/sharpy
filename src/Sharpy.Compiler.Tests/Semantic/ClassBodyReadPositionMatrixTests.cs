@@ -10,10 +10,15 @@ using Xunit.Abstractions;
 namespace Sharpy.Compiler.Tests.Semantic;
 
 /// <summary>
-/// The generator of the <b>class-body read contract</b> (P21h D8/D9 (v); #2384, ruling R-JJ; owner rulings F1/F2
-/// 2026-10-29): <b>a bare class-body name read from a position that is not a method body resolves exactly the
-/// siblings C# resolves in that position, declared EARLIER in the body, even past a module binding of the same name,
-/// and refuses the rest with ONE diagnostic whose steer names the position</b>. Before it, a bare sibling read from a
+/// The hand control of the <b>class-body read contract</b> (R-KF; plan-777361 A6), its copy of the contract being
+/// plan-777361 <b>D3</b> (one class-body rule: N1, N2, N4, N7) and <b>D4</b> (bodies do not see class variables: N1,
+/// R-KG). This file holds D3's POSITION matrix, the kind table and its C# oracle; D4's SCOPE matrix — own body, a
+/// lambda's default, a comprehension's first iterable, a lambda's body, a comprehension's body and a nested type's body
+/// at two depths, × host {class, struct, interface} (the union excluded with its reason) — is
+/// <c>ClassBodyReadPositionMatrixTests.Scopes.cs</c>, a literal table of its own. History (P21h D8/D9 (v); #2384,
+/// ruling R-JJ; owner rulings F1/F2 2026-10-29, both deleted by D3): <b>a bare class-body name read from a position
+/// that is not a method body resolves exactly the siblings C# resolves in that position, and refuses the rest with ONE
+/// diagnostic whose steer names the position</b>. Before it, a bare sibling read from a
 /// field initializer, a property default, a <c>const</c> initializer or a parameter default had no decided verdict: a
 /// field sibling bound and crashed the emitter (SPY0909 "No CodeGenInfo for local"), a <c>@static</c> property or
 /// method that C# admits was refused with the method-body steer, an event and a method got no description, and a
@@ -40,15 +45,12 @@ namespace Sharpy.Compiler.Tests.Semantic;
 /// (<c>ParameterDefault</c>); an instance PROPERTY default is a C# property initializer in every host
 /// (<c>InstanceInitializer</c>); a <c>const</c> initializer that is not a compile-time constant emits
 /// <c>static readonly</c> (<c>ConstInitializer</c>, admitting what a static initializer admits). Outside a method
-/// body: F2 — a class member declared EARLIER outranks the module binding, so the verdict is the one without the
-/// shadow, while a non-const member declared LATER, or the reader itself, yields to it (lead rulings (y)/(b), owner
-/// ruling (a) on the self read — a const is not
-/// ordered, so it outranks the module binding in any order; Python's rule for the rest: the read runs the
-/// module's value, or is SPY0401 in a <c>ParameterDefault</c>, a module binding not being a constant); F1 — a
-/// <c>@static</c> field, property or method declared later, or a <c>@static</c> reader reading itself, is exactly ONE
-/// SPY0200 at the read carrying <see cref="DeclaredLaterPhrase"/> and the position's phrase (<see cref="IsOrdered"/>:
-/// a <c>const</c> is not ordered, F1-const, and an instance member keeps its kind refusal whatever the order; the
-/// <c>const</c> reader reading itself is a constant cycle, <see cref="ConstCycleCode"/>); otherwise the table decides.
+/// body the class-body rule decides (plan-777361 D3, which deletes F1 and F2): a class member declared EARLIER
+/// outranks the module binding, so the verdict is the one without the shadow; a member declared AT or after the
+/// reader — the reader itself included — under the shadow is N2's ONE SPY0619 at the read, whatever its kind
+/// (<see cref="AmbiguityRefuses"/>); with no shadow a forward read is the member's (N3) and a type-level reader
+/// reading itself is the cycle graph's (<see cref="ConstCycleCode"/>); otherwise the table decides, an instance member
+/// keeping its kind refusal whatever the order.
 /// In a method body ORDER changes nothing and the module binding wins (#1786, R-Y — Python's class-scope rule): with
 /// no shadow, one SPY0200 with the crossing steer; with one, the program RUNS and prints the module's value. An
 /// admitted cell analyses clean and RUNS printing the expected value; a refused cell is exactly ONE error — SPY0401
@@ -62,7 +64,7 @@ namespace Sharpy.Compiler.Tests.Semantic;
 /// route, independent of <see cref="Classify"/>) reading each sibling, and requires the table to admit exactly what
 /// C# compiles. That is what makes a flipped table row red while the matrix cells are still red at the base. The
 /// oracle judges the KIND table only: C# binds a class member before any outer name and has no declaration-order
-/// rule, so F1's order rule (Python's — a later class-body name is not yet bound) and the method body (#1786) are
+/// rule, so the order rule (D3: N2 under a shadow) and the method body (#1786) are
 /// pinned by the matrix alone.</para>
 ///
 /// <para><b>Ratchet.</b> The cells ratchet over the declaration-position generator's allowlist
@@ -71,7 +73,7 @@ namespace Sharpy.Compiler.Tests.Semantic;
 /// red. The controls (each reader with a literal and no sibling runs; each sibling alone and each module binding
 /// alone analyse clean) and the contract self-checks are never exempted.</para>
 /// </summary>
-public class ClassBodyReadPositionMatrixTests : IntegrationTestBase
+public partial class ClassBodyReadPositionMatrixTests : IntegrationTestBase
 {
     public ClassBodyReadPositionMatrixTests(ITestOutputHelper output) : base(output) => MuteCompilePath = true;
 
@@ -98,7 +100,7 @@ public class ClassBodyReadPositionMatrixTests : IntegrationTestBase
     /// <summary>A method body (#1786's text, unchanged).</summary>
     internal const string MethodBodyPhrase = "inside methods";
 
-    /// <summary>F1 (owner ruling 2026-10-29): a non-method read of a sibling declared LATER in the body, or of the
+    /// <summary>F1 (owner ruling 2026-10-29; deleted by plan-777361 D3, so no refusal here carries it): a non-method read of a sibling declared LATER in the body, or of the
     /// reader itself, is refused with this phrase beside the position's; never present on any other refusal.</summary>
     internal const string DeclaredLaterPhrase = "declared later";
 
@@ -215,31 +217,27 @@ public class ClassBodyReadPositionMatrixTests : IntegrationTestBase
         [ReadPosition.MethodBody] = new(StringComparer.Ordinal),
     };
 
-    /// <summary>F1 (with the F1-const ruling, 2026-10-29): outside a method body a <c>@static</c> field, property or
-    /// method is read only from an EARLIER declaration — one declared later, or the <c>@static</c> reader itself, is
-    /// refused. A <c>const</c> is not ordered (#1795: <c>const A: int = B; const B: int = 3</c> runs 3) and an instance
-    /// member keeps its kind refusal whatever the order. The method body has no order rule (#1786 refuses every bare
-    /// sibling read).</summary>
-    internal static bool OrderRefuses(ReadPosition classified, string order, Sibling sibling)
-        => classified != ReadPosition.MethodBody && order is "after" or "self" && IsOrdered(sibling);
+    /// <summary>N2's code (plan-777361 D3, D9): outside a method body, a member declared AT or after the reader — the
+    /// reader itself included — under a module binding of its name, whatever the member's kind and the position.
+    /// Python's top-to-bottom reading finds the module binding (the class body has not bound the name yet), scope
+    /// finds the member: the program is refused, one SPY0619 at the read, ahead of the kind refusal and SPY0401.</summary>
+    internal const string OrderScopeAmbiguityCode = "SPY0619";
 
-    /// <summary>The ordered kinds: <c>@static</c> field, property and method (a type-level member that is not a
-    /// <c>const</c>; the self-read of a <c>@static</c> field or property reader).</summary>
-    internal static bool IsOrdered(Sibling sibling) => sibling.TypeLevel && !sibling.IsConst;
+    /// <summary>N2 (plan-777361 D3; it replaces F2's yield and the F1-const exemption, both deleted): the order and the
+    /// shadow decide alone, never the member's kind — a <c>const</c> is ordered as every member is (N4).</summary>
+    internal static bool AmbiguityRefuses(ReadPosition classified, string shadow, string order)
+        => classified != ReadPosition.MethodBody && shadow == "module" && order is "after" or "self";
 
-    /// <summary>The const reader reading itself is a constant CYCLE, refused as at module level (SPY0278 "Circular
-    /// constant reference"; lead ruling (a) 2026-10-29 — one rule for const cycles wherever they are written). Pinned
-    /// by CODE only (line 0 in the expected set) until its location is measured on a fixed binary.</summary>
+    /// <summary>A reader reading itself with no module binding is a CYCLE when its value is type-level (a
+    /// <c>@static</c> field or property, a <c>const</c>), refused by the cycle graph (SPY0278 "Circular constant
+    /// reference" / circular initialization; plan-775c50 D8). Pinned by CODE only (line 0 in the expected set).</summary>
     internal const string ConstCycleCode = "SPY0278";
 
-    /// <summary>F2 + lead rulings (y) and (b), 2026-10-29, and owner ruling (a) on the self read (P21h verify,
-    /// 2026-10-29): the module binding of the read name decides the read in a method body whatever the order (#1786 —
-    /// the walk crosses the class body), and outside one when a NON-const class member is declared LATER than the
-    /// reader or IS the reader (Python's rule: the class-body name is not bound until its own statement has run —
-    /// <c>x = 5</c>, <c>@static x: int = x + 1</c> gives 6). Otherwise — an earlier member, or a <c>const</c> in any
-    /// order (F1-const: a const is not ordered, so a later const is not "later") — the class member outranks it.</summary>
-    internal static bool ModuleBindingWins(ReadPosition classified, string shadow, string order, Sibling sibling)
-        => shadow == "module" && (classified == ReadPosition.MethodBody || (order is "after" or "self" && !sibling.IsConst));
+    /// <summary>R-Y (#1786): the module binding of the read name decides the read in a method body whatever the order
+    /// (the walk crosses the class body). Outside one an earlier member outranks it, and a member at or after the reader
+    /// is N2's refusal (<see cref="AmbiguityRefuses"/>): it never yields (plan-777361 D3).</summary>
+    internal static bool ModuleBindingWins(ReadPosition classified, string shadow)
+        => shadow == "module" && classified == ReadPosition.MethodBody;
 
     /// <summary>The phrase a refused SPY0200 carries: the classified position's, split by the declaring member's form
     /// only in <c>InstanceInitializer</c> (a field initializer and a property default are different slots to a reader).</summary>
@@ -256,7 +254,7 @@ public class ClassBodyReadPositionMatrixTests : IntegrationTestBase
     /// (<c>'Host.s</c> for a type-level sibling, <c>'self.f</c> for an instance one — #1786; after P21h the event and
     /// the methods get theirs too); in an instance initializer or a parameter default an instance sibling's
     /// <c>self.f</c> (assign it in <c>__init__</c> / the body); a static or const initializer has no instance to steer
-    /// to; an order refusal's cure is moving the declaration, so it names no steer.</summary>
+    /// to; N2's SPY0619 names its own steer.</summary>
     internal static string? SteerOf(ReadPosition classified, Sibling sibling) => classified switch
     {
         ReadPosition.MethodBody => sibling.TypeLevel ? $"'Host.{sibling.Member}" : $"'self.{sibling.Member}",
@@ -357,17 +355,14 @@ public class ClassBodyReadPositionMatrixTests : IntegrationTestBase
                 : ("SPY0401", readerLine, 5),
         };
 
-        if (ModuleBindingWins(classified, shadow, order, sibling))
-        {
-            // A module binding is a variable or a function, never a constant: a ParameterDefault refuses it.
-            return classified == ReadPosition.ParameterDefault
-                ? new ReadCell(id, host.Name, position.Name, sibling.Name, order, shadow, source, classified, constantSlot, null, false, null, null)
-                : new ReadCell(id, host.Name, position.Name, sibling.Name, order, shadow, source, classified, none, null, false, null, $"{sibling.ModuleValue}\n");
-        }
+        if (ModuleBindingWins(classified, shadow))
+            return new ReadCell(id, host.Name, position.Name, sibling.Name, order, shadow, source, classified, none, null, false, null, $"{sibling.ModuleValue}\n");
 
-        if (OrderRefuses(classified, order, sibling))
-            return new ReadCell(id, host.Name, position.Name, sibling.Name, order, shadow, source, classified, refusedAtRead, phrase, true, null, null);
-        if (order == "self" && sibling.IsConst)
+        if (AmbiguityRefuses(classified, shadow, order))
+            return new ReadCell(id, host.Name, position.Name, sibling.Name, order, shadow, source, classified,
+                new[] { (OrderScopeAmbiguityCode, readLine, readColumn) }, null, false, null, null);
+        // A forward read runs (N3 initializes the member first); a type-level reader reading itself is a cycle.
+        if (order == "self" && sibling.TypeLevel)
             return new ReadCell(id, host.Name, position.Name, sibling.Name, order, shadow, source, classified,
                 new[] { (ConstCycleCode, 0, 0) }, null, false, null, null);
         if (order != "self" && Admits[classified].Contains(sibling.Name))
@@ -379,8 +374,9 @@ public class ClassBodyReadPositionMatrixTests : IntegrationTestBase
             phrase, false, SteerOf(classified, sibling), null);
     }
 
-    /// <summary>Every ratcheted id of this class, as the shared allowlist spells it.</summary>
-    internal static IEnumerable<string> CellIds() => Cells().Select(c => c.Id);
+    /// <summary>Every ratcheted id of this class, as the shared allowlist spells it: the position matrix's and the scope
+    /// matrix's (<see cref="ScopeCellIds"/>).</summary>
+    internal static IEnumerable<string> CellIds() => Cells().Select(c => c.Id).Concat(ScopeCellIds());
 
     [Fact]
     public void Cells_CoverEveryAxis_AnchoredToLiterals()
@@ -398,30 +394,25 @@ public class ClassBodyReadPositionMatrixTests : IntegrationTestBase
         bool Has(ReadCell c, string code) => c.ExpectedErrors.Any(e => e.Code == code);
         // Non-method positions per host: class 5 initializer rows + 1 parameter default; struct/dataclass 4 + 2 (their
         // instance FIELD initializer is a parameter default).
-        // Runs the MEMBER's value: an earlier type-level sibling in an initializer row (4) or an earlier const in a
-        // parameter default (1), both shadows; a const declared later (F1-const, ruling (b)), both shadows, all 6 rows.
-        Assert.Equal(2 * (5 * 4 + 1 + 2 * (4 * 4 + 2)) + 2 * 3 * 6,
+        // Runs the MEMBER's value: a type-level sibling in an initializer row (4) or a const in a parameter default (1),
+        // earlier with either shadow and later with none (a forward read, N3) — three of the four order × shadow pairs.
+        Assert.Equal(3 * (5 * 4 + 1 + 2 * (4 * 4 + 2)),
             cells.Count(c => Runs(c) && c.Position != "method-body" && c.ExpectedStdout == $"{Siblings.FirstOrDefault(s => s.Name == c.Sibling)?.Value}\n"));
-        // Runs the MODULE's value: every later non-const sibling under a module shadow in an initializer row (ruling
-        // (y)), and every method-body cell under a module shadow (8 × 2 orders + the self-read).
-        Assert.Equal(7 * (5 + 2 * 4), cells.Count(c => Runs(c) && c.Position != "method-body" && c.Order == "after" && c.Shadow == "module"
-            && c.Sibling != "const"));
-        // Runs the MODULE's value for the self read (owner ruling (a)): every non-const reader reading itself under a
-        // module shadow in an initializer row — class 4, struct/dataclass 3 (their instance field slot is a parameter default).
-        Assert.Equal(4 + 2 * 3, cells.Count(c => Runs(c) && c.Position != "method-body" && c.Order == "self" && c.Shadow == "module"
-            && c.ExpectedStdout == "99\n"));
-        Assert.Equal(2 * 3 * 6, cells.Count(c => Runs(c) && c.Sibling == "const" && c.Order == "after" && c.ExpectedStdout == "1\n"));
+        // Nothing outside a method body runs the MODULE's value: a member at or after the reader never yields (D3).
+        Assert.Equal(0, cells.Count(c => Runs(c) && c.Position != "method-body" && c.Shadow == "module" && c.Order != "before"));
+        Assert.Equal(3 * 6, cells.Count(c => Runs(c) && c.Sibling == "const" && c.Order == "after" && c.ExpectedStdout == "1\n"));
         Assert.Equal(3 * (8 * 2 + 1), cells.Count(c => Runs(c) && c.Position == "method-body"));
-        Assert.Equal(2 * (5 * 4 + 1 + 2 * (4 * 4 + 2)) + 2 * 3 * 6 + 7 * (5 + 2 * 4) + (4 + 2 * 3) + 3 * (8 * 2 + 1), cells.Count(Runs));
-        // SPY0401 alone: the 3 earlier non-const @static siblings per parameter-default row, both shadows; every later
-        // non-const sibling under a module shadow per parameter-default row (the module binding is not a constant), and
-        // the non-const reader reading itself under a module shadow per parameter-default row (owner ruling (a)).
-        Assert.Equal(2 * 3 * (1 + 2 * 2) + 7 * (1 + 2 * 2) + (1 + 2 * 2), cells.Count(c => Has(c, "SPY0401")));
-        // Declared later (unshadowed, or the reader itself): the 3 later @static siblings in every non-method row, + the
-        // @static field and property readers reading themselves with no shadow (under one they read it, ruling (a)).
-        Assert.Equal(3 * (6 * 3 + 2), cells.Count(c => c.DeclaredLater));
-        // The const reader reading itself: the constant cycle, per host × shadow.
-        Assert.Equal(2 * 3, cells.Count(c => Has(c, ConstCycleCode)));
+        Assert.Equal(3 * (5 * 4 + 1 + 2 * (4 * 4 + 2)) + 3 * (8 * 2 + 1), cells.Count(Runs));
+        // N2 (SPY0619 alone, at the read): every sibling after the reader and the reader itself, under a module shadow, in
+        // every non-method row (6 per host), whatever the kind — ahead of the kind refusal and SPY0401.
+        Assert.Equal(3 * 6 * (8 + 1), cells.Count(c => Has(c, OrderScopeAmbiguityCode)));
+        // SPY0401 alone: the 3 @static siblings per parameter-default row, earlier with either shadow and later with none.
+        Assert.Equal(3 * 3 * (1 + 2 * 2), cells.Count(c => Has(c, "SPY0401")));
+        // No refusal says "declared later": F1 is deleted (D3).
+        Assert.Equal(0, cells.Count(c => c.DeclaredLater));
+        // The type-level readers reading themselves with no shadow — the const, the @static field and the @static
+        // property — are the cycle graph's, per host.
+        Assert.Equal(3 * 3, cells.Count(c => Has(c, ConstCycleCode)));
         // SPY0200 for a member kind: per non-method row the 4 instance siblings before (both shadows) and after
         // (unshadowed), + the instance readers reading themselves (field, property, parameter default) with no shadow;
         // the method body without a shadow, every sibling in both orders and the self-read.

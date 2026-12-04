@@ -1,0 +1,12 @@
+# N6 (plan-074752 D3, #2424): a bare store with no `global` from a function to a module variable
+# is SPY0621 at every order; here the variable is declared BELOW the function, the order plan-777361
+# T1 refused in the interim (SPY0200). The message steers to `global later`;
+# a read of it runs (N1).
+def bump() -> None:
+    later += 1
+
+later: int = 5
+
+def main() -> None:
+    bump()
+    print(later)

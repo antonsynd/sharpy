@@ -38,7 +38,7 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
 {
     public string Name => "InitializerCycleValidator";
 
-    // After ConstantPositionValidator (250); the slot of the retired forward-read validator (SPY0618, D9).
+    // After ConstantPositionValidator (250); the slot of the forward-read validator plan-775c50 D9 retired (its code, SPY0618, retired by plan-777361 D9).
     public int Order => 251;
 
     // ------------------------------------------------------------------------------------------- //

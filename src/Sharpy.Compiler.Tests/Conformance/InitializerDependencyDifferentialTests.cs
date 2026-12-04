@@ -345,9 +345,10 @@ public sealed partial class InitializerDependencyDifferentialTests : Integration
             "t: int = 3\nclass C0(t):\n    v: int = 1\n" + MainPrintingT,
             "SPY0202"),
         [ReadPosition.EnumMemberValue] = new(
-            "a module variable there is an internal error with a literal initializer too (#2432): no cell isolates the dependency",
+            "a constant position (plan-777361 D8, #2432): a module variable there is SPY0401 whatever its initializer, its control's "
+            + "literal included, so no cell isolates the dependency",
             "t: int = 3\nenum R0:\n    RED = t\ndef main() -> None:\n    print(R0.RED.value)\n",
-            "SPY0908"),
+            "SPY0401"),
     };
 
     private const string PlacementProbe = "E0";
@@ -473,6 +474,7 @@ public sealed partial class InitializerDependencyDifferentialTests : Integration
         ("fill(", new[] { "def fill(a: out int) -> int:", "    a = 42", "    return 1" }),
         ("peek(", new[] { "def peek(a: in int) -> int:", "    return a" }),
         ("peek0(", new[] { "def peek0(a: int) -> int:", "    return a" }),
+        ("add2(", new[] { "def add2(a: int, b: int) -> int:", "    return a + b" }),
         ("grow(", new[] { "def grow(a: ref int, by: int) -> int:", "    a = a + by", "    return a" }),
         ("one()", new[] { "async def one() -> int:", "    return 1" }),
         ("ap0(", new[] { "def ap0(f: () -> int) -> int:", "    return 5" }),
@@ -544,7 +546,11 @@ public sealed partial class InitializerDependencyDifferentialTests : Integration
             Program(TwinSite(site), holder, use, shape.Twin ?? shape.Sharpy, dependency, twin: true),
             shape.Model(DependencyValue).ToString(CultureInfo.InvariantCulture))
         {
-            RefusalCode = site.TakesConstantsOnly ? ConstantOnlyRefusal : null,
+            RefusalCode = site.TakesConstantsOnly ? ConstantOnlyRefusal
+                // A `ref` operand in a lambda's body stores the module variable from the lambda, which cannot declare it: N6 refuses
+                // the crossing store whatever the program declares (D3, plan-074752 T7). Python's twin passes a copy (`inc(k)`).
+                : holder == Holder.Lambda && node == typeof(ModifiedArgument) ? LambdaCrossingStore
+                : null,
             // A literal initializer, read from a site that is not a module variable.
             IsControl = dependency.Kind == BindingKind.None && !site.ReaderIsAModuleVariable,
             NeedsStdlib = dependency.NeedsStdlib,
@@ -552,6 +558,9 @@ public sealed partial class InitializerDependencyDifferentialTests : Integration
             Reference = new ReferenceKey(site, holder, use, node, dependency),
         };
     }
+
+    /// <summary>N6's code for a store crossing a lambda's boundary (D3: a lambda cannot declare).</summary>
+    private const string LambdaCrossingStore = "SPY0621";
 
     private static bool ShapeAdmits(Type node, Dependency dependency) => Shapes[node].NeedsStorage == null || dependency.IsStorage;
 
@@ -817,7 +826,9 @@ public sealed partial class InitializerDependencyDifferentialTests : Integration
     public void Exclusions_ThatRestOnWhatAProgramPrints_StillPrintIt()
     {
         var probes = AllExclusions().Where(e => e.Exclusion.Prints != null).ToList();
-        Assert.True(probes.Count >= 5, $"Found {probes.Count} exclusions with a program and what it prints.");
+        // 4 since N6 (plan-074752 T7): BareNameDeclaresALocal's programs spell `global t` over the module variable, and a fresh
+        // binder of a declared name is refused (SPY0623, R-MI), so they rest on a code (the test above) and no longer on a print.
+        Assert.True(probes.Count >= 4, $"Found {probes.Count} exclusions with a program and what it prints.");
 
         var stale = new List<string>();
         foreach (var (what, exclusion) in probes)
@@ -1191,7 +1202,8 @@ public sealed partial class InitializerDependencyDifferentialTests : Integration
         var pool = GeneratedCells();
         var onAxis = pool.First(c => c.Family == Family.Reference && !c.IsControl && !c.MustRefuse);
         var control = pool.First(c => c.Family == Family.Reference && c.IsControl && !c.MustRefuse);
-        var refusing = pool.First(c => c.Family == Family.Reference && c.MustRefuse);
+        // A constant-only site's refusal: the cells below feed it that code (N6's lambda cells refuse with SPY0621, and sort first).
+        var refusing = pool.First(c => c.Family == Family.Reference && c.MustRefuse && c.RefusalCode == ConstantOnlyRefusal);
         var none = new Dictionary<string, AllowRow>();
         var listed = new Dictionary<string, AllowRow> { [onAxis.Id] = new(VerdictClass.Ice, $"{ClassIssue} ice") };
 

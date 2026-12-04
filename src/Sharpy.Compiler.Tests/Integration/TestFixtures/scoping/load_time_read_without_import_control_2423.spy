@@ -1,0 +1,9 @@
+# The control of load_time_read_of_redeclared_import_2423, with no import: a forward read of the
+# later const (N3) is read by scope, and len() of an int is the type error. Python raises NameError.
+a: int = len(digits)
+
+const digits: int = 7
+
+
+def main() -> None:
+    print(a)

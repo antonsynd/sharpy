@@ -210,26 +210,7 @@ internal partial class ProjectCompiler
                             if (importAlias.AsName != null)
                             {
                                 // Create a single ModuleSymbol with the alias name
-                                var aliasedModule = new ModuleSymbol
-                                {
-                                    Name = importAlias.AsName,
-                                    Kind = SymbolKind.Module,
-                                    FilePath = moduleInfo.Path,
-                                    Exports = ImportResolver.BuildExportsFor(moduleInfo),
-                                    FunctionOverloads = ImportResolver.BuildFunctionOverloadsFor(moduleInfo),
-                                    // A module that failed to resolve binds an error-recovery module, so
-                                    // a use of the alias draws nothing beyond the SPY0300 (the root-cause
-                                    // mark is keyed by the MODULE name, which the alias does not spell).
-                                    IsErrorRecovery = moduleInfo.IsErrorRecovery,
-                                    IsNetModule = moduleInfo.IsNetModule,
-                                    CanonicalModuleName = moduleInfo.CanonicalModuleName,
-                                    NetNamespaceName = moduleInfo.NetNamespaceName,
-                                    CSharpNamespace = moduleInfo.CSharpNamespace,
-                                    Documentation = moduleInfo.Module?.DocString
-                                        ?? _moduleRegistry?.GetModuleDocumentation(importAlias.Name),
-                                    NameDeclarationLine = importAlias.LineStart,
-                                    NameDeclarationColumn = importAlias.ColumnStart
-                                };
+                                var aliasedModule = ModuleSymbolFor(moduleInfo, importAlias, importAlias.AsName);
                                 var aliasSite = importAlias.Span ?? import.Span;
                                 ImportResolver.BindImportName(SymbolTable, aliasedModule, importAlias.AsName,
                                     importAlias,
@@ -246,23 +227,7 @@ internal partial class ProjectCompiler
                             var parts = importAlias.Name.Split('.');
 
                             // Create the leaf module with actual exports
-                            var leafModule = new ModuleSymbol
-                            {
-                                Name = parts[^1], // Last part (e.g., "math")
-                                Kind = SymbolKind.Module,
-                                FilePath = moduleInfo.Path,
-                                Exports = ImportResolver.BuildExportsFor(moduleInfo),
-                                FunctionOverloads = ImportResolver.BuildFunctionOverloadsFor(moduleInfo),
-                                IsErrorRecovery = moduleInfo.IsErrorRecovery,
-                                IsNetModule = moduleInfo.IsNetModule,
-                                CanonicalModuleName = moduleInfo.CanonicalModuleName,
-                                NetNamespaceName = moduleInfo.NetNamespaceName,
-                                CSharpNamespace = moduleInfo.CSharpNamespace,
-                                Documentation = moduleInfo.Module?.DocString
-                                    ?? _moduleRegistry?.GetModuleDocumentation(importAlias.Name),
-                                NameDeclarationLine = importAlias.LineStart,
-                                NameDeclarationColumn = importAlias.ColumnStart
-                            };
+                            var leafModule = ModuleSymbolFor(moduleInfo, importAlias, parts[^1]); // Last part (e.g., "math")
 
                             // Build nested structure from inside out. The structural parents
                             // export exactly one thing — the nested ModuleSymbol — so they hold
@@ -332,8 +297,8 @@ internal partial class ProjectCompiler
                                 // This is the one place a star import binds its names — so the names it
                                 // BOUND are recorded here too, each beside the symbol it bound (#2371, D5 (i);
                                 // #2385): a name a declaration of this file keeps is refused to the star and
-                                // absent, and a module variable that takes a name over later is filtered out
-                                // after type checking by identity (CodeGenInfoComputer).
+                                // absent — a module variable of this file included, which is declared before
+                                // imports bind (plan-777361 D1).
                                 var boundNames = new List<FromImportBoundName>();
                                 unit.FromImportBoundNames[fromImport] = boundNames;
                                 foreach (var (name, symbol) in symbolsToImport)
@@ -433,6 +398,9 @@ internal partial class ProjectCompiler
                                         // object whose CodeGenInfo names the emitted member. Re-derived from
                                         // the import spelling instead, `from lib import CAP_P as c` read
                                         // `LibModule.CAP_P` for the declared `CapP` (CS0117 behind SPY0908).
+                                        // A module variable's declaration is in its module's scope from
+                                        // name resolution on (plan-777361 D1), so its twin roots there too,
+                                        // and the checker reads the clone's type through it.
                                         else if (importAlias.AsName != null && registryBinding == null
                                             && symbolToRegister is VariableSymbol { OriginSymbol: { } extractedOrigin } aliasVar
                                             && ResolveOwnExportedSymbol(moduleInfo, lookupName, extractedOrigin) is { } ownDeclaration)
@@ -475,7 +443,10 @@ internal partial class ProjectCompiler
                                         }
                                         // Bound or merged: the scope's symbol is what the name means here. A refused
                                         // binding drew SPY0204, so no code is generated from what is recorded for it.
-                                        if (SymbolTable.CurrentScope.Lookup(symbolName, searchParent: false) is { } boundSymbol)
+                                        // A merge into a star a module variable of this file took over leaves the
+                                        // file's OWN variable in the slot: the import bound nothing (plan-777361 D1).
+                                        if (SymbolTable.CurrentScope.Lookup(symbolName, searchParent: false) is { } boundSymbol
+                                            && !ImportResolver.IsDeclaredModuleVariable(SymbolTable.CurrentScope, symbolName))
                                             boundNames.Add(new FromImportBoundName(symbolName, boundSymbol));
                                     }
                                 }
@@ -615,8 +586,32 @@ internal partial class ProjectCompiler
         }
     }
 
+    /// <summary>The ModuleSymbol a plain import binds for <paramref name="moduleInfo"/>, under <paramref name="name"/>.</summary>
+    private ModuleSymbol ModuleSymbolFor(ModuleInfo moduleInfo, ImportAlias importAlias, string name)
+        => new ModuleSymbol
+        {
+            Name = name,
+            Kind = SymbolKind.Module,
+            FilePath = moduleInfo.Path,
+            Exports = ImportResolver.BuildExportsFor(moduleInfo),
+            FunctionOverloads = ImportResolver.BuildFunctionOverloadsFor(moduleInfo),
+            // A module that failed to resolve binds an error-recovery module, so
+            // a use of the bound name draws nothing beyond the SPY0300 (for an alias,
+            // the root-cause mark is keyed by the MODULE name, which the alias does
+            // not spell).
+            IsErrorRecovery = moduleInfo.IsErrorRecovery,
+            IsNetModule = moduleInfo.IsNetModule,
+            CanonicalModuleName = moduleInfo.CanonicalModuleName,
+            NetNamespaceName = moduleInfo.NetNamespaceName,
+            CSharpNamespace = moduleInfo.CSharpNamespace,
+            Documentation = moduleInfo.Module?.DocString
+                ?? _moduleRegistry?.GetModuleDocumentation(importAlias.Name),
+            NameDeclarationLine = importAlias.LineStart,
+            NameDeclarationColumn = importAlias.ColumnStart
+        };
+
     /// <summary>
-    /// The module scope of the module a from-import RESOLVED to — found from its file's compilation
+    /// The module scope of the module an import RESOLVED to — found from its file's compilation
     /// unit, the key every module scope is created under (<c>unit.ModulePath</c>, project-relative:
     /// <c>src.other</c> in a src/ layout) — or null when the module is not one of this compilation's
     /// sources (a .NET or Stdlib module, a file outside the source set). Never from the import's
@@ -690,15 +685,7 @@ internal partial class ProjectCompiler
     /// </remarks>
     private Symbol? ResolveOwnExportedSymbol(ModuleInfo moduleInfo, string name, Symbol extracted)
     {
-        if (moduleInfo.IsNetModule || string.IsNullOrEmpty(moduleInfo.Path))
-            return null;
-
-        var unit = _projectModel?.GetUnit(moduleInfo.Path);
-        if (unit == null)
-            return null;
-
-        var moduleScope = SymbolTable.GetModuleScope(unit.ModulePath);
-        var own = moduleScope?.Lookup(name, searchParent: false);
+        var own = ModuleScopeOf(moduleInfo)?.Lookup(name, searchParent: false);
         return own != null && own.GetType() == extracted.GetType() ? own : null;
     }
 
@@ -725,15 +712,7 @@ internal partial class ProjectCompiler
     /// </remarks>
     private List<FunctionSymbol>? ResolveOwnExportedOverloads(ModuleInfo moduleInfo, string name)
     {
-        if (moduleInfo.IsNetModule || string.IsNullOrEmpty(moduleInfo.Path))
-            return null;
-
-        var unit = _projectModel?.GetUnit(moduleInfo.Path);
-        if (unit == null)
-            return null;
-
-        var moduleScope = SymbolTable.GetModuleScope(unit.ModulePath);
-        if (moduleScope == null)
+        if (ModuleScopeOf(moduleInfo) is not { } moduleScope)
             return null;
 
         return moduleScope.LookupFunctionOverloads(name, searchParent: false)
@@ -889,6 +868,8 @@ internal partial class ProjectCompiler
             modulesToProcess = _projectModel!.Units.Keys;
         }
 
+        var referenceClosure = BuildReferenceClosure(config);
+        var sourceRoot = ComputeSourceRootPath(config);
         foreach (var sourceFile in modulesToProcess)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -972,9 +953,9 @@ internal partial class ProjectCompiler
                     deferredCycleFiles: deferredFiles,
                     moduleRegistry: _moduleRegistry,
                     features: fileFeatures,
-                    referenceClosure: BuildReferenceClosure(config),
+                    referenceClosure: referenceClosure,
                     moduleIdentityFilePath: unit.FilePath,
-                    sourceRootPath: ComputeSourceRootPath(config),
+                    sourceRootPath: sourceRoot,
                     rootNamespace: config.RootNamespace);
                 var typeChecker = typeCheckResult.TypeChecker;
 

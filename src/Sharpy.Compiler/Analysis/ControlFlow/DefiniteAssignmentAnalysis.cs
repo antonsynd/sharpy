@@ -69,6 +69,21 @@ internal static class DefiniteAssignmentAnalysis
         var edgeWalrus = new Dictionary<BasicBlock, (HashSet<string> WhenTrue, HashSet<string> WhenFalse)>();
         var declaredNames = new HashSet<string>();
 
+        // A name the function declares `global` / `nonlocal` is no local of it (N6, plan-074752 D2): its
+        // walrus writes the declared binding, which is assigned, so it never becomes a bare declaration
+        // whose earlier reads are unassigned. Collected before the walk, whatever block holds the
+        // declaration (a use before it is the checker's SPY0623).
+        foreach (var block in cfg.Blocks)
+        {
+            foreach (var stmt in block.Statements)
+            {
+                if (stmt is GlobalStatement global)
+                    declaredNames.UnionWith(global.Names.Select(n => n.Name));
+                else if (stmt is NonlocalStatement nonlocal)
+                    declaredNames.UnionWith(nonlocal.Names.Select(n => n.Name));
+            }
+        }
+
         foreach (var block in cfg.Blocks)
         {
             var blockAssigned = new HashSet<string>();

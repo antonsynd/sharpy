@@ -495,15 +495,20 @@ internal partial class RoslynEmitter
         if (_context.SemanticInfo?.ModuleAccessCrossesClassMember(name) == true)
         {
             // #1786: a bare name in a type body that binds to a module variable shadowed by a
-            // same-named class member — the checker decided it denotes the module variable.
-            expr = ModuleQualified(mangledName);
+            // same-named class member — the checker decided it denotes the module variable. The
+            // members class that OWNS the binding spells it, for every outer-binding kind: this
+            // module's variable or a from-imported one, through the one containment authority the
+            // uncrossed read below uses (plan-777361 D4, R-Y). Spelled from this module's class,
+            // `from string import digits` read past a same-named member was CS0117 behind SPY0908.
+            expr = (resolvedSymbol != null ? QualifyModuleMember(resolvedSymbol, EscapedIdentifierName(mangledName)) : null)
+                ?? ModuleQualified(mangledName);
         }
         else
         {
             // Every module-level member (function/variable/const, own module or imported) is emitted
             // fully qualified so no `using` set can shadow it or collide with a same-named namespace
             // (#1683). A local, parameter, class member or type keeps its bare spelling.
-            expr = (resolvedSymbol != null ? QualifyModuleMember(resolvedSymbol, mangledName) : null)
+            expr = (resolvedSymbol != null ? QualifyModuleMember(resolvedSymbol, EscapedIdentifierName(mangledName)) : null)
                 ?? EscapedIdentifierName(mangledName);
         }
 
@@ -551,7 +556,22 @@ internal partial class RoslynEmitter
         if (_importedMemberContainers.TryGetValue(symbol, out var imported))
             return imported;
 
-        if (GetCodeGenInfo(symbol) is { IsModuleLevel: true, ImportKind: ImportKind.None })
+        // A rebinding of an imported variable IS that variable: the chain member a store under the
+        // function's `global` declaration leaves in the function scope answers every later read of the
+        // name there (N6, plan-074752 D2 and Q3; the checker's DeclarationGoverning), and it was
+        // declared as the import — its recorded chain root, whose CodeGenInfo (an import's) it shares.
+        // The root's members class owns it, as it owns the import; spelled bare, a read after a
+        // declared plain, walrus or tuple store over `from string import digits` was CS0103 behind
+        // SPY0908 (D5).
+        var info = GetCodeGenInfo(symbol);
+        if (info is { ImportKind: not ImportKind.None }
+            && _context.SemanticInfo?.GetBindingChain(symbol) is { Count: > 1 } chain
+            && _importedMemberContainers.TryGetValue(chain[0], out imported))
+        {
+            return imported;
+        }
+
+        if (info is { IsModuleLevel: true, ImportKind: ImportKind.None })
             return OwnModuleContainerSegments();
 
         return null;
@@ -564,14 +584,16 @@ internal partial class RoslynEmitter
     private string[] OwnModuleContainerSegments() => CurrentModuleShape.MembersClassPath;
 
     /// <summary>
-    /// A from-imported module-level member reference (function/variable/const), emitted fully
-    /// qualified as <c>global::[Namespace.]ModuleClass.Member</c> so no bare member name is written
-    /// and the <c>using static</c> directive's namespace collision (CS0118) never triggers (#1683).
-    /// Returns <c>null</c> when <paramref name="symbol"/> is not a from-imported member, so the
-    /// caller keeps the bare spelling. The single member-qualification seam: the read arm and the
-    /// call callee both route through it.
+    /// A module-level member reference (function/variable/const/property, own module or imported),
+    /// emitted fully qualified as <c>global::[Namespace.]ModuleClass.Member</c> so no bare member name
+    /// is written and the <c>using static</c> directive's namespace collision (CS0118) never triggers
+    /// (#1683). Returns <c>null</c> when <paramref name="symbol"/> is not a module-level member, so the
+    /// caller keeps the bare spelling. The single member-qualification seam: the identifier read arm
+    /// and every callee arm route through it (the plain call, the generic call and every pipe target,
+    /// plan-074752 D7). <paramref name="member"/> is the member's simple name — a generic method name
+    /// (<c>Ident&lt;int&gt;</c>) rides behind the container exactly as a plain one does.
     /// </summary>
-    private ExpressionSyntax? QualifyModuleMember(Symbol symbol, string memberCSharpName)
+    private ExpressionSyntax? QualifyModuleMember(Symbol symbol, SimpleNameSyntax member)
     {
         var segs = ModuleMemberContainerSegments(symbol);
         if (segs == null)
@@ -579,24 +601,68 @@ internal partial class RoslynEmitter
         return MemberAccessExpression(
             SyntaxKind.SimpleMemberAccessExpression,
             MakeGlobalQualifiedName(segs),
-            EscapedIdentifierName(memberCSharpName));
+            member);
+    }
+
+    /// <summary>
+    /// The C# method name of a function callee written as the bare identifier
+    /// <paramref name="spelled"/>: the name its declaration is emitted with (the bound symbol's
+    /// materialized <c>CodeGenInfo.CSharpName</c> — the source module's own name for an aliased
+    /// from-import, <c>MainFunc</c> for a non-entry <c>main</c>), else the spelling cased as a method,
+    /// a CLR function's reflected name first. The one place a callee's function name is spelled; every
+    /// callee arm reads it and puts the result behind <see cref="QualifyModuleMember"/> (plan-074752
+    /// D7, #2151: spelled bare, the generic call and every pipe target named nothing from a type body,
+    /// where the members class <c>&lt;X&gt;</c> holds the function, nor for any import — CS0103).
+    /// </summary>
+    private static string ModuleFunctionCSharpName(CodeGenInfo? bound, string? clrMethodName, Identifier spelled)
+        => bound?.CSharpName
+            ?? NameCasing.ResolveMethod(spelled.Name, spelled.IsNameBacktickEscaped, clrMethodName);
+
+    /// <summary>
+    /// <see cref="ModuleFunctionCSharpName"/> as the simple name a callee arm qualifies, with the
+    /// type arguments the call writes (<c>f[int](3)</c> → <c>F&lt;long&gt;</c>).
+    /// </summary>
+    private static SimpleNameSyntax ModuleFunctionMember(
+        CodeGenInfo? bound, string? clrMethodName, Identifier spelled, IReadOnlyList<TypeSyntax>? typeArguments = null)
+    {
+        var csharpName = ModuleFunctionCSharpName(bound, clrMethodName, spelled);
+        return typeArguments is { Count: > 0 }
+            ? GenericName(EscapedIdentifierName(csharpName).Identifier)
+                .WithTypeArgumentList(TypeArgumentList(SeparatedList(typeArguments)))
+            : EscapedIdentifierName(csharpName);
     }
 
     /// <summary>
     /// The store-target twin of the read arm above: the C# spelling of a bare-name STORE target
-    /// (plain, augmented, <c>??=</c>, walrus, tuple element). Module-qualified iff semantic
-    /// analysis recorded <c>SetModuleAccessCrossesClassMember</c> on <paramref name="node"/> — the
-    /// assignment's target identifier, the walrus expression, or the tuple element's identifier,
-    /// the same node the checker keyed — so a write-through store to a module variable shadowed by
-    /// a same-named class member lands on the module variable, as the read already does. One
-    /// helper for every store form: a sixth form cannot skip it by construction, which is why the
-    /// recording side has one point too. Unqualified, every store form wrote the class field
-    /// (`V = 5;` inside the method) and left the module variable at 99 (#1786).
+    /// (plain, augmented, <c>??=</c>, walrus, tuple or star element, a loop target). The ONE store
+    /// spelling (plan-074752 D5, "Qualify everywhere"): a store the function's <c>global</c>
+    /// declaration sends to a module binding names the binding semantic analysis recorded on
+    /// <paramref name="node"/> (<see cref="TargetBinding.Writes"/>; the assignment's or element's
+    /// target identifier, the walrus expression — the node the checker keyed), and that binding is
+    /// spelled through <see cref="QualifyModuleMember"/>, as the read arm spells it, in every host:
+    /// a plain function's body, a method's, an accessor's, a nested def's. The members class that
+    /// owns the binding is named, this module's or, for a declared import (Q3), the source module's
+    /// — whose Guarded <c>N__set</c> (<see cref="GuardedMember"/>) or public accessor is then the
+    /// store, as the qualified <c>lib.x = v</c> spells it. A <c>nonlocal</c> store's binding is an
+    /// enclosing function's local, which <see cref="QualifyModuleMember"/> does not answer: its
+    /// spelling is unchanged. Spelled bare from a type body, the store was CS0103 behind SPY0908
+    /// (<c>Total__set</c>, #2151); a declared import's from any body (<c>Digits</c>).
+    /// <para>Else the module-shadow crossing (#1786): qualified iff the checker recorded
+    /// <c>SetModuleAccessCrossesClassMember</c> on the node, so a store to a module variable shadowed
+    /// by a same-named class member lands on the module variable, as the read does.</para>
     /// </summary>
     private ExpressionSyntax StoreTargetName(Expression node, string mangledName)
-        => _context.SemanticInfo?.ModuleAccessCrossesClassMember(node) == true
+    {
+        if (_context.SemanticInfo?.GetTargetBinding(node)?.Writes is { } written
+            && QualifyModuleMember(written, EscapedIdentifierName(GetCSharpNameForSymbol(written))) is { } qualified)
+        {
+            return qualified;
+        }
+
+        return _context.SemanticInfo?.ModuleAccessCrossesClassMember(node) == true
             ? ModuleQualified(mangledName)
             : EscapedIdentifierName(mangledName);
+    }
 
     /// <summary>
     /// Emits a builtin constructor reference that semantic analysis pinned to a concrete signature

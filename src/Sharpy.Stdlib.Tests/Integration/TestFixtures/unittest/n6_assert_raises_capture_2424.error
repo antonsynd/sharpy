@@ -1,0 +1,1 @@
+'last' is declared 'global last' in this function, so it cannot be the target of 'with ... as' (R-MI) @18:39

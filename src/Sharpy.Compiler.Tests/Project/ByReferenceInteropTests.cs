@@ -84,12 +84,13 @@ namespace RefShapes
 
     private const string Trace = "def trace(s: str) -> int:\n    print(s)\n    return 1\n";
 
-    /// <summary>A Sharpy library: a Guarded value (traced), a Plain one (no initializer), a function.</summary>
+    /// <summary>A Sharpy library: a Guarded value (traced) and a function. A Plain value has no Sharpy spelling: a
+    /// module variable with no initializer is SPY0620 (R-QI, plan-777361 D7), so Plain is the C# `ref` property's.</summary>
     private ProjectCompilationHelper BuildLibrary(out string dll)
     {
         var helper = new ProjectCompilationHelper(_output);
         helper.WithRootNamespace("ByRefLib").WithOutputType("library")
-            .AddSourceFile("lib.spy", Trace + "lx: int = trace(\"lib.x\")\nplain: int\ndef f() -> int:\n    return 2\n");
+            .AddSourceFile("lib.spy", Trace + "lx: int = trace(\"lib.x\")\ndef f() -> int:\n    return 2\n");
         helper.CreateProjectFile();
         var result = helper.Compile();
         helper.AssertCompilationSucceeded(result);
@@ -138,9 +139,8 @@ namespace RefShapes
         using var lib = BuildLibrary(out var dll);
         var sharpy = Discover(dll);
         sharpy.IsModuleFieldGuarded("lib", "lx").Should().BeTrue("its SharpyStaticStorage attribute records Guarded");
-        sharpy.IsModuleFieldGuarded("lib", "plain").Should().BeFalse("a value with no initializer is Plain");
         sharpy.GetModuleLoadEntry("lib").Should().Be(new ModuleLoadEntry("ByRefLib.Lib.LibModule", true));
-        sharpy.GetModuleFields("lib").Select(f => f.Name).Should().BeEquivalentTo(new[] { "lx", "plain" },
+        sharpy.GetModuleFields("lib").Select(f => f.Name).Should().BeEquivalentTo(new[] { "lx" },
             "the library exports its source names, none of D4's helpers");
         sharpy.GetModuleFunctions("lib").Select(f => f.Name).Distinct().Should().BeEquivalentTo(new[] { "trace", "f" });
     }

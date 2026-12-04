@@ -1,0 +1,1 @@
+Cannot store to 'greet': it is a function, not a variable, and a store cannot replace a definition (R-KY) @8:5

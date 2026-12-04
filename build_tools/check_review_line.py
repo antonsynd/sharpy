@@ -2,7 +2,8 @@
 """Check: a pull request into `dev` that changes code carries a current independent-review line.
 
 The rule (docs/process/README.md item 6; `/implement-plan` > Cleanup and Report step 4): a pull
-request into `dev` whose diff touches a code path (CODE_PREFIXES) merges only with a body line
+request into `dev` whose diff touches a code path (CODE_PREFIXES, CODE_FILES) merges only with a
+body line
 
     Independent review @ <sha>: <verdict>; <n> applied, <m> declined (reasons below); fixes <sha>..<head> read by the lead
 
@@ -10,7 +11,8 @@ whose verdict is not `do not merge`, and which is current: no code other than th
 a `dev` merge landed after it. A second (third, ...) review's `@ <sha>: <verdict>` follows on the
 same line; the last one written is the one that counts. Nothing enforced this before: PRs #2615
 (src/) and #2612 (build_tools/) merged on 2026-11-11 with no line. This script makes a missing or
-malformed line visible; it is advisory unless the owner makes its check required.
+malformed line visible; its check `review-line` is required on `dev` (the owner's ruleset change,
+reported done on 2026-11-20).
 
 Which lines count. A line counts when, after at most three spaces, an optional list marker, bold or
 a backtick, it starts with `Independent review @`. Recognised and never read, because they quote the
@@ -115,6 +117,10 @@ CODE_PREFIXES = (
     ".github/",
     "docs/language_specification/",
 )
+# Root build files that change every project (owner, 2026-11-20, goals document §7 decision 1: "1 add").
+CODE_FILES = frozenset(
+    ("Directory.Build.props", "Directory.Build.targets", "global.json")
+)
 RULE_BASE = "dev"
 # Owner ruling (2026-11-17): a dependency bump opened by Dependabot needs no review line. The author
 # login is set by GitHub and cannot be chosen by a PR (a branch name can), and the exemption holds
@@ -193,7 +199,7 @@ REBASE_HINT = "; if the branch was rebased with changes, the review must be repe
 
 
 def is_code_path(path: str) -> bool:
-    return path.startswith(CODE_PREFIXES)
+    return path.startswith(CODE_PREFIXES) or path in CODE_FILES
 
 
 def is_manifest_path(path: str) -> bool:

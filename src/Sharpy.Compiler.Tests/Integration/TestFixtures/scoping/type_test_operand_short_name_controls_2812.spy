@@ -1,0 +1,68 @@
+# Controls for type_test_operand_past_nested_type_2812 and class_pattern_past_nested_type_2812 (P78
+# review F7, #2812): where a type-test operand's short spelling already names, in C#, the type the
+# checker bound, the emitted test keeps it and the program keeps its value. No same-named nested type
+# (the module T); a same-named FIELD or type ALIAS in the enclosing type body, which the read crosses
+# or yields past but which C# declares no type for; and a nested type read bare where no scope outside
+# the type bodies binds the name (`Only`): with no outer binding the nested type binds (plan-777361 D4)
+# and C# binds it too. That last read has no python twin (python raises NameError in a method).
+class T:
+    only_mod: int = 3
+
+
+class Plain:
+    def by_isinstance(self, o: object) -> int:
+        if isinstance(o, T):
+            return o.only_mod
+        return 0
+
+    def by_pattern(self, o: object) -> int:
+        match o:
+            case T(only_mod=v):
+                return v
+            case _:
+                return 0
+
+
+class FieldHost:
+    T: int = 5
+
+    def by_isinstance(self, o: object) -> int:
+        if isinstance(o, T):
+            return o.only_mod
+        return 0
+
+
+class AliasHost:
+    type T = int
+
+    @static
+    def by_pattern(o: object) -> int:
+        match o:
+            case T():
+                return 3
+            case _:
+                return 0
+
+
+class Outer:
+    class Inner:
+        class Only:
+            only_inner: int = 2
+
+        def by_isinstance(self, o: object) -> int:
+            if isinstance(o, Only):
+                return o.only_inner
+            return 0
+
+        def by_cast(self, o: object) -> int:
+            return (o as! Only).only_inner
+
+
+def main() -> None:
+    print(Plain().by_isinstance(T()))
+    print(Plain().by_pattern(T()))
+    print(FieldHost().by_isinstance(T()))
+    print(AliasHost.by_pattern(T()))
+    print(Outer.Inner().by_isinstance(Outer.Inner.Only()))
+    print(Outer.Inner().by_isinstance(T()))
+    print(Outer.Inner().by_cast(Outer.Inner.Only()))

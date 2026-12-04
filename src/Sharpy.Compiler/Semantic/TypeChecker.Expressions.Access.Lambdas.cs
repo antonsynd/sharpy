@@ -96,7 +96,14 @@ internal partial class TypeChecker
             var param = lambda.Parameters[i];
             if (param.DefaultValue != null)
             {
+                // A lambda's EAGER default, `lambda` or arrow, is not its body: it is evaluated where the
+                // lambda stands, as a `def`'s is (TypeChecker.Definitions: RegisterFunctionParameters), so it
+                // resolves in the scope that holds the lambda, with the lambda's own scope (its parameters)
+                // suspended. In a class-level initializer the class-body rule then decides a bare member
+                // read, by the initializer's position (plan-777361 D4, owner's ruling 19). A LATE-BOUND
+                // default is evaluated at call time, in the body, and keeps the lambda's scope.
                 SemanticType defaultType;
+                using (_symbolTable.ResolveInDeclaringScope(enabled: !param.IsLateBound))
                 using (EnterStore(StorePosition.LambdaParameterDefault, paramTypes[i], param.DefaultValue))
                     defaultType = CheckExpression(param.DefaultValue);
                 if (paramTypes[i] is not UnknownType)
@@ -575,18 +582,19 @@ internal partial class TypeChecker
         if (callee is not Identifier id)
             return (null, false);
 
+        // What the bare name denotes is the callee resolver's (D5): a variable spelled like a builtin
+        // or an overloaded function is the variable, and has no signature here.
+        var bareCallee = ResolveBareCallee(id);
+
         // A user-defined or imported overload SET is resolved from the argument types later; choosing
         // one of its members here would be a guess.
-        if (_symbolTable.LookupFunctionOverloads(id.Name) is { Count: > 1 })
+        if (bareCallee.UserOverloads is { Count: > 1 })
             return (null, false);
 
-        var symbol = _symbolTable.Lookup(id.Name) as FunctionSymbol;
-        var builtinOverloads = _symbolTable.BuiltinRegistry.GetFunctionOverloads(id.Name);
-
         List<FunctionSymbol> candidates;
-        if (builtinOverloads is { Count: > 0 } && (symbol == null || builtinOverloads.Contains(symbol)))
+        if (bareCallee.BuiltinOverloads is { Count: > 0 } builtinOverloads)
             candidates = builtinOverloads.Where(c => AcceptsCallShape(c, call)).ToList();
-        else if (symbol != null)
+        else if (bareCallee.Function is { } symbol)
             candidates = new List<FunctionSymbol> { symbol };
         else
             return (null, false);

@@ -455,6 +455,173 @@ public class ReplSessionTests
     }
 
     // -------------------------------------------------------------------------
+    // N6 at the prompt (plan-074752): a prompt-level store over a name the session bound at module
+    // level writes that binding — python's prompt is the module scope. The synthesized main() states
+    // the `global` the user cannot write.
+    // -------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("x = 5", "5")]
+    [InlineData("x += 4", "5")]
+    [InlineData("x -= 1", "0")]
+    [InlineData("print(x := 5)", "5")]
+    [InlineData("(x) = 5", "5")]
+    public async Task PromptStore_OverSessionModuleVariable_WritesTheModuleVariable(string store, string expected)
+    {
+        var session = new ReplSession();
+        await AssertEvaluates(session, "x: int = 1");
+        // A module-level reader observes the module's binding, never a main() local.
+        await AssertEvaluates(session, "def read_x() -> int:\n    return x\n");
+
+        await AssertEvaluates(session, store);
+
+        Assert.Equal(expected + Environment.NewLine, (await AssertEvaluates(session, "read_x()")).Output);
+        Assert.Equal(expected + Environment.NewLine, (await AssertEvaluates(session, "print(x)")).Output);
+    }
+
+    [Fact]
+    public async Task PromptStore_AssignThenAugmented_PrintsFiveThenSix()
+    {
+        var session = new ReplSession();
+        await AssertEvaluates(session, "x: int = 1");
+        await AssertEvaluates(session, "x = 5");
+        Assert.Equal("5" + Environment.NewLine, (await AssertEvaluates(session, "print(x)")).Output);
+        await AssertEvaluates(session, "x += 1");
+        Assert.Equal("6" + Environment.NewLine, (await AssertEvaluates(session, "print(x)")).Output);
+    }
+
+    [Fact]
+    public async Task PromptStore_TupleUnpacking_WritesEachModuleVariable()
+    {
+        var session = new ReplSession();
+        await AssertEvaluates(session, "x: int = 1");
+        await AssertEvaluates(session, "y: int = 2");
+        await AssertEvaluates(session, "def read_xy() -> str:\n    return f\"{x} {y}\"\n");
+
+        await AssertEvaluates(session, "x, y = 7, 8");
+
+        Assert.Equal("7 8" + Environment.NewLine, (await AssertEvaluates(session, "print(x, y)")).Output);
+        Assert.Equal("7 8" + Environment.NewLine, (await AssertEvaluates(session, "read_xy()")).Output);
+    }
+
+    [Fact]
+    public async Task PromptStore_OverModuleProperty_CallsItsSetter()
+    {
+        var session = new ReplSession();
+        await AssertEvaluates(session, "property get count: int = 0\nproperty set count: int\n");
+        await AssertEvaluates(session, "def read_count() -> int:\n    return count\n");
+
+        await AssertEvaluates(session, "count = 7");
+        Assert.Equal("7" + Environment.NewLine, (await AssertEvaluates(session, "read_count()")).Output);
+
+        await AssertEvaluates(session, "count += 1");
+        Assert.Equal("8" + Environment.NewLine, (await AssertEvaluates(session, "print(count)")).Output);
+    }
+
+    // The out / ref argument arm and the list / star leaves of the store walk: each writes the
+    // module variable, observed by a module-level reader (verify-round review, finding 4). A call is
+    // inside a block: a bare void call at the prompt is echoed as print(...), #2310's cell.
+    [Theory]
+    [InlineData("if True:\n    set_seven(out x)\n", "7 2")]
+    [InlineData("if True:\n    bump(ref x)\n", "2 2")]
+    [InlineData("[x, y] = (7, 8)", "7 8")]
+    [InlineData("x, *rest = [7, 8, 9]", "7 2")]
+    public async Task PromptStore_ArgumentAndLeafForms_WriteTheModuleVariable(string store, string expected)
+    {
+        var session = new ReplSession();
+        await AssertEvaluates(session, "x: int = 1");
+        await AssertEvaluates(session, "y: int = 2");
+        await AssertEvaluates(session, "def set_seven(v: out int) -> None:\n    v = 7\n");
+        await AssertEvaluates(session, "def bump(v: ref int) -> None:\n    v += 1\n");
+        await AssertEvaluates(session, "def read_xy() -> str:\n    return f\"{x} {y}\"\n");
+
+        await AssertEvaluates(session, store);
+
+        Assert.Equal(expected + Environment.NewLine, (await AssertEvaluates(session, "read_xy()")).Output);
+    }
+
+    // Control: a fresh binder of the module variable's name at the prompt (no store) keeps its
+    // meaning — no `global` is stated, so N6 never refuses it (SPY0623) — and the loop target stays
+    // the loop's own, as before the declaration rule (the module variable still reads 1).
+    [Fact]
+    public async Task PromptBinder_ForTargetOverModuleVariable_KeepsItsMeaning_NoGlobalStated()
+    {
+        var session = new ReplSession();
+        await AssertEvaluates(session, "x: int = 1");
+
+        await AssertEvaluates(session, "for x in range(3):\n    pass\n");
+
+        Assert.Equal("1" + Environment.NewLine, (await AssertEvaluates(session, "print(x)")).Output);
+        Assert.DoesNotContain("global", session.GetAccumulatedSource(), StringComparison.Ordinal);
+    }
+
+    // A store to a name the prompt ALSO binds afresh writes that fresh binding (the `let` local, the
+    // loop target), as before the declaration rule: no `global` is stated for it, so N6 does not
+    // refuse the binder (SPY0623), and the module variable keeps its value.
+    [Theory]
+    [InlineData(new[] { "let x = 10", "x = 5" }, "5")]
+    [InlineData(new[] { "for x in range(3):\n    x = 7\n" }, "1")]
+    public async Task PromptStore_ToAPromptBinder_WritesThatBinding_NoGlobalStated(string[] inputs, string printed)
+    {
+        var session = new ReplSession();
+        await AssertEvaluates(session, "x: int = 1");
+        await AssertEvaluates(session, "def read_x() -> int:\n    return x\n");
+
+        foreach (var input in inputs)
+            await AssertEvaluates(session, input);
+
+        Assert.Equal(printed + Environment.NewLine, (await AssertEvaluates(session, "print(x)")).Output);
+        Assert.Equal("1" + Environment.NewLine, (await AssertEvaluates(session, "read_x()")).Output);
+        Assert.DoesNotContain("global", session.GetAccumulatedSource(), StringComparison.Ordinal);
+    }
+
+    // Positive control for the absences above: a store states it, for the stored module names only.
+    [Fact]
+    public async Task PromptStore_StatesTheGlobalDeclaration_OnlyForStoredModuleNames()
+    {
+        var session = new ReplSession();
+        await AssertEvaluates(session, "x: int = 1");
+        await AssertEvaluates(session, "y: int = 2");
+        await AssertEvaluates(session, "z = 3");
+
+        await AssertEvaluates(session, "x = 5");
+
+        var lines = session.GetAccumulatedSource().Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+        Assert.Contains("    global x", lines);
+        Assert.DoesNotContain(lines, l => l.Contains("global", StringComparison.Ordinal) && l != "    global x");
+    }
+
+    // The `global` line takes the blank separator's place, so every main-body line keeps its number
+    // and a later input's error still points at the user's own line.
+    [Fact]
+    public async Task PromptStore_LaterInputError_StillReportsTheUsersLine()
+    {
+        var session = new ReplSession();
+        await AssertEvaluates(session, "x: int = 1");
+        await AssertEvaluates(session, "x = 5");
+
+        // Line 1: `x: int = 1`; line 2: `def main() -> None:`; line 3: `    global x`; line 4: `    x = 5`.
+        var source = session.GetAccumulatedSource().Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+        Assert.Equal("    global x", source[2]);
+        Assert.Equal("    x = 5", source[3]);
+
+        var bad = await session.EvaluateAsync("print(x + \"a\")");
+
+        Assert.False(bad.Success);
+        var error = Assert.Single(bad.Diagnostics, d => d.Severity == CompilerDiagnosticSeverity.Error);
+        Assert.Equal(DiagnosticCodes.Semantic.InvalidBinaryOperation, error.Code);
+        Assert.Equal(5, error.Line);
+        Assert.Equal(11, error.Column);
+    }
+
+    private static async Task<ReplResult> AssertEvaluates(ReplSession session, string input)
+    {
+        var result = await session.EvaluateAsync(input);
+        Assert.True(result.Success, $"input '{input}': " + FormatDiagnostics(result));
+        return result;
+    }
+
+    // -------------------------------------------------------------------------
     // Accumulated source / introspection
     // -------------------------------------------------------------------------
 

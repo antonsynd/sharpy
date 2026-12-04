@@ -207,6 +207,8 @@ internal partial class RoslynEmitter
             VariableDeclaration varDecl => GenerateVariableDeclaration(varDecl),
             ExpressionStatement exprStmt => GenerateExpressionStatement(exprStmt),
             PassStatement => EmptyStatement(),
+            // N6 declarations (#2424) decide which binding a store writes; they emit nothing.
+            Sharpy.Compiler.Parser.Ast.GlobalStatement or NonlocalStatement => null,
             Sharpy.Compiler.Parser.Ast.BreakStatement brk => GenerateBreak(brk),
             Sharpy.Compiler.Parser.Ast.ContinueStatement => SyntaxFactory.ContinueStatement(),
             AssertStatement assert => GenerateAssert(assert),
@@ -224,7 +226,8 @@ internal partial class RoslynEmitter
 
         _sinks.Pop();
 
-        if (result == null && stmt is not ImportStatement and not FromImportStatement and not TypeAlias and not PropertyDef)
+        if (result == null && stmt is not ImportStatement and not FromImportStatement and not TypeAlias and not PropertyDef
+            and not Sharpy.Compiler.Parser.Ast.GlobalStatement and not NonlocalStatement)
         {
             _context.AddError(
                 $"Internal: unrecognized statement type '{stmt.GetType().Name}' was not emitted. This is a compiler bug — please report it.",

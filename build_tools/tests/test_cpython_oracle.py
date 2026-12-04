@@ -347,7 +347,9 @@ def test_floor_div_is_portable():
     assert not any(r.deviation_id == "integer-division-floor" for r in m.reasons)
 
 
-def test_global_keyword_is_divergent():
+def test_global_and_nonlocal_are_portable():
+    # N6 (plan-074752, #2424): Sharpy declares `global` / `nonlocal` with Python's meaning,
+    # so neither statement is a reason by itself.
     report = _classify(
         """
         class T:
@@ -355,11 +357,20 @@ def test_global_keyword_is_divergent():
                 global counter
                 counter = 1
                 assert counter == 1
+
+            def test_nl(self):
+                n = 0
+                def bump():
+                    nonlocal n
+                    n += 1
+                bump()
+                assert n == 1
         """
     )
-    m = _by_name(report, "test_gl")
-    assert m.category is Category.DIVERGENT
-    assert any(r.deviation_id == "global-nonlocal-keywords" for r in m.reasons)
+    for name in ("test_gl", "test_nl"):
+        m = _by_name(report, name)
+        assert m.category is Category.PORTABLE, (name, m.reasons)
+        assert not m.reasons, (name, m.reasons)
 
 
 # --------------------------------------------------------------------------- #

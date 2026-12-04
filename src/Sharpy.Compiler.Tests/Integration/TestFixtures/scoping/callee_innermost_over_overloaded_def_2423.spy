@@ -1,0 +1,49 @@
+# D5 (plan-777361): a bare callee dispatches on the symbol the scope walk bound. Each
+# function binds `x` to a function under an OVERLOADED module `x`; the call must reach the
+# inner binding, never the module overload set. The two-argument binders take a shape no
+# module overload accepts, so a call dispatched to the set is refused, not merely wrong.
+def x() -> int:
+    return 12
+
+def x(a: int) -> int:
+    return a + 100
+
+def one() -> int:
+    return 1
+
+def add(a: int, b: int) -> int:
+    return a + b
+
+def via_for() -> None:
+    for x in [one]:
+        print(x())
+
+def via_parameter(x: () -> int) -> None:
+    print(x())
+
+def via_nested_def() -> None:
+    def x() -> int:
+        return 1
+    print(x())
+
+def via_local() -> None:
+    x: () -> int = one
+    print(x())
+
+def via_two_argument_parameter(x: (int, int) -> int) -> None:
+    print(x(2, 3))
+
+def via_two_argument_nested_def() -> None:
+    def x(a: int, b: int) -> int:
+        return a * b
+    print(x(2, 3))
+
+def main() -> None:
+    via_for()
+    via_parameter(one)
+    via_nested_def()
+    via_local()
+    via_two_argument_parameter(add)
+    via_two_argument_nested_def()
+    print(x())
+    print(x(5))

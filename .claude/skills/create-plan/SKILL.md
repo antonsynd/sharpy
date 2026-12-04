@@ -47,7 +47,7 @@ A revision is plan-author work on an existing file of record. It runs in a **fre
 
 ## Scope check (before any research)
 
-A plan implements **one non-chore group** of the round charter and lands on **one gate** (contract §11). If the issue list spans more than one group, or bundles a group that changes printed output or emitted layout with anything else, **stop and ask** which group to plan — never bundle. Chores ride along only when they touch no seam the group touches. Record the answer in the plan's `## Scope` block; a deliberate exception is written there as `override: <owner's words>`.
+A plan implements **one non-chore group** of the round charter and lands on **one gate** (contract §11). If the issue list spans more than one group, or bundles a group that changes printed output or emitted layout with anything else, **stop and ask** which group to plan — never bundle. Chores ride along only when they touch no seam the group touches. Record the answer in the plan's `## Scope` block; a deliberate exception is an `Override (scope)` record there.
 
 ## Tier check (contract §12, before any research)
 
@@ -118,16 +118,16 @@ Find the group's row in the newest charter (`ls -t docs/process/rounds/remediati
 
 Before writing the plan:
 - Read the relevant source files to understand current state
-- Check `docs/language_specification/` for any applicable specs (spec is authoritative — the plan changes the implementation to match, never the reverse)
+- Check `docs/language_specification/` for any applicable specs
 - **Survey the language before the compiler** (CLAUDE.md › Core & Stdlib Conventions › layer ladder): for every behaviour the plan adds or fixes, check whether a `.spy` source, the dunder table (`docs/language_specification/dunder_methods.md`), a Core protocol interface (`ISized`/`IBoolConvertible`/`IReverseEnumerable<T>`), an operator overload (`src/Sharpy.Core/Dict.cs` is the model), a public `Contains(T)`/`IEnumerable<T>`, or an extension method already expresses it and is discovered by reflection (`ProtocolMembership.HasClrProtocol`, `TypeInferenceService.TryInferClrBinaryOp` — which unions operators from BOTH operand types). A checker or emitter rule keyed on a builtin name is rung 4 and needs a sentence naming what the CLR surface cannot express. Read the CALLER of any function named `*Fallback`/`*Default` before citing it as the seam
 - Check existing tests in `src/Sharpy.Compiler.Tests/` and `src/Sharpy.Core.Tests/`, and the standing class harnesses in `docs/design/gap-discovery-contracts.md` — which one *should* have caught this?
 - Verify Python behavior with `python3 -c "..."` where applicable
 - Check for related GitHub issues with `gh issue list --search "..."` and the class's tracker (`gh issue list --label class-tracker --state open`) — sibling cells of the same class are usually already recorded there
 - For a bug/ICE: reproduce with `run`, not `emit` (SPY0908 surfaces only under `run`); probe `b: bool = expr` to split mistyped (SPY0220) from untyped (silence) before choosing a seam
-- Find mirrored/parallel sites: if the fix lands in one arm of a switch, dispatch table, or per-position handler, enumerate the other arms — a plan that patches one arm without a completeness scan is not a plan
+- Find mirrored/parallel sites: if the fix lands in one arm of a switch, dispatch table, or per-position handler, enumerate the other arms
 - Note which generated artifacts the change reaches (spy-stdlib C#, spy-test C#, stdlib docs, oracle ledger) and which test projects (CLAUDE.md › Testing › Commit gate)
 
-Research `dotnet` runs go through `.claude/scripts/dotnet-serialized` with `dangerouslyDisableSandbox: true` (raw `dotnet` is hook-blocked); prefer `/spy-run`, `/spy-emit`, `/quick-check`.
+Research `dotnet` runs: the wrapper (hook-enforced) with `dangerouslyDisableSandbox: true`; prefer `/spy-run`, `/spy-emit`, `/quick-check`.
 
 ### 2.1. Stage 0 (generator groups)
 
@@ -161,7 +161,7 @@ The plan must follow this structure. `## Defect Class` and `## Adversarial Revie
 - **Alone:** <yes — changes printed output / emitted layout | no>
 - **Gates:** 1
 - **Filing:** cells outside the contract go to the findings ledger; the lead files by class (contract §10); trackers named at the end of this plan
-- **Override:** <none | the owner's words>
+- **Override (scope):** <none | owner YYYY-MM-DD "override: <reason>" — <comment URL>>
 
 ## Defect Class
 

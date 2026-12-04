@@ -1,0 +1,47 @@
+# N2 for a nested type (plan-777361 D3, T5b's H1): a class-level initializer, its comprehension's first
+# iterable, or a lambda default reads a sibling nested type declared after it while the module binds
+# the same name. Python reads the module's T there (94), because the class has not bound T yet; scope
+# reads the nested T (4). The read is ambiguous, in every host, and SPY0619 is its only diagnostic.
+class T:
+    @static
+    v: int = 94
+
+
+class Cls:
+    @static
+    a: int = T.v
+    @static
+    b: int = [v0 for v0 in [T.v]][0]
+    @static
+    c: int = (lambda p: int = T.v: p)()
+
+    class T:
+        @static
+        v: int = 4
+
+
+struct S:
+    @static
+    a: int = T.v
+    @static
+    b: int = [v0 for v0 in [T.v]][0]
+    @static
+    c: int = (lambda p: int = T.v: p)()
+
+    class T:
+        @static
+        v: int = 4
+
+
+interface I:
+    const A: int = T.v
+    const B: int = [v0 for v0 in [T.v]][0]
+    const C: int = (lambda p: int = T.v: p)()
+
+    class T:
+        @static
+        v: int = 4
+
+
+def main():
+    print(Cls.a, S.a, I.A)

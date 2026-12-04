@@ -1,0 +1,13 @@
+# plan-777361 D8 (#2432): an int enum member's .value and a literal const are constants at an enum member's
+# value; the enum runs.
+const BASE: int = 40
+
+enum E0:
+    RED = 5
+
+enum H:
+    A = E0.RED.value
+    B = BASE + 2
+
+def main() -> None:
+    print(H.A.value, H.B.value)

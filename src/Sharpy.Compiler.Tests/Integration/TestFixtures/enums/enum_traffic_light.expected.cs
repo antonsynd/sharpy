@@ -86,13 +86,13 @@ namespace EnumTrafficLight
         public static void Main()
         {
             __Load();
-#line (11, 5) - (11, 39) 12 "enum_traffic_light.spy"
+#line (12, 5) - (12, 39) 12 "enum_traffic_light.spy"
             global::Sharpy.Builtins.Print(global::EnumTrafficLight.EnumTrafficLightModule.Current == global::EnumTrafficLight.TrafficLight.RED);
-#line (12, 5) - (12, 41) 12 "enum_traffic_light.spy"
+#line (13, 5) - (13, 41) 12 "enum_traffic_light.spy"
             global::Sharpy.Builtins.Print(global::EnumTrafficLight.EnumTrafficLightModule.Current == global::EnumTrafficLight.TrafficLight.GREEN);
-#line (15, 5) - (15, 34) 12 "enum_traffic_light.spy"
-            Current__set(global::EnumTrafficLight.TrafficLight.YELLOW);
-#line (16, 5) - (16, 42) 12 "enum_traffic_light.spy"
+#line (16, 5) - (16, 34) 12 "enum_traffic_light.spy"
+            global::EnumTrafficLight.EnumTrafficLightModule.Current__set(global::EnumTrafficLight.TrafficLight.YELLOW);
+#line (17, 5) - (17, 42) 12 "enum_traffic_light.spy"
             global::Sharpy.Builtins.Print(global::EnumTrafficLight.EnumTrafficLightModule.Current == global::EnumTrafficLight.TrafficLight.YELLOW);
 #line hidden
         }

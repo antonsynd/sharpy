@@ -127,6 +127,27 @@ public class UnusedVariableMatrixTests : IntegrationTestBase
     }
 
     /// <summary>
+    /// The undeclared twin of the write-through cells (N6, plan-074752 D6): with no <c>global</c> / <c>nonlocal</c> the store
+    /// that crosses the function boundary is refused (SPY0621), for each name kind; the declared cells above are the matrix.
+    /// </summary>
+    [Theory]
+    [InlineData("module_var")]
+    [InlineData("enclosing_func")]
+    [InlineData("module_prop")]
+    public void WriteThroughStore_Undeclared_IsRefused(string nameKind)
+    {
+        var source = BuildWriteThroughSource(nameKind, "plain", "read")
+            .Replace("    global x\n", "", StringComparison.Ordinal)
+            .Replace("            nonlocal x\n", "", StringComparison.Ordinal)
+            .Replace("    global level\n", "", StringComparison.Ordinal);
+        source.Should().NotContain("global x").And.NotContain("nonlocal").And.NotContain("global level");
+        var result = CompileAndExecute(source);
+
+        result.Success.Should().BeFalse(source);
+        result.RawDiagnostics.Should().Contain(d => d.Code == "SPY0621", source);
+    }
+
+    /// <summary>
     /// Positive control: a genuinely unused local DOES warn SPY0451.
     /// </summary>
     [Fact]
@@ -442,9 +463,11 @@ public class UnusedVariableMatrixTests : IntegrationTestBase
             _ => throw new ArgumentException($"Unknown store: {store}")
         };
 
+        // N6 (plan-074752 D6): a store crossing the function boundary writes through only declared.
         return "x: int = 1\n"
              + "\n"
              + "def main() -> None:\n"
+             + "    global x\n"
              + storeStmt + "\n"
              + readLine
              + "    print(\"done\")\n";
@@ -466,6 +489,7 @@ public class UnusedVariableMatrixTests : IntegrationTestBase
         return "def main() -> None:\n"
              + "    x: int = 1\n"
              + "    def inner() -> None:\n"
+             + "            nonlocal x\n"
              + "    " + storeStmt + "\n"
              + "    inner()\n"
              + readLine
@@ -493,12 +517,14 @@ public class UnusedVariableMatrixTests : IntegrationTestBase
              + "    return _backing\n"
              + "\n"
              + "property set level(v: int):\n"
+             + "    global _backing\n"
              + "    _backing = v + 1\n"
              + "\n"
              + "def read_level() -> int:\n"
              + "    return _backing\n"
              + "\n"
              + "def main() -> None:\n"
+             + "    global level\n"
              + storeStmt + "\n"
              + readLine
              + "    print(\"done\")\n";

@@ -1,0 +1,18 @@
+# P78 review F2b (lead ruling, interim until N5, #2425): a top-level declaration of the ENCLOSING function after
+# a nested def or lambda that reads the name: python's closure reads the enclosing function's local (5 5);
+# Sharpy's read would bind the module variable declared below (100 100). Both are refused.
+def g() -> int:
+    def h() -> int:
+        return x
+    x: int = 5
+    return h()
+
+def k() -> int:
+    m = lambda: x
+    x: int = 5
+    return m()
+
+x: int = 100
+
+def main() -> None:
+    print(g(), k())

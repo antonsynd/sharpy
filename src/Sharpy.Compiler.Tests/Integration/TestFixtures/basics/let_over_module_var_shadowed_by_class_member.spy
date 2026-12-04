@@ -1,6 +1,6 @@
 # #1974 (P21a) + #1786: a method-body store to a name that is BOTH a module variable and a class
 # attribute. A `let` (plain, tuple element, star leaf) is a fresh local: the module variables and
-# the fields survive. A BARE star leaf writes through to the MODULE variable (#1786's
+# the fields survive. A star leaf under `global tail` (N6) writes through to the MODULE variable (#1786's
 # module-qualified store), never the field — at 76049711d it was SPY0908 CS0103, and between
 # d1a25fddd and the fix it silently wrote the field.
 count: int = 100
@@ -28,10 +28,12 @@ class C:
         print(count, pair, tail)
 
     def bare_star_literal(self) -> None:
+        global tail
         first, *tail = 1, 2, 3
         print(first, tail, self.tail)
 
     def bare_star_typed(self) -> None:
+        global tail
         t = (4, 5, 6)
         first, *tail = t
         print(first, tail, self.tail)

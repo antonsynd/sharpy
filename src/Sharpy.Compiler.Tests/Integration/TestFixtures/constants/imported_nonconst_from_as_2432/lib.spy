@@ -1,0 +1,8 @@
+# The exporting module of plan-777361 A14 (#2432): a literal const, a class's const, a module variable and a
+# computed const.
+const K: int = 5
+const C: int = max(1, 9)
+v: int = 3
+
+class Box:
+    const N: int = 9

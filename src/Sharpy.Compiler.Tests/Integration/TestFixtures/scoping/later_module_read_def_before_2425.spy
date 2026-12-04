@@ -1,0 +1,14 @@
+# P78 review F2b (lead ruling, interim until N5, #2425): a local def textually BEFORE the enclosing
+# function's block. Python's closure reads the enclosing function's local, bound anywhere in it (2); the
+# read would bind the module variable declared below (100). It is refused.
+def f() -> int:
+    def g() -> int:
+        return x
+    for x in range(3):
+        pass
+    return g()
+
+x: int = 100
+
+def main() -> None:
+    print(f())

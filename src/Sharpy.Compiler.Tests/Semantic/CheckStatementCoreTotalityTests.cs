@@ -55,6 +55,8 @@ public class CheckStatementCoreTotalityTests
         nameof(ExpressionStatement),
         nameof(DecoratedStatement),
         nameof(PassStatement),
+        nameof(GlobalStatement),
+        nameof(NonlocalStatement),
         nameof(BreakStatement),
         nameof(ContinueStatement),
         nameof(ImportStatement),

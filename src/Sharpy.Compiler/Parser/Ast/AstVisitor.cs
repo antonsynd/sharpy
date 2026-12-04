@@ -190,6 +190,12 @@ public abstract class AstVisitor
             case PassStatement n:
                 VisitPassStatement(n);
                 break;
+            case GlobalStatement n:
+                VisitGlobalStatement(n);
+                break;
+            case NonlocalStatement n:
+                VisitNonlocalStatement(n);
+                break;
             case BreakStatement n:
                 VisitBreakStatement(n);
                 break;
@@ -465,6 +471,8 @@ public abstract class AstVisitor
     public virtual void VisitVariableDeclaration(VariableDeclaration node) => VisitStatement(node);
     public virtual void VisitAssertStatement(AssertStatement node) => VisitStatement(node);
     public virtual void VisitPassStatement(PassStatement node) => VisitStatement(node);
+    public virtual void VisitGlobalStatement(GlobalStatement node) => VisitStatement(node);
+    public virtual void VisitNonlocalStatement(NonlocalStatement node) => VisitStatement(node);
     public virtual void VisitBreakStatement(BreakStatement node) => VisitStatement(node);
     public virtual void VisitContinueStatement(ContinueStatement node) => VisitStatement(node);
     public virtual void VisitReturnStatement(ReturnStatement node) => VisitStatement(node);
@@ -634,6 +642,8 @@ public abstract class AstVisitor<T>
             VariableDeclaration n => VisitVariableDeclaration(n),
             AssertStatement n => VisitAssertStatement(n),
             PassStatement n => VisitPassStatement(n),
+            GlobalStatement n => VisitGlobalStatement(n),
+            NonlocalStatement n => VisitNonlocalStatement(n),
             BreakStatement n => VisitBreakStatement(n),
             ContinueStatement n => VisitContinueStatement(n),
             ReturnStatement n => VisitReturnStatement(n),
@@ -826,6 +836,8 @@ public abstract class AstVisitor<T>
     public virtual T VisitVariableDeclaration(VariableDeclaration node) => VisitStatement(node);
     public virtual T VisitAssertStatement(AssertStatement node) => VisitStatement(node);
     public virtual T VisitPassStatement(PassStatement node) => VisitStatement(node);
+    public virtual T VisitGlobalStatement(GlobalStatement node) => VisitStatement(node);
+    public virtual T VisitNonlocalStatement(NonlocalStatement node) => VisitStatement(node);
     public virtual T VisitBreakStatement(BreakStatement node) => VisitStatement(node);
     public virtual T VisitContinueStatement(ContinueStatement node) => VisitStatement(node);
     public virtual T VisitReturnStatement(ReturnStatement node) => VisitStatement(node);

@@ -20,7 +20,7 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="FluentAssertions" Version="8.11.0" />
-    <PackageReference Include="CsCheck" Version="5.0.1" />
+    <PackageReference Include="CsCheck" Version="5.0.2" />
     <!-- [SkippableFact]/[SkippableTheory]: a python twin whose oracle is absent reports Skipped (#2342) -->
     <PackageReference Include="Xunit.SkippableFact" Version="1.5.85" />
   </ItemGroup>
@@ -34,6 +34,8 @@
          project-wide NoWarn. -->
     <ProjectReference Include="../Sharpy.Lsp/Sharpy.Lsp.csproj" />
     <ProjectReference Include="../Sharpy.TestInfrastructure/Sharpy.TestInfrastructure.csproj" />
+    <!-- The blast-radius tool's probes are tested here (docs/process/blast-radius.md) -->
+    <ProjectReference Include="../Sharpy.BlastRadius/Sharpy.BlastRadius.csproj" />
     <ProjectReference Include="../Sharpy.Core/Sharpy.Core.csproj">
       <Aliases>SharpyRT</Aliases>
     </ProjectReference>

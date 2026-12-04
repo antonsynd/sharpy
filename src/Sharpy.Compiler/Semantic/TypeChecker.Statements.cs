@@ -40,6 +40,28 @@ internal partial class TypeChecker
             return;
         }
 
+        // The one bare-store seam (N6, plan-074752 D3; the class-scope rule, #1786, R-Y): a bare
+        // STORE that would cross a function boundary undeclared, or names an enclosing class body's
+        // member, is refused by name, in EVERY assignment form. Before the target is resolved,
+        // because the augmented and '??=' forms read their target first and would otherwise report
+        // the READ code (SPY0200) for a write, and before the 'in' parameter check, which is the
+        // same function's (an enclosing function's 'in' parameter is a crossing). A `let` target is
+        // exempt: it is the explicit new local the refusals' steers ask for (#1974).
+        if (assignment.Target is Identifier bareStoreTarget
+            && !assignment.IsLet
+            && TryRefuseBareStore(
+                bareStoreTarget.Name, bareStoreTarget,
+                assignment.Operator switch
+                {
+                    AssignmentOperator.Assign => BareStoreForm.Plain,
+                    AssignmentOperator.NullCoalesceAssign => BareStoreForm.CoalesceAssign,
+                    _ => BareStoreForm.Augmented,
+                },
+                assignment.LineStart, assignment.ColumnStart, assignment.Span))
+        {
+            return;
+        }
+
         // Validate that 'in' parameters cannot be reassigned
         if (assignment.Target is Identifier inParamId)
         {
@@ -51,26 +73,6 @@ internal partial class TypeChecker
                     span: assignment.Span);
                 return;
             }
-        }
-
-        // Python class-scope rule (#1786, R-Y): a bare STORE to a name the enclosing class body
-        // declares is refused by name, in EVERY assignment form. Before the target is resolved,
-        // because the augmented and '??=' forms read their target first and would otherwise report
-        // the READ code (SPY0200) for a write. A `let` target is exempt: it is the explicit new
-        // local the refusal's steer asks for (#1974), as the annotated form already is.
-        if (assignment.Target is Identifier bareStoreTarget
-            && !assignment.IsLet
-            && TryRefuseBareClassAttributeStore(
-                bareStoreTarget.Name, bareStoreTarget,
-                assignment.Operator switch
-                {
-                    AssignmentOperator.Assign => BareStoreForm.Plain,
-                    AssignmentOperator.NullCoalesceAssign => BareStoreForm.CoalesceAssign,
-                    _ => BareStoreForm.Augmented,
-                },
-                assignment.LineStart, assignment.ColumnStart, assignment.Span))
-        {
-            return;
         }
 
         // The store REACHES a module variable a class body shadows: the write-through goes to the
@@ -273,6 +275,8 @@ internal partial class TypeChecker
                 DeclaringFilePath = _currentFilePath
             };
             _symbolTable.Define(newSymbol);
+            if (assignment.IsLet)
+                RecordLetBinding(newSymbol);
 
             // Link the rebinding — same scope or cross-scope write-through (owner ruling option 1).
             // A `let` store has no predecessor: a fresh chain root (#1974).
@@ -282,8 +286,7 @@ internal partial class TypeChecker
                 _semanticInfo.SetRebindingPredecessor(newSymbol, predecessor);
             }
 
-            var bindingKind = predecessor != null ? TargetBindingKind.Rebinds : TargetBindingKind.Declares;
-            _semanticInfo.SetTargetBinding(targetId, new TargetBinding(bindingKind));
+            _semanticInfo.SetTargetBinding(targetId, StoreTargetBinding(targetId.Name, rebinds: predecessor != null));
 
             SemanticBinding.SetVariableType(newSymbol, inferredType);
             _semanticInfo.SetIdentifierSymbol(targetId, newSymbol);
@@ -963,7 +966,9 @@ internal partial class TypeChecker
     ///     redefinition, as <c>x: T = e</c> is); an outer <c>const</c> is shadowed.</item>
     /// </list>
     /// Stage 2 of #1974 turns a write-through store with no predecessor into a refusal HERE, so the
-    /// flip is one arm, not one per binder.
+    /// flip is one arm, not one per binder. N6 (plan-074752 D3) narrows "any enclosing scope" to the
+    /// store's own function, or the binding its <c>global</c> / <c>nonlocal</c> declaration names;
+    /// the seam (<see cref="TryRefuseStore"/>) refuses the rest before a binder asks here.
     /// </summary>
     private StatementStoreBinding StatementStorePredecessor(string name, bool introduces)
     {
@@ -974,7 +979,18 @@ internal partial class TypeChecker
                 : new StatementStoreBinding(null, null);
         }
 
-        var reached = _symbolTable.Lookup(name, searchParents: true) as VariableSymbol;
+        // N6 (plan-074752 D2, D3): a declared name's predecessor is the binding its declaration names, never
+        // a nearer one. An undeclared store reaches no other function's binding: the bare-store seam
+        // (TryRefuseStore) has refused it, and a caller that only types a slot (CheckStarValueElements,
+        // StarRestElementType) finds none there — except a const, whose SPY0225 the caller reports.
+        var (reach, bound, declaration) = ClassifyStoreReach(name);
+        var reached = reach switch
+        {
+            StoreReach.Declared => declaration!.Target,
+            StoreReach.CrossesToModule or StoreReach.CrossesToEnclosingFunction =>
+                bound is VariableSymbol { IsConstant: true } ? bound : null,
+            _ => _symbolTable.Lookup(name, searchParents: true),
+        } as VariableSymbol;
         return reached is { IsConstant: true }
             ? new StatementStoreBinding(null, reached)
             : new StatementStoreBinding(reached, null);
@@ -1097,6 +1113,11 @@ internal partial class TypeChecker
                 varDecl.LineStart, varDecl.ColumnStart, code: DiagnosticCodes.Semantic.InvalidAutoVariable,
                 span: varDecl.Span);
         }
+        else if (!annotationErrored)
+        {
+            // R-QI (plan-777361 D7): module or @static storage with no initializer is SPY0620.
+            RefuseStorageWithoutInitializer(varDecl, declaredType);
+        }
 
         // Check if symbol already exists in current scope
         var existingSymbol = _symbolTable.Lookup(varDecl.Name, searchParents: false);
@@ -1114,6 +1135,17 @@ internal partial class TypeChecker
         if (existingSymbol != null && IsNameResolverOwnedDeclaration(varDecl)
             && !existingSymbol.IsDeclaredAt(varDecl))
             return;
+
+        // A module variable is NameResolver's symbol (plan-777361 D1): the checker completes it and
+        // creates none, so an importer's export and a body above the declaration read this object.
+        var declaresModuleVariable = IsModuleVariableDeclaration(varDecl);
+        // The file is part of the identity: an imported variable declared at the same span of
+        // another file is not this declaration's symbol (DeclaredModuleVariable).
+        if (declaresModuleVariable && DeclaredModuleVariable(varDecl) is { } declaredVariable)
+        {
+            CompleteDeclaredVariable(varDecl, declaredVariable, declaredType);
+            return;
+        }
 
         // A hoisted def/class with this name makes the declaration a duplicate definition —
         // Scope.Define would throw on the collision.
@@ -1182,6 +1214,9 @@ internal partial class TypeChecker
             // The Scope.Define will replace the existing symbol
         }
 
+        // #2125: a second module-level declaration keeps its own checker symbol (today's verdict);
+        // NameResolver's first symbol is the export. It is the one module variable the checker still
+        // creates (plan-777361 D1, P21b), until #2125 rules the redeclaration.
         var newSymbol = new VariableSymbol
         {
             Name = varDecl.Name,
@@ -1198,8 +1233,21 @@ internal partial class TypeChecker
             DeclaringFilePath = _currentFilePath
         };
         _symbolTable.Define(newSymbol);
-        SemanticBinding.SetVariableType(newSymbol, declaredType);
-        _semanticInfo.SetDeclarationSymbol(varDecl, newSymbol);
+        if (varDecl.IsLet)
+            RecordLetBinding(newSymbol);
+        CompleteDeclaredVariable(varDecl, newSymbol, declaredType);
+    }
+
+    /// <summary>
+    /// Writes a variable declaration's checked facts onto its symbol: the type, the declaration
+    /// binding and the list backing. The symbol is the checker's own for a local, and NameResolver's
+    /// for a module variable (plan-777361 D1), which the checker completes and never replaces.
+    /// </summary>
+    private void CompleteDeclaredVariable(VariableDeclaration varDecl, VariableSymbol symbol, SemanticType declaredType)
+    {
+        symbol.Type = declaredType;
+        SemanticBinding.SetVariableType(symbol, declaredType);
+        _semanticInfo.SetDeclarationSymbol(varDecl, symbol);
         _semanticInfo.SetTargetBinding(varDecl, new TargetBinding(TargetBindingKind.Declares));
 
         // A local declared with an explicit list[T] annotation emits as a concrete Sharpy.List<T>
@@ -1207,8 +1255,109 @@ internal partial class TypeChecker
         // path (#1052). Inferred locals go through `var` and may bind a CLR array, so they default
         // to Unknown (not recorded here).
         if (varDecl.Type != null && declaredType is GenericType { Name: BuiltinNames.List })
-            _listBackingKinds[newSymbol] = ListBackingKind.SharpyList;
+            _listBackingKinds[symbol] = ListBackingKind.SharpyList;
     }
+
+    /// <summary>
+    /// The module variable of this module that a bare <paramref name="name"/> in a function-like scope binds, when it is
+    /// declared BELOW (<paramref name="line"/>, <paramref name="column"/>) — and so below the function: a plain, non-
+    /// imported module variable of this file. Null otherwise, and outside a function. The one "declared below this
+    /// function" predicate of the interim read refusal (review F2, a read past a block; #2425).
+    /// </summary>
+    private VariableSymbol? ModuleVariableDeclaredBelow(string name, int line, int column)
+    {
+        if (_currentFunctionReturnType == null)
+            return null;
+
+        // The module's own variable of the name, by the cheap facts first: the scope walk that decides whether the
+        // name binds it runs last.
+        var module = _declarationModuleScope ?? CurrentModuleScope();
+        if (module?.Lookup(name, searchParent: false) is not VariableSymbol { IsConstant: false, IsModuleProperty: false } variable
+            || !string.Equals(variable.DeclaringFilePath, _currentFilePath, StringComparison.Ordinal)
+            || variable.DeclarationLine is not int declarationLine
+            || module.LookupImportBinding(name) != null)
+            return null;
+
+        if (declarationLine < line || (declarationLine == line && (variable.DeclarationColumn ?? 0) <= column))
+            return null;
+
+        return ReferenceEquals(_symbolTable.Lookup(name), variable) ? variable : null;
+    }
+
+    /// <summary>
+    /// A bare read in a function body that binds a module variable declared BELOW the function
+    /// (<see cref="ModuleVariableDeclaredBelow"/>), where the reading function or an enclosing one binds the same name
+    /// in a block-scoped position ANYWHERE in its body (<see cref="FunctionBlockBindings"/>: a <c>for</c> target, an
+    /// <c>if</c>/<c>while</c>/<c>try</c>/<c>with</c>/<c>match</c>/<c>defer</c> block's declaration, a capture, an
+    /// <c>except</c>/<c>with</c> name), before the read or after it, or declares it at its own top level after the read
+    /// (a declaration or a nested <c>def</c>; an enclosing body's, for a nested body's read): SPY0200, interim until N5
+    /// rules these reads (#2425; P78 review F2 and F2b, lead ruling). Python's rule is function-wide — such a name is the function's
+    /// local throughout it and its closures — so python reads (or fails to read) that local where Sharpy's read would
+    /// bind the module variable. At the dev merge-base cd2d9cd40 the read was SPY0200 because the later module
+    /// variable was invisible to the function; plan-777361 D1 made it visible. The message names the first such
+    /// binding and says the module read is refused; it never calls the declared name undefined.
+    /// <para>No such binding: a comprehension's variable (python's does not leak either, so python reads the module
+    /// variable too), a nested def's own binding (python's enclosing function reads the module variable), a sibling
+    /// function's. A module variable declared ABOVE the function is the same read at the other order and keeps
+    /// today's verdict (it runs; #2425).</para>
+    /// </summary>
+    // TODO(#2425): interim — N5's S2 refusal replaces this (P78 review F2, lead ruling)
+    private bool TryRefuseReadPastBlockOfLaterModuleVariable(Identifier id, Symbol symbol)
+    {
+        if (symbol is not VariableSymbol
+            || _enclosingFunctionBodies.IsEmpty
+            || !ReferenceEquals(ModuleVariableDeclaredBelow(id.Name, id.LineStart, id.ColumnStart), symbol))
+            return false;
+
+        string? blockKind = null;
+        var blockLine = 0;
+        var inReadingBody = true;
+        foreach (var body in _enclosingFunctionBodies)
+        {
+            if (body.TryGetFirst(id.Name, out var kind, out var line))
+            {
+                (blockKind, blockLine) = (kind, line);
+                break;
+            }
+            inReadingBody = false;
+        }
+        if (blockKind == null)
+            return false;
+
+        // A top-level declaration names no block: it is the function's own local, declared after this read (one
+        // before it would have bound the read), or an enclosing function's.
+        var binding = blockKind == FunctionBlockBindings.TopLevel
+            ? $"'{id.Name}' is declared {(inReadingBody ? "later in this function" : "in an enclosing function")} at "
+              + $"line {blockLine}, and Sharpy reads a local only after its declaration, while Python makes '{id.Name}' "
+              + "a local of the whole function that declares it, its nested functions included"
+            : $"'{id.Name}' declared inside the {blockKind} block at line {blockLine} is out of scope here — in "
+              + "Sharpy, a block-scoped variable is visible only inside its block, after its declaration, while Python "
+              + $"makes '{id.Name}' a local of the whole function that binds it, its nested functions included";
+        AddError(
+            binding + $" — and reading module variable '{id.Name}', declared below this function, in its place is "
+            + "refused until such reads get their rule (N5, #2425); give the function's variable or the module variable "
+            + "another name",
+            id.LineStart, id.ColumnStart, code: DiagnosticCodes.Semantic.UndefinedVariable, span: id.Span);
+        MarkExpressionAsErrorRecovery(id,
+            ErrorRecoveryReason.AlreadyReported(
+                "a read past a block-scoped variable of a module variable declared below the function (SPY0200, #2425)"));
+        return true;
+    }
+
+    /// <summary>
+    /// Pushes a function-like body (a def's, a property or event accessor's, an observer's) onto
+    /// <see cref="_enclosingFunctionBodies"/> until the returned scope is disposed.
+    /// </summary>
+    private ScopedValue<ImmutableStack<FunctionBlockBindings>> EnterFunctionBody(ImmutableArray<Statement> body)
+        => ScopedValue.Push(ref _enclosingFunctionBodies, _enclosingFunctionBodies.Push(new FunctionBlockBindings(body)));
+
+    /// <summary>
+    /// Whether <paramref name="varDecl"/> declares a module variable (plan-777361 D1): a non-const
+    /// declaration directly in the module body, whose symbol NameResolver created.
+    /// </summary>
+    private bool IsModuleVariableDeclaration(VariableDeclaration varDecl)
+        => !varDecl.IsConst && !AtNonDeclaringPosition
+            && SymbolTable.ClassifyScope(_symbolTable.CurrentScope.Name) == SymbolTable.ScopeKind.Module;
 
     private void CheckReturn(ReturnStatement returnStmt)
     {
@@ -1581,12 +1730,8 @@ internal partial class TypeChecker
     /// </summary>
     private bool ResolvesToBuiltinRange()
     {
-        var resolved = _symbolTable.Lookup(BuiltinNames.Range, searchParents: true);
-        if (resolved == null)
-            return false;
-
-        var overloads = _symbolTable.BuiltinRegistry.GetFunctionOverloads(BuiltinNames.Range);
-        return overloads != null && overloads.Contains(resolved);
+        var range = ResolveBareCallee(BuiltinNames.Range);
+        return range.Function is { } resolved && range.BuiltinOverloads?.Contains(resolved) == true;
     }
 
     /// <summary>
@@ -1785,7 +1930,7 @@ internal partial class TypeChecker
             // maps the written type itself), but it is still a type position: resolved like an
             // annotation, so `except* NoSuchErr:` is SPY0202 rather than raw text behind SPY0908.
             if (handler.IsExceptStar && handler.ExceptionType != null)
-                _typeResolver.ResolveTypeAnnotation(
+                _typeResolver.ResolveEvaluatedType(
                     handler.ExceptionType, AnnotationPosition.Value, bareGenericFillsFromContext: true);
 
             // Register the 'as' variable binding (e.g., except ValueError as e:)
@@ -1813,7 +1958,7 @@ internal partial class TypeChecker
                             // Reached only when classification declined or refused; a bare generic
                             // there already has its own diagnosis, so this fallback must not add the
                             // annotation arity error on top (#1331).
-                            ? _typeResolver.ResolveTypeAnnotation(
+                            ? _typeResolver.ResolveEvaluatedType(
                                 handler.ExceptionType, AnnotationPosition.Value, bareGenericFillsFromContext: true)
                             : _typeResolver.ResolveTypeAnnotation(
                                 new TypeAnnotation { Name = "Exception", LineStart = handler.LineStart, ColumnStart = handler.ColumnStart }, AnnotationPosition.Value));
@@ -1967,7 +2112,13 @@ internal partial class TypeChecker
 
             var commonBase = ClampToExceptionBase(
                 FindCommonExceptionBase(alternatives, exceptionSymbol), exceptionSymbol);
-            _semanticInfo.SetTypeTestType(annotation, commonBase, alternatives);
+
+            // The base the clause binds at is spelled at this site too, written or not: its short name
+            // is shadowed here exactly when a read of that name from here yields past a same-named
+            // nested type (P78 review F7). Each element carries its own fact, recorded above.
+            var bindAtShadowed = commonBase is UserDefinedType { Symbol: { } baseSymbol }
+                && BareSpellingShadowed(_symbolTable.Resolve(baseSymbol.Name), baseSymbol);
+            _semanticInfo.SetTypeTestType(annotation, commonBase, alternatives, bindAtShadowed);
             return commonBase;
         }
 
@@ -1998,7 +2149,7 @@ internal partial class TypeChecker
             || annotation.IsOptional || annotation.IsCSharpNullable || annotation.IsResult)
             return null;
 
-        return _typeResolver.ResolveTypeAnnotation(
+        return _typeResolver.ResolveEvaluatedType(
             annotation, AnnotationPosition.Value, bareGenericFillsFromContext: true);
     }
 

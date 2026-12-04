@@ -1,0 +1,8 @@
+# R-QI (plan-777361 D7): a module variable declared with a type and no value is refused at its
+# declaration. Nothing assigns it before main reads it, so the read would show a CLR default nobody
+# wrote (0 here); python3 raises NameError at the read. The read below draws no second diagnostic.
+count: int
+
+
+def main() -> None:
+    print(count)

@@ -184,7 +184,7 @@ internal partial class TypeChecker
         // written generic constructor reference, or the callee's own function type — closed at the
         // written type arguments when there are any. Built once, before the loops; every argument
         // position and the deferred callable-reference seam below read it.
-        var formals = FormalSlots.For(callee, calleeType, earlyFuncSymbol, earlyParamOffset, calleeFunctionType);
+        var formals = FormalSlots.For(call, IsWrittenGenericTypeReference(callee), calleeType, earlyFuncSymbol, earlyParamOffset, calleeFunctionType);
         // Not a type test: each scope pushes the field's CURRENT value, so an enclosing type test's
         // operand and type argument survive rather than being cleared for this call's arguments. The
         // type-argument scope carries the conjunction — the second argument only names a type when
@@ -250,11 +250,12 @@ internal partial class TypeChecker
         // dispatch path, because each of them binds arguments and must see the same marks.
         RecordIterableArgumentMarks(call, callee);
 
-        // `super().__init__(...)` over an OVERLOADED base initializer: the same route every other
-        // initializer call takes (#1810, Decision 4). Runs here because it needs the argument types.
-        var superInitResult = CheckSuperInitializerCall(call, callee, argTypes, kwargTypes, totalArgCount);
-        if (superInitResult != null)
-            return superInitResult;
+        // `self.__init__(...)` / `super().__init__(...)` over an OVERLOADED initializer: the same
+        // selector a direct construction takes, over the whole overload set (#1810 Decision 4,
+        // #1721). Runs here because it needs the argument types.
+        var chainingInitResult = CheckChainingInitializerCall(call, callee, argTypes, kwargTypes, totalArgCount);
+        if (chainingInitResult != null)
+            return chainingInitResult;
 
         // super().__op__(args) lowering (#1740): an OPERATOR dunder tags the CALL node itself with
         // the cast-based lowering the emitter reads; any other super() call (a non-operator dunder or
@@ -273,6 +274,16 @@ internal partial class TypeChecker
 
         if (callee is Identifier id)
         {
+            // A callee refused as N2's load-time read (plan-777361 D6) has no meaning to dispatch on. Scope's
+            // declaration (a later class's constructor, a later def) would type the call, and a mismatch against
+            // that type would be a second report of the one ambiguous read.
+            if (_loadTimeAmbiguousReads.Contains(id))
+            {
+                MarkExpressionAsErrorRecovery(call,
+                    ErrorRecoveryReason.Propagated("the callee, an ambiguous load-time read (SPY0619)"));
+                return SemanticType.Unknown;
+            }
+
             // The escape decides which namespace this callee names, and it decides it BOTH ways
             // (SPY0212's other half). A bare spelling is the builtin, always — so it must not be
             // answered by a user symbol that only exists because it was escaped. An escaped
@@ -281,9 +292,14 @@ internal partial class TypeChecker
             // have to agree: when they did not, the checker validated a bare `len()` against a
             // user `` class `len` `` while codegen emitted Sharpy.Builtins.Len() — a SPY0908 ICE
             // where a declaration elsewhere in the file changed the diagnosis of an unrelated call.
-            var symbol = CalleeSymbolOf(id);
-            if (symbol != null && id.IsNameBacktickEscaped != symbol.IsNameBacktickEscaped)
-                symbol = null;
+            // Once: the arguments are checked, so nothing rebinds the name before the overload resolvers below.
+            var resolvedCallee = ResolveBareCallee(id);
+            var calleeBinding = resolvedCallee;
+            if (calleeBinding.Bound != null && id.IsNameBacktickEscaped != calleeBinding.Bound.IsNameBacktickEscaped)
+                calleeBinding = BareCalleeOf(id.Name, bound: null);
+            var symbol = calleeBinding.Bound;
+            if (symbol != null)
+                _semanticInfo.SetCalleeBinding(call, symbol);
 
             // A user binding that spells a builtin name shadows it, exactly as any inner binding
             // shadows an outer one — that is what makes `def double`, `def isinstance` and a
@@ -293,8 +309,7 @@ internal partial class TypeChecker
             // Sharpy.Builtins.Len and emitted as the user's Len, giving CS1503 -> SPY0908, and a
             // nested `def hash` silently ran the builtin (#1240, #1241). Identity decides, not the
             // name: when nothing shadows it, Lookup answers with the registry's own symbol.
-            var shadowsBuiltin = symbol != null
-                && !_symbolTable.BuiltinRegistry.IsBuiltinSymbol(symbol);
+            var shadowsBuiltin = !calleeBinding.DenotesBuiltin;
 
             if (shadowsBuiltin && _semanticInfo != null)
                 _semanticInfo.SetCalleeRouting(call, CalleeRouting.UserSymbol);
@@ -330,7 +345,7 @@ internal partial class TypeChecker
             // the target type, so `type bint = int; bint("42")` takes int("42")'s path.
             if (symbol is TypeAliasSymbol calleeAlias && calleeAlias.TypeAnnotation != null)
             {
-                var expanded = _typeResolver.ResolveTypeAnnotation(calleeAlias.TypeAnnotation, AnnotationPosition.Value);
+                var expanded = _typeResolver.ResolveAliasTarget(calleeAlias, AnnotationPosition.Value);
                 TypeSymbol? aliasTarget = expanded switch
                 {
                     BuiltinType bt => _symbolTable.BuiltinRegistry.GetType(bt.Name),
@@ -372,11 +387,13 @@ internal partial class TypeChecker
             funcSymbol = symbol as FunctionSymbol;
 
             // If we found a symbol but it's not a function or type, it's not callable
-            // UNLESS it's a variable with a FunctionType (e.g., a parameter with type (T) -> U)
-            if (symbol != null && funcSymbol == null && symbol is not TypeSymbol)
+            // UNLESS it's a variable with a FunctionType (e.g., a parameter with type (T) -> U).
+            // A class-body member the read bound (D3) that is not a method is a value too, symbol or
+            // none (a property has no symbol of its own): its type decides the call.
+            if ((symbol != null || calleeBinding.IsClassBodyMember) && funcSymbol == null && symbol is not TypeSymbol)
             {
                 // Check if it's an error recovery symbol - suppress cascading errors
-                if (symbol.IsErrorRecovery)
+                if (symbol?.IsErrorRecovery == true)
                 {
                     return SemanticType.Unknown;
                 }
@@ -394,7 +411,7 @@ internal partial class TypeChecker
                 // Check if it's a variable with a FunctionType or delegate type - those are callable.
                 // Use calleeType (the narrowed type) so an Optional function type narrowed via
                 // `is not None` is recognized as callable.
-                if (symbol is VariableSymbol varSym &&
+                if ((symbol is VariableSymbol || calleeBinding.IsClassBodyMember) &&
                     (calleeType is FunctionType
                      || TryGetDelegateInvokeMethod(calleeType) != null))
                 {
@@ -433,14 +450,14 @@ internal partial class TypeChecker
             }
 
             // Special handling for builtin functions with overloads
-            var overloadResult = ResolveBuiltinOverload(id, argTypes, kwargTypes, totalArgCount, call);
+            var overloadResult = ResolveBuiltinOverload(id, calleeBinding, argTypes, kwargTypes, totalArgCount, call);
             if (overloadResult != null)
                 return overloadResult;
 
             // Resolve user-defined module-level function overloads (same compilation)
             {
                 var userOverloadResult = ResolveUserDefinedFunctionOverload(kwargTypes,
-                    id, argTypes, totalArgCount, call);
+                    id, resolvedCallee, argTypes, totalArgCount, call);
                 if (userOverloadResult != null)
                     return userOverloadResult;
             }
@@ -448,7 +465,7 @@ internal partial class TypeChecker
             // Resolve imported function overloads (e.g., from os.path import join)
             {
                 var importedOverloadResult = ResolveImportedFunctionOverload(kwargTypes,
-                    id, argTypes, totalArgCount, call);
+                    id, resolvedCallee, argTypes, totalArgCount, call);
                 if (importedOverloadResult != null)
                     return importedOverloadResult;
             }
@@ -703,11 +720,9 @@ internal partial class TypeChecker
 
         if (!isQualifiedIsinstance)
         {
-            var resolvedCallee = _symbolTable.Lookup(isinstanceId!.Name);
-            var builtinIsinstance = _symbolTable.BuiltinRegistry.GetFunctionOverloads(BuiltinNames.Isinstance);
-            if (resolvedCallee is not FunctionSymbol calleeFunction
-                || builtinIsinstance == null
-                || !builtinIsinstance.Contains(calleeFunction))
+            var resolvedCallee = ResolveBareCallee(isinstanceId!);
+            if (resolvedCallee is not { DenotesBuiltin: true, Function: { } calleeFunction }
+                || resolvedCallee.Overloads?.Contains(calleeFunction) != true)
             {
                 return;
             }
@@ -779,7 +794,7 @@ internal partial class TypeChecker
             {
                 ClassifyResolvedTypeOperand(
                     call, element, element, openDef, DescribeTypeOperand(element), subjectType,
-                    isNameEscaped: false);
+                    isNameEscaped: false, bareSpellingShadowed: false);
                 return;
             }
 
@@ -860,7 +875,7 @@ internal partial class TypeChecker
             // A module-qualified spelling (`mod.Box`) is never backtick-escaped in this arm.
             ClassifyResolvedTypeOperand(
                 call, operandNode, typeOperand, openDefinition, DescribeTypeOperand(typeOperand),
-                subjectType, isNameEscaped: false);
+                subjectType, isNameEscaped: false, bareSpellingShadowed: false);
             return;
         }
 
@@ -888,7 +903,8 @@ internal partial class TypeChecker
             return;
         }
 
-        var operandSymbol = _symbolTable.Lookup(typeId.Name);
+        var resolution = _symbolTable.Resolve(typeId.Name);
+        var operandSymbol = resolution.Bound;
         if (operandSymbol != null)
         {
             if (typeId.IsNameBacktickEscaped && _symbolTable.BuiltinRegistry.IsBuiltinSymbol(operandSymbol))
@@ -901,7 +917,8 @@ internal partial class TypeChecker
             return;
 
         ClassifyResolvedTypeOperand(
-            call, operandNode, typeId, typeSymbol, typeId.Name, subjectType, typeId.IsNameBacktickEscaped);
+            call, operandNode, typeId, typeSymbol, typeId.Name, subjectType, typeId.IsNameBacktickEscaped,
+            BareSpellingShadowed(resolution, typeSymbol));
     }
 
     /// <summary>
@@ -924,14 +941,16 @@ internal partial class TypeChecker
     /// </param>
     /// <param name="isNameEscaped">Whether the operand was backtick-escaped — gates the bare
     /// <c>list</c> array interop, which must not fire for an escaped user class named <c>list</c>.</param>
+    /// <param name="bareSpellingShadowed">Whether a bare operand bound <paramref name="typeSymbol"/> past a
+    /// same-named nested type (<see cref="BareSpellingShadowed"/>, P78 review F7); false for a qualified one.</param>
     private void ClassifyResolvedTypeOperand(
         FunctionCall call, Expression operandNode, Node reportOn, TypeSymbol typeSymbol,
-        string writtenName, SemanticType? subjectType, bool isNameEscaped)
+        string writtenName, SemanticType? subjectType, bool isNameEscaped, bool bareSpellingShadowed)
     {
         DecideBoundTypeTest(
             reportAt: reportOn, writtenName: writtenName, isNameEscaped: isNameEscaped,
             lodgeOn: operandNode, subjectType: subjectType, site: TypeTestSite.Isinstance,
-            typeSymbol: typeSymbol, out _, fallbackSpan: call.Span);
+            typeSymbol: typeSymbol, bareSpellingShadowed: bareSpellingShadowed, out _, fallbackSpan: call.Span);
     }
 
     /// <summary>
@@ -1208,8 +1227,7 @@ internal partial class TypeChecker
                 }
                 else if (initMethods.Count > 1)
                 {
-                    var initParams = initMethods[0].Parameters.Skip(1).ToList();
-                    if (CheckSpreadIntoNonVariadic(call, genericTypeSymbol.Name, initParams))
+                    if (CheckSpreadIntoNonVariadicInitializers(call, genericTypeSymbol.Name, initMethods))
                         return new GenericType
                         {
                             Name = genericTypeSymbol.Name,
@@ -1217,8 +1235,8 @@ internal partial class TypeChecker
                             GenericDefinition = genericTypeSymbol
                         };
 
-                    var resolvedInit = ValidateSoleArityMatchingOverload(call, initMethods, argTypes, kwargTypes,
-                        totalArgCount, WrittenTypeParameterBinding(genericTypeSymbol, typeArgs));
+                    var resolvedInit = SelectInitializerOverload(call, genericTypeSymbol, initMethods, argTypes,
+                        kwargTypes, totalArgCount, WrittenTypeParameterBinding(genericTypeSymbol, typeArgs));
                     if (resolvedInit != null)
                         CheckDeprecatedUsage(resolvedInit, call);
                 }
@@ -1481,8 +1499,10 @@ internal partial class TypeChecker
     {
         var overloads = reference?.Kind switch
         {
-            GenericReferenceKind.Builtin => _symbolTable.BuiltinRegistry.GetFunctionOverloads(calleeName),
-            GenericReferenceKind.UserFunction => _symbolTable.LookupFunctionOverloads(calleeName),
+            // A bare callee (`identity[int](x)`, `map[int, int](...)`): the set the symbol the
+            // reference bound denotes (D5).
+            GenericReferenceKind.Builtin => BareCalleeOf(calleeName, reference.TargetSymbol).BuiltinOverloads,
+            GenericReferenceKind.UserFunction => BareCalleeOf(calleeName, reference.TargetSymbol).UserOverloads,
             GenericReferenceKind.ModuleFunction => LookupModuleFunctionOverloads(reference.ReceiverType, calleeName),
             GenericReferenceKind.InstanceMethod => LookupInstanceMethodOverloads(reference.ReceiverType, calleeName),
             _ => null,
@@ -1897,9 +1917,11 @@ internal partial class TypeChecker
         var keyArg = call.KeywordArguments.FirstOrDefault(k => k.Name == "key");
         // A bare function reference (user function or builtin) is callable even when its
         // value-position expression type is not surfaced as a FunctionType.
+        // What the bare name denotes is the resolver's (D5): a variable spelled like a builtin is
+        // the variable, and its type was judged above.
         if (keyArg?.Value is Identifier keyId
-            && (_symbolTable.Lookup(keyId.Name) is FunctionSymbol
-                || _symbolTable.BuiltinRegistry.GetFunctionOverloads(keyId.Name) != null))
+            && ResolveBareCallee(keyId) is var keyCallee
+            && (keyCallee.Function != null || keyCallee.BuiltinOverloads != null))
             return;
 
         AddError(
@@ -1936,25 +1958,19 @@ internal partial class TypeChecker
     /// or null if no overload resolution is needed.
     /// </summary>
     private SemanticType? ResolveBuiltinOverload(
-        Identifier id, List<SemanticType> argTypes, Dictionary<string, SemanticType> kwargTypes, int totalArgCount, FunctionCall call)
+        Identifier id, BareCallee callee, List<SemanticType> argTypes, Dictionary<string, SemanticType> kwargTypes,
+        int totalArgCount, FunctionCall call)
     {
-        var overloads = _symbolTable.BuiltinRegistry.GetFunctionOverloads(id.Name);
-        var isBuiltinWithOverloads = overloads != null && overloads.Count > 1;
-        if (!isBuiltinWithOverloads)
+        // Identity decides (D5's resolver): ANY non-builtin symbol the walk binds shadows the
+        // builtin, regardless of symbol kind. The old `as FunctionSymbol` let a VariableSymbol shadow
+        // fall through (funcSymbol == null → builtin wins silently, #1326). The caller has applied
+        // the escape filter to `callee`, and it is critical: a lookup for bare `str`
+        // may answer the user's escaped `class \`str\`` — that is not a shadow, it's a different
+        // namespace (#1241) — so a binding of the other spelling leaves the name to the builtin.
+        if (callee.BuiltinOverloads is not { Count: > 1 } overloads)
             return null;
 
-        // Identity decides: ANY non-builtin symbol answering Lookup shadows the builtin,
-        // regardless of symbol kind. The old `as FunctionSymbol` let a VariableSymbol shadow
-        // fall through (funcSymbol == null → builtin wins silently, #1326). The escape filter
-        // is critical: a lookup for bare `str` may answer the user's escaped `class \`str\`` —
-        // that is not a shadow, it's a different namespace (#1241).
-        var lookupSymbol = _symbolTable.Lookup(id.Name);
-        if (lookupSymbol != null && id.IsNameBacktickEscaped != lookupSymbol.IsNameBacktickEscaped)
-            lookupSymbol = null;
-        if (lookupSymbol != null && !_symbolTable.BuiltinRegistry.IsBuiltinSymbol(lookupSymbol))
-            return null;
-
-        return ResolveBuiltinOverloadCore(id.Name, id, overloads!, argTypes, kwargTypes, totalArgCount, call);
+        return ResolveBuiltinOverloadCore(id.Name, id, overloads, argTypes, kwargTypes, totalArgCount, call);
     }
 
     /// <summary>
@@ -2646,7 +2662,7 @@ internal partial class TypeChecker
             if (exportedSymbol is TypeAliasSymbol aliasSymbol
                 && aliasSymbol.TypeAnnotation != null)
             {
-                var expanded = _typeResolver.ResolveTypeAnnotation(aliasSymbol.TypeAnnotation, AnnotationPosition.Value);
+                var expanded = _typeResolver.ResolveAliasTarget(aliasSymbol, AnnotationPosition.Value);
                 if (expanded is UserDefinedType { Symbol: TypeSymbol targetType })
                 {
                     resolvedAlias = aliasSymbol;
@@ -2763,16 +2779,16 @@ internal partial class TypeChecker
 
     /// <summary>
     /// Resolves calls to overloaded module-level functions defined in the current
-    /// compilation (i.e., not imported). Reads overloads from
-    /// SymbolTable.LookupFunctionOverloads and dispatches to the matching overload
-    /// by arity/signature. Imported overloads are handled separately by
+    /// compilation (i.e., not imported). Reads the overload list the bound symbol belongs to
+    /// from the callee resolver (<see cref="ResolveBareCallee(Identifier)"/>, D5) and dispatches
+    /// to the matching overload by arity/signature. Imported overloads are handled separately by
     /// ResolveImportedFunctionOverload.
     /// </summary>
     private SemanticType? ResolveUserDefinedFunctionOverload(
         Dictionary<string, SemanticType> kwargTypes,
-        Identifier id, List<SemanticType> argTypes, int totalArgCount, FunctionCall call)
+        Identifier id, BareCallee callee, List<SemanticType> argTypes, int totalArgCount, FunctionCall call)
     {
-        var overloads = _symbolTable.LookupFunctionOverloads(id.Name);
+        var overloads = callee.UserOverloads;
         if (overloads == null || overloads.Count <= 1)
             return null;
 
@@ -2805,29 +2821,23 @@ internal partial class TypeChecker
 
     /// <summary>
     /// Resolves overloaded functions that were imported via from-import (e.g., from os.path import join).
-    /// Uses the same overload resolution logic as ResolveModuleFunctionOverload but reads from
-    /// SymbolTable.LookupFunctionOverloads instead of ModuleSymbol.FunctionOverloads.
+    /// Uses the same overload resolution logic as ResolveModuleFunctionOverload but reads the
+    /// callee resolver's list (<see cref="ResolveBareCallee(Identifier)"/>, D5) instead of
+    /// ModuleSymbol.FunctionOverloads.
     /// </summary>
     private SemanticType? ResolveImportedFunctionOverload(
         Dictionary<string, SemanticType> kwargTypes,
-        Identifier id, List<SemanticType> argTypes, int totalArgCount, FunctionCall call)
+        Identifier id, BareCallee callee, List<SemanticType> argTypes, int totalArgCount, FunctionCall call)
     {
-        var overloads = _symbolTable.LookupFunctionOverloads(id.Name);
+        // The shadow check (#1525) is the resolver's: it answers the list the BOUND symbol belongs
+        // to (the bound symbol IS one of the overloads, or both are clones of the same declaration,
+        // compared by the OriginSymbol chain's root), so a local definition of any kind shadows
+        // the imported overloads. Pure reference identity through the chain; no path agreement
+        // anywhere (the DeclaringFilePath comparison an earlier check replaced disabled itself
+        // silently when the extraction left the path null).
+        var overloads = callee.UserOverloads;
         if (overloads == null || overloads.Count <= 1)
             return null;
-
-        // Shadow check: if the bound symbol IS one of the overloads — or both are clones of
-        // the same declaration, compared by following the OriginSymbol chain to its root —
-        // it is not shadowed and overload resolution proceeds. Otherwise a local definition
-        // shadows the imported overloads (#1525). Pure reference identity through the chain;
-        // no path agreement anywhere (the DeclaringFilePath comparison this replaced disabled
-        // itself silently when the extraction left the path null).
-        var funcSymbol = _symbolTable.Lookup(id.Name) as FunctionSymbol;
-        if (funcSymbol != null
-            && !overloads.Any(o => ReferenceEquals(o.DeclarationRoot(), funcSymbol.DeclarationRoot())))
-        {
-            return null;
-        }
 
         var kwNames = ExtractKeywordArgNames(call);
         var resolution = ResolveOverloadCore(
@@ -4067,28 +4077,18 @@ internal partial class TypeChecker
     /// The written instantiation (<c>Slot[int, str]</c>), used only to explain a mismatch;
     /// null when nothing was written.
     /// </param>
+    /// <param name="Rigid">
+    /// Every type parameter left after <paramref name="Substitution"/> is the ENCLOSING class's
+    /// own, in scope at the call, so a slot mentioning one is checked as written (an <c>int</c>
+    /// into <c>T</c> is refused) instead of being left to inference. A constructor chaining call
+    /// binds this way: no inference runs for it afterwards.
+    /// </param>
     private sealed record TypeParameterBinding(
         IReadOnlyDictionary<string, SemanticType> Substitution,
         IReadOnlySet<string> TypeParameterNames,
-        string? Origin);
+        string? Origin,
+        bool Rigid = false);
 
-    /// <summary>
-    /// Validates an overloaded constructor's arguments when exactly one overload can accept this
-    /// many of them, and stays silent otherwise (#1243).
-    ///
-    /// <para>The count is the whole selection rule here on purpose. Selecting on argument TYPES
-    /// would mean re-deciding overload resolution at a seam that does not own it, and would report
-    /// against a guess when nothing matches; when one arity fits, the user's intent is not in
-    /// doubt, so a wrong argument there is exactly as diagnosable as it is for a single
-    /// <c>__init__</c>. Two overloads of the same arity keep the pre-#1243 silence — a real
-    /// remaining gap, but a narrower one than "no overloaded constructor is ever checked".</para>
-    ///
-    /// <para>This path keeps <c>allowConstantConversion: true</c> (the single-candidate default)
-    /// and is exempt from the #1464 ranking exclusion on purpose: arity already did the selecting,
-    /// so a constant conversion here can only widen what the ONE chosen signature accepts — it
-    /// never chooses between candidates. Two overloads of the same arity bail out above before any
-    /// type check runs, so no ambiguity can be created.</para>
-    /// </summary>
     /// <summary>
     /// Applies the store seam's accepted verdict to every positional argument of a call whose
     /// parameter list is known, WITHOUT reporting anything — the apply-only half of
@@ -4136,6 +4136,20 @@ internal partial class TypeChecker
         }
     }
 
+    /// <summary>
+    /// The count arm of <see cref="SelectInitializerOverload"/>: validates an overloaded
+    /// constructor's arguments when exactly one overload can accept this many of them, and returns
+    /// null otherwise (#1243) — several overloads accepting the count, or a variadic one, are
+    /// resolved by type in <see cref="SelectInitializerAmongArityPeers"/>, and none is SPY0354.
+    ///
+    /// <para>When one arity fits, the user's intent is not in doubt, so a wrong argument there is
+    /// exactly as diagnosable as it is for a single <c>__init__</c>.</para>
+    ///
+    /// <para>This path keeps <c>allowConstantConversion: true</c> (the single-candidate default)
+    /// and is exempt from the #1464 ranking exclusion on purpose: arity already did the selecting,
+    /// so a constant conversion here can only widen what the ONE chosen signature accepts — it
+    /// never chooses between candidates.</para>
+    /// </summary>
     private FunctionSymbol? ValidateSoleArityMatchingOverload(
         FunctionCall call, IReadOnlyList<FunctionSymbol> initMethods,
         List<SemanticType> argTypes, Dictionary<string, SemanticType> kwargTypes,
@@ -4336,6 +4350,9 @@ internal partial class TypeChecker
         var substituted = binding.Substitution.Count > 0
             ? TypeSubstitution.Apply(declared, binding.Substitution, substituteNamedUserTypes: true)
             : declared;
+
+        if (binding.Rigid)
+            return substituted;
 
         return ContainsTypeParameter(substituted)
                || MentionsTypeParameter(substituted, binding.TypeParameterNames)
@@ -4690,7 +4707,7 @@ internal partial class TypeChecker
         }
 
         public static FormalSlots For(
-            Expression callee, SemanticType calleeType, FunctionSymbol? earlyFuncSymbol,
+            FunctionCall call, bool calleeIsGenericTypeReference, SemanticType calleeType, FunctionSymbol? earlyFuncSymbol,
             int earlyParamOffset, FunctionType? calleeFunctionType)
         {
             if (earlyFuncSymbol != null)
@@ -4703,14 +4720,15 @@ internal partial class TypeChecker
             }
 
             // `Box[int](…)`: the callee is a WRITTEN type reference whose definition is a class or
-            // struct with exactly one constructor (an overloaded __init__ is the overload
-            // resolver's, and it must not be guessed here — #1671's rule for overload sets).
-            if (callee is IndexAccess
+            // struct with one constructor, or one the argument count leaves (several that accept
+            // it are the overload resolver's, and must not be guessed here — #1671's rule for
+            // overload sets; see ArityChosenCandidate).
+            if (calleeIsGenericTypeReference
                 && calleeType is GenericType { GenericDefinition: { TypeKind: TypeKind.Class or TypeKind.Struct } definition } gt
-                && definition.Methods.Where(m => m.Name == DunderNames.Init).ToList() is { Count: 1 } inits
+                && SoleOrArityChosenInitializer(InitializerOverloadsOf(definition), call) is { } init
                 && WrittenBinding(definition.TypeParameters, gt.TypeArguments) is { } ctorBinding)
             {
-                return new(inits[0].Parameters, 1, ctorBinding, null);
+                return new(init.Parameters, 1, ctorBinding, null);
             }
 
             if (calleeFunctionType != null)
@@ -4978,11 +4996,8 @@ internal partial class TypeChecker
         if (call.Arguments.Length < 2 || call.Arguments[0] is not LambdaExpression)
             return false;
 
-        // Don't special-case a user-defined `map` that shadows the builtin.
-        var sym = _symbolTable.Lookup(mapId.Name) as FunctionSymbol;
-        var overloads = _symbolTable.BuiltinRegistry.GetFunctionOverloads(mapId.Name);
-        bool isBuiltinMap = overloads != null && (sym == null || overloads.Contains(sym));
-        if (!isBuiltinMap)
+        // Don't special-case a user binding of any kind (a `def`, a variable) that shadows the builtin.
+        if (ResolveBareCallee(mapId).BuiltinOverloads == null)
             return false;
 
         // Spreads change positional arity; keep the fast path simple and defer to the normal loop.
@@ -5535,25 +5550,21 @@ internal partial class TypeChecker
         };
 
     /// <summary>
-    /// Whether <paramref name="callee"/> denotes an overload <b>set</b> rather than one resolved
-    /// target. This is the gate on contextual (expected-type) information flowing into a call's
-    /// arguments: a literal's contextual type may come only from a RESOLVED target — a single
-    /// candidate, or an overload already chosen — never from a candidate set (#1671).
-    ///
-    /// <para>Without the gate the checker records an argument's type from whichever candidate the
-    /// name happened to bind to, and overload resolution then selects on that recorded type: with
-    /// <c>def h(xs: list[float])</c> declared before <c>def h(xs: list[int])</c>, <c>h([1, 2])</c>
-    /// bound the <c>float</c> overload purely because it was written first, while the same two
-    /// declarations in the other order bound the <c>int</c> one. Argument types are computed from
-    /// the arguments alone; applicability and betterness (<c>overload_resolution.md</c>) then run
-    /// on those types.</para>
-    ///
-    /// <para>The candidate sets consulted are the ones the resolution routes themselves read:
-    /// user and imported function overloads (<see cref="SymbolTable.LookupFunctionOverloads"/>),
-    /// builtin overloads (<see cref="Registry.BuiltinRegistry.GetFunctionOverloads"/>), module
-    /// exports (<see cref="LookupModuleFunctionOverloads"/>), instance methods
-    /// (<see cref="LookupInstanceMethodOverloads"/>) and reflected CLR method groups.</para>
+    /// Whether <paramref name="callee"/> is a WRITTEN generic type reference (<c>Box[int]</c>,
+    /// <c>difflib.Matcher[str]</c>, <c>Outer.Inner[int]</c>) — the thing being constructed — by the
+    /// recorded <see cref="GenericReferenceKind"/> fact, never by <c>type is GenericType</c>: an
+    /// indexed VALUE (<c>ops[0](...)</c>, a list element with a <c>__call__</c>) has a GenericType
+    /// expression type too, and its call is not a construction.
     /// </summary>
+    private bool IsWrittenGenericTypeReference(Expression callee)
+        => callee is IndexAccess
+           && _semanticInfo.GetGenericReference(callee) is
+           {
+               Kind: GenericReferenceKind.GenericTypeRef
+                   or GenericReferenceKind.ModuleType
+                   or GenericReferenceKind.NestedTypeRef
+           };
+
     /// <summary>
     /// Whether <paramref name="callee"/> denotes an overload <b>set</b> rather than one resolved
     /// target. This is the gate on contextual (expected-type) information flowing into a call's
@@ -5569,57 +5580,42 @@ internal partial class TypeChecker
     /// on those types.</para>
     ///
     /// <para>The candidate sets consulted are the ones the resolution routes themselves read:
-    /// user and imported function overloads (<see cref="SymbolTable.LookupFunctionOverloads"/>),
-    /// builtin overloads (<see cref="Registry.BuiltinRegistry.GetFunctionOverloads"/>), module
+    /// a bare callee's user, imported or builtin set (the callee resolver,
+    /// <see cref="ResolveBareCallee(Identifier)"/>, D5), module
     /// exports (<see cref="LookupModuleFunctionOverloads"/>), instance methods
     /// (<see cref="LookupInstanceMethodOverloads"/>) and reflected CLR method groups.</para>
     /// </summary>
-    /// <summary>
-    /// Whether the bare name <paramref name="name"/> is answered by more than one declaration —
-    /// a user/imported overload list, or a builtin overload set the name actually denotes (a user
-    /// symbol shadowing a builtin name is its own, single target: SPY0212's rule). Unlike
-    /// <see cref="CalleeDenotesOverloadSet"/> this asks nothing about the call site, because its
-    /// caller holds an ARBITRARILY bound member of the set rather than the applicable one.
-    /// </summary>
-    private bool NameDenotesMultipleDeclarations(string name, FunctionSymbol bound)
-    {
-        if (_symbolTable.LookupFunctionOverloads(name) is { Count: > 1 })
-            return true;
-
-        var builtinOverloads = _symbolTable.BuiltinRegistry.GetFunctionOverloads(name);
-        return builtinOverloads is { Count: > 1 } && builtinOverloads.Contains(bound);
-    }
-
     private bool CalleeDenotesOverloadSet(Expression callee, FunctionCall call)
     {
         switch (callee)
         {
             case Identifier id:
                 {
-                    if (IsUnresolvedSet(_symbolTable.LookupFunctionOverloads(id.Name), call))
+                    // The set the bound name denotes: a user or imported overload list, or a builtin
+                    // set only when the bare spelling actually denotes the builtin — a user symbol
+                    // that shadows the name is its own, single target (SPY0212's rule).
+                    var bareCallee = ResolveBareCallee(id);
+                    if (IsUnresolvedSet(bareCallee.Overloads, call))
                         return true;
 
                     // A class with several `__init__` overloads accepting this count is an overload
                     // set too — SelectInitializerAmongArityPeers resolves it by type (#1721).
-                    if (_symbolTable.Lookup(id.Name) is TypeSymbol constructed
-                        && IsUnresolvedSet(InitializerOverloadsOf(constructed), call))
-                        return true;
-
-                    // A builtin overload set counts only when the bare spelling actually denotes it:
-                    // a user symbol that shadows the name is its own, single target (SPY0212's rule).
-                    var builtinOverloads = _symbolTable.BuiltinRegistry.GetFunctionOverloads(id.Name);
-                    if (builtinOverloads is { Count: > 1 })
-                    {
-                        var bound = _symbolTable.Lookup(id.Name) as FunctionSymbol;
-                        return (bound == null || builtinOverloads.Contains(bound))
-                            && IsUnresolvedSet(builtinOverloads, call);
-                    }
-
-                    return false;
+                    return bareCallee.Bound is TypeSymbol constructed
+                        && IsUnresolvedSet(InitializerOverloadsOf(constructed), call);
                 }
+
+            // `Box[int](...)` — the written-binding spelling of the class arm above.
+            case IndexAccess when IsWrittenGenericTypeReference(callee)
+                && _semanticInfo.GetExpressionType(callee) is GenericType { GenericDefinition: { } definition }:
+                return IsUnresolvedSet(InitializerOverloadsOf(definition), call);
 
             case MemberAccess memberAccess:
                 {
+                    // `self.__init__(...)` / `super().__init__(...)` over a constructor set: the
+                    // set CheckChainingInitializerCall resolves, as the class arm's.
+                    if (ChainingInitializerSetOwner(call, callee) is { ClrType: null } chainingOwner)
+                        return IsUnresolvedSet(chainingOwner.Constructors, call);
+
                     // `super().m(...)` is validated by ValidateSuperMemberAccess and never denotes
                     // a set this gate could resolve; checking its object here would type a bare
                     // `super()` (SPY0287).
@@ -5693,23 +5689,66 @@ internal partial class TypeChecker
             return candidates.Count;
 
         var argCount = CallSiteArgumentCount(call);
-        var applicable = 0;
+        return candidates.Count(candidate => AcceptsArgumentCount(candidate, argCount));
+    }
+
+    /// <summary>
+    /// The one candidate that accepts this call's argument COUNT, or null when none or several do,
+    /// or a spread leaves the count unknown. That candidate is a resolved target by arity alone —
+    /// <see cref="IsUnresolvedSet"/>'s rule — so its parameter types may be pushed as expectations.
+    /// </summary>
+    private static FunctionSymbol? ArityChosenCandidate(IReadOnlyList<FunctionSymbol> candidates, FunctionCall call)
+    {
+        if (call.Arguments.Any(a => a is SpreadElement))
+            return null;
+
+        var argCount = CallSiteArgumentCount(call);
+        FunctionSymbol? chosen = null;
         foreach (var candidate in candidates)
         {
-            // `self` is never one of the call's arguments; the parameter lists of instance methods
-            // carry it, module functions and builtins do not.
-            var parameters = candidate.Parameters.Count > 0
-                && candidate.Parameters[0].Name == PythonNames.Self
-                    ? candidate.Parameters.Skip(1).ToList()
-                    : (IReadOnlyList<ParameterSymbol>)candidate.Parameters;
-
-            var required = parameters.Count(p => !p.HasDefault && !p.IsVariadic);
-            var isVariadic = parameters.Any(p => p.IsVariadic);
-            if (isVariadic ? argCount >= required : argCount >= required && argCount <= parameters.Count)
-                applicable++;
+            if (!AcceptsArgumentCount(candidate, argCount))
+                continue;
+            if (chosen != null)
+                return null;
+            chosen = candidate;
         }
 
-        return applicable;
+        return chosen;
+    }
+
+    /// <summary>
+    /// The <c>__init__</c> an initializer call's arguments take their expected types from: the
+    /// only one, or the one the argument count leaves (<see cref="ArityChosenCandidate"/>).
+    /// </summary>
+    private static FunctionSymbol? SoleOrArityChosenInitializer(IReadOnlyList<FunctionSymbol> initMethods, FunctionCall call)
+        => initMethods.Count == 1 ? initMethods[0] : ArityChosenCandidate(initMethods, call);
+
+    /// <summary>
+    /// <see cref="SoleOrArityChosenInitializer"/> for a construction WITHOUT written type arguments
+    /// (<c>C(...)</c>, <c>Outer.C(...)</c>). A generic class's formals are open there: one
+    /// <c>__init__</c>'s are re-checked against the binding inference closes
+    /// (<c>CheckConstructorCall</c>'s deferred validation), but an overload SET has neither that
+    /// inference nor that re-check, so an open <c>list[T]</c> / <c>T?</c> pushed onto an argument
+    /// would be recorded and emitted unclosed (CS0246 behind SPY0908). Such a set takes no formals.
+    /// </summary>
+    private static FunctionSymbol? UnwrittenConstructionInitializer(TypeSymbol type, FunctionCall call)
+    {
+        var initMethods = InitializerOverloadsOf(type);
+        return type.IsGeneric && initMethods.Count > 1 ? null : SoleOrArityChosenInitializer(initMethods, call);
+    }
+
+    private static bool AcceptsArgumentCount(FunctionSymbol candidate, int argCount)
+    {
+        // `self` is never one of the call's arguments; the parameter lists of instance methods
+        // carry it, module functions and builtins do not.
+        var parameters = candidate.Parameters.Count > 0
+            && candidate.Parameters[0].Name == PythonNames.Self
+                ? candidate.Parameters.Skip(1).ToList()
+                : (IReadOnlyList<ParameterSymbol>)candidate.Parameters;
+
+        var required = parameters.Count(p => !p.HasDefault && !p.IsVariadic);
+        var isVariadic = parameters.Any(p => p.IsVariadic);
+        return isVariadic ? argCount >= required : argCount >= required && argCount <= parameters.Count;
     }
 
     private static int ArityApplicableCount(
@@ -5742,21 +5781,22 @@ internal partial class TypeChecker
     /// <param name="callee">The canonical (paren-stripped) callee — see the #1170 contract in
     /// <see cref="AstHelper.UnwrapParenthesized"/>.</param>
     /// <returns>The early-resolved function symbol and parameter offset (0 for functions, 1 for constructors skipping 'self').</returns>
-    /// <summary>
-    /// The symbol a bare callee names. A callee the identifier checker resolved to a class-body
-    /// sibling method (P21h D8; owner ruling F2, 2026-10-29: outside a method the member outranks an
-    /// outer binding of its name) names THAT method — recorded on the identifier with its sibling-read
-    /// fact — where a scope lookup by name would find the module function or builtin it shadows.
-    /// Every other callee is the scope lookup.
-    /// </summary>
-    private Symbol? CalleeSymbolOf(Identifier callee)
-        => _semanticInfo.GetClassBodySiblingRead(callee) != null
-            && _semanticInfo.GetIdentifierSymbol(callee) is FunctionSymbol siblingMethod
-                ? siblingMethod
-                : _symbolTable.Lookup(callee.Name);
-
     private (FunctionSymbol? Symbol, int ParamOffset) ResolveEarlyFunctionSymbol(FunctionCall call, Expression callee)
     {
+        // `self.__init__(...)` / `super().__init__(...)` over a constructor SET: the overload the
+        // argument count leaves, bound as the chaining call binds it.
+        if (ChainingInitializerHint(call, callee) is { } chainingHint)
+            return (chainingHint, 1);
+
+        // `Outer.C(...)` / `module.C(...)` — the qualified spelling of the constructor arm below.
+        if (callee is MemberAccess qualifiedCallee
+            && qualifiedCallee.Object is not SuperExpression
+            && TryResolveTypeSymbolFromMemberAccess(qualifiedCallee) is { } qualifiedType
+            && UnwrittenConstructionInitializer(qualifiedType, call) is { IsGeneric: false } qualifiedInit)
+        {
+            return (qualifiedInit, 1);
+        }
+
         // Method calls (obj.method(...)): resolve the method on the receiver type so lambda
         // arguments get their parameter types inferred from the receiver-substituted signature
         // (e.g. list[str].sort(key=lambda s: ...) → s: str). See #889.
@@ -5766,7 +5806,8 @@ internal partial class TypeChecker
         if (callee is not Identifier earlyId)
             return (null, 0);
 
-        var earlySymbol = CalleeSymbolOf(earlyId);
+        var earlyCallee = ResolveBareCallee(earlyId);
+        var earlySymbol = earlyCallee.Bound;
         if (earlySymbol is FunctionSymbol fs && !fs.IsGeneric)
         {
             // Only use early resolution for non-generic, non-overloaded functions.
@@ -5775,7 +5816,7 @@ internal partial class TypeChecker
             // (What this symbol may and may not contribute to a context-sensitive argument is
             // decided at the one seam that pushes expectations — see CheckCallArguments' #1671
             // gate — so this arm keeps its original, unrelated job.)
-            var overloads = _symbolTable.BuiltinRegistry.GetFunctionOverloads(earlyId.Name);
+            var overloads = earlyCallee.BuiltinOverloads;
             if (overloads == null || overloads.Count <= 1 || !overloads.Contains(fs))
             {
                 return (fs, 0);
@@ -5790,9 +5831,9 @@ internal partial class TypeChecker
             // payload freely under `T?` and inference closes T — and the deferred __init__
             // validation in CheckConstructorCall checks the arguments against the closed slots.
             // Without it the argument had no expectation at all (SPY0227 on Some/None()).
-            // Several __init__ overloads stay with the resolver (#1671's rule for sets).
-            var initMethods = ts.Methods.Where(m => m.Name == DunderNames.Init).ToList();
-            if (initMethods is [{ IsGeneric: false } initMethod])
+            // Several __init__ overloads stay with the resolver (#1671's rule for sets) unless the
+            // argument count leaves one (ArityChosenCandidate).
+            if (UnwrittenConstructionInitializer(ts, call) is { IsGeneric: false } initMethod)
             {
                 return (initMethod, 1); // skip 'self' parameter
             }
@@ -6032,14 +6073,11 @@ internal partial class TypeChecker
             {
                 ValidateInitializerKeywordArguments(call, GetBaseType(_currentClass));
 
-                // #1594: fire SPY0466 on super().__init__() when the base __init__ is @deprecated.
-                var baseType = GetBaseType(_currentClass);
-                if (baseType != null)
-                {
-                    var baseInit = baseType.Methods.FirstOrDefault(m => m.Name == DunderNames.Init);
-                    if (baseInit != null)
-                        CheckDeprecatedUsage(baseInit, call);
-                }
+                // #1594: fire SPY0466 on super().__init__() when the base __init__ it binds to is
+                // @deprecated. A sole constructor is that target; over several, the overload
+                // CheckChainingInitializerCall selects is checked there.
+                if (GetBaseType(_currentClass) is { } baseType)
+                    CheckSoleInitializerDeprecation(baseType, call);
             }
         }
 
@@ -6092,10 +6130,9 @@ internal partial class TypeChecker
                 // already flagged as out-of-context or conflicting.
                 ValidateInitializerKeywordArguments(call, _currentClass);
 
-                // #1594: fire SPY0466 on self.__init__() when the class's own __init__ is @deprecated.
-                var selfInit = _currentClass.Methods.FirstOrDefault(m => m.Name == DunderNames.Init);
-                if (selfInit != null)
-                    CheckDeprecatedUsage(selfInit, call);
+                // #1594: fire SPY0466 on self.__init__() when the constructor it binds to is
+                // @deprecated (a sole one here; one of several in CheckChainingInitializerCall).
+                CheckSoleInitializerDeprecation(_currentClass, call);
             }
 
             if (_currentMethodName == DunderNames.Init)
@@ -6103,6 +6140,17 @@ internal partial class TypeChecker
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// SPY0466 for a chaining call whose source-declared target has exactly ONE constructor, the
+    /// one it binds to; over several, <see cref="CheckChainingInitializerCall"/> checks the one it
+    /// selects.
+    /// </summary>
+    private void CheckSoleInitializerDeprecation(TypeSymbol target, FunctionCall call)
+    {
+        if (ResolveInitializerConstructorOwner(target) is { ClrType: null, Constructors: [var soleInit] })
+            CheckDeprecatedUsage(soleInit, call);
     }
 
     /// <summary>
@@ -6121,50 +6169,140 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Resolves <c>super().__init__(...)</c> against the base class's <c>__init__</c> OVERLOADS
-    /// through the one resolver every other overload route uses, and refuses an ambiguity by name
-    /// (#1810, Decision 4: SPY0353 on every ambiguity route).
+    /// Resolves a constructor CHAINING call — <c>self.__init__(...)</c> (this class's constructors)
+    /// or <c>super().__init__(...)</c> (the base's) — over the target's whole <c>__init__</c>
+    /// overload set, through <see cref="SelectInitializerOverload"/>, the selector construction
+    /// uses: the sole count match validated, no count match SPY0354, same-count peers resolved by
+    /// type (SPY0353 on an ambiguity), and SPY0466 on the overload selected.
     ///
-    /// <para>The base-member signature this route otherwise binds is deliberately
-    /// <c>SkipArgumentValidation</c> whenever the base declares more than one constructor — "defer to
-    /// the C# compiler" — and Roslyn's betterness is not Sharpy's, so an ambiguous
-    /// <c>super().__init__(x=1)</c> surfaced as SPY0908/CS0121 pointing INSIDE the second overload's
-    /// body while the identical <c>Base(x=1)</c> construction reported SPY0353 at the call. Two facts
-    /// come out of running the resolver here: the ambiguity refusal, at the CALL's span; and, when one
-    /// candidate wins, the winner's argument binding — which is what records the nullable-slot cast
-    /// that makes Roslyn agree on the <c>{int?, int | None}</c> pair (#1721).</para>
-    ///
-    /// <para>Returns null — leaving the existing path untouched — for a single-candidate base, for a
-    /// call no candidate accepts (that stays deferred, so no program this route used to compile is
-    /// newly refused on APPLICABILITY), and for a unique winner. Only the ambiguity is reported.</para>
+    /// <para>A CLR-declared target keeps only the ambiguity refusal: a direct construction of a CLR
+    /// type is decided by the CLR call-route seam, which this route does not reach, so a count or a
+    /// type no bridged constructor accepts stays with Roslyn. Returns null, leaving the existing
+    /// path untouched, for any other callee and for a target with fewer than two constructors,
+    /// whose single signature the member seam already types.</para>
     /// </summary>
-    private SemanticType? CheckSuperInitializerCall(
+    private SemanticType? CheckChainingInitializerCall(
         FunctionCall call, Expression callee, List<SemanticType> argTypes,
         Dictionary<string, SemanticType> kwargTypes, int totalArgCount)
     {
-        if (callee is not MemberAccess { Object: SuperExpression, Member: DunderNames.Init }
-            || _currentClass == null)
+        if (ChainingInitializerSetOwner(call, callee) is not { } owner)
+            return null;
+
+        var initMethods = owner.Constructors;
+        if (owner.ClrType != null)
+        {
+            if (ArityApplicableCount(initMethods, call) <= 1
+                || ResolveInitializerSet(call, initMethods, argTypes, kwargTypes, totalArgCount, typeBinding: null)
+                    is not { IsAmbiguous: true } ambiguity)
+            {
+                return null;
+            }
+
+            ReportOverloadError(owner.Name, call, ambiguity, totalArgCount, argTypes);
+            return SemanticType.Void;
+        }
+
+        if (CheckSpreadIntoNonVariadicInitializers(call, owner.Name, initMethods))
+            return SemanticType.Void;
+
+        var selected = SelectInitializerOverload(call, owner, initMethods, argTypes, kwargTypes, totalArgCount,
+            ChainingTargetBinding(owner));
+        if (selected != null)
+            CheckDeprecatedUsage(selected, call);
+        return SemanticType.Void;
+    }
+
+    /// <summary>
+    /// The type whose constructor SET a chaining call (<c>self.__init__(...)</c> or
+    /// <c>super().__init__(...)</c>) binds against, or null when the call is not one or the target
+    /// has fewer than two constructors. A chaining call the context checks already refused
+    /// (outside a constructor, not the hoisted first statement, or after another chaining call —
+    /// SPY0351 / SPY0292) is not selected too: one mistake, one diagnostic.
+    /// </summary>
+    private TypeSymbol? ChainingInitializerSetOwner(FunctionCall call, Expression callee)
+    {
+        if (callee is not MemberAccess { Member: DunderNames.Init } initAccess || _currentClass == null)
+            return null;
+
+        var target = initAccess.Object switch
+        {
+            SuperExpression => GetBaseType(_currentClass),
+            Identifier { Name: PythonNames.Self } => _currentClass,
+            _ => null,
+        };
+        if (target == null
+            || _currentMethodName != DunderNames.Init
+            || !ReferenceEquals(call, _hoistedInitializerCall)
+            || _hoistedInitializerCallRepeated)
         {
             return null;
         }
 
-        if (GetBaseType(_currentClass) is not { } baseType)
+        return ResolveInitializerConstructorOwner(target) is { Constructors.Count: > 1 } owner ? owner : null;
+    }
+
+    /// <summary>
+    /// The expected-type source of a chaining call over a constructor SET: the overload the
+    /// argument count leaves (<see cref="ArityChosenCandidate"/>), its parameters bound as
+    /// <see cref="ChainingTargetBinding"/> binds the call — the hint direct construction already
+    /// takes, so <c>self.__init__([], 0)</c> types its <c>[]</c> as <c>P([], 0)</c> does. Null for a
+    /// CLR target (its constructors are only checked for an ambiguity), when several overloads or
+    /// none accept the count, and for an ancestor whose type arguments cannot be read.
+    /// </summary>
+    private FunctionSymbol? ChainingInitializerHint(FunctionCall call, Expression callee)
+    {
+        if (ChainingInitializerSetOwner(call, callee) is not { ClrType: null } owner
+            || ArityChosenCandidate(owner.Constructors, call) is not { } chosen)
+        {
+            return null;
+        }
+
+        switch (ChainingTargetBinding(owner))
+        {
+            case null:
+                return chosen;
+            case { Rigid: false }:
+                return null;
+            case { Substitution.Count: 0 }:
+                return chosen;
+            case var binding:
+                var closed = chosen.Parameters
+                    .Select(p => p with
+                    {
+                        Type = TypeSubstitution.Apply(p.Type, binding.Substitution, substituteNamedUserTypes: true)
+                    })
+                    .ToList();
+                return chosen with { Parameters = closed };
+        }
+    }
+
+    /// <summary>
+    /// How a chaining call's target constructors see their type parameters. The class's OWN
+    /// (<c>self.__init__</c> inside <c>Box[T]</c>) are rigid: the call is inside the class, so an
+    /// <c>int</c> into <c>T</c> is refused, as the single-constructor route refuses it. A generic
+    /// ANCESTOR is bound at the arguments the base chain composes for it (<c>class D(B[int])</c>,
+    /// or through a non-generic middle class), as <see cref="CloseOverBaseReference"/> binds the
+    /// single-constructor case, and what remains is the class's own, so rigid too. An ancestor
+    /// whose arguments cannot be read stays open.
+    /// </summary>
+    private TypeParameterBinding? ChainingTargetBinding(TypeSymbol owner)
+    {
+        if (owner.TypeParameters.Count == 0)
             return null;
 
-        var candidates = ResolveInitializerConstructorCandidates(baseType);
-        if (candidates.Count < 2 || ArityApplicableCount(candidates, call) <= 1)
-            return null;
+        if (ReferenceEquals(owner, _currentClass))
+        {
+            return new TypeParameterBinding(
+                new Dictionary<string, SemanticType>(StringComparer.Ordinal),
+                new HashSet<string>(StringComparer.Ordinal),
+                Origin: null,
+                Rigid: true);
+        }
 
-        var resolution = ResolveOverloadCore(new OverloadResolutionContext(
-            candidates.ToList(), totalArgCount, argTypes,
-            SkipSelfParam: true, SkipUnknownTypes: true,
-            KeywordArgNames: ExtractKeywordArgNames(call), Call: call, KwargTypes: kwargTypes));
-
-        if (!resolution.IsAmbiguous)
-            return null;
-
-        ReportOverloadError(baseType.Name, call, resolution, totalArgCount, argTypes);
-        return SemanticType.Void;
+        return AncestorTypeArguments(owner) is { } typeArgs
+            && WrittenTypeParameterBinding(owner, typeArgs) is { } written
+                ? written with { Rigid = true }
+                : UnwrittenTypeParameterBinding(owner);
     }
 
     /// <summary>
@@ -6189,7 +6327,7 @@ internal partial class TypeChecker
     /// as a static C# operator — recorded here regardless, since the enclosing method's own emission
     /// shape is the emitter's concern (RoslynEmitter.Operators.cs:250/:313/:368), not this checker's.</para>
     ///
-    /// <para><c>__init__</c> is excluded: <see cref="CheckSuperInitializerCall"/> and the
+    /// <para><c>__init__</c> is excluded: <see cref="CheckChainingInitializerCall"/> and the
     /// constructor's own <c>base(...)</c> lowering own that call shape entirely, and <c>__init__</c>
     /// is never an operator dunder.</para>
     /// </summary>
@@ -7027,7 +7165,7 @@ internal partial class TypeChecker
         if (_symbolTable.Lookup(factoryName.Name) is TypeSymbol
             || _semanticInfo.GetIdentifierSymbol(factoryName) is TypeSymbol
             || Discovery.ClrTypeBridge.SpecialCases.TryGetWrapperCollectionName(factoryName.Name) != null
-            || _symbolTable.BuiltinRegistry.GetFunction(factoryName.Name) != null)
+            || ResolveBareCallee(factoryName).BuiltinOverloads is { Count: > 0 })
         {
             _semanticInfo.MarkTypeFactoryArgument(factoryName);
         }

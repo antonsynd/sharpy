@@ -42,7 +42,8 @@ A `let` always takes an initializer and is always a new variable, even when the 
 bound — it shadows the existing binding for the rest of its block rather than assigning it (see
 [Variable Shadowing](variable_scoping.md#variable-shadowing)). `let` is refused at module level and
 in class, struct and interface bodies (SPY0340): module-scope bindings are `const`, and fields are
-declared `x: T = ...`. In a union or enum body a `let` is that body grammar's parser error.
+declared `x: T = ...`. Module scope allows `let` once #1974 lands (B9; see
+[Module-Level vs Function-Level Variables](#module-level-vs-function-level-variables)). In a union or enum body a `let` is that body grammar's parser error.
 
 **Stage 1: keywordless declarations (#1974)**
 
@@ -80,6 +81,8 @@ def main():
 ```
 
 ## Bare Declarations (Declare-Then-Assign)
+
+> **Ruled, not yet implemented (R-RH and R-RT, 2026-11-24 and 2026-11-25).** A local declaration will need an initializer, except a `var` local whose type has a default (a value type, `T | None`, `T?`), which may be declared without one and reads as that default. This section describes what the compiler does today.
 
 Sharpy allows variable declarations without initialization, spelled `x: T` (a `let` always takes
 an initializer — `let x: int` is SPY0104). The variable must be assigned on all control-flow paths
@@ -200,6 +203,62 @@ def handler_reads_try_body() -> None:
 ```
 
 **Class and struct fields** can also be declared without initialization if they are assigned in `__init__`.
+
+**Module and `@static` storage takes a value.** A module variable, a `@static` field, and a module or
+`@static` auto-property declared with no initializer is refused at its declaration (SPY0620),
+whatever its type and host. Nothing would assign it before its first read, so the read would see a
+default nobody wrote, which Sharpy never shows
+([N3](variable_scoping.md#values-are-ready-before-use-n3)). Give it a value, `x: T = <value>`, or
+make the absence explicit, `x: T | None = None`. An `auto` declaration with no initializer is
+SPY0240 instead.
+
+<!-- spec-sweep: error SPY0620 -->
+```spy
+counter: int              # ERROR SPY0620 — write 'counter: int = 0', or 'counter: int | None = None'
+
+def main() -> None:
+    print(counter)
+```
+
+<!-- spec-sweep: error SPY0620 -->
+```spy
+class Registry:
+    @static
+    total: int            # ERROR SPY0620 — a '@static' field takes a value too
+
+def main() -> None:
+    print(Registry.total)
+```
+
+<!-- spec-sweep: output -->
+```spy
+counter: int = 0
+name: str | None = None
+
+class Registry:
+    @static
+    total: int = 0
+
+def main() -> None:
+    print(counter, name, Registry.total)    # 0 None 0
+```
+
+An instance field, a local `x: T` and a property with accessor bodies are untouched: a constructor,
+definite assignment or the accessor gives each its value.
+
+<!-- spec-sweep: output -->
+```spy
+class Point:
+    x: int
+
+    def __init__(self, x: int) -> None:
+        self.x = x
+
+def main() -> None:
+    y: int
+    y = 3
+    print(Point(4).x, y)    # 4 3
+```
 
 ## Module-Level vs Function-Level Variables
 

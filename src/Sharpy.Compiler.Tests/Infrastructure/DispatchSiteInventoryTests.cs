@@ -141,11 +141,25 @@ public class DispatchSiteInventoryTests
         ["Semantic/Validation/ConstantDefaultClassifier.cs::ConstantDefaultClassifier.Classify"] = "guarded-by:ParameterDefaultConstantMatrixTests",
         ["Semantic/Validation/ConstantDefaultClassifier.cs::ConstantDefaultClassifier.RootsInIdentifier"] = "guarded-by:ParameterDefaultConstantMatrixTests",
         ["Semantic/Validation/ConstantPositionValidator.cs::ConstantPositionValidator.CollectIdentifierNamesInto"] = "walker-default-contract",
+        // plan-777361 D8: the value an admitted attribute argument passes, for an argument the checker did not type
+        // (#2779's hosts); every shape the classifier admits that is no decimal answers false.
+        ["Semantic/Validation/ConstantPositionValidator.cs::ConstantPositionValidator.PassesDecimal"] = "documented-by-design:Semantic/Validation/ConstantPositionValidator.cs:PassesDecimal",
         // The F1 order rule's "which bare member name does this type-body statement declare": a
         // statement kind that declares no member (a nested type, an alias, a pass) names none, so
         // it is never a sibling's declaration (P21h, owner ruling F1 2026-10-29).
         // (Moved into TypeBodyMembership by P75 — one anchor rule for F1 and the retired StaticInitializerOrderValidator.)
         ["Semantic/TypeBodyMembership.cs::TypeBodyMembership.DeclaredMemberName"] = "documented-by-design:Semantic/TypeBodyMembership.cs:DeclaredMemberName",
+        // P78 review F2b (#2425 interim): the block-scoped bindings of one function body, and its top-level
+        // declarations and nested defs. Each switch is deliberately partial — the statement kinds that open a
+        // block or bind, the target shapes that bind a name, the pattern kinds that capture — and the
+        // scoping/later_module_read_*_2425 and read_past_block_of_later_module_variable_*_2425 fixtures (every
+        // block kind, every top-level declaration form and a nested def, a tuple target, a capture, and each
+        // read position the 91-cell generator found running) with their controls (a sibling's block, a nested
+        // def's own block and declaration, a comprehension, a declaration before the read) are the net over
+        // every arm.
+        ["Semantic/FunctionBlockBindings.cs::FunctionBlockBindings.Collect"] = "refusal-net:FileBasedIntegrationTests",
+        ["Semantic/FunctionBlockBindings.cs::FunctionBlockBindings.AddTarget"] = "refusal-net:FileBasedIntegrationTests",
+        ["Semantic/FunctionBlockBindings.cs::FunctionBlockBindings.AddCaptures"] = "refusal-net:FileBasedIntegrationTests",
         // plan-775c50 D6 (P77 T6): which uses of a Guarded value in an `async def` body take the ensure
         // arm. Each switch is deliberately partial — a scope kind, the two value spellings, the receiver
         // and element-path kinds, the store sites with a target — and the generated use × spelling cells
@@ -181,11 +195,6 @@ public class DispatchSiteInventoryTests
         ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.WalkInitializer"] = "refusal-net:InitializerDependencyDifferentialTests",
         ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.WalkPattern"] = "refusal-net:InitializerDependencyDifferentialTests",
         ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.WalkStoreTarget"] = "refusal-net:InitializerDependencyDifferentialTests",
-        // N2's narrowed refusal (SPY0618 until P78): the initializer a held read sits in, and whether it lies in a
-        // comprehension's body. The ComprehensionElement and ComprehensionIterable cells of the name-resolution sweep
-        // refuse and run by them (a missing comprehension kind runs a refused cell).
-        ["Semantic/TypeChecker.ClassScopeRule.cs::TypeChecker.InitializerOf"] = "refusal-net:NameResolutionDifferentialTests",
-        ["Semantic/TypeChecker.ClassScopeRule.cs::TypeChecker.IsInComprehensionBody"] = "refusal-net:NameResolutionDifferentialTests",
         // IsMutableDefault (both copies) folded onto ConstantDefaultClassifier's
         // Collection/Comprehension kinds (#1684, R-A) — the shape-switching dispatch these two rows
         // named is gone, drained here rather than left phantom.
@@ -259,6 +268,10 @@ public class DispatchSiteInventoryTests
         // each kind on every spelling and run each accepted one.
         ["Semantic/TypeChecker.Expressions.cs::TypeChecker.ResolveModifiedOperandKind"] = "refusal-net:InitializerDependencyDifferentialTests",
         ["Semantic/TypeChecker.Expressions.cs::TypeChecker.DescribeOperand"] = "refusal-net:InitializerDependencyDifferentialTests",
+        // The chaining-call target switch: super() names the base's constructors, self names the
+        // class's own, any other receiver is not a chaining call. The route x order x shape
+        // differential runs both arms against the construction route.
+        ["Semantic/TypeChecker.Expressions.Access.Calls.cs::TypeChecker.ChainingInitializerSetOwner"] = "refusal-net:InitializerCallRouteParityTests",
         // ContainsSuperExpressionInExpression/InStatement deleted (#1740): the kind-enumerating
         // super() walker is gone, replaced by the materialized OperatorLowering/RequiresInstanceImpl
         // facts RoslynEmitter.Expressions.Access.cs and RoslynEmitter.Operators.cs's
@@ -401,6 +414,11 @@ public class DispatchSiteInventoryTests
         // GetLruCacheMaxSize deleted: emitter reads FunctionSymbol.CacheMaxSize (#1716)
         ["Semantic/TypeChecker.cs::TypeChecker.CheckStatementCore"] = "guarded-by:CheckStatementCoreTotalityTests",
         ["Semantic/TypeChecker.Definitions.cs::TypeChecker.DetectGeneratorAttributes"] = "guarded-by:DeclarationKindDispatchTotalityTests",
+        // plan-777361 D2: the pre-pass reaches a class, struct or union body (and module variables and properties);
+        // every other declaration is resolved by its own checker, as before.
+        ["Semantic/TypeChecker.DeclarationOrder.cs::TypeChecker.CollectDeclarationSites"] = "documented-by-design:Semantic/TypeChecker.DeclarationOrder.cs:CollectDeclarationSites",
+        ["Semantic/TypeChecker.DeclarationOrder.cs::TypeChecker.ResolveDeclaredTypesBeforeBodies"] = "documented-by-design:Semantic/TypeChecker.DeclarationOrder.cs:ResolveDeclaredTypesBeforeBodies",
+        ["Semantic/TypeChecker.DeclarationOrder.cs::TypeChecker.ResolveOwnTypeDeclarations"] = "documented-by-design:Semantic/TypeChecker.DeclarationOrder.cs:ResolveOwnTypeDeclarations",
         // TypeChecker.ExtractCacheConfig: dispatch moved to AstHelper.TryGetLiteralValue (#1716)
         ["Semantic/TypeChecker.Expressions.Access.Calls.cs::TypeChecker.MarkTypeFactoryArguments"] = "refusal-net:FileBasedIntegrationTests",
         ["Semantic/TypeChecker.Expressions.Access.Calls.cs::TypeChecker.RecordIterableArgumentMarks"] = "refusal-net:FileBasedIntegrationTests",
@@ -427,6 +445,11 @@ public class DispatchSiteInventoryTests
         // The one unpacking-leaf binder: star / identifier / nested tuple / complex-store dispatch,
         // exercised across every target shape by the UnpackingPositionMatrix (#1846, 5492fad00).
         ["Semantic/TypeChecker.Statements.Unpacking.cs::TypeChecker.BindUnpackingLeaf"] = "refusal-net:UnpackingPositionMatrixTests",
+        // N6's declaration walk (plan-074752 D2): collects `global` / `nonlocal` names, refuses every binder of a
+        // declared name, and reads a construct target's names; each arm is a refusal or run cell there.
+        ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.DeclareN6Names"] = "refusal-net:N6DeclarationTests",
+        ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.CheckN6DeclaredNameUses"] = "refusal-net:N6DeclarationTests",
+        ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.TargetIdentifiers"] = "refusal-net:N6DeclarationTests",
         // DecoratorValidator.ValidateLruCacheMaxSizeValue: dispatch moved to AstHelper.TryGetLiteralValue (#1716)
         ["Semantic/Validation/EventValidator.cs::EventValidator.EnumerateAllEvents"] = "guarded-by:MemberKindValidatorTotalityTests",
         ["Semantic/Validation/EventValidator.cs::EventValidator.ValidateInterfaceEvents"] = "guarded-by:MemberKindValidatorTotalityTests",
@@ -443,6 +466,11 @@ public class DispatchSiteInventoryTests
         ["Semantic/NameResolver.Declarations.cs::NameResolver.RefuseBuiltinTypeNameShadowing"] = "guarded-by:DeclarationKindDispatchTotalityTests",
         ["Project/ProjectCompiler.Generators.cs::ProjectCompiler.GetDeclarationName"] = "guarded-by:DeclarationKindDispatchTotalityTests",
         ["Services/ReplSession.cs::ReplSession.IsModuleLevelStatement"] = "guarded-by:DeclarationKindDispatchTotalityTests",
+        // The REPL's prompt-store walk (verify round of plan-074752): a store or binder of a prompt
+        // input names a module variable the synthesized main() declares `global`; partial by contract.
+        ["Services/ReplSession.cs::ReplSession.PromptGlobalDeclaration"] = "documented-by-design:Services/ReplSession.cs:PromptGlobalDeclaration",
+        ["Services/ReplSession.cs::ReplSession.CollectPromptStores"] = "documented-by-design:Services/ReplSession.cs:CollectPromptStores",
+        ["Services/ReplSession.cs::ReplSession.TargetNames"] = "documented-by-design:Services/ReplSession.cs:TargetNames",
         ["Shared/AssertRaisesForm.cs::AssertRaisesForm.NamesTheMarker"] = "walker-default-contract",
         ["Shared/AstHelper.cs::AstHelper.ExtractIndexComponentKey"] = "guarded-by:NarrowingKeyTotalityTests",
         ["Pretty/StructuralEqualityComparer.cs::StructuralEqualityComparer.Equals"] = "guarded-by:StructuralEqualityComparerTotalityTests",
@@ -478,6 +506,12 @@ public class DispatchSiteInventoryTests
         // DeclarationCursorMatrixTests (src/Sharpy.Lsp.Tests) exercises the resolver behaviorally:
         // rename/references parity across the declaration-cursor matrix.
         ["Sharpy.Lsp/Handlers/DeclarationCursorResolver.cs::DeclarationCursorResolver.Resolve"] = "refusal-net:DeclarationCursorMatrixTests",
+        // plan-074752 A8 (N6): the binding a store target names (an identifier's symbol, a walrus's
+        // record); any other node binds nothing, so a declared name's go-to falls through.
+        ["Sharpy.Lsp/Handlers/DeclarationCursorResolver.cs::DeclarationCursorResolver.StoreTargetBinding"] = "walker-default-contract",
+        // plan-074752 A8 (N6): the function-like bodies where `global` / `nonlocal` complete
+        // (FunctionDef, PropertyDef and its observers, EventDef); any other node has none.
+        ["Sharpy.Lsp/Handlers/CompletionHandler.cs::SharpyCompletionHandler.FunctionLikeBodies"] = "walker-default-contract",
 
         // Refactoring providers — documented-by-design partial dispatch
         ["Sharpy.Lsp/Refactoring/ConvertFormsProvider.cs::ConvertFormsProvider.FormatLiteral"] = "documented-by-design:Sharpy.Lsp/Refactoring/ConvertFormsProvider.cs:FormatLiteral",
@@ -1219,5 +1253,102 @@ public class DispatchSiteInventoryTests
         }
 
         return violations;
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // The callee resolver's census (plan-777361 D5, A4, M4)
+    // ══════════════════════════════════════════════════════════════════════
+
+    /// <summary>The overload lookups a bare callee used to be resolved by, one name each.</summary>
+    private static readonly string[] BareCalleeLookupNames = { "LookupFunctionOverloads", "GetFunction", "GetFunctionOverloads" };
+
+    private const string CalleeResolverFile = "TypeChecker.CalleeResolution.cs";
+
+    /// <summary>
+    /// Every direct overload lookup left in the TypeChecker (each file declaring <c>partial class
+    /// TypeChecker</c>), keyed "file::method" with its count: the resolver's own, and the remainder
+    /// that is no bare-callee resolution, each with its reason. Measured @ 0125fb930: 33 sites in
+    /// <c>TypeChecker*.cs</c> plus 1 in <c>GenericReferenceResolver.cs</c> (a TypeChecker partial
+    /// the plan's count left out); 21 went behind the resolver, 2 were a dead helper's
+    /// (<c>NameDenotesMultipleDeclarations</c>, deleted), 11 remain.
+    /// </summary>
+    private static readonly Dictionary<string, (int Count, string Reason)> BareCalleeLookupRoster = new()
+    {
+        [$"{CalleeResolverFile}::BareCalleeOf"] = (1, "the resolver: the builtin registry's set, for a name that denotes the builtin"),
+        [$"{CalleeResolverFile}::OverloadListOf"] = (1, "the resolver: the overload list the bound user function belongs to"),
+        ["TypeChecker.ClassScopeRule.cs::IsBoundOutsideTheTypeBody"] = (1, "a class-body READ's fact (N2's outer binding), not a callee; D3's seam (T4)"),
+        ["TypeChecker.Definitions.cs::LookupFunctionSymbol"] = (1, "a declaration site: the symbol a def declared, not a call of it"),
+        ["TypeChecker.Expressions.Access.Calls.Overloads.cs::ConstructorReferenceFamilyOf"] = (2, "a resolved builtin TYPE's conversion family, keyed on the TypeSymbol the reference bound"),
+        ["TypeChecker.Expressions.Access.Calls.Overloads.cs::ConversionSignatureSatisfies"] = (1, "an already classified constructor reference's conversions (registry by design)"),
+        ["TypeChecker.Expressions.Access.Calls.Overloads.cs::ConstructorReferenceShapes"] = (1, "the same reference's conversions, for a diagnostic's candidate list"),
+        ["TypeChecker.Expressions.Access.Calls.cs::TryResolveBuiltinsQualifiedType"] = (1, "a qualified `builtins.X`: the registry by design, immune to shadowing (#1322)"),
+        ["TypeChecker.Expressions.Access.Calls.cs::CheckBuiltinsQualifiedCall"] = (1, "a qualified `builtins.X(...)` call: the registry by design (#1322)"),
+        ["TypeChecker.Expressions.Access.cs::CheckMemberAccessCore"] = (1, "a qualified `builtins.X` member in callee position (#1667)"),
+        ["TypeChecker.Expressions.cs::SynthesizePrimitiveFunctionType"] = (1, "a resolved builtin TYPE's conversions, keyed on the TypeSymbol"),
+        ["TypeChecker.Expressions.cs::TryRefuseLoadTimeReadOfRedeclaredBuiltin"] = (2, "a module-level READ's facts (N2 at load, D6): whether the name is also a builtin, and where the module's declarations of a def stand; not a callee (T6)"),
+        ["TypeChecker.Utilities.cs::LookupBySpelling"] = (1, "the bare read's own spelling rule (the builtin behind an escape-declared shadow): the walk the resolver calls"),
+    };
+
+    /// <summary>
+    /// D5's census: a bare callee resolves through ONE resolver, so the direct overload lookups left
+    /// in the TypeChecker are the resolver's own and the rostered remainder, exactly. A site sent back
+    /// to <c>LookupFunctionOverloads</c> or to the registry is an unrostered key (or a count above its
+    /// row); a remainder that goes behind the resolver is a phantom row.
+    /// </summary>
+    [Fact]
+    public void BareCalleeLookups_AreTheResolversOwnOrARosteredRemainder()
+    {
+        var semanticDir = Path.Combine(DispatchSiteScan.FindRepoRoot(), "src", "Sharpy.Compiler", "Semantic");
+        Assert.True(Directory.Exists(semanticDir), $"the semantic source directory must be locatable ({semanticDir})");
+
+        var found = new Dictionary<string, int>(StringComparer.Ordinal);
+        int partialFiles = 0;
+        foreach (var file in Directory.GetFiles(semanticDir, "*.cs", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal))
+        {
+            var root = CSharpSyntaxTree.ParseText(File.ReadAllText(file)).GetRoot();
+            var checker = root.DescendantNodes().OfType<ClassDeclarationSyntax>()
+                .Where(c => c.Identifier.ValueText == "TypeChecker").ToList();
+            if (checker.Count == 0)
+                continue;
+            partialFiles++;
+
+            foreach (var invocation in checker.SelectMany(c => c.DescendantNodes().OfType<InvocationExpressionSyntax>()))
+            {
+                if (invocation.Expression is not MemberAccessExpressionSyntax member
+                    || !BareCalleeLookupNames.Contains(member.Name.Identifier.ValueText, StringComparer.Ordinal))
+                {
+                    continue;
+                }
+
+                var method = invocation.Ancestors().OfType<MemberDeclarationSyntax>().FirstOrDefault() switch
+                {
+                    MethodDeclarationSyntax m => m.Identifier.ValueText,
+                    PropertyDeclarationSyntax p => p.Identifier.ValueText,
+                    ConstructorDeclarationSyntax => ".ctor",
+                    var other => other?.Kind().ToString() ?? "?",
+                };
+                var key = $"{Path.GetFileName(file)}::{method}";
+                found[key] = found.GetValueOrDefault(key) + 1;
+            }
+        }
+
+        Assert.True(partialFiles > 10, $"the scan is vacuous: it found {partialFiles} TypeChecker partial files");
+        Assert.True(found.ContainsKey($"{CalleeResolverFile}::BareCalleeOf"), "the scan is vacuous: it does not see the resolver's own lookup");
+
+        var violations = new List<string>();
+        foreach (var (key, count) in found.OrderBy(e => e.Key, StringComparer.Ordinal))
+        {
+            _output.WriteLine($"{key} x{count}");
+            if (!BareCalleeLookupRoster.TryGetValue(key, out var row))
+                violations.Add($"UNROSTERED: {key} x{count} — a bare callee goes through ResolveBareCallee (D5); a lookup that is no bare-callee resolution needs a row with its reason");
+            else if (row.Count != count)
+                violations.Add($"COUNT: {key} x{count}, rostered x{row.Count}");
+        }
+
+        foreach (var key in BareCalleeLookupRoster.Keys.Where(k => !found.ContainsKey(k)).OrderBy(k => k, StringComparer.Ordinal))
+            violations.Add($"PHANTOM: {key} — the site is gone; drain the row");
+
+        _output.WriteLine($"Census: {found.Values.Sum()} lookups in {found.Count} methods across {partialFiles} TypeChecker partial files");
+        Assert.True(violations.Count == 0, "The bare-callee lookup census differs from its roster:\n  " + string.Join("\n  ", violations));
     }
 }

@@ -1,0 +1,16 @@
+# P79 D2 (#2424): `nonlocal count` names the enclosing function's `count`, so the nested function's
+# stores write it (python 3.15: 1 2 3). The refused twin binds the name with `let`:
+# n6_nonlocal_over_let_2424.
+def make_counter() -> () -> int:
+    count: int = 0
+    def step() -> int:
+        nonlocal count
+        count += 1
+        return count
+    return step
+
+def main() -> None:
+    step: () -> int = make_counter()
+    step()
+    step()
+    print(step())

@@ -1,0 +1,21 @@
+# The negative control of ruling A′ (plan-777361, T5b's H2): in the enclosing type's OWN method no type
+# body lies between a local annotation and the nested T, so the annotation keeps C#'s binding, Host.T
+# (ruling A), while the value T() yields to the module's T, as python reads it. The two disagree: a
+# checker type mismatch, never a C# compile error.
+class T:
+    def tag(self) -> int:
+        return 94
+
+
+class Host:
+    class T:
+        def tag(self) -> int:
+            return 4
+
+    def own(self) -> int:
+        x: T = T()
+        return x.tag()
+
+
+def main():
+    print(Host().own())

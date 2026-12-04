@@ -631,12 +631,12 @@ internal partial class TypeChecker
     /// <param name="clauses">The comprehension clauses to process</param>
     private void CheckComprehensionClauses(IReadOnlyList<ComprehensionClause> clauses)
     {
-        foreach (var clause in clauses)
+        for (int i = 0; i < clauses.Count; i++)
         {
-            switch (clause)
+            switch (clauses[i])
             {
                 case ForClause forClause:
-                    CheckComprehensionForClause(forClause);
+                    CheckComprehensionForClause(forClause, beginsBody: i == 0);
                     break;
 
                 case IfClause ifClause:
@@ -644,13 +644,21 @@ internal partial class TypeChecker
                     break;
             }
         }
+
+        // The element is the body whatever the clauses are (plan-777361 D4).
+        if (!_symbolTable.CurrentScope.IsComprehensionBody)
+            _symbolTable.BeginComprehensionBody();
     }
 
     /// <summary>
     /// Processes a for clause in a comprehension, checking the iterator type and
     /// defining the loop variable in the current scope.
     /// </summary>
-    private void CheckComprehensionForClause(ForClause forClause)
+    /// <param name="forClause">The clause.</param>
+    /// <param name="beginsBody">Whether the clause is the comprehension's first: its iterable is read where the
+    /// comprehension stands, and everything after it is the comprehension's body, where a class body's names are not
+    /// visible by bare name (plan-777361 D4, N1; <see cref="SymbolTable.BeginComprehensionBody"/>).</param>
+    private void CheckComprehensionForClause(ForClause forClause, bool beginsBody)
     {
         if (forClause.IsAsync && !_currentFunctionIsAsync)
         {
@@ -677,6 +685,9 @@ internal partial class TypeChecker
 
         var elemType = RecordIterationSourceFacts(
             forClause.Iterator, iterType, "comprehension iterator");
+
+        if (beginsBody)
+            _symbolTable.BeginComprehensionBody();
 
         if (forClause.Target is Identifier id)
         {

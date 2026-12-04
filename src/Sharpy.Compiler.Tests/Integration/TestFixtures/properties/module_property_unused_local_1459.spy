@@ -3,14 +3,15 @@
 # unused local (resolves to no module property) and MUST still warn SPY0451. This proves the guard
 # keys on RESOLUTION (VariableSymbol.IsModuleProperty), not on name-matching.
 #
-# Note: in Sharpy a bare `name = value` where `name` resolves to a module property is ALWAYS the
-# setter store — the setter runs (this fixture prints 7), so there is no way to declare a local
-# that shadows a module-property name via bare assignment. The "genuine local shadow" the guard
-# must not swallow is therefore a DIFFERENT name (`spare`), which the guard correctly still warns.
+# Note: in Sharpy `name = value` under `global name` (N6), where `name` resolves to a module
+# property, is the setter store — the setter runs (this fixture prints 7); undeclared it is
+# SPY0621. The "genuine local" the guard must not swallow is a DIFFERENT name (`spare`), which
+# the guard correctly still warns.
 _backing: int = 0
 
 
 property set level(v: int):
+    global _backing
     _backing = v + 1
 
 
@@ -19,6 +20,7 @@ def read_level() -> int:
 
 
 def main() -> None:
+    global level
     level = 6
     spare = 99
     print(read_level())

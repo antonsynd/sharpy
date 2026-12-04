@@ -1,0 +1,10 @@
+# plan-777361 D8 (#2432): an int enum's member value read from a referenced module's variable is SPY0401
+# (CS0133 behind SPY0908 before).
+import socket
+
+enum H:
+    A = socket.AF_INET
+    B = 1
+
+def main() -> None:
+    print(H.B.value)
