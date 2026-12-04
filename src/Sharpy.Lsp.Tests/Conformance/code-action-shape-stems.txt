@@ -8,7 +8,7 @@
 # GENERATED, HUMAN-REVIEWED: bash build_tools/regenerate_corpus_pins.sh rewrites the rows and the `# total` lines; review
 # the diff (a new stem's rows are its own; a moved row of an existing stem is a finding until explained). A new key's cite row in
 # code-action-shape-allowlist.txt is written by hand (the loader names it), and so is a drained key's deletion.
-# total stems identity keys=14 rows=2240
+# total stems identity keys=14 rows=2241
 # total stems crlf keys=8 rows=293
 # total stems cr keys=8 rows=305
 # total stems comment keys=7 rows=302
@@ -1461,6 +1461,7 @@ extract-method identity parse scoping/n6_global_over_const_2424 # #2294
 extract-method identity parse scoping/n6_global_over_variable_2424 # #2294
 extract-method identity parse scoping/n6_nonlocal_counter_2424 # #2294
 extract-method identity parse scoping/n6_nonlocal_over_let_2424 # #2294
+extract-method identity parse scoping/n6_store_over_def_let_runs_2424 # #2294
 extract-method identity parse scoping/nested_type_reads_module_binding_over_both_2423 # #2294
 extract-method identity parse scoping/nested_type_reads_own_nested_type_over_enclosing_2423 # #2294
 extract-method identity parse scoping/read_of_later_module_variable_without_block_2425 # #2294

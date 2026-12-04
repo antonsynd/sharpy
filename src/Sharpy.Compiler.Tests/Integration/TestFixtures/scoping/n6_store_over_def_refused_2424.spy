@@ -1,0 +1,9 @@
+# P79 D4, R-KY (#2424): a bare store to a module def's name is SPY0622, declared or not: a def is
+# not a variable, so no store writes it. The steer is a new local, `let f = 3`; the running twin is
+# n6_store_over_def_let_runs_2424.
+def greet() -> str:
+    return "hi"
+
+def main() -> None:
+    greet = "bye"
+    print(greet)
