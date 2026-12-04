@@ -5,7 +5,7 @@
 > N7 by plan-777361, #2423; N6 by plan-074752, #2424). N5's refusals are **not yet implemented**: they
 > name the issue that implements them and today's behavior until then. Tracker: #2427.
 > **The rules as data:** the rule table
-> [`name-resolution-rules.txt`](../../src/Sharpy.Compiler.Tests/Conformance/name-resolution-rules.txt)
+> `src/Sharpy.Compiler.Tests/Conformance/name-resolution-rules.txt`
 > (#2487) gives every generated cell of the two differential harnesses its tag and the rule it answers
 > to ([gap-discovery-contracts.md](gap-discovery-contracts.md)). The examples in this file are not
 > run by `check_spec_blocks.sh`, which reads `docs/language_specification/` only; each rule's executed
