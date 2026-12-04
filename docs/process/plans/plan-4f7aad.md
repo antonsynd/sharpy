@@ -1,4 +1,7 @@
-<!-- DRAFT, not verified: revised by /create-plan on 2026-12-04 @ 3c845ceb2 after pass 1; no /verify-plan pass has stamped this text. -->
+<!-- Verified by /verify-plan on 2026-12-04 @ 1e6db1296 -->
+<!-- Verification result: NEEDS REVISION -->
+<!-- Adequacy: CELL -->
+<!-- Scope: ONE-GROUP · Generator: existing -->
 
 # P79b — N6 residue: every consumer reads the declared binding
 
@@ -19,7 +22,7 @@ Measured with `sharpyc run` @ 25462ae26 against python3.15 (CPython 3.15.2):
 - **R-SY (#2151):** a walrus to a module variable from an instance or `@static` field initializer, or a comprehension there → SPY0908 CS0103 `Total__set`; from a property default → SPY0909; `y: int = setit(out total)` prints `3 9`.
 - **Steer:** an intermediate function's `global x` still steers to `nonlocal x` (SPY0621).
 - **Order:** `ComputeNarrowingFlow` runs at a function's entry (`TypeChecker.Definitions.cs:337`) before its `DeclareN6Names` (`:349`); the store arm asks `HasRemoveNoneFact(targetId.Name)` (`TypeChecker.Statements.cs:234`).
-- **Store target:** its identifier records the new rebinding symbol (`TypeChecker.Statements.cs:291`), after `TryRefuseStore` / `StatementStorePredecessor` run; a walrus target is a string.
+- **Store target:** its identifier records the new rebinding symbol (`TypeChecker.Statements.cs:292`), after `TryRefuseStore` / `StatementStorePredecessor` run; a walrus target is a string.
 - **Emitter:** `ModuleMemberContainerSegments` (`CodeGen/RoslynEmitter.Expressions.cs:554`) and `RuntimeAssignedFlagFor` (`RoslynEmitter.Statements.Assignments.cs:1190`) read `GetBindingChain(symbol)[0]`, a lowering decision (Rule 2).
 - **DA host:** `DefiniteAssignmentValidator` starts from `VisitFunctionDef` only (`:17`), never an accessor body.
 
@@ -40,8 +43,8 @@ Measured with `sharpyc run` @ 25462ae26 against python3.15 (CPython 3.15.2):
 - **Sibling cells this plan must also cover:** none beyond the generator and Testing Strategy's hand axes.
 - **Lane / reach:** silent-wrong + ice + false-refusal · probe; program for the narrowing and later-binding cells. **Fidelity-scope row:** COMPARED (which programs run vs. are refused; the value of an expression).
 - **Standing harness that should have caught it:** `NameResolutionDifferentialTests` — no consumer axis, no initializer store body (0 rows cited #2424 / #2151 @ cd1fb593).
-- **Generator:** stage 0 `NameResolutionDifferentialTests.N6Consumers.cs` + `.N6LookupCensus.cs`: 43cb2aef2, 5a05422e4 (Q3), 3c845ceb2 (F1 closed, F2 re-cited). Each axis is the image of a source, total both ways (`N6ConsumerAxes_AreTheImagesOfTheirSources`): **consumer** ← the by-spelling census (`N6LookupCensus_*`: 303 sites, 275 `Lookup…`/`ResolveName` calls and 28 name-keyed flow keys, each mapped to an `N6Consumer` or one of 11 out reasons, pinned per row; a synthetic source is the positive control): 11 generated (+ Walrus, RefArgument, LambdaArgumentCall, PartialCall); out `??=`, `|>` (no `TwinRenderer` row), the steer, escaped identity, LSP. **Outer** ← `BindingKind` (all 35): module variable / property / def / class / struct / import, enclosing local / parameter / def; the rest out with measured reasons. **Nearer** ← `LocalKinds` × `ParameterModifier` × `LocalTarget` + none + R-SZ's later binding: 17 values. **Narrowing** ← `NarrowingActionKind` × {then, else, early exit} + the store arm, × the declaring function before / after the reader, + 14 undeclared controls. **Type-body form** ← `StoreForm` ∪ `OutSpellings` ∪ argument modifiers: walrus, `out`, `ref`. **Declaration position (D8)** ← use form (5) × position (3) × keyword, CPython 3.15.2 the twin. Core values keep all 11 holders of `N6ScopeChainHolders`; a value the closure added runs at `N6ClosureHolders` = {FunctionBody, MethodBody} (axis 12's `DeclarationBodies`). Pool 15048 → 16048 (`CellBudget` 16048; python agreed 16048/16048; uncached wall 944.9 s against the 1000 s budget, Q6). Known-red rows 507 → 901: #2424 831 (319 ice, 187 false-refusal, 138 runtime-throw, 127 missing-refusal, 60 silent-wrong), #2151 40 (18 ice, 22 missing-refusal), #2025 30 (16 ice, 14 false-refusal: F2's SiblingRead rows). Allowlist 1414 → 1808; `allowlist_rows_seed` 1414 → 1808 (owed, Q7). Rows turned green: D1–D2 (the consumer rows), D3 (R-TA), D4 (the #2151 rows); the 30 #2025 rows stay.
-- **Owner rulings:** R-SN…R-SW (P79's flow), R-SY, R-SZ, R-TA (call 48, owner 2026-12-04 "all your recs"), R-RK, R-KD, R-PM; #2424 comment 7421509157 (2026-12-04): Q1 "SPY0621 (Recommended)", Q2 "Refuse (Recommended)", Q3 "Widen to every body", Q4 "Approve both (Recommended)"; comment 7422935752: Q5 "Approve (Recommended)" (seed 1414), Q6 "Raise to 1000 s (Recommended)"; comment 7424075320 (antonsynd, 2026-12-04): F1 "Close all six (Recommended)" ("a further baseline raise and the sweep time come back to the owner as their own numbers"), F2 "Re-cite to #2025 (Recommended)", the escaped-identity cell "Fold into P79b (Recommended)"; #2424 comments 7346027657, 7348898643, 7350088330, 7355081315, 7357121231, 7359112885, 7360624467, 7361993746, 7363261522, 7388070048. Authoritative; not re-asked.
+- **Generator:** stage 0 `NameResolutionDifferentialTests.N6Consumers.cs` + `.N6LookupCensus.cs`: 43cb2aef2, 5a05422e4 (Q3), 3c845ceb2 (F1 closed, F2 re-cited). Each axis is the image of a source, total both ways (`N6ConsumerAxes_AreTheImagesOfTheirSources`): **consumer** ← the by-spelling census (`N6LookupCensus_*`: 303 sites, 275 `Lookup…`/`ResolveName` calls and 28 name-keyed flow keys, each mapped to an `N6Consumer` or one of 11 out reasons, pinned per row; a synthetic source is the positive control): 11 generated (+ Walrus, RefArgument, LambdaArgumentCall, PartialCall); out `??=`, `|>` (no `TwinRenderer` row), the steer, escaped identity, LSP. **Outer** ← `BindingKind` (all 34): module variable / property / def / class / struct / import, enclosing local / parameter / def; the rest out with measured reasons. **Nearer** ← `LocalKinds` × `ParameterModifier` × `LocalTarget` + none + R-SZ's later binding: 17 values. **Narrowing** ← `NarrowingActionKind` × {then, else, early exit} + the store arm, × the declaring function before / after the reader, + 14 undeclared controls. **Type-body form** ← `StoreForm` ∪ `OutSpellings` ∪ argument modifiers: walrus, `out`, `ref`. **Declaration position (D8)** ← use form (5) × position (3) × keyword, CPython 3.15.2 the twin. Core values keep all 11 holders of `N6ScopeChainHolders`; a value the closure added runs at `N6ClosureHolders` = {FunctionBody, MethodBody} (axis 12's `DeclarationBodies`). Pool 15048 → 16048 (`CellBudget` 16048; python agreed 16048/16048; uncached wall 944.9 s against the 1000 s budget, Q6). Known-red rows 507 → 901: #2424 831 (319 ice, 187 false-refusal, 138 runtime-throw, 127 missing-refusal, 60 silent-wrong), #2151 40 (18 ice, 22 missing-refusal), #2025 30 (16 ice, 14 false-refusal: F2's SiblingRead rows). Allowlist 1414 → 1808; `allowlist_rows_seed` 1414 → 1808 (Q7). Rows turned green: D1–D2 (the consumer rows), D3 (R-TA), D4 (the #2151 rows); the 30 #2025 rows stay.
+- **Owner rulings:** R-SN…R-SW (P79's flow), R-SY, R-SZ, R-TA (call 48, owner 2026-12-04 "all your recs"), R-RK, R-KD, R-PM; #2424 comment 7421509157 (2026-12-04): Q1 "SPY0621 (Recommended)", Q2 "Refuse (Recommended)", Q3 "Widen to every body", Q4 "Approve both (Recommended)"; comment 7422935752: Q5 "Approve (Recommended)" (seed 1414), Q6 "Raise to 1000 s (Recommended)"; comment 7424075320 (antonsynd, 2026-12-04): F1 "Close all six (Recommended)" ("a further baseline raise and the sweep time come back to the owner as their own numbers"), F2 "Re-cite to #2025 (Recommended)", the escaped-identity cell "Fold into P79b (Recommended)"; comment 7426242310: Q7 "Approve both (Recommended)" (seed 1808, 26 ruling lines), Q8 "Keep two holders (Recommended)"; #2424 comments 7346027657, 7348898643, 7350088330, 7355081315, 7357121231, 7359112885, 7360624467, 7361993746, 7363261522, 7388070048. Authoritative; not re-asked.
 
 ## Adversarial Review (pre-mortem)
 
@@ -71,7 +74,7 @@ Measured with `sharpyc run` @ 25462ae26 against python3.15 (CPython 3.15.2):
 
 **Acceptance (class-level, measurable):**
 - Matrix that goes green: the 720 rows citing #2424 that are not R-SZ's or D8's (those drain in Phase 2); the 30 citing #2025 stay red.
-- Guard mutation: M1 — revert the callee resolver to its lookup → 364 rows red, at least the 24 `Call/…/LocalDef/…/global` silent-wrongs, the undeclared `Call` half green; restore → green.
+- Guard mutation: M1 — revert T2's three callee sites (`ResolveBareCallee`, `InferParamTypesFromCall`, `CheckFunctoolsPartialCall`) to their lookups → 364 rows red (268 Call, 90 LambdaArgumentCall, 6 PartialCall), at least the 24 `Call/…/LocalDef/…/global` silent-wrongs, the undeclared `Call` half green; restore → green.
 - Allowlist entries that drain: the #2424 rows of Phase 1.
 - Execution evidence: c1–c6, c11 by `sharpyc run`.
 
@@ -94,7 +97,7 @@ Measured with `sharpyc run` @ 25462ae26 against python3.15 (CPython 3.15.2):
 
 - **T7. R-SY refusal** — `TypeChecker.N6Stores.cs` (type-body host); SPY0621's `DiagnosticExplanations` entry gains the type-body steer; `AdmittedRefusals["R-SY"]` gains SPY0621. D4.
 - **T8. R-SZ and the spec** — `TypeChecker.N6Declarations.cs` (`FindNonlocalBinding`), `variable_scoping.md`. D6.
-- **T9. Steer, declaration position and escaped identity** — SPY0621 text (D7, fixture with `@line:col` and the message); D8 in `ResolveN6Declaration`; the escaped-identity hand matrix (declaration × use × module spelling, each {bare, escaped}: 8 cells by `run`, the folded cell among them → SPY0336), with `TypeChecker.Expressions.Access.Calls.cs:298`'s escape check reading the record. Fixtures under `Integration/TestFixtures/scoping/`.
+- **T9. Steer, declaration position and escaped identity** — SPY0621 text (D7, fixture with `@line:col` and the message); D8 in `DeclareN6Names` (a repeat keeps only the first line) and `CheckN6DeclaredNameUses` (the `for x[0]` receiver); the escaped-identity hand matrix (declaration × use × module spelling, each {bare, escaped}: 8 cells by `run`, the folded cell among them → SPY0336), with the read's escape branch in `LookupBySpelling` (the folded `sum` is an argument read) and the callee's at `TypeChecker.Expressions.Access.Calls.cs:298` reading the record. Fixtures under `Integration/TestFixtures/scoping/`.
 
 ### Phase 3: emitter and LSP
 
@@ -114,10 +117,7 @@ Measured with `sharpyc run` @ 25462ae26 against python3.15 (CPython 3.15.2):
 
 ## Owner questions
 
-Q1–Q6 and F1–F2 are ruled (Defect Class › Owner rulings). Owed:
-
-- **Q7 — baseline raise** of `allowlist_rows_seed` 1414 → 1808 (+394: the closed axes' known-red rows; 94 of them new silent-wrong rows, covered by 26 new `# owner-ruling` lines — R-SZ 16 (`…/LaterLocal/*`), R-RK 9 (the nearer-answering calls, `declaration-position/*`), R-SY 1 (`type-body-store/*`) — each also the owner's to confirm). Recommended: approve; `build_tools/scorecard-baseline.json` holds 1808 @ 3c845ceb2.
-- **Q8 — sweep time.** Uncached wall 944.9 s @ 3c845ceb2 (0.059 s/cell): inside the 1000 s budget. Not taken, the owner's option: every added value at all 11 holders, ≈ +4,100 cells, ≈ 1,190 s (inferred at 0.059 s/cell), a raise to ~1,200 s. Recommended: keep two holders; totality is asserted either way.
+Q1–Q8 and F1–F2 are ruled (Defect Class › Owner rulings). Q7: `allowlist_rows_seed` 1414 → 1808 and the 26 new `# owner-ruling` lines (R-SZ 16, R-RK 9, R-SY 1) stand. Q8: the values the closure added stay at FunctionBody and MethodBody; the budget stays 1000 s.
 
 ## Issues to Close
 
@@ -132,3 +132,116 @@ Q1–Q6 and F1–F2 are ruled (Defect Class › Owner rulings). Owed:
 
 - @ 3b123fb0e — revised before the first pass, on the owner's Q1–Q4 (#2424 comment 7421509157): D4 takes SPY0621 and the `out`/`ref` argument; stage 0 widened to every holder (5a05422e4); the CS1628 undeclared rows cite #2025; T3 removes the SPY0390 admission; Q5–Q6 owed.
 - @ 6ed76eef8 — revised after the 1st pass (NEEDS REVISION, Dimension 6, with 3, 4, 7): F1 six axes closed by stage 0 3c845ceb2; F2 the cite routes on the reader's declaration, 14 rows → #2025; F3 D1/D3 a module-wide producer before the first body, `HasRemoveNoneFact` in D3; F4 store consumers read the chain root; F5 T4 adds the validator; F7 T9's closed 2×2×2 matrix with the folded cell; F9 D5 names both reads; F10 T11 takes c16 and c17; F11 the `??=` reason is `TwinRenderer`, T3 builds its nearer axis; M1–M4 counts named, M2/T6 is the census; Missing Steps taken; D8 drops the nested-def default (SPY0401); Q7–Q8 owed.
+
+## Verification Summary
+
+**Result:** NEEDS REVISION (Dimension 6, with Dimensions 3, 4 and 7). This is the second pass, so R-LW's cap applies: the open findings go to the owner, each with options below.
+**Adequacy:** CELL
+**Verified on:** 2026-12-04 @ 1e6db1296 (stage-0 tip 3c845ceb2; base 25462ae26)
+**Plan file:** `docs/process/plans/plan-4f7aad.md`
+
+### Paraphrase
+- **Changes:** A module-wide pass runs before any body is checked. It resolves every `global` / `nonlocal` declaration and records the declared outer binding on the declaring function symbol's `CodeGenInfo` (D1). Read consumers reach that fact through the identifier's symbol. Store consumers reach the chain root through `TargetBinding.Writes`, or through the declaration record for a walrus target. Every census-mapped consumer reads the fact: callee, lambda-argument and partial inference, store validation, definite assignment and the rebinding symbol (D2). The narrower never narrows a declared symbol (D3, R-TA). A type-body initializer's store to a module binding is SPY0621 with a type-body steer (D4, R-SY). The emitter reads the chain root from `CodeGenInfo` (D5). `nonlocal` over a later binding is SPY0623 (D6, R-SZ), and the spec gains a sentence for it. The steer follows the intermediate function's `global` (D7). D8 follows CPython's declaration-position table. LSP rename/references and keyword completion are fixed (T11). Stage 0 holds the generator: 16048 cells, 901 known-red rows.
+- **Today:** P79 routes only the identifier read and the bare-store seam through the declaration. Every other consumer resolves by spelling, so a nearer binding answers. The narrower runs before the function's declarations resolve. **Could not paraphrase:** none.
+
+### Corrections Made
+- Line 1: the DRAFT marker is replaced by this stamp.
+- Q7 and Q8 are ruled (#2424 comment 7426242310, posted after the revision): Q7 "Approve both (Recommended)", Q8 "Keep two holders (Recommended)". Owner questions now reads as ruled, Owner rulings cites the comment, and the Generator row's "(owed, Q7)" now reads "(Q7)". This finding is labelled **settled**.
+- Generator row: "`BindingKind` (all 35)" → "(all 34)". `BindingKind` has 34 members (`NameResolutionDifferentialTests.Vocabulary.cs:12`), and `N6ConsumerOuters` maps 34. Label: **new**.
+- Current State: `TypeChecker.Statements.cs:291` → `:292`. `:291` sets the variable type; `SetIdentifierSymbol` is at `:292`. Label: **new**.
+- Phase 1 acceptance, M1: "revert the callee resolver" → "revert T2's three callee sites (`ResolveBareCallee`, `InferParamTypesFromCall`, `CheckFunctoolsPartialCall`) … (268 Call, 90 LambdaArgumentCall, 6 PartialCall)". The 364 rows split this way (allowlist recount). `CheckFunctoolsPartialCall` (`TypeChecker.Expressions.Access.Calls.cs:6880`) and `InferParamTypesFromCall` each have their own lookup, so reverting one resolver cannot redden all 364 rows (Codex, reproduced by reading). Label: **new**.
+- T9 had two sites wrong:
+  - "D8 in `ResolveN6Declaration`" → `DeclareN6Names` plus `CheckN6DeclaredNameUses`. A same-keyword repeat `continue`s before `ResolveN6Declaration` and keeps the first declaration's line (`TypeChecker.N6Declarations.cs:124–141`). The use walker compares against that line only (`:333`).
+  - The folded escaped cell's `sum` is an argument read (`LookupBySpelling`, `TypeChecker.Expressions.cs:668`), not the callee whose escape `TypeChecker.Expressions.Access.Calls.cs:298` checks. The `run` @ 1e6db1296 still gives SPY0908 CS8917; without the module binding it gives SPY0336.
+
+  Label: **new**.
+
+### Adequacy
+- **Contract:** named (plan-074752 D2's predicate; R-SY; R-TA).
+- **Axes:** open. Two of the six are still hand lists:
+  - **narrowing route ← the callers of `TypeNarrowingContext.ApplyNarrowings`.** Four sites: `and`-RHS, `or`-RHS, ternary then, ternary else (`TypeChecker.Expressions.Operators.cs:759, 798, 2252, 2260`). The axis is `NarrowingActionKind` × {then, else, early exit}, which is statement-level only. The expression interpreter (`ExtractNarrowedTypes`, `TypeChecker.Utilities.cs:363`) is a second narrowing route that no cell reaches. The census maps its site `ResolveNarrowedOperandType` to `Narrowing` (`N6LookupCensus.cs:321`), but no generated Narrowing cell calls it. That site's only caller is `TypeChecker.Utilities.cs:409`. Measured with `sharpyc run` @ 1e6db1296: `x: int | None = 4` with `reset()` storing `None` under `global x`, then `y: int | None = x if x is not None and reset() else -1; print(y)`. Sharpy throws `InvalidOperationException`; CPython 3.15.2 prints `None` (`p4_ternary`). Label: **new**.
+  - **D8 use form ← the `Use(…)` call sites of `CheckN6DeclaredNameUses`** (15), or the binder-site census. `N6UseForm` is a five-value literal list. Measured: `global x; print((x := [7])); global x` runs and prints `[7] [7]`; CPython 3.15.2 raises SyntaxError. Label: **re-opened** (F1's D8 part; the owner's F1 answer chose closing).
+
+  The other four axes are roster-closed by totality assertions, and I re-ran their mutations (Falsifiability):
+  - outer ← `BindingKind`;
+  - nearer ← `LocalKinds` × `ParameterModifier` × `LocalTarget`;
+  - type-body form ← `StoreForm` ∪ `OutSpellings` ∪ modifiers;
+  - consumer ← the Roslyn call-site census. The census's source expression is short, but deferrable (W1).
+
+  The path rule is clean: `git diff --name-only 25462ae26..3c845ceb2 -- ':!docs/process/plans/'` lists eleven test-code files and `build_tools/scorecard-baseline.json`, and `scorecard_metrics.py` is unchanged.
+- **Cure:** a seam, but the producer is mis-specified (F-A, F-B).
+- **Harness:** `NameResolutionDifferentialTests`. Measured: allowlist 1808. #2424 has 831 rows (319 ice, 187 false-refusal, 138 runtime-throw, 127 missing-refusal, 60 silent-wrong), #2151 has 40 (18 ice, 22 missing-refusal) and #2025 has 30 (16 ice, 14 false-refusal). `check_allowlist_severity.py` is clean; `scorecard_metrics.py --check` is OK (seed 1808).
+- **Layer:** every decision is rung-justified (a checker fact).
+
+### Scope & convergence
+- **Group:** one (P79b) · **Alone:** no, and not required · **Gates:** 1
+- **Generator:** stage 0 @ 43cb2aef2 + 5a05422e4 + 3c845ceb2, mutations re-run. `FullyQualifiedName~NameResolutionDifferential`: 264/0/0 @ 1e6db1296 (measured, uncached, log `.claude/tmp/dotnet-serialized-20261204-224602-2302.log`). Pool 16048, run 16048, python agreed 16048/16048 (CPython 3.15.2). 0 stale, 0 moved, 0 non-allowlisted. Wall 900.1 s against the 1000 s budget.
+- **Convergence:** pass 1 stamped NEEDS REVISION on Dimension 6, and this pass is also Dimension 6. Four findings are not deferrable: F-A and F-B change D1's predicate, and F-C and F-D are values missing from hand-listed axes. So this pass is NEEDS REVISION, not CONVERGED.
+- **Trackers named:** #2424 #2151 #2674 #2826 #2153 #1974 #2427 #2025 (all open) · **Fidelity rows:** COMPARED (named)
+
+### Falsifiability
+- **Stage 0, totality (re-run):** remove `("LocalTarget.WithAs", …)` from `N6NearerSources` → `N6ConsumerAxes_AreTheImagesOfTheirSources` red ("source value with no map entry: LocalTarget.WithAs … WithTarget"). Restored by `cp`, `cmp` clean → green.
+- **Stage 0, passing case listed known-red (re-run):** append `store/consumer/PartialCall/outer=ModuleDef/None/FunctionBody/global SilentWrong # #2424 silent-wrong` → the sweep is red ("stale 1 … STALE: delete the row"; cached Sharpy arm, python re-run 16048/16048). Restored by `cp`, `cmp` clean → green: 14/0/0 for the sweep, axes, census, route and product facts (log `…-231247-4288.log`).
+- **F2 route (claim 6, not run by the reviser):** drop `|| … == N6Consumer.SiblingRead` at `NameResolutionDifferentialTests.cs:550` → `Cite_ConsumerRoute_*` red on its 2 SiblingRead rows. Restored by `cp`, `cmp` clean.
+- **M2 / census:** a `_symbolTable.Lookup(callee.Name)` appended to `ResolveBareCallee` → the census is red ("holds 3 sites, the census pins 2"). A `_symbolTable.Resolve(callee.Name)` there instead leaves it green (W1). Restored by `cp`, `cmp` clean.
+- **M3:** the 14 controls are green (0 control rows). Two of them, and the 39 declared `Store` rows, do not reach `HasRemoveNoneFact`. `x = 3` into `int | None` is assignable (`TypeChecker.Statements.cs:223–235`). Instead, the rebinding version is typed `int`, and the R-T read side records `.Value` (`TypeChecker.Expressions.cs:843–858`). So M3's "narrow declared symbols again" does not cover the Store arm (W2).
+- **M4:** 40 #2151 rows (counted). The lambda rows' rule is `N6`, which already admits SPY0621, so a type-body refusal wrongly applied inside a lambda stays green (W3).
+- **M1:** corrected (Corrections Made).
+
+### Open findings (owner's decisions; no third pass)
+- **F-A (error, Dimensions 3–4; re-opened F3; Codex, reproduced by reading): D1's producer cannot run "before any body is checked" as written.**
+  - Function scopes and nested `FunctionSymbol`s are created only when the checker reaches them (`TypeChecker.Definitions.cs:197–213, 222`).
+  - `nonlocal` targets are locals defined progressively (`TypeChecker.Statements.cs:277`), and their `let`-ness and root binding are recorded the same way. `FindNonlocalBinding` reads live `scope.Lookup` (`TypeChecker.N6Declarations.cs:245–267`).
+  - So a pre-pass cannot resolve `nonlocal`, and it cannot key a nested declarer on its function symbol's `CodeGenInfo`.
+
+  Options:
+  - (a) **Recommended.** The owner rules D1 amended. The pre-pass is syntactic and node-keyed: a `SemanticInfo` dictionary keyed on the declaring `FunctionDef` / accessor node, joined to `MergeFrom`. It records the declared spellings and resolves `global` to the module symbol, which exists after `NameResolver`. `nonlocal` resolves at the declaring body's entry, as today. R-TA's enclosing case is decided at read time: facts are symbolic and resolved at the read (`TypeChecker.Expressions.cs:825–858`).
+  - (b) Keep D1 as written, and `/implement-plan` re-designs T1 on its first red.
+  - (c) An owner override of R-LW for a third revision and pass.
+- **F-B (error, Dimensions 3–4; re-opened F4; Codex, reproduced by reading): D1's store reader is not available to store validation.**
+  - `TargetBinding` is recorded at `TypeChecker.Statements.cs:289`, after the validation that can `return` at `:74` and `:251`.
+  - `StoreTargetBinding` copies `declaration.Target` (`TypeChecker.N6Stores.cs:281–286`). For `nonlocal` that is the live binding `scope.Lookup` found, not the chain root.
+
+  Options:
+  - (a) **Recommended.** The store consumers read `GetRootBinding(declaration.Target)` from the declaration record, through a helper that is callable before `SetTargetBinding`.
+  - (b) As F-A (b).
+- **F-C (Dimension 6, new): the narrowing route axis is open.**
+  - (a) **Recommended.** A stage-0 commit adds the expression route as `N6Narrowing` values, sourced from the 4 `ApplyNarrowings` call sites and generated at `N6ClosureHolders`. D3's `TypeNarrowingContext` arm already names the cure. The red rows are a baseline raise and come back as their own number; alternatively they land green in `/implement-plan`'s first task.
+  - (b) Exclude the route with the owner's reason, plus the hand fixture `p4_ternary`.
+- **F-D (Dimension 6, re-opened F1/D8; Codex, reproduced):**
+  - (a) **Recommended.** Close `N6UseForm` against `CheckN6DeclaredNameUses`'s `Use(…)` sites in stage 0.
+  - (b) Keep five forms, plus a hand cell for the walrus between declarations.
+
+### Deferred findings
+None: the result is not CONVERGED. Each of W1–W3 below would be deferrable: it names its catcher and proof.
+
+### Warnings
+- **W1 (new; Codex, reproduced by execution):** the census misses `SymbolTable.Resolve(string)`, which has 10 by-spelling sites in `Semantic/`, including `ClassifyStoreReach` at `TypeChecker.N6Stores.cs:61`. Fix: `IsLookupName` admits `Resolve` on `SymbolTable` / `IGlobalSymbolTable`, and each site is mapped. Proved by: the census fact red, then green, and M2 with a `Resolve` site.
+- **W2 (new; Codex, reproduced by reading):** the Store narrowing arm's throw comes through the rebinding version's type and the R-T read side (`TypeChecker.Expressions.cs:843–858`), not through `HasRemoveNoneFact`. D3's "(the store arm included)" and T5's file list miss that seam. Proved by: the 39 `consumer/Narrowing/*/Store/*` rows.
+- **W3 (new; Codex, reproduced by reading):** D4/M4's lambda control cannot tell N6's SPY0621 from the type-body SPY0621. Fix: a message-substring fixture for the lambda in an initializer. Proved by: mutating the type-body host check to fire inside the lambda, which turns the fixture red.
+- **W4:** once T3 admits the declared store, the 14 #2025 SiblingRead rows go FalseRefusal → Ice (CS1628). Their rows' verdicts must move in T3; the sweep's `moved` check catches it.
+- **W5:** `N6NearerSources` excludes `ParameterModifier.Ref` / `Out` for a twin-renderer limit only. Measured: a `ref` or `out` holder parameter under the declaring def's `global x` prints the module value today (`p1_refnearer`, `p1b_outnearer`). Fix: the map row renders the holder parameter as `InParameter` does. Proved by: the generator run.
+- **W6:** `AdmittedRefusals["kind:SPY0389"]` admits SPY0401 for every cell. It masks only where SPY0389 also fires. `IsDeclaredImportStore` exempts every consumer-route cell; today the only imported consumer is Read (pinned in the product fact).
+
+### Missing Steps Added
+- None beyond the corrections. Regen, the sweeps and the gate are named.
+
+### Unchecked Claims
+- c16 / c17 (T11): not re-run. c1–c6 and c11: not re-run individually; the sweep's verdicts stand for them. I ran R-SY by `run`: `setit(out total)` prints `3 9`, and the walrus gives SPY0908 CS0103 `Total__set` (python `5 3`). I ran R-TA by `run` (`p5_stmt`: throws; python `None`).
+- That the 20 already-refused R-SY cells are SPY0401 / SPY0704 (not recounted; Codex reconciled them).
+- `/ci-gate` and the whole solution: not run (plan stage; stage 0 is test-only).
+- Codex: gpt-6.2-sol, high, read-only @ 1e6db1296. It reported 14 findings, and 12 were reproduced:
+  - census `Resolve` (W1);
+  - ref/out nearer (W5);
+  - import exemption (W6);
+  - admissions (W6);
+  - #2025 verdict move (W4);
+  - D8 walrus (F-D);
+  - producer (F-A);
+  - store reader (F-B);
+  - M1 (corrected);
+  - M3 (W2);
+  - lambda control (W3);
+  - T9 (corrected).
+
+  Line drift and the `BindingKind` count were also corrected. Dismissed: the `nonlocal` nearer axis. Under `nonlocal`, the nearest enclosing binding is the declared one, so it has no nearer beyond R-SZ's later binding.
