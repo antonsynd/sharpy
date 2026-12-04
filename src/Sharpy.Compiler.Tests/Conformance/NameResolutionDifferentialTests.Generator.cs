@@ -84,6 +84,9 @@ public partial class NameResolutionDifferentialTests
         cells.AddRange(N6ScopeChainCells());
         // What an import binds beside the variable (V3).
         cells.AddRange(N6ImportedKindCells());
+        // P79b stage 0 (#2424, #2151): every consumer of a declared name, and the type-body initializer stores no function hosts (R-SY).
+        cells.AddRange(N6ConsumerCells());
+        cells.AddRange(TypeBodyStoreCells());
         cells.AddRange(SeedCells());
         return cells.Select(WithModuleAccessorTwin).ToList();
     });
