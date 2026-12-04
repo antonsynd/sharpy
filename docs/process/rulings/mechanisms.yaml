@@ -94,6 +94,34 @@ problems:
         note: >-
           #2806's axis is not among the five named kinds: a formal typed by a type parameter beside
           a concrete one. The one review that added that axis found it.
+      - date: 2026-12-04
+        what: >-
+          Every pull request also gets a read-only Codex review on the newest GPT-Sol model, given
+          the diff and never the plan (a plan pass gives it the plan); each finding is reproduced
+          before it is acted on and filed by class. It does not replace the independent review.
+        where:
+          - CLAUDE.md
+          - docs/process/README.md
+          - .claude/skills/implement-plan/SKILL.md
+          - .claude/skills/verify-implementation/SKILL.md
+          - .claude/skills/verify-plan/SKILL.md
+        source: >-
+          owner, 2026-12-04 (session): "update the claude.md with a new review steer, so every PR
+          gets reviewed by GPT Sol too (if codex is available; prompt the user to install codex if
+          not, unless they say no codex this session), and this also applies to the /verify-plan
+          and /verify-implementation skills (write this in both)."
+        predicted: >-
+          By the second health check after it merges: every pull request merged into dev since
+          carries a `Codex review @` or `Codex review: not run` line, and at least one merged
+          behaviour pull request has a reproduced Codex finding its independent review did not
+          report. If none has, it repeats the independent review at a cost in time and read set (M3)
+          and should go.
+        state: live
+        outcome: unjudged
+        note: >-
+          Before it was written down: on PR #2823 it reported 12 findings; the lead reproduced 9 with
+          the built sharpyc and CPython 3.15.2, dismissed 1 (CPython agreed with Sharpy) and found 1
+          already filed.
     observed:
       - {date: 2026-11-17, sha: af14cc69f, value: "4 in the week (#2679 x2, #2682 x2)", by: handoff-2026-11-17-arc.md section 3}
       - {date: 2026-11-27, sha: a5fac608e, value: "1 class in 1 behaviour PR (#2796, filed as #2806)", by: health watch 2026-11-27}

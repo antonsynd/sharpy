@@ -46,7 +46,7 @@ Read the plan's `## Scope` → **Tier** line. `light` → this round spawns **Ag
 
 ### 2. Establish the scope: base sha → HEAD
 
-The audit range is **the plan's own commit range**, never the branch-vs-`mainline` range (on `dev` that spans every batch since the last release).
+The audit range is **the plan's own commit range**, never the branch-vs-`mainline` range.
 
 - **Base sha** = the parent of the plan's first implementation commit. Read it from the plan's implementation commit table/checklist, or from `git log` on the commit messages that reference the plan. If neither identifies it unambiguously, **ask the user** — do not guess.
 - Record `BASE=<sha>` and `HEAD=<sha>`; every `git diff`/`git log` below uses `$BASE..HEAD`.
@@ -57,7 +57,7 @@ The audit range is **the plan's own commit range**, never the branch-vs-`mainlin
 - `.claude/scripts/dotnet-serialized build sharpy.sln` — must succeed. If it fails, **stop and report** (the implementation is broken; nothing downstream can be measured).
 - Push HEAD's branch and run `/ci-gate` in the **background**, continuing with the read-only steps; record `passed/failed/skipped @ HEAD (measured)` when it returns. This is the commit gate (contract §6); a filtered run is never a substitute. If HEAD already has a green dispatched run, read it with `.claude/scripts/ci-gate --run <id>` instead of running another.
 - `.claude/scripts/dotnet-serialized format whitespace sharpy.sln --verify-no-changes` — record whether formatting is clean (raw `dotnet format` is hook-blocked).
-- If the working tree is dirty with a peer's work, do the build (and a local gate, if it falls back to one) in a `git worktree add ../sharpy.worktrees/wt-head HEAD` instead of the shared tree. CI is unaffected: it measures the pushed commit.
+- If the working tree is dirty with a peer's work, do the build (and a local gate, if it falls back to one) in a `git worktree add ../sharpy.worktrees/wt-head HEAD` instead of the shared tree.
 
 ### 4. Identify the plan's deliverables
 
@@ -73,9 +73,9 @@ Build a **completeness checklist** — every deliverable, each with the evidence
 
 ## Team Formation
 
-**Check the session's tool list first.** If `TeamCreate`/`TaskCreate` exist, a team is optional. In the current harness they do not; spawn the four auditors as **background `Agent` calls in one message** (they are independent) and collect their final reports — read-only agents (`code-reviewer`, `verification-expert`) are never teammates (no `SendMessage`/task tools).
+**Check the session's tool list first.** If `TeamCreate`/`TaskCreate` exist, a team is optional. In the current harness they do not; spawn the four auditors as **background `Agent` calls in one message** (they are independent) and collect their final reports — read-only agents (`code-reviewer`, `verification-expert`) are never teammates.
 
-**Models.** `verification-expert` and `net-axiom-guardian` default to `haiku`, which suits "run this filter and report counts", not a refutation brief. Spawn **Agents 2, 3, and 4 with `model: "opus"`** explicitly. Agent 1 may run on its definition's default.
+**Models.** `verification-expert` and `net-axiom-guardian` default to `haiku`. Spawn **Agents 2, 3, and 4 with `model: "opus"`** explicitly. Agent 1 may run on its definition's default.
 
 Every agent prompt below **embeds this block verbatim** (contract §9):
 
@@ -308,9 +308,17 @@ Provide the plan's Defect Class section (or `no matrix in plan`), the issues' re
 
 Spawn when the plan's Design Decisions make claims about .NET, Roslyn, or Python behavior, or when the range added spec examples. Brief: "Fact-check each claim below against the actual runtime (`python3 -c`, a scratch C# program, Roslyn docs); for each spec example in `docs/language_specification/` added in `$BASE..$HEAD`, execute it at `$HEAD` via the wrapper and report whether its printed output matches the doc and whether that output would differ with the bug present." Embed the shared-tree block.
 
+### Codex GPT-Sol review (a `codex` process, not an `Agent`)
+
+Start it in the background with the auditors (`docs/process/README.md` › Codex GPT-Sol review). No `codex`: ask the user to run `build_tools/setup_env.sh --with-codex` unless they said "no codex this session"; logged out: hand them the code from a background `codex login --device-auth`. Worktree at `$HEAD`, newest `*-sol` slug in `codex debug models`, a prompt naming `git diff $BASE...$HEAD`, never the plan:
+
+```bash
+codex exec -m <sol-model> -c model_reasoning_effort='"high"' -s read-only -C <worktree> -o <scratchpad>/codex-final.md - < <scratchpad>/codex-prompt.md
+```
+
 ## Collect Audit Results
 
-Wait for all auditors to return. Do **not** begin remediation until every one has reported — a partial picture invites cell patches. An auditor the tier spawns (Agents 1–4) that times out, errors or returns no verdict has not audited: remove the worktrees its brief names and re-spawn it once. Failing again it is **not run**: its categories read `not audited`, never zero findings, and the round skips to Cleanup steps 1, 2 and 6: no remediation, record, merge or issue close. Agent 1 at light tier is **not spawned**, not `not run` (§1b). Compile a unified list, categorized:
+Wait for all auditors and the Codex run to return. Do **not** begin remediation until every one has reported. An auditor the tier spawns (Agents 1–4) that times out, errors or returns no verdict has not audited: remove the worktrees its brief names and re-spawn it once. Failing again it is **not run**: its categories read `not audited`, never zero findings, and the round skips to Cleanup steps 1, 2 and 6: no remediation, record, merge or issue close. Agent 1 at light tier is **not spawned**, not `not run` (§1b). Compile a unified list, categorized:
 
 | Category | Source |
 |----------|--------|
@@ -327,6 +335,7 @@ Wait for all auditors to return. Do **not** begin remediation until every one ha
 | Sibling-cell FAIL / ICE / UNTYPED | Agent 4 |
 | Non-discriminating fixture | Agent 4 |
 | Refuted .NET/Roslyn/Python claim; spec example that does not run | Agent 5 |
+| A finding the lead reproduced, under the category it reproduces as | Codex |
 
 ## Remediation Phase
 
@@ -337,7 +346,7 @@ Address every item:
 | MISSING / PARTIAL implementation | Implement yourself or delegate; docs/spec halves included |
 | Regression | Fix the root cause — never modify `.expected` files |
 | Pre-existing red | Leave it; cite the issue/class it belongs to in the report |
-| One-arm fix | File the class issue (lead, contract §10: one per class, cell table, lane/reach labels) and add the cells to the plan's Defect Class table. Moving the check to the seam is the NEXT plan's work, not this round's — a widening here restarts the sibling cascade |
+| One-arm fix | File the class issue (lead, contract §10: one per class, cell table, lane/reach labels) and add the cells to the plan's Defect Class table. Moving the check to the seam is the NEXT plan's work, not this round's |
 | Sibling-cell FAIL | Same rule: **a remediation that patches the cell the prober found is itself a finding, and so is widening the class inside the verify round.** File by class with every failing cell listed; the class returns to `/batch-issues` |
 | Vacuous / inverted / inert guard | Rewrite so it goes red when broken (parameterize the falsifiable arm; add the positive control); if the fix is inert, find the fallback path and fix that |
 | Refusal restricting working code | Revert or narrow the refusal; add the working program as a fixture |
@@ -356,7 +365,7 @@ Address every item:
 3. **Every guard added during remediation gets the mutation step** — break it → red, restore → green, both outcomes in the commit body (contract §2)
 4. **Verify each fix by running**, not by reading: the relevant tests via the wrapper, and the program's output for anything that records a fact codegen consumes (contract §4)
 5. **Regenerate before the final gate**: spy-stdlib C#, spy-test C#, stdlib docs, oracle ledger; commit the regen
-6. **Incremental commits**, e.g. `fix: complete missing implementation for [plan step X]`, `fix: resolve regression in [component]`, `fix: move [check] to the shared seam (class [contract])`, `test: mutation-tested guard for [feature]`. Use the commit trailer the harness provides for this session
+6. **Incremental commits**. Use the commit trailer the harness provides for this session
 7. **Whole-solution gate after all fixes** (see Final Verification)
 
 ### Delegating Fixes
@@ -397,7 +406,7 @@ If a step fails, loop back to remediation. Maximum 3 remediation loops — after
 
 **Plan:** [plan file path] (stamp: PASS / PASS WITH CORRECTIONS / NEEDS REVISION / CONVERGED / none; Adequacy: CLASS / CELL / N/A)
 **Tier:** [light — Agents 2, 3, 4; completeness by the lead / full — Agents 1–4] (contract §12)
-**Auditors:** [per agent: completed / not run / not spawned (tier / optional)]
+**Auditors:** [per agent: completed / not run / not spawned (tier / optional)]; Codex [<model>: N findings, R reproduced / not run: <why>]
 **Branch:** [lane branch] · **Pull request:** [URL]
 **Scope:** `$BASE..$FINAL` (base = parent of first implementation commit; N implementation commits, M remediation commits)
 **Verified on:** YYYY-MM-DD

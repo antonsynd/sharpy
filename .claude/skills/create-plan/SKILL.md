@@ -118,13 +118,13 @@ Find the group's row in the newest charter (`ls -t docs/process/rounds/remediati
 
 Before writing the plan:
 - Read the relevant source files to understand current state
-- Check `docs/language_specification/` for any applicable specs (spec is authoritative — the plan changes the implementation to match, never the reverse)
+- Check `docs/language_specification/` for any applicable specs
 - **Survey the language before the compiler** (CLAUDE.md › Core & Stdlib Conventions › layer ladder): for every behaviour the plan adds or fixes, check whether a `.spy` source, the dunder table (`docs/language_specification/dunder_methods.md`), a Core protocol interface (`ISized`/`IBoolConvertible`/`IReverseEnumerable<T>`), an operator overload (`src/Sharpy.Core/Dict.cs` is the model), a public `Contains(T)`/`IEnumerable<T>`, or an extension method already expresses it and is discovered by reflection (`ProtocolMembership.HasClrProtocol`, `TypeInferenceService.TryInferClrBinaryOp` — which unions operators from BOTH operand types). A checker or emitter rule keyed on a builtin name is rung 4 and needs a sentence naming what the CLR surface cannot express. Read the CALLER of any function named `*Fallback`/`*Default` before citing it as the seam
 - Check existing tests in `src/Sharpy.Compiler.Tests/` and `src/Sharpy.Core.Tests/`, and the standing class harnesses in `docs/design/gap-discovery-contracts.md` — which one *should* have caught this?
 - Verify Python behavior with `python3 -c "..."` where applicable
 - Check for related GitHub issues with `gh issue list --search "..."` and the class's tracker (`gh issue list --label class-tracker --state open`) — sibling cells of the same class are usually already recorded there
 - For a bug/ICE: reproduce with `run`, not `emit` (SPY0908 surfaces only under `run`); probe `b: bool = expr` to split mistyped (SPY0220) from untyped (silence) before choosing a seam
-- Find mirrored/parallel sites: if the fix lands in one arm of a switch, dispatch table, or per-position handler, enumerate the other arms — a plan that patches one arm without a completeness scan is not a plan
+- Find mirrored/parallel sites: if the fix lands in one arm of a switch, dispatch table, or per-position handler, enumerate the other arms
 - Note which generated artifacts the change reaches (spy-stdlib C#, spy-test C#, stdlib docs, oracle ledger) and which test projects (CLAUDE.md › Testing › Commit gate)
 
 Research `dotnet` runs: the wrapper (hook-enforced) with `dangerouslyDisableSandbox: true`; prefer `/spy-run`, `/spy-emit`, `/quick-check`.
