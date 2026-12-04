@@ -1205,6 +1205,27 @@ STRICT_RULINGS = {
     "R-SK": ("2026-12-02", "54870adb63a758d7"),
     "R-SL": ("2026-12-02", "54870adb63a758d7"),
     "R-SM": ("2026-12-02", "ca978112ca1bbdca"),
+    "R-SN": ("2026-12-02", "1940dfe8cf7f3d37"),
+    "R-SO": ("2026-12-02", "5d69a2fc989a6820"),
+    "R-SP": ("2026-12-02", "8698bf9479fdc2cc"),
+    "R-SQ": ("2026-12-02", "9def95eed4a61a37"),
+    "R-SR": ("2026-12-02", "1b78dd987359cf55"),
+    "R-SS": ("2026-12-02", "169840689385afdf"),
+    "R-ST": ("2026-12-02", "e26f9159a9a3105b"),
+    "R-SU": ("2026-12-02", "6083bf33ec1ce045"),
+    "R-SV": ("2026-12-02", "f9f067019725f660"),
+    "R-SW": ("2026-12-02", "251127cc9a04bbd6"),
+    "R-SX": ("2026-12-03", "b663945e4932b612"),
+    "R-SY": ("2026-12-04", "0b04d94d863e63d1"),
+    "R-SZ": ("2026-12-04", "0b04d94d863e63d1"),
+    "R-TA": ("2026-12-04", "0b04d94d863e63d1"),
+    "R-TB": ("2026-12-04", "0b04d94d863e63d1"),
+    "R-TC": ("2026-12-04", "13a60911a703abe3"),
+    "R-TD": ("2026-12-04", "0b04d94d863e63d1"),
+    "R-TE": ("2026-12-04", "0b04d94d863e63d1"),
+    "R-TF": ("2026-12-04", "0b04d94d863e63d1"),
+    "R-TG": ("2026-12-04", "0b04d94d863e63d1"),
+    "R-TH": ("2026-12-04", "0b04d94d863e63d1"),
 }
 
 
@@ -1244,6 +1265,8 @@ def test_the_families_are_pinned(real):
         "fraction-integer-conversion", "constructor-reference", "alias-target-defect", "attribute-target",
         "dataclass-generated-member",
         "alias-position",
+        "outer-binding-argument", "n6-declaration", "declared-name-binder", "module-level-store",
+        "non-variable-store", "type-body-store", "declared-binding-narrowing",
     ]
 
 
