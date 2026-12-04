@@ -518,6 +518,28 @@ public class ReplSessionTests
         Assert.Equal("8" + Environment.NewLine, (await AssertEvaluates(session, "print(count)")).Output);
     }
 
+    // The out / ref argument arm and the list / star leaves of the store walk: each writes the
+    // module variable, observed by a module-level reader (verify-round review, finding 4). A call is
+    // inside a block: a bare void call at the prompt is echoed as print(...), #2310's cell.
+    [Theory]
+    [InlineData("if True:\n    set_seven(out x)\n", "7 2")]
+    [InlineData("if True:\n    bump(ref x)\n", "2 2")]
+    [InlineData("[x, y] = (7, 8)", "7 8")]
+    [InlineData("x, *rest = [7, 8, 9]", "7 2")]
+    public async Task PromptStore_ArgumentAndLeafForms_WriteTheModuleVariable(string store, string expected)
+    {
+        var session = new ReplSession();
+        await AssertEvaluates(session, "x: int = 1");
+        await AssertEvaluates(session, "y: int = 2");
+        await AssertEvaluates(session, "def set_seven(v: out int) -> None:\n    v = 7\n");
+        await AssertEvaluates(session, "def bump(v: ref int) -> None:\n    v += 1\n");
+        await AssertEvaluates(session, "def read_xy() -> str:\n    return f\"{x} {y}\"\n");
+
+        await AssertEvaluates(session, store);
+
+        Assert.Equal(expected + Environment.NewLine, (await AssertEvaluates(session, "read_xy()")).Output);
+    }
+
     // Control: a fresh binder of the module variable's name at the prompt (no store) keeps its
     // meaning — no `global` is stated, so N6 never refuses it (SPY0623) — and the loop target stays
     // the loop's own, as before the declaration rule (the module variable still reads 1).

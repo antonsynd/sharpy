@@ -466,6 +466,11 @@ public class DispatchSiteInventoryTests
         ["Semantic/NameResolver.Declarations.cs::NameResolver.RefuseBuiltinTypeNameShadowing"] = "guarded-by:DeclarationKindDispatchTotalityTests",
         ["Project/ProjectCompiler.Generators.cs::ProjectCompiler.GetDeclarationName"] = "guarded-by:DeclarationKindDispatchTotalityTests",
         ["Services/ReplSession.cs::ReplSession.IsModuleLevelStatement"] = "guarded-by:DeclarationKindDispatchTotalityTests",
+        // The REPL's prompt-store walk (verify round of plan-074752): a store or binder of a prompt
+        // input names a module variable the synthesized main() declares `global`; partial by contract.
+        ["Services/ReplSession.cs::ReplSession.PromptGlobalDeclaration"] = "documented-by-design:Services/ReplSession.cs:PromptGlobalDeclaration",
+        ["Services/ReplSession.cs::ReplSession.CollectPromptStores"] = "documented-by-design:Services/ReplSession.cs:CollectPromptStores",
+        ["Services/ReplSession.cs::ReplSession.TargetNames"] = "documented-by-design:Services/ReplSession.cs:TargetNames",
         ["Shared/AssertRaisesForm.cs::AssertRaisesForm.NamesTheMarker"] = "walker-default-contract",
         ["Shared/AstHelper.cs::AstHelper.ExtractIndexComponentKey"] = "guarded-by:NarrowingKeyTotalityTests",
         ["Pretty/StructuralEqualityComparer.cs::StructuralEqualityComparer.Equals"] = "guarded-by:StructuralEqualityComparerTotalityTests",

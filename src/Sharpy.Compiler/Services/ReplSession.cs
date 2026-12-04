@@ -395,7 +395,9 @@ public class ReplSession
     /// statement binds it with a fresh binder (a <c>for</c>, <c>with ... as</c>, <c>except ... as</c>,
     /// match capture or comprehension target, a <c>let</c>, an annotated or <c>const</c> declaration,
     /// an inline <c>out</c> declaration, a nested <c>def</c> or <c>type</c>), which N6 refuses under
-    /// the declaration (SPY0623) and which therefore keeps today's meaning.
+    /// the declaration (SPY0623) and which therefore keeps today's meaning. The switch over module
+    /// snippets is deliberately partial (contract): only a variable declaration or a property is a
+    /// module binding a prompt store writes.
     /// </remarks>
     private string? PromptGlobalDeclaration(IReadOnlyList<string> moduleSnippets, IReadOnlyList<string> statementSnippets)
     {
@@ -459,6 +461,8 @@ public class ReplSession
     /// <paramref name="stores"/> (in source order) and the names it binds afresh into
     /// <paramref name="binders"/> — the binder sites N6's use check refuses under a declaration.
     /// A nested def's, lambda's or type's body is a function of its own: its stores are its own.
+    /// The dispatch is deliberately partial (contract): only the store forms and binder sites listed
+    /// below collect a name; every other node is a read or holds none, and the walk only descends.
     /// </summary>
     private static void CollectPromptStores(Node node, List<string> stores, HashSet<string> binders)
     {
@@ -528,7 +532,11 @@ public class ReplSession
             CollectPromptStores(child, stores, binders);
     }
 
-    /// <summary>The names a store or binder target names: a name, or each name of a tuple, list, star or parenthesized target.</summary>
+    /// <summary>
+    /// The names a store or binder target names: a name, or each name of a tuple, list, star or
+    /// parenthesized target. Deliberately partial (contract): an attribute or subscript target is
+    /// not a bare store of a name, so it yields none.
+    /// </summary>
     private static IEnumerable<string> TargetNames(Expression target)
     {
         switch (target)
