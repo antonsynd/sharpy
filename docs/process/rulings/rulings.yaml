@@ -3437,7 +3437,7 @@ rulings:
     law_cited: false
     confidence: medium
   amends: [R-CN, R-BK, R-BL]
-  amended_by: [R-RM, R-RR, R-TB]
+  amended_by: [R-RM, R-RR]
   cases:
   - family: walrus-target
     coords:
@@ -12607,7 +12607,6 @@ rulings:
   door: two-way
   breaks_running: false
   undo_breaks: false
-  amends: [R-GV]
 - id: R-TC
   date: '2026-12-04'
   issue: '#2427'
