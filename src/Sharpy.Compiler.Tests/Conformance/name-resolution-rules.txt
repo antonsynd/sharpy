@@ -223,27 +223,34 @@ MustRefuse kind:SPY0606 family=Store route=attribute form!=LetOrVar target=Stati
 
 # P79b stage 0 (#2424 comment 7398519089; plan-074752 D2's predicate, R-RK): a consumer of a declared name reads the declared binding, past
 # every nearer binding of the spelling. Undeclared, the nearer binding answers (the positive control), or definite assignment refuses an
-# unassigned one (python's NameError). A property is no `out` argument, declared or not.
-MustRun N6 family=Store route=consumer consumer=Read,Call,Store,Augmented outer=ModuleVar,ModuleProperty mark=global
-MustRun N6 family=Store route=consumer consumer=ArgumentAfterStore outer=ModuleVar mark=global
-MustRefuse kind:SPY0389 family=Store route=consumer consumer=ArgumentAfterStore outer=ModuleProperty
+# unassigned one (python's NameError). A property is no `out` / `ref` argument, declared or not.
+MustRun N6 family=Store route=consumer consumer!=ArgumentAfterStore,RefArgument,SiblingRead,Narrowing outer!=EnclosingLocal mark=global
+MustRun N6 family=Store route=consumer consumer=ArgumentAfterStore,RefArgument outer!=EnclosingLocal,ModuleProperty mark=global
+MustRefuse kind:SPY0389 family=Store route=consumer consumer=ArgumentAfterStore,RefArgument outer=ModuleProperty
 MustRun N6 family=Store route=consumer consumer=SiblingRead nearer=None
 MustRefuse N5 family=Store route=consumer consumer=SiblingRead nearer=UnassignedLocal
 MustRun N1-innermost family=Store route=consumer consumer=SiblingRead nearer!=None,UnassignedLocal
 MustRun N1 family=Store route=consumer consumer=Read,Call nearer=None mark=no-decl
 MustRefuse N5 family=Store route=consumer consumer=Read nearer=UnassignedLocal mark=no-decl
 MustRun N1-innermost family=Store route=consumer consumer=Read,Call nearer!=None,UnassignedLocal mark=no-decl
-# R-SZ (owner 2026-12-04, "all your recs"): `nonlocal x` names an enclosing local bound above the declaring def; one bound after it, or a
-# function between that binds the name later, refuses the declaration.
+# R-SZ (owner 2026-12-04, "all your recs"): `nonlocal x` names an enclosing binding (a local, a parameter or a def) bound above the declaring def; one
+# bound after it, or a function between that binds the name later, refuses the declaration.
 MustRun N6 family=Store route=consumer outer=EnclosingLocal consumer!=Narrowing bound=BoundBefore nearer=None
 MustRefuse N6-declaration family=Store route=consumer outer=EnclosingLocal bound=BoundAfter
 MustRefuse N6-declaration family=Store route=consumer outer=EnclosingLocal nearer=LaterLocal
-# R-TA (owner 2026-12-04, "all your recs"): a binding any function declares `global` or `nonlocal` is not narrowed.
+# R-TA (owner 2026-12-04, "all your recs"): a binding any function declares `global` or `nonlocal` is not narrowed; one no function declares is
+# (the positive control, mark=control).
 MustRun R-TA family=Store route=consumer consumer=Narrowing
-# R-SY (owner 2026-12-04, "all your recs"; #2151): a store from a type-body initializer to a module binding is refused: no function hosts it.
-# In a lambda the store is the lambda's, which cannot declare: N6's refusal.
-MustRefuse R-SY family=Store route=type-body-store nesting!=Lambda
-MustRefuse N6 family=Store route=type-body-store nesting=Lambda
+# D8 (CPython 3.15.2 the twin): a use of the declared spelling above its declaration or between two of them is refused; after an adjacent repeat it runs.
+MustRefuse N6-declaration family=Store route=declaration-position usePosition!=AdjacentRepeat
+MustRun N6 family=Store route=declaration-position usePosition=AdjacentRepeat
+# R-SY (owner 2026-12-04, "all your recs"; #2151; Q2 "Refuse" for the argument forms): a store from a type-body initializer to a module binding is
+# refused: no function hosts it. In a lambda the store is the lambda's, which cannot declare: N6's refusal. A property is no `out` / `ref` argument.
+MustRefuse R-SY family=Store route=type-body-store nesting!=Lambda bodyStoreForm=-
+MustRefuse R-SY family=Store route=type-body-store nesting!=Lambda bodyStoreForm=OutArgument,RefArgument outer=ModuleVar
+MustRefuse N6 family=Store route=type-body-store nesting=Lambda bodyStoreForm=-
+MustRefuse N6 family=Store route=type-body-store nesting=Lambda bodyStoreForm=OutArgument,RefArgument outer=ModuleVar
+MustRefuse kind:SPY0389 family=Store route=type-body-store bodyStoreForm=OutArgument,RefArgument outer=ModuleProperty
 
 # --- Local: 21 rows, 1346 cells ---
 MustRun #1974 family=Local route=let-in construct=- outer=LocalVar deviation!=-

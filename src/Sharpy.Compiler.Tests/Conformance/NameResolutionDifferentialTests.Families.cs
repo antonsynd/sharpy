@@ -1341,7 +1341,9 @@ public partial class NameResolutionDifferentialTests
     /// <c>ImportedName</c>), which writes it under N6.</summary>
     private static bool IsDeclaredImportStore(NameCell c) =>
         c.Family == Family.Store && c.Target == BindingKind.ImportedName && c.Outer == BindingKind.ImportedName
-        && c.Tag == SharpyTag.MustRun && c.Rule == "N6";
+        && c.Tag == SharpyTag.MustRun && c.Rule == "N6"
+        // P79b's consumer route over an import is a declared READ (`global x; print(x)`), which writes nothing.
+        && c.Key?.Route != "consumer";
 
     // ------------------------------------------------------------------------------------------- //
     // SEED (D7)

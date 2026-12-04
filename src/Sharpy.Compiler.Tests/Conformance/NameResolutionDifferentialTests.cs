@@ -158,9 +158,9 @@ public partial class NameResolutionDifferentialTests
     private const string AllowlistFileName = "name-resolution-differential-allowlist.txt";
     internal const string StrideEnv = "NAME_RES_DIFF_LIMIT";
 
-    /// <summary>D3's budget: the pool's size, with the wall as its other half: 840 s uncached on a dev machine (the owner's answer of 2026-12-02,
-    /// #2424 comment 7360624467: "Raise to 840 s (Recommended)"; it was 13 minutes), measured by hand and enforced by no test.</summary>
-    private const int CellBudget = 15048;
+    /// <summary>D3's budget: the pool's size, with the wall as its other half: 1000 s uncached on a dev machine (the owner's answer of 2026-12-04,
+    /// #2424 comment 7422935752: "Raise to 1000 s (Recommended)"; it was 840 s), measured by hand and enforced by no test.</summary>
+    private const int CellBudget = 16048;
 
     /// <summary>Edit-loop only: a JSON file of Sharpy arm results keyed by source hash. A run that reads it prints the
     /// CACHED banner and is never a gate: a cached verdict cannot see a compiler change.</summary>
@@ -396,8 +396,10 @@ public partial class NameResolutionDifferentialTests
         ["kind:SPY0290"] = new[] { "SPY0290", "SPY0401" },
         // A property or constant named by an `out` / `ref` argument (plan-074752 D3: it stays SPY0389).
         // SPY0390 beside it is #2424's store-validation cell (P79b's stage 0): under `global x` the store `x = 3` is checked against a nearer `in`
-        // parameter `x`. P79b's D2 removes it, and this entry with it.
-        ["kind:SPY0389"] = new[] { "SPY0389", "SPY0390" },
+        // parameter `x`. P79b's D2 removes it, and this entry with it. SPY0600 is #2424's definite-assignment cell (P79b's F1 closure): `r0(ref x)` under
+        // `global x` is checked against a nearer unassigned local `x` (2 cells, RefArgument/outer=ModuleProperty/UnassignedLocal); P79b's T4 removes it.
+        // SPY0401: a type-body position that takes constants only refuses the argument store itself, as it does R-SY's walrus.
+        ["kind:SPY0389"] = new[] { "SPY0389", "SPY0390", "SPY0600", "SPY0401" },
         ["kind:SPY0340"] = new[] { "SPY0200", "SPY0340", "SPY0401" },
         // An enum member's value that is no constant is the constant position's refusal (plan-777361 D8, D9).
         ["kind:enum-member-constant"] = new[] { "SPY0401" },
@@ -540,12 +542,17 @@ public partial class NameResolutionDifferentialTests
     {
         // P79b's two families (charter §3.20m′): a consumer of a declared name that does not read the declared binding is #2424's (R-TA's narrowing cell
         // included, carried by P79b as one more consumer), and a type-body initializer's store no function hosts is #2151's (R-SY).
-        // The undeclared half is the positive control, where no declaration is at fault: a nested def that reads its holder's `in` parameter there is
-        // CS1628, #2025's by-ref host class (its comment 7421452489), whose fix, not P79b's, turns the cell green.
+        // The cite routes on the READING function's declaration (the owner's F2 answer, #2424 comment 7424075320: "Re-cite to #2025"): a reader that declares
+        // nothing (the undeclared half, or SiblingRead's sibling) of its holder's `in` parameter is #2025's by-ref host class (its comment 7421452489), whose
+        // fix, not P79b's, turns the cell green, whatever its verdict.
         if (cell.Key?.Route == "consumer")
-            return verdict == VerdictClass.Ice && run.CsCode == "CS1628" && cell.Key.Marks.Contains("no-decl") ? "#2025" : "#2424";
+            return cell.Key.Part<N6Nearer>() == N6Nearer.InParameter
+                && (cell.Key.Marks.Contains("no-decl") || cell.Key.Part<N6Consumer>() == N6Consumer.SiblingRead) ? "#2025" : "#2424";
         if (cell.Key?.Route == "type-body-store")
             return "#2151";
+        // D8's declaration positions (#2424 c12–c13).
+        if (cell.Key?.Route == "declaration-position")
+            return "#2424";
         switch (verdict)
         {
             case VerdictClass.Ice:

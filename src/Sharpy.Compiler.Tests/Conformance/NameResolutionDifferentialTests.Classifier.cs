@@ -347,19 +347,37 @@ public partial class NameResolutionDifferentialTests
         Assert.StartsWith(expected + " ", ProposedCite(cell, verdict, run), StringComparison.Ordinal);
     }
 
-    /// <summary>P79b's consumer route: every red is #2424's, but a nested def's capture of its holder's <c>in</c> parameter in the undeclared half (the positive
-    /// control, no declaration at fault), which is #2025's by-ref host class (#2025 comment 7421452489). The declared half's CS1628 stays #2424's.</summary>
+    /// <summary>P79b's consumer route (the owner's F2 answer, #2424 comment 7424075320): every red is #2424's, but a reader that declares nothing (the undeclared
+    /// half, or SiblingRead's sibling) of its holder's <c>in</c> parameter, which is #2025's by-ref host class (#2025 comment 7421452489), whatever the verdict.
+    /// A declared reader of the same parameter, and an undeclared reader of any other nearer binding, stay #2424's.</summary>
     [Theory]
-    [InlineData("no-decl", VerdictClass.Ice, "CS1628", "#2025")]
-    [InlineData("global", VerdictClass.Ice, "CS1628", "#2424")]
-    [InlineData("no-decl", VerdictClass.Ice, "CS0103", "#2424")]
-    [InlineData("no-decl", VerdictClass.SilentWrong, "CS1628", "#2424")]
-    internal void Cite_ConsumerRoute_SendsTheUndeclaredInParameterCaptureTo2025(string mark, VerdictClass verdict, string cs, string expected)
+    [InlineData(N6Consumer.Read, N6Nearer.InParameter, "no-decl", VerdictClass.Ice, "CS1628", "#2025")]
+    [InlineData(N6Consumer.Read, N6Nearer.InParameter, "no-decl", VerdictClass.SilentWrong, null, "#2025")]
+    [InlineData(N6Consumer.Call, N6Nearer.InParameter, "no-decl", VerdictClass.FalseRefusal, null, "#2025")]
+    [InlineData(N6Consumer.SiblingRead, N6Nearer.InParameter, "global", VerdictClass.FalseRefusal, null, "#2025")]
+    [InlineData(N6Consumer.SiblingRead, N6Nearer.InParameter, "global", VerdictClass.Ice, "CS1628", "#2025")]
+    [InlineData(N6Consumer.Read, N6Nearer.InParameter, "global", VerdictClass.Ice, "CS1628", "#2424")]
+    [InlineData(N6Consumer.Store, N6Nearer.InParameter, "global", VerdictClass.FalseRefusal, null, "#2424")]
+    [InlineData(N6Consumer.Read, N6Nearer.Local, "no-decl", VerdictClass.Ice, "CS0103", "#2424")]
+    [InlineData(N6Consumer.SiblingRead, N6Nearer.Local, "global", VerdictClass.SilentWrong, null, "#2424")]
+    internal void Cite_ConsumerRoute_SendsAnUndeclaredReaderOfAnInParameterTo2025(N6Consumer consumer, N6Nearer nearer, string mark, VerdictClass verdict, string? cs, string expected)
     {
-        var key = CellId("store", "consumer", N6Consumer.Read, "outer=ModuleVar", N6Nearer.InParameter, ReadPosition.FunctionBody, mark);
+        var key = CellId("store", "consumer", consumer, "outer=ModuleVar", nearer, ReadPosition.FunctionBody, mark);
         var cell = CellTagged(SharpyTag.MustRun, "1") with { Id = key.Text, Key = key, Family = Family.Store, Target = BindingKind.ModuleVar, Outer = BindingKind.ModuleVar };
 
         Assert.StartsWith(expected + " ", ProposedCite(cell, verdict, Literal() with { CsCode = cs }), StringComparison.Ordinal);
+    }
+
+    /// <summary>D8's declaration positions are #2424's (its c12–c13), whatever the verdict.</summary>
+    [Theory]
+    [InlineData(VerdictClass.SilentWrong)]
+    [InlineData(VerdictClass.FalseRefusal)]
+    internal void Cite_DeclarationPositionRoute_Is2424(VerdictClass verdict)
+    {
+        var key = CellId("store", "declaration-position", N6UseForm.Store, N6UsePosition.BetweenDeclarations, ReadPosition.FunctionBody, "global");
+        var cell = CellTagged(SharpyTag.MustRefuse, null) with { Id = key.Text, Key = key, Family = Family.Store, Target = BindingKind.ModuleVar, Outer = BindingKind.ModuleVar };
+
+        Assert.StartsWith("#2424 ", ProposedCite(cell, verdict, Literal()), StringComparison.Ordinal);
     }
 
     /// <summary>The owner's ruling of 2026-11-16 (#2422 comment 6920337855): a later module variable refused at a module
