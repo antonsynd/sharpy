@@ -347,6 +347,21 @@ public partial class NameResolutionDifferentialTests
         Assert.StartsWith(expected + " ", ProposedCite(cell, verdict, run), StringComparison.Ordinal);
     }
 
+    /// <summary>P79b's consumer route: every red is #2424's, but a nested def's capture of its holder's <c>in</c> parameter in the undeclared half (the positive
+    /// control, no declaration at fault), which is #2025's by-ref host class (#2025 comment 7421452489). The declared half's CS1628 stays #2424's.</summary>
+    [Theory]
+    [InlineData("no-decl", VerdictClass.Ice, "CS1628", "#2025")]
+    [InlineData("global", VerdictClass.Ice, "CS1628", "#2424")]
+    [InlineData("no-decl", VerdictClass.Ice, "CS0103", "#2424")]
+    [InlineData("no-decl", VerdictClass.SilentWrong, "CS1628", "#2424")]
+    internal void Cite_ConsumerRoute_SendsTheUndeclaredInParameterCaptureTo2025(string mark, VerdictClass verdict, string cs, string expected)
+    {
+        var key = CellId("store", "consumer", N6Consumer.Read, "outer=ModuleVar", N6Nearer.InParameter, ReadPosition.FunctionBody, mark);
+        var cell = CellTagged(SharpyTag.MustRun, "1") with { Id = key.Text, Key = key, Family = Family.Store, Target = BindingKind.ModuleVar, Outer = BindingKind.ModuleVar };
+
+        Assert.StartsWith(expected + " ", ProposedCite(cell, verdict, Literal() with { CsCode = cs }), StringComparison.Ordinal);
+    }
+
     /// <summary>The owner's ruling of 2026-11-16 (#2422 comment 6920337855): a later module variable refused at a module
     /// initializer is a name that is not visible, which is N1's (#2423), and not a value that is not ready (#2422).</summary>
     [Fact]

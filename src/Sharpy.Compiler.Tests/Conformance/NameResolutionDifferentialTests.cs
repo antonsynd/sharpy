@@ -160,7 +160,7 @@ public partial class NameResolutionDifferentialTests
 
     /// <summary>D3's budget: the pool's size, with the wall as its other half: 840 s uncached on a dev machine (the owner's answer of 2026-12-02,
     /// #2424 comment 7360624467: "Raise to 840 s (Recommended)"; it was 13 minutes), measured by hand and enforced by no test.</summary>
-    private const int CellBudget = 13889;
+    private const int CellBudget = 15048;
 
     /// <summary>Edit-loop only: a JSON file of Sharpy arm results keyed by source hash. A run that reads it prints the
     /// CACHED banner and is never a gate: a cached verdict cannot see a compiler change.</summary>
@@ -540,8 +540,10 @@ public partial class NameResolutionDifferentialTests
     {
         // P79b's two families (charter §3.20m′): a consumer of a declared name that does not read the declared binding is #2424's (R-TA's narrowing cell
         // included, carried by P79b as one more consumer), and a type-body initializer's store no function hosts is #2151's (R-SY).
+        // The undeclared half is the positive control, where no declaration is at fault: a nested def that reads its holder's `in` parameter there is
+        // CS1628, #2025's by-ref host class (its comment 7421452489), whose fix, not P79b's, turns the cell green.
         if (cell.Key?.Route == "consumer")
-            return "#2424";
+            return verdict == VerdictClass.Ice && run.CsCode == "CS1628" && cell.Key.Marks.Contains("no-decl") ? "#2025" : "#2424";
         if (cell.Key?.Route == "type-body-store")
             return "#2151";
         switch (verdict)

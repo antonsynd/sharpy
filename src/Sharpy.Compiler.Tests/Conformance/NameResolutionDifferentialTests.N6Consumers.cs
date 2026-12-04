@@ -120,10 +120,24 @@ public partial class NameResolutionDifferentialTests
     /// <summary>A consumer that reads without a declaration of its own: its undeclared half is the positive control (the nearer binding answers there).</summary>
     private static bool HasUndeclaredHalf(N6Consumer c) => c is N6Consumer.Read or N6Consumer.Call;
 
+    /// <summary>The holder axis (the owner's Q3 answer, #2424 comment 7421509157: "Widen to every body"; stage 0 first generated axis 12's two): every body of
+    /// <see cref="NameResolutionRosters.N6ScopeChainHolders"/>, which is every statement body the store axis generates from. The consumer is a def nested in the
+    /// holder, as a chain's functions are, so a lambda (no statement) holds none.</summary>
+    private static IEnumerable<ReadPosition> N6ConsumerHolders() =>
+        NameResolutionRosters.N6ScopeChainHolders.Where(e => e.Value.Generated).Select(e => e.Key).OrderBy(p => p);
+
+    /// <summary>Does the holder's signature take an <c>in</c> parameter (<see cref="N6Nearer.InParameter"/>)? <see cref="NameResolutionRosters.N6EnclosingKindHolders"/>'
+    /// modified-parameter column, each body that takes none out with its structural reason (a getter declares no parameter; a setter's value and an iterator's
+    /// parameters take no modifier).</summary>
+    private static bool HoldsAnInParameter(ReadPosition holder) =>
+        NameResolutionRosters.N6EnclosingKindHolders.TryGetValue(holder, out var h) && h.Modified.Generated;
+
     /// <summary>Is (consumer, nearer, declared) generated? Each exclusion has its structural reason: a def read as a value prints a function object, which python
     /// prints with an address; an undeclared call over a nearer that is not callable is a type error in python and in Sharpy alike, no name verdict.</summary>
-    private static bool N6ConsumerCellIsGenerated(N6Consumer consumer, N6Nearer nearer, bool declared)
+    private static bool N6ConsumerCellIsGenerated(N6Consumer consumer, N6Nearer nearer, ReadPosition holder, bool declared)
     {
+        if (nearer == N6Nearer.InParameter && !HoldsAnInParameter(holder))
+            return false;
         if (!declared && !HasUndeclaredHalf(consumer))
             return false;
         if (consumer == N6Consumer.SiblingRead && nearer == N6Nearer.LocalDef)
@@ -177,7 +191,9 @@ public partial class NameResolutionDifferentialTests
             ? callable ? "property x: (int) -> int = lambda v: v + 1" : "property x: int = 5"
             : callable ? "x: (int) -> int = lambda v: v + 1" : "x: int = 5";
 
-        var g = new List<string> { "def g() -> None:" };
+        // A nested def's own body already holds a `g`: the consumer takes another name there, as N6's storing function does.
+        string inner = N6InnerName(holder);
+        var g = new List<string> { $"def {inner}() -> None:" };
         if (declared)
             g.Add("    global x");
         var stmts = new List<string>(NearerLines(nearer, callable));
@@ -218,7 +234,7 @@ public partial class NameResolutionDifferentialTests
         stmts.AddRange(g);
         if (consumer == N6Consumer.SiblingRead)
             stmts.AddRange(new[] { "def h() -> None:", "    print(x)" });
-        stmts.Add("g()");
+        stmts.Add($"{inner}()");
         if (consumer == N6Consumer.SiblingRead)
             stmts.Add("h()");
 
@@ -289,7 +305,8 @@ public partial class NameResolutionDifferentialTests
             N6Consumer.Augmented => target + 2,
             _ => 15,
         };
-        var g = new List<string> { "def g() -> None:", "    nonlocal x" };
+        string inner = N6InnerName(holder);
+        var g = new List<string> { $"def {inner}() -> None:", "    nonlocal x" };
         g.AddRange(Indent(use));
         var stmts = new List<string>();
         string printed;
@@ -298,7 +315,7 @@ public partial class NameResolutionDifferentialTests
             // The function between binds the name after the declaring def: python's target is the function between.
             stmts.AddRange(new[] { binding, "def m() -> None:" });
             stmts.AddRange(Indent(g));
-            stmts.AddRange(Indent(new[] { later, "g()", $"print({ConsumerRead(consumer)})" }));
+            stmts.AddRange(Indent(new[] { later, $"{inner}()", $"print({ConsumerRead(consumer)})" }));
             stmts.AddRange(new[] { "m()", $"print({ConsumerRead(consumer)})" });
             printed = JoinOut(Written(middleValue), Written(middleValue), outerValue);
         }
@@ -309,7 +326,7 @@ public partial class NameResolutionDifferentialTests
             stmts.AddRange(g);
             if (order == N6BindingOrder.BoundAfter)
                 stmts.Add(binding);
-            stmts.AddRange(new[] { "g()", $"print({ConsumerRead(consumer)})" });
+            stmts.AddRange(new[] { $"{inner}()", $"print({ConsumerRead(consumer)})" });
             printed = JoinOut(Written(outerValue), Written(outerValue));
         }
         var (host, call) = Host(holder, stmts);
@@ -383,26 +400,27 @@ public partial class NameResolutionDifferentialTests
     }
 
     /// <summary>consumer × outer × nearer × holder × declaration over the module outers; consumer × order × nearer × holder over the enclosing local; R-TA's
-    /// outer × narrowing × holder. The holder is axis 12's two bodies (<see cref="DeclarationBodies"/>): the consumer is a nested def in it either way.</summary>
+    /// outer × narrowing × holder. The holder is every body of <see cref="N6ConsumerHolders"/>: the consumer is a nested def in it either way.</summary>
     private static IEnumerable<NameCell> N6ConsumerCells()
     {
+        var holders = N6ConsumerHolders().ToList();
         foreach (var consumer in N6ModuleConsumers)
             foreach (var outer in N6ConsumerModuleOuters)
                 foreach (var nearer in N6ModuleNearers)
-                    foreach (var holder in DeclarationBodies)
+                    foreach (var holder in holders)
                         foreach (var declared in new[] { false, true })
-                            if (N6ConsumerCellIsGenerated(consumer, nearer, declared))
+                            if (N6ConsumerCellIsGenerated(consumer, nearer, holder, declared))
                                 yield return N6ModuleConsumerCell(consumer, outer, nearer, holder, declared);
         foreach (var consumer in N6EnclosingConsumers)
             foreach (var (order, nearer) in new[]
                      {
                          (N6BindingOrder.BoundBefore, N6Nearer.None), (N6BindingOrder.BoundAfter, N6Nearer.None), (N6BindingOrder.BoundBefore, N6Nearer.LaterLocal),
                      })
-                foreach (var holder in DeclarationBodies)
+                foreach (var holder in holders)
                     yield return N6EnclosingConsumerCell(consumer, order, nearer, holder);
         foreach (var outer in new[] { BindingKind.ModuleVar, BindingKind.ModuleProperty, BindingKind.EnclosingLocal })
             foreach (var narrowing in Enum.GetValues<N6Narrowing>())
-                foreach (var holder in DeclarationBodies)
+                foreach (var holder in holders)
                     yield return N6NarrowingCell(outer, narrowing, holder);
     }
 
@@ -544,14 +562,22 @@ public partial class NameResolutionDifferentialTests
                 problems.Add($"{id} is {cell.Tag} under {cell.Rule} modelling '{cell.Model}': the product owes {tag} under {rule}{(model == null ? "" : $" modelling '{model}'")}");
         }
 
-        // Literals, not the rosters again.
+        // Literals, not the rosters again. The holders are every statement body (the owner's Q3 answer, #2424 comment 7421509157); an `in` parameter is
+        // held where the signature takes a modified parameter: not a getter (no parameter), a setter's value or an iterator's parameter (no modifier).
         var nearers = new[] { "None", "Local", "OtherTypedLocal", "UnassignedLocal", "LocalDef", "LocalConst", "LocalLet", "InParameter" };
-        var holders = new[] { "FunctionBody", "MethodBody" };
+        var holders = new[]
+        {
+            "FunctionBody", "NestedDefInFunction", "GeneratorBody", "MethodBody", "StaticMethodBody", "InitBody", "AccessorGetBody", "AccessorSetBody",
+            "ModuleAccessorBody", "NestedClassMethodBody", "NestedDefInMethod",
+        };
+        var noInParameter = new[] { "GeneratorBody", "AccessorGetBody", "AccessorSetBody", "ModuleAccessorBody" };
         foreach (var consumer in new[] { "Read", "Call", "Store", "Augmented", "ArgumentAfterStore", "SiblingRead" })
             foreach (var outer in new[] { "ModuleVar", "ModuleProperty" })
                 foreach (var nearer in nearers)
                     foreach (var holder in holders)
                     {
+                        if (nearer == "InParameter" && noInParameter.Contains(holder))
+                            continue;
                         string Id(string mark) => $"store/consumer/{consumer}/outer={outer}/{nearer}/{holder}/{mark}";
                         // The declared half: the declared binding answers, past every nearer binding.
                         if (consumer == "SiblingRead")
@@ -603,10 +629,11 @@ public partial class NameResolutionDifferentialTests
             N6Consumer.Read, N6Consumer.Call, N6Consumer.Store, N6Consumer.Augmented, N6Consumer.ArgumentAfterStore, N6Consumer.SiblingRead, N6Consumer.Narrowing,
         });
         Enum.GetValues<N6Consumer>().Should().HaveCount(11, "a measured literal: the charter's consumers and the four the run cannot judge");
+        // Per holder: 6 consumers × 2 outers × 8 nearers declared, less SiblingRead × LocalDef; the undeclared Read (7 nearers) and Call (3); the enclosing
+        // local (5 × 3) and the narrowing (3 × 2). Four holders hold no `in` parameter: one nearer fewer, declared (6 × 2) and as the undeclared Read (2).
         owed.Should().HaveCount(
-            6 * 2 * 8 * 2 - 2 * 2 /* SiblingRead × LocalDef */
-            + 2 * 7 * 2 /* undeclared Read */ + 2 * 3 * 2 /* undeclared Call */
-            + 5 * 3 * 2 /* enclosing */ + 3 * 2 * 2 /* narrowing */);
+            11 * (6 * 2 * 8 - 2 /* SiblingRead × LocalDef */ + 2 * 7 /* undeclared Read */ + 2 * 3 /* undeclared Call */ + 5 * 3 /* enclosing */ + 3 * 2 /* narrowing */)
+            - 4 * (6 * 2 + 2) /* no `in` parameter */);
     }
 
     /// <summary>
