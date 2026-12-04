@@ -4385,6 +4385,7 @@ rulings:
     laws: [R-CS]
     law_cited: true
     confidence: high
+  amended_by: [R-TF]
 - id: R-IZ
   seed: audit-2026-11-21
   round: '2026-09-20'
@@ -11759,3 +11760,1000 @@ rulings:
       python: raises:TypeError
       after: |
         runs:5
+- id: R-SN
+  date: '2026-12-02'
+  issue: '#2424'
+  kind: language
+  rule: An `out x` or `ref x` argument that names a module binding needs `global x`, and one that names an enclosing
+    function's local or parameter needs `nonlocal x`; without the declaration it is refused like a bare store.
+  options:
+  - text: an `out` / `ref` argument over an outer binding is an N6 store and needs the declaration
+    chosen: true
+    recommended: true
+  - text: it is not a store; it writes the outer binding undeclared
+  basis: follows
+  laws:
+  - N6
+  considered:
+  - id: R-SQ
+    why: R-SQ is the inline declaration, which binds a fresh local; this is a plain name that already exists
+  decided_by: owner
+  source: '#2424 comment 7346027657'
+  owner_words:
+  - confirm for both ref and out.
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+  cases:
+  - family: outer-binding-argument
+    coords:
+      spelling: out-name
+      site: function
+    verdict: refuse
+    evidence:
+      program: |
+        x: int = 1
+
+        def setit(v: out int) -> None:
+            v = 15
+
+        def f() -> None:
+            setit(out x)
+
+        def main() -> None:
+            f()
+            print(x)
+      sharpy: refused:SPY0621
+      python: no-twin
+      after: refused:SPY0621
+  - family: outer-binding-argument
+    coords:
+      spelling: ref-name
+      site: function
+    verdict: refuse
+    evidence:
+      program: |
+        x: int = 1
+
+        def bump(v: ref int) -> None:
+            v = v + 14
+
+        def f() -> None:
+            bump(ref x)
+
+        def main() -> None:
+            f()
+            print(x)
+      sharpy: refused:SPY0621
+      python: no-twin
+      after: refused:SPY0621
+- id: R-SO
+  date: '2026-12-02'
+  issue: '#2424'
+  kind: language
+  rule: '`global x` over a from-imported or star-imported module variable is allowed, and a store under it writes
+    the source module''s variable.'
+  options:
+  - text: allowed; the store writes the source module's variable
+    chosen: true
+    recommended: true
+  - text: refuse `global` over an imported name
+  - text: rebind only the importer's name, as python does
+  basis: choice
+  considered:
+  - id: R-ST
+    why: R-ST is where the declaration is written, not what it names
+  - id: R-SU
+    why: R-SU is `nonlocal` over an immutable or by-ref enclosing binding
+  decided_by: owner
+  source: '#2424 comment 7346027657'
+  owner_words:
+  - my feeling is on allowing it because the import binding is a binding (so like a name reference) and if within
+    that module it's possible to write to it, i don't see why another module that can see it (assuming the correct
+    visibility like public and so on) shouldn't be able to also
+  door: one-way
+  breaks_running: false
+  undo_breaks: true
+  cases:
+  - family: n6-declaration
+    coords:
+      declaration: global
+      names: imported-variable
+      host: function
+    verdict: run
+    evidence:
+      program: |
+        from lib import counter, show
+
+        def f() -> None:
+            global counter
+            counter = 5
+
+        def main() -> None:
+            f()
+            show()
+            print(counter)
+      files:
+        lib.spy: |
+          counter: int = 0
+
+          def show() -> None:
+              print(counter)
+      twin: |
+        from lib import counter, show
+
+        def f() -> None:
+            global counter
+            counter = 5
+
+        def main() -> None:
+            f()
+            show()
+            print(counter)
+        main()
+      twin_files:
+        lib.py: |
+          counter: int = 0
+
+          def show() -> None:
+              print(counter)
+      sharpy: |
+        runs:5
+        5
+      python: |
+        runs:0
+        5
+      after: |
+        runs:5
+        5
+- id: R-SP
+  date: '2026-12-02'
+  issue: '#2424'
+  kind: language
+  rule: Every construct that binds a fresh name is refused when the name is declared `global` / `nonlocal` in the
+    function, a comprehension whose own target is the name included.
+  options:
+  - text: refused, like every other fresh binder under a declaration
+    chosen: true
+    recommended: true
+  - text: 'allowed: the target is local to the comprehension, as in python'
+  basis: precedent
+  laws:
+  - R-MI
+  - R-LS
+  considered: []
+  decided_by: owner
+  source: '#2424 comment 7348898643'
+  owner_words:
+  - Yes, every fresh binder
+  - i'm going with refused just because that's how for with except etc work. but i'm open to discussion and analysis
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+  cases:
+  - family: declared-name-binder
+    coords:
+      binder: comprehension-target
+      declaration: global
+    verdict: refuse
+    evidence:
+      program: |
+        x: int = 1
+
+        def f() -> None:
+            global x
+            print([x for x in range(3)])
+
+        def main() -> None:
+            f()
+            print(x)
+      twin: |
+        x: int = 1
+
+        def f() -> None:
+            global x
+            print([x for x in range(3)])
+
+        def main() -> None:
+            f()
+            print(x)
+        main()
+      sharpy: refused:SPY0623
+      python: |
+        runs:[0, 1, 2]
+        1
+      after: refused:SPY0623
+- id: R-SQ
+  date: '2026-12-02'
+  issue: '#2424'
+  kind: language
+  rule: An inline `out` declaration at a call site over a name bound outside the calling function declares a fresh
+    local of the caller and never writes the outer binding.
+  options:
+  - text: a fresh local of the caller
+    chosen: true
+    recommended: true
+  - text: it writes the outer binding, as before P79
+  basis: choice
+  considered:
+  - id: R-SN
+    why: R-SN is the undeclared `out x`, which names the existing binding
+  decided_by: owner
+  source: '#2424 comment 7350088330'
+  owner_words:
+  - what you wrote, to me this is a new local x that setit() created.
+  - let's fix it in P79
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+  cases:
+  - family: outer-binding-argument
+    coords:
+      spelling: inline-out-declaration
+      site: function
+    verdict: run
+    evidence:
+      program: |
+        x: int = 1
+
+        def setit(v: out int) -> None:
+            v = 15
+
+        def f() -> None:
+            setit(out x: int)
+
+        def main() -> None:
+            f()
+            print(x)
+      sharpy: |
+        runs:1
+      python: no-twin
+      after: |
+        runs:1
+- id: R-SR
+  date: '2026-12-02'
+  issue: '#2424'
+  kind: language
+  rule: A module-level `counter = 5` over `from lib import counter` is refused as a second declaration of the name;
+    it is not a store that writes the imported variable.
+  options:
+  - text: 'refused: module level holds declarations only'
+    chosen: true
+    recommended: true
+  - text: a module-level bare store writes the imported variable
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: '#2424 comment 7348898643'
+  owner_words:
+  - i feel that we decided on no module level statements besides declarations (since in c# this doesn't seem possible).
+    does that change anything?
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+  cases:
+  - family: module-level-store
+    coords:
+      target: imported-variable
+    verdict: refuse
+    evidence:
+      program: |
+        from lib import counter
+
+        counter = 5
+
+        def main() -> None:
+            print(counter)
+      files:
+        lib.spy: |
+          counter: int = 0
+      sharpy: refused:SPY0204
+      python: no-twin
+      after: refused:SPY0204
+- id: R-SS
+  date: '2026-12-02'
+  issue: '#2424'
+  kind: implementation
+  rule: A write to a module variable is emitted qualified with its module class in every host.
+  options:
+  - text: qualify the write in every host
+    chosen: true
+    recommended: true
+  - text: qualify only where C# cannot bind the bare setter
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: '#2424 comment 7355081315'
+  owner_words:
+  - Qualify everywhere
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-ST
+  date: '2026-12-02'
+  issue: '#2424'
+  kind: language
+  rule: '`global x` written directly in a class body is a compile error.'
+  options:
+  - text: refuse it
+    chosen: true
+    recommended: true
+  - text: accept it with no meaning
+  basis: follows
+  laws:
+  - R-RK
+  considered:
+  - id: R-SO
+    why: R-SO is a declaration inside a function
+  - id: R-SU
+    why: R-SU is a declaration inside a nested def
+  decided_by: owner
+  source: '#2424 comment 7355081315'
+  owner_words:
+  - Refuse it
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+  cases:
+  - family: n6-declaration
+    coords:
+      declaration: global
+      names: module-variable
+      host: class-body
+    verdict: refuse
+    evidence:
+      program: |
+        x: int = 1
+
+        class C:
+            global x
+            y: int = 2
+
+        def main() -> None:
+            print(C().y, x)
+      twin: |
+        x: int = 1
+
+        class C:
+            global x
+            y: int = 2
+
+        def main() -> None:
+            print(C().y, x)
+        main()
+      sharpy: refused:SPY0623
+      python: |
+        runs:2 1
+      after: refused:SPY0623
+- id: R-SU
+  date: '2026-12-02'
+  issue: '#2424'
+  kind: language
+  rule: '`nonlocal x` over an enclosing function''s `let x` is refused, and so is `nonlocal p` over an enclosing
+    function''s `ref` / `out` / `in` parameter.'
+  options:
+  - text: refuse both in P79
+    chosen: true
+    recommended: true
+  - text: 'wait for #1974 for the `let`; lower the by-ref capture'
+  basis: choice
+  considered:
+  - id: R-SO
+    why: R-SO is `global` over an imported variable, which is mutable
+  - id: R-ST
+    why: R-ST is the class-body position
+  decided_by: owner
+  source: '#2424 comment 7355081315'
+  owner_words:
+  - Refuse now
+  - Refuse (Recommended)
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+  cases:
+  - family: n6-declaration
+    coords:
+      declaration: nonlocal
+      names: enclosing-let
+      host: nested-def
+    verdict: refuse
+    evidence:
+      program: |
+        def f() -> None:
+            let v = 1
+            def g() -> None:
+                nonlocal v
+                v = 2
+            g()
+            print(v)
+
+        def main() -> None:
+            f()
+      sharpy: refused:SPY0225
+      python: no-twin
+      after: refused:SPY0225
+  - family: n6-declaration
+    coords:
+      declaration: nonlocal
+      names: enclosing-by-ref-parameter
+      host: nested-def
+    verdict: refuse
+    evidence:
+      program: |
+        def f(p: ref int) -> None:
+            def g() -> None:
+                nonlocal p
+                p = 3
+            g()
+
+        def main() -> None:
+            y: int = 1
+            f(ref y)
+            print(y)
+      sharpy: refused:SPY0623
+      python: no-twin
+      after: refused:SPY0623
+- id: R-SV
+  date: '2026-12-02'
+  issue: '#2424'
+  kind: language
+  rule: Inside a function, a bare store over an enclosing function's nested def, over an imported module's own name,
+    or over an imported def or class is refused with SPY0622.
+  options:
+  - text: refuse with SPY0622, one rule for every def and module name
+    chosen: true
+    recommended: true
+  - text: a new local, as before P79
+  basis: precedent
+  laws:
+  - R-KY
+  considered: []
+  decided_by: owner
+  source: '#2424 comment 7359112885'
+  owner_words:
+  - Refuse, SPY0622 (Recommended)
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+  cases:
+  - family: non-variable-store
+    coords:
+      target: enclosing-nested-def
+    verdict: refuse
+    evidence:
+      program: |
+        def f() -> None:
+            def h() -> int:
+                return 7
+            def g() -> None:
+                h = 3
+                print(h)
+            g()
+            print(h())
+
+        def main() -> None:
+            f()
+      twin: |
+        def f() -> None:
+            def h() -> int:
+                return 7
+            def g() -> None:
+                h = 3
+                print(h)
+            g()
+            print(h())
+
+        def main() -> None:
+            f()
+        main()
+      sharpy: refused:SPY0622
+      python: |
+        runs:3
+        7
+      after: refused:SPY0622
+  - family: non-variable-store
+    coords:
+      target: imported-module
+    verdict: refuse
+    evidence:
+      program: |
+        import math
+
+        def f() -> None:
+            math = 5
+            print(math)
+
+        def main() -> None:
+            f()
+      twin: |
+        import math
+
+        def f() -> None:
+            math = 5
+            print(math)
+
+        def main() -> None:
+            f()
+        main()
+      sharpy: refused:SPY0622
+      python: |
+        runs:5
+      after: refused:SPY0622
+  - family: non-variable-store
+    coords:
+      target: imported-def
+    verdict: refuse
+    evidence:
+      program: |
+        from math import floor
+
+        def f() -> None:
+            floor = 5
+            print(floor)
+
+        def main() -> None:
+            f()
+      twin: |
+        from math import floor
+
+        def f() -> None:
+            floor = 5
+            print(floor)
+
+        def main() -> None:
+            f()
+        main()
+      sharpy: refused:SPY0622
+      python: |
+        runs:5
+      after: refused:SPY0622
+- id: R-SW
+  date: '2026-12-02'
+  issue: '#2424'
+  kind: diagnostic
+  rule: A nested def's store over the enclosing function's `let` is SPY0225, declared `nonlocal` or not.
+  options:
+  - text: SPY0225
+    chosen: true
+    recommended: true
+  - text: SPY0621 with the `nonlocal` steer
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: '#2424 comment 7360624467'
+  owner_words:
+  - SPY0225 (Recommended)
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-SX
+  date: '2026-12-03'
+  issue: '#2424'
+  kind: process
+  rule: Plan-074752 ran with no third verify pass; the name-resolution sweep budget is 840 s with the full product
+    and the widened chain axis; the stage-0 baseline raises, the severity-gate ruling lines and the side-table pin
+    of 89 are approved.
+  options:
+  - text: revise with no third pass; approve the raises as asked
+    chosen: true
+    recommended: true
+  - text: a third `/verify-plan` pass
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: '#2424 comment 7388070048'
+  owner_words:
+  - Revise, no third pass (Recommended)
+  - Raise to 840 s (Recommended)
+  - Full product
+  - Widen to every body
+  - R-RK, store/* prefixes (Recommended)
+  - R-GV, five exact rows (Recommended)
+  - Approve 89 (Recommended)
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-SY
+  date: '2026-12-04'
+  issue: '#2151'
+  kind: language
+  rule: 'A store from a type-body initializer to a module variable is a compile error: no function hosts the store,
+    so none can declare `global`.'
+  options:
+  - text: refuse
+    chosen: true
+    recommended: true
+  - text: qualify the store and write through
+  basis: follows
+  laws:
+  - N6
+  considered: []
+  decided_by: owner
+  source: session 2026-12-04
+  owner_words:
+  - all your recs
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+  cases:
+  - family: type-body-store
+    coords:
+      host: instance-field-initializer
+      target: module-variable
+    verdict: refuse
+    evidence:
+      program: |
+        total: int = 1
+
+        class C:
+            y: int = (total := 5)
+
+        def main() -> None:
+            print(C().y, total)
+      twin: |
+        total: int = 1
+
+        class C:
+            y: int = (total := 5)
+
+        def main() -> None:
+            print(C().y, total)
+        main()
+      sharpy: crashes:SPY0908
+      python: |
+        runs:5 1
+      after: refused:code_not_ruled
+- id: R-SZ
+  date: '2026-12-04'
+  issue: '#2424'
+  kind: language
+  rule: '`nonlocal x` names an enclosing local bound above the nested def: a binding made after it stays refused,
+    and where a nearer enclosing function binds `x` later the declaration is refused, never captured from the outer
+    function.'
+  options:
+  - text: keep the refusal and state it in the spec
+    chosen: true
+    recommended: true
+  - text: admit it; the emitter declares the enclosing local ahead of the closure
+  basis: choice
+  considered:
+  - id: R-SO
+    why: R-SO is `global` over an imported variable
+  - id: R-ST
+    why: R-ST is the class-body position
+  - id: R-SU
+    why: R-SU is what kind of binding is named, not when it is bound
+  decided_by: owner
+  source: session 2026-12-04
+  owner_words:
+  - all your recs
+  door: two-way
+  breaks_running: true
+  undo_breaks: false
+  cases:
+  - family: n6-declaration
+    coords:
+      declaration: nonlocal
+      names: later-enclosing-local
+      host: nested-def
+    verdict: refuse
+    evidence:
+      program: |
+        def f() -> None:
+            def g() -> None:
+                nonlocal n
+                n = 5
+            n: int = 1
+            g()
+            print(n)
+
+        def main() -> None:
+            f()
+      twin: |
+        def f() -> None:
+            def g() -> None:
+                nonlocal n
+                n = 5
+            n: int = 1
+            g()
+            print(n)
+
+        def main() -> None:
+            f()
+        main()
+      sharpy: refused:SPY0623
+      python: |
+        runs:5
+      after: refused:SPY0623
+  - family: n6-declaration
+    coords:
+      declaration: nonlocal
+      names: nearer-later-local
+      host: nested-def
+    verdict: refuse
+    evidence:
+      program: |
+        def main() -> None:
+            x: int = 1
+            def middle() -> None:
+                def inner() -> None:
+                    nonlocal x
+                    x = 3
+                x: int = 2
+                inner()
+                print(x)
+            middle()
+            print(x)
+      twin: |
+        def main() -> None:
+            x: int = 1
+            def middle() -> None:
+                def inner() -> None:
+                    nonlocal x
+                    x = 3
+                x: int = 2
+                inner()
+                print(x)
+            middle()
+            print(x)
+        main()
+      sharpy: |
+        runs:2
+        3
+      python: |
+        runs:3
+        1
+      after: refused:code_not_ruled
+- id: R-TA
+  date: '2026-12-04'
+  issue: '#2674'
+  kind: language
+  rule: 'A binding that any function declares `global` or `nonlocal` is not narrowed: a read keeps the declared
+    type.'
+  options:
+  - text: no narrowing for such a binding
+    chosen: true
+    recommended: true
+  - text: every call ends the narrowing of such bindings
+  - text: leave the cell with P94
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-04
+  owner_words:
+  - all your recs
+  door: one-way
+  breaks_running: true
+  undo_breaks: true
+  cases:
+  - family: declared-binding-narrowing
+    coords:
+      declaration: global
+    verdict: run
+    evidence:
+      program: |
+        x: int | None = 3
+
+        def reset() -> None:
+            global x
+            x = None
+
+        def main() -> None:
+            if x is not None:
+                reset()
+                print(x)
+      twin: |
+        x: int | None = 3
+
+        def reset() -> None:
+            global x
+            x = None
+
+        def main() -> None:
+            if x is not None:
+                reset()
+                print(x)
+        main()
+      sharpy: raises:InvalidOperationException
+      python: |
+        runs:None
+      after: |
+        runs:None
+  - family: declared-binding-narrowing
+    coords:
+      declaration: nonlocal
+    verdict: run
+    evidence:
+      program: |
+        def main() -> None:
+            n: int | None = None
+            n = 3
+            def g() -> None:
+                nonlocal n
+                n = None
+            g()
+            print(n)
+      twin: |
+        def main() -> None:
+            n: int | None = None
+            n = 3
+            def g() -> None:
+                nonlocal n
+                n = None
+            g()
+            print(n)
+        main()
+      sharpy: raises:InvalidOperationException
+      python: |
+        runs:None
+      after: |
+        runs:None
+- id: R-TB
+  date: '2026-12-04'
+  issue: '#2153'
+  kind: process
+  rule: '#2153''s emitter half joins P108 as its second member; the rule that parameters are `let`-like stays P21c''s.'
+  options:
+  - text: the emitter half moves to P108
+    chosen: true
+    recommended: true
+  - text: '#2153 stays whole in P21c'
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-04
+  owner_words:
+  - all your recs
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-TC
+  date: '2026-12-04'
+  issue: '#2427'
+  kind: process
+  rule: '#2427''s three SPY0619 / SPY0620 steer-text cells and its two declaration-position cells run as one no-plan
+    lane with a generated test that every steer compiles when applied.'
+  options:
+  - text: one no-plan lane
+    chosen: true
+    recommended: true
+  - text: ride P109
+  - text: ride P79b
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-04
+  owner_words:
+  - all your recs
+  - Re-place at next batching
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-TD
+  date: '2026-12-04'
+  issue: '#2025'
+  kind: process
+  rule: '#2025''s contract is widened to the declaration side of a by-ref parameter, the cells posted on #2427 and
+    #2117 move there, and P17d gains letter (b) and a stage 0.'
+  options:
+  - text: 'widen #2025 and move the cells'
+    chosen: true
+    recommended: true
+  - text: file a new class tracker
+  - text: leave the cells where they were posted
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-04
+  owner_words:
+  - all your recs
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-TE
+  date: '2026-12-04'
+  issue: '#1925'
+  kind: process
+  rule: '#1925''s alias positions leave P16 for their own group P111, in the compiler lane directly after P108.'
+  options:
+  - text: its own group after P108
+    chosen: true
+    recommended: true
+  - text: leave it at row 33
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-04
+  owner_words:
+  - all your recs
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-TF
+  date: '2026-12-04'
+  issue: '#2826'
+  kind: cli-lsp
+  rule: 'Each REPL prompt input is compiled with module-scope meaning, in order: a bare store writes the session
+    binding, a binder binds a session name, and a later declaration of a name replaces the earlier one.'
+  options:
+  - text: module-scope meaning per input, in order
+    chosen: true
+    recommended: true
+  - text: keep one synthesized main() and exempt prompt-level names from the one-status rule
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-04
+  owner_words:
+  - all your recs
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+  amends:
+  - R-IY
+- id: R-TG
+  date: '2026-12-04'
+  issue: '#2826'
+  kind: process
+  rule: P110 is a new group ahead of P72 that builds the transcript corpus as its stage 0, and an interim no-plan
+    lane refuses the new prompt input at its own line with a REPL-specific message.
+  options:
+  - text: a new group ahead of P72, then the interim lane
+    chosen: true
+    recommended: true
+  - text: 'fold #2826 into P72'
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-04
+  owner_words:
+  - all your recs
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-TH
+  date: '2026-12-04'
+  issue: '#1974'
+  kind: language
+  rule: An inline `out` declaration in a module-level initializer is refused.
+  options:
+  - text: refuse
+    chosen: true
+    recommended: true
+  - text: it declares a module variable
+  basis: follows
+  laws:
+  - R-SQ
+  considered:
+  - id: R-SN
+    why: R-SN is the undeclared `out x` inside a function
+  - id: R-SQ
+    why: R-SQ makes the inline declaration a fresh local of a function; module level has none
+  decided_by: owner
+  source: session 2026-12-04
+  owner_words:
+  - all your recs
+  door: two-way
+  breaks_running: true
+  undo_breaks: false
+  cases:
+  - family: outer-binding-argument
+    coords:
+      spelling: inline-out-declaration
+      site: module-initializer
+    verdict: refuse
+    evidence:
+      program: |
+        def setit2(v: out int) -> bool:
+            v = 15
+            return True
+
+        x: int = 1
+        ok: bool = setit2(out x: int)
+
+        def main() -> None:
+            print(ok, x)
+      sharpy: |
+        runs:True 15
+      python: no-twin
+      after: refused:code_not_ruled
