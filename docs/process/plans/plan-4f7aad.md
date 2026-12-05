@@ -145,7 +145,7 @@ Q1–Q8, F1–F2, F-A–F-D, the seed 1852 and pin 90 (7429217065) and 743074361
 
 ## Implementation Checklist
 
-Base `00db42231` (the plan PR #2832's merge); branch `claude/p79b`. Unstamped full plan: the owner answered check_plan_ready's ASK "Proceed" in chat (2026-12-05).
+Base `00db42231` (the plan PR #2832's merge); branch `claude/p79b`. Unstamped full plan: the owner answered check_plan_ready's ASK "Proceed" in chat (2026-12-05). Baseline: 88834/0/10 @ 00db42231 (measured, run 47487890356).
 
 - [ ] DF. Deferred findings W5 (N6NearerSources maps `ref`/`out`) and W6 (narrow `IsDeclaredImportStore` to Read; product fact) — test-expert — first task. W1 closed in stage 0; W2 rides T5 (its proof is M3); W3 rides T7; W4 rides T3.
 - [ ] T1. Pre-pass record (D1) and the store-root helper; SemanticInfo dictionary in `MergeFrom`, pin 89 → 90 — semantic-expert
