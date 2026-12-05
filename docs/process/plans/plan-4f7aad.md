@@ -142,3 +142,23 @@ Q1–Q8, F1–F2, F-A–F-D, the seed 1852 and pin 90 (7429217065) and 743074361
 - @ 6ed76eef8 — revised after the 1st pass (NEEDS REVISION, Dimension 6, with 3, 4, 7): F1 (stage 0 3c845ceb2), F2 (14 rows → #2025), F3–F5, F7, F9–F11 taken in D1–D5, T3, T4, T9, T11; M1–M4 named; D8 drops the nested-def default; Q7–Q8 owed.
 - @ 1e6db1296 — revised after the 2nd pass (NEEDS REVISION, Dimension 6, with 3, 4, 7): D1, D3, T1 (F-A, F-B); stage 0 @ 323e23569 (F-C, F-D, W1); D8, T5, M3 counts; W2–W6 deferred; seed 1852 owed.
 - @ 4e4ee265a — revised after the stage-0 review (Codex, independent reviewer; no verify pass): stage 0 0617be83a (R1–R3, R5–R7, Codex 1–5, 8; 7 declined); 7429217065, 7430743614 recorded; counts; seed 1859 owed.
+
+## Implementation Checklist
+
+Base `00db42231` (the plan PR #2832's merge); branch `claude/p79b`. Unstamped full plan: the owner answered check_plan_ready's ASK "Proceed" in chat (2026-12-05).
+
+- [ ] DF. Deferred findings W5 (N6NearerSources maps `ref`/`out`) and W6 (narrow `IsDeclaredImportStore` to Read; product fact) — test-expert — first task. W1 closed in stage 0; W2 rides T5 (its proof is M3); W3 rides T7; W4 rides T3.
+- [ ] T1. Pre-pass record (D1) and the store-root helper; SemanticInfo dictionary in `MergeFrom`, pin 89 → 90 — semantic-expert
+- [ ] T2. Callee resolution, lambda inference, partial target, rebinding symbol (D2; c1, c6); M1 — semantic-expert — blocked by T1
+- [ ] R. Regen spy-stdlib C#, spy-test C#, stdlib docs after T2 — lead — blocked by T2
+- [ ] T3. Store validation (D2; c4, c5); `??=` nearer hand axis; W4 — semantic-expert — blocked by T2
+- [ ] T4. Definite assignment and accessor bodies (D2; c2, c3) — semantic-expert — blocked by T3
+- [ ] T5. R-TA narrowing (D3; W2); M3 — semantic-expert — blocked by T4
+- [ ] T6. Consumer census re-pinned; M2 — semantic-expert — blocked by T5
+- [ ] T7. R-SY refusal (D4); W3 fixture; M4 — semantic-expert — blocked by T6
+- [ ] T8. R-SZ refusal and the spec sentence (D6) — semantic-expert — blocked by T7
+- [ ] T9. Steer, declaration position, escaped identity (D7, D8) — semantic-expert — blocked by T8
+- [ ] T10. D5 emitter reads the recorded chain root — codegen-expert — blocked by T1
+- [ ] T11. LSP c16, c17 — lsp-expert — blocked by T1
+- [ ] V. Final verification (lead + standalone verification-expert) — blocked by all
+- [ ] F. /format — blocked by all
