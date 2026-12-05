@@ -147,9 +147,9 @@ Q1–Q8, F1–F2, F-A–F-D, the seed 1852 and pin 90 (7429217065) and 743074361
 
 Base `00db42231` (the plan PR #2832's merge); branch `claude/p79b`. Unstamped full plan: the owner answered check_plan_ready's ASK "Proceed" in chat (2026-12-05). Baseline: 88834/0/10 @ 00db42231 (measured, run 47487890356).
 
-- [ ] DF. Deferred findings W5 (W6 done: a86d80a79; W5 implemented and measured, parked as a patch: +52 known-red rows, 4 of them new silent-wrong rows that need an owner-ruling line — owner asked) (N6NearerSources maps `ref`/`out`) and W6 (narrow `IsDeclaredImportStore` to Read; product fact) — test-expert — first task. W1 closed in stage 0; W2 rides T5 (its proof is M3); W3 rides T7; W4 rides T3.
-- [x] T1. Pre-pass record (D1) and the store-root helper; SemanticInfo dictionary in `MergeFrom`, pin 89 → 90 — semantic-expert — 888dcb73d (the pre-pass runs in `CheckModule`, `TypeChecker.cs`, ahead of the module's own `ComputeNarrowingFlow`, the first one; lead re-ran the MergeFrom mutation: red 2, green 13/13)
-- [ ] T2. Callee resolution, lambda inference, partial target, rebinding symbol (D2; c1, c6); M1 — semantic-expert — in progress
+- [ ] DF. Deferred findings W5 (W6 done: a86d80a79). W5 implemented and measured, parked as a patch: +52 known-red rows (20 #2025, 32 #2424). Owner (chat, 2026-12-05): "Land W5 after the drain" — it lands after Phase 2, with only the rows still red then (N6NearerSources maps `ref`/`out`) and W6 (narrow `IsDeclaredImportStore` to Read; product fact) — test-expert — first task. W1 closed in stage 0; W2 rides T5 (its proof is M3); W3 rides T7; W4 rides T3.
+- [x] T1. Pre-pass record (D1) and the store-root helper; SemanticInfo dictionary in `MergeFrom`, pin 89 → 90 — semantic-expert — 888dcb73d (the pre-pass runs in `CheckModule`, `TypeChecker.cs`, ahead of the module's own `ComputeNarrowingFlow`, the first one; lead re-ran the MergeFrom mutation: red 2, green 13/13; its dispatch site rostered in 076feb6fa)
+- [ ] T2. Callee resolution, lambda inference, partial target, rebinding symbol (D2; c1, c6); M1 — semantic-expert — in progress (resumed after a container restart from the first agent's uncommitted draft)
 - [ ] R. Regen spy-stdlib C#, spy-test C#, stdlib docs after T2 — lead — blocked by T2
 - [ ] T3. Store validation (D2; c4, c5); `??=` nearer hand axis; W4 — semantic-expert — blocked by T2
 - [ ] T4. Definite assignment and accessor bodies (D2; c2, c3) — semantic-expert — blocked by T3
@@ -158,7 +158,7 @@ Base `00db42231` (the plan PR #2832's merge); branch `claude/p79b`. Unstamped fu
 - [ ] T7. R-SY refusal (D4); W3 fixture; M4 — semantic-expert — blocked by T6
 - [ ] T8. R-SZ refusal and the spec sentence (D6) — semantic-expert — blocked by T7
 - [ ] T9. Steer, declaration position, escaped identity (D7, D8) — semantic-expert — blocked by T8
-- [ ] T10. D5 emitter reads the recorded chain root — codegen-expert — in progress
-- [ ] T11. LSP c16, c17 — lsp-expert — in progress
+- [x] T10. D5 emitter reads the recorded chain root — codegen-expert — 9b5242bfd (mutations: materializer records the symbol → red 14; planted GetBindingChain in CodeGen → red 1; snapshots 0 diffs)
+- [x] T11. LSP c16, c17 — lsp-expert — d6f60a250 (mutations M-A red 290, M-B red 310, M-C red 10, M-D red 3). Open: 10 `global x` × InParameter cells skipped until T3 (SPY0390, c5): T3 un-skips them
 - [ ] V. Final verification (lead + standalone verification-expert) — blocked by all
 - [ ] F. /format — blocked by all
