@@ -96,8 +96,10 @@ internal enum N6BindingOrder
     BoundAfter,
 }
 
-/// <summary>How the reader of the narrowing consumer narrows a <c>T | None</c> binding (R-TA): the image of <see cref="NarrowingActionKind"/> × polarity, and
-/// the store arm (<see cref="NameResolutionDifferentialTests.N6NarrowingSources"/>).</summary>
+/// <summary>How the reader of the narrowing consumer narrows a <c>T | None</c> binding (R-TA): the statement route, the image of
+/// <see cref="NarrowingActionKind"/> × polarity and the store arm (<see cref="NameResolutionDifferentialTests.N6NarrowingSources"/>), and the expression route,
+/// the image of the checker's <c>ApplyNarrowings</c> call sites (<see cref="NameResolutionDifferentialTests.N6NarrowingRouteSources"/>; verify pass 2's F-C,
+/// the owner's "Add to the generator (Recommended)", #2424 comment 7428301084).</summary>
 internal enum N6Narrowing
 {
     IsNotNone,
@@ -107,6 +109,18 @@ internal enum N6Narrowing
     IsInstance,
     NotIsInstanceElse,
     NotIsInstanceReturn,
+
+    /// <summary><c>x is not None and reset() and show(x)</c>: the read in an <c>and</c>'s right operand.</summary>
+    AndRight,
+
+    /// <summary><c>x is None or not reset() or show(x)</c>: the read in an <c>or</c>'s right operand.</summary>
+    OrRight,
+
+    /// <summary><c>show(x) if x is not None and reset() else False</c>: the read in a conditional expression's then branch.</summary>
+    TernaryThen,
+
+    /// <summary><c>False if x is None or not reset() else show(x)</c>: the read in a conditional expression's else branch.</summary>
+    TernaryElse,
 }
 
 /// <summary>Where the function that stores <c>None</c> through its declaration is spelled against the narrowing reader (verify pass 1's F3: the narrower runs
@@ -117,9 +131,10 @@ internal enum N6DeclaringPosition
     DeclaredAfter,
 }
 
-/// <summary>A use of the declared spelling in the declaring function, by the CPython symtable flag it sets (USE or DEF_LOCAL) and its syntax (D8). A closed
-/// literal set; the annotated and the parameter forms are axis 12's shapes. A nested def's default naming the spelling (CPython's USE in the enclosing
-/// scope) is out: Sharpy refuses a non-constant default (SPY0401) wherever it sits, so no position of it is judged by the declaration.</summary>
+/// <summary>A use of the declared spelling in the declaring function (D8): the image of the use sites of the checker's declared-name pass, each section of
+/// <c>CheckN6DeclaredNameUses</c>' walker that calls <c>Use</c> (<see cref="NameResolutionDifferentialTests.N6UseFormSources"/>; verify pass 2's F-D, the
+/// owner's "Close the axis (Recommended)", #2424 comment 7428301084). A binder's section is out (axis 12 holds it). A nested def's default naming the
+/// spelling is out: Sharpy refuses a non-constant default (SPY0401) wherever it sits, so no position of it is judged by the declaration.</summary>
 internal enum N6UseForm
 {
     Read,
@@ -127,6 +142,9 @@ internal enum N6UseForm
     Augmented,
     SubscriptStore,
     ForSubscriptTarget,
+
+    /// <summary><c>print((x := [15]))</c>: python's "assigned to before" the declaration.</summary>
+    Walrus,
 }
 
 /// <summary>Where the use sits against the declaration (D8): above it, between two declarations, or after an adjacent repeat. A closed literal set.</summary>
@@ -289,6 +307,38 @@ public partial class NameResolutionDifferentialTests
         ("store arm", Roster.To(N6Narrowing.Store)));
 
     private static readonly string[] NarrowingPolarities = { "then", "else", "early exit" };
+
+    /// <summary>The narrowing axis's expression route (verify pass 2's F-C): every call of <c>TypeNarrowingContext.ApplyNarrowings</c> in the compiler, keyed
+    /// <c>file:Method</c> with an ordinal past the first (<see cref="ApplyNarrowingsSites"/>), mapped to the narrowing whose read it scopes. A site the
+    /// compiler gains is red until it has a row.</summary>
+    internal static readonly IReadOnlyDictionary<string, RosterEntry<N6Narrowing>> N6NarrowingRouteSources = Roster.Map(
+        ("TypeChecker.Expressions.Operators.cs:CheckBooleanAndOp", Roster.To(N6Narrowing.AndRight)),
+        ("TypeChecker.Expressions.Operators.cs:CheckBooleanOrOp", Roster.To(N6Narrowing.OrRight)),
+        ("TypeChecker.Expressions.Operators.cs:CheckConditionalExpression", Roster.To(N6Narrowing.TernaryThen)),
+        ("TypeChecker.Expressions.Operators.cs:CheckConditionalExpression#2", Roster.To(N6Narrowing.TernaryElse)));
+
+    private const string BinderAtEveryPosition = "a binder of the declared spelling: refused at every position (the prior check refuses any binder above the "
+        + "declaration, the binder refusal after it), so position never moves its verdict; axis 12's binder × declaration cells hold it";
+
+    /// <summary>The use-form axis's sources (verify pass 2's F-D): every section of <c>CheckN6DeclaredNameUses</c>' walker that calls <c>Use</c>, keyed by its
+    /// case pattern (<see cref="N6UseSites"/>), mapped to the use forms that reach it or out with its reason. A section the walker gains is red until mapped.
+    /// <c>ForStatement</c>'s identifier target is a binder (axis 12); its subscript target's receiver is the form D8 judges.</summary>
+    internal static readonly IReadOnlyDictionary<string, RosterEntry<N6UseForm>> N6UseFormSources = Roster.Map(
+        ("Identifier", Roster.To(N6UseForm.Read, N6UseForm.Store, N6UseForm.Augmented, N6UseForm.SubscriptStore)),
+        ("WalrusExpression", Roster.To(N6UseForm.Walrus)),
+        ("ForStatement", Roster.To(N6UseForm.ForSubscriptTarget)),
+        ("FunctionDef", Roster.Out<N6UseForm>(ExcludedAxis.NotAKind, BinderAtEveryPosition + " (Q4)")),
+        ("TypeAlias", Roster.Out<N6UseForm>(ExcludedAxis.NotAKind, BinderAtEveryPosition + " (Q4)")),
+        ("VariableDeclaration", Roster.Out<N6UseForm>(ExcludedAxis.NotAKind, BinderAtEveryPosition + " (R-KX; Q4 for a const)")),
+        ("Assignment { IsLet: true }", Roster.Out<N6UseForm>(ExcludedAxis.NotAKind, BinderAtEveryPosition + " (R-KX)")),
+        ("WithStatement", Roster.Out<N6UseForm>(ExcludedAxis.NotAKind, BinderAtEveryPosition + " (R-MI)")),
+        ("TryStatement", Roster.Out<N6UseForm>(ExcludedAxis.NotAKind, BinderAtEveryPosition + " (R-MI)")),
+        ("BindingPattern", Roster.Out<N6UseForm>(ExcludedAxis.NotAKind, BinderAtEveryPosition + " (R-MI)")),
+        ("AsPattern", Roster.Out<N6UseForm>(ExcludedAxis.NotAKind, BinderAtEveryPosition + " (R-MI)")),
+        ("ForClause", Roster.Out<N6UseForm>(ExcludedAxis.NotAKind, BinderAtEveryPosition + " (O1)")),
+        ("ListComprehension or SetComprehension or DictComprehension or DictSpreadComprehension or GeneratorExpression",
+            Roster.Out<N6UseForm>(ExcludedAxis.NotAKind, BinderAtEveryPosition + " (O1: the outermost comprehension's target)")),
+        ("ModifiedArgument { InlineName: not null }", Roster.Out<N6UseForm>(ExcludedAxis.NotAKind, BinderAtEveryPosition + " (O2: an inline out declaration)")));
 
     /// <summary>The type-body store forms' sources (verify pass 1's F1): every <see cref="StoreForm"/>, every spelling of
     /// <see cref="NameResolutionRosters.OutSpellings"/> and every argument <see cref="ParameterModifier"/>, each mapped or out with its reason.</summary>
@@ -779,6 +829,56 @@ public partial class NameResolutionDifferentialTests
         return cell;
     }
 
+    /// <summary>Whether a narrowing is the expression route's (<see cref="N6NarrowingRouteSources"/>), whose reset call sits in the narrowing expression.</summary>
+    private static bool IsExpressionRoute(N6Narrowing narrowing) => Roster.ImageOf(N6NarrowingRouteSources).Contains(narrowing);
+
+    /// <summary>The expression route's printed expression: <paramref name="reset"/> is <c>reset()</c> (a function that stores <c>None</c> through its
+    /// declaration and returns <c>True</c>) or, in the control, <c>True</c>; <paramref name="read"/> is the narrowed read.</summary>
+    private static string NarrowingExpression(N6Narrowing narrowing, string reset, string read) => narrowing switch
+    {
+        N6Narrowing.AndRight => $"x is not None and {reset} and show({read})",
+        N6Narrowing.OrRight => $"x is None or not {reset} or show({read})",
+        N6Narrowing.TernaryThen => $"show({read}) if x is not None and {reset} else False",
+        N6Narrowing.TernaryElse => $"False if x is None or not {reset} else show({read})",
+        _ => throw new ArgumentOutOfRangeException(nameof(narrowing)),
+    };
+
+    private static readonly string[] ShowDef = { "def show(v: int | None) -> bool:", "    print(v)", "    return True" };
+
+    /// <summary>R-TA over the expression route (F-C): the reset runs inside the narrowing expression, then <c>show</c> prints the read and returns <c>True</c>,
+    /// so python prints <c>None</c> and <c>True</c> whatever <c>and</c> / <c>or</c> return. Under <c>nonlocal</c> the declaring def is spelled before the
+    /// reader only: it must exist before the expression that calls it runs, and one expression statement has no "after" for it.</summary>
+    private static NameCell N6ExpressionNarrowingCell(BindingKind outer, N6Narrowing narrowing, N6DeclaringPosition position, ReadPosition holder)
+    {
+        var lines = new List<string>(ShowDef);
+        string read = $"print({NarrowingExpression(narrowing, "reset()", "x")})";
+        if (outer != BindingKind.EnclosingLocal)
+        {
+            lines.Insert(0, outer == BindingKind.ModuleProperty ? "property x: int | None = 3" : "x: int | None = 3");
+            var resetDef = new[] { "def reset() -> bool:", "    global x", "    x = None", "    return True" };
+            if (position == N6DeclaringPosition.DeclaredBefore)
+                lines.AddRange(resetDef);
+            var (host, call) = Host(holder, new List<string> { read });
+            lines.AddRange(host);
+            if (position == N6DeclaringPosition.DeclaredAfter)
+                lines.AddRange(resetDef);
+            return NarrowingCell(lines, call, outer, narrowing, position, holder, "global", "None\nTrue");
+        }
+        var stmts = new List<string> { "x: int | None = 3", "def reset() -> bool:", "    nonlocal x", "    x = None", "    return True", read };
+        var (h, c) = Host(holder, stmts);
+        lines.AddRange(h);
+        return NarrowingCell(lines, c, outer, narrowing, position, holder, "nonlocal", "None\nTrue");
+    }
+
+    /// <summary>The expression route's positive control: no function declares the binding, so the narrowed <c>x + 1</c> compiles and prints 4.</summary>
+    private static NameCell N6ExpressionNarrowingControlCell(N6Narrowing narrowing, ReadPosition holder)
+    {
+        var lines = new List<string>(ShowDef);
+        var (h, c) = Host(holder, new List<string> { "x: int | None = 3", $"print({NarrowingExpression(narrowing, "True", "x + 1")})" });
+        lines.AddRange(h);
+        return NarrowingCell(lines, c, BindingKind.LocalVar, narrowing, null, holder, "control", "4\nTrue");
+    }
+
     private static NameCell NarrowingCell(List<string> lines, List<string> call, BindingKind outer, N6Narrowing narrowing, N6DeclaringPosition? position,
         ReadPosition holder, string mark, string printed)
     {
@@ -810,6 +910,7 @@ public partial class NameResolutionDifferentialTests
             N6UseForm.Augmented => new[] { "x += [2]" },
             N6UseForm.SubscriptStore => new[] { "x[0] = 15" },
             N6UseForm.ForSubscriptTarget => new[] { "for x[0] in [15]:", "    pass" },
+            N6UseForm.Walrus => new[] { "print((x := [15]))" },
             _ => throw new ArgumentOutOfRangeException(nameof(form)),
         };
         string decl = $"{keyword} x";
@@ -824,9 +925,10 @@ public partial class NameResolutionDifferentialTests
         {
             N6UseForm.Read => $"[{start}]\n[{start}]",
             N6UseForm.Augmented => $"[{start}, 2]",
+            N6UseForm.Walrus => "[15]\n[15]",
             _ => "[15]",
         };
-        string verb = form is N6UseForm.Store or N6UseForm.Augmented ? "is assigned to before" : "is used prior to";
+        string verb = form is N6UseForm.Store or N6UseForm.Augmented or N6UseForm.Walrus ? "is assigned to before" : "is used prior to";
         var python = position == N6UsePosition.AdjacentRepeat
             ? PyOutcome.Ran(after)
             : PythonRefuses($"name 'x' {verb} {keyword} declaration");
@@ -893,15 +995,28 @@ public partial class NameResolutionDifferentialTests
                             yield return N6EnclosingConsumerCell(consumer, kind, order, nearer, holder);
                     }
 
+        var statementRoute = Enum.GetValues<N6Narrowing>().Where(n => !IsExpressionRoute(n)).ToList();
+        var expressionRoute = Enum.GetValues<N6Narrowing>().Where(IsExpressionRoute).ToList();
         foreach (var outer in new[] { BindingKind.ModuleVar, BindingKind.ModuleProperty, BindingKind.EnclosingLocal })
-            foreach (var narrowing in Enum.GetValues<N6Narrowing>())
+            foreach (var narrowing in statementRoute)
                 foreach (var position in Enum.GetValues<N6DeclaringPosition>())
                     foreach (var holder in holders)
                         if (At(holder, narrowing is N6Narrowing.IsNotNone or N6Narrowing.Store && position == CoreNarrowingPosition(outer, narrowing)))
                             yield return N6NarrowingCell(outer, narrowing, position, holder);
-        foreach (var narrowing in Enum.GetValues<N6Narrowing>())
+        foreach (var narrowing in statementRoute)
             foreach (var holder in N6ClosureHolders)
                 yield return N6NarrowingControlCell(narrowing, holder);
+
+        // F-C: the expression route at the closure holders (the owner's answer); under `nonlocal` the declaring def precedes the reader.
+        foreach (var outer in new[] { BindingKind.ModuleVar, BindingKind.ModuleProperty, BindingKind.EnclosingLocal })
+            foreach (var narrowing in expressionRoute)
+                foreach (var position in Enum.GetValues<N6DeclaringPosition>())
+                    foreach (var holder in N6ClosureHolders)
+                        if (outer != BindingKind.EnclosingLocal || position == N6DeclaringPosition.DeclaredBefore)
+                            yield return N6ExpressionNarrowingCell(outer, narrowing, position, holder);
+        foreach (var narrowing in expressionRoute)
+            foreach (var holder in N6ClosureHolders)
+                yield return N6ExpressionNarrowingControlCell(narrowing, holder);
 
         foreach (var form in Enum.GetValues<N6UseForm>())
             foreach (var position in Enum.GetValues<N6UsePosition>())
@@ -1067,7 +1182,18 @@ public partial class NameResolutionDifferentialTests
         var narrowingUniverse = Enum.GetValues<NarrowingActionKind>().SelectMany(k => NarrowingPolarities.Select(p => $"{k} × {p}")).Append("store arm");
         problems.AddRange(Roster.TotalityProblems("N6NarrowingSources", narrowingUniverse, N6NarrowingSources.Keys));
         problems.AddRange(Roster.ShapeProblems(N6NarrowingSources));
-        problems.AddRange(Roster.TotalityProblems("N6Narrowing ← N6NarrowingSources", Enum.GetValues<N6Narrowing>(), Roster.ImageOf(N6NarrowingSources)));
+        // F-C: the expression route is the image of the ApplyNarrowings call sites; with the statement route it is the whole enum, the routes disjoint.
+        problems.AddRange(Roster.TotalityProblems("N6NarrowingRouteSources ← ApplyNarrowings sites", ApplyNarrowingsSites.Value, N6NarrowingRouteSources.Keys));
+        problems.AddRange(Roster.ShapeProblems(N6NarrowingRouteSources));
+        problems.AddRange(Roster.TotalityProblems("N6Narrowing ← N6NarrowingSources ∪ N6NarrowingRouteSources", Enum.GetValues<N6Narrowing>(),
+            Roster.ImageOf(N6NarrowingSources).Concat(Roster.ImageOf(N6NarrowingRouteSources))));
+        foreach (var both in Roster.ImageOf(N6NarrowingSources).Intersect(Roster.ImageOf(N6NarrowingRouteSources)))
+            problems.Add($"N6Narrowing: {both} is both a statement and an expression narrowing");
+
+        // F-D: the use-form axis is the image of the declared-name walker's Use sections.
+        problems.AddRange(Roster.TotalityProblems("N6UseFormSources ← CheckN6DeclaredNameUses' Use sections", N6UseSites.Value.Distinct(), N6UseFormSources.Keys));
+        problems.AddRange(Roster.ShapeProblems(N6UseFormSources));
+        problems.AddRange(Roster.TotalityProblems("N6UseForm ← N6UseFormSources", Enum.GetValues<N6UseForm>(), Roster.ImageOf(N6UseFormSources)));
 
         // Type-body store form: StoreForm, OutSpellings and the argument modifiers.
         var formUniverse = Enum.GetValues<StoreForm>().Select(f => $"StoreForm.{f}")
@@ -1077,6 +1203,9 @@ public partial class NameResolutionDifferentialTests
         problems.AddRange(Roster.ShapeProblems(TypeBodyStoreForms));
         problems.AddRange(Roster.TotalityProblems("N6TypeBodyStoreForm ← TypeBodyStoreForms", Enum.GetValues<N6TypeBodyStoreForm>(), Roster.ImageOf(TypeBodyStoreForms)));
         AssertNoProblems(problems, "every axis of the consumer product is the image of a compiler enumeration or a closed literal set");
+
+        ApplyNarrowingsSites.Value.Should().HaveCount(4, "measured @ 25462ae26: the and / or right operands and the conditional's two branches");
+        N6UseSites.Value.Should().HaveCount(14, "measured @ 25462ae26: fourteen Use calls, one per walker section");
     }
 
     /// <summary>The pool holds the consumer product, written here from literals, not the rosters again: the core values (the stage's first seven consumers,
@@ -1177,13 +1306,23 @@ public partial class NameResolutionDifferentialTests
         foreach (var narrowing in narrowings)
             foreach (var holder in closure)
                 Owe($"store/consumer/Narrowing/outer=LocalVar/{narrowing}/{holder}/control", SharpyTag.MustRun, "R-TA", "4");
+        // F-C: the expression route at the closure holders; under `nonlocal` the declaring def precedes the reader.
+        var routes = new[] { "AndRight", "OrRight", "TernaryThen", "TernaryElse" };
+        foreach (var (outer, mark) in new[] { ("ModuleVar", "global"), ("ModuleProperty", "global"), ("EnclosingLocal", "nonlocal") })
+            foreach (var narrowing in routes)
+                foreach (var position in outer == "EnclosingLocal" ? new[] { "DeclaredBefore" } : new[] { "DeclaredBefore", "DeclaredAfter" })
+                    foreach (var holder in closure)
+                        Owe($"store/consumer/Narrowing/outer={outer}/{narrowing}/{position}/{holder}/{mark}", SharpyTag.MustRun, "R-TA", "None\nTrue");
+        foreach (var narrowing in routes)
+            foreach (var holder in closure)
+                Owe($"store/consumer/Narrowing/outer=LocalVar/{narrowing}/{holder}/control", SharpyTag.MustRun, "R-TA", "4\nTrue");
 
         foreach (var id in pool.Keys.Where(id => id.StartsWith("store/consumer/", StringComparison.Ordinal) && !owed.Contains(id)))
             problems.Add($"{id} is in the pool and the consumer product does not owe it");
 
         // D8: CPython 3.15.2's table (measured): above or between declarations is its SyntaxError, after an adjacent repeat it runs.
         int positions = 0;
-        foreach (var form in new[] { "Read", "Store", "Augmented", "SubscriptStore", "ForSubscriptTarget" })
+        foreach (var form in new[] { "Read", "Store", "Augmented", "SubscriptStore", "ForSubscriptTarget", "Walrus" })
             foreach (var position in new[] { "AboveDeclaration", "BetweenDeclarations", "AdjacentRepeat" })
                 foreach (var keyword in new[] { "global", "nonlocal" })
                     foreach (var holder in closure)
@@ -1199,7 +1338,7 @@ public partial class NameResolutionDifferentialTests
             problems.Add("the pool holds a declaration-position cell D8 does not owe");
         AssertNoProblems(problems, "every consumer of a declared name is generated over every outer, nearer binding, holder and declaration, or is out with its reason");
 
-        positions.Should().Be(5 * 3 * 2 * 2);
+        positions.Should().Be(6 * 3 * 2 * 2);
         // Module core, per holder: 6 consumers × 2 outers × 8 nearers declared, less SiblingRead × LocalDef; undeclared Read (7) and Call (3); four holders
         // hold no `in` parameter (6 × 2 declared, 2 undeclared Read). Enclosing core: 5 consumers × 3 orders. Narrowing core: 3 outers × 2.
         owed.Should().HaveCount(
@@ -1208,7 +1347,8 @@ public partial class NameResolutionDifferentialTests
             /* enclosing core */ + 11 * 5 * 3
             /* enclosing closure */ + 2 * (4 * 3 + 9 * 2 + 3 * 3)
             /* narrowing */ + 11 * 3 * 2 + 2 * (3 * 7 * 2 - 3 * 2)
-            /* narrowing control */ + 2 * 7);
+            /* narrowing control */ + 2 * 7
+            /* expression-route narrowing (F-C): 4 routes × (2 module outers × 2 positions + the enclosing local), and its control */ + 2 * 4 * (2 * 2 + 1) + 2 * 4);
 
         static int ModuleClosurePerHolder()
         {

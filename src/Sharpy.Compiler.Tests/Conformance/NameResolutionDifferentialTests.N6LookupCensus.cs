@@ -47,7 +47,9 @@ public partial class NameResolutionDifferentialTests
         return ScanLookups(trees, references);
     });
 
-    private static bool IsLookupName(string name) => name.StartsWith("Lookup", StringComparison.Ordinal) || name == "ResolveName";
+    /// <summary>A by-spelling method's name: <c>Lookup…</c>, <c>ResolveName</c>, and the symbol table's one name walk <c>Resolve(string)</c> (verify pass 2's
+    /// W1; the receiver filter keeps only the lookup types', so a resolver of modules or CLR members is not a site).</summary>
+    private static bool IsLookupName(string name) => name.StartsWith("Lookup", StringComparison.Ordinal) || name is "ResolveName" or "Resolve";
 
     /// <summary>The one classifier the compiler census and the synthetic control both run through: candidates by spelling, kept by the bound symbol.</summary>
     private static LookupScan ScanLookups(IReadOnlyList<SyntaxTree> trees, IEnumerable<MetadataReference> references)
@@ -162,6 +164,14 @@ public partial class NameResolutionDifferentialTests
 
         /// <summary>The declaration's own producer (<c>TypeChecker.N6Declarations.cs</c>): the fact every consumer reads.</summary>
         Declaration,
+
+        /// <summary>Runs only when the spelling binds nothing on the scope chain (the class-body crossing's steer); a declaration names an existing binding
+        /// (R-RK), so a declared spelling always binds.</summary>
+        Unbound,
+
+        /// <summary>A type body's own read position (an initializer, a default): no function hosts it, so no <c>global</c> / <c>nonlocal</c> governs a name
+        /// there (R-SY's hosts).</summary>
+        TypeBody,
     }
 
     /// <summary>The census's rows: a file, a <c>file:Method</c> or a full site key, the most specific matching row wins, with the count of sites it holds
@@ -239,10 +249,14 @@ public partial class NameResolutionDifferentialTests
         ["Scope.cs"] = (3, LookupOut.Impl),
         ["SemanticContext.cs"] = (1, LookupOut.Type),
         ["SymbolLookupAdapter.cs"] = (5, LookupOut.Impl),
-        ["SymbolTable.cs"] = (10, LookupOut.Impl),
+        ["SymbolTable.cs"] = (11, LookupOut.Impl),
         ["TypeChecker.CalleeResolution.cs:OverloadListOf"] = (1, N6Consumer.Call),
         ["TypeChecker.CalleeResolution.cs:ResolveBareCallee"] = (2, N6Consumer.Call),
         ["TypeChecker.ClassScopeRule.cs:DescribeCrossedClassMember"] = (1, LookupOut.Type),
+        ["TypeChecker.ClassScopeRule.cs:DescribeCrossedClassMember(name)"] = (1, LookupOut.Unbound),
+        ["TypeChecker.ClassScopeRule.cs:IsBoundInTypeBody"] = (1, LookupOut.TypeBody),
+        ["TypeChecker.ClassScopeRule.cs:IsBoundInsideTheReadPosition"] = (1, LookupOut.TypeBody),
+        ["TypeChecker.ClassScopeRule.cs:RecordModuleAccessCrossingClassMember"] = (1, N6Consumer.Read),
         ["TypeChecker.ClassScopeRule.cs:SelfIsInScope"] = (1, LookupOut.Fixed),
         ["TypeChecker.DeclarationOrder.cs"] = (5, LookupOut.Decl),
         ["TypeChecker.Definitions.cs:CheckFunction"] = (1, LookupOut.Decl),
@@ -255,6 +269,7 @@ public partial class NameResolutionDifferentialTests
         ["TypeChecker.Expressions.Access.Calls.Overloads.cs:CallSyntaxOnlyFormOf"] = (1, N6Consumer.EscapedIdentity),
         ["TypeChecker.Expressions.Access.Calls.Overloads.cs:IsModuleQualifiedNamePath"] = (1, LookupOut.Module),
         ["TypeChecker.Expressions.Access.Calls.cs:CheckFunctionCallCore"] = (1, LookupOut.Fixed),
+        ["TypeChecker.Expressions.Access.Calls.cs:ClassifyBareTypeNameOperand"] = (1, LookupOut.Type),
         ["TypeChecker.Expressions.Access.Calls.cs:CheckFunctoolsPartialCall"] = (1, N6Consumer.PartialCall),
         ["TypeChecker.Expressions.Access.Calls.cs:GenericQualifierSymbol"] = (1, LookupOut.Type),
         ["TypeChecker.Expressions.Access.Calls.cs:IsDelegateCallee"] = (1, N6Consumer.Call),
@@ -282,17 +297,17 @@ public partial class NameResolutionDifferentialTests
         ["TypeChecker.Expressions.cs:CheckModifiedArgument"] = (2, LookupOut.InlineOut),
         ["TypeChecker.Expressions.cs:CheckWalrusExpression"] = (3, N6Consumer.Walrus),
         ["TypeChecker.Expressions.cs:ResolveModifiedOperandKind"] = (1, LookupOut.Type),
-        ["TypeChecker.Expressions.cs:TryRefuseLoadTimeReadOfRedeclaredBuiltin"] = (2, N6Consumer.EscapedIdentity),
+        ["TypeChecker.Expressions.cs:TryRefuseLoadTimeReadOfRedeclaredBuiltin"] = (3, N6Consumer.EscapedIdentity),
         ["TypeChecker.GenericHost.cs"] = (1, LookupOut.Type),
         ["TypeChecker.N6Declarations.cs"] = (6, LookupOut.Declaration),
-        ["TypeChecker.N6Stores.cs:ClassifyStoreReach"] = (1, N6Consumer.Store),
+        ["TypeChecker.N6Stores.cs:ClassifyStoreReach"] = (2, N6Consumer.Store),
         ["TypeChecker.N6Stores.cs:InlineOutSameFunctionBinding"] = (1, LookupOut.InlineOut),
         ["TypeChecker.N6Stores.cs:IsModuleBinding"] = (1, N6Consumer.Store),
         ["TypeChecker.N6Stores.cs:StoreTargetBinding"] = (1, N6Consumer.Store),
         ["TypeChecker.N6Stores.cs:TryRefuseCrossingStore"] = (1, N6Consumer.Store),
         ["TypeChecker.Statements.Patterns.cs:BindRefusedCapture"] = (1, LookupOut.DeclaredBinder),
         ["TypeChecker.Statements.Patterns.cs:CheckMemberAccessPattern"] = (1, LookupOut.Module),
-        ["TypeChecker.Statements.Patterns.cs:CheckPattern"] = (1, LookupOut.DeclaredBinder),
+        ["TypeChecker.Statements.Patterns.cs:CheckPattern"] = (2, LookupOut.DeclaredBinder),
         ["TypeChecker.Statements.Patterns.cs:CheckTupleUnpackingElements"] = (1, N6Consumer.Narrowing),
         ["TypeChecker.Statements.Patterns.cs:ClassifyPatternClassTest"] = (1, LookupOut.Type),
         ["TypeChecker.Statements.Patterns.cs:GetTypeSymbolFromSemanticType"] = (1, LookupOut.Type),
@@ -301,6 +316,7 @@ public partial class NameResolutionDifferentialTests
         ["TypeChecker.Statements.cs:CheckAssignment(inParamId.Name, searchParents: true)"] = (1, N6Consumer.Store),
         ["TypeChecker.Statements.cs:CheckAssignment(targetId.Name)"] = (1, N6Consumer.Narrowing),
         ["TypeChecker.Statements.cs:CheckFor"] = (1, LookupOut.Type),
+        ["TypeChecker.Statements.cs:ClassifyExceptHandlerType"] = (1, LookupOut.Type),
         ["TypeChecker.Statements.cs:CheckNullCoalesceAssignment"] = (1, N6Consumer.Coalesce),
         ["TypeChecker.Statements.cs:CheckTry"] = (1, LookupOut.Fixed),
         ["TypeChecker.Statements.cs:CheckVariableDeclaration"] = (1, LookupOut.Decl),
@@ -312,6 +328,7 @@ public partial class NameResolutionDifferentialTests
         ["TypeChecker.Statements.cs:StatementStorePredecessor"] = (2, N6Consumer.Store),
         ["TypeChecker.TypeDenotingReceiver.cs"] = (1, LookupOut.Type),
         ["TypeChecker.Utilities.cs:ClassifyTruthiness"] = (1, LookupOut.Type),
+        ["TypeChecker.Utilities.cs:ClassifyTypeTestAnnotation"] = (1, LookupOut.Type),
         ["TypeChecker.Utilities.cs:DenotesBuiltinsModule"] = (1, LookupOut.Module),
         ["TypeChecker.Utilities.cs:LookupBySpelling"] = (1, N6Consumer.Read),
         ["TypeChecker.Utilities.cs:MakeConstantResolver"] = (1, LookupOut.Const),
@@ -381,8 +398,8 @@ public partial class NameResolutionDifferentialTests
             problems.Add($"{c} is a census row's and listed as having no site");
         AssertNoProblems(problems, "every site that resolves a name by its spelling is a consumer of a declared name or out with its reason");
 
-        scan.Sites.Should().HaveCount(303, "a measured literal @ 25462ae26: 275 lookups and 28 flow keys");
-        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(303);
+        scan.Sites.Should().HaveCount(314, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 28 flow keys");
+        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(314);
     }
 
     /// <summary>The census's positive control (M2): the scanner finds each kind of site in a synthetic source, and rejects a <c>Lookup</c> of a type outside
@@ -394,7 +411,7 @@ public partial class NameResolutionDifferentialTests
             namespace Sharpy.Compiler.Parser.Ast { public sealed class Identifier { public string Name { get; set; } = ""; } }
             namespace Sharpy.Compiler.Semantic
             {
-                public sealed class SymbolTable { public object? Lookup(string n) => null; }
+                public sealed class SymbolTable { public object? Lookup(string n) => null; public object? Resolve(string n) => null; }
                 public sealed class Scope { public object? ResolveName(string n) => null; }
                 public sealed class TypeNarrowingContext { public bool TryGetNarrowing(string n) => false; public bool TryGetNarrowing(int n) => false; }
                 public sealed class TypeChecker
@@ -402,7 +419,7 @@ public partial class NameResolutionDifferentialTests
                     private bool HasRemoveNoneFact(string n) => false;
                     void Uses(SymbolTable t, Scope s, TypeNarrowingContext c, Sharpy.Compiler.Parser.Ast.Identifier id, Other o)
                     {
-                        t.Lookup("a"); s.ResolveName("b"); c.TryGetNarrowing("c"); c.TryGetNarrowing(1); HasRemoveNoneFact(id.Name); o.Lookup("d");
+                        t.Lookup("a"); t.Resolve("e"); s.ResolveName("b"); c.TryGetNarrowing("c"); c.TryGetNarrowing(1); HasRemoveNoneFact(id.Name); o.Lookup("d");
                     }
                 }
                 public sealed class Other { public object? Lookup(string n) => null; }
@@ -416,10 +433,56 @@ public partial class NameResolutionDifferentialTests
         scan.Sites.Select(s => s.Key).Should().BeEquivalentTo(new[]
         {
             "SyntheticLookups.cs:Uses(\"a\")",
+            "SyntheticLookups.cs:Uses(\"e\")",
             "SyntheticLookups.cs:Uses(\"b\")",
             "SyntheticLookups.cs:Uses(TryGetNarrowing: \"c\")",
             "SyntheticLookups.cs:Uses(id.Name)",
             "SyntheticLookups.cs:Uses(id.Name)#2",
         }, "a Lookup of Other, a TryGetNarrowing keyed by an int are not by-spelling sites; id.Name is the flow key's read and HasRemoveNoneFact's argument");
     }
+
+    /// <summary>F-C's source: every call of <c>ApplyNarrowings</c> in the compiler (the expression route's narrowing scope), keyed <c>file:Method</c> with an
+    /// ordinal past the first, in source order. Syntactic: <see cref="Semantic.TypeNarrowingContext"/> is the one type that declares the name.</summary>
+    private static readonly Lazy<IReadOnlyList<string>> ApplyNarrowingsSites = new(() =>
+    {
+        var keys = new List<string>();
+        var seen = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var path in CompilerSourceFiles())
+        {
+            var text = File.ReadAllText(path);
+            if (!text.Contains("ApplyNarrowings", StringComparison.Ordinal))
+                continue;
+            foreach (var call in ParseCSharp(text, path).GetCompilationUnitRoot().DescendantNodes().OfType<InvocationExpressionSyntax>()
+                         .Where(i => i.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ApplyNarrowings" }))
+            {
+                var baseKey = $"{Path.GetFileName(path)}:{EnclosingMethod(call)}";
+                var ordinal = seen[baseKey] = seen.GetValueOrDefault(baseKey) + 1;
+                keys.Add(ordinal == 1 ? baseKey : $"{baseKey}#{ordinal}");
+            }
+        }
+        return keys;
+    });
+
+    /// <summary>F-D's source: each <c>Use(…)</c> call of <c>CheckN6DeclaredNameUses</c>, keyed by the case pattern of the walker section that holds it (the
+    /// designation dropped). One key per call, so a section that gains a second call shows twice.</summary>
+    private static readonly Lazy<IReadOnlyList<string>> N6UseSites = new(() =>
+    {
+        var path = Path.Combine(CompilerSourceDir(), "Semantic", "TypeChecker.N6Declarations.cs");
+        var method = ParseCSharp(File.ReadAllText(path), path).GetCompilationUnitRoot().DescendantNodes().OfType<MethodDeclarationSyntax>()
+            .Single(m => m.Identifier.ValueText == "CheckN6DeclaredNameUses");
+        return method.DescendantNodes().OfType<InvocationExpressionSyntax>()
+            .Where(i => i.Expression is IdentifierNameSyntax { Identifier.ValueText: "Use" })
+            .Select(i => i.Ancestors().OfType<SwitchSectionSyntax>().FirstOrDefault() is { } section
+                ? string.Join(" | ", section.Labels.Select(UseSectionLabel))
+                : "<a Use call outside the walker's switch>")
+            .ToList();
+    });
+
+    private static string UseSectionLabel(SwitchLabelSyntax label) => label switch
+    {
+        CasePatternSwitchLabelSyntax { Pattern: DeclarationPatternSyntax d } => d.Type.ToString(),
+        CasePatternSwitchLabelSyntax { Pattern: RecursivePatternSyntax r } => $"{r.Type} {r.PropertyPatternClause}".Trim(),
+        CasePatternSwitchLabelSyntax p => System.Text.RegularExpressions.Regex.Replace(p.Pattern.ToString(), @"\s+", " "),
+        _ => label.ToString().Trim(),
+    };
 }
