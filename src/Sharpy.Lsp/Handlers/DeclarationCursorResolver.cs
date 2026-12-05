@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Sharpy.Compiler;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Semantic;
 using Sharpy.Compiler.Services;
@@ -18,15 +19,85 @@ namespace Sharpy.Lsp.Handlers;
 internal static class DeclarationCursorResolver
 {
     /// <summary>
-    /// Returns the full binding chain for a symbol if it is a rebinding, or the symbol itself
-    /// in a single-element list. References/highlight/rename all operate on the whole set (#1602).
+    /// The bindings of the one variable <paramref name="symbol"/> is a binding of: the root of its
+    /// rebinding chain and every binding whose chain has that root; for a symbol that is no
+    /// variable, the symbol alone. References/highlight/rename all operate on the whole set (#1602).
     /// </summary>
-    public static IReadOnlyList<Symbol> BindingSet(Symbol symbol, ISemanticQuery query)
+    /// <remarks>
+    /// The chain is a tree, not a line: every store under <c>global x</c> / <c>nonlocal x</c>
+    /// rebinds the binding the declaration names (the checker's declaration record), so two stores
+    /// in one function are two successors of one binding, and stores in two declaring functions are
+    /// more. <see cref="ISemanticQuery.GetBindingChain"/> walks one successor per link, so the set is
+    /// completed here from the recorded bindings of the module's binder nodes, each kept by the
+    /// identity of its chain root (#2424 c16, plan-4f7aad T11) — never by spelling, which would take
+    /// a nearer binding of the name in an intermediate function for the declared one.
+    /// </remarks>
+    public static IReadOnlyList<Symbol> BindingSet(Symbol symbol, SemanticResult analysis)
     {
+        var query = analysis.SemanticQuery!;
         var chain = query.GetBindingChain(symbol);
-        return chain.Count > 0
-            ? chain.Cast<Symbol>().ToList()
-            : new System.Collections.Generic.List<Symbol> { symbol };
+        if (chain.Count == 0)
+            return new System.Collections.Generic.List<Symbol> { symbol };
+
+        var root = chain[0];
+        var members = new System.Collections.Generic.List<Symbol>(chain);
+        if (chain.Count == 1 || analysis.Ast == null)
+            return members;
+
+        var seen = new HashSet<VariableSymbol>(chain, ReferenceEqualityComparer.Instance);
+        foreach (var bound in BoundVariables(analysis.Ast, analysis))
+        {
+            // The name is a cost filter only (a rebinding is the same variable, so it carries the
+            // root's name); the chain root's identity decides membership.
+            if (!string.Equals(bound.Name, root.Name, StringComparison.Ordinal) || !seen.Add(bound))
+                continue;
+
+            if (query.GetBindingChain(bound) is { Count: > 0 } boundChain && ReferenceEquals(boundChain[0], root))
+                members.Add(bound);
+        }
+
+        return members;
+    }
+
+    /// <summary>
+    /// The variable every binder node of <paramref name="ast"/> is recorded to bind or read: an
+    /// identifier (a store target, a read), a walrus, an inline <c>out</c> argument, an annotated
+    /// declaration, an except handler's <c>as</c> name.
+    /// </summary>
+    private static IEnumerable<VariableSymbol> BoundVariables(Module ast, SemanticResult analysis)
+    {
+        var query = analysis.SemanticQuery!;
+        var pending = new Stack<Node>();
+        pending.Push(ast);
+        while (pending.Count > 0)
+        {
+            var node = pending.Pop();
+            var bound = node switch
+            {
+                Identifier id => query.GetIdentifierSymbol(id),
+                WalrusExpression walrus => query.GetWalrusSymbol(walrus),
+                ModifiedArgument argument => analysis.SemanticInfo?.GetInlineOutSymbol(argument),
+                VariableDeclaration declaration => query.GetDeclarationSymbol(declaration),
+                _ => null,
+            };
+            if (bound is VariableSymbol variable)
+                yield return variable;
+
+            if (node is TryStatement tryStatement)
+            {
+                foreach (var handler in tryStatement.Handlers)
+                {
+                    if (query.GetExceptHandlerSymbol(handler) is { } handlerSymbol)
+                        yield return handlerSymbol;
+                }
+            }
+
+            foreach (var child in node.GetChildNodes())
+            {
+                if (child != null)
+                    pending.Push(child);
+            }
+        }
     }
 
     /// <summary>
