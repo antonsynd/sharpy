@@ -147,8 +147,8 @@ Q1–Q8, F1–F2, F-A–F-D, the seed 1852 and pin 90 (7429217065) and 743074361
 
 Base `00db42231` (the plan PR #2832's merge); branch `claude/p79b`. Unstamped full plan: the owner answered check_plan_ready's ASK "Proceed" in chat (2026-12-05). Baseline: 88834/0/10 @ 00db42231 (measured, run 47487890356).
 
-- [ ] DF. Deferred findings W5 (N6NearerSources maps `ref`/`out`) and W6 (narrow `IsDeclaredImportStore` to Read; product fact) — test-expert — first task. W1 closed in stage 0; W2 rides T5 (its proof is M3); W3 rides T7; W4 rides T3.
-- [ ] T1. Pre-pass record (D1) and the store-root helper; SemanticInfo dictionary in `MergeFrom`, pin 89 → 90 — semantic-expert
+- [ ] DF. Deferred findings W5 (W6 done: a86d80a79) (N6NearerSources maps `ref`/`out`) and W6 (narrow `IsDeclaredImportStore` to Read; product fact) — test-expert — first task. W1 closed in stage 0; W2 rides T5 (its proof is M3); W3 rides T7; W4 rides T3.
+- [x] T1. Pre-pass record (D1) and the store-root helper; SemanticInfo dictionary in `MergeFrom`, pin 89 → 90 — semantic-expert — 888dcb73d (the pre-pass runs in `CheckModule`, `TypeChecker.cs`, ahead of the module's own `ComputeNarrowingFlow`, the first one; lead re-ran the MergeFrom mutation: red 2, green 13/13)
 - [ ] T2. Callee resolution, lambda inference, partial target, rebinding symbol (D2; c1, c6); M1 — semantic-expert — blocked by T1
 - [ ] R. Regen spy-stdlib C#, spy-test C#, stdlib docs after T2 — lead — blocked by T2
 - [ ] T3. Store validation (D2; c4, c5); `??=` nearer hand axis; W4 — semantic-expert — blocked by T2
