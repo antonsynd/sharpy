@@ -450,6 +450,8 @@ public class DispatchSiteInventoryTests
         ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.DeclareN6Names"] = "refusal-net:N6DeclarationTests",
         ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.CheckN6DeclaredNameUses"] = "refusal-net:N6DeclarationTests",
         ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.TargetIdentifiers"] = "refusal-net:N6DeclarationTests",
+        // plan-4f7aad T1 (D1): the pre-pass's walk over every function and accessor body.
+        ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.RecordN6BodyDeclarations"] = "refusal-net:N6BodyDeclarationsRecordTests",
         // DecoratorValidator.ValidateLruCacheMaxSizeValue: dispatch moved to AstHelper.TryGetLiteralValue (#1716)
         ["Semantic/Validation/EventValidator.cs::EventValidator.EnumerateAllEvents"] = "guarded-by:MemberKindValidatorTotalityTests",
         ["Semantic/Validation/EventValidator.cs::EventValidator.ValidateInterfaceEvents"] = "guarded-by:MemberKindValidatorTotalityTests",
