@@ -11,8 +11,10 @@ namespace Sharpy.Compiler.Tests.Conformance;
 /// P79b stage 0, the consumer axis's source (verify pass 1, F1 and M2; the owner's F1 answer, #2424 comment 7424075320: "Close all six"): every site of the
 /// compiler that resolves a name by its spelling. Two kinds, one scan: a call of a <c>Lookup…</c> / <c>ResolveName</c> method of the symbol table, a scope,
 /// the code-gen context or the services' symbol lookup (the positive filter is the bound method's containing type), and a name-keyed flow fact: a call of a
-/// <see cref="Semantic.TypeNarrowingContext"/> method keyed by a string, of the checker's <c>HasRemoveNoneFact</c>, and every read of an AST node's
-/// <c>Name</c> in <c>Analysis/ControlFlow/</c> (definite assignment, must-assign and the narrower key their sets by it). Each site is mapped to the
+/// <see cref="Semantic.TypeNarrowingContext"/> method keyed by a string (qualified, conditional or unqualified), of the checker's <c>HasRemoveNoneFact</c>, and
+/// every read of an AST node's string-typed property in <c>Analysis/ControlFlow/</c> (definite assignment, must-assign and the narrower key their sets by a
+/// node's <c>Name</c>, a walrus's <c>Target</c>, …; plain or conditional access). A candidate whose symbol does not bind is reported unresolved, never
+/// dropped (the review's Codex 1). Each site is mapped to the
 /// <see cref="N6Consumer"/> whose cells reach it, or is out with the reason no declared name reaches it. A site the compiler gains is red until it has a row.
 /// </summary>
 public partial class NameResolutionDifferentialTests
@@ -67,6 +69,14 @@ public partial class NameResolutionDifferentialTests
             sites.Add(new LookupSite(ordinal == 1 ? baseKey : $"{baseKey}#{ordinal}", at.GetLocation().GetLineSpan().StartLinePosition.Line + 1, kind));
         }
 
+        // The spellings a candidate is read by: every string-typed property of an AST type (a flow key's), every string-keyed method of the narrowing context.
+        var astStringProperties = TypesIn(compilation.GlobalNamespace, AstNamespace)
+            .SelectMany(t => t.GetMembers().OfType<IPropertySymbol>()).Where(p => p.Type.SpecialType == SpecialType.System_String)
+            .Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+        var narrowingMethods = compilation.GetTypeByMetadataName(NarrowingContextType)?.GetMembers().OfType<IMethodSymbol>()
+            .Where(m => m.Parameters.FirstOrDefault()?.Type.SpecialType == SpecialType.System_String).Select(m => m.Name).ToHashSet(StringComparer.Ordinal)
+            ?? new HashSet<string>(StringComparer.Ordinal);
+
         foreach (var tree in trees)
         {
             var file = Path.GetFileName(tree.FilePath);
@@ -75,27 +85,36 @@ public partial class NameResolutionDifferentialTests
             bool controlFlow = tree.FilePath.Replace('\\', '/').Contains("/Analysis/ControlFlow/", StringComparison.Ordinal) || file == SyntheticLookupFile;
             var root = tree.GetCompilationUnitRoot();
             var names = root.DescendantNodes().OfType<SimpleNameSyntax>()
-                .Where(n => IsLookupName(n.Identifier.ValueText) || n.Identifier.ValueText == "HasRemoveNoneFact"
-                    || (controlFlow && n.Identifier.ValueText == "Name" && n.Parent is MemberAccessExpressionSyntax m && m.Name == n))
+                .Where(n => IsLookupName(n.Identifier.ValueText) || n.Identifier.ValueText == "HasRemoveNoneFact")
                 .ToList();
-            var narrowingCalls = root.DescendantNodes().OfType<SimpleNameSyntax>().Where(n => n.Parent is MemberAccessExpressionSyntax m && m.Name == n).ToList();
-            if (names.Count == 0 && narrowingCalls.Count == 0)
+            var flowKeys = controlFlow
+                ? root.DescendantNodes().OfType<SimpleNameSyntax>().Where(n => astStringProperties.Contains(n.Identifier.ValueText) && IsAccessedMember(n)).ToList()
+                : new List<SimpleNameSyntax>();
+            var narrowingCalls = root.DescendantNodes().OfType<SimpleNameSyntax>()
+                .Where(n => narrowingMethods.Contains(n.Identifier.ValueText) && !IsLookupName(n.Identifier.ValueText) && (IsAccessedMember(n) || InvocationOf(n) != null))
+                .ToList();
+            if (names.Count == 0 && flowKeys.Count == 0 && narrowingCalls.Count == 0)
                 continue;
             var model = compilation.GetSemanticModel(tree);
+
+            foreach (var name in flowKeys)
+            {
+                // A name-keyed flow fact: an AST node's spelling read in the control-flow analyses.
+                var info = model.GetSymbolInfo(name);
+                var symbol = info.Symbol ?? info.CandidateSymbols.FirstOrDefault();
+                var access = name.Parent is MemberBindingExpressionSyntax binding ? binding.Parent!.ToString() : name.Parent!.ToString();
+                if (symbol == null)
+                    unresolved.Add($"{file}:{name.GetLocation().GetLineSpan().StartLinePosition.Line + 1}: {access}");
+                else if (symbol is IPropertySymbol { Type.SpecialType: SpecialType.System_String } property
+                         && property.ContainingType.ContainingNamespace.ToDisplayString() == AstNamespace)
+                    Add(name, file, access, "flow-key");
+            }
 
             foreach (var name in names)
             {
                 var info = model.GetSymbolInfo(name);
                 var symbol = info.Symbol ?? info.CandidateSymbols.FirstOrDefault();
                 var invocation = InvocationOf(name);
-                if (name.Identifier.ValueText == "Name")
-                {
-                    // A name-keyed flow fact: an AST node's spelling read in the control-flow analyses.
-                    if (symbol is IPropertySymbol { Type.SpecialType: SpecialType.System_String } property
-                        && property.ContainingType.ContainingNamespace.ToDisplayString() == AstNamespace)
-                        Add(name, file, name.Parent!.ToString(), "flow-key");
-                    continue;
-                }
                 if (symbol == null)
                 {
                     if (invocation != null)
@@ -116,16 +135,27 @@ public partial class NameResolutionDifferentialTests
 
             foreach (var name in narrowingCalls)
             {
-                if (IsLookupName(name.Identifier.ValueText) || name.Identifier.ValueText == "HasRemoveNoneFact")
-                    continue;
                 var info = model.GetSymbolInfo(name);
-                if ((info.Symbol ?? info.CandidateSymbols.FirstOrDefault()) is IMethodSymbol method
-                    && method.ContainingType.ToDisplayString() == NarrowingContextType
-                    && method.Parameters.FirstOrDefault()?.Type.SpecialType == SpecialType.System_String)
+                var symbol = info.Symbol ?? info.CandidateSymbols.FirstOrDefault();
+                if (symbol == null)
+                    unresolved.Add($"{file}:{name.GetLocation().GetLineSpan().StartLinePosition.Line + 1}: {InvocationOf(name)}");
+                else if (symbol is IMethodSymbol method
+                         && method.ContainingType.ToDisplayString() == NarrowingContextType
+                         && method.Parameters.FirstOrDefault()?.Type.SpecialType == SpecialType.System_String)
                     Add(name, file, $"{name.Identifier.ValueText}: {ArgumentText(InvocationOf(name))}", "flow-key");
             }
         }
         return new LookupScan(sites, unresolved);
+    }
+
+    /// <summary>A member read by plain (<c>a.N</c>) or conditional (<c>a?.N</c>) access.</summary>
+    private static bool IsAccessedMember(SimpleNameSyntax n) =>
+        n.Parent is MemberAccessExpressionSyntax m && m.Name == n || n.Parent is MemberBindingExpressionSyntax b && b.Name == n;
+
+    private static IEnumerable<INamedTypeSymbol> TypesIn(INamespaceSymbol root, string ns)
+    {
+        var target = ns.Split('.').Aggregate((INamespaceSymbol?)root, (n, part) => n?.GetNamespaceMembers().FirstOrDefault(m => m.Name == part));
+        return target?.GetTypeMembers() ?? Enumerable.Empty<INamedTypeSymbol>();
     }
 
     /// <summary>Why a by-spelling site is no consumer of a declared name: each names the population the site resolves, which a <c>global</c> /
@@ -172,6 +202,9 @@ public partial class NameResolutionDifferentialTests
         /// <summary>A type body's own read position (an initializer, a default): no function hosts it, so no <c>global</c> / <c>nonlocal</c> governs a name
         /// there (R-SY's hosts).</summary>
         TypeBody,
+
+        /// <summary>A member's name read through its receiver (<c>self.f = …</c>): a declaration names a bare binding, never an attribute.</summary>
+        Attribute,
     }
 
     /// <summary>The census's rows: a file, a <c>file:Method</c> or a full site key, the most specific matching row wins, with the count of sites it holds
@@ -194,10 +227,14 @@ public partial class NameResolutionDifferentialTests
         ["DefiniteAssignmentAnalysis.cs:Analyze"] = (4, N6Consumer.SiblingRead),
         ["DefiniteAssignmentAnalysis.cs:CollectAssignedNames"] = (1, N6Consumer.SiblingRead),
         ["DefiniteAssignmentAnalysis.cs:CollectBodyFlatBindings"] = (1, N6Consumer.SiblingRead),
+        ["DefiniteAssignmentAnalysis.cs:CollectBodyFlatBindings(walrus.Target)"] = (1, N6Consumer.Walrus),
         ["DefiniteAssignmentAnalysis.cs:CollectDeferredReads"] = (2, N6Consumer.SiblingRead),
         ["DefiniteAssignmentAnalysis.cs:CollectReadsFromExpr"] = (2, N6Consumer.SiblingRead),
+        ["DefiniteAssignmentAnalysis.cs:CollectWalrusBareDecls"] = (4, N6Consumer.Walrus),
+        ["DefiniteAssignmentAnalysis.cs:ComputeWalrusWhenTrueFalse"] = (1, N6Consumer.Walrus),
         ["DefiniteAssignmentAnalysis.cs:FindBareDeclarations"] = (1, N6Consumer.SiblingRead),
         ["DefiniteAssignmentAnalysis.cs:ScopedChildren"] = (4, N6Consumer.SiblingRead),
+        ["DefiniteFieldAssignmentAnalysis.cs:IsSelfFieldAssignment"] = (1, LookupOut.Attribute),
         ["DunderSignatureValidator.cs"] = (1, LookupOut.Decl),
         ["FunctoolsPartialHelper.cs"] = (1, LookupOut.Module),
         ["GenericInstantiationWalker.cs"] = (1, LookupOut.Type),
@@ -209,7 +246,8 @@ public partial class NameResolutionDifferentialTests
         ["NameResolver.Declarations.cs"] = (8, LookupOut.Decl),
         ["NameResolver.Members.cs"] = (7, LookupOut.Decl),
         ["NameResolver.cs"] = (4, LookupOut.Decl),
-        ["NarrowingFlowAnalysis.cs:DescribeTypeExpression"] = (1, LookupOut.Type),
+        ["NarrowingFlowAnalysis.cs:DescribeTypeExpression"] = (2, LookupOut.Type),
+        ["NarrowingFlowAnalysis.cs:Kill"] = (1, N6Consumer.Walrus),
         ["NestedTypeIndex.cs"] = (2, LookupOut.Type),
         ["OperatorValidator.cs"] = (1, LookupOut.Type),
         ["ProjectCompiler.Generators.cs"] = (1, LookupOut.Decl),
@@ -279,8 +317,8 @@ public partial class NameResolutionDifferentialTests
         ["TypeChecker.Expressions.Access.Calls.cs:RecordIterableArgumentMarks"] = (2, N6Consumer.EscapedIdentity),
         ["TypeChecker.Expressions.Access.Calls.cs:TryResolveGenericTypeSymbolFromIndexObject"] = (1, LookupOut.Type),
         ["TypeChecker.Expressions.Access.Calls.cs:TryResolveTypeSymbolFromMemberAccess"] = (1, LookupOut.Type),
-        ["TypeChecker.Expressions.Access.Lambdas.cs:InferParamTypesFromCall"] = (1, N6Consumer.LambdaArgumentCall),
-        ["TypeChecker.Expressions.Access.Lambdas.cs:TryResolveExpressionType"] = (1, N6Consumer.LambdaArgumentCall),
+        ["TypeChecker.Expressions.Access.Lambdas.cs:InferParamTypesFromCall"] = (1, N6Consumer.LambdaBodyCall),
+        ["TypeChecker.Expressions.Access.Lambdas.cs:TryResolveExpressionType"] = (1, N6Consumer.LambdaBodyOperand),
         ["TypeChecker.Expressions.Access.cs:CheckIndexAccess"] = (1, N6Consumer.Narrowing),
         ["TypeChecker.Expressions.Access.cs:CheckMemberAccess"] = (1, N6Consumer.Narrowing),
         ["TypeChecker.Expressions.Access.cs:CheckMemberAccessCore"] = (2, LookupOut.Type),
@@ -341,6 +379,7 @@ public partial class NameResolutionDifferentialTests
         ["TypeChecker.Utilities.cs:TryResolveEventAccess"] = (1, LookupOut.Event),
         ["TypeChecker.cs"] = (2, LookupOut.Const),
         ["TypeInferenceService.cs"] = (3, LookupOut.Type),
+        ["TypeNarrowingContext.cs"] = (1, LookupOut.Impl),
         ["TypeResolver.cs"] = (11, LookupOut.Type),
         ["TypeSyntaxMapper.cs"] = (3, LookupOut.Type),
         ["VarianceValidator.cs"] = (1, LookupOut.Type),
@@ -398,28 +437,41 @@ public partial class NameResolutionDifferentialTests
             problems.Add($"{c} is a census row's and listed as having no site");
         AssertNoProblems(problems, "every site that resolves a name by its spelling is a consumer of a declared name or out with its reason");
 
-        scan.Sites.Should().HaveCount(314, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 28 flow keys");
-        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(314);
+        scan.Sites.Should().HaveCount(324, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
+            + "(10 since the review's Codex 1: six walrus targets, a member name, a second type key, an unqualified TryGetNarrowing, a second flat binding)");
+        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(324);
     }
 
-    /// <summary>The census's positive control (M2): the scanner finds each kind of site in a synthetic source, and rejects a <c>Lookup</c> of a type outside
-    /// the receiver set and an AST <c>Name</c> outside the control-flow analyses.</summary>
+    /// <summary>The census's positive control (M2; the review's Codex 1): the scanner finds each kind and each call shape of site in a synthetic source — a
+    /// qualified, a conditional (<c>?.</c>) and an unqualified narrowing call, a flow key read as a node's <c>Name</c>, as a walrus's <c>Target</c> and through
+    /// <c>?.</c> — rejects a <c>Lookup</c> of a type outside the receiver set and a narrowing call keyed by an int, and reports an unbound flow key unresolved.</summary>
     [Fact]
     public void N6LookupCensus_FindsEveryKindOfSiteInASyntheticSource()
     {
         const string source = """
-            namespace Sharpy.Compiler.Parser.Ast { public sealed class Identifier { public string Name { get; set; } = ""; } }
+            namespace Sharpy.Compiler.Parser.Ast
+            {
+                public sealed class Identifier { public string Name { get; set; } = ""; }
+                public sealed class WalrusExpression { public string Target { get; set; } = ""; }
+            }
             namespace Sharpy.Compiler.Semantic
             {
                 public sealed class SymbolTable { public object? Lookup(string n) => null; public object? Resolve(string n) => null; }
                 public sealed class Scope { public object? ResolveName(string n) => null; }
-                public sealed class TypeNarrowingContext { public bool TryGetNarrowing(string n) => false; public bool TryGetNarrowing(int n) => false; }
+                public sealed class TypeNarrowingContext
+                {
+                    public bool TryGetNarrowing(string n) => false;
+                    public bool TryGetNarrowing(int n) => false;
+                    public bool Probe() => TryGetNarrowing("g");
+                }
                 public sealed class TypeChecker
                 {
                     private bool HasRemoveNoneFact(string n) => false;
-                    void Uses(SymbolTable t, Scope s, TypeNarrowingContext c, Sharpy.Compiler.Parser.Ast.Identifier id, Other o)
+                    void Uses(SymbolTable t, Scope s, TypeNarrowingContext c, TypeNarrowingContext? q, Sharpy.Compiler.Parser.Ast.Identifier id,
+                        Sharpy.Compiler.Parser.Ast.WalrusExpression w, Sharpy.Compiler.Parser.Ast.Identifier? maybe, Other o)
                     {
                         t.Lookup("a"); t.Resolve("e"); s.ResolveName("b"); c.TryGetNarrowing("c"); c.TryGetNarrowing(1); HasRemoveNoneFact(id.Name); o.Lookup("d");
+                        q?.TryGetNarrowing("f"); var k = w.Target; var m = maybe?.Name; var u = nowhere.Name;
                     }
                 }
                 public sealed class Other { public object? Lookup(string n) => null; }
@@ -429,31 +481,51 @@ public partial class NameResolutionDifferentialTests
         var references = DispatchSiteScan.BuildReferences(DispatchSiteScan.ReadAliasMap(csproj), DispatchSiteScan.GetAssemblyName(csproj));
         var scan = ScanLookups(new[] { ParseCSharp(source, SyntheticLookupFile) }, references);
 
-        scan.Unresolved.Should().BeEmpty();
+        scan.Unresolved.Should().ContainSingle().Which.Should().EndWith(": nowhere.Name", "an unbound flow key is reported, never dropped");
         scan.Sites.Select(s => s.Key).Should().BeEquivalentTo(new[]
         {
             "SyntheticLookups.cs:Uses(\"a\")",
             "SyntheticLookups.cs:Uses(\"e\")",
             "SyntheticLookups.cs:Uses(\"b\")",
             "SyntheticLookups.cs:Uses(TryGetNarrowing: \"c\")",
+            "SyntheticLookups.cs:Uses(TryGetNarrowing: \"f\")",
+            "SyntheticLookups.cs:Probe(TryGetNarrowing: \"g\")",
             "SyntheticLookups.cs:Uses(id.Name)",
             "SyntheticLookups.cs:Uses(id.Name)#2",
+            "SyntheticLookups.cs:Uses(w.Target)",
+            "SyntheticLookups.cs:Uses(maybe?.Name)",
         }, "a Lookup of Other, a TryGetNarrowing keyed by an int are not by-spelling sites; id.Name is the flow key's read and HasRemoveNoneFact's argument");
+
+        // The expression route's call shapes (ApplyNarrowingsSites): qualified, conditional and unqualified.
+        const string route = """
+            class C
+            {
+                void ApplyNarrowings(object e) { }
+                void M(C c, C? q) { c.ApplyNarrowings(1); q?.ApplyNarrowings(2); ApplyNarrowings(3); }
+            }
+            """;
+        ApplyNarrowingsCalls(new[] { (SyntheticLookupFile, route) }).Should().Equal("SyntheticLookups.cs:M", "SyntheticLookups.cs:M#2", "SyntheticLookups.cs:M#3");
     }
 
     /// <summary>F-C's source: every call of <c>ApplyNarrowings</c> in the compiler (the expression route's narrowing scope), keyed <c>file:Method</c> with an
     /// ordinal past the first, in source order. Syntactic: <see cref="Semantic.TypeNarrowingContext"/> is the one type that declares the name.</summary>
     private static readonly Lazy<IReadOnlyList<string>> ApplyNarrowingsSites = new(() =>
+        ApplyNarrowingsCalls(CompilerSourceFiles().Select(path => (path, File.ReadAllText(path)))));
+
+    /// <summary>Every invocation of <c>ApplyNarrowings</c> in the sources, qualified (<c>c.ApplyNarrowings</c>), conditional (<c>c?.ApplyNarrowings</c>) or
+    /// unqualified (the review's Codex 1).</summary>
+    private static IReadOnlyList<string> ApplyNarrowingsCalls(IEnumerable<(string Path, string Text)> sources)
     {
         var keys = new List<string>();
         var seen = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var path in CompilerSourceFiles())
+        foreach (var (path, text) in sources)
         {
-            var text = File.ReadAllText(path);
             if (!text.Contains("ApplyNarrowings", StringComparison.Ordinal))
                 continue;
             foreach (var call in ParseCSharp(text, path).GetCompilationUnitRoot().DescendantNodes().OfType<InvocationExpressionSyntax>()
-                         .Where(i => i.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ApplyNarrowings" }))
+                         .Where(i => i.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ApplyNarrowings" }
+                             or MemberBindingExpressionSyntax { Name.Identifier.ValueText: "ApplyNarrowings" }
+                             or IdentifierNameSyntax { Identifier.ValueText: "ApplyNarrowings" }))
             {
                 var baseKey = $"{Path.GetFileName(path)}:{EnclosingMethod(call)}";
                 var ordinal = seen[baseKey] = seen.GetValueOrDefault(baseKey) + 1;
@@ -461,7 +533,7 @@ public partial class NameResolutionDifferentialTests
             }
         }
         return keys;
-    });
+    }
 
     /// <summary>F-D's source: each <c>Use(…)</c> call of <c>CheckN6DeclaredNameUses</c>, keyed by the case pattern of the walker section that holds it (the
     /// designation dropped). One key per call, so a section that gains a second call shows twice.</summary>

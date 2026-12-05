@@ -224,7 +224,12 @@ MustRefuse kind:SPY0606 family=Store route=attribute form!=LetOrVar target=Stati
 # P79b stage 0 (#2424 comment 7398519089; plan-074752 D2's predicate, R-RK): a consumer of a declared name reads the declared binding, past
 # every nearer binding of the spelling. Undeclared, the nearer binding answers (the positive control), or definite assignment refuses an
 # unassigned one (python's NameError). A property is no `out` / `ref` argument, declared or not.
-MustRun N6 family=Store route=consumer consumer!=ArgumentAfterStore,RefArgument,SiblingRead,Narrowing outer!=EnclosingLocal mark=global
+MustRun N6 family=Store route=consumer consumer!=ArgumentAfterStore,RefArgument,SiblingRead,Narrowing outer!=EnclosingLocal,ModuleDef,ModuleClass,ModuleStruct mark=global
+# The owner (#2424 comment 7430743614, 2026-12-05), on `global x` where the module's `x` is a class, struct or def: "Refuse, as the spec says
+# (Recommended)". "The rule table expects SPY0623 for `global` over a module class, struct or def; today's acceptance is a known-red missing-refusal
+# that P79b cures." variable_scoping.md: `global x` must name a module variable or module property, else the declaration is refused (SPY0623),
+# whatever the use under it (a read or a call here; a store there is SPY0622 besides).
+MustRefuse N6-declaration family=Store route=consumer outer=ModuleDef,ModuleClass,ModuleStruct mark=global
 MustRun N6 family=Store route=consumer consumer=ArgumentAfterStore,RefArgument outer!=EnclosingLocal,ModuleProperty mark=global
 MustRefuse kind:SPY0389 family=Store route=consumer consumer=ArgumentAfterStore,RefArgument outer=ModuleProperty
 MustRun N6 family=Store route=consumer consumer=SiblingRead nearer=None

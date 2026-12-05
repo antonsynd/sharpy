@@ -367,10 +367,9 @@ public partial class NameResolutionDifferentialTests
         ["N6-type-kind"] = new[] { "SPY0342", "SPY0346", "SPY0622" },
         // N6's own refusal of an undeclared crossing store (plan-074752 D3).
         ["N6"] = new[] { "SPY0621" },
-        // R-SY (#2151): a type-body initializer's store to a module binding. The ruling names no code (P79b's plan proposes one), so only the position's
-        // own refusals are admitted: SPY0401 where the position takes a constant (a field default of a dataclass or struct, a parameter default, an
-        // enum member's value) and SPY0704 for a walrus in a comprehension's iterable (python's SyntaxError too).
-        ["R-SY"] = new[] { "SPY0401", "SPY0704" },
+        // R-SY (#2151): a type-body initializer's store to a module binding. The ruling names no code (P79b's plan proposes one), so the rule admits
+        // nothing everywhere; the position's own refusals are admitted only where the position makes them (ScopedAdmissions).
+        ["R-SY"] = Array.Empty<string>(),
         // N1-arity: nothing refuses today (the CS1729 ICE is #2021's, ruling 47), so the entry is a ratchet: a refusal under this rule is red until it names its code.
         ["N1-arity"] = Array.Empty<string>(),
         // A comprehension's walrus over a module or enclosing name is N6's store of the containing function (R-QS): SPY0621. SPY0600 refuses
@@ -394,27 +393,84 @@ public partial class NameResolutionDifferentialTests
         // the modifier requires a variable whatever the declaration says (plan-074752 D3).
         ["kind:SPY0225"] = new[] { "SPY0225", "SPY0389" },
         ["kind:SPY0290"] = new[] { "SPY0290", "SPY0401" },
-        // A property or constant named by an `out` / `ref` argument (plan-074752 D3: it stays SPY0389).
-        // SPY0390 beside it is #2424's store-validation cell (P79b's stage 0): under `global x` the store `x = 3` is checked against a nearer `in`
-        // parameter `x`. P79b's D2 removes it, and this entry with it. SPY0600 is #2424's definite-assignment cell (P79b's F1 closure): `r0(ref x)` under
-        // `global x` is checked against a nearer unassigned local `x` (2 cells, RefArgument/outer=ModuleProperty/UnassignedLocal); P79b's T4 removes it.
-        // SPY0401: a type-body position that takes constants only refuses the argument store itself, as it does R-SY's walrus.
-        ["kind:SPY0389"] = new[] { "SPY0389", "SPY0390", "SPY0600", "SPY0401" },
+        // A property or constant named by an `out` / `ref` argument (plan-074752 D3: it stays SPY0389). A consumer cell refused with SPY0390 or SPY0600
+        // beside it is #2424's red (a nearer binding answered the store validation or definite assignment), judged FalseRefusal (WrongReasonIsAVerdict).
+        ["kind:SPY0389"] = new[] { "SPY0389" },
         ["kind:SPY0340"] = new[] { "SPY0200", "SPY0340", "SPY0401" },
         // An enum member's value that is no constant is the constant position's refusal (plan-777361 D8, D9).
         ["kind:enum-member-constant"] = new[] { "SPY0401" },
         ["kind:instance-at-initializer"] = new[] { "SPY0200" },
     };
 
-    /// <summary>Is every error code of this refusal one its rule admits? A rule with no entry admits nothing.</summary>
+    /// <summary>A code a rule admits only at the cells whose position makes it (P79b's review, R2): beside the rule's own refusal the position refuses
+    /// the program by itself, and nowhere else may the code ride along. Each entry's cells are the measured ones (@ 25462ae26); a scoped code no cell
+    /// produces is red (<see cref="ScopedAdmissionFailures"/>), as an <see cref="AdmittedRefusals"/> code is.</summary>
+    internal sealed record ScopedAdmission(string Rule, string Code, string Where, Func<NameCell, bool> Holds);
+
+    /// <summary>The type-body positions that take a constant only, so a store there is the constant position's refusal (SPY0401) too.</summary>
+    private static readonly ReadPosition[] ConstantOnlyTypeBodyHosts =
+    {
+        ReadPosition.DataclassFieldInitializer, ReadPosition.StructFieldInitializer, ReadPosition.ParameterDefault, ReadPosition.EnumMemberValue,
+    };
+
+    private static bool IsTypeBodyStoreAt(NameCell c, params ReadPosition[] hosts) =>
+        c.Key?.Route == "type-body-store" && c.Position is ReadPosition p && hosts.Contains(p);
+
+    internal static readonly IReadOnlyList<ScopedAdmission> ScopedAdmissions = new ScopedAdmission[]
+    {
+        // R-SY's walrus or argument store at a position that takes a constant: the position refuses the store itself (SPY0401).
+        new("R-SY", "SPY0401", "a type-body store at a constant-only position", c => IsTypeBodyStoreAt(c, ConstantOnlyTypeBodyHosts)),
+        // R-SY's walrus in a field initializer's comprehension iterable: python's SyntaxError too (SPY0704).
+        new("R-SY", "SPY0704", "a type-body walrus in a comprehension's iterable",
+            c => c.Key?.Route == "type-body-store" && c.Key.Part<Nesting>() == Nesting.ComprehensionIterable && c.Form == StoreForm.Walrus),
+        // A property passed as an `out` / `ref` argument at a constant-only type-body position: SPY0401 beside SPY0389.
+        new("kind:SPY0389", "SPY0401", "a type-body argument store at a constant-only position", c => IsTypeBodyStoreAt(c, ConstantOnlyTypeBodyHosts)),
+    };
+
+    /// <summary>The codes this cell's rule admits there or at this cell (<see cref="ScopedAdmissions"/>); null where the rule has no entry.</summary>
+    internal static IReadOnlySet<string>? AdmittedCodesAt(NameCell cell) =>
+        cell.SeedRefusalCodes
+        ?? (AdmittedRefusals.TryGetValue(cell.Rule, out var codes)
+            ? codes.Concat(ScopedAdmissions.Where(a => a.Rule == cell.Rule && a.Holds(cell)).Select(a => a.Code)).ToHashSet(StringComparer.Ordinal)
+            : null);
+
+    /// <summary>Is every error code of this refusal one its rule admits, there or at this cell (<see cref="ScopedAdmissions"/>)? A rule with no entry admits
+    /// nothing.</summary>
     internal static string? RefusalReasonFailure(NameCell cell, SharpyRun run)
     {
-        var admitted = cell.SeedRefusalCodes
-            ?? (AdmittedRefusals.TryGetValue(cell.Rule, out var codes) ? codes.ToHashSet(StringComparer.Ordinal) : null);
+        var admitted = AdmittedCodesAt(cell);
         if (admitted == null)
             return $"RefusalReason: {cell.Id}: rule {cell.Rule} has no admitted codes";
         var foreign = run.ErrorCodes.Where(c => !IgnoredCodes.Contains(c) && !admitted.Contains(c)).Distinct().ToList();
         return foreign.Count == 0 ? null : $"RefusalReason: {cell.Id}: rule {cell.Rule} does not admit {string.Join(",", foreign)}";
+    }
+
+    /// <summary>P79b's three routes (#2424, #2151): a must-refuse cell refused under a code its rule does not admit there is the right direction for the wrong
+    /// reason, a red the allowlist carries (FalseRefusal) and the cure drains, as <c>ScopeMeaningDifferentialTests.Judge</c> holds. Elsewhere it stays a
+    /// sweep failure (<see cref="RefusalCodeFailures"/>).</summary>
+    internal static bool WrongReasonIsAVerdict(NameCell cell) =>
+        cell.Key?.Route is "consumer" or "type-body-store" or "declaration-position";
+
+    /// <summary><see cref="Judge"/>, and one more red on P79b's routes: a must-refuse cell refused for a reason its rule does not admit.</summary>
+    internal static VerdictClass JudgeWithReason(NameCell cell, SharpyKind kind, SharpyRun run)
+    {
+        var verdict = Judge(cell, kind, run.Stdout);
+        return verdict == VerdictClass.Match && cell.Tag == SharpyTag.MustRefuse && kind == SharpyKind.Refused && WrongReasonIsAVerdict(cell)
+            && RefusalReasonFailure(cell, run) != null
+            ? VerdictClass.FalseRefusal
+            : verdict;
+    }
+
+    /// <summary>The scoped admissions' ratchet: each is produced by a cell it holds at, and names a code its rule does not admit everywhere.</summary>
+    internal static IEnumerable<string> ScopedAdmissionFailures(IReadOnlyList<ScopedAdmission> scoped, IReadOnlySet<(string Rule, string Code)> observedWhereHeld)
+    {
+        foreach (var a in scoped)
+        {
+            if (AdmittedRefusals.TryGetValue(a.Rule, out var codes) && codes.Contains(a.Code))
+                yield return $"ScopedAdmissions: {a.Rule} admits {a.Code} everywhere, so its scope ({a.Where}) narrows nothing";
+            if (!observedWhereHeld.Contains((a.Rule, a.Code)))
+                yield return $"ScopedAdmissions: {a.Rule}'s {a.Code} at {a.Where}: no cell there was refused with it: delete the entry";
+        }
     }
 
     /// <summary>An admitted code no cell produces today, and the cure that lands it. <see cref="AdmittedRefusals"/> is a ratchet only if it cannot be opened with no red, and
@@ -449,12 +505,15 @@ public partial class NameResolutionDifferentialTests
     private static IEnumerable<string> RefusalCodeFailures(IReadOnlyList<CellResult> results, bool partial)
     {
         var seen = new Dictionary<(string Rule, string Seen), int>();
-        foreach (var r in results.Where(r => r.Kind == SharpyKind.Refused && r.Cell.Tag is SharpyTag.MustRefuse or SharpyTag.MustRefuseOrThrow or SharpyTag.MayRefuse))
+        // A wrong-reason refusal on P79b's routes is a verdict (JudgeWithReason): the allowlist holds it, so it is no failure here.
+        bool WrongReason(CellResult r) => r.Class == VerdictClass.FalseRefusal && r.Cell.Tag != SharpyTag.MustRun;
+        foreach (var r in results.Where(r => r.Kind == SharpyKind.Refused && r.Cell.Tag is SharpyTag.MustRefuse or SharpyTag.MustRefuseOrThrow or SharpyTag.MayRefuse
+                     && !WrongReason(r)))
         {
             if (RefusalReasonFailure(r.Cell, r.Run) is string reason)
                 yield return reason;
         }
-        foreach (var r in results.Where(r => r.Kind == SharpyKind.Refused))
+        foreach (var r in results.Where(r => r.Kind == SharpyKind.Refused && !WrongReason(r)))
         {
             var named = RuleNamesCode.Match(r.Cell.Rule);
             if (!named.Success)
@@ -477,10 +536,15 @@ public partial class NameResolutionDifferentialTests
         foreach (var (key, count) in EarlierRefusals.Where(e => seen.GetValueOrDefault(e.Key) != e.Value))
             yield return $"RefusalCode: {key.Rule} refused with {key.Seen} is pinned at {count} cells and measured {seen.GetValueOrDefault(key)}";
 
-        var observed = results.Where(r => r.Kind == SharpyKind.Refused && r.Cell.SeedRefusalCodes == null)
+        var observed = results.Where(r => r.Kind == SharpyKind.Refused && r.Cell.SeedRefusalCodes == null && !WrongReason(r))
             .SelectMany(r => r.Run.ErrorCodes.Select(code => (r.Cell.Rule, code)))
             .ToHashSet();
         foreach (var failure in AdmittedCodeFailures(AdmittedRefusals, AdmittedWaitingOnACure, observed))
+            yield return failure;
+        var observedWhereHeld = results.Where(r => r.Kind == SharpyKind.Refused && !WrongReason(r))
+            .SelectMany(r => ScopedAdmissions.Where(a => a.Rule == r.Cell.Rule && a.Holds(r.Cell) && r.Run.ErrorCodes.Contains(a.Code)).Select(a => (a.Rule, a.Code)))
+            .ToHashSet();
+        foreach (var failure in ScopedAdmissionFailures(ScopedAdmissions, observedWhereHeld))
             yield return failure;
     }
 
@@ -538,21 +602,64 @@ public partial class NameResolutionDifferentialTests
         _ => "silent-wrong",
     };
 
+    /// <summary>The ICE codes a consumer cell was measured with (@ 25462ae26), each one the plan cures: CS0117 the property's `out` spelling (c6), CS0149 a call
+    /// through a nearer value that is not callable (T2), CS0165 an accessor body's unassigned read (T4), CS1628 a nested def's capture of an `in` parameter
+    /// (T3 for a declared reader; #2025's for an undeclared one).</summary>
+    internal static readonly IReadOnlySet<string> ConsumerIceCodes = new HashSet<string>(StringComparer.Ordinal) { "CS0117", "CS0149", "CS0165", "CS1628" };
+
+    /// <summary>The refusals a consumer cell was measured with (@ 25462ae26), each a nearer binding answering a check D1's fact answers: the type and arity
+    /// checks of a call or an operand (SPY0203, SPY0220, SPY0222, SPY0230, SPY0343), mutability (SPY0225), the `in` parameter's store (SPY0390) and definite
+    /// assignment (SPY0600).</summary>
+    internal static readonly IReadOnlySet<string> ConsumerRefusalCodes = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "SPY0203", "SPY0220", "SPY0222", "SPY0225", "SPY0230", "SPY0343", "SPY0390", "SPY0600",
+    };
+
+    /// <summary>P79b's routes (charter §3.20m′), on the verdict and code combinations measured and cured by the plan only (the review's R1): a consumer of a
+    /// declared name that does not read the declared binding is #2424's (R-TA's narrowing cell included), a type-body initializer's store no function hosts
+    /// #2151's (R-SY), a declaration position #2424's (c12–c13). Any other red of these routes is null here and falls through to the code switch, where an
+    /// untriaged crash is UNROUTED. The consumer cite routes on the READING function's declaration (the owner's F2 answer, #2424 comment 7424075320:
+    /// "Re-cite to #2025"): a reader that declares nothing (the undeclared half, or SiblingRead's sibling) of its holder's `in` parameter is #2025's by-ref
+    /// host class (its comment 7421452489), whose fix, not P79b's, turns the cell green.</summary>
+    internal static string? P79bRouteIssue(NameCell cell, VerdictClass verdict, SharpyRun run)
+    {
+        // A wrong-reason refusal's foreign codes: the codes its rule admits there (SPY0389 beside SPY0390) are not the red.
+        var admitted = AdmittedCodesAt(cell);
+        var errors = run.ErrorCodes.Where(c => !IgnoredCodes.Contains(c) && admitted?.Contains(c) != true).ToList();
+        switch (cell.Key?.Route)
+        {
+            case "consumer":
+                bool measured = verdict switch
+                {
+                    VerdictClass.Ice => run.CsCode is string cs && ConsumerIceCodes.Contains(cs),
+                    VerdictClass.FalseRefusal => errors.Count > 0 && errors.All(ConsumerRefusalCodes.Contains),
+                    VerdictClass.SilentWrong => true,
+                    VerdictClass.RuntimeThrow => cell.Key.Part<N6Consumer>() == N6Consumer.Narrowing,
+                    _ => false,
+                };
+                if (!measured)
+                    return null;
+                return cell.Key.Part<N6Nearer>() == N6Nearer.InParameter
+                    && (cell.Key.Marks.Contains("no-decl") || cell.Key.Part<N6Consumer>() == N6Consumer.SiblingRead) ? "#2025" : "#2424";
+            case "type-body-store":
+                // The emitter's unresolved setter (CS0103 `x__set`) and the nested initializer's SPY0909, or an argument store that runs (#2151's cells).
+                return verdict switch
+                {
+                    VerdictClass.Ice when run.CsCode == "CS0103" || run.AllCodes.Contains("SPY0909") => "#2151",
+                    VerdictClass.SilentWrong => "#2151",
+                    _ => null,
+                };
+            case "declaration-position":
+                return verdict == VerdictClass.SilentWrong ? "#2424" : null;
+            default:
+                return null;
+        }
+    }
+
     private static string ImplementingIssue(NameCell cell, VerdictClass verdict, SharpyRun run)
     {
-        // P79b's two families (charter §3.20m′): a consumer of a declared name that does not read the declared binding is #2424's (R-TA's narrowing cell
-        // included, carried by P79b as one more consumer), and a type-body initializer's store no function hosts is #2151's (R-SY).
-        // The cite routes on the READING function's declaration (the owner's F2 answer, #2424 comment 7424075320: "Re-cite to #2025"): a reader that declares
-        // nothing (the undeclared half, or SiblingRead's sibling) of its holder's `in` parameter is #2025's by-ref host class (its comment 7421452489), whose
-        // fix, not P79b's, turns the cell green, whatever its verdict.
-        if (cell.Key?.Route == "consumer")
-            return cell.Key.Part<N6Nearer>() == N6Nearer.InParameter
-                && (cell.Key.Marks.Contains("no-decl") || cell.Key.Part<N6Consumer>() == N6Consumer.SiblingRead) ? "#2025" : "#2424";
-        if (cell.Key?.Route == "type-body-store")
-            return "#2151";
-        // D8's declaration positions (#2424 c12–c13).
-        if (cell.Key?.Route == "declaration-position")
-            return "#2424";
+        if (P79bRouteIssue(cell, verdict, run) is string p79b)
+            return p79b;
         switch (verdict)
         {
             case VerdictClass.Ice:
@@ -829,7 +936,7 @@ public partial class NameResolutionDifferentialTests
             var run = runs[i];
             var kind = ClassifySharpy(run);
             var control = twinFailures.TryGetValue(i, out var twin) ? twin : PythonControlFailure(cell, py);
-            var cls = control != null ? VerdictClass.GeneratorBug : Judge(cell, kind, run.Stdout);
+            var cls = control != null ? VerdictClass.GeneratorBug : JudgeWithReason(cell, kind, run);
             results.Add(new CellResult(cell, run, kind, py, cls, control));
         }
 

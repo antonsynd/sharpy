@@ -37,8 +37,13 @@ internal enum N6Consumer
     /// <summary><c>r0(ref x)</c>: a <c>ref</c> argument naming the declared binding.</summary>
     RefArgument,
 
-    /// <summary><c>print(x(lambda: 1))</c>: a lambda argument's parameter types inferred from the callee the spelling resolves to.</summary>
-    LambdaArgumentCall,
+    /// <summary><c>lam = lambda p: x(p)</c> (not <c>f</c>, the holder's own name): an untyped lambda parameter with no contextual type, inferred from the parameter of the def the body's callee
+    /// spelling resolves to (<c>InferParamTypesFromCall</c>). A callable variable infers nothing in either half (SPY0343), so the outer is a def.</summary>
+    LambdaBodyCall,
+
+    /// <summary><c>lam = lambda p: p + x</c>: the same inference from the type of the variable the body's operand spelling resolves to
+    /// (<c>TryResolveExpressionType</c>).</summary>
+    LambdaBodyOperand,
 
     /// <summary><c>functools.partial(x, 1)()</c>: the partial's target resolved by its spelling.</summary>
     PartialCall,
@@ -186,7 +191,8 @@ public partial class NameResolutionDifferentialTests
         (N6Consumer.Narrowing, AxisMembership.Everywhere),
         (N6Consumer.Walrus, AxisMembership.Everywhere),
         (N6Consumer.RefArgument, AxisMembership.Everywhere),
-        (N6Consumer.LambdaArgumentCall, AxisMembership.Everywhere),
+        (N6Consumer.LambdaBodyCall, AxisMembership.Everywhere),
+        (N6Consumer.LambdaBodyOperand, AxisMembership.Everywhere),
         (N6Consumer.PartialCall, AxisMembership.Everywhere),
         (N6Consumer.Coalesce, AxisMembership.Out(ExcludedAxis.NotAKind,
             "`??=` has no TwinRenderer row (axis 13 excludes CoalesceAssign for the same reason): StoreTargetMatrixTests' `??=` matrix takes the nearer axis")),
@@ -204,14 +210,17 @@ public partial class NameResolutionDifferentialTests
     private static readonly N6Consumer[] N6ModuleConsumers =
     {
         N6Consumer.Read, N6Consumer.Call, N6Consumer.Store, N6Consumer.Augmented, N6Consumer.ArgumentAfterStore, N6Consumer.SiblingRead,
-        N6Consumer.Walrus, N6Consumer.RefArgument, N6Consumer.LambdaArgumentCall, N6Consumer.PartialCall,
+        N6Consumer.Walrus, N6Consumer.RefArgument, N6Consumer.LambdaBodyOperand, N6Consumer.PartialCall,
     };
 
     private static readonly N6Consumer[] N6EnclosingConsumers =
     {
         N6Consumer.Read, N6Consumer.Call, N6Consumer.Store, N6Consumer.Augmented, N6Consumer.ArgumentAfterStore,
-        N6Consumer.Walrus, N6Consumer.RefArgument, N6Consumer.LambdaArgumentCall, N6Consumer.PartialCall,
+        N6Consumer.Walrus, N6Consumer.RefArgument, N6Consumer.LambdaBodyOperand, N6Consumer.PartialCall,
     };
+
+    /// <summary>The consumers over a def (the module's, or the enclosing function's under <c>nonlocal</c>): the call forms.</summary>
+    private static readonly N6Consumer[] N6DefConsumers = { N6Consumer.Call, N6Consumer.LambdaBodyCall, N6Consumer.PartialCall };
 
     private const string DeclarationRefused = "the declaration itself is refused (measured @ 25462ae26), so no consumer under it compiles: axis 12 / 13 hold the refusal";
 
@@ -223,12 +232,12 @@ public partial class NameResolutionDifferentialTests
         (BindingKind.ModuleVar, Roster.To(N6ModuleConsumers)),
         (BindingKind.ModuleProperty, Roster.To(N6ModuleConsumers)),
         (BindingKind.EnclosingLocal, Roster.To(N6EnclosingConsumers)),
-        (BindingKind.ModuleDef, Roster.To(N6Consumer.Call, N6Consumer.LambdaArgumentCall, N6Consumer.PartialCall)),
+        (BindingKind.ModuleDef, Roster.To(N6DefConsumers)),
         (BindingKind.ModuleClass, Roster.To(N6Consumer.Call)),
         (BindingKind.ModuleStruct, Roster.To(N6Consumer.Call)),
         (BindingKind.ImportedName, Roster.To(N6Consumer.Read)),
         (BindingKind.Parameter, Roster.To(N6EnclosingConsumers)),
-        (BindingKind.LocalDef, Roster.To(N6Consumer.Call, N6Consumer.LambdaArgumentCall, N6Consumer.PartialCall)),
+        (BindingKind.LocalDef, Roster.To(N6DefConsumers)),
         (BindingKind.ModuleLet, Roster.Out<N6Consumer>(ExcludedAxis.NotAKind, "refused at its own declaration (SPY0340), as StoreOuter's ModuleLet")),
         (BindingKind.ModuleLiteralConst, Roster.Out<N6Consumer>(ExcludedAxis.NotAKind, DeclarationRefused + " (SPY0225, GlobalOverConst)")),
         (BindingKind.ModuleComputedConst, Roster.Out<N6Consumer>(ExcludedAxis.NotAKind, DeclarationRefused + " (SPY0225)")),
@@ -320,13 +329,20 @@ public partial class NameResolutionDifferentialTests
     private const string BinderAtEveryPosition = "a binder of the declared spelling: refused at every position (the prior check refuses any binder above the "
         + "declaration, the binder refusal after it), so position never moves its verdict; axis 12's binder × declaration cells hold it";
 
+    /// <summary>A use of the declared spelling no <c>Use</c> section reaches (the review's Codex 3): <c>ForStatement</c>'s section passes its target's
+    /// identifiers to <c>Use</c> as a binder, and <c>TargetIdentifiers</c> never yields the receiver of <c>for x[0] in …</c>, so the walker does not see it
+    /// (T9 adds it). A key of <see cref="N6UseFormSources"/> beside the walker's sections.</summary>
+    internal const string UncoveredForSubscriptReceiver = "ForStatement's subscript target receiver (no Use call: T9)";
+
     /// <summary>The use-form axis's sources (verify pass 2's F-D): every section of <c>CheckN6DeclaredNameUses</c>' walker that calls <c>Use</c>, keyed by its
-    /// case pattern (<see cref="N6UseSites"/>), mapped to the use forms that reach it or out with its reason. A section the walker gains is red until mapped.
-    /// <c>ForStatement</c>'s identifier target is a binder (axis 12); its subscript target's receiver is the form D8 judges.</summary>
+    /// case pattern (<see cref="N6UseSites"/>), and the uses no section reaches (<see cref="UncoveredForSubscriptReceiver"/>), mapped to the use forms that
+    /// reach it or out with its reason. A section the walker gains is red until mapped; each mapped form's program holds its source's node
+    /// (<see cref="N6UseFormPairProblem"/>), so a swapped mapping is red.</summary>
     internal static readonly IReadOnlyDictionary<string, RosterEntry<N6UseForm>> N6UseFormSources = Roster.Map(
         ("Identifier", Roster.To(N6UseForm.Read, N6UseForm.Store, N6UseForm.Augmented, N6UseForm.SubscriptStore)),
         ("WalrusExpression", Roster.To(N6UseForm.Walrus)),
-        ("ForStatement", Roster.To(N6UseForm.ForSubscriptTarget)),
+        (UncoveredForSubscriptReceiver, Roster.To(N6UseForm.ForSubscriptTarget)),
+        ("ForStatement", Roster.Out<N6UseForm>(ExcludedAxis.NotAKind, BinderAtEveryPosition + " (R-MI: its target's identifiers)")),
         ("FunctionDef", Roster.Out<N6UseForm>(ExcludedAxis.NotAKind, BinderAtEveryPosition + " (Q4)")),
         ("TypeAlias", Roster.Out<N6UseForm>(ExcludedAxis.NotAKind, BinderAtEveryPosition + " (Q4)")),
         ("VariableDeclaration", Roster.Out<N6UseForm>(ExcludedAxis.NotAKind, BinderAtEveryPosition + " (R-KX; Q4 for a const)")),
@@ -362,9 +378,6 @@ public partial class NameResolutionDifferentialTests
     /// <summary>The holders a value the closure added is generated at: axis 12's two bodies (<c>DeclarationBodies</c>), a free function's and a method's. The
     /// full holder product of those values is the owner's (the sweep's budget, Q6); the core values keep every holder.</summary>
     internal static readonly ReadPosition[] N6ClosureHolders = { ReadPosition.FunctionBody, ReadPosition.MethodBody };
-
-    /// <summary>The module outers a consumer is generated over at every holder: a variable and a property (N7: spelling never changes the verdict).</summary>
-    private static readonly BindingKind[] N6ConsumerModuleOuters = { BindingKind.ModuleVar, BindingKind.ModuleProperty };
 
     /// <summary>The core of each axis: generated at every holder of <see cref="N6ConsumerHolders"/>.</summary>
     private static bool IsCoreConsumer(N6Consumer c) => c <= N6Consumer.Narrowing;
@@ -412,38 +425,47 @@ public partial class NameResolutionDifferentialTests
     {
         Value,
         IntToInt,
-        ThunkToInt,
     }
 
     private static N6Callee CalleeOf(N6Consumer c) => c switch
     {
-        N6Consumer.Call or N6Consumer.PartialCall => N6Callee.IntToInt,
-        N6Consumer.LambdaArgumentCall => N6Callee.ThunkToInt,
+        N6Consumer.Call or N6Consumer.PartialCall or N6Consumer.LambdaBodyCall => N6Callee.IntToInt,
         _ => N6Callee.Value,
     };
 
-    /// <summary>How a consumer reads the name, and so how <c>main</c> reads the module binding after the holder ran.</summary>
+    /// <summary>How <c>main</c> (and a read consumer) reads the binding after the holder ran.</summary>
     private static string ConsumerRead(N6Consumer c, BindingKind outer) => c switch
     {
-        N6Consumer.Call => outer is BindingKind.ModuleClass or BindingKind.ModuleStruct ? "x(1).v" : "x(1)",
-        N6Consumer.LambdaArgumentCall => "x(lambda: 1)",
+        N6Consumer.Call or N6Consumer.LambdaBodyCall => outer is BindingKind.ModuleClass or BindingKind.ModuleStruct ? "x(1).v" : "x(1)",
         N6Consumer.PartialCall => "functools.partial(x, 1)()",
         _ => "x",
     };
 
-    private static string Typed(N6Callee callee) => callee switch
+    /// <summary>A read consumer's statements in the declaring def: a print of the read, or the lambda whose untyped parameter the body's use of the name types
+    /// (no contextual type: the lambda is bound to an unannotated local), then a call of it with 1.</summary>
+    private static string[] ConsumerUse(N6Consumer c, BindingKind outer) => c switch
     {
-        N6Callee.IntToInt => "(int) -> int",
-        N6Callee.ThunkToInt => "(() -> int) -> int",
-        _ => "int",
+        N6Consumer.LambdaBodyCall => new[] { "lam = lambda p: x(p)", "print(lam(1))" },
+        N6Consumer.LambdaBodyOperand => new[] { "lam = lambda p: p + x", "print(lam(1))" },
+        _ => new[] { $"print({ConsumerRead(c, outer)})" },
     };
 
-    private static string CallableLambda(N6Callee callee, int add) =>
-        callee == N6Callee.ThunkToInt ? $"lambda q: q() + {add}" : $"lambda v: v + {add}";
+    /// <summary>What a read consumer prints in the declaring def when the binding it reads holds <paramref name="value"/>: the operand form adds its argument 1.</summary>
+    private static string UsePrints(N6Consumer c, string value) =>
+        c == N6Consumer.LambdaBodyOperand ? (int.Parse(value, System.Globalization.CultureInfo.InvariantCulture) + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) : value;
 
-    private static string[] CallableDef(N6Callee callee, int add) => callee == N6Callee.ThunkToInt
-        ? new[] { "def x(q: () -> int) -> int:", $"    return q() + {add}" }
-        : new[] { "def x(v: int) -> int:", $"    return v + {add}" };
+    private static bool IsReadConsumer(N6Consumer c) =>
+        c is N6Consumer.Read or N6Consumer.Call or N6Consumer.PartialCall or N6Consumer.LambdaBodyCall or N6Consumer.LambdaBodyOperand;
+
+    private static string Typed(N6Callee callee) => callee == N6Callee.IntToInt ? "(int) -> int" : "int";
+
+    private static string CallableLambda(N6Callee callee, int add) => $"lambda v: v + {add}";
+
+    private static string[] CallableDef(N6Callee callee, int add) => new[] { "def x(v: int) -> int:", $"    return v + {add}" };
+
+    /// <summary>The value SiblingRead's declaring def stores: no nearer binding holds it (<see cref="N6Consumers_AWrongBindingPrintsADifferentValue"/>), so a
+    /// sibling that reads the module binding where the holder's answers prints a different number (the review's R3: it was 15, OutLetTarget's value).</summary>
+    private const string SiblingStoredValue = "19";
 
     /// <summary>The module's binding of the spelling, and what the consumer reads of it.</summary>
     private static (string[] Lines, string Value) ModuleOuterOf(BindingKind outer, N6Consumer consumer)
@@ -553,10 +575,11 @@ public partial class NameResolutionDifferentialTests
         {
             case N6Consumer.Read:
             case N6Consumer.Call:
-            case N6Consumer.LambdaArgumentCall:
+            case N6Consumer.LambdaBodyCall:
+            case N6Consumer.LambdaBodyOperand:
             case N6Consumer.PartialCall:
-                g.Add($"    print({read})");
-                gPrints = declared ? moduleValue : NearerPrints(nearer, moduleValue, callee);
+                g.AddRange(Indent(ConsumerUse(consumer, outer)));
+                gPrints = declared ? UsePrints(consumer, moduleValue) : NearerPrints(nearer, moduleValue, callee) is string near ? UsePrints(consumer, near) : null;
                 moduleAfter = moduleValue;
                 break;
             case N6Consumer.Store:
@@ -580,10 +603,10 @@ public partial class NameResolutionDifferentialTests
                 (gPrints, moduleAfter) = ("15", "15");
                 break;
             case N6Consumer.SiblingRead:
-                g.Add("    x = 15");
+                g.Add($"    x = {SiblingStoredValue}");
                 // The sibling declares nothing: it reads the holder's binding, or the module's (just written) when the holder binds none.
-                gPrints = NearerPrints(nearer, "15", N6Callee.Value);
-                moduleAfter = "15";
+                gPrints = NearerPrints(nearer, SiblingStoredValue, N6Callee.Value);
+                moduleAfter = SiblingStoredValue;
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(consumer), consumer, "not a module consumer");
@@ -615,7 +638,11 @@ public partial class NameResolutionDifferentialTests
 
         PyOutcome python = gPrints == null ? PyOutcome.Name("x") : PyOutcome.Ran(JoinOut(gPrints, moduleAfter));
         Expected expected;
-        if (gPrints == null)
+        if (declared && outer is BindingKind.ModuleDef or BindingKind.ModuleClass or BindingKind.ModuleStruct)
+            // The owner (#2424 comment 7430743614, 2026-12-05): "Refuse, as the spec says (Recommended)": `global x` names a module variable or property,
+            // so over a class, struct or def the declaration is refused (SPY0623, variable_scoping.md), whatever the use under it; python runs it.
+            expected = Refuse(python, "N6-declaration");
+        else if (gPrints == null)
             // The holder's unassigned local is what the undeclared read means: python's NameError, definite assignment's refusal.
             expected = Refuse(python, "N5");
         else if (consumer is N6Consumer.ArgumentAfterStore or N6Consumer.RefArgument && outer == BindingKind.ModuleProperty)
@@ -653,12 +680,14 @@ public partial class NameResolutionDifferentialTests
         var binding = kind == BindingKind.LocalDef
             ? CallableDef(callee, 1)
             : new[] { callee == N6Callee.Value ? "x: int = 13" : $"x: {Typed(callee)} = {CallableLambda(callee, 1)}" };
-        string later = callee == N6Callee.Value ? "x: int = 7" : $"x: {Typed(callee)} = {CallableLambda(callee, 1000)}";
+        // The function between's later binding: a def for the lambda-body call, whose inference reads a def's parameter (a callable variable is SPY0343).
+        string[] later = callee == N6Callee.Value ? new[] { "x: int = 7" }
+            : consumer == N6Consumer.LambdaBodyCall ? CallableDef(callee, 1000) : new[] { $"x: {Typed(callee)} = {CallableLambda(callee, 1000)}" };
         int outerValue = callee == N6Callee.Value ? 13 : 2;
         int middleValue = callee == N6Callee.Value ? 7 : 1001;
         var use = consumer switch
         {
-            N6Consumer.Read or N6Consumer.Call or N6Consumer.LambdaArgumentCall or N6Consumer.PartialCall => new[] { $"print({read})" },
+            _ when IsReadConsumer(consumer) => ConsumerUse(consumer, BindingKind.EnclosingLocal),
             N6Consumer.Store => new[] { "x = 15", "print(x)" },
             N6Consumer.Augmented => new[] { "x += 2", "print(x)" },
             N6Consumer.ArgumentAfterStore => new[] { "x = 3", "f0(out x)", "print(x)" },
@@ -666,13 +695,15 @@ public partial class NameResolutionDifferentialTests
             N6Consumer.RefArgument => new[] { "r0(ref x)", "print(x)" },
             _ => throw new ArgumentOutOfRangeException(nameof(consumer), consumer, "not an enclosing consumer"),
         };
+        // What the declaring def prints, and what the binding holds after it ran.
         int Written(int target) => consumer switch
         {
-            N6Consumer.Read or N6Consumer.Call or N6Consumer.LambdaArgumentCall or N6Consumer.PartialCall => target,
+            _ when IsReadConsumer(consumer) => target,
             N6Consumer.Augmented => target + 2,
             N6Consumer.RefArgument => target + 10,
             _ => 15,
         };
+        int Printed(int target) => consumer == N6Consumer.LambdaBodyOperand ? target + 1 : Written(target);
         string inner = N6InnerName(holder);
         var g = new List<string> { $"def {inner}() -> None:", "    nonlocal x" };
         g.AddRange(Indent(use));
@@ -685,9 +716,9 @@ public partial class NameResolutionDifferentialTests
             stmts.AddRange(own);
             stmts.Add("def m() -> None:");
             stmts.AddRange(Indent(g));
-            stmts.AddRange(Indent(new[] { later, $"{inner}()", $"print({read})" }));
+            stmts.AddRange(Indent(later.Concat(new[] { $"{inner}()", $"print({read})" })));
             stmts.AddRange(new[] { "m()", $"print({read})" });
-            printed = JoinOut(Written(middleValue), Written(middleValue), outerValue);
+            printed = JoinOut(Printed(middleValue), Written(middleValue), outerValue);
         }
         else
         {
@@ -697,7 +728,7 @@ public partial class NameResolutionDifferentialTests
             if (order == N6BindingOrder.BoundAfter)
                 stmts.AddRange(own);
             stmts.AddRange(new[] { $"{inner}()", $"print({read})" });
-            printed = JoinOut(Written(outerValue), Written(outerValue));
+            printed = JoinOut(Printed(outerValue), Written(outerValue));
         }
         List<string> host, call;
         if (kind == BindingKind.Parameter)
@@ -792,7 +823,7 @@ public partial class NameResolutionDifferentialTests
             lines.AddRange(host);
             if (after)
                 lines.AddRange(resetDef);
-            return NarrowingCell(lines, call, outer, narrowing, position, holder, module ? "global" : "nonlocal", "None");
+            return NarrowingCell(lines, call, outer, narrowing, position, holder, "global", "None");
         }
         var nestedReset = new[] { "def reset() -> None:", "    nonlocal x", "    x = None" };
         stmts.Add($"x: int | None = {initial}");
@@ -864,6 +895,9 @@ public partial class NameResolutionDifferentialTests
                 lines.AddRange(resetDef);
             return NarrowingCell(lines, call, outer, narrowing, position, holder, "global", "None\nTrue");
         }
+        // One expression statement has no "after" for the declaring def: the generator owes the enclosing local DeclaredBefore only.
+        if (position != N6DeclaringPosition.DeclaredBefore)
+            throw new ArgumentOutOfRangeException(nameof(position), position, "the enclosing local's expression route is spelled DeclaredBefore only");
         var stmts = new List<string> { "x: int | None = 3", "def reset() -> bool:", "    nonlocal x", "    x = None", "    return True", read };
         var (h, c) = Host(holder, stmts);
         lines.AddRange(h);
@@ -898,21 +932,45 @@ public partial class NameResolutionDifferentialTests
         };
     }
 
+    /// <summary>A use form's statements: the use of the declared spelling D8 places against the declaration.</summary>
+    private static string[] N6UseLines(N6UseForm form) => form switch
+    {
+        N6UseForm.Read => new[] { "print(x)" },
+        N6UseForm.Store => new[] { "x = [15]" },
+        N6UseForm.Augmented => new[] { "x += [2]" },
+        N6UseForm.SubscriptStore => new[] { "x[0] = 15" },
+        N6UseForm.ForSubscriptTarget => new[] { "for x[0] in [15]:", "    pass" },
+        N6UseForm.Walrus => new[] { "print((x := [15]))" },
+        _ => throw new ArgumentOutOfRangeException(nameof(form)),
+    };
+
+    /// <summary>The source → form pair check (the review's Codex 3): the form's statements, parsed, hold the node its source's walker section reads the spelling
+    /// from: an <c>Identifier</c> <c>x</c> outside any <c>for</c> target, a walrus binding <c>x</c>, or a <c>for</c> target subscripting <c>x</c>. Null when it does.</summary>
+    internal static string? N6UseFormPairProblem(string source, N6UseForm form)
+    {
+        var lexer = new Sharpy.Compiler.Lexer.Lexer("def g() -> None:\n" + string.Join("\n", N6UseLines(form).Select(l => "    " + l)) + "\n");
+        var module = new Sharpy.Compiler.Parser.Parser(lexer.TokenizeAll()).ParseModule();
+        static IEnumerable<Sharpy.Compiler.Parser.Ast.Node> Below(Sharpy.Compiler.Parser.Ast.Node n) => n.GetChildNodes().SelectMany(c => Below(c).Prepend(c));
+        var nodes = Below(module).ToList();
+        var inForTargets = nodes.OfType<Sharpy.Compiler.Parser.Ast.ForStatement>()
+            .SelectMany(f => Below(f.Target).Prepend(f.Target)).ToHashSet(ReferenceEqualityComparer.Instance);
+        bool holds = source switch
+        {
+            "Identifier" => nodes.OfType<Sharpy.Compiler.Parser.Ast.Identifier>().Any(i => i.Name == "x" && !inForTargets.Contains(i)),
+            "WalrusExpression" => nodes.OfType<Sharpy.Compiler.Parser.Ast.WalrusExpression>().Any(w => w.Target == "x"),
+            UncoveredForSubscriptReceiver => nodes.OfType<Sharpy.Compiler.Parser.Ast.ForStatement>()
+                .Any(f => f.Target is Sharpy.Compiler.Parser.Ast.IndexAccess { Object: Sharpy.Compiler.Parser.Ast.Identifier { Name: "x" } }),
+            _ => false,
+        };
+        return holds ? null : $"N6UseFormSources: {source} → {form}: the form's program holds no node {source}'s section reads the spelling from";
+    }
+
     /// <summary>D8 (CPython 3.15.2 is the twin): a use of the declared spelling above its declaration, or between two declarations of it, is python's
     /// SyntaxError and Sharpy's SPY0623; after an adjacent repeat it runs.</summary>
     private static NameCell N6DeclarationPositionCell(N6UseForm form, N6UsePosition position, bool global, ReadPosition holder)
     {
         string keyword = global ? "global" : "nonlocal";
-        string[] use = form switch
-        {
-            N6UseForm.Read => new[] { "print(x)" },
-            N6UseForm.Store => new[] { "x = [15]" },
-            N6UseForm.Augmented => new[] { "x += [2]" },
-            N6UseForm.SubscriptStore => new[] { "x[0] = 15" },
-            N6UseForm.ForSubscriptTarget => new[] { "for x[0] in [15]:", "    pass" },
-            N6UseForm.Walrus => new[] { "print((x := [15]))" },
-            _ => throw new ArgumentOutOfRangeException(nameof(form)),
-        };
+        string[] use = N6UseLines(form);
         string decl = $"{keyword} x";
         var body = position switch
         {
@@ -1191,9 +1249,15 @@ public partial class NameResolutionDifferentialTests
             problems.Add($"N6Narrowing: {both} is both a statement and an expression narrowing");
 
         // F-D: the use-form axis is the image of the declared-name walker's Use sections.
-        problems.AddRange(Roster.TotalityProblems("N6UseFormSources ← CheckN6DeclaredNameUses' Use sections", N6UseSites.Value.Distinct(), N6UseFormSources.Keys));
+        problems.AddRange(Roster.TotalityProblems("N6UseFormSources ← CheckN6DeclaredNameUses' Use sections and the uncovered uses",
+            N6UseSites.Value.Distinct().Append(UncoveredForSubscriptReceiver), N6UseFormSources.Keys));
         problems.AddRange(Roster.ShapeProblems(N6UseFormSources));
         problems.AddRange(Roster.TotalityProblems("N6UseForm ← N6UseFormSources", Enum.GetValues<N6UseForm>(), Roster.ImageOf(N6UseFormSources)));
+        // Codex 3: the pairs, not only the two sets: a form mapped to a source whose node its program does not hold is red (a swap included).
+        foreach (var (source, entry) in N6UseFormSources.Where(e => e.Value.Excluded == null))
+            foreach (var form in entry.Image)
+                if (N6UseFormPairProblem(source, form) is string pair)
+                    problems.Add(pair);
 
         // Type-body store form: StoreForm, OutSpellings and the argument modifiers.
         var formUniverse = Enum.GetValues<StoreForm>().Select(f => $"StoreForm.{f}")
@@ -1236,10 +1300,10 @@ public partial class NameResolutionDifferentialTests
         var noInParameter = new[] { "GeneratorBody", "AccessorGetBody", "AccessorSetBody", "ModuleAccessorBody" };
         var noParameter = new[] { "AccessorGetBody", "ModuleAccessorBody" };
         var coreConsumers = new[] { "Read", "Call", "Store", "Augmented", "ArgumentAfterStore", "SiblingRead" };
-        var addedConsumers = new[] { "Walrus", "RefArgument", "LambdaArgumentCall", "PartialCall" };
+        var addedConsumers = new[] { "Walrus", "RefArgument", "LambdaBodyOperand", "PartialCall" };
         var coreNearers = new[] { "None", "Local", "OtherTypedLocal", "UnassignedLocal", "LocalDef", "LocalConst", "LocalLet", "InParameter" };
         var addedNearers = new[] { "LocalComputedConst", "Parameter", "ForTarget", "ExceptTarget", "WithTarget", "MatchCapture", "AsPatternCapture", "OutLetTarget" };
-        var calls = new[] { "Call", "LambdaArgumentCall", "PartialCall" };
+        var calls = new[] { "Call", "LambdaBodyCall", "PartialCall" };
         var moduleOuters = new (string Outer, string[] Consumers)[]
         {
             ("ModuleVar", coreConsumers.Concat(addedConsumers).ToArray()), ("ModuleProperty", coreConsumers.Concat(addedConsumers).ToArray()),
@@ -1264,13 +1328,16 @@ public partial class NameResolutionDifferentialTests
                         }
                         else if (consumer is "ArgumentAfterStore" or "RefArgument" && outer == "ModuleProperty")
                             Owe(Id("global"), SharpyTag.MustRefuse, "kind:SPY0389");
+                        // The owner (#2424 comment 7430743614): `global` over a module class, struct or def is refused (SPY0623).
+                        else if (outer is "ModuleDef" or "ModuleClass" or "ModuleStruct")
+                            Owe(Id("global"), SharpyTag.MustRefuse, "N6-declaration");
                         else
                             Owe(Id("global"), SharpyTag.MustRun, "N6", (consumer, outer) switch
                             {
                                 ("Read", "ImportedName") => "3.141592653589793\n3.141592653589793",
                                 ("Read", _) => "5\n5",
-                                ("Call", "ModuleStruct") => "1\n1",
-                                ("Call" or "LambdaArgumentCall" or "PartialCall", _) => "2\n2",
+                                ("Call" or "PartialCall", _) => "2\n2",
+                                ("LambdaBodyOperand", _) => "6\n5",
                                 ("Augmented", _) => "7\n7",
                                 _ => "15\n15",
                             });
@@ -1359,6 +1426,31 @@ public partial class NameResolutionDifferentialTests
             // ImportedName: Read × 16 declared, undeclared over 15 (no LocalDef).
             return 2 * varOrProperty + (3 * 16 + 3) + 2 * 16 + (16 + 15);
         }
+    }
+
+    /// <summary>The review's R3: a consumer cell can fail only if reading the wrong binding prints another value. Over every nearer binding that holds a value, the
+    /// holder's binding and the declared one print differently: SiblingRead's sibling (the holder's value against the module's just-stored
+    /// <see cref="SiblingStoredValue"/>), a declared read and a declared call (the module's value against the holder's).</summary>
+    [Fact]
+    public void N6Consumers_AWrongBindingPrintsADifferentValue()
+    {
+        var problems = new List<string>();
+        foreach (var nearer in Enum.GetValues<N6Nearer>().Where(n => n is not (N6Nearer.None or N6Nearer.UnassignedLocal or N6Nearer.LaterLocal)))
+        {
+            if (nearer != N6Nearer.LocalDef && NearerPrints(nearer, SiblingStoredValue, N6Callee.Value) == SiblingStoredValue)
+                problems.Add($"SiblingRead over {nearer}: the holder's binding and the module's stored value both print {SiblingStoredValue}");
+            foreach (var outer in new[] { BindingKind.ModuleVar, BindingKind.ModuleProperty })
+                foreach (var consumer in new[] { N6Consumer.Read, N6Consumer.LambdaBodyOperand, N6Consumer.Call })
+                {
+                    var callee = CalleeOf(consumer);
+                    if (callee == N6Callee.Value && nearer == N6Nearer.LocalDef)
+                        continue;
+                    var moduleValue = ModuleOuterOf(outer, consumer).Value;
+                    if (NearerPrints(nearer, moduleValue, callee) == moduleValue)
+                        problems.Add($"{consumer} over {outer} past {nearer}: the declared and the holder's binding both print {moduleValue}");
+                }
+        }
+        AssertNoProblems(problems, "a consumer that reads the wrong binding prints a different value");
     }
 
     /// <summary>

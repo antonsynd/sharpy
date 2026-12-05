@@ -1671,14 +1671,18 @@ public partial class NameResolutionDifferentialTests
                 yield return $"{c.Id}: outer {c.Outer} is not generated on StoreOuter";
             else if (m.ClassEnclosedBodiesOnly && c.Position is ReadPosition p && !NameResolutionRosters.ClassEnclosedBodies.Contains(p))
                 yield return $"{c.Id}: outer {c.Outer} is class-enclosed and {p} is not";
-            // A comprehension element is the walrus's own position sub-axis (its deviation row's feeder), not a body.
-            // A type-body initializer store (R-SY, P79b's stage 0) is on its own roster, TypeBodyStoreHosts, which partitions ReadPosition with StoreBodies.
-            if (c.Position is ReadPosition host && c.Id.StartsWith("store/type-body-store/", StringComparison.Ordinal))
+            // A type-body initializer store (R-SY, P79b's stage 0) is on its own roster, TypeBodyStoreHosts, which partitions ReadPosition with StoreBodies:
+            // its host is generated there, with the cell's nesting in the host's image.
+            if (c.Position is ReadPosition host && c.Key?.Route == "type-body-store")
             {
+                var nesting = c.Key.Part<Nesting>() ?? Nesting.Direct;
                 if (!(TypeBodyStoreHosts.TryGetValue(host, out var h) && h.Excluded == null))
                     yield return $"{c.Id}: {host} is not generated on TypeBodyStoreHosts";
+                else if (!h.Image.Contains(nesting))
+                    yield return $"{c.Id}: {host} × {nesting} is not on TypeBodyStoreHosts";
                 continue;
             }
+            // A comprehension element is the walrus's own position sub-axis (its deviation row's feeder), not a body.
             if (c.Position is ReadPosition body && body != ReadPosition.ComprehensionElement && c.Form is StoreForm f
                 && !(NameResolutionRosters.StoreBodies.TryGetValue(body, out var e) && e.Image.Contains(f)))
                 yield return $"{c.Id}: {body} × {f} is not in StoreBodies";
