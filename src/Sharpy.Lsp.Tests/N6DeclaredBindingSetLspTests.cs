@@ -232,21 +232,15 @@ public class N6DeclaredBindingSetLspTests : IDisposable
 
     // ── The matrix ──────────────────────────────────────────────────────────
 
-    /// <summary>
-    /// Cells whose program the checker refuses today for a reason of its own, not the language
-    /// server's: <c>global x; x = 2</c> in a def nested under an <c>in</c> parameter <c>x</c> is
-    /// SPY0390 — store validation reads the nearer binding's mutability (#2424 c5, plan-4f7aad T3).
-    /// They run in <see cref="PendingStoreValidationCells"/>, skipped until T3 lands.
-    /// </summary>
-    private static bool AwaitsStoreValidation(string declaration, string nearer)
-        => declaration == "global" && nearer == "InParameter";
-
-    private static TheoryData<string, string, string> CellsWhere(bool pending)
+    /// <summary>Every declaration × nearer binding × cursor. The <c>global</c> × <c>InParameter</c> cells
+    /// (a def nested under an <c>in</c> parameter <c>x</c> writing <c>global x</c>) were refused by the
+    /// checker with SPY0390 until store validation read the declared binding (#2424 c5, plan-4f7aad T3).</summary>
+    public static TheoryData<string, string, string> Matrix()
     {
         var data = new TheoryData<string, string, string>();
         foreach (var declaration in new[] { "global", "nonlocal" })
         {
-            foreach (var nearer in NearerValues.Where(n => AwaitsStoreValidation(declaration, n) == pending))
+            foreach (var nearer in NearerValues)
             {
                 foreach (var cursor in Cursors)
                     data.Add(declaration, nearer, cursor);
@@ -256,16 +250,12 @@ public class N6DeclaredBindingSetLspTests : IDisposable
         return data;
     }
 
-    public static TheoryData<string, string, string> Matrix() => CellsWhere(pending: false);
-
-    public static TheoryData<string, string, string> PendingMatrix() => CellsWhere(pending: true);
-
     public static TheoryData<string, string> Programs()
     {
         var data = new TheoryData<string, string>();
         foreach (var declaration in new[] { "global", "nonlocal" })
         {
-            foreach (var nearer in NearerValues.Where(n => !AwaitsStoreValidation(declaration, n)))
+            foreach (var nearer in NearerValues)
                 data.Add(declaration, nearer);
         }
 
@@ -296,18 +286,6 @@ public class N6DeclaredBindingSetLspTests : IDisposable
     public Task Rename_FromTheDeclaredName_ItsUsesAndItsBinding_RewritesEveryOccurrence_AndNoOther(
         string declaration, string nearer, string cursor)
         => AssertRenameRewritesTheDeclaredBindings(declaration, nearer, cursor);
-
-    /// <summary>The matrix's cells over an <c>in</c> parameter nearer binding, which wait on the
-    /// checker (<see cref="AwaitsStoreValidation"/>).</summary>
-    [Theory(Skip = "plan-4f7aad T3 (#2424 c5): `global x; x = 2` under a nearer `in` parameter is SPY0390; un-skip when T3 lands")]
-    [MemberData(nameof(PendingMatrix))]
-    public async Task PendingStoreValidationCells(string declaration, string nearer, string cursor)
-    {
-        var program = ProgramOf(declaration, nearer);
-        _api.Analyze(program.Source).Success.Should().BeTrue("the program is valid N6 once store validation reads the declared binding");
-        await AssertReferencesAreTheDeclaredBindings(declaration, nearer, cursor);
-        await AssertRenameRewritesTheDeclaredBindings(declaration, nearer, cursor);
-    }
 
     private async Task AssertReferencesAreTheDeclaredBindings(string declaration, string nearer, string cursor)
     {

@@ -1050,11 +1050,9 @@ internal partial class TypeChecker
 
         RecordModuleAccessCrossingClassMember(walrus.Target, walrus);
 
-        // N6 (plan-074752 D2): a declared name's candidate is the binding its declaration names.
-        var candidate = _symbolTable.Lookup(walrus.Target, searchParents: false)
-            ?? (DeclarationGoverning(walrus.Target) is { } walrusDeclaration
-                ? walrusDeclaration.Target
-                : _symbolTable.Lookup(walrus.Target, searchParents: true));
+        // N6 (plan-074752 D2, plan-4f7aad D2): a declared name's candidate is the binding its declaration
+        // names, read from the declaration (StoreValidationBinding), never a nearer binding of the spelling.
+        var candidate = StoreValidationBinding(walrus.Target);
         if (candidate is VariableSymbol { IsConstant: true })
         {
             AddError($"Cannot reassign constant variable '{walrus.Target}'",

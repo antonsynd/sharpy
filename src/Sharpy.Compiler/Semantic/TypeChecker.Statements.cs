@@ -62,10 +62,12 @@ internal partial class TypeChecker
             return;
         }
 
-        // Validate that 'in' parameters cannot be reassigned
+        // Validate that 'in' parameters cannot be reassigned. A declared store validates against the
+        // declared binding (plan-4f7aad D2): an 'in' parameter of the holder is a nearer binding of the
+        // spelling, not the binding the store writes.
         if (assignment.Target is Identifier inParamId)
         {
-            var sym = _symbolTable.Lookup(inParamId.Name, searchParents: true);
+            var sym = StoreValidationBinding(inParamId.Name);
             if (sym is VariableSymbol vs && vs.IsParameter && vs.ParameterModifier == Parser.Ast.ParameterModifier.In)
             {
                 AddError($"Cannot reassign 'in' parameter '{inParamId.Name}'",
@@ -394,10 +396,11 @@ internal partial class TypeChecker
                 return;
             }
 
-            // Check if trying to use augmented assignment on a constant
+            // Check if trying to use augmented assignment on a constant: the binding the store writes,
+            // the declared one under a declaration (plan-4f7aad D2), never a nearer const of the spelling.
             if (assignment.Target is Identifier augTargetId)
             {
-                var symbol = _symbolTable.Lookup(augTargetId.Name, searchParents: true);
+                var symbol = StoreValidationBinding(augTargetId.Name);
                 if (symbol is VariableSymbol varSym && varSym.IsConstant)
                 {
                     AddError($"Cannot use augmented assignment on constant variable '{augTargetId.Name}'",
@@ -613,7 +616,9 @@ internal partial class TypeChecker
 
         if (assignment.Target is Identifier targetId)
         {
-            var symbol = _symbolTable.Lookup(targetId.Name, searchParents: true);
+            // The slot and its mutability are the written binding's: under a declaration the declared
+            // one (plan-4f7aad D2), never a nearer binding of the spelling (#2424 c4).
+            var symbol = StoreValidationBinding(targetId.Name);
             if (symbol is VariableSymbol { IsConstant: true })
             {
                 AddError($"Cannot use augmented assignment on constant variable '{targetId.Name}'",

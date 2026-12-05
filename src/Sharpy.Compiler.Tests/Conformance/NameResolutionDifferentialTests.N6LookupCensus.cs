@@ -332,7 +332,7 @@ public partial class NameResolutionDifferentialTests
         ["TypeChecker.Expressions.Operators.cs:IntBackedEnumOf"] = (1, LookupOut.Type),
         ["TypeChecker.Expressions.cs:CheckIdentifier"] = (1, N6Consumer.Narrowing),
         ["TypeChecker.Expressions.cs:CheckModifiedArgument"] = (2, LookupOut.InlineOut),
-        ["TypeChecker.Expressions.cs:CheckWalrusExpression"] = (3, N6Consumer.Walrus),
+        ["TypeChecker.Expressions.cs:CheckWalrusExpression"] = (1, N6Consumer.Walrus),
         ["TypeChecker.Expressions.cs:ResolveModifiedOperandKind"] = (1, LookupOut.Type),
         ["TypeChecker.Expressions.cs:TryRefuseLoadTimeReadOfRedeclaredBuiltin"] = (3, N6Consumer.EscapedIdentity),
         ["TypeChecker.GenericHost.cs"] = (1, LookupOut.Type),
@@ -340,6 +340,7 @@ public partial class NameResolutionDifferentialTests
         ["TypeChecker.N6Stores.cs:ClassifyStoreReach"] = (2, N6Consumer.Store),
         ["TypeChecker.N6Stores.cs:InlineOutSameFunctionBinding"] = (1, LookupOut.InlineOut),
         ["TypeChecker.N6Stores.cs:IsModuleBinding"] = (1, N6Consumer.Store),
+        ["TypeChecker.N6Stores.cs:StoreValidationBinding"] = (1, N6Consumer.Store),
         ["TypeChecker.N6Stores.cs:TryRefuseCrossingStore"] = (1, N6Consumer.Store),
         ["TypeChecker.Statements.Patterns.cs:BindRefusedCapture"] = (1, LookupOut.DeclaredBinder),
         ["TypeChecker.Statements.Patterns.cs:CheckMemberAccessPattern"] = (1, LookupOut.Module),
@@ -348,12 +349,9 @@ public partial class NameResolutionDifferentialTests
         ["TypeChecker.Statements.Patterns.cs:ClassifyPatternClassTest"] = (1, LookupOut.Type),
         ["TypeChecker.Statements.Patterns.cs:GetTypeSymbolFromSemanticType"] = (1, LookupOut.Type),
         ["TypeChecker.Statements.Unpacking.cs"] = (2, LookupOut.DeclaredBinder),
-        ["TypeChecker.Statements.cs:CheckAssignment(augTargetId.Name, searchParents: true)"] = (1, N6Consumer.Augmented),
-        ["TypeChecker.Statements.cs:CheckAssignment(inParamId.Name, searchParents: true)"] = (1, N6Consumer.Store),
         ["TypeChecker.Statements.cs:CheckAssignment(targetId.Name)"] = (1, N6Consumer.Narrowing),
         ["TypeChecker.Statements.cs:CheckFor"] = (1, LookupOut.Type),
         ["TypeChecker.Statements.cs:ClassifyExceptHandlerType"] = (1, LookupOut.Type),
-        ["TypeChecker.Statements.cs:CheckNullCoalesceAssignment"] = (1, N6Consumer.Coalesce),
         ["TypeChecker.Statements.cs:CheckTry"] = (1, LookupOut.Fixed),
         ["TypeChecker.Statements.cs:CheckVariableDeclaration"] = (1, LookupOut.Decl),
         ["TypeChecker.Statements.cs:IsImplementingInterface"] = (1, LookupOut.Type),
@@ -389,6 +387,8 @@ public partial class NameResolutionDifferentialTests
         [N6Consumer.LambdaBodyCall] = "InferParamTypesFromCall reads the bare-read binding (BareBindingOf, plan-4f7aad T2): Call's site",
         [N6Consumer.LambdaBodyOperand] = "TryResolveExpressionType reads the bare-read binding (BareBindingOf, plan-4f7aad T2): Call's site",
         [N6Consumer.PartialCall] = "CheckFunctoolsPartialCall reads the bare-read binding (BareBindingOf, plan-4f7aad T2): Call's site",
+        [N6Consumer.Augmented] = "its in-parameter and const checks read the store-validation binding (StoreValidationBinding, plan-4f7aad T3): Store's site",
+        [N6Consumer.Coalesce] = "its slot and const check read the store-validation binding (StoreValidationBinding, plan-4f7aad T3): Store's site",
         [N6Consumer.ArgumentAfterStore] = "reads the rebinding symbol the declared store records (TypeChecker.Statements.cs's store-target identifier): Store's sites",
         [N6Consumer.RefArgument] = "a `ref` argument's name is an identifier read (LookupBySpelling, GenerateIdentifierExpression): Read's sites",
         [N6Consumer.Steer] = "SPY0621's text is chosen at the refusal from the scope chain the declaration producer walks: Declaration's site",
@@ -438,10 +438,12 @@ public partial class NameResolutionDifferentialTests
             problems.Add($"{c} is a census row's and listed as having no site");
         AssertNoProblems(problems, "every site that resolves a name by its spelling is a consumer of a declared name or out with its reason");
 
-        scan.Sites.Should().HaveCount(319, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
+        scan.Sites.Should().HaveCount(315, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
             + "(10 since the review's Codex 1: six walrus targets, a member name, a second type key, an unqualified TryGetNarrowing, a second flat binding); "
-            + "plan-4f7aad T2: 324 - 6 sites moved onto the bare-read binding and the declared store root + 1 (BareBindingOf's walk) = 319");
-        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(319);
+            + "plan-4f7aad T2: 324 - 6 sites moved onto the bare-read binding and the declared store root + 1 (BareBindingOf's walk) = 319; "
+            + "T3: 319 - 5 store-validation sites moved onto the declared binding (CheckAssignment's in-parameter and augmented const checks, "
+            + "CheckNullCoalesceAssignment's slot, CheckWalrusExpression's two candidate lookups) + 1 (StoreValidationBinding's walk) = 315");
+        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(315);
     }
 
     /// <summary>The census's positive control (M2; the review's Codex 1): the scanner finds each kind and each call shape of site in a synthetic source — a

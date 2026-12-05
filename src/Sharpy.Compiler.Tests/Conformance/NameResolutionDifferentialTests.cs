@@ -610,11 +610,11 @@ public partial class NameResolutionDifferentialTests
     internal static readonly IReadOnlySet<string> ConsumerIceCodes = new HashSet<string>(StringComparer.Ordinal) { "CS0165", "CS1628" };
 
     /// <summary>The refusals a consumer cell was measured with (@ 25462ae26), each a nearer binding answering a check D1's fact answers: a lambda-body call's
-    /// inference (SPY0343), mutability (SPY0225), the `in` parameter's store (SPY0390) and definite assignment (SPY0600). T2 cured and deleted the type and
-    /// arity checks of a call or an operand (SPY0203, SPY0220, SPY0222, SPY0230).</summary>
+    /// inference (SPY0343) and definite assignment (SPY0600). T2 cured and deleted the type and arity checks of a call or an operand (SPY0203, SPY0220,
+    /// SPY0222, SPY0230); T3 the store validation's mutability (SPY0225) and the `in` parameter's store (SPY0390).</summary>
     internal static readonly IReadOnlySet<string> ConsumerRefusalCodes = new HashSet<string>(StringComparer.Ordinal)
     {
-        "SPY0225", "SPY0343", "SPY0390", "SPY0600",
+        "SPY0343", "SPY0600",
     };
 
     /// <summary>P79b's routes (charter §3.20m′), on the verdict and code combinations measured and cured by the plan only (the review's R1): a consumer of a

@@ -291,6 +291,20 @@ internal partial class TypeChecker
         => ClassifyStoreReach(name) is (StoreReach.Declared, _, { } declaration) ? DeclaredRoot(declaration) : null;
 
     /// <summary>
+    /// plan-4f7aad D2: the binding a bare store's VALIDATION reads — the <c>in</c>-parameter check and
+    /// the <c>const</c> check of a plain, augmented or <c>??=</c> store, the <c>??=</c> slot's type and the
+    /// walrus's candidate. Under the storing function's own declaration it is the declared binding
+    /// (<see cref="DeclaredStoreRoot"/>; null for a refused declaration, whose stores the seam has
+    /// already refused), so a nearer binding of the spelling in the holder — an <c>in</c> parameter, a
+    /// <c>const</c>, a local of another type — never answers for it (#2424 c4, c5). A store its
+    /// function does not declare is its own function's (N1-innermost), and the name walk answers it.
+    /// </summary>
+    private Symbol? StoreValidationBinding(string name)
+        => ClassifyStoreReach(name) is (StoreReach.Declared, _, { } declaration)
+            ? DeclaredRoot(declaration)
+            : _symbolTable.Lookup(name, searchParents: true);
+
+    /// <summary>
     /// The binding a declaration's stores write (<see cref="DeclaredStoreRoot"/>): the root of its
     /// target's rebinding chain, or the target itself when it is no variable; null for a refused
     /// declaration.

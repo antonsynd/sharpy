@@ -12,6 +12,9 @@ namespace Sharpy.Compiler.Tests.Integration;
 /// <list type="bullet">
 /// <item><b>Coalesce</b>: <c>??=</c> (the bare-store form <c>NameResolutionRosters.N6StoreForms</c> leaves out, "A4's matrix") ×
 /// body (every statement body of <c>NameResolutionRosters.StoreBodies</c>) × target × declaration.</item>
+/// <item><b>Coalesce over the nearer axis</b> (plan-4f7aad T3, D2): <c>??=</c> × every <c>N6Nearer</c> kind × {<c>global</c>,
+/// <c>nonlocal</c>} × the declared slot (nullable, non-nullable): the declared store validates against the declared binding, never the
+/// holder's nearer binding of the spelling (#2424 c4, c5).</item>
 /// <item><b>Nesting</b>: the argument stores (<c>N6ArgumentStoreForms</c>' image, <c>out x</c> / <c>ref x</c>) and the inline
 /// <c>out</c> declarations (<c>N6InlineOutSpellings</c>' image) × the nestings <c>N6ArgumentStoreNestings</c> leaves out (a
 /// lambda, a comprehension) × the outer binding (a module variable, an enclosing function's local and its parameter, A11's
@@ -540,12 +543,189 @@ public partial class StoreTargetMatrixTests
     }
 
     // ================================================================
+    // ??= × nearer × declaration × declared slot (plan-4f7aad T3, D2)
+    // ================================================================
+
+    /// <summary>The declared binding's slot: nullable (<c>int | None</c>, the store runs) or not (<c>int</c>, SPY0222 — what the
+    /// same program says with no nearer binding).</summary>
+    public enum CoalesceDeclaredSlot
+    {
+        Nullable,
+        NonNullable,
+    }
+
+    /// <summary>
+    /// The <c>??=</c> nearer cells red for a consumer other than store validation, each with the task that cures it: the rule they
+    /// assert is the declared binding's, and they must still fail it until that task lands (then this fails, and the entry is drained).
+    /// <list type="bullet">
+    /// <item>An unassigned nearer local under <c>global</c>: definite assignment reads the spelling and reports SPY0600 on the declared
+    /// store's read half (#2424 c3, plan-4f7aad T4); the non-nullable slot's SPY0222 is reported beside it.</item>
+    /// <item>A function between that binds the name after the declaring def, under <c>nonlocal</c>: R-SZ refuses the declaration
+    /// (SPY0623, plan-4f7aad D6, T8); today the declaration names the outer binding and the store runs.</item>
+    /// </list>
+    /// </summary>
+    internal static string? CoalesceNearerKnownRed(string id) =>
+        id.StartsWith("coalesce-nearer/UnassignedLocal/global/Nullable", StringComparison.Ordinal)
+            ? "plan-4f7aad T4 (#2424 c3: definite assignment reads the nearer unassigned local's spelling, SPY0600)"
+            : id.StartsWith("coalesce-nearer/LaterLocal/nonlocal/", StringComparison.Ordinal)
+                ? "plan-4f7aad T8 (R-SZ, D6: a later binding in the function between refuses the `nonlocal`, SPY0623)"
+                : null;
+
+    /// <summary>The module helpers a nearer binding needs (the generator's <c>ConsumerHelpers</c> and <c>WithHelpers</c>).</summary>
+    private static IEnumerable<string> CoalesceNearerHelpers(N6Nearer nearer) => nearer switch
+    {
+        N6Nearer.WithTarget => new[]
+        {
+            "class CM:", "    def __enter__(self) -> int:", "        return 7", "    def __exit__(self) -> None:", "        pass",
+        },
+        N6Nearer.OutLetTarget => new[] { "def f0(v: out int) -> None:", "    v = 15" },
+        N6Nearer.LocalComputedConst => new[] { "def eleven() -> int:", "    return 11" },
+        _ => Array.Empty<string>(),
+    };
+
+    /// <summary>A function's parameter list and its call's argument, for a parameter nearer.</summary>
+    private static (string Parameters, string Argument) CoalesceNearerParameter(N6Nearer nearer) => nearer switch
+    {
+        N6Nearer.Parameter => ("x: int", "21"),
+        N6Nearer.InParameter => ("x: in int", "21"),
+        _ => ("", ""),
+    };
+
+    /// <summary>The nearer binding's lines, rendered as the differential renders <see cref="N6Nearer"/> (<c>NearerLines</c>,
+    /// <c>ConstructNearer</c>), and the indent the rest of the body takes inside a construct's block. Total over the enum.</summary>
+    private static (string[] Head, int Indent) CoalesceNearerHead(N6Nearer nearer) => nearer switch
+    {
+        N6Nearer.None or N6Nearer.Parameter or N6Nearer.InParameter or N6Nearer.LaterLocal => (Array.Empty<string>(), 0),
+        N6Nearer.Local => (new[] { "x: int = 13" }, 0),
+        N6Nearer.OtherTypedLocal => (new[] { "x: str = \"near\"" }, 0),
+        N6Nearer.UnassignedLocal => (new[] { "x: int" }, 0),
+        N6Nearer.LocalDef => (new[] { "def x() -> int:", "    return 7" }, 0),
+        N6Nearer.LocalConst => (new[] { "const x: int = 27" }, 0),
+        N6Nearer.LocalComputedConst => (new[] { "const x: int = eleven()" }, 0),
+        N6Nearer.LocalLet => (new[] { "let x = 13" }, 0),
+        N6Nearer.ForTarget => (new[] { "for x in [13]:" }, 4),
+        N6Nearer.ExceptTarget => (new[] { "try:", "    raise ValueError(\"v\")", "except ValueError as x:" }, 4),
+        N6Nearer.WithTarget => (new[] { "with CM() as x:" }, 4),
+        N6Nearer.MatchCapture => (new[] { "match 13:", "    case x:" }, 8),
+        N6Nearer.AsPatternCapture => (new[] { "match 13:", "    case 13 as x:" }, 8),
+        N6Nearer.OutLetTarget => (new[] { "f0(out let x)" }, 0),
+        _ => throw new ArgumentOutOfRangeException(nameof(nearer), nearer, "an N6Nearer value this axis does not render"),
+    };
+
+    /// <summary>The declaring def: the declaration, the <c>??=</c> store, a read.</summary>
+    private static string[] CoalesceDeclaringDef(string keyword) =>
+        new[] { "def inner() -> None:", $"    {keyword} x", "    x ??= 15", "    print(x)" };
+
+    internal static CoalesceCell BuildCoalesceNearerCell(N6Nearer nearer, string keyword, CoalesceDeclaredSlot slot)
+    {
+        var id = $"coalesce-nearer/{nearer}/{keyword}/{slot}";
+        var declaredType = slot == CoalesceDeclaredSlot.Nullable ? "int | None" : "int";
+        var declaredValue = slot == CoalesceDeclaredSlot.Nullable ? "None" : "1";
+        var (parameters, argument) = CoalesceNearerParameter(nearer);
+        var (head, indent) = CoalesceNearerHead(nearer);
+        var lines = new List<string>();
+        var main = new List<string>();
+        N6Expectation expected;
+        if (keyword == "global")
+        {
+            // The generator's shape: the module binds `x`; `holder` binds the nearer spelling (a later binding after the declaring def), and
+            // nests `inner`, which declares `global x` and stores it. Python: the module's binding, whatever the holder binds.
+            lines.Add($"x: {declaredType} = {declaredValue}");
+            lines.AddRange(CoalesceNearerHelpers(nearer));
+            lines.Add($"def holder({parameters}) -> None:");
+            var rest = new List<string>(CoalesceDeclaringDef(keyword));
+            if (nearer == N6Nearer.LaterLocal)
+                rest.Add("x: int = 7");
+            rest.Add("inner()");
+            lines.AddRange(N6Indent(head.Concat(N6Indent(rest, indent))));
+            main.AddRange(new[] { $"holder({argument})", "print(x)" });
+            expected = slot == CoalesceDeclaredSlot.Nullable ? N6Expectation.Runs(15, 15) : N6Expectation.Refused("SPY0222");
+        }
+        else if (nearer == N6Nearer.LaterLocal)
+        {
+            // R-SZ's shape (the differential's N6EnclosingConsumerCell): `outer` binds `x`; `m` nests the declaring def, then binds `x`
+            // after it. Python's `nonlocal` names m's later binding; R-SZ refuses the declaration (SPY0623), whatever the slot.
+            lines.Add("def outer() -> None:");
+            lines.Add($"    x: {declaredType} = {declaredValue}");
+            lines.Add("    def m() -> None:");
+            lines.AddRange(N6Indent(CoalesceDeclaringDef(keyword), 8));
+            lines.AddRange(N6Indent(new[] { "x: int | None = 7", "inner()", "print(x)" }, 8));
+            lines.AddRange(N6Indent(new[] { "m()", "print(x)" }));
+            main.Add("outer()");
+            expected = N6Expectation.Refused("SPY0623");
+        }
+        else
+        {
+            // Under `nonlocal` a binding in a function between IS the declared one (python's nonlocal names the nearest enclosing binding), so the
+            // nearer spelling sits in a sibling `peer` of the declaring def, and the module binds the spelling with another slot (T11's shape).
+            lines.Add("x: str = \"module\"");
+            lines.AddRange(CoalesceNearerHelpers(nearer));
+            lines.Add("def outer() -> None:");
+            lines.Add($"    x: {declaredType} = {declaredValue}");
+            lines.Add($"    def peer({parameters}) -> None:");
+            lines.AddRange(N6Indent(head.Concat(N6Indent(new[] { "pass" }, indent)), 8));
+            lines.AddRange(N6Indent(CoalesceDeclaringDef(keyword)));
+            lines.AddRange(N6Indent(new[] { "inner()", $"peer({argument})", "print(x)" }));
+            main.AddRange(new[] { "outer()", "print(x)" });
+            expected = slot == CoalesceDeclaredSlot.Nullable ? N6Expectation.Runs(15, 15, "module") : N6Expectation.Refused("SPY0222");
+        }
+
+        return new CoalesceCell(id, N6Join(lines) + N6Main(main), expected);
+    }
+
+    internal static IEnumerable<CoalesceCell> CoalesceNearerCells() =>
+        from nearer in Enum.GetValues<N6Nearer>()
+        from keyword in new[] { "global", "nonlocal" }
+        from slot in Enum.GetValues<CoalesceDeclaredSlot>()
+        select BuildCoalesceNearerCell(nearer, keyword, slot);
+
+    public static TheoryData<string> CoalesceNearerCellIds()
+    {
+        var data = new TheoryData<string>();
+        foreach (var cell in CoalesceNearerCells())
+            data.Add(cell.Id);
+        return data;
+    }
+
+    /// <summary>
+    /// plan-4f7aad D2, #2424 c4: a declared <c>??=</c> store is validated against the declared binding — its slot's type (the
+    /// nullable slot runs and prints python's value, the twin <c>x = x if x is not None else 15</c>; the non-nullable one is SPY0222,
+    /// as with no nearer binding) and its mutability — whatever the holder binds of the spelling: every <see cref="N6Nearer"/> kind,
+    /// under <c>global</c> and <c>nonlocal</c>. The <c>??=</c> store has no twin-renderer row, so the differential cannot carry this
+    /// axis (<c>N6Consumer.Coalesce</c>'s exclusion).
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(CoalesceNearerCellIds))]
+    public void N6CoalesceNearer_ProductCell_IsTheDeclaredBindingsRule(string id)
+    {
+        var cell = CoalesceNearerCells().Single(c => c.Id == id);
+        var result = CompileAndExecute(cell.Program);
+        if (CoalesceNearerKnownRed(id) is not { } owner)
+        {
+            AssertN6(id, result, cell.Expected, cell.Program);
+            return;
+        }
+
+        // A known-red cell must still fail its rule; the moment it holds, this fails so the entry is drained.
+        try
+        {
+            AssertN6(id, result, cell.Expected, cell.Program);
+        }
+        catch (Xunit.Sdk.XunitException)
+        {
+            return;
+        }
+
+        Assert.Fail($"[{id}] now holds: {owner} has landed for this cell, delete its CoalesceNearerKnownRed entry.");
+    }
+
+    // ================================================================
     // Totality
     // ================================================================
 
     /// <summary>
-    /// The three products are total over their axes, each axis the image of its roster, anchored to literal counts: <c>??=</c> 11 bodies × 5
-    /// targets × 2; the argument product 7 spellings × (lambda 3 + comprehension 4 undeclared, lambda 1 + comprehension 3 declared); the
+    /// The four products are total over their axes, each axis the image of its roster, anchored to literal counts: <c>??=</c> 11 bodies × 5
+    /// targets × 2; <c>??=</c> over the nearer axis, 17 <see cref="N6Nearer"/> values × 2 declarations × 2 slots; the argument product 7 spellings × (lambda 3 + comprehension 4 undeclared, lambda 1 + comprehension 3 declared); the
     /// import product (3 forms × 12 kinds − the star import of the module's own name) × 7 spellings × 2. Every cell id is distinct,
     /// and the refusals by code are literals.
     /// </summary>
@@ -562,10 +742,17 @@ public partial class StoreTargetMatrixTests
         var coalesce = CoalesceCells().ToList();
         var argument = ArgumentCells().ToList();
         var import = ImportCells().ToList();
+        var coalesceNearer = CoalesceNearerCells().ToList();
         coalesce.Should().HaveCount(11 * 5 * 2);
+        Enum.GetValues<N6Nearer>().Should().HaveCount(17, "a measured literal: the differential's N6Nearer values, every one rendered here");
+        coalesceNearer.Should().HaveCount(17 * 2 * 2, "every nearer kind × {global, nonlocal} × slot");
+        coalesceNearer.Count(c => c.Expected.Code == "SPY0222").Should().Be(17 * 2 - 1, "the non-nullable declared slot, every pair but R-SZ's");
+        coalesceNearer.Count(c => c.Expected.Code == "SPY0623").Should().Be(2, "R-SZ: nonlocal's LaterLocal pair, both slots");
+        coalesceNearer.Count(c => CoalesceNearerKnownRed(c.Id) != null).Should().Be(3, "the known-red cells: T4's unassigned nearer, T8's R-SZ pair");
         argument.Should().HaveCount(7 * (3 + 4 + 1 + 3));
         import.Should().HaveCount((3 * 12 - 1) * 7 * 2);
-        var ids = coalesce.Select(c => c.Id).Concat(argument.Select(c => c.Id)).Concat(import.Select(c => c.Id)).ToList();
+        var ids = coalesce.Select(c => c.Id).Concat(argument.Select(c => c.Id)).Concat(import.Select(c => c.Id))
+            .Concat(coalesceNearer.Select(c => c.Id)).ToList();
         ids.Should().OnlyHaveUniqueItems();
 
         // The refusals by code, literals: the undeclared crossing stores are SPY0621 and no declared store is.
