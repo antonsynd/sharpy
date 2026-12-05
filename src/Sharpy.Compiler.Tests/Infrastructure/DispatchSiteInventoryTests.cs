@@ -511,6 +511,9 @@ public class DispatchSiteInventoryTests
         // plan-074752 A8 (N6): the binding a store target names (an identifier's symbol, a walrus's
         // record); any other node binds nothing, so a declared name's go-to falls through.
         ["Sharpy.Lsp/Handlers/DeclarationCursorResolver.cs::DeclarationCursorResolver.StoreTargetBinding"] = "walker-default-contract",
+        // plan-4f7aad T11 (c16): the binder nodes whose recorded binding joins a declared tree;
+        // N6DeclaredBindingSetLspTests' rename / references cells go red when it misses one.
+        ["Sharpy.Lsp/Handlers/DeclarationCursorResolver.cs::DeclarationCursorResolver.BoundVariables"] = "refusal-net:N6DeclaredBindingSetLspTests",
         // plan-074752 A8 (N6): the function-like bodies where `global` / `nonlocal` complete
         // (FunctionDef, PropertyDef and its observers, EventDef); any other node has none.
         ["Sharpy.Lsp/Handlers/CompletionHandler.cs::SharpyCompletionHandler.FunctionLikeBodies"] = "walker-default-contract",
