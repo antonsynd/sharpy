@@ -1272,6 +1272,27 @@ public partial class NameResolutionDifferentialTests
         N6UseSites.Value.Should().HaveCount(14, "measured @ 25462ae26: fourteen Use calls, one per walker section");
     }
 
+    /// <summary>Plan-4f7aad W6: <c>IsDeclaredImportStore</c> exempts one consumer over an import, the declared read, which writes nothing. Read is the only
+    /// consumer generated over <see cref="BindingKind.ImportedName"/>, so a second one (a store that writes the source module) is red here until the
+    /// exemption is re-read for it. In the pool, every declared consumer cell over an import is a read the predicate exempts, and axis 13's declared import
+    /// stores (the positive control: the same family and outer) are still on <see cref="ImportWritesTheSource"/>'s axes.</summary>
+    [Fact]
+    public void N6Consumers_ReadIsTheOnlyConsumerOverAnImport()
+    {
+        N6ConsumerOuters[BindingKind.ImportedName].Image.Should().Equal(new[] { N6Consumer.Read },
+            "IsDeclaredImportStore's consumer exemption names Read: a consumer over an import that stores writes the source module (ImportWritesTheSource)");
+
+        var imported = GeneratedCells().Where(c => c.Family == Family.Store && c.Outer == BindingKind.ImportedName).ToList();
+        var consumers = imported.Where(c => c.Key?.Route == "consumer").ToList();
+        consumers.Select(c => c.Key!.Part<N6Consumer>()).Distinct().Should().Equal(new N6Consumer?[] { N6Consumer.Read },
+            "the pool's consumer cells over an import are the roster's");
+        var declared = consumers.Where(c => c.Tag == SharpyTag.MustRun && c.Rule == "N6").ToList();
+        declared.Should().NotBeEmpty("the declared read over an import is generated (global x; print(x))");
+        declared.Where(IsDeclaredImportStore).Select(c => c.Id).Should().BeEmpty("a declared read writes nothing");
+        imported.Where(c => c.Key?.Route != "consumer").Count(IsDeclaredImportStore).Should().BePositive(
+            "positive control: axis 13's declared stores over an import are on ImportWritesTheSource's axes");
+    }
+
     /// <summary>The pool holds the consumer product, written here from literals, not the rosters again: the core values (the stage's first seven consumers,
     /// two module outers and the enclosing local, the nine first nearers, two narrowings) at every holder (the owner's Q3 answer, #2424 comment 7421509157);
     /// every value the closure added at the closure holders, over every value of the other axes. The count is a literal.</summary>
