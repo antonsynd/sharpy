@@ -466,7 +466,9 @@ public partial class NameResolutionDifferentialTests
     {
         foreach (var a in scoped)
         {
-            if (AdmittedRefusals.TryGetValue(a.Rule, out var codes) && codes.Contains(a.Code))
+            if (!AdmittedRefusals.TryGetValue(a.Rule, out var codes))
+                yield return $"ScopedAdmissions: {a.Rule} has no AdmittedRefusals entry, so its {a.Code} at {a.Where} admits nothing";
+            else if (codes.Contains(a.Code))
                 yield return $"ScopedAdmissions: {a.Rule} admits {a.Code} everywhere, so its scope ({a.Where}) narrows nothing";
             if (!observedWhereHeld.Contains((a.Rule, a.Code)))
                 yield return $"ScopedAdmissions: {a.Rule}'s {a.Code} at {a.Where}: no cell there was refused with it: delete the entry";
@@ -541,7 +543,7 @@ public partial class NameResolutionDifferentialTests
             .ToHashSet();
         foreach (var failure in AdmittedCodeFailures(AdmittedRefusals, AdmittedWaitingOnACure, observed))
             yield return failure;
-        var observedWhereHeld = results.Where(r => r.Kind == SharpyKind.Refused && !WrongReason(r))
+        var observedWhereHeld = results.Where(r => r.Kind == SharpyKind.Refused && r.Cell.SeedRefusalCodes == null && !WrongReason(r))
             .SelectMany(r => ScopedAdmissions.Where(a => a.Rule == r.Cell.Rule && a.Holds(r.Cell) && r.Run.ErrorCodes.Contains(a.Code)).Select(a => (a.Rule, a.Code)))
             .ToHashSet();
         foreach (var failure in ScopedAdmissionFailures(ScopedAdmissions, observedWhereHeld))
@@ -617,15 +619,13 @@ public partial class NameResolutionDifferentialTests
 
     /// <summary>P79b's routes (charter §3.20m′), on the verdict and code combinations measured and cured by the plan only (the review's R1): a consumer of a
     /// declared name that does not read the declared binding is #2424's (R-TA's narrowing cell included), a type-body initializer's store no function hosts
-    /// #2151's (R-SY), a declaration position #2424's (c12–c13). Any other red of these routes is null here and falls through to the code switch, where an
-    /// untriaged crash is UNROUTED. The consumer cite routes on the READING function's declaration (the owner's F2 answer, #2424 comment 7424075320:
+    /// #2151's (R-SY), a declaration position #2424's (c12–c13). Any other red of these routes is null here, and <see cref="ImplementingIssue"/> cites it
+    /// UNROUTED: never another class's cite through the code switch. The consumer cite routes on the READING function's declaration (the owner's F2 answer, #2424 comment 7424075320:
     /// "Re-cite to #2025"): a reader that declares nothing (the undeclared half, or SiblingRead's sibling) of its holder's `in` parameter is #2025's by-ref
     /// host class (its comment 7421452489), whose fix, not P79b's, turns the cell green.</summary>
     internal static string? P79bRouteIssue(NameCell cell, VerdictClass verdict, SharpyRun run)
     {
-        // A wrong-reason refusal's foreign codes: the codes its rule admits there (SPY0389 beside SPY0390) are not the red.
-        var admitted = AdmittedCodesAt(cell);
-        var errors = run.ErrorCodes.Where(c => !IgnoredCodes.Contains(c) && admitted?.Contains(c) != true).ToList();
+        var errors = P79bRefusalCodes(cell, run);
         switch (cell.Key?.Route)
         {
             case "consumer":
@@ -656,10 +656,44 @@ public partial class NameResolutionDifferentialTests
         }
     }
 
+    /// <summary>A refusal's codes as P79b's routes read them. A wrong-reason refusal's foreign codes: the codes its rule admits there (SPY0389 beside SPY0390)
+    /// are not the red. A must-run cell's rule admits no refusal, so every code of it is the red.</summary>
+    private static List<string> P79bRefusalCodes(NameCell cell, SharpyRun run)
+    {
+        var admitted = cell.Tag == SharpyTag.MustRun ? null : AdmittedCodesAt(cell);
+        return run.ErrorCodes.Where(c => !IgnoredCodes.Contains(c) && admitted?.Contains(c) != true).ToList();
+    }
+
+    /// <summary>The codes of <see cref="ConsumerIceCodes"/> and <see cref="ConsumerRefusalCodes"/> this red was routed on: the ratchet's evidence.</summary>
+    internal static IEnumerable<string> ConsumerCodesRoutedOn(NameCell cell, VerdictClass verdict, SharpyRun run)
+    {
+        if (cell.Key?.Route != "consumer" || P79bRouteIssue(cell, verdict, run) == null)
+            return Array.Empty<string>();
+        return verdict switch
+        {
+            VerdictClass.Ice => new[] { run.CsCode! },
+            VerdictClass.FalseRefusal => P79bRefusalCodes(cell, run),
+            _ => Array.Empty<string>(),
+        };
+    }
+
+    /// <summary>The consumer lists' ratchet, as <see cref="AdmittedCodeFailures"/>: a listed code no consumer red was routed on would admit an unmeasured red.</summary>
+    internal static IEnumerable<string> ConsumerCodeFailures(string list, IReadOnlySet<string> listed, IReadOnlySet<string> routedOn) =>
+        listed.Where(c => !routedOn.Contains(c)).OrderBy(c => c, StringComparer.Ordinal)
+            .Select(c => $"{list}: no consumer cell's red was routed on {c}: delete the code");
+
     private static string ImplementingIssue(NameCell cell, VerdictClass verdict, SharpyRun run)
     {
-        if (P79bRouteIssue(cell, verdict, run) is string p79b)
-            return p79b;
+        // P79b's routes are closed (the review's R1): a red they did not measure is UNROUTED, never another class's cite through the code switch.
+        if (WrongReasonIsAVerdict(cell))
+        {
+            return P79bRouteIssue(cell, verdict, run) ?? verdict switch
+            {
+                VerdictClass.Ice => $"UNROUTED({run.CsCode ?? string.Join(",", run.AllCodes)})",
+                VerdictClass.FalseRefusal => $"UNROUTED({string.Join(",", run.ErrorCodes)})",
+                _ => $"UNROUTED({verdict})",
+            };
+        }
         switch (verdict)
         {
             case VerdictClass.Ice:
@@ -971,7 +1005,12 @@ public partial class NameResolutionDifferentialTests
         failures.AddRange(RefusalCodeFailures(results, partial));
         var models = ModelReaders(results, ModelPairing(pool).Judged);
         if (!partial)
+        {
             failures.AddRange(ModelReaderFailures(models, ModelsReadByNothingCensus));
+            var routedOn = results.SelectMany(r => ConsumerCodesRoutedOn(r.Cell, r.Class, r.Run)).ToHashSet(StringComparer.Ordinal);
+            failures.AddRange(ConsumerCodeFailures(nameof(ConsumerIceCodes), ConsumerIceCodes, routedOn));
+            failures.AddRange(ConsumerCodeFailures(nameof(ConsumerRefusalCodes), ConsumerRefusalCodes, routedOn));
+        }
 
         wall.Stop();
         var report = WriteReport(pool, results, rows, offenders, stale, moved, ineffective, models, partial, cached, retried, wall.Elapsed, importedWall.Elapsed);
