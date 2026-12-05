@@ -479,6 +479,16 @@ public class SemanticInfo : ISemanticQuery
     private readonly ConcurrentDictionary<DeclaredName, Symbol> _declaredNameSymbols =
         new(ReferenceEqualityComparer.Instance);
 
+    // Map each function or accessor body that declares a name `global` / `nonlocal` to the names
+    // it declares and, for `global`, the module binding of each (N6, plan-4f7aad D1). Recorded by
+    // the checker's pre-pass before ANY body is checked, so a consumer that runs ahead of the
+    // declaring body (the narrowing flow of a reader, a call into the declaring function) has the
+    // fact; keyed on the declaring FunctionDef / PropertyDef / EventDef / PropertyObserver (an
+    // observer is no Node, hence `object`). _declaredNameSymbols is the per-name verdict at the
+    // body's entry, for the LSP; this is the per-body record ahead of it.
+    private readonly ConcurrentDictionary<object, N6BodyDeclarations> _n6BodyDeclarations =
+        new(ReferenceEqualityComparer.Instance);
+
     // Map each rebinding to the binding it REPLACED in the same scope. A plain `x = ...` defines a
     // FRESH VariableSymbol (TypeChecker.CheckAssignment's simple-identifier branch) which
     // Scope.Define swaps in for the previous one, so each binding's reference collection holds only
@@ -2205,6 +2215,29 @@ public class SemanticInfo : ISemanticQuery
         => _declaredNameSymbols.GetValueOrDefault(declaredName);
 
     /// <summary>
+    /// Records the names a function or accessor body declares <c>global</c> / <c>nonlocal</c>
+    /// (plan-4f7aad D1), keyed on the declaring <see cref="FunctionDef"/>, <see cref="PropertyDef"/>
+    /// or <see cref="EventDef"/>.
+    /// </summary>
+    internal void SetN6BodyDeclarations(Statement declaringBody, N6BodyDeclarations declarations)
+        => Put(_n6BodyDeclarations, declaringBody, declarations);
+
+    /// <summary>Records the names a property observer's body declares (plan-4f7aad D1).</summary>
+    internal void SetN6BodyDeclarations(PropertyObserver observer, N6BodyDeclarations declarations)
+        => Put(_n6BodyDeclarations, observer, declarations);
+
+    /// <summary>
+    /// The names a function or accessor body declares <c>global</c> / <c>nonlocal</c>, recorded
+    /// before any body is checked (plan-4f7aad D1); null when the body declares none.
+    /// </summary>
+    internal N6BodyDeclarations? GetN6BodyDeclarations(Statement declaringBody)
+        => _n6BodyDeclarations.GetValueOrDefault(declaringBody);
+
+    /// <summary>The names a property observer's body declares (plan-4f7aad D1); null when none.</summary>
+    internal N6BodyDeclarations? GetN6BodyDeclarations(PropertyObserver observer)
+        => _n6BodyDeclarations.GetValueOrDefault(observer);
+
+    /// <summary>
     /// Whether an inline <c>out</c> argument's binding has a resolved type on its symbol: its
     /// annotation, or for <c>auto</c> / <c>out let</c> the callee's resolved, substituted parameter
     /// type the checker wrote back (#1675). plan-775c50 D6: the emitter declares such a binding by
@@ -2722,6 +2755,9 @@ public class SemanticInfo : ISemanticQuery
 
         foreach (var kvp in other._declaredNameSymbols)
             MergeEntry(_declaredNameSymbols, kvp, other);
+
+        foreach (var kvp in other._n6BodyDeclarations)
+            MergeEntry(_n6BodyDeclarations, kvp, other);
 
         foreach (var kvp in other._rebindingPredecessors)
             MergeEntry(_rebindingPredecessors, kvp, other);

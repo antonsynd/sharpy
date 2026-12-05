@@ -1,3 +1,6 @@
+using System.Collections.Immutable;
+using Sharpy.Compiler.Parser.Ast;
+
 namespace Sharpy.Compiler.Semantic;
 
 /// <summary>Which outer binding a function's declaration names (N6, plan-074752 D2).</summary>
@@ -36,4 +39,45 @@ internal sealed record N6Declaration(
 {
     /// <summary>The keyword as written.</summary>
     public string Keyword => Kind == N6DeclarationKind.Global ? "global" : "nonlocal";
+}
+
+/// <summary>
+/// One name a body's <c>global</c> / <c>nonlocal</c> statement declares, as the pre-pass found it
+/// before any body was checked (plan-4f7aad D1).
+/// </summary>
+/// <param name="Kind">The keyword that declared the name.</param>
+/// <param name="Name">The declared name, as written on the declaration line.</param>
+/// <param name="ModuleBinding">
+/// For <c>global</c>, the module scope's own binding of the spelling when the pre-pass ran — a
+/// module variable or property, an import's binding, or a name that is no variable (the declaration
+/// refuses it later); null when the module binds none, and always null for <c>nonlocal</c>, which
+/// resolves at the declaring body's entry (<c>TypeChecker.DeclareN6Names</c>). The declaration's own
+/// verdict (a refusal, its <see cref="N6Declaration.Target"/>) is <see cref="N6Declaration"/>'s.
+/// </param>
+internal sealed record N6DeclaredSpelling(N6DeclarationKind Kind, DeclaredName Name, Symbol? ModuleBinding);
+
+/// <summary>
+/// The names one function or accessor body declares <c>global</c> / <c>nonlocal</c> (plan-4f7aad
+/// D1): recorded by <c>TypeChecker.RecordN6BodyDeclarations</c> before any body is checked,
+/// node-keyed on the declaring <c>FunctionDef</c>, <c>PropertyDef</c>, <c>EventDef</c> or
+/// <c>PropertyObserver</c> (<c>SemanticInfo.GetN6BodyDeclarations</c>). Only a body that declares
+/// something has a record.
+/// </summary>
+/// <param name="Names">Every declared name in source order, a repeat included.</param>
+internal sealed record N6BodyDeclarations(ImmutableArray<N6DeclaredSpelling> Names)
+{
+    /// <summary>
+    /// The name's first declaration in the body, which gives it its status for the whole body
+    /// (R-RK); null when the body does not declare it.
+    /// </summary>
+    public N6DeclaredSpelling? Governing(string name)
+    {
+        foreach (var declared in Names)
+        {
+            if (string.Equals(declared.Name.Name, name, StringComparison.Ordinal))
+                return declared;
+        }
+
+        return null;
+    }
 }

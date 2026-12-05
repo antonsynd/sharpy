@@ -89,6 +89,68 @@ internal partial class TypeChecker
     }
 
     /// <summary>
+    /// plan-4f7aad D1's pre-pass: before ANY body of the module is checked — ahead of the module's
+    /// own narrowing flow, the first one computed — walks every function and accessor body (a def at
+    /// any depth, a method, a property getter or setter, an event accessor, a property observer;
+    /// the same bodies <see cref="DeclareN6Names"/> is called on) and records, on the declaring node,
+    /// the names it declares <c>global</c> / <c>nonlocal</c> and, for <c>global</c>, the module
+    /// scope's binding of each (module bindings exist after <c>NameResolver</c>). Syntactic: no
+    /// declaration is judged here; <see cref="DeclareN6Names"/> still gives each its verdict at the
+    /// body's entry, where <c>nonlocal</c> resolves.
+    /// </summary>
+    private void RecordN6BodyDeclarations(Module module)
+    {
+        void Record(ImmutableArray<Statement> body, Action<N6BodyDeclarations> store)
+        {
+            ImmutableArray<N6DeclaredSpelling>.Builder? names = null;
+            foreach (var node in N6OwnNodes(body))
+            {
+                var (kind, declared) = node switch
+                {
+                    GlobalStatement global => (N6DeclarationKind.Global, global.Names),
+                    NonlocalStatement nonlocal => (N6DeclarationKind.Nonlocal, nonlocal.Names),
+                    _ => (default(N6DeclarationKind), ImmutableArray<DeclaredName>.Empty),
+                };
+                foreach (var name in declared)
+                {
+                    var moduleBinding = kind == N6DeclarationKind.Global ? GlobalModuleBinding(name.Name) : null;
+                    (names ??= ImmutableArray.CreateBuilder<N6DeclaredSpelling>()).Add(
+                        new N6DeclaredSpelling(kind, name, moduleBinding));
+                }
+            }
+
+            if (names != null)
+                store(new N6BodyDeclarations(names.ToImmutable()));
+        }
+
+        // Statements only: an expression or a pattern holds no statement, so no body.
+        var stack = new Stack<Node>(module.Body.Reverse());
+        while (stack.Count > 0)
+        {
+            var node = stack.Pop();
+            switch (node)
+            {
+                case FunctionDef def:
+                    Record(def.Body, record => _semanticInfo.SetN6BodyDeclarations(def, record));
+                    break;
+                case PropertyDef property:
+                    Record(property.Body, record => _semanticInfo.SetN6BodyDeclarations(property, record));
+                    foreach (var observer in property.Observers)
+                        Record(observer.Body, record => _semanticInfo.SetN6BodyDeclarations(observer, record));
+                    break;
+                case EventDef eventDef:
+                    Record(eventDef.Body, record => _semanticInfo.SetN6BodyDeclarations(eventDef, record));
+                    break;
+            }
+
+            if (node is Expression or Pattern)
+                continue;
+            foreach (var child in node.GetChildNodes())
+                stack.Push(child);
+        }
+    }
+
+    /// <summary>
     /// D2: walks a function body once, before it is checked, and records each declared name's
     /// status on the current scope — the function-like scope the caller has just entered and
     /// registered the parameters in. Reports SPY0623 (SPY0225 over a <c>const</c> or a <c>let</c>)
@@ -183,7 +245,7 @@ internal partial class TypeChecker
         Symbol? target;
         if (kind == N6DeclarationKind.Global)
         {
-            target = CurrentModuleScope()?.Lookup(name, searchParent: false);
+            target = GlobalModuleBinding(name);
             if (target == null)
             {
                 return Refuse(
@@ -233,6 +295,15 @@ internal partial class TypeChecker
                 return new N6Declaration(kind, name, target, Refused: false, statement.LineStart, statement.ColumnStart);
         }
     }
+
+    /// <summary>
+    /// <c>global</c>'s binding of a spelling: the module scope's own — a variable, a property, a
+    /// binding an import made (Q3), or a name that is no variable, which every store refuses (D4) —
+    /// or null when the module binds none. The one module lookup the declaration
+    /// (<see cref="ResolveN6Declaration"/>) and plan-4f7aad D1's pre-pass
+    /// (<see cref="RecordN6BodyDeclarations"/>) share.
+    /// </summary>
+    private Symbol? GlobalModuleBinding(string name) => CurrentModuleScope()?.Lookup(name, searchParent: false);
 
     /// <summary>
     /// <c>nonlocal</c>'s binding: the nearest enclosing function scope — its own scope or a block of
