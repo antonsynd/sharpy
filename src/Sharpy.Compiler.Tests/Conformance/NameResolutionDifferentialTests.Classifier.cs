@@ -354,7 +354,7 @@ public partial class NameResolutionDifferentialTests
     [Theory]
     [InlineData(N6Consumer.Read, N6Nearer.InParameter, "no-decl", VerdictClass.Ice, "CS1628", "", "#2025")]
     [InlineData(N6Consumer.Read, N6Nearer.InParameter, "no-decl", VerdictClass.SilentWrong, null, "", "#2025")]
-    [InlineData(N6Consumer.Call, N6Nearer.InParameter, "no-decl", VerdictClass.FalseRefusal, null, "SPY0230", "#2025")]
+    [InlineData(N6Consumer.Call, N6Nearer.InParameter, "no-decl", VerdictClass.FalseRefusal, null, "SPY0343", "#2025")]
     [InlineData(N6Consumer.SiblingRead, N6Nearer.InParameter, "global", VerdictClass.FalseRefusal, null, "SPY0390", "#2025")]
     [InlineData(N6Consumer.SiblingRead, N6Nearer.InParameter, "global", VerdictClass.Ice, "CS1628", "", "#2025")]
     [InlineData(N6Consumer.Read, N6Nearer.InParameter, "global", VerdictClass.Ice, "CS1628", "", "#2424")]
@@ -378,16 +378,16 @@ public partial class NameResolutionDifferentialTests
     }
 
     /// <summary>A must-run consumer cell admits no refusal, so a code its rule admits on a must-refuse cell (N6's SPY0621) is still the red: SPY0621 beside
-    /// SPY0230 is UNROUTED, where the must-refuse cell's wrong reason is SPY0230 alone, #2424's.</summary>
+    /// SPY0343 is UNROUTED, where the must-refuse cell's wrong reason is SPY0343 alone, #2424's.</summary>
     [Theory]
-    [InlineData(SharpyTag.MustRun, "UNROUTED(SPY0621,SPY0230)")]
+    [InlineData(SharpyTag.MustRun, "UNROUTED(SPY0621,SPY0343)")]
     [InlineData(SharpyTag.MustRefuse, "#2424")]
     internal void Cite_ConsumerRoute_NeverStripsAdmittedCodesOffAMustRunCell(SharpyTag tag, string expected)
     {
         var key = CellId("store", "consumer", N6Consumer.Call, "outer=ModuleVar", N6Nearer.Local, ReadPosition.FunctionBody, "global");
         var cell = CellTagged(tag, "1") with { Id = key.Text, Key = key, Family = Family.Store, Rule = "N6", Target = BindingKind.ModuleVar, Outer = BindingKind.ModuleVar };
 
-        Assert.StartsWith(expected + " ", ProposedCite(cell, VerdictClass.FalseRefusal, Literal("SPY0621", "SPY0230")), StringComparison.Ordinal);
+        Assert.StartsWith(expected + " ", ProposedCite(cell, VerdictClass.FalseRefusal, Literal("SPY0621", "SPY0343")), StringComparison.Ordinal);
     }
 
     /// <summary>The consumer lists' ratchet on literals: a listed code no consumer red was routed on is red; a code routed on is not.</summary>
@@ -396,14 +396,14 @@ public partial class NameResolutionDifferentialTests
     {
         var key = CellId("store", "consumer", N6Consumer.Call, "outer=ModuleVar", N6Nearer.Local, ReadPosition.FunctionBody, "global");
         var cell = CellTagged(SharpyTag.MustRun, "1") with { Id = key.Text, Key = key, Family = Family.Store, Target = BindingKind.ModuleVar, Outer = BindingKind.ModuleVar };
-        var routedOn = ConsumerCodesRoutedOn(cell, VerdictClass.FalseRefusal, Literal("SPY0230"))
-            .Concat(ConsumerCodesRoutedOn(cell, VerdictClass.Ice, Literal() with { CsCode = "CS0149" }))
+        var routedOn = ConsumerCodesRoutedOn(cell, VerdictClass.FalseRefusal, Literal("SPY0343"))
+            .Concat(ConsumerCodesRoutedOn(cell, VerdictClass.Ice, Literal() with { CsCode = "CS0165" }))
             .Concat(ConsumerCodesRoutedOn(cell, VerdictClass.FalseRefusal, Literal("SPY0222", "SPY0999")))
             .ToHashSet(StringComparer.Ordinal);
 
-        Assert.Equal(new[] { "CS0149", "SPY0230" }, routedOn.OrderBy(c => c, StringComparer.Ordinal));
-        Assert.Empty(ConsumerCodeFailures("L", new HashSet<string> { "SPY0230", "CS0149" }, routedOn));
-        Assert.Contains("SPY0222", Assert.Single(ConsumerCodeFailures("L", new HashSet<string> { "SPY0230", "SPY0222" }, routedOn)), StringComparison.Ordinal);
+        Assert.Equal(new[] { "CS0165", "SPY0343" }, routedOn.OrderBy(c => c, StringComparer.Ordinal));
+        Assert.Empty(ConsumerCodeFailures("L", new HashSet<string> { "SPY0343", "CS0165" }, routedOn));
+        Assert.Contains("SPY0222", Assert.Single(ConsumerCodeFailures("L", new HashSet<string> { "SPY0343", "SPY0222" }, routedOn)), StringComparison.Ordinal);
     }
 
     /// <summary>R-TA's narrowing reads throw at run time: the consumer route's one measured RuntimeThrow is the Narrowing consumer's.</summary>

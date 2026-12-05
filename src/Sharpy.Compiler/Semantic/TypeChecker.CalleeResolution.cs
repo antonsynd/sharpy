@@ -76,7 +76,32 @@ internal partial class TypeChecker
                 IsClassBodyMember: true);
         }
 
-        return BareCalleeOf(callee.Name, _symbolTable.Lookup(callee.Name));
+        return BareCalleeOf(callee.Name, BareBindingOf(callee));
+    }
+
+    /// <summary>
+    /// The binding a bare name denotes for a consumer that holds its identifier (N6, plan-4f7aad D1 /
+    /// D2): the symbol the identifier's read recorded (<c>SetIdentifierSymbol</c>, through
+    /// <c>LookupBySpelling</c>) — under a function's <c>global</c> / <c>nonlocal</c> declaration the
+    /// declared binding, never a nearer one of the spelling; else the read's own innermost binding
+    /// (N1). A consumer that runs before the identifier is checked (<paramref name="beforeRead"/>:
+    /// lambda-body pre-inference, whose body a later pass may check again in another context) gets the
+    /// read's answer the same way: the governing declaration's binding, else the walk's. The callee,
+    /// the lambda body's callee and operand, a delegate callee and <c>functools.partial</c>'s target
+    /// all ask here, so none resolves the spelling past the declaration.
+    /// </summary>
+    /// <remarks>
+    /// A registry symbol the read recorded for a bare spelling of an escape-declared user symbol
+    /// (<c>LookupBySpelling</c>'s escape rule, #1281) is not taken: each consumer keeps its own escape
+    /// handling over the walk's binding, as before (the escaped identity is plan-4f7aad T9's).
+    /// </remarks>
+    private Symbol? BareBindingOf(Identifier id, bool beforeRead = false)
+    {
+        if (!beforeRead && _semanticInfo.GetIdentifierSymbol(id) is { } recorded
+            && !_symbolTable.BuiltinRegistry.IsBuiltinSymbol(recorded))
+            return recorded;
+
+        return DeclarationGoverning(id.Name) is { Target: { } declared } ? declared : _symbolTable.Lookup(id.Name);
     }
 
     /// <summary>

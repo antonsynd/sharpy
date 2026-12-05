@@ -435,7 +435,12 @@ internal partial class TypeChecker
         switch (operand)
         {
             case Identifier id:
-                return OfSymbol(_semanticInfo.GetIdentifierSymbol(id));
+                // A rebinding is the binding it rebinds (plan-4f7aad D2): after a declared store (`global x`,
+                // `x = 3`) the read binds the store's chain member, whose root is the declared binding — a
+                // module property there, which no `out` / `ref` / `in` operand may be.
+                return OfSymbol(_semanticInfo.GetIdentifierSymbol(id) is VariableSymbol bound
+                    ? _semanticInfo.GetRootBinding(bound)
+                    : _semanticInfo.GetIdentifierSymbol(id));
             case MemberAccess { Member.Length: > 0 } access:
                 if (_semanticInfo.GetModuleMemberResolution(access) is { } moduleMember)
                     return OfSymbol(moduleMember.Member);

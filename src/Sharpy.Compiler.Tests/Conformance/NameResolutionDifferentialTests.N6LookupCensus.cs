@@ -289,7 +289,10 @@ public partial class NameResolutionDifferentialTests
         ["SymbolLookupAdapter.cs"] = (5, LookupOut.Impl),
         ["SymbolTable.cs"] = (11, LookupOut.Impl),
         ["TypeChecker.CalleeResolution.cs:OverloadListOf"] = (1, N6Consumer.Call),
-        ["TypeChecker.CalleeResolution.cs:ResolveBareCallee"] = (2, N6Consumer.Call),
+        // plan-4f7aad T2: the callee, a delegate callee, the lambda body's callee and operand and functools.partial's target read the bare-read
+        // binding (BareBindingOf): the identifier's recorded symbol, the declared binding under `global` / `nonlocal`; its walk is the N1 fallback.
+        ["TypeChecker.CalleeResolution.cs:BareBindingOf"] = (1, N6Consumer.Call),
+        ["TypeChecker.CalleeResolution.cs:ResolveBareCallee"] = (1, N6Consumer.Call),
         ["TypeChecker.ClassScopeRule.cs:DescribeCrossedClassMember"] = (1, LookupOut.Type),
         ["TypeChecker.ClassScopeRule.cs:DescribeCrossedClassMember(name)"] = (1, LookupOut.Unbound),
         ["TypeChecker.ClassScopeRule.cs:IsBoundInTypeBody"] = (1, LookupOut.TypeBody),
@@ -308,17 +311,13 @@ public partial class NameResolutionDifferentialTests
         ["TypeChecker.Expressions.Access.Calls.Overloads.cs:IsModuleQualifiedNamePath"] = (1, LookupOut.Module),
         ["TypeChecker.Expressions.Access.Calls.cs:CheckFunctionCallCore"] = (1, LookupOut.Fixed),
         ["TypeChecker.Expressions.Access.Calls.cs:ClassifyBareTypeNameOperand"] = (1, LookupOut.Type),
-        ["TypeChecker.Expressions.Access.Calls.cs:CheckFunctoolsPartialCall"] = (1, N6Consumer.PartialCall),
         ["TypeChecker.Expressions.Access.Calls.cs:GenericQualifierSymbol"] = (1, LookupOut.Type),
-        ["TypeChecker.Expressions.Access.Calls.cs:IsDelegateCallee"] = (1, N6Consumer.Call),
         ["TypeChecker.Expressions.Access.Calls.cs:IsSlotTypedConstruction"] = (1, LookupOut.Fixed),
         ["TypeChecker.Expressions.Access.Calls.cs:IsTypeNameExpression"] = (1, LookupOut.Type),
         ["TypeChecker.Expressions.Access.Calls.cs:MarkTypeFactoryArguments"] = (1, LookupOut.Type),
         ["TypeChecker.Expressions.Access.Calls.cs:RecordIterableArgumentMarks"] = (2, N6Consumer.EscapedIdentity),
         ["TypeChecker.Expressions.Access.Calls.cs:TryResolveGenericTypeSymbolFromIndexObject"] = (1, LookupOut.Type),
         ["TypeChecker.Expressions.Access.Calls.cs:TryResolveTypeSymbolFromMemberAccess"] = (1, LookupOut.Type),
-        ["TypeChecker.Expressions.Access.Lambdas.cs:InferParamTypesFromCall"] = (1, N6Consumer.LambdaBodyCall),
-        ["TypeChecker.Expressions.Access.Lambdas.cs:TryResolveExpressionType"] = (1, N6Consumer.LambdaBodyOperand),
         ["TypeChecker.Expressions.Access.cs:CheckIndexAccess"] = (1, N6Consumer.Narrowing),
         ["TypeChecker.Expressions.Access.cs:CheckMemberAccess"] = (1, N6Consumer.Narrowing),
         ["TypeChecker.Expressions.Access.cs:CheckMemberAccessCore"] = (2, LookupOut.Type),
@@ -341,7 +340,6 @@ public partial class NameResolutionDifferentialTests
         ["TypeChecker.N6Stores.cs:ClassifyStoreReach"] = (2, N6Consumer.Store),
         ["TypeChecker.N6Stores.cs:InlineOutSameFunctionBinding"] = (1, LookupOut.InlineOut),
         ["TypeChecker.N6Stores.cs:IsModuleBinding"] = (1, N6Consumer.Store),
-        ["TypeChecker.N6Stores.cs:StoreTargetBinding"] = (1, N6Consumer.Store),
         ["TypeChecker.N6Stores.cs:TryRefuseCrossingStore"] = (1, N6Consumer.Store),
         ["TypeChecker.Statements.Patterns.cs:BindRefusedCapture"] = (1, LookupOut.DeclaredBinder),
         ["TypeChecker.Statements.Patterns.cs:CheckMemberAccessPattern"] = (1, LookupOut.Module),
@@ -388,6 +386,9 @@ public partial class NameResolutionDifferentialTests
     /// <summary>The consumers no census site belongs to, each with the site its cells reach instead.</summary>
     internal static readonly IReadOnlyDictionary<N6Consumer, string> N6ConsumersWithNoSite = new Dictionary<N6Consumer, string>
     {
+        [N6Consumer.LambdaBodyCall] = "InferParamTypesFromCall reads the bare-read binding (BareBindingOf, plan-4f7aad T2): Call's site",
+        [N6Consumer.LambdaBodyOperand] = "TryResolveExpressionType reads the bare-read binding (BareBindingOf, plan-4f7aad T2): Call's site",
+        [N6Consumer.PartialCall] = "CheckFunctoolsPartialCall reads the bare-read binding (BareBindingOf, plan-4f7aad T2): Call's site",
         [N6Consumer.ArgumentAfterStore] = "reads the rebinding symbol the declared store records (TypeChecker.Statements.cs's store-target identifier): Store's sites",
         [N6Consumer.RefArgument] = "a `ref` argument's name is an identifier read (LookupBySpelling, GenerateIdentifierExpression): Read's sites",
         [N6Consumer.Steer] = "SPY0621's text is chosen at the refusal from the scope chain the declaration producer walks: Declaration's site",
@@ -437,9 +438,10 @@ public partial class NameResolutionDifferentialTests
             problems.Add($"{c} is a census row's and listed as having no site");
         AssertNoProblems(problems, "every site that resolves a name by its spelling is a consumer of a declared name or out with its reason");
 
-        scan.Sites.Should().HaveCount(324, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
-            + "(10 since the review's Codex 1: six walrus targets, a member name, a second type key, an unqualified TryGetNarrowing, a second flat binding)");
-        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(324);
+        scan.Sites.Should().HaveCount(319, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
+            + "(10 since the review's Codex 1: six walrus targets, a member name, a second type key, an unqualified TryGetNarrowing, a second flat binding); "
+            + "plan-4f7aad T2: 324 - 6 sites moved onto the bare-read binding and the declared store root + 1 (BareBindingOf's walk) = 319");
+        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(319);
     }
 
     /// <summary>The census's positive control (M2; the review's Codex 1): the scanner finds each kind and each call shape of site in a synthetic source — a

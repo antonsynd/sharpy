@@ -140,7 +140,7 @@ internal partial class TypeChecker
                 // (StoreTargetBinding); a form that binds no new symbol records it here: its target
                 // identifier, read as the declared binding, is the store target.
                 if (form is null or BareStoreForm.Augmented or BareStoreForm.CoalesceAssign)
-                    _semanticInfo.SetTargetBinding(bindingNode, new TargetBinding(TargetBindingKind.Rebinds, declaration.Target));
+                    _semanticInfo.SetTargetBinding(bindingNode, new TargetBinding(TargetBindingKind.Rebinds, DeclaredRoot(declaration)));
                 return false;
 
             case StoreReach.NonVariable:
@@ -288,19 +288,29 @@ internal partial class TypeChecker
     /// own gets null, its store being its own or N6's crossing store.
     /// </summary>
     private Symbol? DeclaredStoreRoot(string name)
-        => ClassifyStoreReach(name) is (StoreReach.Declared, _, { Refused: false, Target: { } target })
+        => ClassifyStoreReach(name) is (StoreReach.Declared, _, { } declaration) ? DeclaredRoot(declaration) : null;
+
+    /// <summary>
+    /// The binding a declaration's stores write (<see cref="DeclaredStoreRoot"/>): the root of its
+    /// target's rebinding chain, or the target itself when it is no variable; null for a refused
+    /// declaration.
+    /// </summary>
+    private Symbol? DeclaredRoot(N6Declaration declaration)
+        => declaration is { Refused: false, Target: { } target }
             ? target is VariableSymbol variable ? _semanticInfo.GetRootBinding(variable) : target
             : null;
 
     /// <summary>
     /// The target binding a bare store records: <see cref="TargetBindingKind.Rebinds"/> over a
     /// predecessor, else <see cref="TargetBindingKind.Declares"/>; under the function's declaration,
-    /// the declared binding it writes (<see cref="TargetBinding.Writes"/>, the emitter's store target).
+    /// the declared binding it writes (<see cref="TargetBinding.Writes"/>, the emitter's store target):
+    /// the declaration's root, read through <see cref="DeclaredStoreRoot"/> (plan-4f7aad D1), never a
+    /// chain member of it.
     /// </summary>
     private TargetBinding StoreTargetBinding(string name, bool rebinds)
     {
         var kind = rebinds ? TargetBindingKind.Rebinds : TargetBindingKind.Declares;
-        return rebinds && InnermostFunctionScope()?.LookupN6Declaration(name) is { Refused: false, Target: { } written }
+        return rebinds && DeclaredStoreRoot(name) is { } written
             ? new TargetBinding(kind, written)
             : new TargetBinding(kind);
     }

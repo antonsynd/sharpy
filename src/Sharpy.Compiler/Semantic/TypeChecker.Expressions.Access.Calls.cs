@@ -6877,7 +6877,8 @@ internal partial class TypeChecker
         // Prefer FunctionSymbol when available (preserves parameter names for keyword fixing)
         if (targetExpr is Identifier targetId)
         {
-            targetFunctionSymbol = _symbolTable.Lookup(targetId.Name) as FunctionSymbol;
+            // N6 (plan-4f7aad D2): the binding the target's read denotes, the declared one under `global` / `nonlocal`.
+            targetFunctionSymbol = BareBindingOf(targetId) as FunctionSymbol;
         }
 
         if (targetType is FunctionType ft)
@@ -7704,7 +7705,7 @@ internal partial class TypeChecker
     {
         if (callee is Identifier id)
         {
-            var symbol = _symbolTable.Lookup(id.Name);
+            var symbol = BareBindingOf(id);
             return symbol is VariableSymbol { Type: FunctionType };
         }
         return false;
