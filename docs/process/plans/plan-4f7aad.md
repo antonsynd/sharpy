@@ -1,14 +1,14 @@
-<!-- DRAFT, not verified: revised by /create-plan on 2026-12-05 @ 323e23569 after pass 2; no /verify-plan pass has stamped this text. -->
+<!-- DRAFT, not verified: revised by /create-plan on 2026-12-05 @ 0617be83a after pass 2 and the stage-0 review; no /verify-plan pass has stamped this text. -->
 
 # P79b — N6 residue: every consumer reads the declared binding
 
 ## Context
 
-P79 (plan-074752, PRs #2822 #2823) made `global x` / `nonlocal x` name one outer binding, and taught the identifier read and the bare-store seam (`TryRefuseStore`) to ask it. Every other consumer still resolves the spelling by name, so a nearer binding answers for the declared one. #2424 (tracker) carries those cells; #2151 the type-body initializer stores (R-SY); #2674 lends one narrowing cell (R-TA). Charter row 6c⁶⁶, §3.20m′, call 48.
+P79 (plan-074752, #2822 #2823) made `global x` / `nonlocal x` name one outer binding, and taught the identifier read and the bare-store seam (`TryRefuseStore`) to ask it. Every other consumer still resolves the spelling by name, so a nearer binding answers for the declared one. #2424 (tracker) carries those cells; #2151 the type-body initializer stores (R-SY); #2674 lends one narrowing cell (R-TA). Charter row 6c⁶⁶, §3.20m′, call 48.
 
 ## Current State
 
-Measured with `sharpyc run` @ 25462ae26 (the last two @ 323e23569, same product) against CPython 3.15.2:
+`sharpyc run` @ 25462ae26 (last two @ 323e23569, same product), CPython 3.15.2:
 
 - **Callee (#2424 c1):** `def f` nested in the holder, `global f` in `g`, `f(1)` → `101`; python `2`.
 - **Definite assignment (c2–c3):** a sibling read past an unassigned nearer local → `0` (python: NameError); a declared read over an unassigned nearer local → SPY0600 (python `1`).
@@ -18,19 +18,19 @@ Measured with `sharpyc run` @ 25462ae26 (the last two @ 323e23569, same product)
 - **R-TA (#2674 cell):** `if x is not None: reset(); print(x)` with `reset` storing `None` via `global` / `nonlocal` → `InvalidOperationException` (python `None`, both); so do the `and` / `or` / ternary routes (F-C).
 - **D8:** `global x; print((x := [15])); global x` prints `[15]` (python SyntaxError).
 - **R-SY (#2151):** a walrus to a module variable from an instance or `@static` field initializer, or a comprehension there → SPY0908 CS0103 `Total__set`; from a property default → SPY0909; `y: int = setit(out total)` prints `3 9`.
-- **Steer:** an intermediate function's `global x` still steers to `nonlocal x` (SPY0621).
-- **Order:** `ComputeNarrowingFlow` runs at a function's entry (`TypeChecker.Definitions.cs:337`) before its `DeclareN6Names` (`:349`). A nested `FunctionSymbol` and its scope exist only once the checker reaches the def (`:197–222`); `FindNonlocalBinding` reads live scopes (`TypeChecker.N6Declarations.cs:245–267`).
-- **Store target:** `SetTargetBinding` runs at `TypeChecker.Statements.cs:289`, after validation that returns at `:74` / `:251`; `StoreTargetBinding` copies `declaration.Target` (`TypeChecker.N6Stores.cs:281–286`); a walrus target is a string.
+- **Steer:** an intermediate `global x` still steers to `nonlocal x` (SPY0621).
+- **Order:** `ComputeNarrowingFlow` (`TypeChecker.Definitions.cs:337`) runs before `DeclareN6Names` (`:349`); a nested `FunctionSymbol` exists once the checker reaches the def (`:197–222`); `FindNonlocalBinding` reads live scopes (`TypeChecker.N6Declarations.cs:245–267`).
+- **Store target:** `SetTargetBinding` (`TypeChecker.Statements.cs:289`) runs after validation returns (`:74` / `:251`); `StoreTargetBinding` copies `declaration.Target` (`TypeChecker.N6Stores.cs:281–286`).
 - **Emitter:** `ModuleMemberContainerSegments` (`CodeGen/RoslynEmitter.Expressions.cs:554`) and `RuntimeAssignedFlagFor` (`RoslynEmitter.Statements.Assignments.cs:1190`) read `GetBindingChain(symbol)[0]`, a lowering decision (Rule 2).
-- **DA host:** `DefiniteAssignmentValidator` starts from `VisitFunctionDef` only (`:17`), never an accessor body.
+- **DA host:** `DefiniteAssignmentValidator` starts at `VisitFunctionDef` (`:17`), never an accessor.
 
 ## Scope
 
 - **Group:** P79b (chores: none)
-- **Tier:** full (b, c, d) — from charter §3.20m′: b consumer × declaration × outer binding, each past three values; c the seam is under `Semantic/`; d P79 passed its verify round and these cells escaped
-- **Alone:** no — refusals and run-time values move; emitted layout does not (D5 keeps the qualified spelling R-SS ruled)
+- **Tier:** full (b, c, d) — charter §3.20m′: b consumer × declaration × outer, each past three values; c the seam is in `Semantic/`; d these cells escaped P79's verify
+- **Alone:** no — refusals and run-time values move; emitted layout does not (D5 keeps R-SS's qualified spelling)
 - **Gates:** 1
-- **Filing:** out-of-contract cells to the findings ledger; the lead files by class (§10). Verify cost: one uncached sweep (~15 min) and the gate
+- **Filing:** out-of-contract cells to the ledger; the lead files by class (§10). Verify cost: one uncached sweep (~16 min) and the gate
 - **Override (scope):** none
 - **Stands:** revised after pass 2, unstamped, no third pass (owner 2026-12-05, "Revise, no third pass (Recommended)", #2424 comment 7428301084): `/implement-plan` needs the owner's override; Deferred findings are its first task
 
@@ -42,28 +42,28 @@ Measured with `sharpyc run` @ 25462ae26 (the last two @ 323e23569, same product)
 - **Sibling cells this plan must also cover:** none beyond the generator and the hand axes.
 - **Lane / reach:** silent-wrong + ice + false-refusal · probe; program for the narrowing and later-binding cells. **Fidelity-scope row:** COMPARED.
 - **Standing harness that should have caught it:** `NameResolutionDifferentialTests` — no consumer axis, no initializer store body (0 rows cited #2424 / #2151 @ cd1fb593).
-- **Generator:** stage 0 `NameResolutionDifferentialTests.N6Consumers.cs` + `.N6LookupCensus.cs`: 43cb2aef2, 5a05422e4, 3c845ceb2, 323e23569. Each axis is a source's image, total both ways (`N6ConsumerAxes_AreTheImagesOfTheirSources`): **consumer** ← the by-spelling census (`N6LookupCensus_*`, 314 sites pinned; a synthetic positive control); out `??=`, `|>`, the steer, escaped identity, LSP. **Outer** ← `BindingKind` (34). **Nearer** ← `LocalKinds` × `ParameterModifier` × `LocalTarget` + none + R-SZ's later binding (17). **Narrowing** ← `NarrowingActionKind` × {then, else, early exit} + the store arm, and the expression route ← the 4 `ApplyNarrowings` call sites (`ApplyNarrowingsSites`). **Type-body form** ← `StoreForm` ∪ `OutSpellings` ∪ modifiers. **D8 use form** ← the 14 `Use` sections of `CheckN6DeclaredNameUses` (`N6UseSites`): 6 forms, binders out to axis 12. Closure values run at `N6ClosureHolders`. Pool 16108 (`CellBudget`; python agreed 16108/16108; uncached wall 929.5 s against 1000 s, Q6). Known-red rows 945: #2424 875 (319 ice, 187 false-refusal, 178 runtime-throw, 131 missing-refusal, 60 silent-wrong), #2151 40 (18 ice, 22 missing-refusal), #2025 30 (16 ice, 14 false-refusal). `allowlist_rows_seed` 1852. Rows turned green: D1–D4, D6, D8; #2025's stay.
-- **Owner rulings:** comment 7428301084 (2026-12-05): F-A/F-B "Verifier's design (Recommended)", F-C "Add to the generator (Recommended)", F-D "Close the axis (Recommended)", "Revise, no third pass (Recommended)"; R-SN…R-SW (P79's flow), R-SY, R-SZ, R-TA (call 48, owner 2026-12-04 "all your recs"), R-RK, R-KD, R-PM; #2424 comment 7421509157 (2026-12-04): Q1 "SPY0621 (Recommended)", Q2 "Refuse (Recommended)", Q3 "Widen to every body", Q4 "Approve both (Recommended)"; comment 7422935752: Q5 "Approve (Recommended)", Q6 "Raise to 1000 s (Recommended)"; comment 7424075320: F1 "Close all six (Recommended)", F2 "Re-cite to #2025 (Recommended)", the escaped-identity cell "Fold into P79b (Recommended)"; comment 7426242310: Q7 "Approve both (Recommended)", Q8 "Keep two holders (Recommended)"; P79's #2424 rulings (plan-074752). Authoritative; not re-asked.
+- **Generator:** stage 0 `NameResolutionDifferentialTests.N6Consumers.cs` + `.N6LookupCensus.cs`: 43cb2aef2, 5a05422e4, 3c845ceb2, 323e23569, 0617be83a. Each axis is its source's image, total both ways: **consumer** ← the by-spelling census (324 sites pinned, walrus targets, `?.` and unqualified calls included, an unbound site red; a synthetic control); out `??=`, `|>`, the steer, escaped identity, LSP. **Outer** ← `BindingKind` (34). **Nearer** ← `LocalKinds` × `ParameterModifier` × `LocalTarget` + none + R-SZ's later binding (17). **Narrowing** ← `NarrowingActionKind` × {then, else, early exit} + the store arm, and the expression route ← the 4 `ApplyNarrowings` call sites (`ApplyNarrowingsSites`). **Type-body form** ← `StoreForm` ∪ `OutSpellings` ∪ modifiers. **D8 use form** ← the 14 `Use` sections of `CheckN6DeclaredNameUses` (`N6UseSites`) and the `for x[0]` receiver no section reads: 6 forms, each source→form pair parsed (`N6UseFormPairProblem`), binders out to axis 12. Closure values run at `N6ClosureHolders`. Pool 16108 (`CellBudget`; python agreed 16108/16108; uncached wall 942.0 s against 1000 s, Q6). Off-route reds are UNROUTED; P79b's wrong-reason refusals FalseRefusal. Known-red rows 952: #2424 882 (247 ice, 238 false-refusal, 178 runtime-throw, 175 missing-refusal, 44 silent-wrong), #2151 40 (18 ice, 22 missing-refusal), #2025 30 (16 ice, 14 false-refusal). `allowlist_rows_seed` 1859. Rows turned green: D1–D4, D6, D8; #2025's stay.
+- **Owner rulings:** comment 7430743614 (2026-12-05): "Refuse, as the spec says (Recommended)" (`global` over a module class, struct or def → SPY0623); comment 7429217065: "Approve 1852 (Recommended)", "Approve 90 (Recommended)"; comment 7428301084: F-A/F-B "Verifier's design (Recommended)", F-C "Add to the generator (Recommended)", F-D "Close the axis (Recommended)", "Revise, no third pass (Recommended)"; R-SN…R-SW (P79's flow), R-SY, R-SZ, R-TA (call 48, owner 2026-12-04 "all your recs"), R-RK, R-KD, R-PM; #2424 comment 7421509157 (2026-12-04): Q1 "SPY0621 (Recommended)", Q2 "Refuse (Recommended)", Q3 "Widen to every body", Q4 "Approve both (Recommended)"; comment 7422935752: Q5 "Approve (Recommended)", Q6 "Raise to 1000 s (Recommended)"; comment 7424075320: F1 "Close all six (Recommended)", F2 "Re-cite to #2025 (Recommended)", the escaped-identity cell "Fold into P79b (Recommended)"; comment 7426242310: Q7 "Approve both (Recommended)", Q8 "Keep two holders (Recommended)"; P79's #2424 rulings (plan-074752). Authoritative; not re-asked.
 
 ## Adversarial Review (pre-mortem)
 
 - **Alternative root cause:** a bug per consumer. Probe: c1 and c3 both pass once their consumer reads the recorded fact; one still wrong after D2 is its own cell.
 - **Alternative layer:** no `.spy` or Core rung carries name binding; the fact is the checker's.
 - **How the fix could be inert:** a consumer left on a by-spelling lookup: the census (T6) maps every such site, flow-key sets included; one left behind keeps its rows red.
-- **Before/after by direction:** c2 `0` → refusal (N5); c3 SPY0600 → `1`; c1 `101` → `2`; R-SY cells ICE → D4's refusal; `setit(out total)` `3 9` → refused (Q2, worked → refused); c11 `2`/`3` → refused; the walrus between declarations runs → SPY0623; an adjacent `global x; global x` keeps running.
+- **Before/after by direction:** c2 `0` → refusal (N5); c3 SPY0600 → `1`; c1 `101` → SPY0623 (7430743614); R-SY cells ICE → D4's refusal; `setit(out total)` `3 9` → refused (Q2, worked → refused); c11 `2`/`3` → refused; the walrus between declarations runs → SPY0623; an adjacent repeat keeps running.
 - **Blast radius:** Compiler.Tests, Lsp.Tests, the differential and metamorphic suites.
-- **Generated artifacts touched:** none expected; regenerated right after T2 (spy-stdlib C#, spy-test C#, stdlib docs), `git diff` empty.
+- **Generated artifacts touched:** none expected; regenerated after T2 (spy-stdlib, spy-test C#, stdlib docs), `git diff` empty.
 
 ## Design Decisions
 
 - **D1 — one recorded fact, two readers** (F-A/F-B, comment 7428301084). A syntactic pre-pass, before any body is checked, walks every function and accessor body for `global` / `nonlocal` and records, node-keyed in a new `SemanticInfo` dictionary on the declaring `FunctionDef` / accessor node (joined to `MergeFrom`, Rule 2; `SemanticInfoMergeConformanceTests`' pin 89 → 90), the declared spellings and, for `global`, the module symbol (module bindings exist after `NameResolver`, by reading `NameResolver.cs:120`). `nonlocal` resolves at the declaring body's entry, as today (`DeclareN6Names`). A **read** consumer reads the fact through the identifier's symbol (`SetIdentifierSymbol`, in `MergeFrom`). A **store** consumer reads `GetRootBinding(declaration.Target)` from the declaration record through one helper callable before `SetTargetBinding` (identifier and walrus targets alike). Neither re-derives from names. Rung: checker fact.
-- **D2 — every consumer reads it.** Each census site mapped to a consumer (T6) reads D1's fact: the callee resolver, lambda-argument inference and partial target, store validation (type, `const`/`let` mutability, `??=`, walrus, `out`/`ref` arguments), definite assignment (`DefiniteAssignmentAnalysis`, `MustAssignDataflow`), and the rebinding symbol of a declared store. A sibling function with no declaration reads its own innermost binding (N1-innermost); an unassigned nearer local there is N5.
+- **D2 — every consumer reads it.** Each census site mapped to a consumer (T6) reads D1's fact: the callee resolver, lambda-body inference (callee and operand) and partial target, store validation (type, `const`/`let` mutability, `??=`, walrus, `out`/`ref` arguments), definite assignment (`DefiniteAssignmentAnalysis`, `MustAssignDataflow`), and the rebinding symbol of a declared store. A sibling function with no declaration reads its own innermost binding (N1-innermost); an unassigned nearer local there is N5.
 - **D3 — R-TA.** A `global`-declared module symbol is in D1's pre-pass record before the first `ComputeNarrowingFlow`; an enclosing binding a `nonlocal` names is decided at the read (facts are symbolic, resolved at `TypeChecker.Expressions.cs:825–858`). `NarrowingFlowAnalysis`, `TypeNarrowingContext` (the 4 `ApplyNarrowings` routes) and `HasRemoveNoneFact` never narrow a declared binding; the narrower never re-derives it from names. A read keeps the declared type; the R-TA cells print `None` whether the declaring function is spelled before or after the reader; a binding no function declares still narrows (the 22 controls).
 - **D4 — R-SY.** A store to a module binding from a type-body initializer — a walrus, a comprehension walrus, a property default, and an `out` / `ref` argument naming it (Q2, worked → refused) — is refused at the checker with **SPY0621** (Q1) and a type-body steer. `AdmittedRefusals["R-SY"]` gains SPY0621 in T7. A lambda in an initializer hosts its own scope: an undeclared store there is N6's crossing store (SPY0621). A property as the argument stays `kind:SPY0389`.
 - **D5 — emitter.** `ModuleMemberContainerSegments` and `RuntimeAssignedFlagFor` stop calling `GetBindingChain(symbol)[0]`: the checker records the chain root (and its container) on the symbol's `CodeGenInfo`; the emitter reads it. Layout is unchanged (R-SS).
 - **D6 — R-SZ.** `FindNonlocalBinding` refuses (SPY0623) a binding made after the nested def, and a nearer enclosing function that binds the name later than the def stops the search with a refusal; `docs/language_specification/variable_scoping.md` gains the sentence R-SZ directs (the one spec edit).
 - **D7 — steer.** SPY0621's choice of `global` / `nonlocal` reads the governing declaration of the intermediate function: a function that declares `global x` makes the steer `global x`.
-- **D8 — declaration position (#2424 c12–c13).** CPython 3.15.2's table (stage 0 generates it): a read, store, augmented store, subscript store or `for x[0]` target above the declaration, or between two declarations of the name, is SyntaxError → SPY0623, a walrus included; after an adjacent repeat each runs and keeps running. A nested def's default naming the spelling is SPY0401 wherever it sits (a default is constant).
+- **D8 — declaration position (#2424 c12–c13).** CPython 3.15.2's table (stage 0 generates it): a read, store, augmented store, subscript store or `for x[0]` target above the declaration, or between two declarations of the name, is SyntaxError → SPY0623, a walrus included; after an adjacent repeat each runs and keeps running. A nested def's default naming the spelling is SPY0401 wherever it sits. `global` over a module class, struct or def is SPY0623 (7430743614).
 
 ## Implementation
 
@@ -72,8 +72,8 @@ Measured with `sharpyc run` @ 25462ae26 (the last two @ 323e23569, same product)
 **Goal:** every consumer reads the declared binding.
 
 **Acceptance (class-level, measurable):**
-- Matrix that goes green: the 760 rows citing #2424 that are not R-SZ's or D8's (those drain in Phase 2); the 30 citing #2025 stay red.
-- Guard mutation: M1 — revert T2's three callee sites (`ResolveBareCallee`, `InferParamTypesFromCall`, `CheckFunctoolsPartialCall`) to their lookups → 364 rows red (268 Call, 90 LambdaArgumentCall, 6 PartialCall), the undeclared `Call` half green; restore → green.
+- Matrix that goes green: the 603 rows citing #2424 not R-SZ's (91), D8's (28) or 7430743614's (160), which drain in Phase 2; the 30 citing #2025 stay red.
+- Guard mutation: M1 — revert T2's three callee sites (`ResolveBareCallee`, `InferParamTypesFromCall`, `CheckFunctoolsPartialCall`) to their lookups → 182 rows red (178 Call, 4 PartialCall; `InferParamTypesFromCall`'s cells are Phase 2's), the undeclared `Call` half green; restore → green.
 - Allowlist entries that drain: the #2424 rows of Phase 1.
 - Execution evidence: c1–c6, c11 by `sharpyc run`.
 
@@ -81,8 +81,8 @@ Measured with `sharpyc run` @ 25462ae26 (the last two @ 323e23569, same product)
 
 - **T1. The pre-pass and the store helper** — `TypeChecker.N6Declarations.cs`, `TypeChecker.Definitions.cs` (the pass ahead of the first body), `SemanticInfo` (the node-keyed dictionary, `MergeFrom`), `SemanticInfoMergeConformanceTests` (pin 90), `TypeChecker.N6Stores.cs` (the root helper). D1.
 - **T2. Callee resolution and the rebinding symbol** — `TypeChecker.CalleeResolution.cs`, `…Lambdas.cs`, `…Calls.cs` (`CheckFunctoolsPartialCall`), `TypeChecker.N6Stores.cs`. D2; c1, c6. Then regenerate spy-stdlib C#, spy-test C# and stdlib docs; `git diff` empty.
-- **T3. Store validation** — `TypeChecker.N6Stores.cs`, `TypeChecker.Statements.cs` (`CheckAssignment`, `CheckWalrusExpression`, `CheckNullCoalesceAssignment`), the `const`/`let` checks. D2; c4, c5. Deletes SPY0390 from `AdmittedRefusals["kind:SPY0389"]` (it masks 7 `ArgumentAfterStore/outer=ModuleProperty/InParameter` cells; `AdmittedCodeFailures` is red once nothing uses it). The `??=` hand axis: StoreTargetMatrixTests gains a nearer axis over `N6Nearer`.
-- **T4. Definite assignment** — `Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs`, `MustAssignDataflow.cs`, and `Semantic/Validation/DefiniteAssignmentValidator.cs`, which gains the accessor bodies (property get/set, module accessor). D2; c2, c3; the 12 accessor-body N5 rows (CS0165) need the validator. Deletes SPY0600 from `AdmittedRefusals["kind:SPY0389"]` (2 `RefArgument/outer=ModuleProperty/UnassignedLocal` cells).
+- **T3. Store validation** — `TypeChecker.N6Stores.cs`, `TypeChecker.Statements.cs` (`CheckAssignment`, `CheckWalrusExpression`, `CheckNullCoalesceAssignment`), the `const`/`let` checks. D2; c4, c5. Drains the 7 `ArgumentAfterStore/outer=ModuleProperty/InParameter` rows (SPY0390, unadmitted since 0617be83a). The `??=` hand axis: StoreTargetMatrixTests gains a nearer axis over `N6Nearer`.
+- **T4. Definite assignment** — `Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs`, `MustAssignDataflow.cs`, and `Semantic/Validation/DefiniteAssignmentValidator.cs`, which gains the accessor bodies (property get/set, module accessor). D2; c2, c3; the 12 accessor-body N5 rows (CS0165) need the validator. Drains the 2 `RefArgument/outer=ModuleProperty/UnassignedLocal` rows (SPY0600).
 - **T5. R-TA narrowing** — `NarrowingFlowAnalysis.cs`, `TypeNarrowingContext.cs`, `TypeChecker.Expressions.Operators.cs` (the 4 routes), `TypeChecker.Statements.cs:234`. D3; the 178 R-TA rows.
 - **T6. Consumer guard** — the census is stage 0's (`N6LookupCensus_EverySiteIsAConsumerOrOutWithItsReason`): T1–T5 move each consumer's sites onto D1's fact and re-pin its row (a site left on a lookup keeps its rows red; a new site is red until mapped). Mutation M2: append a `Lookup` site to `TypeChecker.CalleeResolution.cs` → the census red (unmapped count); restore → green.
 
@@ -90,13 +90,13 @@ Measured with `sharpyc run` @ 25462ae26 (the last two @ 323e23569, same product)
 
 **Goal:** R-SY, R-SZ, D7, D8.
 
-**Acceptance:** the 40 #2151 rows, the 87 R-SZ rows and the 28 D8 rows drain; R-SZ and D8 refuse with SPY0623 by direction (`run`); positive controls: a `nonlocal` over a binding above the def, and an adjacent repeat, keep running.
+**Acceptance:** the 40 #2151 rows, the 91 R-SZ rows, the 28 D8 rows and 7430743614's 160 drain; R-SZ and D8 refuse with SPY0623 by direction (`run`); positive controls: a `nonlocal` over a binding above the def, and an adjacent repeat, keep running.
 
 #### Tasks
 
 - **T7. R-SY refusal** — `TypeChecker.N6Stores.cs` (type-body host); SPY0621's `DiagnosticExplanations` entry gains the type-body steer; `AdmittedRefusals["R-SY"]` gains SPY0621. D4.
 - **T8. R-SZ and the spec** — `TypeChecker.N6Declarations.cs` (`FindNonlocalBinding`), `variable_scoping.md`. D6.
-- **T9. Steer, declaration position and escaped identity** — SPY0621 text (D7, fixture with `@line:col` and the message); D8 in `DeclareN6Names` (a repeat keeps only the first line) and `CheckN6DeclaredNameUses` (the `for x[0]` receiver); the escaped-identity hand matrix (declaration × use × module spelling, each {bare, escaped}: 8 cells by `run`, the folded cell → SPY0336): `LookupBySpelling`'s escape branch and the callee's (`TypeChecker.Expressions.Access.Calls.cs:298`) read the record. Fixtures under `Integration/TestFixtures/scoping/`.
+- **T9. Steer, declaration position and escaped identity** — SPY0621 text (D7, fixture with `@line:col` and the message); D8 in `DeclareN6Names` (a repeat keeps only the first line; a class, struct or def → SPY0623) and `CheckN6DeclaredNameUses` (the `for x[0]` receiver); the escaped-identity hand matrix (declaration × use × module spelling, each {bare, escaped}: 8 cells by `run`, the folded cell → SPY0336): `LookupBySpelling`'s escape branch and the callee's (`TypeChecker.Expressions.Access.Calls.cs:298`) read the record. Fixtures under `Integration/TestFixtures/scoping/`.
 
 ### Phase 3: emitter and LSP
 
@@ -110,13 +110,13 @@ Measured with `sharpyc run` @ 25462ae26 (the last two @ 323e23569, same product)
 - The sweep: stage 0's cells; the rows citing #2424 / #2151 drain by D1–D4, D6, D8.
 - Hand axes the generator cannot carry: `??=` and `|>` over `N6Nearer` (no `TwinRenderer` row; T3); the escaped identity (T9); the steer (T9 fixture); LSP (T11).
 - Positive controls: a `nonlocal` over a binding above the def; a walrus and an `out` argument in a method under `global`; a lambda in an initializer; the narrowing controls; an adjacent repeat.
-- Mutations: M1 (T2, 364 rows), M2 (T6, the census), M3 (T5: narrow declared symbols again → the 178 R-TA rows red, the 22 controls stay green), M4 (T7: drop the type-body host check → the 40 #2151 rows red; the 20 refused by the position's SPY0401 / SPY0704 stay green).
+- Mutations: M1 (T2, 182 rows), M2 (T6, the census), M3 (T5: narrow declared symbols again → the 178 R-TA rows red, the 22 controls stay green), M4 (T7: drop the type-body host check → the 40 #2151 rows red; the 20 refused by the position's SPY0401 / SPY0704 stay green).
 - Sweeps named: `ScopeMeaningDifferentialTests`, `Sharpy.Stdlib.Tests`, `Sharpy.Cli.Tests`, `FrontEndParityTests`, `InteropConformance`, `MetamorphicCorpus`, `DifferentialExecution`.
 - Gate: `/ci-gate` at the pushed tip (CLAUDE.md's local fallback on exit 3).
 
 ## Owner questions
 
-Q1–Q8, F1–F2 and F-A–F-D are ruled. Owed to the owner: `allowlist_rows_seed` 1808 → 1852 (F-C/F-D's 44 rows, raised in 323e23569); T1's `SemanticInfo` pin 89 → 90, read as D1's ruled dictionary (7428301084), to confirm.
+Q1–Q8, F1–F2, F-A–F-D, the seed 1852 and pin 90 (7429217065) and 7430743614 are ruled. Owed: `allowlist_rows_seed` 1852 → 1859 (0617be83a: lambda rewrite, 9 SPY0390/SPY0600 rows, 7430743614's) and its new `# owner-ruling` lines (R-RK until 7430743614 is lettered).
 
 ### Deferred findings (pass 2's warnings: `/implement-plan`'s first task)
 
@@ -125,7 +125,7 @@ Q1–Q8, F1–F2 and F-A–F-D are ruled. Owed to the owner: `allowlist_rows_see
 - **W3:** a message-substring fixture for a lambda in an initializer (N6's text, not D4's steer). Proof: D4's host check made to fire in the lambda turns it red.
 - **W4:** T3 moves the 14 #2025 SiblingRead rows FalseRefusal → Ice (CS1628). Proof: the sweep's `moved` check.
 - **W5:** `N6NearerSources` maps `ParameterModifier.Ref` / `Out` (rendered as `InParameter` is). Proof: the generator run; new rows are a baseline number for the owner.
-- **W6:** narrow `AdmittedRefusals["kind:SPY0389"]`'s SPY0401 to the cells SPY0389 also fires on, and `IsDeclaredImportStore` to Read. Proof: the sweep stays green and the product fact pins Read as the only imported consumer.
+- **W6:** SPY0401 is scoped in stage 0 (`ScopedAdmissions`, 0617be83a); narrow `IsDeclaredImportStore` to Read. Proof: the product fact pins Read as the only imported consumer.
 
 ## Issues to Close
 
@@ -138,6 +138,7 @@ Q1–Q8, F1–F2 and F-A–F-D are ruled. Owed to the owner: `allowlist_rows_see
 
 ## Revision log
 
-- @ 3b123fb0e — revised before the first pass, on the owner's Q1–Q4 (#2424 comment 7421509157): D4 takes SPY0621 and the `out`/`ref` argument; stage 0 widened to every holder (5a05422e4); the CS1628 undeclared rows cite #2025; T3 removes the SPY0390 admission; Q5–Q6 owed.
-- @ 6ed76eef8 — revised after the 1st pass (NEEDS REVISION, Dimension 6, with 3, 4, 7): F1 six axes closed by stage 0 3c845ceb2; F2 the cite routes on the reader's declaration, 14 rows → #2025; F3 D1/D3 a module-wide producer before the first body, `HasRemoveNoneFact` in D3; F4 store consumers read the chain root; F5 T4 adds the validator; F7 T9's closed 2×2×2 matrix with the folded cell; F9 D5 names both reads; F10 T11 takes c16 and c17; F11 the `??=` reason is `TwinRenderer`, T3 builds its nearer axis; M1–M4 counts named, M2/T6 is the census; Missing Steps taken; D8 drops the nested-def default (SPY0401); Q7–Q8 owed.
+- @ 3b123fb0e — revised before the first pass, on the owner's Q1–Q4 (#2424 comment 7421509157): D4 (SPY0621, `out`/`ref`); stage 0 at every holder (5a05422e4); undeclared CS1628 rows → #2025; Q5–Q6 owed.
+- @ 6ed76eef8 — revised after the 1st pass (NEEDS REVISION, Dimension 6, with 3, 4, 7): F1 (stage 0 3c845ceb2), F2 (14 rows → #2025), F3–F5, F7, F9–F11 taken in D1–D5, T3, T4, T9, T11; M1–M4 named; D8 drops the nested-def default; Q7–Q8 owed.
 - @ 1e6db1296 — revised after the 2nd pass (NEEDS REVISION, Dimension 6, with 3, 4, 7): D1, D3, T1 (F-A, F-B); stage 0 @ 323e23569 (F-C, F-D, W1); D8, T5, M3 counts; W2–W6 deferred; seed 1852 owed.
+- @ 4e4ee265a — revised after the stage-0 review (Codex, independent reviewer; no verify pass): stage 0 0617be83a (R1–R3, R5–R7, Codex 1–5, 8; 7 declined); 7429217065, 7430743614 recorded; counts; seed 1859 owed.
