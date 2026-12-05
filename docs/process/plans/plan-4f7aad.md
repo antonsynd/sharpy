@@ -150,7 +150,7 @@ Base `00db42231` (the plan PR #2832's merge); branch `claude/p79b`. Unstamped fu
 - [ ] DF. Deferred findings W5 (W6 done: a86d80a79). W5 implemented and measured, parked as a patch: +52 known-red rows (20 #2025, 32 #2424). Owner (chat, 2026-12-05): "Land W5 after the drain" — it lands after Phase 2, with only the rows still red then (N6NearerSources maps `ref`/`out`) and W6 (narrow `IsDeclaredImportStore` to Read; product fact) — test-expert — first task. W1 closed in stage 0; W2 rides T5 (its proof is M3); W3 rides T7; W4 rides T3.
 - [x] T1. Pre-pass record (D1) and the store-root helper; SemanticInfo dictionary in `MergeFrom`, pin 89 → 90 — semantic-expert — 888dcb73d (the pre-pass runs in `CheckModule`, `TypeChecker.cs`, ahead of the module's own `ComputeNarrowingFlow`, the first one; lead re-ran the MergeFrom mutation: red 2, green 13/13; its dispatch site rostered in 076feb6fa)
 - [ ] T2. Callee resolution, lambda inference, partial target, rebinding symbol (D2; c1, c6); M1 — semantic-expert — in progress (resumed after a container restart from the first agent's uncommitted draft)
-- [ ] R. Regen spy-stdlib C#, spy-test C#, stdlib docs after T2 — lead — blocked by T2
+- [ ] R. Regen spy-stdlib C#, spy-test C#, stdlib docs after T2 — lead — blocked by T2 (after T1/T10: regen no diff @ d6f60a250, all three gates clean)
 - [ ] T3. Store validation (D2; c4, c5); `??=` nearer hand axis; W4 — semantic-expert — blocked by T2
 - [ ] T4. Definite assignment and accessor bodies (D2; c2, c3) — semantic-expert — blocked by T3
 - [ ] T5. R-TA narrowing (D3; W2); M3 — semantic-expert — blocked by T4
