@@ -559,14 +559,14 @@ internal partial class RoslynEmitter
         // A rebinding of an imported variable IS that variable: the chain member a store under the
         // function's `global` declaration leaves in the function scope answers every later read of the
         // name there (N6, plan-074752 D2 and Q3; the checker's DeclarationGoverning), and it was
-        // declared as the import — its recorded chain root, whose CodeGenInfo (an import's) it shares.
-        // The root's members class owns it, as it owns the import; spelled bare, a read after a
-        // declared plain, walrus or tuple store over `from string import digits` was CS0103 behind
-        // SPY0908 (D5).
+        // declared as the import — its chain root, which the checker recorded on its CodeGenInfo (an
+        // import's, which it shares; plan-4f7aad D5: the emitter reads the root, never walks the
+        // chain). The root's members class owns it, as it owns the import; spelled bare, a read
+        // after a declared plain, walrus or tuple store over `from string import digits` was CS0103
+        // behind SPY0908 (plan-074752 D5).
         var info = GetCodeGenInfo(symbol);
-        if (info is { ImportKind: not ImportKind.None }
-            && _context.SemanticInfo?.GetBindingChain(symbol) is { Count: > 1 } chain
-            && _importedMemberContainers.TryGetValue(chain[0], out imported))
+        if (info is { ImportKind: not ImportKind.None, BindingChainRoot: { } root }
+            && _importedMemberContainers.TryGetValue(root, out imported))
         {
             return imported;
         }

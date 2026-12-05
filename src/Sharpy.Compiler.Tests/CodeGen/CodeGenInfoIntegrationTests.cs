@@ -40,7 +40,7 @@ public class CodeGenInfoIntegrationTests
 
         typeChecker.CheckModule(module, computeCodeGenInfo: true);
 
-        semanticBinding.MaterializeCodeGenInfo();
+        semanticBinding.MaterializeCodeGenInfo(semanticInfo);
         semanticBinding.MaterializeVariableTypes();
 
         return (module, symbolTable, semanticBinding);

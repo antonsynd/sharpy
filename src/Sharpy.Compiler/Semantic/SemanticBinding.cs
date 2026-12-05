@@ -527,10 +527,14 @@ public class SemanticBinding
 
     /// <summary>
     /// Bridges auxiliary CodeGenInfo facts (CLR overrides, forwarding constructors,
-    /// self-interface bridges, synthesized interfaces) into the CodeGenInfo entries.
-    /// Called at the CodeGenInfo freeze point.
+    /// self-interface bridges, synthesized interfaces, a rebinding's chain root) into the
+    /// CodeGenInfo entries. Called at the CodeGenInfo freeze point.
     /// </summary>
-    internal void MaterializeCodeGenInfo()
+    /// <param name="semanticInfo">The analysis whose rebinding chains the entries' variables belong
+    /// to — the project-level <see cref="SemanticInfo"/> every per-file one merged into — from which
+    /// each variable's <see cref="CodeGenInfo.BindingChainRoot"/> is recorded (plan-4f7aad D5). Null
+    /// only in a unit test that emits nothing from the record: no chain, no root.</param>
+    internal void MaterializeCodeGenInfo(SemanticInfo? semanticInfo)
     {
         // Ordering invariant: the bridging below only fires for symbols that already have a
         // _codeGenInfo entry. CodeGenInfoComputer unconditionally records CodeGenInfo for every
@@ -609,6 +613,17 @@ public class SemanticBinding
                 && _compileTimeConstants.TryGetValue(varSym, out var constFact)
                 && constFact.IsCompileTime)
                 effective = effective with { IsCompileTimeConstant = true };
+
+            // Record the binding a rebinding was declared as (plan-4f7aad D5): which chain member
+            // roots at which binding is the checker's fact, so code generation reads it here and
+            // never walks the chain (Rule 2). A chain member often shares its root's record (the
+            // allocator copies it), so the copy that gains the root is this member's alone.
+            if (semanticInfo != null
+                && symbol is VariableSymbol variable
+                && semanticInfo.GetRootBinding(variable) is var root
+                && !ReferenceEquals(root, variable)
+                && !ReferenceEquals(effective.BindingChainRoot, root))
+                effective = effective with { BindingChainRoot = root };
 
             _codeGenInfo[symbol] = effective;
         }

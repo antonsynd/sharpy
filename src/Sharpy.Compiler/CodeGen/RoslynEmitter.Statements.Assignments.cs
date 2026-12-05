@@ -1190,8 +1190,9 @@ internal partial class RoslynEmitter
         var symbol = _context.SemanticInfo?.GetIdentifierSymbol(id) ?? _context.LookupSymbol(id.Name);
         if (symbol == null)
             return null;
-        var chain = _context.SemanticInfo?.GetBindingChain(symbol);
-        var root = chain is { Count: > 0 } ? (Symbol)chain[0] : symbol;
+        // The chain root is the checker's recorded fact (plan-4f7aad D5); a symbol that rebinds
+        // nothing is its own root.
+        var root = GetCodeGenInfo(symbol)?.BindingChainRoot ?? symbol;
         if (root is VariableSymbol rootVar
             && _context.SemanticInfo?.HasRuntimeAssignedFlagLocal(rootVar) == true
             && GetCodeGenInfo(root) is { } rootInfo)

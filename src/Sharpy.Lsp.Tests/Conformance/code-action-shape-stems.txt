@@ -8,7 +8,7 @@
 # GENERATED, HUMAN-REVIEWED: bash build_tools/regenerate_corpus_pins.sh rewrites the rows and the `# total` lines; review
 # the diff (a new stem's rows are its own; a moved row of an existing stem is a finding until explained). A new key's cite row in
 # code-action-shape-allowlist.txt is written by hand (the loader names it), and so is a drained key's deletion.
-# total stems identity keys=14 rows=2241
+# total stems identity keys=14 rows=2244
 # total stems crlf keys=8 rows=293
 # total stems cr keys=8 rows=305
 # total stems comment keys=7 rows=302
@@ -756,6 +756,7 @@ extract-method identity diagnostics properties/property_inheritance_0012 # #2294
 extract-method identity diagnostics question_mark_in_finally # #2294
 extract-method identity diagnostics scoping/class_pattern_past_nested_type_2812 # #2294
 extract-method identity diagnostics scoping/dataclass_base_either_order_2423 # #2294
+extract-method identity diagnostics scoping/declared_store_chain_root_2424 # #2294
 extract-method identity diagnostics scoping/later_module_read_before_block_2425 # #2294
 extract-method identity diagnostics scoping/later_module_read_block_def_2425 # #2294
 extract-method identity diagnostics scoping/later_module_read_block_kinds_2425 # #2294
@@ -1430,6 +1431,7 @@ extract-method identity parse question_mark_result_error_subtype # #2294
 extract-method identity parse question_mark_result_wrong_return # #2294
 extract-method identity parse question_mark_with_coalesce # #2294
 extract-method identity parse scoping/callee_innermost_over_overloaded_def_2423 # #2294
+extract-method identity parse scoping/declared_store_chain_root_2424 # #2294
 extract-method identity parse scoping/function_body_read_of_redeclared_builtin_2423 # #2294
 extract-method identity parse scoping/later_module_read_block_alias_2425 # #2294
 extract-method identity parse scoping/later_module_read_block_kinds_2425 # #2294
@@ -1670,6 +1672,7 @@ extract-variable identity parse lambdas/lambda_subscript_body_then_arg # #2294
 extract-variable identity parse operators/comparison_chain_mixed_lowerings_1642 # #2294
 extract-variable identity parse operators/comparison_chain_strings_1642 # #2294
 extract-variable identity parse scoping/auto_lambda_ring_2423 # #2294
+extract-variable identity parse scoping/declared_store_chain_root_2424 # #2294
 extract-variable identity parse scoping/function_body_read_of_redeclared_builtin_2423 # #2294
 extract-variable identity parse scoping/later_module_read_lambda_before_2425 # #2294
 extract-variable identity parse scoping/later_module_read_top_nested_2425 # #2294

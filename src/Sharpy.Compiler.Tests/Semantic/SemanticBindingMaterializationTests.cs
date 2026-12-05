@@ -113,11 +113,42 @@ public class SemanticBindingMaterializationTests
 
         binding.SetCodeGenInfo(symbol, info);
 
-        binding.MaterializeCodeGenInfo();
+        binding.MaterializeCodeGenInfo(semanticInfo: null);
 
         var result = binding.GetCodeGenInfo(symbol);
         result.Should().NotBeNull();
         result!.CSharpName.Should().Be("MyClass");
+    }
+
+    /// <summary>
+    /// plan-4f7aad D5: a rebinding's record gains its chain root — the FIRST link, not the predecessor —
+    /// while the root keeps none, even when the allocator shared one record between them (the member's
+    /// copy alone gains it). The emitter reads this instead of walking the chain.
+    /// </summary>
+    [Fact]
+    public void MaterializeCodeGenInfo_RecordsTheChainRoot_OnEachRebindingOnly()
+    {
+        var semanticInfo = new SemanticInfo();
+        var binding = new SemanticBinding();
+        var root = new VariableSymbol { Name = "n", Kind = SymbolKind.Variable };
+        var middle = new VariableSymbol { Name = "n", Kind = SymbolKind.Variable };
+        var last = new VariableSymbol { Name = "n", Kind = SymbolKind.Variable };
+        var lone = new VariableSymbol { Name = "m", Kind = SymbolKind.Variable };
+        semanticInfo.SetRebindingPredecessor(middle, root);
+        semanticInfo.SetRebindingPredecessor(last, middle);
+        var shared = new CodeGenInfo { CSharpName = "n", OriginalName = "n" };
+        binding.SetCodeGenInfo(root, shared);
+        binding.SetCodeGenInfo(middle, shared);
+        binding.SetCodeGenInfo(last, shared);
+        binding.SetCodeGenInfo(lone, new CodeGenInfo { CSharpName = "m", OriginalName = "m" });
+
+        binding.MaterializeCodeGenInfo(semanticInfo);
+
+        binding.GetCodeGenInfo(root)!.BindingChainRoot.Should().BeNull("the root is its own root");
+        binding.GetCodeGenInfo(middle)!.BindingChainRoot.Should().BeSameAs(root);
+        binding.GetCodeGenInfo(last)!.BindingChainRoot.Should().BeSameAs(root, "the root, not the predecessor");
+        binding.GetCodeGenInfo(lone)!.BindingChainRoot.Should().BeNull("a variable that rebinds nothing");
+        binding.GetCodeGenInfo(last)!.CSharpName.Should().Be("n", "the shared record's facts are kept");
     }
 
     [Fact]
@@ -132,7 +163,7 @@ public class SemanticBindingMaterializationTests
         binding.SetCodeGenInfo(sym1, info1);
         binding.SetCodeGenInfo(sym2, info2);
 
-        binding.MaterializeCodeGenInfo();
+        binding.MaterializeCodeGenInfo(semanticInfo: null);
 
         binding.GetCodeGenInfo(sym1).Should().NotBeNull();
         binding.GetCodeGenInfo(sym1)!.CSharpName.Should().Be("Foo");
@@ -458,7 +489,7 @@ public class SemanticBindingMaterializationTests
         var symbol = new FunctionSymbol { Name = "test_fn", Kind = SymbolKind.Function };
 
         binding.SetCodeGenInfo(symbol, new CodeGenInfo { CSharpName = "TestFn", OriginalName = "test_fn" });
-        binding.MaterializeCodeGenInfo();
+        binding.MaterializeCodeGenInfo(semanticInfo: null);
         binding.FreezeCodeGenInfo();
 
         // Freeze violations now always throw PhaseViolationException (in both Debug and Release builds)
