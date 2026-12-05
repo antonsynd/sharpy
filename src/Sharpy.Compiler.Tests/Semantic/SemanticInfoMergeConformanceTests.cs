@@ -80,10 +80,16 @@ public class SemanticInfoMergeConformanceTests
     /// D5 names it ("a new SemanticInfo dictionary, A8's included, joins MergeFrom and the
     /// semanticinfo pin"). Raised at implementation under that sentence and approved by the owner,
     /// "Approve 89 (Recommended)" (2026-12-03, #2424 issuecomment-7388070048).
+    /// 90: <c>_n6BodyDeclarations</c> (P79b D1, plan-4f7aad T1): the names each function or accessor
+    /// body declares <c>global</c> / <c>nonlocal</c> and each <c>global</c>'s module binding, keyed on
+    /// the declaring body and recorded by the checker's pre-pass before any body is checked, so a
+    /// consumer ahead of the declaring body (a reader's narrowing flow) has the fact. The plan's D1
+    /// names it ("a new SemanticInfo dictionary ... joined to MergeFrom ... pin 89 → 90"); approved by
+    /// the owner, "Approve 90 (Recommended)" (2026-12-05, #2424 issuecomment-7429217065).
     /// This pin is raised only on the owner's word, quoted in the pull request body, as a scorecard
     /// baseline is.
     /// </summary>
-    private const int MaximumSideTableFieldCount = 89;
+    private const int MaximumSideTableFieldCount = 90;
 
     /// <summary>
     /// #1887: the real property — an entry recorded on one SemanticInfo survives <c>MergeFrom</c>

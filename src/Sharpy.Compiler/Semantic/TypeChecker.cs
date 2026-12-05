@@ -752,6 +752,10 @@ internal partial class TypeChecker
         // A const cycle (#1728) is the validation pipeline's: InitializerCycleValidator holds every
         // value with an initializer in one graph (plan-775c50 D8).
 
+        // Pre-pass (plan-4f7aad D1): every body's `global` / `nonlocal` names, and each `global`'s
+        // module binding, before the first narrowing flow below and before any body is checked.
+        RecordN6BodyDeclarations(module);
+
         // Compute statement-level narrowing facts for the module body (#1042). Module-level code is
         // its own narrowing scope; nested functions/lambdas get their own flow when checked.
         var previousFlow = _narrowingFlow;

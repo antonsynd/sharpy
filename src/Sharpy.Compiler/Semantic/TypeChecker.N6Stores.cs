@@ -274,6 +274,25 @@ internal partial class TypeChecker
     }
 
     /// <summary>
+    /// plan-4f7aad D1's store reader: the binding a store of <paramref name="name"/> at the current
+    /// position writes under the current function's own declaration — the ROOT of the declared
+    /// target's rebinding chain (<see cref="SemanticInfo.GetRootBinding"/>), the binding the
+    /// declaration named, never a chain member a module-level store left after it — or null when the
+    /// function does not declare the name, or its declaration is refused (reported once, SPY0623 /
+    /// SPY0225). A target that is no variable (a def, a type, an alias, a module) is returned as it
+    /// is; every store refuses it (D4, SPY0622). Read from the declaration record (the function's own
+    /// <see cref="N6Declaration"/>), never by resolving the spelling on the scope chain, and callable before <c>SetTargetBinding</c>: a store's validation (its type, its
+    /// mutability, <c>??=</c>, a walrus, an <c>out</c> / <c>ref</c> argument) asks it first,
+    /// identifier and walrus targets alike. The declaration is found as the store seam finds it
+    /// (<see cref="ClassifyStoreReach"/>): a nested function or a lambda with no declaration of its
+    /// own gets null, its store being its own or N6's crossing store.
+    /// </summary>
+    private Symbol? DeclaredStoreRoot(string name)
+        => ClassifyStoreReach(name) is (StoreReach.Declared, _, { Refused: false, Target: { } target })
+            ? target is VariableSymbol variable ? _semanticInfo.GetRootBinding(variable) : target
+            : null;
+
+    /// <summary>
     /// The target binding a bare store records: <see cref="TargetBindingKind.Rebinds"/> over a
     /// predecessor, else <see cref="TargetBindingKind.Declares"/>; under the function's declaration,
     /// the declared binding it writes (<see cref="TargetBinding.Writes"/>, the emitter's store target).
