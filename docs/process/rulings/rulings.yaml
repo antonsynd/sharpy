@@ -12399,7 +12399,7 @@ rulings:
         def main() -> None:
             print(C().y, total)
         main()
-      sharpy: refused:SPY0621
+      sharpy: crashes:SPY0908
       python: |
         runs:5 1
       after: refused:SPY0621
