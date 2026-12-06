@@ -1,0 +1,55 @@
+# plan-4f7aad D6 positive controls (R-SZ, #2424): a 'nonlocal' over a binding made above the def
+# keeps running. 'above': the enclosing function binds 'x' above the def. 'outward': the function
+# between binds nothing, so the declaration names main's binding, made above. 'rebound': 'x' is
+# bound above the def and stored again below it; the binding exists when the def is made, so the
+# declaration names it (python: the same binding). CPython 3.15.2 prints the same lines.
+def above() -> None:
+    x: int = 1
+
+    def inner() -> None:
+        nonlocal x
+        x = 3
+
+    inner()
+    print("above", x)
+
+
+def outward() -> None:
+    x: int = 1
+
+    def middle() -> None:
+        def inner() -> None:
+            nonlocal x
+            x = 3
+
+        inner()
+        print("outward middle", x)
+
+    middle()
+    print("outward", x)
+
+
+def rebound() -> None:
+    x: int = 1
+
+    def middle() -> None:
+        x: int = 2
+
+        def inner() -> None:
+            nonlocal x
+            x = x + 10
+
+        inner()
+        print("rebound middle", x)
+        x = 5
+        inner()
+        print("rebound middle", x)
+
+    middle()
+    print("rebound", x)
+
+
+def main() -> None:
+    above()
+    outward()
+    rebound()

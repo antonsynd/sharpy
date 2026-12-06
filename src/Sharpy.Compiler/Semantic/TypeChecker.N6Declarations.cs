@@ -31,6 +31,12 @@ internal partial class TypeChecker
 
     private void RecordLetBinding(VariableSymbol symbol) => _letBindings.Add(symbol);
 
+    /// <summary>
+    /// Each function-like scope's own body, recorded at its entry (<see cref="DeclareN6Names"/>): R-SZ's later binding
+    /// (<see cref="FindNonlocalBinding"/>) is read from the statements of an enclosing function the checker has not finished.
+    /// </summary>
+    private readonly Dictionary<Scope, ImmutableArray<Statement>> _n6FunctionBodies = new(ReferenceEqualityComparer.Instance);
+
     /// <summary>Whether <see cref="DeclareN6Names"/> has recorded any declaration in this module.</summary>
     private bool _anyN6Declarations;
 
@@ -194,6 +200,9 @@ internal partial class TypeChecker
     /// </summary>
     private void DeclareN6Names(ImmutableArray<Statement> body)
     {
+        // R-SZ: a `nonlocal` in a def nested here asks whether this body binds the name after that def.
+        _n6FunctionBodies[_symbolTable.CurrentScope] = body;
+
         var statements = new List<(N6DeclarationKind Kind, DeclaredName Name, Statement Statement)>();
         foreach (var node in N6OwnNodes(body))
         {
@@ -255,7 +264,8 @@ internal partial class TypeChecker
                 _semanticInfo.SetDeclaredNameSymbol(declared, target);
         }
 
-        CheckN6DeclaredNameUses(body, declarations);
+        CheckN6DeclaredNameUses(body, (name, line, column, span, binder, inComprehension)
+            => RefuseN6DeclaredNameUse(declarations, name, line, column, span, binder, inComprehension));
     }
 
     /// <summary>
@@ -297,7 +307,18 @@ internal partial class TypeChecker
         }
         else
         {
-            var (found, enclosed) = FindNonlocalBinding(name, function);
+            var (found, enclosed, later) = FindNonlocalBinding(name, function, statement.LineStart, statement.ColumnStart);
+            if (later is var (laterScope, laterLine))
+            {
+                var holder = laterScope.Name.StartsWith("function:", StringComparison.Ordinal)
+                    ? $"'{laterScope.Name["function:".Length..]}'"
+                    : "the enclosing function";
+                return Refuse(
+                    $"'nonlocal {name}' names a binding made after this def: {holder} binds '{name}' at line {laterLine}, below "
+                    + $"the def, and a nonlocal names an enclosing binding made above it, never one of a farther function "
+                    + $"(R-SZ). Bind '{name}' in {holder} above the def, or give one of them another name");
+            }
+
             if (found == null)
             {
                 return Refuse(enclosed
@@ -352,12 +373,17 @@ internal partial class TypeChecker
     /// not (python's rule). A function that declares the name <c>global</c> binds none of its own
     /// (python: "no binding for nonlocal"); one that declares it <c>nonlocal</c> passes its own
     /// target on. The walk stops at a type body or the module. <c>Enclosed</c> says whether any
-    /// enclosing function was passed at all.
+    /// enclosing function was passed at all. R-SZ (plan-4f7aad D6): a function that binds the name
+    /// only after the nested def — below the declaration at <paramref name="line"/>:<paramref name="column"/>,
+    /// as every binding of its own outside the def is — stops the walk: python's <c>nonlocal</c> names
+    /// that binding, which is not made when the def is, so <c>Later</c> names the function and the
+    /// line and the declaration is refused, never captured from a farther function.
     /// </summary>
-    private static (Symbol? Found, bool Enclosed) FindNonlocalBinding(string name, Scope function)
+    private (Symbol? Found, bool Enclosed, (Scope Function, int Line)? Later) FindNonlocalBinding(
+        string name, Scope function, int line, int column)
     {
         if (function.Parent is not { } parent || OwningFunctionScope(parent) == null)
-            return (null, false);
+            return (null, false, null);
 
         for (var scope = function.Parent; scope != null; scope = scope.Parent)
         {
@@ -368,15 +394,42 @@ internal partial class TypeChecker
             if (owner?.LookupN6Declaration(name) is { } declaration)
             {
                 return declaration.Kind == N6DeclarationKind.Nonlocal && !declaration.Refused
-                    ? (declaration.Target, true)
-                    : (null, true);
+                    ? (declaration.Target, true, null)
+                    : (null, true, null);
             }
 
             if (scope.Lookup(name, searchParent: false) is { } bound)
-                return (bound, true);
+                return (bound, true, null);
+
+            // Every scope of this function the def stands in is passed: a binding the function makes below it is R-SZ's.
+            if (scope.Kind == SymbolTable.ScopeKind.FunctionLike && _n6FunctionBodies.TryGetValue(scope, out var body)
+                && FirstN6BinderAfter(body, name, line, column) is { } laterLine)
+            {
+                return (null, true, (scope, laterLine));
+            }
         }
 
-        return (null, true);
+        return (null, true, null);
+    }
+
+    /// <summary>
+    /// The line of the first fresh binder of <paramref name="name"/> in a function's own statements that stands below
+    /// <paramref name="line"/>:<paramref name="column"/> (<see cref="CheckN6DeclaredNameUses"/>' binders: a declaration, a
+    /// nested def, a construct target, a capture, an inline <c>out</c>), or null. A comprehension's target binds in its own
+    /// scope, not the function's.
+    /// </summary>
+    private static int? FirstN6BinderAfter(ImmutableArray<Statement> body, string name, int line, int column)
+    {
+        int? first = null;
+        CheckN6DeclaredNameUses(body, (used, usedLine, usedColumn, _, binder, inComprehension) =>
+        {
+            if (first == null && binder != null && !inComprehension && used == name
+                && (usedLine > line || (usedLine == line && usedColumn > column)))
+            {
+                first = usedLine;
+            }
+        });
+        return first;
     }
 
     /// <summary>The function-like scope a scope belongs to: itself, or the nearest one enclosing a block.</summary>
@@ -425,6 +478,13 @@ internal partial class TypeChecker
         or EnumDef or UnionDef or PropertyDef or EventDef or DelegateDef;
 
     /// <summary>
+    /// One use of a spelling in a function's own statements, as <see cref="CheckN6DeclaredNameUses"/> walks them:
+    /// <paramref name="binder"/> names the fresh binder that binds it (null for a read or a store), and
+    /// <paramref name="inComprehension"/> says the use stands in a comprehension's own scope.
+    /// </summary>
+    private delegate void N6UseSink(string name, int line, int column, TextSpan? span, string? binder, bool inComprehension);
+
+    /// <summary>
     /// D2's use check: a use of a declared name before its declaration (python's "used prior to
     /// global declaration"), and every fresh binder of a declared name anywhere in the function —
     /// a <c>let</c> or annotated declaration (R-KX), a <c>for</c> / <c>with</c> / <c>except</c> target,
@@ -435,44 +495,55 @@ internal partial class TypeChecker
     /// A read inside a comprehension or a lambda is a scope of its own in python and is not "prior", except in
     /// a comprehension's outermost iterator, which python evaluates in the enclosing scope.
     /// </summary>
-    private void CheckN6DeclaredNameUses(ImmutableArray<Statement> body, IReadOnlyDictionary<string, N6Declaration> declared)
+    private void RefuseN6DeclaredNameUse(
+        IReadOnlyDictionary<string, N6Declaration> declared, string name, int line, int column, TextSpan? span, string? binder,
+        bool inComprehension)
+    {
+        if (!declared.TryGetValue(name, out var declaration))
+            return;
+
+        bool prior = line < declaration.Line || (line == declaration.Line && column < declaration.Column);
+        if (prior && (binder != null || !inComprehension))
+        {
+            AddError(
+                $"name '{name}' is used prior to {declaration.Keyword} declaration: the declaration gives "
+                + $"'{name}' one meaning for the whole function (R-RK); move '{declaration.Keyword} {name}' above "
+                + "its first use",
+                line, column, code: DiagnosticCodes.SemanticOverflow.InvalidN6Declaration, span: span);
+            return;
+        }
+
+        if (binder == null || prior)
+            return;
+
+        var outer = declaration.Kind == N6DeclarationKind.Global ? "the module's" : "the enclosing function's";
+        var message = binder switch
+        {
+            "let" or "annotated" =>
+                $"'{name}' is declared '{declaration.Keyword} {name}' in this function, so {(binder == "let" ? "a 'let'" : "an annotated")} "
+                + $"declaration of it after the declaration is refused (R-KX): '{name}' is {outer} binding for the whole "
+                + $"function. Assign it with '{name} = ...', or declare a local of another name",
+            "def" or "const" or "type" =>
+                $"'{name}' is declared '{declaration.Keyword} {name}' in this function, so a local "
+                + $"'{binder} {name}' cannot bind it again; give the local another name",
+            _ =>
+                $"'{name}' is declared '{declaration.Keyword} {name}' in this function, so it cannot be the target of "
+                + $"{binder} (R-MI): '{name}' is {outer} binding, and the construct binds a fresh name. Bind another "
+                + $"name and assign it inside, as in 'for t in ...: {name} = t'",
+        };
+        AddError(message, line, column, code: DiagnosticCodes.SemanticOverflow.InvalidN6Declaration, span: span);
+    }
+
+    /// <summary>
+    /// The walk of a function's own statements that reports every use of a spelling to <paramref name="sink"/>, in source
+    /// order: a read, a store, and each fresh binder with the binder's kind (see <see cref="RefuseN6DeclaredNameUse"/>, the
+    /// declaration's use check, and <see cref="FirstN6BinderAfter"/>, R-SZ's later binding). A nested def's name is a binder and
+    /// its body is not walked; a type body or a lambda is not walked at all.
+    /// </summary>
+    private static void CheckN6DeclaredNameUses(ImmutableArray<Statement> body, N6UseSink sink)
     {
         void Use(string name, int line, int column, TextSpan? span, string? binder, bool inComprehension)
-        {
-            if (!declared.TryGetValue(name, out var declaration))
-                return;
-
-            bool prior = line < declaration.Line || (line == declaration.Line && column < declaration.Column);
-            if (prior && (binder != null || !inComprehension))
-            {
-                AddError(
-                    $"name '{name}' is used prior to {declaration.Keyword} declaration: the declaration gives "
-                    + $"'{name}' one meaning for the whole function (R-RK); move '{declaration.Keyword} {name}' above "
-                    + "its first use",
-                    line, column, code: DiagnosticCodes.SemanticOverflow.InvalidN6Declaration, span: span);
-                return;
-            }
-
-            if (binder == null || prior)
-                return;
-
-            var outer = declaration.Kind == N6DeclarationKind.Global ? "the module's" : "the enclosing function's";
-            var message = binder switch
-            {
-                "let" or "annotated" =>
-                    $"'{name}' is declared '{declaration.Keyword} {name}' in this function, so {(binder == "let" ? "a 'let'" : "an annotated")} "
-                    + $"declaration of it after the declaration is refused (R-KX): '{name}' is {outer} binding for the whole "
-                    + $"function. Assign it with '{name} = ...', or declare a local of another name",
-                "def" or "const" or "type" =>
-                    $"'{name}' is declared '{declaration.Keyword} {name}' in this function, so a local "
-                    + $"'{binder} {name}' cannot bind it again; give the local another name",
-                _ =>
-                    $"'{name}' is declared '{declaration.Keyword} {name}' in this function, so it cannot be the target of "
-                    + $"{binder} (R-MI): '{name}' is {outer} binding, and the construct binds a fresh name. Bind another "
-                    + $"name and assign it inside, as in 'for t in ...: {name} = t'",
-            };
-            AddError(message, line, column, code: DiagnosticCodes.SemanticOverflow.InvalidN6Declaration, span: span);
-        }
+            => sink(name, line, column, span, binder, inComprehension);
 
         void Visit(Node node, bool inComprehension)
         {

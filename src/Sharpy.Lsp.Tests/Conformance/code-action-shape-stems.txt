@@ -8,10 +8,10 @@
 # GENERATED, HUMAN-REVIEWED: bash build_tools/regenerate_corpus_pins.sh rewrites the rows and the `# total` lines; review
 # the diff (a new stem's rows are its own; a moved row of an existing stem is a finding until explained). A new key's cite row in
 # code-action-shape-allowlist.txt is written by hand (the loader names it), and so is a drained key's deletion.
-# total stems identity keys=14 rows=2247
-# total stems crlf keys=8 rows=293
-# total stems cr keys=8 rows=305
-# total stems comment keys=7 rows=302
+# total stems identity keys=14 rows=2250
+# total stems crlf keys=8 rows=297
+# total stems cr keys=8 rows=308
+# total stems comment keys=7 rows=306
 extract-method identity diagnostics Formatting/module_docstring_then_statement # #2294
 extract-method identity diagnostics abstract_class_interface_stubs # #2294
 extract-method identity diagnostics access_modifiers/access_modifiers # #2294
@@ -768,6 +768,7 @@ extract-method identity diagnostics scoping/n6_global_creates_no_binding_2424 # 
 extract-method identity diagnostics scoping/n6_undeclared_store_refused_2424 # #2294
 extract-method identity diagnostics scoping/no_initializer_module_property_2423 # #2294
 extract-method identity diagnostics scoping/no_initializer_static_property_2423 # #2294
+extract-method identity diagnostics scoping/nonlocal_later_binding_refused_2424 # #2294
 extract-method identity diagnostics scoping/read_of_later_module_variable_without_block_2425 # #2294
 extract-method identity diagnostics scoping/read_past_block_of_later_module_variable_while_2425 # #2294
 extract-method identity diagnostics scoping/store_above_module_variable_walrus_declared_2424 # #2294
@@ -1467,6 +1468,8 @@ extract-method identity parse scoping/n6_nonlocal_over_let_2424 # #2294
 extract-method identity parse scoping/n6_store_over_def_let_runs_2424 # #2294
 extract-method identity parse scoping/nested_type_reads_module_binding_over_both_2423 # #2294
 extract-method identity parse scoping/nested_type_reads_own_nested_type_over_enclosing_2423 # #2294
+extract-method identity parse scoping/nonlocal_binding_above_def_2424 # #2294
+extract-method identity parse scoping/nonlocal_later_binding_refused_2424 # #2294
 extract-method identity parse scoping/read_of_later_module_variable_without_block_2425 # #2294
 extract-method identity parse scoping/read_past_block_of_later_module_variable_closure_2425 # #2294
 extract-method identity parse scoping/read_past_block_of_later_module_variable_for_2425 # #2294
@@ -2355,6 +2358,7 @@ extract-method crlf diagnostics pattern_matching/match_union_basic_0001 # #2294
 extract-method crlf diagnostics properties/property_getter_fstring_format # #2294
 extract-method crlf diagnostics question_mark_result_basic # #2294
 extract-method crlf diagnostics scoping/nested_type_body_reads_outer_binding_2423 # #2294
+extract-method crlf diagnostics scoping/nonlocal_binding_above_def_2424 # #2294
 extract-method crlf diagnostics scoping/own_method_annotation_keeps_nested_2423 # #2294
 extract-method crlf diagnostics self_type/self_type_interface_parameter # #2294
 extract-method crlf diagnostics slicing/multi_axis_refuse_list_1644 # #2294
@@ -2444,6 +2448,8 @@ extract-method crlf parse overload_keyword_out_of_order_1810 # #2294
 extract-method crlf parse parameter_modifiers/out_let_inline # #2294
 extract-method crlf parse pattern_matching/match_expression_0070 # #2294
 extract-method crlf parse properties/module_property_unused_local_1459 # #2294
+extract-method crlf parse scoping/nonlocal_binding_above_def_2424 # #2294
+extract-method crlf parse scoping/nonlocal_later_binding_refused_2424 # #2294
 extract-method crlf parse self_type/self_interface_inherited_impl_1342 # #2294
 extract-method crlf parse single_evaluation_index_read # #2294
 extract-method crlf parse tuple_index_nested # #2294
@@ -2496,6 +2502,7 @@ remove-annotation crlf diagnostics indirect_callee/bound_callable_ref # #2296
 remove-annotation crlf diagnostics operators/membership_none_is_false_lowering_2635 # #2296
 remove-annotation crlf diagnostics optional_result/result_type_0016 # #2296
 remove-annotation crlf diagnostics pattern_matching/match_type_binding_0049 # #2296
+remove-annotation crlf diagnostics scoping/nonlocal_binding_above_def_2424 # #2296
 remove-annotation crlf diagnostics scoping/own_method_annotation_keeps_nested_2423 # #2296
 remove-annotation crlf diagnostics store_target_position_matrix_1655 # #2296
 remove-annotation crlf diagnostics type_system/optional_store_wrap_sites # #2296
@@ -2650,6 +2657,7 @@ extract-method cr diagnostics properties/property_auto_set_abstract_2395 # #2294
 extract-method cr diagnostics properties/property_get_form_control # #2294
 extract-method cr diagnostics properties/property_mixed_auto_private_setter # #2294
 extract-method cr diagnostics scoping/no_initializer_static_property_2423 # #2294
+extract-method cr diagnostics scoping/nonlocal_binding_above_def_2424 # #2294
 extract-method cr diagnostics self_type/self_type_parameter # #2294
 extract-method cr diagnostics self_type/self_type_struct # #2294
 extract-method cr diagnostics slicing/multi_axis_refuse_user_class_1644 # #2294
@@ -2738,6 +2746,8 @@ extract-method cr parse overload_keyword_out_of_order_1810 # #2294
 extract-method cr parse parameter_modifiers/out_let_inline # #2294
 extract-method cr parse pattern_matching/match_expression_0070 # #2294
 extract-method cr parse properties/module_property_unused_local_1459 # #2294
+extract-method cr parse scoping/nonlocal_binding_above_def_2424 # #2294
+extract-method cr parse scoping/nonlocal_later_binding_refused_2424 # #2294
 extract-method cr parse self_type/self_interface_inherited_impl_1342 # #2294
 extract-method cr parse single_evaluation_index_read # #2294
 extract-method cr parse tuple_index_nested # #2294
@@ -2969,6 +2979,7 @@ extract-method comment diagnostics properties/property_get_form_control # #2294
 extract-method comment diagnostics properties/property_getter_fstring_format # #2294
 extract-method comment diagnostics properties/property_mixed_auto_private_setter # #2294
 extract-method comment diagnostics scoping/nested_type_body_reads_outer_binding_2423 # #2294
+extract-method comment diagnostics scoping/nonlocal_binding_above_def_2424 # #2294
 extract-method comment diagnostics self_type/self_interface_inherited_impl_1342 # #2294
 extract-method comment diagnostics self_type/self_type_parameter # #2294
 extract-method comment diagnostics single_evaluation_index_read # #2294
@@ -3058,6 +3069,8 @@ extract-method comment parse overload_keyword_out_of_order_1810 # #2294
 extract-method comment parse parameter_modifiers/out_let_inline # #2294
 extract-method comment parse pattern_matching/match_expression_0070 # #2294
 extract-method comment parse properties/module_property_unused_local_1459 # #2294
+extract-method comment parse scoping/nonlocal_binding_above_def_2424 # #2294
+extract-method comment parse scoping/nonlocal_later_binding_refused_2424 # #2294
 extract-method comment parse self_type/self_interface_inherited_impl_1342 # #2294
 extract-method comment parse single_evaluation_index_read # #2294
 extract-method comment parse tuple_index_nested # #2294
@@ -3150,6 +3163,7 @@ wrap-try comment diagnostics optional_result/result_unwrap_0002 # #2296
 wrap-try comment diagnostics pattern_matching/match_tuple_0001 # #2296
 wrap-try comment diagnostics pattern_matching/match_type_binding_0049 # #2296
 wrap-try comment diagnostics properties/property_inheritance_0013 # #2296
+wrap-try comment diagnostics scoping/nonlocal_later_binding_refused_2424 # #2296
 wrap-try comment diagnostics store_target_position_matrix_1655 # #2296
 wrap-try comment diagnostics strings/d_string_trailing_newline # #2296
 wrap-try comment diagnostics super_init_employee_hierarchy # #2296
