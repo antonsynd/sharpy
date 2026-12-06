@@ -3379,8 +3379,13 @@ internal partial class TypeChecker
     private (Symbol? Symbol, bool EscapeDeclaredShadow) LookupBySpelling(Identifier id)
     {
         // N6 (plan-074752 D2): a name a function declares `global` / `nonlocal` is the declared binding for
-        // every use in that function; a nearer binding of the name never answers for it.
-        var symbol = DeclarationGoverning(id.Name) is { Target: { } declared }
+        // every use in that function; a nearer binding of the name never answers for it. A declaration refused for
+        // naming no binding answers nothing (plan-4f7aad T9): its refusal is the one diagnostic, and the walk's
+        // binding of the spelling is not what the function's uses mean.
+        var governing = DeclarationGoverning(id.Name);
+        if (governing is { Refused: true, Target: null })
+            return (null, false);
+        var symbol = governing is { Target: { } declared }
             ? declared
             : _symbolTable.Lookup(id.Name);
 

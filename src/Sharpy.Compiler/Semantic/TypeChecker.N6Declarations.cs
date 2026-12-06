@@ -40,6 +40,34 @@ internal partial class TypeChecker
     /// <summary>Whether <see cref="DeclareN6Names"/> has recorded any declaration in this module.</summary>
     private bool _anyN6Declarations;
 
+    /// <summary>
+    /// The reads that stopped on a refused declaration (plan-4f7aad T9): a name whose <c>global</c> / <c>nonlocal</c>
+    /// declaration was refused for naming no binding answers every consumer "refused, stop" — the read reports nothing
+    /// (<c>CheckIdentifier</c>), the callee and lambda pre-inference bind nothing (<c>LookupBySpelling</c>), and a
+    /// consumer that would report what the read could not type asks <see cref="ReadsRefusedN6Name"/> first.
+    /// </summary>
+    private readonly HashSet<Identifier> _refusedN6Reads = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>Whether <paramref name="node"/> or a node under it is a read that stopped on a refused declaration.</summary>
+    private bool ReadsRefusedN6Name(Node node)
+    {
+        if (_refusedN6Reads.Count == 0)
+            return false;
+
+        var stack = new Stack<Node>();
+        stack.Push(node);
+        while (stack.Count > 0)
+        {
+            var current = stack.Pop();
+            if (current is Identifier id && _refusedN6Reads.Contains(id))
+                return true;
+            foreach (var child in current.GetChildNodes())
+                stack.Push(child);
+        }
+
+        return false;
+    }
+
     private bool IsLetBinding(VariableSymbol symbol) => _letBindings.Contains(_semanticInfo.GetRootBinding(symbol));
 
     /// <summary>
@@ -264,8 +292,15 @@ internal partial class TypeChecker
                 _semanticInfo.SetDeclaredNameSymbol(declared, target);
         }
 
+        // D8 (plan-4f7aad; #2424 c12–c13, CPython 3.15.2's table): a use is "prior" to EVERY declaration of its name, a
+        // repeat's included — python refuses a use between two declarations of the name as it refuses one above the first.
+        // The status (and the record's line) stays the first declaration's; only the position check reads the last.
+        var lastDeclared = new Dictionary<string, (int Line, int Column)>(StringComparer.Ordinal);
+        foreach (var (_, declared, statement) in statements)
+            lastDeclared[declared.Name] = (statement.LineStart, statement.ColumnStart);
+
         CheckN6DeclaredNameUses(body, (name, line, column, span, binder, inComprehension)
-            => RefuseN6DeclaredNameUse(declarations, name, line, column, span, binder, inComprehension));
+            => RefuseN6DeclaredNameUse(declarations, lastDeclared, name, line, column, span, binder, inComprehension));
     }
 
     /// <summary>
@@ -351,12 +386,32 @@ internal partial class TypeChecker
                 return Refuse(
                     $"'nonlocal {name}' names the enclosing function's '{modifier}' parameter, which a nested function "
                     + $"cannot capture; copy it into a variable of the enclosing function and declare that");
+            // The owner (#2424 comment 7430743614, 2026-12-05): "Refuse, as the spec says": `global` names a module variable or
+            // property, so over the module's own def, class or struct the declaration is SPY0623 (variable_scoping.md). The record
+            // stays unrefused and keeps its target: a read or a call under it reads the def or type and reports nothing more, and a
+            // store under it is still D4's SPY0622, as every store to no variable is.
+            case FunctionSymbol or TypeSymbol { TypeKind: TypeKind.Class or TypeKind.Struct }
+                when kind == N6DeclarationKind.Global && IsModulesOwnDefOrType(name):
+                AddError(
+                    $"'global {name}' names the module's {(target is FunctionSymbol ? "def" : target is TypeSymbol { TypeKind: TypeKind.Struct } ? "struct" : "class")} "
+                    + $"'{name}', not a variable: 'global' names a module variable or module property (N6). Use '{name}' "
+                    + $"without the declaration, which reads it, or declare a module variable of another name to write",
+                    declared.LineStart, declared.ColumnStart,
+                    code: DiagnosticCodes.SemanticOverflow.InvalidN6Declaration, span: declared.Span);
+                return new N6Declaration(kind, name, target, Refused: false, statement.LineStart, statement.ColumnStart);
             default:
                 // A variable, a property, an import's variable — or a name that is no variable (a def, a type, an
                 // alias, a module), which every store under the declaration refuses (D4).
                 return new N6Declaration(kind, name, target, Refused: false, statement.LineStart, statement.ColumnStart);
         }
     }
+
+    /// <summary>
+    /// Whether the module binds <paramref name="name"/> by its own <c>def</c>, <c>class</c> or <c>struct</c>, not by an
+    /// import (7430743614 names the module's own; an imported def or type stays D4's store refusal alone).
+    /// </summary>
+    private bool IsModulesOwnDefOrType(string name)
+        => CurrentModuleScope() is { } module && module.LookupImportBinding(name) == null;
 
     /// <summary>
     /// <c>global</c>'s binding of a spelling: the module scope's own — a variable, a property, a
@@ -496,19 +551,25 @@ internal partial class TypeChecker
     /// a comprehension's outermost iterator, which python evaluates in the enclosing scope.
     /// </summary>
     private void RefuseN6DeclaredNameUse(
-        IReadOnlyDictionary<string, N6Declaration> declared, string name, int line, int column, TextSpan? span, string? binder,
-        bool inComprehension)
+        IReadOnlyDictionary<string, N6Declaration> declared, IReadOnlyDictionary<string, (int Line, int Column)> lastDeclared,
+        string name, int line, int column, TextSpan? span, string? binder, bool inComprehension)
     {
         if (!declared.TryGetValue(name, out var declaration))
             return;
 
-        bool prior = line < declaration.Line || (line == declaration.Line && column < declaration.Column);
+        // D8: prior to the LAST declaration of the name (a use between two declarations is prior to the second).
+        var (lastLine, lastColumn) = lastDeclared[name];
+        bool prior = line < lastLine || (line == lastLine && column < lastColumn);
         if (prior && (binder != null || !inComprehension))
         {
+            bool belowFirst = line > declaration.Line || (line == declaration.Line && column > declaration.Column);
             AddError(
                 $"name '{name}' is used prior to {declaration.Keyword} declaration: the declaration gives "
-                + $"'{name}' one meaning for the whole function (R-RK); move '{declaration.Keyword} {name}' above "
-                + "its first use",
+                + $"'{name}' one meaning for the whole function (R-RK); "
+                + (belowFirst
+                    ? $"a repeat of '{declaration.Keyword} {name}' below this use makes the use prior to it (D8); delete "
+                      + "the repeat, or move it above the use"
+                    : $"move '{declaration.Keyword} {name}' above its first use"),
                 line, column, code: DiagnosticCodes.SemanticOverflow.InvalidN6Declaration, span: span);
             return;
         }
@@ -579,6 +640,7 @@ internal partial class TypeChecker
                 case ForStatement forStatement:
                     foreach (var target in TargetIdentifiers(forStatement.Target))
                         Use(target.Name, target.LineStart, target.ColumnStart, target.Span, "a 'for' loop", inComprehension);
+                    VisitTargetReceivers(forStatement.Target, inComprehension);
                     Visit(forStatement.Iterator, inComprehension);
                     VisitAll(forStatement.Body, inComprehension);
                     VisitAll(forStatement.ElseBody, inComprehension);
@@ -592,6 +654,7 @@ internal partial class TypeChecker
                         {
                             foreach (var target in TargetIdentifiers(item.Target))
                                 Use(target.Name, target.LineStart, target.ColumnStart, target.Span, "'with ... as'", inComprehension);
+                            VisitTargetReceivers(item.Target, inComprehension);
                         }
                     }
                     VisitAll(withStatement.Body, inComprehension);
@@ -630,6 +693,7 @@ internal partial class TypeChecker
                 case ForClause clause:
                     foreach (var target in TargetIdentifiers(clause.Target))
                         Use(target.Name, target.LineStart, target.ColumnStart, target.Span, "a comprehension's 'for'", true);
+                    VisitTargetReceivers(clause.Target, true);
                     Visit(clause.Iterator, true);
                     return;
 
@@ -643,6 +707,7 @@ internal partial class TypeChecker
                         {
                             foreach (var target in TargetIdentifiers(outermost.Target))
                                 Use(target.Name, target.LineStart, target.ColumnStart, target.Span, "a comprehension's 'for'", true);
+                            VisitTargetReceivers(outermost.Target, true);
                             Visit(outermost.Iterator, inComprehension);
                         }
                         else
@@ -669,6 +734,35 @@ internal partial class TypeChecker
 
             foreach (var child in node.GetChildNodes())
                 Visit(child, inComprehension);
+        }
+
+        // A construct target that is no name — `for x[0] in ...`, `with ... as x.attr`, one element of a tuple target —
+        // binds nothing, and reads its receiver: python's "used prior to global declaration" (D8, #2424 c12). A name
+        // target is the binder above; every other part of the target is walked as the expression it is.
+        void VisitTargetReceivers(Expression target, bool inComprehension)
+        {
+            switch (target)
+            {
+                case Identifier:
+                    return;
+                case TupleLiteral tuple:
+                    foreach (var element in tuple.Elements)
+                        VisitTargetReceivers(element, inComprehension);
+                    return;
+                case ListLiteral list:
+                    foreach (var element in list.Elements)
+                        VisitTargetReceivers(element, inComprehension);
+                    return;
+                case Parenthesized parenthesized:
+                    VisitTargetReceivers(parenthesized.Expression, inComprehension);
+                    return;
+                case StarExpression star:
+                    VisitTargetReceivers(star.Operand, inComprehension);
+                    return;
+                default:
+                    Visit(target, inComprehension);
+                    return;
+            }
         }
 
         void VisitAll(ImmutableArray<Statement> statements, bool inComprehension)

@@ -425,6 +425,11 @@ public partial class NameResolutionDifferentialTests
             c => c.Key?.Route == "type-body-store" && c.Key.Part<Nesting>() == Nesting.ComprehensionIterable && c.Form == StoreForm.Walrus),
         // A property passed as an `out` / `ref` argument at a constant-only type-body position: SPY0401 beside SPY0389.
         new("kind:SPY0389", "SPY0401", "a type-body argument store at a constant-only position", c => IsTypeBodyStoreAt(c, ConstantOnlyTypeBodyHosts)),
+        // The owner (#2424 comment 7430743614, 2026-12-05, "Refuse, as the spec says (Recommended)"): `global` over the module's own def, class or
+        // struct is SPY0623 at the declaration, and a store under it is D4's SPY0622 besides (plan-4f7aad T9).
+        new("N6-type-kind", "SPY0623", "a declared store over a module class, struct or def (7430743614)",
+            c => c.Family == Family.Store && c.Key?.Route != "consumer" && c.Key?.Marks.Contains("global") == true
+                && c.Outer is BindingKind.ModuleDef or BindingKind.ModuleClass or BindingKind.ModuleStruct),
     };
 
     /// <summary>The codes this cell's rule admits there or at this cell (<see cref="ScopedAdmissions"/>); null where the rule has no entry.</summary>
@@ -609,13 +614,12 @@ public partial class NameResolutionDifferentialTests
     /// value that is not callable); T4 CS0165 (an accessor body's unassigned read, now definite assignment's SPY0600).</summary>
     internal static readonly IReadOnlySet<string> ConsumerIceCodes = new HashSet<string>(StringComparer.Ordinal) { "CS1628" };
 
-    /// <summary>The refusals a consumer cell was measured with (@ 25462ae26), each a nearer binding answering a check D1's fact answers: a lambda-body call's
-    /// inference (SPY0343). T2 cured and deleted the type and arity checks of a call or an operand (SPY0203, SPY0220, SPY0222, SPY0230); T3 the store
-    /// validation's mutability (SPY0225) and the `in` parameter's store (SPY0390); T4 definite assignment's (SPY0600).</summary>
-    internal static readonly IReadOnlySet<string> ConsumerRefusalCodes = new HashSet<string>(StringComparer.Ordinal)
-    {
-        "SPY0343",
-    };
+    /// <summary>The refusals a consumer cell was measured with (@ 25462ae26), each a nearer binding answering a check D1's fact answers. T2 cured and deleted
+    /// the type and arity checks of a call or an operand (SPY0203, SPY0220, SPY0222, SPY0230); T3 the store validation's mutability (SPY0225) and the `in`
+    /// parameter's store (SPY0390); T4 definite assignment's (SPY0600); T9 a lambda-body call's or operand's inference off a refused declaration (SPY0343,
+    /// R-SZ's four BoundAfter cells: a refused declaration is the one diagnostic). Empty: a consumer cell refused for a reason its rule does not admit is
+    /// UNROUTED again.</summary>
+    internal static readonly IReadOnlySet<string> ConsumerRefusalCodes = new HashSet<string>(StringComparer.Ordinal);
 
     /// <summary>P79b's routes (charter §3.20m′), on the verdict and code combinations measured and cured by the plan only (the review's R1): a consumer of a
     /// declared name that does not read the declared binding is #2424's (R-TA's narrowing cell included), a type-body initializer's store no function hosts

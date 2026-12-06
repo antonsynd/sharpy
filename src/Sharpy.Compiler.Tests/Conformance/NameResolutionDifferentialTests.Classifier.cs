@@ -354,11 +354,12 @@ public partial class NameResolutionDifferentialTests
     [Theory]
     [InlineData(N6Consumer.Read, N6Nearer.InParameter, "no-decl", VerdictClass.Ice, "CS1628", "", "#2025")]
     [InlineData(N6Consumer.Read, N6Nearer.InParameter, "no-decl", VerdictClass.SilentWrong, null, "", "#2025")]
-    [InlineData(N6Consumer.Call, N6Nearer.InParameter, "no-decl", VerdictClass.FalseRefusal, null, "SPY0343", "#2025")]
-    [InlineData(N6Consumer.SiblingRead, N6Nearer.InParameter, "global", VerdictClass.FalseRefusal, null, "SPY0343", "#2025")]
+    // T9 deleted the last measured consumer refusal (SPY0343, ConsumerRefusalCodes): a wrong-reason refusal of a consumer cell is UNROUTED, #2025's cite included.
+    [InlineData(N6Consumer.Call, N6Nearer.InParameter, "no-decl", VerdictClass.FalseRefusal, null, "SPY0343", "UNROUTED(SPY0343)")]
+    [InlineData(N6Consumer.SiblingRead, N6Nearer.InParameter, "global", VerdictClass.FalseRefusal, null, "SPY0343", "UNROUTED(SPY0343)")]
     [InlineData(N6Consumer.SiblingRead, N6Nearer.InParameter, "global", VerdictClass.Ice, "CS1628", "", "#2025")]
     [InlineData(N6Consumer.Read, N6Nearer.InParameter, "global", VerdictClass.Ice, "CS1628", "", "#2424")]
-    [InlineData(N6Consumer.Store, N6Nearer.InParameter, "global", VerdictClass.FalseRefusal, null, "SPY0343", "#2424")]
+    [InlineData(N6Consumer.Store, N6Nearer.InParameter, "global", VerdictClass.FalseRefusal, null, "SPY0343", "UNROUTED(SPY0343)")]
     [InlineData(N6Consumer.Read, N6Nearer.UnassignedLocal, "global", VerdictClass.Ice, "CS1628", "", "#2424")]
     [InlineData(N6Consumer.Read, N6Nearer.UnassignedLocal, "global", VerdictClass.Ice, "CS0165", "", "UNROUTED(CS0165)")]
     [InlineData(N6Consumer.Read, N6Nearer.UnassignedLocal, "global", VerdictClass.FalseRefusal, null, "SPY0600", "UNROUTED(SPY0600)")]
@@ -380,10 +381,11 @@ public partial class NameResolutionDifferentialTests
     }
 
     /// <summary>A must-run consumer cell admits no refusal, so a code its rule admits on a must-refuse cell (N6's SPY0621) is still the red: SPY0621 beside
-    /// SPY0343 is UNROUTED, where the must-refuse cell's wrong reason is SPY0343 alone, #2424's.</summary>
+    /// SPY0343 is UNROUTED. The must-refuse cell's wrong reason SPY0343 alone was #2424's until T9 cured it (ConsumerRefusalCodes is empty): UNROUTED too, the
+    /// cite naming every error code as the unrouted cite does.</summary>
     [Theory]
     [InlineData(SharpyTag.MustRun, "UNROUTED(SPY0621,SPY0343)")]
-    [InlineData(SharpyTag.MustRefuse, "#2424")]
+    [InlineData(SharpyTag.MustRefuse, "UNROUTED(SPY0621,SPY0343)")]
     internal void Cite_ConsumerRoute_NeverStripsAdmittedCodesOffAMustRunCell(SharpyTag tag, string expected)
     {
         var key = CellId("store", "consumer", N6Consumer.Call, "outer=ModuleVar", N6Nearer.Local, ReadPosition.FunctionBody, "global");
@@ -403,9 +405,10 @@ public partial class NameResolutionDifferentialTests
             .Concat(ConsumerCodesRoutedOn(cell, VerdictClass.FalseRefusal, Literal("SPY0222", "SPY0999")))
             .ToHashSet(StringComparer.Ordinal);
 
-        Assert.Equal(new[] { "CS1628", "SPY0343" }, routedOn.OrderBy(c => c, StringComparer.Ordinal));
-        Assert.Empty(ConsumerCodeFailures("L", new HashSet<string> { "SPY0343", "CS1628" }, routedOn));
-        Assert.Contains("SPY0222", Assert.Single(ConsumerCodeFailures("L", new HashSet<string> { "SPY0343", "SPY0222" }, routedOn)), StringComparison.Ordinal);
+        // T9: no refusal code is listed any more (ConsumerRefusalCodes is empty), so a FalseRefusal routes on nothing; the ratchet's two directions hold on CS1628.
+        Assert.Equal(new[] { "CS1628" }, routedOn.OrderBy(c => c, StringComparer.Ordinal));
+        Assert.Empty(ConsumerCodeFailures("L", new HashSet<string> { "CS1628" }, routedOn));
+        Assert.Contains("SPY0343", Assert.Single(ConsumerCodeFailures("L", new HashSet<string> { "CS1628", "SPY0343" }, routedOn)), StringComparison.Ordinal);
     }
 
     /// <summary>R-TA's narrowing reads throw at run time: the consumer route's one measured RuntimeThrow is the Narrowing consumer's.</summary>

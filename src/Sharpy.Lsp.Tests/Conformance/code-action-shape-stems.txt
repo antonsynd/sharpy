@@ -8,7 +8,7 @@
 # GENERATED, HUMAN-REVIEWED: bash build_tools/regenerate_corpus_pins.sh rewrites the rows and the `# total` lines; review
 # the diff (a new stem's rows are its own; a moved row of an existing stem is a finding until explained). A new key's cite row in
 # code-action-shape-allowlist.txt is written by hand (the loader names it), and so is a drained key's deletion.
-# total stems identity keys=14 rows=2250
+# total stems identity keys=14 rows=2255
 # total stems crlf keys=8 rows=297
 # total stems cr keys=8 rows=308
 # total stems comment keys=7 rows=306
@@ -1457,15 +1457,19 @@ extract-method identity parse scoping/later_module_read_top_self_init_2425 # #22
 extract-method identity parse scoping/later_module_read_while_else_2425 # #2294
 extract-method identity parse scoping/load_time_read_of_redeclared_builtin_2423 # #2294
 extract-method identity parse scoping/module_variable_forward_read_2423 # #2294
+extract-method identity parse scoping/n6_adjacent_repeat_declaration_runs_2424 # #2294
+extract-method identity parse scoping/n6_for_subscript_target_above_declaration_2424 # #2294
 extract-method identity parse scoping/n6_global_assigned_in_loop_2424 # #2294
 extract-method identity parse scoping/n6_global_binder_target_2424 # #2294
 extract-method identity parse scoping/n6_global_creates_no_binding_2424 # #2294
 extract-method identity parse scoping/n6_global_names_module_binding_2424 # #2294
 extract-method identity parse scoping/n6_global_over_const_2424 # #2294
+extract-method identity parse scoping/n6_global_over_module_def_2424 # #2294
 extract-method identity parse scoping/n6_global_over_variable_2424 # #2294
 extract-method identity parse scoping/n6_nonlocal_counter_2424 # #2294
 extract-method identity parse scoping/n6_nonlocal_over_let_2424 # #2294
 extract-method identity parse scoping/n6_store_over_def_let_runs_2424 # #2294
+extract-method identity parse scoping/n6_use_between_declarations_2424 # #2294
 extract-method identity parse scoping/nested_type_reads_module_binding_over_both_2423 # #2294
 extract-method identity parse scoping/nested_type_reads_own_nested_type_over_enclosing_2423 # #2294
 extract-method identity parse scoping/nonlocal_binding_above_def_2424 # #2294
@@ -1830,6 +1834,7 @@ remove-annotation identity diagnostics scoping/later_module_read_top_let_2425 # 
 remove-annotation identity diagnostics scoping/later_module_read_top_nested_2425 # #2296
 remove-annotation identity diagnostics scoping/later_module_read_top_self_init_2425 # #2296
 remove-annotation identity diagnostics scoping/load_time_generator_body_reads_declaration_2423 # #2296
+remove-annotation identity diagnostics scoping/n6_adjacent_repeat_declaration_runs_2424 # #2296
 remove-annotation identity diagnostics scoping/read_past_block_of_later_module_variable_closure_2425 # #2296
 remove-annotation identity diagnostics scoping/read_past_block_of_later_module_variable_if_2425 # #2296
 remove-annotation identity diagnostics scoping/read_past_block_of_later_module_variable_while_2425 # #2296

@@ -93,7 +93,9 @@ internal partial class TypeChecker
     /// <remarks>
     /// A registry symbol the read recorded for a bare spelling of an escape-declared user symbol
     /// (<c>LookupBySpelling</c>'s escape rule, #1281) is not taken: each consumer keeps its own escape
-    /// handling over the walk's binding, as before (the escaped identity is plan-4f7aad T9's).
+    /// handling over the walk's binding, as before (the escaped identity is plan-4f7aad T9's). A name
+    /// whose declaration was refused for naming no binding answers nothing (plan-4f7aad T9): the refusal
+    /// is the one diagnostic, and no consumer infers from the walk's binding of the spelling.
     /// </remarks>
     private Symbol? BareBindingOf(Identifier id, bool beforeRead = false)
     {
@@ -101,7 +103,12 @@ internal partial class TypeChecker
             && !_symbolTable.BuiltinRegistry.IsBuiltinSymbol(recorded))
             return recorded;
 
-        return DeclarationGoverning(id.Name) is { Target: { } declared } ? declared : _symbolTable.Lookup(id.Name);
+        return DeclarationGoverning(id.Name) switch
+        {
+            { Refused: true, Target: null } => null,
+            { Target: { } declared } => declared,
+            _ => _symbolTable.Lookup(id.Name),
+        };
     }
 
     /// <summary>

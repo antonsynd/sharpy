@@ -684,7 +684,9 @@ internal partial class TypeChecker
         if (symbol == null && DeclarationGoverning(id.Name) is { Refused: true })
         {
             // N6 (plan-074752 D2): the name's declaration was refused for naming no binding; that refusal
-            // is the one diagnostic, so a read under it is not "undefined" a second time.
+            // is the one diagnostic, so a read under it is not "undefined" a second time, and no consumer
+            // that reads this identifier reports a consequence of it (plan-4f7aad T9: RefusedN6Reads).
+            _refusedN6Reads.Add(id);
             MarkExpressionAsErrorRecovery(id,
                 ErrorRecoveryReason.AlreadyReported("its 'global' / 'nonlocal' declaration was refused (SPY0623)"));
             return SemanticType.Unknown;

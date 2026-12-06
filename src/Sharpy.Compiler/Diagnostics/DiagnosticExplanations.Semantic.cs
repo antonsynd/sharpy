@@ -1525,10 +1525,12 @@ public static partial class DiagnosticExplanations
             "A 'global' or 'nonlocal' declaration gives a name one status for the whole function it is in (rule " +
             "N6, R-RK), and this one is refused. A declaration belongs in a function body: at module level or in " +
             "a type body it is refused. 'global x' names the module's own variable or property, or one an import " +
-            "binds, and never creates one. 'nonlocal x' names the nearest enclosing function that binds 'x', and " +
-            "not a 'ref', 'out' or 'in' parameter, which a nested function cannot capture. A name may not be " +
-            "declared both ways, be the function's own parameter, be used in the function before its " +
-            "declaration, or be bound again in it: by 'let', an annotation, a 'for' / 'with' / 'except' target, " +
+            "binds, and never creates one; over the module's own def, class or struct it is refused, since none " +
+            "is a variable. 'nonlocal x' names the nearest enclosing function that binds 'x' above the nested " +
+            "def, and not a 'ref', 'out' or 'in' parameter, which a nested function cannot capture. A name may not be " +
+            "declared both ways, be the function's own parameter, be used in the function before a " +
+            "declaration of it (a repeat included: a use between two declarations is before the second, and a " +
+            "'for x[0]' target uses 'x'), or be bound again in it: by 'let', an annotation, a 'for' / 'with' / 'except' target, " +
             "a match capture, an inline 'out' declaration, a comprehension's target, a nested def, or a local " +
             "'const' or 'type'. Declaring a 'const' or 'let' binding is SPY0225, as any write to it is.",
             "total: int = 0\n\ndef add_all() -> None:\n    global total\n" +

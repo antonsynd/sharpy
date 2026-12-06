@@ -915,6 +915,15 @@ internal partial class TypeChecker
         if (unresolved.Count == 0)
             return inferred;
 
+        // A parameter the body could not type because the body reads a name whose `global` / `nonlocal` declaration
+        // was refused (plan-4f7aad T9): that refusal is the one diagnostic, and the parameter is its consequence.
+        if (ReadsRefusedN6Name(lambda.Body))
+        {
+            MarkExpressionAsErrorRecovery(lambda,
+                ErrorRecoveryReason.AlreadyReported("its body reads a name whose 'global' / 'nonlocal' declaration was refused (SPY0623)"));
+            return SemanticType.Unknown;
+        }
+
         // Operator sections and partial application lower to a lambda whose parameters the user
         // never wrote and cannot annotate, so the remedy has to be a different one.
         bool isSynthesized = unresolved.Any(p =>
