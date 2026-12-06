@@ -447,7 +447,7 @@ public class DispatchSiteInventoryTests
         ["Semantic/TypeChecker.Statements.Unpacking.cs::TypeChecker.BindUnpackingLeaf"] = "refusal-net:UnpackingPositionMatrixTests",
         // N6's declaration walk (plan-074752 D2): collects `global` / `nonlocal` names, refuses every binder of a
         // declared name, and reads a construct target's names; each arm is a refusal or run cell there.
-        ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.DeclareN6Names"] = "refusal-net:N6DeclarationTests",
+        ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.N6DeclaredNamesIn"] = "refusal-net:N6DeclarationTests",
         ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.CheckN6DeclaredNameUses"] = "refusal-net:N6DeclarationTests",
         ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.TargetIdentifiers"] = "refusal-net:N6DeclarationTests",
         // plan-4f7aad T1 (D1): the pre-pass's walk over every function and accessor body.

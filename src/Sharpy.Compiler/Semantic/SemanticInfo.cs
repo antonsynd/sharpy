@@ -2262,8 +2262,12 @@ public class SemanticInfo : ISemanticQuery
     /// </summary>
     public VariableSymbol GetRootBinding(VariableSymbol variable)
     {
-        var root = variable;
-        var guard = _rebindingPredecessors.Count + 1;
+        // A binding never rebound answers at once: `Count` locks every stripe of the map.
+        if (!_rebindingPredecessors.TryGetValue(variable, out var root))
+            return variable;
+
+        // The first link is taken; the guard (against a cycle the checker never records) allows `Count` more.
+        var guard = _rebindingPredecessors.Count;
         while (_rebindingPredecessors.TryGetValue(root, out var previous) && guard-- > 0)
             root = previous;
         return root;
@@ -2302,6 +2306,23 @@ public class SemanticInfo : ISemanticQuery
         }
 
         return chain;
+    }
+
+    /// <summary>
+    /// Every binding whose rebinding chain has <paramref name="root"/> as its root (<see cref="GetRootBinding"/>): the root
+    /// and every rebinding of it, direct or through another. The chain is a tree — two stores under one <c>global x</c>
+    /// are two successors of one binding — of which <see cref="GetBindingChain"/> follows one branch.
+    /// </summary>
+    internal IReadOnlySet<VariableSymbol> GetRebindingTree(VariableSymbol root)
+    {
+        var tree = new HashSet<VariableSymbol>(ReferenceEqualityComparer.Instance) { root };
+        foreach (var rebinding in _rebindingPredecessors.Keys)
+        {
+            if (ReferenceEquals(GetRootBinding(rebinding), root))
+                tree.Add(rebinding);
+        }
+
+        return tree;
     }
 
     public void SetTargetBinding(Node node, TargetBinding binding)

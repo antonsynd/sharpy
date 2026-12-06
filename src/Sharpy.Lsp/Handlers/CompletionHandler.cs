@@ -15,6 +15,8 @@ namespace Sharpy.Lsp.Handlers;
 /// </summary>
 internal sealed class SharpyCompletionHandler : CompletionHandlerBase
 {
+    private static readonly AstPositionService PositionService = new();
+
     private readonly LanguageService _languageService;
     private readonly CompilerApi _api;
 
@@ -105,7 +107,7 @@ internal sealed class SharpyCompletionHandler : CompletionHandlerBase
         {
             // The innermost block holder that is function-like or a type body decides; an `if`, a
             // loop, a `try` or a `with` sits inside its function's body.
-            if (blocks[i] is ClassDef or StructDef or InterfaceDef or EnumDef or UnionDef)
+            if (IsTypeBody(blocks[i]))
                 return;
 
             if (FunctionLikeBodies(blocks[i]) is { } bodies)
@@ -131,10 +133,13 @@ internal sealed class SharpyCompletionHandler : CompletionHandlerBase
                 return;
             }
 
-            if (blocks[i] is ClassDef or StructDef or InterfaceDef or EnumDef or UnionDef)
+            if (IsTypeBody(blocks[i]))
                 return;
         }
     }
+
+    /// <summary>Whether a block holder is a type body, which no <c>global</c> / <c>nonlocal</c> crosses.</summary>
+    private static bool IsTypeBody(Node block) => block is ClassDef or StructDef or InterfaceDef or EnumDef or UnionDef;
 
     /// <summary>
     /// The 1-based column of the statement the cursor starts, or null when the cursor is not at a
@@ -170,7 +175,7 @@ internal sealed class SharpyCompletionHandler : CompletionHandlerBase
     /// </summary>
     private static bool InsideAContinuedConstruct(Module ast, int line, int col)
     {
-        foreach (var node in new AstPositionService().FindAllContainingNodes(ast, line, col))
+        foreach (var node in PositionService.FindAllContainingNodes(ast, line, col))
         {
             if (node.LineStart < line && !HoldsStatements(node))
                 return true;
@@ -197,7 +202,7 @@ internal sealed class SharpyCompletionHandler : CompletionHandlerBase
             if (first == aboveText.Length || aboveText[first] == '#')
                 continue;
 
-            foreach (var node in new AstPositionService().FindAllContainingNodes(ast, above, first + 1))
+            foreach (var node in PositionService.FindAllContainingNodes(ast, above, first + 1))
             {
                 if (node is not Module && HoldsStatements(node) && node.ColumnStart < statementColumn)
                     blocks.Add(node);

@@ -32,20 +32,15 @@ internal static class DefiniteAssignmentAnalysis
         IReadOnlyCollection<string> FlaggedNames);
 
     /// <summary>
-    /// The N6 fact definite assignment reads (plan-4f7aad D1, D2), taken from the checker's pre-pass
-    /// record of each body's <c>global</c> / <c>nonlocal</c> declarations
-    /// (<c>SemanticInfo.GetN6BodyDeclarations</c>), never re-derived from the spellings of the
-    /// analyzed body. <see cref="Declared"/> is what the analyzed body itself declares: no local of
-    /// it, so its walrus never becomes a bare declaration. <see cref="ForeignIn"/> answers, for a
-    /// nested <c>def</c> of the body, the names its own declaration hands to a binding other than the
-    /// analyzed body's (every <c>global</c>; a <c>nonlocal</c> whose declared binding is not the
-    /// body's local): a read of one there is the declared binding's, never a deferred read of the
-    /// body's same-spelled bare local, and a store to one there writes the declared binding, never
-    /// the local (#2424 c2, c3). A nested <c>def</c> that declares nothing keeps the body's local as
-    /// its innermost binding (N1-innermost), so an unassigned one there is still N5's refusal.
+    /// The N6 fact definite assignment reads (plan-4f7aad D1, D2), from the checker's pre-pass record
+    /// (<c>SemanticInfo.GetN6BodyDeclarations</c>), never from the analyzed body's spellings. A nested
+    /// <c>def</c> that declares nothing keeps the body's local as its innermost binding (N1-innermost).
     /// </summary>
-    /// <param name="Declared">The names the analyzed body declares <c>global</c> / <c>nonlocal</c>.</param>
-    /// <param name="ForeignIn">For a nested def, the names its declaration hands to another binding.</param>
+    /// <param name="Declared">The names the analyzed body declares <c>global</c> / <c>nonlocal</c>: no local
+    /// of it, so its walrus never becomes a bare declaration.</param>
+    /// <param name="ForeignIn">For a nested def, the names its own declaration hands to a binding other
+    /// than the analyzed body's (every <c>global</c>; a <c>nonlocal</c> of another binding): a read or a
+    /// store of one there is that binding's, never the body's same-spelled local (#2424 c2, c3).</param>
     internal sealed record N6Bindings(IReadOnlyCollection<string> Declared, ForeignNames ForeignIn);
 
     /// <summary>

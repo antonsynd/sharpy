@@ -27,35 +27,36 @@ internal class DefiniteAssignmentValidator : ValidatingAstWalker
 
     public override void VisitPropertyDef(PropertyDef node)
     {
-        if (IsAnalyzedAccessorBody(node.Body, node.Decorators))
-            ValidateBody(Context.ControlFlowGraphs.GetOrBuild(node.Body), node.Body, Context.SemanticInfo.GetN6BodyDeclarations(node));
+        ValidateAccessorBody(node.Body, node.Decorators, Context.SemanticInfo.GetN6BodyDeclarations(node));
         foreach (var observer in node.Observers)
-        {
-            if (IsAnalyzedAccessorBody(observer.Body, node.Decorators))
-                ValidateBody(Context.ControlFlowGraphs.GetOrBuild(observer.Body), observer.Body, Context.SemanticInfo.GetN6BodyDeclarations(observer));
-        }
+            ValidateAccessorBody(observer.Body, node.Decorators, Context.SemanticInfo.GetN6BodyDeclarations(observer));
         base.VisitPropertyDef(node);
     }
 
     public override void VisitEventDef(EventDef node)
     {
-        if (IsAnalyzedAccessorBody(node.Body, node.Decorators))
-            ValidateBody(Context.ControlFlowGraphs.GetOrBuild(node.Body), node.Body, Context.SemanticInfo.GetN6BodyDeclarations(node));
+        ValidateAccessorBody(node.Body, node.Decorators, Context.SemanticInfo.GetN6BodyDeclarations(node));
         base.VisitEventDef(node);
     }
 
-    /// <summary>An accessor body with statements, neither abstract nor a <c>...</c> stub (as a function's).</summary>
-    private static bool IsAnalyzedAccessorBody(ImmutableArray<Statement> body, ImmutableArray<Decorator> decorators)
-        => body.Length > 0
-           && !MemberClassification.HasAbstractDecorator(decorators)
-           && !AstHelper.IsEllipsisStubBody(body);
+    /// <summary>Validates an accessor body with statements that is neither abstract nor a <c>...</c> stub (as a function's).</summary>
+    private void ValidateAccessorBody(
+        ImmutableArray<Statement> body, ImmutableArray<Decorator> decorators, N6BodyDeclarations? declarations)
+    {
+        if (body.Length > 0 && !MemberClassification.HasAbstractDecorator(decorators) && !AstHelper.IsEllipsisStubBody(body))
+            ValidateBody(Context.ControlFlowGraphs.GetOrBuild(body), body, declarations);
+    }
 
     private void ValidateBody(ControlFlowGraph cfg, IReadOnlyList<Statement> body, N6BodyDeclarations? declarations)
     {
         var bareDecls = DefiniteAssignmentAnalysis.FindBareDeclarations(cfg);
+        // Each nested def's foreign names are asked by the analysis and by the flagged-read walk: computed once per def.
+        var foreign = new Dictionary<FunctionDef, string[]>(ReferenceEqualityComparer.Instance);
         var n6 = new DefiniteAssignmentAnalysis.N6Bindings(
             DeclaredNames(declarations),
-            nestedDef => ForeignDeclaredNames(nestedDef, bareDecls));
+            nestedDef => foreign.TryGetValue(nestedDef, out var names)
+                ? names
+                : foreign[nestedDef] = ForeignDeclaredNames(nestedDef, bareDecls).ToArray());
 
         // Two passes (#1839, R-AI): a read unassigned even when suppression edges are ignored is a
         // genuine violation (refused, SPY0600); a read assigned then but not when they are honoured
@@ -110,16 +111,7 @@ internal class DefiniteAssignmentValidator : ValidatingAstWalker
 
     /// <summary>The names the analyzed body itself declares <c>global</c> / <c>nonlocal</c> (D1's record).</summary>
     private static IReadOnlyCollection<string> DeclaredNames(N6BodyDeclarations? declarations)
-    {
-        var names = new HashSet<string>(StringComparer.Ordinal);
-        if (declarations != null)
-        {
-            foreach (var declared in declarations.Names)
-                names.Add(declared.Name.Name);
-        }
-
-        return names;
-    }
+        => declarations == null ? System.Array.Empty<string>() : declarations.Names.Select(declared => declared.Name.Name).ToArray();
 
     /// <summary>
     /// plan-4f7aad D2: the names a nested def's own declaration hands to a binding other than the
@@ -203,8 +195,12 @@ internal class DefiniteAssignmentValidator : ValidatingAstWalker
     private static IReadOnlyCollection<string> WithoutForeign(
         IReadOnlyCollection<string> flagged, FunctionDef def, DefiniteAssignmentAnalysis.ForeignNames foreignIn)
     {
+        var foreign = foreignIn(def);
+        if (!foreign.Any())
+            return flagged;
+
         var live = new HashSet<string>(flagged, StringComparer.Ordinal);
-        live.ExceptWith(foreignIn(def));
+        live.ExceptWith(foreign);
         return live;
     }
 }

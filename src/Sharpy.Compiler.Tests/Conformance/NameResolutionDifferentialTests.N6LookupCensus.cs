@@ -345,7 +345,9 @@ public partial class NameResolutionDifferentialTests
         ["TypeChecker.N6Declarations.cs"] = (7, LookupOut.Declaration),
         ["TypeChecker.N6Stores.cs:ClassifyStoreReach"] = (2, N6Consumer.Store),
         ["TypeChecker.N6Stores.cs:InlineOutSameFunctionBinding"] = (1, LookupOut.InlineOut),
-        ["TypeChecker.N6Stores.cs:IsModuleBinding"] = (1, N6Consumer.Store),
+        // P79b's simplify pass: IsModuleBinding's module lookup is GlobalModuleBinding's (the N6Declarations.cs row), and the function's own
+        // declaration, read by ClassifyStoreReach, is read by the store-validation and store-target readers through OwnN6Declaration.
+        ["TypeChecker.N6Stores.cs:OwnN6Declaration"] = (1, N6Consumer.Store),
         ["TypeChecker.N6Stores.cs:StoreValidationBinding"] = (1, N6Consumer.Store),
         ["TypeChecker.N6Stores.cs:TryRefuseCrossingStore"] = (1, N6Consumer.Store),
         ["TypeChecker.Statements.Patterns.cs:BindRefusedCapture"] = (1, LookupOut.DeclaredBinder),
@@ -390,8 +392,8 @@ public partial class NameResolutionDifferentialTests
     /// <summary>The consumers no census site belongs to, each with the site its cells reach instead.</summary>
     internal static readonly IReadOnlyDictionary<N6Consumer, string> N6ConsumersWithNoSite = new Dictionary<N6Consumer, string>
     {
-        [N6Consumer.LambdaBodyCall] = "InferParamTypesFromCall reads the bare-read binding (BareBindingOf, plan-4f7aad T2): Call's site",
-        [N6Consumer.LambdaBodyOperand] = "TryResolveExpressionType reads the bare-read binding (BareBindingOf, plan-4f7aad T2): Call's site",
+        [N6Consumer.LambdaBodyCall] = "InferParamTypesFromCall, before the read, asks the read's seam (LookupBySpelling, plan-4f7aad T2 / T9): Read's site",
+        [N6Consumer.LambdaBodyOperand] = "TryResolveExpressionType, before the read, asks the read's seam (LookupBySpelling, plan-4f7aad T2 / T9): Read's site",
         [N6Consumer.PartialCall] = "CheckFunctoolsPartialCall reads the bare-read binding (BareBindingOf, plan-4f7aad T2): Call's site",
         [N6Consumer.Augmented] = "its in-parameter and const checks read the store-validation binding (StoreValidationBinding, plan-4f7aad T3): Store's site",
         [N6Consumer.Coalesce] = "its slot and const check read the store-validation binding (StoreValidationBinding, plan-4f7aad T3): Store's site",
@@ -450,7 +452,8 @@ public partial class NameResolutionDifferentialTests
             + "T3: 319 - 5 store-validation sites moved onto the declared binding (CheckAssignment's in-parameter and augmented const checks, "
             + "CheckNullCoalesceAssignment's slot, CheckWalrusExpression's two candidate lookups) + 1 (StoreValidationBinding's walk) = 315; "
             + "T4: 315 - 2 flow keys moved onto D1's record (DefiniteAssignmentAnalysis.Analyze's `global` / `nonlocal` name spellings) = 313; "
-            + "T9: 313 + 1 (the declaration producer's import-binding check, 7430743614) - 1 (BareBindingOf's walk, now the read's seam) = 313");
+            + "T9: 313 + 1 (the declaration producer's import-binding check, 7430743614) - 1 (BareBindingOf's walk, now the read's seam) = 313; "
+            + "simplify: 313 - 1 (IsModuleBinding's module lookup, now GlobalModuleBinding's) + 1 (OwnN6Declaration's own-declaration read) = 313");
         N6LookupSites.Values.Sum(v => v.Sites).Should().Be(313);
     }
 

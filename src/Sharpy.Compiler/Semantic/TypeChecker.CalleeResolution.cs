@@ -80,31 +80,13 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// The binding a bare name denotes for a consumer that holds its identifier (N6, plan-4f7aad D1 /
-    /// D2): the symbol the identifier's read recorded (<c>SetIdentifierSymbol</c>, through
-    /// <c>LookupBySpelling</c>) — under a function's <c>global</c> / <c>nonlocal</c> declaration the
-    /// declared binding, never a nearer one of the spelling; else the read's own innermost binding
-    /// (N1). A consumer that runs before the identifier is checked (<paramref name="beforeRead"/>:
-    /// lambda-body pre-inference, whose body a later pass may check again in another context) gets the
-    /// read's answer the same way: the governing declaration's binding, else the walk's. The callee,
-    /// the lambda body's callee and operand, a delegate callee and <c>functools.partial</c>'s target
-    /// all ask here, so none resolves the spelling past the declaration.
+    /// The binding a bare name denotes for a consumer that holds its identifier (N6, plan-4f7aad D1 / D2): the symbol its
+    /// read recorded — under <c>global</c> / <c>nonlocal</c> the declared binding, a bare spelling of an escape-declared
+    /// symbol the builtin's (T9) — else the read's seam, <c>LookupBySpelling</c>, which a consumer that runs before the
+    /// read (lambda-body pre-inference) asks directly. A refused declaration's name answers nothing.
     /// </summary>
-    /// <remarks>
-    /// The escaped identity is the read's (plan-4f7aad T9): a registry symbol the read recorded for a bare
-    /// spelling of an escape-declared user symbol (<c>LookupBySpelling</c>'s escape rule, #1281) IS the
-    /// answer, so a value-position consumer (the overload-set reference check) sees the builtin the
-    /// program names, never the escaped user binding. Before the read, the same seam answers
-    /// (<c>LookupBySpelling</c>). A name whose declaration was refused for naming no binding answers
-    /// nothing: the refusal is the one diagnostic, and no consumer infers from the walk's binding.
-    /// </remarks>
-    private Symbol? BareBindingOf(Identifier id, bool beforeRead = false)
-    {
-        if (!beforeRead && _semanticInfo.GetIdentifierSymbol(id) is { } recorded)
-            return recorded;
-
-        return LookupBySpelling(id).Symbol;
-    }
+    private Symbol? BareBindingOf(Identifier id)
+        => _semanticInfo.GetIdentifierSymbol(id) ?? LookupBySpelling(id).Symbol;
 
     /// <summary>
     /// The bare name <paramref name="name"/> resolved from the current scope by the bare read's walk,

@@ -154,8 +154,7 @@ internal partial class TypeChecker
             return true;
 
         var root = _semanticInfo.GetRootBinding(variable);
-        return CurrentModuleScope()?.Lookup(root.Name, searchParent: false) is { } moduleBinding
-            && ReferenceEquals(moduleBinding, root);
+        return GlobalModuleBinding(root.Name) is { } moduleBinding && ReferenceEquals(moduleBinding, root);
     }
 
     /// <summary>The seam for the five bare store forms (<see cref="BareStoreForm"/>).</summary>
@@ -352,57 +351,38 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// plan-4f7aad D1's store reader: the binding a store of <paramref name="name"/> at the current
-    /// position writes under the current function's own declaration — the ROOT of the declared
-    /// target's rebinding chain (<see cref="SemanticInfo.GetRootBinding"/>), the binding the
-    /// declaration named, never a chain member a module-level store left after it — or null when the
-    /// function does not declare the name, or its declaration is refused (reported once, SPY0623 /
-    /// SPY0225). A target that is no variable (a def, a type, an alias, a module) is returned as it
-    /// is; every store refuses it (D4, SPY0622). Read from the declaration record (the function's own
-    /// <see cref="N6Declaration"/>), never by resolving the spelling on the scope chain, and callable before <c>SetTargetBinding</c>: a store's validation (its type, its
-    /// mutability, <c>??=</c>, a walrus, an <c>out</c> / <c>ref</c> argument) asks it first,
-    /// identifier and walrus targets alike. The declaration is found as the store seam finds it
-    /// (<see cref="ClassifyStoreReach"/>): a nested function or a lambda with no declaration of its
-    /// own gets null, its store being its own or N6's crossing store.
+    /// The current function's own declaration of <paramref name="name"/>, or null: exactly when
+    /// <see cref="ClassifyStoreReach"/> answers <see cref="StoreReach.Declared"/>, and with the same declaration.
     /// </summary>
-    private Symbol? DeclaredStoreRoot(string name)
-        => ClassifyStoreReach(name) is (StoreReach.Declared, _, { } declaration) ? DeclaredRoot(declaration) : null;
+    private N6Declaration? OwnN6Declaration(string name) => InnermostFunctionScope()?.LookupN6Declaration(name);
 
     /// <summary>
-    /// plan-4f7aad D2: the binding a bare store's VALIDATION reads — the <c>in</c>-parameter check and
-    /// the <c>const</c> check of a plain, augmented or <c>??=</c> store, the <c>??=</c> slot's type and the
-    /// walrus's candidate. Under the storing function's own declaration it is the declared binding
-    /// (<see cref="DeclaredStoreRoot"/>; null for a refused declaration, whose stores the seam has
-    /// already refused), so a nearer binding of the spelling in the holder — an <c>in</c> parameter, a
-    /// <c>const</c>, a local of another type — never answers for it (#2424 c4, c5). A store its
-    /// function does not declare is its own function's (N1-innermost), and the name walk answers it.
+    /// plan-4f7aad D2: the binding a bare store's VALIDATION reads — the <c>in</c>-parameter and <c>const</c> checks of a
+    /// plain, augmented or <c>??=</c> store, the <c>??=</c> slot's type, the walrus's candidate. Under the function's own
+    /// declaration it is the declared binding (<see cref="DeclaredRoot"/>; null when refused), never a nearer binding of
+    /// the spelling (#2424 c4, c5); else the name walk's (N1-innermost).
     /// </summary>
     private Symbol? StoreValidationBinding(string name)
-        => ClassifyStoreReach(name) is (StoreReach.Declared, _, { } declaration)
-            ? DeclaredRoot(declaration)
-            : _symbolTable.Lookup(name, searchParents: true);
+        => OwnN6Declaration(name) is { } declaration ? DeclaredRoot(declaration) : _symbolTable.Lookup(name, searchParents: true);
 
     /// <summary>
-    /// The binding a declaration's stores write (<see cref="DeclaredStoreRoot"/>): the root of its
-    /// target's rebinding chain, or the target itself when it is no variable; null for a refused
-    /// declaration.
+    /// The binding a declaration's stores write (plan-4f7aad D1): the root of its target's rebinding chain, never a chain
+    /// member a later store left, or the target itself when it is no variable (every store refuses it, D4); null for a
+    /// refused declaration.
     /// </summary>
     private Symbol? DeclaredRoot(N6Declaration declaration)
-        => declaration is { Refused: false, Target: { } target }
-            ? target is VariableSymbol variable ? _semanticInfo.GetRootBinding(variable) : target
-            : null;
+        => declaration is { Refused: false, Target: { } target } ? RootOf(target) : null;
 
     /// <summary>
     /// The target binding a bare store records: <see cref="TargetBindingKind.Rebinds"/> over a
     /// predecessor, else <see cref="TargetBindingKind.Declares"/>; under the function's declaration,
     /// the declared binding it writes (<see cref="TargetBinding.Writes"/>, the emitter's store target):
-    /// the declaration's root, read through <see cref="DeclaredStoreRoot"/> (plan-4f7aad D1), never a
-    /// chain member of it.
+    /// the declaration's root (<see cref="DeclaredRoot"/>, plan-4f7aad D1), never a chain member of it.
     /// </summary>
     private TargetBinding StoreTargetBinding(string name, bool rebinds)
     {
         var kind = rebinds ? TargetBindingKind.Rebinds : TargetBindingKind.Declares;
-        return rebinds && DeclaredStoreRoot(name) is { } written
+        return rebinds && OwnN6Declaration(name) is { } declaration && DeclaredRoot(declaration) is { } written
             ? new TargetBinding(kind, written)
             : new TargetBinding(kind);
     }

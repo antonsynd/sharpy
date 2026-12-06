@@ -438,9 +438,7 @@ internal partial class TypeChecker
                 // A rebinding is the binding it rebinds (plan-4f7aad D2): after a declared store (`global x`,
                 // `x = 3`) the read binds the store's chain member, whose root is the declared binding — a
                 // module property there, which no `out` / `ref` / `in` operand may be.
-                return OfSymbol(_semanticInfo.GetIdentifierSymbol(id) is VariableSymbol bound
-                    ? _semanticInfo.GetRootBinding(bound)
-                    : _semanticInfo.GetIdentifierSymbol(id));
+                return OfSymbol(RootOf(_semanticInfo.GetIdentifierSymbol(id)));
             case MemberAccess { Member.Length: > 0 } access:
                 if (_semanticInfo.GetModuleMemberResolution(access) is { } moduleMember)
                     return OfSymbol(moduleMember.Member);
@@ -831,7 +829,8 @@ internal partial class TypeChecker
         // operands (`x is (not) None`, isinstance subjects) are exempt — they read the raw value.
         // R-TA (plan-4f7aad D3): a binding some function declares `global` / `nonlocal` is never narrowed — the facts and
         // the context entries are symbolic, keyed by spelling, and the binding the read resolved decides (NarrowsBinding).
-        bool narrows = NarrowsBinding(symbol);
+        var rootBinding = symbol is VariableSymbol variable ? _semanticInfo.GetRootBinding(variable) : null;
+        bool narrows = NarrowsRoot(rootBinding);
         if (!ReferenceEquals(id, _typeTestOperand) && narrows)
         {
             if (_narrowingContext.TryGetNarrowing(id.Name, out var contextNarrowed, out var contextLowering))
@@ -859,8 +858,7 @@ internal partial class TypeChecker
         // binding's read keeps the declared type: the root's (the switch below), with no accessor.
         if (symbol is VariableSymbol rebindVar && !ReferenceEquals(id, _typeTestOperand) && narrows)
         {
-            var rootBinding = _semanticInfo.GetRootBinding(rebindVar);
-            if (!ReferenceEquals(rootBinding, rebindVar))
+            if (rootBinding is not null && !ReferenceEquals(rootBinding, rebindVar))
             {
                 var rootType = GetVariableType(rootBinding);
                 var versionType = GetVariableType(rebindVar);
@@ -874,7 +872,7 @@ internal partial class TypeChecker
 
         var identifierType = symbol switch
         {
-            VariableSymbol varSymbol => GetVariableType(narrows ? varSymbol : _semanticInfo.GetRootBinding(varSymbol)),
+            VariableSymbol varSymbol => GetVariableType(narrows ? varSymbol : rootBinding!),
             FunctionSymbol funcSymbol => FunctionType.FromParameters(funcSymbol.Parameters, funcSymbol.ReturnType),
             ModuleSymbol moduleSymbol => new ModuleType { Symbol = moduleSymbol },
             // Type aliases are transparent in every position (#1527): resolve the alias

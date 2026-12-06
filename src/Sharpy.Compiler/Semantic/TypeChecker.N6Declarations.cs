@@ -82,9 +82,12 @@ internal partial class TypeChecker
 
     private void RecordN6DeclaredBinding(Symbol? target)
     {
-        if (target is VariableSymbol variable)
-            _n6DeclaredBindings.Add(_semanticInfo.GetRootBinding(variable));
+        if (RootOf(target) is VariableSymbol root)
+            _n6DeclaredBindings.Add(root);
     }
+
+    /// <summary>The root of a variable's rebinding chain (<see cref="SemanticInfo.GetRootBinding"/>); any other symbol as it is.</summary>
+    private Symbol? RootOf(Symbol? symbol) => symbol is VariableSymbol variable ? _semanticInfo.GetRootBinding(variable) : symbol;
 
     /// <summary>
     /// R-TA (plan-4f7aad D3): whether a narrowing — a statement-level flow fact, an expression route's or a match arm's
@@ -94,8 +97,10 @@ internal partial class TypeChecker
     /// the binding the read or the store resolved (its chain root), never of a spelling. A symbol that is no variable, and
     /// a binding no function declares, narrows.
     /// </summary>
-    private bool NarrowsBinding(Symbol? symbol)
-        => symbol is not VariableSymbol variable || !_n6DeclaredBindings.Contains(_semanticInfo.GetRootBinding(variable));
+    private bool NarrowsBinding(Symbol? symbol) => _n6DeclaredBindings.Count == 0 || NarrowsRoot(RootOf(symbol));
+
+    /// <summary><see cref="NarrowsBinding"/> of a chain root the caller already holds (null: no variable).</summary>
+    private bool NarrowsRoot(Symbol? root) => root is not VariableSymbol variable || !_n6DeclaredBindings.Contains(variable);
 
     /// <summary>
     /// The innermost function-like scope of the current position, or null when a type body or the
@@ -150,47 +155,34 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// plan-4f7aad D1's pre-pass: before ANY body of the module is checked — ahead of the module's
-    /// own narrowing flow, the first one computed — walks every function and accessor body (a def at
-    /// any depth, a method, a property getter or setter, an event accessor, a property observer;
-    /// the same bodies <see cref="DeclareN6Names"/> is called on) and records, on the declaring node,
-    /// the names it declares <c>global</c> / <c>nonlocal</c> and, for <c>global</c>, the module
-    /// scope's binding of each (module bindings exist after <c>NameResolver</c>). Syntactic: no
-    /// declaration is judged here; <see cref="DeclareN6Names"/> still gives each its verdict at the
-    /// body's entry, where <c>nonlocal</c> resolves.
+    /// plan-4f7aad D1's pre-pass, run before ANY body of the module is checked: records, on each function or accessor
+    /// body's declaring node (the bodies <see cref="DeclareN6Names"/> is called on), the names it declares <c>global</c> /
+    /// <c>nonlocal</c> and, for <c>global</c>, the module binding, which joins <see cref="_n6DeclaredBindings"/> (R-TA).
+    /// Syntactic: <see cref="DeclareN6Names"/> still gives each declaration its verdict, at the body's entry.
     /// </summary>
     private void RecordN6BodyDeclarations(Module module)
     {
-        void Record(ImmutableArray<Statement> body, Action<N6BodyDeclarations> store)
+        N6BodyDeclarations? Record(ImmutableArray<Statement> body)
         {
             ImmutableArray<N6DeclaredSpelling>.Builder? names = null;
-            foreach (var node in N6OwnNodes(body))
+            foreach (var (kind, name, _) in N6DeclaredNamesIn(body))
             {
-                var (kind, declared) = node switch
-                {
-                    GlobalStatement global => (N6DeclarationKind.Global, global.Names),
-                    NonlocalStatement nonlocal => (N6DeclarationKind.Nonlocal, nonlocal.Names),
-                    _ => (default(N6DeclarationKind), ImmutableArray<DeclaredName>.Empty),
-                };
-                foreach (var name in declared)
-                {
-                    var moduleBinding = kind == N6DeclarationKind.Global && GlobalModuleBinding(name.Name) is { } bound
-                        && SpellingReaches(name, bound) ? bound : null;
-                    (names ??= ImmutableArray.CreateBuilder<N6DeclaredSpelling>()).Add(
-                        new N6DeclaredSpelling(kind, name, moduleBinding));
-                }
+                var moduleBinding = kind == N6DeclarationKind.Global && GlobalModuleBinding(name.Name) is { } bound
+                    && SpellingReaches(name, bound) ? bound : null;
+                (names ??= ImmutableArray.CreateBuilder<N6DeclaredSpelling>()).Add(
+                    new N6DeclaredSpelling(kind, name, moduleBinding));
             }
 
             if (names == null)
-                return;
+                return null;
             var record = new N6BodyDeclarations(names.ToImmutable());
-            store(record);
-            // R-TA: a `global`'s module binding is a declared binding from here on, for every reader of the module.
             foreach (var declared in record.Names)
             {
                 if (declared.Kind == N6DeclarationKind.Global)
                     RecordN6DeclaredBinding(declared.ModuleBinding);
             }
+
+            return record;
         }
 
         // Statements only: an expression or a pattern holds no statement, so no body.
@@ -201,15 +193,21 @@ internal partial class TypeChecker
             switch (node)
             {
                 case FunctionDef def:
-                    Record(def.Body, record => _semanticInfo.SetN6BodyDeclarations(def, record));
+                    if (Record(def.Body) is { } defRecord)
+                        _semanticInfo.SetN6BodyDeclarations(def, defRecord);
                     break;
                 case PropertyDef property:
-                    Record(property.Body, record => _semanticInfo.SetN6BodyDeclarations(property, record));
+                    if (Record(property.Body) is { } propertyRecord)
+                        _semanticInfo.SetN6BodyDeclarations(property, propertyRecord);
                     foreach (var observer in property.Observers)
-                        Record(observer.Body, record => _semanticInfo.SetN6BodyDeclarations(observer, record));
+                    {
+                        if (Record(observer.Body) is { } observerRecord)
+                            _semanticInfo.SetN6BodyDeclarations(observer, observerRecord);
+                    }
                     break;
                 case EventDef eventDef:
-                    Record(eventDef.Body, record => _semanticInfo.SetN6BodyDeclarations(eventDef, record));
+                    if (Record(eventDef.Body) is { } eventRecord)
+                        _semanticInfo.SetN6BodyDeclarations(eventDef, eventRecord);
                     break;
             }
 
@@ -217,6 +215,29 @@ internal partial class TypeChecker
                 continue;
             foreach (var child in node.GetChildNodes())
                 stack.Push(child);
+        }
+    }
+
+    /// <summary>
+    /// Each name a body's own <c>global</c> / <c>nonlocal</c> statements declare (<see cref="N6OwnNodes"/>), in source
+    /// order, with its keyword and statement.
+    /// </summary>
+    private static IEnumerable<(N6DeclarationKind Kind, DeclaredName Name, Statement Statement)> N6DeclaredNamesIn(
+        ImmutableArray<Statement> body)
+    {
+        foreach (var node in N6OwnNodes(body))
+        {
+            switch (node)
+            {
+                case GlobalStatement global:
+                    foreach (var declared in global.Names)
+                        yield return (N6DeclarationKind.Global, declared, global);
+                    break;
+                case NonlocalStatement nonlocal:
+                    foreach (var declared in nonlocal.Names)
+                        yield return (N6DeclarationKind.Nonlocal, declared, nonlocal);
+                    break;
+            }
         }
     }
 
@@ -232,22 +253,7 @@ internal partial class TypeChecker
         // R-SZ: a `nonlocal` in a def nested here asks whether this body binds the name after that def.
         _n6FunctionBodies[_symbolTable.CurrentScope] = body;
 
-        var statements = new List<(N6DeclarationKind Kind, DeclaredName Name, Statement Statement)>();
-        foreach (var node in N6OwnNodes(body))
-        {
-            switch (node)
-            {
-                case GlobalStatement global:
-                    foreach (var declared in global.Names)
-                        statements.Add((N6DeclarationKind.Global, declared, global));
-                    break;
-                case NonlocalStatement nonlocal:
-                    foreach (var declared in nonlocal.Names)
-                        statements.Add((N6DeclarationKind.Nonlocal, declared, nonlocal));
-                    break;
-            }
-        }
-
+        var statements = N6DeclaredNamesIn(body).ToList();
         if (statements.Count == 0)
             return;
         _anyN6Declarations = true;

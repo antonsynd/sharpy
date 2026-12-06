@@ -28,9 +28,11 @@ internal static class DeclarationCursorResolver
     /// rebinds the binding the declaration names (the checker's declaration record), so two stores
     /// in one function are two successors of one binding, and stores in two declaring functions are
     /// more. <see cref="ISemanticQuery.GetBindingChain"/> walks one successor per link, so the set is
-    /// completed here from the recorded bindings of the module's binder nodes, each kept by the
-    /// identity of its chain root (#2424 c16, plan-4f7aad T11) — never by spelling, which would take
-    /// a nearer binding of the name in an intermediate function for the declared one.
+    /// completed here from the recorded bindings of the module's binder nodes, in the walk's order, each
+    /// kept when it is in the root's rebinding tree (<see cref="SemanticInfo.GetRebindingTree"/>: by the
+    /// identity of its chain root, #2424 c16, plan-4f7aad T11) — never by spelling, which would take a
+    /// nearer binding of the name in an intermediate function for the declared one. A tree the chain
+    /// already holds whole has nothing to add, and the module is not walked.
     /// </remarks>
     public static IReadOnlyList<Symbol> BindingSet(Symbol symbol, SemanticResult analysis)
     {
@@ -44,15 +46,19 @@ internal static class DeclarationCursorResolver
         if (chain.Count == 1 || analysis.Ast == null)
             return members;
 
+        var tree = analysis.SemanticInfo!.GetRebindingTree(root);
         var seen = new HashSet<VariableSymbol>(chain, ReferenceEqualityComparer.Instance);
-        foreach (var bound in BoundVariables(analysis.Ast, analysis))
+        if (seen.IsSupersetOf(tree))
+            return members;
+
+        foreach (var bound in BoundVariables(analysis))
         {
             // The name is a cost filter only (a rebinding is the same variable, so it carries the
             // root's name); the chain root's identity decides membership.
             if (!string.Equals(bound.Name, root.Name, StringComparison.Ordinal) || !seen.Add(bound))
                 continue;
 
-            if (query.GetBindingChain(bound) is { Count: > 0 } boundChain && ReferenceEquals(boundChain[0], root))
+            if (tree.Contains(bound))
                 members.Add(bound);
         }
 
@@ -60,15 +66,15 @@ internal static class DeclarationCursorResolver
     }
 
     /// <summary>
-    /// The variable every binder node of <paramref name="ast"/> is recorded to bind or read: an
+    /// The variable every binder node of the analyzed module is recorded to bind or read: an
     /// identifier (a store target, a read), a walrus, an inline <c>out</c> argument, an annotated
     /// declaration, an except handler's <c>as</c> name.
     /// </summary>
-    private static IEnumerable<VariableSymbol> BoundVariables(Module ast, SemanticResult analysis)
+    private static IEnumerable<VariableSymbol> BoundVariables(SemanticResult analysis)
     {
         var query = analysis.SemanticQuery!;
         var pending = new Stack<Node>();
-        pending.Push(ast);
+        pending.Push(analysis.Ast!);
         while (pending.Count > 0)
         {
             var node = pending.Pop();
@@ -93,10 +99,7 @@ internal static class DeclarationCursorResolver
             }
 
             foreach (var child in node.GetChildNodes())
-            {
-                if (child != null)
-                    pending.Push(child);
-            }
+                pending.Push(child);
         }
     }
 

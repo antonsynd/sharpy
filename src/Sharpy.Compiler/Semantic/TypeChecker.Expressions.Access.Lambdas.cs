@@ -683,7 +683,7 @@ internal partial class TypeChecker
         if (callee is Identifier funcId)
         {
             // N6 (plan-4f7aad D2): the binding the bare read denotes, the declared one under `global` / `nonlocal`.
-            var symbol = BareBindingOf(funcId, beforeRead: true);
+            var symbol = LookupBySpelling(funcId).Symbol;
             if (symbol is FunctionSymbol fs)
                 funcParams = fs.Parameters;
         }
@@ -844,7 +844,7 @@ internal partial class TypeChecker
             FloatLiteral fl => Shared.FloatLiteralClassifier.TypeOf(fl.Suffix),
             StringLiteral => BuiltinType.Str,
             BooleanLiteral => BuiltinType.Bool,
-            Identifier id => (BareBindingOf(id, beforeRead: true) as VariableSymbol)?.Type,
+            Identifier id => (LookupBySpelling(id).Symbol as VariableSymbol)?.Type,
             _ => null
         };
     }
