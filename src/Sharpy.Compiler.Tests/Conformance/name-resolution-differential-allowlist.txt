@@ -800,6 +800,8 @@ store/consumer/Read/outer=ModuleVar/OutParameter/FunctionBody/no-decl Ice # #202
 store/consumer/Read/outer=ModuleVar/OutParameter/MethodBody/no-decl Ice # #2025 ice
 store/consumer/Read/outer=ModuleVar/RefParameter/FunctionBody/no-decl Ice # #2025 ice
 store/consumer/Read/outer=ModuleVar/RefParameter/MethodBody/no-decl Ice # #2025 ice
+# Owner, 2026-12-06 (plan-4f7aad D9; #2424 issuecomment-7462798194): accepted FalseRefusal -> Ice for these #2025 rows (W4); the cure is #2025's checker refusal.
+# owner-ruling D9 store/consumer/SiblingRead/outer=ModuleProperty/InParameter/*
 store/consumer/SiblingRead/outer=ModuleProperty/InParameter/FunctionBody/global Ice # #2025 ice
 store/consumer/SiblingRead/outer=ModuleProperty/InParameter/InitBody/global Ice # #2025 ice
 store/consumer/SiblingRead/outer=ModuleProperty/InParameter/MethodBody/global Ice # #2025 ice
@@ -811,6 +813,8 @@ store/consumer/SiblingRead/outer=ModuleProperty/OutParameter/FunctionBody/global
 store/consumer/SiblingRead/outer=ModuleProperty/OutParameter/MethodBody/global Ice # #2025 ice
 store/consumer/SiblingRead/outer=ModuleProperty/RefParameter/FunctionBody/global Ice # #2025 ice
 store/consumer/SiblingRead/outer=ModuleProperty/RefParameter/MethodBody/global Ice # #2025 ice
+# Owner, 2026-12-06 (plan-4f7aad D9; #2424 issuecomment-7462798194): accepted FalseRefusal -> Ice for these #2025 rows (W4); the cure is #2025's checker refusal.
+# owner-ruling D9 store/consumer/SiblingRead/outer=ModuleVar/InParameter/*
 store/consumer/SiblingRead/outer=ModuleVar/InParameter/FunctionBody/global Ice # #2025 ice
 store/consumer/SiblingRead/outer=ModuleVar/InParameter/InitBody/global Ice # #2025 ice
 store/consumer/SiblingRead/outer=ModuleVar/InParameter/MethodBody/global Ice # #2025 ice

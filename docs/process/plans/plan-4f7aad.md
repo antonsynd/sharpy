@@ -64,6 +64,7 @@ P79 (plan-074752, #2822 #2823) made `global x` / `nonlocal x` name one outer bin
 - **D6 — R-SZ.** `FindNonlocalBinding` refuses (SPY0623) a binding made after the nested def, and a nearer enclosing function that binds the name later than the def stops the search with a refusal; `docs/language_specification/variable_scoping.md` gains the sentence R-SZ directs (the one spec edit).
 - **D7 — steer.** SPY0621's choice of `global` / `nonlocal` reads the governing declaration of the intermediate function: a function that declares `global x` makes the steer `global x`.
 - **D8 — declaration position (#2424 c12–c13).** CPython 3.15.2's table (stage 0 generates it): a read, store, augmented store, subscript store or `for x[0]` target above the declaration, or between two declarations of the name, is SyntaxError → SPY0623, a walrus included; after an adjacent repeat each runs and keeps running. A nested def's default naming the spelling is SPY0401 wherever it sits. `global` over a module class, struct or def is SPY0623 (7430743614).
+- **D9 — W4's moved rows (owner, 2026-12-06, #2424 comment 7462798194: "Approve the move (Recommended)").** The 14 `store/consumer/SiblingRead/outer={ModuleVar,ModuleProperty}/InParameter/*/global` rows T3 moved FalseRefusal → Ice (CS1628) stay #2025's known-red Ice under `# owner-ruling D9`; the cure is #2025's. The same comment sets `allowlist_rows_seed` 957 (W5's +20 #2025 rows) and keeps 7430743614's scope narrow, the spec's wider `global` class filed for a later plan.
 
 ## Implementation
 
