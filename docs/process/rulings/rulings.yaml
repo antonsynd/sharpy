@@ -12399,10 +12399,10 @@ rulings:
         def main() -> None:
             print(C().y, total)
         main()
-      sharpy: crashes:SPY0908
+      sharpy: refused:SPY0621
       python: |
         runs:5 1
-      after: refused:code_not_ruled
+      after: refused:SPY0621
 - id: R-SZ
   date: '2026-12-04'
   issue: '#2424'
@@ -12503,7 +12503,7 @@ rulings:
       python: |
         runs:3
         1
-      after: refused:code_not_ruled
+      after: refused:SPY0623
 - id: R-TA
   date: '2026-12-04'
   issue: '#2674'
