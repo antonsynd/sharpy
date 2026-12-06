@@ -575,19 +575,24 @@ public partial class StoreTargetMatrixTests
         _ => Array.Empty<string>(),
     };
 
-    /// <summary>A function's parameter list and its call's argument, for a parameter nearer.</summary>
-    private static (string Parameters, string Argument) CoalesceNearerParameter(N6Nearer nearer) => nearer switch
+    /// <summary>A function's parameter list, its call's argument and the caller's lines ahead of the call, for a parameter nearer (the
+    /// generator's <c>HostWithParameter</c> arguments; <c>ref</c> and <c>out</c> are plan-4f7aad W5's).</summary>
+    private static (string Parameters, string Argument, string[] Before) CoalesceNearerParameter(N6Nearer nearer) => nearer switch
     {
-        N6Nearer.Parameter => ("x: int", "21"),
-        N6Nearer.InParameter => ("x: in int", "21"),
-        _ => ("", ""),
+        N6Nearer.Parameter => ("x: int", "21", Array.Empty<string>()),
+        N6Nearer.InParameter => ("x: in int", "21", Array.Empty<string>()),
+        N6Nearer.RefParameter => ("x: ref int", "ref y0", new[] { "y0: int = 21" }),
+        N6Nearer.OutParameter => ("x: out int", "out let y0", Array.Empty<string>()),
+        _ => ("", "", Array.Empty<string>()),
     };
 
     /// <summary>The nearer binding's lines, rendered as the differential renders <see cref="N6Nearer"/> (<c>NearerLines</c>,
     /// <c>ConstructNearer</c>), and the indent the rest of the body takes inside a construct's block. Total over the enum.</summary>
     private static (string[] Head, int Indent) CoalesceNearerHead(N6Nearer nearer) => nearer switch
     {
-        N6Nearer.None or N6Nearer.Parameter or N6Nearer.InParameter or N6Nearer.LaterLocal => (Array.Empty<string>(), 0),
+        N6Nearer.None or N6Nearer.Parameter or N6Nearer.InParameter or N6Nearer.RefParameter or N6Nearer.LaterLocal => (Array.Empty<string>(), 0),
+        // An `out` parameter is unassigned at entry: the holder assigns it first, as the generator's NearerLines does.
+        N6Nearer.OutParameter => (new[] { "x = 21" }, 0),
         N6Nearer.Local => (new[] { "x: int = 13" }, 0),
         N6Nearer.OtherTypedLocal => (new[] { "x: str = \"near\"" }, 0),
         N6Nearer.UnassignedLocal => (new[] { "x: int" }, 0),
@@ -613,7 +618,7 @@ public partial class StoreTargetMatrixTests
         var id = $"coalesce-nearer/{nearer}/{keyword}/{slot}";
         var declaredType = slot == CoalesceDeclaredSlot.Nullable ? "int | None" : "int";
         var declaredValue = slot == CoalesceDeclaredSlot.Nullable ? "None" : "1";
-        var (parameters, argument) = CoalesceNearerParameter(nearer);
+        var (parameters, argument, before) = CoalesceNearerParameter(nearer);
         var (head, indent) = CoalesceNearerHead(nearer);
         var lines = new List<string>();
         var main = new List<string>();
@@ -630,6 +635,7 @@ public partial class StoreTargetMatrixTests
                 rest.Add("x: int = 7");
             rest.Add("inner()");
             lines.AddRange(N6Indent(head.Concat(N6Indent(rest, indent))));
+            main.AddRange(before);
             main.AddRange(new[] { $"holder({argument})", "print(x)" });
             expected = slot == CoalesceDeclaredSlot.Nullable ? N6Expectation.Runs(15, 15) : N6Expectation.Refused("SPY0222");
         }
@@ -657,7 +663,7 @@ public partial class StoreTargetMatrixTests
             lines.Add($"    def peer({parameters}) -> None:");
             lines.AddRange(N6Indent(head.Concat(N6Indent(new[] { "pass" }, indent)), 8));
             lines.AddRange(N6Indent(CoalesceDeclaringDef(keyword)));
-            lines.AddRange(N6Indent(new[] { "inner()", $"peer({argument})", "print(x)" }));
+            lines.AddRange(N6Indent(new[] { "inner()" }.Concat(before).Concat(new[] { $"peer({argument})", "print(x)" })));
             main.AddRange(new[] { "outer()", "print(x)" });
             expected = slot == CoalesceDeclaredSlot.Nullable ? N6Expectation.Runs(15, 15, "module") : N6Expectation.Refused("SPY0222");
         }
@@ -717,7 +723,7 @@ public partial class StoreTargetMatrixTests
 
     /// <summary>
     /// The four products are total over their axes, each axis the image of its roster, anchored to literal counts: <c>??=</c> 11 bodies × 5
-    /// targets × 2; <c>??=</c> over the nearer axis, 17 <see cref="N6Nearer"/> values × 2 declarations × 2 slots; the argument product 7 spellings × (lambda 3 + comprehension 4 undeclared, lambda 1 + comprehension 3 declared); the
+    /// targets × 2; <c>??=</c> over the nearer axis, 19 <see cref="N6Nearer"/> values × 2 declarations × 2 slots; the argument product 7 spellings × (lambda 3 + comprehension 4 undeclared, lambda 1 + comprehension 3 declared); the
     /// import product (3 forms × 12 kinds − the star import of the module's own name) × 7 spellings × 2. Every cell id is distinct,
     /// and the refusals by code are literals.
     /// </summary>
@@ -736,9 +742,9 @@ public partial class StoreTargetMatrixTests
         var import = ImportCells().ToList();
         var coalesceNearer = CoalesceNearerCells().ToList();
         coalesce.Should().HaveCount(11 * 5 * 2);
-        Enum.GetValues<N6Nearer>().Should().HaveCount(17, "a measured literal: the differential's N6Nearer values, every one rendered here");
-        coalesceNearer.Should().HaveCount(17 * 2 * 2, "every nearer kind × {global, nonlocal} × slot");
-        coalesceNearer.Count(c => c.Expected.Code == "SPY0222").Should().Be(17 * 2 - 1, "the non-nullable declared slot, every pair but R-SZ's");
+        Enum.GetValues<N6Nearer>().Should().HaveCount(19, "a measured literal: the differential's N6Nearer values, every one rendered here");
+        coalesceNearer.Should().HaveCount(19 * 2 * 2, "every nearer kind × {global, nonlocal} × slot");
+        coalesceNearer.Count(c => c.Expected.Code == "SPY0222").Should().Be(19 * 2 - 1, "the non-nullable declared slot, every pair but R-SZ's");
         coalesceNearer.Count(c => c.Expected.Code == "SPY0623").Should().Be(2, "R-SZ: nonlocal's LaterLocal pair, both slots");
         coalesceNearer.Count(c => CoalesceNearerKnownRed(c.Id) != null).Should().Be(0, "no known-red cell: T8 drained R-SZ's pair");
         argument.Should().HaveCount(7 * (3 + 4 + 1 + 3));

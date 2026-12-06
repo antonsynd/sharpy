@@ -160,7 +160,7 @@ public partial class NameResolutionDifferentialTests
 
     /// <summary>D3's budget: the pool's size, with the wall as its other half: 1000 s uncached on a dev machine (the owner's answer of 2026-12-04,
     /// #2424 comment 7422935752: "Raise to 1000 s (Recommended)"; it was 840 s), measured by hand and enforced by no test.</summary>
-    private const int CellBudget = 16108;
+    private const int CellBudget = 16224;
 
     /// <summary>Edit-loop only: a JSON file of Sharpy arm results keyed by source hash. A run that reads it prints the
     /// CACHED banner and is never a gate: a cached verdict cannot see a compiler change.</summary>
@@ -610,8 +610,8 @@ public partial class NameResolutionDifferentialTests
     };
 
     /// <summary>The ICE codes a consumer cell was measured with (@ 25462ae26), each one the plan cures: CS1628 a nested def's capture of an `in` parameter (T3
-    /// for a declared reader; #2025's for an undeclared one). T2 cured and deleted CS0117 (the property's `out` spelling, c6) and CS0149 (a call through a nearer
-    /// value that is not callable); T4 CS0165 (an accessor body's unassigned read, now definite assignment's SPY0600).</summary>
+    /// for a declared reader; #2025's for an undeclared one), and of a `ref` / `out` one (W5). T2 cured and deleted CS0117 (the property's `out` spelling, c6)
+    /// and CS0149 (a call through a nearer value that is not callable); T4 CS0165 (an accessor body's unassigned read, now definite assignment's SPY0600).</summary>
     internal static readonly IReadOnlySet<string> ConsumerIceCodes = new HashSet<string>(StringComparer.Ordinal) { "CS1628" };
 
     /// <summary>The refusals a consumer cell was measured with (@ 25462ae26), each a nearer binding answering a check D1's fact answers. T2 cured and deleted
@@ -625,8 +625,8 @@ public partial class NameResolutionDifferentialTests
     /// declared name that does not read the declared binding is #2424's (R-TA's narrowing cell included), a type-body initializer's store no function hosts
     /// #2151's (R-SY), a declaration position #2424's (c12–c13). Any other red of these routes is null here, and <see cref="ImplementingIssue"/> cites it
     /// UNROUTED: never another class's cite through the code switch. The consumer cite routes on the READING function's declaration (the owner's F2 answer, #2424 comment 7424075320:
-    /// "Re-cite to #2025"): a reader that declares nothing (the undeclared half, or SiblingRead's sibling) of its holder's `in` parameter is #2025's by-ref
-    /// host class (its comment 7421452489), whose fix, not P79b's, turns the cell green.</summary>
+    /// "Re-cite to #2025"): a reader that declares nothing (the undeclared half, or SiblingRead's sibling) of its holder's `in`, `ref` or `out` parameter (W5) is #2025's
+    /// by-ref host class (its comment 7421452489), whose fix, not P79b's, turns the cell green.</summary>
     internal static string? P79bRouteIssue(NameCell cell, VerdictClass verdict, SharpyRun run)
     {
         var errors = P79bRefusalCodes(cell, run);
@@ -643,7 +643,7 @@ public partial class NameResolutionDifferentialTests
                 };
                 if (!measured)
                     return null;
-                return cell.Key.Part<N6Nearer>() == N6Nearer.InParameter
+                return cell.Key.Part<N6Nearer>() is N6Nearer nearer && IsModifiedParameter(nearer)
                     && (cell.Key.Marks.Contains("no-decl") || cell.Key.Part<N6Consumer>() == N6Consumer.SiblingRead) ? "#2025" : "#2424";
             case "type-body-store":
                 // The emitter's unresolved setter (CS0103 `x__set`) and the nested initializer's SPY0909, or an argument store that runs (#2151's cells).

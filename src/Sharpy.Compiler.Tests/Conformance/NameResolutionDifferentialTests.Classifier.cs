@@ -348,9 +348,9 @@ public partial class NameResolutionDifferentialTests
     }
 
     /// <summary>P79b's consumer route (the owner's F2 answer, #2424 comment 7424075320): a measured red is #2424's, but a reader that declares nothing (the
-    /// undeclared half, or SiblingRead's sibling) of its holder's <c>in</c> parameter is #2025's by-ref host class (#2025 comment 7421452489). A red whose verdict
-    /// and code were not measured is UNROUTED (the review's R1), never another class's cite through the code switch: the store refusal with SPY0600 is not
-    /// #2144's, the lambda operand's CS0266 not #2423's, the throw not #2422's.</summary>
+    /// undeclared half, or SiblingRead's sibling) of its holder's <c>in</c>, <c>ref</c> or <c>out</c> parameter (W5) is #2025's by-ref host class (#2025
+    /// comment 7421452489). A red whose verdict and code were not measured is UNROUTED (the review's R1), never another class's cite through the code
+    /// switch: the store refusal with SPY0600 is not #2144's, the lambda operand's CS0266 not #2423's, the throw not #2422's.</summary>
     [Theory]
     [InlineData(N6Consumer.Read, N6Nearer.InParameter, "no-decl", VerdictClass.Ice, "CS1628", "", "#2025")]
     [InlineData(N6Consumer.Read, N6Nearer.InParameter, "no-decl", VerdictClass.SilentWrong, null, "", "#2025")]
@@ -360,6 +360,9 @@ public partial class NameResolutionDifferentialTests
     [InlineData(N6Consumer.SiblingRead, N6Nearer.InParameter, "global", VerdictClass.Ice, "CS1628", "", "#2025")]
     [InlineData(N6Consumer.Read, N6Nearer.InParameter, "global", VerdictClass.Ice, "CS1628", "", "#2424")]
     [InlineData(N6Consumer.Store, N6Nearer.InParameter, "global", VerdictClass.FalseRefusal, null, "SPY0343", "UNROUTED(SPY0343)")]
+    [InlineData(N6Consumer.Read, N6Nearer.RefParameter, "no-decl", VerdictClass.Ice, "CS1628", "", "#2025")]
+    [InlineData(N6Consumer.SiblingRead, N6Nearer.OutParameter, "global", VerdictClass.Ice, "CS1628", "", "#2025")]
+    [InlineData(N6Consumer.Call, N6Nearer.RefParameter, "global", VerdictClass.Ice, "CS1628", "", "#2424")]
     [InlineData(N6Consumer.Read, N6Nearer.UnassignedLocal, "global", VerdictClass.Ice, "CS1628", "", "#2424")]
     [InlineData(N6Consumer.Read, N6Nearer.UnassignedLocal, "global", VerdictClass.Ice, "CS0165", "", "UNROUTED(CS0165)")]
     [InlineData(N6Consumer.Read, N6Nearer.UnassignedLocal, "global", VerdictClass.FalseRefusal, null, "SPY0600", "UNROUTED(SPY0600)")]
