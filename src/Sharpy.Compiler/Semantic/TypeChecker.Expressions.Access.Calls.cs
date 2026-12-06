@@ -293,9 +293,15 @@ internal partial class TypeChecker
             // user `` class `len` `` while codegen emitted Sharpy.Builtins.Len() — a SPY0908 ICE
             // where a declaration elsewhere in the file changed the diagnosis of an unrelated call.
             // Once: the arguments are checked, so nothing rebinds the name before the overload resolvers below.
+            // Under a function's `global` / `nonlocal` declaration the escape was decided once, by the declaration's
+            // record (N6Declaration.BareSpellingReaches), and the read that recorded the callee's binding read it
+            // (plan-4f7aad T9): an escaped callee over a bare-declared binding is quoting and names it, a bare one over
+            // an escaped binding is the builtin. Re-deriving it here from the binding's own flag sent the escaped
+            // spelling to the builtin.
             var resolvedCallee = ResolveBareCallee(id);
             var calleeBinding = resolvedCallee;
-            if (calleeBinding.Bound != null && id.IsNameBacktickEscaped != calleeBinding.Bound.IsNameBacktickEscaped)
+            if (calleeBinding.Bound != null && DeclarationGoverning(id.Name) is not { Target: not null }
+                && id.IsNameBacktickEscaped != calleeBinding.Bound.IsNameBacktickEscaped)
                 calleeBinding = BareCalleeOf(id.Name, bound: null);
             var symbol = calleeBinding.Bound;
             if (symbol != null)

@@ -1529,7 +1529,8 @@ public static partial class DiagnosticExplanations
             "a type body it is refused. 'global x' names the module's own variable or property, or one an import " +
             "binds, and never creates one; over the module's own def, class or struct it is refused, since none " +
             "is a variable. 'nonlocal x' names the nearest enclosing function that binds 'x' above the nested " +
-            "def, and not a 'ref', 'out' or 'in' parameter, which a nested function cannot capture. A name may not be " +
+            "def, and not a 'ref', 'out' or 'in' parameter, which a nested function cannot capture. A bare " +
+            "spelling never names a backtick-escaped binding: declare one as 'global `x`'. A name may not be " +
             "declared both ways, be the function's own parameter, be used in the function before a " +
             "declaration of it (a repeat included: a use between two declarations is before the second, and a " +
             "'for x[0]' target uses 'x'), or be bound again in it: by 'let', an annotation, a 'for' / 'with' / 'except' target, " +

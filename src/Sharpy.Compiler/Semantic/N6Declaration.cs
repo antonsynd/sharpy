@@ -39,6 +39,14 @@ internal sealed record N6Declaration(
 {
     /// <summary>The keyword as written.</summary>
     public string Keyword => Kind == N6DeclarationKind.Global ? "global" : "nonlocal";
+
+    /// <summary>
+    /// The escaped identity (#1281; plan-4f7aad T9), decided once at the declaration: whether a BARE use of the name
+    /// reaches <see cref="Target"/>. False when the target is backtick-escaped (only an escaped declaration names one):
+    /// a bare read under it is the builtin, or nothing, as a bare read of an escaped binding is anywhere. The read
+    /// (<c>LookupBySpelling</c>) and the callee read it, never the symbol's own flag.
+    /// </summary>
+    public bool BareSpellingReaches { get; init; } = true;
 }
 
 /// <summary>

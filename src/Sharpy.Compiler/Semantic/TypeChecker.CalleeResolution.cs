@@ -91,24 +91,19 @@ internal partial class TypeChecker
     /// all ask here, so none resolves the spelling past the declaration.
     /// </summary>
     /// <remarks>
-    /// A registry symbol the read recorded for a bare spelling of an escape-declared user symbol
-    /// (<c>LookupBySpelling</c>'s escape rule, #1281) is not taken: each consumer keeps its own escape
-    /// handling over the walk's binding, as before (the escaped identity is plan-4f7aad T9's). A name
-    /// whose declaration was refused for naming no binding answers nothing (plan-4f7aad T9): the refusal
-    /// is the one diagnostic, and no consumer infers from the walk's binding of the spelling.
+    /// The escaped identity is the read's (plan-4f7aad T9): a registry symbol the read recorded for a bare
+    /// spelling of an escape-declared user symbol (<c>LookupBySpelling</c>'s escape rule, #1281) IS the
+    /// answer, so a value-position consumer (the overload-set reference check) sees the builtin the
+    /// program names, never the escaped user binding. Before the read, the same seam answers
+    /// (<c>LookupBySpelling</c>). A name whose declaration was refused for naming no binding answers
+    /// nothing: the refusal is the one diagnostic, and no consumer infers from the walk's binding.
     /// </remarks>
     private Symbol? BareBindingOf(Identifier id, bool beforeRead = false)
     {
-        if (!beforeRead && _semanticInfo.GetIdentifierSymbol(id) is { } recorded
-            && !_symbolTable.BuiltinRegistry.IsBuiltinSymbol(recorded))
+        if (!beforeRead && _semanticInfo.GetIdentifierSymbol(id) is { } recorded)
             return recorded;
 
-        return DeclarationGoverning(id.Name) switch
-        {
-            { Refused: true, Target: null } => null,
-            { Target: { } declared } => declared,
-            _ => _symbolTable.Lookup(id.Name),
-        };
+        return LookupBySpelling(id).Symbol;
     }
 
     /// <summary>

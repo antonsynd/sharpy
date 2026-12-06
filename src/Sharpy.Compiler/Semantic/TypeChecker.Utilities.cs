@@ -3389,7 +3389,10 @@ internal partial class TypeChecker
             ? declared
             : _symbolTable.Lookup(id.Name);
 
-        if (symbol == null || id.IsNameBacktickEscaped || !symbol.IsNameBacktickEscaped)
+        // The escaped identity: under a declaration the record decided whether a bare use reaches the declared
+        // binding (N6Declaration.BareSpellingReaches); elsewhere the walk's symbol's own spelling decides.
+        bool bareReaches = governing is { Target: not null } ? governing.BareSpellingReaches : symbol is not { IsNameBacktickEscaped: true };
+        if (symbol == null || id.IsNameBacktickEscaped || bareReaches)
             return (symbol, false);
 
         Symbol? builtinSymbol = _symbolTable.BuiltinRegistry.GetType(id.Name)

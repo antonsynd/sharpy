@@ -174,7 +174,8 @@ internal partial class TypeChecker
                 };
                 foreach (var name in declared)
                 {
-                    var moduleBinding = kind == N6DeclarationKind.Global ? GlobalModuleBinding(name.Name) : null;
+                    var moduleBinding = kind == N6DeclarationKind.Global && GlobalModuleBinding(name.Name) is { } bound
+                        && SpellingReaches(name, bound) ? bound : null;
                     (names ??= ImmutableArray.CreateBuilder<N6DeclaredSpelling>()).Add(
                         new N6DeclaredSpelling(kind, name, moduleBinding));
                 }
@@ -321,6 +322,14 @@ internal partial class TypeChecker
             return new N6Declaration(kind, name, target, Refused: true, statement.LineStart, statement.ColumnStart);
         }
 
+        // The escaped identity (#1281; plan-4f7aad T9): a bare spelling never names a backtick-escaped binding — a bare
+        // read of it is the builtin, or nothing — so a bare declaration names no binding there, as a bare read names none.
+        N6Declaration RefuseBareSpellingOfEscapedBinding(string owner)
+            => Refuse(
+                $"'{keyword} {name}' names no binding: {owner} '{name}' is declared escaped (`{name}`), and a bare spelling "
+                + $"never names an escaped binding (the bare '{name}' is the builtin's, or nothing). Declare it as "
+                + $"'{keyword} `{name}`', and spell each use '`{name}`'");
+
         if (function.Lookup(name, searchParent: false) is VariableSymbol { IsParameter: true })
         {
             return Refuse(
@@ -332,6 +341,8 @@ internal partial class TypeChecker
         if (kind == N6DeclarationKind.Global)
         {
             target = GlobalModuleBinding(name);
+            if (target != null && !SpellingReaches(declared, target))
+                return RefuseBareSpellingOfEscapedBinding("the module's");
             if (target == null)
             {
                 return Refuse(
@@ -353,6 +364,9 @@ internal partial class TypeChecker
                     + $"the def, and a nonlocal names an enclosing binding made above it, never one of a farther function "
                     + $"(R-SZ). Bind '{name}' in {holder} above the def, or give one of them another name");
             }
+
+            if (found != null && !SpellingReaches(declared, found))
+                return RefuseBareSpellingOfEscapedBinding("the enclosing function's");
 
             if (found == null)
             {
@@ -401,8 +415,12 @@ internal partial class TypeChecker
                 return new N6Declaration(kind, name, target, Refused: false, statement.LineStart, statement.ColumnStart);
             default:
                 // A variable, a property, an import's variable — or a name that is no variable (a def, a type, an
-                // alias, a module), which every store under the declaration refuses (D4).
-                return new N6Declaration(kind, name, target, Refused: false, statement.LineStart, statement.ColumnStart);
+                // alias, a module), which every store under the declaration refuses (D4). The escaped identity: a bare
+                // use reaches the binding only when the binding is not escape-declared (#1281); the record carries it.
+                return new N6Declaration(kind, name, target, Refused: false, statement.LineStart, statement.ColumnStart)
+                {
+                    BareSpellingReaches = !target!.IsNameBacktickEscaped,
+                };
         }
     }
 
@@ -421,6 +439,15 @@ internal partial class TypeChecker
     /// (<see cref="RecordN6BodyDeclarations"/>) share.
     /// </summary>
     private Symbol? GlobalModuleBinding(string name) => CurrentModuleScope()?.Lookup(name, searchParent: false);
+
+    /// <summary>
+    /// The escaped identity (#1281; plan-4f7aad T9): whether a declaration's spelling names <paramref name="binding"/>. A
+    /// bare spelling never names an escape-declared binding (a bare read of it is the builtin's, or nothing), so D1's
+    /// record holds no module binding for it and the declaration is refused; an escaped spelling names the binding however
+    /// it was declared (quoting).
+    /// </summary>
+    private static bool SpellingReaches(DeclaredName declared, Symbol binding)
+        => declared.IsNameBacktickEscaped || !binding.IsNameBacktickEscaped;
 
     /// <summary>
     /// <c>nonlocal</c>'s binding: the nearest enclosing function scope — its own scope or a block of

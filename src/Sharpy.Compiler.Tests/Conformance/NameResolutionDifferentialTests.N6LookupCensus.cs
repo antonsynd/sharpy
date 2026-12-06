@@ -292,8 +292,8 @@ public partial class NameResolutionDifferentialTests
         ["SymbolTable.cs"] = (11, LookupOut.Impl),
         ["TypeChecker.CalleeResolution.cs:OverloadListOf"] = (1, N6Consumer.Call),
         // plan-4f7aad T2: the callee, a delegate callee, the lambda body's callee and operand and functools.partial's target read the bare-read
-        // binding (BareBindingOf): the identifier's recorded symbol, the declared binding under `global` / `nonlocal`; its walk is the N1 fallback.
-        ["TypeChecker.CalleeResolution.cs:BareBindingOf"] = (1, N6Consumer.Call),
+        // binding (BareBindingOf): the identifier's recorded symbol, the declared binding under `global` / `nonlocal`. T9: before the read it asks the
+        // read's own seam (LookupBySpelling, the escaped identity and a refused declaration included), so it holds no walk of its own.
         ["TypeChecker.CalleeResolution.cs:ResolveBareCallee"] = (1, N6Consumer.Call),
         ["TypeChecker.ClassScopeRule.cs:DescribeCrossedClassMember"] = (1, LookupOut.Type),
         ["TypeChecker.ClassScopeRule.cs:DescribeCrossedClassMember(name)"] = (1, LookupOut.Unbound),
@@ -444,14 +444,14 @@ public partial class NameResolutionDifferentialTests
             problems.Add($"{c} is a census row's and listed as having no site");
         AssertNoProblems(problems, "every site that resolves a name by its spelling is a consumer of a declared name or out with its reason");
 
-        scan.Sites.Should().HaveCount(314, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
+        scan.Sites.Should().HaveCount(313, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
             + "(10 since the review's Codex 1: six walrus targets, a member name, a second type key, an unqualified TryGetNarrowing, a second flat binding); "
             + "plan-4f7aad T2: 324 - 6 sites moved onto the bare-read binding and the declared store root + 1 (BareBindingOf's walk) = 319; "
             + "T3: 319 - 5 store-validation sites moved onto the declared binding (CheckAssignment's in-parameter and augmented const checks, "
             + "CheckNullCoalesceAssignment's slot, CheckWalrusExpression's two candidate lookups) + 1 (StoreValidationBinding's walk) = 315; "
             + "T4: 315 - 2 flow keys moved onto D1's record (DefiniteAssignmentAnalysis.Analyze's `global` / `nonlocal` name spellings) = 313; "
-            + "T9: 313 + 1 (the declaration producer's import-binding check, 7430743614) = 314");
-        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(314);
+            + "T9: 313 + 1 (the declaration producer's import-binding check, 7430743614) - 1 (BareBindingOf's walk, now the read's seam) = 313");
+        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(313);
     }
 
     /// <summary>The census's positive control (M2; the review's Codex 1): the scanner finds each kind and each call shape of site in a synthetic source — a
