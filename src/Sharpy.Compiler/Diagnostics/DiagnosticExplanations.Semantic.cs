@@ -1497,7 +1497,9 @@ public static partial class DiagnosticExplanations
             "comprehension in one, or a property default that stores to a module binding (a walrus, or an 'out' " +
             "or 'ref' argument naming it) has no function to declare 'global' in, and is refused (R-SY): write " +
             "the binding from a method or function that declares 'global'. A lambda in an initializer is a " +
-            "function, and its store is refused as any undeclared crossing store is.",
+            "function, and its store is refused as any undeclared crossing store is. Where a function between " +
+            "declares the name 'global' or 'nonlocal', the store reaches the binding that declaration names, and " +
+            "the steer is its keyword.",
             "count: int = 0\n\ndef bump() -> None:\n    count += 1  # SPY0621: 'count' is the module's\n\n" +
             "def main() -> None:\n    bump()\n    print(count)",
             "Declare the outer binding to write it (this prints 1):\n" +

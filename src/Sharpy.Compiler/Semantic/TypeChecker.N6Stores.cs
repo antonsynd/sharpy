@@ -72,6 +72,21 @@ internal partial class TypeChecker
         {
             return (StoreReach.Declared, declaration.Target, declaration);
         }
+        else if (DeclarationGoverning(name) is { Target: { } governed } intermediate)
+        {
+            // D7 (plan-4f7aad): an enclosing function that declares the name, with no scope between binding it, governs
+            // what this function's undeclared store would write — python's free name resolves through its declaration —
+            // so the store crosses to the binding that declaration names, and the steer is ITS keyword: under an
+            // intermediate `global x`, the module's `x` and 'global x', never the farther function's local.
+            if (IsNonVariableStoreTarget(governed))
+                return (StoreReach.NonVariable, governed, null);
+            if (governed is VariableSymbol governedVariable)
+            {
+                return intermediate.Kind == N6DeclarationKind.Global
+                    ? (StoreReach.CrossesToModule, governedVariable, null)
+                    : (StoreReach.CrossesToEnclosingFunction, governedVariable, null);
+            }
+        }
 
         var resolution = _symbolTable.Resolve(name);
         if (resolution.Bound is not { } bound || resolution.DeclaringScope is not { } holder)

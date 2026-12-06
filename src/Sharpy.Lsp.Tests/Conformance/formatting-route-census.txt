@@ -35,7 +35,7 @@
 # total refused-work comment range-block rows=1 n=4 withwork=2600
 # total refused-work comment range-line rows=0 n=0 withwork=33
 # total refused-work comment range-statement rows=0 n=0 withwork=782
-# total refused-work comment range-whole rows=0 n=0 withwork=3560
+# total refused-work comment range-whole rows=0 n=0 withwork=3561
 # total s7-parity-exempt comment full rows=1706 n=1706
 # total s7-parity-exempt comment ontype rows=1700 n=1700
 # total s7-parity-exempt comment range-line rows=1700 n=1700
@@ -46,10 +46,10 @@
 # total known-limit-S6ok wide ontype rows=13 n=45
 # total known-limit-S6ok wide range-line rows=13 n=45
 # total known-limit-S6ok wide range-whole rows=13 n=39
-# total refused-work wide range-block rows=1248 n=4690 withwork=14786
+# total refused-work wide range-block rows=1249 n=4692 withwork=14789
 # total refused-work wide range-line rows=209 n=3051 withwork=5506
-# total refused-work wide range-statement rows=274 n=402 withwork=7699
-# total refused-work wide range-whole rows=0 n=0 withwork=3554
+# total refused-work wide range-statement rows=274 n=402 withwork=7700
+# total refused-work wide range-whole rows=0 n=0 withwork=3555
 # total s7-parity-exempt wide full rows=512 n=512
 # total s7-parity-exempt wide range-whole rows=512 n=512
 # total known-limit-S6k crlf ontype rows=2 n=2
@@ -10127,6 +10127,7 @@ refused-work wide range-block scoping/later_module_read_top_nested_2425 2 # #253
 refused-work wide range-block scoping/n6_global_over_module_def_2424 2 # #2538
 refused-work wide range-block scoping/n6_nonlocal_counter_2424 2 # #2538
 refused-work wide range-block scoping/n6_nonlocal_over_let_2424 2 # #2538
+refused-work wide range-block scoping/n6_steer_intermediate_global_2424 2 # #2538
 refused-work wide range-block scoping/nested_type_body_reads_outer_binding_2423 16 # #2538
 refused-work wide range-block scoping/nested_type_forward_read_under_enclosing_member_2423 2 # #2538
 refused-work wide range-block scoping/nested_type_read_at_or_after_2423 3 # #2538
