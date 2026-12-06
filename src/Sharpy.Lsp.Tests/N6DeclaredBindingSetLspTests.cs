@@ -5,6 +5,7 @@ using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using Sharpy.Compiler;
 using Sharpy.Lsp.Handlers;
+using Sharpy.TestInfrastructure.Integration;
 using Xunit;
 
 namespace Sharpy.Lsp.Tests;
@@ -20,11 +21,21 @@ namespace Sharpy.Lsp.Tests;
 /// <remarks>
 /// <para>
 /// The nearer axis mirrors <c>N6Nearer</c> (<c>NameResolutionDifferentialTests.N6Consumers.cs</c>,
-/// which this assembly cannot reference) as a literal list, each rendered as the generator renders
+/// which this assembly does not reference) as a literal list, each rendered as the generator renders
 /// it: None, Local, OtherTypedLocal, UnassignedLocal, LocalDef, LocalConst, LocalComputedConst,
-/// LocalLet, InParameter, Parameter, and the construct targets ForTarget, ExceptTarget, WithTarget,
-/// MatchCapture, AsPatternCapture, OutLetTarget. LaterLocal is left out: R-SZ refuses it (SPY0623),
-/// so it has no analysis to navigate.
+/// LocalLet, the parameters Parameter, InParameter, RefParameter, OutParameter (the holder's own
+/// parameter; an <c>out</c> one is assigned first, <c>x = 21</c>), the construct targets ForTarget,
+/// ExceptTarget, WithTarget, MatchCapture, AsPatternCapture, OutLetTarget, and LaterLocal (the
+/// holder binds <c>x</c> below the declaring def). <see cref="NearerValues_AreTheGeneratorsN6NearerAxis"/>
+/// reads the enum's members from its source file and holds the list to them, both ways.
+/// </para>
+/// <para>
+/// One pair is out, <see cref="ExcludedPairs"/>: <c>nonlocal</c> × LaterLocal. R-SZ (plan-4f7aad T8)
+/// refuses a <c>nonlocal x</c> where a function between binds <c>x</c> below the declaring def
+/// (SPY0623), so the program has no clean analysis to navigate (rendered in the sibling <c>peer</c>
+/// below, it would be a plain Local again). Under <c>global</c> a later holder
+/// binding refuses nothing (the declaration names the module's variable; <c>sharpyc run</c> prints
+/// python's <c>3 7 3</c>), so that pair is in the matrix: rename must leave the later binding alone.
 /// </para>
 /// <para>
 /// Under <c>global x</c> the nearer binding is the holder's, between the module and the declaring
@@ -42,9 +53,40 @@ public class N6DeclaredBindingSetLspTests : IDisposable
     public static readonly string[] NearerValues =
     {
         "None", "Local", "OtherTypedLocal", "UnassignedLocal", "LocalDef", "LocalConst", "LocalComputedConst",
-        "LocalLet", "InParameter", "Parameter", "ForTarget", "ExceptTarget", "WithTarget", "MatchCapture",
-        "AsPatternCapture", "OutLetTarget",
+        "LocalLet", "InParameter", "LaterLocal", "Parameter", "ForTarget", "ExceptTarget", "WithTarget",
+        "MatchCapture", "AsPatternCapture", "OutLetTarget", "RefParameter", "OutParameter",
     };
+
+    /// <summary>The (declaration, nearer) pairs the matrix leaves out, each with its reason.</summary>
+    public static readonly IReadOnlyDictionary<(string Declaration, string Nearer), string> ExcludedPairs =
+        new Dictionary<(string, string), string>
+        {
+            [("nonlocal", "LaterLocal")] =
+                "LaterLocal is a function BETWEEN binding the name below the declaring def, which R-SZ (T8) refuses (SPY0623): no analysis "
+                + "to navigate; in this matrix's sibling `peer` it would only repeat Local",
+        };
+
+    private static readonly string[] Declarations = { "global", "nonlocal" };
+
+    /// <summary>The nearer values the matrix renders under <paramref name="declaration"/>.</summary>
+    private static IEnumerable<string> NearersUnder(string declaration)
+        => NearerValues.Where(n => !ExcludedPairs.ContainsKey((declaration, n)));
+
+    /// <summary>Where the generator's axis is declared, from the repository root.</summary>
+    private static readonly string[] N6NearerSource =
+    {
+        "src", "Sharpy.Compiler.Tests", "Conformance", "NameResolutionDifferentialTests.N6Consumers.cs",
+    };
+
+    /// <summary>The members of <c>enum N6Nearer</c>, parsed from its source: the body between the braces,
+    /// comments stripped, split on commas.</summary>
+    internal static string[] ParseEnumMembers(string source, string enumName)
+    {
+        var declaration = Regex.Match(source, $@"\benum\s+{enumName}\s*\{{(?<body>[^}}]*)\}}");
+        declaration.Success.Should().BeTrue("the source declares `enum {0}`", enumName);
+        var body = Regex.Replace(declaration.Groups["body"].Value, @"//[^\n]*", "");
+        return body.Split(',').Select(m => m.Trim()).Where(m => m.Length > 0).ToArray();
+    }
 
     /// <summary>Where the cursor sits: each names a tagged line of the declared binding.</summary>
     public static readonly string[] Cursors = { "declaration", "firstStore", "secondStore", "read", "outerBinding" };
@@ -65,6 +107,47 @@ public class N6DeclaredBindingSetLspTests : IDisposable
     {
         _languageService.Dispose();
         _workspace.Dispose();
+    }
+
+    // ── The axis ────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// The nearer axis is the generator's: <see cref="NearerValues"/> holds every member of
+    /// <c>N6Nearer</c> and nothing else, read from the enum's source file (this assembly does not
+    /// reference the compiler tests), and every excluded pair names a declaration and a member. A
+    /// member added to the enum without a cell here, or a value here the enum lost, is red.
+    /// </summary>
+    [Fact]
+    public void NearerValues_AreTheGeneratorsN6NearerAxis()
+    {
+        var path = Path.Combine(new[] { FixtureRoots.RepositoryRoot }.Concat(N6NearerSource).ToArray());
+        File.Exists(path).Should().BeTrue("the generator's N6Nearer is declared at {0}", path);
+        var members = ParseEnumMembers(File.ReadAllText(path), "N6Nearer");
+
+        members.Should().OnlyContain(m => Regex.IsMatch(m, @"^[A-Za-z_][A-Za-z0-9_]*$"),
+            "each parsed member is a bare identifier (the parse read the enum body)");
+        members.Should().Contain("None", "the positive control: the parse found the axis's first member");
+        NearerValues.Should().OnlyHaveUniqueItems();
+        NearerValues.Should().BeEquivalentTo(members,
+            "the LSP matrix renders every N6Nearer value the generator sweeps, and no other (exclusions are "
+            + "per declaration, in ExcludedPairs)");
+        foreach (var ((declaration, nearer), reason) in ExcludedPairs)
+        {
+            Declarations.Should().Contain(declaration, "an excluded pair names a declaration: {0}", reason);
+            members.Should().Contain(nearer, "an excluded pair names an N6Nearer member: {0}", reason);
+        }
+
+        foreach (var declaration in Declarations)
+            NearersUnder(declaration).Should().NotBeEmpty("every declaration renders cells");
+    }
+
+    /// <summary>The parse's own control: a synthetic enum with comments, blank lines and a trailing
+    /// comma yields exactly its members.</summary>
+    [Fact]
+    public void ParseEnumMembers_ReadsMembersPastCommentsAndTrailingComma()
+    {
+        const string source = "internal enum E\n{\n    A,\n\n    /// <summary>B's <c>doc</c>.</summary>\n    B, // tail\n    C,\n}\nenum F { Z }";
+        ParseEnumMembers(source, "E").Should().Equal("A", "B", "C");
     }
 
     // ── The program ─────────────────────────────────────────────────────────
@@ -105,7 +188,8 @@ public class N6DeclaredBindingSetLspTests : IDisposable
     private static IEnumerable<SourceLine> Indent(IEnumerable<SourceLine> lines, int by)
         => lines.Select(l => l with { Text = new string(' ', by) + l.Text });
 
-    private static bool IsParameter(string nearer) => nearer is "Parameter" or "InParameter";
+    private static bool IsParameter(string nearer)
+        => nearer is "Parameter" or "InParameter" or "RefParameter" or "OutParameter";
 
     /// <summary>The helpers a nearer binding needs at module level.</summary>
     private static IEnumerable<SourceLine> Helpers(string nearer) => nearer switch
@@ -120,12 +204,16 @@ public class N6DeclaredBindingSetLspTests : IDisposable
         _ => Array.Empty<SourceLine>(),
     };
 
-    /// <summary>The function's parameter list for a parameter nearer, and the argument a call passes.</summary>
-    private static (string Parameters, string Argument) ParameterOf(string nearer) => nearer switch
+    /// <summary>The function's parameter list for a parameter nearer, the argument a call passes, and the
+    /// caller's lines ahead of the call (the generator's <c>HostWithParameter</c> arguments: a <c>ref</c>
+    /// parameter is passed <c>ref y0</c> after <c>y0: int = 21</c>, an <c>out</c> one <c>out let y0</c>).</summary>
+    private static (string Parameters, string Argument, string[] Before) ParameterOf(string nearer) => nearer switch
     {
-        "Parameter" => ("x: int", "21"),
-        "InParameter" => ("x: in int", "21"),
-        _ => ("", ""),
+        "Parameter" => ("x: int", "21", Array.Empty<string>()),
+        "InParameter" => ("x: in int", "21", Array.Empty<string>()),
+        "RefParameter" => ("x: ref int", "ref y0", new[] { "y0: int = 21" }),
+        "OutParameter" => ("x: out int", "out let y0", Array.Empty<string>()),
+        _ => ("", "", Array.Empty<string>()),
     };
 
     /// <summary>The nearer binding's lines ahead of the rest of the function (a construct target wraps
@@ -141,7 +229,11 @@ public class N6DeclaredBindingSetLspTests : IDisposable
         "LocalConst" => (new[] { new SourceLine("const x: int = 27", "N") }, 0, "print(x)"),
         "LocalComputedConst" => (new[] { new SourceLine("const x: int = eleven()", "N") }, 0, "print(x)"),
         "LocalLet" => (new[] { new SourceLine("let x = 13", "N") }, 0, "print(x)"),
-        "InParameter" or "Parameter" => (Array.Empty<SourceLine>(), 0, "print(x)"),
+        "InParameter" or "Parameter" or "RefParameter" => (Array.Empty<SourceLine>(), 0, "print(x)"),
+        // An `out` parameter is unassigned at entry: the holder assigns it first, as the generator's NearerLines does.
+        "OutParameter" => (new[] { new SourceLine("x = 21", "N") }, 0, "print(x)"),
+        // LaterLocal binds below the rest of the body (NearerBody puts it there).
+        "LaterLocal" => (new[] { new SourceLine("x: int = 7", "N") }, 0, "print(x)"),
         "ForTarget" => (new[] { new SourceLine("for x in [13]:", "N") }, 4, "print(x)"),
         "ExceptTarget" => (new[]
         {
@@ -161,6 +253,13 @@ public class N6DeclaredBindingSetLspTests : IDisposable
     {
         var (head, indent, read) = NearerOf(nearer);
         var tail = rest.ToList();
+        if (nearer == "LaterLocal")
+        {
+            // The holder binds the spelling below the declaring def (R-SZ's shape), then reads it.
+            tail.AddRange(head);
+            head = Array.Empty<SourceLine>();
+        }
+
         if (read != null)
             tail.Add(new SourceLine(read, nearer == "None" ? noNearerReadTag : "N:read"));
         return head.Concat(Indent(tail, indent));
@@ -183,7 +282,7 @@ public class N6DeclaredBindingSetLspTests : IDisposable
     /// </summary>
     private static Probe GlobalProgram(string nearer, bool declared)
     {
-        var (parameters, argument) = ParameterOf(nearer);
+        var (parameters, argument, before) = ParameterOf(nearer);
         var rest = new System.Collections.Generic.List<SourceLine> { new("def inner() -> None:") };
         rest.AddRange(Indent(DeclaringBody("global", declared), 4));
         rest.Add(new SourceLine("inner()"));
@@ -193,6 +292,7 @@ public class N6DeclaredBindingSetLspTests : IDisposable
         lines.Add(new SourceLine($"def holder({parameters}) -> None:", IsParameter(nearer) ? "N" : null));
         lines.AddRange(Indent(NearerBody(nearer, rest, noNearerReadTag: "D"), 4));
         lines.Add(new SourceLine("def main():"));
+        lines.AddRange(Indent(before.Select(b => new SourceLine(b)), 4));
         lines.Add(new SourceLine($"    holder({argument})"));
         lines.Add(new SourceLine("    print(x)", "D"));
         return Build(lines);
@@ -206,7 +306,7 @@ public class N6DeclaredBindingSetLspTests : IDisposable
     /// </summary>
     private static Probe NonlocalProgram(string nearer)
     {
-        var (parameters, argument) = ParameterOf(nearer);
+        var (parameters, argument, before) = ParameterOf(nearer);
         var lines = new System.Collections.Generic.List<SourceLine> { new("x: int = 100", "M") };
         lines.AddRange(Helpers(nearer));
         lines.Add(new SourceLine("def outer() -> None:"));
@@ -219,6 +319,7 @@ public class N6DeclaredBindingSetLspTests : IDisposable
         lines.Add(new SourceLine("    def inner() -> None:"));
         lines.AddRange(Indent(DeclaringBody("nonlocal", declared: true), 8));
         lines.Add(new SourceLine("    inner()"));
+        lines.AddRange(Indent(before.Select(b => new SourceLine(b)), 4));
         lines.Add(new SourceLine($"    peer({argument})"));
         lines.Add(new SourceLine("    print(x)", "D"));
         lines.Add(new SourceLine("def main():"));
@@ -238,9 +339,9 @@ public class N6DeclaredBindingSetLspTests : IDisposable
     public static TheoryData<string, string, string> Matrix()
     {
         var data = new TheoryData<string, string, string>();
-        foreach (var declaration in new[] { "global", "nonlocal" })
+        foreach (var declaration in Declarations)
         {
-            foreach (var nearer in NearerValues)
+            foreach (var nearer in NearersUnder(declaration))
             {
                 foreach (var cursor in Cursors)
                     data.Add(declaration, nearer, cursor);
@@ -253,9 +354,9 @@ public class N6DeclaredBindingSetLspTests : IDisposable
     public static TheoryData<string, string> Programs()
     {
         var data = new TheoryData<string, string>();
-        foreach (var declaration in new[] { "global", "nonlocal" })
+        foreach (var declaration in Declarations)
         {
-            foreach (var nearer in NearerValues)
+            foreach (var nearer in NearersUnder(declaration))
                 data.Add(declaration, nearer);
         }
 
@@ -348,7 +449,7 @@ public class N6DeclaredBindingSetLspTests : IDisposable
     public static TheoryData<string> NonlocalNearers()
     {
         var data = new TheoryData<string>();
-        foreach (var nearer in NearerValues)
+        foreach (var nearer in NearersUnder("nonlocal"))
             data.Add(nearer);
         return data;
     }
@@ -357,7 +458,11 @@ public class N6DeclaredBindingSetLspTests : IDisposable
     /// The positive control the task names: with no declaration, <c>inner</c>'s read is the nearer
     /// binding's (N1-innermost), and references on it find the nearer binding — its declaration, that
     /// read and the holder's — and nothing of the module's. An unassigned nearer local is left out:
-    /// the undeclared read of it is refused (N5).
+    /// the undeclared read of it is refused (N5). A def's read prints a function object. LaterLocal is
+    /// left out: the checker resolves an undeclared read above the holder's later binding to the
+    /// module's <c>x</c> (<c>sharpyc run</c> prints <c>1 7 1</c>, python 3.15 <c>7 7 1</c>), so the
+    /// control's premise (N1-innermost answers) does not hold there; that is the checker's, not the
+    /// binding set's (a findings-ledger row, plan-4f7aad T11 follow-up).
     /// </summary>
     [Theory]
     [MemberData(nameof(UndeclaredNearers))]
@@ -380,7 +485,7 @@ public class N6DeclaredBindingSetLspTests : IDisposable
     public static TheoryData<string> UndeclaredNearers()
     {
         var data = new TheoryData<string>();
-        foreach (var nearer in NearerValues.Where(n => n is not ("UnassignedLocal" or "LocalDef")))
+        foreach (var nearer in NearerValues.Where(n => n is not ("UnassignedLocal" or "LocalDef" or "LaterLocal")))
             data.Add(nearer);
         return data;
     }
