@@ -355,11 +355,13 @@ public partial class NameResolutionDifferentialTests
     [InlineData(N6Consumer.Read, N6Nearer.InParameter, "no-decl", VerdictClass.Ice, "CS1628", "", "#2025")]
     [InlineData(N6Consumer.Read, N6Nearer.InParameter, "no-decl", VerdictClass.SilentWrong, null, "", "#2025")]
     [InlineData(N6Consumer.Call, N6Nearer.InParameter, "no-decl", VerdictClass.FalseRefusal, null, "SPY0343", "#2025")]
-    [InlineData(N6Consumer.SiblingRead, N6Nearer.InParameter, "global", VerdictClass.FalseRefusal, null, "SPY0600", "#2025")]
+    [InlineData(N6Consumer.SiblingRead, N6Nearer.InParameter, "global", VerdictClass.FalseRefusal, null, "SPY0343", "#2025")]
     [InlineData(N6Consumer.SiblingRead, N6Nearer.InParameter, "global", VerdictClass.Ice, "CS1628", "", "#2025")]
     [InlineData(N6Consumer.Read, N6Nearer.InParameter, "global", VerdictClass.Ice, "CS1628", "", "#2424")]
-    [InlineData(N6Consumer.Store, N6Nearer.InParameter, "global", VerdictClass.FalseRefusal, null, "SPY0600", "#2424")]
-    [InlineData(N6Consumer.Read, N6Nearer.UnassignedLocal, "global", VerdictClass.Ice, "CS0165", "", "#2424")]
+    [InlineData(N6Consumer.Store, N6Nearer.InParameter, "global", VerdictClass.FalseRefusal, null, "SPY0343", "#2424")]
+    [InlineData(N6Consumer.Read, N6Nearer.UnassignedLocal, "global", VerdictClass.Ice, "CS1628", "", "#2424")]
+    [InlineData(N6Consumer.Read, N6Nearer.UnassignedLocal, "global", VerdictClass.Ice, "CS0165", "", "UNROUTED(CS0165)")]
+    [InlineData(N6Consumer.Read, N6Nearer.UnassignedLocal, "global", VerdictClass.FalseRefusal, null, "SPY0600", "UNROUTED(SPY0600)")]
     [InlineData(N6Consumer.SiblingRead, N6Nearer.Local, "global", VerdictClass.SilentWrong, null, "", "#2424")]
     [InlineData(N6Consumer.Read, N6Nearer.Local, "no-decl", VerdictClass.Ice, "CS0103", "", "UNROUTED(CS0103)")]
     [InlineData(N6Consumer.Call, N6Nearer.Local, "global", VerdictClass.Ice, "CS9999", "", "UNROUTED(CS9999)")]
@@ -397,12 +399,12 @@ public partial class NameResolutionDifferentialTests
         var key = CellId("store", "consumer", N6Consumer.Call, "outer=ModuleVar", N6Nearer.Local, ReadPosition.FunctionBody, "global");
         var cell = CellTagged(SharpyTag.MustRun, "1") with { Id = key.Text, Key = key, Family = Family.Store, Target = BindingKind.ModuleVar, Outer = BindingKind.ModuleVar };
         var routedOn = ConsumerCodesRoutedOn(cell, VerdictClass.FalseRefusal, Literal("SPY0343"))
-            .Concat(ConsumerCodesRoutedOn(cell, VerdictClass.Ice, Literal() with { CsCode = "CS0165" }))
+            .Concat(ConsumerCodesRoutedOn(cell, VerdictClass.Ice, Literal() with { CsCode = "CS1628" }))
             .Concat(ConsumerCodesRoutedOn(cell, VerdictClass.FalseRefusal, Literal("SPY0222", "SPY0999")))
             .ToHashSet(StringComparer.Ordinal);
 
-        Assert.Equal(new[] { "CS0165", "SPY0343" }, routedOn.OrderBy(c => c, StringComparer.Ordinal));
-        Assert.Empty(ConsumerCodeFailures("L", new HashSet<string> { "SPY0343", "CS0165" }, routedOn));
+        Assert.Equal(new[] { "CS1628", "SPY0343" }, routedOn.OrderBy(c => c, StringComparer.Ordinal));
+        Assert.Empty(ConsumerCodeFailures("L", new HashSet<string> { "SPY0343", "CS1628" }, routedOn));
         Assert.Contains("SPY0222", Assert.Single(ConsumerCodeFailures("L", new HashSet<string> { "SPY0343", "SPY0222" }, routedOn)), StringComparison.Ordinal);
     }
 

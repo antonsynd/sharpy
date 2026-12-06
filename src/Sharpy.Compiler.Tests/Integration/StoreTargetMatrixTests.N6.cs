@@ -558,18 +558,16 @@ public partial class StoreTargetMatrixTests
     /// The <c>??=</c> nearer cells red for a consumer other than store validation, each with the task that cures it: the rule they
     /// assert is the declared binding's, and they must still fail it until that task lands (then this fails, and the entry is drained).
     /// <list type="bullet">
-    /// <item>An unassigned nearer local under <c>global</c>: definite assignment reads the spelling and reports SPY0600 on the declared
-    /// store's read half (#2424 c3, plan-4f7aad T4); the non-nullable slot's SPY0222 is reported beside it.</item>
     /// <item>A function between that binds the name after the declaring def, under <c>nonlocal</c>: R-SZ refuses the declaration
     /// (SPY0623, plan-4f7aad D6, T8); today the declaration names the outer binding and the store runs.</item>
     /// </list>
+    /// The unassigned nearer local under <c>global</c> (#2424 c3) held once definite assignment read the declared binding (plan-4f7aad
+    /// T4), and its entry was drained.
     /// </summary>
     internal static string? CoalesceNearerKnownRed(string id) =>
-        id.StartsWith("coalesce-nearer/UnassignedLocal/global/Nullable", StringComparison.Ordinal)
-            ? "plan-4f7aad T4 (#2424 c3: definite assignment reads the nearer unassigned local's spelling, SPY0600)"
-            : id.StartsWith("coalesce-nearer/LaterLocal/nonlocal/", StringComparison.Ordinal)
-                ? "plan-4f7aad T8 (R-SZ, D6: a later binding in the function between refuses the `nonlocal`, SPY0623)"
-                : null;
+        id.StartsWith("coalesce-nearer/LaterLocal/nonlocal/", StringComparison.Ordinal)
+            ? "plan-4f7aad T8 (R-SZ, D6: a later binding in the function between refuses the `nonlocal`, SPY0623)"
+            : null;
 
     /// <summary>The module helpers a nearer binding needs (the generator's <c>ConsumerHelpers</c> and <c>WithHelpers</c>).</summary>
     private static IEnumerable<string> CoalesceNearerHelpers(N6Nearer nearer) => nearer switch
@@ -748,7 +746,7 @@ public partial class StoreTargetMatrixTests
         coalesceNearer.Should().HaveCount(17 * 2 * 2, "every nearer kind × {global, nonlocal} × slot");
         coalesceNearer.Count(c => c.Expected.Code == "SPY0222").Should().Be(17 * 2 - 1, "the non-nullable declared slot, every pair but R-SZ's");
         coalesceNearer.Count(c => c.Expected.Code == "SPY0623").Should().Be(2, "R-SZ: nonlocal's LaterLocal pair, both slots");
-        coalesceNearer.Count(c => CoalesceNearerKnownRed(c.Id) != null).Should().Be(3, "the known-red cells: T4's unassigned nearer, T8's R-SZ pair");
+        coalesceNearer.Count(c => CoalesceNearerKnownRed(c.Id) != null).Should().Be(2, "the known-red cells: T8's R-SZ pair");
         argument.Should().HaveCount(7 * (3 + 4 + 1 + 3));
         import.Should().HaveCount((3 * 12 - 1) * 7 * 2);
         var ids = coalesce.Select(c => c.Id).Concat(argument.Select(c => c.Id)).Concat(import.Select(c => c.Id))

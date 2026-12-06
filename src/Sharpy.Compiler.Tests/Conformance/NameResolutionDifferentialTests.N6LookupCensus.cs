@@ -224,7 +224,9 @@ public partial class NameResolutionDifferentialTests
         ["DecoratorValidator.BracketAttributes.cs"] = (3, LookupOut.Decorator),
         ["DecoratorValidator.Tests.cs"] = (1, LookupOut.Decorator),
         ["DecoratorValidator.cs"] = (1, LookupOut.Decorator),
-        ["DefiniteAssignmentAnalysis.cs:Analyze"] = (4, N6Consumer.SiblingRead),
+        // plan-4f7aad T4: the analyzed body's own `global` / `nonlocal` names come from D1's record (N6Bindings.Declared), no longer from the
+        // spellings of its declaration statements (2 sites gone); a nested def's declared names reach ScopedChildren as N6Bindings.ForeignIn.
+        ["DefiniteAssignmentAnalysis.cs:Analyze"] = (2, N6Consumer.SiblingRead),
         ["DefiniteAssignmentAnalysis.cs:CollectAssignedNames"] = (1, N6Consumer.SiblingRead),
         ["DefiniteAssignmentAnalysis.cs:CollectBodyFlatBindings"] = (1, N6Consumer.SiblingRead),
         ["DefiniteAssignmentAnalysis.cs:CollectBodyFlatBindings(walrus.Target)"] = (1, N6Consumer.Walrus),
@@ -438,12 +440,13 @@ public partial class NameResolutionDifferentialTests
             problems.Add($"{c} is a census row's and listed as having no site");
         AssertNoProblems(problems, "every site that resolves a name by its spelling is a consumer of a declared name or out with its reason");
 
-        scan.Sites.Should().HaveCount(315, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
+        scan.Sites.Should().HaveCount(313, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
             + "(10 since the review's Codex 1: six walrus targets, a member name, a second type key, an unqualified TryGetNarrowing, a second flat binding); "
             + "plan-4f7aad T2: 324 - 6 sites moved onto the bare-read binding and the declared store root + 1 (BareBindingOf's walk) = 319; "
             + "T3: 319 - 5 store-validation sites moved onto the declared binding (CheckAssignment's in-parameter and augmented const checks, "
-            + "CheckNullCoalesceAssignment's slot, CheckWalrusExpression's two candidate lookups) + 1 (StoreValidationBinding's walk) = 315");
-        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(315);
+            + "CheckNullCoalesceAssignment's slot, CheckWalrusExpression's two candidate lookups) + 1 (StoreValidationBinding's walk) = 315; "
+            + "T4: 315 - 2 flow keys moved onto D1's record (DefiniteAssignmentAnalysis.Analyze's `global` / `nonlocal` name spellings) = 313");
+        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(313);
     }
 
     /// <summary>The census's positive control (M2; the review's Codex 1): the scanner finds each kind and each call shape of site in a synthetic source — a

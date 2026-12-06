@@ -604,17 +604,17 @@ public partial class NameResolutionDifferentialTests
         _ => "silent-wrong",
     };
 
-    /// <summary>The ICE codes a consumer cell was measured with (@ 25462ae26), each one the plan cures: CS0165 an accessor body's unassigned read (T4), CS1628 a
-    /// nested def's capture of an `in` parameter (T3 for a declared reader; #2025's for an undeclared one). T2 cured and deleted CS0117 (the property's `out`
-    /// spelling, c6) and CS0149 (a call through a nearer value that is not callable).</summary>
-    internal static readonly IReadOnlySet<string> ConsumerIceCodes = new HashSet<string>(StringComparer.Ordinal) { "CS0165", "CS1628" };
+    /// <summary>The ICE codes a consumer cell was measured with (@ 25462ae26), each one the plan cures: CS1628 a nested def's capture of an `in` parameter (T3
+    /// for a declared reader; #2025's for an undeclared one). T2 cured and deleted CS0117 (the property's `out` spelling, c6) and CS0149 (a call through a nearer
+    /// value that is not callable); T4 CS0165 (an accessor body's unassigned read, now definite assignment's SPY0600).</summary>
+    internal static readonly IReadOnlySet<string> ConsumerIceCodes = new HashSet<string>(StringComparer.Ordinal) { "CS1628" };
 
     /// <summary>The refusals a consumer cell was measured with (@ 25462ae26), each a nearer binding answering a check D1's fact answers: a lambda-body call's
-    /// inference (SPY0343) and definite assignment (SPY0600). T2 cured and deleted the type and arity checks of a call or an operand (SPY0203, SPY0220,
-    /// SPY0222, SPY0230); T3 the store validation's mutability (SPY0225) and the `in` parameter's store (SPY0390).</summary>
+    /// inference (SPY0343). T2 cured and deleted the type and arity checks of a call or an operand (SPY0203, SPY0220, SPY0222, SPY0230); T3 the store
+    /// validation's mutability (SPY0225) and the `in` parameter's store (SPY0390); T4 definite assignment's (SPY0600).</summary>
     internal static readonly IReadOnlySet<string> ConsumerRefusalCodes = new HashSet<string>(StringComparer.Ordinal)
     {
-        "SPY0343", "SPY0600",
+        "SPY0343",
     };
 
     /// <summary>P79b's routes (charter §3.20m′), on the verdict and code combinations measured and cured by the plan only (the review's R1): a consumer of a
