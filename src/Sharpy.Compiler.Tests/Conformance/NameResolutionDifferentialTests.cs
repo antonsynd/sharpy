@@ -367,9 +367,9 @@ public partial class NameResolutionDifferentialTests
         ["N6-type-kind"] = new[] { "SPY0342", "SPY0346", "SPY0622" },
         // N6's own refusal of an undeclared crossing store (plan-074752 D3).
         ["N6"] = new[] { "SPY0621" },
-        // R-SY (#2151): a type-body initializer's store to a module binding. The ruling names no code (P79b's plan proposes one), so the rule admits
-        // nothing everywhere; the position's own refusals are admitted only where the position makes them (ScopedAdmissions).
-        ["R-SY"] = Array.Empty<string>(),
+        // R-SY (#2151): a type-body initializer's store to a module binding is SPY0621 with the type-body steer (plan-4f7aad D4; #2424 comment
+        // 7421509157, Q1 "SPY0621"); the position's own refusals are admitted only where the position makes them (ScopedAdmissions).
+        ["R-SY"] = new[] { "SPY0621" },
         // N1-arity: nothing refuses today (the CS1729 ICE is #2021's, ruling 47), so the entry is a ratchet: a refusal under this rule is red until it names its code.
         ["N1-arity"] = Array.Empty<string>(),
         // A comprehension's walrus over a module or enclosing name is N6's store of the containing function (R-QS): SPY0621. SPY0600 refuses

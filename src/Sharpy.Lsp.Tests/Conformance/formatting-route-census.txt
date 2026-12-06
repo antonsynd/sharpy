@@ -18,10 +18,10 @@
 # total known-limit-S6ok identity ontype rows=13 n=45
 # total known-limit-S6ok identity range-line rows=13 n=45
 # total known-limit-S6ok identity range-whole rows=13 n=39
-# total refused-work identity range-block rows=7 n=9 withwork=2535
+# total refused-work identity range-block rows=7 n=9 withwork=2537
 # total refused-work identity range-line rows=4 n=10 withwork=139
-# total refused-work identity range-statement rows=1 n=1 withwork=1116
-# total refused-work identity range-whole rows=0 n=0 withwork=2383
+# total refused-work identity range-statement rows=1 n=1 withwork=1118
+# total refused-work identity range-whole rows=0 n=0 withwork=2386
 # total s7-parity-exempt identity full rows=511 n=511
 # total s7-parity-exempt identity ontype rows=505 n=505
 # total s7-parity-exempt identity range-line rows=505 n=505
@@ -32,24 +32,24 @@
 # total known-limit-S6ok comment ontype rows=2 n=18
 # total known-limit-S6ok comment range-line rows=2 n=18
 # total known-limit-S6ok comment range-whole rows=2 n=6
-# total refused-work comment range-block rows=1 n=4 withwork=2597
+# total refused-work comment range-block rows=1 n=4 withwork=2598
 # total refused-work comment range-line rows=0 n=0 withwork=33
 # total refused-work comment range-statement rows=0 n=0 withwork=781
-# total refused-work comment range-whole rows=0 n=0 withwork=3551
-# total s7-parity-exempt comment full rows=1703 n=1703
-# total s7-parity-exempt comment ontype rows=1697 n=1697
-# total s7-parity-exempt comment range-line rows=1697 n=1697
-# total s7-parity-exempt comment range-whole rows=1703 n=1703
+# total refused-work comment range-whole rows=0 n=0 withwork=3554
+# total s7-parity-exempt comment full rows=1705 n=1705
+# total s7-parity-exempt comment ontype rows=1699 n=1699
+# total s7-parity-exempt comment range-line rows=1699 n=1699
+# total s7-parity-exempt comment range-whole rows=1705 n=1705
 # total known-limit-S6k wide ontype rows=2 n=2
 # total known-limit-S6k wide range-line rows=2 n=2
 # total known-limit-S6ok wide full rows=13 n=39
 # total known-limit-S6ok wide ontype rows=13 n=45
 # total known-limit-S6ok wide range-line rows=13 n=45
 # total known-limit-S6ok wide range-whole rows=13 n=39
-# total refused-work wide range-block rows=1244 n=4679 withwork=14753
+# total refused-work wide range-block rows=1245 n=4681 withwork=14762
 # total refused-work wide range-line rows=207 n=3013 withwork=5465
-# total refused-work wide range-statement rows=274 n=402 withwork=7679
-# total refused-work wide range-whole rows=0 n=0 withwork=3545
+# total refused-work wide range-statement rows=274 n=402 withwork=7686
+# total refused-work wide range-whole rows=0 n=0 withwork=3548
 # total s7-parity-exempt wide full rows=511 n=511
 # total s7-parity-exempt wide range-whole rows=511 n=511
 # total known-limit-S6k crlf ontype rows=2 n=2
@@ -3635,6 +3635,8 @@ s7-parity-exempt comment full scoping/read_past_block_of_later_module_variable_f
 s7-parity-exempt comment full scoping/read_past_block_of_later_module_variable_if_2425 1 # #2279
 s7-parity-exempt comment full scoping/read_past_block_of_later_module_variable_match_2425 1 # #2279
 s7-parity-exempt comment full scoping/store_above_module_variable_walrus_2424 1 # #2279
+s7-parity-exempt comment full scoping/type_body_initializer_store_refused_2151 1 # #2279
+s7-parity-exempt comment full scoping/type_body_lambda_crossing_store_2151 1 # #2279
 s7-parity-exempt comment full scoping/typed_read_later_method_return_2423 1 # #2279
 s7-parity-exempt comment full screaming_snake_constants 1 # #2279
 s7-parity-exempt comment full self_init_positional_only_kw_1810 1 # #2279
@@ -5332,6 +5334,8 @@ s7-parity-exempt comment ontype scoping/read_past_block_of_later_module_variable
 s7-parity-exempt comment ontype scoping/read_past_block_of_later_module_variable_if_2425 1 # #2279
 s7-parity-exempt comment ontype scoping/read_past_block_of_later_module_variable_match_2425 1 # #2279
 s7-parity-exempt comment ontype scoping/store_above_module_variable_walrus_2424 1 # #2279
+s7-parity-exempt comment ontype scoping/type_body_initializer_store_refused_2151 1 # #2279
+s7-parity-exempt comment ontype scoping/type_body_lambda_crossing_store_2151 1 # #2279
 s7-parity-exempt comment ontype scoping/typed_read_later_method_return_2423 1 # #2279
 s7-parity-exempt comment ontype screaming_snake_constants 1 # #2279
 s7-parity-exempt comment ontype self_init_positional_only_kw_1810 1 # #2279
@@ -7029,6 +7033,8 @@ s7-parity-exempt comment range-line scoping/read_past_block_of_later_module_vari
 s7-parity-exempt comment range-line scoping/read_past_block_of_later_module_variable_if_2425 1 # #2279
 s7-parity-exempt comment range-line scoping/read_past_block_of_later_module_variable_match_2425 1 # #2279
 s7-parity-exempt comment range-line scoping/store_above_module_variable_walrus_2424 1 # #2279
+s7-parity-exempt comment range-line scoping/type_body_initializer_store_refused_2151 1 # #2279
+s7-parity-exempt comment range-line scoping/type_body_lambda_crossing_store_2151 1 # #2279
 s7-parity-exempt comment range-line scoping/typed_read_later_method_return_2423 1 # #2279
 s7-parity-exempt comment range-line screaming_snake_constants 1 # #2279
 s7-parity-exempt comment range-line self_init_positional_only_kw_1810 1 # #2279
@@ -8732,6 +8738,8 @@ s7-parity-exempt comment range-whole scoping/read_past_block_of_later_module_var
 s7-parity-exempt comment range-whole scoping/read_past_block_of_later_module_variable_if_2425 1 # #2279
 s7-parity-exempt comment range-whole scoping/read_past_block_of_later_module_variable_match_2425 1 # #2279
 s7-parity-exempt comment range-whole scoping/store_above_module_variable_walrus_2424 1 # #2279
+s7-parity-exempt comment range-whole scoping/type_body_initializer_store_refused_2151 1 # #2279
+s7-parity-exempt comment range-whole scoping/type_body_lambda_crossing_store_2151 1 # #2279
 s7-parity-exempt comment range-whole scoping/typed_read_later_method_return_2423 1 # #2279
 s7-parity-exempt comment range-whole screaming_snake_constants 1 # #2279
 s7-parity-exempt comment range-whole self_init_positional_only_kw_1810 1 # #2279
@@ -10121,6 +10129,7 @@ refused-work wide range-block scoping/no_initializer_untouched_kinds_2423 2 # #2
 refused-work wide range-block scoping/own_method_annotation_keeps_nested_2423 2 # #2538
 refused-work wide range-block scoping/read_of_later_module_variable_without_block_2425 3 # #2538
 refused-work wide range-block scoping/read_past_block_of_later_module_variable_closure_2425 3 # #2538
+refused-work wide range-block scoping/type_body_store_method_global_2151 2 # #2538
 refused-work wide range-block scoping/type_test_operand_past_nested_type_2812 27 # #2538
 refused-work wide range-block scoping/type_test_operand_short_name_controls_2812 16 # #2538
 refused-work wide range-block scoping/typed_read_later_type_members_2423 1 # #2538

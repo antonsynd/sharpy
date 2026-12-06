@@ -8,7 +8,7 @@
 # GENERATED, HUMAN-REVIEWED: bash build_tools/regenerate_corpus_pins.sh rewrites the rows and the `# total` lines; review
 # the diff (a new stem's rows are its own; a moved row of an existing stem is a finding until explained). A new key's cite row in
 # code-action-shape-allowlist.txt is written by hand (the loader names it), and so is a drained key's deletion.
-# total stems identity keys=14 rows=2244
+# total stems identity keys=14 rows=2247
 # total stems crlf keys=8 rows=293
 # total stems cr keys=8 rows=305
 # total stems comment keys=7 rows=302
@@ -771,6 +771,7 @@ extract-method identity diagnostics scoping/no_initializer_static_property_2423 
 extract-method identity diagnostics scoping/read_of_later_module_variable_without_block_2425 # #2294
 extract-method identity diagnostics scoping/read_past_block_of_later_module_variable_while_2425 # #2294
 extract-method identity diagnostics scoping/store_above_module_variable_walrus_declared_2424 # #2294
+extract-method identity diagnostics scoping/type_body_store_method_global_2151 # #2294
 extract-method identity diagnostics scoping/type_test_operand_past_nested_type_2812 # #2294
 extract-method identity diagnostics self_init_positional_only_kw_1810 # #2294
 extract-method identity diagnostics self_type/self_interface_inherited_impl_1342 # #2294
@@ -1683,6 +1684,7 @@ extract-variable identity parse scoping/nested_type_read_at_or_after_2423 # #229
 extract-variable identity parse scoping/nested_type_reads_module_binding_over_both_2423 # #2294
 extract-variable identity parse scoping/nested_type_reads_own_nested_type_over_enclosing_2423 # #2294
 extract-variable identity parse scoping/read_past_block_of_later_module_variable_closure_2425 # #2294
+extract-variable identity parse scoping/type_body_lambda_crossing_store_2151 # #2294
 extract-variable identity parse scoping/type_test_operand_past_nested_type_2812 # #2294
 extract-variable identity parse store_conversion_positions_1698 # #2294
 implement identity diagnostics abstract_class_interface_stubs # #2296
@@ -1729,6 +1731,7 @@ inline-variable identity parse async/async_guarded_out_inline_decl # #2232
 inline-variable identity parse async/async_guarded_out_inline_decl_sync # #2232
 inline-variable identity parse classes/class_body_inherited_read_outer_binding_2384 # #2232
 inline-variable identity parse scoping/nested_type_forward_read_under_enclosing_member_2423 # #2232
+inline-variable identity parse scoping/type_body_store_method_global_2151 # #2232
 prefix-underscore identity diagnostics errors/nested_block_store_refused_1768 # #2296
 prefix-underscore identity diagnostics exception_handling/except_when_bool_expr # #2296
 remove-annotation identity diagnostics algorithms/binary_search_tree # #2296

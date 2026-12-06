@@ -1492,12 +1492,19 @@ public static partial class DiagnosticExplanations
             "augmented operator, '??=', a walrus, a tuple or star element, and an 'out' or 'ref' argument. Python " +
             "would make the name a new local of the function here, and Sharpy does not guess which one you meant: " +
             "declare the outer binding to write it, or declare a new local with 'let'. Reading an outer name needs " +
-            "no declaration, and a comprehension is not a function: its store is its containing function's.",
+            "no declaration, and a comprehension is not a function: its store is its containing function's. A " +
+            "type body's initializer is no function either: a field or '@static' field initializer, a " +
+            "comprehension in one, or a property default that stores to a module binding (a walrus, or an 'out' " +
+            "or 'ref' argument naming it) has no function to declare 'global' in, and is refused (R-SY): write " +
+            "the binding from a method or function that declares 'global'. A lambda in an initializer is a " +
+            "function, and its store is refused as any undeclared crossing store is.",
             "count: int = 0\n\ndef bump() -> None:\n    count += 1  # SPY0621: 'count' is the module's\n\n" +
             "def main() -> None:\n    bump()\n    print(count)",
             "Declare the outer binding to write it (this prints 1):\n" +
             "  def bump() -> None:\n      global count\n      count += 1\n" +
-            "For an enclosing function's variable write 'nonlocal count'; for a new local, 'let count = 1'.");
+            "For an enclosing function's variable write 'nonlocal count'; for a new local, 'let count = 1'. " +
+            "From a type body ('class C:' / '    y: int = (count := 5)'), move the store into a method that " +
+            "declares 'global count'.");
 
         Add(dict, DiagnosticCodes.SemanticOverflow.StoreToNonVariableName,
             "Store to a name that is not a variable",

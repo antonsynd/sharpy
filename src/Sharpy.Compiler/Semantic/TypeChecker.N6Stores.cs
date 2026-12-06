@@ -12,15 +12,24 @@ namespace Sharpy.Compiler.Semantic;
 /// binds in its own function, or crosses a function boundary only under the function's
 /// <c>global</c> / <c>nonlocal</c> declaration (<see cref="N6Declaration"/>); an undeclared store
 /// that would cross is SPY0621. A comprehension is no function (R-QS): its stores are its
-/// function's. A lambda is one, and cannot declare.
+/// function's. A lambda is one, and cannot declare. A type body's initializer or default is no
+/// function either: its store to a module binding is SPY0621 with the type-body steer (R-SY,
+/// plan-4f7aad D4), since nothing there can declare <c>global</c>.
 /// </summary>
 internal partial class TypeChecker
 {
     /// <summary>Where a bare store's name reaches from the current position (<see cref="ClassifyStoreReach"/>).</summary>
     private enum StoreReach
     {
-        /// <summary>Module-level code, a type body or an initializer: no function, N6 does not apply.</summary>
+        /// <summary>Module-level code, or a type body's store to no module binding: no function, N6 does not apply.</summary>
         NoFunction,
+
+        /// <summary>
+        /// A type body's initializer — a field or <c>@static</c> field initializer, a comprehension in one, a property
+        /// default — stores to a module variable, property or import (R-SY, plan-4f7aad D4): no function hosts the store,
+        /// so none can declare <c>global</c>. SPY0621 with the type-body steer.
+        /// </summary>
+        TypeBodyToModule,
 
         /// <summary>No binding, or one N6 leaves alone (a builtin, a class member): the store declares or is refused elsewhere.</summary>
         Unbound,
@@ -47,20 +56,35 @@ internal partial class TypeChecker
     /// declaration answers first; else the ONE name walk (<see cref="SymbolTable.Resolve"/>) gives the
     /// binding and the scope that holds it, and the scope's place relative to the innermost function
     /// decides. A binding held by the function or a block nested in it (a comprehension's included)
-    /// is the same function's; one held further out is a crossing.
+    /// is the same function's; one held further out is a crossing. With no function, a store whose innermost host is a type
+    /// body (an initializer, a comprehension in one, a property default) and whose binding is the module's is R-SY's
+    /// (<see cref="StoreReach.TypeBodyToModule"/>); a lambda in an initializer is a function, and its store is N6's.
     /// </summary>
     private (StoreReach Reach, Symbol? Bound, N6Declaration? Declaration) ClassifyStoreReach(string name)
     {
         var function = InnermostFunctionScope();
         if (function == null)
-            return (StoreReach.NoFunction, null, null);
-
-        if (function.LookupN6Declaration(name) is { } declaration)
+        {
+            if (!IsTypeBodyHostedStore())
+                return (StoreReach.NoFunction, null, null);
+        }
+        else if (function.LookupN6Declaration(name) is { } declaration)
+        {
             return (StoreReach.Declared, declaration.Target, declaration);
+        }
 
         var resolution = _symbolTable.Resolve(name);
         if (resolution.Bound is not { } bound || resolution.DeclaringScope is not { } holder)
-            return (StoreReach.Unbound, null, null);
+            return (function == null ? StoreReach.NoFunction : StoreReach.Unbound, null, null);
+
+        // R-SY (plan-4f7aad D4): a type body's store reaches the module binding it names, or no binding N6 owns (a class
+        // field is the class-scope rule's; a name the initializer itself binds is its own).
+        if (function == null)
+        {
+            return bound is VariableSymbol { DeclarationLine: not null } moduleVariable && IsModuleBinding(moduleVariable, holder)
+                ? (StoreReach.TypeBodyToModule, moduleVariable, null)
+                : (StoreReach.NoFunction, null, null);
+        }
 
         for (var scope = _symbolTable.CurrentScope; scope != null; scope = scope.Parent)
         {
@@ -80,6 +104,29 @@ internal partial class TypeChecker
         return IsModuleBinding(variable, holder)
             ? (StoreReach.CrossesToModule, variable, null)
             : (StoreReach.CrossesToEnclosingFunction, variable, null);
+    }
+
+    /// <summary>
+    /// Whether the current position's innermost host is a type body (R-SY, plan-4f7aad D4): with no function between them,
+    /// a field or <c>@static</c> field initializer, a comprehension in one, or a property default (checked in the type
+    /// body itself). A module variable's initializer is the module's, and a function-like scope (a lambda in an
+    /// initializer) hosts its own store.
+    /// </summary>
+    private bool IsTypeBodyHostedStore()
+    {
+        for (var scope = _symbolTable.CurrentScope; scope != null; scope = scope.Parent)
+        {
+            switch (scope.Kind)
+            {
+                case SymbolTable.ScopeKind.TypeBody:
+                    return true;
+                case SymbolTable.ScopeKind.Module:
+                case SymbolTable.ScopeKind.FunctionLike:
+                    return false;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -150,6 +197,10 @@ internal partial class TypeChecker
             case StoreReach.CrossesToEnclosingFunction:
                 return TryRefuseCrossingStore(name, bindingNode, (VariableSymbol)bound!,
                     reach == StoreReach.CrossesToModule, form, argumentKeyword, line, column, span);
+
+            case StoreReach.TypeBodyToModule:
+                return TryRefuseCrossingStore(name, bindingNode, (VariableSymbol)bound!,
+                    toModule: true, form, argumentKeyword, line, column, span, fromTypeBody: true);
         }
 
         // Same function, no function, or a name N6 does not own: the class-scope rule (#1786, R-Y) is
@@ -161,11 +212,13 @@ internal partial class TypeChecker
     /// An undeclared store that would cross a function boundary: SPY0621 with the declaration that
     /// writes the binding as its steer, and <c>let</c> for a new local. A const is left to the caller
     /// (SPY0225; an argument's SPY0389), as is a property passed as an argument (SPY0389); a
-    /// <c>let</c> binding of another function is SPY0225, as declaring it is.
+    /// <c>let</c> binding of another function is SPY0225, as declaring it is. A type body's initializer store
+    /// (<paramref name="fromTypeBody"/>, R-SY) gets the same refusal with the type-body steer: no function hosts it to
+    /// declare the binding.
     /// </summary>
     private bool TryRefuseCrossingStore(
         string name, Node bindingNode, VariableSymbol bound, bool toModule, BareStoreForm? form, string? argumentKeyword,
-        int line, int column, TextSpan? span)
+        int line, int column, TextSpan? span, bool fromTypeBody = false)
     {
         if (bound.IsConstant)
             return false;
@@ -202,6 +255,16 @@ internal partial class TypeChecker
             : bound.IsParameter ? "parameter"
             : toModule && CurrentModuleScope()?.LookupImportBinding(name) != null ? "imported variable"
             : "variable";
+        if (fromTypeBody)
+        {
+            AddError(
+                $"{store} would write {owner} {what} '{name}' from a type body (an initializer or a default), where no "
+                + $"function hosts the store to declare 'global {name}' (N6, R-SY): write it from a method or function that "
+                + $"declares 'global {name}', or bind another name",
+                line, column, code: DiagnosticCodes.SemanticOverflow.UndeclaredCrossingStore, span: span);
+            return true;
+        }
+
         string steer;
         if (InnermostFunctionScope() is { Name: LambdaScopeName })
         {
@@ -268,7 +331,7 @@ internal partial class TypeChecker
         return reach switch
         {
             StoreReach.SameFunction => bound,
-            StoreReach.NoFunction => _symbolTable.Lookup(name, searchParents: true),
+            StoreReach.NoFunction or StoreReach.TypeBodyToModule => _symbolTable.Lookup(name, searchParents: true),
             _ => null,
         };
     }
