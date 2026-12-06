@@ -53,16 +53,73 @@ public class DeclaredBindingNarrowingTests : IntegrationTestBase
         result.StandardOutput.Trim().Should().Be("3");
     }
 
-    /// <summary>The store precedes the <c>nonlocal</c> def, so its <c>RemoveNone</c> admission stands (the declaration is not yet resolved there);
-    /// the read after the def is the declared binding's and keeps the declared type, so the reset's <c>None</c> prints (python <c>None</c>, <c>6</c>).</summary>
+    /// <summary>A wrapped store under the fact precedes the <c>nonlocal</c> def; the read after the def is the declared binding's and keeps the
+    /// declared type, so the reset's <c>None</c> prints (python <c>None</c>, <c>6</c>).</summary>
     [Fact]
-    public void NonlocalDeclaredAfterAPayloadStore_ReadKeepsTheDeclaredType()
+    public void NonlocalDeclaredAfterAStore_ReadKeepsTheDeclaredType()
+    {
+        var result = CompileAndExecute(
+            "def main() -> None:\n    x: int? = Some(3)\n    y: int = 0\n    if x is not None:\n        x, y = Some(5), 6\n        def reset() -> None:\n"
+            + "            nonlocal x\n            x = None()\n        reset()\n        print(x)\n    print(y)\n");
+        result.Success.Should().BeTrue(result.FailureSummary());
+        result.StandardOutput.Trim().ReplaceLineEndings("\n").Should().Be("None\n6");
+    }
+
+    /// <summary>R-TA holds whichever way the declaring def is spelled: a bare payload stored under the fact AHEAD of the <c>nonlocal</c> def is judged
+    /// as it is behind it (<see cref="PayloadStores"/>' <c>assignment-nonlocal</c>: a def ahead of the store), SPY0604. By direction (contract §3): @ 960908439 it ran
+    /// <c>None</c> / <c>6</c> (python the same), its admission resting on the def not yet being reached (the independent review of #2836).</summary>
+    [Fact]
+    public void NonlocalDeclaredAfterAPayloadStore_IsJudgedAsDeclared()
     {
         var result = CompileAndExecute(
             "def main() -> None:\n    x: int? = Some(3)\n    y: int = 0\n    if x is not None:\n        x, y = 5, 6\n        def reset() -> None:\n"
             + "            nonlocal x\n            x = None()\n        reset()\n        print(x)\n    print(y)\n");
-        result.Success.Should().BeTrue(result.FailureSummary());
-        result.StandardOutput.Trim().ReplaceLineEndings("\n").Should().Be("None\n6");
+        result.Success.Should().BeFalse();
+        result.RawDiagnostics.Should().Contain(d => d.Code == "SPY0604", result.FailureSummary());
+        result.RawDiagnostics.Should().NotContain(d => d.Code == "SPY0908");
+    }
+
+    /// <summary>
+    /// A reader checked before the <c>nonlocal</c> def is reached — a sibling def spelled first, a loop body above the def — reads the declared
+    /// binding, never narrowed (the independent review of #2836: @ 960908439 both threw InvalidOperationException). Python (CPython 3.15.2) prints
+    /// <c>None</c>, and <c>5</c> then <c>None</c>. A def between that declares the name <c>nonlocal</c> passes it on.
+    /// </summary>
+    public static IEnumerable<object[]> ReadersAheadOfTheNonlocalDef => new[]
+    {
+        new object[] { "sibling-def",
+            "def main() -> None:\n    x: int | None = 5\n    def check(cb: () -> None) -> None:\n        if x is not None:\n            cb()\n            print(x)\n"
+            + "    def reset() -> None:\n        nonlocal x\n        x = None\n    check(reset)\n", "None" },
+        new object[] { "loop-body",
+            "def main() -> None:\n    x: int | None = 5\n    callbacks: list[() -> None] = []\n    for i in range(2):\n        if x is not None:\n"
+            + "            for c in callbacks:\n                c()\n            print(x)\n        def reset() -> None:\n            nonlocal x\n            x = None\n"
+            + "        callbacks.append(reset)\n", "5\nNone" },
+        new object[] { "through-a-nonlocal-def",
+            "def main() -> None:\n    x: int | None = 5\n    def check(cb: () -> None) -> None:\n        if x is not None:\n            cb()\n            print(x)\n"
+            + "    def outer() -> () -> None:\n        nonlocal x\n        def reset() -> None:\n            nonlocal x\n            x = None\n        return reset\n"
+            + "    check(outer())\n", "None" },
+    };
+
+    [Theory]
+    [MemberData(nameof(ReadersAheadOfTheNonlocalDef))]
+    public void ReaderAheadOfTheNonlocalDef_ReadsTheDeclaredBinding(string shape, string source, string expected)
+    {
+        var result = CompileAndExecute(source);
+        result.Success.Should().BeTrue($"{shape}: {result.FailureSummary()}");
+        result.StandardOutput.Trim().ReplaceLineEndings("\n").Should().Be(expected, shape);
+    }
+
+    /// <summary>The positive control: a def between binds its own <c>x</c> (a parameter, a local), so the nested <c>nonlocal x</c> names that one
+    /// and the outer <c>x</c> still narrows into an <c>int</c> slot (python <c>3</c>).</summary>
+    [Theory]
+    [InlineData("parameter", "    def middle(x: int) -> None:\n")]
+    [InlineData("local", "    def middle() -> None:\n        x: int = 1\n")]
+    public void NonlocalOfABindingBetween_LeavesTheOuterBindingNarrowed(string binder, string middle)
+    {
+        var result = CompileAndExecute(
+            "def main() -> None:\n    x: int | None = 3\n    if x is not None:\n        y: int = x\n        print(y)\n" + middle
+            + "        def inner() -> None:\n            nonlocal x\n            x = 2\n        inner()\n    middle" + (binder == "parameter" ? "(1)" : "()") + "\n");
+        result.Success.Should().BeTrue($"{binder}: {result.FailureSummary()}");
+        result.StandardOutput.Trim().Should().Be("3", binder);
     }
 
     /// <summary>A bare payload stored under <c>x is not None</c>: one cell per <c>HasRemoveNoneFact</c> store site, declared and undeclared.</summary>
