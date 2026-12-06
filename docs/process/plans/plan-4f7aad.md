@@ -15,10 +15,10 @@ P79 (plan-074752, #2822 #2823) made `global x` / `nonlocal x` name one outer bin
 - **Store validation (c4–c6):** `x ??= 2` under `global x` over an `int | None` nearer → SPY0908 CS0037; a nearer `const x` makes `global x; x += 2` SPY0225 (python `3`/`5`); a module property under `global` then `out` → SPY0908 CS0117 `Level__out`.
 - **Escaped identity (c7–c10):** `` `sum`: int = 4 `` with `print(sum)` in `f` → SPY0908 CS8917 (expected SPY0336); under `global sum`, `sum += 1` → SPY0222.
 - **R-SZ (c11):** a nearer function binding `x` after the nested def: `2`/`3` (python `3`/`1`).
-- **R-TA (#2674 cell):** `if x is not None: reset(); print(x)` with `reset` storing `None` via `global` / `nonlocal` → `InvalidOperationException` (python `None`, both); so do the `and` / `or` / ternary routes (F-C).
+- **R-TA (#2674 cell):** `if x is not None: reset(); print(x)` with `reset` storing `None` via `global` / `nonlocal` → `InvalidOperationException` (python `None`, both), as do the `and`/`or`/ternary routes (F-C).
 - **D8:** `global x; print((x := [15])); global x` prints `[15]` (python SyntaxError).
 - **R-SY (#2151):** a walrus to a module variable from an instance or `@static` field initializer, or a comprehension there → SPY0908 CS0103 `Total__set`; from a property default → SPY0909; `y: int = setit(out total)` prints `3 9`.
-- **Steer:** an intermediate `global x` still steers to `nonlocal x` (SPY0621).
+- **Steer:** an intermediate `global x` steers to `nonlocal x` (SPY0621).
 - **Order:** `ComputeNarrowingFlow` (`TypeChecker.Definitions.cs:337`) runs before `DeclareN6Names` (`:349`); a nested `FunctionSymbol` exists once the checker reaches the def (`:197–222`); `FindNonlocalBinding` reads live scopes (`TypeChecker.N6Declarations.cs:245–267`).
 - **Store target:** `SetTargetBinding` (`TypeChecker.Statements.cs:289`) runs after validation returns (`:74` / `:251`); `StoreTargetBinding` copies `declaration.Target` (`TypeChecker.N6Stores.cs:281–286`).
 - **Emitter:** `ModuleMemberContainerSegments` (`CodeGen/RoslynEmitter.Expressions.cs:554`) and `RuntimeAssignedFlagFor` (`RoslynEmitter.Statements.Assignments.cs:1190`) read `GetBindingChain(symbol)[0]`, a lowering decision (Rule 2).
@@ -64,7 +64,7 @@ P79 (plan-074752, #2822 #2823) made `global x` / `nonlocal x` name one outer bin
 - **D6 — R-SZ.** `FindNonlocalBinding` refuses (SPY0623) a binding made after the nested def, and a nearer enclosing function that binds the name later than the def stops the search with a refusal; `docs/language_specification/variable_scoping.md` gains the sentence R-SZ directs (the one spec edit).
 - **D7 — steer.** SPY0621's choice of `global` / `nonlocal` reads the governing declaration of the intermediate function: a function that declares `global x` makes the steer `global x`.
 - **D8 — declaration position (#2424 c12–c13).** CPython 3.15.2's table (stage 0 generates it): a read, store, augmented store, subscript store or `for x[0]` target above the declaration, or between two declarations of the name, is SyntaxError → SPY0623, a walrus included; after an adjacent repeat each runs and keeps running. A nested def's default naming the spelling is SPY0401 wherever it sits. `global` over a module class, struct or def is SPY0623 (7430743614).
-- **D9 — W4's moved rows (owner, 2026-12-06, #2424 comment 7462798194: "Approve the move (Recommended)").** The 14 `store/consumer/SiblingRead/outer={ModuleVar,ModuleProperty}/InParameter/*/global` rows T3 moved FalseRefusal → Ice (CS1628) stay #2025's known-red Ice under `# owner-ruling D9`; the cure is #2025's. The same comment sets `allowlist_rows_seed` 957 (W5's +20 #2025 rows) and keeps 7430743614's scope narrow, the spec's wider `global` class filed for a later plan.
+- **D9 — W4's moved rows (owner, 2026-12-06, #2424 comment 7462798194).** T3's 14 #2025 `SiblingRead/*/InParameter/*/global` rows (FalseRefusal → Ice, CS1628) stay #2025's under `# owner-ruling D9`. The comment sets the seed 957 (W5's +20) and keeps 7430743614 narrow (wider `global` class: #2834).
 
 ## Implementation
 
@@ -117,16 +117,16 @@ P79 (plan-074752, #2822 #2823) made `global x` / `nonlocal x` name one outer bin
 
 ## Owner questions
 
-Q1–Q8, F1–F2, F-A–F-D, the seed 1852 and pin 90 (7429217065) and 7430743614 are ruled. Owed: `allowlist_rows_seed` 1852 → 1859 (0617be83a: lambda rewrite, 9 SPY0390/SPY0600 rows, 7430743614's) and its new `# owner-ruling` lines (R-RK until 7430743614 is lettered).
+All ruled: Defect Class › Owner rulings, and D9.
 
 ### Deferred findings (pass 2's warnings: `/implement-plan`'s first task)
 
 - **W1:** closed in stage 0 (323e23569): the census reads `SymbolTable.Resolve`, 11 sites mapped; M2 with a `Resolve` site is red.
-- **W2:** the Store arm throws through the R-T read side (`TypeChecker.Expressions.cs:843–858`), not `HasRemoveNoneFact`: T5 and M3 take that seam. Proof: the 39 `Narrowing/*/Store/*` rows go green, red under M3.
-- **W3:** a message-substring fixture for a lambda in an initializer (N6's text, not D4's steer). Proof: D4's host check made to fire in the lambda turns it red.
+- **W2:** the Store arm throws via the R-T read side (`TypeChecker.Expressions.cs:843–858`), not `HasRemoveNoneFact`: T5/M3's seam. Proof: 39 `Narrowing/*/Store/*` rows green, red under M3.
+- **W3:** a message-substring fixture for a lambda in an initializer (N6's text, not D4's steer). Proof: D4's host check in the lambda reds it.
 - **W4:** T3 moves the 14 #2025 SiblingRead rows FalseRefusal → Ice (CS1628). Proof: the sweep's `moved` check.
-- **W5:** `N6NearerSources` maps `ParameterModifier.Ref` / `Out` (rendered as `InParameter` is). Proof: the generator run; new rows are a baseline number for the owner.
-- **W6:** SPY0401 is scoped in stage 0 (`ScopedAdmissions`, 0617be83a); narrow `IsDeclaredImportStore` to Read. Proof: the product fact pins Read as the only imported consumer.
+- **W5:** `N6NearerSources` maps `ParameterModifier.Ref` / `Out` (as `InParameter`). Proof: the generator run; new rows are an owner number.
+- **W6:** SPY0401 is scoped in stage 0 (`ScopedAdmissions`, 0617be83a); narrow `IsDeclaredImportStore` to Read. Proof: the product fact pins Read as the sole imported consumer.
 
 ## Issues to Close
 
