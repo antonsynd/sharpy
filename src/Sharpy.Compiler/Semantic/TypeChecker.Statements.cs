@@ -232,7 +232,10 @@ internal partial class TypeChecker
                     : storeTarget is NullableType { IsValueType: true } nt ? nt.UnderlyingType
                     : (SemanticType?)null;
 
+                // R-TA (plan-4f7aad D3): a declared binding is never narrowed, so its store is judged against the
+                // declared wrapper, as an un-narrowed store is.
                 if (payloadType != null
+                    && NarrowsBinding(storePredecessor)
                     && HasRemoveNoneFact(targetId.Name)
                     && (IsAssignable(inferredType, payloadType)
                         || IsAcceptedVerdict(ClassifyStore(StorePosition.PlainStore, assignment.Value, inferredType, payloadType))))

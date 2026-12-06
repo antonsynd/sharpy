@@ -1712,7 +1712,9 @@ internal partial class TypeChecker
                         : declaredSlot is NullableType { IsValueType: true } nt ? nt.UnderlyingType
                         : (SemanticType?)null;
 
+                    // R-TA (plan-4f7aad D3): a declared binding is never narrowed (NarrowsBinding).
                     if (payloadType != null
+                        && NarrowsBinding(storePredecessor)
                         && HasRemoveNoneFact(tupleTargetId.Name)
                         && (IsAssignable(elementType, payloadType)
                             || IsAcceptedVerdict(ClassifyStore(

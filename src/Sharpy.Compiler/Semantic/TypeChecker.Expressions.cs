@@ -827,7 +827,10 @@ internal partial class TypeChecker
         // live type (#1042). Each narrowing that implies an accessor also records a
         // NarrowedReadLowering so codegen applies it without re-deriving flow (#1081). Type-test
         // operands (`x is (not) None`, isinstance subjects) are exempt — they read the raw value.
-        if (!ReferenceEquals(id, _typeTestOperand))
+        // R-TA (plan-4f7aad D3): a binding some function declares `global` / `nonlocal` is never narrowed — the facts and
+        // the context entries are symbolic, keyed by spelling, and the binding the read resolved decides (NarrowsBinding).
+        bool narrows = NarrowsBinding(symbol);
+        if (!ReferenceEquals(id, _typeTestOperand) && narrows)
         {
             if (_narrowingContext.TryGetNarrowing(id.Name, out var contextNarrowed, out var contextLowering))
             {
@@ -849,7 +852,10 @@ internal partial class TypeChecker
 
         // R-T read-side: a rebinding version whose type is the payload of a wrapper
         // root binding needs the accessor to read through the C# slot (#1768).
-        if (symbol is VariableSymbol rebindVar && !ReferenceEquals(id, _typeTestOperand))
+        // R-TA (plan-4f7aad D3, W2): a store narrows too — its rebinding version is typed by the stored value, the
+        // payload of a wrapper root. Under a declaration a call may store through it before this read, so a declared
+        // binding's read keeps the declared type: the root's (the switch below), with no accessor.
+        if (symbol is VariableSymbol rebindVar && !ReferenceEquals(id, _typeTestOperand) && narrows)
         {
             var rootBinding = _semanticInfo.GetRootBinding(rebindVar);
             if (!ReferenceEquals(rootBinding, rebindVar))
@@ -866,7 +872,7 @@ internal partial class TypeChecker
 
         var identifierType = symbol switch
         {
-            VariableSymbol varSymbol => GetVariableType(varSymbol),
+            VariableSymbol varSymbol => GetVariableType(narrows ? varSymbol : _semanticInfo.GetRootBinding(varSymbol)),
             FunctionSymbol funcSymbol => FunctionType.FromParameters(funcSymbol.Parameters, funcSymbol.ReturnType),
             ModuleSymbol moduleSymbol => new ModuleType { Symbol = moduleSymbol },
             // Type aliases are transparent in every position (#1527): resolve the alias
@@ -1120,7 +1126,9 @@ internal partial class TypeChecker
                     : boundExisting is NullableType { IsValueType: true } nt ? nt.UnderlyingType
                     : (SemanticType?)null;
 
+                // R-TA (plan-4f7aad D3): a declared binding is never narrowed (NarrowsBinding).
                 if (payloadType != null
+                    && NarrowsBinding(predecessor)
                     && HasRemoveNoneFact(walrus.Target)
                     && (IsAssignable(valueType, payloadType)
                         || IsAcceptedVerdict(ClassifyStore(StorePosition.Walrus, walrus.Value, valueType, payloadType))))

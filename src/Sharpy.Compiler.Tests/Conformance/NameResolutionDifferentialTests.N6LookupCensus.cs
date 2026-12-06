@@ -332,6 +332,9 @@ public partial class NameResolutionDifferentialTests
         ["TypeChecker.Expressions.Operators.cs:CheckPipeForward"] = (2, N6Consumer.PipeCall),
         ["TypeChecker.Expressions.Operators.cs:CheckPipeForwardWithFunctionCall"] = (1, N6Consumer.PipeCall),
         ["TypeChecker.Expressions.Operators.cs:IntBackedEnumOf"] = (1, LookupOut.Type),
+        // plan-4f7aad T5 (D3, R-TA): the narrowing sites keep their spelling keys (the facts and context entries are symbolic); each is gated by the
+        // binding the read or the store resolved (NarrowsBinding: D1's record for `global`, the declaration's own target for `nonlocal`), which reads no
+        // name, so no site moved and none was added.
         ["TypeChecker.Expressions.cs:CheckIdentifier"] = (1, N6Consumer.Narrowing),
         ["TypeChecker.Expressions.cs:CheckModifiedArgument"] = (2, LookupOut.InlineOut),
         ["TypeChecker.Expressions.cs:CheckWalrusExpression"] = (1, N6Consumer.Walrus),

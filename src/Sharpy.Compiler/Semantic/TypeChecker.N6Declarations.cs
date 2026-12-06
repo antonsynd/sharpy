@@ -37,6 +37,33 @@ internal partial class TypeChecker
     private bool IsLetBinding(VariableSymbol symbol) => _letBindings.Contains(_semanticInfo.GetRootBinding(symbol));
 
     /// <summary>
+    /// The bindings some function or accessor body declares <c>global</c> / <c>nonlocal</c> (R-TA, plan-4f7aad D3), each
+    /// the ROOT of its rebinding chain. A <c>global</c>'s module binding is entered from D1's pre-pass record
+    /// (<see cref="RecordN6BodyDeclarations"/>), before the first narrowing flow and before any body is checked, so a
+    /// reader spelled before the declaring function sees it; a <c>nonlocal</c>'s binding is entered when the declaring
+    /// body's entry resolves it (<see cref="DeclareN6Names"/>), and a narrowed read asks at the read, where its symbol is
+    /// known (<see cref="NarrowsBinding"/>).
+    /// </summary>
+    private readonly HashSet<VariableSymbol> _n6DeclaredBindings = new(ReferenceEqualityComparer.Instance);
+
+    private void RecordN6DeclaredBinding(Symbol? target)
+    {
+        if (target is VariableSymbol variable)
+            _n6DeclaredBindings.Add(_semanticInfo.GetRootBinding(variable));
+    }
+
+    /// <summary>
+    /// R-TA (plan-4f7aad D3): whether a narrowing — a statement-level flow fact, an expression route's or a match arm's
+    /// context entry, a store under a <c>RemoveNone</c> fact, a store's rebinding read through its payload — may narrow
+    /// <paramref name="symbol"/>. A binding any function declares <c>global</c> / <c>nonlocal</c> is never narrowed: a
+    /// call can store through the declaration between the test and the read, so a read keeps the declared type. Asked of
+    /// the binding the read or the store resolved (its chain root), never of a spelling. A symbol that is no variable, and
+    /// a binding no function declares, narrows.
+    /// </summary>
+    private bool NarrowsBinding(Symbol? symbol)
+        => symbol is not VariableSymbol variable || !_n6DeclaredBindings.Contains(_semanticInfo.GetRootBinding(variable));
+
+    /// <summary>
     /// The innermost function-like scope of the current position, or null when a type body or the
     /// module is reached first (module-level code, a type body, a field or module initializer).
     /// </summary>
@@ -119,8 +146,16 @@ internal partial class TypeChecker
                 }
             }
 
-            if (names != null)
-                store(new N6BodyDeclarations(names.ToImmutable()));
+            if (names == null)
+                return;
+            var record = new N6BodyDeclarations(names.ToImmutable());
+            store(record);
+            // R-TA: a `global`'s module binding is a declared binding from here on, for every reader of the module.
+            foreach (var declared in record.Names)
+            {
+                if (declared.Kind == N6DeclarationKind.Global)
+                    RecordN6DeclaredBinding(declared.ModuleBinding);
+            }
         }
 
         // Statements only: an expression or a pattern holds no statement, so no body.
@@ -204,7 +239,13 @@ internal partial class TypeChecker
         }
 
         foreach (var declaration in declarations.Values)
+        {
             function.RecordN6Declaration(declaration);
+            // R-TA: the binding a `nonlocal` names is decided here, at the declaring body's entry; a read of it asks at
+            // the read (NarrowsBinding). A `global`'s binding came from D1's pre-pass record.
+            if (declaration is { Kind: N6DeclarationKind.Nonlocal, Refused: false })
+                RecordN6DeclaredBinding(declaration.Target);
+        }
 
         // A8: each declared name, the declaration line's spelling of the outer binding, is an
         // occurrence of that binding for hover, go-to-definition, references and rename.
