@@ -160,7 +160,7 @@ public partial class NameResolutionDifferentialTests
 
     /// <summary>D3's budget: the pool's size, with the wall as its other half: 1000 s uncached on a dev machine (the owner's answer of 2026-12-04,
     /// #2424 comment 7422935752: "Raise to 1000 s (Recommended)"; it was 840 s), measured by hand and enforced by no test.</summary>
-    private const int CellBudget = 16108;
+    private const int CellBudget = 16224;
 
     /// <summary>Edit-loop only: a JSON file of Sharpy arm results keyed by source hash. A run that reads it prints the
     /// CACHED banner and is never a gate: a cached verdict cannot see a compiler change.</summary>
@@ -367,9 +367,9 @@ public partial class NameResolutionDifferentialTests
         ["N6-type-kind"] = new[] { "SPY0342", "SPY0346", "SPY0622" },
         // N6's own refusal of an undeclared crossing store (plan-074752 D3).
         ["N6"] = new[] { "SPY0621" },
-        // R-SY (#2151): a type-body initializer's store to a module binding. The ruling names no code (P79b's plan proposes one), so the rule admits
-        // nothing everywhere; the position's own refusals are admitted only where the position makes them (ScopedAdmissions).
-        ["R-SY"] = Array.Empty<string>(),
+        // R-SY (#2151): a type-body initializer's store to a module binding is SPY0621 with the type-body steer (plan-4f7aad D4; #2424 comment
+        // 7421509157, Q1 "SPY0621"); the position's own refusals are admitted only where the position makes them (ScopedAdmissions).
+        ["R-SY"] = new[] { "SPY0621" },
         // N1-arity: nothing refuses today (the CS1729 ICE is #2021's, ruling 47), so the entry is a ratchet: a refusal under this rule is red until it names its code.
         ["N1-arity"] = Array.Empty<string>(),
         // A comprehension's walrus over a module or enclosing name is N6's store of the containing function (R-QS): SPY0621. SPY0600 refuses
@@ -425,6 +425,11 @@ public partial class NameResolutionDifferentialTests
             c => c.Key?.Route == "type-body-store" && c.Key.Part<Nesting>() == Nesting.ComprehensionIterable && c.Form == StoreForm.Walrus),
         // A property passed as an `out` / `ref` argument at a constant-only type-body position: SPY0401 beside SPY0389.
         new("kind:SPY0389", "SPY0401", "a type-body argument store at a constant-only position", c => IsTypeBodyStoreAt(c, ConstantOnlyTypeBodyHosts)),
+        // The owner (#2424 comment 7430743614, 2026-12-05, "Refuse, as the spec says (Recommended)"): `global` over the module's own def, class or
+        // struct is SPY0623 at the declaration, and a store under it is D4's SPY0622 besides (plan-4f7aad T9).
+        new("N6-type-kind", "SPY0623", "a declared store over a module class, struct or def (7430743614)",
+            c => c.Family == Family.Store && c.Key?.Route != "consumer" && c.Key?.Marks.Contains("global") == true
+                && c.Outer is BindingKind.ModuleDef or BindingKind.ModuleClass or BindingKind.ModuleStruct),
     };
 
     /// <summary>The codes this cell's rule admits there or at this cell (<see cref="ScopedAdmissions"/>); null where the rule has no entry.</summary>
@@ -604,25 +609,24 @@ public partial class NameResolutionDifferentialTests
         _ => "silent-wrong",
     };
 
-    /// <summary>The ICE codes a consumer cell was measured with (@ 25462ae26), each one the plan cures: CS0117 the property's `out` spelling (c6), CS0149 a call
-    /// through a nearer value that is not callable (T2), CS0165 an accessor body's unassigned read (T4), CS1628 a nested def's capture of an `in` parameter
-    /// (T3 for a declared reader; #2025's for an undeclared one).</summary>
-    internal static readonly IReadOnlySet<string> ConsumerIceCodes = new HashSet<string>(StringComparer.Ordinal) { "CS0117", "CS0149", "CS0165", "CS1628" };
+    /// <summary>The ICE codes a consumer cell was measured with (@ 25462ae26), each one the plan cures: CS1628 a nested def's capture of an `in` parameter (T3
+    /// for a declared reader; #2025's for an undeclared one), and of a `ref` / `out` one (W5). T2 cured and deleted CS0117 (the property's `out` spelling, c6)
+    /// and CS0149 (a call through a nearer value that is not callable); T4 CS0165 (an accessor body's unassigned read, now definite assignment's SPY0600).</summary>
+    internal static readonly IReadOnlySet<string> ConsumerIceCodes = new HashSet<string>(StringComparer.Ordinal) { "CS1628" };
 
-    /// <summary>The refusals a consumer cell was measured with (@ 25462ae26), each a nearer binding answering a check D1's fact answers: the type and arity
-    /// checks of a call or an operand (SPY0203, SPY0220, SPY0222, SPY0230, SPY0343), mutability (SPY0225), the `in` parameter's store (SPY0390) and definite
-    /// assignment (SPY0600).</summary>
-    internal static readonly IReadOnlySet<string> ConsumerRefusalCodes = new HashSet<string>(StringComparer.Ordinal)
-    {
-        "SPY0203", "SPY0220", "SPY0222", "SPY0225", "SPY0230", "SPY0343", "SPY0390", "SPY0600",
-    };
+    /// <summary>The refusals a consumer cell was measured with (@ 25462ae26), each a nearer binding answering a check D1's fact answers. T2 cured and deleted
+    /// the type and arity checks of a call or an operand (SPY0203, SPY0220, SPY0222, SPY0230); T3 the store validation's mutability (SPY0225) and the `in`
+    /// parameter's store (SPY0390); T4 definite assignment's (SPY0600); T9 a lambda-body call's or operand's inference off a refused declaration (SPY0343,
+    /// R-SZ's four BoundAfter cells: a refused declaration is the one diagnostic). Empty: a consumer cell refused for a reason its rule does not admit is
+    /// UNROUTED again.</summary>
+    internal static readonly IReadOnlySet<string> ConsumerRefusalCodes = new HashSet<string>(StringComparer.Ordinal);
 
     /// <summary>P79b's routes (charter §3.20m′), on the verdict and code combinations measured and cured by the plan only (the review's R1): a consumer of a
     /// declared name that does not read the declared binding is #2424's (R-TA's narrowing cell included), a type-body initializer's store no function hosts
     /// #2151's (R-SY), a declaration position #2424's (c12–c13). Any other red of these routes is null here, and <see cref="ImplementingIssue"/> cites it
     /// UNROUTED: never another class's cite through the code switch. The consumer cite routes on the READING function's declaration (the owner's F2 answer, #2424 comment 7424075320:
-    /// "Re-cite to #2025"): a reader that declares nothing (the undeclared half, or SiblingRead's sibling) of its holder's `in` parameter is #2025's by-ref
-    /// host class (its comment 7421452489), whose fix, not P79b's, turns the cell green.</summary>
+    /// "Re-cite to #2025"): a reader that declares nothing (the undeclared half, or SiblingRead's sibling) of its holder's `in`, `ref` or `out` parameter (W5) is #2025's
+    /// by-ref host class (its comment 7421452489), whose fix, not P79b's, turns the cell green.</summary>
     internal static string? P79bRouteIssue(NameCell cell, VerdictClass verdict, SharpyRun run)
     {
         var errors = P79bRefusalCodes(cell, run);
@@ -639,7 +643,7 @@ public partial class NameResolutionDifferentialTests
                 };
                 if (!measured)
                     return null;
-                return cell.Key.Part<N6Nearer>() == N6Nearer.InParameter
+                return cell.Key.Part<N6Nearer>() is N6Nearer nearer && IsModifiedParameter(nearer)
                     && (cell.Key.Marks.Contains("no-decl") || cell.Key.Part<N6Consumer>() == N6Consumer.SiblingRead) ? "#2025" : "#2424";
             case "type-body-store":
                 // The emitter's unresolved setter (CS0103 `x__set`) and the nested initializer's SPY0909, or an argument store that runs (#2151's cells).

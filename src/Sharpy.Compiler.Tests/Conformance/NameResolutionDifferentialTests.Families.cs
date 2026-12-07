@@ -1342,8 +1342,13 @@ public partial class NameResolutionDifferentialTests
     private static bool IsDeclaredImportStore(NameCell c) =>
         c.Family == Family.Store && c.Target == BindingKind.ImportedName && c.Outer == BindingKind.ImportedName
         && c.Tag == SharpyTag.MustRun && c.Rule == "N6"
-        // P79b's consumer route over an import is a declared READ (`global x; print(x)`), which writes nothing.
-        && c.Key?.Route != "consumer";
+        // P79b's consumer route over an import is a declared READ (`global x; print(x)`), which writes nothing: that consumer only (plan-4f7aad W6).
+        // A consumer over an import that stores is on the row's axes; N6Consumers_ReadIsTheOnlyConsumerOverAnImport pins Read as the only one generated.
+        && !IsImportedReadConsumer(c);
+
+    /// <summary>The consumer route's read of an imported name (<see cref="N6ConsumerOuters"/>' <c>ImportedName</c> row), which writes nothing.</summary>
+    private static bool IsImportedReadConsumer(NameCell c) =>
+        c.Key?.Route == "consumer" && c.Key.Part<N6Consumer>() == N6Consumer.Read && c.Outer == BindingKind.ImportedName;
 
     // ------------------------------------------------------------------------------------------- //
     // SEED (D7)

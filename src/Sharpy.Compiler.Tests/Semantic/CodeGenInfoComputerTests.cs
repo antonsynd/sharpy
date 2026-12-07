@@ -49,7 +49,7 @@ my_variable: int = 42
         var computer = new CodeGenInfoComputer(symbolTable, semanticBinding);
 
         computer.ComputeForModule(module);
-        semanticBinding.MaterializeCodeGenInfo();
+        semanticBinding.MaterializeCodeGenInfo(semanticInfo: null);
 
         var symbol = symbolTable.Lookup("my_variable") as VariableSymbol;
         symbol.Should().NotBeNull();
@@ -73,7 +73,7 @@ MAX_VALUE: int = 100
         var computer = new CodeGenInfoComputer(symbolTable, semanticBinding);
 
         computer.ComputeForModule(module);
-        semanticBinding.MaterializeCodeGenInfo();
+        semanticBinding.MaterializeCodeGenInfo(semanticInfo: null);
 
         var symbol = symbolTable.Lookup("MAX_VALUE") as VariableSymbol;
         symbol.Should().NotBeNull();
@@ -95,7 +95,7 @@ const MY_CONST: int = 100
         var computer = new CodeGenInfoComputer(symbolTable, semanticBinding);
 
         computer.ComputeForModule(module);
-        semanticBinding.MaterializeCodeGenInfo();
+        semanticBinding.MaterializeCodeGenInfo(semanticInfo: null);
 
         var symbol = symbolTable.Lookup("MY_CONST") as VariableSymbol;
         symbol.Should().NotBeNull();
@@ -117,7 +117,7 @@ class my_class:
         var computer = new CodeGenInfoComputer(symbolTable, semanticBinding);
 
         computer.ComputeForModule(module);
-        semanticBinding.MaterializeCodeGenInfo();
+        semanticBinding.MaterializeCodeGenInfo(semanticInfo: null);
 
         var symbol = symbolTable.Lookup("my_class") as TypeSymbol;
         symbol.Should().NotBeNull();
@@ -137,7 +137,7 @@ class MyClass:
         var computer = new CodeGenInfoComputer(symbolTable, semanticBinding);
 
         computer.ComputeForModule(module);
-        semanticBinding.MaterializeCodeGenInfo();
+        semanticBinding.MaterializeCodeGenInfo(semanticInfo: null);
 
         var symbol = symbolTable.Lookup("MyClass") as TypeSymbol;
         symbol.Should().NotBeNull();
@@ -157,7 +157,7 @@ def my_function() -> None:
         var computer = new CodeGenInfoComputer(symbolTable, semanticBinding);
 
         computer.ComputeForModule(module);
-        semanticBinding.MaterializeCodeGenInfo();
+        semanticBinding.MaterializeCodeGenInfo(semanticInfo: null);
 
         var symbol = symbolTable.Lookup("my_function") as FunctionSymbol;
         symbol.Should().NotBeNull();
@@ -177,7 +177,7 @@ interface IMyInterface:
         var computer = new CodeGenInfoComputer(symbolTable, semanticBinding);
 
         computer.ComputeForModule(module);
-        semanticBinding.MaterializeCodeGenInfo();
+        semanticBinding.MaterializeCodeGenInfo(semanticInfo: null);
 
         var symbol = symbolTable.Lookup("IMyInterface") as TypeSymbol;
         symbol.Should().NotBeNull();
@@ -197,7 +197,7 @@ struct my_struct:
         var computer = new CodeGenInfoComputer(symbolTable, semanticBinding);
 
         computer.ComputeForModule(module);
-        semanticBinding.MaterializeCodeGenInfo();
+        semanticBinding.MaterializeCodeGenInfo(semanticInfo: null);
 
         var symbol = symbolTable.Lookup("my_struct") as TypeSymbol;
         symbol.Should().NotBeNull();
@@ -219,7 +219,7 @@ enum color:
         var computer = new CodeGenInfoComputer(symbolTable, semanticBinding);
 
         computer.ComputeForModule(module);
-        semanticBinding.MaterializeCodeGenInfo();
+        semanticBinding.MaterializeCodeGenInfo(semanticInfo: null);
 
         var symbol = symbolTable.Lookup("color") as TypeSymbol;
         symbol.Should().NotBeNull();
@@ -239,7 +239,7 @@ class MyClass:
         var computer = new CodeGenInfoComputer(symbolTable, semanticBinding);
 
         computer.ComputeForModule(module);
-        semanticBinding.MaterializeCodeGenInfo();
+        semanticBinding.MaterializeCodeGenInfo(semanticInfo: null);
 
         var typeSymbol = symbolTable.Lookup("MyClass") as TypeSymbol;
         typeSymbol.Should().NotBeNull();
@@ -272,7 +272,7 @@ class Bag:
         var computer = new CodeGenInfoComputer(symbolTable, semanticBinding);
 
         computer.ComputeForModule(module);
-        semanticBinding.MaterializeCodeGenInfo();
+        semanticBinding.MaterializeCodeGenInfo(semanticInfo: null);
 
         var typeSymbol = symbolTable.Lookup("Bag") as TypeSymbol;
         typeSymbol.Should().NotBeNull();
@@ -297,7 +297,7 @@ class Bag:
         var computer = new CodeGenInfoComputer(symbolTable, semanticBinding);
 
         computer.ComputeForModule(module);
-        semanticBinding.MaterializeCodeGenInfo();
+        semanticBinding.MaterializeCodeGenInfo(semanticInfo: null);
 
         var typeSymbol = symbolTable.Lookup("Bag") as TypeSymbol;
         typeSymbol.Should().NotBeNull();
@@ -322,7 +322,7 @@ class Bag:
         var computer = new CodeGenInfoComputer(symbolTable, semanticBinding);
 
         computer.ComputeForModule(module);
-        semanticBinding.MaterializeCodeGenInfo();
+        semanticBinding.MaterializeCodeGenInfo(semanticInfo: null);
 
         var typeSymbol = symbolTable.Lookup("Bag") as TypeSymbol;
         typeSymbol.Should().NotBeNull();
@@ -351,7 +351,7 @@ class Bag:
         var computer = new CodeGenInfoComputer(symbolTable, semanticBinding);
 
         computer.ComputeForModule(module);
-        semanticBinding.MaterializeCodeGenInfo();
+        semanticBinding.MaterializeCodeGenInfo(semanticInfo: null);
 
         var typeSymbol = symbolTable.Lookup("Bag") as TypeSymbol;
         typeSymbol.Should().NotBeNull();
@@ -376,7 +376,7 @@ class MyClass:
         var computer = new CodeGenInfoComputer(symbolTable, semanticBinding);
 
         computer.ComputeForModule(module);
-        semanticBinding.MaterializeCodeGenInfo();
+        semanticBinding.MaterializeCodeGenInfo(semanticInfo: null);
 
         var typeSymbol = symbolTable.Lookup("MyClass") as TypeSymbol;
         typeSymbol.Should().NotBeNull();
@@ -403,7 +403,7 @@ result: int = get_value()
         var computer = new CodeGenInfoComputer(symbolTable, semanticBinding);
 
         computer.ComputeForModule(module);
-        semanticBinding.MaterializeCodeGenInfo();
+        semanticBinding.MaterializeCodeGenInfo(semanticInfo: null);
 
         var symbol = symbolTable.Lookup("result") as VariableSymbol;
         symbol.Should().NotBeNull();
@@ -425,7 +425,7 @@ x: int = 10
         var computer = new CodeGenInfoComputer(symbolTable, semanticBinding);
 
         computer.ComputeForModule(module);
-        semanticBinding.MaterializeCodeGenInfo();
+        semanticBinding.MaterializeCodeGenInfo(semanticInfo: null);
 
         var symbol = symbolTable.Lookup("x") as VariableSymbol;
         symbol.Should().NotBeNull();
@@ -448,7 +448,7 @@ y: int = x
         var computer = new CodeGenInfoComputer(symbolTable, semanticBinding);
 
         computer.ComputeForModule(module);
-        semanticBinding.MaterializeCodeGenInfo();
+        semanticBinding.MaterializeCodeGenInfo(semanticInfo: null);
 
         var symbol = symbolTable.Lookup("y") as VariableSymbol;
         symbol.Should().NotBeNull();
@@ -468,7 +468,7 @@ value: int = 42
         var computer = new CodeGenInfoComputer(symbolTable, semanticBinding);
 
         computer.ComputeForModule(module);
-        semanticBinding.MaterializeCodeGenInfo();
+        semanticBinding.MaterializeCodeGenInfo(semanticInfo: null);
 
         var symbol = symbolTable.Lookup("value") as VariableSymbol;
         symbol.Should().NotBeNull();
@@ -487,7 +487,7 @@ const CONST_VALUE: int = 100
         var computer = new CodeGenInfoComputer(symbolTable, semanticBinding);
 
         computer.ComputeForModule(module);
-        semanticBinding.MaterializeCodeGenInfo();
+        semanticBinding.MaterializeCodeGenInfo(semanticInfo: null);
 
         var symbol = symbolTable.Lookup("CONST_VALUE") as VariableSymbol;
         symbol.Should().NotBeNull();

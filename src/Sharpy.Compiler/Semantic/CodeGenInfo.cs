@@ -82,6 +82,18 @@ public sealed record CodeGenInfo
     public bool HasRuntimeAssignedFlag { get; init; }
 
     /// <summary>
+    /// For a variable that rebinds another — a member of a rebinding chain past its first link (a
+    /// store over an earlier binding of the name, or a store under <c>global</c> / <c>nonlocal</c>
+    /// that writes the declared outer binding) — the binding it was DECLARED as: the chain's root
+    /// (plan-4f7aad D5). Null when the variable is its own root. Recorded at
+    /// <c>MaterializeCodeGenInfo</c> from <see cref="SemanticInfo.GetRootBinding"/>, so code
+    /// generation reads which binding a chain member roots at (the imported variable's members
+    /// class, the runtime-checked local's assigned-flag) and never walks the chain itself
+    /// (CLAUDE.md Rule 2). SAME-FILE-ONLY: a rebinding chain lives in the file that stores it.
+    /// </summary>
+    public VariableSymbol? BindingChainRoot { get; init; }
+
+    /// <summary>
     /// For enum types, indicates if this is a string enum (has string values).
     /// String enums are generated as classes with static readonly fields instead of C# enums.
     /// </summary>

@@ -32,6 +32,24 @@ internal static class DefiniteAssignmentAnalysis
         IReadOnlyCollection<string> FlaggedNames);
 
     /// <summary>
+    /// The N6 fact definite assignment reads (plan-4f7aad D1, D2), from the checker's pre-pass record
+    /// (<c>SemanticInfo.GetN6BodyDeclarations</c>), never from the analyzed body's spellings. A nested
+    /// <c>def</c> that declares nothing keeps the body's local as its innermost binding (N1-innermost).
+    /// </summary>
+    /// <param name="Declared">The names the analyzed body declares <c>global</c> / <c>nonlocal</c>: no local
+    /// of it, so its walrus never becomes a bare declaration.</param>
+    /// <param name="ForeignIn">For a nested def, the names its own declaration hands to a binding other
+    /// than the analyzed body's (every <c>global</c>; a <c>nonlocal</c> of another binding): a read or a
+    /// store of one there is that binding's, never the body's same-spelled local (#2424 c2, c3).</param>
+    internal sealed record N6Bindings(IReadOnlyCollection<string> Declared, ForeignNames ForeignIn);
+
+    /// <summary>
+    /// The names a nested def's own <c>global</c> / <c>nonlocal</c> declaration hands to a binding
+    /// other than the analyzed body's (<see cref="N6Bindings.ForeignIn"/>).
+    /// </summary>
+    internal delegate IEnumerable<string> ForeignNames(FunctionDef nestedDef);
+
+    /// <summary>
     /// Returns the bare declarations (<c>x: int</c>, no initializer) found in the CFG,
     /// keyed by variable name.
     /// </summary>
@@ -55,7 +73,12 @@ internal static class DefiniteAssignmentAnalysis
     /// (lenient) — and classifies each read: unassigned even strict → refused; assigned strict but
     /// not lenient → runtime-checked (#1839, R-AI).
     /// </summary>
-    public static Result Analyze(ControlFlowGraph cfg)
+    /// <param name="cfg">The analyzed body's graph.</param>
+    /// <param name="body">The analyzed body's statements — a function's, or an accessor's (a property
+    /// getter or setter, a module accessor, an event accessor or a property observer), whose graph has
+    /// no <see cref="ControlFlowGraph.SourceFunction"/>: its nested defs are found here.</param>
+    /// <param name="n6">The body's N6 declarations and its nested defs' (<see cref="N6Bindings"/>).</param>
+    public static Result Analyze(ControlFlowGraph cfg, IReadOnlyList<Statement> body, N6Bindings n6)
     {
         var bareDecls = new Dictionary<string, VariableDeclaration>();
         var assignedInBlock = new Dictionary<BasicBlock, HashSet<string>>();
@@ -67,22 +90,13 @@ internal static class DefiniteAssignmentAnalysis
         // nested-def reads are judged by ONE rule).
         var deferredReads = new List<(string Name, Identifier Node)>();
         var edgeWalrus = new Dictionary<BasicBlock, (HashSet<string> WhenTrue, HashSet<string> WhenFalse)>();
-        var declaredNames = new HashSet<string>();
 
-        // A name the function declares `global` / `nonlocal` is no local of it (N6, plan-074752 D2): its
+        // A name the body declares `global` / `nonlocal` is no local of it (N6, plan-074752 D2): its
         // walrus writes the declared binding, which is assigned, so it never becomes a bare declaration
-        // whose earlier reads are unassigned. Collected before the walk, whatever block holds the
-        // declaration (a use before it is the checker's SPY0623).
-        foreach (var block in cfg.Blocks)
-        {
-            foreach (var stmt in block.Statements)
-            {
-                if (stmt is GlobalStatement global)
-                    declaredNames.UnionWith(global.Names.Select(n => n.Name));
-                else if (stmt is NonlocalStatement nonlocal)
-                    declaredNames.UnionWith(nonlocal.Names.Select(n => n.Name));
-            }
-        }
+        // whose earlier reads are unassigned. Read from the pre-pass record (plan-4f7aad D1), whatever
+        // block holds the declaration (a use before it is the checker's SPY0623).
+        var declaredNames = new HashSet<string>(n6.Declared);
+        var foreignIn = n6.ForeignIn;
 
         foreach (var block in cfg.Blocks)
         {
@@ -100,7 +114,7 @@ internal static class DefiniteAssignmentAnalysis
             {
                 CollectWalrusBareDecls(entryExpr, bareDecls, declaredNames);
                 CollectWalrusTargets(entryExpr, blockAssigned);
-                CollectReadsFromExpr(entryExpr, blockReads, -1, deferredReads, NoShadow);
+                CollectReadsFromExpr(entryExpr, blockReads, -1, deferredReads, NoShadow, foreignIn);
             }
 
             for (int i = 0; i < block.Statements.Count; i++)
@@ -121,14 +135,14 @@ internal static class DefiniteAssignmentAnalysis
 
                 CollectWalrusBareDecls(stmt, bareDecls, declaredNames);
                 CollectWalrusTargets(stmt, blockAssigned);
-                CollectReads(stmt, blockReads, i, deferredReads, NoShadow);
+                CollectReads(stmt, blockReads, i, deferredReads, NoShadow, foreignIn);
             }
 
             foreach (var expr in block.Expressions)
             {
                 CollectWalrusBareDecls(expr, bareDecls, declaredNames);
                 CollectWalrusTargets(expr, blockAssigned);
-                CollectReadsFromExpr(expr, blockReads, block.Statements.Count, deferredReads, NoShadow);
+                CollectReadsFromExpr(expr, blockReads, block.Statements.Count, deferredReads, NoShadow, foreignIn);
             }
 
             if (block.Terminator is ConditionalBranchTerminator cbt)
@@ -141,7 +155,7 @@ internal static class DefiniteAssignmentAnalysis
                 if (wTrue.Count > unconditional.Count || wFalse.Count > unconditional.Count)
                     edgeWalrus[block] = (wTrue, wFalse);
 
-                CollectReadsFromExpr(cbt.Condition, blockReads, block.Statements.Count, deferredReads, NoShadow);
+                CollectReadsFromExpr(cbt.Condition, blockReads, block.Statements.Count, deferredReads, NoShadow, foreignIn);
             }
 
             assignedInBlock[block] = blockAssigned;
@@ -153,11 +167,8 @@ internal static class DefiniteAssignmentAnalysis
         // arm), so it is invisible to the per-block scan above. Its body is walked directly from the
         // raw AST here instead, and its reads get the exact same deferred treatment as a lambda's
         // (#1681 — lambda and nested-def reads are judged by ONE rule).
-        if (cfg.SourceFunction != null)
-        {
-            foreach (var stmt in cfg.SourceFunction.Body)
-                CollectNestedDefDeferredReads(stmt, deferredReads);
-        }
+        foreach (var stmt in body)
+            CollectNestedDefDeferredReads(stmt, deferredReads, foreignIn);
 
         if (bareDecls.Count == 0)
             return new Result(Array.Empty<Violation>(), Array.Empty<Violation>(), Array.Empty<string>());
@@ -216,11 +227,8 @@ internal static class DefiniteAssignmentAnalysis
             // readsInBlock: a nested def never becomes a block statement of THIS function's CFG.
             // Collected symmetrically with the read side, so a SIBLING nested def's read of that
             // outer local is not wrongly judged "never assigned" (#1681 follow-up).
-            if (cfg.SourceFunction != null)
-            {
-                foreach (var stmt in cfg.SourceFunction.Body)
-                    CollectNestedDefWriteThroughs(stmt, assignedAnywhere);
-            }
+            foreach (var stmt in body)
+                CollectNestedDefWriteThroughs(stmt, assignedAnywhere, foreignIn);
 
             foreach (var (name, node) in deferredReads)
             {
@@ -487,25 +495,25 @@ internal static class DefiniteAssignmentAnalysis
 
     private static void CollectReads(
         Statement stmt, List<(string, Identifier, int)> reads, int stmtIdx,
-        List<(string, Identifier)> deferredReads, HashSet<string> shadowed)
+        List<(string, Identifier)> deferredReads, HashSet<string> shadowed, ForeignNames foreignIn)
     {
         if (stmt is Assignment assign)
         {
-            CollectReadsFromExpr(assign.Value, reads, stmtIdx, deferredReads, shadowed);
-            CollectTargetReads(assign.Target, reads, stmtIdx, deferredReads, shadowed);
+            CollectReadsFromExpr(assign.Value, reads, stmtIdx, deferredReads, shadowed, foreignIn);
+            CollectTargetReads(assign.Target, reads, stmtIdx, deferredReads, shadowed, foreignIn);
             return;
         }
 
-        foreach (var (child, childShadowed) in ScopedChildren(stmt, shadowed))
+        foreach (var (child, childShadowed) in ScopedChildren(stmt, shadowed, foreignIn))
         {
             if (child is Expression expr)
-                CollectReadsFromExpr(expr, reads, stmtIdx, deferredReads, childShadowed);
+                CollectReadsFromExpr(expr, reads, stmtIdx, deferredReads, childShadowed, foreignIn);
         }
     }
 
     private static void CollectTargetReads(
         Expression target, List<(string, Identifier, int)> reads, int stmtIdx,
-        List<(string, Identifier)> deferredReads, HashSet<string> shadowed)
+        List<(string, Identifier)> deferredReads, HashSet<string> shadowed, ForeignNames foreignIn)
     {
         switch (target)
         {
@@ -513,13 +521,13 @@ internal static class DefiniteAssignmentAnalysis
                 break;
             case TupleLiteral tuple:
                 foreach (var element in tuple.Elements)
-                    CollectTargetReads(element, reads, stmtIdx, deferredReads, shadowed);
+                    CollectTargetReads(element, reads, stmtIdx, deferredReads, shadowed, foreignIn);
                 break;
             case StarExpression star:
-                CollectTargetReads(star.Operand, reads, stmtIdx, deferredReads, shadowed);
+                CollectTargetReads(star.Operand, reads, stmtIdx, deferredReads, shadowed, foreignIn);
                 break;
             default:
-                CollectReadsFromExpr(target, reads, stmtIdx, deferredReads, shadowed);
+                CollectReadsFromExpr(target, reads, stmtIdx, deferredReads, shadowed, foreignIn);
                 break;
         }
     }
@@ -533,7 +541,7 @@ internal static class DefiniteAssignmentAnalysis
     /// </summary>
     private static void CollectReadsFromExpr(
         Expression expr, List<(string, Identifier, int)> reads, int stmtIdx,
-        List<(string, Identifier)> deferredReads, HashSet<string> shadowed)
+        List<(string, Identifier)> deferredReads, HashSet<string> shadowed, ForeignNames foreignIn)
     {
         if (expr is Identifier id)
         {
@@ -544,14 +552,14 @@ internal static class DefiniteAssignmentAnalysis
 
         if (expr is LambdaExpression lambda)
         {
-            CollectDeferredReads(lambda, deferredReads, shadowed);
+            CollectDeferredReads(lambda, deferredReads, shadowed, foreignIn);
             return;
         }
 
-        foreach (var (child, childShadowed) in ScopedChildren(expr, shadowed))
+        foreach (var (child, childShadowed) in ScopedChildren(expr, shadowed, foreignIn))
         {
             if (child is Expression childExpr)
-                CollectReadsFromExpr(childExpr, reads, stmtIdx, deferredReads, childShadowed);
+                CollectReadsFromExpr(childExpr, reads, stmtIdx, deferredReads, childShadowed, foreignIn);
         }
     }
 
@@ -569,19 +577,20 @@ internal static class DefiniteAssignmentAnalysis
     /// <see cref="CollectDeferredReads"/> recurses through every child node without stopping at a
     /// further <c>FunctionDef</c> boundary once it is already inside a deferred body.
     /// </summary>
-    private static void CollectNestedDefDeferredReads(Node node, List<(string, Identifier)> deferredReads)
+    private static void CollectNestedDefDeferredReads(
+        Node node, List<(string, Identifier)> deferredReads, ForeignNames foreignIn)
     {
         if (node is LambdaExpression)
             return;
 
         if (node is FunctionDef nestedDef)
         {
-            CollectDeferredReads(nestedDef, deferredReads, new HashSet<string>());
+            CollectDeferredReads(nestedDef, deferredReads, new HashSet<string>(), foreignIn);
             return;
         }
 
         foreach (var child in node.GetChildNodes())
-            CollectNestedDefDeferredReads(child, deferredReads);
+            CollectNestedDefDeferredReads(child, deferredReads, foreignIn);
     }
 
     /// <summary>
@@ -607,7 +616,7 @@ internal static class DefiniteAssignmentAnalysis
     /// binding.</para>
     /// </summary>
     private static void CollectDeferredReads(
-        Node node, List<(string, Identifier)> deferredReads, HashSet<string> shadowed)
+        Node node, List<(string, Identifier)> deferredReads, HashSet<string> shadowed, ForeignNames foreignIn)
     {
         if (node is Identifier id)
         {
@@ -618,13 +627,13 @@ internal static class DefiniteAssignmentAnalysis
 
         if (node is Assignment assign)
         {
-            CollectDeferredReads(assign.Value, deferredReads, shadowed);
-            CollectDeferredTargetReads(assign.Target, deferredReads, shadowed);
+            CollectDeferredReads(assign.Value, deferredReads, shadowed, foreignIn);
+            CollectDeferredTargetReads(assign.Target, deferredReads, shadowed, foreignIn);
             return;
         }
 
-        foreach (var (child, childShadowed) in ScopedChildren(node, shadowed))
-            CollectDeferredReads(child, deferredReads, childShadowed);
+        foreach (var (child, childShadowed) in ScopedChildren(node, shadowed, foreignIn))
+            CollectDeferredReads(child, deferredReads, childShadowed, foreignIn);
     }
 
     /// <summary>Deferred-read counterpart of <see cref="CollectTargetReads"/>: a bare identifier
@@ -632,7 +641,7 @@ internal static class DefiniteAssignmentAnalysis
     /// <see cref="CollectNestedDefWriteThroughs"/>), but a compound target's sub-expressions
     /// (<c>obj.attr = v</c>, <c>arr[i] = v</c>) still read <c>obj</c>/<c>arr</c>/<c>i</c>.</summary>
     private static void CollectDeferredTargetReads(
-        Expression target, List<(string, Identifier)> deferredReads, HashSet<string> shadowed)
+        Expression target, List<(string, Identifier)> deferredReads, HashSet<string> shadowed, ForeignNames foreignIn)
     {
         switch (target)
         {
@@ -640,13 +649,13 @@ internal static class DefiniteAssignmentAnalysis
                 break;
             case TupleLiteral tuple:
                 foreach (var element in tuple.Elements)
-                    CollectDeferredTargetReads(element, deferredReads, shadowed);
+                    CollectDeferredTargetReads(element, deferredReads, shadowed, foreignIn);
                 break;
             case StarExpression star:
-                CollectDeferredTargetReads(star.Operand, deferredReads, shadowed);
+                CollectDeferredTargetReads(star.Operand, deferredReads, shadowed, foreignIn);
                 break;
             default:
-                CollectDeferredReads(target, deferredReads, shadowed);
+                CollectDeferredReads(target, deferredReads, shadowed, foreignIn);
                 break;
         }
     }
@@ -697,8 +706,10 @@ internal static class DefiniteAssignmentAnalysis
     /// write-through side cannot drift apart. The arms, one per construct that binds:</para>
     /// <list type="bullet">
     /// <item><description><see cref="FunctionDef"/> — parameters plus the body-flat forms
-    /// (<see cref="CollectBodyFlatBindings"/>), over the body. A parameter DEFAULT is evaluated in
-    /// the ENCLOSING scope, so it keeps the outer set.</description></item>
+    /// (<see cref="CollectBodyFlatBindings"/>), plus the names its own <c>global</c> /
+    /// <c>nonlocal</c> hands to another binding (<see cref="N6Bindings.ForeignIn"/>, plan-4f7aad D2),
+    /// over the body. A parameter DEFAULT is evaluated in the ENCLOSING scope, so it keeps the outer
+    /// set.</description></item>
     /// <item><description><see cref="LambdaExpression"/> — parameters, over the body.
     /// <see cref="LambdaExpression.GetChildNodes"/> excludes the parameters from traversal, which
     /// is why nothing bound them before: that exclusion stops them being read, not being
@@ -733,7 +744,7 @@ internal static class DefiniteAssignmentAnalysis
     /// set is pinned by <c>ScopeBindingFormMatrixTests</c>.</para>
     /// </summary>
     private static IEnumerable<(Node Child, HashSet<string> Shadowed)> ScopedChildren(
-        Node node, HashSet<string> shadowed)
+        Node node, HashSet<string> shadowed, ForeignNames foreignIn)
     {
         switch (node)
         {
@@ -744,6 +755,10 @@ internal static class DefiniteAssignmentAnalysis
                         inner.Add(param.Name);
                     foreach (var bodyStmt in functionDef.Body)
                         CollectBodyFlatBindings(bodyStmt, inner);
+                    // A name the def's own `global` / `nonlocal` hands to another binding (D1's record,
+                    // plan-4f7aad D2): its reads and stores there are that binding's, never the analyzed
+                    // body's same-spelled local, over the def's whole body as R-RK makes the status.
+                    inner.UnionWith(foreignIn(functionDef));
 
                     foreach (var param in functionDef.Parameters)
                     {
@@ -942,19 +957,19 @@ internal static class DefiniteAssignmentAnalysis
     /// Skips a <see cref="LambdaExpression"/> (its body is a single expression — it cannot contain
     /// an assignment STATEMENT at all, write-through or otherwise).
     /// </summary>
-    private static void CollectNestedDefWriteThroughs(Node node, HashSet<string> assignedAnywhere)
+    private static void CollectNestedDefWriteThroughs(Node node, HashSet<string> assignedAnywhere, ForeignNames foreignIn)
     {
         if (node is LambdaExpression)
             return;
 
         if (node is FunctionDef nestedDef)
         {
-            CollectWriteThroughs(nestedDef, assignedAnywhere, new HashSet<string>());
+            CollectWriteThroughs(nestedDef, assignedAnywhere, new HashSet<string>(), foreignIn);
             return;
         }
 
         foreach (var child in node.GetChildNodes())
-            CollectNestedDefWriteThroughs(child, assignedAnywhere);
+            CollectNestedDefWriteThroughs(child, assignedAnywhere, foreignIn);
     }
 
     /// <summary>
@@ -973,7 +988,8 @@ internal static class DefiniteAssignmentAnalysis
     /// Seeding the shadow set flat over the whole def body would refuse the first, which is the very
     /// class of false refusal this walk exists to avoid.</para>
     /// </summary>
-    private static void CollectWriteThroughs(Node node, HashSet<string> assignedAnywhere, HashSet<string> shadowed)
+    private static void CollectWriteThroughs(
+        Node node, HashSet<string> assignedAnywhere, HashSet<string> shadowed, ForeignNames foreignIn)
     {
         // A lambda's body is a single expression: it cannot contain an assignment STATEMENT at all.
         if (node is LambdaExpression)
@@ -990,8 +1006,8 @@ internal static class DefiniteAssignmentAnalysis
             }
         }
 
-        foreach (var (child, childShadowed) in ScopedChildren(node, shadowed))
-            CollectWriteThroughs(child, assignedAnywhere, childShadowed);
+        foreach (var (child, childShadowed) in ScopedChildren(node, shadowed, foreignIn))
+            CollectWriteThroughs(child, assignedAnywhere, childShadowed, foreignIn);
     }
 
     /// <summary>

@@ -56,7 +56,9 @@ public class N6NonVariableStoreTests : IntegrationTestBase
         { "InterfaceStarHead", Kinds + "def f() -> None:\n    Shape, *rest = [1, 2]\n    print(rest)\n" + Main, "SPY0622", "it is an interface" },
         { "AliasPlain", Kinds + "def f() -> None:\n    Count = 3\n" + Main, "SPY0622", "it is a type alias" },
         { "DefOutArgument", Kinds + "def f() -> None:\n    parse(\"1\", out answer)\n" + Main, "SPY0622", "it is a function" },
-        { "DeclaredDef", Kinds + "def f() -> None:\n    global answer\n    answer = 3\n" + Main, "SPY0622", "it is a function" },
+        // A declared store over an enum: the declaration names it, the store is refused. Over the module's own def, class or struct the declaration
+        // itself is SPY0623 as well (#2424 comment 7430743614): DeclaredStoreOverAModuleDef_IsSpy0623AndSpy0622 holds that cell.
+        { "DeclaredEnum", Kinds + "def f() -> None:\n    global Color\n    Color = 3\n" + Main, "SPY0622", "it is an enum" },
         { "EnclosingNestedDef", "def f() -> None:\n    def g() -> int:\n        return 1\n    def h() -> None:\n        g = 3\n    h()\n" + Main, "SPY0622", "it is a function" },
         { "MethodNameInMethod", "class C:\n    def items(self) -> int:\n        return 1\n\n    def m(self) -> None:\n        items = 5\n" + Main, "SPY0606", "method 'items'" },
         { "StaticMethodNameInMethod", "class C:\n    @static\n    def make() -> int:\n        return 1\n\n    def m(self) -> None:\n        make = 5\n" + Main, "SPY0606", "method 'make'" },
@@ -74,6 +76,24 @@ public class N6NonVariableStoreTests : IntegrationTestBase
             result.RawDiagnostics.Any(d => d.IsError && d.Code == code && d.Message.Contains(fragment)),
             cell + ": expected " + code + " containing '" + fragment + "'; got " + all);
         Assert.True(result.RawDiagnostics.Count(d => d.IsError) == 1, cell + ": one store, one diagnostic; got " + all);
+    }
+
+    /// <summary>
+    /// The owner (#2424 comment 7430743614, 2026-12-05, "Refuse, as the spec says"): <c>global</c> over the module's own def is SPY0623 at
+    /// the declaration, and the store under it is still D4's SPY0622 ("a store, declared or not, to a name that is not a variable",
+    /// variable_scoping.md) — the two refusals, each at its own line (plan-4f7aad T9; until T9 this cell was the store's SPY0622 alone).
+    /// </summary>
+    [Fact]
+    public void DeclaredStoreOverAModuleDef_IsSpy0623AndSpy0622()
+    {
+        var result = CompileAndExecute(Kinds + "def f() -> None:\n    global answer\n    answer = 3\n" + Main);
+
+        Assert.False(result.Success, "compiled; output: " + result.StandardOutput);
+        var errors = result.RawDiagnostics.Where(d => d.IsError).ToList();
+        var all = string.Join(" | ", errors.Select(d => d.Code + " " + d.Message));
+        Assert.True(errors.Count == 2, "the declaration's refusal and the store's; got " + all);
+        Assert.Contains(errors, d => d.Code == "SPY0623" && d.Message.Contains("names the module's def 'answer', not a variable"));
+        Assert.Contains(errors, d => d.Code == "SPY0622" && d.Message.Contains("it is a function"));
     }
 
     /// <summary>

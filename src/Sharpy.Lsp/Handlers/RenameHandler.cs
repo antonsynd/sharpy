@@ -71,7 +71,7 @@ internal sealed class SharpyRenameHandler : RenameHandlerBase
         // is emitted twice — two overlapping edits an editor may apply twice (#1263).
         var seen = new RangeDedupe();
 
-        var bindings = DeclarationCursorResolver.BindingSet(symbol, analysis.SemanticQuery);
+        var bindings = DeclarationCursorResolver.BindingSet(symbol, analysis);
 
         foreach (var binding in bindings)
         {

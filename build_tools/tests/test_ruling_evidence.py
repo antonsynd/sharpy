@@ -355,6 +355,17 @@ def test_recheck_reports_a_record_that_no_longer_matches():
     ]
 
 
+@needs_compiler
+def test_recheck_accepts_a_landed_ruling_and_reports_one_that_does_neither():
+    # `sharpy` is the before value (the door reads it); a program now doing `after` has landed (#2835).
+    program = "def main() -> None:\n    print(1)\n"
+    landed = {"program": program, "sharpy": "refused:SPY0402", "python": "no-twin", "after": "runs:1\n"}
+    assert mod.recheck([("R-X case 1", landed)], None, None) == []
+    neither = dict(landed, after="runs:2\n")
+    assert mod.recheck([("R-X case 2", neither)], None, None) == [
+        "R-X case 2: sharpy recorded 'refused:SPY0402', now 'runs:1\\n'",
+    ]
+
 # --- a case of more than one file -----------------------------------------------------------------
 
 LOCAL_JSON = 'def dumps(x: int) -> str:\n    return "local"\n'

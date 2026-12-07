@@ -92,6 +92,13 @@ internal enum N6Nearer
     MatchCapture,
     AsPatternCapture,
     OutLetTarget,
+
+    /// <summary>The holder's <c>ref</c> parameter (plan-4f7aad W5): bound at entry to the argument's value, as <see cref="InParameter"/>.</summary>
+    RefParameter,
+
+    /// <summary>The holder's <c>out</c> parameter (plan-4f7aad W5): unassigned at entry, so the holder assigns it first (<c>x = 21</c>), as axis 13's
+    /// <c>out</c> parameter does; its unassigned read is <see cref="UnassignedLocal"/>'s.</summary>
+    OutParameter,
 }
 
 /// <summary>Where the enclosing function binds a <c>nonlocal</c> name against the declaring def (R-SZ).</summary>
@@ -290,11 +297,9 @@ public partial class NameResolutionDifferentialTests
             "a lambda parameter or comprehension variable binds inside its own expression, never in the holder scope a nested def reads")),
         ("ParameterModifier.None", Roster.To(N6Nearer.Parameter)),
         ("ParameterModifier.In", Roster.To(N6Nearer.InParameter)),
-        ("ParameterModifier.Ref", Roster.Out<N6Nearer>(ExcludedAxis.NotAKind,
-            "TwinRenderer's ref row needs the callee to end by assigning the parameter (python's return idiom), which a holder of a nested def does not; "
-            + "a `ref` parameter as the ENCLOSING binding is axis 13's NonlocalOverRefParameter")),
-        ("ParameterModifier.Out", Roster.Out<N6Nearer>(ExcludedAxis.NotAKind,
-            "as Ref (TwinRenderer's out row); an `out` parameter is unassigned at entry, which is UnassignedLocal's read, and axis 13's NonlocalOverOutParameter")),
+        // W5: the twin is the plain parameter's program, as InParameter's is (python has no modifier), never TwinRenderer's ref / out row.
+        ("ParameterModifier.Ref", Roster.To(N6Nearer.RefParameter)),
+        ("ParameterModifier.Out", Roster.To(N6Nearer.OutParameter)),
         ("LocalTarget.For", Roster.To(N6Nearer.ForTarget)),
         ("LocalTarget.ExceptAs", Roster.To(N6Nearer.ExceptTarget)),
         ("LocalTarget.WithAs", Roster.To(N6Nearer.WithTarget)),
@@ -395,8 +400,11 @@ public partial class NameResolutionDifferentialTests
     private static IEnumerable<ReadPosition> N6ConsumerHolders() =>
         NameResolutionRosters.N6ScopeChainHolders.Where(e => e.Value.Generated).Select(e => e.Key).OrderBy(p => p);
 
-    private static bool HoldsAnInParameter(ReadPosition holder) =>
+    private static bool HoldsAModifiedParameter(ReadPosition holder) =>
         NameResolutionRosters.N6EnclosingKindHolders.TryGetValue(holder, out var h) && h.Modified.Generated;
+
+    /// <summary>A nearer binding that is the holder's modified parameter: python has no modifier, so its twin is the plain parameter's program.</summary>
+    private static bool IsModifiedParameter(N6Nearer n) => n is N6Nearer.InParameter or N6Nearer.RefParameter or N6Nearer.OutParameter;
 
     private static bool HoldsAParameter(ReadPosition holder) =>
         NameResolutionRosters.N6EnclosingKindHolders.TryGetValue(holder, out var h) && h.Parameter.Generated;
@@ -405,7 +413,7 @@ public partial class NameResolutionDifferentialTests
     /// object (python prints an address); an undeclared call over a nearer that is not callable is a type error in python and in Sharpy alike.</summary>
     private static bool N6ConsumerCellIsGenerated(N6Consumer consumer, BindingKind outer, N6Nearer nearer, ReadPosition holder, bool declared)
     {
-        if (nearer == N6Nearer.InParameter && !HoldsAnInParameter(holder))
+        if (IsModifiedParameter(nearer) && !HoldsAModifiedParameter(holder))
             return false;
         if (nearer == N6Nearer.Parameter && !HoldsAParameter(holder))
             return false;
@@ -504,7 +512,9 @@ public partial class NameResolutionDifferentialTests
     /// <summary>The holder's binding of the spelling, as the lines ahead of the declaring def (a parameter is the host's, a construct target wraps).</summary>
     private static string[] NearerLines(N6Nearer nearer, N6Callee callee) => nearer switch
     {
-        N6Nearer.None or N6Nearer.InParameter or N6Nearer.Parameter => Array.Empty<string>(),
+        N6Nearer.None or N6Nearer.InParameter or N6Nearer.RefParameter or N6Nearer.Parameter => Array.Empty<string>(),
+        // An `out` parameter is unassigned at entry: the holder assigns it the value the other parameters are handed (axis 13's `out` parameter does too).
+        N6Nearer.OutParameter => new[] { "x = 21" },
         N6Nearer.Local => new[] { callee == N6Callee.Value ? "x: int = 13" : $"x: {Typed(callee)} = {CallableLambda(callee, 1000)}" },
         N6Nearer.OtherTypedLocal => new[] { "x: str = \"near\"" },
         N6Nearer.UnassignedLocal => new[] { $"x: {Typed(callee)}" },
@@ -528,7 +538,7 @@ public partial class NameResolutionDifferentialTests
         N6Nearer.LocalConst => "27",
         N6Nearer.LocalComputedConst => "11",
         N6Nearer.LocalLet => "13",
-        N6Nearer.InParameter or N6Nearer.Parameter => "21",
+        N6Nearer.InParameter or N6Nearer.RefParameter or N6Nearer.OutParameter or N6Nearer.Parameter => "21",
         N6Nearer.OutLetTarget => "15",
         _ => ConstructNearer(nearer)?.Value ?? throw new ArgumentOutOfRangeException(nameof(nearer)),
     };
@@ -623,8 +633,18 @@ public partial class NameResolutionDifferentialTests
         string Program(bool modified)
         {
             List<string> host, call;
-            if (nearer == N6Nearer.InParameter)
-                (host, call) = HostWithParameter(holder, stmts, modified ? "x: in int" : "x: int", "21", Array.Empty<string>());
+            if (IsModifiedParameter(nearer) && modified)
+            {
+                var (parameter, argument, before) = nearer switch
+                {
+                    N6Nearer.InParameter => ("x: in int", "21", Array.Empty<string>()),
+                    N6Nearer.RefParameter => ("x: ref int", "ref y0", new[] { "y0: int = 21" }),
+                    _ => ("x: out int", "out let y0", Array.Empty<string>()),
+                };
+                (host, call) = HostWithParameter(holder, stmts, parameter, argument, before);
+            }
+            else if (IsModifiedParameter(nearer))
+                (host, call) = HostWithParameter(holder, stmts, "x: int", "21", Array.Empty<string>());
             else if (nearer == N6Nearer.Parameter)
                 (host, call) = HostWithParameter(holder, stmts, "x: int", "21", Array.Empty<string>());
             else
@@ -658,7 +678,7 @@ public partial class NameResolutionDifferentialTests
             Key = CellId("store", "consumer", consumer, $"outer={outer}", nearer, holder, declared ? "global" : "no-decl"),
             Family = Family.Store,
             Source = Program(modified: true),
-            TwinSource = nearer == N6Nearer.InParameter ? Program(modified: false) : null,
+            TwinSource = IsModifiedParameter(nearer) ? Program(modified: false) : null,
             NeedsStdlib = stdlib,
             Tag = expected.Tag,
             Model = expected.Model,
@@ -1272,6 +1292,27 @@ public partial class NameResolutionDifferentialTests
         N6UseSites.Value.Should().HaveCount(14, "measured @ 25462ae26: fourteen Use calls, one per walker section");
     }
 
+    /// <summary>Plan-4f7aad W6: <c>IsDeclaredImportStore</c> exempts one consumer over an import, the declared read, which writes nothing. Read is the only
+    /// consumer generated over <see cref="BindingKind.ImportedName"/>, so a second one (a store that writes the source module) is red here until the
+    /// exemption is re-read for it. In the pool, every declared consumer cell over an import is a read the predicate exempts, and axis 13's declared import
+    /// stores (the positive control: the same family and outer) are still on <see cref="ImportWritesTheSource"/>'s axes.</summary>
+    [Fact]
+    public void N6Consumers_ReadIsTheOnlyConsumerOverAnImport()
+    {
+        N6ConsumerOuters[BindingKind.ImportedName].Image.Should().Equal(new[] { N6Consumer.Read },
+            "IsDeclaredImportStore's consumer exemption names Read: a consumer over an import that stores writes the source module (ImportWritesTheSource)");
+
+        var imported = GeneratedCells().Where(c => c.Family == Family.Store && c.Outer == BindingKind.ImportedName).ToList();
+        var consumers = imported.Where(c => c.Key?.Route == "consumer").ToList();
+        consumers.Select(c => c.Key!.Part<N6Consumer>()).Distinct().Should().Equal(new N6Consumer?[] { N6Consumer.Read },
+            "the pool's consumer cells over an import are the roster's");
+        var declared = consumers.Where(c => c.Tag == SharpyTag.MustRun && c.Rule == "N6").ToList();
+        declared.Should().NotBeEmpty("the declared read over an import is generated (global x; print(x))");
+        declared.Where(IsDeclaredImportStore).Select(c => c.Id).Should().BeEmpty("a declared read writes nothing");
+        imported.Where(c => c.Key?.Route != "consumer").Count(IsDeclaredImportStore).Should().BePositive(
+            "positive control: axis 13's declared stores over an import are on ImportWritesTheSource's axes");
+    }
+
     /// <summary>The pool holds the consumer product, written here from literals, not the rosters again: the core values (the stage's first seven consumers,
     /// two module outers and the enclosing local, the nine first nearers, two narrowings) at every holder (the owner's Q3 answer, #2424 comment 7421509157);
     /// every value the closure added at the closure holders, over every value of the other axes. The count is a literal.</summary>
@@ -1297,12 +1338,15 @@ public partial class NameResolutionDifferentialTests
             "ModuleAccessorBody", "NestedClassMethodBody", "NestedDefInMethod",
         };
         var closure = new[] { "FunctionBody", "MethodBody" };
-        var noInParameter = new[] { "GeneratorBody", "AccessorGetBody", "AccessorSetBody", "ModuleAccessorBody" };
+        var noModifiedParameter = new[] { "GeneratorBody", "AccessorGetBody", "AccessorSetBody", "ModuleAccessorBody" };
         var noParameter = new[] { "AccessorGetBody", "ModuleAccessorBody" };
         var coreConsumers = new[] { "Read", "Call", "Store", "Augmented", "ArgumentAfterStore", "SiblingRead" };
         var addedConsumers = new[] { "Walrus", "RefArgument", "LambdaBodyOperand", "PartialCall" };
         var coreNearers = new[] { "None", "Local", "OtherTypedLocal", "UnassignedLocal", "LocalDef", "LocalConst", "LocalLet", "InParameter" };
-        var addedNearers = new[] { "LocalComputedConst", "Parameter", "ForTarget", "ExceptTarget", "WithTarget", "MatchCapture", "AsPatternCapture", "OutLetTarget" };
+        var addedNearers = new[]
+        {
+            "LocalComputedConst", "Parameter", "ForTarget", "ExceptTarget", "WithTarget", "MatchCapture", "AsPatternCapture", "OutLetTarget", "RefParameter", "OutParameter",
+        };
         var calls = new[] { "Call", "LambdaBodyCall", "PartialCall" };
         var moduleOuters = new (string Outer, string[] Consumers)[]
         {
@@ -1316,7 +1360,7 @@ public partial class NameResolutionDifferentialTests
                     bool core = outer is "ModuleVar" or "ModuleProperty" && coreConsumers.Contains(consumer) && coreNearers.Contains(nearer);
                     foreach (var holder in core ? holders : closure)
                     {
-                        if (nearer == "InParameter" && noInParameter.Contains(holder) || nearer == "Parameter" && noParameter.Contains(holder))
+                        if (nearer is "InParameter" or "RefParameter" or "OutParameter" && noModifiedParameter.Contains(holder) || nearer == "Parameter" && noParameter.Contains(holder))
                             continue;
                         string Id(string mark) => $"store/consumer/{consumer}/outer={outer}/{nearer}/{holder}/{mark}";
                         // The declared half: the declared binding answers, past every nearer binding.
@@ -1419,12 +1463,12 @@ public partial class NameResolutionDifferentialTests
 
         static int ModuleClosurePerHolder()
         {
-            // ModuleVar and ModuleProperty: the core consumers over the 8 added nearers (declared 6 × 8 less none; undeclared Read 8, Call 0), the added
-            // consumers over all 16 nearers declared (4 × 16), undeclared none.
-            int varOrProperty = 6 * 8 + 8 + 4 * 16;
-            // ModuleDef: 3 call consumers × 16 declared, undeclared Call over None, Local, LocalDef. ModuleClass / ModuleStruct: Call × 16 declared.
-            // ImportedName: Read × 16 declared, undeclared over 15 (no LocalDef).
-            return 2 * varOrProperty + (3 * 16 + 3) + 2 * 16 + (16 + 15);
+            // ModuleVar and ModuleProperty: the core consumers over the 10 added nearers (declared 6 × 10 less none; undeclared Read 10, Call 0), the added
+            // consumers over all 18 nearers declared (4 × 18), undeclared none. W5 added two (the `ref` and `out` parameters).
+            int varOrProperty = 6 * 10 + 10 + 4 * 18;
+            // ModuleDef: 3 call consumers × 18 declared, undeclared Call over None, Local, LocalDef. ModuleClass / ModuleStruct: Call × 18 declared.
+            // ImportedName: Read × 18 declared, undeclared over 17 (no LocalDef).
+            return 2 * varOrProperty + (3 * 18 + 3) + 2 * 18 + (18 + 17);
         }
     }
 

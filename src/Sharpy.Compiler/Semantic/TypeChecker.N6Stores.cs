@@ -12,15 +12,24 @@ namespace Sharpy.Compiler.Semantic;
 /// binds in its own function, or crosses a function boundary only under the function's
 /// <c>global</c> / <c>nonlocal</c> declaration (<see cref="N6Declaration"/>); an undeclared store
 /// that would cross is SPY0621. A comprehension is no function (R-QS): its stores are its
-/// function's. A lambda is one, and cannot declare.
+/// function's. A lambda is one, and cannot declare. A type body's initializer or default is no
+/// function either: its store to a module binding is SPY0621 with the type-body steer (R-SY,
+/// plan-4f7aad D4), since nothing there can declare <c>global</c>.
 /// </summary>
 internal partial class TypeChecker
 {
     /// <summary>Where a bare store's name reaches from the current position (<see cref="ClassifyStoreReach"/>).</summary>
     private enum StoreReach
     {
-        /// <summary>Module-level code, a type body or an initializer: no function, N6 does not apply.</summary>
+        /// <summary>Module-level code, or a type body's store to no module binding: no function, N6 does not apply.</summary>
         NoFunction,
+
+        /// <summary>
+        /// A type body's initializer — a field or <c>@static</c> field initializer, a comprehension in one, a property
+        /// default — stores to a module variable, property or import (R-SY, plan-4f7aad D4): no function hosts the store,
+        /// so none can declare <c>global</c>. SPY0621 with the type-body steer.
+        /// </summary>
+        TypeBodyToModule,
 
         /// <summary>No binding, or one N6 leaves alone (a builtin, a class member): the store declares or is refused elsewhere.</summary>
         Unbound,
@@ -47,20 +56,50 @@ internal partial class TypeChecker
     /// declaration answers first; else the ONE name walk (<see cref="SymbolTable.Resolve"/>) gives the
     /// binding and the scope that holds it, and the scope's place relative to the innermost function
     /// decides. A binding held by the function or a block nested in it (a comprehension's included)
-    /// is the same function's; one held further out is a crossing.
+    /// is the same function's; one held further out is a crossing. With no function, a store whose innermost host is a type
+    /// body (an initializer, a comprehension in one, a property default) and whose binding is the module's is R-SY's
+    /// (<see cref="StoreReach.TypeBodyToModule"/>); a lambda in an initializer is a function, and its store is N6's.
     /// </summary>
     private (StoreReach Reach, Symbol? Bound, N6Declaration? Declaration) ClassifyStoreReach(string name)
     {
         var function = InnermostFunctionScope();
         if (function == null)
-            return (StoreReach.NoFunction, null, null);
-
-        if (function.LookupN6Declaration(name) is { } declaration)
+        {
+            if (!IsTypeBodyHostedStore())
+                return (StoreReach.NoFunction, null, null);
+        }
+        else if (function.LookupN6Declaration(name) is { } declaration)
+        {
             return (StoreReach.Declared, declaration.Target, declaration);
+        }
+        else if (DeclarationGoverning(name) is { Target: { } governed } intermediate)
+        {
+            // D7 (plan-4f7aad): an enclosing function that declares the name, with no scope between binding it, governs
+            // what this function's undeclared store would write — python's free name resolves through its declaration —
+            // so the store crosses to the binding that declaration names, and the steer is ITS keyword: under an
+            // intermediate `global x`, the module's `x` and 'global x', never the farther function's local.
+            if (IsNonVariableStoreTarget(governed))
+                return (StoreReach.NonVariable, governed, null);
+            if (governed is VariableSymbol governedVariable)
+            {
+                return intermediate.Kind == N6DeclarationKind.Global
+                    ? (StoreReach.CrossesToModule, governedVariable, null)
+                    : (StoreReach.CrossesToEnclosingFunction, governedVariable, null);
+            }
+        }
 
         var resolution = _symbolTable.Resolve(name);
         if (resolution.Bound is not { } bound || resolution.DeclaringScope is not { } holder)
-            return (StoreReach.Unbound, null, null);
+            return (function == null ? StoreReach.NoFunction : StoreReach.Unbound, null, null);
+
+        // R-SY (plan-4f7aad D4): a type body's store reaches the module binding it names, or no binding N6 owns (a class
+        // field is the class-scope rule's; a name the initializer itself binds is its own).
+        if (function == null)
+        {
+            return bound is VariableSymbol { DeclarationLine: not null } moduleVariable && IsModuleBinding(moduleVariable, holder)
+                ? (StoreReach.TypeBodyToModule, moduleVariable, null)
+                : (StoreReach.NoFunction, null, null);
+        }
 
         for (var scope = _symbolTable.CurrentScope; scope != null; scope = scope.Parent)
         {
@@ -83,6 +122,29 @@ internal partial class TypeChecker
     }
 
     /// <summary>
+    /// Whether the current position's innermost host is a type body (R-SY, plan-4f7aad D4): with no function between them,
+    /// a field or <c>@static</c> field initializer, a comprehension in one, or a property default (checked in the type
+    /// body itself). A module variable's initializer is the module's, and a function-like scope (a lambda in an
+    /// initializer) hosts its own store.
+    /// </summary>
+    private bool IsTypeBodyHostedStore()
+    {
+        for (var scope = _symbolTable.CurrentScope; scope != null; scope = scope.Parent)
+        {
+            switch (scope.Kind)
+            {
+                case SymbolTable.ScopeKind.TypeBody:
+                    return true;
+                case SymbolTable.ScopeKind.Module:
+                case SymbolTable.ScopeKind.FunctionLike:
+                    return false;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Whether a crossing store's binding is the module's: held by the module scope, or a chain member
     /// an enclosing function's declared store left, whose root the module scope holds.
     /// </summary>
@@ -92,8 +154,7 @@ internal partial class TypeChecker
             return true;
 
         var root = _semanticInfo.GetRootBinding(variable);
-        return CurrentModuleScope()?.Lookup(root.Name, searchParent: false) is { } moduleBinding
-            && ReferenceEquals(moduleBinding, root);
+        return GlobalModuleBinding(root.Name) is { } moduleBinding && ReferenceEquals(moduleBinding, root);
     }
 
     /// <summary>The seam for the five bare store forms (<see cref="BareStoreForm"/>).</summary>
@@ -140,7 +201,7 @@ internal partial class TypeChecker
                 // (StoreTargetBinding); a form that binds no new symbol records it here: its target
                 // identifier, read as the declared binding, is the store target.
                 if (form is null or BareStoreForm.Augmented or BareStoreForm.CoalesceAssign)
-                    _semanticInfo.SetTargetBinding(bindingNode, new TargetBinding(TargetBindingKind.Rebinds, declaration.Target));
+                    _semanticInfo.SetTargetBinding(bindingNode, new TargetBinding(TargetBindingKind.Rebinds, DeclaredRoot(declaration)));
                 return false;
 
             case StoreReach.NonVariable:
@@ -150,6 +211,10 @@ internal partial class TypeChecker
             case StoreReach.CrossesToEnclosingFunction:
                 return TryRefuseCrossingStore(name, bindingNode, (VariableSymbol)bound!,
                     reach == StoreReach.CrossesToModule, form, argumentKeyword, line, column, span);
+
+            case StoreReach.TypeBodyToModule:
+                return TryRefuseCrossingStore(name, bindingNode, (VariableSymbol)bound!,
+                    toModule: true, form, argumentKeyword, line, column, span, fromTypeBody: true);
         }
 
         // Same function, no function, or a name N6 does not own: the class-scope rule (#1786, R-Y) is
@@ -161,11 +226,13 @@ internal partial class TypeChecker
     /// An undeclared store that would cross a function boundary: SPY0621 with the declaration that
     /// writes the binding as its steer, and <c>let</c> for a new local. A const is left to the caller
     /// (SPY0225; an argument's SPY0389), as is a property passed as an argument (SPY0389); a
-    /// <c>let</c> binding of another function is SPY0225, as declaring it is.
+    /// <c>let</c> binding of another function is SPY0225, as declaring it is. A type body's initializer store
+    /// (<paramref name="fromTypeBody"/>, R-SY) gets the same refusal with the type-body steer: no function hosts it to
+    /// declare the binding.
     /// </summary>
     private bool TryRefuseCrossingStore(
         string name, Node bindingNode, VariableSymbol bound, bool toModule, BareStoreForm? form, string? argumentKeyword,
-        int line, int column, TextSpan? span)
+        int line, int column, TextSpan? span, bool fromTypeBody = false)
     {
         if (bound.IsConstant)
             return false;
@@ -202,6 +269,16 @@ internal partial class TypeChecker
             : bound.IsParameter ? "parameter"
             : toModule && CurrentModuleScope()?.LookupImportBinding(name) != null ? "imported variable"
             : "variable";
+        if (fromTypeBody)
+        {
+            AddError(
+                $"{store} would write {owner} {what} '{name}' from a type body (an initializer or a default), where no "
+                + $"function hosts the store to declare 'global {name}' (N6, R-SY): write it from a method or function that "
+                + $"declares 'global {name}', or bind another name",
+                line, column, code: DiagnosticCodes.SemanticOverflow.UndeclaredCrossingStore, span: span);
+            return true;
+        }
+
         string steer;
         if (InnermostFunctionScope() is { Name: LambdaScopeName })
         {
@@ -268,20 +345,44 @@ internal partial class TypeChecker
         return reach switch
         {
             StoreReach.SameFunction => bound,
-            StoreReach.NoFunction => _symbolTable.Lookup(name, searchParents: true),
+            StoreReach.NoFunction or StoreReach.TypeBodyToModule => _symbolTable.Lookup(name, searchParents: true),
             _ => null,
         };
     }
 
     /// <summary>
+    /// The current function's own declaration of <paramref name="name"/>, or null: exactly when
+    /// <see cref="ClassifyStoreReach"/> answers <see cref="StoreReach.Declared"/>, and with the same declaration.
+    /// </summary>
+    private N6Declaration? OwnN6Declaration(string name) => InnermostFunctionScope()?.LookupN6Declaration(name);
+
+    /// <summary>
+    /// plan-4f7aad D2: the binding a bare store's VALIDATION reads — the <c>in</c>-parameter and <c>const</c> checks of a
+    /// plain, augmented or <c>??=</c> store, the <c>??=</c> slot's type, the walrus's candidate. Under the function's own
+    /// declaration it is the declared binding (<see cref="DeclaredRoot"/>; null when refused), never a nearer binding of
+    /// the spelling (#2424 c4, c5); else the name walk's (N1-innermost).
+    /// </summary>
+    private Symbol? StoreValidationBinding(string name)
+        => OwnN6Declaration(name) is { } declaration ? DeclaredRoot(declaration) : _symbolTable.Lookup(name, searchParents: true);
+
+    /// <summary>
+    /// The binding a declaration's stores write (plan-4f7aad D1): the root of its target's rebinding chain, never a chain
+    /// member a later store left, or the target itself when it is no variable (every store refuses it, D4); null for a
+    /// refused declaration.
+    /// </summary>
+    private Symbol? DeclaredRoot(N6Declaration declaration)
+        => declaration is { Refused: false, Target: { } target } ? RootOf(target) : null;
+
+    /// <summary>
     /// The target binding a bare store records: <see cref="TargetBindingKind.Rebinds"/> over a
     /// predecessor, else <see cref="TargetBindingKind.Declares"/>; under the function's declaration,
-    /// the declared binding it writes (<see cref="TargetBinding.Writes"/>, the emitter's store target).
+    /// the declared binding it writes (<see cref="TargetBinding.Writes"/>, the emitter's store target):
+    /// the declaration's root (<see cref="DeclaredRoot"/>, plan-4f7aad D1), never a chain member of it.
     /// </summary>
     private TargetBinding StoreTargetBinding(string name, bool rebinds)
     {
         var kind = rebinds ? TargetBindingKind.Rebinds : TargetBindingKind.Declares;
-        return rebinds && InnermostFunctionScope()?.LookupN6Declaration(name) is { Refused: false, Target: { } written }
+        return rebinds && OwnN6Declaration(name) is { } declaration && DeclaredRoot(declaration) is { } written
             ? new TargetBinding(kind, written)
             : new TargetBinding(kind);
     }

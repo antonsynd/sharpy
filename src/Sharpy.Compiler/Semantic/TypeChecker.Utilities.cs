@@ -947,17 +947,26 @@ internal partial class TypeChecker
         => type is UserDefinedType { Symbol: { TypeKind: TypeKind.Enum, IsStringEnum: true } };
 
     private Func<Identifier, System.Numerics.BigInteger?> MakeConstantResolver()
+        => FoldedIntegerConstantOf;
+
+    /// <summary>
+    /// The constant a bare NAME denotes for a compile-time fold (the integer fold, the implicit constant conversion,
+    /// a constant bound, the <c>/</c> divisor rule), or null. The name is read through the read's seam,
+    /// <see cref="LookupBySpelling"/>: under <c>global x</c> / <c>nonlocal x</c> it is the declared binding, so a
+    /// nearer <c>const x</c> never folds in its place (plan-4f7aad D2; @ 16c454704 a nearer <c>const x: int = 2</c> made
+    /// <c>7 / x</c> under <c>global x</c> skip the zero guard and print <c>inf</c> over a module <c>x = 0</c>). A fold
+    /// keeps its stricter escape rule: the spelling must match the constant's own, either way.
+    /// </summary>
+    private VariableSymbol? FoldedConstOf(Identifier id)
     {
-        return id =>
-        {
-            var sym = _symbolTable.Lookup(id.Name);
-            if (sym != null && id.IsNameBacktickEscaped != sym.IsNameBacktickEscaped)
-                return null;
-            return sym is VariableSymbol { IsConstant: true, ConstantValue: not null } vs
-                ? vs.ConstantValue
-                : null;
-        };
+        var sym = LookupBySpelling(id).Symbol;
+        if (sym != null && id.IsNameBacktickEscaped != sym.IsNameBacktickEscaped)
+            return null;
+        return sym as VariableSymbol is { IsConstant: true } vs ? vs : null;
     }
+
+    private System.Numerics.BigInteger? FoldedIntegerConstantOf(Identifier id)
+        => FoldedConstOf(id)?.ConstantValue;
 
     /// <summary>
     /// The ONE decision behind <c>x op= y</c> on an integer target whose binary result is wider
@@ -3087,17 +3096,7 @@ internal partial class TypeChecker
         if (TryGetConstantIntIndex(expr, out value))
             return true;
 
-        System.Numerics.BigInteger? ResolveConst(Identifier id)
-        {
-            var sym = _symbolTable.Lookup(id.Name);
-            if (sym != null && id.IsNameBacktickEscaped != sym.IsNameBacktickEscaped)
-                return null;
-            return sym is VariableSymbol { IsConstant: true, ConstantValue: not null } vs
-                ? vs.ConstantValue
-                : null;
-        }
-
-        if (IntegerConstantEvaluator.TryGetConstantInteger(expr, out var big, ResolveConst)
+        if (IntegerConstantEvaluator.TryGetConstantInteger(expr, out var big, FoldedIntegerConstantOf)
             && big >= int.MinValue && big <= int.MaxValue)
         {
             value = (int)big;
@@ -3379,12 +3378,20 @@ internal partial class TypeChecker
     private (Symbol? Symbol, bool EscapeDeclaredShadow) LookupBySpelling(Identifier id)
     {
         // N6 (plan-074752 D2): a name a function declares `global` / `nonlocal` is the declared binding for
-        // every use in that function; a nearer binding of the name never answers for it.
-        var symbol = DeclarationGoverning(id.Name) is { Target: { } declared }
+        // every use in that function; a nearer binding of the name never answers for it. A declaration refused for
+        // naming no binding answers nothing (plan-4f7aad T9): its refusal is the one diagnostic, and the walk's
+        // binding of the spelling is not what the function's uses mean.
+        var governing = DeclarationGoverning(id.Name);
+        if (governing is { Refused: true, Target: null })
+            return (null, false);
+        var symbol = governing is { Target: { } declared }
             ? declared
             : _symbolTable.Lookup(id.Name);
 
-        if (symbol == null || id.IsNameBacktickEscaped || !symbol.IsNameBacktickEscaped)
+        // The escaped identity: under a declaration the record decided whether a bare use reaches the declared
+        // binding (N6Declaration.BareSpellingReaches); elsewhere the walk's symbol's own spelling decides.
+        bool bareReaches = governing is { Target: not null } ? governing.BareSpellingReaches : symbol is not { IsNameBacktickEscaped: true };
+        if (symbol == null || id.IsNameBacktickEscaped || bareReaches)
             return (symbol, false);
 
         Symbol? builtinSymbol = _symbolTable.BuiltinRegistry.GetType(id.Name)

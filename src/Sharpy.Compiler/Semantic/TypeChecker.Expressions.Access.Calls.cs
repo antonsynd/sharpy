@@ -293,9 +293,12 @@ internal partial class TypeChecker
             // user `` class `len` `` while codegen emitted Sharpy.Builtins.Len() — a SPY0908 ICE
             // where a declaration elsewhere in the file changed the diagnosis of an unrelated call.
             // Once: the arguments are checked, so nothing rebinds the name before the overload resolvers below.
+            // Under a governing `global` / `nonlocal` the escape is the declaration's (N6Declaration.BareSpellingReaches,
+            // plan-4f7aad T9), already applied by the read that recorded the callee's binding, so it is not re-derived here.
             var resolvedCallee = ResolveBareCallee(id);
             var calleeBinding = resolvedCallee;
-            if (calleeBinding.Bound != null && id.IsNameBacktickEscaped != calleeBinding.Bound.IsNameBacktickEscaped)
+            if (calleeBinding.Bound != null && id.IsNameBacktickEscaped != calleeBinding.Bound.IsNameBacktickEscaped
+                && DeclarationGoverning(id.Name) is not { Target: not null })
                 calleeBinding = BareCalleeOf(id.Name, bound: null);
             var symbol = calleeBinding.Bound;
             if (symbol != null)
@@ -6877,7 +6880,8 @@ internal partial class TypeChecker
         // Prefer FunctionSymbol when available (preserves parameter names for keyword fixing)
         if (targetExpr is Identifier targetId)
         {
-            targetFunctionSymbol = _symbolTable.Lookup(targetId.Name) as FunctionSymbol;
+            // N6 (plan-4f7aad D2): the binding the target's read denotes, the declared one under `global` / `nonlocal`.
+            targetFunctionSymbol = BareBindingOf(targetId) as FunctionSymbol;
         }
 
         if (targetType is FunctionType ft)
@@ -7704,7 +7708,7 @@ internal partial class TypeChecker
     {
         if (callee is Identifier id)
         {
-            var symbol = _symbolTable.Lookup(id.Name);
+            var symbol = BareBindingOf(id);
             return symbol is VariableSymbol { Type: FunctionType };
         }
         return false;
