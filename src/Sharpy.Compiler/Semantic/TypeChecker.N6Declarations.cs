@@ -269,7 +269,7 @@ internal partial class TypeChecker
                 if (earlier.Kind != kind && !earlier.Refused)
                 {
                     AddError(
-                        $"name '{declared.Name}' is nonlocal and global: a name has one status for the whole function "
+                        $"name '{Spelled(declared)}' is nonlocal and global: a name has one status for the whole function "
                         + "(R-RK); keep one of the two declarations",
                         declared.LineStart, declared.ColumnStart,
                         code: DiagnosticCodes.SemanticOverflow.InvalidN6Declaration, span: declared.Span);
@@ -320,8 +320,7 @@ internal partial class TypeChecker
         N6DeclarationKind kind, DeclaredName declared, Statement statement, Scope function)
     {
         var name = declared.Name;
-        // A message spells the name as the declaration wrote it (an escaped one keeps its backticks).
-        var spelled = declared.IsNameBacktickEscaped ? $"`{name}`" : name;
+        var spelled = Spelled(declared);
         var keyword = kind == N6DeclarationKind.Global ? "global" : "nonlocal";
 
         N6Declaration Refuse(string message, Symbol? target = null, string code = DiagnosticCodes.SemanticOverflow.InvalidN6Declaration)
@@ -842,6 +841,10 @@ internal partial class TypeChecker
         }
     }
 
+    /// <summary>A declaration refusal spells the name as written: an escaped one keeps its backticks.</summary>
+    private static string Spelled(DeclaredName declared) =>
+        declared.IsNameBacktickEscaped ? $"`{declared.Name}`" : declared.Name;
+
     /// <summary>
     /// A <c>global</c> / <c>nonlocal</c> statement outside a function body (D2; the owner's answer of
     /// 2026-12-02, "Refuse it"): at module level it has nothing to declare, and in a type body the
@@ -856,8 +859,8 @@ internal partial class TypeChecker
         foreach (var declared in names)
         {
             AddError(
-                $"'{keyword} {declared.Name}' {where} is refused: a declaration gives a name its status in a function "
-                + $"body (N6), and {(_currentClass != null ? "a type body is none; write the module variable from a method under 'global " + declared.Name + "'" : "module-level code binds the module's names already")}",
+                $"'{keyword} {Spelled(declared)}' {where} is refused: a declaration gives a name its status in a function "
+                + $"body (N6), and {(_currentClass != null ? "a type body is none; write the module variable from a method under 'global " + Spelled(declared) + "'" : "module-level code binds the module's names already")}",
                 declared.LineStart, declared.ColumnStart,
                 code: DiagnosticCodes.SemanticOverflow.InvalidN6Declaration, span: declared.Span);
         }

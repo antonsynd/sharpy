@@ -133,4 +133,24 @@ public class N6EscapedIdentityTests : IntegrationTestBase
         result.RawDiagnostics.Should().Contain(d => d.Message.Contains("Cannot declare 'global `len`': '`len`' is a constant"),
             result.FailureSummary());
     }
+
+    /// <summary>The refusals outside <c>ResolveN6Declaration</c> spell the name as written too: the
+    /// <c>nonlocal</c>-and-<c>global</c> contradiction, and a declaration at module level or in a type body (the third review
+    /// of #2836, R4: @ a799fb2b6 they said <c>len</c>).</summary>
+    [Theory]
+    [InlineData("contradiction",
+        "`len`: int = 1\n\ndef outer() -> None:\n    `len`: int = 2\n\n    def inner() -> None:\n        global `len`\n        nonlocal `len`\n        print(`len`)\n\n    inner()\n\ndef main() -> None:\n    outer()\n",
+        "name '`len`' is nonlocal and global")]
+    [InlineData("module level",
+        "`len`: int = 1\nglobal `len`\n\ndef main() -> None:\n    print(`len`)\n",
+        "'global `len`' at module level is refused")]
+    [InlineData("type body",
+        "`len`: int = 1\n\nclass C:\n    global `len`\n\ndef main() -> None:\n    print(`len`)\n",
+        "under 'global `len`'")]
+    public void EscapedIdentity_EveryDeclarationRefusal_SpellsTheNameAsWritten(string cell, string source, string expected)
+    {
+        var result = CompileAndExecute(source);
+        result.Success.Should().BeFalse(cell);
+        result.RawDiagnostics.Should().Contain(d => d.Message.Contains(expected), $"{cell}: {result.FailureSummary()}");
+    }
 }
