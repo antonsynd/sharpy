@@ -122,6 +122,26 @@ problems:
           Before it was written down: on PR #2823 it reported 12 findings; the lead reproduced 9 with
           the built sharpyc and CPython 3.15.2, dismissed 1 (CPython agreed with Sharpy) and found 1
           already filed.
+      - date: 2026-12-07
+        what: >-
+          A Codex run that ends on a usage-limit error is skipped, not waited for: the pull request
+          records `Codex review: not run (out of usage)` and goes on with the independent review.
+        where:
+          - CLAUDE.md
+          - docs/process/README.md
+          - .claude/skills/implement-plan/SKILL.md
+          - .claude/skills/verify-implementation/SKILL.md
+          - .claude/skills/verify-plan/SKILL.md
+        source: >-
+          owner, 2026-12-07 (session, on PR #2836, whose Codex run hit the usage limit until
+          2026-12-10): "when codex is out of usage, skip it", and "this should also be in the skills
+          that mention codex review".
+        predicted: >-
+          No pull request waits on a Codex usage reset: by the second health check after it merges,
+          every `Codex review: not run` line names its reason, and the out-of-usage ones merged on
+          the independent review alone with no regression found after merge (M2's measure).
+        state: live
+        outcome: unjudged
     observed:
       - {date: 2026-11-17, sha: af14cc69f, value: "4 in the week (#2679 x2, #2682 x2)", by: handoff-2026-11-17-arc.md section 3}
       - {date: 2026-11-27, sha: a5fac608e, value: "1 class in 1 behaviour PR (#2796, filed as #2806)", by: health watch 2026-11-27}

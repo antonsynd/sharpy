@@ -89,7 +89,8 @@ in its place, and its findings are evidence, not verdicts.
 1. **Setup.** No `codex` on PATH: ask the user to install it (`build_tools/setup_env.sh --with-codex`)
    unless they said "no codex this session". `codex login status` not logged in: start
    `codex login --device-auth` in the background and hand the user its URL and one-time code (valid
-   15 minutes); they sign in in a browser.
+   15 minutes); they sign in in a browser. Out of usage (a run ends on a usage-limit error): skip it,
+   without waiting for the reset (owner, 2026-12-07: "when codex is out of usage, skip it").
 2. **Run** in the background (10–20 minutes on a 7k-line diff), read-only, in a worktree at the head,
    on the newest `*-sol` slug `codex debug models` lists (`gpt-6.2-sol` on 2026-12-04):
    `codex exec -m <sol-model> -c model_reasoning_effort='"high"' -s read-only -C <worktree> -o <scratchpad>/codex-final.md - < <scratchpad>/codex-prompt.md`.
@@ -104,8 +105,8 @@ in its place, and its findings are evidence, not verdicts.
    class (contract §10).
 4. **Record.** The body carries
    `Codex review @ <sha>: <model>; <n> findings, <r> reproduced, <a> applied, <f> filed, <d> dismissed`
-   or `Codex review: not run (<the user's words>)`. The review-line check reads only the
-   `Independent review @` line.
+   or `Codex review: not run (<the user's words>)`, or `Codex review: not run (out of usage)`. The
+   review-line check reads only the `Independent review @` line.
 
 ### Every other change, and the release
 
