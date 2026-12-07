@@ -355,7 +355,6 @@ def test_recheck_reports_a_record_that_no_longer_matches():
     ]
 
 
-
 @needs_compiler
 def test_recheck_accepts_a_landed_ruling_and_reports_one_that_does_neither():
     # `sharpy` is the before value (the door reads it); a program now doing `after` has landed (#2835).

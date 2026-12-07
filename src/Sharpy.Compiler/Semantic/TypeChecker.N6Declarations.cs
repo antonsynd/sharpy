@@ -493,13 +493,18 @@ internal partial class TypeChecker
             // store under it is still D4's SPY0622, as every store to no variable is.
             case FunctionSymbol or TypeSymbol { TypeKind: TypeKind.Class or TypeKind.Struct }
                 when kind == N6DeclarationKind.Global && IsModulesOwnDefOrType(name):
+                var spelled = declared.IsNameBacktickEscaped ? $"`{name}`" : name;
                 AddError(
-                    $"'global {name}' names the module's {(target is FunctionSymbol ? "def" : target is TypeSymbol { TypeKind: TypeKind.Struct } ? "struct" : "class")} "
-                    + $"'{name}', not a variable: 'global' names a module variable or module property (N6). Use '{name}' "
-                    + $"without the declaration, which reads it, or declare a module variable of another name to write",
+                    $"'global {spelled}' names the module's {(target is FunctionSymbol ? "def" : target is TypeSymbol { TypeKind: TypeKind.Struct } ? "struct" : "class")} "
+                    + $"'{spelled}', not a variable: 'global' names a module variable or module property (N6). Use '{spelled}' "
+                    + "without the declaration, which reads it, or declare a module variable of another name to write",
                     declared.LineStart, declared.ColumnStart,
                     code: DiagnosticCodes.SemanticOverflow.InvalidN6Declaration, span: declared.Span);
-                return new N6Declaration(kind, name, target, Refused: false, statement.LineStart, statement.ColumnStart);
+                // The escaped identity holds here as in the default arm: a bare use under it reaches an escape-declared def never.
+                return new N6Declaration(kind, name, target, Refused: false, statement.LineStart, statement.ColumnStart)
+                {
+                    BareSpellingReaches = !target.IsNameBacktickEscaped,
+                };
             default:
                 // A variable, a property, an import's variable — or a name that is no variable (a def, a type, an
                 // alias, a module), which every store under the declaration refuses (D4). The escaped identity: a bare

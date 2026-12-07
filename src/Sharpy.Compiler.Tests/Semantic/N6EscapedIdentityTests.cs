@@ -105,4 +105,20 @@ public class N6EscapedIdentityTests : IntegrationTestBase
             result.StandardOutput.Trim().Should().Be(expected, cell);
         }
     }
+
+    /// <summary>
+    /// <c>global</c> over the module's own escape-declared def (7430743614's SPY0623) keeps the escaped identity: a bare <c>len</c> under it is the
+    /// builtin, so the declaration's SPY0623 is the one error, and its steer spells the name as written. @ 960908439 the bare call bound the user's
+    /// <c>`len`(s: str)</c> and cascaded SPY0220, and the steer said <c>'len'</c> (the independent review of #2836).
+    /// </summary>
+    [Fact]
+    public void EscapedIdentity_GlobalOverTheModulesOwnEscapedDef_KeepsTheBuiltinForTheBareSpelling()
+    {
+        var result = CompileAndExecute(
+            "def `len`(s: str) -> str:\n    return \"user\"\n\ndef f() -> None:\n    global `len`\n    print(len([1, 2]))\n\ndef main() -> None:\n    f()\n");
+        result.Success.Should().BeFalse();
+        var errors = result.RawDiagnostics.Where(d => d.Severity == Sharpy.Compiler.Diagnostics.CompilerDiagnosticSeverity.Error).ToList();
+        errors.Select(d => d.Code).Should().Equal(new[] { "SPY0623" }, result.FailureSummary());
+        errors[0].Message.Should().Contain("Use '`len`' without the declaration");
+    }
 }
