@@ -137,9 +137,10 @@ problems:
           2026-12-10): "when codex is out of usage, skip it", and "this should also be in the skills
           that mention codex review".
         predicted: >-
-          No pull request waits on a Codex usage reset: by the second health check after it merges,
-          every `Codex review: not run` line names its reason, and the out-of-usage ones merged on
-          the independent review alone with no regression found after merge (M2's measure).
+          By the second health check after it merges: no pull request merged later than a Codex
+          usage reset it waited for. If an out-of-usage pull request later shows a regression that a
+          Codex run on it, after the reset, reproduces, skipping is too cheap: replace it with a
+          re-run after the reset before the next merge of that lane.
         state: live
         outcome: unjudged
     observed:
