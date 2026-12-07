@@ -165,3 +165,142 @@ Base `00db42231` (the plan PR #2832's merge); branch `claude/p79b`. Unstamped fu
 - [x] V. Final verification (lead + standalone verification-expert) — lead — gate GREEN 89610/0/10 @ 897d8da9b (measured, run 47711899610; Python Build Tools 47711902124 green), baseline 88834/0/10 @ 00db42231. Reds on the way, each fixed: (1) run 47697258737 89609/1/10 @ fdbb3663b, `EveryCorpusPin_IsAnInventoryRow` (976dc25ed made the LSP probe read FixtureRoots): row added 0a1073a84, without it red 1; (2) Python 47701006737, `test_plan_caps` (D9 took the body to 20,957 > 20,480): condensed, no fact dropped, 44cece58b; (3) Python 47706649863, `test_every_recorded_program_still_does_what_its_record_says` (R-SZ 2, R-TA 1–2 landed: `sharpy` is the before value the door reads): recheck accepts `after` (897d8da9b, #2835; mutation red 2 → green), R-SY/R-SZ `after` codes 831cc139d. Owner (#2424 7462798194): W4 → D9, seed 957, wider `global` class → #2834. Verification-expert @ fdbb3663b: no refutation; StoreTargetMatrix 1936/0/0, N6 936/0/0, `_2151|type_body` 53/0/0, Lsp N6 601/0/0; refusals by direction (R-SZ, D8, R-SY) and controls = python 3.15.2. Its plan-text notes: D5's container is not recorded (derived from the root via `_importedMemberContainers`), the pre-pass sits in `TypeChecker.cs` `CheckModule`, D1's key is `object`. Sweep 16224, 0/0/0; severity, scorecard, rulings, subjects, spec blocks, staleness clean.
 - [x] F. /format — lead — `format whitespace sharpy.sln --verify-no-changes` exit 0 @ 0a1073a84 (no change)
 - [x] PR review (README item 6) — lead + 3 independent reviewers — @ 960908439, then fix rounds 98d17339e, a799fb2b6. Kept: the escaped identity on the own-def arm (98d17339e), every declaration refusal spelled as written (a799fb2b6, 121d8c484; mutation red 5/22). Reverted (28b9557b2): the R-TA reader-ahead-of-`nonlocal` hand fixes d1205003f, fe62071b4. Each round found new cells of one 3-axis matrix, and each fix regressed controls. Filed as a cell group with 8 cells and 5 controls on #2674 (c7468678307), generator first (Rule 13); D3 narrowed to `global`.
+
+## Implementation Verification Record
+
+**Plan:** `docs/process/plans/plan-4f7aad.md` (stamp: none — DRAFT, unstamped; the owner's "Proceed" override; Adequacy: N/A)
+**Tier:** full, so Agents 1–4 ran (contract §12)
+**Auditors:** Agent 1 (completeness), Agent 2 (regression), Agent 3 (class cure) and Agent 4 (sibling cells) all completed. Codex was not run: it was out of usage until 2026-12-10 (owner, 2026-12-07: "when codex is out of usage, skip it").
+**Branch:** `claude/p79b` · **Pull request:** antonsynd/sharpy#2836
+**Scope:** `00db42231..1b5f5eaf9`: 48 commits, of which 46 are implementation and 2 are remediation (8976bcd73, 1b5f5eaf9)
+**Verified on:** 2026-12-07
+
+### Completeness (Agent 1)
+
+27 deliverables: 2 Issues to Close rows, 3 Phase 1 acceptance bullets (A1–A3), T1–T11, W1–W6, M1–M4 and the docs row.
+
+| Status | Count |
+|--------|-------|
+| DONE (evidence cited) | 25 |
+| Was PARTIAL (now fixed) | 1 |
+| Was MISSING (now fixed) | 0 |
+| DIVERGED (acceptable, why) | 1 |
+| Unresolved | 0 |
+
+- **Was PARTIAL, now fixed: D2.** Agent 3 found four bare constant folds still resolving the name by spelling. Fixed at the read's seam in 8976bcd73; see Fixes Applied.
+- **DIVERGED: T5.** The `NarrowsBinding` gate sits at the checker's read side, and `NarrowingFlowAnalysis`, `TypeNarrowingContext` and `HasRemoveNoneFact` are untouched. W2 anticipated this. All three `HasRemoveNoneFact` call sites are gated, and M3 goes red.
+- **T4 plan text:** `MustAssignDataflow.cs` has no lookup sites and was not touched.
+- **A3:** Agent 1 reproduced c1 (the def variant), c3, c5 and c11. Agent 3 reproduced c2 (`0` → SPY0600, python NameError). Agent 3 named c4 (SPY0908 → `StoreValidationBinding`'s SPY0222) and c6 (`RootOf`, SPY0389) by their checks, not by running them.
+- **T7 lead check:** a mutation of `IsTypeBodyHostedStore` turns `type_body_initializer_store_refused_2151` red, so that fixture guards the fix. `type_body_lambda_crossing_store_2151` (W3) gives SPY0621 at BASE too, so it is an over-application control by design.
+
+Issues to Close:
+- **#2424: CLOSEABLE.** 0 allowlist data rows cite #2424; the 15 `#2424` hits are `#` provenance comment lines. Cells measured by `run` @ 16c454704:
+  - c1: `101` → `2`; `global f` over a module def → SPY0623 (7430743614).
+  - c2: `0` → SPY0600.
+  - c3: SPY0600 → `1`.
+  - c5: SPY0225 → `3`/`10`.
+  - c7: SPY0908 CS8917 → SPY0336.
+  - c8: SPY0222 → SPY0623.
+  - c11: `2 3` → SPY0623.
+  - c12–c13 (D8): fixtures refuse at HEAD and run at BASE.
+  - c16–c17 (LSP): `N6DeclaredBindingSetLspTests`, `N6KeywordStatementStartCompletionTests`; mutations red 370 / 350 / 8.
+
+  The 14 #2025 rows stay #2025's under D9.
+- **#2151: CLOSEABLE.** 0 rows cite #2151. Each initializer cell refuses with SPY0621 by `run` @ 16c454704:
+  - field walrus, `@static` field and comprehension walrus: SPY0908 CS0103 → SPY0621;
+  - property default: SPY0909 → SPY0621;
+  - `setit(out total)`: `3 9` → SPY0621 (Q2).
+
+### Regressions (Agent 2)
+
+- **Baseline @ HEAD:** 89615 passed, 0 failed, 10 skipped @ 16c454704 (measured, run 47731144946; Python Build Tools 47731147529 green)
+- **Post-remediation @ FINAL:** 89623 passed, 0 failed, 10 skipped @ 1b5f5eaf9 (measured, run 47742792812; Python Build Tools 47742796668 green). +8 = the new `N6ConstantFoldTests`. The gate script exited 3 (runs queued past 900 s); the same runs then completed, read with `ci-gate --run`, and the local fallback was stopped unused
+- **Regressions found (red @ HEAD, green @ BASE):** 0
+- **Pre-existing reds (red at both):** 0
+- **Expectation changes in range:** 0 `.expected` modified (11 `.expected`/`.error` added, all under `scoping/`), 0 `.skip`. The changed test literals each carry their ruling: SPY0622 → SPY0623+SPY0622 (7430743614); `MaximumSideTableFieldCount` 89 → 90 (7429217065); census re-pins (T2–T9, verify 313 → 309); the classifier's SPY0343/UNROUTED (T9).
+
+### Attribution (control run)
+
+- **Control @ BASE:** none needed, because there was no red at HEAD. The CI plan baseline is 88834/0/10 @ 00db42231 (measured, run 47487890356). Fixtures and probes ran at both shas (Agents 2–4).
+
+### Class contract status (Agents 3 + 4)
+
+- **Violated contract:** Defect Class › Violated contract (D2's predicate, R-SY, R-TA).
+- **Standing harness:** `NameResolutionDifferentialTests` sweep. Green @ 16c454704 (302/302 in CI's name-resolution step; uncached sweep 16224 cells, 0 non-allowlisted, 0 stale, 0 moved).
+- **Allowlist delta:** 922 drained (#2424: 882 at stage 0's count, all; #2151: 40, all); 20 added (W5's Ref/Out cells, citing #2025); 14 moved FalseRefusal → Ice (D9, owner); 0 stale. 1859 → 957.
+- **Cells probed / passed / failed:** 50 / 50 / 0, plus one LSP group (matrix source: built by Agent 4 from the touched dispatch sites).
+  - Axis changes spent: narrowing construct, multi-module host.
+  - Not reached: decorators, `with`/`try` flows in definite assignment, a class-scope `nonlocal`, REPL.
+- **Seam-or-arm verdicts:**
+  - 11 SEAM: D1, T2, T3, T4, T5 (`global`), T7/D7, T8, T9 D8, T9 7430743614, T9 escaped identity, T10, T11.
+  - 1 ARM: the bare constant fold, now fixed at the seam (8976bcd73, 1b5f5eaf9).
+  - T5 for a `nonlocal` reader spelled ahead of the declaring def is filed: #2674 comment 7468678307, 8 cells and 5 controls, generator first. A hand fix was reverted (bb341529c) after three review rounds.
+- **Refusals by direction:**
+  - 6 ICE → diagnostic: R-SY ×5, and escaped `global sum`.
+  - 4 wrong output → diagnostic: c2, c11, the D8 walrus, D8 `for x[0]`. A 5th, the tuple slice bound under a nearer `const`, comes from the fold fix (1b5f5eaf9 records it).
+  - 6 worked → rejected, each ruled: Q2 ×2, 7430743614 ×2, R-TA ×2 (`breaks_running: true`).
+  - 0 unruled.
+
+### Guards mutation-tested (Agent 3)
+
+- **Red when broken:** 15 re-run by Agent 3:
+  - M1 red 5; M2 red 1; M3 red 7 (controls green); M4 red 1;
+  - D5 materializer red 26; D5 emitter red 1;
+  - D8 ×2 red 1 each; 7430743614 red 4; R-SZ red 3;
+  - escaped declaration red 3; escaped callee red 2+;
+  - LSP c16 ×2 red 370 / 350; LSP c17 red 8.
+
+  The lead re-ran the fold fix: mutation A red 6, mutation B red 2, restored 10/10.
+
+  Not re-run (recorded in their commit bodies): T3, T4, D7, W5, W6, the T1 `MergeFrom` drop, a799fb2b6, ed938ac66.
+- **Vacuous / inverted / inert:**
+  - 1 equivalent mutant: the escaped-identity read ignoring `BareSpellingReaches`, which always equals `!Target.IsNameBacktickEscaped`. It is not a broken guard. Suggestion S1 (make it computed) is declined here.
+  - 0 inert: M1, M4 and D5 reverted production hunks, and each went red.
+  - 1 weak control fixed: the fold's divisor control (1b5f5eaf9).
+- **Absence assertions given a positive control:** the escaped-identity "no SPY0908" cells sit beside refusing cells; the fold cells' "no SPY0908" sits beside their expected outputs.
+
+### Architectural Review (Agent 3, Section B)
+
+- **Critical:** 1, fixed: the constant fold (8976bcd73).
+- **Warnings:** 2.
+  - R-SY not in the spec, filed with R-TA as #2838.
+  - T4's plan file list (text only).
+- **Suggestions:** 3, none taken.
+  - S1 `BareSpellingReaches` computed.
+  - R-SZ's message parses the `function:` scope name.
+  - `GetRebindingTree`'s per-request scan.
+
+### Generated artifacts
+
+- Regenerated at 16c454704 (spy-stdlib, spy-test C#, stdlib docs) with the HEAD sharpyc: no diff. The staleness gate @ FINAL is CI's two staleness steps in the gate run.
+
+### Fixes Applied
+
+| Commit | Description | Category |
+|--------|-------------|----------|
+| 8976bcd73 | A bare constant fold (divisor rule, implicit constant conversion, constant initializer, constant bound) reads the declared binding through one `FoldedConstOf` on the read's seam. Census 313 → 309; the `Const` reason narrowed. | missing-impl / seam-fix |
+| 1b5f5eaf9 | The fold's controls decide (a parameter default that compiles only when the fold answers), and every fold caller has a declared cell. | guard-fix |
+
+The review of 8976bcd73 came back "merge". 1b5f5eaf9 is test-only and was read by the lead.
+
+### Issues Created (one per class — contract §10)
+
+| Issue | Class (contract) | Cells | Lane | Reach | Tracker existed? |
+|-------|------------------|-------|------|-------|------------------|
+| #2838 | a ruled rule the compiler enforces is not in the spec (Rule 7) | 2 (R-TA, R-SY) | lane:false-refusal | reach:program | new |
+
+- Ledger: cells recorded 2 → issues filed 1 → tracker comments 0 → deviation rows 0. Member narrowing across a call is already on #2674 (7449322504).
+- **Round ratio:** filed 1 / closed 2 (#2424, #2151 on merge).
+
+### Unresolved Items
+
+- **R-TA for a reader ahead of a `nonlocal` def.** #2674 comment 7468678307, generator first; D3 is narrowed to `global`.
+- **`ConstEligibility.Resolve` (`:625–648`), latent.** By reading, from the fold review:
+  - A checker-bound non-const falls through to the by-name walk, so `const Y: int = x + 1` under `global x` with a nearer `const x` records `Y.ConstantValue = 3` while the compile-time fact stays false.
+  - No reader of a function-local const's `ConstantValue` runs after `AnalyzeModule` (grep), so nothing observes it.
+  - It is the same at BASE and is not in the census, because the walk is symbol-free.
+- **A refused `global X` with a default `= X` adds a cascade SPY0401 after SPY0623.** ConstantPositionValidator does not ask `ReadsRefusedN6Name`, and BASE gives SPY0623 alone. The program is already refused; earlier rounds declined the same cascade class.
+
+### Files Changed
+
+`git diff --stat 00db42231..1b5f5eaf9`: 85 files changed, 3621 insertions(+), 1447 deletions(-)
