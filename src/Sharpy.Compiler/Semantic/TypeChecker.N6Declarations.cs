@@ -40,9 +40,6 @@ internal partial class TypeChecker
     /// <summary>Whether <see cref="DeclareN6Names"/> has recorded any declaration in this module.</summary>
     private bool _anyN6Declarations;
 
-    /// <summary>Whether D1's pre-pass found any <c>nonlocal</c> in the module (gates <see cref="N6NonlocalTargetsOf"/>).</summary>
-    private bool _anyN6Nonlocal;
-
     /// <summary>
     /// The reads that stopped on a refused declaration (plan-4f7aad T9): a name whose <c>global</c> / <c>nonlocal</c>
     /// declaration was refused for naming no binding answers every consumer "refused, stop" — the read reports nothing
@@ -100,93 +97,10 @@ internal partial class TypeChecker
     /// the binding the read or the store resolved (its chain root), never of a spelling. A symbol that is no variable, and
     /// a binding no function declares, narrows.
     /// </summary>
-    private bool NarrowsBinding(Symbol? symbol)
-        => (_n6DeclaredBindings.Count == 0 && _n6NonlocalTargetNames.Count == 0) || NarrowsRoot(RootOf(symbol));
+    private bool NarrowsBinding(Symbol? symbol) => _n6DeclaredBindings.Count == 0 || NarrowsRoot(RootOf(symbol));
 
     /// <summary><see cref="NarrowsBinding"/> of a chain root the caller already holds (null: no variable).</summary>
-    private bool NarrowsRoot(Symbol? root) => root is not VariableSymbol variable
-        || !(_n6DeclaredBindings.Contains(variable) || IsNestedNonlocalTarget(variable));
-
-    /// <summary>
-    /// Per function-like scope, the names a def nested in its body declares <c>nonlocal</c> and passes up to it
-    /// (<see cref="N6NonlocalTargetsOf"/>), recorded at the body's entry (<see cref="DeclareN6Names"/>), before any
-    /// statement of it is checked. A <c>nonlocal</c>'s binding joins <see cref="_n6DeclaredBindings"/> only when its
-    /// declaring def is entered, which a reader spelled before that def (a sibling def, a loop body above it) precedes.
-    /// </summary>
-    private readonly Dictionary<Scope, HashSet<string>> _n6NonlocalTargetNames = new(ReferenceEqualityComparer.Instance);
-
-    /// <summary>
-    /// R-TA for a <c>nonlocal</c> whose declaring def is checked after the reader: whether <paramref name="root"/> is bound
-    /// in a function's own scope — the scope, on the reader's chain, its spelling resolves in — and a def nested in that
-    /// function declares the name <c>nonlocal</c> (<see cref="_n6NonlocalTargetNames"/>). A binding of a block or a
-    /// comprehension inside the function is not the one such a def names (a comprehension target never is; a closed
-    /// block's binding is out of the def's view), and a <c>let</c> binding refuses every <c>nonlocal</c> over it.
-    /// </summary>
-    private bool IsNestedNonlocalTarget(VariableSymbol root)
-    {
-        if (_n6NonlocalTargetNames.Count == 0)
-            return false;
-        for (var scope = _symbolTable.CurrentScope; scope != null; scope = scope.Parent)
-        {
-            if (scope.Lookup(root.Name, searchParent: false) is not { } bound)
-                continue;
-            return ReferenceEquals(RootOf(bound), root) && scope.Kind == SymbolTable.ScopeKind.FunctionLike
-                && !IsLetBinding(root) && _n6NonlocalTargetNames.TryGetValue(scope, out var names) && names.Contains(root.Name);
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    /// The names a def nested in <paramref name="body"/> (through defs only: a type body or a lambda ends the walk, as it
-    /// ends <c>nonlocal</c>'s) declares <c>nonlocal</c> and passes up to the body's function — never over the declaring
-    /// def's own parameter, which refuses the declaration. An intermediate def that declares the name <c>nonlocal</c>
-    /// passes it on (its own declaration put it in the set already); one that binds it where a nested def sees it
-    /// (<see cref="N6BindsOwn"/>) or declares it <c>global</c> keeps it. Null when there is none.
-    /// </summary>
-    private static HashSet<string>? N6NonlocalTargetsOf(ImmutableArray<Statement> body)
-    {
-        HashSet<string>? names = null;
-        foreach (var def in N6OwnNodes(body).OfType<FunctionDef>())
-        {
-            var own = new Dictionary<string, N6DeclarationKind>(StringComparer.Ordinal);
-            foreach (var (kind, declared, _) in N6DeclaredNamesIn(def.Body))
-                own.TryAdd(declared.Name, kind);
-            foreach (var (name, kind) in own)
-            {
-                if (kind == N6DeclarationKind.Nonlocal && !def.Parameters.Any(parameter => parameter.Name == name))
-                    (names ??= new HashSet<string>(StringComparer.Ordinal)).Add(name);
-            }
-
-            if (N6NonlocalTargetsOf(def.Body) is not { } passed)
-                continue;
-            foreach (var name in passed)
-            {
-                if (!own.ContainsKey(name) && !N6BindsOwn(def, name))
-                    (names ??= new HashSet<string>(StringComparer.Ordinal)).Add(name);
-            }
-        }
-
-        return names;
-    }
-
-    /// <summary>
-    /// Whether a def binds <paramref name="name"/> where a def nested in it sees the binding (<see cref="FindNonlocalBinding"/>'s
-    /// own-scope lookup): a parameter, or a fresh binder in a top-level statement that holds no block. A binder in a block
-    /// (a <c>for</c> / <c>with</c> / <c>except</c> target, a match capture, a declaration in a loop or <c>if</c> body) is
-    /// block-scoped, so a <c>nonlocal</c> below it passes on to a farther function.
-    /// </summary>
-    private static bool N6BindsOwn(FunctionDef def, string name)
-    {
-        if (def.Parameters.Any(parameter => parameter.Name == name))
-            return true;
-        var topLevel = def.Body.Where(statement => statement is FunctionDef || !statement.GetChildNodes().OfType<Statement>().Any())
-            .ToImmutableArray();
-        var binds = false;
-        CheckN6DeclaredNameUses(topLevel, (used, _, _, _, binder, inComprehension) =>
-            binds |= binder != null && !inComprehension && used == name);
-        return binds;
-    }
+    private bool NarrowsRoot(Symbol? root) => root is not VariableSymbol variable || !_n6DeclaredBindings.Contains(variable);
 
     /// <summary>
     /// The innermost function-like scope of the current position, or null when a type body or the
@@ -266,8 +180,6 @@ internal partial class TypeChecker
             {
                 if (declared.Kind == N6DeclarationKind.Global)
                     RecordN6DeclaredBinding(declared.ModuleBinding);
-                else
-                    _anyN6Nonlocal = true;
             }
 
             return record;
@@ -340,9 +252,6 @@ internal partial class TypeChecker
     {
         // R-SZ: a `nonlocal` in a def nested here asks whether this body binds the name after that def.
         _n6FunctionBodies[_symbolTable.CurrentScope] = body;
-        // R-TA: a binding of this function that a nested def declares `nonlocal` is never narrowed, before that def is reached.
-        if (_anyN6Nonlocal && N6NonlocalTargetsOf(body) is { } targeted)
-            _n6NonlocalTargetNames[_symbolTable.CurrentScope] = targeted;
 
         var statements = N6DeclaredNamesIn(body).ToList();
         if (statements.Count == 0)
