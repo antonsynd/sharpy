@@ -411,6 +411,8 @@ internal partial class TypeChecker
         N6DeclarationKind kind, DeclaredName declared, Statement statement, Scope function)
     {
         var name = declared.Name;
+        // A message spells the name as the declaration wrote it (an escaped one keeps its backticks).
+        var spelled = declared.IsNameBacktickEscaped ? $"`{name}`" : name;
         var keyword = kind == N6DeclarationKind.Global ? "global" : "nonlocal";
 
         N6Declaration Refuse(string message, Symbol? target = null, string code = DiagnosticCodes.SemanticOverflow.InvalidN6Declaration)
@@ -430,8 +432,8 @@ internal partial class TypeChecker
         if (function.Lookup(name, searchParent: false) is VariableSymbol { IsParameter: true })
         {
             return Refuse(
-                $"name '{name}' is parameter and {keyword}: a parameter is the function's own binding, so "
-                + $"'{keyword} {name}' cannot name another one; rename the parameter");
+                $"name '{spelled}' is parameter and {keyword}: a parameter is the function's own binding, so "
+                + $"'{keyword} {spelled}' cannot name another one; rename the parameter");
         }
 
         Symbol? target;
@@ -443,9 +445,9 @@ internal partial class TypeChecker
             if (target == null)
             {
                 return Refuse(
-                    $"'global {name}' names no module binding: the module declares no '{name}', and 'global' never "
-                    + $"creates one (R-RK). Declare it at module level ('{name}: <type> = ...'), or use a local with "
-                    + $"'let {name} = ...'");
+                    $"'global {spelled}' names no module binding: the module declares no '{spelled}', and 'global' never "
+                    + $"creates one (R-RK). Declare it at module level ('{spelled}: <type> = ...'), or use a local with "
+                    + $"'let {spelled} = ...'");
             }
         }
         else
@@ -457,9 +459,9 @@ internal partial class TypeChecker
                     ? $"'{laterScope.Name["function:".Length..]}'"
                     : "the enclosing function";
                 return Refuse(
-                    $"'nonlocal {name}' names a binding made after this def: {holder} binds '{name}' at line {laterLine}, below "
+                    $"'nonlocal {spelled}' names a binding made after this def: {holder} binds '{spelled}' at line {laterLine}, below "
                     + $"the def, and a nonlocal names an enclosing binding made above it, never one of a farther function "
-                    + $"(R-SZ). Bind '{name}' in {holder} above the def, or give one of them another name");
+                    + $"(R-SZ). Bind '{spelled}' in {holder} above the def, or give one of them another name");
             }
 
             if (found != null && !SpellingReaches(declared, found))
@@ -468,10 +470,10 @@ internal partial class TypeChecker
             if (found == null)
             {
                 return Refuse(enclosed
-                    ? $"no binding for nonlocal '{name}' found: no enclosing function binds '{name}' before this "
-                      + $"function. Bind it in the enclosing function first, or use 'global {name}' for a module variable"
-                    : $"'nonlocal {name}' outside a nested function: no enclosing function binds '{name}'. Use "
-                      + $"'global {name}' for a module variable");
+                    ? $"no binding for nonlocal '{spelled}' found: no enclosing function binds '{spelled}' before this "
+                      + $"function. Bind it in the enclosing function first, or use 'global {spelled}' for a module variable"
+                    : $"'nonlocal {spelled}' outside a nested function: no enclosing function binds '{spelled}'. Use "
+                      + $"'global {spelled}' for a module variable");
             }
 
             target = found;
@@ -481,11 +483,11 @@ internal partial class TypeChecker
         {
             case VariableSymbol { IsConstant: true }:
                 return Refuse(
-                    $"Cannot declare '{keyword} {name}': '{name}' is a constant, which no store may write",
+                    $"Cannot declare '{keyword} {spelled}': '{spelled}' is a constant, which no store may write",
                     target, DiagnosticCodes.Semantic.InvalidAssignmentTarget);
             case VariableSymbol variable when IsLetBinding(variable):
                 return Refuse(
-                    $"Cannot declare '{keyword} {name}': '{name}' is a 'let' binding of "
+                    $"Cannot declare '{keyword} {spelled}': '{spelled}' is a 'let' binding of "
                     + (kind == N6DeclarationKind.Global ? "the module" : "the enclosing function")
                     + ", which no store from another function may write",
                     target, DiagnosticCodes.Semantic.InvalidAssignmentTarget);
@@ -495,7 +497,7 @@ internal partial class TypeChecker
             { IsParameter: true, ParameterModifier: not ParameterModifier.None } parameter:
                 var modifier = parameter.ParameterModifier.ToString().ToLowerInvariant();
                 return Refuse(
-                    $"'nonlocal {name}' names the enclosing function's '{modifier}' parameter, which a nested function "
+                    $"'nonlocal {spelled}' names the enclosing function's '{modifier}' parameter, which a nested function "
                     + $"cannot capture; copy it into a variable of the enclosing function and declare that");
             // The owner (#2424 comment 7430743614, 2026-12-05): "Refuse, as the spec says": `global` names a module variable or
             // property, so over the module's own def, class or struct the declaration is SPY0623 (variable_scoping.md). The record
@@ -503,7 +505,6 @@ internal partial class TypeChecker
             // store under it is still D4's SPY0622, as every store to no variable is.
             case FunctionSymbol or TypeSymbol { TypeKind: TypeKind.Class or TypeKind.Struct }
                 when kind == N6DeclarationKind.Global && IsModulesOwnDefOrType(name):
-                var spelled = declared.IsNameBacktickEscaped ? $"`{name}`" : name;
                 AddError(
                     $"'global {spelled}' names the module's {(target is FunctionSymbol ? "def" : target is TypeSymbol { TypeKind: TypeKind.Struct } ? "struct" : "class")} "
                     + $"'{spelled}', not a variable: 'global' names a module variable or module property (N6). Use '{spelled}' "

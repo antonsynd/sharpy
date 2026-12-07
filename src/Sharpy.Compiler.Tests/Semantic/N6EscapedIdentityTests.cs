@@ -121,4 +121,16 @@ public class N6EscapedIdentityTests : IntegrationTestBase
         errors.Select(d => d.Code).Should().Equal(new[] { "SPY0623" }, result.FailureSummary());
         errors[0].Message.Should().Contain("Use '`len`' without the declaration");
     }
+
+    /// <summary>Every refusal of a declaration spells its name as written: over an escaped module <c>const</c> the message names
+    /// <c>`len`</c>, not <c>len</c> (the second review of #2836, F5: @ 98d17339e it said <c>'global len': 'len' is a constant</c>).</summary>
+    [Fact]
+    public void EscapedIdentity_ARefusedDeclaration_SpellsTheNameAsWritten()
+    {
+        var result = CompileAndExecute(
+            "const `len`: int = 1\n\ndef f() -> None:\n    global `len`\n    print(`len`)\n\ndef main() -> None:\n    f()\n");
+        result.Success.Should().BeFalse();
+        result.RawDiagnostics.Should().Contain(d => d.Message.Contains("Cannot declare 'global `len`': '`len`' is a constant"),
+            result.FailureSummary());
+    }
 }
