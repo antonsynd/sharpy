@@ -180,7 +180,9 @@ public partial class NameResolutionDifferentialTests
         /// <summary>A fixed spelling: <c>self</c>, <c>Ok</c> / <c>Err</c> / <c>Some</c>, <c>ExceptionGroup</c>, a tagged union's case.</summary>
         Fixed,
 
-        /// <summary>A constant's fold: a declaration over a constant is refused at the declaration (SPY0225, measured @ 25462ae26).</summary>
+        /// <summary>A constant's own resolution — a qualified constant, a constant's eligibility or position — where a declaration over a constant is
+        /// refused at the declaration (SPY0225, measured @ 25462ae26). A BARE name's fold is a read (<c>FoldedConstOf</c>, through <c>LookupBySpelling</c>):
+        /// a nearer <c>const x</c> is not the declared binding, so it was never this reason's (verify-implementation @ 16c454704).</summary>
         Const,
 
         /// <summary>An event's owner: #2400's class.</summary>
@@ -363,19 +365,15 @@ public partial class NameResolutionDifferentialTests
         ["TypeChecker.Statements.cs:CheckTry"] = (1, LookupOut.Fixed),
         ["TypeChecker.Statements.cs:CheckVariableDeclaration"] = (1, LookupOut.Decl),
         ["TypeChecker.Statements.cs:IsImplementingInterface"] = (1, LookupOut.Type),
-        ["TypeChecker.Statements.cs:LookupFoldedConst"] = (1, LookupOut.Const),
         ["TypeChecker.Statements.cs:LookupQualifiedConst"] = (1, LookupOut.Const),
         ["TypeChecker.Statements.cs:ModuleVariableDeclaredBelow"] = (3, N6Consumer.Read),
-        ["TypeChecker.Statements.cs:ResolveConstant"] = (1, LookupOut.Const),
         ["TypeChecker.Statements.cs:StatementStorePredecessor"] = (2, N6Consumer.Store),
         ["TypeChecker.TypeDenotingReceiver.cs"] = (1, LookupOut.Type),
         ["TypeChecker.Utilities.cs:ClassifyTruthiness"] = (1, LookupOut.Type),
         ["TypeChecker.Utilities.cs:ClassifyTypeTestAnnotation"] = (1, LookupOut.Type),
         ["TypeChecker.Utilities.cs:DenotesBuiltinsModule"] = (1, LookupOut.Module),
         ["TypeChecker.Utilities.cs:LookupBySpelling"] = (1, N6Consumer.Read),
-        ["TypeChecker.Utilities.cs:MakeConstantResolver"] = (1, LookupOut.Const),
         ["TypeChecker.Utilities.cs:RegisterScopedTypeAlias"] = (3, LookupOut.Decl),
-        ["TypeChecker.Utilities.cs:ResolveConst"] = (1, LookupOut.Const),
         ["TypeChecker.Utilities.cs:ResolveEventOwner"] = (1, LookupOut.Event),
         ["TypeChecker.Utilities.cs:ResolveNarrowedOperandType"] = (1, N6Consumer.Narrowing),
         ["TypeChecker.Utilities.cs:TryGetClrType"] = (1, LookupOut.Type),
@@ -446,15 +444,16 @@ public partial class NameResolutionDifferentialTests
             problems.Add($"{c} is a census row's and listed as having no site");
         AssertNoProblems(problems, "every site that resolves a name by its spelling is a consumer of a declared name or out with its reason");
 
-        scan.Sites.Should().HaveCount(313, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
+        scan.Sites.Should().HaveCount(309, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
             + "(10 since the review's Codex 1: six walrus targets, a member name, a second type key, an unqualified TryGetNarrowing, a second flat binding); "
             + "plan-4f7aad T2: 324 - 6 sites moved onto the bare-read binding and the declared store root + 1 (BareBindingOf's walk) = 319; "
             + "T3: 319 - 5 store-validation sites moved onto the declared binding (CheckAssignment's in-parameter and augmented const checks, "
             + "CheckNullCoalesceAssignment's slot, CheckWalrusExpression's two candidate lookups) + 1 (StoreValidationBinding's walk) = 315; "
             + "T4: 315 - 2 flow keys moved onto D1's record (DefiniteAssignmentAnalysis.Analyze's `global` / `nonlocal` name spellings) = 313; "
             + "T9: 313 + 1 (the declaration producer's import-binding check, 7430743614) - 1 (BareBindingOf's walk, now the read's seam) = 313; "
-            + "simplify: 313 - 1 (IsModuleBinding's module lookup, now GlobalModuleBinding's) + 1 (OwnN6Declaration's own-declaration read) = 313");
-        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(313);
+            + "simplify: 313 - 1 (IsModuleBinding's module lookup, now GlobalModuleBinding's) + 1 (OwnN6Declaration's own-declaration read) = 313; "
+            + "verify: 313 - 4 (the bare constant folds LookupFoldedConst, ResolveConstant, MakeConstantResolver, ResolveConst, now FoldedConstOf on the read's seam) = 309");
+        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(309);
     }
 
     /// <summary>The census's positive control (M2; the review's Codex 1): the scanner finds each kind and each call shape of site in a synthetic source — a

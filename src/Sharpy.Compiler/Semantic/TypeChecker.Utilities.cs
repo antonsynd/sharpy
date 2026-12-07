@@ -947,17 +947,26 @@ internal partial class TypeChecker
         => type is UserDefinedType { Symbol: { TypeKind: TypeKind.Enum, IsStringEnum: true } };
 
     private Func<Identifier, System.Numerics.BigInteger?> MakeConstantResolver()
+        => FoldedIntegerConstantOf;
+
+    /// <summary>
+    /// The constant a bare NAME denotes for a compile-time fold (the integer fold, the implicit constant conversion,
+    /// a constant bound, the <c>/</c> divisor rule), or null. The name is read through the read's seam,
+    /// <see cref="LookupBySpelling"/>: under <c>global x</c> / <c>nonlocal x</c> it is the declared binding, so a
+    /// nearer <c>const x</c> never folds in its place (plan-4f7aad D2; @ 16c454704 a nearer <c>const x: int = 2</c> made
+    /// <c>7 / x</c> under <c>global x</c> skip the zero guard and print <c>inf</c> over a module <c>x = 0</c>). A fold
+    /// keeps its stricter escape rule: the spelling must match the constant's own, either way.
+    /// </summary>
+    private VariableSymbol? FoldedConstOf(Identifier id)
     {
-        return id =>
-        {
-            var sym = _symbolTable.Lookup(id.Name);
-            if (sym != null && id.IsNameBacktickEscaped != sym.IsNameBacktickEscaped)
-                return null;
-            return sym is VariableSymbol { IsConstant: true, ConstantValue: not null } vs
-                ? vs.ConstantValue
-                : null;
-        };
+        var sym = LookupBySpelling(id).Symbol;
+        if (sym != null && id.IsNameBacktickEscaped != sym.IsNameBacktickEscaped)
+            return null;
+        return sym as VariableSymbol is { IsConstant: true } vs ? vs : null;
     }
+
+    private System.Numerics.BigInteger? FoldedIntegerConstantOf(Identifier id)
+        => FoldedConstOf(id)?.ConstantValue;
 
     /// <summary>
     /// The ONE decision behind <c>x op= y</c> on an integer target whose binary result is wider
@@ -3087,17 +3096,7 @@ internal partial class TypeChecker
         if (TryGetConstantIntIndex(expr, out value))
             return true;
 
-        System.Numerics.BigInteger? ResolveConst(Identifier id)
-        {
-            var sym = _symbolTable.Lookup(id.Name);
-            if (sym != null && id.IsNameBacktickEscaped != sym.IsNameBacktickEscaped)
-                return null;
-            return sym is VariableSymbol { IsConstant: true, ConstantValue: not null } vs
-                ? vs.ConstantValue
-                : null;
-        }
-
-        if (IntegerConstantEvaluator.TryGetConstantInteger(expr, out var big, ResolveConst)
+        if (IntegerConstantEvaluator.TryGetConstantInteger(expr, out var big, FoldedIntegerConstantOf)
             && big >= int.MinValue && big <= int.MaxValue)
         {
             value = (int)big;

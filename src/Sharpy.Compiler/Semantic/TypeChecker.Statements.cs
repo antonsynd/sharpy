@@ -2706,7 +2706,7 @@ internal partial class TypeChecker
     /// Resolves a constant NAME to its folded value for <see cref="TrueDivisionRules"/>: the const symbol the
     /// name denotes in the current scope (same backtick rule as the integer fold), or null.
     /// </summary>
-    private TrueDivisionRules.ConstantLookup ConstantLookup => new(LookupFoldedConst, LookupQualifiedConst);
+    private TrueDivisionRules.ConstantLookup ConstantLookup => new(FoldedConstOf, LookupQualifiedConst);
 
     /// <summary>
     /// The const a qualified divisor names: a type member the checker resolved (<c>C.K</c>), or a module
@@ -2721,14 +2721,6 @@ internal partial class TypeChecker
             && module.TryGetExport(member.Member, out var exported)
                 ? exported as VariableSymbol
                 : null;
-    }
-
-    private VariableSymbol? LookupFoldedConst(Identifier id)
-    {
-        var sym = _symbolTable.Lookup(id.Name);
-        if (sym != null && id.IsNameBacktickEscaped != sym.IsNameBacktickEscaped)
-            return null;
-        return sym as VariableSymbol is { IsConstant: true } vs ? vs : null;
     }
 
     private void TryFoldConstantValue(
@@ -2749,17 +2741,7 @@ internal partial class TypeChecker
                 or Registry.PrimitiveCatalog.NumericKind.UnsignedInteger))
             return;
 
-        System.Numerics.BigInteger? ResolveConstant(Identifier id)
-        {
-            var sym = _symbolTable.Lookup(id.Name);
-            if (sym != null && id.IsNameBacktickEscaped != sym.IsNameBacktickEscaped)
-                return null;
-            return sym is VariableSymbol { IsConstant: true, ConstantValue: not null } vs
-                ? vs.ConstantValue
-                : null;
-        }
-
-        if (IntegerConstantEvaluator.TryGetConstantInteger(initializer, out var folded, ResolveConstant))
+        if (IntegerConstantEvaluator.TryGetConstantInteger(initializer, out var folded, FoldedIntegerConstantOf))
             symbol.ConstantValue = folded;
     }
 }
