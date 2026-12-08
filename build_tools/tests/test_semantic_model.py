@@ -1,0 +1,139 @@
+"""The semantic model's own gate (docs/design/semantic-model.md).
+
+None of these tests needs the compiler: the measurements are read from the committed cache
+(build_tools/semantic_model/measured/binding.json), which names the sha it was taken at.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from build_tools.semantic_model import syntax
+from build_tools.semantic_model.binding import (
+    CLAIMS,
+    FRAME_GRAMMAR,
+    RESOLUTIONS,
+    configs,
+    facts,
+    judge,
+)
+from build_tools.semantic_model.check import _agrees
+from build_tools.semantic_model.measure import EXCLUDED, load
+from build_tools.semantic_model.render import predict
+
+GRAMMAR = syntax.load()
+CACHE = load()
+SEEN = CACHE["observations"]
+ALL = list(configs())
+
+
+# ---- Layer S: what the AST lets meet -------------------------------------------------------
+def test_no_expression_contains_a_statement():
+    """The fact every "a lambda / a comprehension cannot declare" sentence rests on."""
+    inside = [
+        e
+        for e in GRAMMAR.concrete("Expression")
+        if any(GRAMMAR.is_a(d, "Statement") for d in GRAMMAR.descendants(e))
+    ]
+    assert inside == []
+
+
+def test_reachability_has_a_positive_control():
+    assert GRAMMAR.reaches("FunctionDef", "GlobalStatement")
+    assert GRAMMAR.reaches("FunctionDef", "LambdaExpression")
+    assert not GRAMMAR.reaches("LambdaExpression", "GlobalStatement")
+    assert not GRAMMAR.reaches("ListComprehension", "NonlocalStatement")
+    assert GRAMMAR.reaches("ListComprehension", "WalrusExpression")
+
+
+def test_the_ast_is_wider_than_the_language_only_where_measured():
+    """A class in a def is a tree the AST can hold; the model leaves it out because it is refused."""
+    assert GRAMMAR.reaches("FunctionDef", "ClassDef")
+    assert set(CACHE["excluded"]) == set(EXCLUDED)
+    assert all(seen.startswith("refused:") for seen in CACHE["excluded"].values())
+    assert "class" not in FRAME_GRAMMAR["def"] and "class" not in FRAME_GRAMMAR["block"]
+
+
+def test_every_nesting_the_frame_grammar_allows_is_seen_running():
+    pairs = {
+        (parent, child) for parent, kids in FRAME_GRAMMAR.items() for child in kids
+    }
+    running = set()
+    for c in ALL:
+        if SEEN[c.key()]["sharpy"].startswith("runs:"):
+            kinds = ("module",) + tuple(f.kind for f in c.frames)
+            running |= set(zip(kinds, kinds[1:]))
+    assert pairs <= running
+
+
+# ---- the claims against each other ---------------------------------------------------------
+@pytest.mark.parametrize("stage", ["today", "ruled"])
+def test_every_config_has_exactly_one_answer(stage):
+    bad = [
+        (c.key(), judge(c, stage=stage).status)
+        for c in ALL
+        if judge(c, stage=stage).status != "derived"
+    ]
+    assert bad == []
+
+
+def test_every_resolution_is_needed():
+    """Mutation: without any one of them, two sentences give some program two answers."""
+    for i, dropped in enumerate(RESOLUTIONS):
+        rest = RESOLUTIONS[:i] + RESOLUTIONS[i + 1 :]
+        assert any(judge(c, rest).status == "clash" for c in ALL), dropped
+
+
+def test_every_claim_decides_something():
+    fired = {
+        claim.id
+        for stage in ("today", "ruled")
+        for c in ALL
+        for claim, _ in judge(c, [], stage).fired
+    }
+    assert {claim.id for claim in CLAIMS} == fired
+
+
+# ---- the model against the compiler and python ---------------------------------------------
+def known_divergence(c) -> bool:
+    """#2425: a walrus onto the function's own parameter runs at the top of the function body and is
+    refused as a use before assignment (SPY0600) inside a block or a comprehension. walrus_operator.md
+    names the comprehension position under #2425; the block position is not named anywhere."""
+    return (
+        c.use == "walrus"
+        and facts(c).own == "param"
+        and c.frames[-1].kind in ("block", "comp")
+    )
+
+
+def test_the_cache_covers_every_config():
+    assert set(SEEN) == {c.key() for c in ALL}
+    assert not [k for k, v in SEEN.items() if "unmeasured" in v["sharpy"] + v["python"]]
+
+
+def test_today_the_model_is_the_compiler():
+    differs = [
+        c for c in ALL if not _agrees(predict(judge(c)), SEEN[c.key()]["sharpy"])
+    ]
+    assert [c.key() for c in differs if not known_divergence(c)] == []
+    assert [c.key() for c in ALL if known_divergence(c) and c not in differs] == []
+    assert all(SEEN[c.key()]["sharpy"] == "refused:SPY0600" for c in differs)
+
+
+def test_a_program_that_runs_prints_what_python_prints():
+    """name-resolution.md's test for any program: the same output, or a refusal."""
+    assert [
+        k
+        for k, v in SEEN.items()
+        if v["sharpy"].startswith("runs:") and v["sharpy"] != v["python"]
+    ] == []
+
+
+def test_what_the_pending_rulings_change_is_counted():
+    """The configs whose answer differs between the two stages are #1974's and #2425's work list."""
+    changed = [c for c in ALL if predict(judge(c)) != predict(judge(c, stage="ruled"))]
+    assert all(
+        facts(c).own in ("let", "param") or facts(c).nearest_enclosing[1] == "param"
+        for c in changed
+    )
+    assert len(changed) == 601

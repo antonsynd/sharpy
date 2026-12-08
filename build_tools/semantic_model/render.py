@@ -1,0 +1,161 @@
+"""Turn a Config into a program (Sharpy, and its python twin) and into the output the model predicts.
+
+The program is built from the shape alone and never from the model's verdict, so a measurement
+cannot agree with the model by construction. Every frame that binds `x` prints it after the store
+ran, and `main` prints the module's, so the output says which binding the store wrote.
+"""
+
+from __future__ import annotations
+
+from typing import List, Optional, Tuple
+
+from .binding import Config, Judgement, facts
+
+MODULE_VALUE, STORED = 10, 1
+
+
+def frame_value(i: int) -> int:
+    return 20 + i
+
+
+def _decl(kind: str, value: int, py: bool) -> List[str]:
+    if kind in ("var", "var_after", "field"):
+        return [f"x: int = {value}"]
+    if kind == "let":
+        return [f"x = {value}"] if py else [f"let x: int = {value}"]
+    if kind == "const":
+        return [f"x = {value}"] if py else [f"const x: int = {value}"]
+    if kind == "static":
+        return [f"x = {value}"] if py else ["@static", f"x: int = {value}"]
+    return []
+
+
+def _site(use: str) -> List[str]:
+    return {
+        "store": ["x = 1"],
+        "aug": ["x += 1"],
+        "walrus": ['print("w", (x := 1))'],
+        "global": ["global x", "x = 1"],
+        "nonlocal": ["nonlocal x", "x = 1"],
+    }[use] + ['print("site", x)']
+
+
+def _indent(lines: List[str]) -> List[str]:
+    return ["    " + line for line in lines]
+
+
+def render(c: Config, py: bool = False) -> str:
+    frames = c.frames
+    calls: List[str] = []  # what `main` runs
+
+    def inside(i: int) -> List[str]:
+        """The statements of frame i's body."""
+        frame = frames[i]
+        last = i == len(frames) - 1
+        lines: List[str] = []
+        if frame.kind == "class":
+            lines += _decl(frame.binding, 30 + i, py)
+            if last:
+                lines += [f"{c.use} x"]
+            else:
+                lines += child(i + 1, in_class=True)[0]
+            return lines or ["pass"]
+        if frame.kind == "def" and frame.binding in ("var", "let"):
+            lines += _decl(frame.binding, frame_value(i), py)
+        if last:
+            lines += _site(c.use)
+        else:
+            definition, call = child(i + 1, in_class=False)
+            lines += definition
+            if frame.binding == "var_after":
+                lines += _decl("var_after", frame_value(i), py)
+            lines += call
+        if frame.kind == "def" and frame.binding != "none":
+            lines += [f'print("f{i}", x)']
+        return lines
+
+    def child(i: int, in_class: bool) -> Tuple[List[str], List[str]]:
+        """(the lines that define frame i, the lines that run it), both in its parent's body."""
+        frame = frames[i]
+        if frame.kind == "def":
+            params = (["self"] if in_class else []) + (
+                ["x: int"] if frame.binding == "param" else []
+            )
+            args = str(frame_value(i)) if frame.binding == "param" else ""
+            head = [f"def f{i}({', '.join(params)}) -> None:"] + _indent(inside(i))
+            return head, [f"f{i}({args})"]
+        if frame.kind == "class":
+            return [f"class C{i}:"] + _indent(inside(i)), []
+        if frame.kind == "block":
+            return ["if True:"] + _indent(inside(i)), []
+        if frame.kind == "lambda":
+            typed = "g = " if py else "g: () -> int = "
+            return [typed + "lambda: (x := 1)"], ['print("w", g())']
+        if frame.kind == "comp":
+            return ["r = [(x := 1) for _k in [0]]"], ['print("w", r)']
+        raise ValueError(frame.kind)
+
+    top: List[str] = []
+    top += {
+        "none": [],
+        "var": [f"x: int = {MODULE_VALUE}"],
+        "const": [f"x = {MODULE_VALUE}"] if py else [f"const x: int = {MODULE_VALUE}"],
+        "def": ["def x() -> int:", f"    return {MODULE_VALUE}"],
+        "class": ["class x:", "    pass"],
+    }[c.module]
+    if not frames:
+        top += [f"{c.use} x"]
+    else:
+        first = frames[0]
+        definition, call = child(0, in_class=False)
+        top += definition
+        if first.kind == "def":
+            calls += call
+        elif first.kind == "class" and len(frames) > 1:
+            inner = frames[1]
+            args = str(frame_value(1)) if inner.binding == "param" else ""
+            calls += [f"C0().f1({args})"]
+    if c.module in ("var", "const"):
+        calls += ['print("mod", x)']
+    top += ["def main() -> None:"] + _indent(calls or ["pass"])
+    if py:
+        top += ["main()"]
+    return "\n".join(top) + "\n"
+
+
+def predict(j: Judgement) -> Optional[str]:
+    """The observation the model derives, or None where it derives none (a gap or a clash)."""
+    if j.status != "derived":
+        return None
+    kind, what = j.verdicts[0]
+    if kind == "refuse":
+        return "refused:" + "|".join(what)
+    c, f = j.config, facts(j.config)
+    target = what[0]
+    written = (
+        None
+        if target == "new"
+        else (f.fn if target == "own" else what[1] if target == "frame" else "module")
+    )
+    stored = lambda old: old + 1 if c.use == "aug" else STORED  # noqa: E731
+    out: List[str] = []
+    terminal = c.frames[-1].kind in ("lambda", "comp")
+    if c.use == "walrus":
+        out.append("w [1]" if c.frames[-1].kind == "comp" else "w 1")
+    if not terminal:
+        if written is None:
+            out.append(f"site {STORED}")
+        else:
+            old = MODULE_VALUE if written == "module" else frame_value(written)
+            out.append(f"site {stored(old)}")
+    for i in reversed(range(len(c.frames))):
+        frame = c.frames[i]
+        if frame.kind == "def" and frame.binding != "none":
+            out.append(
+                f"f{i} {stored(frame_value(i)) if written == i else frame_value(i)}"
+            )
+    if c.module in ("var", "const"):
+        out.append(
+            f"mod {stored(MODULE_VALUE) if written == 'module' else MODULE_VALUE}"
+        )
+    return "runs:" + "".join(line + "\n" for line in out)
