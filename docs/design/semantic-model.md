@@ -1,0 +1,165 @@
+# A semantic model of Sharpy
+
+> **Status:** proposal, with its first piece built and measured. Nothing here is ruled. The model is
+> `build_tools/semantic_model/`; its gate is `pytest build_tools/tests/test_semantic_model.py`
+> (no compiler needed). Measured @ 1ac62e77d against CPython 3.15.2.
+> **Companions:** [name-resolution.md](name-resolution.md), [verification-contract.md](verification-contract.md),
+> [the ruling records](../process/rulings/README.md).
+
+## Why axioms, rules and axes were not enough
+
+The axioms give a direction, N1–N7 give seven sentences, the ruling records give about 500 decisions,
+and the rule table (`name-resolution-rules.txt`) gives 134 hand-split rows for reads alone. Each
+instrument checks that a decision was *recorded consistently*. None of them can answer two
+questions:
+
+1. **What does this sentence apply to?** A rule is written in words like "function", "local",
+   "body" and "store", and each rule fixes their meaning for itself. A comprehension is "not a
+   function" for a store (R-QS), "a body" for class names (N1) and "runs later" for ambiguity (N2).
+   All three may be right, but nothing states them side by side, so nothing can show that they are.
+2. **Can these two sentences meet?** The collision check in `check_rulings.py` fires only when two
+   rulings recorded the same family and coordinates. The axes are listed by hand, so two rulings
+   that overlap on a program nobody listed never collide.
+
+A model answers both by construction: it states the vocabulary once, writes each sentence against
+that vocabulary, and produces the programs from the grammar rather than from a list.
+
+## The model
+
+Four layers. Each is data, and each has a check of its own.
+
+| Layer | What it holds | Where it comes from | Its check |
+|---|---|---|---|
+| **S. Syntax** (`syntax.py`) | Every node type, its slots, and what each slot can hold | Read off the AST records in `Parser/Ast/`; nothing by hand | Reachability by graph search |
+| **D. Definitions** (`SCOPE_KINDS`, `FRAME_GRAMMAR`, `facts()`) | The properties a rule may refer to: is this scope a *function* for stores, is it *closed* to the bodies inside it, can a declaration be written in it | One row per scope kind | A mutated row turns the gate red |
+| **C. Claims** (`CLAIMS`) | One record per sentence of the specification: a guard over the facts, a verdict, the sentence it encodes | The spec and the rulings | Every claim decides at least one program |
+| **M. Measurement** (`measure.py`) | What the compiler and python did with each program | `sharpyc run`, CPython | Cached with its sha |
+
+A claim does not know the other claims exist. `judge()` applies all of them to a program shape:
+
+- **one verdict**: the answer is *derived*, and the claims that fired are its derivation;
+- **no verdict**: the specification is silent (a *gap*);
+- **a run against a refusal, or two runs that write different bindings**: two sentences disagree
+  about a program that can be written (a *clash*).
+
+Two refusals never clash. A program can be wrong twice, and the compiler reports the one it reaches
+first.
+
+### The three ways a clash is settled
+
+Each is recorded as data, and no other way exists in the model.
+
+1. **The shape cannot be written.** Layer S proves it (no expression contains a statement, so a
+   lambda cannot hold a `global`), or the compiler refuses the nesting and the refusal is measured
+   (`EXCLUDED`: a class in a def is SPY0708, so a method's `nonlocal` reaching past its class into a
+   function needs no rule).
+2. **One sentence gains a condition.** A `Resolution` names the claim that yields, the claims it
+   yields to, and whether another sentence already states the condition (`text`) or only the
+   compiler does (`compiler`). The gate removes each resolution in turn and requires a clash, so an
+   unnecessary one cannot stay.
+3. **The two sentences are never in force together.** A claim has a stage: `always`, `now` (in
+   force until a ruling lands) or `pending` (ruled, not landed). The model is judged at `today` and
+   at `ruled`, and each must be free of clashes on its own.
+
+## Piece 1: a store to a bare name
+
+The first piece covers N6 and its neighbours: `x = 1`, `x += 1`, a walrus, and a store under
+`global x` or `nonlocal x`, from inside up to three nested scopes (def, class, block, lambda,
+comprehension), with `x` bound at up to two of the levels. That is **2,742 program shapes**, all
+generated, all measured.
+
+| | Count |
+|---|---|
+| Shapes | 2,742 (923 run, 1,819 are refused) |
+| Claims | 28, of which 3 have no sentence |
+| Clashes before any resolution | 201 shapes, 3 causes |
+| Resolutions | 6, all with a sentence that states the condition |
+| Shapes with exactly one answer, today and as ruled | 2,742 |
+| Model equals compiler | 2,688; the other 54 are one defect class |
+| Running shapes that print something other than python | 0 of 923 |
+
+### What it found
+
+**1. The specification states two stages of #1974 in the present tense.** `statements.md` and
+`variable_declaration.md` say a `let` is "fresh, mutable". `name-resolution.md` lists SPY0225 for "a
+store over a `const` or a `let`", R-QS's record says "the let binding is immutable and an attempt to
+rebind it is an error", and R-TB says parameters are `let`-like. Today a plain store to the
+function's own `let` or parameter runs. The model separates the two by stage, and the difference is
+then countable: **583 of the 2,742 shapes run today and are refused once the pending rulings
+land** (164 stores to an own `let`, 164 to an own parameter, 218 walruses, 37 `nonlocal`s over an
+enclosing parameter). No document says which sentences describe which stage.
+
+**2. Two sentences claim more than they mean.**
+
+- "Methods cannot read or write class-body names by bare name (SPY0606)" also covers, as written,
+  a method that has its own local or parameter of that name, and a method that declares the name
+  `global` or `nonlocal`. Those 105 shapes run. The sentence holds only where nothing else binds
+  the name. It also wins over "a bare store to an unbound name declares a local" (30 shapes), which
+  the spec's example shows and no rule says.
+- "To write a module binding, declare `global x`" gives a run where the same function already
+  bound `x` or takes it as a parameter (66 shapes, with `nonlocal`). Another sentence refuses those.
+
+**3. Three behaviours have no sentence.** A store to the function's own parameter runs (164 shapes).
+`nonlocal` over an enclosing function's plain parameter runs (37 shapes); the text speaks only of
+`ref`, `out` and `in`. An augmented store to an unbound name is SPY0200 (16 shapes). They are in the
+model as claims marked `unwritten`.
+
+**4. One compiler defect class.** A walrus onto the function's own parameter runs at the top of the
+function body and is refused as a use before assignment (SPY0600) inside an `if` block or a
+comprehension: 54 shapes, 27 each. A plain store in the same positions runs. `walrus_operator.md`
+names the comprehension position under #2425; the block position is named nowhere.
+
+**5. One exclusion carries a rule.** A class cannot be declared in a function (SPY0708). That is why
+"does `nonlocal` look past a class body" has no answer in the spec and needs none.
+
+**6. Refusal codes overlap without an order.** `global x` over a module `def` is, by the text, both
+"a store to a name that is not a variable" (SPY0622) and "a declaration that names no variable"
+(SPY0623); the compiler reports SPY0623. `nonlocal` over an enclosing `let` is SPY0225 when the
+function also binds the name, and SPY0623 when it takes it as a parameter. The model treats these
+as agreement. N7 ("a refusal gets the same diagnostic code") would need the order written down.
+
+## How it relates to what exists
+
+- **Axioms and laws** stay the reason for a claim. A claim cites its law.
+- **A ruling** becomes a change to the model: a new claim, a new condition, or a new row in the
+  definitions. The model then says which programs the ruling changes, before it lands.
+- **The rule table** for reads is the model's next target: its 134 rows should come out as derived
+  answers, and the rows the model cannot derive are the special cases worth looking at.
+- **The C# differential harnesses** stay the place where large pools of programs run. The model
+  needs only one program per shape.
+- **`check_rulings.py`'s collision check** compares recorded cases. The model compares sentences
+  over generated shapes, which is the same question without the hand-listed coordinates.
+
+## The pieces, in order
+
+Each piece has the same shape: units from Layer S, a few rows of definitions, the claims, the
+enumeration, a measurement, and a list of findings for the owner.
+
+| Piece | Questions it answers | New definitions | Sources |
+|---|---|---|---|
+| 1. Stores (done) | Which binding does a store write, or why is it refused | function, closed, declares | N6, R-QS, R-RK, R-SZ |
+| 2. Reads and visibility | What a bare, qualified or aliased name means at a position | region (whole scope or from the declaration), spelling | N1, N2, N4, N5, N7; the 134-row table |
+| 3. Readiness | Whether a value is initialized when read, and in what order initializers run | phase of a slot (now, at call, at iteration, at load), host | N3 and its residue |
+| 4. Members | Static, instance and `const` members; inheritance; nested types; generic statics | member kind, receiver, host identity | classes, inheritance, static_methods, R-KG |
+| 5. Control flow | Reachability, definite assignment, narrowing | flow edges per statement | walrus, type_narrowing, match |
+| 6. Types | Assignability, nullability, common type, overloads | the type lattice | nullable_types, generics, overload_resolution |
+
+Pieces 2 and 3 reuse piece 1's frames and add facts. Piece 6 is the largest and is better started
+after the others have settled the vocabulary.
+
+## Limits
+
+- **It is bounded.** Three frames and two bindings. A clash that needs four is not seen.
+- **A claim is a reading of a sentence.** The guard is written by hand, and a reviewer checks it
+  against the sentence it cites. The model catches a wrong reading only when the compiler disagrees.
+- **Stage 2's syntax is not modelled.** The `ruled` stage applies pending rulings to today's shapes.
+- **Only the first error code is measured**, as `ruling_evidence.py` reports it.
+- **It is not a proof.** "Derivable" means derived for every shape within the bounds.
+
+## Open for the owner
+
+1. Which stage should the specification's present tense describe? Finding 1 is a wording decision
+   before it is anything else.
+2. Should the model's gate join the commit gate? It runs in the Python job in under a second. The
+   cache goes stale when the compiler changes, and re-measuring takes about 15 minutes.
+3. Is the walrus defect (finding 4) a cell of #2425 or a class of its own?
