@@ -1,7 +1,8 @@
 """The semantic model's own gate (docs/design/semantic-model.md).
 
-None of these tests needs the compiler: the measurements are read from the committed cache
-(build_tools/semantic_model/measured/binding.json), which names the sha it was taken at.
+The measurements are read from the committed cache (build_tools/semantic_model/measured/binding.json),
+which names the sha it was taken at. One test needs a built compiler and skips without one: it
+measures a sample again, so a stale cache is a red and not a silent pass.
 """
 
 from __future__ import annotations
@@ -137,3 +138,30 @@ def test_what_the_pending_rulings_change_is_counted():
         for c in changed
     )
     assert len(changed) == 601
+
+
+# ---- The cache against the compiler under test ----------------------------------------------
+LIVE_EVERY = 40  # one config in forty, across the sorted keys: every chain and every use is in it
+
+
+def test_the_cache_is_what_this_compiler_does():
+    """The other tests read the cache. This one keeps it honest where a compiler is built (CI builds
+    one): a sample is measured again, and a difference means the cache is stale, so
+    `python3 -m build_tools.semantic_model.measure --fresh` and judge what moved."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from build_tools.ruling_evidence import EvidenceError, measure_sharpy
+    from build_tools.semantic_model.render import render
+
+    sample = sorted(ALL, key=lambda c: c.key())[::LIVE_EVERY]
+    try:
+        measure_sharpy(render(sample[0]))
+    except EvidenceError as exc:
+        if "no built compiler" in str(exc):
+            pytest.skip(str(exc))
+        raise
+    assert {c.use for c in sample} == {c.use for c in ALL}
+    with ThreadPoolExecutor(4) as pool:
+        live = list(pool.map(lambda c: measure_sharpy(render(c)), sample))
+    stale = [(c.key(), SEEN[c.key()]["sharpy"], now) for c, now in zip(sample, live) if SEEN[c.key()]["sharpy"] != now]
+    assert stale == [], f"measured at {CACHE.get('compiler_sha')}; stale: {stale[:5]}"
