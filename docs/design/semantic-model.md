@@ -1,11 +1,12 @@
 # A semantic model of Sharpy
 
-> **Status:** proposal, with its first piece built and measured. Nothing here is ruled. The model is
-> `build_tools/semantic_model/`; its gate is `pytest build_tools/tests/test_semantic_model.py
-> build_tools/tests/test_semantic_model_variants.py` (42 tests, about 35 s; one of them re-measures a
-> sample and skips without a built compiler). Measured @ 1ac62e77d against CPython 3.15.2; the
-> block forms were measured @ 66150144 with the same compiler source (`git diff 1ac62e77d 66150144
-> -- src/` is empty), so the cache keeps the sha 1ac62e77d.
+> **Status:** proposal, with its first piece built and measured and its second in slices. Nothing
+> here is ruled. The model is `build_tools/semantic_model/`; its gate is `pytest
+> build_tools/tests/test_semantic_model.py build_tools/tests/test_semantic_model_variants.py` (49
+> tests, about 45 s; one of them re-measures a sample and skips without a built compiler). Measured
+> @ 1ac62e77d against CPython 3.15.2; the block forms (@ 66150144) and the reads (@ bf60791f) were
+> measured later with the same compiler source (`git diff 1ac62e77d bf60791f -- src/` is empty), so
+> the cache keeps the sha 1ac62e77d.
 > **Companions:** [name-resolution.md](name-resolution.md), [verification-contract.md](verification-contract.md),
 > [the ruling records](../process/rulings/README.md).
 
@@ -151,6 +152,113 @@ nowhere.
 function also binds the name, and SPY0623 when it takes it as a parameter. The model treats these
 as agreement. N7 ("a refusal gets the same diagnostic code") would need the order written down.
 
+## Piece 2: a read of a bare name
+
+Piece 2 asks which binding a bare `x` reads, and when. It reuses piece 1's frames, facts and
+judgement; a read is one more use, `read`, and the reads and the stores share one `facts()` and the
+same tables. It is built in slices, each measured before the next: (1) reads of the function's own
+binding, an enclosing function's and the module's, with order and capture; (2) regions;
+(3) class-body names, module names and builtins; (4) the rule table as a second oracle.
+
+### The vocabulary
+
+Every new word is a table property, not a condition inside a claim.
+
+| Table | Property | Meaning | Source |
+|---|---|---|---|
+| `ORDERS` (new) | `precedes` | The binding is written before the use (`above`) or after it (`below`): below the read in its own function, below the nested def (or lambda, comprehension, block) that holds it in an enclosing one, below the functions at module level | N5, N1 |
+| `SCOPE_KINDS` | `ordered` | A local is visible from its declaration on (N5); a class body's and the module's names throughout (N1). With `precedes`, it defines `Facts.visible_at` | N5, N1 |
+| `SCOPE_KINDS` | `late` | A function made here reads an enclosing binding when it runs (by reference, "as in a C# closure"), not when it is made | variable_scoping.md |
+
+Piece 1's `var_after` kind is now a `var` placed `below`, and `reachable` is no longer a column of
+`BINDING_KINDS`: it was a property of the place, not of the kind. Shape keys are unchanged
+(`def:var_after`), and every one of piece 1's 8,454 judgements is identical, raw and resolved, at
+both stages, as are its rendered programs and predictions.
+
+### Shapes and bound
+
+A read is `print("r", x)` in a def or an `if` body, `g: () -> int = lambda: x` then `g()`, or
+`[x for _k in [0]]`. Each binding prints its own value (the module 10, frame *i* 20 + *i*, a
+rebound frame 40 + *i*), so the output says which binding was read, and when. The bound: up to three
+frames of def, `if` body, lambda and comprehension below a def (no class body: slice 3), up to
+**three** bindings (own, enclosing and module together is innermost-wins), the module binding none,
+a `var` above or below the functions, or a `const`; a def binding none, a `var`, a `let`, a
+parameter, or a `var` below. A frame that binds a `var` and makes a def or a lambda may store `x`
+again after making it and before running it (`+rebound`): late binding. That is **1,168 read
+shapes**, all measured.
+
+### Claims
+
+| Claim | Stage | Says | Source |
+|---|---|---|---|
+| `read-own` | always | the read sees its own function's visible binding | N5 (a parameter: unwritten, measured) |
+| `read-enclosing` | always | it sees an enclosing function's visible binding, when it runs (`late`) | variable_scoping.md: "Reads need no declaration"; the capture is by reference |
+| `read-module` | always | it sees the module's binding, above or below | N1 |
+| `read-unbound` | always | no visible binding: SPY0200 | variable_scoping.md; N5 |
+| `read-above-own-binding` | pending (#2425) | above its own function's binding, with an outer one visible: refused | R-KX |
+| `interim-no-module-below` | now (#2425) | the function (or one enclosing it) binds `x` where the read does not see it: a module variable below the function is never bound in its place (SPY0200) | variable_scoping.md, "Interim refusal, until N5" |
+
+No sentence is both a store's and a read's in this slice; `member-not-bare` ("methods cannot read
+or write class-body names") becomes the first two-use claim in slice 3.
+
+### Results (slice 1)
+
+| | Count |
+|---|---|
+| Read shapes | 1,168 (all measured: 1,098 run, 70 are refused) |
+| Claims | 6 for reads (25 in all); one reads a cell no sentence states (a parameter is visible from the top of the body) |
+| Clashes before any resolution | 847 shapes today, 914 as ruled, in 5 and 7 classes |
+| Resolutions | 5 for reads (9 in all), each with a sentence; the gate requires a clash without each, at either stage |
+| Read shapes with exactly one answer, today and as ruled | 1,168 |
+| Model equals compiler | 1,168 of 1,168 |
+| Running reads that print something other than python | 204, in two named classes |
+| Reads the pending rulings change | 176 (#2425) |
+
+The raw clashes are all one sentence, N1's "the innermost scope wins", missing from the claims that
+see farther: own against enclosing (141), own against module (144), enclosing against module (327),
+all three (207); and the interim refusal against the module read (28). As ruled, R-KX against the
+enclosing or module read adds 164. Each is settled by a `text` resolution: the innermost-wins
+sentence, the interim refusal's own condition, and R-KX's.
+
+### What slice 1 found
+
+1. **A read above the function's own binding reads the outer one today.** With an outer binding
+   visible, `print(x)` above `x: int = 20` in the same function runs and prints the outer value
+   (148 shapes); python raises UnboundLocalError. R-KX (#2425, ruled, not landed) refuses it; the
+   model counts the 164 reads it changes. Class `R-KX pending (#2425)` in the gate.
+2. **A nested function reads past a binding its enclosing function makes below it.** `def inner():
+   print(x)`, then `x: int = 7` in the enclosing function, then `inner()`: Sharpy reads the module's
+   (or a farther function's) `x`; python reads 7 (52 shapes), or raises NameError where the nested
+   function runs first (4). This is #2425's comment 7462820377 (lane:silent-wrong), R-KX's sibling.
+   The text derives what the compiler does (N5: not visible from above its declaration; N1: the
+   module's is), so the model equals the compiler and the gate names the class.
+3. **The interim refusal hides 12 of those.** Where the module's variable is declared below the
+   functions, the interim rule refuses the same nested read (SPY0200). It is a `now` claim: once
+   #2425 lands R-KX and retires it, the model derives a read of the module for these 12, which
+   python reads as the enclosing binding. As written, R-KX covers a read in the same scope only, so
+   the ruled text turns 12 refusals into silently different values. Owner question 3.
+4. **Late binding agrees.** A frame that stores `x` again after making a nested def or a lambda,
+   and before running it, is read at its new value, as in python and C#: all 220 rebound shapes
+   equal the compiler. Capturing by value instead (`capture-by-value`) changes 106 outputs, none to
+   python's.
+5. **Order is one property, not a kind.** `var_after` was a kind with `reachable` false; it is a
+   `var` placed `below`. `SCOPE_KINDS.def.ordered=False` and `ORDERS.below.precedes=True` now move
+   the same 520 shapes, as they should: the definition of "visible" is their conjunction.
+
+### Layer S for reads
+
+`test_every_read_position_is_modelled_or_left_out` classifies all 82 expression slots of the AST.
+A read can stand in each of them; a store only in the 6 binder slots (assignment, `for`, `with`
+and comprehension targets, two pattern binders). 18 statement slots run where their statement does
+(the modelled `print("r", x)` argument stands for them), 46 more are parts of an expression and run
+where it does, the lambda body and the comprehension element (with its conditions) are frames, and
+9 are left out with a reason: a later comprehension iterable, a generator element (lazy), three
+other comprehension kinds, a parameter default (SPY0401), a property default and an enum value
+(class positions: piece 3). `test_every_nesting_the_syntax_allows_is_a_frame_pair_or_left_out`
+checks the frame grammar against the AST's reachability: 13 nestings the syntax allows are not
+modelled, each with its reason (a class in a def is refused; module- and class-level code runs at
+load, piece 3; a lambda or comprehension inside another is left out to bound the shapes).
+
 ## Experiment bed
 
 The model doubles as a bed for trying a behaviour before ruling on it. A *variant* changes the
@@ -191,7 +299,7 @@ and python printed for it. Where the shape runs under the variant, the class say
 output the model predicts equals python's. "Same judgement, other claims" counts shapes whose
 answer stayed and whose derivation moved.
 
-`--sweep` flips each boolean cell of both tables once (58 flips: a value that differs by stage is
+`--sweep` flips each boolean cell of the three tables once (59 flips: a value that differs by stage is
 one cell per stage) and ranks the flips by the shapes they change at either stage.
 
 ### What the bed found
@@ -207,6 +315,8 @@ one cell per stage) and ranks the flips by the shapes they change at either stag
 | `parameters-stay-declarable` | 0 (281 at ruled) | undoes the 2026-12-09 ruling: SPY0225 -> SPY0621 for a bare store to an enclosing parameter |
 | `pending-rulings-landed` | 2,350 | the baseline judged at `ruled`; the same 2,350 the gate counts |
 | `method-store-is-local` | 84 | SPY0606 -> a new local; all 84 print what python prints |
+| `capture-by-value` | 460 | a nested function reads the enclosing binding as it was when made; 106 outputs change, 0 to python's |
+| `use-before-definition-raises` | 193 | a read above the own binding raises UnboundLocalError: 181 raise as python does; the 12 the interim rule refuses run and read the module |
 
 The sweep's largest flips are the expected ones (a `def` that is not a function leaves 5,124 shapes
 with no answer; a block that is a function changes 3,201; a closed `def` changes 1,927).
@@ -254,7 +364,7 @@ The findings are smaller:
 
 ### Limits of the bed
 
-- **The shapes are fixed.** A variant is judged on the baseline's 8,454 shapes. A lambda that holds
+- **The shapes are fixed.** A variant is judged on the baseline's 9,622 shapes. A lambda that holds
   statements, or a declaration in a comprehension, is not among them.
 - **Derived, not measured.** A variant's verdict is what the claims say under it. Where it runs,
   the python twin is the only observation.
@@ -283,7 +393,7 @@ enumeration, a measurement, and a list of findings for the owner.
 | Piece | Questions it answers | New definitions | Sources |
 |---|---|---|---|
 | 1. Stores (done) | Which binding does a store write, or why is it refused | function, closed, declares | N6, R-QS, R-RK, R-SZ |
-| 2. Reads and visibility | What a bare, qualified or aliased name means at a position | region (whole scope or from the declaration), spelling | N1, N2, N4, N5, N7; the 134-row table |
+| 2. Reads and visibility (slice 1 done) | What a bare, qualified or aliased name means at a position | order, ordered, late (slice 1); region, spelling | N1, N2, N4, N5, N7; the 134-row table |
 | 3. Readiness | Whether a value is initialized when read, and in what order initializers run | phase of a slot (now, at call, at iteration, at load), host | N3 and its residue |
 | 4. Members | Static, instance and `const` members; inheritance; nested types; generic statics | member kind, receiver, host identity | classes, inheritance, static_methods, R-KG |
 | 5. Control flow | Reachability, definite assignment, narrowing | flow edges per statement | walrus, type_narrowing, match |
@@ -294,7 +404,11 @@ after the others have settled the vocabulary.
 
 ## Limits
 
-- **It is bounded.** Three frames and two bindings. A clash that needs four is not seen.
+- **It is bounded.** Three frames and two bindings for a store, three for a read. A clash that
+  needs four frames is not seen: a read four functions deep, or a lambda in a comprehension.
+- **A read's bound is narrower than a store's.** No class body (slice 3), a block is an `if` body
+  only, the module binds no def or class, and only a `var` frame is rebound. A read stands in one
+  statement slot; Layer S's test says why the other 17 are the same position.
 - **A block's form varies only where it holds the store.** A block with a frame below it is an `if`
   body; the full product of forms over every block would be 12,180 more shapes. Five statement
   bodies are left out (`elif`, the `else` of a `while`, a `for` and a `try`, and `defer`, which has
@@ -320,3 +434,11 @@ spec states beside it.
    cache goes stale when the compiler changes, and re-measuring takes about 15 minutes.
 2. Is the walrus defect (finding 4) a cell of #2425 or a class of its own? (#2844 now holds the block
    positions; #2425 keeps the comprehension.)
+3. **When #2425 lands, does R-KX reach a nested function's read?** (Piece 2, findings 2 and 3.)
+   A read in a nested function past a binding its enclosing function makes below the nested def:
+   56 such shapes run today and read the module's (or a farther function's) value, where python
+   reads the enclosing one (52) or raises NameError (4); 12 more, with the module's variable below
+   the functions, are refused by the interim rule. Options: (a) R-KX covers it, as #2425's comment
+   7462820377 proposes: all 68 refused at `ruled`; (b) R-KX stays same-scope and the interim rule's
+   nested half stays in force: the 12 stay refused, the 56 keep running; (c) R-KX stays same-scope
+   and the interim retires as planned: all 68 run, 64 printing a value python does not.

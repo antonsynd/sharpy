@@ -61,21 +61,30 @@ def main(argv=None) -> int:
     done = cache["observations"]
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     if done and cache.get("compiler_sha") != sha:
-        print(f"the cache was measured at {cache.get('compiler_sha')}; --fresh measures at {sha}", flush=True)
+        print(
+            f"the cache was measured at {cache.get('compiler_sha')}; --fresh measures at {sha}",
+            flush=True,
+        )
     else:
         cache["compiler_sha"] = sha
     version = subprocess.check_output([args.python, "--version"], text=True).split()[-1]
     cache["python"] = version
-    cache["excluded"] = {key: measure_sharpy(program) for key, program in EXCLUDED.items()}
+    cache["excluded"] = {
+        key: measure_sharpy(program) for key, program in EXCLUDED.items()
+    }
     todo = [c for c in configs() if c.key() not in done]
     print(f"{len(done)} cached, {len(todo)} to measure", flush=True)
     args.out.parent.mkdir(parents=True, exist_ok=True)
 
     def save() -> None:
-        args.out.write_text(json.dumps(cache, indent=0, sort_keys=True) + "\n", encoding="utf-8")
+        args.out.write_text(
+            json.dumps(cache, indent=0, sort_keys=True) + "\n", encoding="utf-8"
+        )
 
     with ThreadPoolExecutor(args.jobs) as pool:
-        for n, (key, seen) in enumerate(pool.map(lambda c: one(c, args.python), todo), 1):
+        for n, (key, seen) in enumerate(
+            pool.map(lambda c: one(c, args.python), todo), 1
+        ):
             done[key] = seen
             if n % 50 == 0:
                 save()

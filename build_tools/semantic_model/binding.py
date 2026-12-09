@@ -36,14 +36,20 @@ from typing import Callable, Dict, Iterator, List, Mapping, Optional, Tuple
 #   declares   a `global` / `nonlocal` statement can be written directly in it
 #   statements it holds statements (a lambda and a comprehension hold one expression); read by
 #              the enumeration only, never by a claim
+#   ordered    its locals are visible from their declaration on, not throughout it (N5: "a local
+#              is visible from its declaration to the end of its block"); a class body's members
+#              are visible throughout it (N1), as a module's names are
+#   late       a function made here reads an enclosing function's binding when it runs, not when
+#              it is made: the capture is by reference ("as in a C# closure"); the value of a
+#              frame that is not a function is never read later than it is made
 # --------------------------------------------------------------------------------------------
 # fmt: off
 SCOPE_KINDS: Dict[str, Dict[str, bool]] = {
-    "def": {"function": True, "closed": False, "declares": True, "statements": True},
-    "lambda": {"function": True, "closed": False, "declares": False, "statements": False},
-    "comp": {"function": False, "closed": False, "declares": False, "statements": False},
-    "block": {"function": False, "closed": False, "declares": True, "statements": True},
-    "class": {"function": False, "closed": True, "declares": True, "statements": True},
+    "def": {"function": True, "closed": False, "declares": True, "statements": True, "ordered": True, "late": True},
+    "lambda": {"function": True, "closed": False, "declares": False, "statements": False, "ordered": True, "late": True},
+    "comp": {"function": False, "closed": False, "declares": False, "statements": False, "ordered": True, "late": False},
+    "block": {"function": False, "closed": False, "declares": True, "statements": True, "ordered": True, "late": False},
+    "class": {"function": False, "closed": True, "declares": True, "statements": True, "ordered": False, "late": False},
 }
 # fmt: on
 
@@ -74,7 +80,28 @@ FRAME_BINDINGS: Dict[str, Tuple[str, ...]] = {
     "lambda": (NONE,),
     "comp": (NONE,),
 }
-USES = ("store", "aug", "walrus", "global", "nonlocal")
+STORE_USES = ("store", "aug", "walrus", "global", "nonlocal")
+USES = STORE_USES + ("read",)
+
+# The read's bound (piece 2, slice 1): a read in a function, of the function's own binding, an
+# enclosing function's or the module's. A class body in the chain is slice 3's; a block is an `if`
+# body only (the other forms are the regions' axis); the module binds no def or class (reading one
+# prints an address python and Sharpy spell differently). `var_after` at the module is a module
+# variable declared below the functions; in the read's own function, below the read.
+READ_MODULE_BINDINGS = (NONE, "var", "var_after", "const")
+READ_FRAME_BINDINGS: Dict[str, Tuple[str, ...]] = {
+    "def": (NONE, "var", "let", "param", "var_after"),
+    "block": (NONE,),
+    "lambda": (NONE,),
+    "comp": (NONE,),
+}
+# A frame is `rebound` only where it binds a `var` (a store there runs at every stage) and makes a
+# function that runs later: a nested def or a lambda. A block or a comprehension runs where it is.
+REBINDS = ("var",)
+READ_MAX_BINDINGS = (
+    3  # one more than a store's: own, enclosing and module together is innermost-wins
+)
+RUNS_LATER = ("def", "lambda")
 
 
 # --------------------------------------------------------------------------------------------
@@ -90,17 +117,14 @@ USES = ("store", "aug", "walrus", "global", "nonlocal")
 #               store from there crosses a function boundary (SPY0621). False: "a `const` or a
 #               `let` binding is never written from another function" (SPY0225); and, once R-TB
 #               lands, a parameter: the owner's ruling of 2026-12-09, "SPY0225 like a let"
-#   reachable   a bare name in a scope nested below its frame sees it (N5: a local is visible from
-#               its declaration, so one bound below the nested def is not)
 #   fixed_code  the code a store over it is refused with once it cannot be rebound; "*" where no
 #               sentence names one (R-TB rules parameters `let`-like and names no code)
 # --------------------------------------------------------------------------------------------
-def _kind(variable, rebindable, declarable, reachable, fixed_code) -> Dict[str, object]:
+def _kind(variable, rebindable, declarable, fixed_code) -> Dict[str, object]:
     return {
         "variable": variable,
         "rebindable": rebindable,
         "declarable": declarable,
-        "reachable": reachable,
         "fixed_code": fixed_code,
     }
 
@@ -112,18 +136,52 @@ def _until_ruled() -> Dict[str, bool]:
 
 # fmt: off
 BINDING_KINDS: Dict[str, Dict[str, object]] = {
-    #                   variable rebindable      declarable reachable code
-    "var": _kind(True, True, True, True, "*"),
-    "var_after": _kind(True, True, True, False, "*"),
-    "let": _kind(True, _until_ruled(), False, True, "SPY0225"),
-    "param": _kind(True, _until_ruled(), _until_ruled(), True, "*"),
-    "field": _kind(True, True, True, True, "*"),  # a class body's members
-    "static": _kind(True, True, True, True, "*"),
-    "const": _kind(True, False, False, True, "SPY0225"),  # a class body's or the module's
-    "def": _kind(False, False, False, True, "SPY0622"),  # the module's
-    "class": _kind(False, False, False, True, "SPY0622"),
+    #                   variable rebindable      declarable code
+    "var": _kind(True, True, True, "*"),
+    "let": _kind(True, _until_ruled(), False, "SPY0225"),
+    "param": _kind(True, _until_ruled(), _until_ruled(), "*"),
+    "field": _kind(True, True, True, "*"),  # a class body's members
+    "static": _kind(True, True, True, "*"),
+    "const": _kind(True, False, False, "SPY0225"),  # a class body's or the module's
+    "def": _kind(False, False, False, "SPY0622"),  # the module's
+    "class": _kind(False, False, False, "SPY0622"),
 }
 # fmt: on
+
+# --------------------------------------------------------------------------------------------
+# Definitions: where a binding sits in its frame's statement list, against the use. A binding
+# written `<kind>_after` in a shape is that kind, placed `below`. Claims read the property, never
+# the order's name.
+#
+#   above      the binding precedes the use, or the nested scope that holds the use
+#   below      it follows them: in the use's own function, the read comes first; in an enclosing
+#              function, the nested def (or lambda, comprehension, block) is written first and
+#              run after; at module level, the functions are written first
+#
+#   precedes   the binding is written before the use. Whether the use sees it is a definition
+#              (Facts.visible_at): in an ordered scope (SCOPE_KINDS.ordered) only if it precedes
+#              (N5: a local is visible from its declaration), in any other throughout (N1)
+# --------------------------------------------------------------------------------------------
+AFTER = "_after"
+# fmt: off
+ORDERS: Dict[str, Dict[str, bool]] = {
+    "above": {"precedes": True},
+    "below": {"precedes": False},
+}
+# fmt: on
+
+
+# How a shape spells a placement: the order with no suffix is the first row of ORDERS.
+ORDER_SUFFIXES: Dict[str, str] = {"below": AFTER}
+
+
+def split(binding: str) -> Tuple[str, str]:
+    """(kind, order) of a binding as a shape writes it: `var_after` is a `var` placed below."""
+    for order, suffix in ORDER_SUFFIXES.items():
+        if binding.endswith(suffix):
+            return binding[: -len(suffix)], order
+    return binding, next(iter(ORDERS))
+
 
 # Cells of BINDING_KINDS no sentence states: the compiler was measured to behave so. Each is a
 # sentence to write.
@@ -176,6 +234,7 @@ class Frame:
     kind: str
     binding: str = NONE
     form: str = ""  # a block's form (BLOCK_FORMS); "" and "if" are the `if` body
+    rebound: bool = False  # it stores `x` again after making the function nested in it, before running it
 
 
 @dataclass(frozen=True)
@@ -189,24 +248,31 @@ class Config:
             f.kind
             + (f"[{f.form}]" if f.form not in ("", "if") else "")
             + (f":{f.binding}" if f.binding != NONE else "")
+            + ("+rebound" if f.rebound else "")
             for f in self.frames
         )
         return f"{self.use} @ module:{self.module}/{chain}"
 
 
+def _chains(parent: str, depth: int) -> Iterator[Tuple[str, ...]]:
+    yield ()
+    if depth == 0:
+        return
+    for kind in FRAME_GRAMMAR[parent]:
+        for rest in _chains(kind, depth - 1):
+            yield (kind,) + rest
+
+
 def configs(max_frames: int = 3, max_bindings: int = 2) -> Iterator[Config]:
-    """Every shape the frame grammar allows, up to the bounds."""
+    """Every shape the frame grammar allows, up to the bounds: the stores (piece 1), then the reads."""
+    yield from _store_configs(max_frames, max_bindings)
+    yield from read_configs(max_frames)
 
-    def chains(parent: str, depth: int) -> Iterator[Tuple[str, ...]]:
-        yield ()
-        if depth == 0:
-            return
-        for kind in FRAME_GRAMMAR[parent]:
-            for rest in chains(kind, depth - 1):
-                yield (kind,) + rest
 
+def _store_configs(max_frames: int, max_bindings: int) -> Iterator[Config]:
+    chains = _chains
     for chain in chains("module", max_frames):
-        for use in USES:
+        for use in STORE_USES:
             last = chain[-1] if chain else "module"
             declaration_only = last in ("module", "class")
             if declaration_only and use not in ("global", "nonlocal"):
@@ -244,13 +310,41 @@ def configs(max_frames: int = 3, max_bindings: int = 2) -> Iterator[Config]:
                         )
 
 
+def read_configs(
+    max_frames: int = 3, max_bindings: int = READ_MAX_BINDINGS
+) -> Iterator[Config]:
+    """The reads, under the bound stated at READ_MODULE_BINDINGS."""
+    for chain in _chains("module", max_frames):
+        if not chain or any(k not in READ_FRAME_BINDINGS for k in chain):
+            continue
+        choices = [READ_FRAME_BINDINGS[k] for k in chain]
+        for module in READ_MODULE_BINDINGS:
+            for picked in itertools.product(*choices):
+                if sum(b != NONE for b in picked) + (module != NONE) > max_bindings:
+                    continue
+                can = [
+                    i
+                    for i, b in enumerate(picked)
+                    if b in REBINDS
+                    and i + 1 < len(chain)
+                    and chain[i + 1] in RUNS_LATER
+                ]
+                for rebound in itertools.product((False, True), repeat=len(can)):
+                    again = {i for i, r in zip(can, rebound) if r}
+                    frames = tuple(
+                        Frame(k, b, "if" if k == "block" else "", i in again)
+                        for i, (k, b) in enumerate(zip(chain, picked))
+                    )
+                    yield Config(module, frames, "read")
+
+
 # --------------------------------------------------------------------------------------------
 # Facts: derived from a config by the definitions alone.
 # --------------------------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Facts:
     site: str  # the kind of the innermost frame ("module" with none)
-    fn: Optional[int]  # index of the store's own function frame
+    fn: Optional[int]  # index of the use's own function frame
     fn_kind: Optional[str]
     own: str  # what the own function binds `x` as
     nested: bool  # the own function lies inside another function
@@ -266,16 +360,29 @@ class Facts:
     )
     stage: str = "today"
     model: "Model" = field(default=None, compare=False, repr=False)  # type: ignore[assignment]
+    frames: Tuple["Frame", ...] = field(default=(), compare=False, repr=False)
 
     def bound(self, kind: str) -> bool:
         """Something binds `x` there."""
         return kind != NONE
 
-    def has(self, kind: str, prop: str) -> object:
-        """A property of a binding kind at this stage. An absent binding has none."""
-        if not self.bound(kind):
+    def has(self, binding: str, prop: str) -> object:
+        """A property of a binding at this stage: of its kind (BINDING_KINDS), or of where it is
+        placed (ORDERS). An absent binding has none."""
+        if not self.bound(binding):
             return False
+        kind, order = split(binding)
+        if prop in self.model.orders[order]:
+            return self.model.orders[order][prop]
         return value_at(self.model.bindings[kind][prop], self.stage)
+
+    def visible_at(self, i: int) -> bool:
+        """N5 and N1: frame i's binding is seen from the use nested in it (or written in it)."""
+        frame = self.frames[i]
+        return bool(
+            self.has(frame.binding, "precedes")
+            or not self.model.scopes[frame.kind]["ordered"]
+        )
 
     def writable_by_declaration(self, kind: str) -> bool:
         """A `global x` / `nonlocal x` that resolves to this binding writes it."""
@@ -283,7 +390,6 @@ class Facts:
             self.has(kind, "variable")
             and self.has(kind, "declarable")
             and self.has(kind, "rebindable")
-            and self.has(kind, "reachable")
         )
 
     @property
@@ -296,10 +402,20 @@ class Facts:
         return self.enclosing[0][1] if self.enclosing else NONE
 
     @property
+    def near_visible(self) -> bool:
+        """The nearest enclosing open frame's binding is seen from the nested function."""
+        return bool(self.enclosing) and self.visible_at(self.enclosing[0][0])
+
+    def declared_visible(self, use: str) -> bool:
+        """The binding a declaration names is seen from the function: the module's always (N1),
+        the nearest enclosing function's where it precedes the nested def (N5)."""
+        return use == "global" or self.near_visible
+
+    @property
     def visible_enclosing(self) -> Optional[Tuple[int, str]]:
         """N5: a local is visible from its declaration, so one bound below the nested def is not."""
         for frame, binding in self.enclosing:
-            if self.has(binding, "reachable"):
+            if self.visible_at(frame):
                 return frame, binding
         return None
 
@@ -322,6 +438,44 @@ class Facts:
         if use == "nonlocal":
             return self.near
         return NONE if self.bound(self.own) else self.outer[0]
+
+    # ---- what a read sees ---------------------------------------------------------------------
+    @property
+    def own_visible(self) -> bool:
+        """The own function binds `x`, and the read sees that binding."""
+        return self.fn is not None and self.bound(self.own) and self.visible_at(self.fn)
+
+    @property
+    def own_below(self) -> bool:
+        """The own function binds `x`, and the read does not see it (it comes first)."""
+        return (
+            self.fn is not None
+            and self.bound(self.own)
+            and not self.visible_at(self.fn)
+        )
+
+    @property
+    def outer_visible(self) -> bool:
+        """A binding outside the own function is seen: an enclosing function's, or the module's."""
+        return self.visible_enclosing is not None or self.bound(self.module)
+
+    @property
+    def sees_nothing(self) -> bool:
+        return not self.own_visible and not self.outer_visible
+
+    @property
+    def path_binds_later(self) -> bool:
+        """The own function, or a function enclosing it, binds `x` below the use (or below the
+        nested function that holds it)."""
+        scoped = ([(self.fn, self.own)] if self.fn is not None else []) + list(
+            self.enclosing
+        )
+        return any(self.bound(b) and not self.has(b, "precedes") for _, b in scoped)
+
+    @property
+    def late(self) -> bool:
+        """The own function reads an enclosing binding when it runs (SCOPE_KINDS.late)."""
+        return bool(self.fn_kind and self.model.scopes[self.fn_kind]["late"])
 
 
 def facts(c: Config, stage: str = "today", model: Optional["Model"] = None) -> Facts:
@@ -361,6 +515,7 @@ def facts(c: Config, stage: str = "today", model: Optional["Model"] = None) -> F
         fn_declares=bool(fn is not None and scopes[c.frames[fn].kind]["declares"]),
         stage=stage,
         model=model,
+        frames=c.frames,
     )
 
 
@@ -369,8 +524,9 @@ def facts(c: Config, stage: str = "today", model: Optional["Model"] = None) -> F
 # --------------------------------------------------------------------------------------------
 Verdict = Tuple[
     str, object
-]  # ("refuse", "SPY0621") | ("refuse", "*") | ("run", target)
-#   target: ("own",) | ("frame", i) | ("module",) | ("new",)
+]  # ("refuse", "SPY0621") | ("refuse", "*") | ("run", target) | ("raise", "UnboundLocalError")
+#   target: ("own",) | ("frame", i) | ("module",) | ("new",); a read's ("frame", i, when), when
+#   "call" or "made"; "raise" (a run that stops with that exception) is a variant's only
 
 
 def refuse(code: str) -> Verdict:
@@ -412,6 +568,7 @@ RY = "docs/process/rulings/rulings.yaml"
 MEASURED = "no sentence; measured"
 
 BARE = ("store", "aug", "walrus")
+READ = ("read",)
 DECLARATIONS = ("global", "nonlocal")
 STAGES = {"today": ("always", "now"), "ruled": ("always", "pending")}
 
@@ -503,7 +660,7 @@ CLAIMS: List[Claim] = [
            _sources(f"{NR}: to write a module binding from a function, declare `global x`",
                     f"{NR}: to write an enclosing function's local, declare `nonlocal x`",
                     f"`nonlocal` over a parameter: {MEASURED} (UNWRITTEN)"),
-           DECLARATIONS, lambda c, f: f.writable_by_declaration(f.other(c.use)),
+           DECLARATIONS, lambda c, f: f.writable_by_declaration(f.other(c.use)) and f.declared_visible(c.use),
            lambda c, f: run("module") if c.use == "global" else run("frame", f.nearest_enclosing[0])),
     _claim("declaration-over-fixed", "R-TB",
            f"{RY} R-TB: parameters are `let`-like (B3), and a `let` is never written from another function",
@@ -521,11 +678,42 @@ CLAIMS: List[Claim] = [
     _claim("nonlocal-bound-below", "R-SZ",
            f"{VS}: a binding made after the nested def stays refused, and where a nearer enclosing function binds "
            "`x` later the declaration is refused, never captured from the outer function (SPY0623)",
-           ("nonlocal",), lambda c, f: f.bound(f.near) and not f.has(f.near, "reachable"), lambda c, f: refuse("SPY0623")),
+           ("nonlocal",), lambda c, f: f.bound(f.near) and not f.near_visible, lambda c, f: refuse("SPY0623")),
     _claim("declaration-over-own-binding", "R-KX",
            _sources(f"{VS}: a declaration must precede every use of the name in that function (SPY0623)",
                     f"{NR}: SPY0623: a declaration that names the function's own parameter"),
            DECLARATIONS, lambda c, f: f.bound(f.own), lambda c, f: refuse("SPY0623")),
+    # ---- a read of a bare name (piece 2) ----------------------------------------------------
+    _claim("read-own", "N5",
+           _sources(f"{NR}: N5: a local is visible from its `let` / `var` (or first assignment) to the end of its block",
+                    f"parameter: {MEASURED} (UNWRITTEN: a parameter is visible from the top of the body)"),
+           READ, lambda c, f: f.own_visible, lambda c, f: run("own")),
+    _claim("read-enclosing", "N5",
+           _sources(f"{VS}: across a function boundary a nested function writes the outer local only under "
+                    "`nonlocal` (the capture is by reference, as in a C# closure). Reads need no declaration",
+                    f"{VS}: `adder = lambda: count + 1` ... `count = 10` ... 11: the lambda sees the updated value"),
+           READ, lambda c, f: f.visible_enclosing is not None,
+           lambda c, f: run("frame", f.visible_enclosing[0], "call" if f.late else "made")),
+    _claim("read-module", "N1",
+           f"{VS}: every module-level declaration is visible throughout its module, above and below the declaration",
+           READ, lambda c, f: f.bound(f.module), lambda c, f: run("module")),
+    _claim("read-unbound", "N5",
+           _sources(f"{VS}: `print(a, b)  # SPY0200`: a name no visible binding binds is undefined",
+                    f"{NR}: N5: a local is visible from its declaration, so not above it"),
+           READ, lambda c, f: f.sees_nothing, lambda c, f: refuse("SPY0200")),
+    _claim("read-above-own-binding", "R-KX",
+           f"{RY} R-KX: reading a name above its same-scope declaration while an outer binding exists is a compile "
+           "error saying the name is declared later in this scope",
+           READ, lambda c, f: f.own_below and f.outer_visible, lambda c, f: refuse("*"),
+           stage="pending", issue="#2425"),
+    _claim("interim-no-module-below", "N5",
+           f"{VS}: interim refusal, until N5 (#2425): a read of a name the function binds after the read never "
+           "binds a module variable of that name declared below the function (SPY0200); a read inside a lambda "
+           "or nested def of the function is judged the same way",
+           READ, lambda c, f: f.path_binds_later and not f.own_visible and f.visible_enclosing is None
+           and f.bound(f.module) and not f.has(f.module, "precedes"),
+           lambda c, f: refuse("SPY0200"), stage="now", issue="#2425"),
+
     Claim("declaration-outside-function", "N6",
           f"{VS}: a declaration at module level or in a class body is refused (SPY0623)",
           DECLARATIONS, lambda c, f: f.fn is None, lambda c, f: refuse("SPY0623")),
@@ -567,13 +755,24 @@ RESOLUTIONS: List[Resolution] = [
                "never a new local."),
     Resolution("declaration-writes", ("declaration-over-own-binding",), "text",
                "The declaration must precede every use of the name in the function, and never names its parameter."),
+    Resolution("read-enclosing", ("read-own",), "text",
+               "N1: the innermost scope wins. A function's own visible binding hides an enclosing function's."),
+    Resolution("read-module", ("read-own", "read-enclosing"), "text",
+               "N1: the innermost scope wins. A function's binding hides the module's."),
+    Resolution("read-module", ("interim-no-module-below",), "text",
+               "variable_scoping.md's interim refusal states the condition: the module variable below is never "
+               "bound in the local's place."),
+    Resolution("read-enclosing", ("read-above-own-binding",), "text",
+               "R-KX: the read above the same-scope declaration is refused, not resolved outward."),
+    Resolution("read-module", ("read-above-own-binding",), "text",
+               "R-KX: the read above the same-scope declaration is refused, not resolved outward."),
 ]
 # fmt: on
 
 
 @dataclass(frozen=True)
 class Model:
-    """Everything a judgement reads: the two tables, the claims and the resolutions.
+    """Everything a judgement reads: the three tables, the claims and the resolutions.
 
     BASE is the model as written above. A variant (variants.py) is another Model built from
     copies, so judging under it never changes BASE.
@@ -583,9 +782,10 @@ class Model:
     bindings: Mapping[str, Mapping[str, object]]
     claims: Tuple[Claim, ...]
     resolutions: Tuple[Resolution, ...]
+    orders: Mapping[str, Mapping[str, bool]] = field(default_factory=lambda: ORDERS)
 
 
-BASE = Model(SCOPE_KINDS, BINDING_KINDS, tuple(CLAIMS), tuple(RESOLUTIONS))
+BASE = Model(SCOPE_KINDS, BINDING_KINDS, tuple(CLAIMS), tuple(RESOLUTIONS), ORDERS)
 
 
 @dataclass
@@ -605,7 +805,7 @@ class Judgement:
         runs: List[Verdict] = []
         codes: List[str] = []
         for _, v in self.fired:
-            if v[0] == "run" and v not in runs:
+            if v[0] in ("run", "raise") and v not in runs:
                 runs.append(v)
             elif v[0] == "refuse" and v[1] not in codes:
                 codes.append(str(v[1]))

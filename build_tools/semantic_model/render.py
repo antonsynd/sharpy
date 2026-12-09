@@ -2,14 +2,16 @@
 
 The program is built from the shape alone and never from the model's verdict, so a measurement
 cannot agree with the model by construction. Every frame that binds `x` prints it after the store
-ran, and `main` prints the module's, so the output says which binding the store wrote.
+ran, and `main` prints the module's, so the output says which binding the store wrote. A read
+prints what it read (`r`), and every binding holds its own value (the module 10, frame i 20 + i, a
+rebound frame 40 + i), so the output says which binding the read saw, and when.
 """
 
 from __future__ import annotations
 
 from typing import List, Optional, Tuple
 
-from .binding import Config, Judgement, facts
+from .binding import AFTER, Config, Judgement, facts, split
 
 MODULE_VALUE, STORED = 10, 1
 
@@ -18,8 +20,13 @@ def frame_value(i: int) -> int:
     return 20 + i
 
 
+def rebound_value(i: int) -> int:
+    return 40 + i
+
+
 def _decl(kind: str, value: int, py: bool) -> List[str]:
-    if kind in ("var", "var_after", "field"):
+    kind = split(kind)[0]
+    if kind in ("var", "field"):
         return [f"x: int = {value}"]
     if kind == "let":
         return [f"x = {value}"] if py else [f"let x: int = {value}"]
@@ -37,7 +44,8 @@ def _site(use: str) -> List[str]:
         "walrus": ['print("w", (x := 1))'],
         "global": ["global x", "x = 1"],
         "nonlocal": ["nonlocal x", "x = 1"],
-    }[use] + ['print("site", x)']
+        "read": [],
+    }[use] + ['print("r", x)' if use == "read" else 'print("site", x)']
 
 
 def _indent(lines: List[str]) -> List[str]:
@@ -91,15 +99,20 @@ def render(c: Config, py: bool = False) -> str:
             else:
                 lines += child(i + 1, in_class=True)[0]
             return lines or ["pass"]
+        below = frame.binding.endswith(AFTER)
         if frame.kind == "def" and frame.binding in ("var", "let"):
             lines += _decl(frame.binding, frame_value(i), py)
         if last:
             lines += _site(c.use)
+            if below:
+                lines += _decl(frame.binding, frame_value(i), py)
         else:
             definition, call = child(i + 1, in_class=False)
             lines += definition
-            if frame.binding == "var_after":
-                lines += _decl("var_after", frame_value(i), py)
+            if below:
+                lines += _decl(frame.binding, frame_value(i), py)
+            if frame.rebound:
+                lines += [f"x = {rebound_value(i)}"]
             lines += call
         if frame.kind == "def" and frame.binding != "none":
             lines += [f'print("f{i}", x)']
@@ -121,21 +134,26 @@ def render(c: Config, py: bool = False) -> str:
             if frame.form.endswith("-test"):
                 return _block(frame.form, []), []
             return _block(frame.form, inside(i)), []
+        shown = "r" if c.use == "read" else "w"
+        body = "x" if c.use == "read" else "(x := 1)"
         if frame.kind == "lambda":
             typed = "g = " if py else "g: () -> int = "
-            return [typed + "lambda: (x := 1)"], ['print("w", g())']
+            return [typed + f"lambda: {body}"], [f'print("{shown}", g())']
         if frame.kind == "comp":
-            return ["r = [(x := 1) for _k in [0]]"], ['print("w", r)']
+            return [f"r = [{body} for _k in [0]]"], [f'print("{shown}", r)']
         raise ValueError(frame.kind)
 
     top: List[str] = []
-    top += {
+    module_kind, module_order = split(c.module)
+    declared = {
         "none": [],
         "var": [f"x: int = {MODULE_VALUE}"],
         "const": [f"x = {MODULE_VALUE}"] if py else [f"const x: int = {MODULE_VALUE}"],
         "def": ["def x() -> int:", f"    return {MODULE_VALUE}"],
         "class": ["class x:", "    pass"],
-    }[c.module]
+    }[module_kind]
+    if module_order == "above":
+        top += declared
     if not frames:
         top += [f"{c.use} x"]
     else:
@@ -148,7 +166,9 @@ def render(c: Config, py: bool = False) -> str:
             inner = frames[1]
             args = str(frame_value(1)) if inner.binding == "param" else ""
             calls += [f"C0().f1({args})"]
-    if c.module in ("var", "const"):
+    if module_order == "below":
+        top += declared
+    if module_kind in ("var", "const"):
         calls += ['print("mod", x)']
     top += ["def main() -> None:"] + _indent(calls or ["pass"])
     if py:
@@ -163,7 +183,11 @@ def predict(j: Judgement) -> Optional[str]:
     kind, what = j.verdicts[0]
     if kind == "refuse":
         return "refused:" + "|".join(what)
+    if kind == "raise":
+        return f"raises:{what}"
     c, f = j.config, facts(j.config, j.stage, j.model)
+    if c.use == "read":
+        return _predict_read(c, f, what)
     target = what[0]
     written = (
         None
@@ -191,4 +215,25 @@ def predict(j: Judgement) -> Optional[str]:
         out.append(
             f"mod {stored(MODULE_VALUE) if written == 'module' else MODULE_VALUE}"
         )
+    return "runs:" + "".join(line + "\n" for line in out)
+
+
+def _predict_read(c: Config, f, what: Tuple) -> str:
+    """What a read that runs prints: the value of the binding it saw, then every frame's own."""
+    target = what[0]
+    if target == "own":
+        value = frame_value(f.fn)
+    elif target == "frame":
+        i, when = what[1], what[2]
+        late = c.frames[i].rebound and when == "call"
+        value = rebound_value(i) if late else frame_value(i)
+    else:
+        value = MODULE_VALUE
+    out = [f"r [{value}]" if c.frames[-1].kind == "comp" else f"r {value}"]
+    for i in reversed(range(len(c.frames))):
+        frame = c.frames[i]
+        if frame.kind == "def" and frame.binding != "none":
+            out.append(f"f{i} {rebound_value(i) if frame.rebound else frame_value(i)}")
+    if split(c.module)[0] in ("var", "const"):
+        out.append(f"mod {MODULE_VALUE}")
     return "runs:" + "".join(line + "\n" for line in out)

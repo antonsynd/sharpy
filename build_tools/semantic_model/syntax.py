@@ -23,16 +23,28 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, FrozenSet, Iterator, List, Optional, Set, Tuple
 
-AST_DIR = Path(__file__).resolve().parents[2] / "src" / "Sharpy.Compiler" / "Parser" / "Ast"
-AST_FILES = ("Node.cs", "Statement.cs", "Statement.Future.cs", "Expression.cs", "Expression.Future.cs",
-             "Pattern.cs", "Types.cs")
+AST_DIR = (
+    Path(__file__).resolve().parents[2] / "src" / "Sharpy.Compiler" / "Parser" / "Ast"
+)
+AST_FILES = (
+    "Node.cs",
+    "Statement.cs",
+    "Statement.Future.cs",
+    "Expression.cs",
+    "Expression.Future.cs",
+    "Pattern.cs",
+    "Types.cs",
+)
 
 _RECORD = re.compile(
     r"^public\s+(?P<mods>(?:abstract\s+|sealed\s+)*)record\s+(?P<name>\w+)"
     r"(?:<[^>]*>)?\s*(?P<params>\((?:[^()]|\([^()]*\))*\))?\s*(?::\s*(?P<base>\w+))?",
     re.M,
 )
-_PROPERTY = re.compile(r"^\s+public\s+(?:required\s+|override\s+|virtual\s+|new\s+)*(?P<type>[\w<>?,.\[\]() ]+?)\s+(?P<name>\w+)\s*\{\s*get;", re.M)
+_PROPERTY = re.compile(
+    r"^\s+public\s+(?:required\s+|override\s+|virtual\s+|new\s+)*(?P<type>[\w<>?,.\[\]() ]+?)\s+(?P<name>\w+)\s*\{\s*get;",
+    re.M,
+)
 _WORD = re.compile(r"\w+")
 
 
@@ -40,7 +52,7 @@ _WORD = re.compile(r"\w+")
 class Slot:
     owner: str
     name: str
-    holds: str          # a node type name
+    holds: str  # a node type name
     many: bool
     optional: bool
 
@@ -64,7 +76,9 @@ class Grammar:
         return False
 
     def concrete(self, ancestor: str) -> List[str]:
-        return sorted(n for n in self.bases if n not in self.abstract and self.is_a(n, ancestor))
+        return sorted(
+            n for n in self.bases if n not in self.abstract and self.is_a(n, ancestor)
+        )
 
     def slots(self, name: str) -> List[Slot]:
         out: List[Slot] = []
@@ -97,7 +111,9 @@ class Grammar:
                     work.append(child)
         return frozenset(seen)
 
-    def paths(self, a: str, b: str, through: Optional[Set[str]] = None, limit: int = 4) -> List[Tuple[Slot, ...]]:
+    def paths(
+        self, a: str, b: str, through: Optional[Set[str]] = None, limit: int = 4
+    ) -> List[Tuple[Slot, ...]]:
         """Simple slot paths from a to b of at most `limit` slots (a node type is not revisited)."""
         found: List[Tuple[Slot, ...]] = []
 
@@ -121,8 +137,13 @@ class Grammar:
             if name in self.abstract:
                 continue
             for slot in self.slots(name):
-                if any(self.is_a(slot.holds, root) for root in ("Statement", "Expression", "Pattern")):
-                    out.append(Slot(name, slot.name, slot.holds, slot.many, slot.optional))
+                if any(
+                    self.is_a(slot.holds, root)
+                    for root in ("Statement", "Expression", "Pattern")
+                ):
+                    out.append(
+                        Slot(name, slot.name, slot.holds, slot.many, slot.optional)
+                    )
         return out
 
 
@@ -132,9 +153,15 @@ def _strip_comments(text: str) -> str:
 
 
 def _slot(owner: str, type_text: str, name: str, known: Set[str]) -> List[Slot]:
-    many = bool(re.search(r"ImmutableArray|IReadOnlyList|List<|ImmutableList|\[\]", type_text))
+    many = bool(
+        re.search(r"ImmutableArray|IReadOnlyList|List<|ImmutableList|\[\]", type_text)
+    )
     optional = "?" in type_text
-    return [Slot(owner, name, word, many, optional) for word in _WORD.findall(type_text) if word in known]
+    return [
+        Slot(owner, name, word, many, optional)
+        for word in _WORD.findall(type_text)
+        if word in known
+    ]
 
 
 def load(ast_dir: Path = AST_DIR) -> Grammar:
@@ -149,7 +176,7 @@ def load(ast_dir: Path = AST_DIR) -> Grammar:
             grammar.bases[name] = m.group("base")
             if "abstract" in (m.group("mods") or ""):
                 grammar.abstract.add(name)
-            bodies.append((name, m.group("params") or "", text[m.end():end]))
+            bodies.append((name, m.group("params") or "", text[m.end() : end]))
     known = set(grammar.bases)
     for name in known:
         if grammar.bases[name] not in known:
@@ -169,8 +196,14 @@ def load(ast_dir: Path = AST_DIR) -> Grammar:
 if __name__ == "__main__":
     g = load()
     stmts, exprs = g.concrete("Statement"), g.concrete("Expression")
-    print(f"{len(stmts)} statement types, {len(exprs)} expression types, {len(g.node_slots())} slots")
-    inside = sorted(e for e in exprs if any(g.is_a(d, "Statement") for d in g.descendants(e)))
+    print(
+        f"{len(stmts)} statement types, {len(exprs)} expression types, {len(g.node_slots())} slots"
+    )
+    inside = sorted(
+        e for e in exprs if any(g.is_a(d, "Statement") for d in g.descendants(e))
+    )
     print("expressions that can contain a statement:", inside or "none")
     for slot in g.node_slots():
-        print(f"  {slot}: {slot.holds}{'*' if slot.many else ''}{'?' if slot.optional else ''}")
+        print(
+            f"  {slot}: {slot.holds}{'*' if slot.many else ''}{'?' if slot.optional else ''}"
+        )
