@@ -2,8 +2,9 @@
 
 > **Status:** proposal, with its first piece built and measured and its second in slices. Nothing
 > here is ruled. The model is `build_tools/semantic_model/`; its gate is `pytest
-> build_tools/tests/test_semantic_model.py build_tools/tests/test_semantic_model_variants.py` (55
-> tests, about 55 s; one of them re-measures a sample and skips without a built compiler). Measured
+> build_tools/tests/test_semantic_model.py build_tools/tests/test_semantic_model_variants.py
+> build_tools/tests/test_semantic_model_ruletable.py` (113 tests, about 55 s; one of them re-measures
+> a sample and skips without a built compiler). Measured
 > @ 1ac62e77d against CPython 3.15.2; the block forms (@ 66150144) and the reads (@ bf60791f,
 > 29072df0 and 4f295370) were measured later with the same compiler source (`git diff 1ac62e77d
 > 4f295370 -- src/` is empty), so the cache keeps the sha 1ac62e77d.
@@ -325,6 +326,62 @@ load and is piece 3's, so a chain with no function in it is skipped. **636 shape
    for every shape; a builtin's name is a different spelling (a qualified or aliased name), left to
    the rule-table slice.
 
+### Slice 4: the rule table as a second oracle
+
+The rule table (`src/Sharpy.Compiler.Tests/Conformance/name-resolution-rules.txt`) gives each
+generated cell of the C# name-resolution pools a tag and a rule. `ruletable.py` reads the table's
+own cell dump (the C# test `RuleTable_EveryCellHasOneRow_AndEveryRowACell` with
+`NAME_RES_RULE_TABLE_DUMP=FILE`), re-checks that each of the Read section's 6,271 cells matches
+exactly one row with that row's tag and rule, and maps each cell to a model shape where the model
+writes its program. The generator's meaning of each axis (`Read.cs`, `Generator.cs`) decides the
+map: `target` is the binding the read is about and `outer` a second binding of the name (a module
+binding above the class, or a local of the reading function: a parameter, or an enclosing
+function's local bound above the nested def); `order` places the **target's** declaration against
+the reader, never the outer's. A lambda called where it is made maps to the stored lambda's chain:
+no mapped shape rebinds, so when it runs is unobservable.
+
+`measured/ruletable.json` holds one entry per row; `test_semantic_model_ruletable.py` holds it to
+the table (an unmapped row, or an entry whose row is gone or edited, is red), to the model at the
+row's stage and to the cached measurements. A row speaks for `today`; a cell the differential
+allowlist holds as a known red would speak for `ruled`, and no mapped cell is one.
+
+| | Rows | Cells |
+|---|---|---|
+| Derived: the model's verdict, and the compiler's, is the row's | 8 | 72, on 54 shapes |
+| Outside the bound | 125: 55 load-time positions (piece 3), 35 spellings, 13 routes, 12 binding kinds, 9 member relations, 1 host | 6,199 |
+| Disagree | 0 | 0 |
+
+The derived rows: N1's three rows for a function body, a nested function, a lambda and a
+comprehension element over a module variable or constant above or below (lines 31, 32, 35);
+N1-innermost's two rows for a parameter or an enclosing local over a module or class-body binding
+(54, 55); N1-methods, a method's bare read of a member with nothing outside (58, SPY0200, which
+`closed` derives: slice 3, finding 1); and R-Y's two rows, the same read with a module binding
+outside, which reads it (122, 131). An outside row's reason is the one most of its cells have;
+each entry also tallies every cell's reason.
+
+**Findings.**
+
+1. **N1-innermost's `order!=Earlier` row is not R-KX.** Its 48 cells are `ClassLocalOuterCell`s
+   with the class member declared after the method (`placed.Members.Concat(MemberDecl)`), read
+   through a parameter, an enclosing local bound above the nested def or lambda, or a comprehension
+   or lambda variable: the read is never above its own function's binding. None is on the
+   differential allowlist, so today's compiler reads the local in all 48; the model derives the
+   same for the 12 shapes of its `order=Earlier` sibling (line 55), and `class.closed` makes the
+   member's place irrelevant. R-KX's cells are in the Local section: `MustRefuse
+   N5-declared-later ... outer!=@TypeLevel,None ... mark=above`, 165 cells, 153 of them allowlisted
+   `SilentWrong # #2425 missing-refusal`, which is the model's pending `read-above-own-binding`. No
+   table-against-ruling disagreement.
+2. **The Read header miscounts its rows.** Line 20 reads `# --- Read: 134 rows, 6271 cells ---`;
+   the section (lines 21 to 160) has 133 data rows (lines that are neither blank nor `#`), and has
+   had since the file's first commit (cc420923). The cell count is right: the dump carries 6,271
+   Read cells of the `NameResolutionDifferentialTests` pool. No test reads the header.
+3. **Cheap extensions, by rows gained per shape.** (a) A class member below its method
+   (`static` and `const` placed `below`): about 288 shapes, brings lines 52 and 126 (20 cells) in,
+   and would measure finding 1 directly. (b) A module `let` above: about 411 shapes, lines 153 and
+   154 (`MayRefuse kind:SPY0340`, 17 cells). (c) A module constant below: about 411 shapes, no new
+   row (its cells are in lines 32 and 35). The rest is other pieces: load-time positions (piece 3),
+   member relations and kinds of a call or constructor form (piece 4).
+
 ### Layer S for reads
 
 `test_every_read_position_is_modelled_or_left_out` classifies all 82 expression slots of the AST.
@@ -462,8 +519,8 @@ The findings are smaller:
 - **Axioms and laws** stay the reason for a claim. A claim cites its law.
 - **A ruling** becomes a change to the model: a new claim, a new condition, or a new row in the
   definitions. The model then says which programs the ruling changes, before it lands.
-- **The rule table** for reads is the model's next target: its 134 rows should come out as derived
-  answers, and the rows the model cannot derive are the special cases worth looking at.
+- **The rule table** for reads is a second oracle (piece 2, slice 4): 8 of its 133 Read rows are
+  derived, 125 are outside the bound with a named reason, and none disagrees.
 - **The C# differential harnesses** stay the place where large pools of programs run. The model
   needs only one program per shape.
 - **`check_rulings.py`'s collision check** compares recorded cases. The model compares sentences
@@ -477,7 +534,7 @@ enumeration, a measurement, and a list of findings for the owner.
 | Piece | Questions it answers | New definitions | Sources |
 |---|---|---|---|
 | 1. Stores (done) | Which binding does a store write, or why is it refused | function, closed, declares | N6, R-QS, R-RK, R-SZ |
-| 2. Reads and visibility (slices 1 to 3 done) | What a bare, qualified or aliased name means at a position | order, ordered, late (slice 1); hides, region (slice 2); spelling | N1, N2, N4, N5, N7; the 134-row table |
+| 2. Reads and visibility (slices 1 to 4 done) | What a bare, qualified or aliased name means at a position | order, ordered, late (slice 1); hides, region (slice 2); spelling | N1, N2, N4, N5, N7; the 134-row table |
 | 3. Readiness | Whether a value is initialized when read, and in what order initializers run | phase of a slot (now, at call, at iteration, at load), host | N3 and its residue |
 | 4. Members | Static, instance and `const` members; inheritance; nested types; generic statics | member kind, receiver, host identity | classes, inheritance, static_methods, R-KG |
 | 5. Control flow | Reachability, definite assignment, narrowing | flow edges per statement | walrus, type_narrowing, match |
