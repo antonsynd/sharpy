@@ -147,16 +147,19 @@ VARIANTS: Dict[str, Variant] = {
         Variant(
             "parameters-let-like-now",
             "What if R-TB's `let`-like parameters landed today?",
-            bindings={"param": {"rebindable": {"today": False}}},
+            bindings={
+                "param": {
+                    "rebindable": {"today": False},
+                    "declarable": {"today": False},
+                }
+            },
         ),
         Variant(
-            "parameters-wholly-let-like",
-            "What if R-TB's `let`-like parameter were also never written from another function, as "
-            "a `let` is (judge with --stage ruled)?",
-            bindings={"param": {"declarable": {"ruled": False}}},
-            note="As written, a ruled parameter cannot be rebound but is still `declarable`: a bare "
-            "store to an enclosing parameter is SPY0621, where the same store to an enclosing "
-            "`let` is SPY0225.",
+            "parameters-stay-declarable",
+            "What if a ruled parameter stayed writable from another function by declaration, so a bare "
+            "store to an enclosing parameter stayed SPY0621 (the model before the 2026-12-09 ruling; "
+            "judge with --stage ruled)?",
+            bindings={"param": {"declarable": {"ruled": True}}},
         ),
         Variant(
             "pending-rulings-landed",

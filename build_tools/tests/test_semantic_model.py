@@ -251,15 +251,20 @@ def test_a_program_that_runs_prints_what_python_prints():
 def test_what_the_pending_rulings_change_is_counted():
     """The configs whose answer differs between the two stages are #1974's and #2425's work list.
 
-    2,069 = the 601 shapes of the `if` body enumeration, 170 more for each of the 8 other block
-    bodies, and 54 for each of the 2 tests (walrus only). Every form shares the `block` row, so
-    each repeats what the `if` body changes."""
+    2,350 = the 2,069 stores, walruses and `nonlocal`s over the own `let` or parameter or an
+    enclosing parameter (601 for the `if` body enumeration, 170 more for each of the 8 other block
+    bodies, 54 for each of the 2 tests), and 281 bare stores to an enclosing parameter, which the
+    owner's ruling of 2026-12-09 moves from SPY0621 to SPY0225 ("SPY0225 like a let")."""
     changed = [c for c in ALL if predict(judge(c)) != predict(judge(c, stage="ruled"))]
+
+    def over_a_parameter(f) -> bool:
+        near = f.nearest_enclosing[1] if f.nearest_enclosing else None
+        return near == "param" or f.outer[0] == "param"
+
     assert all(
-        facts(c).own in ("let", "param") or facts(c).nearest_enclosing[1] == "param"
-        for c in changed
+        facts(c).own in ("let", "param") or over_a_parameter(facts(c)) for c in changed
     )
-    assert len(changed) == 2069
+    assert len(changed) == 2350
 
 
 # ---- The cache against the compiler under test ----------------------------------------------
