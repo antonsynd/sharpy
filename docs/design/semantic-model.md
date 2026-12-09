@@ -2,8 +2,10 @@
 
 > **Status:** proposal, with its first piece built and measured. Nothing here is ruled. The model is
 > `build_tools/semantic_model/`; its gate is `pytest build_tools/tests/test_semantic_model.py
-> build_tools/tests/test_semantic_model_variants.py` (40 tests, about 20 s; one of them re-measures a
-> sample and skips without a built compiler). Measured @ 1ac62e77d against CPython 3.15.2.
+> build_tools/tests/test_semantic_model_variants.py` (42 tests, about 35 s; one of them re-measures a
+> sample and skips without a built compiler). Measured @ 1ac62e77d against CPython 3.15.2; the
+> block forms were measured @ 66150144 with the same compiler source (`git diff 1ac62e77d 66150144
+> -- src/` is empty), so the cache keeps the sha 1ac62e77d.
 > **Companions:** [name-resolution.md](name-resolution.md), [verification-contract.md](verification-contract.md),
 > [the ruling records](../process/rulings/README.md).
 
@@ -68,18 +70,21 @@ Each is recorded as data, and no other way exists in the model.
 
 The first piece covers N6 and its neighbours: `x = 1`, `x += 1`, a walrus, and a store under
 `global x` or `nonlocal x`, from inside up to three nested scopes (def, class, block, lambda,
-comprehension), with `x` bound at up to two of the levels. That is **2,742 program shapes**, all
-generated, all measured.
+comprehension), with `x` bound at up to two of the levels. A block that holds the store takes one
+of nine forms, each a statement body of Layer S: the body of an `if`, an `else`, a `while`, a
+`for`, a `try`, an `except`, a `finally`, a `match` arm or a `with`. A walrus may also stand in the
+test of an `if` or a `while`. The forms share the `block` row of `SCOPE_KINDS`. That is **8,454
+program shapes**, all generated, all measured.
 
 | | Count |
 |---|---|
-| Shapes | 2,742 (923 run, 1,819 are refused) |
+| Shapes | 8,454 (3,127 run, 5,327 are refused) |
 | Claims | 19, of which 1 has no sentence; 1 table cell has no sentence |
-| Clashes before any resolution | 201 shapes, 3 causes |
+| Clashes before any resolution | 657 shapes, 3 causes |
 | Resolutions | 4, all with a sentence that states the condition |
-| Shapes with exactly one answer, today and as ruled | 2,742 |
-| Model equals compiler | 2,688; the other 54 are one defect class |
-| Running shapes that print something other than python | 0 of 923 |
+| Shapes with exactly one answer, today and as ruled | 8,454 |
+| Model equals compiler | 8,240; the other 214 are one defect class |
+| Running shapes that print something other than python | 0 of 3,127 |
 
 ### What it found
 
@@ -88,8 +93,8 @@ generated, all measured.
 store over a `const` or a `let`", R-QS's record says "the let binding is immutable and an attempt to
 rebind it is an error", and R-TB says parameters are `let`-like. Today a plain store to the
 function's own `let` or parameter runs. The model separates the two by stage, and the difference is
-then countable: **583 of the 2,742 shapes run today and are refused once the pending rulings
-land** (164 stores to an own `let`, 164 to an own parameter, 218 walruses, 37 `nonlocal`s over an
+then countable: **2,027 of the 8,454 shapes run today and are refused once the pending rulings
+land** (596 stores to an own `let`, 596 to an own parameter, 758 walruses, 77 `nonlocal`s over an
 enclosing parameter). No document says which sentences describe which stage. The owner has since ruled on it (see
 "Open for the owner").
 
@@ -97,22 +102,44 @@ enclosing parameter). No document says which sentences describe which stage. The
 
 - "Methods cannot read or write class-body names by bare name (SPY0606)" also covers, as written,
   a method that has its own local or parameter of that name, and a method that declares the name
-  `global` or `nonlocal`. Those 105 shapes run. The sentence holds only where nothing else binds
-  the name. It also wins over "a bare store to an unbound name declares a local" (30 shapes), which
+  `global` or `nonlocal`. Those 363 shapes run. The sentence holds only where nothing else binds
+  the name. It also wins over "a bare store to an unbound name declares a local" (84 shapes), which
   the spec's example shows and no rule says.
 - "To write a module binding, declare `global x`" gives a run where the same function already
-  bound `x` or takes it as a parameter (66 shapes, with `nonlocal`). Another sentence refuses those.
+  bound `x` or takes it as a parameter (210 shapes, with `nonlocal`). Another sentence refuses those.
 
-**3. Three behaviours have no sentence.** A store to the function's own parameter runs (164 shapes).
-`nonlocal` over an enclosing function's plain parameter runs (37 shapes); the text speaks only of
-`ref`, `out` and `in`. An augmented store to an unbound name is SPY0200 (16 shapes). They are in the
+**3. Three behaviours have no sentence.** A store to the function's own parameter runs (596 shapes).
+`nonlocal` over an enclosing function's plain parameter runs (77 shapes); the text speaks only of
+`ref`, `out` and `in`. An augmented store to an unbound name is SPY0200 (56 shapes). They are in the
 model as the claim `augmented-reads-first`, marked `unwritten`, and the table cell
 `param.rebindable` at `today`, listed in `UNWRITTEN`.
 
-**4. One compiler defect class.** A walrus onto the function's own parameter runs at the top of the
-function body and is refused as a use before assignment (SPY0600) inside an `if` block or a
-comprehension: 54 shapes, 27 each. A plain store in the same positions runs. `walrus_operator.md`
-names the comprehension position under #2425; the block position is named nowhere.
+**4. One compiler defect class (#2844, #2425).** A walrus onto the function's own parameter runs
+at the top of the function body and is refused as a use before assignment (SPY0600) wherever the
+body of an `if`, `else`, `while`, `for`, `try` or `match` arm, or a comprehension, lies between the
+function and the walrus: 214 shapes. A plain store in the same positions runs. An `except` body, a
+`finally` body, a `with` body and the test of an `if` or a `while` add no refusal of their own:
+there the walrus runs, unless one of the refusing bodies encloses it.
+
+| Position of the walrus (the frame holding it) | Shapes | Run | Model equals compiler | Differ (the defect) |
+|---|---|---|---|---|
+| not in a block (def, lambda, comprehension) | 2,062 | 676 | 2,035 | 27, all in a comprehension |
+| `if` body | 680 | 247 | 653 | 27 |
+| `else` body | 680 | 247 | 653 | 27 |
+| `while` body | 680 | 247 | 653 | 27 |
+| `for` body | 680 | 247 | 653 | 27 |
+| `try` body | 680 | 247 | 653 | 27 |
+| `match` arm | 680 | 247 | 653 | 27 |
+| `except` body | 680 | 269 | 675 | 5, inside an `if` body |
+| `finally` body | 680 | 269 | 675 | 5, inside an `if` body |
+| `with` body | 680 | 269 | 675 | 5, inside an `if` body |
+| `if` test (walrus only) | 136 | 81 | 131 | 5, inside an `if` body |
+| `while` test (walrus only) | 136 | 81 | 131 | 5, inside an `if` body |
+
+Shape for shape, every form gives what the `if` body gives, for every use, except this walrus: no
+other form differs from `if` in any measurement. Every running shape prints what python prints.
+`walrus_operator.md` names the comprehension position under #2425; the block positions are named
+nowhere.
 
 **5. One exclusion carries a rule.** A class cannot be declared in a function (SPY0708). That is why
 "does `nonlocal` look past a class body" has no answer in the spec and needs none.
@@ -173,21 +200,22 @@ one cell per stage) and ranks the flips by the shapes they change at either stag
 | `baseline` | 0 | the control |
 | `lambda-can-declare` | 0 | 72 derivations only: see 2 below |
 | `comprehension-is-a-function` | 81 | 81 walruses that run (as in python) are refused SPY0621 or SPY0225 |
-| `class-is-not-closed` | 363 | 20 new clashes; 10 nonlocals run that python refuses; the rest drop SPY0606 or change code |
-| `let-immutable-now` | 273 | run->refuse: #1974's half of the 601 |
-| `parameters-let-like-now` | 328 | R-TB's half of the 601 |
-| `parameters-wholly-let-like` | 0 (151 at ruled) | SPY0621 -> SPY0225 for a bare store to an enclosing parameter |
-| `pending-rulings-landed` | 601 | the baseline judged at `ruled`; the same 601 the gate counts |
-| `method-store-is-local` | 30 | SPY0606 -> a new local; all 30 print what python prints |
+| `class-is-not-closed` | 1,113 | 100 new clashes; 10 nonlocals run that python refuses; the rest drop SPY0606 or change code |
+| `let-immutable-now` | 975 | run->refuse: #1974's part of the 2,069 |
+| `parameters-let-like-now` | 1,094 | R-TB's part of the 2,069 |
+| `parameters-wholly-let-like` | 0 (281 at ruled) | SPY0621 -> SPY0225 for a bare store to an enclosing parameter |
+| `pending-rulings-landed` | 2,069 | the baseline judged at `ruled`; the same 2,069 the gate counts |
+| `method-store-is-local` | 84 | SPY0606 -> a new local; all 84 print what python prints |
 
-The sweep's largest flips are the expected ones (a `def` that is not a function leaves 1,588 shapes
-with no answer; a closed `def` changes 927). The findings are smaller:
+The sweep's largest flips are the expected ones (a `def` that is not a function leaves 5,124 shapes
+with no answer; a block that is a function changes 3,201; a closed `def` changes 1,927).
+The findings are smaller:
 
 1. **R-TB's "`let`-like" is two properties, and the text uses one of each.** Ruled, a parameter
    cannot be rebound, so `nonlocal` over it is SPY0225 "because a `let` is never written from
    another function". A bare store to the same enclosing parameter is still SPY0621, where the same
    store to an enclosing `let` is SPY0225. The model keeps both only because the table splits
-   `rebindable` from `declarable`. Reading R-TB whole moves 151 shapes. The two sentences agree by
+   `rebindable` from `declarable`. Reading R-TB whole moves 281 shapes. The two sentences agree by
    accident: both are refusals, and two refusals never clash, so only the code (N7) shows it.
 2. **`declares` decides nothing.** No shape puts a declaration in a scope that cannot hold one
    (Layer S), so no claim refuses one, and the one claim that reads `declares`
@@ -196,14 +224,14 @@ with no answer; a closed `def` changes 927). The findings are smaller:
    lambda would test it.
 3. **"`nonlocal x` names a local of an enclosing function" means function, not scope.** With the
    class open, `nonlocal x` in a method over a field or a static member is both run (the nearest
-   enclosing binding) and refused (the method is not nested in a function): 20 clashes. The model's
+   enclosing binding) and refused (the method is not nested in a function): 100 clashes. The model's
    `near` is the nearest enclosing open frame, which equals the nearest enclosing function only
    while no other open frame binds.
 4. **A Python 3 comprehension is not a function for the walrus.** Making the comprehension a
    function refuses 81 walruses that python runs, because PEP 572 binds the walrus in the
    containing function. The model as written agrees with python.
 5. **The pending rulings are exactly two table cells.** `let.rebindable` and `param.rebindable` at
-   `ruled` account for all 601 shapes, with no overlap.
+   `ruled` account for all 2,069 shapes, with no overlap.
 
 ### Adding a property or a variant
 
@@ -219,7 +247,7 @@ with no answer; a closed `def` changes 927). The findings are smaller:
 
 ### Limits of the bed
 
-- **The shapes are fixed.** A variant is judged on the baseline's 2,742 shapes. A lambda that holds
+- **The shapes are fixed.** A variant is judged on the baseline's 8,454 shapes. A lambda that holds
   statements, or a declaration in a comprehension, is not among them.
 - **Derived, not measured.** A variant's verdict is what the claims say under it. Where it runs,
   the python twin is the only observation.
@@ -260,6 +288,13 @@ after the others have settled the vocabulary.
 ## Limits
 
 - **It is bounded.** Three frames and two bindings. A clash that needs four is not seen.
+- **A block's form varies only where it holds the store.** A block with a frame below it is an `if`
+  body; the full product of forms over every block would be 12,180 more shapes. Five statement
+  bodies are left out (`elif`, the `else` of a `while`, a `for` and a `try`, and `defer`, which has
+  no python twin and runs at scope exit); `BLOCK_SLOTS_LEFT_OUT` gives each reason, and a test
+  checks the forms and the omissions against Layer S. Of the expression positions in a header,
+  only the `if` and `while` tests are modelled; a `for` iterable, a `match` subject, a case guard,
+  an `elif` test and a `with` item are not.
 - **A claim is a reading of a sentence.** The guard is written by hand, and a reviewer checks it
   against the sentence it cites. The model catches a wrong reading only when the compiler disagrees.
 - **Stage 2's syntax is not modelled.** The `ruled` stage applies pending rulings to today's shapes.

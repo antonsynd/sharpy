@@ -67,6 +67,49 @@ def test_every_nesting_the_frame_grammar_allows_is_seen_running():
     assert pairs <= running
 
 
+# Statement types whose statement lists are not blocks of a function body: they form a scope (piece
+# 1 models `def` and `class` as scope kinds; the type and member definitions are piece 4's), wrap
+# one statement (a decorator), or are the module.
+NOT_BLOCKS = {
+    "ClassDef", "FunctionDef", "StructDef", "InterfaceDef", "UnionDef", "EventDef",
+    "PropertyDef", "PropertyObserver", "DecoratedStatement", "Module",
+}  # fmt: skip
+
+
+def test_the_block_forms_are_layer_s_statement_bodies():
+    """Every statement-list slot that is a block of a function body is a block form, or is left out
+    with a reason; and every form names a slot that exists."""
+    bodies = {
+        f"{owner}.{slot.name}"
+        for owner in GRAMMAR.bases
+        if owner not in GRAMMAR.abstract and owner not in NOT_BLOCKS
+        for slot in GRAMMAR.slots(owner)
+        if GRAMMAR.is_a(slot.holds, "Statement")
+    }
+    forms = set(binding.BLOCK_FORMS.values())
+    assert not forms & set(binding.BLOCK_SLOTS_LEFT_OUT)
+    assert bodies == forms | set(binding.BLOCK_SLOTS_LEFT_OUT)
+    tests = {
+        f"{owner}.{slot.name}"
+        for owner in ("IfStatement", "WhileStatement")
+        for slot in GRAMMAR.slots(owner)
+        if slot.holds == "Expression"
+    }
+    assert set(binding.TEST_FORMS.values()) <= tests
+
+
+def test_every_block_form_is_seen_running():
+    """Each form renders a program the compiler runs, for some use."""
+    running = {
+        c.frames[-1].form
+        for c in ALL
+        if c.frames
+        and c.frames[-1].kind == "block"
+        and SEEN[c.key()]["sharpy"].startswith("runs:")
+    }
+    assert running == set(binding.BLOCK_FORMS) | set(binding.TEST_FORMS)
+
+
 # ---- the claims against each other ---------------------------------------------------------
 @pytest.mark.parametrize("stage", ["today", "ruled"])
 def test_every_config_has_exactly_one_answer(stage):
@@ -159,14 +202,26 @@ def test_every_claim_decides_something():
 
 
 # ---- the model against the compiler and python ---------------------------------------------
+# The block bodies in which the compiler refuses the walrus below (#2844). Measured: an `except`
+# body, a `finally` body, a `with` body, and the test of an `if` or a `while` add no refusal of
+# their own; they are refused only where one of these bodies encloses them.
+WALRUS_REFUSED_IN = ("if", "else", "while", "for", "try", "match")
+
+
 def known_divergence(c) -> bool:
-    """#2425: a walrus onto the function's own parameter runs at the top of the function body and is
-    refused as a use before assignment (SPY0600) inside a block or a comprehension. walrus_operator.md
-    names the comprehension position under #2425; the block position is not named anywhere."""
+    """#2844 (blocks) and #2425 (comprehensions), one class: a walrus onto the function's own
+    parameter runs at the top of the function body and is refused as a use before assignment
+    (SPY0600) wherever the body of an `if`, `else`, `while`, `for`, `try` or `match` arm, or a
+    comprehension, lies between the function and the walrus. walrus_operator.md names the
+    comprehension position under #2425; the block positions are named nowhere."""
+    inside = c.frames[facts(c).fn + 1 :] if facts(c).fn is not None else ()
     return (
         c.use == "walrus"
         and facts(c).own == "param"
-        and c.frames[-1].kind in ("block", "comp")
+        and any(
+            f.kind == "comp" or (f.kind == "block" and f.form in WALRUS_REFUSED_IN)
+            for f in inside
+        )
     )
 
 
@@ -194,17 +249,21 @@ def test_a_program_that_runs_prints_what_python_prints():
 
 
 def test_what_the_pending_rulings_change_is_counted():
-    """The configs whose answer differs between the two stages are #1974's and #2425's work list."""
+    """The configs whose answer differs between the two stages are #1974's and #2425's work list.
+
+    2,069 = the 601 shapes of the `if` body enumeration, 170 more for each of the 8 other block
+    bodies, and 54 for each of the 2 tests (walrus only). Every form shares the `block` row, so
+    each repeats what the `if` body changes."""
     changed = [c for c in ALL if predict(judge(c)) != predict(judge(c, stage="ruled"))]
     assert all(
         facts(c).own in ("let", "param") or facts(c).nearest_enclosing[1] == "param"
         for c in changed
     )
-    assert len(changed) == 601
+    assert len(changed) == 2069
 
 
 # ---- The cache against the compiler under test ----------------------------------------------
-LIVE_EVERY = 40  # one config in forty, across the sorted keys: every chain and every use is in it
+LIVE_EVERY = 100  # one config in a hundred, across the sorted keys: every chain and every use is in it
 
 
 def test_the_cache_is_what_this_compiler_does():
@@ -216,7 +275,16 @@ def test_the_cache_is_what_this_compiler_does():
     from build_tools.ruling_evidence import EvidenceError, measure_sharpy
     from build_tools.semantic_model.render import render
 
-    sample = sorted(ALL, key=lambda c: c.key())[::LIVE_EVERY]
+    ordered = sorted(ALL, key=lambda c: c.key())
+    sample = ordered[::LIVE_EVERY]
+    form = lambda c: (
+        c.frames[-1].form if c.frames and c.frames[-1].kind == "block" else None
+    )  # noqa: E731
+    for f in sorted(set(binding.BLOCK_FORMS) | set(binding.TEST_FORMS)):
+        if not any(form(c) == f for c in sample):
+            sample.append(
+                next(c for c in ordered if form(c) == f)
+            )  # one shape of every form at least
     try:
         measure_sharpy(render(sample[0]))
     except EvidenceError as exc:
@@ -224,6 +292,9 @@ def test_the_cache_is_what_this_compiler_does():
             pytest.skip(str(exc))
         raise
     assert {c.use for c in sample} == {c.use for c in ALL}
+    assert {form(c) for c in sample} >= set(binding.BLOCK_FORMS) | set(
+        binding.TEST_FORMS
+    )
     with ThreadPoolExecutor(4) as pool:
         live = list(pool.map(lambda c: measure_sharpy(render(c)), sample))
     stale = [
