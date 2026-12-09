@@ -23,6 +23,7 @@ class Variant:
 
     scopes       {scope kind: {property: bool}}
     orders       {order: {property: bool}} (ORDERS: where a binding sits against the use)
+    regions      {region: {property: value}} (REGIONS: a construct that binds `x` inside it)
     bindings     {binding kind: {property: value}}; a value may be {stage: value} to change one
                  stage only (the other stages keep the baseline's value)
     disable      claim ids taken out
@@ -37,6 +38,7 @@ class Variant:
     scopes: Mapping[str, Mapping[str, bool]] = None  # type: ignore[assignment]
     bindings: Mapping[str, Mapping[str, object]] = None  # type: ignore[assignment]
     orders: Mapping[str, Mapping[str, bool]] = None  # type: ignore[assignment]
+    regions: Mapping[str, Mapping[str, object]] = None  # type: ignore[assignment]
     disable: Tuple[str, ...] = ()
     add: Tuple[Claim, ...] = ()
     drop: Tuple[str, ...] = ()
@@ -61,6 +63,11 @@ class Variant:
             for k, row in (self.orders or {}).items()
             for p, v in row.items()
         ]
+        lines += [
+            f"REGIONS[{k!r}][{p!r}] = {v!r}"
+            for k, row in (self.regions or {}).items()
+            for p, v in row.items()
+        ]
         lines += [f"claim disabled: {c}" for c in self.disable]
         lines += [f"claim added: {c.id}" for c in self.add]
         lines += [f"resolution removed: {r}" for r in self.drop]
@@ -76,6 +83,12 @@ def apply(variant: Variant, base: Model = BASE) -> Model:
     scopes = copy.deepcopy(dict(base.scopes))
     bindings = copy.deepcopy(dict(base.bindings))
     orders = copy.deepcopy(dict(base.orders))
+    regions = copy.deepcopy(dict(base.regions))
+    for region, row in (variant.regions or {}).items():
+        for prop, value in row.items():
+            if prop not in regions[region]:
+                raise KeyError(f"REGIONS[{region!r}] has no property {prop!r}")
+            regions[region][prop] = value
     for order, row in (variant.orders or {}).items():
         for prop, value in row.items():
             if prop not in orders[order]:
@@ -114,15 +127,11 @@ def apply(variant: Variant, base: Model = BASE) -> Model:
         raise KeyError(f"no resolution {sorted(missing)}")
     resolutions = tuple(r for r in base.resolutions if r.key not in variant.drop)
     resolutions += tuple(variant.resolve)
-    return Model(scopes, bindings, claims, resolutions, orders)
+    return Model(scopes, bindings, claims, resolutions, orders, regions)
 
 
 # --------------------------------------------------------------------------------------------
 # The registry: behaviours the owner may consider. Each is expressible with today's properties.
-# Not expressible yet (each needs a property, see docs/design/semantic-model.md):
-#   "a block is a scope that hides its locals from the rest of the function" needs a region
-#   (where a binding made in a block can be read), which is piece 2's vocabulary; no shape in
-#   piece 1 binds in a block or reads after one.
 # --------------------------------------------------------------------------------------------
 BASELINE = Variant("baseline", "The model as written (a control: it changes nothing).")
 
@@ -204,6 +213,19 @@ VARIANTS: Dict[str, Variant] = {
                     "body's binding is not in the method's scope chain.",
                 ),
             ),
+        ),
+        Variant(
+            "blocks-leak",
+            "What if a block were not a scope (python): a binding made in an `if`, loop, `try`, "
+            "`with` or `match` body, or a `for`, `with` or `match` target, stayed visible to the "
+            "rest of the function after the block?",
+            scopes={"block": {"hides": False}},
+        ),
+        Variant(
+            "comprehensions-leak",
+            "What if a comprehension's target stayed visible after it (python 2's list "
+            "comprehension)?",
+            scopes={"comp": {"hides": False}},
         ),
         Variant(
             "capture-by-value",

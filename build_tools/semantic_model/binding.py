@@ -42,14 +42,17 @@ from typing import Callable, Dict, Iterator, List, Mapping, Optional, Tuple
 #   late       a function made here reads an enclosing function's binding when it runs, not when
 #              it is made: the capture is by reference ("as in a C# closure"); the value of a
 #              frame that is not a function is never read later than it is made
+#   hides      a binding that belongs to it is not visible after it ends (N5: "a local is visible
+#              from its declaration to the end of its block"; variable_scoping.md: "all compound
+#              statement bodies introduce a new scope"; a comprehension's target, as in python 3)
 # --------------------------------------------------------------------------------------------
 # fmt: off
 SCOPE_KINDS: Dict[str, Dict[str, bool]] = {
-    "def": {"function": True, "closed": False, "declares": True, "statements": True, "ordered": True, "late": True},
-    "lambda": {"function": True, "closed": False, "declares": False, "statements": False, "ordered": True, "late": True},
-    "comp": {"function": False, "closed": False, "declares": False, "statements": False, "ordered": True, "late": False},
-    "block": {"function": False, "closed": False, "declares": True, "statements": True, "ordered": True, "late": False},
-    "class": {"function": False, "closed": True, "declares": True, "statements": True, "ordered": False, "late": False},
+    "def": {"function": True, "closed": False, "declares": True, "statements": True, "ordered": True, "late": True, "hides": True},
+    "lambda": {"function": True, "closed": False, "declares": False, "statements": False, "ordered": True, "late": True, "hides": True},
+    "comp": {"function": False, "closed": False, "declares": False, "statements": False, "ordered": True, "late": False, "hides": True},
+    "block": {"function": False, "closed": False, "declares": True, "statements": True, "ordered": True, "late": False, "hides": True},
+    "class": {"function": False, "closed": True, "declares": True, "statements": True, "ordered": False, "late": False, "hides": True},
 }
 # fmt: on
 
@@ -224,6 +227,52 @@ BLOCK_SLOTS_LEFT_OUT: Dict[str, str] = {
 }
 
 
+# --------------------------------------------------------------------------------------------
+# Definitions: a region. A construct written in a function's statement list before the read (or
+# before the nested scope that holds it) binds `x` inside it: a declaration in a block body of
+# each form, a construct's target, a comprehension's target or walrus. Whether the read after it
+# sees that binding is a definition (Facts.region_seen), not a claim.
+#
+#   holder   the scope kind the binding belongs to (SCOPE_KINDS.hides decides whether it is seen
+#            after the construct); "" is the function itself: a walrus has no scope of its own
+#            (R-QS)
+#   certain  every run of the construct to its end binds `x`, so a read after it has a value
+#   target   it is the construct's own target (`for x`, `except ... as x`, `with ... as x`): the
+#            name S2 is about
+#   unbinds  the construct removes the binding when it ends (python's `except ... as x`)
+#   python_local  python makes the name a local of the whole function: every binder but a
+#            comprehension's target (variable_scoping.md's interim refusal rests on it)
+#   slot     the Layer S slot that binds (an `as` name and a walrus target are a string field of
+#            their node, so the slot is the node's body or value); read by a test, never a claim
+# --------------------------------------------------------------------------------------------
+def _region(
+    slot, holder, certain, target=False, unbinds=False, python_local=True
+) -> Dict[str, object]:
+    return {
+        "holder": holder,
+        "certain": certain,
+        "target": target,
+        "unbinds": unbinds,
+        "python_local": python_local,
+        "slot": slot,
+    }
+
+
+# fmt: off
+REGIONS: Dict[str, Dict[str, object]] = {
+    # a declaration `x: int = v` in a block body of each form (the block-scoping-* rows)
+    **{form: _region(slot, "block", form in ("finally", "with")) for form, slot in BLOCK_FORMS.items()},
+    # a construct's own binder
+    "for-target": _region("ForStatement.Target", "block", False, target=True),
+    "except-as": _region("ExceptHandler.Body", "block", False, target=True, unbinds=True),
+    "with-as": _region("WithItem.Target", "block", True, target=True),
+    "match-capture": _region("BindingPattern.Name", "block", True),
+    "comp-target": _region("ForClause.Target", "comp", False, python_local=False),
+    "comp-walrus": _region("WalrusExpression.Value", "", False),
+}
+# fmt: on
+
+
 def value_at(value: object, stage: str) -> object:
     """A table value at a stage: a dict holds one per stage, anything else holds at every stage."""
     return value[stage] if isinstance(value, dict) else value
@@ -235,6 +284,7 @@ class Frame:
     binding: str = NONE
     form: str = ""  # a block's form (BLOCK_FORMS); "" and "if" are the `if` body
     rebound: bool = False  # it stores `x` again after making the function nested in it, before running it
+    region: str = ""  # a construct (REGIONS) before the use, or before the nested scope, binds `x`
 
 
 @dataclass(frozen=True)
@@ -247,6 +297,7 @@ class Config:
         chain = "/".join(
             f.kind
             + (f"[{f.form}]" if f.form not in ("", "if") else "")
+            + (f"<{f.region}>" if f.region else "")
             + (f":{f.binding}" if f.binding != NONE else "")
             + ("+rebound" if f.rebound else "")
             for f in self.frames
@@ -267,6 +318,7 @@ def configs(max_frames: int = 3, max_bindings: int = 2) -> Iterator[Config]:
     """Every shape the frame grammar allows, up to the bounds: the stores (piece 1), then the reads."""
     yield from _store_configs(max_frames, max_bindings)
     yield from read_configs(max_frames)
+    yield from region_configs()
 
 
 def _store_configs(max_frames: int, max_bindings: int) -> Iterator[Config]:
@@ -336,6 +388,29 @@ def read_configs(
                         for i, (k, b) in enumerate(zip(chain, picked))
                     )
                     yield Config(module, frames, "read")
+
+
+# The regions' bound (piece 2, slice 2): the region is written in the first function, and the
+# read follows it there (to the rest of the function), or in a def or a lambda made after it (to
+# nested functions). The function binds `x` above the region or not; the module as for reads.
+REGION_CHAINS = (("def",), ("def", "def"), ("def", "lambda"))
+REGION_OWN = (NONE, "var")
+REGION_MODULE = (NONE, "var", "var_after")
+
+
+def region_configs() -> Iterator[Config]:
+    for chain in REGION_CHAINS:
+        for region in REGIONS:
+            for module in REGION_MODULE:
+                for own in REGION_OWN:
+                    if REGIONS[region]["holder"] == "" and (own, module) != (
+                        NONE,
+                        NONE,
+                    ):
+                        continue  # a walrus over a visible binding is piece 1's store, not a region
+                    first = Frame(chain[0], own, region=region)
+                    rest = tuple(Frame(k) for k in chain[1:])
+                    yield Config(module, (first,) + rest, "read")
 
 
 # --------------------------------------------------------------------------------------------
@@ -415,7 +490,7 @@ class Facts:
     def visible_enclosing(self) -> Optional[Tuple[int, str]]:
         """N5: a local is visible from its declaration, so one bound below the nested def is not."""
         for frame, binding in self.enclosing:
-            if self.visible_at(frame):
+            if self.visible_at(frame) or self.region_visible == frame:
                 return frame, binding
         return None
 
@@ -442,7 +517,9 @@ class Facts:
     # ---- what a read sees ---------------------------------------------------------------------
     @property
     def own_visible(self) -> bool:
-        """The own function binds `x`, and the read sees that binding."""
+        """The own function binds `x`, and the read sees that binding (or a region's of its own)."""
+        if self.fn is not None and self.region_visible == self.fn:
+            return True
         return self.fn is not None and self.bound(self.own) and self.visible_at(self.fn)
 
     @property
@@ -465,12 +542,54 @@ class Facts:
 
     @property
     def path_binds_later(self) -> bool:
-        """The own function, or a function enclosing it, binds `x` below the use (or below the
-        nested function that holds it)."""
+        """The own function, or a function enclosing it, binds `x` where the use does not see it:
+        below the use (or the nested function that holds it), or in a region that hides it."""
         scoped = ([(self.fn, self.own)] if self.fn is not None else []) + list(
             self.enclosing
         )
-        return any(self.bound(b) and not self.has(b, "precedes") for _, b in scoped)
+        later = any(self.bound(b) and not self.has(b, "precedes") for _, b in scoped)
+        return later or any(
+            self.region(i, "python_local") and not self.region_seen(i)
+            for i in self.regions
+        )
+
+    # ---- regions ----------------------------------------------------------------------------------
+    def region(self, i: int, prop: str) -> object:
+        return self.model.regions[self.frames[i].region][prop]
+
+    def region_seen(self, i: int) -> bool:
+        """Frame i's region binding is visible after its construct (R-QS: a walrus belongs to the
+        function; N5: a block's or a comprehension's binding ends with it)."""
+        holder = self.region(i, "holder")
+        hidden = bool(holder) and self.model.scopes[holder]["hides"]
+        return not hidden and not self.region(i, "unbinds")
+
+    @property
+    def regions(self) -> Tuple[int, ...]:
+        """The frames on the use's path (its own function and those enclosing it) with a region."""
+        return tuple(i for i in range(len(self.frames)) if self.frames[i].region)
+
+    @property
+    def region_visible(self) -> Optional[int]:
+        """The nearest frame whose region binding the read sees, and which has a value there."""
+        for i in reversed(self.regions):
+            if self.region_seen(i) and self.region(i, "certain"):
+                return i
+        return None
+
+    @property
+    def region_unready(self) -> bool:
+        """A region binding is seen after its construct, and the construct may not have bound it."""
+        return any(
+            self.region_seen(i) and not self.region(i, "certain") for i in self.regions
+        )
+
+    @property
+    def region_hidden_target(self) -> bool:
+        """A construct's own target is not seen after it (S2's subject)."""
+        return any(
+            self.region(i, "target") and not self.region_seen(i) for i in self.regions
+        )
 
     @property
     def late(self) -> bool:
@@ -498,7 +617,7 @@ def facts(c: Config, stage: str = "today", model: Optional["Model"] = None) -> F
         frame = c.frames[i]
         if scopes[frame.kind]["function"]:
             nested = True
-        if frame.binding == NONE:
+        if frame.binding == NONE and not frame.region:
             continue
         (members if scopes[frame.kind]["closed"] else enclosing).append(
             (i, frame.binding)
@@ -688,6 +807,16 @@ CLAIMS: List[Claim] = [
            _sources(f"{NR}: N5: a local is visible from its `let` / `var` (or first assignment) to the end of its block",
                     f"parameter: {MEASURED} (UNWRITTEN: a parameter is visible from the top of the body)"),
            READ, lambda c, f: f.own_visible, lambda c, f: run("own")),
+    _claim("read-region-unready", "N5",
+           _sources(f"{VS}: a name the walrus introduces inside a comprehension cannot be read after the comprehension (SPY0200)",
+                    f"{NR}: N5: reading it after the comprehension is an error, since it has no value when the iterable is empty"),
+           READ, lambda c, f: f.region_unready, lambda c, f: refuse("SPY0200")),
+    _claim("target-reused-read-after", "S2",
+           _sources(f"{NR}: N5 (S2): a `for` / `except` / `with` target does not overwrite an outer binding of the same "
+                    "name; where the outer name is read after the construct, the program is refused instead",
+                    "#2425: a target that reuses a visible name is refused when that name is read after the construct"),
+           READ, lambda c, f: f.region_hidden_target and (f.own_visible or f.outer_visible),
+           lambda c, f: refuse("*"), stage="pending", issue="#2425"),
     _claim("read-enclosing", "N5",
            _sources(f"{VS}: across a function boundary a nested function writes the outer local only under "
                     "`nonlocal` (the capture is by reference, as in a C# closure). Reads need no declaration",
@@ -766,6 +895,12 @@ RESOLUTIONS: List[Resolution] = [
                "R-KX: the read above the same-scope declaration is refused, not resolved outward."),
     Resolution("read-module", ("read-above-own-binding",), "text",
                "R-KX: the read above the same-scope declaration is refused, not resolved outward."),
+    Resolution("read-own", ("target-reused-read-after",), "text",
+               "S2: where the outer name is read after the construct, the program is refused instead."),
+    Resolution("read-enclosing", ("target-reused-read-after",), "text",
+               "S2: where the outer name is read after the construct, the program is refused instead."),
+    Resolution("read-module", ("target-reused-read-after",), "text",
+               "S2: where the outer name is read after the construct, the program is refused instead."),
 ]
 # fmt: on
 
@@ -783,9 +918,12 @@ class Model:
     claims: Tuple[Claim, ...]
     resolutions: Tuple[Resolution, ...]
     orders: Mapping[str, Mapping[str, bool]] = field(default_factory=lambda: ORDERS)
+    regions: Mapping[str, Mapping[str, object]] = field(default_factory=lambda: REGIONS)
 
 
-BASE = Model(SCOPE_KINDS, BINDING_KINDS, tuple(CLAIMS), tuple(RESOLUTIONS), ORDERS)
+BASE = Model(
+    SCOPE_KINDS, BINDING_KINDS, tuple(CLAIMS), tuple(RESOLUTIONS), ORDERS, REGIONS
+)
 
 
 @dataclass

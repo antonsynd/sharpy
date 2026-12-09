@@ -224,6 +224,14 @@ def flips(base: Model = BASE) -> Iterator[Variant]:
                 "sweep",
                 orders={order: {prop: not value}},
             )
+    for region, row in base.regions.items():
+        for prop, value in row.items():
+            if isinstance(value, bool):
+                yield Variant(
+                    f"REGIONS.{region}.{prop}={not value}",
+                    "sweep",
+                    regions={region: {prop: not value}},
+                )
     for kind, row in base.bindings.items():
         for prop, value in row.items():
             if isinstance(value, bool):

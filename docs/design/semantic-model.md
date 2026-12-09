@@ -2,11 +2,11 @@
 
 > **Status:** proposal, with its first piece built and measured and its second in slices. Nothing
 > here is ruled. The model is `build_tools/semantic_model/`; its gate is `pytest
-> build_tools/tests/test_semantic_model.py build_tools/tests/test_semantic_model_variants.py` (49
-> tests, about 45 s; one of them re-measures a sample and skips without a built compiler). Measured
-> @ 1ac62e77d against CPython 3.15.2; the block forms (@ 66150144) and the reads (@ bf60791f) were
-> measured later with the same compiler source (`git diff 1ac62e77d bf60791f -- src/` is empty), so
-> the cache keeps the sha 1ac62e77d.
+> build_tools/tests/test_semantic_model.py build_tools/tests/test_semantic_model_variants.py` (54
+> tests, about 50 s; one of them re-measures a sample and skips without a built compiler). Measured
+> @ 1ac62e77d against CPython 3.15.2; the block forms (@ 66150144) and the reads (@ bf60791f and
+> 29072df0) were measured later with the same compiler source (`git diff 1ac62e77d 29072df0 --
+> src/` is empty), so the cache keeps the sha 1ac62e77d.
 > **Companions:** [name-resolution.md](name-resolution.md), [verification-contract.md](verification-contract.md),
 > [the ruling records](../process/rulings/README.md).
 
@@ -169,6 +169,8 @@ Every new word is a table property, not a condition inside a claim.
 | `ORDERS` (new) | `precedes` | The binding is written before the use (`above`) or after it (`below`): below the read in its own function, below the nested def (or lambda, comprehension, block) that holds it in an enclosing one, below the functions at module level | N5, N1 |
 | `SCOPE_KINDS` | `ordered` | A local is visible from its declaration on (N5); a class body's and the module's names throughout (N1). With `precedes`, it defines `Facts.visible_at` | N5, N1 |
 | `SCOPE_KINDS` | `late` | A function made here reads an enclosing binding when it runs (by reference, "as in a C# closure"), not when it is made | variable_scoping.md |
+| `SCOPE_KINDS` | `hides` (slice 2) | A binding that belongs to it is not visible after it ends: "block hides its locals" is `block.hides` | N5; variable_scoping.md, Block Scoping |
+| `REGIONS` (new, slice 2) | `holder`, `certain`, `target`, `unbinds`, `python_local`, `slot` | A construct before the read binds `x` inside it: a declaration in a block body of each of the nine forms, a `for`, `except ... as`, `with ... as` or `case` binder, a comprehension's target or walrus. Its scope kind, whether every completed run binds it, whether S2 names it, whether python deletes it, whether python makes it a local of the whole function, and its Layer S slot | N5, S2, R-QS, the interim refusal |
 
 Piece 1's `var_after` kind is now a `var` placed `below`, and `reachable` is no longer a column of
 `BINDING_KINDS`: it was a property of the place, not of the kind. Shape keys are unchanged
@@ -197,6 +199,8 @@ shapes**, all measured.
 | `read-unbound` | always | no visible binding: SPY0200 | variable_scoping.md; N5 |
 | `read-above-own-binding` | pending (#2425) | above its own function's binding, with an outer one visible: refused | R-KX |
 | `interim-no-module-below` | now (#2425) | the function (or one enclosing it) binds `x` where the read does not see it: a module variable below the function is never bound in its place (SPY0200) | variable_scoping.md, "Interim refusal, until N5" |
+| `read-region-unready` (slice 2) | always | a region's binding is seen after its construct but may be unbound: SPY0200 | variable_scoping.md and N5 on a comprehension's walrus |
+| `target-reused-read-after` (slice 2) | pending (#2425) | a `for`, `except` or `with` target reuses a visible name read after the construct: refused | N5's S2 |
 
 No sentence is both a store's and a read's in this slice; `member-not-bare` ("methods cannot read
 or write class-body names") becomes the first two-use claim in slice 3.
@@ -245,6 +249,45 @@ sentence, the interim refusal's own condition, and R-KX's.
    `var` placed `below`. `SCOPE_KINDS.def.ordered=False` and `ORDERS.below.precedes=True` now move
    the same 520 shapes, as they should: the definition of "visible" is their conjunction.
 
+### Slice 2: regions
+
+A region is written in the first function, and the read follows it there (to the rest of the
+function), or in a def or a lambda made after it (to nested functions); the function binds a
+`var` above the region or nothing, and the module binds nothing or a `var` above or below. A
+walrus region over a visible binding is piece 1's store and is left out. **255 shapes**, all
+measured (171 run, 84 refused). The region's binding prints 50 + *i*.
+
+| | Count |
+|---|---|
+| Clashes before any resolution | 126 today, 111 as ruled: the slice-1 classes again, and S2 against each farther read |
+| New resolutions | 3 (S2 over the own, enclosing and module read) |
+| Model equals compiler | 255 of 255 |
+| Running reads that print something other than python | 156, in three named classes |
+| Reads the pending rulings change | 75 |
+
+**Findings.**
+
+1. **A comprehension's target is not one of the interim rule's "block-scoped positions".** The
+   first measurement found one divergence: a read after `[x for x in ...]`, with the module's
+   variable below the function, runs and reads the module's. The interim sentence lists the block
+   statements only, and python too keeps a comprehension's target out of the function's locals.
+   The rule rests on a property of python's, so it is a column (`python_local`), false for the
+   comprehension's target only, and the model then equals the compiler everywhere.
+2. **Every block hides, every hidden binding reads outward.** Each of the nine block forms and the
+   four binders hide their binding; with an outer binding visible, the read after prints the outer
+   value: 108 shapes held by the `block-scoping-*` rows of `deviations.yaml`, 36 by
+   `construct-target-reuses-outer-name` (S2, which refuses them once #2425 lands: 45 shapes move at
+   `ruled`), and 12 by no row (finding 3).
+3. **A `case x:` capture is a target S2 does not name.** It reuses an outer name and leaves it
+   unchanged, where python rebinds it (12 shapes). #2425's comment 6664438945 lists match-capture
+   cells, but S2's sentence names `for`, `except` and `with`, so the ruled model still runs them.
+   The sweep shows the change: `REGIONS.match-capture.target=True` refuses 15 at `ruled`. Owner
+   question 4.
+4. **The interim rule's retirement reads 30 module variables in a block local's place.** With the
+   module's variable below the functions, a read after a block's declaration is refused today and
+   reads the module's value once #2425 lands; the `block-scoping-*` rows already state that
+   outcome ("prints the OUTER value"), so this is the rows' text, not a new class.
+
 ### Layer S for reads
 
 `test_every_read_position_is_modelled_or_left_out` classifies all 82 expression slots of the AST.
@@ -276,7 +319,7 @@ python3 -m build_tools.semantic_model.experiment --sweep --top 15
 ```
 
 `--stage` is the stage the baseline is judged at, and the variant too unless it names its own.
-The whole sweep takes about 5 seconds.
+The whole sweep takes about a minute.
 
 ### Reading the report
 
@@ -299,7 +342,7 @@ and python printed for it. Where the shape runs under the variant, the class say
 output the model predicts equals python's. "Same judgement, other claims" counts shapes whose
 answer stayed and whose derivation moved.
 
-`--sweep` flips each boolean cell of the three tables once (59 flips: a value that differs by stage is
+`--sweep` flips each boolean cell of the four tables once (124 flips, about a minute: a value that differs by stage is
 one cell per stage) and ranks the flips by the shapes they change at either stage.
 
 ### What the bed found
@@ -316,6 +359,8 @@ one cell per stage) and ranks the flips by the shapes they change at either stag
 | `pending-rulings-landed` | 2,350 | the baseline judged at `ruled`; the same 2,350 the gate counts |
 | `method-store-is-local` | 84 | SPY0606 -> a new local; all 84 print what python prints |
 | `capture-by-value` | 460 | a nested function reads the enclosing binding as it was when made; 106 outputs change, 0 to python's |
+| `blocks-leak` (slice 2) | 156 | `block.hides=False`: 120 new clashes, a binding seen after its block but maybe unbound against the outer read the text gives; 24 refusals run (the `finally` and `with` bodies, the `with` and `case` binders, which always bind), 18 of 24 as python does |
+| `comprehensions-leak` (slice 2) | 15 | `comp.hides=False`: 15 new clashes of the same kind (the target is unbound for an empty iterable) |
 | `use-before-definition-raises` | 193 | a read above the own binding raises UnboundLocalError: 181 raise as python does; the 12 the interim rule refuses run and read the module |
 
 The sweep's largest flips are the expected ones (a `def` that is not a function leaves 5,124 shapes
@@ -364,14 +409,15 @@ The findings are smaller:
 
 ### Limits of the bed
 
-- **The shapes are fixed.** A variant is judged on the baseline's 9,622 shapes. A lambda that holds
+- **The shapes are fixed.** A variant is judged on the baseline's 9,877 shapes. A lambda that holds
   statements, or a declaration in a comprehension, is not among them.
 - **Derived, not measured.** A variant's verdict is what the claims say under it. Where it runs,
   the python twin is the only observation.
 - **One flip at a time in the sweep.** Combinations are named variants.
-- **Not expressible yet:** "a block is a scope that hides its locals from the rest of the
-  function". It needs a *region* (where a binding made in a block can be read), which is piece 2's
-  vocabulary; no shape in piece 1 binds in a block or reads after one.
+- **"A block hides its locals" is now a property** (`SCOPE_KINDS.block.hides`, slice 2); its
+  flip is `blocks-leak`. The 120 clashes it makes are the finding: a leaking block needs a
+  sentence for a binding that may be unbound, which python answers at run time
+  (UnboundLocalError) and the T2 tie-break would answer at compile time.
 
 ## How it relates to what exists
 
@@ -393,7 +439,7 @@ enumeration, a measurement, and a list of findings for the owner.
 | Piece | Questions it answers | New definitions | Sources |
 |---|---|---|---|
 | 1. Stores (done) | Which binding does a store write, or why is it refused | function, closed, declares | N6, R-QS, R-RK, R-SZ |
-| 2. Reads and visibility (slice 1 done) | What a bare, qualified or aliased name means at a position | order, ordered, late (slice 1); region, spelling | N1, N2, N4, N5, N7; the 134-row table |
+| 2. Reads and visibility (slices 1 and 2 done) | What a bare, qualified or aliased name means at a position | order, ordered, late (slice 1); hides, region (slice 2); spelling | N1, N2, N4, N5, N7; the 134-row table |
 | 3. Readiness | Whether a value is initialized when read, and in what order initializers run | phase of a slot (now, at call, at iteration, at load), host | N3 and its residue |
 | 4. Members | Static, instance and `const` members; inheritance; nested types; generic statics | member kind, receiver, host identity | classes, inheritance, static_methods, R-KG |
 | 5. Control flow | Reachability, definite assignment, narrowing | flow edges per statement | walrus, type_narrowing, match |
@@ -442,3 +488,7 @@ spec states beside it.
    7462820377 proposes: all 68 refused at `ruled`; (b) R-KX stays same-scope and the interim rule's
    nested half stays in force: the 12 stay refused, the 56 keep running; (c) R-KX stays same-scope
    and the interim retires as planned: all 68 run, 64 printing a value python does not.
+4. **Does S2 name a `case x:` capture?** (Piece 2, slice 2, finding 3.) Options: (a) yes, a capture
+   is a construct's target: the 12 running shapes that print other than python, and 3 more, are
+   refused at `ruled` (15); (b) no, and a `deviations.yaml` row states it (12 shapes keep running,
+   printing the outer value).
