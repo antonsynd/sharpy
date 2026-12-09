@@ -86,13 +86,15 @@ FRAME_BINDINGS: Dict[str, Tuple[str, ...]] = {
 STORE_USES = ("store", "aug", "walrus", "global", "nonlocal")
 USES = STORE_USES + ("read",)
 
-# The read's bound (piece 2, slice 1): a read in a function, of the function's own binding, an
-# enclosing function's or the module's. A class body in the chain is slice 3's; a block is an `if`
+# The read's bound (piece 2, slices 1 and 3): a read in a function, of the function's own
+# binding, an enclosing function's, a class body's (slice 3: from a method, nested in it or not) or
+# the module's. A read in a class body's own positions runs at load (piece 3); a block is an `if`
 # body only (the other forms are the regions' axis); the module binds no def or class (reading one
 # prints an address python and Sharpy spell differently). `var_after` at the module is a module
 # variable declared below the functions; in the read's own function, below the read.
 READ_MODULE_BINDINGS = (NONE, "var", "var_after", "const")
 READ_FRAME_BINDINGS: Dict[str, Tuple[str, ...]] = {
+    "class": (NONE, "field", "static", "const"),  # slice 3: a read in a method's body
     "def": (NONE, "var", "let", "param", "var_after"),
     "block": (NONE,),
     "lambda": (NONE,),
@@ -369,6 +371,8 @@ def read_configs(
     for chain in _chains("module", max_frames):
         if not chain or any(k not in READ_FRAME_BINDINGS for k in chain):
             continue
+        if not any(SCOPE_KINDS[k]["function"] for k in chain):
+            continue  # no function holds the read: it runs at load (piece 3)
         choices = [READ_FRAME_BINDINGS[k] for k in chain]
         for module in READ_MODULE_BINDINGS:
             for picked in itertools.product(*choices):
