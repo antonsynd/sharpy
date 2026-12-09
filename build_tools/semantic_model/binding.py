@@ -134,6 +134,37 @@ UNWRITTEN: Dict[Tuple[str, str, str], str] = {
 }
 
 
+# The forms a `block` frame takes: each is a statement-list slot of Layer S (syntax.py) that a
+# function body can hold, and they share the `block` row of SCOPE_KINDS. The `if` body is the
+# first and its key is the plain `block`. A form varies only on the block that holds the store
+# (the last frame); a block with a frame below it is an `if` body. TEST_FORMS put the walrus in
+# the header's test instead of the body: an expression of the enclosing scope, so walrus only.
+BLOCK_FORMS: Dict[str, str] = {
+    "if": "IfStatement.ThenBody",
+    "else": "IfStatement.ElseBody",
+    "while": "WhileStatement.Body",
+    "for": "ForStatement.Body",
+    "try": "TryStatement.Body",
+    "except": "ExceptHandler.Body",
+    "finally": "TryStatement.FinallyBody",
+    "match": "MatchCase.Body",
+    "with": "WithStatement.Body",
+}
+TEST_FORMS: Dict[str, str] = {
+    "if-test": "IfStatement.Test",
+    "while-test": "WhileStatement.Test",
+}
+# Statement-list slots of a statement that is not a definition, left out, with the reason.
+BLOCK_SLOTS_LEFT_OUT: Dict[str, str] = {
+    "ElifClause.Body": "a body behind a false test, as `else` is; left out to bound the shapes",
+    "WhileStatement.ElseBody": "runs after the loop ends; left out to bound the shapes",
+    "ForStatement.ElseBody": "runs after the loop ends; left out to bound the shapes",
+    "TryStatement.ElseBody": "runs after the `try` body; left out to bound the shapes",
+    "DeferStatement.Body": "Sharpy only, so no python twin; and it runs at scope exit, which is "
+    "piece 3's phase",
+}
+
+
 def value_at(value: object, stage: str) -> object:
     """A table value at a stage: a dict holds one per stage, anything else holds at every stage."""
     return value[stage] if isinstance(value, dict) else value
@@ -143,6 +174,7 @@ def value_at(value: object, stage: str) -> object:
 class Frame:
     kind: str
     binding: str = NONE
+    form: str = ""  # a block's form (BLOCK_FORMS); "" and "if" are the `if` body
 
 
 @dataclass(frozen=True)
@@ -153,7 +185,10 @@ class Config:
 
     def key(self) -> str:
         chain = "/".join(
-            f.kind + (f":{f.binding}" if f.binding != NONE else "") for f in self.frames
+            f.kind
+            + (f"[{f.form}]" if f.form not in ("", "if") else "")
+            + (f":{f.binding}" if f.binding != NONE else "")
+            for f in self.frames
         )
         return f"{self.use} @ module:{self.module}/{chain}"
 
@@ -192,9 +227,20 @@ def configs(max_frames: int = 3, max_bindings: int = 2) -> Iterator[Config]:
                         for i, b in enumerate(picked)
                     ):
                         continue  # "below the nested def" needs a nested def
-                    yield Config(
-                        module, tuple(Frame(k, b) for k, b in zip(chain, picked)), use
+                    frames = tuple(
+                        Frame(k, b, "if" if k == "block" else "")
+                        for k, b in zip(chain, picked)
                     )
+                    if last != "block":
+                        yield Config(module, frames, use)
+                        continue
+                    forms = list(BLOCK_FORMS) + (
+                        list(TEST_FORMS) if use == "walrus" else []
+                    )
+                    for form in forms:
+                        yield Config(
+                            module, frames[:-1] + (replace(frames[-1], form=form),), use
+                        )
 
 
 # --------------------------------------------------------------------------------------------

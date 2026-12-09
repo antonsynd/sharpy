@@ -130,8 +130,8 @@ def test_class_is_not_closed_meets_nonlocal_not_nested():
     """Read by hand: once methods see class-body names, `nonlocal x` directly in a method (or in a
     block of it) over a mutable class-body name finds it as the nearest enclosing binding, so
     declaration-writes runs it, while nonlocal-not-nested refuses a `nonlocal` in a method that is
-    not nested in a function. 5 module bindings x {field, static} x {the method, a block in it} =
-    20 clashing shapes. A `const` member is not one: declaration-writes needs a declarable name.
+    not nested in a function. 5 module bindings x {field, static} x {the method, a block of each
+    of the 9 forms in it} = 100 clashing shapes (20 with the `if` body alone). A `const` member is not one: declaration-writes needs a declarable name.
     Below a nested def the declaration is nested, so the same store runs (10 shapes: python refuses
     every one, since python's `nonlocal` never reaches a class body). The member claim fires in no
     shape: with the class open, its names are enclosing bindings, not members."""
@@ -140,8 +140,10 @@ def test_class_is_not_closed_meets_nonlocal_not_nested():
         f"nonlocal @ module:{m}/class:{b}/{tail}"
         for m in binding.MODULE_BINDINGS
         for b in ("field", "static")
-        for tail in ("def", "def/block")
+        for tail in ["def", "def/block"]
+        + [f"def/block[{f}]" for f in list(binding.BLOCK_FORMS)[1:]]
     }
+    assert len(expected) == 100
     assert _keys(cmp, "new clash") == expected
     assert {k[1:] for k in cmp.classes if k[0] == "new clash"} == {
         (

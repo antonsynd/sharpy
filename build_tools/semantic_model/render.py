@@ -44,6 +44,37 @@ def _indent(lines: List[str]) -> List[str]:
     return ["    " + line for line in lines]
 
 
+def _block(form: str, body: List[str]) -> List[str]:
+    """A block of each form whose body runs exactly once, the same in Sharpy and in python."""
+    if form in ("", "if"):
+        return ["if True:"] + _indent(body)
+    if form == "else":
+        return ["if False:", "    pass", "else:"] + _indent(body)
+    if form == "while":
+        return ["while True:"] + _indent(body + ["break"])
+    if form == "for":
+        return ["for _i in [0]:"] + _indent(body)
+    if form == "try":
+        return ["try:"] + _indent(body) + ["except ValueError:", "    pass"]
+    if form == "except":
+        return ["try:", '    raise ValueError("v")', "except ValueError:"] + _indent(
+            body
+        )
+    if form == "finally":
+        return ["try:", "    pass", "finally:"] + _indent(body)
+    if form == "match":
+        return ["match 0:", "    case 0:"] + _indent(_indent(body))
+    if form == "with":
+        return ['with open("/dev/null") as _fh:'] + _indent(body)
+    # TEST_FORMS: the walrus is the header's test, and the body prints what the walrus gave.
+    shown = ['print("w", x)', 'print("site", x)']
+    if form == "if-test":
+        return ["if (x := 1) > 0:"] + _indent(shown)
+    if form == "while-test":
+        return ["while (x := 1) > 0:"] + _indent(shown + ["break"])
+    raise ValueError(form)
+
+
 def render(c: Config, py: bool = False) -> str:
     frames = c.frames
     calls: List[str] = []  # what `main` runs
@@ -87,7 +118,9 @@ def render(c: Config, py: bool = False) -> str:
         if frame.kind == "class":
             return [f"class C{i}:"] + _indent(inside(i)), []
         if frame.kind == "block":
-            return ["if True:"] + _indent(inside(i)), []
+            if frame.form.endswith("-test"):
+                return _block(frame.form, []), []
+            return _block(frame.form, inside(i)), []
         if frame.kind == "lambda":
             typed = "g = " if py else "g: () -> int = "
             return [typed + "lambda: (x := 1)"], ['print("w", g())']
