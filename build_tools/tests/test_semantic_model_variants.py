@@ -1,0 +1,167 @@
+"""The experiment bed's gate (docs/design/semantic-model.md, "Experiment bed").
+
+A variant's verdicts are derived, never measured, so these tests check the bed itself: a variant
+applies without touching the baseline, the control changes nothing, the sweep covers every boolean
+of both tables, and one variant's result is pinned against shapes read by hand.
+"""
+
+from __future__ import annotations
+
+import copy
+
+import pytest
+
+from build_tools.semantic_model import binding
+from build_tools.semantic_model.binding import STAGES, configs, judge
+from build_tools.semantic_model.experiment import (
+    DERIVED_NOTE,
+    compare,
+    flips,
+    report,
+)
+from build_tools.semantic_model.measure import load
+from build_tools.semantic_model.render import predict
+from build_tools.semantic_model.variants import VARIANTS, Variant, apply
+
+ALL = list(configs())
+SEEN = load()["observations"]
+
+
+def _keys(cmp, kind):
+    return {
+        after.config.key()
+        for k, pairs in cmp.classes.items()
+        if k[0] == kind
+        for _, after in pairs
+    }
+
+
+@pytest.mark.parametrize("stage", list(STAGES))
+@pytest.mark.parametrize("name", sorted(VARIANTS))
+def test_every_variant_applies_and_reports(name, stage):
+    cmp = compare(VARIANTS[name], stage, ALL)
+    text = report(cmp, SEEN, examples=1)
+    assert cmp.shapes == len(ALL)
+    assert DERIVED_NOTE in text
+
+
+@pytest.mark.parametrize("stage", list(STAGES))
+def test_the_baseline_changes_nothing(stage):
+    cmp = compare(VARIANTS["baseline"], stage, ALL)
+    assert (cmp.changed, cmp.derivation_only) == (0, 0)
+
+
+def test_applying_a_variant_leaves_the_baseline_unchanged():
+    tables = copy.deepcopy((binding.SCOPE_KINDS, binding.BINDING_KINDS))
+    claims, resolutions = list(binding.CLAIMS), list(binding.RESOLUTIONS)
+    before = {
+        (c.key(), s): (judge(c, stage=s).status, judge(c, stage=s).verdicts)
+        for c in ALL
+        for s in STAGES
+    }
+    for variant in list(VARIANTS.values()) + list(flips()):
+        compare(variant, "today", ALL[::7])
+    assert (binding.SCOPE_KINDS, binding.BINDING_KINDS) == tables
+    assert (binding.CLAIMS, binding.RESOLUTIONS) == (claims, resolutions)
+    assert (
+        binding.BASE.scopes is binding.SCOPE_KINDS
+        and binding.BASE.bindings is binding.BINDING_KINDS
+    )
+    after = {
+        (c.key(), s): (judge(c, stage=s).status, judge(c, stage=s).verdicts)
+        for c in ALL
+        for s in STAGES
+    }
+    assert after == before
+
+
+def test_a_variant_names_only_what_exists():
+    for bad in (
+        Variant("x", "?", scopes={"lambda": {"statement": True}}),
+        Variant("x", "?", bindings={"let": {"rebindable": {"tomorrow": False}}}),
+        Variant("x", "?", disable=("no-such-claim",)),
+        Variant("x", "?", drop=("new-local < nothing",)),
+    ):
+        with pytest.raises(KeyError):
+            apply(bad)
+
+
+def test_the_sweep_flips_every_boolean_of_both_tables():
+    cells = set()
+    for table, rows in (
+        ("SCOPE_KINDS", binding.SCOPE_KINDS),
+        ("BINDING_KINDS", binding.BINDING_KINDS),
+    ):
+        for kind, row in rows.items():
+            for prop, value in row.items():
+                if isinstance(value, bool):
+                    cells.add(f"{table}.{kind}.{prop}={not value}")
+                elif isinstance(value, dict):
+                    cells |= {
+                        f"{table}.{kind}.{prop}@{s}={not value[s]}" for s in STAGES
+                    }
+    names = [v.name for v in flips()]
+    assert sorted(names) == sorted(cells)
+    assert any(name.startswith("SCOPE_KINDS.") for name in names)
+    assert any(
+        "@ruled" in name for name in names
+    )  # a per-stage cell is one flip per stage
+
+
+def test_the_pending_rulings_are_exactly_two_table_cells():
+    """`pending-rulings-landed` (the baseline judged at ruled) moves the same 601 shapes that
+    test_what_the_pending_rulings_change_is_counted counts by prediction, and they split, with no
+    overlap, into the two cells #1974 and R-TB change: let.rebindable and param.rebindable."""
+    landed = compare(VARIANTS["pending-rulings-landed"], "today", ALL)
+    let = compare(VARIANTS["let-immutable-now"], "today", ALL)
+    param = compare(VARIANTS["parameters-let-like-now"], "today", ALL)
+    keys = lambda cmp: {
+        a.config.key() for pairs in cmp.classes.values() for _, a in pairs
+    }  # noqa: E731
+    by_prediction = {
+        c.key() for c in ALL if predict(judge(c)) != predict(judge(c, stage="ruled"))
+    }
+    assert keys(landed) == by_prediction
+    assert not keys(let) & keys(param)
+    assert keys(let) | keys(param) == keys(landed)
+
+
+def test_class_is_not_closed_meets_nonlocal_not_nested():
+    """Read by hand: once methods see class-body names, `nonlocal x` directly in a method (or in a
+    block of it) over a mutable class-body name finds it as the nearest enclosing binding, so
+    declaration-writes runs it, while nonlocal-not-nested refuses a `nonlocal` in a method that is
+    not nested in a function. 5 module bindings x {field, static} x {the method, a block in it} =
+    20 clashing shapes. A `const` member is not one: declaration-writes needs a declarable name.
+    Below a nested def the declaration is nested, so the same store runs (10 shapes: python refuses
+    every one, since python's `nonlocal` never reaches a class body). The member claim fires in no
+    shape: with the class open, its names are enclosing bindings, not members."""
+    cmp = compare(VARIANTS["class-is-not-closed"], "today", ALL)
+    expected = {
+        f"nonlocal @ module:{m}/class:{b}/{tail}"
+        for m in binding.MODULE_BINDINGS
+        for b in ("field", "static")
+        for tail in ("def", "def/block")
+    }
+    assert _keys(cmp, "new clash") == expected
+    assert {k[1:] for k in cmp.classes if k[0] == "new clash"} == {
+        (
+            "declaration-writes -> run, writes frame 0",
+            "nonlocal-not-nested -> refuse SPY0623",
+        )
+    }
+    runs = [
+        after
+        for k, pairs in cmp.classes.items()
+        if k[0] == "refuse->run"
+        for _, after in pairs
+    ]
+    assert {a.config.key() for a in runs} == {
+        f"nonlocal @ module:{m}/class:{b}/def/def"
+        for m in binding.MODULE_BINDINGS
+        for b in ("field", "static")
+    }
+    assert all(SEEN[a.config.key()]["python"] == "refused:SyntaxError" for a in runs)
+    model = apply(VARIANTS["class-is-not-closed"])
+    assert not any(
+        cl.id == "member-not-bare" for c in ALL for cl, _ in judge(c, model=model).fired
+    )

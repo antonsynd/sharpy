@@ -218,9 +218,7 @@ class Facts:
         False  # the own function's scope can hold a `global` / `nonlocal`
     )
     stage: str = "today"
-    bindings: Mapping[str, Mapping[str, object]] = field(
-        default_factory=lambda: BINDING_KINDS, compare=False, repr=False
-    )
+    model: "Model" = field(default=None, compare=False, repr=False)  # type: ignore[assignment]
 
     def bound(self, kind: str) -> bool:
         """Something binds `x` there."""
@@ -230,7 +228,7 @@ class Facts:
         """A property of a binding kind at this stage. An absent binding has none."""
         if not self.bound(kind):
             return False
-        return value_at(self.bindings[kind][prop], self.stage)
+        return value_at(self.model.bindings[kind][prop], self.stage)
 
     def writable_by_declaration(self, kind: str) -> bool:
         """A `global x` / `nonlocal x` that resolves to this binding writes it."""
@@ -279,14 +277,10 @@ class Facts:
         return NONE if self.bound(self.own) else self.outer[0]
 
 
-def facts(
-    c: Config,
-    stage: str = "today",
-    scopes: Optional[Mapping[str, Mapping[str, bool]]] = None,
-    bindings: Optional[Mapping[str, Mapping[str, object]]] = None,
-) -> Facts:
-    scopes = SCOPE_KINDS if scopes is None else scopes
-    bindings = BINDING_KINDS if bindings is None else bindings
+def facts(c: Config, stage: str = "today", model: Optional["Model"] = None) -> Facts:
+    """The facts of a shape under `model`'s tables (the baseline's when None) at `stage`."""
+    model = BASE if model is None else model
+    scopes = model.scopes
     fn = next(
         (
             i
@@ -319,7 +313,7 @@ def facts(
         module=c.module,
         fn_declares=bool(fn is not None and scopes[c.frames[fn].kind]["declares"]),
         stage=stage,
-        bindings=bindings,
+        model=model,
     )
 
 
@@ -422,7 +416,7 @@ CLAIMS: List[Claim] = [
            lambda c, f: refuse("*"), issue="#2425"),
     _claim("walrus-follows-store", "R-QS",
            f"{WO}: the walrus is an assignment, so it follows the rules of `=`",
-           ("walrus",), lambda c, f: _as_store(c) is not None, lambda c, f: _as_store(c)),
+           ("walrus",), lambda c, f: _as_store(c, f) is not None, lambda c, f: _as_store(c, f)),
 
     # ---- another function's binding, or the module's ----------------------------------------
     _claim("never-written-from-another-function", "N6",
@@ -504,6 +498,10 @@ class Resolution:
     basis: str
     reason: str
 
+    @property
+    def key(self) -> str:
+        return f"{self.loser} < {', '.join(self.winners)}"
+
 
 RUNS_OWN = ("own-rebindable", "walrus-follows-store")
 
@@ -524,10 +522,29 @@ RESOLUTIONS: List[Resolution] = [
 # fmt: on
 
 
+@dataclass(frozen=True)
+class Model:
+    """Everything a judgement reads: the two tables, the claims and the resolutions.
+
+    BASE is the model as written above. A variant (variants.py) is another Model built from
+    copies, so judging under it never changes BASE.
+    """
+
+    scopes: Mapping[str, Mapping[str, bool]]
+    bindings: Mapping[str, Mapping[str, object]]
+    claims: Tuple[Claim, ...]
+    resolutions: Tuple[Resolution, ...]
+
+
+BASE = Model(SCOPE_KINDS, BINDING_KINDS, tuple(CLAIMS), tuple(RESOLUTIONS))
+
+
 @dataclass
 class Judgement:
     config: Config
     fired: List[Tuple[Claim, Verdict]]
+    stage: str = "today"
+    model: Model = field(default=BASE, repr=False)
 
     @property
     def verdicts(self) -> List[Verdict]:
@@ -550,36 +567,34 @@ class Judgement:
         return {0: "gap", 1: "derived"}.get(len(self.verdicts), "clash")
 
 
-_stage = ["today"]
-
-
 def judge(
     c: Config,
     resolutions: Optional[List[Resolution]] = None,
     stage: Optional[str] = None,
+    model: Optional[Model] = None,
 ) -> Judgement:
-    """Apply every claim in force at `stage` ("today": what landed; "ruled": every ruling landed)."""
-    _stage.append(stage or _stage[-1])
-    try:
-        f = facts(c, _stage[-1])
-        live = STAGES[_stage[-1]]
-        fired = [
-            (claim, claim.verdict(c, f))
-            for claim in CLAIMS
-            if claim.stage in live and c.use in claim.uses and claim.guard(c, f)
-        ]
-    finally:
-        _stage.pop()
+    """Apply every claim of `model` (BASE when None) in force at `stage` ("today": what landed;
+    "ruled": every ruling landed). `resolutions` replaces the model's own when given."""
+    model = BASE if model is None else model
+    stage = stage or "today"
+    f = facts(c, stage, model)
+    live = STAGES[stage]
+    fired = [
+        (claim, claim.verdict(c, f))
+        for claim in model.claims
+        if claim.stage in live and c.use in claim.uses and claim.guard(c, f)
+    ]
     ids = {claim.id for claim, _ in fired}
-    for r in RESOLUTIONS if resolutions is None else resolutions:
+    for r in model.resolutions if resolutions is None else resolutions:
         if r.loser in ids and ids & set(r.winners):
             fired = [(claim, v) for claim, v in fired if claim.id != r.loser]
-    return Judgement(c, fired)
+    return Judgement(c, fired, stage, model)
 
 
-def _as_store(c: Config) -> Optional[Verdict]:
-    """What the same program does with `x = 1` in place of the walrus, where that is derived and runs."""
-    j = judge(replace(c, use="store"))
+def _as_store(c: Config, f: Facts) -> Optional[Verdict]:
+    """What the same program does with `x = 1` in place of the walrus, where that is derived and
+    runs: judged at the same stage, under the same model and with all of its resolutions."""
+    j = judge(replace(c, use="store"), stage=f.stage, model=f.model)
     return (
         j.verdicts[0] if j.status == "derived" and j.verdicts[0][0] == "run" else None
     )
