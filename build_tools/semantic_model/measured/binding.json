@@ -19070,6 +19070,582 @@
 "python": "runs:site 1\nf0 1\nmod 10\n",
 "sharpy": "refused:SPY0623"
 },
+"read @ module:const/class/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:const/class/def/block": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:const/class/def/comp": {
+"python": "runs:r [10]\nmod 10\n",
+"sharpy": "runs:r [10]\nmod 10\n"
+},
+"read @ module:const/class/def/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:const/class/def/def:let": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:const/class/def/def:param": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:const/class/def/def:var": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:const/class/def/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nf2 22\nmod 10\n"
+},
+"read @ module:const/class/def/lambda": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:const/class/def:let": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:let/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:let/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:let/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:let/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:let/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:let/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:let/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 21\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:let/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:param": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:param/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:param/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:param/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:param/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:param/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:param/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:param/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 21\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:param/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:var": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:var+rebound/def": {
+"python": "runs:r 41\nf1 41\nmod 10\n",
+"sharpy": "runs:r 41\nf1 41\nmod 10\n"
+},
+"read @ module:const/class/def:var+rebound/def:let": {
+"python": "runs:r 22\nf2 22\nf1 41\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 41\nmod 10\n"
+},
+"read @ module:const/class/def:var+rebound/def:param": {
+"python": "runs:r 22\nf2 22\nf1 41\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 41\nmod 10\n"
+},
+"read @ module:const/class/def:var+rebound/def:var": {
+"python": "runs:r 22\nf2 22\nf1 41\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 41\nmod 10\n"
+},
+"read @ module:const/class/def:var+rebound/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 41\nf2 22\nf1 41\nmod 10\n"
+},
+"read @ module:const/class/def:var+rebound/lambda": {
+"python": "runs:r 41\nf1 41\nmod 10\n",
+"sharpy": "runs:r 41\nf1 41\nmod 10\n"
+},
+"read @ module:const/class/def:var/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:var/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:var/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:var/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:var/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:var/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:var/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 21\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:var/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:var_after/block": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:var_after/comp": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r [10]\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:var_after/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:var_after/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:var_after/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:var_after/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:var_after/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:var_after/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:const/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:const/class:const/def/block": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:const/class:const/def/comp": {
+"python": "runs:r [10]\nmod 10\n",
+"sharpy": "runs:r [10]\nmod 10\n"
+},
+"read @ module:const/class:const/def/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:const/class:const/def/def:let": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:const/class:const/def/def:param": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:const/class:const/def/def:var": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:const/class:const/def/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nf2 22\nmod 10\n"
+},
+"read @ module:const/class:const/def/lambda": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:const/class:const/def:let": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:const/def:let/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:const/def:let/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:const/def:let/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:const/def:let/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:const/def:param": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:const/def:param/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:const/def:param/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:const/def:param/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:const/def:param/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:const/def:var": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:const/def:var+rebound/def": {
+"python": "runs:r 41\nf1 41\nmod 10\n",
+"sharpy": "runs:r 41\nf1 41\nmod 10\n"
+},
+"read @ module:const/class:const/def:var+rebound/lambda": {
+"python": "runs:r 41\nf1 41\nmod 10\n",
+"sharpy": "runs:r 41\nf1 41\nmod 10\n"
+},
+"read @ module:const/class:const/def:var/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:const/def:var/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:const/def:var/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:const/def:var/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:const/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:const/def:var_after/block": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:const/def:var_after/comp": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r [10]\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:const/def:var_after/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:const/def:var_after/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:field/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:const/class:field/def/block": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:const/class:field/def/comp": {
+"python": "runs:r [10]\nmod 10\n",
+"sharpy": "runs:r [10]\nmod 10\n"
+},
+"read @ module:const/class:field/def/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:const/class:field/def/def:let": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:const/class:field/def/def:param": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:const/class:field/def/def:var": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:const/class:field/def/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nf2 22\nmod 10\n"
+},
+"read @ module:const/class:field/def/lambda": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:const/class:field/def:let": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:field/def:let/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:field/def:let/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:field/def:let/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:field/def:let/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:field/def:param": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:field/def:param/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:field/def:param/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:field/def:param/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:field/def:param/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:field/def:var": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:field/def:var+rebound/def": {
+"python": "runs:r 41\nf1 41\nmod 10\n",
+"sharpy": "runs:r 41\nf1 41\nmod 10\n"
+},
+"read @ module:const/class:field/def:var+rebound/lambda": {
+"python": "runs:r 41\nf1 41\nmod 10\n",
+"sharpy": "runs:r 41\nf1 41\nmod 10\n"
+},
+"read @ module:const/class:field/def:var/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:field/def:var/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:field/def:var/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:field/def:var/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:field/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:field/def:var_after/block": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:field/def:var_after/comp": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r [10]\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:field/def:var_after/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:field/def:var_after/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:static/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:const/class:static/def/block": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:const/class:static/def/comp": {
+"python": "runs:r [10]\nmod 10\n",
+"sharpy": "runs:r [10]\nmod 10\n"
+},
+"read @ module:const/class:static/def/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:const/class:static/def/def:let": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:const/class:static/def/def:param": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:const/class:static/def/def:var": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:const/class:static/def/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nf2 22\nmod 10\n"
+},
+"read @ module:const/class:static/def/lambda": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:const/class:static/def:let": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:static/def:let/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:static/def:let/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:static/def:let/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:static/def:let/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:static/def:param": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:static/def:param/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:static/def:param/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:static/def:param/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:static/def:param/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:static/def:var": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:static/def:var+rebound/def": {
+"python": "runs:r 41\nf1 41\nmod 10\n",
+"sharpy": "runs:r 41\nf1 41\nmod 10\n"
+},
+"read @ module:const/class:static/def:var+rebound/lambda": {
+"python": "runs:r 41\nf1 41\nmod 10\n",
+"sharpy": "runs:r 41\nf1 41\nmod 10\n"
+},
+"read @ module:const/class:static/def:var/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:static/def:var/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:static/def:var/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:static/def:var/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:static/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:static/def:var_after/block": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:static/def:var_after/comp": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r [10]\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:static/def:var_after/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:const/class:static/def:var_after/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
 "read @ module:const/def": {
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
@@ -20137,6 +20713,822 @@
 "read @ module:const/def:var_after/lambda": {
 "python": "runs:r 20\nf0 20\nmod 10\n",
 "sharpy": "runs:r 10\nf0 20\nmod 10\n"
+},
+"read @ module:none/class/def": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class/def/block": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class/def/comp": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class/def/def": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class/def/def:let": {
+"python": "runs:r 22\nf2 22\n",
+"sharpy": "runs:r 22\nf2 22\n"
+},
+"read @ module:none/class/def/def:param": {
+"python": "runs:r 22\nf2 22\n",
+"sharpy": "runs:r 22\nf2 22\n"
+},
+"read @ module:none/class/def/def:var": {
+"python": "runs:r 22\nf2 22\n",
+"sharpy": "runs:r 22\nf2 22\n"
+},
+"read @ module:none/class/def/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class/def/lambda": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class/def:let": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class/def:let/block": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class/def:let/comp": {
+"python": "runs:r [21]\nf1 21\n",
+"sharpy": "runs:r [21]\nf1 21\n"
+},
+"read @ module:none/class/def:let/def": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class/def:let/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class/def:let/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class/def:let/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class/def:let/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 21\nf2 22\nf1 21\n"
+},
+"read @ module:none/class/def:let/lambda": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class/def:param": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class/def:param/block": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class/def:param/comp": {
+"python": "runs:r [21]\nf1 21\n",
+"sharpy": "runs:r [21]\nf1 21\n"
+},
+"read @ module:none/class/def:param/def": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class/def:param/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class/def:param/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class/def:param/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class/def:param/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 21\nf2 22\nf1 21\n"
+},
+"read @ module:none/class/def:param/lambda": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class/def:var": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class/def:var+rebound/def": {
+"python": "runs:r 41\nf1 41\n",
+"sharpy": "runs:r 41\nf1 41\n"
+},
+"read @ module:none/class/def:var+rebound/def:let": {
+"python": "runs:r 22\nf2 22\nf1 41\n",
+"sharpy": "runs:r 22\nf2 22\nf1 41\n"
+},
+"read @ module:none/class/def:var+rebound/def:param": {
+"python": "runs:r 22\nf2 22\nf1 41\n",
+"sharpy": "runs:r 22\nf2 22\nf1 41\n"
+},
+"read @ module:none/class/def:var+rebound/def:var": {
+"python": "runs:r 22\nf2 22\nf1 41\n",
+"sharpy": "runs:r 22\nf2 22\nf1 41\n"
+},
+"read @ module:none/class/def:var+rebound/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 41\nf2 22\nf1 41\n"
+},
+"read @ module:none/class/def:var+rebound/lambda": {
+"python": "runs:r 41\nf1 41\n",
+"sharpy": "runs:r 41\nf1 41\n"
+},
+"read @ module:none/class/def:var/block": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class/def:var/comp": {
+"python": "runs:r [21]\nf1 21\n",
+"sharpy": "runs:r [21]\nf1 21\n"
+},
+"read @ module:none/class/def:var/def": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class/def:var/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class/def:var/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class/def:var/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class/def:var/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 21\nf2 22\nf1 21\n"
+},
+"read @ module:none/class/def:var/lambda": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class/def:var_after/block": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class/def:var_after/comp": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class/def:var_after/def": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class/def:var_after/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class/def:var_after/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class/def:var_after/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class/def:var_after/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class/def:var_after/lambda": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:const/def": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:const/def/block": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:const/def/comp": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:const/def/def": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:const/def/def:let": {
+"python": "runs:r 22\nf2 22\n",
+"sharpy": "runs:r 22\nf2 22\n"
+},
+"read @ module:none/class:const/def/def:param": {
+"python": "runs:r 22\nf2 22\n",
+"sharpy": "runs:r 22\nf2 22\n"
+},
+"read @ module:none/class:const/def/def:var": {
+"python": "runs:r 22\nf2 22\n",
+"sharpy": "runs:r 22\nf2 22\n"
+},
+"read @ module:none/class:const/def/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:const/def/lambda": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:const/def:let": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:const/def:let/block": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:const/def:let/comp": {
+"python": "runs:r [21]\nf1 21\n",
+"sharpy": "runs:r [21]\nf1 21\n"
+},
+"read @ module:none/class:const/def:let/def": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:const/def:let/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:const/def:let/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:const/def:let/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:const/def:let/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 21\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:const/def:let/lambda": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:const/def:param": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:const/def:param/block": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:const/def:param/comp": {
+"python": "runs:r [21]\nf1 21\n",
+"sharpy": "runs:r [21]\nf1 21\n"
+},
+"read @ module:none/class:const/def:param/def": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:const/def:param/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:const/def:param/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:const/def:param/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:const/def:param/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 21\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:const/def:param/lambda": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:const/def:var": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:const/def:var+rebound/def": {
+"python": "runs:r 41\nf1 41\n",
+"sharpy": "runs:r 41\nf1 41\n"
+},
+"read @ module:none/class:const/def:var+rebound/def:let": {
+"python": "runs:r 22\nf2 22\nf1 41\n",
+"sharpy": "runs:r 22\nf2 22\nf1 41\n"
+},
+"read @ module:none/class:const/def:var+rebound/def:param": {
+"python": "runs:r 22\nf2 22\nf1 41\n",
+"sharpy": "runs:r 22\nf2 22\nf1 41\n"
+},
+"read @ module:none/class:const/def:var+rebound/def:var": {
+"python": "runs:r 22\nf2 22\nf1 41\n",
+"sharpy": "runs:r 22\nf2 22\nf1 41\n"
+},
+"read @ module:none/class:const/def:var+rebound/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 41\nf2 22\nf1 41\n"
+},
+"read @ module:none/class:const/def:var+rebound/lambda": {
+"python": "runs:r 41\nf1 41\n",
+"sharpy": "runs:r 41\nf1 41\n"
+},
+"read @ module:none/class:const/def:var/block": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:const/def:var/comp": {
+"python": "runs:r [21]\nf1 21\n",
+"sharpy": "runs:r [21]\nf1 21\n"
+},
+"read @ module:none/class:const/def:var/def": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:const/def:var/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:const/def:var/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:const/def:var/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:const/def:var/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 21\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:const/def:var/lambda": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:const/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:const/def:var_after/block": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:const/def:var_after/comp": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:const/def:var_after/def": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:const/def:var_after/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:const/def:var_after/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:const/def:var_after/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:const/def:var_after/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:const/def:var_after/lambda": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:field/def": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:field/def/block": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:field/def/comp": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:field/def/def": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:field/def/def:let": {
+"python": "runs:r 22\nf2 22\n",
+"sharpy": "runs:r 22\nf2 22\n"
+},
+"read @ module:none/class:field/def/def:param": {
+"python": "runs:r 22\nf2 22\n",
+"sharpy": "runs:r 22\nf2 22\n"
+},
+"read @ module:none/class:field/def/def:var": {
+"python": "runs:r 22\nf2 22\n",
+"sharpy": "runs:r 22\nf2 22\n"
+},
+"read @ module:none/class:field/def/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:field/def/lambda": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:field/def:let": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:field/def:let/block": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:field/def:let/comp": {
+"python": "runs:r [21]\nf1 21\n",
+"sharpy": "runs:r [21]\nf1 21\n"
+},
+"read @ module:none/class:field/def:let/def": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:field/def:let/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:field/def:let/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:field/def:let/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:field/def:let/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 21\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:field/def:let/lambda": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:field/def:param": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:field/def:param/block": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:field/def:param/comp": {
+"python": "runs:r [21]\nf1 21\n",
+"sharpy": "runs:r [21]\nf1 21\n"
+},
+"read @ module:none/class:field/def:param/def": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:field/def:param/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:field/def:param/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:field/def:param/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:field/def:param/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 21\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:field/def:param/lambda": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:field/def:var": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:field/def:var+rebound/def": {
+"python": "runs:r 41\nf1 41\n",
+"sharpy": "runs:r 41\nf1 41\n"
+},
+"read @ module:none/class:field/def:var+rebound/def:let": {
+"python": "runs:r 22\nf2 22\nf1 41\n",
+"sharpy": "runs:r 22\nf2 22\nf1 41\n"
+},
+"read @ module:none/class:field/def:var+rebound/def:param": {
+"python": "runs:r 22\nf2 22\nf1 41\n",
+"sharpy": "runs:r 22\nf2 22\nf1 41\n"
+},
+"read @ module:none/class:field/def:var+rebound/def:var": {
+"python": "runs:r 22\nf2 22\nf1 41\n",
+"sharpy": "runs:r 22\nf2 22\nf1 41\n"
+},
+"read @ module:none/class:field/def:var+rebound/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 41\nf2 22\nf1 41\n"
+},
+"read @ module:none/class:field/def:var+rebound/lambda": {
+"python": "runs:r 41\nf1 41\n",
+"sharpy": "runs:r 41\nf1 41\n"
+},
+"read @ module:none/class:field/def:var/block": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:field/def:var/comp": {
+"python": "runs:r [21]\nf1 21\n",
+"sharpy": "runs:r [21]\nf1 21\n"
+},
+"read @ module:none/class:field/def:var/def": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:field/def:var/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:field/def:var/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:field/def:var/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:field/def:var/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 21\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:field/def:var/lambda": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:field/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:field/def:var_after/block": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:field/def:var_after/comp": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:field/def:var_after/def": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:field/def:var_after/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:field/def:var_after/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:field/def:var_after/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:field/def:var_after/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:field/def:var_after/lambda": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:static/def": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:static/def/block": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:static/def/comp": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:static/def/def": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:static/def/def:let": {
+"python": "runs:r 22\nf2 22\n",
+"sharpy": "runs:r 22\nf2 22\n"
+},
+"read @ module:none/class:static/def/def:param": {
+"python": "runs:r 22\nf2 22\n",
+"sharpy": "runs:r 22\nf2 22\n"
+},
+"read @ module:none/class:static/def/def:var": {
+"python": "runs:r 22\nf2 22\n",
+"sharpy": "runs:r 22\nf2 22\n"
+},
+"read @ module:none/class:static/def/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:static/def/lambda": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:static/def:let": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:static/def:let/block": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:static/def:let/comp": {
+"python": "runs:r [21]\nf1 21\n",
+"sharpy": "runs:r [21]\nf1 21\n"
+},
+"read @ module:none/class:static/def:let/def": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:static/def:let/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:static/def:let/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:static/def:let/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:static/def:let/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 21\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:static/def:let/lambda": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:static/def:param": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:static/def:param/block": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:static/def:param/comp": {
+"python": "runs:r [21]\nf1 21\n",
+"sharpy": "runs:r [21]\nf1 21\n"
+},
+"read @ module:none/class:static/def:param/def": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:static/def:param/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:static/def:param/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:static/def:param/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:static/def:param/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 21\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:static/def:param/lambda": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:static/def:var": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:static/def:var+rebound/def": {
+"python": "runs:r 41\nf1 41\n",
+"sharpy": "runs:r 41\nf1 41\n"
+},
+"read @ module:none/class:static/def:var+rebound/def:let": {
+"python": "runs:r 22\nf2 22\nf1 41\n",
+"sharpy": "runs:r 22\nf2 22\nf1 41\n"
+},
+"read @ module:none/class:static/def:var+rebound/def:param": {
+"python": "runs:r 22\nf2 22\nf1 41\n",
+"sharpy": "runs:r 22\nf2 22\nf1 41\n"
+},
+"read @ module:none/class:static/def:var+rebound/def:var": {
+"python": "runs:r 22\nf2 22\nf1 41\n",
+"sharpy": "runs:r 22\nf2 22\nf1 41\n"
+},
+"read @ module:none/class:static/def:var+rebound/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 41\nf2 22\nf1 41\n"
+},
+"read @ module:none/class:static/def:var+rebound/lambda": {
+"python": "runs:r 41\nf1 41\n",
+"sharpy": "runs:r 41\nf1 41\n"
+},
+"read @ module:none/class:static/def:var/block": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:static/def:var/comp": {
+"python": "runs:r [21]\nf1 21\n",
+"sharpy": "runs:r [21]\nf1 21\n"
+},
+"read @ module:none/class:static/def:var/def": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:static/def:var/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:static/def:var/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:static/def:var/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:static/def:var/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 21\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:static/def:var/lambda": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class:static/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:static/def:var_after/block": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:static/def:var_after/comp": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:static/def:var_after/def": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:static/def:var_after/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:static/def:var_after/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:static/def:var_after/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\n"
+},
+"read @ module:none/class:static/def:var_after/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/class:static/def:var_after/lambda": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "refused:SPY0200"
 },
 "read @ module:none/def": {
 "python": "raises:NameError",
@@ -21954,6 +23346,582 @@
 "python": "runs:r 50\nf0 50\n",
 "sharpy": "runs:r 20\nf0 20\n"
 },
+"read @ module:var/class/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/class/def/block": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/class/def/comp": {
+"python": "runs:r [10]\nmod 10\n",
+"sharpy": "runs:r [10]\nmod 10\n"
+},
+"read @ module:var/class/def/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/class/def/def:let": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:var/class/def/def:param": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:var/class/def/def:var": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:var/class/def/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nf2 22\nmod 10\n"
+},
+"read @ module:var/class/def/lambda": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/class/def:let": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:let/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:let/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:let/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:let/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:let/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:let/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:let/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 21\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:let/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:param": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:param/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:param/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:param/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:param/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:param/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:param/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:param/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 21\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:param/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:var": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:var+rebound/def": {
+"python": "runs:r 41\nf1 41\nmod 10\n",
+"sharpy": "runs:r 41\nf1 41\nmod 10\n"
+},
+"read @ module:var/class/def:var+rebound/def:let": {
+"python": "runs:r 22\nf2 22\nf1 41\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 41\nmod 10\n"
+},
+"read @ module:var/class/def:var+rebound/def:param": {
+"python": "runs:r 22\nf2 22\nf1 41\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 41\nmod 10\n"
+},
+"read @ module:var/class/def:var+rebound/def:var": {
+"python": "runs:r 22\nf2 22\nf1 41\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 41\nmod 10\n"
+},
+"read @ module:var/class/def:var+rebound/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 41\nf2 22\nf1 41\nmod 10\n"
+},
+"read @ module:var/class/def:var+rebound/lambda": {
+"python": "runs:r 41\nf1 41\nmod 10\n",
+"sharpy": "runs:r 41\nf1 41\nmod 10\n"
+},
+"read @ module:var/class/def:var/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:var/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:var/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:var/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:var/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:var/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:var/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 21\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:var/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:var_after/block": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:var_after/comp": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r [10]\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:var_after/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:var_after/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:var_after/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:var_after/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:var_after/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:var_after/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:const/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/class:const/def/block": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/class:const/def/comp": {
+"python": "runs:r [10]\nmod 10\n",
+"sharpy": "runs:r [10]\nmod 10\n"
+},
+"read @ module:var/class:const/def/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/class:const/def/def:let": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:var/class:const/def/def:param": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:var/class:const/def/def:var": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:var/class:const/def/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nf2 22\nmod 10\n"
+},
+"read @ module:var/class:const/def/lambda": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/class:const/def:let": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:const/def:let/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:const/def:let/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:const/def:let/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:const/def:let/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:const/def:param": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:const/def:param/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:const/def:param/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:const/def:param/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:const/def:param/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:const/def:var": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:const/def:var+rebound/def": {
+"python": "runs:r 41\nf1 41\nmod 10\n",
+"sharpy": "runs:r 41\nf1 41\nmod 10\n"
+},
+"read @ module:var/class:const/def:var+rebound/lambda": {
+"python": "runs:r 41\nf1 41\nmod 10\n",
+"sharpy": "runs:r 41\nf1 41\nmod 10\n"
+},
+"read @ module:var/class:const/def:var/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:const/def:var/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:const/def:var/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:const/def:var/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:const/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:const/def:var_after/block": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:const/def:var_after/comp": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r [10]\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:const/def:var_after/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:const/def:var_after/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:field/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/class:field/def/block": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/class:field/def/comp": {
+"python": "runs:r [10]\nmod 10\n",
+"sharpy": "runs:r [10]\nmod 10\n"
+},
+"read @ module:var/class:field/def/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/class:field/def/def:let": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:var/class:field/def/def:param": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:var/class:field/def/def:var": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:var/class:field/def/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nf2 22\nmod 10\n"
+},
+"read @ module:var/class:field/def/lambda": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/class:field/def:let": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:field/def:let/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:field/def:let/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:field/def:let/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:field/def:let/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:field/def:param": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:field/def:param/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:field/def:param/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:field/def:param/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:field/def:param/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:field/def:var": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:field/def:var+rebound/def": {
+"python": "runs:r 41\nf1 41\nmod 10\n",
+"sharpy": "runs:r 41\nf1 41\nmod 10\n"
+},
+"read @ module:var/class:field/def:var+rebound/lambda": {
+"python": "runs:r 41\nf1 41\nmod 10\n",
+"sharpy": "runs:r 41\nf1 41\nmod 10\n"
+},
+"read @ module:var/class:field/def:var/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:field/def:var/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:field/def:var/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:field/def:var/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:field/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:field/def:var_after/block": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:field/def:var_after/comp": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r [10]\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:field/def:var_after/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:field/def:var_after/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:static/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/class:static/def/block": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/class:static/def/comp": {
+"python": "runs:r [10]\nmod 10\n",
+"sharpy": "runs:r [10]\nmod 10\n"
+},
+"read @ module:var/class:static/def/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/class:static/def/def:let": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:var/class:static/def/def:param": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:var/class:static/def/def:var": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:var/class:static/def/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nf2 22\nmod 10\n"
+},
+"read @ module:var/class:static/def/lambda": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/class:static/def:let": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:static/def:let/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:static/def:let/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:static/def:let/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:static/def:let/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:static/def:param": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:static/def:param/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:static/def:param/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:static/def:param/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:static/def:param/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:static/def:var": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:static/def:var+rebound/def": {
+"python": "runs:r 41\nf1 41\nmod 10\n",
+"sharpy": "runs:r 41\nf1 41\nmod 10\n"
+},
+"read @ module:var/class:static/def:var+rebound/lambda": {
+"python": "runs:r 41\nf1 41\nmod 10\n",
+"sharpy": "runs:r 41\nf1 41\nmod 10\n"
+},
+"read @ module:var/class:static/def:var/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:static/def:var/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:static/def:var/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:static/def:var/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:static/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:static/def:var_after/block": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:static/def:var_after/comp": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r [10]\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:static/def:var_after/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:var/class:static/def:var_after/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
 "read @ module:var/def": {
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
@@ -23357,6 +25325,582 @@
 "read @ module:var/def<with>:var/lambda": {
 "python": "runs:r 50\nf0 50\nmod 10\n",
 "sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var_after/class/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/class/def/block": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/class/def/comp": {
+"python": "runs:r [10]\nmod 10\n",
+"sharpy": "runs:r [10]\nmod 10\n"
+},
+"read @ module:var_after/class/def/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/class/def/def:let": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:var_after/class/def/def:param": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:var_after/class/def/def:var": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:var_after/class/def/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:var_after/class/def/lambda": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/class/def:let": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:let/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:let/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:let/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:let/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:let/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:let/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:let/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 21\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:let/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:param": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:param/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:param/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:param/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:param/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:param/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:param/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:param/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 21\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:param/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:var": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:var+rebound/def": {
+"python": "runs:r 41\nf1 41\nmod 10\n",
+"sharpy": "runs:r 41\nf1 41\nmod 10\n"
+},
+"read @ module:var_after/class/def:var+rebound/def:let": {
+"python": "runs:r 22\nf2 22\nf1 41\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 41\nmod 10\n"
+},
+"read @ module:var_after/class/def:var+rebound/def:param": {
+"python": "runs:r 22\nf2 22\nf1 41\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 41\nmod 10\n"
+},
+"read @ module:var_after/class/def:var+rebound/def:var": {
+"python": "runs:r 22\nf2 22\nf1 41\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 41\nmod 10\n"
+},
+"read @ module:var_after/class/def:var+rebound/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 41\nf2 22\nf1 41\nmod 10\n"
+},
+"read @ module:var_after/class/def:var+rebound/lambda": {
+"python": "runs:r 41\nf1 41\nmod 10\n",
+"sharpy": "runs:r 41\nf1 41\nmod 10\n"
+},
+"read @ module:var_after/class/def:var/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:var/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:var/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:var/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:var/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:var/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:var/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 21\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:var/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:var_after/class/def:var_after/block": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:var_after/class/def:var_after/comp": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:var_after/class/def:var_after/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:var_after/class/def:var_after/def:let": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:var_after/def:param": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:var_after/def:var": {
+"python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:var_after/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:var_after/class/def:var_after/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:var_after/class:const/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/class:const/def/block": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/class:const/def/comp": {
+"python": "runs:r [10]\nmod 10\n",
+"sharpy": "runs:r [10]\nmod 10\n"
+},
+"read @ module:var_after/class:const/def/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/class:const/def/def:let": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:var_after/class:const/def/def:param": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:var_after/class:const/def/def:var": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:var_after/class:const/def/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:var_after/class:const/def/lambda": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/class:const/def:let": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:const/def:let/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:const/def:let/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:const/def:let/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:const/def:let/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:const/def:param": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:const/def:param/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:const/def:param/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:const/def:param/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:const/def:param/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:const/def:var": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:const/def:var+rebound/def": {
+"python": "runs:r 41\nf1 41\nmod 10\n",
+"sharpy": "runs:r 41\nf1 41\nmod 10\n"
+},
+"read @ module:var_after/class:const/def:var+rebound/lambda": {
+"python": "runs:r 41\nf1 41\nmod 10\n",
+"sharpy": "runs:r 41\nf1 41\nmod 10\n"
+},
+"read @ module:var_after/class:const/def:var/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:const/def:var/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:const/def:var/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:const/def:var/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:const/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:var_after/class:const/def:var_after/block": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:var_after/class:const/def:var_after/comp": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:var_after/class:const/def:var_after/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:var_after/class:const/def:var_after/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:var_after/class:field/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/class:field/def/block": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/class:field/def/comp": {
+"python": "runs:r [10]\nmod 10\n",
+"sharpy": "runs:r [10]\nmod 10\n"
+},
+"read @ module:var_after/class:field/def/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/class:field/def/def:let": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:var_after/class:field/def/def:param": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:var_after/class:field/def/def:var": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:var_after/class:field/def/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:var_after/class:field/def/lambda": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/class:field/def:let": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:field/def:let/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:field/def:let/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:field/def:let/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:field/def:let/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:field/def:param": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:field/def:param/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:field/def:param/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:field/def:param/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:field/def:param/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:field/def:var": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:field/def:var+rebound/def": {
+"python": "runs:r 41\nf1 41\nmod 10\n",
+"sharpy": "runs:r 41\nf1 41\nmod 10\n"
+},
+"read @ module:var_after/class:field/def:var+rebound/lambda": {
+"python": "runs:r 41\nf1 41\nmod 10\n",
+"sharpy": "runs:r 41\nf1 41\nmod 10\n"
+},
+"read @ module:var_after/class:field/def:var/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:field/def:var/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:field/def:var/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:field/def:var/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:field/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:var_after/class:field/def:var_after/block": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:var_after/class:field/def:var_after/comp": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:var_after/class:field/def:var_after/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:var_after/class:field/def:var_after/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:var_after/class:static/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/class:static/def/block": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/class:static/def/comp": {
+"python": "runs:r [10]\nmod 10\n",
+"sharpy": "runs:r [10]\nmod 10\n"
+},
+"read @ module:var_after/class:static/def/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/class:static/def/def:let": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:var_after/class:static/def/def:param": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:var_after/class:static/def/def:var": {
+"python": "runs:r 22\nf2 22\nmod 10\n",
+"sharpy": "runs:r 22\nf2 22\nmod 10\n"
+},
+"read @ module:var_after/class:static/def/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:var_after/class:static/def/lambda": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/class:static/def:let": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:static/def:let/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:static/def:let/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:static/def:let/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:static/def:let/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:static/def:param": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:static/def:param/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:static/def:param/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:static/def:param/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:static/def:param/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:static/def:var": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:static/def:var+rebound/def": {
+"python": "runs:r 41\nf1 41\nmod 10\n",
+"sharpy": "runs:r 41\nf1 41\nmod 10\n"
+},
+"read @ module:var_after/class:static/def:var+rebound/lambda": {
+"python": "runs:r 41\nf1 41\nmod 10\n",
+"sharpy": "runs:r 41\nf1 41\nmod 10\n"
+},
+"read @ module:var_after/class:static/def:var/block": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:static/def:var/comp": {
+"python": "runs:r [21]\nf1 21\nmod 10\n",
+"sharpy": "runs:r [21]\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:static/def:var/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:static/def:var/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class:static/def:var_after": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:var_after/class:static/def:var_after/block": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:var_after/class:static/def:var_after/comp": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:var_after/class:static/def:var_after/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:var_after/class:static/def:var_after/lambda": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "refused:SPY0200"
 },
 "read @ module:var_after/def": {
 "python": "runs:r 10\nmod 10\n",
