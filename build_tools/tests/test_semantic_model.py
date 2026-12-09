@@ -110,6 +110,103 @@ def test_every_block_form_is_seen_running():
     assert running == set(binding.BLOCK_FORMS) | set(binding.TEST_FORMS)
 
 
+# ---- Layer S for reads: where a bare name can be read, and which nestings meet ---------------
+# A read can stand in any slot that holds an expression; a store only in a target. Each slot is
+# one of: "statement" (it runs where its statement stands, in that statement's scope, then: the
+# modelled `print("r", x)` argument stands for it), "inherits" (a part of an expression: it runs
+# where the expression does), "lambda" / "comp" (it opens the frame of that kind: modelled),
+# "binder" (a bare name there is a store or a pattern's binding: piece 1's, or a region's), or
+# the reason it is left out.
+CLASS_POSITION = (
+    "a class body's or an enum's position runs at load: piece 3's phase (N2, N3)"
+)
+COMP_LIKE = "another comprehension: the `comp` frame's rule (its own scope, run at once) unmeasured here"
+READ_POSITIONS = {
+    "ExpressionStatement.Expression": "statement", "Assignment.Value": "statement",
+    "VariableDeclaration.InitialValue": "statement", "AssertStatement.Test": "statement",
+    "AssertStatement.Message": "statement", "ReturnStatement.Value": "statement",
+    "YieldStatement.Value": "statement", "RaiseStatement.Exception": "statement",
+    "RaiseStatement.Cause": "statement", "IfStatement.Test": "statement",
+    "ElifClause.Test": "statement", "WhileStatement.Test": "statement",
+    "ForStatement.Iterator": "statement", "ExceptHandler.Filter": "statement",
+    "WithItem.ContextExpression": "statement", "MatchStatement.Scrutinee": "statement",
+    "MatchCase.Guard": "statement",
+    "Decorator.Arguments": "statement",  # run where the def statement stands, before the def
+    "Assignment.Target": "binder", "ForStatement.Target": "binder", "WithItem.Target": "binder",
+    "ForClause.Target": "binder", "BindingPattern.Name": "binder", "AsPattern.Name": "binder",
+    "LambdaExpression.Body": "lambda", "ListComprehension.Element": "comp",
+    "IfClause.Condition": "comp",  # the comprehension's own scope, as its element
+    "ForClause.Iterator": "the first iterable runs in the enclosing scope, the rest in the "
+    "comprehension's (N2's note): two positions in one slot, left out",
+    "GeneratorExpression.Element": "runs when the generator is iterated, which may be after the "
+    "enclosing function returns: a lazy position, left out",
+    "SetComprehension.Element": COMP_LIKE, "DictComprehension.Key": COMP_LIKE,
+    "DictComprehension.Value": COMP_LIKE, "DictSpreadComprehension.Spread": COMP_LIKE,
+    "Parameter.DefaultValue": "a default is a constant (SPY0401): name-resolution.md leaves "
+    "parameter defaults out of scope",
+    "PropertyDef.DefaultValue": CLASS_POSITION, "EnumMember.Value": CLASS_POSITION,
+}  # fmt: skip
+
+
+def test_every_read_position_is_modelled_or_left_out():
+    """Every expression slot of Layer S is classified, the classes the shapes use are the ones
+    render.py writes, and the slots inside an expression run where it does."""
+    slots = {
+        f"{owner}.{slot.name}": owner
+        for owner in GRAMMAR.bases
+        if owner not in GRAMMAR.abstract
+        for slot in GRAMMAR.slots(owner)
+        if GRAMMAR.is_a(slot.holds, "Expression")
+    }
+    assert set(READ_POSITIONS) <= set(slots)
+    # every other slot is a part of an expression (an operand, a pattern, an f-string part, a dict
+    # entry, a keyword argument, a subscript, a match arm): it runs where the expression does
+    inherits = set(slots) - set(READ_POSITIONS)
+    assert [k for k in inherits if GRAMMAR.is_a(slots[k], "Statement")] == []
+    classified = dict(READ_POSITIONS, **{k: "inherits" for k in inherits})
+    modelled = {"statement", "inherits", "lambda", "comp", "binder"}
+    left_out = {k for k, v in classified.items() if v not in modelled}
+    assert len(left_out) == 9
+    stores_lack = {k for k, v in classified.items() if v != "binder"}
+    assert (
+        len(stores_lack) == len(slots) - 6
+    )  # a read stands in every slot but the binders
+
+
+FRAME_NODES = {
+    "module": "Module", "def": "FunctionDef", "lambda": "LambdaExpression",
+    "comp": "ListComprehension", "block": "IfStatement", "class": "ClassDef",
+}  # fmt: skip
+LOAD = "a statement or expression of the module or a class body runs at load: piece 3's phase"
+EXPRESSION_IN_EXPRESSION = (
+    "an expression scope inside an expression scope: a lambda or comprehension holds no "
+    "statement, so it reads by the rule of its innermost frame; left out to bound the shapes"
+)
+NESTINGS_LEFT_OUT = {
+    ("def", "class"): "refused (SPY0708), measured: EXCLUDED",
+    ("block", "class"): "refused (SPY0708), measured: EXCLUDED",
+    ("module", "lambda"): LOAD, ("module", "comp"): LOAD, ("module", "block"): LOAD,
+    ("class", "lambda"): LOAD, ("class", "comp"): LOAD, ("class", "block"): LOAD,
+    ("class", "class"): "a nested type's body: piece 4's",
+    ("lambda", "lambda"): EXPRESSION_IN_EXPRESSION, ("lambda", "comp"): EXPRESSION_IN_EXPRESSION,
+    ("comp", "lambda"): EXPRESSION_IN_EXPRESSION, ("comp", "comp"): EXPRESSION_IN_EXPRESSION,
+}  # fmt: skip
+
+
+def test_every_nesting_the_syntax_allows_is_a_frame_pair_or_left_out():
+    """Which constructs the claims mention can meet: a pair the AST reaches is a nesting of the
+    frame grammar, or is left out with its reason; the grammar allows nothing the AST does not."""
+    reaches = {
+        (a, b)
+        for a, na in FRAME_NODES.items()
+        for b, nb in FRAME_NODES.items()
+        if b != "module" and GRAMMAR.reaches(na, nb)
+    }
+    modelled = {(a, b) for a, kids in FRAME_GRAMMAR.items() for b in kids}
+    assert modelled <= reaches
+    assert reaches - modelled == set(NESTINGS_LEFT_OUT)
+
+
 # ---- the claims against each other ---------------------------------------------------------
 @pytest.mark.parametrize("stage", ["today", "ruled"])
 def test_every_config_has_exactly_one_answer(stage):
@@ -125,7 +222,9 @@ def test_every_resolution_is_needed():
     """Mutation: without any one of them, two sentences give some program two answers."""
     for i, dropped in enumerate(RESOLUTIONS):
         rest = RESOLUTIONS[:i] + RESOLUTIONS[i + 1 :]
-        assert any(judge(c, rest).status == "clash" for c in ALL), dropped
+        assert any(
+            judge(c, rest, s).status == "clash" for s in ("today", "ruled") for c in ALL
+        ), dropped
 
 
 def _literals(fn, seen=None):
@@ -171,7 +270,12 @@ NAMES_A_KIND = {}
 def test_no_claim_names_a_kind():
     """Claims read properties of the two tables, so flipping a property reaches every sentence it
     bears on. A guard or verdict that compares against a kind's name hides from that."""
-    kinds = set(binding.SCOPE_KINDS) | set(binding.BINDING_KINDS) | {binding.NONE}
+    kinds = (
+        set(binding.SCOPE_KINDS)
+        | set(binding.BINDING_KINDS)
+        | set(binding.ORDERS)
+        | {binding.NONE}
+    )
     named = {
         claim.id: sorted((_literals(claim.guard) | _literals(claim.verdict)) & kinds)
         for claim in CLAIMS
@@ -182,13 +286,15 @@ def test_no_claim_names_a_kind():
 
 def test_the_tables_are_complete():
     """Every binding kind the grammar can place has a row, and every row has the same properties."""
-    placed = set(binding.MODULE_BINDINGS) | {
-        b for bs in binding.FRAME_BINDINGS.values() for b in bs
+    placed = {binding.split(f.binding) for c in ALL for f in c.frames} | {
+        binding.split(c.module) for c in ALL
     }
-    assert placed - {binding.NONE} == set(binding.BINDING_KINDS)
-    assert len({tuple(sorted(row)) for row in binding.BINDING_KINDS.values()}) == 1
-    assert len({tuple(sorted(row)) for row in binding.SCOPE_KINDS.values()}) == 1
+    assert {k for k, _ in placed} - {binding.NONE} == set(binding.BINDING_KINDS)
+    assert {o for _, o in placed} == set(binding.ORDERS)
+    for table in (binding.BINDING_KINDS, binding.SCOPE_KINDS, binding.ORDERS):
+        assert len({tuple(sorted(row)) for row in table.values()}) == 1
     assert set(binding.FRAME_BINDINGS) == set(binding.SCOPE_KINDS)
+    assert set(binding.READ_FRAME_BINDINGS) <= set(binding.SCOPE_KINDS)
 
 
 def test_every_claim_decides_something():
@@ -239,32 +345,84 @@ def test_today_the_model_is_the_compiler():
     assert all(SEEN[c.key()]["sharpy"] == "refused:SPY0600" for c in differs)
 
 
+def _read_above_own_binding(c) -> bool:
+    """R-KX (#2425, pending): a read above its own function's binding of the name, with an outer
+    binding visible, runs and reads the outer one; python raises UnboundLocalError. Ruled: refused."""
+    return c.use == "read" and facts(c).own_below
+
+
+def _read_past_a_later_enclosing_binding(c) -> bool:
+    """#2425 (comment 7462820377, R-KX's sibling; lane:silent-wrong): a nested function reads a
+    name its enclosing function binds below the nested def, and the read binds an outer binding
+    (the module's, or a farther function's) in its place; python reads the enclosing binding,
+    bound before the nested function runs, or raises NameError where the nested function runs
+    first (a block holds it)."""
+    f = facts(c)
+    if c.use != "read" or f.own_visible or f.own_below:
+        return False  # a read above its own function's binding is R-KX's class
+    seen = f.visible_enclosing[0] if f.visible_enclosing else -1
+    return any(i > seen and not f.has(b, "precedes") for i, b in f.enclosing)
+
+
+# Each running shape that prints something other than python is in exactly one named class, which
+# cites the issue or deviations.yaml row that holds it.
+PYTHON_DIFFERS = {
+    "R-KX pending (#2425)": _read_above_own_binding,
+    "a later enclosing binding (#2425 comment 7462820377)": _read_past_a_later_enclosing_binding,
+}
+
+
 def test_a_program_that_runs_prints_what_python_prints():
-    """name-resolution.md's test for any program: the same output, or a refusal."""
-    assert [
-        k
-        for k, v in SEEN.items()
-        if v["sharpy"].startswith("runs:") and v["sharpy"] != v["python"]
-    ] == []
+    """name-resolution.md's test for any program: the same output, or a refusal; or a named class."""
+    differs = [
+        c
+        for c in ALL
+        if SEEN[c.key()]["sharpy"].startswith("runs:")
+        and SEEN[c.key()]["sharpy"] != SEEN[c.key()]["python"]
+    ]
+    named = {c.key(): [n for n, p in PYTHON_DIFFERS.items() if p(c)] for c in differs}
+    assert {k: v for k, v in named.items() if len(v) != 1} == {}
+    for name, predicate in PYTHON_DIFFERS.items():
+        assert any(predicate(c) for c in differs), name  # each class is seen
+    runs = [c for c in ALL if SEEN[c.key()]["sharpy"].startswith("runs:")]
+    tight = [c for c in runs if any(p(c) for p in PYTHON_DIFFERS.values())]
+    assert set(tight) == set(
+        differs
+    )  # no class names a shape that prints what python prints
+    assert len(differs) == 204
 
 
 def test_what_the_pending_rulings_change_is_counted():
     """The configs whose answer differs between the two stages are #1974's and #2425's work list.
 
-    2,350 = the 2,069 stores, walruses and `nonlocal`s over the own `let` or parameter or an
+    Stores: 2,350 = the 2,069 stores, walruses and `nonlocal`s over the own `let` or parameter or an
     enclosing parameter (601 for the `if` body enumeration, 170 more for each of the 8 other block
     bodies, 54 for each of the 2 tests), and 281 bare stores to an enclosing parameter, which the
     owner's ruling of 2026-12-09 moves from SPY0621 to SPY0225 ("SPY0225 like a let")."""
     changed = [c for c in ALL if predict(judge(c)) != predict(judge(c, stage="ruled"))]
+    stores = [c for c in changed if c.use != "read"]
+    reads = [c for c in changed if c.use == "read"]
 
     def over_a_parameter(f) -> bool:
         near = f.nearest_enclosing[1] if f.nearest_enclosing else None
         return near == "param" or f.outer[0] == "param"
 
     assert all(
-        facts(c).own in ("let", "param") or over_a_parameter(facts(c)) for c in changed
+        facts(c).own in ("let", "param") or over_a_parameter(facts(c)) for c in stores
     )
-    assert len(changed) == 2350
+    assert len(stores) == 2350
+    # The reads are #2425's: 164 reads above the function's own binding under an outer one, which
+    # R-KX refuses (16 of them refused today by the interim rule too), and 12 reads in a nested
+    # function past a binding its enclosing function makes below it, with the module's variable
+    # below the functions: refused today by the interim rule, read from the module once it
+    # retires, where python reads the enclosing binding.
+    above = [c for c in reads if facts(c).own_below]
+    assert len(above) == 164
+    assert all(predict(judge(c, stage="ruled")) == "refused:*" for c in above)
+    past = [c for c in reads if not facts(c).own_below]
+    assert len(past) == 12
+    assert all(predict(judge(c)) == "refused:SPY0200" for c in past)
+    assert all(_read_past_a_later_enclosing_binding(c) for c in past)
 
 
 # ---- The cache against the compiler under test ----------------------------------------------

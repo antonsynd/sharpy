@@ -45,15 +45,18 @@ DERIVED_NOTE = (
 
 def verdict_text(j: Judgement) -> str:
     if j.status != "derived":
-        parts = [_one(v) for v in j.verdicts] or ["no verdict"]
+        parts = [_one(v, j.config.use) for v in j.verdicts] or ["no verdict"]
         return f"{j.status}: " + " / ".join(parts)
-    return _one(j.verdicts[0])
+    return _one(j.verdicts[0], j.config.use)
 
 
-def _one(v) -> str:
+def _one(v, use: str = "store") -> str:
     if v[0] == "refuse":
         return "refuse " + (v[1] if isinstance(v[1], str) else "|".join(v[1]))
-    return "run, writes " + " ".join(str(p) for p in v[1])
+    if v[0] == "raise":
+        return "raise " + str(v[1])
+    verb = "reads" if use == "read" else "writes"
+    return f"run, {verb} " + " ".join(str(p) for p in v[1])
 
 
 def _claims(j: Judgement) -> str:
@@ -65,7 +68,7 @@ def classify(before: Judgement, after: Judgement) -> Optional[Tuple[str, ...]]:
     if (before.status, before.verdicts) == (after.status, after.verdicts):
         return None
     if after.status == "clash":
-        lines = sorted(f"{c.id} -> {_one(v)}" for c, v in after.fired)
+        lines = sorted(f"{c.id} -> {_one(v, after.config.use)}" for c, v in after.fired)
         return ("new clash",) + tuple(lines)
     if after.status == "gap":
         return ("new gap", f"baseline: {verdict_text(before)} by {_claims(before)}")
@@ -87,6 +90,10 @@ KINDS = (
     "refuse->run",
     "run->other",
     "refuse->other",
+    "run->raise",
+    "refuse->raise",
+    "raise->run",
+    "raise->refuse",
     "now derived",
 )
 
@@ -134,12 +141,13 @@ def compare(
 
 
 def _python_agreement(pairs, measured) -> Tuple[int, int]:
-    """(running under the variant and observed in python, of which the prediction equals python)."""
+    """(running or raising under the variant and observed in python, of which the prediction
+    equals python)."""
     seen = agree = 0
     for _, after in pairs:
         predicted = predict(after)
         python = measured.get(after.config.key(), {}).get("python")
-        if predicted and predicted.startswith("runs:") and python:
+        if predicted and predicted.startswith(("runs:", "raises:")) and python:
             seen += 1
             agree += predicted == python
     return seen, agree
@@ -174,7 +182,7 @@ def report(
         seen, agree = _python_agreement(pairs, measured)
         if seen:
             out.append(
-                f"    runs under the variant with a python observation: {seen}; "
+                f"    runs (or raises) under the variant with a python observation: {seen}; "
                 f"predicted output equals python: {agree}"
             )
         for before, after in pairs[:examples]:
@@ -209,6 +217,13 @@ def flips(base: Model = BASE) -> Iterator[Variant]:
                     "sweep",
                     scopes={kind: {prop: not value}},
                 )
+    for order, row in base.orders.items():
+        for prop, value in row.items():
+            yield Variant(
+                f"ORDERS.{order}.{prop}={not value}",
+                "sweep",
+                orders={order: {prop: not value}},
+            )
     for kind, row in base.bindings.items():
         for prop, value in row.items():
             if isinstance(value, bool):

@@ -38,7 +38,9 @@ def _agrees(predicted: str, seen: str) -> bool:
 def _verdict_text(v) -> str:
     if v[0] == "refuse":
         return "refuse " + (v[1] if isinstance(v[1], str) else "|".join(v[1]))
-    return "run, writes " + " ".join(str(p) for p in v[1])
+    if v[0] == "raise":
+        return "raise " + str(v[1])
+    return "run, " + " ".join(str(p) for p in v[1])
 
 
 def _signature(c: Config) -> str:
@@ -81,8 +83,17 @@ def report(
             if sharpy is not None and not _agrees(predicted, sharpy):
                 by = ", ".join(cl.id for cl, _ in j.fired)
                 short = lambda o: o if o.startswith("refused:") else o.split(":")[0]  # noqa: E731
-                wrote = " (another binding written)" if short(predicted) == short(sharpy) else ""
-                key = (by, _signature(c).split(" module=")[0], f"model: {short(predicted)}", f"compiler: {short(sharpy)}{wrote}")
+                wrote = (
+                    " (another binding written)"
+                    if short(predicted) == short(sharpy)
+                    else ""
+                )
+                key = (
+                    by,
+                    _signature(c).split(" module=")[0],
+                    f"model: {short(predicted)}",
+                    f"compiler: {short(sharpy)}{wrote}",
+                )
                 classes["divergence"][key].append(c)
             elif sharpy is not None:
                 counts["derived and measured equal"] += 1

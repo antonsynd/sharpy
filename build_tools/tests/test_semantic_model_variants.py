@@ -52,7 +52,7 @@ def test_the_baseline_changes_nothing(stage):
 
 
 def test_applying_a_variant_leaves_the_baseline_unchanged():
-    tables = copy.deepcopy((binding.SCOPE_KINDS, binding.BINDING_KINDS))
+    tables = copy.deepcopy((binding.SCOPE_KINDS, binding.BINDING_KINDS, binding.ORDERS))
     claims, resolutions = list(binding.CLAIMS), list(binding.RESOLUTIONS)
     before = {
         (c.key(), s): (judge(c, stage=s).status, judge(c, stage=s).verdicts)
@@ -61,11 +61,12 @@ def test_applying_a_variant_leaves_the_baseline_unchanged():
     }
     for variant in list(VARIANTS.values()) + list(flips()):
         compare(variant, "today", ALL[::7])
-    assert (binding.SCOPE_KINDS, binding.BINDING_KINDS) == tables
+    assert (binding.SCOPE_KINDS, binding.BINDING_KINDS, binding.ORDERS) == tables
     assert (binding.CLAIMS, binding.RESOLUTIONS) == (claims, resolutions)
     assert (
         binding.BASE.scopes is binding.SCOPE_KINDS
         and binding.BASE.bindings is binding.BINDING_KINDS
+        and binding.BASE.orders is binding.ORDERS
     )
     after = {
         (c.key(), s): (judge(c, stage=s).status, judge(c, stage=s).verdicts)
@@ -79,6 +80,7 @@ def test_a_variant_names_only_what_exists():
     for bad in (
         Variant("x", "?", scopes={"lambda": {"statement": True}}),
         Variant("x", "?", bindings={"let": {"rebindable": {"tomorrow": False}}}),
+        Variant("x", "?", orders={"below": {"reachable": True}}),
         Variant("x", "?", disable=("no-such-claim",)),
         Variant("x", "?", drop=("new-local < nothing",)),
     ):
@@ -86,11 +88,12 @@ def test_a_variant_names_only_what_exists():
             apply(bad)
 
 
-def test_the_sweep_flips_every_boolean_of_both_tables():
+def test_the_sweep_flips_every_boolean_of_the_tables():
     cells = set()
     for table, rows in (
         ("SCOPE_KINDS", binding.SCOPE_KINDS),
         ("BINDING_KINDS", binding.BINDING_KINDS),
+        ("ORDERS", binding.ORDERS),
     ):
         for kind, row in rows.items():
             for prop, value in row.items():
@@ -103,16 +106,17 @@ def test_the_sweep_flips_every_boolean_of_both_tables():
     names = [v.name for v in flips()]
     assert sorted(names) == sorted(cells)
     assert any(name.startswith("SCOPE_KINDS.") for name in names)
+    assert any(name.startswith("ORDERS.") for name in names)
     assert any(
         "@ruled" in name for name in names
     )  # a per-stage cell is one flip per stage
 
 
 def test_the_pending_rulings_are_exactly_their_table_cells():
-    """`pending-rulings-landed` (the baseline judged at ruled) moves the same 2,350 shapes that
-    test_what_the_pending_rulings_change_is_counted counts by prediction, and they split, with no
-    overlap, into #1974's cell (let.rebindable) and R-TB's two (param.rebindable, and
-    param.declarable as the owner ruled on 2026-12-09)."""
+    """`pending-rulings-landed` (the baseline judged at ruled) moves the same shapes that
+    test_what_the_pending_rulings_change_is_counted counts by prediction. The 2,350 stores split,
+    with no overlap, into #1974's cell (let.rebindable) and R-TB's two (param.rebindable, and
+    param.declarable as the owner ruled on 2026-12-09); the reads are #2425's two sentences."""
     landed = compare(VARIANTS["pending-rulings-landed"], "today", ALL)
     let = compare(VARIANTS["let-immutable-now"], "today", ALL)
     param = compare(VARIANTS["parameters-let-like-now"], "today", ALL)
@@ -124,7 +128,15 @@ def test_the_pending_rulings_are_exactly_their_table_cells():
     }
     assert keys(landed) == by_prediction
     assert not keys(let) & keys(param)
-    assert keys(let) | keys(param) == keys(landed)
+    stores = {k for k in keys(landed) if not k.startswith("read @")}
+    assert keys(let) | keys(param) == stores
+    # A read's pending change is a sentence, not a cell: #2425's R-KX lands and its interim
+    # refusal retires. Every read that moves is one of theirs.
+    staged = {"read-above-own-binding", "interim-no-module-below"}
+    for key in keys(landed) - stores:
+        c = next(c for c in ALL if c.key() == key)
+        fired = {cl.id for s in STAGES for cl, _ in judge(c, stage=s).fired}
+        assert fired & staged, key
 
 
 def test_class_is_not_closed_meets_nonlocal_not_nested():

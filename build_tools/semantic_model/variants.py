@@ -22,6 +22,7 @@ class Variant:
     """What differs from the baseline model.
 
     scopes       {scope kind: {property: bool}}
+    orders       {order: {property: bool}} (ORDERS: where a binding sits against the use)
     bindings     {binding kind: {property: value}}; a value may be {stage: value} to change one
                  stage only (the other stages keep the baseline's value)
     disable      claim ids taken out
@@ -35,6 +36,7 @@ class Variant:
     question: str
     scopes: Mapping[str, Mapping[str, bool]] = None  # type: ignore[assignment]
     bindings: Mapping[str, Mapping[str, object]] = None  # type: ignore[assignment]
+    orders: Mapping[str, Mapping[str, bool]] = None  # type: ignore[assignment]
     disable: Tuple[str, ...] = ()
     add: Tuple[Claim, ...] = ()
     drop: Tuple[str, ...] = ()
@@ -54,6 +56,11 @@ class Variant:
             for k, row in (self.bindings or {}).items()
             for p, v in row.items()
         ]
+        lines += [
+            f"ORDERS[{k!r}][{p!r}] = {v!r}"
+            for k, row in (self.orders or {}).items()
+            for p, v in row.items()
+        ]
         lines += [f"claim disabled: {c}" for c in self.disable]
         lines += [f"claim added: {c.id}" for c in self.add]
         lines += [f"resolution removed: {r}" for r in self.drop]
@@ -68,6 +75,12 @@ def apply(variant: Variant, base: Model = BASE) -> Model:
     error, so a variant cannot silently change nothing."""
     scopes = copy.deepcopy(dict(base.scopes))
     bindings = copy.deepcopy(dict(base.bindings))
+    orders = copy.deepcopy(dict(base.orders))
+    for order, row in (variant.orders or {}).items():
+        for prop, value in row.items():
+            if prop not in orders[order]:
+                raise KeyError(f"ORDERS[{order!r}] has no property {prop!r}")
+            orders[order][prop] = value
     for kind, row in (variant.scopes or {}).items():
         for prop, value in row.items():
             if prop not in scopes[kind]:
@@ -101,7 +114,7 @@ def apply(variant: Variant, base: Model = BASE) -> Model:
         raise KeyError(f"no resolution {sorted(missing)}")
     resolutions = tuple(r for r in base.resolutions if r.key not in variant.drop)
     resolutions += tuple(variant.resolve)
-    return Model(scopes, bindings, claims, resolutions)
+    return Model(scopes, bindings, claims, resolutions, orders)
 
 
 # --------------------------------------------------------------------------------------------
@@ -112,6 +125,17 @@ def apply(variant: Variant, base: Model = BASE) -> Model:
 #   piece 1 binds in a block or reads after one.
 # --------------------------------------------------------------------------------------------
 BASELINE = Variant("baseline", "The model as written (a control: it changes nothing).")
+
+# python's rule for a read above the function's own binding: the name is the function's local
+# from its first line, unassigned until the binding runs.
+_UNASSIGNED_RAISES = Claim(
+    "read-unassigned-raises",
+    "-",
+    "variant: python's UnboundLocalError",
+    ("read",),
+    lambda c, f: f.own_below,
+    lambda c, f: ("raise", "UnboundLocalError"),
+)
 
 VARIANTS: Dict[str, Variant] = {
     v.name: v
@@ -180,6 +204,32 @@ VARIANTS: Dict[str, Variant] = {
                     "body's binding is not in the method's scope chain.",
                 ),
             ),
+        ),
+        Variant(
+            "capture-by-value",
+            "What if a nested def or a lambda read an enclosing function's binding as it was when "
+            "the nested function was made (a copy), instead of when it runs (by reference, as a "
+            "C# closure does)?",
+            scopes={"def": {"late": False}, "lambda": {"late": False}},
+        ),
+        Variant(
+            "use-before-definition-raises",
+            "What if a read above its own function's binding of the name raised at run time "
+            "(python's UnboundLocalError), instead of reading an outer binding (today) or being "
+            "refused at compile time (R-KX, ruled)?",
+            add=(_UNASSIGNED_RAISES,),
+            disable=("read-above-own-binding", "interim-no-module-below"),
+            resolve=tuple(
+                Resolution(
+                    loser,
+                    ("read-unassigned-raises",),
+                    "text",
+                    "Variant: the function's own binding is the name's meaning for the "
+                    "whole function, so the read does not fall outward.",
+                )
+                for loser in ("read-enclosing", "read-module", "read-unbound")
+            ),
+            note="T2 prefers the compile-time error; this variant measures what it costs.",
         ),
     )
 }
