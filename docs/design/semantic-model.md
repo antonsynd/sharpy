@@ -3,8 +3,12 @@
 > **Status:** proposal, with its first piece built and measured and its second in slices. Nothing
 > here is ruled. The model is `build_tools/semantic_model/`; its gate is `pytest
 > build_tools/tests/test_semantic_model.py build_tools/tests/test_semantic_model_variants.py
-> build_tools/tests/test_semantic_model_ruletable.py` (113 tests, about 55 s; one of them re-measures
-> a sample and skips without a built compiler). Measured
+> build_tools/tests/test_semantic_model_ruletable.py build_tools/tests/test_semantic_model_review.py`
+> (119 tests, about 2.5 min; one of them re-measures a sample and skips without a built compiler).
+> The owner's review page is generated from the model, never written by hand: `python -m
+> build_tools.semantic_model.review --out <dir>/index.html` (its decision cards carry open
+> questions 3 and 4 below, the R-TI record and the rule-table extensions, with every number
+> computed at generation time). Measured
 > @ 1ac62e77d against CPython 3.15.2; the block forms (@ 66150144) and the reads (@ bf60791f,
 > 29072df0 and 4f295370) were measured later with the same compiler source (`git diff 1ac62e77d
 > 4f295370 -- src/` is empty), so the cache keeps the sha 1ac62e77d.

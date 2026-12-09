@@ -160,8 +160,18 @@ def key(module: str, frames: List[Tuple[str, str]]) -> str:
     return f"read @ module:{module}/{chain}"
 
 
-def map_cell(a: Dict[str, List[str]]):
-    """("shape", key, which binding the read sees: "module" or ("frame", i)) or ("out", reason)."""
+# Extensions of the bound that would bring cells in: the shapes they would add are not enumerated,
+# so a cell mapped under one names a key the model does not have yet (EXTENSIONS' keys are read by
+# review.py, which counts the cost in shapes and the rows gained).
+EXTENSIONS = {
+    "class-member-below": "a class body's `static` or `const` member declared below the method",
+    "module-let-above": "a module `let` declared above the functions",
+}
+
+
+def map_cell(a: Dict[str, List[str]], extend: frozenset = frozenset()):
+    """("shape", key, which binding the read sees: "module" or ("frame", i)) or ("out", reason).
+    `extend` names EXTENSIONS to apply."""
     one = {k: v[0] if v else "-" for k, v in a.items()}
     target, outer, pos, order = (
         one["target"],
@@ -185,24 +195,32 @@ def map_cell(a: Dict[str, List[str]]):
         return ("out", "host")
     if in_class and target not in CLASS_TARGETS:
         return ("out", "binding kind")
-    if not in_class and target not in {t for t, _ in MODULE_TARGETS}:
+    module_targets = dict(MODULE_TARGETS)
+    if "module-let-above" in extend:
+        module_targets[("ModuleLet", "Earlier")] = "let"
+    class_below = "class-member-below" in extend and target in (
+        "StaticField",
+        "ClassLiteralConst",
+    )
+    if not in_class and target not in {t for t, _ in module_targets}:
         return ("out", "binding kind")
     local = LOCAL_OUTERS.get((outer, pos))
     if outer != "None" and local is None and not (in_class and outer in MODULE_OUTERS):
         return ("out", "outer kind")
-    if in_class and order != "Earlier":
+    if in_class and order != "Earlier" and not (class_below and order == "Later"):
         return ("out", "order")
-    if not in_class and (target, order) not in MODULE_TARGETS:
+    if not in_class and (target, order) not in module_targets:
         return ("out", "order")
     frames = [[k, "none"] for k in chains[pos]]
     if local:  # the reading function's parameter, or its enclosing function's local
         frames[0][1] = local
     if in_class:
-        frames.insert(0, ["class", CLASS_TARGETS[target]])
+        member = CLASS_TARGETS[target] + ("_after" if order == "Later" else "")
+        frames.insert(0, ["class", member])
         module = MODULE_OUTERS.get(outer, "none")
         target_seen, outer_seen = ("frame", 0), "module"
     else:
-        module = MODULE_TARGETS[(target, order)]
+        module = module_targets[(target, order)]
         target_seen, outer_seen = "module", None
     if local:
         outer_seen = ("frame", 1 if in_class else 0)
@@ -295,12 +313,16 @@ def build(dump: Path) -> Dict[str, dict]:
         mine = per_row[i]
         assert mine, f"line {line}: no cell"
         reasons: collections.Counter = collections.Counter()
+        gains: collections.Counter = collections.Counter()
         shapes: Dict[str, dict] = {}
         disagree: Dict[str, dict] = {}
         for c in mine:
             m = map_cell(c["axes"])
             if m[0] == "out":
                 reasons[m[1]] += 1
+                for ext in EXTENSIONS:
+                    if map_cell(c["axes"], frozenset([ext]))[0] == "shape":
+                        gains[ext] += 1
                 continue
             want = expected(c, m)
             assert want is not None, (
@@ -326,6 +348,8 @@ def build(dump: Path) -> Dict[str, dict]:
             entry.update(category="outside", reason=reason)
         if reasons:
             entry["outside_cells"] = dict(sorted(reasons.items()))
+        if gains:
+            entry["gains"] = dict(sorted(gains.items()))
         out[text] = entry
     return out
 
