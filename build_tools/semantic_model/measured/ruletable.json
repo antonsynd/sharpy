@@ -2,6 +2,9 @@
  "MayRefuse kind:SPY0340 family=Read route=- relation=- target=ModuleLet outer=None order=-,Earlier,Later": {
   "category": "outside",
   "cells": 66,
+  "gains": {
+   "module-let-above": 6
+  },
   "line": 153,
   "outside_cells": {
    "binding kind": 12,
@@ -14,6 +17,9 @@
  "MayRefuse kind:SPY0340 family=Read route=- target=ModuleLet outer=@PositionLocal position!=@ConstantOnly order=Earlier": {
   "category": "outside",
   "cells": 5,
+  "gains": {
+   "module-let-above": 3
+  },
   "line": 154,
   "outside_cells": {
    "binding kind": 5
@@ -59,6 +65,9 @@
  "MustRefuse N1-methods family=Read route=-,sibling,struct relation!=- spelling=Bare target!=NestedType outer=None position!=@Initializer order!=-": {
   "category": "derived",
   "cells": 264,
+  "gains": {
+   "class-member-below": 12
+  },
   "line": 58,
   "outside_cells": {
    "binding kind": 60,
@@ -1060,6 +1069,9 @@
  "MustRun N1-innermost family=Read route=- relation!=Self target!=@Instance outer=@PositionLocal position!=@ConstantOnly order!=Earlier": {
   "category": "outside",
   "cells": 48,
+  "gains": {
+   "class-member-below": 6
+  },
   "line": 52,
   "outside_cells": {
    "binding kind": 20,
@@ -1522,6 +1534,9 @@
  "MustRun R-Y family=Read route=- relation=Self target!=@CallForm,@CtorForm,ModuleEnum,InstanceField,InstanceProperty outer!=None position!=@Initializer order!=Earlier": {
   "category": "outside",
   "cells": 103,
+  "gains": {
+   "class-member-below": 14
+  },
   "line": 126,
   "outside_cells": {
    "binding kind": 37,
