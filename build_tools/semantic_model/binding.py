@@ -6,8 +6,9 @@ Three things, kept apart:
              `x` at each of them. Shapes are enumerated (`configs()`), never listed, from the frame
              grammar below, which `acceptance.py` checks against the compiler.
     facts()  the definitions: which frame is the store's own function, which bindings its bare
-             name can see. These are not rulings. They are the vocabulary every claim is written
-             in, and each is one row of SCOPE_KINDS.
+             name can see, and what each binding allows. These are not rulings. They are the
+             vocabulary every claim is written in: one row of SCOPE_KINDS per scope kind, one row
+             of BINDING_KINDS per binding kind.
     CLAIMS   one record per sentence of the specification that says what a store does. A claim has
              a guard over the facts and a verdict. It does not know the other claims exist.
 
@@ -21,8 +22,9 @@ the grammar (it cannot be written), or one claim's guard gains a condition (RESO
 from __future__ import annotations
 
 import itertools
-from dataclasses import dataclass, replace
-from typing import Callable, Dict, Iterator, List, Optional, Tuple
+from dataclasses import dataclass, field, replace
+from typing import Callable, Dict, Iterator, List, Mapping, Optional, Tuple
+
 
 # --------------------------------------------------------------------------------------------
 # Definitions: the properties of a scope. Claims may read these and nothing else about a frame's
@@ -32,25 +34,18 @@ from typing import Callable, Dict, Iterator, List, Optional, Tuple
 #   closed     its bindings are NOT visible by bare name to the bodies nested in it (N1: the
 #              methods rule); every other frame's are
 #   declares   a `global` / `nonlocal` statement can be written directly in it
-#   statements it holds statements (a lambda and a comprehension hold one expression)
+#   statements it holds statements (a lambda and a comprehension hold one expression); read by
+#              the enumeration only, never by a claim
 # --------------------------------------------------------------------------------------------
+# fmt: off
 SCOPE_KINDS: Dict[str, Dict[str, bool]] = {
     "def": {"function": True, "closed": False, "declares": True, "statements": True},
-    "lambda": {
-        "function": True,
-        "closed": False,
-        "declares": False,
-        "statements": False,
-    },
-    "comp": {
-        "function": False,
-        "closed": False,
-        "declares": False,
-        "statements": False,
-    },
+    "lambda": {"function": True, "closed": False, "declares": False, "statements": False},
+    "comp": {"function": False, "closed": False, "declares": False, "statements": False},
     "block": {"function": False, "closed": False, "declares": True, "statements": True},
     "class": {"function": False, "closed": True, "declares": True, "statements": True},
 }
+# fmt: on
 
 # What each frame kind may hold beneath it. `acceptance.py` measures this against the compiler:
 # a class in a def is SPY0708, so "a method's `nonlocal` reaching past its class into a function"
@@ -64,28 +59,91 @@ FRAME_GRAMMAR: Dict[str, Tuple[str, ...]] = {
     "comp": (),
 }
 
-MODULE_BINDINGS = ("none", "var", "const", "def", "class")
+NONE = "none"  # nothing binds `x` in that frame: an absence, not a kind, so it has no row below
+MODULE_BINDINGS = (NONE, "var", "const", "def", "class")
 FRAME_BINDINGS: Dict[str, Tuple[str, ...]] = {
     "def": (
-        "none",
+        NONE,
         "var",
         "let",
         "param",
         "var_after",
     ),  # var_after: declared below the nested def
-    "class": ("none", "field", "static", "const"),
-    "block": ("none",),
-    "lambda": ("none",),
-    "comp": ("none",),
+    "class": (NONE, "field", "static", "const"),
+    "block": (NONE,),
+    "lambda": (NONE,),
+    "comp": (NONE,),
 }
 USES = ("store", "aug", "walrus", "global", "nonlocal")
 VARIABLES = ("var", "param")
 
 
+# --------------------------------------------------------------------------------------------
+# Definitions: the properties of a binding. Claims read these and never a binding kind's name, so
+# a sentence that treats one kind specially has to say which property it means. A value is a
+# bool, or a dict with one value per stage (see STAGES) where a ruling that has not landed
+# changes it.
+#
+#   variable    it holds a value a store can write (a def or a class name does not: SPY0622)
+#   rebindable  a store after its declaration may write it (#1974: a `let` is immutable once the
+#               ruling lands; R-TB: so is a parameter, which is `let`-like)
+#   declarable  another function may write it after declaring it `global` / `nonlocal`, so a bare
+#               store from there crosses a function boundary (SPY0621). False: "a `const` or a
+#               `let` binding is never written from another function" (SPY0225)
+#   reachable   a bare name in a scope nested below its frame sees it (N5: a local is visible from
+#               its declaration, so one bound below the nested def is not)
+#   fixed_code  the code a store over it is refused with once it cannot be rebound; "*" where no
+#               sentence names one (R-TB rules parameters `let`-like and names no code)
+# --------------------------------------------------------------------------------------------
+def _kind(variable, rebindable, declarable, reachable, fixed_code) -> Dict[str, object]:
+    return {
+        "variable": variable,
+        "rebindable": rebindable,
+        "declarable": declarable,
+        "reachable": reachable,
+        "fixed_code": fixed_code,
+    }
+
+
+def _until_ruled() -> Dict[str, bool]:
+    """True today, False once the pending rulings land (#1974, R-TB)."""
+    return {"today": True, "ruled": False}
+
+
+# fmt: off
+BINDING_KINDS: Dict[str, Dict[str, object]] = {
+    #                   variable rebindable      declarable reachable code
+    "var": _kind(True, True, True, True, "*"),
+    "var_after": _kind(True, True, True, False, "*"),
+    "let": _kind(True, _until_ruled(), False, True, "SPY0225"),
+    "param": _kind(True, _until_ruled(), True, True, "*"),
+    "field": _kind(True, True, True, True, "*"),  # a class body's members
+    "static": _kind(True, True, True, True, "*"),
+    "const": _kind(True, False, False, True, "SPY0225"),  # a class body's or the module's
+    "def": _kind(False, False, False, True, "SPY0622"),  # the module's
+    "class": _kind(False, False, False, True, "SPY0622"),
+}
+# fmt: on
+
+# Cells of BINDING_KINDS no sentence states: the compiler was measured to behave so. Each is a
+# sentence to write.
+UNWRITTEN: Dict[Tuple[str, str, str], str] = {
+    ("param", "rebindable", "today"): (
+        "a store to the function's own parameter runs, and so does `nonlocal` over an enclosing "
+        "function's plain parameter; the text speaks only of `ref`, `out` and `in`"
+    ),
+}
+
+
+def value_at(value: object, stage: str) -> object:
+    """A table value at a stage: a dict holds one per stage, anything else holds at every stage."""
+    return value[stage] if isinstance(value, dict) else value
+
+
 @dataclass(frozen=True)
 class Frame:
     kind: str
-    binding: str = "none"
+    binding: str = NONE
 
 
 @dataclass(frozen=True)
@@ -96,8 +154,7 @@ class Config:
 
     def key(self) -> str:
         chain = "/".join(
-            f.kind + (f":{f.binding}" if f.binding != "none" else "")
-            for f in self.frames
+            f.kind + (f":{f.binding}" if f.binding != NONE else "") for f in self.frames
         )
         return f"{self.use} @ module:{self.module}/{chain}"
 
@@ -128,10 +185,7 @@ def configs(max_frames: int = 3, max_bindings: int = 2) -> Iterator[Config]:
             choices = [FRAME_BINDINGS[k] for k in chain]
             for module in MODULE_BINDINGS:
                 for picked in itertools.product(*choices):
-                    if (
-                        sum(b != "none" for b in picked) + (module != "none")
-                        > max_bindings
-                    ):
+                    if sum(b != NONE for b in picked) + (module != NONE) > max_bindings:
                         continue
                     if any(
                         b == "var_after"
@@ -156,21 +210,49 @@ class Facts:
     nested: bool  # the own function lies inside another function
     enclosing: Tuple[
         Tuple[int, str], ...
-    ]  # (frame, binding) of enclosing functions, nearest first
+    ]  # (frame, binding) of enclosing open frames, nearest first
     members: Tuple[
         Tuple[int, str], ...
-    ]  # (frame, binding) of enclosing type bodies, nearest first
+    ]  # (frame, binding) of enclosing closed frames, nearest first
     module: str
+    stage: str = "today"
+    bindings: Mapping[str, Mapping[str, object]] = field(
+        default_factory=lambda: BINDING_KINDS, compare=False, repr=False
+    )
+
+    def bound(self, kind: str) -> bool:
+        """Something binds `x` there."""
+        return kind != NONE
+
+    def has(self, kind: str, prop: str) -> object:
+        """A property of a binding kind at this stage. An absent binding has none."""
+        if not self.bound(kind):
+            return False
+        return value_at(self.bindings[kind][prop], self.stage)
+
+    def writable_by_declaration(self, kind: str) -> bool:
+        """A `global x` / `nonlocal x` that resolves to this binding writes it."""
+        return bool(
+            self.has(kind, "variable")
+            and self.has(kind, "declarable")
+            and self.has(kind, "rebindable")
+            and self.has(kind, "reachable")
+        )
 
     @property
     def nearest_enclosing(self) -> Optional[Tuple[int, str]]:
         return self.enclosing[0] if self.enclosing else None
 
     @property
+    def near(self) -> str:
+        """What the nearest enclosing open frame binds `x` as (what `nonlocal x` names)."""
+        return self.enclosing[0][1] if self.enclosing else NONE
+
+    @property
     def visible_enclosing(self) -> Optional[Tuple[int, str]]:
         """N5: a local is visible from its declaration, so one bound below the nested def is not."""
         for frame, binding in self.enclosing:
-            if binding != "var_after":
+            if self.has(binding, "reachable"):
                 return frame, binding
         return None
 
@@ -183,26 +265,33 @@ class Facts:
         return self.module, None
 
 
-def facts(c: Config) -> Facts:
+def facts(
+    c: Config,
+    stage: str = "today",
+    scopes: Optional[Mapping[str, Mapping[str, bool]]] = None,
+    bindings: Optional[Mapping[str, Mapping[str, object]]] = None,
+) -> Facts:
+    scopes = SCOPE_KINDS if scopes is None else scopes
+    bindings = BINDING_KINDS if bindings is None else bindings
     fn = next(
         (
             i
             for i in reversed(range(len(c.frames)))
-            if SCOPE_KINDS[c.frames[i].kind]["function"]
+            if scopes[c.frames[i].kind]["function"]
         ),
         None,
     )
-    own = c.frames[fn].binding if fn is not None else "none"
+    own = c.frames[fn].binding if fn is not None else NONE
     enclosing, members = [], []
     limit = fn if fn is not None else len(c.frames)
     nested = False
     for i in reversed(range(limit)):
         frame = c.frames[i]
-        if SCOPE_KINDS[frame.kind]["function"]:
+        if scopes[frame.kind]["function"]:
             nested = True
-        if frame.binding == "none":
+        if frame.binding == NONE:
             continue
-        (members if SCOPE_KINDS[frame.kind]["closed"] else enclosing).append(
+        (members if scopes[frame.kind]["closed"] else enclosing).append(
             (i, frame.binding)
         )
     return Facts(
@@ -214,6 +303,8 @@ def facts(c: Config) -> Facts:
         enclosing=tuple(enclosing),
         members=tuple(members),
         module=c.module,
+        stage=stage,
+        bindings=bindings,
     )
 
 
@@ -241,6 +332,8 @@ class Claim:
     stage      "always"   in force today and under every ruling made
                "now"      in force today; a ruling that has not landed retires it (`issue`)
                "pending"  ruled, not landed (`issue`)
+               A ruling that changes a property of a kind, not a sentence, is a per-stage value in
+               BINDING_KINDS instead, and the claims reading it stay "always".
     unwritten  no sentence says it: the compiler was measured to do it. A sentence to write.
     """
 
@@ -259,6 +352,7 @@ VS = "docs/language_specification/variable_scoping.md"
 VD = "docs/language_specification/variable_declaration.md"
 NR = "docs/design/name-resolution.md"
 WO = "docs/language_specification/walrus_operator.md"
+RY = "docs/process/rulings/rulings.yaml"
 MEASURED = "no sentence; measured"
 
 BARE = ("store", "aug", "walrus")
@@ -272,36 +366,40 @@ def in_function(c: Config, f: Facts) -> bool:
 
 
 def _claim(id, law, source, uses, guard, verdict, **more) -> Claim:
-    return Claim(id, law, source, uses, lambda c, f: in_function(c, f) and guard(c, f), verdict, **more)
+    return Claim(
+        id,
+        law,
+        source,
+        uses,
+        lambda c, f: in_function(c, f) and guard(c, f),
+        verdict,
+        **more,
+    )
 
 
-def _near(f: Facts) -> str:
-    return f.nearest_enclosing[1] if f.nearest_enclosing else "none"
+def _sources(*sentences: str) -> str:
+    return " | ".join(sentences)
 
 
-STAGE_2 = {"stage": "pending", "issue": "#1974"}
-STAGE_1 = {"stage": "now", "issue": "#1974"}
-
+# fmt: off
 CLAIMS: List[Claim] = [
     # ---- an undeclared store --------------------------------------------------------------
-    _claim("same-function", "N6",
-           f"{NR}: `=` (and every augmented, tuple, star and walrus store) assigns a binding of the same function",
-           BARE, lambda c, f: f.own == "var", lambda c, f: run("own")),
-    _claim("let-is-mutable", "#1974",
-           f"{VD}: `let` introduces a fresh, mutable, block-scoped local",
-           PLAIN, lambda c, f: f.own == "let", lambda c, f: run("own"), **STAGE_1),
-    _claim("let-is-immutable", "R-QS",
-           f"{NR}: SPY0225: a store or declaration over a `const` or a `let`; R-QS's record: the let binding is "
-           "immutable and an attempt to rebind it is an error",
-           BARE, lambda c, f: f.own == "let", lambda c, f: refuse("SPY0225"), **STAGE_2),
-    _claim("parameter-is-let-like", "R-TB",
-           "docs/process/rulings/rulings.yaml R-TB: the rule that parameters are `let`-like (B3)",
-           BARE, lambda c, f: f.own == "param", lambda c, f: refuse("*"), **STAGE_2),
-    _claim("parameter-store", "-", MEASURED,
-           PLAIN, lambda c, f: f.own == "param", lambda c, f: run("own"), unwritten=True, **STAGE_1),
-    _claim("walrus-let-or-parameter", "R-QS",
+    _claim("own-rebindable", "N6",
+           _sources(f"{NR}: `=` (and every augmented, tuple, star and walrus store) assigns a binding of the same function",
+                    f"{VD}: `let` introduces a fresh, mutable, block-scoped local (#1974: true until it lands)",
+                    f"parameter: {MEASURED} (UNWRITTEN)"),
+           BARE, lambda c, f: f.has(f.own, "variable") and f.has(f.own, "rebindable"), lambda c, f: run("own"),
+           issue="#1974"),
+    _claim("own-fixed", "R-QS",
+           _sources(f"{NR}: SPY0225: a store or declaration over a `const` or a `let`; R-QS's record: the let binding is "
+                    "immutable and an attempt to rebind it is an error",
+                    f"{RY} R-TB: the rule that parameters are `let`-like (B3)"),
+           BARE, lambda c, f: f.has(f.own, "variable") and not f.has(f.own, "rebindable"),
+           lambda c, f: refuse(str(f.has(f.own, "fixed_code"))), issue="#1974"),
+    _claim("walrus-on-fixed", "R-QS",
            f"{NR}: a walrus on a `let` or a parameter is an error",
-           ("walrus",), lambda c, f: f.own in ("let", "param"), lambda c, f: refuse("*"), stage="pending", issue="#2425"),
+           ("walrus",), lambda c, f: f.has(f.own, "variable") and not f.has(f.own, "rebindable"),
+           lambda c, f: refuse("*"), issue="#2425"),
     _claim("walrus-follows-store", "R-QS",
            f"{WO}: the walrus is an assignment, so it follows the rules of `=`",
            ("walrus",), lambda c, f: _as_store(c) is not None, lambda c, f: _as_store(c)),
@@ -343,28 +441,27 @@ CLAIMS: List[Claim] = [
 
     # ---- `nonlocal x` ----------------------------------------------------------------------
     _claim("nonlocal-writes-enclosing", "N6",
-           f"{NR}: to write an enclosing function's local, declare `nonlocal x`",
-           ("nonlocal",), lambda c, f: _near(f) == "var", lambda c, f: run("frame", f.nearest_enclosing[0])),
-    _claim("nonlocal-over-parameter", "-", MEASURED,
-           ("nonlocal",), lambda c, f: _near(f) == "param", lambda c, f: run("frame", f.nearest_enclosing[0]),
-           unwritten=True, **STAGE_1),
-    _claim("nonlocal-over-let-like-parameter", "R-TB",
-           "docs/process/rulings/rulings.yaml R-TB: parameters are `let`-like (B3), and a `let` is never written "
-           "from another function",
-           ("nonlocal",), lambda c, f: _near(f) == "param", lambda c, f: refuse("SPY0225"), **STAGE_2),
+           _sources(f"{NR}: to write an enclosing function's local, declare `nonlocal x`",
+                    f"over a parameter: {MEASURED} (UNWRITTEN)"),
+           ("nonlocal",), lambda c, f: f.writable_by_declaration(f.near),
+           lambda c, f: run("frame", f.nearest_enclosing[0])),
+    _claim("nonlocal-over-fixed", "R-TB",
+           f"{RY} R-TB: parameters are `let`-like (B3), and a `let` is never written from another function",
+           ("nonlocal",), lambda c, f: f.has(f.near, "variable") and not f.has(f.near, "rebindable"),
+           lambda c, f: refuse("SPY0225"), issue="#1974"),
     _claim("nonlocal-names-a-local", "N6",
            f"{VS}: `nonlocal x` names a local of an enclosing function; with no enclosing binding it is refused (SPY0623)",
-           ("nonlocal",), lambda c, f: _near(f) == "none", lambda c, f: refuse("SPY0623")),
+           ("nonlocal",), lambda c, f: f.near == "none", lambda c, f: refuse("SPY0623")),
     _claim("nonlocal-not-nested", "N6",
            f"{NR}: SPY0623: `nonlocal` outside a nested function",
            ("nonlocal",), lambda c, f: not f.nested, lambda c, f: refuse("SPY0623")),
     _claim("nonlocal-bound-below", "R-SZ",
            f"{VS}: a binding made after the nested def stays refused, and where a nearer enclosing function binds "
            "`x` later the declaration is refused, never captured from the outer function (SPY0623)",
-           ("nonlocal",), lambda c, f: _near(f) == "var_after", lambda c, f: refuse("SPY0623")),
+           ("nonlocal",), lambda c, f: f.near == "var_after", lambda c, f: refuse("SPY0623")),
     _claim("nonlocal-over-let", "N6",
            f"{VS}: a `let` binding is never written from another function: declaring it is refused (SPY0225)",
-           ("nonlocal",), lambda c, f: _near(f) == "let", lambda c, f: refuse("SPY0225")),
+           ("nonlocal",), lambda c, f: f.near == "let", lambda c, f: refuse("SPY0225")),
 
     # ---- either declaration ---------------------------------------------------------------
     _claim("declaration-own-parameter", "N6",
@@ -377,6 +474,7 @@ CLAIMS: List[Claim] = [
           f"{VS}: a declaration at module level or in a class body is refused (SPY0623)",
           DECLARATIONS, lambda c, f: f.site in ("module", "class"), lambda c, f: refuse("SPY0623")),
 ]
+# fmt: on
 
 
 @dataclass(frozen=True)
@@ -394,10 +492,11 @@ class Resolution:
     reason: str
 
 
-RUNS_OWN = ("same-function", "let-is-mutable", "parameter-store", "walrus-follows-store")
-DECLARED = ("global-writes-module", "nonlocal-writes-enclosing", "nonlocal-over-parameter")
+RUNS_OWN = ("own-rebindable", "walrus-follows-store")
+DECLARED = ("global-writes-module", "nonlocal-writes-enclosing")
 REFUSED_DECLARATION = ("declaration-after-use", "declaration-own-parameter")
 
+# fmt: off
 RESOLUTIONS: List[Resolution] = [
     Resolution("member-not-bare", RUNS_OWN, "text",
                "N1: the innermost scope wins. A local of the method is not the member (variable_scoping.md's own "
@@ -411,8 +510,8 @@ RESOLUTIONS: List[Resolution] = [
     Resolution("global-writes-module", REFUSED_DECLARATION, "text",
                "The declaration must precede every use of the name in the function, and never names its parameter."),
     Resolution("nonlocal-writes-enclosing", REFUSED_DECLARATION, "text", "As for `global`."),
-    Resolution("nonlocal-over-parameter", REFUSED_DECLARATION, "text", "As for `global`."),
 ]
+# fmt: on
 
 
 @dataclass
@@ -444,14 +543,21 @@ class Judgement:
 _stage = ["today"]
 
 
-def judge(c: Config, resolutions: Optional[List[Resolution]] = None, stage: Optional[str] = None) -> Judgement:
+def judge(
+    c: Config,
+    resolutions: Optional[List[Resolution]] = None,
+    stage: Optional[str] = None,
+) -> Judgement:
     """Apply every claim in force at `stage` ("today": what landed; "ruled": every ruling landed)."""
     _stage.append(stage or _stage[-1])
     try:
-        f = facts(c)
+        f = facts(c, _stage[-1])
         live = STAGES[_stage[-1]]
-        fired = [(claim, claim.verdict(c, f)) for claim in CLAIMS
-                 if claim.stage in live and c.use in claim.uses and claim.guard(c, f)]
+        fired = [
+            (claim, claim.verdict(c, f))
+            for claim in CLAIMS
+            if claim.stage in live and c.use in claim.uses and claim.guard(c, f)
+        ]
     finally:
         _stage.pop()
     ids = {claim.id for claim, _ in fired}
@@ -464,4 +570,6 @@ def judge(c: Config, resolutions: Optional[List[Resolution]] = None, stage: Opti
 def _as_store(c: Config) -> Optional[Verdict]:
     """What the same program does with `x = 1` in place of the walrus, where that is derived and runs."""
     j = judge(replace(c, use="store"))
-    return j.verdicts[0] if j.status == "derived" and j.verdicts[0][0] == "run" else None
+    return (
+        j.verdicts[0] if j.status == "derived" and j.verdicts[0][0] == "run" else None
+    )
