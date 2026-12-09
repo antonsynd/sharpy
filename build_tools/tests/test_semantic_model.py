@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from build_tools.semantic_model import syntax
+from build_tools.semantic_model import binding, syntax
 from build_tools.semantic_model.binding import (
     CLAIMS,
     FRAME_GRAMMAR,
@@ -83,6 +83,69 @@ def test_every_resolution_is_needed():
     for i, dropped in enumerate(RESOLUTIONS):
         rest = RESOLUTIONS[:i] + RESOLUTIONS[i + 1 :]
         assert any(judge(c, rest).status == "clash" for c in ALL), dropped
+
+
+def _literals(fn, seen=None):
+    """The string constants `fn` uses: its own code, the functions it closes over, and the helpers
+    of binding.py (module functions, Facts members) it names, followed transitively."""
+    import types
+
+    seen = set() if seen is None else seen
+    if fn in seen:
+        return set()
+    seen.add(fn)
+    out, codes = set(), [fn.__code__]
+    while codes:
+        code = codes.pop()
+        for const in code.co_consts:
+            if isinstance(const, str):
+                out.add(const)
+            elif isinstance(const, types.CodeType):
+                codes.append(const)
+        for name in code.co_names:
+            helper = getattr(binding, name, None)
+            member = getattr(binding.Facts, name, None)
+            for target in (
+                helper,
+                member.fget if isinstance(member, property) else member,
+            ):
+                if (
+                    isinstance(target, types.FunctionType)
+                    and target.__module__ == binding.__name__
+                ):
+                    out |= _literals(target, seen)
+    for cell in fn.__closure__ or ():
+        if isinstance(cell.cell_contents, types.FunctionType):
+            out |= _literals(cell.cell_contents, seen)
+    return out
+
+
+# A claim whose cited sentence names one construct and nothing else may name that kind; none does
+# today. Each entry: claim id -> the reason, quoting the sentence.
+NAMES_A_KIND = {}
+
+
+def test_no_claim_names_a_kind():
+    """Claims read properties of the two tables, so flipping a property reaches every sentence it
+    bears on. A guard or verdict that compares against a kind's name hides from that."""
+    kinds = set(binding.SCOPE_KINDS) | set(binding.BINDING_KINDS) | {binding.NONE}
+    named = {
+        claim.id: sorted((_literals(claim.guard) | _literals(claim.verdict)) & kinds)
+        for claim in CLAIMS
+    }
+    assert {k: v for k, v in named.items() if v and k not in NAMES_A_KIND} == {}
+    assert set(NAMES_A_KIND) <= set(named)
+
+
+def test_the_tables_are_complete():
+    """Every binding kind the grammar can place has a row, and every row has the same properties."""
+    placed = set(binding.MODULE_BINDINGS) | {
+        b for bs in binding.FRAME_BINDINGS.values() for b in bs
+    }
+    assert placed - {binding.NONE} == set(binding.BINDING_KINDS)
+    assert len({tuple(sorted(row)) for row in binding.BINDING_KINDS.values()}) == 1
+    assert len({tuple(sorted(row)) for row in binding.SCOPE_KINDS.values()}) == 1
+    assert set(binding.FRAME_BINDINGS) == set(binding.SCOPE_KINDS)
 
 
 def test_every_claim_decides_something():
@@ -163,5 +226,9 @@ def test_the_cache_is_what_this_compiler_does():
     assert {c.use for c in sample} == {c.use for c in ALL}
     with ThreadPoolExecutor(4) as pool:
         live = list(pool.map(lambda c: measure_sharpy(render(c)), sample))
-    stale = [(c.key(), SEEN[c.key()]["sharpy"], now) for c, now in zip(sample, live) if SEEN[c.key()]["sharpy"] != now]
+    stale = [
+        (c.key(), SEEN[c.key()]["sharpy"], now)
+        for c, now in zip(sample, live)
+        if SEEN[c.key()]["sharpy"] != now
+    ]
     assert stale == [], f"measured at {CACHE.get('compiler_sha')}; stale: {stale[:5]}"

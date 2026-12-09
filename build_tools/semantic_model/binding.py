@@ -75,7 +75,6 @@ FRAME_BINDINGS: Dict[str, Tuple[str, ...]] = {
     "comp": (NONE,),
 }
 USES = ("store", "aug", "walrus", "global", "nonlocal")
-VARIABLES = ("var", "param")
 
 
 # --------------------------------------------------------------------------------------------
@@ -215,6 +214,9 @@ class Facts:
         Tuple[int, str], ...
     ]  # (frame, binding) of enclosing closed frames, nearest first
     module: str
+    fn_declares: bool = (
+        False  # the own function's scope can hold a `global` / `nonlocal`
+    )
     stage: str = "today"
     bindings: Mapping[str, Mapping[str, object]] = field(
         default_factory=lambda: BINDING_KINDS, compare=False, repr=False
@@ -264,6 +266,18 @@ class Facts:
             return seen[1], seen[0]
         return self.module, None
 
+    def other(self, use: str) -> str:
+        """The binding of another function, or of the module, that `use` would write.
+
+        `global x` names the module's; `nonlocal x` the nearest enclosing function's; a bare store
+        the nearest one it can see, and only where the own function does not bind `x` itself.
+        """
+        if use == "global":
+            return self.module
+        if use == "nonlocal":
+            return self.near
+        return NONE if self.bound(self.own) else self.outer[0]
+
 
 def facts(
     c: Config,
@@ -303,6 +317,7 @@ def facts(
         enclosing=tuple(enclosing),
         members=tuple(members),
         module=c.module,
+        fn_declares=bool(fn is not None and scopes[c.frames[fn].kind]["declares"]),
         stage=stage,
         bindings=bindings,
     )
@@ -356,13 +371,13 @@ RY = "docs/process/rulings/rulings.yaml"
 MEASURED = "no sentence; measured"
 
 BARE = ("store", "aug", "walrus")
-PLAIN = ("store", "aug")
 DECLARATIONS = ("global", "nonlocal")
 STAGES = {"today": ("always", "now"), "ruled": ("always", "pending")}
 
 
 def in_function(c: Config, f: Facts) -> bool:
-    return f.fn is not None and f.site not in ("module", "class")
+    """The store has a function of its own (at module level and in a class body it has none)."""
+    return f.fn is not None
 
 
 def _claim(id, law, source, uses, guard, verdict, **more) -> Claim:
@@ -383,7 +398,11 @@ def _sources(*sentences: str) -> str:
 
 # fmt: off
 CLAIMS: List[Claim] = [
-    # ---- an undeclared store --------------------------------------------------------------
+    # Every guard reads the facts' properties (`f.has`, `f.bound`, `f.other`, `f.members`, ...),
+    # never a scope or binding kind's name; test_no_claim_names_a_kind holds that, against an
+    # exemption list that is empty today. A claim that merges several sentences cites them all.
+
+    # ---- the own function's binding --------------------------------------------------------
     _claim("own-rebindable", "N6",
            _sources(f"{NR}: `=` (and every augmented, tuple, star and walrus store) assigns a binding of the same function",
                     f"{VD}: `let` introduces a fresh, mutable, block-scoped local (#1974: true until it lands)",
@@ -396,6 +415,7 @@ CLAIMS: List[Claim] = [
                     f"{RY} R-TB: the rule that parameters are `let`-like (B3)"),
            BARE, lambda c, f: f.has(f.own, "variable") and not f.has(f.own, "rebindable"),
            lambda c, f: refuse(str(f.has(f.own, "fixed_code"))), issue="#1974"),
+    # The walrus is a use, not a kind: these two sentences are about the walrus form only.
     _claim("walrus-on-fixed", "R-QS",
            f"{NR}: a walrus on a `let` or a parameter is an error",
            ("walrus",), lambda c, f: f.has(f.own, "variable") and not f.has(f.own, "rebindable"),
@@ -403,76 +423,69 @@ CLAIMS: List[Claim] = [
     _claim("walrus-follows-store", "R-QS",
            f"{WO}: the walrus is an assignment, so it follows the rules of `=`",
            ("walrus",), lambda c, f: _as_store(c) is not None, lambda c, f: _as_store(c)),
-    _claim("immutable-outer", "N6",
-           f"{VS}: a `const` or a `let` binding is never written from another function (SPY0225)",
-           BARE, lambda c, f: f.own == "none" and f.outer[0] in ("let", "const"), lambda c, f: refuse("SPY0225")),
+
+    # ---- another function's binding, or the module's ----------------------------------------
+    _claim("never-written-from-another-function", "N6",
+           _sources(f"{VS}: a `const` or a `let` binding is never written from another function (SPY0225)",
+                    f"{VS}: a `const` is never written from another function: declaring it is refused (SPY0225)",
+                    f"{VS}: a `let` binding is never written from another function: declaring it is refused (SPY0225)"),
+           BARE + DECLARATIONS, lambda c, f: f.has(f.other(c.use), "variable") and not f.has(f.other(c.use), "declarable"),
+           lambda c, f: refuse("SPY0225")),
     _claim("crossing", "N6",
            f"{NR}: a bare store that would cross a function boundary is refused (SPY0621), in every store form",
-           BARE, lambda c, f: f.own == "none" and f.outer[0] in VARIABLES, lambda c, f: refuse("SPY0621")),
+           BARE, lambda c, f: f.has(f.other(c.use), "variable") and f.has(f.other(c.use), "declarable"),
+           lambda c, f: refuse("SPY0621")),
     _claim("not-a-variable", "N6",
-           f"{NR}: SPY0622: a store to a name that is not a variable: a def, a type",
-           BARE, lambda c, f: f.own == "none" and f.outer[0] in ("def", "class"), lambda c, f: refuse("SPY0622")),
+           _sources(f"{NR}: SPY0622: a store to a name that is not a variable: a def, a type",
+                    f"{VS}: a store, declared or not, to a name that is not a variable is refused (SPY0622)"),
+           BARE + DECLARATIONS, lambda c, f: f.bound(f.other(c.use)) and not f.has(f.other(c.use), "variable"),
+           lambda c, f: refuse("SPY0622")),
     _claim("new-local", "#1974",
            f"{VD}: bare `x = e` on a name that is not yet bound declares it inside a function",
-           ("store", "walrus"), lambda c, f: f.own == "none" and f.outer[0] == "none", lambda c, f: run("new")),
+           ("store", "walrus"), lambda c, f: not f.bound(f.own) and not f.bound(f.outer[0]), lambda c, f: run("new")),
     _claim("augmented-reads-first", "-", MEASURED,
-           ("aug",), lambda c, f: f.own == "none" and f.outer[0] == "none", lambda c, f: refuse("SPY0200"),
+           ("aug",), lambda c, f: not f.bound(f.own) and not f.bound(f.outer[0]), lambda c, f: refuse("SPY0200"),
            unwritten=True),
     _claim("member-not-bare", "N1",
            f"{VS}: methods cannot read or write class-body names by bare name (SPY0606); every store form is refused",
            BARE + DECLARATIONS, lambda c, f: bool(f.members), lambda c, f: refuse("SPY0606")),
-    Claim("lambda-cannot-declare", "N6",
-          f"{NR}: a lambda cannot declare, so its crossing walrus is always SPY0621",
-          ("walrus",), lambda c, f: f.fn_kind == "lambda" and f.outer[0] in VARIABLES, lambda c, f: refuse("SPY0621")),
+    # The sentence names the lambda; the property it rests on is that the lambda cannot declare.
+    _claim("cannot-declare-crossing", "N6",
+           f"{NR}: a lambda cannot declare, so its crossing walrus is always SPY0621",
+           BARE, lambda c, f: not f.fn_declares and f.has(f.other(c.use), "variable")
+           and f.has(f.other(c.use), "declarable"), lambda c, f: refuse("SPY0621")),
 
-    # ---- `global x` ------------------------------------------------------------------------
-    _claim("global-writes-module", "N6",
-           f"{NR}: to write a module binding from a function, declare `global x`",
-           ("global",), lambda c, f: f.module == "var", lambda c, f: run("module")),
+    # ---- `global x` / `nonlocal x` -----------------------------------------------------------
+    _claim("declaration-writes", "N6",
+           _sources(f"{NR}: to write a module binding from a function, declare `global x`",
+                    f"{NR}: to write an enclosing function's local, declare `nonlocal x`",
+                    f"`nonlocal` over a parameter: {MEASURED} (UNWRITTEN)"),
+           DECLARATIONS, lambda c, f: f.writable_by_declaration(f.other(c.use)),
+           lambda c, f: run("module") if c.use == "global" else run("frame", f.nearest_enclosing[0])),
+    _claim("declaration-over-fixed", "R-TB",
+           f"{RY} R-TB: parameters are `let`-like (B3), and a `let` is never written from another function",
+           DECLARATIONS, lambda c, f: f.has(f.other(c.use), "variable") and not f.has(f.other(c.use), "rebindable"),
+           lambda c, f: refuse("SPY0225"), issue="#1974"),
     _claim("global-names-a-variable", "R-RK",
            f"{VS}: `global x` must name a module variable or module property; it never creates one (SPY0623)",
-           ("global",), lambda c, f: f.module != "var", lambda c, f: refuse("SPY0623")),
-    _claim("global-over-constant", "N6",
-           f"{VS}: a `const` is never written from another function: declaring it is refused (SPY0225)",
-           ("global",), lambda c, f: f.module == "const", lambda c, f: refuse("SPY0225")),
-    _claim("global-not-a-variable", "N6",
-           f"{VS}: a store, declared or not, to a name that is not a variable is refused (SPY0622)",
-           ("global",), lambda c, f: f.module in ("def", "class"), lambda c, f: refuse("SPY0622")),
-
-    # ---- `nonlocal x` ----------------------------------------------------------------------
-    _claim("nonlocal-writes-enclosing", "N6",
-           _sources(f"{NR}: to write an enclosing function's local, declare `nonlocal x`",
-                    f"over a parameter: {MEASURED} (UNWRITTEN)"),
-           ("nonlocal",), lambda c, f: f.writable_by_declaration(f.near),
-           lambda c, f: run("frame", f.nearest_enclosing[0])),
-    _claim("nonlocal-over-fixed", "R-TB",
-           f"{RY} R-TB: parameters are `let`-like (B3), and a `let` is never written from another function",
-           ("nonlocal",), lambda c, f: f.has(f.near, "variable") and not f.has(f.near, "rebindable"),
-           lambda c, f: refuse("SPY0225"), issue="#1974"),
+           ("global",), lambda c, f: not f.writable_by_declaration(f.module), lambda c, f: refuse("SPY0623")),
     _claim("nonlocal-names-a-local", "N6",
            f"{VS}: `nonlocal x` names a local of an enclosing function; with no enclosing binding it is refused (SPY0623)",
-           ("nonlocal",), lambda c, f: f.near == "none", lambda c, f: refuse("SPY0623")),
+           ("nonlocal",), lambda c, f: not f.bound(f.near), lambda c, f: refuse("SPY0623")),
     _claim("nonlocal-not-nested", "N6",
            f"{NR}: SPY0623: `nonlocal` outside a nested function",
            ("nonlocal",), lambda c, f: not f.nested, lambda c, f: refuse("SPY0623")),
     _claim("nonlocal-bound-below", "R-SZ",
            f"{VS}: a binding made after the nested def stays refused, and where a nearer enclosing function binds "
            "`x` later the declaration is refused, never captured from the outer function (SPY0623)",
-           ("nonlocal",), lambda c, f: f.near == "var_after", lambda c, f: refuse("SPY0623")),
-    _claim("nonlocal-over-let", "N6",
-           f"{VS}: a `let` binding is never written from another function: declaring it is refused (SPY0225)",
-           ("nonlocal",), lambda c, f: f.near == "let", lambda c, f: refuse("SPY0225")),
-
-    # ---- either declaration ---------------------------------------------------------------
-    _claim("declaration-own-parameter", "N6",
-           f"{NR}: SPY0623: a declaration that names the function's own parameter",
-           DECLARATIONS, lambda c, f: f.own == "param", lambda c, f: refuse("SPY0623")),
-    _claim("declaration-after-use", "R-KX",
-           f"{VS}: a declaration must precede every use of the name in that function (SPY0623)",
-           DECLARATIONS, lambda c, f: f.own in ("var", "let"), lambda c, f: refuse("SPY0623")),
+           ("nonlocal",), lambda c, f: f.bound(f.near) and not f.has(f.near, "reachable"), lambda c, f: refuse("SPY0623")),
+    _claim("declaration-over-own-binding", "R-KX",
+           _sources(f"{VS}: a declaration must precede every use of the name in that function (SPY0623)",
+                    f"{NR}: SPY0623: a declaration that names the function's own parameter"),
+           DECLARATIONS, lambda c, f: f.bound(f.own), lambda c, f: refuse("SPY0623")),
     Claim("declaration-outside-function", "N6",
           f"{VS}: a declaration at module level or in a class body is refused (SPY0623)",
-          DECLARATIONS, lambda c, f: f.site in ("module", "class"), lambda c, f: refuse("SPY0623")),
+          DECLARATIONS, lambda c, f: f.fn is None, lambda c, f: refuse("SPY0623")),
 ]
 # fmt: on
 
@@ -493,23 +506,20 @@ class Resolution:
 
 
 RUNS_OWN = ("own-rebindable", "walrus-follows-store")
-DECLARED = ("global-writes-module", "nonlocal-writes-enclosing")
-REFUSED_DECLARATION = ("declaration-after-use", "declaration-own-parameter")
 
 # fmt: off
 RESOLUTIONS: List[Resolution] = [
     Resolution("member-not-bare", RUNS_OWN, "text",
                "N1: the innermost scope wins. A local of the method is not the member (variable_scoping.md's own "
                "example binds `let count` in a method of a class with a member `count`)."),
-    Resolution("member-not-bare", DECLARED, "text",
+    Resolution("member-not-bare", ("declaration-writes",), "text",
                "R-RK: a declaration gives the name one meaning for the whole function, the module's or the "
                "enclosing function's binding. A member is not in the method's scope chain."),
     Resolution("new-local", ("member-not-bare",), "text",
                "variable_scoping.md: `count = ...` in a method of a class with a member `count` is SPY0606, "
                "never a new local."),
-    Resolution("global-writes-module", REFUSED_DECLARATION, "text",
+    Resolution("declaration-writes", ("declaration-over-own-binding",), "text",
                "The declaration must precede every use of the name in the function, and never names its parameter."),
-    Resolution("nonlocal-writes-enclosing", REFUSED_DECLARATION, "text", "As for `global`."),
 ]
 # fmt: on
 
