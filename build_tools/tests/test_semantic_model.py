@@ -98,6 +98,28 @@ def test_the_block_forms_are_layer_s_statement_bodies():
     assert set(binding.TEST_FORMS.values()) <= tests
 
 
+def test_every_region_names_a_layer_s_slot():
+    """A region is a construct of the syntax: its binding slot exists, a block declaration's form is
+    a block form, and a target's slot holds a binder (or names the node whose string field binds)."""
+    slots = {
+        f"{owner}.{slot.name}"
+        for owner in GRAMMAR.bases
+        for slot in GRAMMAR.slots(owner)
+    }
+    assert {row["slot"] for row in binding.REGIONS.values()} <= slots
+    blocks = {
+        k
+        for k, row in binding.REGIONS.items()
+        if row["slot"] in binding.BLOCK_FORMS.values()
+    }
+    assert blocks >= set(binding.BLOCK_FORMS)
+    binders = {k for k, v in READ_POSITIONS.items() if v == "binder"}
+    assert {
+        binding.REGIONS[r]["slot"]
+        for r in ("for-target", "with-as", "match-capture", "comp-target")
+    } <= binders
+
+
 def test_every_block_form_is_seen_running():
     """Each form renders a program the compiler runs, for some use."""
     running = {
@@ -274,6 +296,7 @@ def test_no_claim_names_a_kind():
         set(binding.SCOPE_KINDS)
         | set(binding.BINDING_KINDS)
         | set(binding.ORDERS)
+        | set(binding.REGIONS)
         | {binding.NONE}
     )
     named = {
@@ -291,8 +314,17 @@ def test_the_tables_are_complete():
     }
     assert {k for k, _ in placed} - {binding.NONE} == set(binding.BINDING_KINDS)
     assert {o for _, o in placed} == set(binding.ORDERS)
-    for table in (binding.BINDING_KINDS, binding.SCOPE_KINDS, binding.ORDERS):
+    tables = (
+        binding.BINDING_KINDS,
+        binding.SCOPE_KINDS,
+        binding.ORDERS,
+        binding.REGIONS,
+    )
+    for table in tables:
         assert len({tuple(sorted(row)) for row in table.values()}) == 1
+    assert {f.region for c in ALL for f in c.frames} - {""} == set(binding.REGIONS)
+    holders = {row["holder"] for row in binding.REGIONS.values()}
+    assert holders - {""} <= set(binding.SCOPE_KINDS)
     assert set(binding.FRAME_BINDINGS) == set(binding.SCOPE_KINDS)
     assert set(binding.READ_FRAME_BINDINGS) <= set(binding.SCOPE_KINDS)
 
@@ -361,7 +393,37 @@ def _read_past_a_later_enclosing_binding(c) -> bool:
     if c.use != "read" or f.own_visible or f.own_below:
         return False  # a read above its own function's binding is R-KX's class
     seen = f.visible_enclosing[0] if f.visible_enclosing else -1
-    return any(i > seen and not f.has(b, "precedes") for i, b in f.enclosing)
+    return any(
+        i > seen and f.bound(b) and not f.has(b, "precedes") for i, b in f.enclosing
+    )
+
+
+def _region(c) -> str:
+    regions = [f.region for f in c.frames if f.region]
+    return regions[0] if regions else ""
+
+
+def _read_past_a_block_declaration(c) -> bool:
+    """deviations.yaml `block-scoping-if`, `-while`, `-for`, `-try-except`, `-match`, `-with`: a
+    declaration in a block body is not seen after the block, so with an outer binding visible the
+    read prints the outer value where python prints the inner one."""
+    return c.use == "read" and _region(c) in binding.BLOCK_FORMS
+
+
+def _read_past_a_reused_target(c) -> bool:
+    """deviations.yaml `construct-target-reuses-outer-name` (PENDING S2, #2425): a `for`, `with` or
+    `except ... as` target reusing a visible name leaves it unchanged; python rebinds it (and
+    deletes an `except` target, so python raises)."""
+    return (
+        c.use == "read" and bool(_region(c)) and binding.REGIONS[_region(c)]["target"]
+    )
+
+
+def _read_past_a_match_capture(c) -> bool:
+    """#2425 (comment 6664438945, the match-capture cells): a `case x:` capture reusing a visible
+    name leaves it unchanged after the `match`; python rebinds it. No deviations.yaml row, and S2's
+    text names `for`, `except` and `with` only."""
+    return c.use == "read" and _region(c) == "match-capture"
 
 
 # Each running shape that prints something other than python is in exactly one named class, which
@@ -369,6 +431,9 @@ def _read_past_a_later_enclosing_binding(c) -> bool:
 PYTHON_DIFFERS = {
     "R-KX pending (#2425)": _read_above_own_binding,
     "a later enclosing binding (#2425 comment 7462820377)": _read_past_a_later_enclosing_binding,
+    "block-scoping-* (deviations.yaml)": _read_past_a_block_declaration,
+    "construct-target-reuses-outer-name (deviations.yaml; S2, #2425)": _read_past_a_reused_target,
+    "a match capture reuses a name (#2425 comment 6664438945)": _read_past_a_match_capture,
 }
 
 
@@ -389,7 +454,7 @@ def test_a_program_that_runs_prints_what_python_prints():
     assert set(tight) == set(
         differs
     )  # no class names a shape that prints what python prints
-    assert len(differs) == 204
+    assert len(differs) == 360  # 204 reads, 156 reads after a region
 
 
 def test_what_the_pending_rulings_change_is_counted():
@@ -419,10 +484,22 @@ def test_what_the_pending_rulings_change_is_counted():
     above = [c for c in reads if facts(c).own_below]
     assert len(above) == 164
     assert all(predict(judge(c, stage="ruled")) == "refused:*" for c in above)
-    past = [c for c in reads if not facts(c).own_below]
+    past = [c for c in reads if not facts(c).own_below and not _region(c)]
     assert len(past) == 12
     assert all(predict(judge(c)) == "refused:SPY0200" for c in past)
     assert all(_read_past_a_later_enclosing_binding(c) for c in past)
+    # Regions: 45 reads after a reused `for`, `with` or `except` target, which S2 refuses (9 of
+    # them refused today by the interim rule); 30 reads after a block's binding with the module's
+    # variable below the functions, refused today by the interim rule and read from the module once
+    # it retires (the block-scoping-* rows' "the OUTER value").
+    regions = [c for c in reads if _region(c)]
+    s2 = [c for c in regions if predict(judge(c, stage="ruled")) == "refused:*"]
+    assert len(s2) == 45 and all(_read_past_a_reused_target(c) for c in s2)
+    rest = [c for c in regions if c not in s2]
+    assert len(rest) == 30
+    assert all(predict(judge(c)) == "refused:SPY0200" for c in rest)
+    assert all(predict(judge(c, stage="ruled")).startswith("runs:") for c in rest)
+    assert len(reads) == 176 + 75
 
 
 # ---- The cache against the compiler under test ----------------------------------------------
@@ -448,6 +525,11 @@ def test_the_cache_is_what_this_compiler_does():
             sample.append(
                 next(c for c in ordered if form(c) == f)
             )  # one shape of every form at least
+    for r in sorted(binding.REGIONS):
+        if not any(_region(c) == r for c in sample):
+            sample.append(
+                next(c for c in ordered if _region(c) == r)
+            )  # and of every region
     try:
         measure_sharpy(render(sample[0]))
     except EvidenceError as exc:
@@ -455,6 +537,7 @@ def test_the_cache_is_what_this_compiler_does():
             pytest.skip(str(exc))
         raise
     assert {c.use for c in sample} == {c.use for c in ALL}
+    assert {_region(c) for c in sample} >= set(binding.REGIONS)
     assert {form(c) for c in sample} >= set(binding.BLOCK_FORMS) | set(
         binding.TEST_FORMS
     )

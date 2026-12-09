@@ -24,6 +24,35 @@ def rebound_value(i: int) -> int:
     return 40 + i
 
 
+def region_value(i: int) -> int:
+    return 50 + i
+
+
+def _region(region: str, i: int) -> List[str]:
+    """The construct of frame i that binds `x` inside it (binding.REGIONS)."""
+    v = region_value(i)
+    if region == "for-target":
+        return [f"for x in [{v}]:", "    pass"]
+    if region == "except-as":
+        return [
+            "try:",
+            '    raise ValueError("v")',
+            "except ValueError as x:",
+            "    pass",
+        ]
+    if region == "with-as":
+        return ['with open("/dev/null") as x:', "    pass"]
+    if region == "match-capture":
+        return [f"match {v}:", "    case x:", "        pass"]
+    if region == "comp-target":
+        return [f"_c = [x for x in [{v}]]"]
+    if region == "comp-walrus":
+        return [f"_c = [(x := {v}) for _k in [0]]"]
+    return _block(
+        region, [f"x: int = {v}"]
+    )  # a declaration in a block body of that form
+
+
 def _decl(kind: str, value: int, py: bool) -> List[str]:
     kind = split(kind)[0]
     if kind in ("var", "field"):
@@ -102,6 +131,8 @@ def render(c: Config, py: bool = False) -> str:
         below = frame.binding.endswith(AFTER)
         if frame.kind == "def" and frame.binding in ("var", "let"):
             lines += _decl(frame.binding, frame_value(i), py)
+        if frame.region:
+            lines += _region(frame.region, i)
         if last:
             lines += _site(c.use)
             if below:
@@ -221,8 +252,12 @@ def predict(j: Judgement) -> Optional[str]:
 def _predict_read(c: Config, f, what: Tuple) -> str:
     """What a read that runs prints: the value of the binding it saw, then every frame's own."""
     target = what[0]
-    if target == "own":
+    if target == "own" and f.region_visible == f.fn:
+        value = region_value(f.fn)
+    elif target == "own":
         value = frame_value(f.fn)
+    elif target == "frame" and f.region_visible == what[1]:
+        value = region_value(what[1])
     elif target == "frame":
         i, when = what[1], what[2]
         late = c.frames[i].rebound and when == "call"
@@ -233,7 +268,8 @@ def _predict_read(c: Config, f, what: Tuple) -> str:
     for i in reversed(range(len(c.frames))):
         frame = c.frames[i]
         if frame.kind == "def" and frame.binding != "none":
-            out.append(f"f{i} {rebound_value(i) if frame.rebound else frame_value(i)}")
+            own = region_value(i) if f.region_visible == i else frame_value(i)
+            out.append(f"f{i} {rebound_value(i) if frame.rebound else own}")
     if split(c.module)[0] in ("var", "const"):
         out.append(f"mod {MODULE_VALUE}")
     return "runs:" + "".join(line + "\n" for line in out)

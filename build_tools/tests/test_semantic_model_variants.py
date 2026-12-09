@@ -52,7 +52,9 @@ def test_the_baseline_changes_nothing(stage):
 
 
 def test_applying_a_variant_leaves_the_baseline_unchanged():
-    tables = copy.deepcopy((binding.SCOPE_KINDS, binding.BINDING_KINDS, binding.ORDERS))
+    tables = copy.deepcopy(
+        (binding.SCOPE_KINDS, binding.BINDING_KINDS, binding.ORDERS, binding.REGIONS)
+    )
     claims, resolutions = list(binding.CLAIMS), list(binding.RESOLUTIONS)
     before = {
         (c.key(), s): (judge(c, stage=s).status, judge(c, stage=s).verdicts)
@@ -61,12 +63,18 @@ def test_applying_a_variant_leaves_the_baseline_unchanged():
     }
     for variant in list(VARIANTS.values()) + list(flips()):
         compare(variant, "today", ALL[::7])
-    assert (binding.SCOPE_KINDS, binding.BINDING_KINDS, binding.ORDERS) == tables
+    assert (
+        binding.SCOPE_KINDS,
+        binding.BINDING_KINDS,
+        binding.ORDERS,
+        binding.REGIONS,
+    ) == tables
     assert (binding.CLAIMS, binding.RESOLUTIONS) == (claims, resolutions)
     assert (
         binding.BASE.scopes is binding.SCOPE_KINDS
         and binding.BASE.bindings is binding.BINDING_KINDS
         and binding.BASE.orders is binding.ORDERS
+        and binding.BASE.regions is binding.REGIONS
     )
     after = {
         (c.key(), s): (judge(c, stage=s).status, judge(c, stage=s).verdicts)
@@ -81,6 +89,7 @@ def test_a_variant_names_only_what_exists():
         Variant("x", "?", scopes={"lambda": {"statement": True}}),
         Variant("x", "?", bindings={"let": {"rebindable": {"tomorrow": False}}}),
         Variant("x", "?", orders={"below": {"reachable": True}}),
+        Variant("x", "?", regions={"for-target": {"hides": False}}),
         Variant("x", "?", disable=("no-such-claim",)),
         Variant("x", "?", drop=("new-local < nothing",)),
     ):
@@ -94,6 +103,7 @@ def test_the_sweep_flips_every_boolean_of_the_tables():
         ("SCOPE_KINDS", binding.SCOPE_KINDS),
         ("BINDING_KINDS", binding.BINDING_KINDS),
         ("ORDERS", binding.ORDERS),
+        ("REGIONS", binding.REGIONS),
     ):
         for kind, row in rows.items():
             for prop, value in row.items():
@@ -130,9 +140,13 @@ def test_the_pending_rulings_are_exactly_their_table_cells():
     assert not keys(let) & keys(param)
     stores = {k for k in keys(landed) if not k.startswith("read @")}
     assert keys(let) | keys(param) == stores
-    # A read's pending change is a sentence, not a cell: #2425's R-KX lands and its interim
+    # A read's pending change is a sentence, not a cell: #2425's R-KX and S2 land and its interim
     # refusal retires. Every read that moves is one of theirs.
-    staged = {"read-above-own-binding", "interim-no-module-below"}
+    staged = {
+        "read-above-own-binding",
+        "interim-no-module-below",
+        "target-reused-read-after",
+    }
     for key in keys(landed) - stores:
         c = next(c for c in ALL if c.key() == key)
         fired = {cl.id for s in STAGES for cl, _ in judge(c, stage=s).fired}
