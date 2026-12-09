@@ -88,7 +88,8 @@ USES = ("store", "aug", "walrus", "global", "nonlocal")
 #               ruling lands; R-TB: so is a parameter, which is `let`-like)
 #   declarable  another function may write it after declaring it `global` / `nonlocal`, so a bare
 #               store from there crosses a function boundary (SPY0621). False: "a `const` or a
-#               `let` binding is never written from another function" (SPY0225)
+#               `let` binding is never written from another function" (SPY0225); and, once R-TB
+#               lands, a parameter: the owner's ruling of 2026-12-09, "SPY0225 like a let"
 #   reachable   a bare name in a scope nested below its frame sees it (N5: a local is visible from
 #               its declaration, so one bound below the nested def is not)
 #   fixed_code  the code a store over it is refused with once it cannot be rebound; "*" where no
@@ -115,7 +116,7 @@ BINDING_KINDS: Dict[str, Dict[str, object]] = {
     "var": _kind(True, True, True, True, "*"),
     "var_after": _kind(True, True, True, False, "*"),
     "let": _kind(True, _until_ruled(), False, True, "SPY0225"),
-    "param": _kind(True, _until_ruled(), True, True, "*"),
+    "param": _kind(True, _until_ruled(), _until_ruled(), True, "*"),
     "field": _kind(True, True, True, True, "*"),  # a class body's members
     "static": _kind(True, True, True, True, "*"),
     "const": _kind(True, False, False, True, "SPY0225"),  # a class body's or the module's
@@ -468,7 +469,9 @@ CLAIMS: List[Claim] = [
     _claim("never-written-from-another-function", "N6",
            _sources(f"{VS}: a `const` or a `let` binding is never written from another function (SPY0225)",
                     f"{VS}: a `const` is never written from another function: declaring it is refused (SPY0225)",
-                    f"{VS}: a `let` binding is never written from another function: declaring it is refused (SPY0225)"),
+                    f"{VS}: a `let` binding is never written from another function: declaring it is refused (SPY0225)",
+                    "owner ruling 2026-12-09 (R-TB's let-like parameter, ruled stage): a bare store from another "
+                    "function to an enclosing parameter is refused \"SPY0225 like a let\""),
            BARE + DECLARATIONS, lambda c, f: f.has(f.other(c.use), "variable") and not f.has(f.other(c.use), "declarable"),
            lambda c, f: refuse("SPY0225")),
     _claim("crossing", "N6",

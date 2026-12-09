@@ -108,10 +108,11 @@ def test_the_sweep_flips_every_boolean_of_both_tables():
     )  # a per-stage cell is one flip per stage
 
 
-def test_the_pending_rulings_are_exactly_two_table_cells():
-    """`pending-rulings-landed` (the baseline judged at ruled) moves the same 601 shapes that
+def test_the_pending_rulings_are_exactly_their_table_cells():
+    """`pending-rulings-landed` (the baseline judged at ruled) moves the same 2,350 shapes that
     test_what_the_pending_rulings_change_is_counted counts by prediction, and they split, with no
-    overlap, into the two cells #1974 and R-TB change: let.rebindable and param.rebindable."""
+    overlap, into #1974's cell (let.rebindable) and R-TB's two (param.rebindable, and
+    param.declarable as the owner ruled on 2026-12-09)."""
     landed = compare(VARIANTS["pending-rulings-landed"], "today", ALL)
     let = compare(VARIANTS["let-immutable-now"], "today", ALL)
     param = compare(VARIANTS["parameters-let-like-now"], "today", ALL)
@@ -167,3 +168,21 @@ def test_class_is_not_closed_meets_nonlocal_not_nested():
     assert not any(
         cl.id == "member-not-bare" for c in ALL for cl, _ in judge(c, model=model).fired
     )
+
+
+def test_the_2026_12_09_ruling_is_one_cell():
+    """Undoing the ruling at `ruled` (a parameter stays declarable) moves exactly the 281 bare
+    stores to an enclosing parameter back from SPY0225 to SPY0621, and nothing at `today`."""
+    v = VARIANTS["parameters-stay-declarable"]
+    assert compare(v, "today", ALL).changed == 0
+    ruled = compare(v, "ruled", ALL)
+    assert ruled.changed == ruled.count("refuse->other") == 281
+    for before, after in (p for pairs in ruled.classes.values() for p in pairs):
+        assert (
+            "SPY0225" in before.verdicts[0][1]
+            and "SPY0621" not in before.verdicts[0][1]
+        )
+        assert (
+            "SPY0621" in after.verdicts[0][1] and "SPY0225" not in after.verdicts[0][1]
+        )
+        assert after.config.use in ("store", "aug", "walrus")

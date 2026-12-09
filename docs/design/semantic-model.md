@@ -95,8 +95,9 @@ rebind it is an error", and R-TB says parameters are `let`-like. Today a plain s
 function's own `let` or parameter runs. The model separates the two by stage, and the difference is
 then countable: **2,027 of the 8,454 shapes run today and are refused once the pending rulings
 land** (596 stores to an own `let`, 596 to an own parameter, 758 walruses, 77 `nonlocal`s over an
-enclosing parameter). No document says which sentences describe which stage. The owner has since ruled on it (see
-"Open for the owner").
+enclosing parameter). Another 323 are refused at both stages with another code once they land: 281
+of them by the owner's ruling of 2026-12-09 (experiment bed, finding 1). No document says which
+sentences describe which stage. The owner has since ruled on it (see "Open for the owner").
 
 **2. Two sentences claim more than they mean.**
 
@@ -162,7 +163,7 @@ property reaches every sentence that rests on it.
 ```bash
 python3 -m build_tools.semantic_model.experiment --list
 python3 -m build_tools.semantic_model.experiment --variant class-is-not-closed --examples 2
-python3 -m build_tools.semantic_model.experiment --variant parameters-wholly-let-like --stage ruled
+python3 -m build_tools.semantic_model.experiment --variant parameters-stay-declarable --stage ruled
 python3 -m build_tools.semantic_model.experiment --sweep --top 15
 ```
 
@@ -201,22 +202,27 @@ one cell per stage) and ranks the flips by the shapes they change at either stag
 | `lambda-can-declare` | 0 | 72 derivations only: see 2 below |
 | `comprehension-is-a-function` | 81 | 81 walruses that run (as in python) are refused SPY0621 or SPY0225 |
 | `class-is-not-closed` | 1,113 | 100 new clashes; 10 nonlocals run that python refuses; the rest drop SPY0606 or change code |
-| `let-immutable-now` | 975 | run->refuse: #1974's part of the 2,069 |
-| `parameters-let-like-now` | 1,094 | R-TB's part of the 2,069 |
-| `parameters-wholly-let-like` | 0 (281 at ruled) | SPY0621 -> SPY0225 for a bare store to an enclosing parameter |
-| `pending-rulings-landed` | 2,069 | the baseline judged at `ruled`; the same 2,069 the gate counts |
+| `let-immutable-now` | 975 | run->refuse: #1974's part of the 2,350 |
+| `parameters-let-like-now` | 1,375 | R-TB's part of the 2,350 (1,052 run->refuse; 323 change code) |
+| `parameters-stay-declarable` | 0 (281 at ruled) | undoes the 2026-12-09 ruling: SPY0225 -> SPY0621 for a bare store to an enclosing parameter |
+| `pending-rulings-landed` | 2,350 | the baseline judged at `ruled`; the same 2,350 the gate counts |
 | `method-store-is-local` | 84 | SPY0606 -> a new local; all 84 print what python prints |
 
 The sweep's largest flips are the expected ones (a `def` that is not a function leaves 5,124 shapes
 with no answer; a block that is a function changes 3,201; a closed `def` changes 1,927).
 The findings are smaller:
 
-1. **R-TB's "`let`-like" is two properties, and the text uses one of each.** Ruled, a parameter
-   cannot be rebound, so `nonlocal` over it is SPY0225 "because a `let` is never written from
-   another function". A bare store to the same enclosing parameter is still SPY0621, where the same
-   store to an enclosing `let` is SPY0225. The model keeps both only because the table splits
-   `rebindable` from `declarable`. Reading R-TB whole moves 281 shapes. The two sentences agree by
-   accident: both are refusals, and two refusals never clash, so only the code (N7) shows it.
+1. **R-TB's "`let`-like" was two properties, and the text used one of each.** Ruled, a parameter
+   could not be rebound, so `nonlocal` over it was SPY0225 "because a `let` is never written from
+   another function". A bare store to the same enclosing parameter was still SPY0621, where the same
+   store to an enclosing `let` is SPY0225. The two sentences agreed by accident: both are refusals,
+   and two refusals never clash, so only the code (N7) showed it. **Ruled by the owner on
+   2026-12-09: "SPY0225 like a let".** `param.declarable` is now false at `ruled`, which moves 281
+   shapes from SPY0621 to SPY0225 and none at `today`; `parameters-stay-declarable` is the undo.
+   `rebindable` and `declarable` still differ for a `let` today (rebound by its own function,
+   never written from another), so both properties stay. The claim `declaration-over-fixed` now
+   always fires with `never-written-from-another-function` and the same code; it still decides
+   alone under a variant in which a binding is declarable but not rebindable.
 2. **`declares` decides nothing.** No shape puts a declaration in a scope that cannot hold one
    (Layer S), so no claim refuses one, and the one claim that reads `declares`
    (`cannot-declare-crossing`, the lambda's walrus) always fires with `crossing` and the same code.
@@ -230,8 +236,9 @@ The findings are smaller:
 4. **A Python 3 comprehension is not a function for the walrus.** Making the comprehension a
    function refuses 81 walruses that python runs, because PEP 572 binds the walrus in the
    containing function. The model as written agrees with python.
-5. **The pending rulings are exactly two table cells.** `let.rebindable` and `param.rebindable` at
-   `ruled` account for all 2,069 shapes, with no overlap.
+5. **The pending rulings are exactly their table cells.** `let.rebindable`, and
+   `param.rebindable` with `param.declarable`, at `ruled` account for all 2,350 shapes, with no
+   overlap between #1974's and R-TB's.
 
 ### Adding a property or a variant
 
@@ -311,4 +318,5 @@ spec states beside it.
 
 1. Should the model's gate join the commit gate? It runs in the Python job in a few seconds without a compiler. The
    cache goes stale when the compiler changes, and re-measuring takes about 15 minutes.
-2. Is the walrus defect (finding 4) a cell of #2425 or a class of its own?
+2. Is the walrus defect (finding 4) a cell of #2425 or a class of its own? (#2844 now holds the block
+   positions; #2425 keeps the comprehension.)
