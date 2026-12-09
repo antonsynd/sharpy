@@ -589,12 +589,12 @@ def cell_html(
         )
         why, issue = STAGE_RULINGS[(row, col)]
         text += f' <span class="src">(as ruled: {esc(why)}; <a href="{ISSUE.format(issue)}">#{issue}</a>)</span>'
-        pill = f'<span class="pill yes">{yes(v["today"])}</span><span class="pill no">{yes(v["ruled"])}</span>'
+        pill = f'<span class="pill note">{esc(col)}: {yes(v["today"])}, then {yes(v["ruled"])}</span>'
         names = [flip_name(table, row, col, v[s], s) for s in STAGES]
     else:
         text = esc(tpl.say(v))
         pill = f'<span class="pill {"yes" if v is True else "no" if v is False else "note"}">' + (
-            yes(v) if isinstance(v, bool) else esc(v if v != "" else "function") ) + "</span>"  # fmt: skip
+            f"{esc(col)}: {yes(v)}" if isinstance(v, bool) else esc(v if v != "" else "function") ) + "</span>"  # fmt: skip
         names = (
             [flip_name(table, r, col, TABLES[table][r][col], None) for r in members]
             if isinstance(v, bool)
