@@ -130,7 +130,7 @@ def predict(j: Judgement) -> Optional[str]:
     kind, what = j.verdicts[0]
     if kind == "refuse":
         return "refused:" + "|".join(what)
-    c, f = j.config, facts(j.config)
+    c, f = j.config, facts(j.config, j.stage, j.model)
     target = what[0]
     written = (
         None
