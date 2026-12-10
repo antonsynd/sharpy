@@ -30,10 +30,20 @@ description, which GitHub reads only when the PR targets the default branch: the
 it for a PR into `mainline` (the promotion; owner, 2026-11-18). An issue is cited as `Refs #N`.
 
 Usage:
-    python3 build_tools/check_commit_subjects.py [<range>] [--max 72] [--grandfather <sha>|none]
+    python3 build_tools/check_commit_subjects.py [<range>...] [--max 72] [--grandfather <sha>|none]
         [--pr-author=<login>] [--pr-title=<title>] [--pr-body=<description>]
+    python3 build_tools/check_commit_subjects.py --message-file <path> [--max 72]
 
 <range> is any `git rev-list` range (`origin/dev..HEAD`, `A...B`); it defaults to `@{upstream}..HEAD`.
+Several words are one range (`-- <sha> --not --remotes=origin`: the `--` ends the options), which is
+how the pre-push hook names a new branch's commits.
+
+`--message-file` judges one message before it is a commit: the commit-msg hook
+(build_tools/githooks/commit-msg, installed by build_tools/install_githooks.sh) passes the file git
+wrote. The same rules apply to it: the subject length (a merge in progress, or a `Revert "..."`
+subject, is exempt) and closing keywords. The file is read as `git commit`'s default cleanup stores
+it: comment lines and everything from the `--verbose` scissors line on are dropped, then leading
+blank lines.
 An empty range is clean. An unknown grandfather sha (a clone that lacks it) exempts nothing. Exit 0 if clean, 1 if any subject is over the limit
 or any message has a closing keyword (one `::error::` line per offence, so a CI log shows the sha and
 the subject or the keyword), 2 if git fails or gives no message for a commit of the range.
@@ -42,6 +52,7 @@ the subject or the keyword), 2 if git fails or gives no message for a commit of 
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -135,6 +146,77 @@ def closing_keywords(message: str) -> list[str]:
     return [" ".join(m.group(0).split()) for m in CLOSING_KEYWORD.finditer(text)]
 
 
+SCISSORS = " ------------------------ >8 ------------------------"
+
+
+def message_from_file(text: str, comment_char: str = "#") -> str:
+    """The message `git commit` stores from a commit-msg hook's file under its default cleanup:
+    everything from the scissors line on goes (`--verbose` puts the diff there), then every line that
+    starts with `comment_char`, then leading blank lines and trailing whitespace."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    if comment_char + SCISSORS in lines:
+        lines = lines[: lines.index(comment_char + SCISSORS)]
+    kept = [line for line in lines if not line.startswith(comment_char)]
+    return "\n".join(kept).strip("\n").rstrip() + "\n"
+
+
+def merge_in_progress(cwd: str | None = None) -> bool:
+    """True while `git merge` (or a conflicted one being committed) is writing its merge commit."""
+    result = subprocess.run(
+        ["git", "rev-parse", "--git-path", "MERGE_HEAD"],
+        capture_output=True,
+        text=True,
+        cwd=cwd,
+        check=False,
+    )
+    path = result.stdout.strip()
+    if result.returncode != 0 or not path:
+        return False
+    return os.path.exists(path if os.path.isabs(path) else os.path.join(cwd or os.getcwd(), path))
+
+
+def comment_char(cwd: str | None = None) -> str:
+    """git's core.commentChar when it is one character, else `#` (`auto` picks per message; rare)."""
+    result = subprocess.run(
+        ["git", "config", "--get", "core.commentChar"],
+        capture_output=True,
+        text=True,
+        cwd=cwd,
+        check=False,
+    )
+    value = result.stdout.strip()
+    return value if len(value) == 1 else "#"
+
+
+def check_message_file(path: str, max_len: int = DEFAULT_MAX) -> int:
+    """The commit-msg hook's verdict on one message: 0 clean, 1 an offence, 2 unreadable."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            raw = f.read()
+    except OSError as exc:
+        print(f"check_commit_subjects: {exc}", file=sys.stderr)
+        return 2
+    message = message_from_file(raw, comment_char())
+    subject = message.split("\n", 1)[0]
+    commit = Commit("0" * 40, subject, 2 if merge_in_progress() else 1)
+    status = 0
+    if offences([commit], max_len):
+        print(f"::error::the commit subject is {len(subject)} chars (max {max_len}): {subject}")
+        status = 1
+    found = closing_keywords(message)
+    if found:
+        print(
+            f"::error::the commit message has a closing keyword ({'; '.join(found)}): GitHub closes"
+            f" that issue when the commit reaches mainline; use `Refs #N`"
+        )
+        status = 1
+    return status
+
+
+def _range_args(rev_range: str | list[str]) -> list[str]:
+    return [rev_range] if isinstance(rev_range, str) else list(rev_range)
+
+
 def parse_messages(text: str) -> dict[str, str]:
     """Parse `git log -z --format=%H%n%B` output (NUL between records; a message has no NUL) into
     {sha: full message}."""
@@ -149,7 +231,9 @@ def parse_messages(text: str) -> dict[str, str]:
 
 
 def messages(
-    rev_range: str, cwd: str | None = None, exclude_reachable_from: str | None = None
+    rev_range: str | list[str],
+    cwd: str | None = None,
+    exclude_reachable_from: str | None = None,
 ) -> dict[str, str]:
     """The full message of each commit of `rev_range` (minus the ancestors of `exclude_reachable_from`)."""
     # `log.showSignature` would print gpg lines into the records (rev_list's rev-list ignores it).
@@ -160,13 +244,13 @@ def messages(
         "--no-show-signature",
         "--no-color",
         "--format=%H%n%B",
-        rev_range,
+        *_range_args(rev_range),
     ]
     if exclude_reachable_from:
         args.append(f"^{exclude_reachable_from}")
     result = subprocess.run(args, capture_output=True, text=True, cwd=cwd, check=False)
     if result.returncode != 0:
-        raise RuntimeError(result.stderr.strip() or f"git log {rev_range} failed")
+        raise RuntimeError(result.stderr.strip() or f"git log {' '.join(_range_args(rev_range))} failed")
     return parse_messages(result.stdout)
 
 
@@ -220,15 +304,19 @@ def judged_shas(shas: list[str], cwd: str | None = None) -> frozenset:
 
 
 def rev_list(
-    rev_range: str, cwd: str | None = None, exclude_reachable_from: str | None = None
+    rev_range: str | list[str],
+    cwd: str | None = None,
+    exclude_reachable_from: str | None = None,
 ) -> list[Commit]:
     """The commits of `rev_range`; with `exclude_reachable_from`, minus every ancestor of that commit."""
-    args = ["git", "rev-list", "--format=%H%x00%P%x00%s%x00%ae", rev_range]
+    args = ["git", "rev-list", "--format=%H%x00%P%x00%s%x00%ae", *_range_args(rev_range)]
     if exclude_reachable_from:
         args.append(f"^{exclude_reachable_from}")
     result = subprocess.run(args, capture_output=True, text=True, cwd=cwd, check=False)
     if result.returncode != 0:
-        raise RuntimeError(result.stderr.strip() or f"git rev-list {rev_range} failed")
+        raise RuntimeError(
+            result.stderr.strip() or f"git rev-list {' '.join(_range_args(rev_range))} failed"
+        )
     return parse_rev_list(result.stdout)
 
 
@@ -236,9 +324,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "range",
-        nargs="?",
-        default=DEFAULT_RANGE,
-        help=f"git rev-list range (default {DEFAULT_RANGE})",
+        nargs="*",
+        help=f"git rev-list range, one or more words (default {DEFAULT_RANGE})",
+    )
+    parser.add_argument(
+        "--message-file",
+        help="judge one commit message file (the commit-msg hook) instead of a range",
     )
     parser.add_argument(
         "--max",
@@ -268,15 +359,21 @@ def main(argv: list[str] | None = None) -> int:
         f" is {DEPENDABOT_LOGIN} or the commit is already on {' or '.join(JUDGED_REFS)}",
     )
     args = parser.parse_args(argv)
+    if args.message_file is not None:
+        if args.range:
+            parser.error("--message-file takes no range")
+        return check_message_file(args.message_file, args.max)
+    rev_range = args.range or [DEFAULT_RANGE]
+    label = " ".join(rev_range)
 
     grandfather = None if args.grandfather.lower() == "none" else args.grandfather
     if grandfather and not commit_exists(grandfather):
         grandfather = None
 
     try:
-        all_commits = rev_list(args.range)
-        commits = rev_list(args.range, exclude_reachable_from=grandfather) if grandfather else all_commits
-        bodies = messages(args.range, exclude_reachable_from=grandfather)
+        all_commits = rev_list(rev_range)
+        commits = rev_list(rev_range, exclude_reachable_from=grandfather) if grandfather else all_commits
+        bodies = messages(rev_range, exclude_reachable_from=grandfather)
     except RuntimeError as exc:
         print(f"check_commit_subjects: {exc}", file=sys.stderr)
         return 2
@@ -298,7 +395,7 @@ def main(argv: list[str] | None = None) -> int:
     if unread or len(bodies) != len(commits):
         print(
             f"check_commit_subjects: git log gave {len(bodies)} messages for {len(commits)} commits"
-            f" of {args.range}" + (f", none for {unread[0][:9]}" if unread else ""),
+            f" of {label}" + (f", none for {unread[0][:9]}" if unread else ""),
             file=sys.stderr,
         )
         return 2
@@ -324,16 +421,16 @@ def main(argv: list[str] | None = None) -> int:
     if bad or keyed or title_keys or body_keys:
         if bad:
             print(
-                f"check_commit_subjects: {len(bad)} of {checked} subjects over {args.max} chars in {args.range}"
+                f"check_commit_subjects: {len(bad)} of {checked} subjects over {args.max} chars in {label}"
             )
         if keyed:
             print(
                 f"check_commit_subjects: {len(keyed)} of {len(commits)} messages have a closing keyword"
-                f" in {args.range}"
+                f" in {label}"
             )
         return 1
     print(
-        f"check_commit_subjects: {checked} subjects checked in {args.range}, none over {args.max} chars"
+        f"check_commit_subjects: {checked} subjects checked in {label}, none over {args.max} chars"
         + (
             f" ({len(commits) - checked} merge/revert exempt)"
             if len(commits) != checked

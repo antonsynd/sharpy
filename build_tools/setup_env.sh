@@ -17,6 +17,8 @@
 #      (pyyaml, click, ruff, and build_tools/sharpy_auto_builder[dev] with pytest, which
 #      `pytest build_tools/tests` imports).
 #   6. .venv/sharpy-env.sh, which puts all of the above on PATH; source it in each shell.
+#   7. The git hooks in build_tools/githooks (build_tools/install_githooks.sh): commit-msg and
+#      pre-push run CI's commit-subject and procedure-reference checks before the push.
 #
 # Usage: build_tools/setup_env.sh [options]
 #
@@ -261,6 +263,11 @@ if ((PROFILE)); then
     log "added $ENV_FILE as the first line of $rc"
   done
 fi
+
+# 6a. git hooks ----------------------------------------------------------------------------
+# commit-msg and pre-push run CI's quick checks before the push (build_tools/install_githooks.sh).
+# A clone whose hooks directory holds hooks of its own keeps them: the installer refuses and says so.
+"$ROOT/build_tools/install_githooks.sh" >&2 || log "warning: git hooks not installed (see above)"
 
 # 6b. optional Codex CLI ------------------------------------------------------------------
 if ((WITH_CODEX)); then

@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# commit-msg: the commit-subject gate CI runs (.github/workflows/commit-subjects.yml), on one message
+# before it is a commit: subject at most 72 characters, no GitHub closing keyword. The rules live in
+# build_tools/check_commit_subjects.py (--message-file); this hook only calls them.
+# Installed by build_tools/install_githooks.sh. Bypass once with `git commit --no-verify`; CI still
+# judges the commit.
+set -uo pipefail
+
+tools="$(cd "$(dirname "$0")/.." && pwd)"
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "commit-msg: python3 not found; commit subject not checked (CI still checks it)" >&2
+  exit 0
+fi
+
+python3 "$tools/check_commit_subjects.py" --message-file "$1"
+rc=$?
+if [ "$rc" -ne 0 ]; then
+  echo "commit-msg: commit refused. Your message is in $1; reword it with" >&2
+  echo "  git commit -e -F \"$1\"   (plus the same -a/-p/paths as before)" >&2
+fi
+exit "$rc"

@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# pre-push: the quick checks CI runs on every PR, run on what is about to be pushed.
+#   1. Commit subjects and closing keywords (.github/workflows/commit-subjects.yml) over each pushed
+#      branch's new commits: `<remote sha>..<local sha>` for a branch the remote has, else the
+#      commits on no remote-tracking branch of that remote. This also covers commits no commit-msg
+#      hook saw (`git commit-tree`, a rebase with --no-verify, a commit made before the install).
+#   2. build_tools/check_skill_refs.py (python-build-tools.yml's test_check_skill_refs.py), when the
+#      repository has .claude/skills. It reads the working tree, not the pushed commits.
+# Installed by build_tools/install_githooks.sh. Bypass once with `git push --no-verify`; CI still
+# runs every check. A tag push or a branch deletion is not judged.
+set -uo pipefail
+
+remote="$1"
+tools="$(cd "$(dirname "$0")/.." && pwd)"
+top="$(git rev-parse --show-toplevel)"
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "pre-push: python3 not found; nothing checked (CI still checks)" >&2
+  exit 0
+fi
+
+is_zero() { case "$1" in *[!0]*) return 1 ;; *) return 0 ;; esac; }
+
+rc=0
+branches=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$remote_ref" in refs/heads/*) ;; *) continue ;; esac
+  is_zero "$local_sha" && continue
+  branches=$((branches + 1))
+  if ! is_zero "$remote_sha" && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+    range=("$remote_sha..$local_sha")
+  else
+    range=("$local_sha" --not "--remotes=$remote")
+  fi
+  echo "pre-push: commit subjects for $local_ref -> $remote_ref"
+  python3 "$tools/check_commit_subjects.py" -- "${range[@]}" || rc=1
+done
+
+if [ "$branches" -gt 0 ] && [ -d "$top/.claude/skills" ]; then
+  echo "pre-push: procedure references (check_skill_refs.py)"
+  out="$(python3 "$tools/check_skill_refs.py" --repo "$top" 2>&1)" || { printf '%s\n' "$out"; rc=1; }
+fi
+
+if [ "$rc" -ne 0 ]; then
+  echo "pre-push: push refused; fix the above (git push --no-verify skips this, CI does not)" >&2
+fi
+exit "$rc"
