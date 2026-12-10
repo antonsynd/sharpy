@@ -18,6 +18,62 @@
 <p align="center"><strong>A statically-typed Pythonic language for .NET</strong></p>
 
 ```python
+# shapes.spy
+from system import Math
+
+union Shape:
+    case Circle(radius: float)
+    case Rect(width: float, height: float)
+
+def area(shape: Shape) -> float:
+    match shape:
+        case Circle(r):
+            return Math.PI * r ** 2
+        case Rect(w, h):
+            return w * h
+
+def parse(spec: str) -> Shape !str:
+    match spec.split():
+        case ["circle", r]:
+            return Ok(Shape.Circle(float(r)))
+        case ["rect", w, h]:
+            return Ok(Shape.Rect(float(w), float(h)))
+        case _:
+            return Err(f"unknown shape: {spec}")
+
+def describe(spec: str) -> str !str:
+    shape = parse(spec)?
+    return Ok(f"{spec}: {area(shape):.2f}")
+
+def main():
+    for spec in ["circle 1", "rect 2 3", "hexagon 4"]:
+        match describe(spec):
+            case Ok(line):
+                print(line)
+            case Err(reason):
+                print(reason)
+```
+
+```bash
+$ sharpyc run shapes.spy
+circle 1: 3.14
+rect 2 3: 6.00
+unknown shape: hexagon 4
+```
+
+## Getting Started
+
+Requires [.NET 10.0 SDK](https://dotnet.microsoft.com/download). .NET 11 (released 2026-11-10) is not a
+target yet ([#2548](https://github.com/antonsynd/sharpy/issues/2548)): `sharpyc` and the programs it
+compiles target `net10.0`, so they need the .NET 10 runtime even on a machine that has .NET 11.
+
+```bash
+dotnet tool install -g sharpyc
+```
+
+Then save this as `hello.spy` and run it:
+
+```python
 # hello.spy
 def greet(name: str) -> str:
     return f"Hello, {name}!"
@@ -29,16 +85,6 @@ def main():
 ```bash
 $ sharpyc run hello.spy
 Hello, World!
-```
-
-## Getting Started
-
-Requires [.NET 10.0 SDK](https://dotnet.microsoft.com/download). .NET 11 (released 2026-11-10) is not a
-target yet ([#2548](https://github.com/antonsynd/sharpy/issues/2548)): `sharpyc` and the programs it
-compiles target `net10.0`, so they need the .NET 10 runtime even on a machine that has .NET 11.
-
-```bash
-dotnet tool install -g sharpyc
 ```
 
 ### Release Archives
