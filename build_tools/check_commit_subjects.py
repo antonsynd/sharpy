@@ -42,8 +42,10 @@ how the pre-push hook names a new branch's commits.
 (build_tools/githooks/commit-msg, installed by build_tools/install_githooks.sh) passes the file git
 wrote. The same rules apply to it: the subject length (a merge in progress, or a `Revert "..."`
 subject, is exempt) and closing keywords. The file is read as `git commit`'s default cleanup stores
-it: comment lines and everything from the `--verbose` scissors line on are dropped, then leading
-blank lines.
+it. Comment lines are dropped only when git will strip them: when the file has git's editor
+instructions (`# Please enter ...`) or the `--verbose` scissors line. A message given with `-m` or
+`-F` and no editor is cleaned as whitespace only, so a subject such as `#2847 ...` is judged as
+written.
 An empty range is clean. An unknown grandfather sha (a clone that lacks it) exempts nothing. Exit 0 if clean, 1 if any subject is over the limit
 or any message has a closing keyword (one `::error::` line per offence, so a CI log shows the sha and
 the subject or the keyword), 2 if git fails or gives no message for a commit of the range.
@@ -149,14 +151,23 @@ def closing_keywords(message: str) -> list[str]:
 SCISSORS = " ------------------------ >8 ------------------------"
 
 
+EDITOR_INSTRUCTIONS = " Please enter "
+
+
 def message_from_file(text: str, comment_char: str = "#") -> str:
-    """The message `git commit` stores from a commit-msg hook's file under its default cleanup:
-    everything from the scissors line on goes (`--verbose` puts the diff there), then every line that
-    starts with `comment_char`, then leading blank lines and trailing whitespace."""
+    """The message `git commit` stores from a commit-msg hook's file. With git's editor instructions
+    or the scissors line in it (the editor was used: `strip` cleanup), everything from the scissors
+    line on goes (`--verbose` puts the diff there) and so does every line that starts with
+    `comment_char`; without them (`-m`, `-F`: `whitespace` cleanup) comment-looking lines stay. Then
+    leading blank lines and trailing whitespace go."""
     lines = text.replace("\r\n", "\n").split("\n")
-    if comment_char + SCISSORS in lines:
-        lines = lines[: lines.index(comment_char + SCISSORS)]
-    kept = [line for line in lines if not line.startswith(comment_char)]
+    scissors = comment_char + SCISSORS
+    edited = scissors in lines or any(
+        line.startswith(comment_char + EDITOR_INSTRUCTIONS) for line in lines
+    )
+    if scissors in lines:
+        lines = lines[: lines.index(scissors)]
+    kept = [line for line in lines if not (edited and line.startswith(comment_char))]
     return "\n".join(kept).strip("\n").rstrip() + "\n"
 
 

@@ -101,7 +101,8 @@ def test_message_from_file_drops_comments_scissors_and_leading_blank_lines():
 
 
 def test_message_from_file_honours_another_comment_char_and_crlf():
-    assert mod.message_from_file("; note\r\nfeat: s\r\n", ";") == "feat: s\n"
+    raw = "; note\r\nfeat: s\r\n; Please enter the commit message\r\n"
+    assert mod.message_from_file(raw, ";") == "feat: s\n"
 
 
 def test_hooks_and_installer_are_executable():
@@ -129,7 +130,8 @@ def run_message(tmp_path: Path, text: str, cwd: Path | None = None) -> subproces
     [
         (AT_LIMIT + "\n", 0),
         (LONG + "\n", 1),
-        ("# " + LONG + "\nfeat: short\n", 0),
+        ("feat: short\n# Please enter the commit message\n# " + LONG + "\n", 0),
+        ("# " + LONG + "\n", 1),
         ("feat: short\n\nThis fixes #12.\n", 1),
         ("feat: short\n\nRefs #12.\n", 0),
         ('Revert "' + LONG + '"\n', 0),
@@ -310,3 +312,68 @@ def test_installed_hooks_run_in_a_linked_worktree(clone: Path, tmp_path: Path):
     git(wt, "add", "f")
     assert git(wt, "commit", "-q", "-m", LONG, check=False).returncode != 0
     assert git(wt, "commit", "-q", "-m", "feat: short", check=False).returncode == 0
+
+
+# --- review findings on #2847 ------------------------------------------------------------------
+
+
+def test_message_without_editor_instructions_keeps_a_hash_led_subject():
+    # `git commit -m "#2847 ..."`: whitespace cleanup keeps the line, so it is the subject.
+    assert mod.message_from_file("#2847 feat: s\n\nbody\n") == "#2847 feat: s\n\nbody\n"
+
+
+def test_message_with_editor_instructions_drops_comment_lines():
+    raw = "feat: s\n\n# Please enter the commit message for your changes. Lines starting\n# with '#' will be ignored.\n"
+    assert mod.message_from_file(raw) == "feat: s\n"
+
+
+def test_commit_msg_judges_a_long_hash_led_subject_given_with_dash_m(repo: Path):
+    result = touch_commit(repo, "#2847 " + LONG)
+    assert result.returncode != 0
+    assert "max 72" in result.stdout + result.stderr
+
+
+def test_commit_msg_does_not_judge_a_body_paragraph_as_the_subject(repo: Path):
+    assert touch_commit(repo, "#1 short", "-m", "z" * 120).returncode == 0
+
+
+def test_commit_msg_strips_git_template_comments_when_the_editor_runs(repo: Path):
+    (repo / "f").write_text("e\n")
+    result = subprocess.run(
+        ["git", "commit", "-q", "-a", "-e", "-m", "feat: edited"],
+        cwd=repo, capture_output=True, text=True, env={**ENV, "GIT_EDITOR": "true"},
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert git(repo, "log", "-1", "--format=%s").stdout.strip() == "feat: edited"
+
+
+def broken_skill(repo: Path) -> Path:
+    skill = repo / ".claude" / "skills" / "x" / "SKILL.md"
+    skill.parent.mkdir(parents=True, exist_ok=True)
+    skill.write_text("---\nname: x\n---\n\nRun `build_tools/nope.py` first.\n")
+    return skill
+
+
+def test_pre_push_skips_check_skill_refs_when_the_push_is_not_the_clean_checkout(
+    repo: Path, remote: Path
+):
+    good = repo / ".claude" / "skills" / "x" / "SKILL.md"
+    good.parent.mkdir(parents=True)
+    good.write_text("---\nname: x\n---\n\nRun the thing first.\n")
+    git(repo, "add", ".claude")
+    git(repo, "commit", "-q", "-m", "docs: skill")
+    git(repo, "branch", "clean")
+    broken_skill(repo)  # modified, not committed: the pushed commit is fine
+    result = git(repo, "push", "origin", "clean", check=False)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "check_skill_refs.py skipped" in result.stdout + result.stderr
+
+
+def test_pre_push_measures_a_push_to_a_url_against_every_remote(repo: Path, remote: Path):
+    # A long subject already on origin is not this push's: pushing by URL must not re-judge it.
+    unhooked_commit(repo, LONG)
+    git(repo, "push", "-q", "--no-verify", "origin", "main")
+    git(repo, "switch", "-q", "-c", "topic")
+    touch_commit(repo, "feat: topic")
+    result = git(repo, "push", str(remote), "topic", check=False)
+    assert result.returncode == 0, result.stdout + result.stderr
