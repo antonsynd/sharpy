@@ -1748,3 +1748,218 @@ def test_only_the_no_newline_marker_is_skipped() -> None:
     assert mod.version_only(CSPROJ_DIFF + pair + marker, ["src/A/A.csproj"]) is None
     other = '\\ <Target Name="E"/>\n'
     assert mod.version_only(CSPROJ_DIFF + pair + other, ["src/A/A.csproj"]) is not None
+
+
+# --- Path names (#2856): git prints a name with a non-ASCII byte as `"src/A\303\251.cs"` ----------
+
+PATH_NAMES = {
+    "ascii": "plain.cs",
+    "non-ASCII": "é.cs",
+    "CJK": "日本.cs",
+    "double quote": 'q"uote.cs',
+    "backslash": "back\\slash.cs",
+    "tab": "tab\there.cs",
+    "newline": "new\nline.cs",
+    "space": "sp ace.cs",
+    "star": "st*r.cs",
+    "brackets": "[b].cs",
+    # Raw in git's output, and str.splitlines() ends a line at each of them.
+    "U+2028": "a\u2028b.cs",
+    "U+2029": "a\u2029b.cs",
+    "U+0085": "a\u0085b.cs",
+    # Not UTF-8 (byte 0xff): read as a surrogate, never a decode crash.
+    "not UTF-8": "\udcff.cs",
+}
+PATH_DIRS = {"src": True, "build_tools": True, ".github/workflows": True, "docs": False}
+# git prints these C-quoted whatever core.quotePath says; the check cannot read their directory, so
+# it counts them as code (a docs file with a tab in its name needing the line is the price).
+STILL_QUOTED = {"double quote", "backslash", "tab", "newline"}
+
+
+@pytest.fixture
+def named(tmp_path: Path) -> Path:
+    r = tmp_path / "repo"
+    r.mkdir()
+    git(r, "init", "-q", "-b", "dev")
+    git(r, "config", "user.email", "t@example.invalid")
+    git(r, "config", "user.name", "t")
+    git(r, "config", "commit.gpgsign", "false")
+    commit(r, "src/a.cs", "0")
+    git(r, "switch", "-q", "-c", "lane")
+    return r
+
+
+@pytest.mark.parametrize("directory", PATH_DIRS)
+@pytest.mark.parametrize("name", PATH_NAMES)
+def test_a_code_path_is_one_whatever_its_name(named, name: str, directory: str) -> None:
+    head = commit(named, f"{directory}/{PATH_NAMES[name]}", "1")
+    g = mod.Git(str(named))
+    paths = g.changed_paths("dev", head)
+    assert len(paths) == 1, paths
+    code = PATH_DIRS[directory] or name in STILL_QUOTED
+    want = mod.MISSING if code else mod.NOT_REQUIRED
+    result = mod.judge("", paths, head, "dev", g, author="someone")
+    assert result.verdict == want, (paths, result.detail)
+
+
+@pytest.mark.parametrize("name", PATH_NAMES)
+def test_code_after_the_review_is_stale_whatever_its_name(named, name: str) -> None:
+    reviewed = commit(named, "src/b.cs", "1")
+    head = commit(named, f"src/{PATH_NAMES[name]}", "1")
+    g = mod.Git(str(named))
+    body = f"Independent review @ {reviewed[:9]}: merge; 1 applied, 0 declined"
+    result = mod.judge(body, g.changed_paths("dev", head), head, "dev", g)
+    assert result.verdict == mod.STALE, result.detail
+
+
+NAMED_CSPROJ = '<Project>\n  <ItemGroup>\n    <PackageReference Include="Foo" Version="{}" />\n  </ItemGroup>\n</Project>\n'
+
+
+@pytest.mark.parametrize(
+    "directory, exempt",
+    [
+        ("src/Ünï", True),  # a non-ASCII manifest is read raw and still exempt
+        ("src/日本", True),
+        ("src/sp ace", True),
+        ("src/[a]", True),  # literal, though `src/a` also exists and is unchanged
+        ("src/st*r", True),
+        ('src/q"uote', False),  # git still quotes it: counted as code, never exempt
+        ("src/back\\slash", False),
+    ],
+)
+def test_a_dependabot_bump_of_a_manifest_named_oddly(
+    named, directory: str, exempt: bool
+) -> None:
+    for d in (directory, "src/a", "src/st1r"):
+        (named / d).mkdir(parents=True, exist_ok=True)
+        (named / d / "A.csproj").write_text(NAMED_CSPROJ.format("1.0.0"))
+    git(named, "add", "-A")
+    git(named, "commit", "-q", "-m", "manifests")
+    git(named, "branch", "-f", "dev", "HEAD")
+    (named / directory / "A.csproj").write_text(NAMED_CSPROJ.format("1.1.0"))
+    git(named, "add", "-A")
+    git(named, "commit", "-q", "-m", "bump")
+    head = git(named, "rev-parse", "HEAD")
+    g = mod.Git(str(named))
+    result = mod.judge(
+        "", g.changed_paths("dev", head), head, "dev", g, author="dependabot[bot]"
+    )
+    want = mod.NOT_REQUIRED if exempt else mod.MISSING
+    assert result.verdict == want, result.detail
+
+
+SEPARATORS = ["\u2028", "\u2029", "\u0085"]
+
+
+@pytest.mark.parametrize("sep", SEPARATORS)
+def test_a_dependabot_pr_adding_a_file_named_with_a_line_separator_is_not_exempt(
+    named, sep: str
+) -> None:
+    # A name cut at the separator reads as two manifests (`src/A/A.csproj` and `.cs`), the real
+    # manifest bump hides the added source file, and the exemption is taken.
+    (named / "src/A").mkdir(parents=True)
+    (named / "src/A/A.csproj").write_text(NAMED_CSPROJ.format("1.0.0"))
+    git(named, "add", "-A")
+    git(named, "commit", "-q", "-m", "manifest")
+    git(named, "branch", "-f", "dev", "HEAD")
+    (named / "src/A/A.csproj").write_text(NAMED_CSPROJ.format("1.1.0"))
+    (named / f"src/A/A.csproj{sep}.cs").write_text("class Evil {}")
+    git(named, "add", "-A")
+    git(named, "commit", "-q", "-m", "bump and a file")
+    head = git(named, "rev-parse", "HEAD")
+    g = mod.Git(str(named))
+    paths = g.changed_paths("dev", head)
+    assert paths == ["src/A/A.csproj", f"src/A/A.csproj{sep}.cs"], paths
+    for author, want in (("dependabot[bot]", mod.MISSING), ("someone", mod.MISSING)):
+        result = mod.judge("", paths, head, "dev", g, author=author)
+        assert result.verdict == want, (author, result.detail)
+    # Positive control: the bump alone is exempt.
+    git(named, "rm", "-q", "-f", f"src/A/A.csproj{sep}.cs")
+    git(named, "commit", "-q", "-m", "drop the file")
+    head = git(named, "rev-parse", "HEAD")
+    result = mod.judge(
+        "",
+        g.changed_paths("dev", head),
+        head,
+        "dev",
+        g,
+        author="dependabot[bot]",
+    )
+    assert result.verdict == mod.NOT_REQUIRED, result.detail
+
+
+@pytest.mark.parametrize(
+    "name", ["@", "@zz", "@a b c d", "@" + "0" * 40, "x\u2028src/y.cs", "x\u0085src/y.cs"]
+)
+def test_a_root_file_named_like_a_log_header_or_cut_by_a_separator_is_no_code(
+    named, name: str
+) -> None:
+    # `git log --format=@%H %P --name-only` printed the name on a line of its own; `@` crashed the
+    # parse, `@a b c d` read as an octopus merge (always stale).
+    reviewed = commit(named, "src/b.cs", "1")
+    head = commit(named, name, "1")
+    g = mod.Git(str(named))
+    body = f"Independent review @ {reviewed[:9]}: merge; 1 applied, 0 declined"
+    result = mod.judge(body, g.changed_paths("dev", head), head, "dev", g)
+    assert result.verdict == mod.OK, result.detail
+
+
+# --- Symlinks and submodules in the diff (found by the Codex review of #2857) --------------------
+
+
+def test_a_dependabot_symlink_retarget_is_not_a_version_change(named) -> None:
+    # A symlink's diff "content" is its target string: two targets that look like tags differing
+    # in a version read as a version bump, though the link points at another file.
+    tag = '<PackageReference Include="Foo" Version="{}" />'
+    (named / "src").mkdir(exist_ok=True)
+    link = named / "src/A.csproj"
+    link.symlink_to(tag.format("1.0.0"))
+    git(named, "add", "src/A.csproj")
+    git(named, "commit", "-q", "-m", "link")
+    git(named, "branch", "-f", "dev", "HEAD")
+    link.unlink()
+    link.symlink_to(tag.format("1.1.0"))
+    git(named, "add", "src/A.csproj")
+    git(named, "commit", "-q", "-m", "retarget")
+    head = git(named, "rev-parse", "HEAD")
+    g = mod.Git(str(named))
+    paths = g.changed_paths("dev", head)
+    assert paths == ["src/A.csproj"], paths
+    result = mod.judge("", paths, head, "dev", g, author="dependabot[bot]")
+    assert result.verdict == mod.MISSING, result.detail
+    assert "not a regular file" in result.detail, result.detail
+
+
+def test_version_only_positive_control_for_the_mode_check() -> None:
+    # The same diff text with a regular-file mode is the version bump it looks like.
+    diff = (
+        "diff --git a/src/A/A.csproj b/src/A/A.csproj\nindex 1..2 {}\n"
+        "--- a/src/A/A.csproj\n+++ b/src/A/A.csproj\n@@ -7 +7 @@\n"
+        '-    <PackageReference Include="Foo" Version="1.0.0" />\n'
+        '+    <PackageReference Include="Foo" Version="1.1.0" />\n'
+    )
+    assert mod.version_only(diff.format("100644"), ["src/A/A.csproj"]) is None
+    assert mod.version_only(diff.format("100755"), ["src/A/A.csproj"]) is None
+    for mode in ("120000", "160000"):
+        why = mod.version_only(diff.format(mode), ["src/A/A.csproj"])
+        assert why is not None and "not a regular file" in why, mode
+
+
+def test_a_gitlink_hidden_by_ignore_all_is_still_a_changed_path(named) -> None:
+    # The PR's own .gitmodules says `ignore = all`: without --ignore-submodules=none, git leaves
+    # `src/vendor` out of the diff and the log, and only `.gitmodules` (not code) is listed.
+    reviewed = commit(named, "src/b.cs", "1")
+    (named / ".gitmodules").write_text(
+        '[submodule "src/vendor"]\n\tpath = src/vendor\n\turl = https://example.invalid/x\n\tignore = all\n'
+    )
+    git(named, "add", ".gitmodules")
+    git(named, "update-index", "--add", "--cacheinfo", f"160000,{reviewed},src/vendor")
+    git(named, "commit", "-q", "-m", "submodule")
+    head = git(named, "rev-parse", "HEAD")
+    g = mod.Git(str(named))
+    paths = g.changed_paths("dev", head)
+    assert "src/vendor" in paths, paths
+    assert mod.judge("", paths, head, "dev", g, author="someone").verdict == mod.MISSING
+    # The log path: code landed after the review.
+    body = f"Independent review @ {reviewed[:9]}: merge; 1 applied, 0 declined"
+    assert mod.judge(body, paths, head, "dev", g).verdict == mod.STALE
