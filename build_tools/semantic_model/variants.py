@@ -14,7 +14,7 @@ import copy
 from dataclasses import dataclass
 from typing import Dict, List, Mapping, Optional, Tuple
 
-from .binding import BASE, STAGES, USES, Claim, Config, Facts, Model, Resolution, refuse
+from .binding import BASE, STAGES, USES, Claim, Config, Facts, Model, Resolution, refuse, run
 
 
 @dataclass(frozen=True)
@@ -374,6 +374,57 @@ GLOBAL_OPTIONS = {
 }  # fmt: skip
 
 
+# ---- the Stage 2 experiment (#1974): is `nonlocal` still needed once a bare store writes through? --
+# Stage 2 makes `let` (or an annotated declaration) required for a new local and a bare `x = e`
+# write-through only. The smallest per-stage reading the model needs: a bare store (and an augmented
+# store, and a walrus where it follows `=`) to a name with no binding of its own function writes the
+# nearest enclosing function's binding it can see, with no `nonlocal`; a bare store to a name nothing
+# binds visibly is refused (no code named: no sentence names one yet). A module variable is not
+# reached this way: ruling 2 keeps module state marked (`global x` in the function itself), and an
+# enclosing function's `global x` is the open write question's baseline (a), still refused.
+def _through(f: Facts) -> bool:
+    """What `nonlocal x` would write, with no `nonlocal x`: the nearest enclosing function's
+    binding, where it is seen (a nearer one bound below the nested def is not passed over, as
+    nonlocal-bound-below and R-KX's nested half refuse)."""
+    return (
+        f.fn is not None
+        and not f.bound(f.own)
+        and f.near_visible
+        and f.writable_by_declaration(f.near)
+    )
+
+
+_S2_THROUGH = Claim(
+    "stage2-store-writes-through", "#1974",
+    "experiment (Stage 2, #1974): bare `x = e` is write-through only, so it writes the enclosing "
+    "function's binding it can see with no `nonlocal x`",
+    ("store", "aug", "walrus"), lambda c, f: _through(f),
+    lambda c, f: run("frame", f.nearest_enclosing[0]),
+)
+_S2_NEEDS_LET = Claim(
+    "stage2-store-needs-let", "#1974",
+    "experiment (Stage 2, #1974): a new local needs `let` (or an annotated declaration); a bare "
+    "store to a name nothing binds visibly is refused",
+    ("store",), lambda c, f: f.fn is not None and not f.bound(f.own) and not f.bound(f.outer[0]),
+    lambda c, f: refuse("*"),
+)
+STAGE2 = Variant(
+    "stage2-bare-store-writes-through",
+    "Stage 2 (#1974) as an experiment: a bare `x = e` never declares; it writes the binding of its own "
+    "function or of the nearest enclosing function it can see, with no `nonlocal x`, and a bare store "
+    "to a name nothing binds visibly is refused. Module state stays marked (`global x`, ruling 2).",
+    add=(_S2_THROUGH, _S2_NEEDS_LET),
+    resolve=(
+        *(Resolution(loser, (_S2_THROUGH.id,), "text", "Experiment: Stage 2's bare store writes through.")
+          for loser in ("crossing", "cannot-declare-crossing")),
+        Resolution("member-not-bare", (_S2_THROUGH.id,), "text",
+                   "N1: the enclosing function's binding is nearer than the class member it hides."),
+        Resolution("new-local", (_S2_NEEDS_LET.id,), "text", "Experiment: Stage 2 retires the keywordless declaration."),
+    ),
+    stage="ruled",
+)
+
+
 VARIANTS: Dict[str, Variant] = {
     v.name: v
     for v in (
@@ -494,5 +545,6 @@ VARIANTS: Dict[str, Variant] = {
             stage="ruled",
         ),
         *GLOBAL_OPTIONS.values(),
+        STAGE2,
     )
 }

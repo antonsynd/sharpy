@@ -435,3 +435,55 @@ def test_ruling_2_what_ifs():
                 assert predict(b) == SEEN[b.config.key()]["sharpy"]
                 assert predict(a) != SEEN[a.config.key()]["python"]
 
+
+def test_stage2_experiment_leaves_nonlocal_nothing_to_decide():
+    """The Stage 2 experiment (#1974): a bare `x = e` never declares and writes the nearest
+    enclosing function's binding it sees, with no `nonlocal x`; a bare store to a name nothing binds
+    visibly is refused. Against `ruled`: 736 shapes move, 556 refused that run (all store, aug and
+    walrus over an enclosing local, none printing python's output: python makes a new local, or
+    raises for `x += 1`), 111 new locals refused (each python's answer as ruled), 69 codes. C#: 96
+    twins move, all 96 toward C#'s answer.
+
+    What `nonlocal x` still decides: nothing. In each of the 154 writes and 56 reads where it runs,
+    the program without it does the same; where it differs (1,527 pairs) the `nonlocal` is itself
+    refused (misplaced). `global x` decides 277: 131 writes (103 refused without it, 28 writing an
+    enclosing local instead) and 146 reads, refused without it (ruling 2): module state is marked,
+    enclosing-function state is not."""
+    from dataclasses import replace
+
+    from build_tools.semantic_model import csharp
+
+    s2 = VARIANTS["stage2-bare-store-writes-through"]
+    cmp = compare(s2, "ruled", ALL)
+    assert cmp.changed == 736
+    assert (cmp.count("refuse->run"), cmp.count("run->refuse"), cmp.count("refuse->other")) == (556, 111, 69)
+    for k, pairs in cmp.classes.items():
+        for b, a in pairs:
+            if k[0] == "refuse->run":
+                assert predict(a) != SEEN[a.config.key()]["python"]
+            if k[0] == "run->refuse":
+                assert predict(b) == SEEN[b.config.key()]["python"]
+    assert csharp.variant_agreement(s2, ALL, SEEN, "ruled") == (96, 96, 0)
+
+    model = apply(s2)
+
+    def verdict(c):
+        j = judge(c, stage="ruled", model=model)
+        return j.verdicts[0] if j.status == "derived" else None
+
+    def decides(decl):
+        runs = differs = 0
+        for c in ALL:
+            if c.use == decl:
+                without = replace(c, use="store")
+            elif c.use == "read" and any(f.declared == decl for f in c.frames):
+                without = replace(c, frames=tuple(replace(f, declared="") for f in c.frames))
+            else:
+                continue
+            v, w = verdict(c), verdict(without)
+            runs += v[0] == "run" and v != w
+            differs += v != w
+        return runs, differs
+
+    assert decides("nonlocal") == (0, 1527)
+    assert decides("global")[0] == 277
