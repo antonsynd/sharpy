@@ -1087,13 +1087,129 @@ KINDS = {
             ),
         )
     ],
-    "a new package": [
+    "a package pinned (a new tag line)": [
         (
             PJ,
             (
                 (
                     '    <PackageReference Include="Foo"',
-                    '    <PackageReference Include="Evil" Version="1.0.0" />\n    <PackageReference Include="Foo"',
+                    '    <PackageReference Include="Pin" Version="1.0.0" />\n    <PackageReference Include="Foo"',
+                ),
+            ),
+        )
+    ],
+    "a package pin removed (a tag line gone)": [
+        (PJ, (('    <PackageReference Include="Foo" Version="1.0.0" />\n', ""),))
+    ],
+    "a new package tag left open": [
+        (
+            PJ,
+            (
+                (
+                    '    <PackageReference Include="Foo"',
+                    '    <PackageReference Include="Evil" Version="1.0.0">\n    <PackageReference Include="Foo"',
+                ),
+            ),
+        )
+    ],
+    "a new package pinned to a range": [
+        (
+            PJ,
+            (
+                (
+                    '    <PackageReference Include="Foo"',
+                    '    <PackageReference Include="Evil" Version="[1.0,)" />\n    <PackageReference Include="Foo"',
+                ),
+            ),
+        )
+    ],
+    "a new package with an evaluated Version": [
+        (
+            PJ,
+            (
+                (
+                    '    <PackageReference Include="Foo"',
+                    '    <PackageReference Include="Evil" Version="$(Evil)" />\n    <PackageReference Include="Foo"',
+                ),
+            ),
+        )
+    ],
+    "a new package line added to a lock file": [
+        (LK, (('"Qux": "4.0.0"', '"Evil": "1.0.0",\n          "Qux": "4.0.0"'),))
+    ],
+    "a property added next to a new package": [
+        (
+            PJ,
+            (
+                (
+                    '    <PackageReference Include="Foo"',
+                    '    <PackageReference Include="Pin" Version="1.0.0" />\n    <Evil>1</Evil>\n    <PackageReference Include="Foo"',
+                ),
+            ),
+        )
+    ],
+    'a new package with a Condition': [
+        (
+            PJ,
+            (
+                (
+                    '    <PackageReference Include="Foo"',
+                    '    <PackageReference Include="Pin" Version="1.0.0" Condition="\'$(CI)\'==\'true\'" />\n    <PackageReference Include="Foo"',
+                ),
+            ),
+        )
+    ],
+    'a new package with PrivateAssets': [
+        (
+            PJ,
+            (
+                (
+                    '    <PackageReference Include="Foo"',
+                    '    <PackageReference Include="Pin" Version="1.0.0" PrivateAssets="none" />\n    <PackageReference Include="Foo"',
+                ),
+            ),
+        )
+    ],
+    'a new package Update': [
+        (
+            PJ,
+            (
+                (
+                    '    <PackageReference Include="Foo"',
+                    '    <PackageReference Update="Pin" Version="1.0.0" />\n    <PackageReference Include="Foo"',
+                ),
+            ),
+        )
+    ],
+    'a new package with an evaluated Include': [
+        (
+            PJ,
+            (
+                (
+                    '    <PackageReference Include="Foo"',
+                    '    <PackageReference Include="$(Pin)" Version="1.0.0" />\n    <PackageReference Include="Foo"',
+                ),
+            ),
+        )
+    ],
+    'a new package with a wildcard Include': [
+        (
+            PJ,
+            (
+                (
+                    '    <PackageReference Include="Foo"',
+                    '    <PackageReference Include="*" Version="1.0.0" />\n    <PackageReference Include="Foo"',
+                ),
+            ),
+        )
+    ],
+    'a new package with the attributes reversed': [
+        (
+            PJ,
+            (
+                (
+                    '    <PackageReference Include="Foo"',
+                    '    <PackageReference Version="1.0.0" Include="Pin" />\n    <PackageReference Include="Foo"',
                 ),
             ),
         )
@@ -1185,6 +1301,8 @@ EXEMPT_KINDS = {
     "lock file only",
     "a CRLF csproj version only",
     "a tag with a quoted Version text, real Version bumped",
+    "a package pinned (a new tag line)",
+    "a package pin removed (a tag line gone)",
 }
 AUTHORS = ["dependabot[bot]", "dependabot", "someone", None]
 
@@ -1569,6 +1687,28 @@ def _diff(hunks) -> str:
 def test_the_real_dependabot_diffs_are_version_only(pr: int) -> None:
     hunks = REAL_DEPENDABOT[pr]
     assert mod.version_only(_diff(hunks), sorted({h[0] for h in hunks})) is None
+
+
+def test_the_real_2853_pin_is_version_only() -> None:
+    # #2853: a security update's pin of a transitive dependency, one added tag line, no pair.
+    path = "src/Sharpy.Playground/Sharpy.Playground.csproj"
+    pin = '    <PackageReference Include="Microsoft.Extensions.Validation" Version="10.0.16" />'
+    assert mod.version_only(_diff([(path, [], [pin])]), [path]) is None
+    # The same hunk plus a removed line elsewhere in the file is a move, not a pin.
+    assert (
+        mod.version_only(_diff([(path, [], [pin]), (path, [pin], [])]), [path])
+        is not None
+    )
+
+
+def test_a_tag_moved_between_manifests_is_not_a_pin() -> None:
+    # Removed from one manifest, added to another: each hunk alone is a pin or an unpin.
+    tag = '    <PackageVersion Include="Foo" Version="1.0.0" />'
+    ref = '    <PackageReference Include="Foo" Version="1.0.0" />'
+    a, b = "src/Directory.Packages.props", "src/A/A.csproj"
+    assert mod.version_only(_diff([(a, [tag], [])]), [a]) is None
+    assert mod.version_only(_diff([(b, [], [ref])]), [b]) is None
+    assert mod.version_only(_diff([(a, [tag], []), (b, [], [ref])]), [a, b]) is not None
 
 
 def test_a_real_pair_reordered_inside_its_hunk_is_not_version_only() -> None:
