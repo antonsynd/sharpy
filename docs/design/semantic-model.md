@@ -551,7 +551,7 @@ with the interim refusal retired; `test_what_still_differs_from_python_once_the_
 today's 530 running reads that print something other than python, 449 are refused at `ruled` and
 **81** remain; no read refused today joins them. All 81 are `block-scoping-*`: a declaration in a
 block body that shadows a local of the enclosing function, read after the block, which ruling 1
-(owner, 2026-12-11: "it prints 10 ... like Rust") decides is right. Before ruling 2 there were 159 (135 block-scoping, 18 construct targets and 6
+decides is right. Before ruling 2 there were 159 (135 block-scoping, 18 construct targets and 6
 captures reusing a module name); ruling 2 makes the 54 block declarations under a module variable
 and the 24 binders unbound reads.
 
@@ -612,7 +612,7 @@ one claim is added, `binding-under-declaration` (R-MI, and R-RK's annotated bloc
    class is "add `global x`", except where the function also declares or binds `x` in a block or a
    binder: there the program must rename.
 2. **The residue is only block scoping.** With ruling 2, the 24 module-name binder reads and the 54
-   block declarations under a module variable become unbound reads, leaving 81, which ruling 1 of the same day decides are right.
+   block declarations under a module variable become unbound reads, leaving 81 (ruling 1 below).
 3. **R-KX is now simply use-before-declaration** for a module variable: the read above the own
    declaration has nothing outside it to read. R-KX's module half survives for a module constant.
 4. **Class bodies and methods.** A method reads a module variable only under `global x`, like any
@@ -666,6 +666,19 @@ shapes change; (b) `nonlocal x` reaches it (`nonlocal-reaches-declared-global`):
 runs, where python refuses; (c) a bare store writes through (`bare-store-writes-declared-global`): 2
 shapes, refused -> runs, where python makes a new local or raises. Ruling 2's reason (state that
 outlives the call is marked) favours (a) for module state.
+
+### Ruling 1: a block declaration shadows (owner, 2026-12-11)
+
+"yes this should run, and it prints 10, because the x inside the block scope is declared and
+shadows and then dies at the end of the scope, like Rust". It is today's behaviour, so no verdict
+changes, and the spec already says it (statements.md:122, "annotated `x: T = e` declares a new
+variable (shadowing any existing one)"; variable_scoping.md:144 and its Block Scoping section,
+:147): no cell is unwritten. The model gives it with SCOPE_KINDS `block.hides` and `ordered`; no
+claim names it. It stays a stated deviation from Python (`block-scoping-*` in
+`docs/deviations.yaml`). Of the 135 block-scoping reads that printed other than python before
+ruling 2, 54 shadowed a module variable and are unbound reads under ruling 2; the 81 left each
+shadow a local of the enclosing function, and all 81 differ from C# too (CS0136: C# refuses a
+local that reuses an enclosing local's name).
 
 ### Layer S for reads
 
@@ -1065,6 +1078,10 @@ model, the records that still say otherwise are listed for a follow-up; the mode
 **Decided (owner, 2026-12-11): "`for var x` only, var-like by default"**, with "the nested
 comprehension needs `for var x` too". Modelled in "The binders ruling" below; it replaces S2 and
 answers question 4.
+
+**Decided (owner, 2026-12-11), ruling 1: a block declaration shadows** and ends with the block
+("like Rust"). Today's behaviour; the 81 residue reads are its deviation from python (section
+"Ruling 1").
 
 **Decided (owner, 2026-12-11), ruling 2: `global x` for reads as well as writes** of a module
 variable; a nested def sees its enclosing def's declaration (the owner's lean). Pending in the
