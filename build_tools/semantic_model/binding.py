@@ -91,10 +91,12 @@ USES = STORE_USES + ("read",)
 # the module's. A read in a class body's own positions runs at load (piece 3); a block is an `if`
 # body only (the other forms are the regions' axis); the module binds no def or class (reading one
 # prints an address python and Sharpy spell differently). `var_after` at the module is a module
-# variable declared below the functions; in the read's own function, below the read.
+# variable declared below the functions; in the read's own function, below the read. A class body's
+# `static_after` / `const_after` is that member declared below the method (slice 5, the rule
+# table's "class-member-below" extension; a field below is left out: the table places none).
 READ_MODULE_BINDINGS = (NONE, "var", "var_after", "const")
 READ_FRAME_BINDINGS: Dict[str, Tuple[str, ...]] = {
-    "class": (NONE, "field", "static", "const"),  # slice 3: a read in a method's body
+    "class": (NONE, "field", "static", "const", "static_after", "const_after"),  # a method's read
     "def": (NONE, "var", "let", "param", "var_after"),
     "block": (NONE,),
     "lambda": (NONE,),

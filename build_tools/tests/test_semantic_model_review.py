@@ -137,7 +137,7 @@ def test_the_decision_numbers_are_the_models(pages):
         python = SEEN[c.key()]["python"]
         return o != python and not python.startswith("raises:")
 
-    assert n["rkx.affected"] == len(affected) == 92
+    assert n["rkx.affected"] == len(affected) == 104
     assert (n["rkx.running"], n["rkx.interim"]) == (len(running), len(interim))
     assert n["rkx.python_raises"] == sum(
         SEEN[c.key()]["python"].startswith("raises:") for c in affected
@@ -174,15 +174,10 @@ def test_the_decision_numbers_are_the_models(pages):
     # 4: the bound extensions
     mapping = json.loads(MAPPING.read_text())
     reads = [c for c in ALL if c.use == "read"]
-    assert n["ext.class-member-below.shapes"] == sum(
-        1
-        for c in reads
-        if c.frames[0].kind == "class" and c.frames[0].binding in ("static", "const")
-    )
     assert n["ext.module-let-above.shapes"] == sum(
         1 for c in reads if c.module == "var"
     )
-    for ext in ("class-member-below", "module-let-above"):
+    for ext in ("module-let-above",):
         gained = [
             e
             for e in mapping.values()

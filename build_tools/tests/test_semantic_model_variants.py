@@ -199,9 +199,11 @@ def test_class_is_not_closed_meets_nonlocal_not_nested():
 
 def test_class_is_not_closed_reads_the_member_python_never_reads():
     """The reads the variant changes (the bed's "class-body names in methods, for reads"): a bare
-    read in a method, or below it, of a name the class body binds as a field, static or const.
-    Each of the 135 now reads the class body by read-enclosing: 54 that read-unbound or the
-    interim refused (no binding the method can see), 81 that read the module. Python never reads a
+    read in a method, or below it, of a name the class body binds as a field, static or const
+    (above the method, or a static or const below it: slice 5, where `class.ordered` is false, so
+    the member is seen throughout). Each of the 225 now reads the class body by read-enclosing: 90
+    that read-unbound or the interim refused (no binding the method can see), 135 that read the
+    module. Python never reads a
     class body from a method, so no changed read prints what python prints: it reads the module
     (or the outer function), or raises NameError."""
     cmp = compare(VARIANTS["class-is-not-closed"], "today", ALL)
@@ -215,17 +217,17 @@ def test_class_is_not_closed_reads_the_member_python_never_reads():
             "refuse->run",
             "baseline: refuse SPY0200 by read-unbound",
             "variant: run, reads frame 0 call by read-enclosing",
-        ): 36,
+        ): 60,
         (
             "refuse->run",
             "baseline: refuse SPY0200 by interim-no-module-below",
             "variant: run, reads frame 0 call by read-enclosing",
-        ): 18,
+        ): 30,
         (
             "run->other",
             "baseline: run, reads module by read-module",
             "variant: run, reads frame 0 call by read-enclosing",
-        ): 81,
+        ): 135,
     }
     changed = [after for v in reads.values() for _, after in v]
     assert all(a.config.frames[0].kind == "class" for a in changed)

@@ -65,14 +65,11 @@
  "MustRefuse N1-methods family=Read route=-,sibling,struct relation!=- spelling=Bare target!=NestedType outer=None position!=@Initializer order!=-": {
   "category": "derived",
   "cells": 264,
-  "gains": {
-   "class-member-below": 12
-  },
   "line": 58,
   "outside_cells": {
    "binding kind": 60,
    "host": 112,
-   "order": 18,
+   "order": 6,
    "route": 56
   },
   "shapes": {
@@ -105,6 +102,40 @@
      "read/ClassLiteralConst/LambdaStored/Earlier/Bare/outer=None",
      "read/ClassLiteralConst/LambdaImmediate/Earlier/Bare/outer=None",
      "read/ClassLiteralConst/LambdaPassed/Earlier/Bare/outer=None"
+    ],
+    "expect": "refused:SPY0200",
+    "model": "refused:SPY0200",
+    "stage": "today"
+   },
+   "read @ module:none/class:const_after/def": {
+    "cells": [
+     "read/ClassLiteralConst/MethodBody/Later/Bare/outer=None"
+    ],
+    "expect": "refused:SPY0200",
+    "model": "refused:SPY0200",
+    "stage": "today"
+   },
+   "read @ module:none/class:const_after/def/comp": {
+    "cells": [
+     "read/ClassLiteralConst/ComprehensionElement/Later/Bare/outer=None"
+    ],
+    "expect": "refused:SPY0200",
+    "model": "refused:SPY0200",
+    "stage": "today"
+   },
+   "read @ module:none/class:const_after/def/def": {
+    "cells": [
+     "read/ClassLiteralConst/NestedDefInMethod/Later/Bare/outer=None"
+    ],
+    "expect": "refused:SPY0200",
+    "model": "refused:SPY0200",
+    "stage": "today"
+   },
+   "read @ module:none/class:const_after/def/lambda": {
+    "cells": [
+     "read/ClassLiteralConst/LambdaStored/Later/Bare/outer=None",
+     "read/ClassLiteralConst/LambdaImmediate/Later/Bare/outer=None",
+     "read/ClassLiteralConst/LambdaPassed/Later/Bare/outer=None"
     ],
     "expect": "refused:SPY0200",
     "model": "refused:SPY0200",
@@ -173,6 +204,40 @@
      "read/StaticField/LambdaStored/Earlier/Bare/outer=None",
      "read/StaticField/LambdaImmediate/Earlier/Bare/outer=None",
      "read/StaticField/LambdaPassed/Earlier/Bare/outer=None"
+    ],
+    "expect": "refused:SPY0200",
+    "model": "refused:SPY0200",
+    "stage": "today"
+   },
+   "read @ module:none/class:static_after/def": {
+    "cells": [
+     "read/StaticField/MethodBody/Later/Bare/outer=None"
+    ],
+    "expect": "refused:SPY0200",
+    "model": "refused:SPY0200",
+    "stage": "today"
+   },
+   "read @ module:none/class:static_after/def/comp": {
+    "cells": [
+     "read/StaticField/ComprehensionElement/Later/Bare/outer=None"
+    ],
+    "expect": "refused:SPY0200",
+    "model": "refused:SPY0200",
+    "stage": "today"
+   },
+   "read @ module:none/class:static_after/def/def": {
+    "cells": [
+     "read/StaticField/NestedDefInMethod/Later/Bare/outer=None"
+    ],
+    "expect": "refused:SPY0200",
+    "model": "refused:SPY0200",
+    "stage": "today"
+   },
+   "read @ module:none/class:static_after/def/lambda": {
+    "cells": [
+     "read/StaticField/LambdaStored/Later/Bare/outer=None",
+     "read/StaticField/LambdaImmediate/Later/Bare/outer=None",
+     "read/StaticField/LambdaPassed/Later/Bare/outer=None"
     ],
     "expect": "refused:SPY0200",
     "model": "refused:SPY0200",
@@ -1067,20 +1132,65 @@
   "reason": "spelling"
  },
  "MustRun N1-innermost family=Read route=- relation!=Self target!=@Instance outer=@PositionLocal position!=@ConstantOnly order!=Earlier": {
-  "category": "outside",
+  "category": "derived",
   "cells": 48,
-  "gains": {
-   "class-member-below": 6
-  },
   "line": 52,
   "outside_cells": {
    "binding kind": 20,
    "host": 12,
    "load-time position": 6,
-   "order": 6,
    "outer kind": 4
   },
-  "reason": "binding kind"
+  "shapes": {
+   "read @ module:none/class:const_after/def:param": {
+    "cells": [
+     "read/ClassLiteralConst/MethodBody/Later/Bare/outer=Parameter"
+    ],
+    "expect": "reads:frame:1",
+    "model": "reads:frame:1",
+    "stage": "today"
+   },
+   "read @ module:none/class:const_after/def:var/def": {
+    "cells": [
+     "read/ClassLiteralConst/NestedDefInMethod/Later/Bare/outer=EnclosingLocal"
+    ],
+    "expect": "reads:frame:1",
+    "model": "reads:frame:1",
+    "stage": "today"
+   },
+   "read @ module:none/class:const_after/def:var/lambda": {
+    "cells": [
+     "read/ClassLiteralConst/LambdaStored/Later/Bare/outer=EnclosingLocal"
+    ],
+    "expect": "reads:frame:1",
+    "model": "reads:frame:1",
+    "stage": "today"
+   },
+   "read @ module:none/class:static_after/def:param": {
+    "cells": [
+     "read/StaticField/MethodBody/Later/Bare/outer=Parameter"
+    ],
+    "expect": "reads:frame:1",
+    "model": "reads:frame:1",
+    "stage": "today"
+   },
+   "read @ module:none/class:static_after/def:var/def": {
+    "cells": [
+     "read/StaticField/NestedDefInMethod/Later/Bare/outer=EnclosingLocal"
+    ],
+    "expect": "reads:frame:1",
+    "model": "reads:frame:1",
+    "stage": "today"
+   },
+   "read @ module:none/class:static_after/def:var/lambda": {
+    "cells": [
+     "read/StaticField/LambdaStored/Later/Bare/outer=EnclosingLocal"
+    ],
+    "expect": "reads:frame:1",
+    "model": "reads:frame:1",
+    "stage": "today"
+   }
+  }
  },
  "MustRun N1-innermost family=Read route=- relation=- spelling=Bare target=@Instance outer!=None position=@Initializer nesting=-": {
   "category": "outside",
@@ -1532,19 +1642,100 @@
   "reason": "load-time position"
  },
  "MustRun R-Y family=Read route=- relation=Self target!=@CallForm,@CtorForm,ModuleEnum,InstanceField,InstanceProperty outer!=None position!=@Initializer order!=Earlier": {
-  "category": "outside",
+  "category": "derived",
   "cells": 103,
-  "gains": {
-   "class-member-below": 14
-  },
   "line": 126,
   "outside_cells": {
    "binding kind": 37,
    "host": 28,
-   "order": 14,
    "outer kind": 24
   },
-  "reason": "binding kind"
+  "shapes": {
+   "read @ module:const/class:const_after/def": {
+    "cells": [
+     "read/ClassLiteralConst/MethodBody/Later/Bare/outer=ModuleLiteralConst"
+    ],
+    "expect": "reads:module",
+    "model": "reads:module",
+    "stage": "today"
+   },
+   "read @ module:const/class:static_after/def": {
+    "cells": [
+     "read/StaticField/MethodBody/Later/Bare/outer=ModuleLiteralConst"
+    ],
+    "expect": "reads:module",
+    "model": "reads:module",
+    "stage": "today"
+   },
+   "read @ module:var/class:const_after/def": {
+    "cells": [
+     "read/ClassLiteralConst/MethodBody/Later/Bare/outer=ModuleVar"
+    ],
+    "expect": "reads:module",
+    "model": "reads:module",
+    "stage": "today"
+   },
+   "read @ module:var/class:const_after/def/comp": {
+    "cells": [
+     "read/ClassLiteralConst/ComprehensionElement/Later/Bare/outer=ModuleVar"
+    ],
+    "expect": "reads:module",
+    "model": "reads:module",
+    "stage": "today"
+   },
+   "read @ module:var/class:const_after/def/def": {
+    "cells": [
+     "read/ClassLiteralConst/NestedDefInMethod/Later/Bare/outer=ModuleVar"
+    ],
+    "expect": "reads:module",
+    "model": "reads:module",
+    "stage": "today"
+   },
+   "read @ module:var/class:const_after/def/lambda": {
+    "cells": [
+     "read/ClassLiteralConst/LambdaStored/Later/Bare/outer=ModuleVar",
+     "read/ClassLiteralConst/LambdaImmediate/Later/Bare/outer=ModuleVar",
+     "read/ClassLiteralConst/LambdaPassed/Later/Bare/outer=ModuleVar"
+    ],
+    "expect": "reads:module",
+    "model": "reads:module",
+    "stage": "today"
+   },
+   "read @ module:var/class:static_after/def": {
+    "cells": [
+     "read/StaticField/MethodBody/Later/Bare/outer=ModuleVar"
+    ],
+    "expect": "reads:module",
+    "model": "reads:module",
+    "stage": "today"
+   },
+   "read @ module:var/class:static_after/def/comp": {
+    "cells": [
+     "read/StaticField/ComprehensionElement/Later/Bare/outer=ModuleVar"
+    ],
+    "expect": "reads:module",
+    "model": "reads:module",
+    "stage": "today"
+   },
+   "read @ module:var/class:static_after/def/def": {
+    "cells": [
+     "read/StaticField/NestedDefInMethod/Later/Bare/outer=ModuleVar"
+    ],
+    "expect": "reads:module",
+    "model": "reads:module",
+    "stage": "today"
+   },
+   "read @ module:var/class:static_after/def/lambda": {
+    "cells": [
+     "read/StaticField/LambdaStored/Later/Bare/outer=ModuleVar",
+     "read/StaticField/LambdaImmediate/Later/Bare/outer=ModuleVar",
+     "read/StaticField/LambdaPassed/Later/Bare/outer=ModuleVar"
+    ],
+    "expect": "reads:module",
+    "model": "reads:module",
+    "stage": "today"
+   }
+  }
  },
  "MustRun R-Y family=Read route=- relation=Self target!=@ValueForm,InstanceMethod outer=@PositionLocal,@TypeLevelMember,@CtorForm,@Named,ModuleEnum position!=@Initializer order!=Earlier": {
   "category": "outside",

@@ -454,9 +454,9 @@ def test_a_program_that_runs_prints_what_python_prints():
     assert set(tight) == set(
         differs
     )  # no class names a shape that prints what python prints
-    # 204 reads in functions, 156 reads after a region, 78 reads below a class body (62 R-KX, 16
-    # past a later enclosing binding)
-    assert len(differs) == 438
+    # 204 reads in functions, 156 reads after a region, 110 reads below a class body (86 R-KX, 24
+    # past a later enclosing binding; 32 of the 110 with the member declared below the method)
+    assert len(differs) == 470
 
 
 def test_what_the_pending_rulings_change_is_counted():
@@ -478,17 +478,17 @@ def test_what_the_pending_rulings_change_is_counted():
         facts(c).own in ("let", "param") or over_a_parameter(facts(c)) for c in stores
     )
     assert len(stores) == 2350
-    # The reads are #2425's: 243 reads above the function's own binding under an outer one, which
-    # R-KX refuses (33 of them refused today by the interim rule too; 79 of the 243, 17 of the 33,
-    # in a method or below one), and 20 reads (8 below a class body) in a nested
+    # The reads are #2425's: 275 reads above the function's own binding under an outer one, which
+    # R-KX refuses (41 of them refused today by the interim rule too; 111 of the 275, 25 of the 41,
+    # in a method or below one), and 24 reads (12 below a class body) in a nested
     # function past a binding its enclosing function makes below it, with the module's variable
     # below the functions: refused today by the interim rule, read from the module once it
     # retires, where python reads the enclosing binding.
     above = [c for c in reads if facts(c).own_below]
-    assert len(above) == 243
+    assert len(above) == 275
     assert all(predict(judge(c, stage="ruled")) == "refused:*" for c in above)
     past = [c for c in reads if not facts(c).own_below and not _region(c)]
-    assert len(past) == 20
+    assert len(past) == 24
     assert all(predict(judge(c)) == "refused:SPY0200" for c in past)
     assert all(_read_past_a_later_enclosing_binding(c) for c in past)
     # Regions: 45 reads after a reused `for`, `with` or `except` target, which S2 refuses (9 of
@@ -502,7 +502,7 @@ def test_what_the_pending_rulings_change_is_counted():
     assert len(rest) == 30
     assert all(predict(judge(c)) == "refused:SPY0200" for c in rest)
     assert all(predict(judge(c, stage="ruled")).startswith("runs:") for c in rest)
-    assert len(reads) == 263 + 75
+    assert len(reads) == 299 + 75
 
 
 # ---- The cache against the compiler under test ----------------------------------------------
