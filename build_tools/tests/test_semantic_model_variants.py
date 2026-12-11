@@ -144,6 +144,7 @@ def test_the_pending_rulings_are_exactly_their_table_cells():
         "read-above-own-binding",
         "interim-no-module-below",
         "binder-reuses-local",
+        "read-past-later-enclosing-binding",
     }
     for key in keys(landed) - stores:
         c = next(c for c in ALL if c.key() == key)

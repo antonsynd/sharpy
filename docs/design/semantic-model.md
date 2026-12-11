@@ -4,7 +4,7 @@
 > here is ruled. The model is `build_tools/semantic_model/`; its gate is `pytest
 > build_tools/tests/test_semantic_model.py build_tools/tests/test_semantic_model_variants.py
 > build_tools/tests/test_semantic_model_ruletable.py build_tools/tests/test_semantic_model_review.py`
-> (170 tests, about 3 min; one of them re-measures a sample and skips without a built compiler).
+> (173 tests, about 3 min; one of them re-measures a sample and skips without a built compiler).
 > The owner's review page is generated from the model, never written by hand: `python -m
 > build_tools.semantic_model.review --out <dir>/index.html` (its decision cards carry the owner's
 > questions below with every number computed at generation time). Measured
@@ -209,7 +209,8 @@ shapes**, all measured.
 | `read-above-own-binding` | pending (#2425) | above its own function's binding, with an outer one visible: refused | R-KX |
 | `interim-no-module-below` | now (#2425) | the function (or one enclosing it) binds `x` where the read does not see it: a module variable below the function is never bound in its place (SPY0200) | variable_scoping.md, "Interim refusal, until N5" |
 | `read-region-unready` (slice 2) | always | a region's binding is seen after its construct but may be unbound: SPY0200 | variable_scoping.md and N5 on a comprehension's walrus |
-| `target-reused-read-after` (slice 2) | pending (#2425) | a `for`, `except` or `with` target reuses a visible name read after the construct: refused | N5's S2 |
+| `binder-reuses-local` (binders ruling) | pending (owner, 2026-12-11) | a bare binder target reuses a visible local or parameter (or an enclosing binder's target), read after the construct: refused; it replaced S2's `target-reused-read-after` | the binders ruling |
+| `read-past-later-enclosing-binding` | pending (#2425; owner, 2026-12-10) | a nested function's read past a binding its enclosing function makes below the nested def: refused | R-KX, extended by option (a) |
 
 No sentence is both a store's and a read's. `member-not-bare` ("methods cannot read or write
 class-body names") was expected to become the first two-use claim in slice 3; it did not, because
@@ -250,7 +251,8 @@ sentence, the interim refusal's own condition, and R-KX's.
    functions, the interim rule refuses the same nested read (SPY0200). It is a `now` claim: once
    #2425 lands R-KX and retires it, the model derives a read of the module for these 12, which
    python reads as the enclosing binding. As written, R-KX covers a read in the same scope only, so
-   the ruled text turns 12 refusals into silently different values. Owner question 3.
+   the ruled text turns 12 refusals into silently different values. Owner question 3, decided
+   (a) on 2026-12-10: R-KX reaches the nested read ("R-KX reaches a nested read" below).
 4. **Late binding agrees.** A frame that stores `x` again after making a nested def or a lambda,
    and before running it, is read at its new value, as in python and C#: all 220 rebound shapes
    equal the compiler. Capturing by value instead (`capture-by-value`) changes 106 outputs, none to
@@ -523,6 +525,38 @@ module variable that would clash without it, so none became unnecessary.
    in ...]` are each SPY0104 today, so reading `var` as a keyword only before an identifier changes
    no program that parses.
 
+### R-KX reaches a nested read (owner, 2026-12-10)
+
+Option (a) of question 3: a read in a nested function past a binding its enclosing function makes
+below the nested def is refused once #2425 lands, as #2425's comment 7462820377 proposes. Modelled
+as the pending claim `read-past-later-enclosing-binding` (`Facts.past_later_enclosing`: no region or
+declaration on the way, no own binding, and an enclosing binding after the nearest visible one that
+is bound but does not precede the read). `read-module` and `read-enclosing` lose to it; both
+resolutions are needed. `rkx-same-scope-only` keeps the rejected option (c) as a what-if.
+
+| | Count |
+|---|---|
+| Shapes that change at `today` | 0 |
+| Reads that change at `ruled` | 128 (48 below a class body): 80 run today (76 print other than python, 4 where python raises NameError) -> refused; 24 refused by the interim rule -> refused by R-KX; 24 SPY0200 with nothing outside -> SPY0200 and R-KX's code |
+| Pending reads in all | 578 (275 R-KX, 128 this, 129 binders, 39 interim retired, 7 declared) |
+| The later-enclosing class at `ruled` | 80 running mismatches -> 0 |
+
+**What still differs from python once every ruling lands.** Of today's 530 running reads that print
+something other than python, 410 are refused at `ruled` (R-KX 234, the later enclosing binding 80,
+a reused construct target 72, a match capture 24). 120 remain, and 39 reads refused today join them
+when the interim refusal retires (all with the module's variable below the functions), so 159 run at
+`ruled` and differ from python (`test_what_still_differs_from_python_once_the_rulings_land`):
+
+| Class | Of the 530 | Refused today, running at `ruled` | At `ruled` |
+|---|---|---|---|
+| R-KX (both halves) | 0 | 0 | 0 |
+| `block-scoping-*` (deviations.yaml: the read prints the outer value) | 108 | 27 | 135 |
+| a reused construct target (a module name, not counted by the binders ruling) | 9 (3 where python raises) | 9 (3 where python raises) | 18 |
+| a match capture reusing a module name | 3 | 3 | 6 |
+
+Every row left is either a stated deviation (`block-scoping-*`) or the binders ruling's own
+exclusion of module names (finding 1 of the binders ruling; `binders-reuse-module-too` refuses them).
+
 ### Layer S for reads
 
 `test_every_read_position_is_modelled_or_left_out` classifies all 82 expression slots of the AST.
@@ -590,7 +624,8 @@ one cell per stage) and ranks the flips by the shapes they change at either stag
 | `class-is-not-closed` | 1,338 | 100 new clashes; 10 nonlocals run that python refuses; 225 reads read the member (slice 3, finding 2; 90 of them with the member below, slice 5), none as python does; the rest drop SPY0606 or change code |
 | `let-immutable-now` | 975 | run->refuse: #1974's cell, all 975 pending stores |
 | `parameters-let-like-now` | 1,403 (at both stages) | the rejected option of the 2026-12-11 ruling (R-GV's B3 as the 2026-12-09 ruling read it): 1,080 run->refuse (28 of them reads under `nonlocal`, slice 6); 323 change code (281 SPY0621 -> SPY0225, 42 SPY0623 gain SPY0225) |
-| `pending-rulings-landed` | 1,401 | the baseline judged at `ruled`; the same 975 stores and 426 reads the gate counts (7 declared, slice 6; 45 after a nested binder, slice 7) |
+| `pending-rulings-landed` | 1,553 | the baseline judged at `ruled`; the same 975 stores and 578 reads the gate counts: 275 R-KX, 128 R-KX's nested extension, 129 the binders ruling, 39 the interim's retirement after a region, 7 declared |
+| `rkx-same-scope-only` | 1,449 (128 against `ruled`) | the rejected option (c) of 2026-12-10: R-KX stays same-scope; against `ruled`, the 128 nested reads run again (72 read the module, 32 a farther function) or keep only SPY0200 (24) |
 | `method-store-is-local` | 84 | SPY0606 -> a new local; all 84 print what python prints |
 | `capture-by-value` | 772 | a nested function reads the enclosing binding as it was when made; 163 outputs change, 0 to python's |
 | `blocks-leak` (slice 2) | 191 | `block.hides=False`: 135 new clashes, a binding seen after its block but maybe unbound against the outer read the text gives; 34 refusals run (the `finally` and `with` bodies, the `with` and `case` binders, which always bind; 10 after a nested binder), 19 of 34 as python does |

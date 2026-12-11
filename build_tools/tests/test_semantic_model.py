@@ -7,6 +7,8 @@ measures a sample again, so a stale cache is a red and not a silent pass.
 
 from __future__ import annotations
 
+from collections import Counter
+
 import pytest
 
 from build_tools.semantic_model import binding, syntax
@@ -410,7 +412,11 @@ def _read_past_a_block_declaration(c) -> bool:
     return c.use == "read" and _region(c) in binding.BLOCK_FORMS
 
 
-S2_REGIONS = ("for-target", "except-as", "with-as")  # the constructs S2's sentence named
+S2_REGIONS = (
+    "for-target",
+    "except-as",
+    "with-as",
+)  # the constructs S2's sentence named
 
 
 def _read_past_a_reused_target(c) -> bool:
@@ -461,6 +467,40 @@ def test_a_program_that_runs_prints_what_python_prints():
     assert len(differs) == 530
 
 
+def test_what_still_differs_from_python_once_the_rulings_land():
+    """The residue: reads that run at `ruled` (every ruling to date landed: R-KX with the owner's
+    extension of 2026-12-10, the binders ruling of 2026-12-11, the interim refusal retired) and
+    print something other than python. Each is in one named class; the two R-KX classes are empty.
+    120 of today's 530 remain (block-scoping 108, a reused construct target 9, a match capture 3);
+    39 more are refused today and run once the interim refusal retires (27 block, 9 target, 3
+    capture); 6 of the 159 (`except ... as` targets) are where python raises NameError, all with the module's variable below the functions."""
+    left = [
+        c
+        for c in ALL
+        if (r := predict(judge(c, stage="ruled"))).startswith("runs:")
+        and r != SEEN[c.key()]["python"]
+    ]
+    named = {c.key(): [n for n, p in PYTHON_DIFFERS.items() if p(c)] for c in left}
+    assert {k: v for k, v in named.items() if len(v) != 1} == {}
+    by_class = Counter(named[c.key()][0] for c in left)
+    today = Counter(
+        named[c.key()][0] for c in left if SEEN[c.key()]["sharpy"].startswith("runs:")
+    )
+    raises = Counter(
+        named[c.key()][0] for c in left if SEEN[c.key()]["python"].startswith("raises:")
+    )
+    rkx, later, block, target, capture = PYTHON_DIFFERS
+    assert by_class == {block: 135, target: 18, capture: 6}
+    assert today == {block: 108, target: 6 + 3, capture: 3}
+    assert raises == {target: 6}  # an `except ... as` target python deletes (3 of them run today)
+    assert sum(today.values()) == 120 and len(left) == 159
+    assert all(
+        c.module == "var_after"
+        for c in left
+        if not SEEN[c.key()]["sharpy"].startswith("runs:")
+    )
+
+
 def test_what_the_pending_rulings_change_is_counted():
     """The configs whose answer differs between the two stages are #1974's and #2425's work list.
 
@@ -475,10 +515,11 @@ def test_what_the_pending_rulings_change_is_counted():
     assert len(stores) == 975
     # The reads are #2425's: 275 reads above the function's own binding under an outer one, which
     # R-KX refuses (41 of them refused today by the interim rule too; 111 of the 275, 25 of the 41,
-    # in a method or below one), and 24 reads (12 below a class body) in a nested
-    # function past a binding its enclosing function makes below it, with the module's variable
-    # below the functions: refused today by the interim rule, read from the module once it
-    # retires, where python reads the enclosing binding.
+    # in a method or below one), and 128 reads (48 below a class body) in a nested function past
+    # a binding its enclosing function makes below it, which R-KX refuses as the owner extended it
+    # on 2026-12-10 (option (a)): 80 run today, printing a value python does not or where python
+    # raises NameError (8), 24 are refused today by the interim rule and 24 refused SPY0200 with
+    # nothing outside (both refusals keep, the code gains R-KX's).
     above = [c for c in reads if facts(c).own_below]
     assert len(above) == 275
     assert all(predict(judge(c, stage="ruled")) == "refused:*" for c in above)
@@ -488,9 +529,21 @@ def test_what_the_pending_rulings_change_is_counted():
         for c in reads
         if not facts(c).own_below and not _region(c) and c not in declared
     ]
-    assert len(past) == 24
-    assert all(predict(judge(c)) == "refused:SPY0200" for c in past)
+    assert len(past) == 128
     assert all(_read_past_a_later_enclosing_binding(c) for c in past)
+    assert all(predict(judge(c, stage="ruled")).startswith("refused:*") for c in past)
+    running = [c for c in past if SEEN[c.key()]["sharpy"].startswith("runs:")]
+    assert len(running) == 80
+    assert not any(SEEN[c.key()]["sharpy"] == SEEN[c.key()]["python"] for c in running)
+    interim = [
+        c
+        for c in past
+        if "interim-no-module-below" in {cl.id for cl, _ in judge(c).fired}
+    ]
+    assert len(interim) == 24 and all(
+        predict(judge(c)) == "refused:SPY0200" for c in interim
+    )
+    assert sum(c.frames[0].kind == "class" for c in past) == 48
     # Regions. The binders ruling (owner, 2026-12-11) refuses 129 reads after a binder that reuses
     # a visible local: 45 after one binder (the def's own variable bound above it, 9 of each
     # binder kind) and all 84 after a binder nested in another (the inner reuses the outer's
@@ -500,8 +553,14 @@ def test_what_the_pending_rulings_change_is_counted():
     # interim rule and read the module once it retires: 27 block declarations (the block-scoping-*
     # rows' "the OUTER value") and 12 binders, whose reuse of a module name the ruling does not count.
     regions = [c for c in reads if _region(c)]
-    binders = [c for c in regions if "binder-reuses-local" in {cl.id for cl, _ in judge(c, stage="ruled").fired}]
-    assert all(predict(judge(c, stage="ruled")).startswith("refused:*") for c in binders)
+    binders = [
+        c
+        for c in regions
+        if "binder-reuses-local" in {cl.id for cl, _ in judge(c, stage="ruled").fired}
+    ]
+    assert all(
+        predict(judge(c, stage="ruled")).startswith("refused:*") for c in binders
+    )
     nested = [c for c in binders if c.frames[0].inner]
     assert (len(binders), len(nested)) == (129, 84)
     assert nested == [c for c in ALL if c.frames and c.frames[0].inner]
@@ -521,7 +580,7 @@ def test_what_the_pending_rulings_change_is_counted():
     for c in declared:
         today, ruled = predict(judge(c)), predict(judge(c, stage="ruled"))
         assert (today, ruled) == ("refused:SPY0200|SPY0623", "refused:SPY0623")
-    assert len(reads) == 299 + 129 + 39 + 7
+    assert len(reads) == 275 + 128 + 129 + 39 + 7
 
 
 # ---- The cache against the compiler under test ----------------------------------------------
@@ -580,15 +639,29 @@ def test_what_global_and_nonlocal_are_for_today():
     C, F, NONE = binding.Config, binding.Frame, binding.NONE
     cases = [
         (C("var", (F("def"),), "read"), "read-module", "runs:r 10\nmod 10\n"),
-        (C(NONE, (F("def", "var"), F("def")), "read"), "read-enclosing", "runs:r 20\nf0 20\n"),
+        (
+            C(NONE, (F("def", "var"), F("def")), "read"),
+            "read-enclosing",
+            "runs:r 20\nf0 20\n",
+        ),
         (C("var", (F("def"),), "store"), "crossing", "refused:SPY0621"),
         (C("var", (F("def"),), "global"), "declaration-writes", "runs:site 1\nmod 1\n"),
-        (C(NONE, (F("def", "var"), F("def")), "nonlocal"), "declaration-writes", "runs:site 1\nf0 1\n"),
-        (C(NONE, (F("def", "var"), F("def", declared="nonlocal")), "read"), "declaration-reads", "runs:r 20\nf0 20\n"),
+        (
+            C(NONE, (F("def", "var"), F("def")), "nonlocal"),
+            "declaration-writes",
+            "runs:site 1\nf0 1\n",
+        ),
+        (
+            C(NONE, (F("def", "var"), F("def", declared="nonlocal")), "read"),
+            "declaration-reads",
+            "runs:r 20\nf0 20\n",
+        ),
     ]
     for c, claim, seen in cases:
         j = judge(c)
         assert [cl.id for cl, _ in j.fired] == [claim]
         assert SEEN[c.key()]["sharpy"] == seen == predict(j)
     store = cases[2][0]
-    assert SEEN[store.key()]["python"] == "runs:site 1\nmod 10\n"  # a new local: no write-through
+    assert (
+        SEEN[store.key()]["python"] == "runs:site 1\nmod 10\n"
+    )  # a new local: no write-through

@@ -136,7 +136,9 @@ def test_the_decision_numbers_are_the_models(pages):
     interim = [c for c in stake if not runs(SEEN[c.key()]["sharpy"])
                and "interim-no-module-below" in {cl.id for cl, _ in judge(c).fired}]  # fmt: skip
     affected = running + interim
-    ruled = {c.key(): predict(judge(c, stage="ruled")) for c in affected}
+    assert all(predict(judge(c, stage="ruled")).startswith("refused:") for c in affected)  # (a), as ruled
+    same_scope = apply(VARIANTS["rkx-same-scope-only"])
+    ruled = {c.key(): predict(judge(c, stage="ruled", model=same_scope)) for c in affected}  # (c)
 
     def differs(c, o):
         python = SEEN[c.key()]["python"]
@@ -153,6 +155,10 @@ def test_the_decision_numbers_are_the_models(pages):
     ran = [c for c in affected if runs(ruled[c.key()])]
     assert (n["rkx.c.refused"], n["rkx.c.runs"]) == (len(affected) - len(ran), len(ran))
     assert n["rkx.c.wrong"] == sum(differs(c, ruled[c.key()]) for c in ran)
+    # What still differs once every ruling lands: test_what_still_differs_from_python_once_the_
+    # rulings_land pins the same counts by class
+    assert (n["residue.today"], n["residue.kept"], n["residue.joined"]) == (530, 120, 39)
+    assert (n["residue.left"], n["residue.block"], n["residue.binder"]) == (159, 135, 24)
     # 2: the binders ruling (decided 2026-12-11) and its options; test_the_binders_ruling_and_its_
     # options pins the same counts from the variants
     assert n["s2.binders"] == 174 and n["s2.nested"] == 84

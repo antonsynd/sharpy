@@ -158,20 +158,8 @@ RKX = ISSUE.format(2425)
 
 
 def past_later_enclosing(c: Config, f) -> bool:
-    """A read in a nested function past a binding its enclosing function makes below the nested
-    def, with no region before it and no declaration; a read above its own function's binding is R-KX's own class."""
-    if (
-        c.use != "read"
-        or any(fr.region for fr in c.frames)
-        or any(fr.declared for fr in c.frames)  # a declaration names the binding (R-RK)
-        or f.own_visible
-        or f.own_below
-    ):
-        return False
-    seen = f.visible_enclosing[0] if f.visible_enclosing else -1
-    return any(
-        i > seen and f.bound(b) and not f.has(b, "precedes") for i, b in f.enclosing
-    )
+    """R-KX's nested sibling (Facts.past_later_enclosing), for a read."""
+    return c.use == "read" and f.past_later_enclosing
 
 
 def _claim(cid: str) -> Claim:
@@ -179,30 +167,38 @@ def _claim(cid: str) -> Claim:
 
 
 def rkx_options() -> Dict[str, Variant]:
-    """The three answers to decision 1, as variants judged at `ruled`."""
-    reaches = Claim(
-        "read-past-later-enclosing-binding", "R-KX", "option (a) of the review's decision 1",
-        ("read",), past_later_enclosing, lambda c, f: refuse("*"), stage="always",
-    )  # fmt: skip
+    """The three answers to decision 1, judged at `ruled`: (a) is the model as ruled since the
+    owner chose it on 2026-12-10; (b) and (c) are the rejected what-ifs."""
+    same_scope = VARIANTS["rkx-same-scope-only"]
     return {
-        "a": Variant(
-            "rkx-reaches-nested",
-            "R-KX reaches a nested function's read",
-            stage="ruled",
-            add=(reaches,),
-            resolve=tuple(
-                Resolution(loser, (reaches.id,), "text", "option (a)")
-                for loser in ("read-module", "read-enclosing", "read-unbound")
-            ),
-        ),
-        "b": Variant(
-            "interim-kept",
-            "R-KX stays same-scope; the interim rule's nested half stays",
-            stage="ruled",
-            add=(replace(_claim("interim-no-module-below"), stage="always"),),
-        ),
-        "c": VARIANTS["pending-rulings-landed"],
-    }
+        "a": VARIANTS["pending-rulings-landed"],
+        "b": replace(same_scope, name="interim-kept",
+                     add=(replace(_claim("interim-no-module-below"), stage="always"),),
+                     disable=same_scope.disable + ("interim-no-module-below",)),
+        "c": same_scope,
+    }  # fmt: skip
+
+
+def residue(ctx: Context, card: Card) -> str:
+    """What still runs and prints other than Python once every ruling to date lands."""
+    def wrong(c: Config, o: str) -> bool:
+        return o.startswith("runs:") and o != ctx.seen[c.key()]["python"]
+
+    reads = [c for c in ctx.shapes if c.use == "read"]
+    today = [c for c in reads if wrong(c, ctx.seen[c.key()]["sharpy"])]
+    left = [c for c in reads if wrong(c, predict(judge(c, stage="ruled")))]
+    ran = {c.key() for c in today}
+    kept = [c for c in left if c.key() in ran]
+    block = [c for c in left if any(fr.region in binding.BLOCK_FORMS for fr in c.frames)]
+    return f"""<p><b>What still differs from Python once every ruling to date lands</b> (this one,
+the binders ruling, and the interim rule retired): of the {num("residue.today", len(today), card)}
+reads that run today and print something other than Python,
+{num("residue.kept", len(kept), card)} still do, and {num("residue.joined", len(left) - len(kept), card)}
+reads refused today join them when the interim rule retires:
+{num("residue.left", len(left), card)} in all. {num("residue.block", len(block), card)} are
+block-scoping (a declaration in an <code>if</code>/<code>for</code>/... body is not seen after the
+block, a stated deviation), and {num("residue.binder", len(left) - len(block), card)} are binders
+that reuse a <em>module</em> name, which the binders ruling does not count.</p>"""
 
 
 def decision_rkx(ctx: Context) -> Card:
@@ -256,10 +252,12 @@ first) and prints the enclosing value in the rest.</p>
 {num("rkx.c.refused", c_[0], card)} refused, {num("rkx.c.runs", c_[1], card)} run,
 {num("rkx.c.wrong", c_[2], card)} of them printing a value Python does not.</li>
 </ul>
-<div class="callout"><p><b>Model author's recommendation, not a fact: (a).</b> The first
-tie-break in CLAUDE.md is "no silently wrong value". Options (b) and (c) keep programs running that
-print a different value from Python's; (a) turns every one into a compile error, which the second
-tie-break prefers over Python's run-time NameError too.</p></div>
+<div class="callout"><p><b>Chosen: (a)</b> (owner, 2026-12-10), as the model author recommended:
+the first tie-break is "no silently wrong value", and (b) and (c) keep programs running that print
+a different value from Python's; (a) turns every one into a compile error, which the second
+tie-break prefers over Python's run-time NameError too. (a) is now the model as ruled; (b) and (c)
+are what-ifs.</p></div>
+{residue(ctx, card)}
 <details><summary>The smallest example, and what each option does with it</summary>
 {example(ctx, ex, [(f"Option ({k}), derived", observation(verdicts[k][ex.key()])) for k in "abc"])}
 </details>"""
@@ -460,8 +458,8 @@ def compare_variant(variant: Variant, stage: str, ctx: Context):
 
 
 STATUS = {  # a decision card's status line: what was decided, and when
-    "decisions-rkx-nested": "<b>Decided 2026-12-10: (a).</b> R-KX reaches a nested function's read. "
-    "The model carries it as the variant <code>rkx-reaches-nested</code>; no claim yet.",
+    "decisions-rkx-nested": "<b>Decided 2026-12-10: (a).</b> R-KX reaches a nested function's read: the "
+    "pending claim <code>read-past-later-enclosing-binding</code>. Nothing changes today.",
     "decisions-s2-case-capture": "<b>Decided 2026-12-11</b> (owner: \"<code>for var x</code> only, var-like by "
     "default\"; and \"the nested comprehension needs <code>for var x</code> too\"). It replaces S2 "
     f"(<a href=\"{RKX}\">#2425</a>) and extends it to a <code>case</code> capture and a comprehension's "
