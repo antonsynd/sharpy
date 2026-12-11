@@ -239,9 +239,9 @@ def test_class_is_not_closed_reads_the_member_python_never_reads():
 def test_parameters_stay_reassignable():
     """The owner's ruling of 2026-12-11, "keep params reassignable": a parameter's cells are one
     value at every stage, so no stage moves a parameter shape. Its rejected option, R-GV's B3 as the
-    2026-12-09 ruling read it (`parameters-let-like-now`), would refuse 1,375 shapes at either
-    stage: 1,052 that run today (a store, augmented store or walrus over the function's own
-    parameter, and `nonlocal` over an enclosing one) and 323 refused today with another code: 281
+    2026-12-09 ruling read it (`parameters-let-like-now`), would refuse 1,403 shapes at either
+    stage: 1,080 that run today (a store, augmented store or walrus over the function's own
+    parameter, `nonlocal` over an enclosing one, and 28 reads under that `nonlocal`, slice 6) and 323 refused today with another code: 281
     bare stores from a nested function to an enclosing parameter (SPY0621 today, SPY0225 under
     it) and 42 `nonlocal`s that name their own parameter (SPY0623 today; SPY0225 added)."""
     param = binding.BINDING_KINDS["param"]
@@ -251,13 +251,16 @@ def test_parameters_stay_reassignable():
     for stage in STAGES:
         cmp = compare(rejected, stage, ALL)
         assert (cmp.changed, cmp.count("run->refuse"), cmp.count("refuse->other")) == (
-            1375,
-            1052,
+            1403,
+            1080,
             323,
         )
         for _, after in (p for pairs in cmp.classes.values() for p in pairs):
             assert after.verdicts[0][0] == "refuse"
-            assert after.config.use in ("store", "aug", "walrus", "nonlocal")
+            assert after.config.use in ("store", "aug", "walrus", "nonlocal", "read")
+        reads = [a for _, a in (p for ps in cmp.classes.values() for p in ps) if a.config.use == "read"]
+        assert len(reads) == 28 and all(a.config.frames[-1].declared == "nonlocal" or
+                                        any(fr.declared == "nonlocal" for fr in a.config.frames) for a in reads)
         other = [p for k, ps in cmp.classes.items() if k[0] == "refuse->other" for p in ps]
         crossing = [a for b, a in other if "SPY0621" in b.verdicts[0][1]]
         own = [a for b, a in other if b.verdicts[0][1] == ("SPY0623",)]

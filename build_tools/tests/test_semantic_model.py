@@ -480,7 +480,12 @@ def test_what_the_pending_rulings_change_is_counted():
     above = [c for c in reads if facts(c).own_below]
     assert len(above) == 275
     assert all(predict(judge(c, stage="ruled")) == "refused:*" for c in above)
-    past = [c for c in reads if not facts(c).own_below and not _region(c)]
+    declared = [c for c in reads if facts(c).declaring is not None]
+    past = [
+        c
+        for c in reads
+        if not facts(c).own_below and not _region(c) and c not in declared
+    ]
     assert len(past) == 24
     assert all(predict(judge(c)) == "refused:SPY0200" for c in past)
     assert all(_read_past_a_later_enclosing_binding(c) for c in past)
@@ -495,7 +500,14 @@ def test_what_the_pending_rulings_change_is_counted():
     assert len(rest) == 30
     assert all(predict(judge(c)) == "refused:SPY0200" for c in rest)
     assert all(predict(judge(c, stage="ruled")).startswith("runs:") for c in rest)
-    assert len(reads) == 299 + 75
+    # Declared reads (slice 6): 7 `nonlocal x` over a binding made below the nested def, with the
+    # module's variable below the functions: refused at both stages (SPY0623); only the interim
+    # rule's SPY0200 beside it retires.
+    assert len(declared) == 7
+    for c in declared:
+        today, ruled = predict(judge(c)), predict(judge(c, stage="ruled"))
+        assert (today, ruled) == ("refused:SPY0200|SPY0623", "refused:SPY0623")
+    assert len(reads) == 299 + 75 + 7
 
 
 # ---- The cache against the compiler under test ----------------------------------------------

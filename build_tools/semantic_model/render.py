@@ -132,6 +132,8 @@ def render(c: Config, py: bool = False) -> str:
             lines += member if below else []
             return lines or ["pass"]
         below = frame.binding.endswith(AFTER)
+        if frame.declared:
+            lines += [f"{frame.declared} x"]
         if frame.kind == "def" and frame.binding in ("var", "let"):
             lines += _decl(frame.binding, frame_value(i), py)
         if frame.region:
