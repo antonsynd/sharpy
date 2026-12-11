@@ -319,6 +319,8 @@ def test_the_glossary_examples_are_measured():
         if python != "-":
             assert measure_python(snippet + "main()\n") == python, snippet
     assert measure_sharpy(review.MODULE_LET) == review.MODULE_LET_SEEN[0]
+    for what, snippet, seen in review.CONST_PROBES:  # ruling C: what `const` takes today
+        assert measure_sharpy(snippet) == seen, what
 
 
 def test_the_mental_model_reads_the_model(ctx, pages):
@@ -419,3 +421,122 @@ def test_the_rulings_of_2026_12_11_are_the_models(pages):
     assert review.MENTAL_CAPTION in page
     assert "mod.x" in page and "no Python twin" in page
 
+
+# ---- where the rulings leave the language (start-rulings) and ruling C ------------------------
+def _fires(cid, stage="ruled"):
+    return [c for c in ALL if cid in {cl.id for cl, _ in judge(c, stage=stage).fired}]
+
+
+def test_each_rule_in_force_is_carried_by_the_model():
+    """Each line of the rules in force names what carries it, and each tie holds as ruled: a claim
+    fires and decides (disabling it moves a shape), a cell has the value the line says."""
+    from build_tools.semantic_model import binding
+
+    tables = {"SCOPE_KINDS": binding.SCOPE_KINDS, "BINDING_KINDS": binding.BINDING_KINDS,
+              "ORDERS": binding.ORDERS, "REGIONS": binding.REGIONS}  # fmt: skip
+    ids = {cl.id for cl in binding.CLAIMS}
+    assert len(review.RULES) == 12
+    for text, ties in review.RULES:
+        assert ties, text
+        for tie in ties:
+            kind, what = tie.split(":", 1)
+            if kind == "claim":
+                assert what in ids, tie
+                assert _fires(what), tie
+                off = apply(Variant("off", "", disable=(what,)))
+                assert any(judge(c, stage="ruled", model=off).verdicts != judge(c, stage="ruled").verdicts
+                           for c in ALL), tie  # fmt: skip
+            elif kind == "cell":
+                cell, value = what.split("=")
+                table, row, col = cell.split(".")
+                v = tables[table][row][col]
+                assert str(v["ruled"] if isinstance(v, dict) else v) == value, tie
+            else:
+                assert kind == "outside", tie
+
+
+def test_where_the_rulings_leave_the_language(pages):
+    """The consolidated card's numbers, re-derived: the verdicts today and as ruled, what moves, the
+    residue by class, the C# classes, and each ruling's share (its counter variant, read backwards)."""
+    n = numbers(pages[0])
+    for stage in STAGES:
+        kinds = [predict(judge(c, stage=stage)).split(":", 1)[0] for c in ALL]
+        assert (n[f"rl.{stage}.runs"], n[f"rl.{stage}.refused"], n[f"rl.{stage}.raises"]) == (
+            kinds.count("runs"), kinds.count("refused"), kinds.count("raises"))  # fmt: skip
+    assert (n["rl.today.runs"], n["rl.ruled.runs"]) == (5678, 4740)
+    landed = compare(VARIANTS["pending-rulings-landed"], "today", ALL)
+    assert n["rl.moved"] == landed.changed == 2641
+    assert (n["rl.moved.run_refuse"], n["rl.moved.refuse_run"], n["rl.moved.refuse_other"]) == (1584, 646, 411)
+    assert n["rl.left.today"] == 530
+    assert (n["rl.left.ruled"], n["rl.left.block"], n["rl.left.through"], n["rl.left.other"]) == (639, 81, 558, 0)
+    for stage in STAGES:
+        by = csharp.classes(ALL, SEEN, stage)
+        assert [n[f"rl.cs.{stage}.{i}"] for i in range(len(csharp.CLASSES))] == [len(by[k]) for k in csharp.CLASSES]
+    shares = {name: compare(VARIANTS[name], "ruled", ALL) for _, name in review.CONTRIBUTIONS}
+    for name, cmp in shares.items():
+        assert n[f"rl.c.{name}.changed"] == cmp.changed
+        assert (n[f"rl.c.{name}.run_refuse"], n[f"rl.c.{name}.refuse_run"]) == (
+            cmp.count("refuse->run"), cmp.count("run->refuse"))  # fmt: skip
+        changed, toward, away = csharp.variant_agreement(VARIANTS[name], ALL, SEEN, "ruled")
+        assert (n[f"rl.c.{name}.cs_toward"], n[f"rl.c.{name}.cs_away"]) == (away, toward)
+    assert n["rl.c.nonlocal-required.refuse_run"] == 556  # ruling A lets 556 run
+    assert n["rl.c.module-reads-bare.run_refuse"] == 170  # ruling 2 refuses 170 that run without it
+    # dead as ruled: the interim rule's claim and resolution, `cannot-declare-crossing`, and the
+    # 14 python_local cells; `crossing` keeps 6; three claims retire with `nonlocal`
+    dead = review.dead_at_ruled(review.Context(ALL, SEEN, {}, {}, ""))
+    assert dead["claims"] == ["cannot-declare-crossing", "interim-no-module-below"]
+    assert dead["resolutions"] == ["read-module < interim-no-module-below"]
+    assert dead["nonlocal"] == ["nonlocal-names-a-local", "nonlocal-not-nested", "nonlocal-bound-below"]
+    assert (n["rl.dead.claims"], n["rl.dead.resolutions"], n["rl.dead.cells"]) == (2, 1, 14)
+    assert n["rl.crossing"] == len(_fires("crossing")) == 6
+    assert all(c.frames[1].binding == "var_after" for c in _fires("crossing"))  # past a later binding
+
+
+def test_the_work_list_cites_what_is_there():
+    """Each work item is in a named group, tagged now or Stage 2; a spec reference's line still says
+    what the item quotes, and a ruling's id is a row of rulings.yaml."""
+    from pathlib import Path
+
+    repo = Path(review.REPO)
+    rulings = (repo / "docs/process/rulings/rulings.yaml").read_text()
+    assert {w[0] for w in review.WORK} == set(review.WORK_GROUPS)
+    assert {w[1] for w in review.WORK} == {review.NOW, review.STAGE2}
+    spec = 0
+    for group, when, what, ref in review.WORK:
+        if "|" in ref:
+            where, quote = ref.split("|", 1)
+            file, line = where.rsplit(":", 1)
+            text = (repo / "docs/language_specification" / file).read_text().split("\n")[int(line) - 1]
+            assert quote in text, ref
+            spec += 1
+        elif ref.startswith("R-"):
+            assert f"\n- id: {ref}\n" in rulings, ref
+        elif ref.startswith("docs/"):
+            file, line = ref.rsplit(":", 1)
+            assert "P21c" in (repo / file).read_text().split("\n")[int(line) - 1]
+    assert spec == 12
+    assert all(any(w[0] == g for w in review.WORK) for g in review.WORK_GROUPS)
+
+
+def test_ruling_c_is_the_stdlib():
+    """Ruling C's card against the stdlib sources: each of the 16 is declared at module level with the
+    initializer the card shows, and is written under `global x` exactly where the card says; the
+    whole-stdlib counts are a scan of the same files."""
+    from pathlib import Path
+
+    spy = Path(review.REPO) / review.STDLIB_DIR
+    for file, name, init, written, probe in review.STDLIB_READ_BARE:
+        lines = (spy / file).read_text().split("\n")
+        assert any(re.fullmatch(rf"{re.escape(name)}\s*:\s*[^=]+?\s*=\s*{re.escape(init)}\s*", l) for l in lines), name
+        globals_ = [i for i, l in enumerate(lines, 1) if re.match(rf"\s+global\b.*\b{re.escape(name)}\b", l)]
+        assert globals_ == ([written] if written else []), (file, name)
+        assert (probe is None) == bool(written)
+    decl = re.compile(r"^(?!const\b|let\b|var\b|def\b|class\b)([A-Za-z_]\w*)\s*:\s*[^=]+?=")
+    files = sorted(spy.glob("*.spy"))
+    found = {(f.name, m[1]) for f in files for l in f.read_text().split("\n") if (m := decl.match(l))}
+    written = {(f, n) for f, n in found
+               if re.search(rf"^\s+global\b.*\b{re.escape(n)}\b", (spy / f).read_text(), re.M)}  # fmt: skip
+    assert review.STDLIB_ALL == {"files": len(files), "with": len({f for f, _ in found}), "vars": len(found),
+                                 "never": len(found - written), "written": len(written)}  # fmt: skip
+    assert sum(n for _, n in review.FIXTURE_CONST) == 172
+    assert review.BINDING_KINDS["const"]["bare"] is True  # the model needs no change
