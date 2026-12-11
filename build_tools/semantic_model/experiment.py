@@ -232,6 +232,13 @@ def flips(base: Model = BASE) -> Iterator[Variant]:
                     "sweep",
                     regions={region: {prop: not value}},
                 )
+            elif isinstance(value, dict):
+                for stage in STAGES:
+                    yield Variant(
+                        f"REGIONS.{region}.{prop}@{stage}={not value[stage]}",
+                        "sweep",
+                        regions={region: {prop: {stage: not value[stage]}}},
+                    )
     for kind, row in base.bindings.items():
         for prop, value in row.items():
             if isinstance(value, bool):

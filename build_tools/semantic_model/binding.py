@@ -243,16 +243,23 @@ BLOCK_SLOTS_LEFT_OUT: Dict[str, str] = {
 #            after the construct); "" is the function itself: a walrus has no scope of its own
 #            (R-QS)
 #   certain  every run of the construct to its end binds `x`, so a read after it has a value
-#   target   it is the construct's own target (`for x`, `except ... as x`, `with ... as x`): the
-#            name S2 is about
+#   target   it is a binder's own target (`for x`, `except ... as x`, `with ... as x`, a `case x`
+#            capture, a comprehension's `for x`): the name the binders ruling (owner, 2026-12-11,
+#            which replaces S2) is about
 #   unbinds  the construct removes the binding when it ends (python's `except ... as x`)
 #   python_local  python makes the name a local of the whole function: every binder but a
 #            comprehension's target (variable_scoping.md's interim refusal rests on it)
+#   rebindable  a store to `x` in the construct's body writes the binding. Measured by hand,
+#            no shape stores there: a `for`, `except` or `case` target and a block's declaration
+#            are rebound today; a `with` target crashes (SPY0908, C#'s CS1656 on a `using`
+#            variable), python rebinds it; a comprehension's target is refused SPY0704 (python: a
+#            SyntaxError); a comprehension walrus's name is rebound today and a `let` under R-QS.
+#            Ruled: every binder target is var-like (owner, 2026-12-11).
 #   slot     the Layer S slot that binds (an `as` name and a walrus target are a string field of
 #            their node, so the slot is the node's body or value); read by a test, never a claim
 # --------------------------------------------------------------------------------------------
 def _region(
-    slot, holder, certain, target=False, unbinds=False, python_local=True
+    slot, holder, certain, target=False, unbinds=False, python_local=True, rebindable=True
 ) -> Dict[str, object]:
     return {
         "holder": holder,
@@ -260,6 +267,7 @@ def _region(
         "target": target,
         "unbinds": unbinds,
         "python_local": python_local,
+        "rebindable": rebindable,
         "slot": slot,
     }
 
@@ -271,10 +279,10 @@ REGIONS: Dict[str, Dict[str, object]] = {
     # a construct's own binder
     "for-target": _region("ForStatement.Target", "block", False, target=True),
     "except-as": _region("ExceptHandler.Body", "block", False, target=True, unbinds=True),
-    "with-as": _region("WithItem.Target", "block", True, target=True),
-    "match-capture": _region("BindingPattern.Name", "block", True),
-    "comp-target": _region("ForClause.Target", "comp", False, python_local=False),
-    "comp-walrus": _region("WalrusExpression.Value", "", False),
+    "with-as": _region("WithItem.Target", "block", True, target=True, rebindable={"today": False, "ruled": True}),
+    "match-capture": _region("BindingPattern.Name", "block", True, target=True),
+    "comp-target": _region("ForClause.Target", "comp", False, target=True, python_local=False, rebindable=False),
+    "comp-walrus": _region("WalrusExpression.Value", "", False, rebindable={"today": True, "ruled": False}),
 }
 # fmt: on
 
@@ -608,7 +616,7 @@ class Facts:
 
     # ---- regions ----------------------------------------------------------------------------------
     def region(self, i: int, prop: str) -> object:
-        return self.model.regions[self.frames[i].region][prop]
+        return value_at(self.model.regions[self.frames[i].region][prop], self.stage)
 
     def region_seen(self, i: int) -> bool:
         """Frame i's region binding is visible after its construct (R-QS: a walrus belongs to the
@@ -638,11 +646,25 @@ class Facts:
         )
 
     @property
-    def region_hidden_target(self) -> bool:
-        """A construct's own target is not seen after it (S2's subject)."""
-        return any(
-            self.region(i, "target") and not self.region_seen(i) for i in self.regions
-        )
+    def binder_reuses_local(self) -> bool:
+        """The binders ruling (owner, 2026-12-11), point 2: a bare binder target reuses a name
+        visible there as a local: a variable or parameter of the binder's function, bound above it,
+        or of a function enclosing it, or another binder's target in scope at that point (the
+        nested binder, ruled the same day). The module's names and class members do not count."""
+        for i in self.regions:
+            if not self.region(i, "target"):
+                continue
+            if self.frames[i].inner:
+                return True  # the inner binder reuses the outer one's target
+            if any(
+                self.model.scopes[self.frames[k].kind]["function"]
+                and self.bound(self.frames[k].binding)
+                and self.has(self.frames[k].binding, "variable")
+                and self.visible_at(k)
+                for k in range(i + 1)
+            ):
+                return True
+        return False
 
     @property
     def declaring(self) -> Optional[int]:
@@ -872,12 +894,14 @@ CLAIMS: List[Claim] = [
            _sources(f"{VS}: a name the walrus introduces inside a comprehension cannot be read after the comprehension (SPY0200)",
                     f"{NR}: N5: reading it after the comprehension is an error, since it has no value when the iterable is empty"),
            READ, lambda c, f: f.region_unready, lambda c, f: refuse("SPY0200")),
-    _claim("target-reused-read-after", "S2",
-           _sources(f"{NR}: N5 (S2): a `for` / `except` / `with` target does not overwrite an outer binding of the same "
-                    "name; where the outer name is read after the construct, the program is refused instead",
-                    "#2425: a target that reuses a visible name is refused when that name is read after the construct"),
-           READ, lambda c, f: f.region_hidden_target and (f.own_visible or f.outer_visible),
-           lambda c, f: refuse("*"), stage="pending", issue="#2425"),
+    _claim("binder-reuses-local", "N5",
+           _sources("owner, 2026-12-11 (\"`for var x` only, var-like by default\"; replaces S2): a bare binder target "
+                    "(`for`, `with ... as`, `except ... as`, a `case` capture, a comprehension's `for`) that reuses a name "
+                    "visible as a local variable or parameter of its function or an enclosing one is a compile error that "
+                    "steers to `for var x`; the module's names and class members do not count",
+                    "owner, 2026-12-11: \"the nested comprehension needs `for var x` too\": a binder target in scope counts"),
+           USES, lambda c, f: f.binder_reuses_local,
+           lambda c, f: refuse("*"), stage="pending", issue="owner 2026-12-11"),
     _claim("read-enclosing", "N5",
            _sources(f"{VS}: across a function boundary a nested function writes the outer local only under "
                     "`nonlocal` (the capture is by reference, as in a C# closure). Reads need no declaration",
@@ -969,12 +993,12 @@ RESOLUTIONS: List[Resolution] = [
     Resolution("read-module", ("declaration-reads",), "text",
                "R-RK: a declaration gives the name one meaning for the whole function: the binding it names, "
                "or the declaration's own refusal."),
-    Resolution("read-own", ("target-reused-read-after",), "text",
-               "S2: where the outer name is read after the construct, the program is refused instead."),
-    Resolution("read-enclosing", ("target-reused-read-after",), "text",
-               "S2: where the outer name is read after the construct, the program is refused instead."),
-    Resolution("read-module", ("target-reused-read-after",), "text",
-               "S2: where the outer name is read after the construct, the program is refused instead."),
+    Resolution("read-own", ("binder-reuses-local",), "text",
+               "The binders ruling (2026-12-11): a binder that reuses a visible local refuses the program."),
+    Resolution("read-enclosing", ("binder-reuses-local",), "text",
+               "The binders ruling (2026-12-11): a binder that reuses a visible local refuses the program."),
+    Resolution("read-module", ("binder-reuses-local",), "text",
+               "The binders ruling (2026-12-11): a binder that reuses a visible local refuses the program."),
 ]
 # fmt: on
 
