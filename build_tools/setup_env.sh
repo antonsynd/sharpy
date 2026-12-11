@@ -302,5 +302,5 @@ fi
 # The doctor checks the environment this script wrote (the env file, not this shell's PATH): a
 # problem left over, such as a DOTNET_ROOT a shell profile sets, is named with its fix.
 log "checking the result (build_tools/dev.py doctor)"
-(. "$ENV_FILE" && "$VENV/bin/python" "$ROOT/build_tools/dev.py" doctor) >&2 || log "warning: build_tools/dev.py doctor reported a problem (above)"
+(. "$ENV_FILE" && "$VENV/bin/python" "$ROOT/build_tools/dev.py" doctor) >&2 || log "warning: build_tools/dev.py doctor found a failure or could not run (above)"
 log "run: source .venv/sharpy-env.sh"

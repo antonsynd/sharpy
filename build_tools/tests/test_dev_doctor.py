@@ -11,6 +11,7 @@ import platform
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -95,6 +96,14 @@ def test_dotnet_11_only_fails_and_names_a_dotnet_10_it_found(repo, path, tmp_pat
     assert f"DOTNET_ROOT={keg}" in r.fix
 
 
+def test_a_prerelease_sdk_does_not_satisfy_global_json(repo, path):
+    fake_dotnet(path, "10.0.100-rc.2.25502.107", "10.0.0-rc.2.25502.107")
+    r = dev.check_dotnet(repo, candidates=())
+    assert r.status == dev.FAIL and "SDK 10.0.100+" in r.detail
+    (repo / "global.json").write_text('{"sdk": {"version": "10.0.100", "allowPrerelease": true}}')
+    assert dev.check_dotnet(repo, candidates=()).status == dev.OK
+
+
 def test_an_sdk_10_without_a_10_runtime_fails(repo, path):
     fake_dotnet(path, "10.0.405", "11.0.1")
     r = dev.check_dotnet(repo, candidates=())
@@ -120,8 +129,22 @@ def test_no_dotnet_on_path_fails(repo, path):
 # --- DOTNET_ROOT ------------------------------------------------------------------------------
 
 
-def test_dotnet_root_unset_is_ok(repo, path):
-    assert dev.check_dotnet_root(repo, candidates=()).status == dev.OK
+def test_dotnet_root_unset_judges_the_default_location(repo, path, tmp_path):
+    """Unset, an app host falls back to the registered or default install location: that is the
+    one judged (this Mac's /usr/local/share/dotnet held only .NET 8)."""
+    default = tmp_path / "default"
+    fake_dotnet(default, "8.0.100", "8.0.8")
+    ten = tmp_path / "dotnet10"
+    fake_dotnet(ten, "10.0.405", "10.0.16")
+    r = dev.check_dotnet_root(repo, candidates=(str(ten),), default_root=str(default))
+    assert r.status == dev.FAIL and "8.0.8" in r.detail and f"DOTNET_ROOT={ten}" in r.fix
+    fake_dotnet(default, "10.0.405", "10.0.16")
+    assert dev.check_dotnet_root(repo, candidates=(), default_root=str(default)).status == dev.OK
+
+
+def test_dotnet_root_unset_and_no_default_install_warns(repo, path, tmp_path):
+    r = dev.check_dotnet_root(repo, candidates=(), default_root=str(tmp_path / "none"))
+    assert r.status == dev.WARN
 
 
 def test_dotnet_root_on_an_11_install_fails_even_with_10_on_path(
@@ -257,9 +280,33 @@ def test_quiet_report_is_empty_without_problems_and_lists_only_problems():
     ok = dev.Result("a", dev.OK, "fine")
     warn = dev.Result("b", dev.WARN, "meh", "do x")
     assert dev.report([ok], quiet=True) == ""
-    text = dev.report([ok, warn], quiet=True)
-    assert text.splitlines()[0] == "dev.py doctor: 1 problem in this Sharpy dev setup"
-    assert "fine" not in text and "fix: do x" in text
+    # A warning (not built yet, no .venv) is a fresh checkout's normal state: quiet says nothing.
+    assert dev.report([ok, warn], quiet=True) == ""
+    fail = dev.Result("c", dev.FAIL, "broken", "do y")
+    text = dev.report([ok, warn, fail], quiet=True)
+    assert text.splitlines()[0].startswith("dev.py doctor: 1 failure in this Sharpy dev setup")
+    assert "fine" not in text and "meh" not in text and "fix: do y" in text
+
+
+def test_a_hung_tool_times_out_and_the_budget_skips_the_rest(monkeypatch, tmp_path):
+    pidfile = tmp_path / "grandchild.pid"
+    hung = fake(tmp_path, "hang", f"sleep 30 &\necho $! > {pidfile}\nsleep 30\n")
+    monkeypatch.setattr(dev, "TIMEOUT", 1)
+    rc, out = dev.run([str(hung)])
+    assert rc == 124 and "timed out" in out
+    # The whole process group died, the backgrounded grandchild holding the pipe included.
+    grandchild = int(pidfile.read_text())
+    for _ in range(50):
+        try:
+            os.kill(grandchild, 0)
+        except ProcessLookupError:
+            break
+        time.sleep(0.05)
+    else:
+        pytest.fail(f"grandchild {grandchild} outlived the timeout")
+    monkeypatch.setattr(dev, "_deadline", 0.0)
+    rc, out = dev.run(["true"])
+    assert rc == 124 and "budget" in out
 
 
 def run_main(repo: Path, *args: str) -> subprocess.CompletedProcess:
@@ -277,6 +324,7 @@ def test_doctor_exits_1_on_a_failure_and_0_on_warnings_only(repo, path, monkeypa
     assert run_main(repo, "doctor").returncode == 1
     git(repo, "config", "core.hooksPath", dev.HOOKS_PATH)
     fake_dotnet(path, "10.0.405", "10.0.16")
+    monkeypatch.setenv("DOTNET_ROOT", str(path))
     for name in ("gh", "python3.15"):
         fake(path, name, 'echo "Python 3.15.3"\n')
     result = run_main(repo, "doctor")

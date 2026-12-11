@@ -7,7 +7,7 @@ Usage:
 
 `doctor` checks what a contributor's machine (or a cloud session) needs, prints one line per check
 (`ok`, `warn`, `FAIL`) with the command that fixes it, and exits 1 when any check fails. It makes no
-network call and finishes in a second or two. `--quiet` prints only the problems, and nothing when
+network call and finishes in a second or two. `--quiet` prints only the failures, and nothing when
 there are none: the SessionStart hook in .claude/settings.json runs it that way, so a session starts
 knowing what is wrong with its setup (its stdout becomes session context).
 
@@ -27,14 +27,19 @@ import os
 import platform
 import re
 import shutil
+import signal
 import subprocess
 import sys
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, List, Optional, Sequence, Tuple, Union
 
 REPO = Path(__file__).resolve().parent.parent
-SHARPYC = Path("src/Sharpy.Cli/bin/Debug/net10.0/sharpyc")
+SHARPYC = Path("src/Sharpy.Cli/bin/Debug/net10.0") / (
+    "sharpyc.exe" if os.name == "nt" else "sharpyc"
+)
+DOTNET_EXE = "dotnet.exe" if os.name == "nt" else "dotnet"
 HOOKS_PATH = "build_tools/githooks"
 SETUP = "build_tools/setup_env.sh"
 # Where a .NET 10 install commonly lives when the `dotnet` on PATH is another version (Homebrew's
@@ -48,7 +53,19 @@ DOTNET_CANDIDATES = (
     "/usr/lib/dotnet",
 )
 VENV_MODULES = ("yaml", "click", "pytest")
-TIMEOUT = 15
+VENV_PYTHON = Path(".venv") / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+# One subprocess may take TIMEOUT seconds and the whole doctor BUDGET: it runs at every session
+# start, so a hung tool (a dotnet on a stalled network home) costs seconds, never minutes. Once the
+# budget is spent, a check that still needs a subprocess reports it skipped.
+TIMEOUT = 5
+BUDGET = 10
+_deadline: Optional[float] = None
+# No first-run banner (it would shift `dotnet tool list`'s table), no sentinel write, no telemetry.
+QUIET_ENV = {
+    "DOTNET_NOLOGO": "1",
+    "DOTNET_SKIP_FIRST_TIME_EXPERIENCE": "1",
+    "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
+}
 
 OK, WARN, FAIL = "ok", "warn", "FAIL"
 
@@ -62,23 +79,45 @@ class Result:
 
 
 def run(cmd: Sequence[str], cwd: Optional[Path] = None) -> Tuple[int, str]:
-    """Exit status and combined output; 127 when the program is missing, 124 on timeout."""
+    """Exit status and combined output; 127 when the program is missing, 124 on a timeout or when
+    the doctor's budget is spent. A timed-out command's whole process group is killed, so a
+    grandchild holding the pipe cannot keep the doctor waiting."""
+    limit = float(TIMEOUT)
+    if _deadline is not None:
+        limit = min(limit, _deadline - time.monotonic())
+        if limit <= 0:
+            return 124, f"skipped: the doctor's {BUDGET} s budget is spent"
     try:
-        p = subprocess.run(
+        p = subprocess.Popen(
             list(cmd),
             cwd=cwd,
-            capture_output=True,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
             text=True,
-            timeout=TIMEOUT,
-            check=False,
+            env={**os.environ, **QUIET_ENV},
+            start_new_session=os.name != "nt",
         )
     except FileNotFoundError:
         return 127, ""
     except PermissionError as exc:
         return 126, str(exc)
+    try:
+        out, _ = p.communicate(timeout=limit)
     except subprocess.TimeoutExpired:
-        return 124, f"timed out after {TIMEOUT} s"
-    return p.returncode, (p.stdout or "") + (p.stderr or "")
+        try:
+            if os.name != "nt":
+                os.killpg(p.pid, signal.SIGKILL)
+            else:
+                p.kill()
+        except OSError:
+            pass
+        try:
+            p.communicate(timeout=1)
+        except subprocess.TimeoutExpired:
+            pass
+        return 124, f"timed out after {limit:.0f} s: {' '.join(cmd)}"
+    return p.returncode, out or ""
 
 
 # --- .NET -------------------------------------------------------------------------------------
@@ -92,6 +131,14 @@ def sdk_band(repo: Path) -> Tuple[str, int]:
         return "10.0", 100
     major, minor, patch = (version.split(".") + ["0", "0"])[:3]
     return f"{major}.{minor}", int(re.sub(r"\D.*", "", patch) or 0)
+
+
+def allows_prerelease(repo: Path) -> bool:
+    try:
+        sdk = json.loads((repo / "global.json").read_text())["sdk"]
+        return bool(sdk.get("allowPrerelease", False))
+    except (OSError, ValueError, KeyError, AttributeError):
+        return False
 
 
 def versions(listing: str, prefix: str = "") -> List[str]:
@@ -112,6 +159,9 @@ def has_net(dotnet: str, repo: Path) -> Tuple[List[str], List[str], bool, bool]:
     _, sdk_out = run([dotnet, "--list-sdks"], cwd=Path("/"))
     _, rt_out = run([dotnet, "--list-runtimes"], cwd=Path("/"))
     sdks = versions(sdk_out)
+    if not allows_prerelease(repo):
+        # global.json's allowPrerelease: false makes the CLI skip `10.0.100-rc.2`; so does this.
+        sdks = [v for v in sdks if "-" not in v]
     runtimes = versions(rt_out, "Microsoft.NETCore.App")
 
     def patch(v: str) -> int:
@@ -130,7 +180,7 @@ def other_dotnet(
     """The first candidate directory whose dotnet has the SDK and runtime global.json wants."""
     for c in candidates:
         d = Path(os.path.expanduser(c))
-        exe = d / ("dotnet.exe" if os.name == "nt" else "dotnet")
+        exe = d / DOTNET_EXE
         if not exe.is_file() or (
             skip and os.path.realpath(exe) == os.path.realpath(skip)
         ):
@@ -142,6 +192,8 @@ def other_dotnet(
 
 
 def env_fix(directory: Optional[str]) -> str:
+    if directory and os.name == "nt":
+        return f"set DOTNET_ROOT={directory} and put {directory} first on PATH"
     if directory:
         return f'export DOTNET_ROOT={directory} PATH="{directory}:$PATH"'
     return f"{SETUP} (installs the .NET 10 SDK into ~/.dotnet)"
@@ -199,20 +251,61 @@ def dotnet_root_var() -> Tuple[str, str]:
     return "", ""
 
 
+def default_dotnet_root() -> str:
+    """Where an app host looks when no DOTNET_ROOT* is set: the registered install location
+    (/etc/dotnet/install_location_<arch>, then /etc/dotnet/install_location), else the platform's
+    default directory."""
+    arch = {"arm64": "arm64", "aarch64": "arm64", "x86_64": "x64", "amd64": "x64"}.get(
+        platform.machine().lower(), ""
+    )
+    for name in ([f"install_location_{arch}"] if arch else []) + ["install_location"]:
+        try:
+            lines = (Path("/etc/dotnet") / name).read_text().strip().splitlines()
+        except OSError:
+            continue
+        if lines and lines[0].strip():
+            return lines[0].strip()
+    if os.name == "nt":
+        return os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "dotnet")
+    return "/usr/local/share/dotnet" if sys.platform == "darwin" else "/usr/share/dotnet"
+
+
 def check_dotnet_root(
-    repo: Path, candidates: Sequence[str] = DOTNET_CANDIDATES
+    repo: Path,
+    candidates: Sequence[str] = DOTNET_CANDIDATES,
+    default_root: Optional[str] = None,
 ) -> Result:
     """An app host (the built sharpyc, the programs `sharpyc run` starts) looks for its runtime in
     DOTNET_ROOT before anywhere else, so a DOTNET_ROOT without .NET 10 breaks them even when the
     `dotnet` on PATH is fine (Homebrew's `dotnet` keg moved to 11 while a profile still named it).
     """
     name, value = dotnet_root_var()
-    if not name:
-        return Result(
-            "DOTNET_ROOT", OK, "unset (app hosts use the default install location)"
-        )
     want, _ = sdk_band(repo)
-    exe = Path(value) / ("dotnet.exe" if os.name == "nt" else "dotnet")
+    if not name:
+        root = default_root or default_dotnet_root()
+        exe = Path(root) / DOTNET_EXE
+        if not exe.is_file():
+            return Result(
+                "DOTNET_ROOT",
+                WARN,
+                f"unset, and the default install location {root} holds no dotnet:"
+                " the built sharpyc and the programs `sharpyc run` starts may not find a runtime",
+                env_fix(other_dotnet(repo, candidates, None)),
+            )
+        _, rt_out = run([str(exe), "--list-runtimes"], cwd=Path("/"))
+        runtimes = versions(rt_out, "Microsoft.NETCore.App")
+        if any(v.startswith(want + ".") for v in runtimes):
+            return Result(
+                "DOTNET_ROOT", OK, f"unset; the default location {root} has runtime {want}"
+            )
+        return Result(
+            "DOTNET_ROOT",
+            FAIL,
+            f"unset, so app hosts use {root}, which has no .NET {want} runtime"
+            f" (found {', '.join(runtimes) or 'none'})",
+            env_fix(other_dotnet(repo, candidates, None)),
+        )
+    exe = Path(value) / DOTNET_EXE
     if not exe.is_file():
         return Result(
             "DOTNET_ROOT",
@@ -313,7 +406,7 @@ def check_python(repo: Path) -> List[Result]:
 
 
 def check_venv(repo: Path) -> Result:
-    py = repo / ".venv" / "bin" / "python"
+    py = repo / VENV_PYTHON
     if not py.exists():
         return Result(
             ".venv",
@@ -404,6 +497,8 @@ CHECKS: List[Callable[[Path], Union[Result, List[Result]]]] = [
 
 
 def doctor(repo: Path) -> List[Result]:
+    global _deadline
+    _deadline = time.monotonic() + BUDGET
     results: List[Result] = []
     for check in CHECKS:
         r = check(repo)
@@ -412,15 +507,18 @@ def doctor(repo: Path) -> List[Result]:
 
 
 def report(results: Sequence[Result], quiet: bool) -> str:
-    problems = [r for r in results if r.status != OK]
-    shown = problems if quiet else list(results)
-    if quiet and not problems:
+    # --quiet (the SessionStart hook) reports failures only: a warning such as "not built yet" is
+    # the normal state of a fresh checkout and would be noise in every session.
+    failures = [r for r in results if r.status == FAIL]
+    shown = failures if quiet else list(results)
+    if quiet and not failures:
         return ""
     lines = []
     if quiet:
-        n = len(problems)
+        n = len(failures)
         lines.append(
-            f"dev.py doctor: {n} problem{'s' if n != 1 else ''} in this Sharpy dev setup"
+            f"dev.py doctor: {n} failure{'s' if n != 1 else ''} in this Sharpy dev setup"
+            " (python3 build_tools/dev.py doctor for the full report)"
         )
     for r in shown:
         lines.append(f"{r.status:<4} {r.name}: {r.detail}")
@@ -460,7 +558,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     sub = ap.add_subparsers(dest="command", required=True)
     d = sub.add_parser("doctor", help="check the setup; exit 1 if a check fails")
     d.add_argument(
-        "--quiet", action="store_true", help="print only problems (nothing when none)"
+        "--quiet", action="store_true", help="print only failures (nothing when none)"
     )
     sub.add_parser(
         "sync", help="install the git hooks, restore .NET tools, then run doctor"
