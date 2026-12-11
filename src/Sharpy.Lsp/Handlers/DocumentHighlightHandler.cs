@@ -44,7 +44,7 @@ internal sealed class SharpyDocumentHighlightHandler : DocumentHighlightHandlerB
 
         var results = new List<DocumentHighlight>();
         var seen = new RangeDedupe();
-        var bindings = DeclarationCursorResolver.BindingSet(symbol, analysis.SemanticQuery);
+        var bindings = DeclarationCursorResolver.BindingSet(symbol, analysis);
 
         foreach (var binding in bindings)
         {

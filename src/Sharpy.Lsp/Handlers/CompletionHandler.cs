@@ -15,6 +15,8 @@ namespace Sharpy.Lsp.Handlers;
 /// </summary>
 internal sealed class SharpyCompletionHandler : CompletionHandlerBase
 {
+    private static readonly AstPositionService PositionService = new();
+
     private readonly LanguageService _languageService;
     private readonly CompilerApi _api;
 
@@ -67,31 +69,50 @@ internal sealed class SharpyCompletionHandler : CompletionHandlerBase
             items.Add(SymbolToCompletionItem(symbol));
         }
 
-        if (analysis.Ast != null)
-            AddN6KeywordCompletions(analysis.Ast, line, col, items);
+        if (analysis.Ast != null && _languageService.GetSourceText(uri) is { } text)
+            AddN6KeywordCompletions(analysis.Ast, text, line, col, items);
 
         return new CompletionList(items);
     }
 
     /// <summary>
     /// <c>global</c> and <c>nonlocal</c> (N6, plan-074752 A8) are statement keywords of a
-    /// function-like body, offered where the checker accepts them: <c>global</c> in every
-    /// function-like body (<see cref="FunctionLikeBodies"/>), <c>nonlocal</c> only where another
-    /// function-like body encloses that one with no type body between, the one place it can name a
-    /// binding (the checker's <c>FindNonlocalBinding</c> walk). Neither is offered at module level,
-    /// in a type body, or in a body's header (its name, parameters or return annotation).
+    /// function-like body, offered only at a statement's start (#2424 c17, plan-4f7aad T11) and
+    /// where the checker accepts them: <c>global</c> in every function-like body
+    /// (<see cref="FunctionLikeBodies"/>), <c>nonlocal</c> only where another function-like body
+    /// encloses that one with no type body between, the one place it can name a binding (the
+    /// checker's <c>FindNonlocalBinding</c> walk). Neither is offered at module level, in a type
+    /// body, in a body's header (its name, parameters or return annotation), or inside an
+    /// expression (mid-expression, an argument list, after a dot).
     /// </summary>
+    /// <remarks>
+    /// The body a statement start belongs to is decided by indentation, as the parser decides it
+    /// (the offside rule): the statement at column <c>c</c> joins the innermost block, open at the
+    /// last code line above it, whose header starts left of <c>c</c>. So a blank indented line
+    /// after a body's last statement, which no node's span reaches, is still that body's.
+    /// </remarks>
     private static void AddN6KeywordCompletions(
-        Module ast, int line, int col, System.Collections.Generic.List<CompletionItem> items)
+        Module ast, SourceText text, int line, int col, System.Collections.Generic.List<CompletionItem> items)
     {
-        var containing = new AstPositionService().FindAllContainingNodes(ast, line, col);
+        if (StatementStartColumn(text, line, col) is not { } statementColumn
+            || InsideAContinuedConstruct(ast, line, col))
+        {
+            return;
+        }
+
+        var blocks = OpenBlocks(ast, text, line, statementColumn);
 
         int innermost = -1;
-        for (var i = containing.Count - 1; i >= 0; i--)
+        for (var i = blocks.Count - 1; i >= 0; i--)
         {
-            if (FunctionLikeBodies(containing[i]) is { } bodies)
+            // The innermost block holder that is function-like or a type body decides; an `if`, a
+            // loop, a `try` or a `with` sits inside its function's body.
+            if (IsTypeBody(blocks[i]))
+                return;
+
+            if (FunctionLikeBodies(blocks[i]) is { } bodies)
             {
-                // The innermost host decides: off its bodies (on its header) is no statement position.
+                // Off its bodies (on its header, an observer's header) is no statement position.
                 if (!InAnyBody(bodies, line, col))
                     return;
                 innermost = i;
@@ -106,16 +127,97 @@ internal sealed class SharpyCompletionHandler : CompletionHandlerBase
 
         for (var i = innermost - 1; i >= 0; i--)
         {
-            if (FunctionLikeBodies(containing[i]) is { } bodies && InAnyBody(bodies, line, col))
+            if (FunctionLikeBodies(blocks[i]) is not null)
             {
                 items.Add(KeywordCompletionItem("nonlocal"));
                 return;
             }
 
-            if (containing[i] is ClassDef or StructDef or InterfaceDef or EnumDef or UnionDef)
+            if (IsTypeBody(blocks[i]))
                 return;
         }
     }
+
+    /// <summary>Whether a block holder is a type body, which no <c>global</c> / <c>nonlocal</c> crosses.</summary>
+    private static bool IsTypeBody(Node block) => block is ClassDef or StructDef or InterfaceDef or EnumDef or UnionDef;
+
+    /// <summary>
+    /// The 1-based column of the statement the cursor starts, or null when the cursor is not at a
+    /// statement's start: only indentation, then at most the word being typed, precedes it on its
+    /// line.
+    /// </summary>
+    private static int? StatementStartColumn(SourceText text, int line, int col)
+    {
+        if (line < 1 || line > text.LineCount)
+            return null;
+
+        var lineText = text.GetLineText(line);
+        var prefix = lineText.Substring(0, System.Math.Min(System.Math.Max(0, col - 1), lineText.Length));
+        var indent = 0;
+        while (indent < prefix.Length && (prefix[indent] == ' ' || prefix[indent] == '\t'))
+            indent++;
+
+        for (var i = indent; i < prefix.Length; i++)
+        {
+            var c = prefix[i];
+            var wordChar = c == '_' || char.IsLetter(c) || (i > indent && char.IsDigit(c));
+            if (!wordChar)
+                return null;
+        }
+
+        return indent + 1;
+    }
+
+    /// <summary>
+    /// Whether the cursor's line continues a construct begun on an earlier line that holds no
+    /// statements: an expression (an argument list, a bracketed or continued operand) or a simple
+    /// statement split over lines.
+    /// </summary>
+    private static bool InsideAContinuedConstruct(Module ast, int line, int col)
+    {
+        foreach (var node in PositionService.FindAllContainingNodes(ast, line, col))
+        {
+            if (node.LineStart < line && !HoldsStatements(node))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The block holders a statement at <paramref name="statementColumn"/> on
+    /// <paramref name="line"/> sits in, outermost first: the nodes holding statements that are open
+    /// at the last code line above it and start left of the statement's column (the offside rule).
+    /// </summary>
+    private static System.Collections.Generic.List<Node> OpenBlocks(
+        Module ast, SourceText text, int line, int statementColumn)
+    {
+        var blocks = new System.Collections.Generic.List<Node>();
+        for (var above = line - 1; above >= 1; above--)
+        {
+            var aboveText = text.GetLineText(above);
+            var first = 0;
+            while (first < aboveText.Length && char.IsWhiteSpace(aboveText[first]))
+                first++;
+            if (first == aboveText.Length || aboveText[first] == '#')
+                continue;
+
+            foreach (var node in PositionService.FindAllContainingNodes(ast, above, first + 1))
+            {
+                if (node is not Module && HoldsStatements(node) && node.ColumnStart < statementColumn)
+                    blocks.Add(node);
+            }
+
+            break;
+        }
+
+        return blocks;
+    }
+
+    /// <summary>Whether a node holds statements of its own (a block holder: a def, a class, an
+    /// <c>if</c>, a loop, a property or event accessor, …).</summary>
+    private static bool HoldsStatements(Node node)
+        => node is Module || node.GetChildNodes().Any(child => child is Statement);
 
     /// <summary>
     /// The statement bodies a node holds that the checker checks in a function-like scope of their
@@ -125,41 +227,43 @@ internal sealed class SharpyCompletionHandler : CompletionHandlerBase
     /// function-like too but holds no statement. Null for a node that holds none; an empty body
     /// (an auto-property's, an auto-event's) holds no position.
     /// </summary>
-    private static System.Collections.Generic.IEnumerable<(int HeaderLineEnd, int LineEnd, System.Collections.Immutable.ImmutableArray<Statement> Body)>?
+    private static System.Collections.Generic.IEnumerable<(int LineStart, int HeaderLineEnd, System.Collections.Immutable.ImmutableArray<Statement> Body)>?
         FunctionLikeBodies(Node node) => node switch
         {
-            FunctionDef def => new[] { (def.HeaderLineEnd, def.LineEnd, def.Body) },
+            FunctionDef def => new[] { (def.LineStart, def.HeaderLineEnd, def.Body) },
             PropertyDef property => property.Observers
-                .Select(o => (o.HeaderLineEnd, o.LineEnd, o.Body))
-                .Prepend((property.HeaderLineEnd, property.LineEnd, property.Body)),
-            EventDef evt => new[] { (evt.HeaderLineEnd, evt.LineEnd, evt.Body) },
+                .Select(o => (o.LineStart, o.HeaderLineEnd, o.Body))
+                .Prepend((property.LineStart, property.HeaderLineEnd, property.Body)),
+            EventDef evt => new[] { (evt.LineStart, evt.HeaderLineEnd, evt.Body) },
             _ => null,
         };
 
     /// <summary>
-    /// Whether a position is a statement position of one of <paramref name="bodies"/>: at or after
-    /// its first statement, or on a line after its header colon (a blank first line of the body),
-    /// and not past its last line.
+    /// Whether a position the offside rule put inside a holder (<see cref="OpenBlocks"/>) is past
+    /// one of its <paramref name="bodies"/>' headers: on a line after its header colon (a blank
+    /// first line, a blank line after its last statement), or at or after its first statement. An
+    /// observer's header line, and a body header split over lines, are no statement position.
     /// </summary>
     private static bool InAnyBody(
-        System.Collections.Generic.IEnumerable<(int HeaderLineEnd, int LineEnd, System.Collections.Immutable.ImmutableArray<Statement> Body)> bodies,
+        System.Collections.Generic.IEnumerable<(int LineStart, int HeaderLineEnd, System.Collections.Immutable.ImmutableArray<Statement> Body)> bodies,
         int line, int col)
     {
-        foreach (var (headerLineEnd, lineEnd, body) in bodies)
+        var inBody = false;
+        foreach (var (lineStart, headerLineEnd, body) in bodies)
         {
-            if (body.IsDefaultOrEmpty || line > lineEnd)
+            if (headerLineEnd > 0 && line >= lineStart && line <= headerLineEnd)
+                return false;
+
+            if (body.IsDefaultOrEmpty)
                 continue;
 
             var first = body[0];
-            if (line > first.LineStart
+            inBody |= line > first.LineStart
                 || (line == first.LineStart && col >= first.ColumnStart)
-                || (headerLineEnd > 0 && line > headerLineEnd))
-            {
-                return true;
-            }
+                || (headerLineEnd > 0 && line > headerLineEnd);
         }
 
-        return false;
+        return inBody;
     }
 
     private static CompletionItem KeywordCompletionItem(string keyword) => new()

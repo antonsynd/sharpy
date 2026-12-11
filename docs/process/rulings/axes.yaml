@@ -4,7 +4,7 @@
 #
 # The first five families are the ones the 2026-11-21 audit's verified conflicts needed; the rest were
 # added for the owner's rulings of 2026-11-24 (R-QS to R-RN), of 2026-11-25 (R-RO to R-RU) and of 2026-11-26
-# (R-RV), and at call 47, 2026-12-02 (R-RX to R-SM). All are listed by hand.
+# (R-RV), at call 47, 2026-12-02 (R-RX to R-SM), and at call 48, 2026-12-04 (R-SN to R-TH). All are listed by hand.
 # Contract section 11 wants each axis to be the image of a compiler enumeration; #2486, #2487 and #2733
 # are where that is built, and these lists should be replaced by theirs as they land.
 families:
@@ -160,3 +160,39 @@ families:
     axes:
       position: [annotation, callee, base-class]
       target: [class, constructed-generic]
+  outer-binding-argument:
+    doc: An `out` or `ref` argument that names, or declares inline, a binding, by its spelling and by where the
+      call stands.
+    axes:
+      spelling: [out-name, ref-name, inline-out-declaration]
+      site: [function, module-initializer]
+  n6-declaration:
+    doc: A `global` or `nonlocal` declaration, by what it names and where it is written.
+    axes:
+      declaration: [global, nonlocal]
+      names: [module-variable, imported-variable, enclosing-let, enclosing-by-ref-parameter, later-enclosing-local,
+        nearer-later-local]
+      host: [function, nested-def, class-body]
+  declared-name-binder:
+    doc: A construct that binds a fresh name, where the function declares that name `global` or `nonlocal`.
+    axes:
+      binder: [comprehension-target]
+      declaration: [global, nonlocal]
+  module-level-store:
+    doc: A bare `name = value` at module level over a name the module already has, by what the name is.
+    axes:
+      target: [imported-variable]
+  non-variable-store:
+    doc: A bare store inside a function over a visible name that is not a variable, by what the name is.
+    axes:
+      target: [enclosing-nested-def, imported-module, imported-def]
+  type-body-store:
+    doc: A store written in a type body, outside any function, by where it stands and what it writes.
+    axes:
+      host: [instance-field-initializer]
+      target: [module-variable]
+  declared-binding-narrowing:
+    doc: A read of a narrowed `T | None` binding after a call that stores to it through a declaration, by the
+      declaration.
+    axes:
+      declaration: [global, nonlocal]

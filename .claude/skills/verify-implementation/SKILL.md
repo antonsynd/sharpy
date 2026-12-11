@@ -310,7 +310,7 @@ Spawn when the plan's Design Decisions make claims about .NET, Roslyn, or Python
 
 ### Codex GPT-Sol review (a `codex` process, not an `Agent`)
 
-Start it in the background with the auditors (`docs/process/README.md` › Codex GPT-Sol review). No `codex`: ask the user to run `build_tools/setup_env.sh --with-codex` unless they said "no codex this session"; logged out: hand them the code from a background `codex login --device-auth`. Worktree at `$HEAD`, newest `*-sol` slug in `codex debug models`, a prompt naming `git diff $BASE...$HEAD`, never the plan:
+Start it in the background with the auditors (`docs/process/README.md` › Codex GPT-Sol review). No `codex`: ask the user for `build_tools/setup_env.sh --with-codex` unless told "no codex this session"; logged out: hand them a background `codex login --device-auth` code; out of usage: skip it. Worktree at `$HEAD`, newest `*-sol` in `codex debug models`, a prompt naming `git diff $BASE...$HEAD`, never the plan:
 
 ```bash
 codex exec -m <sol-model> -c model_reasoning_effort='"high"' -s read-only -C <worktree> -o <scratchpad>/codex-final.md - < <scratchpad>/codex-prompt.md
@@ -318,7 +318,7 @@ codex exec -m <sol-model> -c model_reasoning_effort='"high"' -s read-only -C <wo
 
 ## Collect Audit Results
 
-Wait for all auditors and the Codex run to return. Do **not** begin remediation until every one has reported. An auditor the tier spawns (Agents 1–4) that times out, errors or returns no verdict has not audited: remove the worktrees its brief names and re-spawn it once. Failing again it is **not run**: its categories read `not audited`, never zero findings, and the round skips to Cleanup steps 1, 2 and 6: no remediation, record, merge or issue close. Agent 1 at light tier is **not spawned**, not `not run` (§1b). Compile a unified list, categorized:
+Wait for all auditors and the Codex run. Do **not** begin remediation until every one has reported. An auditor the tier spawns (Agents 1–4) that times out, errors or returns no verdict has not audited: remove the worktrees its brief names and re-spawn it once. Failing again it is **not run**: its categories read `not audited`, never zero findings, and the round skips to Cleanup steps 1, 2 and 6: no remediation, record, merge or issue close. Agent 1 at light tier is **not spawned**, not `not run` (§1b). Compile a unified list, categorized:
 
 | Category | Source |
 |----------|--------|

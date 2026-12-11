@@ -939,7 +939,7 @@ class Derived(Base):
         // The project-level binding: exactly ProjectCompiler's `_projectModel.SemanticBinding`.
         var projectBinding = new SemanticBinding();
         projectBinding.MergeFrom(perFileBinding);
-        projectBinding.MaterializeCodeGenInfo();
+        projectBinding.MaterializeCodeGenInfo(semanticInfo);
 
         var derived = symbolTable.Lookup("Derived") as TypeSymbol;
         derived.Should().NotBeNull();

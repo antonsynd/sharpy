@@ -1,0 +1,3 @@
+SPY0621: The ':=' store to 'total' would write the module's variable 'total', and a bare store stays in its own function (N6): a lambda cannot declare it; write it from a def that declares 'global total', or bind another name @7:29
+!from a type body
+!count 1

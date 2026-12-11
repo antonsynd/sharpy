@@ -37,13 +37,13 @@ Read the plan file completely before proceeding. Record `git rev-parse --short H
 
 ## Codex GPT-Sol reader
 
-Each pass also starts Codex in the background as a read-only refuting reader of the plan and the code it cites (`docs/process/README.md` › Codex GPT-Sol review). No `codex`: ask the user to run `build_tools/setup_env.sh --with-codex` unless they said "no codex this session"; logged out: hand them the code from a background `codex login --device-auth`. Worktree at the recorded sha, newest `*-sol` in `codex debug models`, a prompt naming the plan:
+Each pass also starts Codex in the background, a read-only refuting reader of the plan and its cited code (`docs/process/README.md` › Codex GPT-Sol review). No `codex`: ask the user for `build_tools/setup_env.sh --with-codex` unless told "no codex this session"; logged out: hand them a background `codex login --device-auth` code; out of usage: skip it. Worktree at the recorded sha, newest `*-sol` in `codex debug models`, a prompt naming the plan:
 
 ```bash
 codex exec -m <sol-model> -c model_reasoning_effort='"high"' -s read-only -C <worktree> -o <scratchpad>/codex-final.md - < <scratchpad>/codex-prompt.md
 ```
 
-A finding enters the Verification Summary only under the dimension where your own probe reproduces it; the summary names the model and the counts reported and reproduced, or `Codex: not run (<why>)`.
+A finding enters the Verification Summary only under the dimension where your probe reproduces it; the summary names the model, the counts reported and reproduced, or `Codex: not run (<why>)`.
 
 ## Verification Dimensions
 
@@ -170,7 +170,7 @@ Flag as error: a second group, a missing generator where required, a DEVIATION s
 
 After verification, edit the plan file directly.
 
-### 1. Add the verification stamp at the very top of the file
+### 1. Add the verification stamp at the top of the file
 
 ```markdown
 <!-- Verified by /verify-plan on YYYY-MM-DD @ <sha> -->

@@ -189,7 +189,7 @@ After final verification:
 
    Put these constraints in its prompt AND in the `code-review` arguments: read-only; no checkout, switch, worktree, restore, clean, stash or reset; no dotnet or build unless this prompt states the dotnet lock is free; no `--comment`, no `--fix`; nothing posted on GitHub. Apply each finding or decline it with a reason; declined findings go to the owner, and a `do not merge` verdict stands until a second review clears it. A fix round needs a second review if it adds an abstraction or guard, changes a public surface, or exceeds 100 changed lines outside tests, fixtures, snapshots and generated files; so does a `/verify-implementation` remediation commit that adds code. When the last round is settled, write the body line `Independent review @ <sha>: <verdict>; <n> applied, <m> declined (reasons below); fixes <sha>..<head> read by the lead`; until then the PR does not merge. Stale when code other than its fixes or a `dev` merge landed after its sha, or the fixes needed a second review, whose sha then heads the line. A no-plan pull request then merges on green (README item 6); a plan's pull request merges at `/verify-implementation` step 5.
 
-   Beside it, start the Codex GPT-Sol review (`docs/process/README.md` › Codex GPT-Sol review); reproduced findings take the same apply-or-decline path.
+   Beside it, start the Codex GPT-Sol review (`docs/process/README.md` › Codex GPT-Sol review; out of usage: skip it); reproduced findings take the same apply-or-decline path.
 5. Present a summary report to the user:
 
 ```markdown

@@ -347,6 +347,191 @@ public partial class NameResolutionDifferentialTests
         Assert.StartsWith(expected + " ", ProposedCite(cell, verdict, run), StringComparison.Ordinal);
     }
 
+    /// <summary>P79b's consumer route (the owner's F2 answer, #2424 comment 7424075320): a measured red is #2424's, but a reader that declares nothing (the
+    /// undeclared half, or SiblingRead's sibling) of its holder's <c>in</c>, <c>ref</c> or <c>out</c> parameter (W5) is #2025's by-ref host class (#2025
+    /// comment 7421452489). A red whose verdict and code were not measured is UNROUTED (the review's R1), never another class's cite through the code
+    /// switch: the store refusal with SPY0600 is not #2144's, the lambda operand's CS0266 not #2423's, the throw not #2422's.</summary>
+    [Theory]
+    [InlineData(N6Consumer.Read, N6Nearer.InParameter, "no-decl", VerdictClass.Ice, "CS1628", "", "#2025")]
+    [InlineData(N6Consumer.Read, N6Nearer.InParameter, "no-decl", VerdictClass.SilentWrong, null, "", "#2025")]
+    // T9 deleted the last measured consumer refusal (SPY0343, ConsumerRefusalCodes): a wrong-reason refusal of a consumer cell is UNROUTED, #2025's cite included.
+    [InlineData(N6Consumer.Call, N6Nearer.InParameter, "no-decl", VerdictClass.FalseRefusal, null, "SPY0343", "UNROUTED(SPY0343)")]
+    [InlineData(N6Consumer.SiblingRead, N6Nearer.InParameter, "global", VerdictClass.FalseRefusal, null, "SPY0343", "UNROUTED(SPY0343)")]
+    [InlineData(N6Consumer.SiblingRead, N6Nearer.InParameter, "global", VerdictClass.Ice, "CS1628", "", "#2025")]
+    [InlineData(N6Consumer.Read, N6Nearer.InParameter, "global", VerdictClass.Ice, "CS1628", "", "#2424")]
+    [InlineData(N6Consumer.Store, N6Nearer.InParameter, "global", VerdictClass.FalseRefusal, null, "SPY0343", "UNROUTED(SPY0343)")]
+    [InlineData(N6Consumer.Read, N6Nearer.RefParameter, "no-decl", VerdictClass.Ice, "CS1628", "", "#2025")]
+    [InlineData(N6Consumer.SiblingRead, N6Nearer.OutParameter, "global", VerdictClass.Ice, "CS1628", "", "#2025")]
+    [InlineData(N6Consumer.Call, N6Nearer.RefParameter, "global", VerdictClass.Ice, "CS1628", "", "#2424")]
+    [InlineData(N6Consumer.Read, N6Nearer.UnassignedLocal, "global", VerdictClass.Ice, "CS1628", "", "#2424")]
+    [InlineData(N6Consumer.Read, N6Nearer.UnassignedLocal, "global", VerdictClass.Ice, "CS0165", "", "UNROUTED(CS0165)")]
+    [InlineData(N6Consumer.Read, N6Nearer.UnassignedLocal, "global", VerdictClass.FalseRefusal, null, "SPY0600", "UNROUTED(SPY0600)")]
+    [InlineData(N6Consumer.SiblingRead, N6Nearer.Local, "global", VerdictClass.SilentWrong, null, "", "#2424")]
+    [InlineData(N6Consumer.Read, N6Nearer.Local, "no-decl", VerdictClass.Ice, "CS0103", "", "UNROUTED(CS0103)")]
+    [InlineData(N6Consumer.Call, N6Nearer.Local, "global", VerdictClass.Ice, "CS9999", "", "UNROUTED(CS9999)")]
+    [InlineData(N6Consumer.Store, N6Nearer.Local, "global", VerdictClass.FalseRefusal, null, "SPY0343,SPY0999", "UNROUTED(SPY0343,SPY0999)")]
+    [InlineData(N6Consumer.Read, N6Nearer.Local, "global", VerdictClass.RuntimeThrow, null, "", "UNROUTED(RuntimeThrow)")]
+    [InlineData(N6Consumer.Store, N6Nearer.Local, "global", VerdictClass.FalseRefusal, null, "SPY0343,SPY0600,SPY0999", "UNROUTED(SPY0343,SPY0600,SPY0999)")]
+    [InlineData(N6Consumer.LambdaBodyOperand, N6Nearer.Local, "global", VerdictClass.Ice, "CS0266", "", "UNROUTED(CS0266)")]
+    internal void Cite_ConsumerRoute_RoutesOnlyTheMeasuredRedsAndSendsAnUndeclaredReaderOfAnInParameterTo2025(
+        N6Consumer consumer, N6Nearer nearer, string mark, VerdictClass verdict, string? cs, string codes, string expected)
+    {
+        var key = CellId("store", "consumer", consumer, "outer=ModuleVar", nearer, ReadPosition.FunctionBody, mark);
+        var cell = CellTagged(SharpyTag.MustRun, "1") with { Id = key.Text, Key = key, Family = Family.Store, Target = BindingKind.ModuleVar, Outer = BindingKind.ModuleVar };
+        var run = Literal(codes.Length == 0 ? Array.Empty<string>() : codes.Split(',')) with { CsCode = cs };
+
+        Assert.StartsWith(expected + " ", ProposedCite(cell, verdict, run), StringComparison.Ordinal);
+    }
+
+    /// <summary>A must-run consumer cell admits no refusal, so a code its rule admits on a must-refuse cell (N6's SPY0621) is still the red: SPY0621 beside
+    /// SPY0343 is UNROUTED. The must-refuse cell's wrong reason SPY0343 alone was #2424's until T9 cured it (ConsumerRefusalCodes is empty): UNROUTED too, the
+    /// cite naming every error code as the unrouted cite does.</summary>
+    [Theory]
+    [InlineData(SharpyTag.MustRun, "UNROUTED(SPY0621,SPY0343)")]
+    [InlineData(SharpyTag.MustRefuse, "UNROUTED(SPY0621,SPY0343)")]
+    internal void Cite_ConsumerRoute_NeverStripsAdmittedCodesOffAMustRunCell(SharpyTag tag, string expected)
+    {
+        var key = CellId("store", "consumer", N6Consumer.Call, "outer=ModuleVar", N6Nearer.Local, ReadPosition.FunctionBody, "global");
+        var cell = CellTagged(tag, "1") with { Id = key.Text, Key = key, Family = Family.Store, Rule = "N6", Target = BindingKind.ModuleVar, Outer = BindingKind.ModuleVar };
+
+        Assert.StartsWith(expected + " ", ProposedCite(cell, VerdictClass.FalseRefusal, Literal("SPY0621", "SPY0343")), StringComparison.Ordinal);
+    }
+
+    /// <summary>The consumer lists' ratchet on literals: a listed code no consumer red was routed on is red; a code routed on is not.</summary>
+    [Fact]
+    public void ConsumerCodes_ACodeNoCellWasRoutedOn_IsRed()
+    {
+        var key = CellId("store", "consumer", N6Consumer.Call, "outer=ModuleVar", N6Nearer.Local, ReadPosition.FunctionBody, "global");
+        var cell = CellTagged(SharpyTag.MustRun, "1") with { Id = key.Text, Key = key, Family = Family.Store, Target = BindingKind.ModuleVar, Outer = BindingKind.ModuleVar };
+        var routedOn = ConsumerCodesRoutedOn(cell, VerdictClass.FalseRefusal, Literal("SPY0343"))
+            .Concat(ConsumerCodesRoutedOn(cell, VerdictClass.Ice, Literal() with { CsCode = "CS1628" }))
+            .Concat(ConsumerCodesRoutedOn(cell, VerdictClass.FalseRefusal, Literal("SPY0222", "SPY0999")))
+            .ToHashSet(StringComparer.Ordinal);
+
+        // T9: no refusal code is listed any more (ConsumerRefusalCodes is empty), so a FalseRefusal routes on nothing; the ratchet's two directions hold on CS1628.
+        Assert.Equal(new[] { "CS1628" }, routedOn.OrderBy(c => c, StringComparer.Ordinal));
+        Assert.Empty(ConsumerCodeFailures("L", new HashSet<string> { "CS1628" }, routedOn));
+        Assert.Contains("SPY0343", Assert.Single(ConsumerCodeFailures("L", new HashSet<string> { "CS1628", "SPY0343" }, routedOn)), StringComparison.Ordinal);
+    }
+
+    /// <summary>R-TA's narrowing reads throw at run time: the consumer route's one measured RuntimeThrow is the Narrowing consumer's.</summary>
+    [Fact]
+    public void Cite_ConsumerRoute_ANarrowingThrowIs2424()
+    {
+        var key = CellId("store", "consumer", N6Consumer.Narrowing, "outer=ModuleVar", N6Narrowing.IsNotNone, N6DeclaringPosition.DeclaredBefore,
+            ReadPosition.FunctionBody, "global");
+        var cell = CellTagged(SharpyTag.MustRun, "None") with { Id = key.Text, Key = key, Family = Family.Store, Rule = "R-TA" };
+
+        Assert.StartsWith("#2424 ", ProposedCite(cell, VerdictClass.RuntimeThrow, Literal()), StringComparison.Ordinal);
+    }
+
+    /// <summary>R-SY's route: the measured crashes and the argument store that runs are #2151's; an unmeasured crash falls through to UNROUTED.</summary>
+    [Theory]
+    [InlineData(VerdictClass.Ice, "CS0103", "", "#2151")]
+    [InlineData(VerdictClass.Ice, null, "SPY0909", "#2151")]
+    [InlineData(VerdictClass.SilentWrong, null, "", "#2151")]
+    [InlineData(VerdictClass.Ice, "CS9999", "", "UNROUTED(CS9999)")]
+    [InlineData(VerdictClass.FalseRefusal, null, "SPY0999", "UNROUTED(SPY0999)")]
+    [InlineData(VerdictClass.FalseRefusal, null, "SPY0600", "UNROUTED(SPY0600)")]
+    internal void Cite_TypeBodyStoreRoute_RoutesOnlyTheMeasuredReds(VerdictClass verdict, string? cs, string codes, string expected)
+    {
+        var key = CellId("store", "type-body-store", ReadPosition.StaticInitializer, "outer=ModuleVar");
+        var cell = CellTagged(SharpyTag.MustRefuse, null) with
+        {
+            Id = key.Text,
+            Key = key,
+            Family = Family.Store,
+            Rule = "R-SY",
+            Target = BindingKind.ModuleVar,
+            Outer = BindingKind.ModuleVar,
+            Position = ReadPosition.StaticInitializer,
+            Form = StoreForm.Walrus,
+        };
+        var run = Literal(codes.Length == 0 ? Array.Empty<string>() : codes.Split(',')) with { CsCode = cs };
+
+        Assert.StartsWith(expected + " ", ProposedCite(cell, verdict, run), StringComparison.Ordinal);
+    }
+
+    /// <summary>P79b's routes judge a must-refuse cell refused for a reason its rule does not admit as FalseRefusal, a red the allowlist carries; another route
+    /// keeps the verdict Match, and the sweep's RefusalReason check fails it.</summary>
+    [Theory]
+    [InlineData("consumer", "SPY0230", VerdictClass.FalseRefusal)]
+    [InlineData("consumer", "SPY0623", VerdictClass.Match)]
+    [InlineData("type-body-store", "SPY0230", VerdictClass.FalseRefusal)]
+    [InlineData("declaration-position", "SPY0230", VerdictClass.FalseRefusal)]
+    [InlineData("Assign", "SPY0230", VerdictClass.Match)]
+    internal void Judge_AWrongReasonRefusal_IsAVerdictOnP79bsRoutesOnly(string route, string code, VerdictClass expected)
+    {
+        var key = CellId("store", route, N6Consumer.Call, "outer=ModuleClass", N6Nearer.Local, ReadPosition.FunctionBody, "global");
+        var cell = CellTagged(SharpyTag.MustRefuse, null) with { Id = key.Text, Key = key, Family = Family.Store, Rule = "N6-declaration" };
+
+        Assert.Equal(expected, JudgeWithReason(cell, SharpyKind.Refused, Literal(code)));
+    }
+
+    /// <summary>A scoped admission holds at its measured cells only (the review's R2): R-SY's SPY0401 at a constant-only position, its SPY0704 for a walrus in a
+    /// comprehension's iterable, SPY0389's SPY0401 at a constant-only type-body position. The same code anywhere else under the rule is red.</summary>
+    [Theory]
+    [InlineData("R-SY", ReadPosition.ParameterDefault, null, "SPY0401", true)]
+    [InlineData("R-SY", ReadPosition.ParameterDefault, null, "SPY0704", false)]
+    [InlineData("R-SY", ReadPosition.StaticInitializer, null, "SPY0401", false)]
+    [InlineData("R-SY", ReadPosition.StaticInitializer, Nesting.ComprehensionIterable, "SPY0704", true)]
+    [InlineData("R-SY", ReadPosition.StaticInitializer, Nesting.ComprehensionElement, "SPY0704", false)]
+    [InlineData("kind:SPY0389", ReadPosition.DataclassFieldInitializer, null, "SPY0389,SPY0401", true)]
+    [InlineData("kind:SPY0389", ReadPosition.StaticInitializer, null, "SPY0389,SPY0401", false)]
+    [InlineData("kind:SPY0389", ReadPosition.StaticInitializer, null, "SPY0389,SPY0390", false)]
+    internal void RefusalReason_AScopedCodeIsAdmittedAtItsCellsOnly(string rule, ReadPosition host, Nesting? nesting, string codes, bool admitted)
+    {
+        var key = CellId("store", "type-body-store", host, nesting, "outer=ModuleVar");
+        var cell = CellTagged(SharpyTag.MustRefuse, null) with
+        {
+            Id = key.Text,
+            Key = key,
+            Family = Family.Store,
+            Rule = rule,
+            Position = host,
+            Form = StoreForm.Walrus,
+        };
+
+        Assert.Equal(admitted, RefusalReasonFailure(cell, Literal(codes.Split(','))) == null);
+    }
+
+    /// <summary>The same SPY0401 on a consumer cell of SPY0389 (no type-body position) is red: the scope is the position, not the rule.</summary>
+    [Fact]
+    public void RefusalReason_AScopedCodeOffItsPositionIsRed()
+    {
+        var key = CellId("store", "consumer", N6Consumer.RefArgument, "outer=ModuleProperty", N6Nearer.None, ReadPosition.FunctionBody, "global");
+        var cell = CellTagged(SharpyTag.MustRefuse, null) with { Id = key.Text, Key = key, Family = Family.Store, Rule = "kind:SPY0389", Position = ReadPosition.FunctionBody };
+
+        Assert.Null(RefusalReasonFailure(cell, Literal("SPY0389")));
+        Assert.NotNull(RefusalReasonFailure(cell, Literal("SPY0389", "SPY0401")));
+    }
+
+    /// <summary>The scoped admissions' ratchet: an entry no cell produced is red, as an entry that its rule admits everywhere.</summary>
+    [Fact]
+    public void ScopedAdmissions_AnEntryNoCellProducesIsRed()
+    {
+        var none = new HashSet<(string Rule, string Code)>();
+        Assert.Equal(ScopedAdmissions.Count, ScopedAdmissionFailures(ScopedAdmissions, none).Count());
+        var all = ScopedAdmissions.Select(a => (a.Rule, a.Code)).ToHashSet();
+        Assert.Empty(ScopedAdmissionFailures(ScopedAdmissions, all));
+        var everywhere = new[] { new ScopedAdmission("kind:SPY0389", "SPY0389", "anywhere", _ => true) };
+        Assert.Single(ScopedAdmissionFailures(everywhere, new HashSet<(string Rule, string Code)> { ("kind:SPY0389", "SPY0389") }));
+        var unknownRule = new[] { new ScopedAdmission("no-such-rule", "SPY0401", "anywhere", _ => true) };
+        Assert.Contains("no AdmittedRefusals entry", Assert.Single(ScopedAdmissionFailures(unknownRule, new HashSet<(string Rule, string Code)> { ("no-such-rule", "SPY0401") })), StringComparison.Ordinal);
+    }
+
+    /// <summary>D8's declaration positions are #2424's (its c12–c13) where they were measured red, a use that runs; any other red falls through (R1).</summary>
+    [Theory]
+    [InlineData(VerdictClass.SilentWrong, "", "#2424")]
+    [InlineData(VerdictClass.FalseRefusal, "SPY0999", "UNROUTED(SPY0999)")]
+    internal void Cite_DeclarationPositionRoute_Is2424WhereMeasured(VerdictClass verdict, string codes, string expected)
+    {
+        var key = CellId("store", "declaration-position", N6UseForm.Store, N6UsePosition.BetweenDeclarations, ReadPosition.FunctionBody, "global");
+        var cell = CellTagged(SharpyTag.MustRefuse, null) with { Id = key.Text, Key = key, Family = Family.Store, Target = BindingKind.ModuleVar, Outer = BindingKind.ModuleVar };
+
+        Assert.StartsWith(expected + " ", ProposedCite(cell, verdict, Literal(codes.Length == 0 ? Array.Empty<string>() : codes.Split(','))), StringComparison.Ordinal);
+    }
+
     /// <summary>The owner's ruling of 2026-11-16 (#2422 comment 6920337855): a later module variable refused at a module
     /// initializer is a name that is not visible, which is N1's (#2423), and not a value that is not ready (#2422).</summary>
     [Fact]

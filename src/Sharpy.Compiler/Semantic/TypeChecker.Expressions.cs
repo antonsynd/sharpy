@@ -435,7 +435,10 @@ internal partial class TypeChecker
         switch (operand)
         {
             case Identifier id:
-                return OfSymbol(_semanticInfo.GetIdentifierSymbol(id));
+                // A rebinding is the binding it rebinds (plan-4f7aad D2): after a declared store (`global x`,
+                // `x = 3`) the read binds the store's chain member, whose root is the declared binding — a
+                // module property there, which no `out` / `ref` / `in` operand may be.
+                return OfSymbol(RootOf(_semanticInfo.GetIdentifierSymbol(id)));
             case MemberAccess { Member.Length: > 0 } access:
                 if (_semanticInfo.GetModuleMemberResolution(access) is { } moduleMember)
                     return OfSymbol(moduleMember.Member);
@@ -679,7 +682,9 @@ internal partial class TypeChecker
         if (symbol == null && DeclarationGoverning(id.Name) is { Refused: true })
         {
             // N6 (plan-074752 D2): the name's declaration was refused for naming no binding; that refusal
-            // is the one diagnostic, so a read under it is not "undefined" a second time.
+            // is the one diagnostic, so a read under it is not "undefined" a second time, and no consumer
+            // that reads this identifier reports a consequence of it (plan-4f7aad T9: RefusedN6Reads).
+            _refusedN6Reads.Add(id);
             MarkExpressionAsErrorRecovery(id,
                 ErrorRecoveryReason.AlreadyReported("its 'global' / 'nonlocal' declaration was refused (SPY0623)"));
             return SemanticType.Unknown;
@@ -822,7 +827,11 @@ internal partial class TypeChecker
         // live type (#1042). Each narrowing that implies an accessor also records a
         // NarrowedReadLowering so codegen applies it without re-deriving flow (#1081). Type-test
         // operands (`x is (not) None`, isinstance subjects) are exempt — they read the raw value.
-        if (!ReferenceEquals(id, _typeTestOperand))
+        // R-TA (plan-4f7aad D3): a binding some function declares `global` / `nonlocal` is never narrowed — the facts and
+        // the context entries are symbolic, keyed by spelling, and the binding the read resolved decides (NarrowsBinding).
+        var rootBinding = symbol is VariableSymbol variable ? _semanticInfo.GetRootBinding(variable) : null;
+        bool narrows = NarrowsRoot(rootBinding);
+        if (!ReferenceEquals(id, _typeTestOperand) && narrows)
         {
             if (_narrowingContext.TryGetNarrowing(id.Name, out var contextNarrowed, out var contextLowering))
             {
@@ -844,10 +853,12 @@ internal partial class TypeChecker
 
         // R-T read-side: a rebinding version whose type is the payload of a wrapper
         // root binding needs the accessor to read through the C# slot (#1768).
-        if (symbol is VariableSymbol rebindVar && !ReferenceEquals(id, _typeTestOperand))
+        // R-TA (plan-4f7aad D3, W2): a store narrows too — its rebinding version is typed by the stored value, the
+        // payload of a wrapper root. Under a declaration a call may store through it before this read, so a declared
+        // binding's read keeps the declared type: the root's (the switch below), with no accessor.
+        if (symbol is VariableSymbol rebindVar && !ReferenceEquals(id, _typeTestOperand) && narrows)
         {
-            var rootBinding = _semanticInfo.GetRootBinding(rebindVar);
-            if (!ReferenceEquals(rootBinding, rebindVar))
+            if (rootBinding is not null && !ReferenceEquals(rootBinding, rebindVar))
             {
                 var rootType = GetVariableType(rootBinding);
                 var versionType = GetVariableType(rebindVar);
@@ -861,7 +872,7 @@ internal partial class TypeChecker
 
         var identifierType = symbol switch
         {
-            VariableSymbol varSymbol => GetVariableType(varSymbol),
+            VariableSymbol varSymbol => GetVariableType(narrows ? varSymbol : rootBinding!),
             FunctionSymbol funcSymbol => FunctionType.FromParameters(funcSymbol.Parameters, funcSymbol.ReturnType),
             ModuleSymbol moduleSymbol => new ModuleType { Symbol = moduleSymbol },
             // Type aliases are transparent in every position (#1527): resolve the alias
@@ -1045,11 +1056,9 @@ internal partial class TypeChecker
 
         RecordModuleAccessCrossingClassMember(walrus.Target, walrus);
 
-        // N6 (plan-074752 D2): a declared name's candidate is the binding its declaration names.
-        var candidate = _symbolTable.Lookup(walrus.Target, searchParents: false)
-            ?? (DeclarationGoverning(walrus.Target) is { } walrusDeclaration
-                ? walrusDeclaration.Target
-                : _symbolTable.Lookup(walrus.Target, searchParents: true));
+        // N6 (plan-074752 D2, plan-4f7aad D2): a declared name's candidate is the binding its declaration
+        // names, read from the declaration (StoreValidationBinding), never a nearer binding of the spelling.
+        var candidate = StoreValidationBinding(walrus.Target);
         if (candidate is VariableSymbol { IsConstant: true })
         {
             AddError($"Cannot reassign constant variable '{walrus.Target}'",
@@ -1117,7 +1126,9 @@ internal partial class TypeChecker
                     : boundExisting is NullableType { IsValueType: true } nt ? nt.UnderlyingType
                     : (SemanticType?)null;
 
+                // R-TA (plan-4f7aad D3): a declared binding is never narrowed (NarrowsBinding).
                 if (payloadType != null
+                    && NarrowsBinding(predecessor)
                     && HasRemoveNoneFact(walrus.Target)
                     && (IsAssignable(valueType, payloadType)
                         || IsAcceptedVerdict(ClassifyStore(StorePosition.Walrus, walrus.Value, valueType, payloadType))))

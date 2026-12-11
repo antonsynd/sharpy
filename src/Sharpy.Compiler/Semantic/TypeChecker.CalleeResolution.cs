@@ -76,8 +76,17 @@ internal partial class TypeChecker
                 IsClassBodyMember: true);
         }
 
-        return BareCalleeOf(callee.Name, _symbolTable.Lookup(callee.Name));
+        return BareCalleeOf(callee.Name, BareBindingOf(callee));
     }
+
+    /// <summary>
+    /// The binding a bare name denotes for a consumer that holds its identifier (N6, plan-4f7aad D1 / D2): the symbol its
+    /// read recorded — under <c>global</c> / <c>nonlocal</c> the declared binding, a bare spelling of an escape-declared
+    /// symbol the builtin's (T9) — else the read's seam, <c>LookupBySpelling</c>, which a consumer that runs before the
+    /// read (lambda-body pre-inference) asks directly. A refused declaration's name answers nothing.
+    /// </summary>
+    private Symbol? BareBindingOf(Identifier id)
+        => _semanticInfo.GetIdentifierSymbol(id) ?? LookupBySpelling(id).Symbol;
 
     /// <summary>
     /// The bare name <paramref name="name"/> resolved from the current scope by the bare read's walk,

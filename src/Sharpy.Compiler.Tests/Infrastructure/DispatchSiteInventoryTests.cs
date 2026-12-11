@@ -447,9 +447,11 @@ public class DispatchSiteInventoryTests
         ["Semantic/TypeChecker.Statements.Unpacking.cs::TypeChecker.BindUnpackingLeaf"] = "refusal-net:UnpackingPositionMatrixTests",
         // N6's declaration walk (plan-074752 D2): collects `global` / `nonlocal` names, refuses every binder of a
         // declared name, and reads a construct target's names; each arm is a refusal or run cell there.
-        ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.DeclareN6Names"] = "refusal-net:N6DeclarationTests",
+        ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.N6DeclaredNamesIn"] = "refusal-net:N6DeclarationTests",
         ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.CheckN6DeclaredNameUses"] = "refusal-net:N6DeclarationTests",
         ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.TargetIdentifiers"] = "refusal-net:N6DeclarationTests",
+        // plan-4f7aad T1 (D1): the pre-pass's walk over every function and accessor body.
+        ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.RecordN6BodyDeclarations"] = "refusal-net:N6BodyDeclarationsRecordTests",
         // DecoratorValidator.ValidateLruCacheMaxSizeValue: dispatch moved to AstHelper.TryGetLiteralValue (#1716)
         ["Semantic/Validation/EventValidator.cs::EventValidator.EnumerateAllEvents"] = "guarded-by:MemberKindValidatorTotalityTests",
         ["Semantic/Validation/EventValidator.cs::EventValidator.ValidateInterfaceEvents"] = "guarded-by:MemberKindValidatorTotalityTests",
@@ -509,6 +511,9 @@ public class DispatchSiteInventoryTests
         // plan-074752 A8 (N6): the binding a store target names (an identifier's symbol, a walrus's
         // record); any other node binds nothing, so a declared name's go-to falls through.
         ["Sharpy.Lsp/Handlers/DeclarationCursorResolver.cs::DeclarationCursorResolver.StoreTargetBinding"] = "walker-default-contract",
+        // plan-4f7aad T11 (c16): the binder nodes whose recorded binding joins a declared tree;
+        // N6DeclaredBindingSetLspTests' rename / references cells go red when it misses one.
+        ["Sharpy.Lsp/Handlers/DeclarationCursorResolver.cs::DeclarationCursorResolver.BoundVariables"] = "refusal-net:N6DeclaredBindingSetLspTests",
         // plan-074752 A8 (N6): the function-like bodies where `global` / `nonlocal` complete
         // (FunctionDef, PropertyDef and its observers, EventDef); any other node has none.
         ["Sharpy.Lsp/Handlers/CompletionHandler.cs::SharpyCompletionHandler.FunctionLikeBodies"] = "walker-default-contract",

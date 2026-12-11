@@ -38,7 +38,11 @@ A ruling id is `D<n>` or `R-<LETTERS>` (the owner's ruling vocabulary). The targ
 or a key prefix ending in a single trailing `*` (no other glob syntax). A ruling waives a finding
 only when the ruling line is NEW in this change (at HEAD, not at base): a ruling already at base is
 inert, so it documents a past decision without waiving any later worsening of the same row. A new
-exact ruling naming no row at HEAD fails; a new prefix ruling matching no flagged row fails.
+exact ruling naming no row at HEAD fails; a new prefix ruling matching no flagged row fails, unless
+it matches a row that is new in the range. A range spanning several changes (a dev -> mainline
+promotion) sees a row that one change added and a later one worsened only as new, and a new row
+short of the worst class is not flagged; the ruling that waived the worsening still names it.
+The price: a new prefix over new rows that were never worsened passes too; it waives nothing.
 
 NameResolutionDifferentialTests.WriteProposedAllowlist regenerates the file WITHOUT comment lines,
 so regenerating the allowlist drops every ruling line; re-add them by hand after a regeneration.
@@ -244,10 +248,13 @@ def compare(
     for ruling in sorted(new_rulings):
         target = ruling[1]
         if target.endswith("*"):
-            if ruling not in used:
+            new_rows = [k for k in head.rows if k not in base.rows and _covers(target, k)]
+            if ruling not in used and not new_rows:
                 findings.append(
                     Finding(
-                        cov.path, target, "owner-ruling prefix matches no flagged row"
+                        cov.path,
+                        target,
+                        "owner-ruling prefix matches no flagged row and no row new in the range",
                     )
                 )
         elif target not in head.rows:

@@ -62,10 +62,12 @@ internal partial class TypeChecker
             return;
         }
 
-        // Validate that 'in' parameters cannot be reassigned
+        // Validate that 'in' parameters cannot be reassigned. A declared store validates against the
+        // declared binding (plan-4f7aad D2): an 'in' parameter of the holder is a nearer binding of the
+        // spelling, not the binding the store writes.
         if (assignment.Target is Identifier inParamId)
         {
-            var sym = _symbolTable.Lookup(inParamId.Name, searchParents: true);
+            var sym = StoreValidationBinding(inParamId.Name);
             if (sym is VariableSymbol vs && vs.IsParameter && vs.ParameterModifier == Parser.Ast.ParameterModifier.In)
             {
                 AddError($"Cannot reassign 'in' parameter '{inParamId.Name}'",
@@ -230,7 +232,10 @@ internal partial class TypeChecker
                     : storeTarget is NullableType { IsValueType: true } nt ? nt.UnderlyingType
                     : (SemanticType?)null;
 
+                // R-TA (plan-4f7aad D3): a declared binding is never narrowed, so its store is judged against the
+                // declared wrapper, as an un-narrowed store is.
                 if (payloadType != null
+                    && NarrowsBinding(storePredecessor)
                     && HasRemoveNoneFact(targetId.Name)
                     && (IsAssignable(inferredType, payloadType)
                         || IsAcceptedVerdict(ClassifyStore(StorePosition.PlainStore, assignment.Value, inferredType, payloadType))))
@@ -394,10 +399,11 @@ internal partial class TypeChecker
                 return;
             }
 
-            // Check if trying to use augmented assignment on a constant
+            // Check if trying to use augmented assignment on a constant: the binding the store writes,
+            // the declared one under a declaration (plan-4f7aad D2), never a nearer const of the spelling.
             if (assignment.Target is Identifier augTargetId)
             {
-                var symbol = _symbolTable.Lookup(augTargetId.Name, searchParents: true);
+                var symbol = StoreValidationBinding(augTargetId.Name);
                 if (symbol is VariableSymbol varSym && varSym.IsConstant)
                 {
                     AddError($"Cannot use augmented assignment on constant variable '{augTargetId.Name}'",
@@ -613,7 +619,9 @@ internal partial class TypeChecker
 
         if (assignment.Target is Identifier targetId)
         {
-            var symbol = _symbolTable.Lookup(targetId.Name, searchParents: true);
+            // The slot and its mutability are the written binding's: under a declaration the declared
+            // one (plan-4f7aad D2), never a nearer binding of the spelling (#2424 c4).
+            var symbol = StoreValidationBinding(targetId.Name);
             if (symbol is VariableSymbol { IsConstant: true })
             {
                 AddError($"Cannot use augmented assignment on constant variable '{targetId.Name}'",
@@ -906,6 +914,15 @@ internal partial class TypeChecker
 
         if (unresolved.Count == 0)
             return inferred;
+
+        // A parameter the body could not type because the body reads a name whose `global` / `nonlocal` declaration
+        // was refused (plan-4f7aad T9): that refusal is the one diagnostic, and the parameter is its consequence.
+        if (ReadsRefusedN6Name(lambda.Body))
+        {
+            MarkExpressionAsErrorRecovery(lambda,
+                ErrorRecoveryReason.AlreadyReported("its body reads a name whose 'global' / 'nonlocal' declaration was refused (SPY0623)"));
+            return SemanticType.Unknown;
+        }
 
         // Operator sections and partial application lower to a lambda whose parameters the user
         // never wrote and cannot annotate, so the remedy has to be a different one.
@@ -2689,7 +2706,7 @@ internal partial class TypeChecker
     /// Resolves a constant NAME to its folded value for <see cref="TrueDivisionRules"/>: the const symbol the
     /// name denotes in the current scope (same backtick rule as the integer fold), or null.
     /// </summary>
-    private TrueDivisionRules.ConstantLookup ConstantLookup => new(LookupFoldedConst, LookupQualifiedConst);
+    private TrueDivisionRules.ConstantLookup ConstantLookup => new(FoldedConstOf, LookupQualifiedConst);
 
     /// <summary>
     /// The const a qualified divisor names: a type member the checker resolved (<c>C.K</c>), or a module
@@ -2704,14 +2721,6 @@ internal partial class TypeChecker
             && module.TryGetExport(member.Member, out var exported)
                 ? exported as VariableSymbol
                 : null;
-    }
-
-    private VariableSymbol? LookupFoldedConst(Identifier id)
-    {
-        var sym = _symbolTable.Lookup(id.Name);
-        if (sym != null && id.IsNameBacktickEscaped != sym.IsNameBacktickEscaped)
-            return null;
-        return sym as VariableSymbol is { IsConstant: true } vs ? vs : null;
     }
 
     private void TryFoldConstantValue(
@@ -2732,17 +2741,7 @@ internal partial class TypeChecker
                 or Registry.PrimitiveCatalog.NumericKind.UnsignedInteger))
             return;
 
-        System.Numerics.BigInteger? ResolveConstant(Identifier id)
-        {
-            var sym = _symbolTable.Lookup(id.Name);
-            if (sym != null && id.IsNameBacktickEscaped != sym.IsNameBacktickEscaped)
-                return null;
-            return sym is VariableSymbol { IsConstant: true, ConstantValue: not null } vs
-                ? vs.ConstantValue
-                : null;
-        }
-
-        if (IntegerConstantEvaluator.TryGetConstantInteger(initializer, out var folded, ResolveConstant))
+        if (IntegerConstantEvaluator.TryGetConstantInteger(initializer, out var folded, FoldedIntegerConstantOf))
             symbol.ConstantValue = folded;
     }
 }

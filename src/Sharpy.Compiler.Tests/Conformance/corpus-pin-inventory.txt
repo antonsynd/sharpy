@@ -277,6 +277,7 @@ Sharpy.Lsp.Tests/Conformance/WarmInstanceParityTests.cs | internal const int Dop
 Sharpy.Lsp.Tests/Conformance/WarmInstanceParityTests.cs | internal const int PrefixStride = 1024; | ×1 | tuning-constant | PrefixStride
 Sharpy.Lsp.Tests/Conformance/WarmInstanceParityTests.cs | internal const int Repetitions = 4; | ×1 | tuning-constant | Repetitions
 Sharpy.Lsp.Tests/Conformance/formatting-route-census.txt | (integer column) | ×1 | set-file | the per-stem cell count n of the D3(i) census rows
+Sharpy.Lsp.Tests/N6DeclaredBindingSetLspTests.cs | matches.Count.Should().Be(1, "a tagged line holds one occurrence of `x`: {0}", all[i].Text); | ×1 | fixed-input | per-line invariant of Build over the in-test probe programs (one tagged `x` per line); the file reads the repository only for the N6Nearer enum source, no corpus
 Sharpy.Stdlib.Tests/Conformance/NuGetModuleCoverageTests.cs | ["MathNet.Numerics"] = new[] { "numpy" }, | ×1 | non-integer | route/bucket/name table row
 Sharpy.Stdlib.Tests/Conformance/NuGetModuleCoverageTests.cs | ["Microsoft.Data.Sqlite"] = new[] { "sqlite3" }, | ×1 | non-integer | route/bucket/name table row
 Sharpy.Stdlib.Tests/Conformance/NuGetModuleCoverageTests.cs | ["Tomlyn"] = new[] { "toml" }, | ×1 | non-integer | route/bucket/name table row

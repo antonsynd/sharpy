@@ -87,6 +87,9 @@ use of the name in that function. It writes an existing binding and never create
   uses
   `nonlocal` outside a nested function, names the function's own parameter, or follows a use of
   the name is refused (SPY0623).
+- `nonlocal x` names an enclosing local bound above the nested def: a binding made after it stays
+  refused, and where a nearer enclosing function binds `x` later the declaration is refused, never
+  captured from the outer function (SPY0623; R-SZ).
 - A store, declared or not, to a name that is not a variable (a `def`, a type, an alias, an
   imported module) is refused (SPY0622).
 - A `const` or a `let` binding is never written from another function: declaring it, or storing to
@@ -122,6 +125,19 @@ def raise_limit() -> None:
 
 def main() -> None:
     raise_limit()
+```
+
+<!-- spec-sweep: error SPY0623 -->
+```python
+def main() -> None:
+    x: int = 1
+    def middle() -> None:
+        def inner() -> None:
+            nonlocal x  # ERROR: SPY0623, 'middle' binds 'x' only below this def
+            x = 3
+        x: int = 2
+        inner()
+    middle()
 ```
 
 Within one function, a store to a name bound in an enclosing block writes through to that binding;

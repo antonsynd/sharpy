@@ -438,7 +438,7 @@ public class DualWriteAssertionsTests
         binding.SetCodeGenInfo(child, new CodeGenInfo { CSharpName = "Derived", OriginalName = "derived" });
         binding.SetCodeGenInfo(parent, new CodeGenInfo { CSharpName = "Base", OriginalName = "base" });
 
-        binding.MaterializeCodeGenInfo();
+        binding.MaterializeCodeGenInfo(semanticInfo: null);
         binding.MaterializeVariableTypes();
         DualWriteAssertions.AssertVariableTypeConsistency(symbolTable, binding);
         binding.FreezeCodeGenInfo();

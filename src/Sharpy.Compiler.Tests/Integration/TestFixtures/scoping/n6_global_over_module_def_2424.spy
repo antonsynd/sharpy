@@ -1,0 +1,16 @@
+# #2424 comment 7430743614 (the owner, "Refuse, as the spec says"): 'global' names a module
+# variable or property, so over the module's def 'f' the declaration is SPY0623. The call under it
+# read the def and ran (`2`, python `2`); nothing further is reported.
+def f(v: int) -> int:
+    return v + 1
+
+
+def main() -> None:
+    def f(v: int) -> int:
+        return v + 100
+
+    def inner() -> None:
+        global f
+        print(f(1))
+
+    inner()

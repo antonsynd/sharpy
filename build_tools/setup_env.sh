@@ -17,6 +17,9 @@
 #      (pyyaml, click, ruff, and build_tools/sharpy_auto_builder[dev] with pytest, which
 #      `pytest build_tools/tests` imports).
 #   6. .venv/sharpy-env.sh, which puts all of the above on PATH; source it in each shell.
+#   7. The git hooks in build_tools/githooks (build_tools/install_githooks.sh): commit-msg and
+#      pre-push run CI's commit-subject and procedure-reference checks before the push.
+#   8. Afterwards, build_tools/dev.py doctor checks the result (dev.py sync repairs the cheap parts).
 #
 # Usage: build_tools/setup_env.sh [options]
 #
@@ -262,6 +265,11 @@ if ((PROFILE)); then
   done
 fi
 
+# 6a. git hooks ----------------------------------------------------------------------------
+# commit-msg and pre-push run CI's quick checks before the push (build_tools/install_githooks.sh).
+# A clone whose hooks directory holds hooks of its own keeps them: the installer refuses and says so.
+"$ROOT/build_tools/install_githooks.sh" >&2 || log "warning: git hooks not installed (see above)"
+
 # 6b. optional Codex CLI ------------------------------------------------------------------
 if ((WITH_CODEX)); then
   if command -v codex >/dev/null 2>&1; then
@@ -291,4 +299,8 @@ if [[ -n "$ORACLE_VERSION" && "$ORACLE_VERSION" != "$PYTHON_VERSION" ]]; then
   log "note: CI's CPython oracle is $ORACLE_VERSION (.python-version); python$ORACLE_VERSION is installed too"
 fi
 [[ -z "$PRERELEASE_NOTE" ]] || log "warning: $PRERELEASE_NOTE"
+# The doctor checks the environment this script wrote (the env file, not this shell's PATH): a
+# problem left over, such as a DOTNET_ROOT a shell profile sets, is named with its fix.
+log "checking the result (build_tools/dev.py doctor)"
+(. "$ENV_FILE" && "$VENV/bin/python" "$ROOT/build_tools/dev.py" doctor) >&2 || log "warning: build_tools/dev.py doctor found a failure or could not run (above)"
 log "run: source .venv/sharpy-env.sh"

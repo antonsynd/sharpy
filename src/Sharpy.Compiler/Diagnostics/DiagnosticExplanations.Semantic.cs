@@ -1492,12 +1492,21 @@ public static partial class DiagnosticExplanations
             "augmented operator, '??=', a walrus, a tuple or star element, and an 'out' or 'ref' argument. Python " +
             "would make the name a new local of the function here, and Sharpy does not guess which one you meant: " +
             "declare the outer binding to write it, or declare a new local with 'let'. Reading an outer name needs " +
-            "no declaration, and a comprehension is not a function: its store is its containing function's.",
+            "no declaration, and a comprehension is not a function: its store is its containing function's. A " +
+            "type body's initializer is no function either: a field or '@static' field initializer, a " +
+            "comprehension in one, or a property default that stores to a module binding (a walrus, or an 'out' " +
+            "or 'ref' argument naming it) has no function to declare 'global' in, and is refused (R-SY): write " +
+            "the binding from a method or function that declares 'global'. A lambda in an initializer is a " +
+            "function, and its store is refused as any undeclared crossing store is. Where a function between " +
+            "declares the name 'global' or 'nonlocal', the store reaches the binding that declaration names, and " +
+            "the steer is its keyword.",
             "count: int = 0\n\ndef bump() -> None:\n    count += 1  # SPY0621: 'count' is the module's\n\n" +
             "def main() -> None:\n    bump()\n    print(count)",
             "Declare the outer binding to write it (this prints 1):\n" +
             "  def bump() -> None:\n      global count\n      count += 1\n" +
-            "For an enclosing function's variable write 'nonlocal count'; for a new local, 'let count = 1'.");
+            "For an enclosing function's variable write 'nonlocal count'; for a new local, 'let count = 1'. " +
+            "From a type body ('class C:' / '    y: int = (count := 5)'), move the store into a method that " +
+            "declares 'global count'.");
 
         Add(dict, DiagnosticCodes.SemanticOverflow.StoreToNonVariableName,
             "Store to a name that is not a variable",
@@ -1518,10 +1527,13 @@ public static partial class DiagnosticExplanations
             "A 'global' or 'nonlocal' declaration gives a name one status for the whole function it is in (rule " +
             "N6, R-RK), and this one is refused. A declaration belongs in a function body: at module level or in " +
             "a type body it is refused. 'global x' names the module's own variable or property, or one an import " +
-            "binds, and never creates one. 'nonlocal x' names the nearest enclosing function that binds 'x', and " +
-            "not a 'ref', 'out' or 'in' parameter, which a nested function cannot capture. A name may not be " +
-            "declared both ways, be the function's own parameter, be used in the function before its " +
-            "declaration, or be bound again in it: by 'let', an annotation, a 'for' / 'with' / 'except' target, " +
+            "binds, and never creates one; over the module's own def, class or struct it is refused, since none " +
+            "is a variable. 'nonlocal x' names the nearest enclosing function that binds 'x' above the nested " +
+            "def, and not a 'ref', 'out' or 'in' parameter, which a nested function cannot capture. A bare " +
+            "spelling never names a backtick-escaped binding: declare one as 'global `x`'. A name may not be " +
+            "declared both ways, be the function's own parameter, be used in the function before a " +
+            "declaration of it (a repeat included: a use between two declarations is before the second, and a " +
+            "'for x[0]' target uses 'x'), or be bound again in it: by 'let', an annotation, a 'for' / 'with' / 'except' target, " +
             "a match capture, an inline 'out' declaration, a comprehension's target, a nested def, or a local " +
             "'const' or 'type'. Declaring a 'const' or 'let' binding is SPY0225, as any write to it is.",
             "total: int = 0\n\ndef add_all() -> None:\n    global total\n" +

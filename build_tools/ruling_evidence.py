@@ -15,7 +15,8 @@ Three uses:
 
     python3 build_tools/ruling_evidence.py recheck
         Re-run every evidence program in rulings.yaml and laws.yaml against the built compiler and
-        the python oracle; exit 1 when one no longer does what its record says.
+        the python oracle; exit 1 when one no longer does what its record says (its `sharpy`, or
+        the ruling's `after` once the ruling has landed).
 
 An *observation* is one of:
     runs:<stdout>       the program compiled and exited 0; <stdout> is its exact standard output
@@ -362,11 +363,15 @@ def recheck(
     sharpyc: Optional[Path],
     python: Optional[str],
 ) -> List[str]:
-    """Re-run each (owner, evidence) pair; return one line per program that drifted from its record."""
+    """Re-run each (owner, evidence) pair; return one line per program that drifted from its record.
+
+    `sharpy` is the measurement before the ruling (check_rulings derives the door from it) and
+    `after` is what the ruling decides: a program that now does `after` has landed, not drifted
+    (#2835). Drift is a program that does neither."""
     drift: List[str] = []
     for owner, evidence in records:
         seen = measure_sharpy(str(evidence["program"]), sharpyc, evidence.get("files"))
-        if seen != evidence.get("sharpy"):
+        if seen != evidence.get("sharpy") and seen != evidence.get("after"):
             drift.append(
                 f"{owner}: sharpy recorded {evidence.get('sharpy')!r}, now {seen!r}"
             )
