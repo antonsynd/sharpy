@@ -468,6 +468,9 @@ class Git:
             ["git", *self.NO_QUOTE, *args],
             capture_output=True,
             text=True,
+            # A name that is not UTF-8 is read as surrogates, never a crash: it keeps its prefix, so
+            # it counts as code.
+            errors="surrogateescape",
             cwd=self.cwd,
             check=False,
         )
@@ -485,7 +488,7 @@ class Git:
             "log",
             "--no-renames",
             "--remerge-diff",
-            "--format=@%H %P",
+            "--format=%x00@%H %P",
             "--name-only",
             f"{covered}..{head}",
             f"^{base}",
@@ -494,9 +497,11 @@ class Git:
             raise RuntimeError(r.stderr.strip() or "git log failed")
         out: List[str] = []
         sha = None
-        for line in r.stdout.splitlines():
-            if line.startswith("@"):
-                sha, *parents = line[1:].split()
+        # git ends a path line at "\n" only (a name holds no raw newline, but U+2028/2029 and U+0085
+        # come out raw, and str.splitlines cuts a name there into fragments: #2856).
+        for line in r.stdout.split("\n"):
+            if line.startswith("\x00@"):
+                sha, *parents = line[2:].split()
                 # git computes no remerge diff for an octopus: unknowable, so stale.
                 if len(parents) > 2 and sha not in out:
                     out.append(sha)
@@ -536,7 +541,7 @@ class Git:
         r = self._run("diff", "--no-renames", "--name-only", f"{base}...{head}")
         if r.returncode != 0:
             raise RuntimeError(r.stderr.strip() or "git diff failed")
-        return [p for p in r.stdout.splitlines() if p]
+        return [p for p in r.stdout.split("\n") if p]
 
 
 def judge(

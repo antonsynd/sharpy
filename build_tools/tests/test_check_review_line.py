@@ -1763,6 +1763,12 @@ PATH_NAMES = {
     "space": "sp ace.cs",
     "star": "st*r.cs",
     "brackets": "[b].cs",
+    # Raw in git's output, and str.splitlines() ends a line at each of them.
+    "U+2028": "a\u2028b.cs",
+    "U+2029": "a\u2029b.cs",
+    "U+0085": "a\u0085b.cs",
+    # Not UTF-8 (byte 0xff): read as a surrogate, never a decode crash.
+    "not UTF-8": "\udcff.cs",
 }
 PATH_DIRS = {"src": True, "build_tools": True, ".github/workflows": True, "docs": False}
 # git prints these C-quoted whatever core.quotePath says; the check cannot read their directory, so
@@ -1840,3 +1846,59 @@ def test_a_dependabot_bump_of_a_manifest_named_oddly(
     )
     want = mod.NOT_REQUIRED if exempt else mod.MISSING
     assert result.verdict == want, result.detail
+
+
+SEPARATORS = ["\u2028", "\u2029", "\u0085"]
+
+
+@pytest.mark.parametrize("sep", SEPARATORS)
+def test_a_dependabot_pr_adding_a_file_named_with_a_line_separator_is_not_exempt(
+    named, sep: str
+) -> None:
+    # A name cut at the separator reads as two manifests (`src/A/A.csproj` and `.cs`), the real
+    # manifest bump hides the added source file, and the exemption is taken.
+    (named / "src/A").mkdir(parents=True)
+    (named / "src/A/A.csproj").write_text(NAMED_CSPROJ.format("1.0.0"))
+    git(named, "add", "-A")
+    git(named, "commit", "-q", "-m", "manifest")
+    git(named, "branch", "-f", "dev", "HEAD")
+    (named / "src/A/A.csproj").write_text(NAMED_CSPROJ.format("1.1.0"))
+    (named / f"src/A/A.csproj{sep}.cs").write_text("class Evil {}")
+    git(named, "add", "-A")
+    git(named, "commit", "-q", "-m", "bump and a file")
+    head = git(named, "rev-parse", "HEAD")
+    g = mod.Git(str(named))
+    paths = g.changed_paths("dev", head)
+    assert paths == ["src/A/A.csproj", f"src/A/A.csproj{sep}.cs"], paths
+    for author, want in (("dependabot[bot]", mod.MISSING), ("someone", mod.MISSING)):
+        result = mod.judge("", paths, head, "dev", g, author=author)
+        assert result.verdict == want, (author, result.detail)
+    # Positive control: the bump alone is exempt.
+    git(named, "rm", "-q", "-f", f"src/A/A.csproj{sep}.cs")
+    git(named, "commit", "-q", "-m", "drop the file")
+    head = git(named, "rev-parse", "HEAD")
+    result = mod.judge(
+        "",
+        g.changed_paths("dev", head),
+        head,
+        "dev",
+        g,
+        author="dependabot[bot]",
+    )
+    assert result.verdict == mod.NOT_REQUIRED, result.detail
+
+
+@pytest.mark.parametrize(
+    "name", ["@", "@zz", "@a b c d", "@" + "0" * 40, "x\u2028src/y.cs", "x\u0085src/y.cs"]
+)
+def test_a_root_file_named_like_a_log_header_or_cut_by_a_separator_is_no_code(
+    named, name: str
+) -> None:
+    # `git log --format=@%H %P --name-only` printed the name on a line of its own; `@` crashed the
+    # parse, `@a b c d` read as an octopus merge (always stale).
+    reviewed = commit(named, "src/b.cs", "1")
+    head = commit(named, name, "1")
+    g = mod.Git(str(named))
+    body = f"Independent review @ {reviewed[:9]}: merge; 1 applied, 0 declined"
+    result = mod.judge(body, g.changed_paths("dev", head), head, "dev", g)
+    assert result.verdict == mod.OK, result.detail
