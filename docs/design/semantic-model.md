@@ -4,7 +4,7 @@
 > here is ruled. The model is `build_tools/semantic_model/`; its gate is `pytest
 > build_tools/tests/test_semantic_model.py build_tools/tests/test_semantic_model_variants.py
 > build_tools/tests/test_semantic_model_ruletable.py build_tools/tests/test_semantic_model_review.py`
-> (141 tests, about 2.5 min; one of them re-measures a sample and skips without a built compiler).
+> (160 tests, about 2.5 min; one of them re-measures a sample and skips without a built compiler).
 > The owner's review page is generated from the model, never written by hand: `python -m
 > build_tools.semantic_model.review --out <dir>/index.html` (its decision cards carry the owner's
 > questions below with every number computed at generation time). Measured
@@ -559,6 +559,78 @@ The findings are smaller:
    containing function. The model as written agrees with python.
 5. **The pending rulings are exactly their table cells.** `let.rebindable` at `ruled` accounts
    for all 975 pending stores; no parameter cell is pending since the 2026-12-11 ruling.
+
+### The owner's footgun variants (2026-12-10)
+
+Two families answer "a local declared above by accident changes what a name means". Both are
+derived, not measured; `test_outer_reads_need_a_declaration` and `test_no_shadowing` pin them. Of
+the 470 running reads that print something other than python, by class: R-KX 234, block-scoping
+108, a later enclosing binding 80, a reused construct target 36, a match capture 12.
+
+**An outer variable is read only under a declaration.** A bare read of a variable another function
+may write (`var` or a parameter; a `let` or `const` is read bare) is refused without `global x` /
+`nonlocal x`. A declaration opens a def's body and covers the lambdas and comprehensions inside it
+(they cannot declare); the sub-variant `-per-def` makes each nested def declare its own.
+
+| Variant | Changed | Run -> refuse | Mismatches removed (of 470) | Refused that printed python's output | Of those, impossible |
+|---|---|---|---|---|---|
+| `outer-reads-need-a-declaration` (module + enclosing) | 897 | 793 | 319 (R-KX 154, block 81, later 48, target 27, capture 9) | 474 | 167 lambda reads |
+| `outer-reads-need-a-declaration-per-def` | 939 | 817 | 319 | 498 | 167 lambda reads |
+| `module-reads-need-a-declaration` (module only) | 300 | 196 | 104 (R-KX 41, block 27, later 24, target 9, capture 3) | 92 | 0 |
+| `module-reads-need-a-declaration-per-def` | 334 | 212 | 104 | 108 | 0 |
+
+The rest of each "changed" are refusals today that change code. No variant adds a clash or a run.
+**Impossible, said plainly:** a lambda cannot read a `var` or parameter of the function it is
+written in. The lambda cannot declare, and the def cannot name its own local with `nonlocal`, so
+`def f(): n = 1; g = lambda: n + 1` has no spelling at all (167 shapes, every one printing python's
+output today). A comprehension is not a function in the model, so it reads its def's locals as
+its own and loses nothing; it reads the module or an enclosing def only under the def's
+declaration. Every other refused read that printed python's output has a declaration that keeps
+its output (307 in the primary form, 331 per-def). Made redundant: the resolutions
+`read-module < interim-no-module-below` and `read-module < target-reused-read-after` (and, with
+enclosing functions, `read-enclosing < target-reused-read-after`): the variant's refusal folds
+with theirs.
+
+**No shadowing.** A declaration (a `var`, `let`, parameter, binder target or block declaration)
+may not reuse the name of a variable visible from an enclosing open scope, C#'s CS0136. A class
+member is never shadowed: the class body is closed, and a C# local may hide a field.
+
+| Variant | Changed | Run -> refuse | Mismatches removed | Refused that printed python's output |
+|---|---|---|---|---|
+| `no-shadowing` (enclosing functions) | 2,023 | 1,587 | 319 (R-KX 166, block 81, later 36, target 27, capture 9) | 1,268 |
+| `no-shadowing-with-module` | 4,861 | 3,289 | 470, all | 2,819 |
+
+It refuses stores, walruses and `nonlocal`s too (a store's own binding shadows). Redundant under it:
+`read-own < target-reused-read-after`, `read-enclosing < read-own`, `read-enclosing <
+read-above-own-binding`, `read-enclosing < target-reused-read-after`; with the module, the claims
+`read-above-own-binding` and `target-reused-read-after` decide nothing and nine resolutions are
+not needed. No new clash.
+
+**The binders workaround** (`binders-never-reuse`, and the 2026-12-11 ruling below): a bare `for`
+target that reuses a visible local is refused; the program is rewritten by renaming the target, or
+by assigning to the outer variable inside the body. Measured with sharpyc @ 09e2042d and CPython
+3.15.2:
+
+| Program | sharpyc | python |
+|---|---|---|
+| `x: int = 10` / `for x in [1, 2, 3]: pass` / `print(x)` (refused once ruled) | 10 | 3 |
+| rename: `for item in [1, 2, 3]: pass` / `print(x)` | 10 | 10 |
+| assign: `for item in [1, 2, 3]: x = item` / `print(x)` | 3 | 3 |
+| `match 6: case v: x = v` / `print(x)` | 6 | 6 |
+| `except ValueError as e: x = str(e)` / `print(x)` | b | b |
+| `with open("/dev/null") as fh: x = "b"` / `print(x)` | b | b |
+
+### What `global` and `nonlocal` are for today
+
+A function reads an outer name with no declaration: `read @ module:var/def` prints the module's 10
+and `read @ module:none/def:var/def` the enclosing function's 20, as python does. A bare store to an
+outer name is refused SPY0621 (`store @ module:var/def`); python runs it as a new local and the
+module's value stays 10, so in neither language does a bare store write through. The declaration is
+how a function writes the outer binding: `global x` (`global @ module:var/def`, the module's value
+becomes 1) and `nonlocal x` (`nonlocal @ module:none/def:var/def`, the enclosing function's value
+becomes 1), both as python does. The model derives each: `read-module`, `read-enclosing`,
+`crossing` and `declaration-writes`, and a read under the declaration
+(`declaration-reads`, slice 6) reads the binding it names.
 
 ### Adding a property or a variant
 

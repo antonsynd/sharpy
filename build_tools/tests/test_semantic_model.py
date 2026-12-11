@@ -557,3 +557,24 @@ def test_the_cache_is_what_this_compiler_does():
         if SEEN[c.key()]["sharpy"] != now
     ]
     assert stale == [], f"measured at {CACHE.get('compiler_sha')}; stale: {stale[:5]}"
+
+
+def test_what_global_and_nonlocal_are_for_today():
+    """docs/design/semantic-model.md, "What `global` and `nonlocal` are for today": reads reach out
+    bare; a bare store to an outer name is refused (python makes a new local, so neither writes
+    through); the declaration is how a function writes the outer binding."""
+    C, F, NONE = binding.Config, binding.Frame, binding.NONE
+    cases = [
+        (C("var", (F("def"),), "read"), "read-module", "runs:r 10\nmod 10\n"),
+        (C(NONE, (F("def", "var"), F("def")), "read"), "read-enclosing", "runs:r 20\nf0 20\n"),
+        (C("var", (F("def"),), "store"), "crossing", "refused:SPY0621"),
+        (C("var", (F("def"),), "global"), "declaration-writes", "runs:site 1\nmod 1\n"),
+        (C(NONE, (F("def", "var"), F("def")), "nonlocal"), "declaration-writes", "runs:site 1\nf0 1\n"),
+        (C(NONE, (F("def", "var"), F("def", declared="nonlocal")), "read"), "declaration-reads", "runs:r 20\nf0 20\n"),
+    ]
+    for c, claim, seen in cases:
+        j = judge(c)
+        assert [cl.id for cl, _ in j.fired] == [claim]
+        assert SEEN[c.key()]["sharpy"] == seen == predict(j)
+    store = cases[2][0]
+    assert SEEN[store.key()]["python"] == "runs:site 1\nmod 10\n"  # a new local: no write-through

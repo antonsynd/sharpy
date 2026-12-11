@@ -14,7 +14,7 @@ import copy
 from dataclasses import dataclass
 from typing import Dict, List, Mapping, Optional, Tuple
 
-from .binding import BASE, STAGES, Claim, Model, Resolution
+from .binding import BASE, STAGES, USES, Claim, Config, Facts, Model, Resolution, refuse
 
 
 @dataclass(frozen=True)
@@ -146,6 +146,110 @@ _UNASSIGNED_RAISES = Claim(
     lambda c, f: ("raise", "UnboundLocalError"),
 )
 
+# ---- "an outer variable is read only under a declaration" (the owner's footgun, 2026-12-10) ----
+# A bare read of a variable that another function may write (BINDING_KINDS `variable` and
+# `declarable`: a `var` or a parameter; a `let` or a `const` is never written from another function,
+# so it is read bare) is refused unless a `global x` / `nonlocal x` covers it. A declaration opens a
+# def's body and covers the lambdas and comprehensions nested in it (they cannot declare); whether it
+# also covers the defs nested in it, or each def declares its own, is the second axis.
+def _covered(f: Facts, per_def: bool) -> bool:
+    j = f.declaring
+    if j is None:
+        return False
+    if not per_def:
+        return True
+    return not any(f.frames[k].kind == "def" for k in range(j + 1, f.fn + 1))  # a def between
+
+
+def _needs_declaration(enclosing: bool, per_def: bool) -> Claim:
+    def guard(c: Config, f: Facts) -> bool:
+        if f.fn is None or f.own_visible or _covered(f, per_def):
+            return False
+        kind, frame = f.outer
+        if frame is not None and not enclosing:
+            return False
+        return bool(f.bound(kind) and f.has(kind, "variable") and f.has(kind, "declarable"))
+
+    where = "the module's or an enclosing function's" if enclosing else "the module's"
+    return Claim(
+        "outer-read-needs-declaration",
+        "-",
+        f"variant: a bare read of {where} variable needs `global x` / `nonlocal x`"
+        + ("; each def declares its own" if per_def else "; a declaration covers every scope nested in it"),
+        ("read",),
+        guard,
+        lambda c, f: refuse("*"),
+    )
+
+
+def _reads_need_declaration(name: str, enclosing: bool, per_def: bool) -> Variant:
+    claim = _needs_declaration(enclosing, per_def)
+    losers = (("read-enclosing",) if enclosing else ()) + ("read-module",) + (("declaration-reads",) if per_def else ())
+    return Variant(
+        name,
+        "What if a function read an outer variable (one another function may write: a `var` or a "
+        "parameter) only after declaring it, so a local declared above by accident could not change "
+        "what the name means? Scope: "
+        + ("the module's and an enclosing function's variables" if enclosing else "the module's variables only")
+        + "; a declaration covers the lambdas and comprehensions nested in its def"
+        + (", but each nested def declares its own." if per_def else " and the defs nested in it too."),
+        add=(claim,),
+        resolve=tuple(
+            Resolution(loser, (claim.id,), "text", "Variant: an undeclared outer read is refused.")
+            for loser in losers
+        ),
+        note="A lambda cannot declare, so it reads an outer variable only through its def's declaration; "
+        "a variable of the def that directly encloses it can be named by no declaration at all.",
+    )
+
+
+# ---- no shadowing: a declaration may not reuse a visible variable's name --------------------
+# C#'s CS0136 for an enclosing local, and a sub-variant that adds the module. A declaration is a
+# frame's own binding (a `var`, `let`, parameter), a region's binder or block declaration; it
+# shadows when it is nested inside the scope of another open frame's variable binding (a class body
+# is closed: a method's local may hide a member, as a C# local may hide a field), or, with the
+# module, whenever the module binds the name as a variable.
+def _shadows(module: bool) -> Claim:
+    def guard(c: Config, f: Facts) -> bool:
+        scopes = f.model.scopes
+        open_ = [i for i, fr in enumerate(c.frames) if not scopes[fr.kind]["closed"]]
+        binds = [i for i in open_ if f.bound(c.frames[i].binding) and f.has(c.frames[i].binding, "variable")]
+        regions = [i for i in open_ if c.frames[i].region]
+        if any(k > i for i in binds for k in binds) or any(k >= i for i in binds for k in regions):
+            return True
+        return bool(module and f.bound(f.module) and f.has(f.module, "variable") and (binds or regions))
+
+    return Claim(
+        "declaration-shadows",
+        "-",
+        "variant: a declaration that reuses a variable visible from an enclosing scope"
+        + (" or the module" if module else "")
+        + " is refused (C#'s CS0136)",
+        USES,
+        guard,
+        lambda c, f: refuse("*"),
+    )
+
+
+RUNS = ("own-rebindable", "new-local", "declaration-writes", "read-own", "read-enclosing", "read-module")
+
+
+def _no_shadowing(name: str, module: bool) -> Variant:
+    claim = _shadows(module)
+    return Variant(
+        name,
+        "What if no declaration (a `var`, `let`, parameter, binder target or block declaration) could "
+        "reuse the name of a variable visible from an enclosing scope"
+        + (" or the module" if module else " (C#'s CS0136; the module and class members may be hidden)")
+        + "?",
+        add=(claim,),
+        resolve=tuple(
+            Resolution(loser, (claim.id,), "text", "Variant: the shadowing declaration is refused.")
+            for loser in RUNS
+        ),
+    )
+
+
 VARIANTS: Dict[str, Variant] = {
     v.name: v
     for v in (
@@ -250,5 +354,11 @@ VARIANTS: Dict[str, Variant] = {
             ),
             note="T2 prefers the compile-time error; this variant measures what it costs.",
         ),
+        _reads_need_declaration("outer-reads-need-a-declaration", enclosing=True, per_def=False),
+        _reads_need_declaration("outer-reads-need-a-declaration-per-def", enclosing=True, per_def=True),
+        _reads_need_declaration("module-reads-need-a-declaration", enclosing=False, per_def=False),
+        _reads_need_declaration("module-reads-need-a-declaration-per-def", enclosing=False, per_def=True),
+        _no_shadowing("no-shadowing", module=False),
+        _no_shadowing("no-shadowing-with-module", module=True),
     )
 }
