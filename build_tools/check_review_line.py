@@ -289,7 +289,12 @@ def version_only(diff, paths: Sequence[str]) -> Optional[str]:
             changes[path].append(([], []))
         elif not in_hunk:
             # Extended headers: only the index line and the two file names are a modification.
-            if not line.startswith(("index ", "--- a/", "+++ b/")):
+            if line.startswith("index "):
+                # A regular file only: the mode is the index line's last word. A symlink (120000)
+                # shows its target as the "content", a gitlink (160000) its commit.
+                if line.split(" ")[-1] not in ("100644", "100755"):
+                    return f"{path}: not a regular file: {line.strip()[:120]}"
+            elif not line.startswith(("--- a/", "+++ b/")):
                 return f"{path}: {line.strip()[:120]}"
         elif line.startswith("-"):
             changes[path][-1][0].append(line[1:])
@@ -462,6 +467,9 @@ class Git:
 
     # Without it git prints a non-ASCII path as `"src/A\\303\\251.cs"`, which no prefix matches (#2856).
     NO_QUOTE = ("-c", "core.quotePath=false")
+    # A `.gitmodules` entry with `ignore = all` (the PR's own) hides a changed gitlink from diff and
+    # log unless the command line says otherwise.
+    ALL_SUBMODULES = "--ignore-submodules=none"
 
     def _run(self, *args: str) -> subprocess.CompletedProcess:
         return subprocess.run(
@@ -486,6 +494,7 @@ class Git:
         what its own resolution changed (its remerge diff)."""
         r = self._run(
             "log",
+            self.ALL_SUBMODULES,
             "--no-renames",
             "--remerge-diff",
             "--format=%x00@%H %P",
@@ -538,7 +547,9 @@ class Git:
         return r.stdout
 
     def changed_paths(self, base: str, head: str) -> List[str]:
-        r = self._run("diff", "--no-renames", "--name-only", f"{base}...{head}")
+        r = self._run(
+            "diff", self.ALL_SUBMODULES, "--no-renames", "--name-only", f"{base}...{head}"
+        )
         if r.returncode != 0:
             raise RuntimeError(r.stderr.strip() or "git diff failed")
         return [p for p in r.stdout.split("\n") if p]
