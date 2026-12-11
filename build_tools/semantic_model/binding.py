@@ -292,6 +292,7 @@ class Frame:
     rebound: bool = False  # it stores `x` again after making the function nested in it, before running it
     region: str = ""  # a construct (REGIONS) before the use, or before the nested scope, binds `x`
     declared: str = ""  # "global" / "nonlocal": its body opens with that declaration of `x`
+    inner: str = ""  # a binder of `x` (BINDERS) written inside the region's construct (slice 7)
 
 
 @dataclass(frozen=True)
@@ -304,7 +305,7 @@ class Config:
         chain = "/".join(
             f.kind
             + (f"[{f.form}]" if f.form not in ("", "if") else "")
-            + (f"<{f.region}>" if f.region else "")
+            + (f"<{f.region}" + (f"({f.inner})" if f.inner else "") + ">" if f.region else "")
             + (f":{f.binding}" if f.binding != NONE else "")
             + (f"+{f.declared}" if f.declared else "")
             + ("+rebound" if f.rebound else "")
@@ -328,6 +329,7 @@ def configs(max_frames: int = 3, max_bindings: int = 2) -> Iterator[Config]:
     yield from read_configs(max_frames)
     yield from region_configs()
     yield from declared_read_configs(max_frames)
+    yield from nested_binder_configs()
 
 
 def _store_configs(max_frames: int, max_bindings: int) -> Iterator[Config]:
@@ -445,6 +447,23 @@ def declared_read_configs(max_frames: int = 3) -> Iterator[Config]:
                     continue
                 frames = c.frames[:j] + (replace(fr, declared=declared),) + c.frames[j + 1 :]
                 yield Config(c.module, frames, "read")
+
+
+# The nested binders' bound (piece 2, slice 7): a binder of `x` written inside another binder's
+# construct, both reusing the one name, in a def's body before the read; the def may bind `x`
+# above them and the module may bind it. A comprehension holds no statement, so a comprehension's
+# target holds only another comprehension (in its element).
+BINDERS = ("for-target", "except-as", "with-as", "match-capture", "comp-target")
+
+
+def nested_binder_configs() -> Iterator[Config]:
+    for outer in BINDERS:
+        for inner in BINDERS:
+            if outer == "comp-target" and inner != "comp-target":
+                continue
+            for module in (NONE, "var"):
+                for own in REGION_OWN:
+                    yield Config(module, (Frame("def", own, region=outer, inner=inner),), "read")
 
 
 # --------------------------------------------------------------------------------------------

@@ -10,8 +10,8 @@
 > questions below with every number computed at generation time). Measured
 > @ 1ac62e77d against CPython 3.15.2; the block forms (@ 66150144), the reads (@ bf60791f,
 > 29072df0 and 4f295370), the class members below their method (slice 5, @ f59d479a) and the
-> declared reads (slice 6, @ 09e2042d) were
-> measured later with the same compiler source (`git diff 1ac62e77d 09e2042d -- src/` is empty), so
+> declared reads (slice 6, @ 09e2042d) and the nested binders (slice 7, @ fdb5a69b) were
+> measured later with the same compiler source (`git diff 1ac62e77d fdb5a69b -- src/` is empty), so
 > the cache keeps the sha 1ac62e77d.
 > **Companions:** [name-resolution.md](name-resolution.md), [verification-contract.md](verification-contract.md),
 > [the ruling records](../process/rulings/README.md).
@@ -454,6 +454,28 @@ the def that directly encloses the declaring one): **320 shapes**, 11,121 in all
 3. **The parameter what-if gains 28 reads.** Under `parameters-let-like-now` a `nonlocal` over a
    parameter is refused, and so is each read under it: 1,403 shapes (1,080 run -> refuse).
 
+### Slice 7: a binder nested in a binder
+
+The owner's ruling of 2026-12-11 counts a binder target in scope as a local that a nested binder
+may not reuse (`[[x for x in row] for x in rows]`, a `for x` inside a `for x`). No shape had two
+binders, so this slice adds them: a binder of `x` written in another binder's body
+(`Frame.inner`; the key's region gains `(inner)`, `def<for-target(with-as)>`, every existing key
+unchanged), in a def before the read, with `x` bound above them by the def or not and by the
+module or not. Five binders (BINDERS: `for`, `except ... as`, `with ... as`, `case`, a
+comprehension's `for`); a comprehension holds only a comprehension. **84 shapes**, 11,205 in all.
+
+| | Count |
+|---|---|
+| New claims, resolutions or properties | 0 (the inner binder is hidden after the outer construct, as every binder is) |
+| Model equals compiler | 84 of 84 (63 run, 21 refused SPY0200) |
+| Running reads that print python's output | 3 of 63 |
+| Running mismatches | 60, in the outer binder's class: 45 a reused construct target, 15 a match capture |
+
+**Finding.** Nesting a binder changes nothing today: the read after the outer construct sees what
+it would see with the outer binder alone, and the compiler agrees on all 84 (no CS0136 from
+nested C# loop variables: the lowering names them apart). Python prints the inner binder's value
+in 60 of them.
+
 ### Layer S for reads
 
 `test_every_read_position_is_modelled_or_left_out` classifies all 82 expression slots of the AST.
@@ -513,7 +535,7 @@ one cell per stage) and ranks the flips by the shapes they change at either stag
 
 ### What the bed found
 
-| Variant | Shapes changed (today, of 11,121) | What moved |
+| Variant | Shapes changed (today, of 11,205) | What moved |
 |---|---|---|
 | `baseline` | 0 | the control |
 | `lambda-can-declare` | 0 | 72 derivations only: see 2 below |
@@ -521,11 +543,11 @@ one cell per stage) and ranks the flips by the shapes they change at either stag
 | `class-is-not-closed` | 1,338 | 100 new clashes; 10 nonlocals run that python refuses; 225 reads read the member (slice 3, finding 2; 90 of them with the member below, slice 5), none as python does; the rest drop SPY0606 or change code |
 | `let-immutable-now` | 975 | run->refuse: #1974's cell, all 975 pending stores |
 | `parameters-let-like-now` | 1,403 (at both stages) | the rejected option of the 2026-12-11 ruling (R-GV's B3 as the 2026-12-09 ruling read it): 1,080 run->refuse (28 of them reads under `nonlocal`, slice 6); 323 change code (281 SPY0621 -> SPY0225, 42 SPY0623 gain SPY0225) |
-| `pending-rulings-landed` | 1,356 | the baseline judged at `ruled`; the same 975 stores and 381 reads the gate counts (7 of them declared, slice 6) |
+| `pending-rulings-landed` | 1,401 | the baseline judged at `ruled`; the same 975 stores and 426 reads the gate counts (7 declared, slice 6; 45 after a nested binder, slice 7) |
 | `method-store-is-local` | 84 | SPY0606 -> a new local; all 84 print what python prints |
 | `capture-by-value` | 772 | a nested function reads the enclosing binding as it was when made; 163 outputs change, 0 to python's |
-| `blocks-leak` (slice 2) | 156 | `block.hides=False`: 120 new clashes, a binding seen after its block but maybe unbound against the outer read the text gives; 24 refusals run (the `finally` and `with` bodies, the `with` and `case` binders, which always bind), 18 of 24 as python does |
-| `comprehensions-leak` (slice 2) | 15 | `comp.hides=False`: 15 new clashes of the same kind (the target is unbound for an empty iterable) |
+| `blocks-leak` (slice 2) | 191 | `block.hides=False`: 135 new clashes, a binding seen after its block but maybe unbound against the outer read the text gives; 34 refusals run (the `finally` and `with` bodies, the `with` and `case` binders, which always bind; 10 after a nested binder), 19 of 34 as python does |
+| `comprehensions-leak` (slice 2) | 18 | `comp.hides=False`: 18 new clashes of the same kind (the target is unbound for an empty iterable) |
 | `use-before-definition-raises` | 392 | a read above the own binding raises UnboundLocalError: 322 raise as python does; the 63 the interim rule refuses run and read the module, none as python does; 7 declared reads drop SPY0200 |
 
 The sweep's largest flips are the expected ones (a `def` that is not a function changes 8,396
@@ -564,20 +586,21 @@ The findings are smaller:
 
 Two families answer "a local declared above by accident changes what a name means". Both are
 derived, not measured; `test_outer_reads_need_a_declaration` and `test_no_shadowing` pin them. Of
-the 470 running reads that print something other than python, by class: R-KX 234, block-scoping
-108, a later enclosing binding 80, a reused construct target 36, a match capture 12.
+the 530 running reads that print something other than python, by class: R-KX 234, block-scoping
+108, a reused construct target 81, a later enclosing binding 80, a match capture 27 (60 of the
+target and capture reads after a nested binder, slice 7).
 
 **An outer variable is read only under a declaration.** A bare read of a variable another function
 may write (`var` or a parameter; a `let` or `const` is read bare) is refused without `global x` /
 `nonlocal x`. A declaration opens a def's body and covers the lambdas and comprehensions inside it
 (they cannot declare); the sub-variant `-per-def` makes each nested def declare its own.
 
-| Variant | Changed | Run -> refuse | Mismatches removed (of 470) | Refused that printed python's output | Of those, impossible |
+| Variant | Changed | Run -> refuse | Mismatches removed (of 530) | Refused that printed python's output | Of those, impossible |
 |---|---|---|---|---|---|
-| `outer-reads-need-a-declaration` (module + enclosing) | 897 | 793 | 319 (R-KX 154, block 81, later 48, target 27, capture 9) | 474 | 167 lambda reads |
-| `outer-reads-need-a-declaration-per-def` | 939 | 817 | 319 | 498 | 167 lambda reads |
-| `module-reads-need-a-declaration` (module only) | 300 | 196 | 104 (R-KX 41, block 27, later 24, target 9, capture 3) | 92 | 0 |
-| `module-reads-need-a-declaration-per-def` | 334 | 212 | 104 | 108 | 0 |
+| `outer-reads-need-a-declaration` (module + enclosing) | 918 | 814 | 339 (R-KX 154, block 81, later 48, target 42, capture 14) | 475 | 167 lambda reads |
+| `outer-reads-need-a-declaration-per-def` | 960 | 838 | 339 | 499 | 167 lambda reads |
+| `module-reads-need-a-declaration` (module only) | 321 | 217 | 124 (R-KX 41, block 27, later 24, target 24, capture 8) | 93 | 0 |
+| `module-reads-need-a-declaration-per-def` | 355 | 233 | 124 | 109 | 0 |
 
 The rest of each "changed" are refusals today that change code. No variant adds a clash or a run.
 **Impossible, said plainly:** a lambda cannot read a `var` or parameter of the function it is
@@ -586,7 +609,7 @@ written in. The lambda cannot declare, and the def cannot name its own local wit
 output today). A comprehension is not a function in the model, so it reads its def's locals as
 its own and loses nothing; it reads the module or an enclosing def only under the def's
 declaration. Every other refused read that printed python's output has a declaration that keeps
-its output (307 in the primary form, 331 per-def). Made redundant: the resolutions
+its output (308 in the primary form, 332 per-def). Made redundant: the resolutions
 `read-module < interim-no-module-below` and `read-module < target-reused-read-after` (and, with
 enclosing functions, `read-enclosing < target-reused-read-after`): the variant's refusal folds
 with theirs.
@@ -597,8 +620,8 @@ member is never shadowed: the class body is closed, and a C# local may hide a fi
 
 | Variant | Changed | Run -> refuse | Mismatches removed | Refused that printed python's output |
 |---|---|---|---|---|
-| `no-shadowing` (enclosing functions) | 2,023 | 1,587 | 319 (R-KX 166, block 81, later 36, target 27, capture 9) | 1,268 |
-| `no-shadowing-with-module` | 4,861 | 3,289 | 470, all | 2,819 |
+| `no-shadowing` (enclosing functions) | 2,065 | 1,629 | 359 (R-KX 166, block 81, later 36, target 57, capture 19) | 1,270 |
+| `no-shadowing-with-module` | 4,924 | 3,352 | 530, all | 2,822 |
 
 It refuses stores, walruses and `nonlocal`s too (a store's own binding shadows). Redundant under it:
 `read-own < target-reused-read-after`, `read-enclosing < read-own`, `read-enclosing <
@@ -646,7 +669,7 @@ becomes 1), both as python does. The model derives each: `read-module`, `read-en
 
 ### Limits of the bed
 
-- **The shapes are fixed.** A variant is judged on the baseline's 11,121 shapes. A lambda that holds
+- **The shapes are fixed.** A variant is judged on the baseline's 11,205 shapes. A lambda that holds
   statements, or a declaration in a comprehension, is not among them.
 - **Derived, not measured.** A variant's verdict is what the claims say under it. Where it runs,
   the python twin is the only observation.
@@ -676,7 +699,7 @@ enumeration, a measurement, and a list of findings for the owner.
 | Piece | Questions it answers | New definitions | Sources |
 |---|---|---|---|
 | 1. Stores (done) | Which binding does a store write, or why is it refused | function, closed, declares | N6, R-QS, R-RK, R-SZ |
-| 2. Reads and visibility (slices 1 to 6 done) | What a bare, qualified or aliased name means at a position | order, ordered, late (slice 1); hides, region (slice 2); spelling | N1, N2, N4, N5, N7; the 134-row table |
+| 2. Reads and visibility (slices 1 to 7 done) | What a bare, qualified or aliased name means at a position | order, ordered, late (slice 1); hides, region (slice 2); spelling | N1, N2, N4, N5, N7; the 134-row table |
 | 3. Readiness | Whether a value is initialized when read, and in what order initializers run | phase of a slot (now, at call, at iteration, at load), host | N3 and its residue |
 | 4. Members | Static, instance and `const` members; inheritance; nested types; generic statics | member kind, receiver, host identity | classes, inheritance, static_methods, R-KG |
 | 5. Control flow | Reachability, definite assignment, narrowing | flow edges per statement | walrus, type_narrowing, match |

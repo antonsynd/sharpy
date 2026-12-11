@@ -304,10 +304,10 @@ def _lambda_reads_its_def(c) -> bool:
 @pytest.mark.parametrize(
     "name, changed, refused, removed, impossible",
     [
-        ("outer-reads-need-a-declaration", 897, 793, 319, 167),
-        ("outer-reads-need-a-declaration-per-def", 939, 817, 319, 167),
-        ("module-reads-need-a-declaration", 300, 196, 104, 0),
-        ("module-reads-need-a-declaration-per-def", 334, 212, 104, 0),
+        ("outer-reads-need-a-declaration", 918, 814, 339, 167),
+        ("outer-reads-need-a-declaration-per-def", 960, 838, 339, 167),
+        ("module-reads-need-a-declaration", 321, 217, 124, 0),
+        ("module-reads-need-a-declaration-per-def", 355, 233, 124, 0),
     ],
 )
 def test_outer_reads_need_a_declaration(name, changed, refused, removed, impossible):
@@ -333,12 +333,12 @@ def test_outer_reads_need_a_declaration(name, changed, refused, removed, impossi
 
 @pytest.mark.parametrize(
     "name, changed, refused, removed",
-    [("no-shadowing", 2023, 1587, 319), ("no-shadowing-with-module", 4861, 3289, 470)],
+    [("no-shadowing", 2065, 1629, 359), ("no-shadowing-with-module", 4924, 3352, 530)],
 )
 def test_no_shadowing(name, changed, refused, removed):
     """Derived: a declaration may not reuse a visible variable's name (C#'s CS0136). A class member
     is never shadowed (a class body is closed), so a method's local hiding a field is allowed. With
-    the module included, every one of the 470 running mismatches is refused."""
+    the module included, every one of the 530 running mismatches is refused."""
     cmp = compare(VARIANTS[name], "today", ALL)
     out = _refused(cmp)
     assert {k[0] for k in cmp.classes} == {"run->refuse", "refuse->other"}
