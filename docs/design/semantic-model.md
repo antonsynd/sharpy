@@ -4,7 +4,7 @@
 > here is ruled. The model is `build_tools/semantic_model/`; its gate is `pytest
 > build_tools/tests/test_semantic_model.py build_tools/tests/test_semantic_model_variants.py
 > build_tools/tests/test_semantic_model_ruletable.py build_tools/tests/test_semantic_model_review.py`
-> (165 tests, about 2.5 min; one of them re-measures a sample and skips without a built compiler).
+> (170 tests, about 3 min; one of them re-measures a sample and skips without a built compiler).
 > The owner's review page is generated from the model, never written by hand: `python -m
 > build_tools.semantic_model.review --out <dir>/index.html` (its decision cards carry the owner's
 > questions below with every number computed at generation time). Measured
@@ -756,6 +756,20 @@ enumeration, a measurement, and a list of findings for the owner.
 
 Pieces 2 and 3 reuse piece 1's frames and add facts. Piece 6 is the largest and is better started
 after the others have settled the vocabulary.
+
+**Proposed, not built: C# as a third oracle.** Python is evidence only where it runs the same
+program with the same meaning ("no twin, no vote"); C# is the other language the axioms name, and
+the review page's mental-model card marks its cells "not measured". Scope: (1) `render(c, cs=True)`
+writes a C# twin of a shape where one exists with the same meaning (locals, lambdas, local
+functions, static classes for the module), and records per shape the reason there is none
+(`global` / `nonlocal`, a comprehension, a binder with no C# twin): strict no-twin-no-vote; (2) an
+in-process Roslyn batch harness compiles and runs the twins (one compilation per batch, not one
+process per shape); (3) the cache gains a `csharp` key per observation, measured only where a twin
+exists; (4) `check.py` gains a C# column and a classification (agrees with Sharpy, agrees with
+Python, neither), the variants are compared against it, and the mental-model card's C# cells are
+filled from it; (5) tests: the twin renderer per frame kind, a sample re-measured live, and the
+no-twin reasons enumerated. Cost: about a day; the twins cover roughly the stores and reads with no
+declaration and no comprehension.
 
 ## Limits
 

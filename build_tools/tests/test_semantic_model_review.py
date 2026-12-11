@@ -19,7 +19,7 @@ from build_tools.semantic_model.experiment import compare
 from build_tools.semantic_model.measure import load
 from build_tools.semantic_model.render import predict
 from build_tools.semantic_model.ruletable import MAPPING
-from build_tools.semantic_model.variants import Variant
+from build_tools.semantic_model.variants import VARIANTS, Variant, apply
 
 ALL = list(configs())
 SEEN = load()["observations"]
@@ -88,7 +88,10 @@ def test_anchors_are_unique_and_stable(pages):
     ids = [re.findall(r'<section class="ex card" id="([^"]+)"', p) for p in pages]
     assert ids[0] == ids[1]
     assert len(ids[0]) == len(set(ids[0]))
-    assert all(re.fullmatch(r"(decisions|tables)-[a-z0-9-]+", i) for i in ids[0])
+    assert all(re.fullmatch(r"(start|decisions|tables)-[a-z0-9-]+", i) for i in ids[0])
+    # the anchors the owner's comments point at stay
+    assert {"decisions-rkx-nested", "decisions-s2-case-capture", "decisions-bound-extensions",
+            "tables-glossary", "tables-scope-def", "tables-binding-param"} <= set(ids[0])  # fmt: skip
     counts = dict(re.findall(r'data-n="cards\.(\w+)">(\d+)<', pages[0]))
     assert {g: int(n) for g, n in counts.items()} == {
         g: sum(1 for i in ids[0] if i.startswith(g + "-")) for g in review.GROUPS
@@ -217,3 +220,109 @@ def test_a_cells_weight_is_its_flip(ctx, pages):
         checked += 1
     assert checked > 40
     assert "decides nothing within the current bound" in pages[0]
+
+
+def test_every_decision_card_has_a_status_line(pages):
+    """The status lines come from one table (review.STATUS), keyed by the stable anchors."""
+    page = pages[0]
+    decisions = re.findall(r'<section class="ex card" id="(decisions-[^"]+)"', page)
+    assert set(decisions) == set(review.STATUS)
+    for card in decisions:
+        body = page.split(f'id="{card}"', 1)[1].split("</section>", 1)[0]
+        assert '<p class="status">' in body
+    n = numbers(page)
+    for stage in STAGES:  # the rejected parameter option, counted here from the variant
+        cmp = compare(VARIANTS["parameters-let-like-now"], stage, ALL)
+        assert (n[f"params.b.{stage}.changed"], n[f"params.b.{stage}.refuse"], n[f"params.b.{stage}.other"]) == (
+            cmp.changed, cmp.count("run->refuse"), cmp.count("refuse->other"))  # fmt: skip
+    assert n["params.a.changed"] == 0
+
+
+def _observable(text):
+    if not text:
+        return "no single answer"
+    return "refused" if text.startswith("refused:") else text
+
+
+def test_every_example_illustrates_its_property(pages):
+    """Owner's comment (a): an example's use is one its template declares, it has the template's
+    feature, and its observable result differs between the cell's value and its flip, re-derived
+    here from the key. A cell with no such shape says so instead."""
+    page = pages[0]
+    shown = re.findall(
+        r'<details class="flipex" data-cell="([^"]+)" data-key="([^"]+)" data-stage="(\w+)" '
+        r'data-use="(\w+)" data-before="([^"]*)" data-after="([^"]*)">',
+        page,
+    )
+    assert shown
+    by_key = {c.key(): c for c in ALL}
+    for cell, key, stage, use, before, after in shown:
+        key = review.html.unescape(key)
+        table, row, col = cell.split("@")[0].split(".")
+        tpl = review.TEMPLATES[(table, col)]
+        c = by_key[key]
+        assert use == c.use and use in tpl.uses, (cell, key)
+        assert tpl.feature is None or tpl.feature(c), (cell, key)
+        value = review.TABLES[table][row][col]
+        at = cell.split("@")[1] if "@" in cell else None
+        flipped = not (value[at] if at else value)
+        over = {at: flipped} if at else flipped
+        field = {"SCOPE_KINDS": "scopes", "BINDING_KINDS": "bindings", "ORDERS": "orders", "REGIONS": "regions"}[table]
+        model = apply(Variant("flip", "", **{field: {row: {col: over}}}))
+        b = _observable(predict(judge(c, stage=stage)))
+        a = _observable(predict(judge(c, stage=stage, model=model)))
+        assert b != a and (b, a) == tuple(review.html.unescape(x) for x in (before, after)), (cell, key)
+    none = re.findall(r'<details class="flipex" data-cell="([^"]+)" data-none>', page)
+    assert all(
+        "decides nothing observable within the bound" in page.split(f'data-cell="{cell}" data-none>', 1)[1].split("</details>", 1)[0]
+        for cell in none
+    )
+    assert "BINDING_KINDS.def.variable" in none  # a positive control: a flip that moves only codes
+
+
+def test_the_glossary_has_an_example_for_every_term(pages):
+    assert set(review.GLOSSARY_EXAMPLES) == set(review.TEMPLATES) == set(review.GLOSSARY_NOTES)
+    page = pages[0]
+    glossary = page.split('id="tables-glossary"', 1)[1].split("</section>", 1)[0]
+    assert glossary.count("<dt>") == len(review.TEMPLATES) + 1  # and "block"
+    assert "measured by hand" in glossary and review.GLOSSARY_SHAPE in glossary
+    assert "is not a function boundary" in glossary and "visible only inside that block" in glossary
+    assert "part of the same function" not in page
+
+
+def test_the_glossary_examples_are_measured():
+    """The hand measurements on the page are what this compiler and python do. Skips without a
+    built compiler, like test_the_cache_is_what_this_compiler_does."""
+    from build_tools.ruling_evidence import EvidenceError, measure_python, measure_sharpy, sharpyc_path
+
+    try:
+        sharpyc_path()
+    except (EvidenceError, OSError, FileNotFoundError) as exc:
+        pytest.skip(f"no built compiler: {exc}")
+    programs = list(review.GLOSSARY_EXAMPLES.values()) + [review.BLOCKS_EXAMPLE, review.BLOCKS_AFTER]
+    for snippet, sharpy, python in programs:
+        if not sharpy:
+            continue
+        assert measure_sharpy(snippet) == sharpy, snippet
+        if python != "-":
+            assert measure_python(snippet + "main()\n") == python, snippet
+    assert measure_sharpy(review.MODULE_LET) == review.MODULE_LET_SEEN[0]
+
+
+def test_the_mental_model_reads_the_model(ctx, pages):
+    """C: Sharpy's cells are the cache's and the model's for a named shape; C# and Rust say they
+    are not measured."""
+    page = pages[0]
+    card = page.split('id="start-mental-model"', 1)[1].split("</section>", 1)[0]
+    by_key = {c.key(): c for c in ALL}
+    rows = re.findall(r"<tr><th scope=\"row\">(.*?)</tr>", card, flags=re.DOTALL)
+    assert len(rows) == len(review.MENTAL_ROWS) == 7
+    assert card.count(f"C# {review.NOT_MEASURED}") == card.count(f"Rust {review.NOT_MEASURED}") == 1
+    for row, spec in zip(rows, review.MENTAL_ROWS):
+        key = spec[1]
+        obs = dict(re.findall(r'data-obs="(\w+)">(.*?)</span>', row))
+        assert obs["python"] == review.brief(SEEN[key]["python"])
+        assert obs["today"] == review.brief(SEEN[key]["sharpy"])
+        assert obs["ruled"] == review.brief(predict(judge(by_key[key], stage="ruled")))
+    assert "Yes (owner, 2026-12-11)" in rows[-1]
+    assert page.index('id="start-mental-model"') < page.index('id="decisions-rkx-nested"')

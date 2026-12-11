@@ -92,6 +92,7 @@ class Card:
     numbers: Dict[str, int] = field(
         default_factory=dict
     )  # every computed number, by name
+    status: str = ""  # a decision card's status line (STATUS)
 
 
 def esc(text: object) -> str:
@@ -286,7 +287,7 @@ BINDER_PARSE = (
 
 
 def decision_binders(ctx: Context) -> Card:
-    card = Card("decisions-s2-case-capture", "Binder targets: `for var x` only, var-like by default", "")
+    card = Card("decisions-s2-case-capture", "Binder targets: for var x only, var-like by default", "")
     base = apply(VARIANTS["baseline"])
     binders = [c for c in ctx.shapes if any(fr.region and base.regions[fr.region]["target"] for fr in c.frames)]
 
@@ -318,9 +319,6 @@ def decision_binders(ctx: Context) -> Card:
                    and predict(judge(c, stage="ruled")) != ctx.seen[c.key()]["python"]]  # fmt: skip
     ex = smallest(module_left)
     card.body = f"""
-<p class="status"><b>Decided 2026-12-11</b> (owner: "<code>for var x</code> only, var-like by
-default"). It replaces S2 (<a href="{RKX}">#2425</a>) and extends it to a <code>case</code> capture
-and a comprehension's target. Pending in the model: nothing changes today, by construction.</p>
 <ol>
 <li>A binder target (<code>for</code>, <code>with … as</code>, <code>except … as</code>, a
 <code>case</code> capture) is var-like: a store in the body writes it. (REGIONS <code>rebindable</code>.)</li>
@@ -373,6 +371,12 @@ EXTENSION_SHAPES: Dict[str, Callable[[Config], bool]] = {
 }  # fmt: skip
 
 
+MODULE_LET = "let x: int = 1\ndef main() -> None:\n    print(x)\n"
+# measured by hand (sharpyc fdb5a69b): the cache's excluded["module/let"] is the same refusal
+MODULE_LET_SEEN = ("refused:SPY0340", "`let` declares a local binding and is not allowed at module level; "
+                   "module-scope bindings are `const`: use 'const NAME[: T] = ...'")  # fmt: skip
+
+
 def decision_extensions(ctx: Context) -> Card:
     card = Card("decisions-bound-extensions", "Extend the bound next?", "")
     mapping = json.loads(MAPPING.read_text())
@@ -387,28 +391,93 @@ def decision_extensions(ctx: Context) -> Card:
         cells = sum(e["gains"][ext] for e in rows)
         lines = ", ".join(str(e["line"]) for e in sorted(rows, key=lambda e: e["line"]))
         items.append(
-            f"<li><b>{esc(what[0].upper() + what[1:])}.</b> About "
-            f"{num(f'ext.{ext}.shapes', cost, card)} new shapes to measure (a few minutes); "
+            f"<li><b>{inline_md(what[0].upper() + what[1:])}.</b> About "
+            f"{num(f'ext.{ext}.shapes', cost, card)} new shapes; "
             f"{num(f'ext.{ext}.rows', len(rows), card)} rule-table rows that are outside today "
             f"come in, with {num(f'ext.{ext}.cells', cells, card)} cells (lines {lines}).</li>"
         )  # fmt: skip
+    landed = sorted((c for c in ctx.shapes if any(f.binding in ("static_after", "const_after") for f in c.frames)),
+                    key=lambda c: (len(c.frames), len(render(c)), c.key()))  # fmt: skip
+    ex = landed[0]
+    excluded = ctx.meta.get("excluded", {}).get("module/let", "")
     card.body = f"""
 <p>The model enumerates program shapes up to a bound. Slice 4 compared it with the C# rule table
 (<code>name-resolution-rules.txt</code>): {num("ext.derived_rows", sum(e["category"] == "derived" for e in mapping.values()), card)} of the table's Read rows are derived and the rest are
-outside the bound. A small extension brings whole rows in. It keeps every existing shape and
-measurement as it is. (A class member declared below its method was the first; it is now part
-of the bound.)</p>
+outside the bound. A small extension brings whole rows in and keeps every existing shape.</p>
+<p><b>Extension 1, a class member declared below its method: landed</b> (slice 5,
+{num("ext.landed.shapes", len(landed), card)} shapes; model equals compiler on every one). The
+smallest, and what today's compiler does:</p>
+{example(ctx, ex, [])}
+<p><b>Extension 2.</b></p>
 <ul class="options">{"".join(items)}</ul>
+{code(MODULE_LET.rstrip())}
+<p>Today's compiler (measured): {observation(MODULE_LET_SEEN[0])}, SPY0340 "Statement in a
+declaration-only position": <q>{inline_md(MODULE_LET_SEEN[1])}</q>. The cache records the same for
+<code>module/let</code> ({esc(excluded)}). So every shape the extension adds is refused at the
+declaration, before any read; it would only confirm refusals, and decides nothing about what a
+read finds.</p>
 <p>Yes or no.</p>"""
     return card
 
 
+PARAMS_ORIGIN = (
+    "**Parameters are `let`-like.** Reassigning one is an error. The escape is a shadow: "
+    "`let s = s.strip()` or `var n = n`."
+)
+
+
+def inline_md(text: str) -> str:
+    """A quoted comment's own emphasis and code spans, as html."""
+    out = re.sub(r"`([^`]+)`", r"<code>\1</code>", esc(text))
+    return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", out)
+
+
+def decision_params(ctx: Context) -> Card:
+    card = Card("decisions-params", "Are parameters let-like?", "")
+    rejected = VARIANTS["parameters-let-like-now"]
+    by_stage = {s: compare_variant(rejected, s, ctx) for s in STAGES}
+    nums = {s: (num(f"params.b.{s}.changed", c.changed, card), num(f"params.b.{s}.refuse", c.count("run->refuse"), card),
+                num(f"params.b.{s}.other", c.count("refuse->other"), card)) for s, c in by_stage.items()}  # fmt: skip
+    card.body = f"""
+<p>R-GV's B3 (<a href="{ISSUE.format(1974)}#issuecomment-6159692382">#1974</a>, the owner,
+2026-10-14): <q>{inline_md(PARAMS_ORIGIN)}</q> No reason is recorded beyond the escape; the comment's
+preamble says only that the October 2026 syntax review moved the binding model.</p>
+<ul class="options">
+<li><b>(a) Reassignable, as in C# and Python</b> (chosen): {num("params.a.changed", 0, card)}
+shapes change at either stage; a parameter's cells are one value at every stage.</li>
+<li><b>(b) <code>let</code>-like</b> (the variant <code>parameters-let-like-now</code>): today
+{nums["today"][0]} shapes change ({nums["today"][1]} that run would be refused, {nums["today"][2]}
+refused with another code); as ruled {nums["ruled"][0]} ({nums["ruled"][1]} and {nums["ruled"][2]}).</li>
+</ul>
+<p>The R-TI drafts (the parameter questions of 2026-12-09) were withdrawn.</p>"""
+    return card
+
+
+def compare_variant(variant: Variant, stage: str, ctx: Context):
+    from .experiment import compare
+
+    return compare(variant, stage, ctx.shapes)
+
+
+STATUS = {  # a decision card's status line: what was decided, and when
+    "decisions-rkx-nested": "<b>Decided 2026-12-10: (a).</b> R-KX reaches a nested function's read. "
+    "The model carries it as the variant <code>rkx-reaches-nested</code>; no claim yet.",
+    "decisions-s2-case-capture": "<b>Decided 2026-12-11</b> (owner: \"<code>for var x</code> only, var-like by "
+    "default\"; and \"the nested comprehension needs <code>for var x</code> too\"). It replaces S2 "
+    f"(<a href=\"{RKX}\">#2425</a>) and extends it to a <code>case</code> capture and a comprehension's "
+    "target. Pending in the model: nothing changes today.",
+    "decisions-params": "<b>Decided 2026-12-11: (a)</b> reassignable, as in C# and Python (owner: "
+    "\"keep params reassignable\").",
+    "decisions-bound-extensions": "<b>Extension 1 landed</b> (slice 5). Extension 2 is open: it would only "
+    "confirm SPY0340 refusals.",
+}  # fmt: skip
+
+
 def build_decisions(ctx: Context) -> List[Card]:
-    return [
-        decision_rkx(ctx),
-        decision_binders(ctx),
-        decision_extensions(ctx),
-    ]
+    cards = [decision_rkx(ctx), decision_binders(ctx), decision_params(ctx), decision_extensions(ctx)]
+    for card in cards:
+        card.status = STATUS[card.id]
+    return cards
 
 
 # ------------------------------------------------------------------------------------------------
@@ -470,13 +539,73 @@ def yes(v: bool) -> str:
 @dataclass(frozen=True)
 class Template:
     gloss: str  # the column, defined once (the glossary card)
-    say: Callable[
-        [str, object], str
-    ]  # (row name, value) -> a sentence about the language
+    say: Callable[[object], str]  # value -> a sentence about the language
+    # The example a card shows for the column must illustrate it: a shape whose use is one of `uses`
+    # and that has `feature` (`needs` says it in words), where the observable result (the output,
+    # or run against refuse) differs between the cell's value and its flip. `shows` is the sentence
+    # on what that difference demonstrates. No uses: nothing a shape can show.
+    uses: Tuple[str, ...] = ()
+    feature: Optional[Callable[[Config], bool]] = None
+    needs: str = ""
+    shows: str = ""
 
 
 def _code(v: object) -> str:
-    return "no sentence names a code" if v == "*" else f"{v}"
+    return "no code named" if v == "*" else f"{v}"
+
+
+STORES = ("store", "aug", "walrus")
+
+
+def _below(c: Config) -> bool:
+    """A binding placed below its use (or below the nested function that holds it)."""
+    return c.module.endswith(binding.AFTER) or any(fr.binding.endswith(binding.AFTER) for fr in c.frames)
+
+
+def _rebound_through_nested(c: Config) -> bool:
+    """An enclosing binding rebound after the nested function that reads it is made."""
+    return any(fr.rebound for fr in c.frames[:-1])
+
+
+def _nested(c: Config) -> bool:
+    return len(c.frames) >= 2
+
+
+def _region_before(c: Config) -> bool:
+    return any(fr.region for fr in c.frames)
+
+
+ILLUSTRATIONS = {  # (table, column) -> (uses, feature, needs, shows)
+    ("SCOPE_KINDS", "function"): (STORES, None, "a store",
+        "whether the store makes a local of this scope or is judged as a store of the function around it"),
+    ("SCOPE_KINDS", "closed"): (("read", "store", "aug", "walrus", "nonlocal", "global"), _nested,
+        "a scope nested in this one reaching an outer name", "whether the nested code reaches this scope's binding"),
+    ("SCOPE_KINDS", "declares"): (("global", "nonlocal"), None, "a global or nonlocal statement",
+        "whether the declaration may stand here"),
+    ("SCOPE_KINDS", "ordered"): (("read",), _below, "a read above a binding",
+        "whether a binding placed below the read is seen"),
+    ("SCOPE_KINDS", "late"): (("read",), _rebound_through_nested, "a rebound enclosing binding read through a nested function",
+        "whether the nested function reads the value when it runs or when it was made"),
+    ("SCOPE_KINDS", "hides"): (("read",), _region_before, "a read after the construct",
+        "whether the name bound inside is seen after it ends"),
+    ("BINDING_KINDS", "variable"): (STORES + ("global", "nonlocal"), None, "a store or declaration",
+        "whether the name holds a value a store can write"),
+    ("BINDING_KINDS", "rebindable"): (STORES, None, "a store after the declaration",
+        "whether a later store may write it"),
+    ("BINDING_KINDS", "declarable"): (STORES + ("global", "nonlocal"), _nested, "a store from another function",
+        "whether another function may write it, so a bare store there is a crossing"),
+    ("ORDERS", "precedes"): (("read",), _below, "a read above a binding",
+        "whether the binding is written before the read"),
+    ("REGIONS", "certain"): (("read",), _region_before, "a read after the construct",
+        "whether a read after the construct is sure to find a value"),
+    ("REGIONS", "target"): (("read",), _region_before, "a read after a binder that reuses a visible local",
+        "whether reusing the name in the binder refuses the program once ruled"),
+    ("REGIONS", "rebindable"): (STORES, _region_before, "a store to the target inside the construct's body", ""),
+    ("REGIONS", "unbinds"): (("read",), _region_before, "a read after the construct",
+        "whether python's deletion of the name at the end shows"),
+    ("REGIONS", "python_local"): (("read",), _region_before, "a read above or after the construct",
+        "whether python treats the name as the function's local (the interim refusal)"),
+}  # fmt: skip
 
 
 TEMPLATES: Dict[Tuple[str, str], Template] = {
@@ -486,9 +615,10 @@ TEMPLATES: Dict[Tuple[str, str], Template] = {
         else "It is not a function scope: a plain store (x = 1) in it is judged as a store of the "
         "nearest function around it."),
     ("SCOPE_KINDS", "closed"): Template(
-        "Its names are hidden from the bodies nested in it (N1's methods rule).",
-        lambda v: "It is closed: code nested in it cannot reach its names by bare name." if v
-        else "It is open: code nested in it reaches its names by bare name."),
+        "Its names are hidden from the bodies nested in it (N1's methods rule). Closed today: "
+        + ", ".join(k for k, row in SCOPE_KINDS.items() if row["closed"]).replace("class", "the class body") + ".",
+        lambda v: "It is closed: the scopes nested in it cannot reach its names by bare name." if v
+        else "It is open: the scopes nested in it reach its names by bare name."),
     ("SCOPE_KINDS", "declares"): Template(
         "A global or nonlocal statement can be written directly in it.",
         lambda v: "It may hold global x or nonlocal x directly." if v
@@ -501,7 +631,9 @@ TEMPLATES: Dict[Tuple[str, str], Template] = {
         lambda v: "A name declared in it is visible only from its declaration down." if v
         else "A name declared in it is visible throughout it, above its declaration too."),
     ("SCOPE_KINDS", "late"): Template(
-        "A function made here reads an enclosing binding when it runs, not when it is made.",
+        "A function made here reads an enclosing binding when it runs, not when it is made. A separate "
+        "axis from ordered and ORDERS.precedes, which say where a binding must sit to be seen; late "
+        "says when a nested function reads it.",
         lambda v: "It reads an enclosing function's variable when it runs (by reference, as a C# "
         "closure does), not when it is made." if v
         else "It runs where it is written, so it reads an enclosing variable at that moment."),
@@ -523,9 +655,9 @@ TEMPLATES: Dict[Tuple[str, str], Template] = {
         lambda v: "Another function may write it after declaring it global or nonlocal." if v
         else "No other function ever writes it, declared or not."),
     ("BINDING_KINDS", "fixed_code"): Template(
-        "The code a store over it is refused with, where it cannot be written. * means no "
-        "sentence names one.",
-        lambda v: "Where it cannot be written, no sentence names the code a store over it gets." if v == "*"
+        "The code a store over it is refused with, where it cannot be written; \"no code named\" "
+        "where no sentence names one (the model then accepts any code).",
+        lambda v: "Where it cannot be written, no code named: no sentence says which code a store over it gets." if v == "*"
         else f"Where it cannot be written, a store over it is refused with {v}."),
     ("ORDERS", "precedes"): Template(
         "The binding is written before the use, or before the nested function that holds it.",
@@ -561,12 +693,31 @@ TEMPLATES: Dict[Tuple[str, str], Template] = {
         "The grammar slot that binds. Evidence for a test; no rule reads it.",
         lambda v: f"Grammar slot: {v}."),
 }  # fmt: skip
+TEMPLATES = {
+    key: replace(t, uses=ILLUSTRATIONS[key][0], feature=ILLUSTRATIONS[key][1],
+                 needs=ILLUSTRATIONS[key][2], shows=ILLUSTRATIONS[key][3])
+    if key in ILLUSTRATIONS else t
+    for key, t in TEMPLATES.items()
+}  # fmt: skip
 
 STAGE_RULINGS = {  # the ruling that changes a per-stage cell: its words, and its issue or source
     ("let", "rebindable"): ("a let becomes immutable", 1974),
     ("with-as", "rebindable"): ("a binder target is var-like", "owner, 2026-12-11"),
     ("comp-walrus", "rebindable"): ("the walrus declares a let (R-QS)", 1974),
 }
+
+
+NESTED_NAMES = {"def": "a def", "block": "a block body", "lambda": "a lambda", "comp": "a comprehension", "class": "a class"}
+
+
+def cell_note(table: str, row: str, col: str) -> str:
+    """Computed wording a sentence needs on one row: which scopes nest in it (FRAME_GRAMMAR)."""
+    if (table, col) == ("SCOPE_KINDS", "closed"):
+        kinds = binding.FRAME_GRAMMAR.get(row, ())
+        if not kinds:
+            return " Nothing can be nested in it."
+        return " The scopes that can be nested in it: " + ", ".join(NESTED_NAMES[k] for k in kinds) + "."
+    return ""
 
 
 def flip_name(
@@ -608,7 +759,7 @@ def cell_html(
         pill = f'<span class="pill note">{esc(col)}: {yes(v["today"])}, then {yes(v["ruled"])}</span>'
         names = [flip_name(table, row, col, v[s], s) for s in STAGES]
     else:
-        text = esc(tpl.say(v))
+        text = esc(tpl.say(v)) + cell_note(table, row, col)
         pill = f'<span class="pill {"yes" if v is True else "no" if v is False else "note"}">' + (
             f"{esc(col)}: {yes(v)}" if isinstance(v, bool) else esc(v if v != "" else "function") ) + "</span>"  # fmt: skip
         names = (
@@ -647,30 +798,57 @@ def cell_html(
     return f'<li>{pill} {text}{tag}<span class="weight">{weight}</span></li>', total, top  # fmt: skip
 
 
-def flip_example(ctx: Context, name: str) -> Optional[str]:
-    by_stage = ctx.flips[name]
-    stage = "today" if by_stage["today"].changed else "ruled"
-    pairs = [p for ps in by_stage[stage].classes.values() for p in ps]
-    if not pairs:
-        return None
-    before, after = min(
-        pairs,
-        key=lambda p: (
-            len(p[0].config.frames),
-            len(render(p[0].config)),
-            p[0].config.key(),
-        ),
-    )
-    c = before.config
+def observable(text: Optional[str]) -> str:
+    """What a reader can observe of a prediction or a measurement: the output, a refusal (any code),
+    or what is raised."""
+    if not text:
+        return "no single answer"
+    if text.startswith("refused:"):
+        return "refused"
+    return text
+
+
+def illustrating(ctx: Context, name: str, tpl: Template) -> Optional[Tuple[str, object, object]]:
+    """The smallest shape of the flip whose use is one of the template's, that has its feature, and
+    whose observable result differs between the cell's value and its flip: (stage, before, after)."""
+    for stage in STAGES:
+        pairs = [
+            (before, after)
+            for ps in ctx.flips[name][stage].classes.values()
+            for before, after in ps
+            if before.config.use in tpl.uses
+            and (tpl.feature is None or tpl.feature(before.config))
+            and observable(predict(before)) != observable(predict(after))
+        ]
+        if pairs:
+            before, after = min(pairs, key=lambda p: (len(p[0].config.frames), len(render(p[0].config)), p[0].config.key()))
+            return stage, before, after
+    return None
+
+
+def flip_example(ctx: Context, name: str, tpl: Template) -> str:
     cell, _, flipped = name.partition("=")
+    col = cell.split(".")[2].split("@")[0]
+    found = illustrating(ctx, name, tpl) if tpl.uses else None
+    if found is None:
+        return (f'<details class="flipex" data-cell="{esc(cell)}" data-none><summary>What <code>{esc(col)}</code> '
+                f"decides: no example</summary><p>No enumerated shape shows this ({esc(tpl.needs or 'nothing a shape can show')}, "
+                "with a different result): it decides nothing observable within the bound.</p></details>")  # fmt: skip
+    stage, before, after = found
+    c = before.config
+    label = "today" if stage == "today" else "as ruled"
     rows = [
-        (f"The model as written, {stage} (derived)", observation(predict(before))),
-        (
-            f"With {cell} flipped to {flipped.lower()} (derived, not measured)",
-            observation(predict(after)),
-        ),
+        (f"The model, {label}, with the cell as it is (derived)", observation(predict(before))),
+        (f"If {cell} were {flipped.lower()} (derived, not measured)", observation(predict(after))),
     ]
-    return f"<details><summary>What <code>{esc(cell)}</code> decides: the smallest shape</summary>\n{example(ctx, c, rows)}\n</details>"  # fmt: skip
+    say = (f"<p>The use here is {esc(tpl.needs)}. The difference shows {esc(tpl.shows)}: "
+           f"{observation(predict(before))} as it is, {observation(predict(after))} if flipped.</p>")  # fmt: skip
+    return (
+        f'<details class="flipex" data-cell="{esc(cell)}" data-key="{esc(c.key())}" data-stage="{stage}" '
+        f'data-use="{esc(c.use)}" data-before="{esc(observable(predict(before)))}" data-after="{esc(observable(predict(after)))}">'
+        f"<summary>What <code>{esc(col)}</code> decides: the smallest shape that shows it</summary>\n"
+        f"{say}\n{example(ctx, c, rows)}\n</details>"
+    )
 
 
 def region_groups() -> List[Tuple[str, ...]]:
@@ -719,7 +897,8 @@ def table_card(
         if top and total > 0:
             weighted.append((total, top))
     weighted.sort(key=lambda t: (-t[0], t[1]))
-    examples = [e for _, top in weighted[:2] for e in [flip_example(ctx, top)] if e]
+    examples = [flip_example(ctx, top, TEMPLATES[(table, top.split(".")[2].split("@")[0].split("=")[0])])
+                for _, top in weighted]  # fmt: skip
     slots = ""
     if len(members) > 1:
         slots = (
@@ -727,29 +906,126 @@ def table_card(
             + ", ".join(f"{esc(m)} {esc(REGIONS[m][SLOT])}" for m in members)
             + "</p>"
         )
+    blocks = blocks_paragraph() if (table, row) in (("SCOPE_KINDS", "def"), ("SCOPE_KINDS", "block")) else ""
     card.body = f"""{code(meta.example)}
-<ul class="props">{"".join(lines)}</ul>{slots}
+<ul class="props">{"".join(lines)}</ul>{slots}{blocks}
 {"".join(examples)}"""  # fmt: skip
     return card
+
+
+# The glossary's examples: hand-written, measured by hand with sharpyc (fdb5a69b; src as 1ac62e77d)
+# and CPython 3.15.2, and re-measured by test_the_glossary_examples_are_measured where a compiler
+# is built. "-" is a program python cannot run (let, const). The word "shape" is shown from the
+# cache instead (GLOSSARY_SHAPE).
+GLOSSARY_EXAMPLES: Dict[Tuple[str, str], Tuple[str, str, str]] = {
+    ("SCOPE_KINDS", "function"): ("def main() -> None:\n    x: int = 1\n    if True:\n        x = 2\n    print(x)\n", "runs:2\n", "runs:2\n"),
+    ("SCOPE_KINDS", "closed"): ("class C:\n    x: int = 1\n    def m(self) -> int:\n        return x\ndef main() -> None:\n    print(C().m())\n", "refused:SPY0200", "raises:NameError"),
+    ("SCOPE_KINDS", "declares"): ("def main() -> None:\n    n: int = 0\n    def inc() -> None:\n        nonlocal n\n        n += 1\n    inc()\n    print(n)\n", "runs:1\n", "runs:1\n"),
+    ("SCOPE_KINDS", "statements"): ("def main() -> None:\n    g = lambda: 1 + 1\n    print(g())\n", "runs:2\n", "runs:2\n"),
+    ("SCOPE_KINDS", "ordered"): ("def main() -> None:\n    print(x)\n    x: int = 1\n", "refused:SPY0200", "raises:UnboundLocalError"),
+    ("SCOPE_KINDS", "late"): ("def main() -> None:\n    y: int = 1\n    g = lambda: y\n    y = 10\n    print(g())\n", "runs:10\n", "runs:10\n"),
+    ("SCOPE_KINDS", "hides"): ("def main() -> None:\n    if True:\n        z: int = 1\n    print(z)\n", "refused:SPY0200", "runs:1\n"),
+    ("BINDING_KINDS", "variable"): ("def f() -> None:\n    pass\ndef main() -> None:\n    f = 1\n", "refused:SPY0622", "runs:"),
+    ("BINDING_KINDS", "rebindable"): ("def main() -> None:\n    let x: int = 1\n    x = 2\n    print(x)\n", "runs:2\n", "-"),
+    ("BINDING_KINDS", "declarable"): ("def main() -> None:\n    n: int = 0\n    def inc() -> None:\n        n = 1\n    inc()\n", "refused:SPY0621", "runs:"),
+    ("BINDING_KINDS", "fixed_code"): ("const K: int = 1\ndef main() -> None:\n    global K\n    K = 2\n", "refused:SPY0225", "-"),
+    ("ORDERS", "precedes"): ("def main() -> None:\n    print(x)\nx: int = 1\n", "runs:1\n", "runs:1\n"),
+    ("REGIONS", "holder"): ("def main() -> None:\n    ys: list[int] = [k for k in [1, 2]]\n    print(k)\n", "refused:SPY0200", "raises:NameError"),
+    ("REGIONS", "certain"): ("def main() -> None:\n    ys: list[int] = [(w := k) for k in [1, 2]]\n    print(w)\n", "refused:SPY0200", "runs:2\n"),
+    ("REGIONS", "target"): ("def main() -> None:\n    x: int = 10\n    for x in [1, 2, 3]:\n        pass\n    print(x)\n", "runs:10\n", "runs:3\n"),
+    ("REGIONS", "rebindable"): ("def main() -> None:\n    for x in [1, 2]:\n        x = x * 10\n        print(x)\n", "runs:10\n20\n", "runs:10\n20\n"),
+    ("REGIONS", "unbinds"): ("def main() -> None:\n    try:\n        raise ValueError(\"v\")\n    except ValueError as e:\n        pass\n    print(e)\n", "refused:SPY0200", "raises:UnboundLocalError"),
+    ("REGIONS", "python_local"): ("x: int = 1\ndef main() -> None:\n    print(x)\n    for x in [2]:\n        pass\n", "runs:1\n", "raises:UnboundLocalError"),
+    ("REGIONS", "slot"): ("for x in [1]:\n    pass\n", "", ""),
+}  # fmt: skip
+GLOSSARY_NOTES = {
+    ("SCOPE_KINDS", "function"): "An if body is not a function: the store writes main's x.",
+    ("SCOPE_KINDS", "closed"): "A method does not see a class member by bare name.",
+    ("SCOPE_KINDS", "declares"): "A def body may hold nonlocal; a lambda cannot.",
+    ("SCOPE_KINDS", "statements"): "A lambda holds one expression.",
+    ("SCOPE_KINDS", "ordered"): "A def body is ordered: x is not seen above its declaration.",
+    ("SCOPE_KINDS", "late"): "The lambda reads y when it runs, after y = 10.",
+    ("SCOPE_KINDS", "hides"): "z belongs to the if body and ends with it.",
+    ("BINDING_KINDS", "variable"): "A function name is not a variable.",
+    ("BINDING_KINDS", "rebindable"): "A let is rebound today; ruled, it is refused (#1974).",
+    ("BINDING_KINDS", "declarable"): "n is declarable, so the bare store from inc is a crossing; nonlocal n would write it.",
+    ("BINDING_KINDS", "fixed_code"): "A const is not declarable: the store is refused with its code.",
+    ("ORDERS", "precedes"): "The module's x is below main (precedes: no), but the module is unordered, so main reads it.",
+    ("REGIONS", "holder"): "k belongs to the comprehension.",
+    ("REGIONS", "certain"): "The comprehension may not run, so w is not sure to have a value after it.",
+    ("REGIONS", "target"): "The for target reuses x: today the read after sees main's x; ruled, it is refused.",
+    ("REGIONS", "rebindable"): "A store to the for target in its body writes it.",
+    ("REGIONS", "unbinds"): "Python deletes e when the except ends.",
+    ("REGIONS", "python_local"): "Python makes x local to all of main, so the print raises; Sharpy reads the module's.",
+    ("REGIONS", "slot"): "Not run: x here is the ForStatement.Target slot.",
+}  # fmt: skip
+GLOSSARY_SHAPE = "read @ module:var/def"  # "shape": one generated program, measured from the cache
+
+# One program for both halves of what a block is (owner's comment A), measured by hand as above.
+BLOCKS_EXAMPLE = ("def main() -> None:\n    n: int = 0\n    if True:\n        n = 1\n        m: int = 2\n    print(n)\n", "runs:1\n", "runs:1\n")
+BLOCKS_AFTER = ("def main() -> None:\n    if True:\n        m: int = 2\n    print(m)\n", "refused:SPY0200", "runs:2\n")
+BLOCKS_TEXT = (
+    "A block body (an if, while, for, try, except, match or with body) is not a function boundary: "
+    "a store in it is a store of the enclosing function's variable, and code in it reaches the "
+    "function's names with no declaration. And a name declared inside a block is visible only "
+    "inside that block (hides)."
+)
+
+
+def measured_example(snippet: str, sharpy: str, python: str, note: str = "") -> str:
+    """A hand-written example with its hand measurement."""
+    if not sharpy:
+        return code(snippet.rstrip()) + (f'<p class="src">{esc(note)}</p>' if note else "")
+    py = "no python twin (let, const)" if python == "-" else observation(python)
+    return (code(snippet.rstrip()) + f'<p class="src">measured by hand: sharpyc {observation(sharpy)}; '
+            f"python {py}.{(' ' + esc(note)) if note else ''}</p>")  # fmt: skip
+
+
+def blocks_paragraph() -> str:
+    after = BLOCKS_AFTER
+    return (f"<p>{esc(BLOCKS_TEXT)}</p>" + measured_example(*BLOCKS_EXAMPLE, note="n = 1 writes main's n.")
+            + f'<p class="src">Adding <code>print(m)</code> after the block: sharpyc {observation(after[1])} '
+            f"(m ended with the block); python {observation(after[2])}.</p>")  # fmt: skip
 
 
 def glossary(ctx: Context) -> Card:
     card = Card("tables-glossary", "The words the tables use", "")
     items = "".join(
-        f"<dt><code>{esc(col)}</code> <span class=\"src\">{esc(table)}</span></dt><dd>{esc(t.gloss)}</dd>"
+        f"<dt><code>{esc(col)}</code> <span class=\"src\">{esc(table)}</span></dt><dd>{esc(t.gloss)}"
+        + measured_example(*GLOSSARY_EXAMPLES[(table, col)], note=GLOSSARY_NOTES[(table, col)])
+        + (LATE_CONTRAST if (table, col) == ("SCOPE_KINDS", "late") else "")
+        + "</dd>"
         for (table, col), t in TEMPLATES.items()
     )  # fmt: skip
+    shape = Config("var", (binding.Frame("def"),), "read")
+    assert shape.key() == GLOSSARY_SHAPE
     card.body = f"""<p>The model describes Sharpy with four small tables: kinds of scope, kinds of
 binding, where a binding sits against its use, and constructs that bind a name inside themselves.
-Each row is a kind; each column a yes/no property. A rule of the language may read a property; it
-may never test which kind it is looking at. Each column, defined once:</p>
-<dl class="gloss">{items}</dl>
+Each row is a kind; each column a property. A rule of the language may read a property; it
+may never test which kind it is looking at. Each column, defined once, with an example (written by
+hand and measured with the compiler and Python):</p>
+<dl class="gloss">{items}
+<dt>block</dt><dd>{blocks_paragraph()}</dd></dl>
 <p>Other words on these cards. A <b>shape</b> is one generated program pattern; the model has
-{num("shapes", len(ctx.shapes), card)}. <b>Today</b> is what has landed; <b>as ruled</b> applies the
-rulings made but not yet implemented. <b>Flipping</b> a cell re-judges every shape with that one
-value changed, and counts the shapes whose answer moves: 0 means the cell decides nothing within
-the bound. A flipped answer is derived by the model, never measured.</p>"""
+{num("shapes", len(ctx.shapes), card)}. This one is <code>{esc(GLOSSARY_SHAPE)}</code>, a read in a
+function of a variable the module binds (measured, from the cache: sharpyc
+{observation(ctx.seen[GLOSSARY_SHAPE]["sharpy"])}; python {observation(ctx.seen[GLOSSARY_SHAPE]["python"])}):</p>
+{code(render(shape).rstrip())}
+<p><b>Today</b> is what has landed; <b>as ruled</b> applies the rulings made but not yet
+implemented (the <code>let</code> example above runs today and is refused as ruled).
+<b>Flipping</b> a cell re-judges every shape with that one value changed, and counts the shapes
+whose answer moves: 0 means the cell decides nothing within the bound. A flipped answer is derived
+by the model, never measured (flipping <code>lambda.late</code> to no makes the model read a
+variable when the lambda is made: the lambda card's <code>late</code> example shows the
+difference).</p>"""
     return card
+
+
+LATE_CONTRAST = (
+    '<p class="src">Two lines of contrast. ordered: <code>print(y)</code> above <code>y: int = 1</code> '
+    "in one function is refused (where y sits). late: <code>g = lambda: y</code> above <code>y = 10</code> "
+    "prints 10 when g runs (when y is read).</p>"
+)
 
 
 def build_tables(ctx: Context) -> List[Card]:
@@ -765,10 +1041,90 @@ def build_tables(ctx: Context) -> List[Card]:
 
 
 # ------------------------------------------------------------------------------------------------
+# Group 0: the mental model. Three questions and one table; Sharpy's cells come from the model and a
+# measured shape, Python's from the same shape's twin; C# and Rust are not measured.
+# ------------------------------------------------------------------------------------------------
+
+NOT_MEASURED = "(not measured)"
+MENTAL_ROWS = (  # question, shape, property, Python, C#, Rust, Sharpy today, Sharpy as ruled
+    ("What makes a new name; may it shadow?", "store @ module:var/def", "crossing (N6)",
+     "Any assignment, function-wide; yes.", "A declaration; may hide a field, not an enclosing local (CS0136).",
+     "<code>let</code>; yes, even in one scope.",
+     "A declaration; yes. A bare store to an outer name is refused.",
+     "The same; a bare binder may not reuse a visible local (<code>for var x</code> may)."),
+    ("What does a read find?", "read @ module:var/def:var_after", "read-own, read-enclosing, read-module; R-KX",
+     "The local if assigned anywhere in the function; else enclosing, module, builtins.",
+     "The nearest declaration in scope.", "The nearest <code>let</code> above.",
+     "The nearest visible: own, enclosing, module. Above its own declaration, the outer one.",
+     "Above its own declaration, with an outer binding: refused (R-KX)."),
+    ("What does a write reach?", "nonlocal @ module:none/def:var/def", "declaration-writes (N6)",
+     "The local, unless <code>global</code> / <code>nonlocal</code>.", "The nearest variable, from closures too.",
+     "The nearest binding, if <code>mut</code>.",
+     "Its own variable; an outer one only under <code>global</code> / <code>nonlocal</code>.",
+     "The same; never a <code>let</code> (#1974)."),
+    ("Declared in a block: visible after it?", "read @ module:none/def<if>", "block.hides (N5)",
+     "Yes.", "No.", "No.", "No.", "No."),
+    ("Does a closure see a later rebinding?", "read @ module:none/def:var+rebound/lambda", "lambda.late",
+     "Yes.", "Yes: it captures the variable.", "No: a borrowing closure blocks the rebinding.", "Yes.", "Yes."),
+    ("Read before its declaration?", "read @ module:none/def:var_after", "def.ordered (N5); R-KX",
+     "Raises UnboundLocalError.", "Compile error (CS0841).", "Compile error.",
+     "Compile error; with an outer binding, reads it (row 2).", "Compile error either way."),
+    ("Is a parameter reassignable?", "store @ module:none/def:param", "param.rebindable",
+     "Yes.", "Yes.", "Only a <code>mut</code> parameter.", "Yes.", "Yes (owner, 2026-12-11)."),
+)  # fmt: skip
+
+
+def brief(text: Optional[str]) -> str:
+    """An observation in a few words: the first line printed, a code, or what is raised."""
+    if not text:
+        return "no single answer"
+    kind, _, rest = text.partition(":")
+    if kind == "runs":
+        return "prints <code>" + esc(rest.strip().split("\n")[0]) + "</code>"
+    if kind == "refused":
+        return "refused, no code named" if rest == "*" else "refused " + esc(rest)
+    return "raises " + esc(rest)
+
+
+def mental_model(ctx: Context) -> Card:
+    card = Card("start-mental-model", "The mental model, in three questions", "")
+    shapes = {c.key(): c for c in ctx.shapes}
+    rows = []
+    for i, (q, key, prop, py, cs, rust, today, ruled) in enumerate(MENTAL_ROWS):
+        c = shapes[key]
+        seen = ctx.seen[key]
+        derived = predict(judge(c, stage="ruled"))
+        rows.append(
+            f"<tr><th scope=\"row\">{i + 1}. {esc(q)}</th>"
+            f"<td>{py} <span class=\"src\" data-obs=\"python\">{brief(seen['python'])}</span></td>"
+            f"<td>{cs}</td><td>{rust}</td>"
+            f"<td>{today} <span class=\"src\" data-obs=\"today\">{brief(seen['sharpy'])}</span></td>"
+            f"<td>{ruled} <span class=\"src\" data-obs=\"ruled\">{brief(derived)}</span></td></tr>"
+        )
+    sources = "; ".join(f"{i + 1}: <code>{esc(r[1])}</code> ({esc(r[2])})" for i, r in enumerate(MENTAL_ROWS))
+    card.body = f"""
+<p>Three questions decide what a bare name means: <b>what makes a new name</b>, <b>what a read
+finds</b>, <b>what a write reaches</b>; four more follow from them. Each Sharpy cell is the model's,
+with what one measured program does (small print: today measured, as ruled derived); each Python
+cell has that program's twin, run by CPython. C# and Rust are not measured: their cells say only
+what the language reference guarantees.</p>
+<div class="tablewrap"><table class="mental">
+<thead><tr><th></th><th>Python</th><th>C# {NOT_MEASURED}</th><th>Rust {NOT_MEASURED}</th><th>Sharpy today</th><th>Sharpy as ruled</th></tr></thead>
+<tbody>{"".join(rows)}</tbody></table></div>
+<p class="src">The programs, by row (each a shape of the model): {sources}.</p>"""
+    return card
+
+
+def build_start(ctx: Context) -> List[Card]:
+    return [mental_model(ctx)]
+
+
+# ------------------------------------------------------------------------------------------------
 # The page.
 # ------------------------------------------------------------------------------------------------
 
 GROUPS: Dict[str, Tuple[str, str, Callable[[Context], List[Card]]]] = {
+    "start": ("Start here", "How Sharpy answers the three questions about a name, beside Python, C# and Rust.", build_start),
     "decisions": ("Decisions", "Questions only you can answer. Each has its options, the numbers each moves, and the model author's recommendation.", build_decisions),
     "tables": ("The property tables", "What the model believes about each kind of scope, binding, order and construct, one card per row.", build_tables),
     # later: "claims", "resolutions", "findings"
@@ -863,6 +1219,12 @@ summary { cursor: pointer; color: var(--accent); font-size: 0.93rem; }
 .facts { font-size: 0.93rem; }
 .gloss dt { margin-top: 0.7rem; font-weight: 600; }
 .gloss dd { margin: 0.1rem 0 0; color: var(--muted); font-size: 0.95rem; }
+#start-mental-model { width: min(76rem, calc(100vw - 1.5rem)); position: relative; left: 50%; transform: translateX(-50%); }
+table.mental { font-size: 0.8rem; line-height: 1.4; }
+table.mental td, table.mental th { padding: 0.35rem 0.6rem 0.35rem 0; }
+table.mental th[scope=row] { text-transform: none; letter-spacing: 0; font: 600 0.84rem var(--body); color: var(--ink); min-width: 8rem; }
+table.mental td { min-width: 7.5rem; }
+.status { margin-top: 0; padding: 0.4rem 0.7rem; background: var(--good-bg); color: var(--ink); border-radius: 4px; font-size: 0.95rem; }
 code, .src, .weight, li, dd, p { overflow-wrap: anywhere; }
 @media (max-width: 520px) {
   body { font-size: 16px; } h1 { font-size: 2rem; }
@@ -885,11 +1247,12 @@ def words(markup: str) -> int:
 
 
 def card_html(group: str, card: Card) -> str:
+    status = f'<p class="status">{card.status}</p>' if card.status else ""
     rows = f' data-rows="{esc(" ".join(card.rows))}"' if card.rows else ""
     return (
         f'<section class="ex card" id="{esc(card.id)}" data-group="{group}"{rows}>\n'
         f'<header><h3>{esc(card.title)}</h3><a class="anchor" href="#{esc(card.id)}">#{esc(card.id)}</a></header>\n'
-        f'<div class="body">{card.body}</div>\n</section>'
+        f'<div class="body">{status}{card.body}</div>\n</section>'
     )
 
 
