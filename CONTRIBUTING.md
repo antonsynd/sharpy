@@ -26,6 +26,12 @@ refuses a subject over 72 characters or a GitHub closing keyword (`fixes #N`; wr
 `pre-push` checks the same over the pushed commits and runs `build_tools/check_skill_refs.py`.
 CI runs every one of these again; `--no-verify` skips the hook, not CI.
 
+`python3 build_tools/dev.py doctor` checks a setup: the .NET 10 SDK and runtime, `DOTNET_ROOT`
+(an app host such as the built `sharpyc` looks there first), whether the built `sharpyc` starts,
+`python3.15`, the `.venv`, the git hooks and the local .NET tools. Each problem comes with the
+command that fixes it. `python3 build_tools/dev.py sync` applies the cheap fixes (the git hooks,
+`dotnet tool restore`). Claude Code runs `doctor --quiet` at the start of each session.
+
 The root `global.json` pins the SDK to 10.0.x (`rollForward: latestFeature`), so a machine or
 CI image that also has SDK 11 still builds with 10. The .NET 11 host honours the pin too:
 inside the repo `dotnet11` fails with "A compatible .NET SDK was not found" (outside it,
