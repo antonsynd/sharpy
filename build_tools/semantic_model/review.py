@@ -621,8 +621,9 @@ Python's value today.</li>
 {num("r2.changed", len(moved), card)} shapes. {num("r2.refused", len(refused), card)} that run are
 refused; {num("r2.ran", len(ran), card)} of them run today and {num("r2.ran_py", len(ran_py), card)}
 of those print Python's output. {num("r2.new", len(new), card)} refused become new locals
-({num("r2.new_py", len(new_py), card)} print Python's output): a bare store or walrus that crossed
-into the module (SPY0621) now names nothing outside the function. The rest change only the code.
+({num("r2.new_py", len(new_py), card)} print Python's output): a walrus that crossed into the module
+(SPY0621) now makes a local of its own function, as Python's does; a bare store there needs
+<code>let</code> once Stage 2 lands (ruling A). The rest change only the code.
 Among the refused reads, {num("r2.methods", len(methods), card)} are in a method, and
 {num("r2.binders", len(binder), card)} read after a binder that reuses the module name: the
 {num("r2.binders.other", len(binder) - len(binder_py), card)} the binders ruling left printing another
@@ -662,35 +663,43 @@ function reads the module variable bare.</p>
 
 
 NESTED_WRITE = {"store": "x = 1", "aug": "x += 1", "global": "global x; x = 1", "nonlocal": "nonlocal x; x = 1"}
+RULING_A_WORDS = "retire"
+RULING_B_WORDS = "bare store writes. it's consistent"
 
 
 def decision_nested_write(ctx: Context) -> Card:
     card = Card("decisions-nested-global-write", "Writing a module variable from a def nested in one that declares it", "")
     keys = {u: f"{u} @ module:var/def+global/def" for u in NESTED_WRITE}
+    shapes = {c.key(): c for c in ctx.shapes}
     rows = "".join(
         f"<tr><td><code>{esc(spelled)}</code></td><td>{observation(ctx.seen[keys[u]]['sharpy'])}</td>"
+        f"<td>{observation(predict(judge(shapes[keys[u]], stage='ruled')))}</td>"
         f"<td>{observation(ctx.seen[keys[u]]['python'])}</td></tr>"
         for u, spelled in NESTED_WRITE.items()
     )
+    a = compare_variant(VARIANTS["nested-write-needs-own-global"], "ruled", ctx)
     b = compare_variant(VARIANTS["nonlocal-reaches-declared-global"], "ruled", ctx)
-    c_ = compare_variant(VARIANTS["bare-store-writes-declared-global"], "ruled", ctx)
     card.body = f"""
 <p>A nested def reads a module variable its enclosing function declared <code>global</code> (ruling 2).
-Open: how does it <em>write</em> it? Measured today, in <code>def f0(): global x; def f1(): ...</code>:</p>
-<div class="tablewrap"><table><thead><tr><th>f1's write</th><th>sharpyc</th><th>Python</th></tr></thead>
+Ruling B: it <em>writes</em> it with a bare store, and <code>global x</code> is the one marker. Owner:
+<q>{esc(RULING_B_WORDS)}</q>. In <code>def f0(): global x; def f1(): ...</code>:</p>
+<div class="tablewrap"><table><thead><tr><th>f1's write</th><th>sharpyc today</th><th>As ruled (derived)</th><th>Python</th></tr></thead>
 <tbody>{rows}</tbody></table></div>
 <ul class="options">
-<li><b>(a)</b> It needs its own <code>global x</code>, as Python: today's compiler, and the model's
-pending baseline. {num("nw.a.changed", 0, card)} shapes change.</li>
-<li><b>(b)</b> <code>nonlocal x</code> reaches it (<code>nonlocal-reaches-declared-global</code>):
-{num("nw.b.changed", b.changed, card)} shape changes, refused to runs; Python refuses it (SyntaxError).</li>
-<li><b>(c)</b> A bare store writes through (<code>bare-store-writes-declared-global</code>):
-{num("nw.c.changed", c_.changed, card)} shapes change, refused to runs; Python makes a new local
-(<code>x = 1</code>) or raises UnboundLocalError (<code>x += 1</code>).</li>
+<li><b>(c) A bare store writes through</b> (chosen; in the model as ruling A's claim
+<code>bare-store-writes-through</code>, whose nearest visible binding is here the module's, seen
+through the enclosing declaration). A redundant <code>global x</code> in the nested def is allowed
+and means the same (the table's third row: one program, one answer). <code>nonlocal x</code> over it
+stays refused (SPY0623), as Python refuses it (SyntaxError); during its deprecation
+<code>nonlocal</code> keeps today's meaning (ruling A).</li>
+<li><b>(a) It needs its own <code>global x</code></b>, as Python (rejected; <code>nested-write-needs-own-global</code>):
+{num("nw.a.changed", a.changed, card)} shapes refused (SPY0621) that run as ruled.</li>
+<li><b>(b) <code>nonlocal x</code> reaches it</b> (rejected; <code>nonlocal-reaches-declared-global</code>):
+{num("nw.b.changed", b.changed, card)} shape changes, refused to runs; Python refuses it.</li>
 </ul>
-<p>(a) keeps every program Python runs the same and refuses the rest. (c) is what the Stage 2
-experiment would give an enclosing function's local (see below); for module state, ruling 2's own
-reason (state that outlives the call is marked) favours (a).</p>"""  # fmt: skip
+<p>The two programs it lets run print other than Python (Python makes a new local for
+<code>x = 1</code>, or raises UnboundLocalError for <code>x += 1</code>); both are refused today
+(SPY0621), so no program that runs today changes meaning.</p>"""  # fmt: skip
     return card
 
 
@@ -718,44 +727,68 @@ def declaration_decides(model, decl: str, shapes: Sequence[Config]) -> Tuple[int
     return differs, runs, reads
 
 
+def _fired(c: Config, cid: str, stage: str = "ruled") -> bool:
+    return cid in {cl.id for cl, _ in judge(c, stage=stage).fired}
+
+
 def decision_stage2(ctx: Context) -> Card:
     from . import csharp
 
-    card = Card("decisions-stage2-nonlocal", "Experiment: is nonlocal still needed after Stage 2?", "")
-    s2 = VARIANTS["stage2-bare-store-writes-through"]
-    cmp = compare_variant(s2, "ruled", ctx)
-    model = apply(s2)
-    pairs = [(b, a) for k, ps in cmp.classes.items() if k[0] == "refuse->run" for b, a in ps]
-    raises = sum(ctx.seen[a.config.key()]["python"].startswith("raises:") for _, a in pairs)
-    changed, toward, away = csharp.variant_agreement(s2, ctx.shapes, ctx.seen, "ruled")
-    nl = declaration_decides(model, "nonlocal", ctx.shapes)
-    gl = declaration_decides(model, "global", ctx.shapes)
+    card = Card("decisions-stage2-nonlocal", "nonlocal is retired with Stage 2", "")
+    old = VARIANTS["nonlocal-required"]
+    cmp = compare_variant(old, "ruled", ctx)
+    unstaged = compare_variant(VARIANTS["stage2-not-landed"], "ruled", ctx)
+    through = [c for c in ctx.shapes if _fired(c, "bare-store-writes-through")]
+    raises = sum(ctx.seen[c.key()]["python"].startswith("raises:") for c in through)
+    walrus = sum(c.use == "walrus" for c in through)
+    changed, toward, away = csharp.variant_agreement(old, ctx.shapes, ctx.seen, "ruled")
+    nl = declaration_decides(binding.BASE, "nonlocal", ctx.shapes)
+    gl = declaration_decides(binding.BASE, "global", ctx.shapes)
+    nl_runs = sum(1 for c in ctx.shapes if (c.use == "nonlocal" or (c.use == "read" and any(f.declared == "nonlocal" for f in c.frames)))
+                  and judge(c, stage="ruled").status == "derived" and judge(c, stage="ruled").verdicts[0][0] == "run")  # fmt: skip
+    crossing = [c for c in ctx.shapes if _fired(c, "crossing")]
+    needs_let = [c for c in ctx.shapes if _fired(c, "bare-store-needs-let")]
     card.body = f"""
-<p>Stage 2 (<a href="{ISSUE.format(1974)}">#1974</a>) makes <code>let</code> (or an annotated
-declaration) required for a new local and a bare <code>x = e</code> write-through only. The variant
-<code>stage2-bare-store-writes-through</code> reads that as: a bare store (and <code>x += 1</code>,
-and a walrus, which follows <code>=</code>) with no binding of its own function writes the nearest
-enclosing function's binding it can see, with no <code>nonlocal x</code>; a bare store to a name
-nothing binds visibly is refused. Module state stays marked (<code>global x</code>, ruling 2).</p>
-<p>Against the model as ruled it changes {num("s2x.changed", cmp.changed, card)} shapes:
-{num("s2x.run", cmp.count("refuse->run"), card)} refused today's way (SPY0621) now run and write
-the enclosing local, none printing Python's output (Python makes a new local, or raises in
-{num("s2x.raises", raises, card)} <code>x += 1</code>); {num("s2x.refuse", cmp.count("run->refuse"), card)}
-new locals are refused (each Python's output as ruled); {num("s2x.other", cmp.count("refuse->other"), card)}
-change code. C#: {num("s2x.cs.changed", changed, card)} twins change, {num("s2x.cs.toward", toward, card)}
-toward C#'s answer and {num("s2x.cs.away", away, card)} away (a C# closure writes a captured local
-with no marker).</p>
-<p><b>What <code>nonlocal x</code> still decides: nothing.</b> In every shape where it runs, the
-program without it does the same ({num("s2x.nl.runs", nl[1], card)} differ). Where the two differ
-({num("s2x.nl.differs", nl[0], card)} shapes) the <code>nonlocal</code> is itself refused: no
-enclosing binding, the function binds <code>x</code> itself, or a <code>let</code>.</p>
-<p><b><code>global x</code> still decides {num("s2x.gl.runs", gl[1], card)}</b> that run with it and
-not without ({num("s2x.gl.reads", gl[2], card)} reads, {gl[1] - gl[2]} writes). That is the
-asymmetry: module state is marked, enclosing-function state is not.</p>
-<p><b>No longer needed</b> under the experiment: no claim of the model, but SPY0621 (<code>crossing</code>)
-is left with the shapes that pass a nearer binding made below, and the open nested-write question's (a).
-<b>Not modelled</b> of Stage 2: its refusal code (no sentence names one); the walrus as a declaration
-(R-QS); tuple and star targets; a type that changes on write-through (types are outside the model).</p>"""  # fmt: skip
+<p>Owner: <q>{esc(RULING_A_WORDS)}</q>. Once Stage 2 (<a href="{ISSUE.format(1974)}">#1974</a>)
+requires <code>let</code> (or an annotated declaration) for a new name, a bare store
+(<code>x = e</code>, <code>x += e</code>, a walrus) never declares. In a nested def, a lambda (a
+walrus) or a comprehension it writes the nearest visible binding of an enclosing function, with no
+marker; a bare store to a name no visible binding holds is refused (a new name needs
+<code>let</code>). That is #1974's own design (<q>bare <code>=</code> writes through to the nearest
+existing binding</q>). Module state stays marked: <code>global x</code> (ruling 2), and ruling B
+lets a nested def write what its enclosing def declared.</p>
+<p><b>In the model</b> (pending: nothing changes today): <code>bare-store-writes-through</code> fires on
+{num("ra.through", len(through), card)} shapes, every one refused today (SPY0621), none printing
+Python's output ({num("ra.walrus", walrus, card)} walruses; Python makes a new local, or raises for
+{num("ra.raises", raises, card)} <code>x += 1</code>); <code>bare-store-needs-let</code> refuses
+{num("ra.needs_let", len(needs_let), card)} bare stores to a name nothing visible binds.</p>
+<ul class="options">
+<li><b>Retire it</b> (chosen): <code>nonlocal</code> gets a deprecation path like
+<code>auto</code>'s (a compiler work item; its diagnostics are not designed here). During the
+deprecation a program that still writes <code>nonlocal x</code> is accepted with today's meaning
+(and refused where today refuses it), so in the model its claims stay as they are: in all
+{num("ra.nl.running", nl_runs, card)} shapes where <code>nonlocal</code> runs as ruled, the program
+without it runs the same ({num("ra.nl.runs", nl[1], card)} differ). Where the two differ
+({num("ra.nl.differs", nl[0], card)} shapes) the <code>nonlocal</code> is itself refused (no enclosing
+binding, the function binds <code>x</code> itself, a <code>let</code>, or a binding below the def).</li>
+<li><b>Keep it required</b> (the old rule, rejected; <code>nonlocal-required</code>):
+{num("ra.old.changed", cmp.changed, card)} shapes refused (SPY0621) that run as ruled. C#:
+{num("ra.cs.changed", changed, card)} twins change, {num("ra.cs.away", away, card)} away from C#'s
+answer and {num("ra.cs.toward", toward, card)} toward it (a C# local function or lambda writes its
+captured local with no marker).</li>
+</ul>
+<p><b>Stage 2 itself</b> (<code>stage2-not-landed</code> undoes it with A and B):
+{num("ra.s2.changed", unstaged.changed, card)} shapes, {num("ra.s2.run", unstaged.count("run->refuse"), card)}
+of them refused without it, {num("ra.s2.new", unstaged.count("refuse->run"), card)} new locals (each
+Python's answer) that it refuses, {num("ra.s2.other", unstaged.count("refuse->other"), card)} codes.</p>
+<p><b><code>global x</code> still decides {num("ra.gl.runs", gl[1], card)}</b> that run with it and
+differ without it ({num("ra.gl.reads", gl[2], card)} reads, {gl[1] - gl[2]} writes): module state is
+marked, enclosing-function state is not.</p>
+<p><b>Left deciding little:</b> <code>crossing</code> (SPY0621) keeps
+{num("ra.crossing", len(crossing), card)} shapes, a bare store from a nested def past a binding the
+function between makes below it (R-KX's store half; Python makes a new local);
+<code>cannot-declare-crossing</code> fires nowhere. <b>Not modelled</b> of Stage 2: its refusal code
+(no sentence names one); tuple and star targets; a type that changes on write-through.</p>"""  # fmt: skip
     return card
 
 
@@ -781,15 +814,18 @@ STATUS = {  # a decision card's status line: what was decided, and when
     "decisions-global-reads": "<b>Decided 2026-12-11</b> (ruling 2): <code>global x</code> for reads as well as "
     "writes of a module variable; a nested def sees its enclosing def's declaration (the owner's lean). "
     "Pending in the model: nothing changes today.",
-    "decisions-nested-global-write": "<b>Open.</b> (a) is modelled as the pending baseline; (b) and (c) are what-ifs.",
-    "decisions-stage2-nonlocal": "<b>Experiment, not a ruling.</b> Stage 2 (#1974) as one variant.",
+    "decisions-nested-global-write": "<b>Decided 2026-12-11: (c)</b> (ruling B; owner: \"bare store writes. it's "
+    "consistent\"). <code>global x</code> is the one marker. Pending with Stage 2: nothing changes today.",
+    "decisions-stage2-nonlocal": "<b>Decided 2026-12-11</b> (ruling A; owner: \"retire\"). With Stage 2 (#1974) a "
+    "bare store writes the nearest visible binding; <code>nonlocal</code> is deprecated like <code>auto</code>. "
+    "Pending in the model: nothing changes today.",
 }  # fmt: skip
 
 
 def build_decisions(ctx: Context) -> List[Card]:
-    cards = [decision_global_reads(ctx), decision_nested_write(ctx), decision_block_shadow(ctx),
-             decision_stage2(ctx), decision_rkx(ctx), decision_binders(ctx), decision_params(ctx),
-             decision_extensions(ctx)]
+    cards = [decision_stage2(ctx), decision_nested_write(ctx),
+             decision_global_reads(ctx), decision_block_shadow(ctx), decision_rkx(ctx), decision_binders(ctx),
+             decision_params(ctx), decision_extensions(ctx)]
     for card in cards:
         card.status = STATUS[card.id]
     return cards
@@ -1373,22 +1409,25 @@ def build_tables(ctx: Context) -> List[Card]:
 
 NOT_MEASURED = "(not measured)"
 MENTAL_ROWS = (  # question, shape, property, Python, C#, Rust, Sharpy today, Sharpy as ruled
-    ("What makes a new name; may it shadow?", "store @ module:var/def", "crossing (N6)",
+    ("What makes a new name; may it shadow?", "store @ module:var/def", "crossing (N6); bare-store-needs-let (Stage 2)",
      "Any assignment, function-wide; yes.", "A declaration; may hide a field, not an enclosing local (CS0136).",
      "<code>let</code>; yes, even in one scope.",
      "A declaration; yes. A bare store to an outer name is refused.",
-     "The same; a bare binder may not reuse a visible local (<code>for var x</code> may)."),
+     "Only <code>let</code>, an annotated declaration, a parameter or a binder (Stage 2); yes, but a bare "
+     "binder may not reuse a visible local (<code>for var x</code> may)."),
     ("What does a read find?", "read @ module:var/def:var_after", "read-own, read-enclosing, read-module; R-KX; ruling 2",
      "The local if assigned anywhere in the function; else enclosing, module, builtins.",
      "The nearest declaration in scope, even one below (then CS0841, CS0844 over a field).", "The nearest <code>let</code> above.",
      "The nearest visible: own, enclosing, module. Above its own declaration, the outer one.",
      "Something local (own, parameter, enclosing, binder) or an immutable module-level definition; a "
      "module variable only under <code>global x</code> (ruling 2). Above its own declaration: refused."),
-    ("What does a write reach?", "nonlocal @ module:none/def:var/def", "declaration-writes (N6); ruling 2",
+    ("What does a write reach?", "nonlocal @ module:none/def:var/def", "declaration-writes (N6); bare-store-writes-through (rulings A, B)",
      "The local, unless <code>global</code> / <code>nonlocal</code>.", "The nearest variable, from closures too.",
      "The nearest binding, if <code>mut</code>.",
      "Its own variable; an outer one only under <code>global</code> / <code>nonlocal</code>.",
-     "The same, never a <code>let</code> (#1974); and <code>global x</code> now marks a module variable's reads too."),
+     "The nearest visible binding, from a nested def, lambda or comprehension too, with no marker (ruling A; "
+     "<code>nonlocal</code> deprecated); never a <code>let</code> (#1974); a module variable only under "
+     "<code>global x</code>, the one marker (ruling B)."),
     ("Declared in a block: visible after it?", "read @ module:none/def<if>", "block.hides (N5)",
      "Yes.", "No.", "No.", "No.", "No."),
     ("Does a closure see a later rebinding?", "read @ module:none/def:var+rebound/lambda", "lambda.late",
@@ -1493,6 +1532,8 @@ def three_oracles(ctx: Context) -> Card:
     alone_comp = [c for c in alone if any("comp-target" in (f.region, f.inner) for f in c.frames)
                   and predict(judge(c, stage="ruled")).startswith("refused:*")]  # fmt: skip
     r2 = csharp.variant_agreement(VARIANTS["module-reads-bare"], ctx.shapes, ctx.seen, "ruled")
+    ra = csharp.variant_agreement(VARIANTS["nonlocal-required"], ctx.shapes, ctx.seen, "ruled")
+    ra = (ra[0], ra[2], ra[1])  # undoing A takes them away: as ruled, they come toward C#
     card.body = f"""
 <p>A third oracle: each shape's <b>C# twin</b>, the same program as a C# programmer writes it, with
 the same names (a module variable is a static field, a nested function a local function, a binder
@@ -1517,11 +1558,13 @@ and agree on are refused: {num("cs.alone_module", len(alone) - len(alone_comp), 
 variable from a function with no <code>global x</code> (ruling 2; C# reads a static field by bare
 name), and {num("cs.alone_comp", len(alone_comp), card)} read after a comprehension that reuses a
 local (the binders ruling; a C# lambda parameter may shadow a local). Ruling 2 takes
-{num("cs.r2_away", r2[1], card)} twins away from C#'s answer and brings none to it. Of the
-{num("cs.left", len(left), card)} twin reads that still print other than Python once every ruling
-lands, {num("cs.left_cs", len(left_cs), card)} print what C# prints, and
-{num("cs.left_apart", len(left) - len(left_cs), card)} differ from both: a declaration in a block that
-reuses an enclosing local (ruling 1), which C# refuses (CS0136).</p>"""
+{num("cs.r2_away", r2[1], card)} twins away from C#'s answer and brings none to it; rulings A and B
+bring {num("cs.ra_toward", ra[1], card)} to it. Of the {num("cs.left", len(left), card)} twins that
+still print other than Python once every ruling lands, {num("cs.left_cs", len(left_cs), card)} print
+what C# prints: an augmented store in a nested def writes the enclosing local (rulings A and B), as a
+C# local function writes its capture; and {num("cs.left_apart", len(left) - len(left_cs), card)}
+differ from both: a declaration in a block that reuses an enclosing local (ruling 1), which C#
+refuses (CS0136).</p>"""
     return card
 
 

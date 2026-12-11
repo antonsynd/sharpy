@@ -357,16 +357,17 @@ def test_the_three_oracles_card_is_the_cache(pages):
     assert (n["cs.with_py"], n["cs.alone"]) == (25, 54)
     assert (n["cs.alone_module"], n["cs.alone_comp"]) == (42, 12)
     assert n["cs.r2_away"] == csharp.variant_agreement(VARIANTS["module-reads-bare"], ALL, SEEN, "ruled")[1] == 120
-    assert (n["cs.left"], n["cs.left_cs"], n["cs.left_apart"]) == (81, 0, 81)
+    assert (n["cs.left"], n["cs.left_cs"], n["cs.left_apart"]) == (177, 96, 81)
+    assert n["cs.ra_toward"] == csharp.variant_agreement(VARIANTS["nonlocal-required"], ALL, SEEN, "ruled")[2] == 96
     reasons = sorted(v for k, v in n.items() if k.startswith("cs.no_twin."))
     assert sum(reasons) == len(ALL) - n["cs.twins"]
 
 
 def test_the_rulings_of_2026_12_11_are_the_models(pages):
-    """Ruling 1 (a block declaration shadows), ruling 2 (`global x` for reads too), the open
-    nested-write question and the Stage 2 experiment: their cards' numbers, re-derived here from
-    the variants and the cache where they are not pinned elsewhere
-    (test_semantic_model_variants.test_ruling_2_what_ifs and _stage2_experiment_...)."""
+    """Ruling 1 (a block declaration shadows), ruling 2 (`global x` for reads too), ruling B (the
+    nested write) and ruling A (`nonlocal` retired with Stage 2): their cards' numbers, re-derived
+    here from the variants and the cache where they are not pinned elsewhere
+    (test_semantic_model_variants.test_ruling_2_what_ifs, _ruling_a_... and _ruling_b_...)."""
     n = numbers(pages[0])
     # ruling 1: today's behaviour, 135 block reads differed from python before ruling 2, 81 after
     assert n["blk.changed"] == 0
@@ -374,7 +375,7 @@ def test_the_rulings_of_2026_12_11_are_the_models(pages):
     assert (n["blk.twins"], n["blk.cs0136"]) == (81, 81)
     # ruling 2
     assert (n["r2.changed"], n["r2.refused"], n["r2.ran"], n["r2.ran_py"]) == (683, 170, 131, 92)
-    assert (n["r2.new"], n["r2.new_py"], n["r2.methods"]) == (130, 130, 60)
+    assert (n["r2.new"], n["r2.new_py"], n["r2.methods"]) == (75, 75, 60)  # walruses: a bare store needs `let`
     assert (n["r2.binders"], n["r2.binders.other"], n["r2.binders.same"]) == (30, 24, 6)
     assert (n["r2.rkx_before"], n["r2.rkx_now"], n["r2.rkx_module"]) == (82, 193, 41)
     assert (n["r2.per_def.changed"], n["r2.per_def.refused"]) == (24, 16)
@@ -392,17 +393,29 @@ def test_the_rulings_of_2026_12_11_are_the_models(pages):
     ok = [w for w in work if SEEN[w]["sharpy"].startswith("runs:") and SEEN[w]["sharpy"] == SEEN[w]["python"]]
     assert (n["r2.work.ok"], n["r2.work.blocked"], n["r2.work.block"]) == (len(ok), len(work) - len(ok), 18)
     assert {SEEN[w]["sharpy"] for w in work if w not in ok} == {"refused:SPY0623"}
-    # the nested-write question: (a) is today's compiler; (b) and (c) are what-ifs
-    assert (n["nw.a.changed"], n["nw.b.changed"], n["nw.c.changed"]) == (0, 1, 2)
+    # ruling B: (c) chosen; (a) and (b) are the rejected what-ifs
+    assert (n["nw.a.changed"], n["nw.b.changed"]) == (
+        compare(VARIANTS["nested-write-needs-own-global"], "ruled", ALL).changed,
+        compare(VARIANTS["nonlocal-reaches-declared-global"], "ruled", ALL).changed) == (2, 1)  # fmt: skip
     measured = {u: SEEN[f"{u} @ module:var/def+global/def"] for u in review.NESTED_WRITE}
     assert measured["store"]["sharpy"] == measured["aug"]["sharpy"] == "refused:SPY0621"
     assert measured["global"]["sharpy"] == measured["global"]["python"] == "runs:site 1\nmod 1\n"
     assert (measured["nonlocal"]["sharpy"], measured["nonlocal"]["python"]) == ("refused:SPY0623", "refused:SyntaxError")
-    # the Stage 2 experiment
-    assert (n["s2x.changed"], n["s2x.run"], n["s2x.refuse"], n["s2x.other"]) == (736, 556, 111, 69)
-    assert (n["s2x.cs.changed"], n["s2x.cs.toward"], n["s2x.cs.away"]) == (96, 96, 0)
-    assert (n["s2x.nl.runs"], n["s2x.nl.differs"]) == (0, 1527)
-    assert (n["s2x.gl.runs"], n["s2x.gl.reads"]) == (277, 146)
+    card = pages[0].split('id="decisions-nested-global-write"', 1)[1].split("</section>", 1)[0]
+    # one program, one answer: the bare store as ruled prints what `global x` prints today, as ruled and in python
+    assert card.count("<code>site 1 · mod 1</code>") == 4
+    # ruling A
+    through = [c for c in ALL if "bare-store-writes-through" in {cl.id for cl, _ in judge(c, stage="ruled").fired}]
+    assert (n["ra.through"], n["ra.walrus"], n["ra.raises"]) == (
+        len(through), sum(c.use == "walrus" for c in through),
+        sum(SEEN[c.key()]["python"].startswith("raises:") for c in through)) == (558, 248, 155)  # fmt: skip
+    assert n["ra.needs_let"] == 180
+    assert (n["ra.old.changed"], n["ra.cs.changed"], n["ra.cs.away"], n["ra.cs.toward"]) == (556, 96, 96, 0)
+    assert (n["ra.s2.changed"], n["ra.s2.run"], n["ra.s2.new"], n["ra.s2.other"]) == (738, 558, 111, 69)
+    assert (n["ra.nl.running"], n["ra.nl.runs"], n["ra.nl.differs"]) == (154 + 56, 0, 1527)
+    assert (n["ra.gl.runs"], n["ra.gl.reads"]) == (276, 146)
+    assert n["ra.crossing"] == 6
     page = pages[0]
     assert review.MENTAL_CAPTION in page
     assert "mod.x" in page and "no Python twin" in page
+

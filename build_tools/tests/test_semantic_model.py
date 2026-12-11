@@ -473,51 +473,95 @@ def test_a_program_that_runs_prints_what_python_prints():
     assert len(differs) == 530
 
 
+def _store_writes_through(c) -> bool:
+    """Rulings A and B of 2026-12-11 (with Stage 2, #1974): a bare store, augmented store or walrus
+    in a nested scope to a name an enclosing function binds (or the module binds and an enclosing
+    function declares `global x`) writes that binding, with no `nonlocal x`. Python makes a new
+    local there (or raises UnboundLocalError for `x += 1`). Today every one crosses (SPY0621)."""
+    return c.use in binding.BARE and facts(c).write_through is not None
+
+
 def test_what_still_differs_from_python_once_the_rulings_land():
-    """The residue: reads that run at `ruled` (every ruling to date landed: R-KX with the owner's
-    extension of 2026-12-10, the binders ruling and ruling 2 of 2026-12-11, the interim refusal
-    retired) and print something other than python. Exactly 81, all block-scoping, and exactly
-    the reads after a block declaration that shadows a local of the enclosing function, which ruling
-    1 of 2026-12-11 decides is right ("it prints 10 ... like Rust"); C# refuses them (CS0136). Every
-    other class is empty: the 24 module-name binder reads and the 27 block reads under a module
-    variable are unbound once ruling 2 lands, and nothing refused today starts running differently."""
+    """The residue: shapes that run at `ruled` (every ruling to date landed: R-KX with the owner's
+    extension of 2026-12-10, the binders ruling, rulings 1 and 2 of 2026-12-11, rulings A and B of
+    2026-12-11 with Stage 2, the interim refusal retired) and print something other than python.
+
+    Reads: exactly 81, all block-scoping, and exactly the reads after a block declaration that
+    shadows a local of the enclosing function, which ruling 1 of 2026-12-11 decides is right ("it
+    prints 10 ... like Rust"); C# refuses them (CS0136). Every other read class is empty: the 24
+    module-name binder reads and the 27 block reads under a module variable are unbound once ruling
+    2 lands, and nothing refused today starts running differently.
+
+    Writes: exactly the 558 bare stores rulings A and B let through (310 stores and augmented
+    stores, 248 walruses), each refused today (SPY0621): the owner's "bare store writes. it's
+    consistent" over python's new local. No other store prints other than python."""
     left = [
         c
         for c in ALL
         if (r := predict(judge(c, stage="ruled"))).startswith("runs:")
         and r != SEEN[c.key()]["python"]
     ]
-    named = {c.key(): [n for n, p in PYTHON_DIFFERS.items() if p(c)] for c in left}
+    reads = [c for c in left if c.use == "read"]
+    named = {c.key(): [n for n, p in PYTHON_DIFFERS.items() if p(c)] for c in reads}
     assert {k: v for k, v in named.items() if len(v) != 1} == {}
     rkx, later, block, target, capture = PYTHON_DIFFERS
-    assert Counter(named[c.key()][0] for c in left) == {block: 81}
-    assert all(SEEN[c.key()]["sharpy"] == predict(judge(c, stage="ruled")) for c in left)  # today's
-    assert all(any(f.kind == "def" and f.binding != "none" for f in c.frames) for c in left)
+    assert Counter(named[c.key()][0] for c in reads) == {block: 81}
+    assert all(SEEN[c.key()]["sharpy"] == predict(judge(c, stage="ruled")) for c in reads)  # today's
+    assert all(any(f.kind == "def" and f.binding != "none" for f in c.frames) for c in reads)
+    writes = [c for c in left if c.use != "read"]
+    assert all(_store_writes_through(c) for c in writes) and len(writes) == 558
+    assert Counter(c.use for c in writes) == {"walrus": 248, "store": 155, "aug": 155}
+    assert all(SEEN[c.key()]["sharpy"] == "refused:SPY0621" for c in writes)
+    through = [c for c in ALL if _store_writes_through(c)]
+    assert through == writes  # every one runs at `ruled`
+    assert all(
+        "bare-store-writes-through" in {cl.id for cl, _ in judge(c, stage="ruled").fired} for c in through
+    )
+    assert not any(
+        "bare-store-writes-through" in {cl.id for cl, _ in judge(c).fired} for c in ALL
+    )  # pending: today is unchanged
 
 
 def test_what_the_pending_rulings_change_is_counted():
     """The configs whose answer differs between the two stages are #1974's, #2425's and the
-    owner's work list (the binders ruling and ruling 2 of 2026-12-11).
+    owner's work list (the binders ruling, ruling 2 and rulings A and B of 2026-12-11).
 
     Stores: 975, every one a store, augmented store or walrus over the function's own `let`, which
-    #1974 makes immutable; and 296 that ruling 2 moves (a module variable is not seen from a
-    function without `global x`: 130 bare stores and walruses become new locals, as in python, and
-    the rest change code). A parameter moves nowhere: "keep params reassignable"."""
+    #1974 makes immutable; 558 bare stores in a nested scope that rulings A and B let write the
+    enclosing binding (SPY0621 today); 180 bare stores to a name no visible binding holds, which
+    Stage 2 refuses (a new name needs `let`): 92 with no module variable, new locals today, and 88
+    over a module variable ruling 2 hides; and 208 more that ruling 2 alone moves (augmented stores
+    and walruses over a module variable not seen without `global x`): 75 walruses become new
+    locals, as in python, and the rest change code. A parameter moves nowhere: "keep params
+    reassignable"."""
     bare = apply(VARIANTS["module-reads-bare"])  # ruling 2 not landed: everything else as ruled
+    unstaged = apply(VARIANTS["stage2-not-landed"])  # Stage 2 not landed, so neither are A and B
     changed = [c for c in ALL if predict(judge(c)) != predict(judge(c, stage="ruled"))]
-    by_r2 = {
-        c.key()
-        for c in ALL
-        if predict(judge(c, stage="ruled", model=bare)) != predict(judge(c, stage="ruled"))
-    }
+
+    def moved_by(model):
+        return {
+            c.key()
+            for c in ALL
+            if predict(judge(c, stage="ruled", model=model)) != predict(judge(c, stage="ruled"))
+        }
+
+    by_r2, by_s2 = moved_by(bare), moved_by(unstaged)
     stores = [c for c in changed if c.use != "read"]
     reads = [c for c in changed if c.use == "read"]
     let = [c for c in stores if facts(c).own == "let"]
-    assert len(let) == 975 and not any(c.key() in by_r2 for c in let)
-    r2 = [c for c in stores if c not in let]
-    assert len(r2) == 296 and all(c.key() in by_r2 and c.module == "var" for c in r2)
+    assert len(let) == 975 and not any(c.key() in by_r2 | by_s2 for c in let)
+    through = [c for c in stores if _store_writes_through(c)]
+    assert len(through) == 558 and all(c.key() in by_s2 and c.key() not in by_r2 for c in through)
+    rest = [c for c in stores if c not in let and c not in through]
+    assert all(c.key() in by_r2 | by_s2 for c in rest)
+    s2 = [c for c in rest if c.key() in by_s2]
+    assert len(s2) == 180 and all(c.use == "store" for c in s2)
+    assert all(predict(judge(c, stage="ruled")).startswith("refused:*") for c in s2)
+    assert Counter((c.module, c.key() in by_r2) for c in s2) == {("none", False): 92, ("var", True): 88}
+    r2 = [c for c in rest if c.key() in by_r2]
+    assert len(r2) == 296 and all(c.module == "var" for c in r2)
     new = [c for c in r2 if predict(judge(c, stage="ruled")).startswith("runs:")]
-    assert len(new) == 130
+    assert len(new) == 75 and all(c.use == "walrus" for c in new)
     assert all(predict(judge(c, stage="ruled")) == SEEN[c.key()]["python"] for c in new)
     # The reads. 234 above the function's own binding under an outer one, refused as ruled: by R-KX
     # (193) or, where the outer one is a module variable ruling 2 hides, as unbound (41, SPY0200).

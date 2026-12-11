@@ -14,7 +14,7 @@ import copy
 from dataclasses import dataclass
 from typing import Dict, List, Mapping, Optional, Tuple
 
-from .binding import BASE, STAGES, USES, Claim, Config, Facts, Model, Resolution, refuse, run
+from .binding import BASE, STAGES, USES, Claim, Config, Facts, Model, Resolution, refuse
 
 
 @dataclass(frozen=True)
@@ -233,7 +233,7 @@ def _shadows(module: bool) -> Claim:
     )
 
 
-RUNS = ("own-rebindable", "new-local", "declaration-writes", "read-own", "read-enclosing", "read-module")
+RUNS = ("own-rebindable", "new-local", "declaration-writes", "bare-store-writes-through", "read-own", "read-enclosing", "read-module")
 
 
 def _no_shadowing(name: str, module: bool) -> Variant:
@@ -284,6 +284,9 @@ def _binder_variant(name: str, question: str, claim: Claim, disable: Tuple[str, 
         resolve=tuple(
             Resolution(loser, (claim.id,), "text", f"Variant: {claim.source}")
             for loser in ("read-own", "read-enclosing", "read-module")
+        ) + (
+            Resolution(claim.id, ("declaration-reads",), "text",
+                       "R-RK: a read under its own function's declaration reads what the declaration names."),
         ),
         stage="ruled",
     )
@@ -362,67 +365,64 @@ GLOBAL_OPTIONS = {
                             "Variant (b): the enclosing declaration makes `x` a name of its scope."),),
         stage="ruled",
     ),
-    "bare-store-writes-declared-global": Variant(
-        "bare-store-writes-declared-global",
-        "Ruling 2's open write question, option (c): in a def nested in one that declares `global x`, a "
-        "bare store writes the module's variable with no declaration of its own (python: a new local).",
-        add=(_DECLARED_WRITE("bare-store-writes-declared-global", ("store", "aug")),),
-        resolve=(Resolution("crossing", ("bare-store-writes-declared-global",), "text",
-                            "Variant (c): the enclosing declaration's name is written through."),),
-        stage="ruled",
-    ),
 }  # fmt: skip
 
 
-# ---- the Stage 2 experiment (#1974): is `nonlocal` still needed once a bare store writes through? --
-# Stage 2 makes `let` (or an annotated declaration) required for a new local and a bare `x = e`
-# write-through only. The smallest per-stage reading the model needs: a bare store (and an augmented
-# store, and a walrus where it follows `=`) to a name with no binding of its own function writes the
-# nearest enclosing function's binding it can see, with no `nonlocal`; a bare store to a name nothing
-# binds visibly is refused (no code named: no sentence names one yet). A module variable is not
-# reached this way: ruling 2 keeps module state marked (`global x` in the function itself), and an
-# enclosing function's `global x` is the open write question's baseline (a), still refused.
-def _through(f: Facts) -> bool:
-    """What `nonlocal x` would write, with no `nonlocal x`: the nearest enclosing function's
-    binding, where it is seen (a nearer one bound below the nested def is not passed over, as
-    nonlocal-bound-below and R-KX's nested half refuse)."""
-    return (
-        f.fn is not None
-        and not f.bound(f.own)
-        and f.near_visible
-        and f.writable_by_declaration(f.near)
-    )
+# ---- rulings A and B of 2026-12-11 (Stage 2, #1974): their rejected forms, and one undo per ruling ---
+# The owner retired `nonlocal` with Stage 2 (A) and let a nested scope's bare store write a module
+# variable an enclosing function declared `global` (B): the baseline's pending claims
+# `bare-store-writes-through` and `bare-store-needs-let`. Each undo below takes one ruling out of
+# the model as ruled, so `compare(undo, "ruled")` is what that ruling alone moves.
+def _store_crosses(name: str, target: str, source: str) -> Claim:
+    return Claim(name, "-", source, ("store", "aug", "walrus"),
+                 lambda c, f: (f.write_through or ("",))[0] == target, lambda c, f: refuse("SPY0621"))
 
 
-_S2_THROUGH = Claim(
-    "stage2-store-writes-through", "#1974",
-    "experiment (Stage 2, #1974): bare `x = e` is write-through only, so it writes the enclosing "
-    "function's binding it can see with no `nonlocal x`",
-    ("store", "aug", "walrus"), lambda c, f: _through(f),
-    lambda c, f: run("frame", f.nearest_enclosing[0]),
-)
-_S2_NEEDS_LET = Claim(
-    "stage2-store-needs-let", "#1974",
-    "experiment (Stage 2, #1974): a new local needs `let` (or an annotated declaration); a bare "
-    "store to a name nothing binds visibly is refused",
-    ("store",), lambda c, f: f.fn is not None and not f.bound(f.own) and not f.bound(f.outer[0]),
-    lambda c, f: refuse("*"),
-)
-STAGE2 = Variant(
-    "stage2-bare-store-writes-through",
-    "Stage 2 (#1974) as an experiment: a bare `x = e` never declares; it writes the binding of its own "
-    "function or of the nearest enclosing function it can see, with no `nonlocal x`, and a bare store "
-    "to a name nothing binds visibly is refused. Module state stays marked (`global x`, ruling 2).",
-    add=(_S2_THROUGH, _S2_NEEDS_LET),
-    resolve=(
-        *(Resolution(loser, (_S2_THROUGH.id,), "text", "Experiment: Stage 2's bare store writes through.")
-          for loser in ("crossing", "cannot-declare-crossing")),
-        Resolution("member-not-bare", (_S2_THROUGH.id,), "text",
-                   "N1: the enclosing function's binding is nearer than the class member it hides."),
-        Resolution("new-local", (_S2_NEEDS_LET.id,), "text", "Experiment: Stage 2 retires the keywordless declaration."),
-    ),
-    stage="ruled",
-)
+_ENCLOSING_CROSSES = _store_crosses(
+    "enclosing-store-crosses", "frame",
+    "what-if: a bare store to an enclosing function's variable still crosses (SPY0621); `nonlocal x` is required")
+_MODULE_CROSSES = _store_crosses(
+    "nested-module-store-crosses", "module",
+    "what-if: a nested def writes a module variable its enclosing def declared only under its own `global x`")
+
+
+def _undo_through(name: str, question: str, claim: Claim) -> Variant:
+    return Variant(name, question, add=(claim,),
+                   resolve=(Resolution("bare-store-writes-through", (claim.id,), "text", "What-if: " + question),),
+                   stage="ruled")
+
+
+RULING_UNDO: Dict[str, Variant] = {
+    "nonlocal-required": _undo_through(
+        "nonlocal-required",
+        "Ruling A rejected (the old rule): with Stage 2's `let` required, a bare store in a nested scope "
+        "still may not write an enclosing function's variable without `nonlocal x` (SPY0621).",
+        _ENCLOSING_CROSSES),
+    "nested-write-needs-own-global": _undo_through(
+        "nested-write-needs-own-global",
+        "Ruling B rejected (option (a), python's rule): a def nested in one that declares `global x` "
+        "writes the module's variable only under its own `global x`; a bare store there crosses (SPY0621).",
+        _MODULE_CROSSES),
+    "stage2-not-landed": Variant(
+        "stage2-not-landed",
+        "Stage 2 (#1974) not landed, with rulings A and B: a bare store declares a new local or crosses, "
+        "as today.",
+        disable=("bare-store-writes-through", "bare-store-needs-let"), stage="ruled"),
+    "let-stays-mutable": Variant(
+        "let-stays-mutable",
+        "#1974 B1 not landed: a `let` is rebound by its own function as today.",
+        bindings={"let": {"rebindable": {"ruled": True}}}, stage="ruled"),
+    "rkx-not-landed": Variant(
+        "rkx-not-landed",
+        "R-KX not landed (neither half): a read above its own declaration, or past a later enclosing "
+        "binding, reads an outer binding.",
+        disable=("read-above-own-binding", "read-past-later-enclosing-binding"), stage="ruled"),
+    "binders-not-landed": Variant(
+        "binders-not-landed",
+        "The binders ruling not landed: a binder may reuse a visible local, and a `with` target is "
+        "read-only as today.",
+        disable=("binder-reuses-local",), regions={"with-as": {"rebindable": {"ruled": False}}}, stage="ruled"),
+}
 
 
 VARIANTS: Dict[str, Variant] = {
@@ -545,6 +545,6 @@ VARIANTS: Dict[str, Variant] = {
             stage="ruled",
         ),
         *GLOBAL_OPTIONS.values(),
-        STAGE2,
+        *RULING_UNDO.values(),
     )
 }
