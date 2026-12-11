@@ -4,7 +4,7 @@
 > here is ruled. The model is `build_tools/semantic_model/`; its gate is `pytest
 > build_tools/tests/test_semantic_model.py build_tools/tests/test_semantic_model_variants.py
 > build_tools/tests/test_semantic_model_ruletable.py build_tools/tests/test_semantic_model_review.py
-> build_tools/tests/test_semantic_model_csharp.py` (198 tests, about 3.5 min; one re-measures a sample
+> build_tools/tests/test_semantic_model_csharp.py` (201 tests, about 3.5 min; one re-measures a sample
 > and skips without a built compiler, one re-measures C# twins and skips without dotnet).
 > The owner's review page is generated from the model, never written by hand: `python -m
 > build_tools.semantic_model.review --out <dir>/index.html` (its decision cards carry the owner's
@@ -664,8 +664,9 @@ The nested def reads the module's variable (the lean). How does it write it? Mea
 (a) it needs its own `global x`, as python: today's compiler and the model's pending baseline, 0
 shapes change; (b) `nonlocal x` reaches it (`nonlocal-reaches-declared-global`): 1 shape, refused ->
 runs, where python refuses; (c) a bare store writes through (`bare-store-writes-declared-global`): 2
-shapes, refused -> runs, where python makes a new local or raises. Ruling 2's reason (state that
-outlives the call is marked) favours (a) for module state.
+shapes, refused -> runs, where python makes a new local or raises. (c) is what the Stage 2
+experiment gives an enclosing function's local; ruling 2's reason (state that outlives the call is
+marked) favours (a) for module state.
 
 ### Ruling 1: a block declaration shadows (owner, 2026-12-11)
 
@@ -679,6 +680,42 @@ claim names it. It stays a stated deviation from Python (`block-scoping-*` in
 ruling 2, 54 shadowed a module variable and are unbound reads under ruling 2; the 81 left each
 shadow a local of the enclosing function, and all 81 differ from C# too (CS0136: C# refuses a
 local that reuses an enclosing local's name).
+
+### Experiment: is `nonlocal` still needed after Stage 2? (#1974)
+
+Stage 2 makes `let` (or an annotated declaration) required for a new local and a bare `x = e`
+write-through only. The variant `stage2-bare-store-writes-through` is the smallest per-stage
+reading the model needs, two claims and four resolutions, no new property: a bare store (and
+`x += 1`, and a walrus, which follows `=`) with no binding of its own function writes the nearest
+enclosing function's binding when it is seen (`Facts.near_visible`, as `nonlocal x` requires), with
+no `nonlocal x` (`stage2-store-writes-through`; `crossing`, `cannot-declare-crossing` and
+`member-not-bare` lose to it); a bare store to a name nothing binds visibly is refused
+(`stage2-store-needs-let`, no code named; `new-local` loses to it). Module state stays marked:
+ruling 2 and the write question's (a).
+
+| | Count (against `ruled`) |
+|---|---|
+| Shapes changed | 736 |
+| Refused -> runs | 556 (248 walrus, 154 store, 154 `x += 1`), none python's output: python makes a new local (402) or raises (154) |
+| Runs -> refused | 111 new locals, each python's output as ruled |
+| Refusals that change code | 69 |
+| C# | 96 twins move, all 96 toward C# (a C# closure writes a captured local with no marker; the hand program `mental:closure-write` prints 1 and 1) |
+
+**What `nonlocal x` still decides: nothing.** Each `nonlocal x; x = 1` against `x = 1`, and each
+read under `nonlocal x` against the same read without it: in every one of the 154 writes and 56
+reads where the declaration runs, the program without it does the same. The 1,527 pairs that
+differ are all programs whose `nonlocal` is itself refused (no enclosing binding, the function binds
+`x` itself, a `let`). **`global x` still decides 277**: 146 reads and 131 writes run with it and not
+the same without it (103 writes refused without it, 28 writing an enclosing function's local
+instead). That is the asymmetry: module state is marked, enclosing-function state is not.
+
+No claim becomes unnecessary under it (the five that decide nothing are the baseline's), but
+`crossing` (SPY0621) is left with 8 shapes: 6 past a nearer binding made below the nested def and 2
+under an enclosing `global x` (option (a) above). `nonlocal`'s own claims would go only if Stage 2
+retired the statement. **Not modelled of Stage 2:** its refusal code (no sentence names one); the
+walrus as a declaration (R-QS: here it follows `=` where that runs and declares otherwise); tuple and
+star targets; a type that changes on write-through (types are outside the model); the keyworded
+binder (`for var x`).
 
 ### Layer S for reads
 
@@ -758,6 +795,7 @@ one cell per stage) and ranks the flips by the shapes they change at either stag
 | `module-reads-bare` (against `ruled`) | 683 | ruling 2's rejected form, today's language: 170 refused that run, 130 new locals refused, 383 codes (section "Ruling 2") |
 | `global-each-def-declares-its-own` (against `ruled`) | 24 | ruling 2's other reading: 16 nested reads that run and print python's output are refused, 8 change code |
 | `nonlocal-reaches-declared-global`, `bare-store-writes-declared-global` (against `ruled`) | 1, 2 | the open write question's (b) and (c): refused -> runs, never python's answer |
+| `stage2-bare-store-writes-through` (against `ruled`) | 736 | the Stage 2 experiment (section "Experiment: is `nonlocal` still needed"): 556 refuse -> run, 111 run -> refuse, 69 codes |
 | `use-before-definition-raises` | 392 | a read above the own binding raises UnboundLocalError: 322 raise as python does; the 63 the interim rule refuses run and read the module, none as python does; 7 declared reads drop SPY0200 |
 
 The sweep's largest flips are the expected ones (a `def` that is not a function changes 8,396
@@ -991,11 +1029,12 @@ and taken out of it; the what-ifs of a ruling against `ruled`, the rest against 
 | `binders-reuse-module-too` | ruled | 30 | 0 | 0 |
 | `s2-extended-to-case` | ruled | 53 | 11 | 0 |
 | `module-reads-bare` (ruling 2's rejected form) | ruled | 409 | 120 | 0 |
+| `stage2-bare-store-writes-through` | ruled | 96 | 96 | 0 |
 
 The rejected options of R-KX, the parameters and the capture all move away from C#: option (c) of
 R-KX takes 56 reads out of C#'s answer as ruled (104 before ruling 2), the let-like parameters 200,
 and capturing by value 120 (C# captures the variable). Ruling 2 is the one decided ruling that
-moves away from C# (120).
+moves away from C# (120); the Stage 2 experiment moves only toward it.
 
 `class-is-not-closed` gives a member read the member's value (`render.member_value`, 30 + i): the
 prediction read 20 + i before the C# twin measured it, a renderer error that changed no pinned count
@@ -1054,7 +1093,8 @@ after the others have settled the vocabulary.
   an `elif` test and a `with` item are not.
 - **A claim is a reading of a sentence.** The guard is written by hand, and a reviewer checks it
   against the sentence it cites. The model catches a wrong reading only when the compiler disagrees.
-- **Stage 2's syntax is not modelled.** The `ruled` stage applies pending rulings to today's shapes.
+- **Stage 2's syntax is not modelled.** The `ruled` stage applies pending rulings to today's shapes;
+  Stage 2's bare-store semantics is one experiment (`stage2-bare-store-writes-through`), not a stage.
   So the keyworded binder (`for var x`, the binders ruling's point 3) has no shape: the parser has
   no such form yet (work item "parser: keyworded binder"), and its effect on bare binders equals
   point 2's. No shape stores in a binder's body either: REGIONS `rebindable` is measured by hand.
@@ -1108,3 +1148,7 @@ model (section "Ruling 2"); `mod.x` deferred.
    (python; today; the baseline, 0 shapes change), (b) `nonlocal x` reaches it (1 shape refused ->
    runs, python refuses), (c) a bare store writes through (2 shapes refused -> runs, python makes a
    new local or raises).
+6. **Experiment: Stage 2 and `nonlocal`.** With a bare store write-through, `nonlocal x` decides
+   nothing in any running shape and `global x` decides 277. Keep `nonlocal` (a redundant marker),
+   retire it with Stage 2, or keep the asymmetry deliberately (module state marked, enclosing state
+   not)? 736 shapes move, 556 refused -> run, all 96 C# twins toward C#, none toward python.

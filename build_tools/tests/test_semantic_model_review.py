@@ -364,9 +364,9 @@ def test_the_three_oracles_card_is_the_cache(pages):
 
 def test_the_rulings_of_2026_12_11_are_the_models(pages):
     """Ruling 1 (a block declaration shadows), ruling 2 (`global x` for reads too), the open
-    nested-write question: their cards' numbers, re-derived here from
+    nested-write question and the Stage 2 experiment: their cards' numbers, re-derived here from
     the variants and the cache where they are not pinned elsewhere
-    (test_semantic_model_variants.test_ruling_2_what_ifs)."""
+    (test_semantic_model_variants.test_ruling_2_what_ifs and _stage2_experiment_...)."""
     n = numbers(pages[0])
     # ruling 1: today's behaviour, 135 block reads differed from python before ruling 2, 81 after
     assert n["blk.changed"] == 0
@@ -398,6 +398,11 @@ def test_the_rulings_of_2026_12_11_are_the_models(pages):
     assert measured["store"]["sharpy"] == measured["aug"]["sharpy"] == "refused:SPY0621"
     assert measured["global"]["sharpy"] == measured["global"]["python"] == "runs:site 1\nmod 1\n"
     assert (measured["nonlocal"]["sharpy"], measured["nonlocal"]["python"]) == ("refused:SPY0623", "refused:SyntaxError")
+    # the Stage 2 experiment
+    assert (n["s2x.changed"], n["s2x.run"], n["s2x.refuse"], n["s2x.other"]) == (736, 556, 111, 69)
+    assert (n["s2x.cs.changed"], n["s2x.cs.toward"], n["s2x.cs.away"]) == (96, 96, 0)
+    assert (n["s2x.nl.runs"], n["s2x.nl.differs"]) == (0, 1527)
+    assert (n["s2x.gl.runs"], n["s2x.gl.reads"]) == (277, 146)
     page = pages[0]
     assert review.MENTAL_CAPTION in page
     assert "mod.x" in page and "no Python twin" in page
