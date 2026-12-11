@@ -1148,6 +1148,72 @@ KINDS = {
             ),
         )
     ],
+    'a new package with a Condition': [
+        (
+            PJ,
+            (
+                (
+                    '    <PackageReference Include="Foo"',
+                    '    <PackageReference Include="Pin" Version="1.0.0" Condition="\'$(CI)\'==\'true\'" />\n    <PackageReference Include="Foo"',
+                ),
+            ),
+        )
+    ],
+    'a new package with PrivateAssets': [
+        (
+            PJ,
+            (
+                (
+                    '    <PackageReference Include="Foo"',
+                    '    <PackageReference Include="Pin" Version="1.0.0" PrivateAssets="none" />\n    <PackageReference Include="Foo"',
+                ),
+            ),
+        )
+    ],
+    'a new package Update': [
+        (
+            PJ,
+            (
+                (
+                    '    <PackageReference Include="Foo"',
+                    '    <PackageReference Update="Pin" Version="1.0.0" />\n    <PackageReference Include="Foo"',
+                ),
+            ),
+        )
+    ],
+    'a new package with an evaluated Include': [
+        (
+            PJ,
+            (
+                (
+                    '    <PackageReference Include="Foo"',
+                    '    <PackageReference Include="$(Pin)" Version="1.0.0" />\n    <PackageReference Include="Foo"',
+                ),
+            ),
+        )
+    ],
+    'a new package with a wildcard Include': [
+        (
+            PJ,
+            (
+                (
+                    '    <PackageReference Include="Foo"',
+                    '    <PackageReference Include="*" Version="1.0.0" />\n    <PackageReference Include="Foo"',
+                ),
+            ),
+        )
+    ],
+    'a new package with the attributes reversed': [
+        (
+            PJ,
+            (
+                (
+                    '    <PackageReference Include="Foo"',
+                    '    <PackageReference Version="1.0.0" Include="Pin" />\n    <PackageReference Include="Foo"',
+                ),
+            ),
+        )
+    ],
     "a package swapped": [
         (PJ, (('Include="Foo" Version="1.0.0"', 'Include="Evil" Version="1.1.0"'),))
     ],
@@ -1633,6 +1699,16 @@ def test_the_real_2853_pin_is_version_only() -> None:
         mod.version_only(_diff([(path, [], [pin]), (path, [pin], [])]), [path])
         is not None
     )
+
+
+def test_a_tag_moved_between_manifests_is_not_a_pin() -> None:
+    # Removed from one manifest, added to another: each hunk alone is a pin or an unpin.
+    tag = '    <PackageVersion Include="Foo" Version="1.0.0" />'
+    ref = '    <PackageReference Include="Foo" Version="1.0.0" />'
+    a, b = "src/Directory.Packages.props", "src/A/A.csproj"
+    assert mod.version_only(_diff([(a, [tag], [])]), [a]) is None
+    assert mod.version_only(_diff([(b, [], [ref])]), [b]) is None
+    assert mod.version_only(_diff([(a, [tag], []), (b, [], [ref])]), [a, b]) is not None
 
 
 def test_a_real_pair_reordered_inside_its_hunk_is_not_version_only() -> None:
