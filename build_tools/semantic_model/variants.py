@@ -179,20 +179,17 @@ VARIANTS: Dict[str, Variant] = {
         ),
         Variant(
             "parameters-let-like-now",
-            "What if R-TB's `let`-like parameters landed today?",
+            "What if parameters were `let`-like (R-GV's B3: reassigning one is an error; the "
+            "escape is a shadow `let s = s.strip()`)? The rejected option: the owner ruled on "
+            "2026-12-11 \"keep params reassignable\".",
             bindings={
                 "param": {
-                    "rebindable": {"today": False},
-                    "declarable": {"today": False},
+                    "rebindable": {"today": False, "ruled": False},
+                    "declarable": {"today": False, "ruled": False},
                 }
             },
-        ),
-        Variant(
-            "parameters-stay-declarable",
-            "What if a ruled parameter stayed writable from another function by declaration, so a bare "
-            "store to an enclosing parameter stayed SPY0621 (the model before the 2026-12-09 ruling; "
-            "judge with --stage ruled)?",
-            bindings={"param": {"declarable": {"ruled": True}}},
+            note="Not rebindable and not declarable is the 2026-12-09 \"SPY0225 like a let\" "
+            "reading of B3, the one the R-TI drafts recorded and the 2026-12-11 ruling withdrew.",
         ),
         Variant(
             "pending-rulings-landed",

@@ -19,7 +19,7 @@ from build_tools.semantic_model.experiment import compare
 from build_tools.semantic_model.measure import load
 from build_tools.semantic_model.render import predict
 from build_tools.semantic_model.ruletable import MAPPING
-from build_tools.semantic_model.variants import VARIANTS, Variant
+from build_tools.semantic_model.variants import Variant
 
 ALL = list(configs())
 SEEN = load()["observations"]
@@ -167,10 +167,6 @@ def test_the_decision_numbers_are_the_models(pages):
         len(wrong),
     )
     assert n["s2.a.moved"] == compare(capture, "ruled", ALL).changed
-    # 3: the R-TI record
-    undo = VARIANTS["parameters-stay-declarable"]
-    assert n["rti.ruled"] == compare(undo, "ruled", ALL).changed == 281
-    assert n["rti.today"] == compare(undo, "today", ALL).changed == 0
     # 4: the bound extensions
     mapping = json.loads(MAPPING.read_text())
     reads = [c for c in ALL if c.use == "read"]

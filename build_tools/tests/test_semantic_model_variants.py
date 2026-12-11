@@ -124,12 +124,11 @@ def test_the_sweep_flips_every_boolean_of_the_tables():
 
 def test_the_pending_rulings_are_exactly_their_table_cells():
     """`pending-rulings-landed` (the baseline judged at ruled) moves the same shapes that
-    test_what_the_pending_rulings_change_is_counted counts by prediction. The 2,350 stores split,
-    with no overlap, into #1974's cell (let.rebindable) and R-TB's two (param.rebindable, and
-    param.declarable as the owner ruled on 2026-12-09); the reads are #2425's two sentences."""
+    test_what_the_pending_rulings_change_is_counted counts by prediction. The 975 stores are
+    exactly #1974's cell (let.rebindable); no parameter cell is pending since the owner's ruling of
+    2026-12-11; the reads are #2425's two sentences."""
     landed = compare(VARIANTS["pending-rulings-landed"], "today", ALL)
     let = compare(VARIANTS["let-immutable-now"], "today", ALL)
-    param = compare(VARIANTS["parameters-let-like-now"], "today", ALL)
     keys = lambda cmp: {
         a.config.key() for pairs in cmp.classes.values() for _, a in pairs
     }  # noqa: E731
@@ -137,9 +136,8 @@ def test_the_pending_rulings_are_exactly_their_table_cells():
         c.key() for c in ALL if predict(judge(c)) != predict(judge(c, stage="ruled"))
     }
     assert keys(landed) == by_prediction
-    assert not keys(let) & keys(param)
     stores = {k for k in keys(landed) if not k.startswith("read @")}
-    assert keys(let) | keys(param) == stores
+    assert keys(let) == stores and len(stores) == 975
     # A read's pending change is a sentence, not a cell: #2425's R-KX and S2 land and its interim
     # refusal retires. Every read that moves is one of theirs.
     staged = {
@@ -238,19 +236,32 @@ def test_class_is_not_closed_reads_the_member_python_never_reads():
     )
 
 
-def test_the_2026_12_09_ruling_is_one_cell():
-    """Undoing the ruling at `ruled` (a parameter stays declarable) moves exactly the 281 bare
-    stores to an enclosing parameter back from SPY0225 to SPY0621, and nothing at `today`."""
-    v = VARIANTS["parameters-stay-declarable"]
-    assert compare(v, "today", ALL).changed == 0
-    ruled = compare(v, "ruled", ALL)
-    assert ruled.changed == ruled.count("refuse->other") == 281
-    for before, after in (p for pairs in ruled.classes.values() for p in pairs):
-        assert (
-            "SPY0225" in before.verdicts[0][1]
-            and "SPY0621" not in before.verdicts[0][1]
+def test_parameters_stay_reassignable():
+    """The owner's ruling of 2026-12-11, "keep params reassignable": a parameter's cells are one
+    value at every stage, so no stage moves a parameter shape. Its rejected option, R-GV's B3 as the
+    2026-12-09 ruling read it (`parameters-let-like-now`), would refuse 1,375 shapes at either
+    stage: 1,052 that run today (a store, augmented store or walrus over the function's own
+    parameter, and `nonlocal` over an enclosing one) and 323 refused today with another code: 281
+    bare stores from a nested function to an enclosing parameter (SPY0621 today, SPY0225 under
+    it) and 42 `nonlocal`s that name their own parameter (SPY0623 today; SPY0225 added)."""
+    param = binding.BINDING_KINDS["param"]
+    assert (param["rebindable"], param["declarable"]) == (True, True)
+    assert not any(k == "param" and s == "ruled" for k, _, s in binding.UNWRITTEN)
+    rejected = VARIANTS["parameters-let-like-now"]
+    for stage in STAGES:
+        cmp = compare(rejected, stage, ALL)
+        assert (cmp.changed, cmp.count("run->refuse"), cmp.count("refuse->other")) == (
+            1375,
+            1052,
+            323,
         )
-        assert (
-            "SPY0621" in after.verdicts[0][1] and "SPY0225" not in after.verdicts[0][1]
-        )
-        assert after.config.use in ("store", "aug", "walrus")
+        for _, after in (p for pairs in cmp.classes.values() for p in pairs):
+            assert after.verdicts[0][0] == "refuse"
+            assert after.config.use in ("store", "aug", "walrus", "nonlocal")
+        other = [p for k, ps in cmp.classes.items() if k[0] == "refuse->other" for p in ps]
+        crossing = [a for b, a in other if "SPY0621" in b.verdicts[0][1]]
+        own = [a for b, a in other if b.verdicts[0][1] == ("SPY0623",)]
+        assert (len(crossing), len(own)) == (281, 42)
+        assert all(a.config.use != "nonlocal" for a in crossing)
+        assert all(a.config.use == "nonlocal" for a in own)
+        assert all("SPY0225" in a.verdicts[0][1] for _, a in other)
