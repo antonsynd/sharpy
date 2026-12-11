@@ -291,6 +291,7 @@ class Frame:
     form: str = ""  # a block's form (BLOCK_FORMS); "" and "if" are the `if` body
     rebound: bool = False  # it stores `x` again after making the function nested in it, before running it
     region: str = ""  # a construct (REGIONS) before the use, or before the nested scope, binds `x`
+    declared: str = ""  # "global" / "nonlocal": its body opens with that declaration of `x`
 
 
 @dataclass(frozen=True)
@@ -305,6 +306,7 @@ class Config:
             + (f"[{f.form}]" if f.form not in ("", "if") else "")
             + (f"<{f.region}>" if f.region else "")
             + (f":{f.binding}" if f.binding != NONE else "")
+            + (f"+{f.declared}" if f.declared else "")
             + ("+rebound" if f.rebound else "")
             for f in self.frames
         )
@@ -325,6 +327,7 @@ def configs(max_frames: int = 3, max_bindings: int = 2) -> Iterator[Config]:
     yield from _store_configs(max_frames, max_bindings)
     yield from read_configs(max_frames)
     yield from region_configs()
+    yield from declared_read_configs(max_frames)
 
 
 def _store_configs(max_frames: int, max_bindings: int) -> Iterator[Config]:
@@ -419,6 +422,29 @@ def region_configs() -> Iterator[Config]:
                     first = Frame(chain[0], own, region=region)
                     rest = tuple(Frame(k) for k in chain[1:])
                     yield Config(module, (first,) + rest, "read")
+
+
+# The declared reads' bound (piece 2, slice 6): a read of the reads' bound, with `global x` or
+# `nonlocal x` opening the body of a def on its path (its own function, or one enclosing it). Only
+# the bindings the declaration is about are kept: the module's, and for `nonlocal` the def that
+# directly encloses the declaring one; every other frame binds nothing and none is rebound.
+DECLARATION_FRAMES = ("def",)
+
+
+def declared_read_configs(max_frames: int = 3) -> Iterator[Config]:
+    for c in read_configs(max_frames):
+        if any(fr.rebound for fr in c.frames):
+            continue
+        fn = max(i for i, fr in enumerate(c.frames) if SCOPE_KINDS[fr.kind]["function"])
+        for j, fr in enumerate(c.frames[: fn + 1]):
+            if fr.kind not in DECLARATION_FRAMES:
+                continue
+            for declared in DECLARATIONS:
+                target = {j - 1} if declared == "nonlocal" and j > 0 and c.frames[j - 1].kind == "def" else set()
+                if any(b.binding != NONE and i not in target for i, b in enumerate(c.frames)):
+                    continue
+                frames = c.frames[:j] + (replace(fr, declared=declared),) + c.frames[j + 1 :]
+                yield Config(c.module, frames, "read")
 
 
 # --------------------------------------------------------------------------------------------
@@ -598,6 +624,13 @@ class Facts:
         return any(
             self.region(i, "target") and not self.region_seen(i) for i in self.regions
         )
+
+    @property
+    def declaring(self) -> Optional[int]:
+        """The nearest frame at or outside the use's own function whose body declares `x`
+        (`global x` / `nonlocal x`): the name means what that declaration names (R-RK)."""
+        last = self.fn if self.fn is not None else len(self.frames) - 1
+        return next((i for i in range(last, -1, -1) if self.frames[i].declared), None)
 
     @property
     def late(self) -> bool:
@@ -852,6 +885,13 @@ CLAIMS: List[Claim] = [
            and f.bound(f.module) and not f.has(f.module, "precedes"),
            lambda c, f: refuse("SPY0200"), stage="now", issue="#2425"),
 
+    # ---- a read under `global x` / `nonlocal x` (slice 6) ------------------------------------
+    _claim("declaration-reads", "R-RK",
+           _sources(f"{VS}: a declaration gives the name one meaning for the whole function (R-RK)",
+                    f"{VS}: `global x` must name a module variable; `nonlocal x` a local of an enclosing function",
+                    f"a read in a lambda, comprehension or def nested in the declaring function: {MEASURED}"),
+           READ, lambda c, f: f.declaring is not None, lambda c, f: _declared_read(c, f)),
+
     Claim("declaration-outside-function", "N6",
           f"{VS}: a declaration at module level or in a class body is refused (SPY0623)",
           DECLARATIONS, lambda c, f: f.fn is None, lambda c, f: refuse("SPY0623")),
@@ -904,6 +944,12 @@ RESOLUTIONS: List[Resolution] = [
                "R-KX: the read above the same-scope declaration is refused, not resolved outward."),
     Resolution("read-module", ("read-above-own-binding",), "text",
                "R-KX: the read above the same-scope declaration is refused, not resolved outward."),
+    Resolution("read-enclosing", ("declaration-reads",), "text",
+               "R-RK: a declaration gives the name one meaning for the whole function: the binding it names, "
+               "or the declaration's own refusal."),
+    Resolution("read-module", ("declaration-reads",), "text",
+               "R-RK: a declaration gives the name one meaning for the whole function: the binding it names, "
+               "or the declaration's own refusal."),
     Resolution("read-own", ("target-reused-read-after",), "text",
                "S2: where the outer name is read after the construct, the program is refused instead."),
     Resolution("read-enclosing", ("target-reused-read-after",), "text",
@@ -994,3 +1040,19 @@ def _as_store(c: Config, f: Facts) -> Optional[Verdict]:
     return (
         j.verdicts[0] if j.status == "derived" and j.verdicts[0][0] == "run" else None
     )
+
+
+def _declared_read(c: Config, f: Facts) -> Verdict:
+    """A read under a declaration reads what the declaration names: the same program with the
+    declaring function's `global x` / `nonlocal x` as the use (piece 1's shape) gives the binding
+    or the refusal, judged at the same stage under the same model."""
+    j = f.declaring
+    frames = tuple(replace(fr, declared="") for fr in c.frames[: j + 1])
+    d = judge(Config(c.module, frames, c.frames[j].declared), stage=f.stage, model=f.model)
+    if d.status != "derived":
+        return refuse("*")
+    v = d.verdicts[0]
+    if v[0] == "refuse":
+        return refuse("|".join(v[1]))
+    target = v[1]
+    return run("module") if target[0] == "module" else run("frame", target[1], "call")

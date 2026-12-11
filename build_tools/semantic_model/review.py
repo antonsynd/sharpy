@@ -158,10 +158,11 @@ RKX = ISSUE.format(2425)
 
 def past_later_enclosing(c: Config, f) -> bool:
     """A read in a nested function past a binding its enclosing function makes below the nested
-    def, with no region before it; a read above its own function's binding is R-KX's own class."""
+    def, with no region before it and no declaration; a read above its own function's binding is R-KX's own class."""
     if (
         c.use != "read"
         or any(fr.region for fr in c.frames)
+        or any(fr.declared for fr in c.frames)  # a declaration names the binding (R-RK)
         or f.own_visible
         or f.own_below
     ):

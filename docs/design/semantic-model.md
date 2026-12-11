@@ -9,8 +9,9 @@
 > build_tools.semantic_model.review --out <dir>/index.html` (its decision cards carry the owner's
 > questions below with every number computed at generation time). Measured
 > @ 1ac62e77d against CPython 3.15.2; the block forms (@ 66150144), the reads (@ bf60791f,
-> 29072df0 and 4f295370) and the class members below their method (slice 5, @ f59d479a) were
-> measured later with the same compiler source (`git diff 1ac62e77d f59d479a -- src/` is empty), so
+> 29072df0 and 4f295370), the class members below their method (slice 5, @ f59d479a) and the
+> declared reads (slice 6, @ 09e2042d) were
+> measured later with the same compiler source (`git diff 1ac62e77d 09e2042d -- src/` is empty), so
 > the cache keeps the sha 1ac62e77d.
 > **Companions:** [name-resolution.md](name-resolution.md), [verification-contract.md](verification-contract.md),
 > [the ruling records](../process/rulings/README.md).
@@ -424,6 +425,35 @@ key is unchanged. The total is 10,801.
    only; a qualified read of a member below its method is a spelling (slice 4's `spelling` reason)
    and is piece 4's, with the circular-initializer question that comes with it.
 
+### Slice 6: a read under `global x` / `nonlocal x`
+
+A read whose function, or a def enclosing it, opens with `global x` or `nonlocal x`
+(`Frame.declared`; the key gains `+global` / `+nonlocal` after the frame's binding, so every
+existing key is unchanged). The bound is the reads' bound with the declaration on a def of the
+read's path and only the bindings the declaration is about kept (the module's, and for `nonlocal`
+the def that directly encloses the declaring one): **320 shapes**, 11,121 in all.
+
+| | Count |
+|---|---|
+| New claims | 1, `declaration-reads` (R-RK) |
+| New resolutions | 2, `read-enclosing < declaration-reads` and `read-module < declaration-reads` |
+| Model equals compiler | 320 of 320 (108 run, 212 refused: SPY0623 158, SPY0225 54) |
+| Running reads that print python's output | 108 of 108 |
+| Reads in a lambda, comprehension or def nested in the declaring def | 176, of which 56 run |
+| Reads the pending rulings change | 7 (`nonlocal` over a binding below the nested def: SPY0200 and SPY0623 today, SPY0623 alone once the interim retires) |
+
+**Findings.**
+
+1. **A declaration gives a read the meaning of the declaration.** The claim does not restate the
+   declaration rules: it judges piece 1's shape with the declaration as the use and reads the
+   binding it names, or refuses with the declaration's own code. So a read under `nonlocal x` over
+   a `let` is refused SPY0225 because the declaration is; the read adds no code of its own.
+2. **A declaration reaches the scopes nested in its def.** A lambda, comprehension or def inside the
+   declaring def reads what the declaration names (56 run, as python does). The variants
+   `outer-reads-need-a-declaration*` below rest on this.
+3. **The parameter what-if gains 28 reads.** Under `parameters-let-like-now` a `nonlocal` over a
+   parameter is refused, and so is each read under it: 1,403 shapes (1,080 run -> refuse).
+
 ### Layer S for reads
 
 `test_every_read_position_is_modelled_or_left_out` classifies all 82 expression slots of the AST.
@@ -483,20 +513,20 @@ one cell per stage) and ranks the flips by the shapes they change at either stag
 
 ### What the bed found
 
-| Variant | Shapes changed (today, of 10,801) | What moved |
+| Variant | Shapes changed (today, of 11,121) | What moved |
 |---|---|---|
 | `baseline` | 0 | the control |
 | `lambda-can-declare` | 0 | 72 derivations only: see 2 below |
 | `comprehension-is-a-function` | 281 | 81 walruses that run (as in python) are refused SPY0621 or SPY0225; 200 reads in a comprehension change their derivation, 8 of them their output, none to python's |
 | `class-is-not-closed` | 1,338 | 100 new clashes; 10 nonlocals run that python refuses; 225 reads read the member (slice 3, finding 2; 90 of them with the member below, slice 5), none as python does; the rest drop SPY0606 or change code |
 | `let-immutable-now` | 975 | run->refuse: #1974's cell, all 975 pending stores |
-| `parameters-let-like-now` | 1,375 (at both stages) | the rejected option of the 2026-12-11 ruling (R-GV's B3 as the 2026-12-09 ruling read it): 1,052 run->refuse; 323 change code (281 SPY0621 -> SPY0225, 42 SPY0623 gain SPY0225) |
-| `pending-rulings-landed` | 1,349 | the baseline judged at `ruled`; the same 975 stores and 374 reads the gate counts |
+| `parameters-let-like-now` | 1,403 (at both stages) | the rejected option of the 2026-12-11 ruling (R-GV's B3 as the 2026-12-09 ruling read it): 1,080 run->refuse (28 of them reads under `nonlocal`, slice 6); 323 change code (281 SPY0621 -> SPY0225, 42 SPY0623 gain SPY0225) |
+| `pending-rulings-landed` | 1,356 | the baseline judged at `ruled`; the same 975 stores and 381 reads the gate counts (7 of them declared, slice 6) |
 | `method-store-is-local` | 84 | SPY0606 -> a new local; all 84 print what python prints |
 | `capture-by-value` | 772 | a nested function reads the enclosing binding as it was when made; 163 outputs change, 0 to python's |
 | `blocks-leak` (slice 2) | 156 | `block.hides=False`: 120 new clashes, a binding seen after its block but maybe unbound against the outer read the text gives; 24 refusals run (the `finally` and `with` bodies, the `with` and `case` binders, which always bind), 18 of 24 as python does |
 | `comprehensions-leak` (slice 2) | 15 | `comp.hides=False`: 15 new clashes of the same kind (the target is unbound for an empty iterable) |
-| `use-before-definition-raises` | 385 | a read above the own binding raises UnboundLocalError: 322 raise as python does; the 63 the interim rule refuses run and read the module, none as python does |
+| `use-before-definition-raises` | 392 | a read above the own binding raises UnboundLocalError: 322 raise as python does; the 63 the interim rule refuses run and read the module, none as python does; 7 declared reads drop SPY0200 |
 
 The sweep's largest flips are the expected ones (a `def` that is not a function changes 8,396
 shapes, 6,814 left with no answer; a block that is a function changes 3,389; a closed `def` changes
@@ -510,7 +540,7 @@ The findings are smaller:
    are `let`-like", #1974 comment 6159692382, 2026-10-14, which records no reason beyond the
    escape `let s = s.strip()`) and makes the 2026-12-09 ruling and the R-TI drafts moot.
    `param.rebindable` and `param.declarable` are now true at both stages: 0 shapes change at
-   `today`, and the 1,375 that moved at `ruled` (1,052 run -> refuse, 323 another code) are back
+   `today`, and the 1,375 that moved at `ruled` before slice 6 (1,052 run -> refuse, 323 another code) are back
    at their `today` verdicts. `parameters-let-like-now` keeps the rejected option as a what-if.
    `rebindable` and `declarable` still differ for a `let` (rebound by its own function today,
    never written from another), so both properties stay.
@@ -544,7 +574,7 @@ The findings are smaller:
 
 ### Limits of the bed
 
-- **The shapes are fixed.** A variant is judged on the baseline's 10,801 shapes. A lambda that holds
+- **The shapes are fixed.** A variant is judged on the baseline's 11,121 shapes. A lambda that holds
   statements, or a declaration in a comprehension, is not among them.
 - **Derived, not measured.** A variant's verdict is what the claims say under it. Where it runs,
   the python twin is the only observation.
@@ -574,7 +604,7 @@ enumeration, a measurement, and a list of findings for the owner.
 | Piece | Questions it answers | New definitions | Sources |
 |---|---|---|---|
 | 1. Stores (done) | Which binding does a store write, or why is it refused | function, closed, declares | N6, R-QS, R-RK, R-SZ |
-| 2. Reads and visibility (slices 1 to 5 done) | What a bare, qualified or aliased name means at a position | order, ordered, late (slice 1); hides, region (slice 2); spelling | N1, N2, N4, N5, N7; the 134-row table |
+| 2. Reads and visibility (slices 1 to 6 done) | What a bare, qualified or aliased name means at a position | order, ordered, late (slice 1); hides, region (slice 2); spelling | N1, N2, N4, N5, N7; the 134-row table |
 | 3. Readiness | Whether a value is initialized when read, and in what order initializers run | phase of a slot (now, at call, at iteration, at load), host | N3 and its residue |
 | 4. Members | Static, instance and `const` members; inheritance; nested types; generic statics | member kind, receiver, host identity | classes, inheritance, static_methods, R-KG |
 | 5. Control flow | Reachability, definite assignment, narrowing | flow edges per statement | walrus, type_narrowing, match |

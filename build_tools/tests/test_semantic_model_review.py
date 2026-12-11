@@ -108,6 +108,7 @@ def _past_later_enclosing(c) -> bool:
     if (
         c.use != "read"
         or any(fr.region for fr in c.frames)
+        or any(fr.declared for fr in c.frames)  # a declaration names the binding (R-RK)
         or f.own_visible
         or f.own_below
     ):

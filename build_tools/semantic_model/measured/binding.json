@@ -19074,6 +19074,46 @@
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
 },
+"read @ module:const/class/def+global": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/class/def+global/block": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/class/def+global/comp": {
+"python": "runs:r [10]\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/class/def+global/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/class/def+global/lambda": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/class/def+nonlocal": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:const/class/def+nonlocal/block": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:const/class/def+nonlocal/comp": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:const/class/def+nonlocal/def": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:const/class/def+nonlocal/lambda": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
 "read @ module:const/class/def/block": {
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
@@ -19085,6 +19125,14 @@
 "read @ module:const/class/def/def": {
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:const/class/def/def+global": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/class/def/def+nonlocal": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
 },
 "read @ module:const/class/def/def:let": {
 "python": "runs:r 22\nf2 22\nmod 10\n",
@@ -19122,6 +19170,10 @@
 "python": "runs:r 21\nf1 21\nmod 10\n",
 "sharpy": "runs:r 21\nf1 21\nmod 10\n"
 },
+"read @ module:const/class/def:let/def+nonlocal": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
 "read @ module:const/class/def:let/def:let": {
 "python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
 "sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
@@ -19155,6 +19207,10 @@
 "sharpy": "runs:r [21]\nf1 21\nmod 10\n"
 },
 "read @ module:const/class/def:param/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:param/def+nonlocal": {
 "python": "runs:r 21\nf1 21\nmod 10\n",
 "sharpy": "runs:r 21\nf1 21\nmod 10\n"
 },
@@ -19218,6 +19274,10 @@
 "python": "runs:r 21\nf1 21\nmod 10\n",
 "sharpy": "runs:r 21\nf1 21\nmod 10\n"
 },
+"read @ module:const/class/def:var/def+nonlocal": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
 "read @ module:const/class/def:var/def:let": {
 "python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
 "sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
@@ -19253,6 +19313,10 @@
 "read @ module:const/class/def:var_after/def": {
 "python": "runs:r 21\nf1 21\nmod 10\n",
 "sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:const/class/def:var_after/def+nonlocal": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "refused:SPY0623"
 },
 "read @ module:const/class/def:var_after/def:let": {
 "python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
@@ -19898,6 +19962,110 @@
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
 },
+"read @ module:const/def+global": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/def+global/block": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/def+global/block/block": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/def+global/block/comp": {
+"python": "runs:r [10]\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/def+global/block/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/def+global/block/lambda": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/def+global/comp": {
+"python": "runs:r [10]\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/def+global/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/def+global/def/block": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/def+global/def/comp": {
+"python": "runs:r [10]\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/def+global/def/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/def+global/def/lambda": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/def+global/lambda": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/def+nonlocal": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:const/def+nonlocal/block": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:const/def+nonlocal/block/block": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:const/def+nonlocal/block/comp": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:const/def+nonlocal/block/def": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:const/def+nonlocal/block/lambda": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:const/def+nonlocal/comp": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:const/def+nonlocal/def": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:const/def+nonlocal/def/block": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:const/def+nonlocal/def/comp": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:const/def+nonlocal/def/def": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:const/def+nonlocal/def/lambda": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:const/def+nonlocal/lambda": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
 "read @ module:const/def/block": {
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
@@ -19913,6 +20081,14 @@
 "read @ module:const/def/block/def": {
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:const/def/block/def+global": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/def/block/def+nonlocal": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
 },
 "read @ module:const/def/block/def:let": {
 "python": "runs:r 22\nf2 22\nmod 10\n",
@@ -19942,6 +20118,46 @@
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
 },
+"read @ module:const/def/def+global": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/def/def+global/block": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/def/def+global/comp": {
+"python": "runs:r [10]\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/def/def+global/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/def/def+global/lambda": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/def/def+nonlocal": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:const/def/def+nonlocal/block": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:const/def/def+nonlocal/comp": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:const/def/def+nonlocal/def": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:const/def/def+nonlocal/lambda": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
 "read @ module:const/def/def/block": {
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
@@ -19953,6 +20169,14 @@
 "read @ module:const/def/def/def": {
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:const/def/def/def+global": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/def/def/def+nonlocal": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
 },
 "read @ module:const/def/def/def:let": {
 "python": "runs:r 22\nf2 22\nmod 10\n",
@@ -19990,6 +20214,10 @@
 "python": "runs:r 21\nf1 21\nmod 10\n",
 "sharpy": "runs:r 21\nf1 21\nmod 10\n"
 },
+"read @ module:const/def/def:let/def+nonlocal": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
 "read @ module:const/def/def:let/def:let": {
 "python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
 "sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
@@ -20023,6 +20251,10 @@
 "sharpy": "runs:r [21]\nf1 21\nmod 10\n"
 },
 "read @ module:const/def/def:param/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:const/def/def:param/def+nonlocal": {
 "python": "runs:r 21\nf1 21\nmod 10\n",
 "sharpy": "runs:r 21\nf1 21\nmod 10\n"
 },
@@ -20086,6 +20318,10 @@
 "python": "runs:r 21\nf1 21\nmod 10\n",
 "sharpy": "runs:r 21\nf1 21\nmod 10\n"
 },
+"read @ module:const/def/def:var/def+nonlocal": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
 "read @ module:const/def/def:var/def:let": {
 "python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
 "sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
@@ -20121,6 +20357,10 @@
 "read @ module:const/def/def:var_after/def": {
 "python": "runs:r 21\nf1 21\nmod 10\n",
 "sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:const/def/def:var_after/def+nonlocal": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "refused:SPY0623"
 },
 "read @ module:const/def/def:var_after/def:let": {
 "python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
@@ -20193,6 +20433,26 @@
 "read @ module:const/def:let/def": {
 "python": "runs:r 20\nf0 20\nmod 10\n",
 "sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:const/def:let/def+nonlocal": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/def:let/def+nonlocal/block": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/def:let/def+nonlocal/comp": {
+"python": "runs:r [20]\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/def:let/def+nonlocal/def": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:const/def:let/def+nonlocal/lambda": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0225"
 },
 "read @ module:const/def:let/def/block": {
 "python": "runs:r 20\nf0 20\nmod 10\n",
@@ -20363,6 +20623,26 @@
 "sharpy": "runs:r [20]\nf0 20\nmod 10\n"
 },
 "read @ module:const/def:param/def": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:const/def:param/def+nonlocal": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:const/def:param/def+nonlocal/block": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:const/def:param/def+nonlocal/comp": {
+"python": "runs:r [20]\nf0 20\nmod 10\n",
+"sharpy": "runs:r [20]\nf0 20\nmod 10\n"
+},
+"read @ module:const/def:param/def+nonlocal/def": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:const/def:param/def+nonlocal/lambda": {
 "python": "runs:r 20\nf0 20\nmod 10\n",
 "sharpy": "runs:r 20\nf0 20\nmod 10\n"
 },
@@ -20666,6 +20946,26 @@
 "python": "runs:r 20\nf0 20\nmod 10\n",
 "sharpy": "runs:r 20\nf0 20\nmod 10\n"
 },
+"read @ module:const/def:var/def+nonlocal": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:const/def:var/def+nonlocal/block": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:const/def:var/def+nonlocal/comp": {
+"python": "runs:r [20]\nf0 20\nmod 10\n",
+"sharpy": "runs:r [20]\nf0 20\nmod 10\n"
+},
+"read @ module:const/def:var/def+nonlocal/def": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:const/def:var/def+nonlocal/lambda": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
 "read @ module:const/def:var/def/block": {
 "python": "runs:r 20\nf0 20\nmod 10\n",
 "sharpy": "runs:r 20\nf0 20\nmod 10\n"
@@ -20838,6 +21138,26 @@
 "python": "runs:r 20\nf0 20\nmod 10\n",
 "sharpy": "runs:r 10\nf0 20\nmod 10\n"
 },
+"read @ module:const/def:var_after/def+nonlocal": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:const/def:var_after/def+nonlocal/block": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:const/def:var_after/def+nonlocal/comp": {
+"python": "runs:r [20]\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:const/def:var_after/def+nonlocal/def": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:const/def:var_after/def+nonlocal/lambda": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0623"
+},
 "read @ module:const/def:var_after/def/block": {
 "python": "runs:r 20\nf0 20\nmod 10\n",
 "sharpy": "runs:r 10\nf0 20\nmod 10\n"
@@ -20966,6 +21286,46 @@
 "python": "raises:NameError",
 "sharpy": "refused:SPY0200"
 },
+"read @ module:none/class/def+global": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/class/def+global/block": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/class/def+global/comp": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/class/def+global/def": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/class/def+global/lambda": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/class/def+nonlocal": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/class/def+nonlocal/block": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/class/def+nonlocal/comp": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/class/def+nonlocal/def": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/class/def+nonlocal/lambda": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
 "read @ module:none/class/def/block": {
 "python": "raises:NameError",
 "sharpy": "refused:SPY0200"
@@ -20977,6 +21337,14 @@
 "read @ module:none/class/def/def": {
 "python": "raises:NameError",
 "sharpy": "refused:SPY0200"
+},
+"read @ module:none/class/def/def+global": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/class/def/def+nonlocal": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
 },
 "read @ module:none/class/def/def:let": {
 "python": "runs:r 22\nf2 22\n",
@@ -21014,6 +21382,10 @@
 "python": "runs:r 21\nf1 21\n",
 "sharpy": "runs:r 21\nf1 21\n"
 },
+"read @ module:none/class/def:let/def+nonlocal": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "refused:SPY0225"
+},
 "read @ module:none/class/def:let/def:let": {
 "python": "runs:r 22\nf2 22\nf1 21\n",
 "sharpy": "runs:r 22\nf2 22\nf1 21\n"
@@ -21047,6 +21419,10 @@
 "sharpy": "runs:r [21]\nf1 21\n"
 },
 "read @ module:none/class/def:param/def": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/class/def:param/def+nonlocal": {
 "python": "runs:r 21\nf1 21\n",
 "sharpy": "runs:r 21\nf1 21\n"
 },
@@ -21110,6 +21486,10 @@
 "python": "runs:r 21\nf1 21\n",
 "sharpy": "runs:r 21\nf1 21\n"
 },
+"read @ module:none/class/def:var/def+nonlocal": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
 "read @ module:none/class/def:var/def:let": {
 "python": "runs:r 22\nf2 22\nf1 21\n",
 "sharpy": "runs:r 22\nf2 22\nf1 21\n"
@@ -21145,6 +21525,10 @@
 "read @ module:none/class/def:var_after/def": {
 "python": "runs:r 21\nf1 21\n",
 "sharpy": "refused:SPY0200"
+},
+"read @ module:none/class/def:var_after/def+nonlocal": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "refused:SPY0623"
 },
 "read @ module:none/class/def:var_after/def:let": {
 "python": "runs:r 22\nf2 22\nf1 21\n",
@@ -22190,6 +22574,110 @@
 "python": "raises:NameError",
 "sharpy": "refused:SPY0200"
 },
+"read @ module:none/def+global": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def+global/block": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def+global/block/block": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def+global/block/comp": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def+global/block/def": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def+global/block/lambda": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def+global/comp": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def+global/def": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def+global/def/block": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def+global/def/comp": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def+global/def/def": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def+global/def/lambda": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def+global/lambda": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def+nonlocal": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def+nonlocal/block": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def+nonlocal/block/block": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def+nonlocal/block/comp": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def+nonlocal/block/def": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def+nonlocal/block/lambda": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def+nonlocal/comp": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def+nonlocal/def": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def+nonlocal/def/block": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def+nonlocal/def/comp": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def+nonlocal/def/def": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def+nonlocal/def/lambda": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def+nonlocal/lambda": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
 "read @ module:none/def/block": {
 "python": "raises:NameError",
 "sharpy": "refused:SPY0200"
@@ -22205,6 +22693,14 @@
 "read @ module:none/def/block/def": {
 "python": "raises:NameError",
 "sharpy": "refused:SPY0200"
+},
+"read @ module:none/def/block/def+global": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def/block/def+nonlocal": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
 },
 "read @ module:none/def/block/def:let": {
 "python": "runs:r 22\nf2 22\n",
@@ -22234,6 +22730,46 @@
 "python": "raises:NameError",
 "sharpy": "refused:SPY0200"
 },
+"read @ module:none/def/def+global": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def/def+global/block": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def/def+global/comp": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def/def+global/def": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def/def+global/lambda": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def/def+nonlocal": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def/def+nonlocal/block": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def/def+nonlocal/comp": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def/def+nonlocal/def": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def/def+nonlocal/lambda": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
 "read @ module:none/def/def/block": {
 "python": "raises:NameError",
 "sharpy": "refused:SPY0200"
@@ -22245,6 +22781,14 @@
 "read @ module:none/def/def/def": {
 "python": "raises:NameError",
 "sharpy": "refused:SPY0200"
+},
+"read @ module:none/def/def/def+global": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def/def/def+nonlocal": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
 },
 "read @ module:none/def/def/def:let": {
 "python": "runs:r 22\nf2 22\n",
@@ -22282,6 +22826,10 @@
 "python": "runs:r 21\nf1 21\n",
 "sharpy": "runs:r 21\nf1 21\n"
 },
+"read @ module:none/def/def:let/def+nonlocal": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "refused:SPY0225"
+},
 "read @ module:none/def/def:let/def:let": {
 "python": "runs:r 22\nf2 22\nf1 21\n",
 "sharpy": "runs:r 22\nf2 22\nf1 21\n"
@@ -22315,6 +22863,10 @@
 "sharpy": "runs:r [21]\nf1 21\n"
 },
 "read @ module:none/def/def:param/def": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
+"read @ module:none/def/def:param/def+nonlocal": {
 "python": "runs:r 21\nf1 21\n",
 "sharpy": "runs:r 21\nf1 21\n"
 },
@@ -22378,6 +22930,10 @@
 "python": "runs:r 21\nf1 21\n",
 "sharpy": "runs:r 21\nf1 21\n"
 },
+"read @ module:none/def/def:var/def+nonlocal": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "runs:r 21\nf1 21\n"
+},
 "read @ module:none/def/def:var/def:let": {
 "python": "runs:r 22\nf2 22\nf1 21\n",
 "sharpy": "runs:r 22\nf2 22\nf1 21\n"
@@ -22413,6 +22969,10 @@
 "read @ module:none/def/def:var_after/def": {
 "python": "runs:r 21\nf1 21\n",
 "sharpy": "refused:SPY0200"
+},
+"read @ module:none/def/def:var_after/def+nonlocal": {
+"python": "runs:r 21\nf1 21\n",
+"sharpy": "refused:SPY0623"
 },
 "read @ module:none/def/def:var_after/def:let": {
 "python": "runs:r 22\nf2 22\nf1 21\n",
@@ -22485,6 +23045,26 @@
 "read @ module:none/def:let/def": {
 "python": "runs:r 20\nf0 20\n",
 "sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def:let/def+nonlocal": {
+"python": "runs:r 20\nf0 20\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:none/def:let/def+nonlocal/block": {
+"python": "runs:r 20\nf0 20\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:none/def:let/def+nonlocal/comp": {
+"python": "runs:r [20]\nf0 20\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:none/def:let/def+nonlocal/def": {
+"python": "runs:r 20\nf0 20\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:none/def:let/def+nonlocal/lambda": {
+"python": "runs:r 20\nf0 20\n",
+"sharpy": "refused:SPY0225"
 },
 "read @ module:none/def:let/def/block": {
 "python": "runs:r 20\nf0 20\n",
@@ -22735,6 +23315,26 @@
 "sharpy": "runs:r [20]\nf0 20\n"
 },
 "read @ module:none/def:param/def": {
+"python": "runs:r 20\nf0 20\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def:param/def+nonlocal": {
+"python": "runs:r 20\nf0 20\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def:param/def+nonlocal/block": {
+"python": "runs:r 20\nf0 20\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def:param/def+nonlocal/comp": {
+"python": "runs:r [20]\nf0 20\n",
+"sharpy": "runs:r [20]\nf0 20\n"
+},
+"read @ module:none/def:param/def+nonlocal/def": {
+"python": "runs:r 20\nf0 20\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def:param/def+nonlocal/lambda": {
 "python": "runs:r 20\nf0 20\n",
 "sharpy": "runs:r 20\nf0 20\n"
 },
@@ -23198,6 +23798,26 @@
 "python": "runs:r 20\nf0 20\n",
 "sharpy": "runs:r 20\nf0 20\n"
 },
+"read @ module:none/def:var/def+nonlocal": {
+"python": "runs:r 20\nf0 20\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def:var/def+nonlocal/block": {
+"python": "runs:r 20\nf0 20\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def:var/def+nonlocal/comp": {
+"python": "runs:r [20]\nf0 20\n",
+"sharpy": "runs:r [20]\nf0 20\n"
+},
+"read @ module:none/def:var/def+nonlocal/def": {
+"python": "runs:r 20\nf0 20\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def:var/def+nonlocal/lambda": {
+"python": "runs:r 20\nf0 20\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
 "read @ module:none/def:var/def/block": {
 "python": "runs:r 20\nf0 20\n",
 "sharpy": "runs:r 20\nf0 20\n"
@@ -23449,6 +24069,26 @@
 "read @ module:none/def:var_after/def": {
 "python": "runs:r 20\nf0 20\n",
 "sharpy": "refused:SPY0200"
+},
+"read @ module:none/def:var_after/def+nonlocal": {
+"python": "runs:r 20\nf0 20\n",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def:var_after/def+nonlocal/block": {
+"python": "runs:r 20\nf0 20\n",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def:var_after/def+nonlocal/comp": {
+"python": "runs:r [20]\nf0 20\n",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def:var_after/def+nonlocal/def": {
+"python": "runs:r 20\nf0 20\n",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:none/def:var_after/def+nonlocal/lambda": {
+"python": "runs:r 20\nf0 20\n",
+"sharpy": "refused:SPY0623"
 },
 "read @ module:none/def:var_after/def/block": {
 "python": "runs:r 20\nf0 20\n",
@@ -24006,6 +24646,46 @@
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
 },
+"read @ module:var/class/def+global": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/class/def+global/block": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/class/def+global/comp": {
+"python": "runs:r [10]\nmod 10\n",
+"sharpy": "runs:r [10]\nmod 10\n"
+},
+"read @ module:var/class/def+global/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/class/def+global/lambda": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/class/def+nonlocal": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var/class/def+nonlocal/block": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var/class/def+nonlocal/comp": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var/class/def+nonlocal/def": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var/class/def+nonlocal/lambda": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
 "read @ module:var/class/def/block": {
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
@@ -24017,6 +24697,14 @@
 "read @ module:var/class/def/def": {
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/class/def/def+global": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/class/def/def+nonlocal": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
 },
 "read @ module:var/class/def/def:let": {
 "python": "runs:r 22\nf2 22\nmod 10\n",
@@ -24054,6 +24742,10 @@
 "python": "runs:r 21\nf1 21\nmod 10\n",
 "sharpy": "runs:r 21\nf1 21\nmod 10\n"
 },
+"read @ module:var/class/def:let/def+nonlocal": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
 "read @ module:var/class/def:let/def:let": {
 "python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
 "sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
@@ -24087,6 +24779,10 @@
 "sharpy": "runs:r [21]\nf1 21\nmod 10\n"
 },
 "read @ module:var/class/def:param/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:param/def+nonlocal": {
 "python": "runs:r 21\nf1 21\nmod 10\n",
 "sharpy": "runs:r 21\nf1 21\nmod 10\n"
 },
@@ -24150,6 +24846,10 @@
 "python": "runs:r 21\nf1 21\nmod 10\n",
 "sharpy": "runs:r 21\nf1 21\nmod 10\n"
 },
+"read @ module:var/class/def:var/def+nonlocal": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
 "read @ module:var/class/def:var/def:let": {
 "python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
 "sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
@@ -24185,6 +24885,10 @@
 "read @ module:var/class/def:var_after/def": {
 "python": "runs:r 21\nf1 21\nmod 10\n",
 "sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:var/class/def:var_after/def+nonlocal": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "refused:SPY0623"
 },
 "read @ module:var/class/def:var_after/def:let": {
 "python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
@@ -24830,6 +25534,110 @@
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
 },
+"read @ module:var/def+global": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def+global/block": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def+global/block/block": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def+global/block/comp": {
+"python": "runs:r [10]\nmod 10\n",
+"sharpy": "runs:r [10]\nmod 10\n"
+},
+"read @ module:var/def+global/block/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def+global/block/lambda": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def+global/comp": {
+"python": "runs:r [10]\nmod 10\n",
+"sharpy": "runs:r [10]\nmod 10\n"
+},
+"read @ module:var/def+global/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def+global/def/block": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def+global/def/comp": {
+"python": "runs:r [10]\nmod 10\n",
+"sharpy": "runs:r [10]\nmod 10\n"
+},
+"read @ module:var/def+global/def/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def+global/def/lambda": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def+global/lambda": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def+nonlocal": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var/def+nonlocal/block": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var/def+nonlocal/block/block": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var/def+nonlocal/block/comp": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var/def+nonlocal/block/def": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var/def+nonlocal/block/lambda": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var/def+nonlocal/comp": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var/def+nonlocal/def": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var/def+nonlocal/def/block": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var/def+nonlocal/def/comp": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var/def+nonlocal/def/def": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var/def+nonlocal/def/lambda": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var/def+nonlocal/lambda": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
 "read @ module:var/def/block": {
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
@@ -24845,6 +25653,14 @@
 "read @ module:var/def/block/def": {
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def/block/def+global": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def/block/def+nonlocal": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
 },
 "read @ module:var/def/block/def:let": {
 "python": "runs:r 22\nf2 22\nmod 10\n",
@@ -24874,6 +25690,46 @@
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
 },
+"read @ module:var/def/def+global": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def/def+global/block": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def/def+global/comp": {
+"python": "runs:r [10]\nmod 10\n",
+"sharpy": "runs:r [10]\nmod 10\n"
+},
+"read @ module:var/def/def+global/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def/def+global/lambda": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def/def+nonlocal": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var/def/def+nonlocal/block": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var/def/def+nonlocal/comp": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var/def/def+nonlocal/def": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var/def/def+nonlocal/lambda": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
 "read @ module:var/def/def/block": {
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
@@ -24885,6 +25741,14 @@
 "read @ module:var/def/def/def": {
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def/def/def+global": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def/def/def+nonlocal": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
 },
 "read @ module:var/def/def/def:let": {
 "python": "runs:r 22\nf2 22\nmod 10\n",
@@ -24922,6 +25786,10 @@
 "python": "runs:r 21\nf1 21\nmod 10\n",
 "sharpy": "runs:r 21\nf1 21\nmod 10\n"
 },
+"read @ module:var/def/def:let/def+nonlocal": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
 "read @ module:var/def/def:let/def:let": {
 "python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
 "sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
@@ -24955,6 +25823,10 @@
 "sharpy": "runs:r [21]\nf1 21\nmod 10\n"
 },
 "read @ module:var/def/def:param/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var/def/def:param/def+nonlocal": {
 "python": "runs:r 21\nf1 21\nmod 10\n",
 "sharpy": "runs:r 21\nf1 21\nmod 10\n"
 },
@@ -25018,6 +25890,10 @@
 "python": "runs:r 21\nf1 21\nmod 10\n",
 "sharpy": "runs:r 21\nf1 21\nmod 10\n"
 },
+"read @ module:var/def/def:var/def+nonlocal": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
 "read @ module:var/def/def:var/def:let": {
 "python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
 "sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
@@ -25053,6 +25929,10 @@
 "read @ module:var/def/def:var_after/def": {
 "python": "runs:r 21\nf1 21\nmod 10\n",
 "sharpy": "runs:r 10\nf1 21\nmod 10\n"
+},
+"read @ module:var/def/def:var_after/def+nonlocal": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "refused:SPY0623"
 },
 "read @ module:var/def/def:var_after/def:let": {
 "python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
@@ -25125,6 +26005,26 @@
 "read @ module:var/def:let/def": {
 "python": "runs:r 20\nf0 20\nmod 10\n",
 "sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def:let/def+nonlocal": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:var/def:let/def+nonlocal/block": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:var/def:let/def+nonlocal/comp": {
+"python": "runs:r [20]\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:var/def:let/def+nonlocal/def": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:var/def:let/def+nonlocal/lambda": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0225"
 },
 "read @ module:var/def:let/def/block": {
 "python": "runs:r 20\nf0 20\nmod 10\n",
@@ -25295,6 +26195,26 @@
 "sharpy": "runs:r [20]\nf0 20\nmod 10\n"
 },
 "read @ module:var/def:param/def": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def:param/def+nonlocal": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def:param/def+nonlocal/block": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def:param/def+nonlocal/comp": {
+"python": "runs:r [20]\nf0 20\nmod 10\n",
+"sharpy": "runs:r [20]\nf0 20\nmod 10\n"
+},
+"read @ module:var/def:param/def+nonlocal/def": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def:param/def+nonlocal/lambda": {
 "python": "runs:r 20\nf0 20\nmod 10\n",
 "sharpy": "runs:r 20\nf0 20\nmod 10\n"
 },
@@ -25598,6 +26518,26 @@
 "python": "runs:r 20\nf0 20\nmod 10\n",
 "sharpy": "runs:r 20\nf0 20\nmod 10\n"
 },
+"read @ module:var/def:var/def+nonlocal": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def:var/def+nonlocal/block": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def:var/def+nonlocal/comp": {
+"python": "runs:r [20]\nf0 20\nmod 10\n",
+"sharpy": "runs:r [20]\nf0 20\nmod 10\n"
+},
+"read @ module:var/def:var/def+nonlocal/def": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def:var/def+nonlocal/lambda": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
 "read @ module:var/def:var/def/block": {
 "python": "runs:r 20\nf0 20\nmod 10\n",
 "sharpy": "runs:r 20\nf0 20\nmod 10\n"
@@ -25769,6 +26709,26 @@
 "read @ module:var/def:var_after/def": {
 "python": "runs:r 20\nf0 20\nmod 10\n",
 "sharpy": "runs:r 10\nf0 20\nmod 10\n"
+},
+"read @ module:var/def:var_after/def+nonlocal": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var/def:var_after/def+nonlocal/block": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var/def:var_after/def+nonlocal/comp": {
+"python": "runs:r [20]\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var/def:var_after/def+nonlocal/def": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var/def:var_after/def+nonlocal/lambda": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0623"
 },
 "read @ module:var/def:var_after/def/block": {
 "python": "runs:r 20\nf0 20\nmod 10\n",
@@ -26234,6 +27194,46 @@
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
 },
+"read @ module:var_after/class/def+global": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/class/def+global/block": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/class/def+global/comp": {
+"python": "runs:r [10]\nmod 10\n",
+"sharpy": "runs:r [10]\nmod 10\n"
+},
+"read @ module:var_after/class/def+global/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/class/def+global/lambda": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/class/def+nonlocal": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var_after/class/def+nonlocal/block": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var_after/class/def+nonlocal/comp": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var_after/class/def+nonlocal/def": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var_after/class/def+nonlocal/lambda": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
 "read @ module:var_after/class/def/block": {
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
@@ -26245,6 +27245,14 @@
 "read @ module:var_after/class/def/def": {
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/class/def/def+global": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/class/def/def+nonlocal": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
 },
 "read @ module:var_after/class/def/def:let": {
 "python": "runs:r 22\nf2 22\nmod 10\n",
@@ -26282,6 +27290,10 @@
 "python": "runs:r 21\nf1 21\nmod 10\n",
 "sharpy": "runs:r 21\nf1 21\nmod 10\n"
 },
+"read @ module:var_after/class/def:let/def+nonlocal": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
 "read @ module:var_after/class/def:let/def:let": {
 "python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
 "sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
@@ -26315,6 +27327,10 @@
 "sharpy": "runs:r [21]\nf1 21\nmod 10\n"
 },
 "read @ module:var_after/class/def:param/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/class/def:param/def+nonlocal": {
 "python": "runs:r 21\nf1 21\nmod 10\n",
 "sharpy": "runs:r 21\nf1 21\nmod 10\n"
 },
@@ -26378,6 +27394,10 @@
 "python": "runs:r 21\nf1 21\nmod 10\n",
 "sharpy": "runs:r 21\nf1 21\nmod 10\n"
 },
+"read @ module:var_after/class/def:var/def+nonlocal": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
 "read @ module:var_after/class/def:var/def:let": {
 "python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
 "sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
@@ -26413,6 +27433,10 @@
 "read @ module:var_after/class/def:var_after/def": {
 "python": "runs:r 21\nf1 21\nmod 10\n",
 "sharpy": "refused:SPY0200"
+},
+"read @ module:var_after/class/def:var_after/def+nonlocal": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "refused:SPY0623"
 },
 "read @ module:var_after/class/def:var_after/def:let": {
 "python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
@@ -27058,6 +28082,110 @@
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
 },
+"read @ module:var_after/def+global": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/def+global/block": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/def+global/block/block": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/def+global/block/comp": {
+"python": "runs:r [10]\nmod 10\n",
+"sharpy": "runs:r [10]\nmod 10\n"
+},
+"read @ module:var_after/def+global/block/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/def+global/block/lambda": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/def+global/comp": {
+"python": "runs:r [10]\nmod 10\n",
+"sharpy": "runs:r [10]\nmod 10\n"
+},
+"read @ module:var_after/def+global/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/def+global/def/block": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/def+global/def/comp": {
+"python": "runs:r [10]\nmod 10\n",
+"sharpy": "runs:r [10]\nmod 10\n"
+},
+"read @ module:var_after/def+global/def/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/def+global/def/lambda": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/def+global/lambda": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/def+nonlocal": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var_after/def+nonlocal/block": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var_after/def+nonlocal/block/block": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var_after/def+nonlocal/block/comp": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var_after/def+nonlocal/block/def": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var_after/def+nonlocal/block/lambda": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var_after/def+nonlocal/comp": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var_after/def+nonlocal/def": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var_after/def+nonlocal/def/block": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var_after/def+nonlocal/def/comp": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var_after/def+nonlocal/def/def": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var_after/def+nonlocal/def/lambda": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var_after/def+nonlocal/lambda": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
 "read @ module:var_after/def/block": {
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
@@ -27073,6 +28201,14 @@
 "read @ module:var_after/def/block/def": {
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/def/block/def+global": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/def/block/def+nonlocal": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
 },
 "read @ module:var_after/def/block/def:let": {
 "python": "runs:r 22\nf2 22\nmod 10\n",
@@ -27102,6 +28238,46 @@
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
 },
+"read @ module:var_after/def/def+global": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/def/def+global/block": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/def/def+global/comp": {
+"python": "runs:r [10]\nmod 10\n",
+"sharpy": "runs:r [10]\nmod 10\n"
+},
+"read @ module:var_after/def/def+global/def": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/def/def+global/lambda": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/def/def+nonlocal": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var_after/def/def+nonlocal/block": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var_after/def/def+nonlocal/comp": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var_after/def/def+nonlocal/def": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var_after/def/def+nonlocal/lambda": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
+},
 "read @ module:var_after/def/def/block": {
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
@@ -27113,6 +28289,14 @@
 "read @ module:var_after/def/def/def": {
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/def/def/def+global": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var_after/def/def/def+nonlocal": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0623"
 },
 "read @ module:var_after/def/def/def:let": {
 "python": "runs:r 22\nf2 22\nmod 10\n",
@@ -27150,6 +28334,10 @@
 "python": "runs:r 21\nf1 21\nmod 10\n",
 "sharpy": "runs:r 21\nf1 21\nmod 10\n"
 },
+"read @ module:var_after/def/def:let/def+nonlocal": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
 "read @ module:var_after/def/def:let/def:let": {
 "python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
 "sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
@@ -27183,6 +28371,10 @@
 "sharpy": "runs:r [21]\nf1 21\nmod 10\n"
 },
 "read @ module:var_after/def/def:param/def": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
+"read @ module:var_after/def/def:param/def+nonlocal": {
 "python": "runs:r 21\nf1 21\nmod 10\n",
 "sharpy": "runs:r 21\nf1 21\nmod 10\n"
 },
@@ -27246,6 +28438,10 @@
 "python": "runs:r 21\nf1 21\nmod 10\n",
 "sharpy": "runs:r 21\nf1 21\nmod 10\n"
 },
+"read @ module:var_after/def/def:var/def+nonlocal": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "runs:r 21\nf1 21\nmod 10\n"
+},
 "read @ module:var_after/def/def:var/def:let": {
 "python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
 "sharpy": "runs:r 22\nf2 22\nf1 21\nmod 10\n"
@@ -27281,6 +28477,10 @@
 "read @ module:var_after/def/def:var_after/def": {
 "python": "runs:r 21\nf1 21\nmod 10\n",
 "sharpy": "refused:SPY0200"
+},
+"read @ module:var_after/def/def:var_after/def+nonlocal": {
+"python": "runs:r 21\nf1 21\nmod 10\n",
+"sharpy": "refused:SPY0623"
 },
 "read @ module:var_after/def/def:var_after/def:let": {
 "python": "runs:r 22\nf2 22\nf1 21\nmod 10\n",
@@ -27353,6 +28553,26 @@
 "read @ module:var_after/def:let/def": {
 "python": "runs:r 20\nf0 20\nmod 10\n",
 "sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var_after/def:let/def+nonlocal": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:var_after/def:let/def+nonlocal/block": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:var_after/def:let/def+nonlocal/comp": {
+"python": "runs:r [20]\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:var_after/def:let/def+nonlocal/def": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0225"
+},
+"read @ module:var_after/def:let/def+nonlocal/lambda": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0225"
 },
 "read @ module:var_after/def:let/def/block": {
 "python": "runs:r 20\nf0 20\nmod 10\n",
@@ -27523,6 +28743,26 @@
 "sharpy": "runs:r [20]\nf0 20\nmod 10\n"
 },
 "read @ module:var_after/def:param/def": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var_after/def:param/def+nonlocal": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var_after/def:param/def+nonlocal/block": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var_after/def:param/def+nonlocal/comp": {
+"python": "runs:r [20]\nf0 20\nmod 10\n",
+"sharpy": "runs:r [20]\nf0 20\nmod 10\n"
+},
+"read @ module:var_after/def:param/def+nonlocal/def": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var_after/def:param/def+nonlocal/lambda": {
 "python": "runs:r 20\nf0 20\nmod 10\n",
 "sharpy": "runs:r 20\nf0 20\nmod 10\n"
 },
@@ -27826,6 +29066,26 @@
 "python": "runs:r 20\nf0 20\nmod 10\n",
 "sharpy": "runs:r 20\nf0 20\nmod 10\n"
 },
+"read @ module:var_after/def:var/def+nonlocal": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var_after/def:var/def+nonlocal/block": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var_after/def:var/def+nonlocal/comp": {
+"python": "runs:r [20]\nf0 20\nmod 10\n",
+"sharpy": "runs:r [20]\nf0 20\nmod 10\n"
+},
+"read @ module:var_after/def:var/def+nonlocal/def": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var_after/def:var/def+nonlocal/lambda": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
 "read @ module:var_after/def:var/def/block": {
 "python": "runs:r 20\nf0 20\nmod 10\n",
 "sharpy": "runs:r 20\nf0 20\nmod 10\n"
@@ -27997,6 +29257,26 @@
 "read @ module:var_after/def:var_after/def": {
 "python": "runs:r 20\nf0 20\nmod 10\n",
 "sharpy": "refused:SPY0200"
+},
+"read @ module:var_after/def:var_after/def+nonlocal": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var_after/def:var_after/def+nonlocal/block": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var_after/def:var_after/def+nonlocal/comp": {
+"python": "runs:r [20]\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var_after/def:var_after/def+nonlocal/def": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0623"
+},
+"read @ module:var_after/def:var_after/def+nonlocal/lambda": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "refused:SPY0623"
 },
 "read @ module:var_after/def:var_after/def/block": {
 "python": "runs:r 20\nf0 20\nmod 10\n",
