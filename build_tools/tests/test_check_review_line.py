@@ -1748,3 +1748,95 @@ def test_only_the_no_newline_marker_is_skipped() -> None:
     assert mod.version_only(CSPROJ_DIFF + pair + marker, ["src/A/A.csproj"]) is None
     other = '\\ <Target Name="E"/>\n'
     assert mod.version_only(CSPROJ_DIFF + pair + other, ["src/A/A.csproj"]) is not None
+
+
+# --- Path names (#2856): git prints a name with a non-ASCII byte as `"src/A\303\251.cs"` ----------
+
+PATH_NAMES = {
+    "ascii": "plain.cs",
+    "non-ASCII": "é.cs",
+    "CJK": "日本.cs",
+    "double quote": 'q"uote.cs',
+    "backslash": "back\\slash.cs",
+    "tab": "tab\there.cs",
+    "newline": "new\nline.cs",
+    "space": "sp ace.cs",
+    "star": "st*r.cs",
+    "brackets": "[b].cs",
+}
+PATH_DIRS = {"src": True, "build_tools": True, ".github/workflows": True, "docs": False}
+# git prints these C-quoted whatever core.quotePath says; the check cannot read their directory, so
+# it counts them as code (a docs file with a tab in its name needing the line is the price).
+STILL_QUOTED = {"double quote", "backslash", "tab", "newline"}
+
+
+@pytest.fixture
+def named(tmp_path: Path) -> Path:
+    r = tmp_path / "repo"
+    r.mkdir()
+    git(r, "init", "-q", "-b", "dev")
+    git(r, "config", "user.email", "t@example.invalid")
+    git(r, "config", "user.name", "t")
+    git(r, "config", "commit.gpgsign", "false")
+    commit(r, "src/a.cs", "0")
+    git(r, "switch", "-q", "-c", "lane")
+    return r
+
+
+@pytest.mark.parametrize("directory", PATH_DIRS)
+@pytest.mark.parametrize("name", PATH_NAMES)
+def test_a_code_path_is_one_whatever_its_name(named, name: str, directory: str) -> None:
+    head = commit(named, f"{directory}/{PATH_NAMES[name]}", "1")
+    g = mod.Git(str(named))
+    paths = g.changed_paths("dev", head)
+    assert len(paths) == 1, paths
+    code = PATH_DIRS[directory] or name in STILL_QUOTED
+    want = mod.MISSING if code else mod.NOT_REQUIRED
+    result = mod.judge("", paths, head, "dev", g, author="someone")
+    assert result.verdict == want, (paths, result.detail)
+
+
+@pytest.mark.parametrize("name", PATH_NAMES)
+def test_code_after_the_review_is_stale_whatever_its_name(named, name: str) -> None:
+    reviewed = commit(named, "src/b.cs", "1")
+    head = commit(named, f"src/{PATH_NAMES[name]}", "1")
+    g = mod.Git(str(named))
+    body = f"Independent review @ {reviewed[:9]}: merge; 1 applied, 0 declined"
+    result = mod.judge(body, g.changed_paths("dev", head), head, "dev", g)
+    assert result.verdict == mod.STALE, result.detail
+
+
+NAMED_CSPROJ = '<Project>\n  <ItemGroup>\n    <PackageReference Include="Foo" Version="{}" />\n  </ItemGroup>\n</Project>\n'
+
+
+@pytest.mark.parametrize(
+    "directory, exempt",
+    [
+        ("src/Ünï", True),  # a non-ASCII manifest is read raw and still exempt
+        ("src/日本", True),
+        ("src/sp ace", True),
+        ("src/[a]", True),  # literal, though `src/a` also exists and is unchanged
+        ("src/st*r", True),
+        ('src/q"uote', False),  # git still quotes it: counted as code, never exempt
+        ("src/back\\slash", False),
+    ],
+)
+def test_a_dependabot_bump_of_a_manifest_named_oddly(
+    named, directory: str, exempt: bool
+) -> None:
+    for d in (directory, "src/a", "src/st1r"):
+        (named / d).mkdir(parents=True, exist_ok=True)
+        (named / d / "A.csproj").write_text(NAMED_CSPROJ.format("1.0.0"))
+    git(named, "add", "-A")
+    git(named, "commit", "-q", "-m", "manifests")
+    git(named, "branch", "-f", "dev", "HEAD")
+    (named / directory / "A.csproj").write_text(NAMED_CSPROJ.format("1.1.0"))
+    git(named, "add", "-A")
+    git(named, "commit", "-q", "-m", "bump")
+    head = git(named, "rev-parse", "HEAD")
+    g = mod.Git(str(named))
+    result = mod.judge(
+        "", g.changed_paths("dev", head), head, "dev", g, author="dependabot[bot]"
+    )
+    want = mod.NOT_REQUIRED if exempt else mod.MISSING
+    assert result.verdict == want, result.detail

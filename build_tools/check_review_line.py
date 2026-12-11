@@ -33,6 +33,11 @@ every later `review @` on it is a `second|third|fourth|fifth|final review @ <hex
 punctuation, a dash or the end of the line. So `Independent review @ head pending; ... second
 review @ X: merge` is malformed, not passed on the later clause.
 
+Path names (#2856). git is run with `core.quotePath=false`, so a non-ASCII name is read as itself;
+a name git still prints C-quoted (`"`, a backslash, a tab, a newline) cannot be matched against a
+prefix and counts as a code path, so no name is a way past the check (a docs file named so needs the
+line, and is never a manifest for the Dependabot exemption).
+
 Verdicts, in the order they are decided (the sha checks come before `do not merge`, so a rebased
 branch gets the rebase hint; every one of them fails the check):
 
@@ -208,7 +213,10 @@ REBASE_HINT = "; if the branch was rebased with changes, the review must be repe
 
 
 def is_code_path(path: str) -> bool:
-    return path.startswith(CODE_PREFIXES) or path in CODE_FILES
+    # A path git still prints C-quoted (`"..."`: a `"`, a backslash or a control character in the
+    # name; non-ASCII names are printed raw, see Git.NO_QUOTE) cannot be matched against a prefix,
+    # so it counts as code: a name must not be a way past the check (#2856).
+    return path.startswith('"') or path.startswith(CODE_PREFIXES) or path in CODE_FILES
 
 
 def is_manifest_path(path: str) -> bool:
@@ -452,9 +460,16 @@ class Git:
     def __init__(self, cwd: Optional[str] = None) -> None:
         self.cwd = cwd
 
+    # Without it git prints a non-ASCII path as `"src/A\\303\\251.cs"`, which no prefix matches (#2856).
+    NO_QUOTE = ("-c", "core.quotePath=false")
+
     def _run(self, *args: str) -> subprocess.CompletedProcess:
         return subprocess.run(
-            ["git", *args], capture_output=True, text=True, cwd=self.cwd, check=False
+            ["git", *self.NO_QUOTE, *args],
+            capture_output=True,
+            text=True,
+            cwd=self.cwd,
+            check=False,
         )
 
     def is_ancestor(self, ancestor: str, head: str) -> bool:
@@ -495,6 +510,7 @@ class Git:
         r = subprocess.run(
             [
                 "git",
+                *self.NO_QUOTE,
                 "diff",
                 "--no-renames",
                 "--no-color",
