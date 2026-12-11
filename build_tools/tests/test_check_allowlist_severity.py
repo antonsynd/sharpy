@@ -291,6 +291,13 @@ def test_a_prefix_ruling_over_rows_new_in_a_multi_change_range_passes():
     assert mod.compare(NAME_RES, mainline, dev) == []  # the promotion: the rows are new
 
 
+def test_a_prefix_ruling_over_new_never_worsened_rows_passes_and_waives_nothing():
+    """The accepted looseness of the range rule: the ruling is inert, never a waiver."""
+    base = _file(_row("b/x", "Ice"))
+    head = _file(_ruling("a/*"), _row("a/x", "FalseRefusal"), _row("b/x", "SilentWrong"))
+    assert [f.key for f in mod.compare(NAME_RES, base, head)] == ["b/x"]
+
+
 def test_a_prefix_ruling_already_at_base_is_inert():
     base = _file(_ruling("a/*"), _row("a/x", "Ice"))
     head = _file(_ruling("a/*"), _row("a/x", "SilentWrong"), _row("a/y", "SilentWrong"))

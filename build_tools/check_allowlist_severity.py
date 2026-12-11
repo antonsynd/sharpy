@@ -42,6 +42,7 @@ exact ruling naming no row at HEAD fails; a new prefix ruling matching no flagge
 it matches a row that is new in the range. A range spanning several changes (a dev -> mainline
 promotion) sees a row that one change added and a later one worsened only as new, and a new row
 short of the worst class is not flagged; the ruling that waived the worsening still names it.
+The price: a new prefix over new rows that were never worsened passes too; it waives nothing.
 
 NameResolutionDifferentialTests.WriteProposedAllowlist regenerates the file WITHOUT comment lines,
 so regenerating the allowlist drops every ruling line; re-add them by hand after a regeneration.
