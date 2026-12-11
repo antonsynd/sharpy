@@ -24294,6 +24294,14 @@
 "python": "runs:r 20\nf0 20\n",
 "sharpy": "refused:SPY0200"
 },
+"read @ module:none/def<comp-target(comp-target)>": {
+"python": "raises:NameError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/def<comp-target(comp-target)>:var": {
+"python": "runs:r 20\nf0 20\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
 "read @ module:none/def<comp-target>": {
 "python": "raises:NameError",
 "sharpy": "refused:SPY0200"
@@ -24352,6 +24360,46 @@
 },
 "read @ module:none/def<else>:var/lambda": {
 "python": "runs:r 50\nf0 50\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def<except-as(comp-target)>": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/def<except-as(comp-target)>:var": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def<except-as(except-as)>": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/def<except-as(except-as)>:var": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def<except-as(for-target)>": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/def<except-as(for-target)>:var": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def<except-as(match-capture)>": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/def<except-as(match-capture)>:var": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def<except-as(with-as)>": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/def<except-as(with-as)>:var": {
+"python": "raises:UnboundLocalError",
 "sharpy": "runs:r 20\nf0 20\n"
 },
 "read @ module:none/def<except-as>": {
@@ -24426,6 +24474,46 @@
 "python": "runs:r 50\nf0 50\n",
 "sharpy": "runs:r 20\nf0 20\n"
 },
+"read @ module:none/def<for-target(comp-target)>": {
+"python": "runs:r 50\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/def<for-target(comp-target)>:var": {
+"python": "runs:r 50\nf0 50\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def<for-target(except-as)>": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/def<for-target(except-as)>:var": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def<for-target(for-target)>": {
+"python": "runs:r 60\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/def<for-target(for-target)>:var": {
+"python": "runs:r 60\nf0 60\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def<for-target(match-capture)>": {
+"python": "runs:r 60\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/def<for-target(match-capture)>:var": {
+"python": "runs:r 60\nf0 60\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def<for-target(with-as)>": {
+"python": "runs:r <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/def<for-target(with-as)>:var": {
+"python": "runs:r <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\nf0 <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
 "read @ module:none/def<for-target>": {
 "python": "runs:r 50\n",
 "sharpy": "refused:SPY0200"
@@ -24496,6 +24584,46 @@
 },
 "read @ module:none/def<if>:var/lambda": {
 "python": "runs:r 50\nf0 50\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def<match-capture(comp-target)>": {
+"python": "runs:r 50\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/def<match-capture(comp-target)>:var": {
+"python": "runs:r 50\nf0 50\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def<match-capture(except-as)>": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/def<match-capture(except-as)>:var": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def<match-capture(for-target)>": {
+"python": "runs:r 60\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/def<match-capture(for-target)>:var": {
+"python": "runs:r 60\nf0 60\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def<match-capture(match-capture)>": {
+"python": "runs:r 60\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/def<match-capture(match-capture)>:var": {
+"python": "runs:r 60\nf0 60\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def<match-capture(with-as)>": {
+"python": "runs:r <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/def<match-capture(with-as)>:var": {
+"python": "runs:r <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\nf0 <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\n",
 "sharpy": "runs:r 20\nf0 20\n"
 },
 "read @ module:none/def<match-capture>": {
@@ -24592,6 +24720,46 @@
 },
 "read @ module:none/def<while>:var/lambda": {
 "python": "runs:r 50\nf0 50\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def<with-as(comp-target)>": {
+"python": "runs:r <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/def<with-as(comp-target)>:var": {
+"python": "runs:r <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\nf0 <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def<with-as(except-as)>": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/def<with-as(except-as)>:var": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def<with-as(for-target)>": {
+"python": "runs:r 60\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/def<with-as(for-target)>:var": {
+"python": "runs:r 60\nf0 60\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def<with-as(match-capture)>": {
+"python": "runs:r 60\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/def<with-as(match-capture)>:var": {
+"python": "runs:r 60\nf0 60\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def<with-as(with-as)>": {
+"python": "runs:r <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/def<with-as(with-as)>:var": {
+"python": "runs:r <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\nf0 <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\n",
 "sharpy": "runs:r 20\nf0 20\n"
 },
 "read @ module:none/def<with-as>": {
@@ -26854,6 +27022,14 @@
 "python": "runs:r 20\nf0 20\nmod 10\n",
 "sharpy": "runs:r 10\nf0 20\nmod 10\n"
 },
+"read @ module:var/def<comp-target(comp-target)>": {
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def<comp-target(comp-target)>:var": {
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
 "read @ module:var/def<comp-target>": {
 "python": "runs:r 10\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
@@ -26900,6 +27076,46 @@
 },
 "read @ module:var/def<else>:var/lambda": {
 "python": "runs:r 50\nf0 50\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def<except-as(comp-target)>": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def<except-as(comp-target)>:var": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def<except-as(except-as)>": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def<except-as(except-as)>:var": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def<except-as(for-target)>": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def<except-as(for-target)>:var": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def<except-as(match-capture)>": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def<except-as(match-capture)>:var": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def<except-as(with-as)>": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def<except-as(with-as)>:var": {
+"python": "raises:UnboundLocalError",
 "sharpy": "runs:r 20\nf0 20\nmod 10\n"
 },
 "read @ module:var/def<except-as>": {
@@ -26974,6 +27190,46 @@
 "python": "runs:r 50\nf0 50\nmod 10\n",
 "sharpy": "runs:r 20\nf0 20\nmod 10\n"
 },
+"read @ module:var/def<for-target(comp-target)>": {
+"python": "runs:r 50\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def<for-target(comp-target)>:var": {
+"python": "runs:r 50\nf0 50\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def<for-target(except-as)>": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def<for-target(except-as)>:var": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def<for-target(for-target)>": {
+"python": "runs:r 60\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def<for-target(for-target)>:var": {
+"python": "runs:r 60\nf0 60\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def<for-target(match-capture)>": {
+"python": "runs:r 60\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def<for-target(match-capture)>:var": {
+"python": "runs:r 60\nf0 60\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def<for-target(with-as)>": {
+"python": "runs:r <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def<for-target(with-as)>:var": {
+"python": "runs:r <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\nf0 <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
 "read @ module:var/def<for-target>": {
 "python": "runs:r 50\nmod 10\n",
 "sharpy": "runs:r 10\nmod 10\n"
@@ -27044,6 +27300,46 @@
 },
 "read @ module:var/def<if>:var/lambda": {
 "python": "runs:r 50\nf0 50\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def<match-capture(comp-target)>": {
+"python": "runs:r 50\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def<match-capture(comp-target)>:var": {
+"python": "runs:r 50\nf0 50\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def<match-capture(except-as)>": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def<match-capture(except-as)>:var": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def<match-capture(for-target)>": {
+"python": "runs:r 60\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def<match-capture(for-target)>:var": {
+"python": "runs:r 60\nf0 60\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def<match-capture(match-capture)>": {
+"python": "runs:r 60\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def<match-capture(match-capture)>:var": {
+"python": "runs:r 60\nf0 60\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def<match-capture(with-as)>": {
+"python": "runs:r <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def<match-capture(with-as)>:var": {
+"python": "runs:r <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\nf0 <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\nmod 10\n",
 "sharpy": "runs:r 20\nf0 20\nmod 10\n"
 },
 "read @ module:var/def<match-capture>": {
@@ -27140,6 +27436,46 @@
 },
 "read @ module:var/def<while>:var/lambda": {
 "python": "runs:r 50\nf0 50\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def<with-as(comp-target)>": {
+"python": "runs:r <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def<with-as(comp-target)>:var": {
+"python": "runs:r <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\nf0 <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def<with-as(except-as)>": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def<with-as(except-as)>:var": {
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def<with-as(for-target)>": {
+"python": "runs:r 60\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def<with-as(for-target)>:var": {
+"python": "runs:r 60\nf0 60\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def<with-as(match-capture)>": {
+"python": "runs:r 60\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def<with-as(match-capture)>:var": {
+"python": "runs:r 60\nf0 60\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def<with-as(with-as)>": {
+"python": "runs:r <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def<with-as(with-as)>:var": {
+"python": "runs:r <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\nf0 <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\nmod 10\n",
 "sharpy": "runs:r 20\nf0 20\nmod 10\n"
 },
 "read @ module:var/def<with-as>": {

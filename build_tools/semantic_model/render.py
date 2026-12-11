@@ -28,8 +28,17 @@ def region_value(i: int) -> int:
     return 50 + i
 
 
-def _region(region: str, i: int) -> List[str]:
-    """The construct of frame i that binds `x` inside it (binding.REGIONS)."""
+def _region(region: str, i: int, inner: str = "") -> List[str]:
+    """The construct of frame i that binds `x` inside it (binding.REGIONS); with `inner`, a binder
+    of `x` written in its body (slice 7), binding `x` to 60 + i."""
+    if inner:
+        nested = _region(inner, i)
+        nested = [ln.replace(str(region_value(i)), str(60 + i)) for ln in nested]
+        if region == "comp-target":
+            return [f"_c = [[x for x in [{60 + i}]] for x in [{region_value(i)}]]"]
+        outer = _region(region, i)  # its body is one `pass`: the nested binder replaces it
+        indent = outer[-1][: -len("pass")]
+        return outer[:-1] + [indent + ln for ln in nested]
     v = region_value(i)
     if region == "for-target":
         return [f"for x in [{v}]:", "    pass"]
@@ -137,7 +146,7 @@ def render(c: Config, py: bool = False) -> str:
         if frame.kind == "def" and frame.binding in ("var", "let"):
             lines += _decl(frame.binding, frame_value(i), py)
         if frame.region:
-            lines += _region(frame.region, i)
+            lines += _region(frame.region, i, frame.inner)
         if last:
             lines += _site(c.use)
             if below:

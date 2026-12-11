@@ -455,8 +455,9 @@ def test_a_program_that_runs_prints_what_python_prints():
         differs
     )  # no class names a shape that prints what python prints
     # 204 reads in functions, 156 reads after a region, 110 reads below a class body (86 R-KX, 24
-    # past a later enclosing binding; 32 of the 110 with the member declared below the method)
-    assert len(differs) == 470
+    # past a later enclosing binding; 32 of the 110 with the member declared below the method),
+    # and 60 reads after a binder nested in a binder (slice 7), each in its outer binder's class
+    assert len(differs) == 530
 
 
 def test_what_the_pending_rulings_change_is_counted():
@@ -489,13 +490,13 @@ def test_what_the_pending_rulings_change_is_counted():
     assert len(past) == 24
     assert all(predict(judge(c)) == "refused:SPY0200" for c in past)
     assert all(_read_past_a_later_enclosing_binding(c) for c in past)
-    # Regions: 45 reads after a reused `for`, `with` or `except` target, which S2 refuses (9 of
-    # them refused today by the interim rule); 30 reads after a block's binding with the module's
+    # Regions: 90 reads after a reused `for`, `with` or `except` target, which S2 refuses (9 of
+    # them refused today by the interim rule; 45 with a binder nested in it, slice 7); 30 reads after a block's binding with the module's
     # variable below the functions, refused today by the interim rule and read from the module once
     # it retires (the block-scoping-* rows' "the OUTER value").
     regions = [c for c in reads if _region(c)]
     s2 = [c for c in regions if predict(judge(c, stage="ruled")) == "refused:*"]
-    assert len(s2) == 45 and all(_read_past_a_reused_target(c) for c in s2)
+    assert len(s2) == 90 and all(_read_past_a_reused_target(c) for c in s2)
     rest = [c for c in regions if c not in s2]
     assert len(rest) == 30
     assert all(predict(judge(c)) == "refused:SPY0200" for c in rest)
@@ -507,7 +508,7 @@ def test_what_the_pending_rulings_change_is_counted():
     for c in declared:
         today, ruled = predict(judge(c)), predict(judge(c, stage="ruled"))
         assert (today, ruled) == ("refused:SPY0200|SPY0623", "refused:SPY0623")
-    assert len(reads) == 299 + 75 + 7
+    assert len(reads) == 299 + 120 + 7
 
 
 # ---- The cache against the compiler under test ----------------------------------------------
