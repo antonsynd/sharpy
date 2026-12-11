@@ -2,7 +2,7 @@
 
     python3 -m build_tools.semantic_model.check [--measured FILE] [--raw] [--examples N]
 
-Four questions, in the order they are worth answering:
+Four questions, in the order they are worth answering, and a fifth where the C# twins are measured:
 
     clash        two claims give one writable program two answers          (the text disagrees)
     gap          no claim gives it an answer                               (the text is silent)
@@ -10,6 +10,7 @@ Four questions, in the order they are worth answering:
                  sentence the model has wrong)
     python       the program runs in Sharpy and prints something else in python  (a deviation that
                  docs/deviations.yaml must hold, by the test of name-resolution.md)
+    csharp       which of Sharpy (at --stage), python and the C# twin agree (csharp.py's classes)
 
 `--raw` drops RESOLUTIONS, to show what the text says before any guard was narrowed.
 A finding is reported by class: the claims involved and the facts they turned on, with one program.
@@ -119,11 +120,36 @@ def report(
                 print(
                     f"    sharpy={seen.get('sharpy')!r} python={seen.get('python')!r}"
                 )
+    if any("csharp" in o for o in measured.values()):
+        _csharp(measured, stage, examples, counts)
     print("\n== summary ==")
     for name, n in counts.items():
         print(f"{name}: {n}")
     print(f"claims: {len(CLAIMS)}, resolutions applied: {len(resolutions)}")
     return dict(counts)
+
+
+def _csharp(measured, stage: str, examples: int, counts: Dict[str, int]) -> None:
+    from . import csharp
+
+    by = csharp.classes(configs(), measured, stage)
+    print(f"\n== csharp: {sum(map(len, by.values()))} shapes with a C# twin, Sharpy at {stage} ==")
+    for name, members in by.items():
+        counts["csharp: " + name] = len(members)
+        groups: Dict[Tuple[str, ...], List[Config]] = defaultdict(list)
+        for c in members:
+            o = measured[c.key()]
+            sharpy = o["sharpy"] if stage == "today" else predict(judge(c, stage=stage))
+            groups[(c.use, *(_short(x) for x in (sharpy, o["python"], o["csharp"])))].append(c)
+        print(f"\n[{len(members)}] {name}")
+        for key, group in sorted(groups.items(), key=lambda kv: -len(kv[1])):
+            print(f"    {len(group):5}  {key[0]}: sharpy {key[1]}, python {key[2]}, C# {key[3]}")
+            for c in group[:examples]:
+                print(f"           e.g. {c.key()}")
+
+
+def _short(o: str) -> str:
+    return o if o.startswith("refused:") else o.split(":")[0] if not o.startswith("runs:") else "runs"
 
 
 def main(argv=None) -> int:

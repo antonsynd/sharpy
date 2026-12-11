@@ -3,8 +3,9 @@
 > **Status:** proposal, with its first piece built and measured and its second in slices. Nothing
 > here is ruled. The model is `build_tools/semantic_model/`; its gate is `pytest
 > build_tools/tests/test_semantic_model.py build_tools/tests/test_semantic_model_variants.py
-> build_tools/tests/test_semantic_model_ruletable.py build_tools/tests/test_semantic_model_review.py`
-> (173 tests, about 3 min; one of them re-measures a sample and skips without a built compiler).
+> build_tools/tests/test_semantic_model_ruletable.py build_tools/tests/test_semantic_model_review.py
+> build_tools/tests/test_semantic_model_csharp.py` (187 tests, about 3 min; one re-measures a sample
+> and skips without a built compiler, one re-measures C# twins and skips without dotnet).
 > The owner's review page is generated from the model, never written by hand: `python -m
 > build_tools.semantic_model.review --out <dir>/index.html` (its decision cards carry the owner's
 > questions below with every number computed at generation time). Measured
@@ -763,6 +764,113 @@ becomes 1), both as python does. The model derives each: `read-module`, `read-en
   sentence for a binding that may be unbound, which python answers at run time
   (UnboundLocalError) and the T2 tie-break would answer at compile time.
 
+## The C# third oracle
+
+Python is evidence only where it runs the same program with the same meaning; C# is the other
+language the axioms name. `csharp.py` writes each shape's **C# twin**, `render(c, cs=True)`: the
+same program as a C# programmer writes it, with the same names and values (a module variable is a
+static field of `Program`, a module function a static method, a nested function a local function,
+a block a block, and each binder C#'s own: `foreach (var x ...)`, `catch (ArgumentException x)`,
+`using (var x = ...)`, `case var x:`, a lambda parameter for a comprehension's target; `print(tag,
+value)` is a helper with python's text for an int, a list and an exception). It is not what the
+lowering emits (which renames `x_1` to keep Sharpy's meaning), so C#'s own rules show up as
+observations. `measure --csharp` compiles every twin with Roslyn 5.12.0 (`LanguageVersion.Latest`)
+in one process and runs those that compile, through the serialized dotnet wrapper
+(`csharp/CsOracle.csproj`, not in `sharpy.sln`); 3,194 twins take about 12 seconds. The cache holds a
+`csharp` observation beside `sharpy` and `python` for exactly the shapes with a twin, and
+`csharp_hand` holds eight programs written by hand (a store in a binder's body, and the mental
+model's rows whose shape has no twin).
+
+**No twin, no vote.** 8,011 shapes have none, each for a recorded reason (`csharp.NO_TWIN`):
+
+| Reason | Shapes |
+|---|---|
+| `global x` / `nonlocal x`: C# has no declaration that names an outer variable | 3,514 |
+| a walrus: C# has no expression that declares a local | 2,119 |
+| a bare store: Python's rule makes it a declaration or an assignment, which C# spells apart; which one a C# programmer writes is the question under study | 1,572 |
+| `x += 1` on a `let`: C# has no immutable local | 406 |
+| the module's `x` is a function or a class: printing a method group or a type means nothing shared | 400 |
+
+**The agreement classes** (`check.py` prints them with `--stage`; a refusal agrees with a refusal
+whatever its code, a refusal never agrees with a raise):
+
+| Which agree | Sharpy today | Sharpy as ruled |
+|---|---|---|
+| all three | 1,942 | 1,930 |
+| Sharpy = C# != Python | 422 | 863 |
+| Sharpy = Python != C# | 75 | 75 |
+| Sharpy alone (Python = C#) | 0 | 12 |
+| all three differ | 755 | 314 |
+
+**Where a ruling is a C# rule.** The Sharpy = C# class grows from 422 to 863 as ruled
+(`pending-rulings-landed`: 445 twins toward C#, 16 away, every one of the 16 a comprehension's
+target, below). Explicitly:
+
+1. **The binders ruling is CS0136.** Of the 129 twin reads `binder-reuses-local` refuses, C#
+   refuses 108 with CS0136 (a `foreach`, `catch`, `using` or pattern variable may not reuse an
+   enclosing local's name). Every one of the other 21 involves a comprehension's target, whose twin
+   is a lambda parameter, which C# lets shadow a local (since C# 8): there the ruling is stricter
+   than C#, and 12 of them are the "Sharpy alone" class (python and C# both run and agree).
+2. **R-KX is CS0841.** All 275 reads above the function's own binding that R-KX refuses are refused
+   by C# as a local used before its declaration (CS0841; CS0844 where the local hides a field).
+3. **R-KX's nested extension is CS0841 too.** All 128 nested reads option (a) refuses are refused by
+   C# the same way: a local function may not read a local its enclosing method declares below it.
+   The owner's option (a) is C#'s rule.
+4. **A `with` target is read-only in C# (CS1656)**, which is today's SPY0908 crash: the binders
+   ruling's point 1 makes it rebindable. A `foreach` variable is read-only in C# too (CS1656), where
+   Sharpy and python rebind it; a `catch` variable and a `case var` capture may be rebound in both.
+
+**Where Sharpy is not C#.**
+
+1. **A method reads a class member's name**: 75 reads in a method of a class with a member `x`
+   read the module's `x` in Sharpy and python and the member in C# (C# methods see members
+   unqualified). Unchanged by any ruling; `class-is-not-closed` brings 100 twins to C#'s answer.
+2. **The residue of the rulings.** Of the 159 twin reads that still print other than python once
+   every ruling lands (section "R-KX reaches a nested read"), 78 print what C# prints (54 block
+   declarations under a module variable, 18 construct targets and 6 captures reusing a module name),
+   and **81 differ from both**: a declaration in a block body that reuses an enclosing local. Sharpy
+   reads the outer local, python the block's, and C# refuses it (CS0136). These are the
+   `block-scoping-*` rows where a local, not the module, is outside; refusing them as C# does would
+   apply the binders ruling's principle to a block's own declaration.
+3. **An augmented store to a name C# can see**: 204 `x += 1` refused by Sharpy and raising in
+   python run in C#, which writes the enclosing local a nested function captures (132, SPY0621) or
+   the class member a method sees (72, SPY0606 and a companion code). Sharpy and python both reject
+   it; only the time differs.
+
+**The variants against C#** (twin shapes the variant changes; of them, brought into C#'s agreement
+and taken out of it; the what-ifs of a ruling against `ruled`, the rest against `today`):
+
+| Variant | Against | Changed | Toward C# | Away from C# |
+|---|---|---|---|---|
+| `pending-rulings-landed` | today | 571 | 445 | 16 |
+| `class-is-not-closed` | today | 333 | 100 | 65 |
+| `use-before-definition-raises` | today | 385 | 39 | 112 |
+| `outer-reads-need-a-declaration` | today | 918 | 296 | 468 |
+| `module-reads-need-a-declaration` | today | 321 | 81 | 86 |
+| `no-shadowing` | today | 1,203 | 359 | 811 |
+| `no-shadowing-with-module` | today | 2,290 | 487 | 1,593 |
+| `parameters-let-like-now` | today | 249 | 0 | 200 |
+| `blocks-leak` | today | 247 | 0 | 61 |
+| `capture-by-value` | today | 163 | 0 | 120 |
+| `comprehensions-leak` | today | 18 | 0 | 18 |
+| `comprehension-is-a-function` | today | 8 | 0 | 4 |
+| `rkx-same-scope-only` (option (c)) | ruled | 128 | 0 | 104 |
+| `binders-reuse-module-too` | ruled | 30 | 0 | 30 |
+| `s2-extended-to-case` | ruled | 57 | 12 | 24 |
+
+The rejected options all move away from C#: option (c) of R-KX takes 104 reads out of C#'s answer,
+the let-like parameters 200, and capturing by value 120 (C# captures the variable).
+
+`class-is-not-closed` gives a member read the member's value (`render.member_value`, 30 + i): the
+prediction read 20 + i before the C# twin measured it, a renderer error that changed no pinned count
+(python never reads a member).
+
+**Limits.** The twin is one C# programmer's spelling: a different but equally idiomatic one (`is
+var x` for a capture, another exception type for `ValueError`) could move a cell. `print`
+of an object other than an int, a list or an exception compares as `<object>` in all three. The
+stores, walruses and declarations have no twin, so the C# oracle says nothing about the write half
+except through the eight hand programs.
+
 ## How it relates to what exists
 
 - **Axioms and laws** stay the reason for a claim. A claim cites its law.
@@ -792,19 +900,7 @@ enumeration, a measurement, and a list of findings for the owner.
 Pieces 2 and 3 reuse piece 1's frames and add facts. Piece 6 is the largest and is better started
 after the others have settled the vocabulary.
 
-**Proposed, not built: C# as a third oracle.** Python is evidence only where it runs the same
-program with the same meaning ("no twin, no vote"); C# is the other language the axioms name, and
-the review page's mental-model card marks its cells "not measured". Scope: (1) `render(c, cs=True)`
-writes a C# twin of a shape where one exists with the same meaning (locals, lambdas, local
-functions, static classes for the module), and records per shape the reason there is none
-(`global` / `nonlocal`, a comprehension, a binder with no C# twin): strict no-twin-no-vote; (2) an
-in-process Roslyn batch harness compiles and runs the twins (one compilation per batch, not one
-process per shape); (3) the cache gains a `csharp` key per observation, measured only where a twin
-exists; (4) `check.py` gains a C# column and a classification (agrees with Sharpy, agrees with
-Python, neither), the variants are compared against it, and the mental-model card's C# cells are
-filled from it; (5) tests: the twin renderer per frame kind, a sample re-measured live, and the
-no-twin reasons enumerated. Cost: about a day; the twins cover roughly the stores and reads with no
-declaration and no comprehension.
+**Built: C# as a third oracle** (deliverable D): see "The C# third oracle" above.
 
 ## Limits
 
