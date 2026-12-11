@@ -418,5 +418,13 @@ VARIANTS: Dict[str, Variant] = {
         _no_shadowing("no-shadowing", module=False),
         _no_shadowing("no-shadowing-with-module", module=True),
         *BINDER_OPTIONS.values(),
+        Variant(
+            "rkx-same-scope-only",
+            "The rejected options of 2026-12-10 ((c); (b) also keeps the interim rule): R-KX stays "
+            "same-scope, so a nested function's read past a binding its enclosing function makes "
+            "below the nested def reads an outer binding (or is SPY0200) once the interim retires.",
+            disable=("read-past-later-enclosing-binding",),
+            stage="ruled",
+        ),
     )
 }

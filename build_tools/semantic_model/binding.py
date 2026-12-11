@@ -674,6 +674,17 @@ class Facts:
         return next((i for i in range(last, -1, -1) if self.frames[i].declared), None)
 
     @property
+    def past_later_enclosing(self) -> bool:
+        """A bare read in a nested function, past a binding a function enclosing it makes below the
+        nested def (where the read does not see it), with no region before it and no declaration:
+        R-KX's sibling (#2425 comment 7462820377). A read above its own function's binding is
+        R-KX's own class."""
+        if any(fr.region or fr.declared for fr in self.frames) or self.own_visible or self.own_below:
+            return False
+        seen = self.visible_enclosing[0] if self.visible_enclosing else -1
+        return any(i > seen and self.bound(b) and not self.has(b, "precedes") for i, b in self.enclosing)
+
+    @property
     def late(self) -> bool:
         """The own function reads an enclosing binding when it runs (SCOPE_KINDS.late)."""
         return bool(self.fn_kind and self.model.scopes[self.fn_kind]["late"])
@@ -920,6 +931,12 @@ CLAIMS: List[Claim] = [
            "error saying the name is declared later in this scope",
            READ, lambda c, f: f.own_below and f.outer_visible, lambda c, f: refuse("*"),
            stage="pending", issue="#2425"),
+    _claim("read-past-later-enclosing-binding", "R-KX",
+           _sources(f"{RY} R-KX, extended (owner, 2026-12-10, the review's option (a)): a read in a nested function "
+                    "past a binding its enclosing function makes below the nested def is a compile error",
+                    "#2425 comment 7462820377: R-KX's sibling, a nested function's read"),
+           READ, lambda c, f: f.past_later_enclosing, lambda c, f: refuse("*"),
+           stage="pending", issue="#2425"),
     _claim("interim-no-module-below", "N5",
            f"{VS}: interim refusal, until N5 (#2425): a read of a name the function binds after the read never "
            "binds a module variable of that name declared below the function (SPY0200); a read inside a lambda "
@@ -980,6 +997,10 @@ RESOLUTIONS: List[Resolution] = [
                "N1: the innermost scope wins. A function's own visible binding hides an enclosing function's."),
     Resolution("read-module", ("read-own", "read-enclosing"), "text",
                "N1: the innermost scope wins. A function's binding hides the module's."),
+    Resolution("read-module", ("read-past-later-enclosing-binding",), "text",
+               "R-KX (owner, 2026-12-10, option (a)): a nested read past a later enclosing binding is refused."),
+    Resolution("read-enclosing", ("read-past-later-enclosing-binding",), "text",
+               "R-KX (owner, 2026-12-10, option (a)): a nested read past a later enclosing binding is refused."),
     Resolution("read-module", ("interim-no-module-below",), "text",
                "variable_scoping.md's interim refusal states the condition: the module variable below is never "
                "bound in the local's place."),
