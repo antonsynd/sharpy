@@ -125,8 +125,11 @@ def test_the_sweep_flips_every_boolean_of_the_tables():
 def test_the_pending_rulings_are_exactly_their_table_cells():
     """`pending-rulings-landed` (the baseline judged at ruled) moves the same shapes that
     test_what_the_pending_rulings_change_is_counted counts by prediction. The 975 stores are
-    exactly #1974's cell (let.rebindable); no parameter cell is pending since the owner's ruling of
-    2026-12-11; the reads are #2425's two sentences."""
+    exactly #1974's cell (let.rebindable); the other stores are ruling 2's cell
+    (BINDING_KINDS.var.bare) or Stage 2's two claims (#1974, with rulings A and B of 2026-12-11),
+    and the 558 that A and B let through are exactly what their two rejected forms undo; no
+    parameter cell is pending since the owner's ruling of 2026-12-11; the reads are #2425's two
+    sentences."""
     landed = compare(VARIANTS["pending-rulings-landed"], "today", ALL)
     let = compare(VARIANTS["let-immutable-now"], "today", ALL)
     keys = lambda cmp: {
@@ -140,8 +143,14 @@ def test_the_pending_rulings_are_exactly_their_table_cells():
     # Ruling 2's cell (BINDING_KINDS.var.bare at ruled): what it moves is what module-reads-bare
     # (the cell kept true) tells apart from the model as ruled.
     bare = keys(compare(VARIANTS["module-reads-bare"], "ruled", ALL))
-    assert keys(let) == stores - bare and len(keys(let)) == 975 and not keys(let) & bare
-    assert len(stores & bare) == 296
+    stage2 = keys(compare(VARIANTS["stage2-not-landed"], "ruled", ALL))
+    assert keys(let) == stores - bare - stage2 and len(keys(let)) == 975
+    assert not keys(let) & (bare | stage2)
+    assert len(stores & bare) == 296 and len(stage2) == 738 and stage2 <= stores
+    a = keys(compare(VARIANTS["nonlocal-required"], "ruled", ALL))
+    b = keys(compare(VARIANTS["nested-write-needs-own-global"], "ruled", ALL))
+    assert (len(a), len(b)) == (556, 2) and not a & b and (a | b) <= stage2 - bare
+    assert len(stage2 - bare - a - b) == 92 and len(stage2 & bare) == 88
     # A read's pending change is a sentence or ruling 2's cell: #2425's R-KX lands and its interim
     # refusal retires, the binders ruling lands. Every read that moves is one of theirs.
     staged = {
@@ -248,17 +257,21 @@ def test_parameters_stay_reassignable():
     stage: 1,080 that run today (a store, augmented store or walrus over the function's own
     parameter, `nonlocal` over an enclosing one, and 28 reads under that `nonlocal`, slice 6) and 323 refused today with another code: 281
     bare stores from a nested function to an enclosing parameter (SPY0621 today, SPY0225 under
-    it) and 42 `nonlocal`s that name their own parameter (SPY0623 today; SPY0225 added)."""
+    it) and 42 `nonlocal`s that name their own parameter (SPY0623 today; SPY0225 added). At
+    `ruled`, rulings A and B of 2026-12-11 make 278 of the 281 bare stores write the parameter, so
+    there they run and the option refuses them: 1,358 and 45; the other 3 still cross, past a
+    later binding of the function between (R-KX)."""
     param = binding.BINDING_KINDS["param"]
     assert (param["rebindable"], param["declarable"]) == (True, True)
     assert not any(k == "param" and s == "ruled" for k, _, s in binding.UNWRITTEN)
     rejected = VARIANTS["parameters-let-like-now"]
     for stage in STAGES:
         cmp = compare(rejected, stage, ALL)
+        moved = 0 if stage == "today" else 278  # the bare stores ruling A lets through
         assert (cmp.changed, cmp.count("run->refuse"), cmp.count("refuse->other")) == (
             1403,
-            1080,
-            323,
+            1080 + moved,
+            323 - moved,
         )
         for _, after in (p for pairs in cmp.classes.values() for p in pairs):
             assert after.verdicts[0][0] == "refuse"
@@ -269,7 +282,10 @@ def test_parameters_stay_reassignable():
         other = [p for k, ps in cmp.classes.items() if k[0] == "refuse->other" for p in ps]
         crossing = [a for b, a in other if "SPY0621" in b.verdicts[0][1]]
         own = [a for b, a in other if b.verdicts[0][1] == ("SPY0623",)]
-        assert (len(crossing), len(own)) == (281, 42)
+        assert (len(crossing), len(own)) == (281 - moved, 42)
+        through = [a for b, a in (p for ps in cmp.classes.values() for p in ps)
+                   if "bare-store-writes-through" in {cl.id for cl, _ in b.fired}]
+        assert len(through) == moved and all(a.config.use in ("store", "aug", "walrus") for a in through)
         assert all(a.config.use != "nonlocal" for a in crossing)
         assert all(a.config.use == "nonlocal" for a in own)
         assert all("SPY0225" in a.verdicts[0][1] for _, a in other)
@@ -401,15 +417,13 @@ def test_the_binders_ruling_and_its_options():
 
 
 def test_ruling_2_what_ifs():
-    """Ruling 2 of 2026-12-11, judged against its rejected and open forms at `ruled`.
+    """Ruling 2 of 2026-12-11, judged against its rejected forms at `ruled`.
 
     module-reads-bare (today's language): 683 shapes differ, 170 that run as ruled-without-it are
-    refused by the ruling (131 of them run today, 92 printing python's output), 130 refused become
-    new locals as in python. Each def declares its own (the owner leaned against it): 24 shapes, 16
-    that run refused, every one printing python's output. The open write question from a def
-    nested in one that declares `global x`: (a) is the baseline, (b) `nonlocal x` reaches the
-    module's variable (1 shape; python: SyntaxError), (c) a bare store writes it (2 shapes;
-    python: a new local, or UnboundLocalError for `x += 1`)."""
+    refused by the ruling (131 of them run today, 92 printing python's output), and 75 walruses
+    refused without it become new locals as in python (with Stage 2 a bare store to a name ruling 2
+    hides needs `let`, so no bare store does). Each def declares its own (the owner leaned against
+    it): 24 shapes, 16 that run refused, every one printing python's output."""
     bare = compare(VARIANTS["module-reads-bare"], "ruled", ALL)
     flip = [(b, a) for pairs in bare.classes.values() for b, a in pairs]
     assert bare.changed == 683
@@ -418,61 +432,96 @@ def test_ruling_2_what_ifs():
     ran = [j for j in refused if SEEN[j.config.key()]["sharpy"].startswith("runs:")]
     assert len(ran) == 131
     assert sum(SEEN[j.config.key()]["sharpy"] == SEEN[j.config.key()]["python"] for j in ran) == 92
-    new = [a for b, a in flip if predict(b).startswith("runs:") and predict(a).startswith("refused:")]
-    assert len(new) == 130 and all(predict(b) == SEEN[a.config.key()]["python"]
-                                   for b, a in flip if predict(b).startswith("runs:") and predict(a).startswith("refused:"))  # fmt: skip
+    new = [(b, a) for b, a in flip if predict(b).startswith("runs:") and predict(a).startswith("refused:")]
+    assert len(new) == 75 and all(b.config.use == "walrus" for b, _ in new)
+    assert all(predict(b) == SEEN[b.config.key()]["python"] for b, _ in new)
 
     per_def = compare(VARIANTS["global-each-def-declares-its-own"], "ruled", ALL)
     assert (per_def.changed, per_def.count("run->refuse")) == (24, 16)
     assert all(SEEN[b.config.key()]["sharpy"] == SEEN[b.config.key()]["python"]
                for k, pairs in per_def.classes.items() if k[0] == "run->refuse" for b, _ in pairs)  # fmt: skip
 
-    for name, changed in (("nonlocal-reaches-declared-global", 1), ("bare-store-writes-declared-global", 2)):
+
+def test_ruling_b_what_ifs():
+    """Ruling B of 2026-12-11 (option (c)): a bare store in a def nested in one that declares
+    `global x` writes the module's variable; `global x` is the one marker. Its rejected forms at
+    `ruled`: (a) python's rule, the nested def needs its own `global x` (2 shapes refused, each
+    crossing today: SPY0621); (b) `nonlocal x` reaches the module's variable (1 shape; python:
+    SyntaxError, and at `ruled` it stays SPY0623). Neither moves a C# twin. A redundant `global x`
+    in the nested def is allowed with the same meaning."""
+    for name, kind, changed in (
+        ("nested-write-needs-own-global", "run->refuse", 2),
+        ("nonlocal-reaches-declared-global", "refuse->run", 1),
+    ):
         cmp = compare(VARIANTS[name], "ruled", ALL)
-        assert (cmp.changed, cmp.count("refuse->run")) == (changed, changed), name
+        assert (cmp.changed, cmp.count(kind)) == (changed, changed), name
         for pairs in cmp.classes.values():
-            for b, a in pairs:  # (a) is today's compiler; (b) and (c) are not python's answer
-                assert predict(b) == SEEN[b.config.key()]["sharpy"]
-                assert predict(a) != SEEN[a.config.key()]["python"]
+            for b, a in pairs:  # neither form is python's answer
+                assert predict(a if kind == "refuse->run" else b) != SEEN[b.config.key()]["python"]
+        if kind == "run->refuse":
+            assert all(SEEN[b.config.key()]["sharpy"] == "refused:SPY0621" for ps in cmp.classes.values() for b, _ in ps)
+            assert {b.config.key() for ps in cmp.classes.values() for b, _ in ps} == {
+                "store @ module:var/def+global/def",
+                "aug @ module:var/def+global/def",
+            }
+    shape = {c.key(): c for c in ALL}
+    redundant, bare = shape["global @ module:var/def+global/def"], shape["store @ module:var/def+global/def"]
+    assert judge(redundant, stage="ruled").verdicts == judge(redundant).verdicts == [("run", ("module",))]
+    assert judge(bare, stage="ruled").verdicts == [("run", ("module",))]
+    assert predict(judge(bare, stage="ruled")) == predict(judge(redundant, stage="ruled"))
+    over = shape["nonlocal @ module:var/def+global/def"]  # `nonlocal x` over it: python's SyntaxError
+    assert judge(over, stage="ruled").verdicts == judge(over).verdicts == [("refuse", ("SPY0623",))]
 
 
-def test_stage2_experiment_leaves_nonlocal_nothing_to_decide():
-    """The Stage 2 experiment (#1974): a bare `x = e` never declares and writes the nearest
-    enclosing function's binding it sees, with no `nonlocal x`; a bare store to a name nothing binds
-    visibly is refused. Against `ruled`: 736 shapes move, 556 refused that run (all store, aug and
-    walrus over an enclosing local, none printing python's output: python makes a new local, or
-    raises for `x += 1`), 111 new locals refused (each python's answer as ruled), 69 codes. C#: 96
-    twins move, all 96 toward C#'s answer.
+def test_ruling_a_retires_nonlocal():
+    """Ruling A of 2026-12-11 ("retire"), with Stage 2 (#1974): a bare `x = e` never declares; in a
+    nested def, lambda (walrus) or comprehension it writes the nearest visible binding of an
+    enclosing function, with no `nonlocal x`; a bare store to a name no visible binding holds is
+    refused (a new name needs `let`). Its rejected form, `nonlocal-required` (the old rule), at
+    `ruled`: 556 shapes refused (SPY0621), every one crossing today too and none printing python's
+    output where it runs (python makes a new local, or raises for `x += 1`); C#: 96 twins move,
+    all away from C#'s answer (a C# local function or lambda writes the captured local).
+    `stage2-not-landed` (neither Stage 2 nor A and B): 738 shapes, 558 refused that run, 111 new
+    locals that are refused as ruled (each python's answer), 69 codes.
 
-    What `nonlocal x` still decides: nothing. In each of the 154 writes and 56 reads where it runs,
-    the program without it does the same; where it differs (1,527 pairs) the `nonlocal` is itself
-    refused (misplaced). `global x` decides 277: 131 writes (103 refused without it, 28 writing an
-    enclosing local instead) and 146 reads, refused without it (ruling 2): module state is marked,
-    enclosing-function state is not."""
+    What `nonlocal x` still decides at `ruled`: nothing. It is accepted during its deprecation
+    with today's meaning (where today refuses it, so does `ruled`), so in each of the 154 writes and
+    56 reads where it runs the program without it does the same; where it differs (1,527 pairs) the
+    `nonlocal` is itself refused (misplaced). `global x` decides 276: 130 writes and 146 reads,
+    refused or other without it (ruling 2), and is redundant in 1 write (ruling B's nested def):
+    module state is marked, enclosing-function state is not."""
     from dataclasses import replace
 
     from build_tools.semantic_model import csharp
 
-    s2 = VARIANTS["stage2-bare-store-writes-through"]
-    cmp = compare(s2, "ruled", ALL)
-    assert cmp.changed == 736
-    assert (cmp.count("refuse->run"), cmp.count("run->refuse"), cmp.count("refuse->other")) == (556, 111, 69)
-    for k, pairs in cmp.classes.items():
+    old = VARIANTS["nonlocal-required"]
+    cmp = compare(old, "ruled", ALL)
+    assert (cmp.changed, cmp.count("run->refuse")) == (556, 556)
+    for pairs in cmp.classes.values():
+        for b, _ in pairs:
+            assert SEEN[b.config.key()]["sharpy"] == "refused:SPY0621"
+            assert predict(b) != SEEN[b.config.key()]["python"]
+    assert csharp.variant_agreement(old, ALL, SEEN, "ruled") == (96, 0, 96)
+
+    unstaged = compare(VARIANTS["stage2-not-landed"], "ruled", ALL)
+    assert unstaged.changed == 738
+    assert (unstaged.count("run->refuse"), unstaged.count("refuse->run"), unstaged.count("refuse->other")) == (558, 111, 69)
+    for k, pairs in unstaged.classes.items():
         for b, a in pairs:
             if k[0] == "refuse->run":
-                assert predict(a) != SEEN[a.config.key()]["python"]
+                assert predict(a) == SEEN[a.config.key()]["python"]
             if k[0] == "run->refuse":
-                assert predict(b) == SEEN[b.config.key()]["python"]
-    assert csharp.variant_agreement(s2, ALL, SEEN, "ruled") == (96, 96, 0)
+                assert predict(b) != SEEN[b.config.key()]["python"]
 
-    model = apply(s2)
+    # `nonlocal` keeps today's meaning at `ruled`: no claim about it is pending
+    assert all(judge(c, stage="ruled").verdicts == judge(c).verdicts for c in ALL if c.use == "nonlocal")
 
     def verdict(c):
-        j = judge(c, stage="ruled", model=model)
+        j = judge(c, stage="ruled")
         return j.verdicts[0] if j.status == "derived" else None
 
     def decides(decl):
-        runs = differs = 0
+        runs = differs = same = 0
         for c in ALL:
             if c.use == decl:
                 without = replace(c, use="store")
@@ -482,8 +531,9 @@ def test_stage2_experiment_leaves_nonlocal_nothing_to_decide():
                 continue
             v, w = verdict(c), verdict(without)
             runs += v[0] == "run" and v != w
+            same += v[0] == "run" and v == w
             differs += v != w
-        return runs, differs
+        return runs, differs, same
 
-    assert decides("nonlocal") == (0, 1527)
-    assert decides("global")[0] == 277
+    assert decides("nonlocal") == (0, 1527, 154 + 56)
+    assert decides("global") == (276, 1851, 1)

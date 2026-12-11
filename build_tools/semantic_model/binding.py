@@ -628,6 +628,25 @@ class Facts:
             return seen[1], seen[0]
         return (self.module if self.module_seen else NONE), None
 
+    @property
+    def write_through(self) -> Optional[Tuple[object, ...]]:
+        """What a bare store writes once rulings A and B of 2026-12-11 land (Stage 2, #1974): with
+        no binding of its own function, the nearest binding it sees outside, with no marker. That
+        is an enclosing function's variable (A: `nonlocal` is retired) or the module's variable a
+        def around it declared `global` (B), never one past a nearer binding it does not see (a
+        binding made below the nested def, as nonlocal-bound-below and R-KX's nested half refuse),
+        and never one another function may not write (a `let`, a `const`). None: no such binding.
+        """
+        if self.fn is None or self.bound(self.own):
+            return None
+        kind, frame = self.outer
+        passed = [k for j, k in self.enclosing if (frame is None or j > frame) and self.bound(k)]
+        if passed or not self.writable_by_declaration(kind):
+            return None
+        if frame is None:
+            return ("module",) if self.global_declared else None
+        return ("frame", frame)
+
     def other(self, use: str) -> str:
         """The binding of another function, or of the module, that `use` would write.
 
@@ -945,6 +964,20 @@ CLAIMS: List[Claim] = [
     _claim("new-local", "#1974",
            f"{VD}: bare `x = e` on a name that is not yet bound declares it inside a function",
            ("store", "walrus"), lambda c, f: not f.bound(f.own) and not f.bound(f.outer[0]), lambda c, f: run("new")),
+    # ---- Stage 2 (#1974) with rulings A and B of 2026-12-11 -----------------------------------
+    _claim("bare-store-writes-through", "#1974",
+           _sources("#1974 Stage 2: bare `x = e` is write-through only",
+                    "owner, 2026-12-11, ruling A: `nonlocal` is retired with Stage 2; a bare store in a nested "
+                    "scope writes the nearest visible binding of an enclosing function",
+                    "owner, 2026-12-11, ruling B: under an enclosing function's `global x`, a nested scope's bare "
+                    "store writes the module's variable"),
+           BARE, lambda c, f: f.write_through is not None, lambda c, f: run(*f.write_through),
+           stage="pending", issue="#1974"),
+    _claim("bare-store-needs-let", "#1974",
+           "#1974 Stage 2: `let` (or an annotated declaration) is required for a new local; a bare store to "
+           "a name nothing binds visibly is refused (no sentence names the code)",
+           ("store",), lambda c, f: not f.bound(f.own) and not f.bound(f.outer[0]), lambda c, f: refuse("*"),
+           stage="pending", issue="#1974"),
     _claim("augmented-reads-first", "-", MEASURED,
            ("aug",), lambda c, f: not f.bound(f.own) and not f.bound(f.outer[0]), lambda c, f: refuse("SPY0200"),
            unwritten=True),
@@ -1084,6 +1117,14 @@ RUNS_OWN = ("own-rebindable", "walrus-follows-store")
 
 # fmt: off
 RESOLUTIONS: List[Resolution] = [
+    *(Resolution(loser, ("bare-store-writes-through",), "text",
+                 "Rulings A and B (2026-12-11): once Stage 2 lands, a bare store writes the binding it sees, "
+                 "with no marker; it no longer crosses.")
+      for loser in ("crossing", "cannot-declare-crossing")),
+    Resolution("member-not-bare", ("bare-store-writes-through",), "text",
+               "N1: the enclosing function's binding is nearer than the class member it hides."),
+    Resolution("new-local", ("bare-store-needs-let",), "text",
+               "#1974 Stage 2: the keywordless declaration retires; a new local needs `let`."),
     Resolution("member-not-bare", RUNS_OWN, "text",
                "N1: the innermost scope wins. A local of the method is not the member (variable_scoping.md's own "
                "example binds `let count` in a method of a class with a member `count`)."),
