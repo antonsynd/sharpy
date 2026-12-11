@@ -151,21 +151,26 @@ def test_the_decision_numbers_are_the_models(pages):
         SEEN[c.key()]["python"].startswith("raises:") for c in affected
     )
     assert (n["rkx.a.refused"], n["rkx.a.runs"]) == (len(affected), 0)
-    assert (n["rkx.b.refused"], n["rkx.b.runs"]) == (len(interim), len(running))
-    assert n["rkx.b.wrong"] == sum(differs(c, SEEN[c.key()]["sharpy"]) for c in running)
     ran = [c for c in affected if runs(ruled[c.key()])]
     assert (n["rkx.c.refused"], n["rkx.c.runs"]) == (len(affected) - len(ran), len(ran))
     assert n["rkx.c.wrong"] == sum(differs(c, ruled[c.key()]) for c in ran)
+    # (b) keeps the interim rule; with ruling 2 as ruled it has nothing left to refuse (a module
+    # variable the function did not declare is not seen), so (b) is (c). Before ruling 2 it refused
+    # the 24 interim shapes and ran the 80 that run today.
+    assert (n["rkx.b.refused"], n["rkx.b.runs"], n["rkx.b.wrong"]) == (
+        n["rkx.c.refused"], n["rkx.c.runs"], n["rkx.c.wrong"]) == (48, 56, 54)  # fmt: skip
+    assert (len(interim), len(running)) == (24, 80)
     # What still differs once every ruling lands: test_what_still_differs_from_python_once_the_
     # rulings_land pins the same counts by class
-    assert (n["residue.today"], n["residue.kept"], n["residue.joined"]) == (530, 120, 39)
-    assert (n["residue.left"], n["residue.block"], n["residue.binder"]) == (159, 135, 24)
+    assert (n["residue.today"], n["residue.kept"], n["residue.joined"]) == (530, 81, 0)
+    assert (n["residue.left"], n["residue.block"], n["residue.binder"]) == (81, 81, 0)
     # 2: the binders ruling (decided 2026-12-11) and its options; test_the_binders_ruling_and_its_
     # options pins the same counts from the variants
     assert n["s2.binders"] == 174 and n["s2.nested"] == 84
     assert (n["s2.1.refused"], n["s2.1.same"], n["s2.1.wrong"]) == (48, 18, 108)
-    assert (n["s2.2.refused"], n["s2.2.same"], n["s2.2.wrong"]) == (156, 18, 0)
-    assert (n["s2.3.refused"], n["s2.3.same"], n["s2.3.wrong"]) == (144, 6, 24)
+    assert (n["s2.2.refused"], n["s2.2.same"], n["s2.2.wrong"]) == (163, 11, 0)  # with ruling 2
+    assert (n["s2.3.refused"], n["s2.3.same"], n["s2.3.wrong"]) == (174, 0, 0)  # with ruling 2
+    assert (n["s2.3b.refused"], n["s2.3b.same"], n["s2.3b.wrong"]) == (144, 6, 24)  # as decided
     assert (n["s2.3m.refused"], n["s2.3m.same"], n["s2.3m.wrong"]) == (174, 0, 0)
     assert (n["s2.module_left"], n["s2.module_same"]) == (24, 6)
     # 4: the bound extensions
@@ -349,7 +354,46 @@ def test_the_three_oracles_card_is_the_cache(pages):
             assert n[f"cs.{stage}.{i}"] == len(by[name])
     for claim, (of, hit) in csharp.rule_matches(ALL, SEEN).items():
         assert (n[f"cs.match.{claim}.of"], n[f"cs.match.{claim}.hit"]) == (of, hit)
-    assert (n["cs.with_py"], n["cs.alone"]) == (75, 12)
-    assert (n["cs.left"], n["cs.left_cs"], n["cs.left_apart"]) == (159, 78, 81)
+    assert (n["cs.with_py"], n["cs.alone"]) == (25, 54)
+    assert (n["cs.alone_module"], n["cs.alone_comp"]) == (42, 12)
+    assert n["cs.r2_away"] == csharp.variant_agreement(VARIANTS["module-reads-bare"], ALL, SEEN, "ruled")[1] == 120
+    assert (n["cs.left"], n["cs.left_cs"], n["cs.left_apart"]) == (81, 0, 81)
     reasons = sorted(v for k, v in n.items() if k.startswith("cs.no_twin."))
     assert sum(reasons) == len(ALL) - n["cs.twins"]
+
+
+def test_the_rulings_of_2026_12_11_are_the_models(pages):
+    """Ruling 2 (`global x` for reads too), the open
+    nested-write question: their cards' numbers, re-derived here from
+    the variants and the cache where they are not pinned elsewhere
+    (test_semantic_model_variants.test_ruling_2_what_ifs)."""
+    n = numbers(pages[0])
+    # ruling 2
+    assert (n["r2.changed"], n["r2.refused"], n["r2.ran"], n["r2.ran_py"]) == (683, 170, 131, 92)
+    assert (n["r2.new"], n["r2.new_py"], n["r2.methods"]) == (130, 130, 60)
+    assert (n["r2.binders"], n["r2.binders.other"], n["r2.binders.same"]) == (30, 24, 6)
+    assert (n["r2.rkx_before"], n["r2.rkx_now"], n["r2.rkx_module"]) == (82, 193, 41)
+    assert (n["r2.per_def.changed"], n["r2.per_def.refused"]) == (24, 16)
+    assert n["r2.nested_seen"] == 50
+    assert (n["r2.cs.changed"], n["r2.cs.away"], n["r2.cs.toward"]) == (409, 120, 0)
+    assert (n["r2.table.shapes"], n["r2.table.rows"]) == (28, 6)
+    # the workaround, re-derived: `global x` added to the innermost def of each refused read that
+    # runs today is itself a measured shape
+    bare = apply(VARIANTS["module-reads-bare"])
+    ran = [c for c in ALL if predict(judge(c, stage="ruled", model=bare)).startswith("runs:")
+           and predict(judge(c, stage="ruled")).startswith("refused:")
+           and SEEN[c.key()]["sharpy"].startswith("runs:")]  # fmt: skip
+    work = [review._workaround(c).key() for c in ran]
+    assert len(ran) == n["r2.ran"] and all(w in SEEN for w in work)
+    ok = [w for w in work if SEEN[w]["sharpy"].startswith("runs:") and SEEN[w]["sharpy"] == SEEN[w]["python"]]
+    assert (n["r2.work.ok"], n["r2.work.blocked"], n["r2.work.block"]) == (len(ok), len(work) - len(ok), 18)
+    assert {SEEN[w]["sharpy"] for w in work if w not in ok} == {"refused:SPY0623"}
+    # the nested-write question: (a) is today's compiler; (b) and (c) are what-ifs
+    assert (n["nw.a.changed"], n["nw.b.changed"], n["nw.c.changed"]) == (0, 1, 2)
+    measured = {u: SEEN[f"{u} @ module:var/def+global/def"] for u in review.NESTED_WRITE}
+    assert measured["store"]["sharpy"] == measured["aug"]["sharpy"] == "refused:SPY0621"
+    assert measured["global"]["sharpy"] == measured["global"]["python"] == "runs:site 1\nmod 1\n"
+    assert (measured["nonlocal"]["sharpy"], measured["nonlocal"]["python"]) == ("refused:SPY0623", "refused:SyntaxError")
+    page = pages[0]
+    assert review.MENTAL_CAPTION in page
+    assert "mod.x" in page and "no Python twin" in page

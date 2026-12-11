@@ -307,6 +307,73 @@ BINDER_OPTIONS = {
 }
 
 
+# ---- ruling 2 of 2026-12-11: `global x` for reads as well as writes of a module variable --------
+def _outer_global(f: Facts) -> bool:
+    """A `global x` in a def enclosing the use's function (not in the function itself)."""
+    j = f.declaring
+    return j is not None and f.fn is not None and j < f.fn and f.frames[j].declared == "global"
+
+
+_PER_DEF = Claim(
+    "global-per-def", "-",
+    "variant: a def nested in one that declares `global x` does not see the module's variable without its own",
+    ("read",),
+    lambda c, f: _outer_global(f) and not f.has(f.module, "bare")
+    and any(f.frames[k].kind == "def" for k in range(f.declaring + 1, f.fn + 1)),
+    lambda c, f: refuse("SPY0200"),
+)
+
+
+def _DECLARED_WRITE(name: str, uses: Tuple[str, ...]) -> Claim:
+    return Claim(name, "-", "variant: a write in a def nested in one that declares `global x` reaches the module's variable",
+                 uses, lambda c, f: _outer_global(f) and f.writable_by_declaration(f.module),
+                 lambda c, f: ("run", ("module",)))
+
+GLOBAL_OPTIONS = {
+    "module-reads-bare": Variant(
+        "module-reads-bare",
+        "The rejected form of ruling 2 (today's language): a function names a module variable by bare "
+        "name with no `global x`, for a read; a bare store to it crosses (SPY0621).",
+        bindings={"var": {"bare": {"ruled": True}}},
+        resolve=(
+            Resolution("read-module", ("binder-reuses-local",), "text",
+                       "The binders ruling (2026-12-11): a binder that reuses a visible local refuses the program."),
+        ),
+        stage="ruled",
+    ),
+    "global-each-def-declares-its-own": Variant(
+        "global-each-def-declares-its-own",
+        "The other reading of ruling 2 (the owner leaned against it, 2026-12-11): a `global x` names the "
+        "module's variable in the declaring def and its lambdas and comprehensions only; a def nested "
+        "in it declares its own (Python's rule for a write, applied to a read).",
+        add=(_PER_DEF,),
+        resolve=tuple(
+            Resolution(loser, (_PER_DEF.id,), "text", "Variant: each def declares its own `global x`.")
+            for loser in ("declaration-reads", "read-module")
+        ),
+        stage="ruled",
+    ),
+    "nonlocal-reaches-declared-global": Variant(
+        "nonlocal-reaches-declared-global",
+        "Ruling 2's open write question, option (b): in a def nested in one that declares `global x`, "
+        "`nonlocal x` reaches the module's variable like any enclosing name (python: SyntaxError).",
+        add=(_DECLARED_WRITE("nonlocal-names-declared-global", ("nonlocal",)),),
+        resolve=(Resolution("nonlocal-names-a-local", ("nonlocal-names-declared-global",), "text",
+                            "Variant (b): the enclosing declaration makes `x` a name of its scope."),),
+        stage="ruled",
+    ),
+    "bare-store-writes-declared-global": Variant(
+        "bare-store-writes-declared-global",
+        "Ruling 2's open write question, option (c): in a def nested in one that declares `global x`, a "
+        "bare store writes the module's variable with no declaration of its own (python: a new local).",
+        add=(_DECLARED_WRITE("bare-store-writes-declared-global", ("store", "aug")),),
+        resolve=(Resolution("crossing", ("bare-store-writes-declared-global",), "text",
+                            "Variant (c): the enclosing declaration's name is written through."),),
+        stage="ruled",
+    ),
+}  # fmt: skip
+
+
 VARIANTS: Dict[str, Variant] = {
     v.name: v
     for v in (
@@ -426,5 +493,6 @@ VARIANTS: Dict[str, Variant] = {
             disable=("read-past-later-enclosing-binding",),
             stage="ruled",
         ),
+        *GLOBAL_OPTIONS.values(),
     )
 }

@@ -192,14 +192,15 @@ def residue(ctx: Context, card: Card) -> str:
     kept = [c for c in left if c.key() in ran]
     block = [c for c in left if any(fr.region in binding.BLOCK_FORMS for fr in c.frames)]
     return f"""<p><b>What still differs from Python once every ruling to date lands</b> (this one,
-the binders ruling, and the interim rule retired): of the {num("residue.today", len(today), card)}
+the binders ruling, ruling 2, and the interim rule retired): of the {num("residue.today", len(today), card)}
 reads that run today and print something other than Python,
 {num("residue.kept", len(kept), card)} still do, and {num("residue.joined", len(left) - len(kept), card)}
-reads refused today join them when the interim rule retires:
-{num("residue.left", len(left), card)} in all. {num("residue.block", len(block), card)} are
-block-scoping (a declaration in an <code>if</code>/<code>for</code>/... body is not seen after the
-block, a stated deviation), and {num("residue.binder", len(left) - len(block), card)} are binders
-that reuse a <em>module</em> name, which the binders ruling does not count.</p>"""
+reads refused today join them: {num("residue.left", len(left), card)} in all.
+{num("residue.block", len(block), card)} are block-scoping: a declaration in a block shadows a local
+of the enclosing function and ends with the block, which ruling 1 of 2026-12-11 decides is
+right. {num("residue.binder", len(left) - len(block), card)}
+are anything else: the binders that reuse a module name and the block declarations under a module
+variable, which ran with another value before, are unbound reads once ruling 2 lands.</p>"""
 
 
 def decision_rkx(ctx: Context) -> Card:
@@ -253,6 +254,9 @@ first) and prints the enclosing value in the rest.</p>
 {num("rkx.c.refused", c_[0], card)} refused, {num("rkx.c.runs", c_[1], card)} run,
 {num("rkx.c.wrong", c_[2], card)} of them printing a value Python does not.</li>
 </ul>
+<p class="src">Counted as ruled, with ruling 2 of 2026-12-11: a module variable the function did not
+declare is not seen, so the interim rule has nothing left to refuse and (b) is (c). When (a) was
+chosen, (b) refused the interim shapes and ran those that run today.</p>
 <div class="callout"><p><b>Chosen: (a)</b> (owner, 2026-12-10), as the model author recommended:
 the first tie-break is "no silently wrong value", and (b) and (c) keep programs running that print
 a different value from Python's; (a) turns every one into a compile error, which the second
@@ -288,7 +292,8 @@ BINDER_PARSE = (
 def decision_binders(ctx: Context) -> Card:
     card = Card("decisions-s2-case-capture", "Binder targets: for var x only, var-like by default", "")
     base = apply(VARIANTS["baseline"])
-    binders = [c for c in ctx.shapes if any(fr.region and base.regions[fr.region]["target"] for fr in c.frames)]
+    binders = [c for c in ctx.shapes if any(fr.region and base.regions[fr.region]["target"] for fr in c.frames)
+               and not any(fr.declared for fr in c.frames)]  # a declared binder is R-MI's (SPY0623)
 
     def tally(key, model, stage):
         out = {c.key(): predict(judge(c, stage=stage, model=model)) for c in binders}
@@ -300,7 +305,8 @@ def decision_binders(ctx: Context) -> Card:
     options = [
         ("1", "Today: S2 not landed. A binder's target is scoped to its construct; the read after it sees the outer binding.", base, "today"),
         ("2", "S2 as #2425 wrote it, extended to a <code>case</code> capture: a statement binder's target that reuses a visible name (the module's included) is refused where the name is read after the construct.", apply(VARIANTS["s2-extended-to-case"]), "ruled"),
-        ("3", "Binders never reuse a visible local (the ruling): a bare binder target that reuses a local or parameter of its function or an enclosing one, or a binder's target in scope, is refused, read after or not. The module's names and class members do not count.", base, "ruled"),
+        ("3", "Binders never reuse a visible local (the ruling): a bare binder target that reuses a local or parameter of its function or an enclosing one, or a binder's target in scope, is refused, read after or not. The module's names and class members do not count. With ruling 2, as ruled.", base, "ruled"),
+        ("3b", "(3) as it was decided, before ruling 2: a module variable read bare.", apply(VARIANTS["module-reads-bare"]), "ruled"),
         ("4", "Keyworded <code>for var x</code>: a new binding that may shadow. No shape spells it (the parser has no such form), so on bare binders its effect equals (3).", None, None),
         ("3m", "What-if, not ruled: (3) counting the module's variables too.", apply(VARIANTS["binders-reuse-module-too"]), "ruled"),
     ]
@@ -314,8 +320,12 @@ def decision_binders(ctx: Context) -> Card:
     rebind = "".join(f"<tr><td><code>{esc(p)}</code></td><td>{s}</td><td>{esc(py)}</td></tr>" for p, s, py in BINDER_REBIND)
     parse = "".join(f"<tr><td><code>{esc(p)}</code></td><td>{esc(o)}</td></tr>" for p, o in BINDER_PARSE)
     nested = [c for c in binders if c.frames[0].inner]
-    module_left = [c for c in binders if predict(judge(c, stage="ruled")).startswith("runs:")
-                   and predict(judge(c, stage="ruled")) != ctx.seen[c.key()]["python"]]  # fmt: skip
+    bare = apply(VARIANTS["module-reads-bare"])
+    before = {c.key(): predict(judge(c, stage="ruled", model=bare)) for c in binders}
+    module_left = [c for c in binders if before[c.key()].startswith("runs:")
+                   and before[c.key()] != ctx.seen[c.key()]["python"]]  # fmt: skip
+    module_same = [c for c in binders if before[c.key()].startswith("runs:")
+                   and before[c.key()] == ctx.seen[c.key()]["python"]]  # fmt: skip
     ex = smallest(module_left)
     card.body = f"""
 <ol>
@@ -335,14 +345,15 @@ There is no <code>for let x</code>.</li>
 <div class="tablewrap"><table>
 <thead><tr><th>Option</th><th>What it does</th><th class="n">Refused</th><th class="n">Runs, prints python's</th><th class="n">Runs, prints something else</th></tr></thead>
 <tbody>{"".join(rows)}</tbody></table></div>
-<p><b>What (3) leaves:</b> {num("s2.module_left", len(module_left), card)} reads still print a
-value Python does not. Each reuses a <em>module</em> variable's name, which the ruling does not
-count; S2 refused them. The what-if (3m) refuses them, and also refuses
-{num("s2.module_same", sum(1 for c in binders if predict(judge(c, stage="ruled")).startswith("runs:") and predict(judge(c, stage="ruled")) == ctx.seen[c.key()]["python"]), card)}
-that print Python's value (a comprehension's target, which Python also keeps from the function).</p>
-<details><summary>The smallest read (3) leaves different from Python</summary>
-{example(ctx, ex, [("As ruled (3), derived", observation(predict(judge(ex, stage="ruled")))),
-                   ("With the module counted (3m), derived", observation(predict(judge(ex, stage="ruled", model=apply(VARIANTS["binders-reuse-module-too"])))))])}
+<p><b>What (3) left before ruling 2:</b> {num("s2.module_left", len(module_left), card)} reads
+printed a value Python does not. Each reuses a <em>module</em> variable's name, which the ruling does
+not count; S2 refused them. With {num("s2.module_same", len(module_same), card)} that printed
+Python's value (a comprehension's target, which Python also keeps from the function), they are
+unbound reads (SPY0200) once ruling 2 lands: the function has no <code>global x</code>, so the
+module's <code>x</code> is not seen. (3) and the what-if (3m) now agree on every binder.</p>
+<details><summary>The smallest read (3) left different from Python</summary>
+{example(ctx, ex, [("(3) before ruling 2, derived", observation(before[ex.key()])),
+                   ("As ruled (3, with ruling 2), derived", observation(predict(judge(ex, stage="ruled"))))])}
 </details>
 <details><summary>A store to the target in the body, today (measured by hand)</summary>
 <p>The specification says otherwise in three places: the #1974 B4 note ("A write to a
@@ -452,6 +463,190 @@ refused with another code); as ruled {nums["ruled"][0]} ({nums["ruled"][1]} and 
     return card
 
 
+# ---- the owner's ruling 2 of 2026-12-11: `global x` for reads too -------------------------------
+RULING2_WORDS = ("yes for `global x` for both reads and writes of module variables, binders counting "
+                 "only module variables the function has declared")
+RULING2_LEAN = ("if an outer function declaring `global x` makes `x` in its body refer to the global "
+                "one, then a nested def sees the global by default. this kind of extends from a def "
+                "being an open scope that its bindings are read as such from the nested ones")
+RULING2_SPEC = (  # the sentences ruling 2 contradicts, outside the model
+    ("variable_scoping.md:16", "N1: module-level names are visible throughout their scope"),
+    ("variable_scoping.md:21", "N5's interim refusal: its premise is a module variable read bare"),
+    ("variable_scoping.md:22", "N6: <code>global x</code> is for writing a binding outside the function"),
+    ("variable_scoping.md:32", "\"To write a module variable from a function, declare <code>global x</code>\""),
+    ("variable_scoping.md:269", "\"A module variable declared above the function is unaffected: the read binds it, as N1 describes\""),
+    ("variable_scoping.md:305", "\"Reads need no declaration\""),
+    ("variable_scoping.md:353", "\"A function reads a module variable declared below it\", and its example"),
+    ("variable_scoping.md:369", "\"A store from a function to a module variable ... needs <code>global</code>\""),
+    ("module_system.md:288", "a method reads a module variable its own field shadows"),
+)
+# Estimated by hand with a regex scan of the .spy sources (functions and methods that read a
+# non-const module-level binding with no `global x` in them or a def around them), at 1ac62e77d.
+REAL_CODE = {
+    "stdlib": (61, 5, 21, 51, "math (<code>pi</code>), re (<code>IGNORECASE</code>, ...), random and socket "
+               "(<code>_lock</code>, <code>_random</code>, <code>_default_timeout</code>), subprocess (<code>PIPE</code>)"),
+    "fixtures": (4122, 93, 108, 289, "67 run (<code>.expected</code>), 25 <code>.error</code>; 35 under "
+                 "<code>scoping/</code>, 11 <code>classes/</code>, 10 <code>basics/</code>"),
+}
+DEFERRED_QUALIFIER = (
+    "new syntax", "a collision with an imported module of the same name", "no Python twin",
+)
+
+
+def _workaround(c: Config) -> Config:
+    """The program with `global x` added to the innermost def at or around the use."""
+    fn = max(i for i, f in enumerate(c.frames) if f.kind in ("def", "lambda"))
+    j = max(i for i in range(fn + 1) if c.frames[i].kind == "def")
+    frames = list(c.frames)
+    frames[j] = replace(frames[j], declared="global")
+    return Config(c.module, tuple(frames), c.use)
+
+
+def decision_global_reads(ctx: Context) -> Card:
+    from . import csharp
+
+    card = Card("decisions-global-reads", "A module variable is read under global x too", "")
+    bare = apply(VARIANTS["module-reads-bare"])
+    ruled = {c.key(): predict(judge(c, stage="ruled")) for c in ctx.shapes}
+    before = {c.key(): predict(judge(c, stage="ruled", model=bare)) for c in ctx.shapes}
+    moved = [c for c in ctx.shapes if ruled[c.key()] != before[c.key()]]
+
+    def runs(o: Optional[str]) -> bool:
+        return bool(o) and o.startswith("runs:")
+
+    refused = [c for c in moved if runs(before[c.key()]) and not runs(ruled[c.key()])]
+    ran = [c for c in refused if runs(ctx.seen[c.key()]["sharpy"])]
+    ran_py = [c for c in ran if ctx.seen[c.key()]["sharpy"] == ctx.seen[c.key()]["python"]]
+    new = [c for c in moved if not runs(before[c.key()]) and runs(ruled[c.key()])]
+    new_py = [c for c in new if ruled[c.key()] == ctx.seen[c.key()]["python"]]
+    methods = [c for c in refused if c.use == "read" and c.frames[0].kind == "class"]
+    binder = [c for c in refused if c.use == "read" and any(fr.region in binding.BINDERS for fr in c.frames)]
+    binder_py = [c for c in binder if before[c.key()] == ctx.seen[c.key()]["python"]]
+    rkx_id = "read-above-own-binding"
+    rkx_now = [c for c in ctx.shapes if c.use == "read" and rkx_id in {cl.id for cl, _ in judge(c, stage="ruled").fired}]
+    rkx_before = [c for c in ctx.shapes if c.use == "read" and c not in rkx_now
+                  and rkx_id in {cl.id for cl, _ in judge(c, stage="ruled", model=bare).fired}]  # fmt: skip
+    rkx_module = [c for c in rkx_now if facts(c, "ruled").outer[1] is None]
+    seen_nested = [c for c in ctx.shapes if c.use == "read" and runs(ruled[c.key()])
+                   and any(f.declared == "global" for f in c.frames[: facts(c).fn or 0])]  # fmt: skip
+    work = {c.key(): _workaround(c) for c in ran}
+    ok = [k for k, w in work.items() if runs(ctx.seen[w.key()]["sharpy"])
+          and ctx.seen[w.key()]["sharpy"] == ctx.seen[w.key()]["python"]]  # fmt: skip
+    blocked = [work[k] for k in work if k not in ok]
+    w_block = [w for w in blocked if any(f.region in binding.BLOCK_FORMS for f in w.frames)]
+    w_codes = sorted({ctx.seen[w.key()]["sharpy"] for w in blocked})
+    changed, toward, away = csharp.variant_agreement(VARIANTS["module-reads-bare"], ctx.shapes, ctx.seen, "ruled")
+    per_def = compare_variant(VARIANTS["global-each-def-declares-its-own"], "ruled", ctx)
+    rows = json.loads(MAPPING.read_text())
+    table = sorted({e["line"] for t, e in rows.items() if e["category"] == "derived"
+                    for k in e["shapes"] if k in before and before[k] != ruled[k]})  # fmt: skip
+    table_shapes = sum(1 for t, e in rows.items() if e["category"] == "derived"
+                       for k in e["shapes"] if k in before and before[k] != ruled[k])  # fmt: skip
+    ex = smallest([c for c in ran_py if c.use == "read" and len(c.frames) == 1])
+    wex = work[ex.key()]
+    spec = "".join(f"<li><code>{esc(w)}</code>: {t}.</li>" for w, t in RULING2_SPEC)
+    real = "".join(
+        f"<li><b>{'The spy-sourced stdlib' if k == 'stdlib' else 'The integration fixtures'}:</b> "
+        f"{num(f'r2.real.{k}.files', v[1], card)} of {v[0]:,} <code>.spy</code> files, "
+        f"{num(f'r2.real.{k}.functions', v[2], card)} functions, {num(f'r2.real.{k}.sites', v[3], card)} "
+        f"read sites; {v[4]}.</li>"
+        for k, v in REAL_CODE.items()
+    )
+    card.body = f"""
+<p>A mutable module variable is seen in a function only after <code>global x</code>. Without it a
+bare <code>x</code> never names the module's variable (with nothing else in scope, the read is a
+plain unbound-name error, SPY0200). Module functions, classes, constants and imports stay bare.
+Owner: <q>{inline_md(RULING2_WORDS)}</q>; and, of a nested def: <q>{inline_md(RULING2_LEAN)}</q>.</p>
+<ul>
+<li><b>A def nested in one that declares <code>global x</code></b>, and its lambdas and
+comprehensions, read the module's variable through the ordinary open-scope rule: the declaration
+makes <code>x</code> a name of the declaring def's scope. No special case:
+{num("r2.nested_seen", len(seen_nested), card)} reads in a function nested in a declaring def run
+and read the module. The what-if "each def declares its own"
+(<code>global-each-def-declares-its-own</code>) changes {num("r2.per_def.changed", per_def.changed, card)}
+shapes, {num("r2.per_def.refused", per_def.count("run->refuse"), card)} of them refused that print
+Python's value today.</li>
+<li><b>A binder</b> reusing a module variable the function declared <code>global</code> is refused
+(R-MI, today's SPY0623); an undeclared one does not count.</li>
+</ul>
+<p><b>What it moves</b> (as ruled, against the same model with the module variable read bare):
+{num("r2.changed", len(moved), card)} shapes. {num("r2.refused", len(refused), card)} that run are
+refused; {num("r2.ran", len(ran), card)} of them run today and {num("r2.ran_py", len(ran_py), card)}
+of those print Python's output. {num("r2.new", len(new), card)} refused become new locals
+({num("r2.new_py", len(new_py), card)} print Python's output): a bare store or walrus that crossed
+into the module (SPY0621) now names nothing outside the function. The rest change only the code.
+Among the refused reads, {num("r2.methods", len(methods), card)} are in a method, and
+{num("r2.binders", len(binder), card)} read after a binder that reuses the module name: the
+{num("r2.binders.other", len(binder) - len(binder_py), card)} the binders ruling left printing another
+value than Python, and {num("r2.binders.same", len(binder_py), card)} that printed Python's.</p>
+<p><b>R-KX</b> is now simply use-before-declaration: {num("r2.rkx_before", len(rkx_before), card)}
+reads above their own declaration with a module variable outside become plain unbound reads. R-KX
+fires on {num("r2.rkx_now", len(rkx_now), card)} shapes as ruled; its module half survives only for
+module constants ({num("r2.rkx_module", len(rkx_module), card)}).</p>
+<p><b>The workaround</b> for every class it refuses is to add <code>global x</code> to the function.
+Rendered and measured for the {len(ran)} refused reads that run today:
+{num("r2.work.ok", len(ok), card)} run today and print Python's output.
+{num("r2.work.blocked", len(blocked), card)} do not: {num("r2.work.block", len(w_block), card)} declare
+<code>x</code> in a block and {len(blocked) - len(w_block)} reuse it as a binder's target, and
+today's compiler refuses both under <code>global x</code> ({esc(", ".join(c.replace("refused:", "") for c in w_codes))};
+R-MI and R-RK); Python refuses the annotated ones too.</p>
+<p><b>C#.</b> This ruling moves Sharpy away from C#: C# reads a static field by bare name. Of the
+{num("r2.cs.changed", changed, card)} twins it changes, {num("r2.cs.away", toward, card)} agreed with
+C# and no longer do, and {num("r2.cs.toward", away, card)} move toward C#.</p>
+<p><b>Unchanged:</b> a read at module level or in a class body is outside the model's bound (it is
+not in a function). <code>mod.x</code> as a qualifier was considered and deferred: {esc("; ".join(DEFERRED_QUALIFIER))}.</p>
+<p><b>No longer needed:</b> the resolution <code>read-module &lt; binder-reuses-local</code> (no
+module variable is seen where a binder reuses a local). One claim is added,
+<code>binding-under-declaration</code>: today's SPY0623 for a binder target or a block declaration
+of a name declared <code>global</code> (R-MI, R-RK).</p>
+<p><b>Outside the model, what it contradicts.</b> The spec:</p>
+<ul>{spec}</ul>
+<p>The rule table: {num("r2.table.shapes", table_shapes, card)} mapped shapes in
+{num("r2.table.rows", len(table), card)} MustRun rows (lines {", ".join(map(str, table))}) say a
+function reads the module variable bare.</p>
+<div class="callout"><p><b>Real code</b> (estimated: a regex scan, not a compile):</p><ul>{real}</ul>
+<p>Each needs <code>global x</code>, or the binding made a <code>const</code> where nothing writes it.</p></div>
+<details><summary>The smallest read it refuses, and its workaround</summary>
+{example(ctx, ex, [("As ruled, derived", observation(ruled[ex.key()]))])}
+{example(ctx, wex, [("As ruled, derived", observation(ruled[wex.key()]))])}
+</details>"""  # fmt: skip
+    return card
+
+
+NESTED_WRITE = {"store": "x = 1", "aug": "x += 1", "global": "global x; x = 1", "nonlocal": "nonlocal x; x = 1"}
+
+
+def decision_nested_write(ctx: Context) -> Card:
+    card = Card("decisions-nested-global-write", "Writing a module variable from a def nested in one that declares it", "")
+    keys = {u: f"{u} @ module:var/def+global/def" for u in NESTED_WRITE}
+    rows = "".join(
+        f"<tr><td><code>{esc(spelled)}</code></td><td>{observation(ctx.seen[keys[u]]['sharpy'])}</td>"
+        f"<td>{observation(ctx.seen[keys[u]]['python'])}</td></tr>"
+        for u, spelled in NESTED_WRITE.items()
+    )
+    b = compare_variant(VARIANTS["nonlocal-reaches-declared-global"], "ruled", ctx)
+    c_ = compare_variant(VARIANTS["bare-store-writes-declared-global"], "ruled", ctx)
+    card.body = f"""
+<p>A nested def reads a module variable its enclosing function declared <code>global</code> (ruling 2).
+Open: how does it <em>write</em> it? Measured today, in <code>def f0(): global x; def f1(): ...</code>:</p>
+<div class="tablewrap"><table><thead><tr><th>f1's write</th><th>sharpyc</th><th>Python</th></tr></thead>
+<tbody>{rows}</tbody></table></div>
+<ul class="options">
+<li><b>(a)</b> It needs its own <code>global x</code>, as Python: today's compiler, and the model's
+pending baseline. {num("nw.a.changed", 0, card)} shapes change.</li>
+<li><b>(b)</b> <code>nonlocal x</code> reaches it (<code>nonlocal-reaches-declared-global</code>):
+{num("nw.b.changed", b.changed, card)} shape changes, refused to runs; Python refuses it (SyntaxError).</li>
+<li><b>(c)</b> A bare store writes through (<code>bare-store-writes-declared-global</code>):
+{num("nw.c.changed", c_.changed, card)} shapes change, refused to runs; Python makes a new local
+(<code>x = 1</code>) or raises UnboundLocalError (<code>x += 1</code>).</li>
+</ul>
+<p>(a) keeps every program Python runs the same and refuses the rest; ruling 2's own reason (state
+that outlives the call is marked) favours it for module state.</p>"""  # fmt: skip
+    return card
+
+
+
+
 def compare_variant(variant: Variant, stage: str, ctx: Context):
     from .experiment import compare
 
@@ -469,11 +664,16 @@ STATUS = {  # a decision card's status line: what was decided, and when
     "\"keep params reassignable\").",
     "decisions-bound-extensions": "<b>Extension 1 landed</b> (slice 5). Extension 2 is open: it would only "
     "confirm SPY0340 refusals.",
+    "decisions-global-reads": "<b>Decided 2026-12-11</b> (ruling 2): <code>global x</code> for reads as well as "
+    "writes of a module variable; a nested def sees its enclosing def's declaration (the owner's lean). "
+    "Pending in the model: nothing changes today.",
+    "decisions-nested-global-write": "<b>Open.</b> (a) is modelled as the pending baseline; (b) and (c) are what-ifs.",
 }  # fmt: skip
 
 
 def build_decisions(ctx: Context) -> List[Card]:
-    cards = [decision_rkx(ctx), decision_binders(ctx), decision_params(ctx), decision_extensions(ctx)]
+    cards = [decision_global_reads(ctx), decision_nested_write(ctx), decision_rkx(ctx), decision_binders(ctx), decision_params(ctx),
+             decision_extensions(ctx)]
     for card in cards:
         card.status = STATUS[card.id]
     return cards
@@ -593,6 +793,8 @@ ILLUSTRATIONS = {  # (table, column) -> (uses, feature, needs, shows)
         "whether a later store may write it"),
     ("BINDING_KINDS", "declarable"): (STORES + ("global", "nonlocal"), _nested, "a store from another function",
         "whether another function may write it, so a bare store there is a crossing"),
+    ("BINDING_KINDS", "bare"): (("read",), None, "a read of the module's binding from a function",
+        "whether the function sees it with no global x"),
     ("ORDERS", "precedes"): (("read",), _below, "a read above a binding",
         "whether the binding is written before the read"),
     ("REGIONS", "certain"): (("read",), _region_before, "a read after the construct",
@@ -653,6 +855,12 @@ TEMPLATES: Dict[Tuple[str, str], Template] = {
         "from there is a crossing (SPY0621), not SPY0225.",
         lambda v: "Another function may write it after declaring it global or nonlocal." if v
         else "No other function ever writes it, declared or not."),
+    ("BINDING_KINDS", "bare"): Template(
+        "A function names it by bare name with no global x. A module variable loses it once ruling 2 "
+        "(2026-12-11) lands: a function sees it only under global x, in itself or in a def around it.",
+        lambda v: "A function names it by bare name, with no declaration." if v
+        else "A function sees it only under global x (in itself or in a def around it); without one, "
+        "a bare x does not name it."),
     ("BINDING_KINDS", "fixed_code"): Template(
         "The code a store over it is refused with, where it cannot be written; \"no code named\" "
         "where no sentence names one (the model then accepts any code).",
@@ -703,6 +911,7 @@ STAGE_RULINGS = {  # the ruling that changes a per-stage cell: its words, and it
     ("let", "rebindable"): ("a let becomes immutable", 1974),
     ("with-as", "rebindable"): ("a binder target is var-like", "owner, 2026-12-11"),
     ("comp-walrus", "rebindable"): ("the walrus declares a let (R-QS)", 1974),
+    ("var", "bare"): ("a module variable is seen from a function only under global x (ruling 2)", "owner, 2026-12-11"),
 }
 
 
@@ -928,6 +1137,7 @@ GLOSSARY_EXAMPLES: Dict[Tuple[str, str], Tuple[str, str, str]] = {
     ("BINDING_KINDS", "rebindable"): ("def main() -> None:\n    let x: int = 1\n    x = 2\n    print(x)\n", "runs:2\n", "-"),
     ("BINDING_KINDS", "declarable"): ("def main() -> None:\n    n: int = 0\n    def inc() -> None:\n        n = 1\n    inc()\n", "refused:SPY0621", "runs:"),
     ("BINDING_KINDS", "fixed_code"): ("const K: int = 1\ndef main() -> None:\n    global K\n    K = 2\n", "refused:SPY0225", "-"),
+    ("BINDING_KINDS", "bare"): ("x: int = 10\ndef main() -> None:\n    print(x)\n", "runs:10\n", "runs:10\n"),
     ("ORDERS", "precedes"): ("def main() -> None:\n    print(x)\nx: int = 1\n", "runs:1\n", "runs:1\n"),
     ("REGIONS", "holder"): ("def main() -> None:\n    ys: list[int] = [k for k in [1, 2]]\n    print(k)\n", "refused:SPY0200", "raises:NameError"),
     ("REGIONS", "certain"): ("def main() -> None:\n    ys: list[int] = [(w := k) for k in [1, 2]]\n    print(w)\n", "refused:SPY0200", "runs:2\n"),
@@ -949,6 +1159,7 @@ GLOSSARY_NOTES = {
     ("BINDING_KINDS", "rebindable"): "A let is rebound today; ruled, it is refused (#1974).",
     ("BINDING_KINDS", "declarable"): "n is declarable, so the bare store from inc is a crossing; nonlocal n would write it.",
     ("BINDING_KINDS", "fixed_code"): "A const is not declarable: the store is refused with its code.",
+    ("BINDING_KINDS", "bare"): "Today main reads the module's x bare; as ruled (ruling 2) x is an unbound name in main until main declares global x.",
     ("ORDERS", "precedes"): "The module's x is below main (precedes: no), but the module is unordered, so main reads it.",
     ("REGIONS", "holder"): "k belongs to the comprehension.",
     ("REGIONS", "certain"): "The comprehension may not run, so w is not sure to have a value after it.",
@@ -1051,16 +1262,17 @@ MENTAL_ROWS = (  # question, shape, property, Python, C#, Rust, Sharpy today, Sh
      "<code>let</code>; yes, even in one scope.",
      "A declaration; yes. A bare store to an outer name is refused.",
      "The same; a bare binder may not reuse a visible local (<code>for var x</code> may)."),
-    ("What does a read find?", "read @ module:var/def:var_after", "read-own, read-enclosing, read-module; R-KX",
+    ("What does a read find?", "read @ module:var/def:var_after", "read-own, read-enclosing, read-module; R-KX; ruling 2",
      "The local if assigned anywhere in the function; else enclosing, module, builtins.",
      "The nearest declaration in scope, even one below (then CS0841, CS0844 over a field).", "The nearest <code>let</code> above.",
      "The nearest visible: own, enclosing, module. Above its own declaration, the outer one.",
-     "Above its own declaration, with an outer binding: refused (R-KX)."),
-    ("What does a write reach?", "nonlocal @ module:none/def:var/def", "declaration-writes (N6)",
+     "Something local (own, parameter, enclosing, binder) or an immutable module-level definition; a "
+     "module variable only under <code>global x</code> (ruling 2). Above its own declaration: refused."),
+    ("What does a write reach?", "nonlocal @ module:none/def:var/def", "declaration-writes (N6); ruling 2",
      "The local, unless <code>global</code> / <code>nonlocal</code>.", "The nearest variable, from closures too.",
      "The nearest binding, if <code>mut</code>.",
      "Its own variable; an outer one only under <code>global</code> / <code>nonlocal</code>.",
-     "The same; never a <code>let</code> (#1974)."),
+     "The same, never a <code>let</code> (#1974); and <code>global x</code> now marks a module variable's reads too."),
     ("Declared in a block: visible after it?", "read @ module:none/def<if>", "block.hides (N5)",
      "Yes.", "No.", "No.", "No.", "No."),
     ("Does a closure see a later rebinding?", "read @ module:none/def:var+rebound/lambda", "lambda.late",
@@ -1071,6 +1283,13 @@ MENTAL_ROWS = (  # question, shape, property, Python, C#, Rust, Sharpy today, Sh
     ("Is a parameter reassignable?", "store @ module:none/def:param", "param.rebindable",
      "Yes.", "Yes.", "Only a <code>mut</code> parameter.", "Yes.", "Yes (owner, 2026-12-11)."),
 )  # fmt: skip
+
+
+MENTAL_CAPTION = (
+    "A bare name in a function is something local (a local, parameter, enclosing local, binder) or an "
+    "immutable module-level definition. Mutable state that outlives the call is always marked: "
+    "<code>self.x</code>, <code>C.x</code>, and <code>global x</code> for module state."
+)
 
 
 def brief(text: Optional[str]) -> str:
@@ -1121,6 +1340,7 @@ reference guarantees.</p>
 <div class="tablewrap"><table class="mental">
 <thead><tr><th></th><th>Python</th><th>C#</th><th>Rust {NOT_MEASURED}</th><th>Sharpy today</th><th>Sharpy as ruled</th></tr></thead>
 <tbody>{"".join(rows)}</tbody></table></div>
+<div class="callout"><p>{MENTAL_CAPTION}</p></div>
 <p class="src">The programs, by row (each a shape of the model): {sources}.</p>"""
     return card
 
@@ -1153,6 +1373,10 @@ def three_oracles(ctx: Context) -> Card:
     left = [c for c in twins if (r := predict(judge(c, stage="ruled"))).startswith("runs:")
             and r != ctx.seen[c.key()]["python"]]  # fmt: skip
     left_cs = [c for c in left if csharp.same(predict(judge(c, stage="ruled")), ctx.seen[c.key()]["csharp"])]
+    alone = by["ruled"][csharp.ALONE]
+    alone_comp = [c for c in alone if any("comp-target" in (f.region, f.inner) for f in c.frames)
+                  and predict(judge(c, stage="ruled")).startswith("refused:*")]  # fmt: skip
+    r2 = csharp.variant_agreement(VARIANTS["module-reads-bare"], ctx.shapes, ctx.seen, "ruled")
     card.body = f"""
 <p>A third oracle: each shape's <b>C# twin</b>, the same program as a C# programmer writes it, with
 the same names (a module variable is a static field, a nested function a local function, a binder
@@ -1171,14 +1395,17 @@ a <code>using</code> variable is read-only), as today's compiler crashes on it; 
 Python rebind. A <code>catch</code> variable and a <code>case var</code> capture may be rebound in C#
 as in Sharpy.</li></ul>
 <p><b>Where Sharpy is not C#.</b> {num("cs.with_py", len(by["ruled"][csharp.WITH_PY]), card)} reads in a
-method of a class with a member <code>x</code> read the module's <code>x</code> in Sharpy and Python
-and the member in C#. {num("cs.alone", len(by["ruled"][csharp.ALONE]), card)} reads after a
-comprehension that reuses a local are refused by the binders ruling where Python and C# both run and
-agree (a C# lambda parameter may shadow a local). Of the
+method of a class with a member <code>x</code> read the module's constant <code>x</code> in Sharpy and
+Python and the member in C#. {num("cs.alone", len(alone), card)} reads that Python and C# both run
+and agree on are refused: {num("cs.alone_module", len(alone) - len(alone_comp), card)} read a module
+variable from a function with no <code>global x</code> (ruling 2; C# reads a static field by bare
+name), and {num("cs.alone_comp", len(alone_comp), card)} read after a comprehension that reuses a
+local (the binders ruling; a C# lambda parameter may shadow a local). Ruling 2 takes
+{num("cs.r2_away", r2[1], card)} twins away from C#'s answer and brings none to it. Of the
 {num("cs.left", len(left), card)} twin reads that still print other than Python once every ruling
 lands, {num("cs.left_cs", len(left_cs), card)} print what C# prints, and
 {num("cs.left_apart", len(left) - len(left_cs), card)} differ from both: a declaration in a block that
-reuses an enclosing local, which C# refuses (CS0136).</p>"""
+reuses an enclosing local (ruling 1), which C# refuses (CS0136).</p>"""
     return card
 
 

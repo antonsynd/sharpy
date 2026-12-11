@@ -73,11 +73,11 @@ def test_the_agreement_classes():
         csharp.APART: 755,
     }
     assert ruled == {
-        csharp.AGREE: 1930,
-        csharp.WITH_CS: 863,
-        csharp.WITH_PY: 75,
-        csharp.ALONE: 12,
-        csharp.APART: 314,
+        csharp.AGREE: 1888,
+        csharp.WITH_CS: 785,
+        csharp.WITH_PY: 25,
+        csharp.ALONE: 54,
+        csharp.APART: 442,
     }
 
 
@@ -86,7 +86,7 @@ def test_where_a_ruling_is_a_csharp_rule():
     CS0841 (CS0844 over a field); a `with` and a `foreach` target are read-only in C# (CS1656)."""
     assert csharp.rule_matches(ALL, SEEN) == {
         "binder-reuses-local": (129, 108),
-        "read-above-own-binding": (275, 275),
+        "read-above-own-binding": (193, 193),  # ruling 2 makes the other 41 unbound reads
         "read-past-later-enclosing-binding": (128, 128),
     }
     fired = [
@@ -109,39 +109,45 @@ def test_where_a_ruling_is_a_csharp_rule():
 
 
 def test_where_sharpy_is_not_csharp():
-    """75 method reads of a class member's name (C# reads the member); 12 comprehension targets the
-    binders ruling refuses where python and C# run alike; and of the 159 twin reads that still
-    print other than python as ruled, 81 differ from C# too, each a block declaration C# refuses."""
+    """As ruled: 25 method reads of a module constant's name where the class has a member `x` (C#
+    reads the member); 54 reads python and C# run alike that Sharpy refuses: 42 module-variable
+    reads ruling 2 leaves unbound (C# reads a static field bare) and 12 comprehension targets the
+    binders ruling refuses; and the 81 twin reads that still print other than python differ from
+    C# too, each a block declaration shadowing an enclosing local (ruling 1), which C# refuses."""
     ruled = csharp.classes(ALL, SEEN, "ruled")
     for c in ruled[csharp.WITH_PY]:
-        assert c.frames[0].kind == "class" and c.frames[0].binding != "none"
+        assert c.frames[0].kind == "class" and c.frames[0].binding != "none" and c.module == "const"
         member = str(30)  # render.member_value(0): the member C# reads
         assert re.match(rf"runs:r \[?{member}\b", SEEN[c.key()]["csharp"]), c.key()
-    assert all(
-        any(f.region == "comp-target" or f.inner == "comp-target" for f in c.frames)
+    alone = Counter(
+        "comp" if any("comp-target" in (f.region, f.inner) for f in c.frames)
+        and predict(judge(c, stage="ruled")).startswith("refused:*") else c.module
         for c in ruled[csharp.ALONE]
     )
+    assert alone == {"comp": 12, "var": 21, "var_after": 21}
     left = [
         c
         for c in TWINS
         if (r := predict(judge(c, stage="ruled"))).startswith("runs:")
         and r != SEEN[c.key()]["python"]
     ]
-    apart = [c for c in left if c in ruled[csharp.APART]]
-    assert (len(left), len(apart)) == (159, 81)
-    assert all(SEEN[c.key()]["csharp"] == "refused:CS0136" for c in apart)
-    assert all(any(f.region in csharp.BLOCK_FORMS for f in c.frames) for c in apart)
+    assert len(left) == 81 and all(c in ruled[csharp.APART] for c in left)
+    assert all(SEEN[c.key()]["csharp"] == "refused:CS0136" for c in left)
+    assert all(any(f.region in csharp.BLOCK_FORMS for f in c.frames) for c in left)
 
 
 @pytest.mark.parametrize(
     "name,against,expected",
     [
-        ("pending-rulings-landed", "today", (571, 445, 16)),
+        ("pending-rulings-landed", "today", (710, 406, 97)),
         ("class-is-not-closed", "today", (333, 100, 65)),
         ("use-before-definition-raises", "today", (385, 39, 112)),
-        ("rkx-same-scope-only", "ruled", (128, 0, 104)),
-        ("binders-reuse-module-too", "ruled", (30, 0, 30)),
-        ("s2-extended-to-case", "ruled", (57, 12, 24)),
+        ("rkx-same-scope-only", "ruled", (128, 0, 56)),
+        ("binders-reuse-module-too", "ruled", (30, 0, 0)),
+        ("s2-extended-to-case", "ruled", (53, 11, 0)),
+        # ruling 2 against C#: keeping the module variable bare brings 120 twins back to C#'s
+        # answer (C# reads a static field bare) and takes none away
+        ("module-reads-bare", "ruled", (409, 120, 0)),
     ],
 )
 def test_a_variant_against_csharp(name, against, expected):
