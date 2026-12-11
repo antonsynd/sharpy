@@ -3,7 +3,7 @@
 
 Usage:
     python3 build_tools/dev.py doctor [--quiet]
-    python3 build_tools/dev.py sync
+    python3 build_tools/dev.py sync [--venv]
 
 `doctor` checks what a contributor's machine (or a cloud session) needs, prints one line per check
 (`ok`, `warn`, `FAIL`) with the command that fixes it, and exits 1 when any check fails. It makes no
@@ -13,8 +13,9 @@ knowing what is wrong with its setup (its stdout becomes session context).
 
 `sync` applies the fixes that are safe to repeat: it installs the git hooks
 (build_tools/install_githooks.sh) and restores the local .NET tools (`dotnet tool restore`), then
-runs `doctor`. Installing an SDK, a CPython or the .venv stays with build_tools/setup_env.sh, which
-`doctor` names where one of those is missing.
+runs `doctor`. `sync --venv` also creates or refreshes the .venv with setup_env.sh's packages,
+on python3.15. Installing an SDK or a CPython stays with build_tools/setup_env.sh, which `doctor`
+names where one of those is missing.
 
 Standard library only, Python 3.9+: it has to run before any .venv exists.
 """
@@ -53,6 +54,19 @@ DOTNET_CANDIDATES = (
     "/usr/lib/dotnet",
 )
 VENV_MODULES = ("yaml", "click", "pytest")
+# The packages build_tools/setup_env.sh installs into the .venv (its step 5, default options);
+# test_dev_doctor.py pins this list to that script's, so the two cannot drift.
+RUFF_VERSION = "0.16.9"
+VENV_PACKAGES = (
+    "pyyaml>=6,<7",
+    "click",
+    "pytest",
+    "pytest-asyncio",
+    f"ruff=={RUFF_VERSION}",
+    "-e",
+    "build_tools/sharpy_auto_builder[dev]",
+)
+VENV_FIX = "python3 build_tools/dev.py sync --venv"
 VENV_PYTHON = Path(".venv") / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 # One subprocess may take TIMEOUT seconds and the whole doctor BUDGET: it runs at every session
 # start, so a hung tool (a dotnet on a stalled network home) costs seconds, never minutes. Once the
@@ -420,7 +434,7 @@ def check_venv(repo: Path) -> Result:
             ".venv",
             WARN,
             "no .venv (pytest build_tools/tests needs one, or its packages elsewhere)",
-            SETUP,
+            VENV_FIX,
         )
     rc, out = run([str(py), "-c", "import " + ", ".join(VENV_MODULES)])
     if rc != 0:
@@ -429,7 +443,7 @@ def check_venv(repo: Path) -> Result:
             ".venv",
             WARN,
             f".venv lacks {', '.join(missing) or 'a build_tools package'}",
-            SETUP,
+            VENV_FIX,
         )
     return Result(".venv", OK, f"{', '.join(VENV_MODULES)} importable")
 
@@ -556,9 +570,51 @@ def report(results: Sequence[Result], quiet: bool) -> str:
     return "\n".join(lines)
 
 
-def sync(repo: Path) -> int:
+def say(line: str) -> None:
+    """A progress line, flushed before the command it introduces writes to the same terminal."""
+    print(line, flush=True)
+
+
+def sync_venv(repo: Path) -> int:
+    """Create (or refresh) the .venv with setup_env.sh's packages, on python3.15. Uses uv when it is
+    on PATH, as setup_env.sh does, else the standard venv module and pip."""
+    venv = repo / ".venv"
+    py = repo / VENV_PYTHON
+    oracle = shutil.which("python3.15")
+    uv = shutil.which("uv")
+    current = ""
+    if py.exists():
+        try:
+            _, current = run([str(py), "-c", "import sys; print('%d.%d' % sys.version_info[:2])"])
+        except NotChecked:
+            current = ""
+        current = current.strip()
+    if current != "3.15":
+        # As setup_env.sh: a .venv on another Python (or a broken one) is recreated, never reused,
+        # and --clear empties a leftover directory first.
+        why = f"it is on Python {current}" if current else "none works"
+        if uv:
+            say(f"dev.py sync: creating {venv} (uv, Python 3.15; {why})")
+            create = [uv, "venv", "--clear", "--seed", "--python", "3.15", str(venv)]
+        elif oracle:
+            say(f"dev.py sync: creating {venv} ({oracle} -m venv; {why})")
+            create = [oracle, "-m", "venv", "--clear", str(venv)]
+        else:
+            say("dev.py sync: neither uv nor python3.15 is on PATH: install either one")
+            return 1
+        if subprocess.run(create, cwd=repo, check=False).returncode != 0:
+            return 1
+    say("dev.py sync: installing " + " ".join(VENV_PACKAGES))
+    if uv:
+        install = [uv, "pip", "install", "--python", str(py), *VENV_PACKAGES]
+    else:
+        install = [str(py), "-m", "pip", "install", "--quiet", *VENV_PACKAGES]
+    return 0 if subprocess.run(install, cwd=repo, check=False).returncode == 0 else 1
+
+
+def sync(repo: Path, venv: bool = False) -> int:
     rc = 0
-    print("dev.py sync: git hooks")
+    say("dev.py sync: git hooks")
     rc |= (
         subprocess.run(
             ["bash", str(repo / "build_tools" / "install_githooks.sh")], check=False
@@ -566,7 +622,7 @@ def sync(repo: Path) -> int:
         != 0
     )
     if shutil.which("dotnet"):
-        print("dev.py sync: dotnet tool restore")
+        say("dev.py sync: dotnet tool restore")
         rc |= (
             subprocess.run(
                 ["dotnet", "tool", "restore"], cwd=repo, check=False
@@ -574,7 +630,9 @@ def sync(repo: Path) -> int:
             != 0
         )
     else:
-        print("dev.py sync: dotnet tool restore skipped (no dotnet on PATH)")
+        say("dev.py sync: dotnet tool restore skipped (no dotnet on PATH)")
+    if venv:
+        rc |= sync_venv(repo) != 0
     return 1 if rc else 0
 
 
@@ -585,15 +643,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     d.add_argument(
         "--quiet", action="store_true", help="print only failures (nothing when none)"
     )
-    sub.add_parser(
+    sy = sub.add_parser(
         "sync", help="install the git hooks, restore .NET tools, then run doctor"
+    )
+    sy.add_argument(
+        "--venv",
+        action="store_true",
+        help="also create or refresh the .venv with setup_env.sh's packages (python3.15)",
     )
     ap.add_argument("--repo", type=Path, default=REPO, help=argparse.SUPPRESS)
     args = ap.parse_args(argv)
     repo = args.repo.resolve()
     status = 0
     if args.command == "sync":
-        status = sync(repo)
+        status = sync(repo, venv=args.venv)
     results = doctor(repo)
     text = report(results, getattr(args, "quiet", False))
     if text:
