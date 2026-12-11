@@ -46,6 +46,7 @@ from .experiment import sweep
 from .measure import load
 from .render import _region, predict, render
 from .ruletable import EXTENSIONS, MAPPING
+from .csharp import MENTAL_HAND
 from .variants import VARIANTS, Variant, apply
 
 REPO = Path(__file__).resolve().parents[2]
@@ -1040,7 +1041,7 @@ def build_tables(ctx: Context) -> List[Card]:
 
 # ------------------------------------------------------------------------------------------------
 # Group 0: the mental model. Three questions and one table; Sharpy's cells come from the model and a
-# measured shape, Python's from the same shape's twin; C# and Rust are not measured.
+# measured shape, Python's from the same shape's twin, C#'s from its C# twin; Rust is not measured.
 # ------------------------------------------------------------------------------------------------
 
 NOT_MEASURED = "(not measured)"
@@ -1052,7 +1053,7 @@ MENTAL_ROWS = (  # question, shape, property, Python, C#, Rust, Sharpy today, Sh
      "The same; a bare binder may not reuse a visible local (<code>for var x</code> may)."),
     ("What does a read find?", "read @ module:var/def:var_after", "read-own, read-enclosing, read-module; R-KX",
      "The local if assigned anywhere in the function; else enclosing, module, builtins.",
-     "The nearest declaration in scope.", "The nearest <code>let</code> above.",
+     "The nearest declaration in scope, even one below (then CS0841, CS0844 over a field).", "The nearest <code>let</code> above.",
      "The nearest visible: own, enclosing, module. Above its own declaration, the outer one.",
      "Above its own declaration, with an outer binding: refused (R-KX)."),
     ("What does a write reach?", "nonlocal @ module:none/def:var/def", "declaration-writes (N6)",
@@ -1084,6 +1085,14 @@ def brief(text: Optional[str]) -> str:
     return "raises " + esc(rest)
 
 
+def csharp_cell(ctx: Context, key: str) -> str:
+    """What the C# twin of a shape does: the cached twin's, or the hand program's where the shape has
+    none (csharp.MENTAL_HAND)."""
+    if key in MENTAL_HAND:
+        return brief(ctx.meta["csharp_hand"][MENTAL_HAND[key]]["csharp"])
+    return brief(ctx.seen[key]["csharp"])
+
+
 def mental_model(ctx: Context) -> Card:
     card = Card("start-mental-model", "The mental model, in three questions", "")
     shapes = {c.key(): c for c in ctx.shapes}
@@ -1092,10 +1101,11 @@ def mental_model(ctx: Context) -> Card:
         c = shapes[key]
         seen = ctx.seen[key]
         derived = predict(judge(c, stage="ruled"))
+        cs_seen = csharp_cell(ctx, key)
         rows.append(
             f"<tr><th scope=\"row\">{i + 1}. {esc(q)}</th>"
             f"<td>{py} <span class=\"src\" data-obs=\"python\">{brief(seen['python'])}</span></td>"
-            f"<td>{cs}</td><td>{rust}</td>"
+            f"<td>{cs} <span class=\"src\" data-obs=\"csharp\">{cs_seen}</span></td><td>{rust}</td>"
             f"<td>{today} <span class=\"src\" data-obs=\"today\">{brief(seen['sharpy'])}</span></td>"
             f"<td>{ruled} <span class=\"src\" data-obs=\"ruled\">{brief(derived)}</span></td></tr>"
         )
@@ -1104,17 +1114,76 @@ def mental_model(ctx: Context) -> Card:
 <p>Three questions decide what a bare name means: <b>what makes a new name</b>, <b>what a read
 finds</b>, <b>what a write reaches</b>; four more follow from them. Each Sharpy cell is the model's,
 with what one measured program does (small print: today measured, as ruled derived); each Python
-cell has that program's twin, run by CPython. C# and Rust are not measured: their cells say only
-what the language reference guarantees.</p>
+cell has that program's twin, run by CPython, and each C# cell its C# twin, written as a C# programmer
+writes it and compiled and run with Roslyn (rows 1, 3 and 7 by hand: C# spells the declaration, or
+writes the closure variable directly). Rust is not measured: its cells say only what the language
+reference guarantees.</p>
 <div class="tablewrap"><table class="mental">
-<thead><tr><th></th><th>Python</th><th>C# {NOT_MEASURED}</th><th>Rust {NOT_MEASURED}</th><th>Sharpy today</th><th>Sharpy as ruled</th></tr></thead>
+<thead><tr><th></th><th>Python</th><th>C#</th><th>Rust {NOT_MEASURED}</th><th>Sharpy today</th><th>Sharpy as ruled</th></tr></thead>
 <tbody>{"".join(rows)}</tbody></table></div>
 <p class="src">The programs, by row (each a shape of the model): {sources}.</p>"""
     return card
 
 
+def three_oracles(ctx: Context) -> Card:
+    from . import csharp
+
+    card = Card("start-three-oracles", "Sharpy beside Python and C#, shape by shape", "")
+    reasons: Dict[str, int] = {}
+    for c in ctx.shapes:
+        why = csharp.no_twin(c)
+        if why:
+            reasons[why] = reasons.get(why, 0) + 1
+    twins = csharp.twins(ctx.shapes)
+    by = {st: csharp.classes(ctx.shapes, ctx.seen, st) for st in ("today", "ruled")}
+    rows = "".join(
+        f"<tr><th scope=\"row\">{esc(name)}</th><td>{num(f'cs.today.{i}', len(by['today'][name]), card)}</td>"
+        f"<td>{num(f'cs.ruled.{i}', len(by['ruled'][name]), card)}</td></tr>"
+        for i, name in enumerate(csharp.CLASSES)
+    )
+    no = "".join(f"<li>{num(f'cs.no_twin.{i}', n, card)}: {inline_md(why)}</li>"
+                 for i, (why, n) in enumerate(sorted(reasons.items(), key=lambda kv: -kv[1])))  # fmt: skip
+    matches = csharp.rule_matches(ctx.shapes, ctx.seen)
+    hand = {k: v["csharp"] for k, v in ctx.meta["csharp_hand"].items()}
+    m = "".join(
+        f"<li><code>{claim}</code>: {num(f'cs.match.{claim}.hit', matches[claim][1], card)} of "
+        f"{num(f'cs.match.{claim}.of', matches[claim][0], card)}. {esc(text)}.</li>"
+        for claim, _, text in csharp.RULE_MATCHES
+    )
+    left = [c for c in twins if (r := predict(judge(c, stage="ruled"))).startswith("runs:")
+            and r != ctx.seen[c.key()]["python"]]  # fmt: skip
+    left_cs = [c for c in left if csharp.same(predict(judge(c, stage="ruled")), ctx.seen[c.key()]["csharp"])]
+    card.body = f"""
+<p>A third oracle: each shape's <b>C# twin</b>, the same program as a C# programmer writes it, with
+the same names (a module variable is a static field, a nested function a local function, a binder
+C#'s own binder), compiled and run with Roslyn. It is not what the lowering emits, so C#'s rules
+show up as observations. {num("cs.twins", len(twins), card)} of the shapes have one; the rest have
+none, because the program would mean something else in C#:</p>
+<ul>{no}</ul>
+<div class="tablewrap"><table>
+<thead><tr><th>Which agree (a refusal agrees with a refusal)</th><th>Sharpy today</th><th>Sharpy as ruled</th></tr></thead>
+<tbody>{rows}</tbody></table></div>
+<p><b>Where a ruling is a C# rule.</b></p>
+<ul>{m}
+<li>A <code>with</code> target rebound in its body: C# refuses it ({esc(hand["rebind:with-as"].replace("refused:", ""))},
+a <code>using</code> variable is read-only), as today's compiler crashes on it; so does a
+<code>foreach</code> variable ({esc(hand["rebind:for-target"].replace("refused:", ""))}), which Sharpy and
+Python rebind. A <code>catch</code> variable and a <code>case var</code> capture may be rebound in C#
+as in Sharpy.</li></ul>
+<p><b>Where Sharpy is not C#.</b> {num("cs.with_py", len(by["ruled"][csharp.WITH_PY]), card)} reads in a
+method of a class with a member <code>x</code> read the module's <code>x</code> in Sharpy and Python
+and the member in C#. {num("cs.alone", len(by["ruled"][csharp.ALONE]), card)} reads after a
+comprehension that reuses a local are refused by the binders ruling where Python and C# both run and
+agree (a C# lambda parameter may shadow a local). Of the
+{num("cs.left", len(left), card)} twin reads that still print other than Python once every ruling
+lands, {num("cs.left_cs", len(left_cs), card)} print what C# prints, and
+{num("cs.left_apart", len(left) - len(left_cs), card)} differ from both: a declaration in a block that
+reuses an enclosing local, which C# refuses (CS0136).</p>"""
+    return card
+
+
 def build_start(ctx: Context) -> List[Card]:
-    return [mental_model(ctx)]
+    return [mental_model(ctx), three_oracles(ctx)]
 
 
 # ------------------------------------------------------------------------------------------------
@@ -1205,7 +1274,7 @@ th.n { text-align: right; padding-right: 1.25rem; }
 .props { list-style: none; padding: 0; }
 .props li { padding: 0.45rem 0; border-bottom: 1px solid var(--rule); margin: 0; }
 .props li:last-child { border-bottom: 0; }
-.props .pill { margin-right: 0.3rem; }
+.props .pill { margin-right: 0.3rem; max-width: 100%; white-space: normal; }  /* a long pill wraps at 390px */
 .yes { color: var(--good); background: var(--good-bg); }
 .no { color: var(--muted); background: var(--code-bg); }
 .weight { display: block; font-size: 0.84rem; color: var(--muted); margin-top: 0.15rem; }

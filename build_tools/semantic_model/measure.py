@@ -1,9 +1,11 @@
 """Measure every config against the built compiler and the python oracle; cache the observations.
 
-    python3 -m build_tools.semantic_model.measure [--out FILE] [--jobs N] [--python EXE]
+    python3 -m build_tools.semantic_model.measure [--out FILE] [--jobs N] [--python EXE] [--csharp]
 
-The cache maps a config's key to {"sharpy": observation, "python": observation}. An observation is
-build_tools/ruling_evidence.py's: `runs:<stdout>`, `refused:<code>`, `raises:<type>`, `crashes:<code>`.
+The cache maps a config's key to {"sharpy": observation, "python": observation}, and, for a shape
+with a C# twin (csharp.py), "csharp": observation. An observation is build_tools/ruling_evidence.py's:
+`runs:<stdout>`, `refused:<code>`, `raises:<type>`, `crashes:<code>`. `--csharp` measures only the
+missing `csharp` observations, in one Roslyn batch through the serialized dotnet wrapper.
 """
 
 from __future__ import annotations
@@ -56,7 +58,10 @@ def main(argv=None) -> int:
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--python", default=sys.executable)
     parser.add_argument("--fresh", action="store_true", help="measure everything again")
+    parser.add_argument("--csharp", action="store_true", help="measure the C# twins (and nothing else)")
     args = parser.parse_args(argv)
+    if args.csharp:
+        return measure_twins(args.out, args.fresh)
     cache = {"observations": {}} if args.fresh else load(args.out)
     done = cache["observations"]
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
@@ -90,6 +95,30 @@ def main(argv=None) -> int:
                 save()
                 print(f"{n}/{len(todo)}", flush=True)
     save()
+    return 0
+
+
+def measure_twins(out: Path, fresh: bool) -> int:
+    """Measure the `csharp` observation of every shape that has a C# twin and lacks one."""
+    from .csharp import HAND, measure_csharp, no_twin, render_cs, roslyn_version
+
+    cache = load(out)
+    done = cache["observations"]
+    todo = {
+        c.key(): render_cs(c)
+        for c in configs()
+        if no_twin(c) is None and (fresh or "csharp" not in done.get(c.key(), {}))
+    }
+    print(f"{len(todo)} C# twins to measure", flush=True)
+    hand = {"hand:" + name: source for name, source in HAND.items()}
+    measured = measure_csharp({**todo, **hand})
+    for key in todo:
+        done.setdefault(key, {})["csharp"] = measured[key]
+    cache["csharp_hand"] = {
+        name: {"source": source, "csharp": measured["hand:" + name]} for name, source in HAND.items()
+    }
+    cache["csharp"] = {"roslyn": roslyn_version(), "language": "latest"}
+    out.write_text(json.dumps(cache, indent=0, sort_keys=True) + "\n", encoding="utf-8")
     return 0
 
 

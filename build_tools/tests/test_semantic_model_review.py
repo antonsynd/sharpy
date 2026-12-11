@@ -13,7 +13,7 @@ import re
 
 import pytest
 
-from build_tools.semantic_model import review
+from build_tools.semantic_model import csharp, review
 from build_tools.semantic_model.binding import STAGES, configs, facts, judge
 from build_tools.semantic_model.experiment import compare
 from build_tools.semantic_model.measure import load
@@ -22,7 +22,8 @@ from build_tools.semantic_model.ruletable import MAPPING
 from build_tools.semantic_model.variants import VARIANTS, Variant, apply
 
 ALL = list(configs())
-SEEN = load()["observations"]
+CACHE = load()
+SEEN = CACHE["observations"]
 
 
 @pytest.fixture(scope="module")
@@ -316,19 +317,39 @@ def test_the_glossary_examples_are_measured():
 
 
 def test_the_mental_model_reads_the_model(ctx, pages):
-    """C: Sharpy's cells are the cache's and the model's for a named shape; C# and Rust say they
-    are not measured."""
+    """C: Sharpy's cells are the cache's and the model's for a named shape; C#'s are its C# twin's
+    (or the hand program's, csharp.MENTAL_HAND); Rust says it is not measured."""
     page = pages[0]
     card = page.split('id="start-mental-model"', 1)[1].split("</section>", 1)[0]
     by_key = {c.key(): c for c in ALL}
     rows = re.findall(r"<tr><th scope=\"row\">(.*?)</tr>", card, flags=re.DOTALL)
     assert len(rows) == len(review.MENTAL_ROWS) == 7
-    assert card.count(f"C# {review.NOT_MEASURED}") == card.count(f"Rust {review.NOT_MEASURED}") == 1
+    assert card.count(f"C# {review.NOT_MEASURED}") == 0
+    assert card.count(f"Rust {review.NOT_MEASURED}") == 1
     for row, spec in zip(rows, review.MENTAL_ROWS):
         key = spec[1]
         obs = dict(re.findall(r'data-obs="(\w+)">(.*?)</span>', row))
         assert obs["python"] == review.brief(SEEN[key]["python"])
         assert obs["today"] == review.brief(SEEN[key]["sharpy"])
         assert obs["ruled"] == review.brief(predict(judge(by_key[key], stage="ruled")))
+        hand = csharp.MENTAL_HAND.get(key)
+        cs = CACHE["csharp_hand"][hand]["csharp"] if hand else SEEN[key]["csharp"]
+        assert obs["csharp"] == review.brief(cs)
     assert "Yes (owner, 2026-12-11)" in rows[-1]
     assert page.index('id="start-mental-model"') < page.index('id="decisions-rkx-nested"')
+
+
+def test_the_three_oracles_card_is_the_cache(pages):
+    """The C# card's numbers are csharp.py's over the cache; test_semantic_model_csharp pins them."""
+    n = numbers(pages[0])
+    assert n["cs.twins"] == len(csharp.twins(ALL)) == 3194
+    for stage in ("today", "ruled"):
+        by = csharp.classes(ALL, SEEN, stage)
+        for i, name in enumerate(csharp.CLASSES):
+            assert n[f"cs.{stage}.{i}"] == len(by[name])
+    for claim, (of, hit) in csharp.rule_matches(ALL, SEEN).items():
+        assert (n[f"cs.match.{claim}.of"], n[f"cs.match.{claim}.hit"]) == (of, hit)
+    assert (n["cs.with_py"], n["cs.alone"]) == (75, 12)
+    assert (n["cs.left"], n["cs.left_cs"], n["cs.left_apart"]) == (159, 78, 81)
+    reasons = sorted(v for k, v in n.items() if k.startswith("cs.no_twin."))
+    assert sum(reasons) == len(ALL) - n["cs.twins"]

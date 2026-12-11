@@ -24,6 +24,10 @@ def rebound_value(i: int) -> int:
     return 40 + i
 
 
+def member_value(i: int) -> int:
+    return 30 + i
+
+
 def region_value(i: int) -> int:
     return 50 + i
 
@@ -121,7 +125,13 @@ def _block(form: str, body: List[str]) -> List[str]:
     raise ValueError(form)
 
 
-def render(c: Config, py: bool = False) -> str:
+def render(c: Config, py: bool = False, cs: bool = False) -> str:
+    """The Sharpy program of `c`; with `py`, its python twin; with `cs`, its C# twin (csharp.py),
+    which only a shape csharp.no_twin gives no reason for has."""
+    if cs:
+        from .csharp import render_cs
+
+        return render_cs(c)
     frames = c.frames
     calls: List[str] = []  # what `main` runs
 
@@ -131,7 +141,7 @@ def render(c: Config, py: bool = False) -> str:
         last = i == len(frames) - 1
         lines: List[str] = []
         if frame.kind == "class":
-            member = _decl(frame.binding, 30 + i, py)
+            member = _decl(frame.binding, member_value(i), py)
             below = frame.binding.endswith(AFTER)  # a member declared below the method
             lines += [] if below else member
             if last:
@@ -272,6 +282,8 @@ def _predict_read(c: Config, f, what: Tuple) -> str:
         value = frame_value(f.fn)
     elif target == "frame" and f.region_visible == what[1]:
         value = region_value(what[1])
+    elif target == "frame" and c.frames[what[1]].kind == "class":
+        value = member_value(what[1])  # only a variant reads a member (class-is-not-closed)
     elif target == "frame":
         i, when = what[1], what[2]
         late = c.frames[i].rebound and when == "call"
