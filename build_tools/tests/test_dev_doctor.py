@@ -292,8 +292,8 @@ def test_a_hung_tool_times_out_and_the_budget_skips_the_rest(monkeypatch, tmp_pa
     pidfile = tmp_path / "grandchild.pid"
     hung = fake(tmp_path, "hang", f"sleep 30 &\necho $! > {pidfile}\nsleep 30\n")
     monkeypatch.setattr(dev, "TIMEOUT", 1)
-    rc, out = dev.run([str(hung)])
-    assert rc == 124 and "timed out" in out
+    with pytest.raises(dev.NotChecked, match="timed out"):
+        dev.run([str(hung)])
     # The whole process group died, the backgrounded grandchild holding the pipe included.
     grandchild = int(pidfile.read_text())
     for _ in range(50):
@@ -305,8 +305,19 @@ def test_a_hung_tool_times_out_and_the_budget_skips_the_rest(monkeypatch, tmp_pa
     else:
         pytest.fail(f"grandchild {grandchild} outlived the timeout")
     monkeypatch.setattr(dev, "_deadline", 0.0)
-    rc, out = dev.run(["true"])
-    assert rc == 124 and "budget" in out
+    with pytest.raises(dev.NotChecked, match="budget"):
+        dev.run(["true"])
+
+
+def test_a_timed_out_check_warns_not_checked_and_quiet_stays_silent(repo, path, monkeypatch):
+    """A slow cold `dotnet` on a good setup must not read as "no .NET 10" (a FAIL)."""
+    fake(path, "dotnet", "exec /bin/sleep 30\n")
+    monkeypatch.setattr(dev, "TIMEOUT", 1)
+    monkeypatch.setattr(dev, "CHECKS", [dev.check_dotnet])
+    results = dev.doctor(repo)
+    assert [(r.name, r.status) for r in results] == [("dotnet", dev.WARN)]
+    assert "not checked" in results[0].detail
+    assert dev.report(results, quiet=True) == ""
 
 
 def run_main(repo: Path, *args: str) -> subprocess.CompletedProcess:

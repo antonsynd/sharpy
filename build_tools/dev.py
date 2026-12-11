@@ -78,15 +78,20 @@ class Result:
     fix: str = ""
 
 
+class NotChecked(Exception):
+    """A subprocess timed out or the doctor's budget was spent: the check is inconclusive, never
+    a FAIL (an empty listing would otherwise read as "no .NET 10") and never an ok."""
+
+
 def run(cmd: Sequence[str], cwd: Optional[Path] = None) -> Tuple[int, str]:
-    """Exit status and combined output; 127 when the program is missing, 124 on a timeout or when
-    the doctor's budget is spent. A timed-out command's whole process group is killed, so a
+    """Exit status and combined output; 127 when the program is missing. Raises NotChecked on a
+    timeout or when the doctor's budget is spent. A timed-out command's whole process group is killed, so a
     grandchild holding the pipe cannot keep the doctor waiting."""
     limit = float(TIMEOUT)
     if _deadline is not None:
         limit = min(limit, _deadline - time.monotonic())
         if limit <= 0:
-            return 124, f"skipped: the doctor's {BUDGET} s budget is spent"
+            raise NotChecked(f"skipped: the doctor's {BUDGET} s budget was spent")
     try:
         p = subprocess.Popen(
             list(cmd),
@@ -116,7 +121,7 @@ def run(cmd: Sequence[str], cwd: Optional[Path] = None) -> Tuple[int, str]:
             p.communicate(timeout=1)
         except subprocess.TimeoutExpired:
             pass
-        return 124, f"timed out after {limit:.0f} s: {' '.join(cmd)}"
+        raise NotChecked(f"timed out after {limit:.0f} s: {' '.join(cmd)}")
     return p.returncode, out or ""
 
 
@@ -185,7 +190,10 @@ def other_dotnet(
             skip and os.path.realpath(exe) == os.path.realpath(skip)
         ):
             continue
-        _, _, sdk_ok, rt_ok = has_net(str(exe), repo)
+        try:
+            _, _, sdk_ok, rt_ok = has_net(str(exe), repo)
+        except NotChecked:
+            return None
         if sdk_ok and rt_ok:
             return str(d)
     return None
@@ -496,12 +504,29 @@ CHECKS: List[Callable[[Path], Union[Result, List[Result]]]] = [
 ]
 
 
+CHECK_NAMES = (
+    "dotnet",
+    "DOTNET_ROOT",
+    "sharpyc",
+    "python",
+    ".venv",
+    "git hooks",
+    "dotnet tools",
+    "gh",
+    "codex",
+)
+
+
 def doctor(repo: Path) -> List[Result]:
     global _deadline
     _deadline = time.monotonic() + BUDGET
     results: List[Result] = []
-    for check in CHECKS:
-        r = check(repo)
+    for i, check in enumerate(CHECKS):
+        try:
+            r = check(repo)
+        except NotChecked as exc:
+            name = CHECK_NAMES[i] if i < len(CHECK_NAMES) else "check"
+            r = Result(name, WARN, f"not checked: {exc}", "python3 build_tools/dev.py doctor")
         results.extend(r if isinstance(r, list) else [r])
     return results
 
