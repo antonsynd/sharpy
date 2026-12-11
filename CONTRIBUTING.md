@@ -30,7 +30,8 @@ CI runs every one of these again; `--no-verify` skips the hook, not CI.
 (an app host such as the built `sharpyc` looks there first), whether the built `sharpyc` starts,
 `python3.15`, the `.venv`, the git hooks and the local .NET tools. Each problem comes with the
 command that fixes it. `python3 build_tools/dev.py sync` applies the cheap fixes (the git hooks,
-`dotnet tool restore`). Claude Code runs `doctor --quiet` at the start of each session.
+`dotnet tool restore`); `sync --venv` also creates or refreshes the `.venv` with the packages
+`setup_env.sh` installs, without touching an SDK or a CPython. Claude Code runs `doctor --quiet` at the start of each session.
 
 The root `global.json` pins the SDK to 10.0.x (`rollForward: latestFeature`), so a machine or
 CI image that also has SDK 11 still builds with 10. The .NET 11 host honours the pin too:

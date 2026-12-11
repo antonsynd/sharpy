@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import os
 import platform
+import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -353,3 +355,101 @@ def test_sync_installs_the_hooks_then_reports(repo, path):
     result = run_main(repo, "sync")
     assert "dotnet tool restore" in result.stdout
     assert dev.check_hooks(repo).status == dev.OK, result.stdout + result.stderr
+
+
+# --- sync: output order, --venv ---------------------------------------------------------------
+
+
+def test_sync_progress_lines_precede_the_output_of_their_commands(repo, path):
+    """Buffered, `dev.py sync: git hooks` printed after the installer's own line (a pipe, as here,
+    is fully buffered; a terminal line-buffered, and the installer writes to it directly)."""
+    (repo / "build_tools").mkdir()
+    shutil.copy(TOOLS / "install_githooks.sh", repo / "build_tools")
+    shutil.copytree(TOOLS / "githooks", repo / "build_tools" / "githooks")
+    git(repo, "init", "-q")
+    fake_dotnet(path, "10.0.405", "10.0.16")
+    out = subprocess.run(
+        [sys.executable, str(TOOLS / "dev.py"), "--repo", str(repo), "sync"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    ).stdout.splitlines()
+    first = lambda pred: next(i for i, line in enumerate(out) if pred(line))  # noqa: E731
+    assert first(lambda l: l == "dev.py sync: git hooks") < first(
+        lambda l: l.startswith("install_githooks:")
+    ), "\n".join(out)
+    assert first(lambda l: l == "dev.py sync: dotnet tool restore") < first(
+        lambda l: l == "restored"
+    ), "\n".join(out)
+
+
+def test_venv_packages_match_setup_env():
+    """setup_env.sh step 5 (default options) and `sync --venv` install the same packages."""
+    text = (TOOLS / "setup_env.sh").read_text()
+
+    def find(pattern: str) -> str:
+        m = re.search(pattern, text, re.M)
+        assert m, f"setup_env.sh no longer has a line matching {pattern!r}: teach this test its venv step"
+        return m.group(1)
+
+    ruff = find(r'^RUFF_VERSION="([^"]+)"')
+    pkgs = find(r"^pkgs=\((.*)\)$")
+    names = [p.strip('"').replace("$RUFF_VERSION", ruff) for p in shlex.split(pkgs, posix=False)]
+    builder = find(r"AUTO_BUILDER\)\) && pkgs\+=\((.*)\)$")
+    names += [p.strip('"') for p in shlex.split(builder, posix=False)]
+    assert list(dev.VENV_PACKAGES) == names
+    assert dev.RUFF_VERSION == ruff
+
+
+def test_sync_venv_creates_and_installs_with_uv(repo, path):
+    log = repo / "uv.log"
+    fake(path, "uv", f'echo "$@" >> {log}\n')
+    assert dev.sync_venv(repo) == 0
+    calls = log.read_text().splitlines()
+    assert calls[0].startswith("venv --clear --seed --python 3.15 ")
+    assert calls[1].startswith("pip install --python ")
+    assert calls[1].endswith(" ".join(dev.VENV_PACKAGES))
+
+
+def fake_venv_python(repo: Path, version: str, log: Path) -> None:
+    fake(
+        repo / dev.VENV_PYTHON.parent,
+        dev.VENV_PYTHON.name,
+        f'if [ "$1" = -c ]; then echo {version}; else echo "$@" >> {log}; fi\n',
+    )
+
+
+def test_sync_venv_reuses_a_315_venv_and_falls_back_to_pip(repo, path):
+    log = repo / "pip.log"
+    fake_venv_python(repo, "3.15", log)
+    assert dev.sync_venv(repo) == 0
+    assert log.read_text().splitlines() == ["-m pip install --quiet " + " ".join(dev.VENV_PACKAGES)]
+
+
+def test_sync_venv_recreates_a_venv_on_another_python(repo, path):
+    """The review's case: a .venv on 3.12 must not take the 3.15 packages and report ok."""
+    fake_venv_python(repo, "3.12", repo / "pip.log")
+    log = repo / "uv.log"
+    fake(path, "uv", f'echo "$@" >> {log}\n')
+    assert dev.sync_venv(repo) == 0
+    assert log.read_text().splitlines()[0].startswith("venv --clear --seed --python 3.15 ")
+
+
+def test_sync_venv_without_python315_or_uv_fails(repo, path):
+    assert dev.sync_venv(repo) == 1
+
+
+def test_a_missing_venv_names_sync_venv(repo, path):
+    assert dev.check_venv(repo).fix == "python3 build_tools/dev.py sync --venv"
+    fake(repo / dev.VENV_PYTHON.parent, dev.VENV_PYTHON.name, "echo \"No module named 'click'\" >&2\nexit 1\n")
+    assert dev.check_venv(repo).fix == "python3 build_tools/dev.py sync --venv"
+
+
+def test_the_venv_flag_reaches_sync(repo, path):
+    log = repo / "uv.log"
+    fake(path, "uv", f'echo "$@" >> {log}\n')
+    git(repo, "init", "-q")
+    run_main(repo, "sync")
+    assert not log.exists()
+    run_main(repo, "sync", "--venv")
+    assert log.read_text().startswith("venv --clear --seed")
