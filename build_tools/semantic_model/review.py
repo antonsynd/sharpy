@@ -197,8 +197,8 @@ reads that run today and print something other than Python,
 {num("residue.kept", len(kept), card)} still do, and {num("residue.joined", len(left) - len(kept), card)}
 reads refused today join them: {num("residue.left", len(left), card)} in all.
 {num("residue.block", len(block), card)} are block-scoping: a declaration in a block shadows a local
-of the enclosing function and ends with the block, which ruling 1 of 2026-12-11 decides is
-right. {num("residue.binder", len(left) - len(block), card)}
+of the enclosing function and ends with the block, which ruling 1 decides is right (see
+<a href="#decisions-block-shadow">its card</a>). {num("residue.binder", len(left) - len(block), card)}
 are anything else: the binders that reuse a module name and the block declarations under a module
 variable, which ran with another value before, are unbound reads once ruling 2 lands.</p>"""
 
@@ -463,7 +463,55 @@ refused with another code); as ruled {nums["ruled"][0]} ({nums["ruled"][1]} and 
     return card
 
 
-# ---- the owner's ruling 2 of 2026-12-11: `global x` for reads too -------------------------------
+# ---- the owner's rulings of 2026-12-11: ruling 1 (a block declaration shadows) and ruling 2 -------
+RULING1_WORDS = ("yes this should run, and it prints 10, because the x inside the block scope is "
+                 "declared and shadows and then dies at the end of the scope, like Rust")
+RULING1_SPEC = (
+    ("statements.md:122", "annotated <code>x: T = e</code> declares a new variable (shadowing any existing one)"),
+    ("variable_scoping.md:144", "In Stage 1 an annotated declaration (<code>x: T = ...</code>) also shadows (#1974)"),
+    ("variable_scoping.md:147", "Block Scoping: all compound statement bodies introduce a new scope"),
+)
+
+
+def _residue(ctx: Context, model=None) -> List[Config]:
+    return [c for c in ctx.shapes if c.use == "read"
+            and (r := predict(judge(c, stage="ruled", model=model))).startswith("runs:")
+            and r != ctx.seen[c.key()]["python"]]  # fmt: skip
+
+
+def decision_block_shadow(ctx: Context) -> Card:
+    from . import csharp
+
+    card = Card("decisions-block-shadow", "A declaration in a block shadows, and ends with the block", "")
+    bare = apply(VARIANTS["module-reads-bare"])
+    block = [c for c in _residue(ctx, bare) if any(fr.region in binding.BLOCK_FORMS for fr in c.frames)]
+    left = [c for c in _residue(ctx) if any(fr.region in binding.BLOCK_FORMS for fr in c.frames)]
+    twins = [c for c in left if not csharp.no_twin(c)]
+    cs0136 = [c for c in twins if ctx.seen[c.key()].get("csharp") == "refused:CS0136"]
+    changed = sum(predict(judge(c)) != ctx.seen[c.key()]["sharpy"] for c in left)
+    ex = smallest(left)
+    spec = "".join(f"<li><code>{esc(where)}</code>: {what}.</li>" for where, what in RULING1_SPEC)
+    card.body = f"""
+<p>A block declaration of a name an enclosing function already binds is a new binding that hides
+the outer one to the end of the block; after the block the outer one is seen again. Owner: <q>{esc(RULING1_WORDS)}</q>.</p>
+<p>It is today's behaviour: {num("blk.changed", changed, card)} verdicts change. The spec already says
+it, so no table cell is unwritten:</p>
+<ul>{spec}</ul>
+<p>It stays a stated deviation from Python (<code>block-scoping-*</code> in
+<code>docs/deviations.yaml</code>): Python prints the block's value. Before ruling 2,
+{num("blk.before", len(block), card)} reads after a block declaration printed other than Python;
+{num("blk.module", len(block) - len(left), card)} of them shadowed a module variable, and ruling 2
+makes those unbound reads. That leaves {num("blk.left", len(left), card)}, each shadowing a local
+of the enclosing function. All {num("blk.twins", len(twins), card)} of them have a C# twin, and
+{num("blk.cs0136", len(cs0136), card)} differ from C# too: C# refuses a local that reuses an
+enclosing local's name (CS0136).</p>
+<details><summary>The smallest one</summary>
+{example(ctx, ex, [("As ruled, derived", observation(predict(judge(ex, stage="ruled")))),
+                   ("C# twin (measured)", observation(ctx.seen[ex.key()].get("csharp")))])}
+</details>"""  # fmt: skip
+    return card
+
+
 RULING2_WORDS = ("yes for `global x` for both reads and writes of module variables, binders counting "
                  "only module variables the function has declared")
 RULING2_LEAN = ("if an outer function declaring `global x` makes `x` in its body refer to the global "
@@ -664,6 +712,8 @@ STATUS = {  # a decision card's status line: what was decided, and when
     "\"keep params reassignable\").",
     "decisions-bound-extensions": "<b>Extension 1 landed</b> (slice 5). Extension 2 is open: it would only "
     "confirm SPY0340 refusals.",
+    "decisions-block-shadow": "<b>Decided 2026-12-11</b> (ruling 1): a block declaration shadows and ends with "
+    "the block. Today's behaviour; nothing changes.",
     "decisions-global-reads": "<b>Decided 2026-12-11</b> (ruling 2): <code>global x</code> for reads as well as "
     "writes of a module variable; a nested def sees its enclosing def's declaration (the owner's lean). "
     "Pending in the model: nothing changes today.",
@@ -672,7 +722,7 @@ STATUS = {  # a decision card's status line: what was decided, and when
 
 
 def build_decisions(ctx: Context) -> List[Card]:
-    cards = [decision_global_reads(ctx), decision_nested_write(ctx), decision_rkx(ctx), decision_binders(ctx), decision_params(ctx),
+    cards = [decision_global_reads(ctx), decision_nested_write(ctx), decision_block_shadow(ctx), decision_rkx(ctx), decision_binders(ctx), decision_params(ctx),
              decision_extensions(ctx)]
     for card in cards:
         card.status = STATUS[card.id]

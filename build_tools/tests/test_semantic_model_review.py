@@ -363,11 +363,15 @@ def test_the_three_oracles_card_is_the_cache(pages):
 
 
 def test_the_rulings_of_2026_12_11_are_the_models(pages):
-    """Ruling 2 (`global x` for reads too), the open
+    """Ruling 1 (a block declaration shadows), ruling 2 (`global x` for reads too), the open
     nested-write question: their cards' numbers, re-derived here from
     the variants and the cache where they are not pinned elsewhere
     (test_semantic_model_variants.test_ruling_2_what_ifs)."""
     n = numbers(pages[0])
+    # ruling 1: today's behaviour, 135 block reads differed from python before ruling 2, 81 after
+    assert n["blk.changed"] == 0
+    assert (n["blk.before"], n["blk.module"], n["blk.left"]) == (135, 54, 81)
+    assert (n["blk.twins"], n["blk.cs0136"]) == (81, 81)
     # ruling 2
     assert (n["r2.changed"], n["r2.refused"], n["r2.ran"], n["r2.ran_py"]) == (683, 170, 131, 92)
     assert (n["r2.new"], n["r2.new_py"], n["r2.methods"]) == (130, 130, 60)
