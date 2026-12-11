@@ -280,6 +280,17 @@ def test_a_prefix_ruling_matching_no_flagged_row_is_red():
     assert "matches no flagged row" in findings[0].message
 
 
+def test_a_prefix_ruling_over_rows_new_in_a_multi_change_range_passes():
+    """P79b's D9 at the dev -> mainline promotion: the rows were added in one dev change and moved
+    FalseRefusal -> Ice in a later one, ruled there. Against mainline they are simply new, and a new
+    Ice row is not flagged, so the ruling waives nothing in this range; it is not stale."""
+    mainline = _file(_row("other", "Ice"))
+    dev_before = _file(_row("other", "Ice"), _row("a/x", "FalseRefusal"), _row("a/y", "FalseRefusal"))
+    dev = _file(_ruling("a/*", "D9"), _row("other", "Ice"), _row("a/x", "Ice"), _row("a/y", "Ice"))
+    assert mod.compare(NAME_RES, dev_before, dev) == []  # the PR that ruled: the ruling is used
+    assert mod.compare(NAME_RES, mainline, dev) == []  # the promotion: the rows are new
+
+
 def test_a_prefix_ruling_already_at_base_is_inert():
     base = _file(_ruling("a/*"), _row("a/x", "Ice"))
     head = _file(_ruling("a/*"), _row("a/x", "SilentWrong"), _row("a/y", "SilentWrong"))
