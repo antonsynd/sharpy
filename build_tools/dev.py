@@ -582,15 +582,25 @@ def sync_venv(repo: Path) -> int:
     py = repo / VENV_PYTHON
     oracle = shutil.which("python3.15")
     uv = shutil.which("uv")
-    if not py.exists():
+    current = ""
+    if py.exists():
+        try:
+            _, current = run([str(py), "-c", "import sys; print('%d.%d' % sys.version_info[:2])"])
+        except NotChecked:
+            current = ""
+        current = current.strip()
+    if current != "3.15":
+        # As setup_env.sh: a .venv on another Python (or a broken one) is recreated, never reused,
+        # and --clear empties a leftover directory first.
+        why = f"it is on Python {current}" if current else "none works"
         if uv:
-            say(f"dev.py sync: creating {venv} (uv, Python 3.15)")
-            create = [uv, "venv", "--seed", "--python", "3.15", str(venv)]
+            say(f"dev.py sync: creating {venv} (uv, Python 3.15; {why})")
+            create = [uv, "venv", "--clear", "--seed", "--python", "3.15", str(venv)]
         elif oracle:
-            say(f"dev.py sync: creating {venv} ({oracle} -m venv)")
-            create = [oracle, "-m", "venv", str(venv)]
+            say(f"dev.py sync: creating {venv} ({oracle} -m venv; {why})")
+            create = [oracle, "-m", "venv", "--clear", str(venv)]
         else:
-            say("dev.py sync: no python3.15 and no uv on PATH: install one (uv python install 3.15)")
+            say("dev.py sync: neither uv nor python3.15 is on PATH: install either one")
             return 1
         if subprocess.run(create, cwd=repo, check=False).returncode != 0:
             return 1

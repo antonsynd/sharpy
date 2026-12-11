@@ -386,10 +386,16 @@ def test_sync_progress_lines_precede_the_output_of_their_commands(repo, path):
 def test_venv_packages_match_setup_env():
     """setup_env.sh step 5 (default options) and `sync --venv` install the same packages."""
     text = (TOOLS / "setup_env.sh").read_text()
-    ruff = re.search(r'^RUFF_VERSION="([^"]+)"', text, re.M).group(1)
-    pkgs = re.search(r"^pkgs=\((.*)\)$", text, re.M).group(1)
+
+    def find(pattern: str) -> str:
+        m = re.search(pattern, text, re.M)
+        assert m, f"setup_env.sh no longer has a line matching {pattern!r}: teach this test its venv step"
+        return m.group(1)
+
+    ruff = find(r'^RUFF_VERSION="([^"]+)"')
+    pkgs = find(r"^pkgs=\((.*)\)$")
     names = [p.strip('"').replace("$RUFF_VERSION", ruff) for p in shlex.split(pkgs, posix=False)]
-    builder = re.search(r"AUTO_BUILDER\)\) && pkgs\+=\((.*)\)$", text, re.M).group(1)
+    builder = find(r"AUTO_BUILDER\)\) && pkgs\+=\((.*)\)$")
     names += [p.strip('"') for p in shlex.split(builder, posix=False)]
     assert list(dev.VENV_PACKAGES) == names
     assert dev.RUFF_VERSION == ruff
@@ -400,16 +406,33 @@ def test_sync_venv_creates_and_installs_with_uv(repo, path):
     fake(path, "uv", f'echo "$@" >> {log}\n')
     assert dev.sync_venv(repo) == 0
     calls = log.read_text().splitlines()
-    assert calls[0].startswith("venv --seed --python 3.15 ")
+    assert calls[0].startswith("venv --clear --seed --python 3.15 ")
     assert calls[1].startswith("pip install --python ")
     assert calls[1].endswith(" ".join(dev.VENV_PACKAGES))
 
 
-def test_sync_venv_reuses_an_existing_venv_and_falls_back_to_pip(repo, path):
+def fake_venv_python(repo: Path, version: str, log: Path) -> None:
+    fake(
+        repo / dev.VENV_PYTHON.parent,
+        dev.VENV_PYTHON.name,
+        f'if [ "$1" = -c ]; then echo {version}; else echo "$@" >> {log}; fi\n',
+    )
+
+
+def test_sync_venv_reuses_a_315_venv_and_falls_back_to_pip(repo, path):
     log = repo / "pip.log"
-    fake(repo / dev.VENV_PYTHON.parent, dev.VENV_PYTHON.name, f'echo "$@" >> {log}\n')
+    fake_venv_python(repo, "3.15", log)
     assert dev.sync_venv(repo) == 0
     assert log.read_text().splitlines() == ["-m pip install --quiet " + " ".join(dev.VENV_PACKAGES)]
+
+
+def test_sync_venv_recreates_a_venv_on_another_python(repo, path):
+    """The review's case: a .venv on 3.12 must not take the 3.15 packages and report ok."""
+    fake_venv_python(repo, "3.12", repo / "pip.log")
+    log = repo / "uv.log"
+    fake(path, "uv", f'echo "$@" >> {log}\n')
+    assert dev.sync_venv(repo) == 0
+    assert log.read_text().splitlines()[0].startswith("venv --clear --seed --python 3.15 ")
 
 
 def test_sync_venv_without_python315_or_uv_fails(repo, path):
@@ -429,4 +452,4 @@ def test_the_venv_flag_reaches_sync(repo, path):
     run_main(repo, "sync")
     assert not log.exists()
     run_main(repo, "sync", "--venv")
-    assert log.read_text().startswith("venv --seed")
+    assert log.read_text().startswith("venv --clear --seed")
