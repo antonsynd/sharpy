@@ -268,3 +268,84 @@ def test_parameters_stay_reassignable():
         assert all(a.config.use != "nonlocal" for a in crossing)
         assert all(a.config.use == "nonlocal" for a in own)
         assert all("SPY0225" in a.verdicts[0][1] for _, a in other)
+
+
+# ---- the owner's footgun variants (2026-12-10): reads need a declaration, no shadowing ---------
+MISMATCH = {
+    c.key()
+    for c in ALL
+    if SEEN[c.key()]["sharpy"].startswith("runs:")
+    and SEEN[c.key()]["sharpy"] != SEEN[c.key()]["python"]
+}
+
+
+def _refused(cmp):
+    """The shapes that run in the baseline and are refused under the variant."""
+    return [
+        after
+        for k, pairs in cmp.classes.items()
+        if k[0] == "run->refuse"
+        for _, after in pairs
+    ]
+
+
+def _lambda_reads_its_def(c) -> bool:
+    """A lambda reads a variable of the def it sits in (through blocks at most): no `nonlocal` can
+    name it (the def cannot declare its own binding) and the lambda cannot declare."""
+    f = binding.facts(c)
+    kind, frame = f.outer
+    return (
+        f.fn_kind == "lambda"
+        and frame is not None
+        and not any(c.frames[k].kind == "def" for k in range(frame + 1, f.fn))
+    )
+
+
+@pytest.mark.parametrize(
+    "name, changed, refused, removed, impossible",
+    [
+        ("outer-reads-need-a-declaration", 897, 793, 319, 167),
+        ("outer-reads-need-a-declaration-per-def", 939, 817, 319, 167),
+        ("module-reads-need-a-declaration", 300, 196, 104, 0),
+        ("module-reads-need-a-declaration-per-def", 334, 212, 104, 0),
+    ],
+)
+def test_outer_reads_need_a_declaration(name, changed, refused, removed, impossible):
+    """Derived, not measured. Every change is a read; none is a new clash or a new run. `removed`
+    is how many of the running reads that print something other than python become refusals;
+    the rest of `refused` printed python's output. `impossible`: of those, the lambda reads of a
+    variable of their directly enclosing def, which no declaration can reach."""
+    cmp = compare(VARIANTS[name], "today", ALL)
+    out = _refused(cmp)
+    kinds = {k[0] for k in cmp.classes}
+    assert kinds == {"run->refuse", "refuse->other"}
+    assert all(a.config.use == "read" for _, a in (p for ps in cmp.classes.values() for p in ps))
+    assert (cmp.changed, len(out)) == (changed, refused)
+    assert sum(a.config.key() in MISMATCH for a in out) == removed
+    good = [a.config for a in out if a.config.key() not in MISMATCH]
+    assert sum(_lambda_reads_its_def(c) for c in good) == impossible
+    # a declaration on the right def keeps every other good read: shown for the impossible ones'
+    # complement on one shape of each site (the full search is in the doc's run)
+    model = apply(VARIANTS[name])
+    covered = binding.Config("var", (binding.Frame("def", declared="global"), binding.Frame("lambda")), "read")
+    assert predict(judge(covered, model=model)) == SEEN[covered.key()]["python"]
+
+
+@pytest.mark.parametrize(
+    "name, changed, refused, removed",
+    [("no-shadowing", 2023, 1587, 319), ("no-shadowing-with-module", 4861, 3289, 470)],
+)
+def test_no_shadowing(name, changed, refused, removed):
+    """Derived: a declaration may not reuse a visible variable's name (C#'s CS0136). A class member
+    is never shadowed (a class body is closed), so a method's local hiding a field is allowed. With
+    the module included, every one of the 470 running mismatches is refused."""
+    cmp = compare(VARIANTS[name], "today", ALL)
+    out = _refused(cmp)
+    assert {k[0] for k in cmp.classes} == {"run->refuse", "refuse->other"}
+    assert (cmp.changed, len(out)) == (changed, refused)
+    assert sum(a.config.key() in MISMATCH for a in out) == removed
+    assert not any(
+        a.config.frames[0].kind == "class" and a.config.module == binding.NONE
+        and all(fr.binding == binding.NONE for fr in a.config.frames[1:])
+        for a in out
+    )  # a member alone shadows nothing
