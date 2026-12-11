@@ -266,43 +266,103 @@ tie-break prefers over Python's run-time NameError too.</p></div>
     return card
 
 
-def decision_capture(ctx: Context) -> Card:
-    card = Card("decisions-s2-case-capture", "Does S2 cover a case x: capture?", "")
-    flip = ctx.flips["REGIONS.match-capture.target=True"]["ruled"]
-    moved = [after.config for pairs in flip.classes.values() for _, after in pairs]
-    captures = [
-        c
-        for c in ctx.shapes
-        if c.use == "read" and any(f.region == "match-capture" for f in c.frames)
+# Measured by hand with sharpyc @ fdb5a69b and CPython 3.15.2 (build_tools has no shape that stores
+# in a binder's body): what a store to each binder's target inside its body does today, and whether
+# the parser has room for `var` in the binder's slot.
+BINDER_REBIND = (
+    ("for x in [1, 2]: x = x * 10; print(x)", "runs, prints 10 20", "prints 10 20"),
+    ("except ValueError as e: e = ValueError(\"b\"); print(e)", "runs, prints b", "prints b"),
+    ("case v: v = v * 2; print(v)", "runs, prints 6", "prints 6"),
+    ("with open(...) as fh: fh = open(...)", "crashes: SPY0908, C#'s CS1656 (a <code>using</code> variable is read-only)", "runs"),
+    ("[(x := x + 1) for x in [1, 2]]", "refused SPY0704", "SyntaxError (cannot rebind a comprehension iteration variable)"),
+)
+BINDER_PARSE = (
+    ("for var x in [1, 2]:", "SPY0104 Expected In, got Identifier"),
+    ("with open(...) as var fh:", "SPY0104 Expected Colon, got Identifier"),
+    ("except ValueError as var e:", "SPY0104 Expected Colon, got Identifier"),
+    ("case var v:", "SPY0104 Expected Colon, got Identifier"),
+    ("[x for var x in [1, 2]]", "SPY0104 Expected In, got Identifier"),
+)
+
+
+def decision_binders(ctx: Context) -> Card:
+    card = Card("decisions-s2-case-capture", "Binder targets: `for var x` only, var-like by default", "")
+    base = apply(VARIANTS["baseline"])
+    binders = [c for c in ctx.shapes if any(fr.region and base.regions[fr.region]["target"] for fr in c.frames)]
+
+    def tally(key, model, stage):
+        out = {c.key(): predict(judge(c, stage=stage, model=model)) for c in binders}
+        runs = {k: o for k, o in out.items() if o.startswith("runs:")}
+        wrong = sum(o != ctx.seen[k]["python"] for k, o in runs.items())
+        return (num(f"s2.{key}.refused", sum(o.startswith("refused:") for o in out.values()), card),
+                num(f"s2.{key}.same", len(runs) - wrong, card), num(f"s2.{key}.wrong", wrong, card))
+
+    options = [
+        ("1", "Today: S2 not landed. A binder's target is scoped to its construct; the read after it sees the outer binding.", base, "today"),
+        ("2", "S2 as #2425 wrote it, extended to a <code>case</code> capture: a statement binder's target that reuses a visible name (the module's included) is refused where the name is read after the construct.", apply(VARIANTS["s2-extended-to-case"]), "ruled"),
+        ("3", "Binders never reuse a visible local (the ruling): a bare binder target that reuses a local or parameter of its function or an enclosing one, or a binder's target in scope, is refused, read after or not. The module's names and class members do not count.", base, "ruled"),
+        ("4", "Keyworded <code>for var x</code>: a new binding that may shadow. No shape spells it (the parser has no such form), so on bare binders its effect equals (3).", None, None),
+        ("3m", "What-if, not ruled: (3) counting the module's variables too.", apply(VARIANTS["binders-reuse-module-too"]), "ruled"),
     ]
-    wrong = [c for c in captures if ctx.seen[c.key()]["sharpy"].startswith("runs:")
-             and ctx.seen[c.key()]["sharpy"] != ctx.seen[c.key()]["python"]]  # fmt: skip
-    model = apply(
-        Variant("capture-is-a-target", "", regions={"match-capture": {"target": True}})
-    )
-    ex = smallest(wrong)
+    rows = []
+    for key, text, model, stage in options:
+        if model is None:
+            rows.append(f"<tr><td>({key})</td><td>{text}</td><td class=\"n\">as (3)</td><td class=\"n\">as (3)</td><td class=\"n\">as (3)</td></tr>")
+            continue
+        refused, same, wrong = tally(key, model, stage)
+        rows.append(f"<tr><td>({key})</td><td>{text}</td><td class=\"n\">{refused}</td><td class=\"n\">{same}</td><td class=\"n\">{wrong}</td></tr>")
+    rebind = "".join(f"<tr><td><code>{esc(p)}</code></td><td>{s}</td><td>{esc(py)}</td></tr>" for p, s, py in BINDER_REBIND)
+    parse = "".join(f"<tr><td><code>{esc(p)}</code></td><td>{esc(o)}</td></tr>" for p, o in BINDER_PARSE)
+    nested = [c for c in binders if c.frames[0].inner]
+    module_left = [c for c in binders if predict(judge(c, stage="ruled")).startswith("runs:")
+                   and predict(judge(c, stage="ruled")) != ctx.seen[c.key()]["python"]]  # fmt: skip
+    ex = smallest(module_left)
     card.body = f"""
-<p><b>S2</b> is a pending part of rule N5 (<a href="{RKX}">#2425</a>): a <code>for</code>,
-<code>except</code> or <code>with</code> target that reuses a name already visible, and is read
-after the construct, is a compile error. Sharpy scopes the target to the construct, so the read
-after it sees the outer binding, where Python sees the target's last value. A <code>case x:</code>
-capture behaves the same way, but S2's sentence does not name it
-(<a href="{RKX}#issuecomment-6664438945">#2425's comment</a> lists these cells).</p>
-<p>The model has {num("s2.captures", len(captures), card)} shapes that read after a capture;
-{num("s2.wrong", len(wrong), card)} of them run today and print a value Python does not.</p>
-<ul class="options">
-<li><b>(a)</b> Yes, a capture is a construct target: {num("s2.a.moved", len(moved), card)} shapes
-change as ruled, every one to a refusal.</li>
-<li><b>(b)</b> No, and a <code>docs/deviations.yaml</code> row states it:
-{num("s2.b.wrong", len(wrong), card)} shapes keep running, printing the outer value.</li>
-</ul>
-<div class="callout"><p><b>Model author's recommendation, not a fact: (a).</b> It is the same
-program shape S2 already refuses for <code>for</code>, <code>except</code> and <code>with</code>, so
-one rule covers every binder (the fourth tie-break), and (b) keeps a silently different value (the
-first).</p></div>
-<details><summary>The smallest example</summary>
-{example(ctx, ex, [("As ruled with (a), derived", observation(predict(judge(ex, stage="ruled", model=model)))),
-                   ("As ruled with (b), derived", observation(predict(judge(ex, stage="ruled"))))])}
+<p class="status"><b>Decided 2026-12-11</b> (owner: "<code>for var x</code> only, var-like by
+default"). It replaces S2 (<a href="{RKX}">#2425</a>) and extends it to a <code>case</code> capture
+and a comprehension's target. Pending in the model: nothing changes today, by construction.</p>
+<ol>
+<li>A binder target (<code>for</code>, <code>with … as</code>, <code>except … as</code>, a
+<code>case</code> capture) is var-like: a store in the body writes it. (REGIONS <code>rebindable</code>.)</li>
+<li>A bare binder target that reuses a name visible as a local variable or parameter of its function
+or an enclosing one, or as a binder's target in scope (<code>[[x for x in row] for x in rows]</code>,
+a <code>for x</code> inside a <code>for x</code>), is a compile error that steers to the keyworded
+form. The module's names and class members do not count.</li>
+<li><code>for var x</code> (and <code>with … as var x</code>, <code>except … as var x</code>,
+<code>case var x</code>, <code>[… for var x in …]</code>) introduces a new binding that may shadow.
+There is no <code>for let x</code>.</li>
+<li>It replaces S2.</li>
+</ol>
+<p>Over the {num("s2.binders", len(binders), card)} shapes that read after a binder
+({num("s2.nested", len(nested), card)} of them after a binder nested in another):</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Option</th><th>What it does</th><th class="n">Refused</th><th class="n">Runs, prints python's</th><th class="n">Runs, prints something else</th></tr></thead>
+<tbody>{"".join(rows)}</tbody></table></div>
+<p><b>What (3) leaves:</b> {num("s2.module_left", len(module_left), card)} reads still print a
+value Python does not. Each reuses a <em>module</em> variable's name, which the ruling does not
+count; S2 refused them. The what-if (3m) refuses them, and also refuses
+{num("s2.module_same", sum(1 for c in binders if predict(judge(c, stage="ruled")).startswith("runs:") and predict(judge(c, stage="ruled")) == ctx.seen[c.key()]["python"]), card)}
+that print Python's value (a comprehension's target, which Python also keeps from the function).</p>
+<details><summary>The smallest read (3) leaves different from Python</summary>
+{example(ctx, ex, [("As ruled (3), derived", observation(predict(judge(ex, stage="ruled")))),
+                   ("With the module counted (3m), derived", observation(predict(judge(ex, stage="ruled", model=apply(VARIANTS["binders-reuse-module-too"])))))])}
+</details>
+<details><summary>A store to the target in the body, today (measured by hand)</summary>
+<p>The specification says otherwise in three places: the #1974 B4 note ("A write to a
+<code>for</code> target in the loop body is an error"), R-QS ("A name slot in a statement header …
+is always a new <code>let</code> for that construct's body") and variable_scoping.md's N5 (targets
+are "fresh bindings, fresh per iteration"). The compiler already treats most targets as var-like:</p>
+<div class="tablewrap"><table><thead><tr><th>Program</th><th>sharpyc</th><th>Python</th></tr></thead>
+<tbody>{rebind}</tbody></table></div>
+<p>The <code>with</code> crash is a compiler bug under either reading.</p>
+</details>
+<details><summary>Which binder forms need the keyword, and whether the parser has room</summary>
+<p>All five slots. <code>var</code> is not a keyword today: <code>for var in [1, 2]: print(var)</code>
+runs and prints 1 2, and <code>var = 3</code> is an ordinary store. Two identifiers in a row in a
+binder slot are a parse error today, so reading <code>var</code> as a keyword only when an identifier
+follows it changes no program that parses:</p>
+<div class="tablewrap"><table><thead><tr><th>Program</th><th>sharpyc today</th></tr></thead>
+<tbody>{parse}</tbody></table></div>
 </details>"""  # fmt: skip
     return card
 
@@ -346,7 +406,7 @@ of the bound.)</p>
 def build_decisions(ctx: Context) -> List[Card]:
     return [
         decision_rkx(ctx),
-        decision_capture(ctx),
+        decision_binders(ctx),
         decision_extensions(ctx),
     ]
 
@@ -483,9 +543,13 @@ TEMPLATES: Dict[Tuple[str, str], Template] = {
         lambda v: "Every run of it to its end binds x." if v
         else "A run of it can end without binding x (its body may not run)."),
     ("REGIONS", "target"): Template(
-        "x is the construct's own target, the name rule S2 is about.",
-        lambda v: "x is its own target, a name rule S2 is about." if v
-        else "x is not a target that S2 names."),
+        "x is a binder's own target: the name the binders ruling (2026-12-11, which replaces S2) is about.",
+        lambda v: "x is its own target: reusing a visible local's name is refused once ruled." if v
+        else "x is not a binder's target."),
+    ("REGIONS", "rebindable"): Template(
+        "A store to x in the construct's body writes the binding.",
+        lambda v: "A store to x in its body writes it." if v
+        else "A store to x in its body is refused (or, for the with target today, crashes)."),
     ("REGIONS", "unbinds"): Template(
         "Python deletes the binding when the construct ends.",
         lambda v: "Python deletes x when it ends." if v else "Python keeps x after it ends."),
@@ -498,8 +562,10 @@ TEMPLATES: Dict[Tuple[str, str], Template] = {
         lambda v: f"Grammar slot: {v}."),
 }  # fmt: skip
 
-STAGE_RULINGS = {  # the ruling that changes a per-stage cell, and its issue
+STAGE_RULINGS = {  # the ruling that changes a per-stage cell: its words, and its issue or source
     ("let", "rebindable"): ("a let becomes immutable", 1974),
+    ("with-as", "rebindable"): ("a binder target is var-like", "owner, 2026-12-11"),
+    ("comp-walrus", "rebindable"): ("the walrus declares a let (R-QS)", 1974),
 }
 
 
@@ -537,7 +603,8 @@ def cell_html(
             for s, label in (("today", "Today"), ("ruled", "As ruled"))
         )
         why, issue = STAGE_RULINGS[(row, col)]
-        text += f' <span class="src">(as ruled: {esc(why)}; <a href="{ISSUE.format(issue)}">#{issue}</a>)</span>'
+        where = f'<a href="{ISSUE.format(issue)}">#{issue}</a>' if isinstance(issue, int) else esc(issue)
+        text += f' <span class="src">(as ruled: {esc(why)}; {where})</span>'
         pill = f'<span class="pill note">{esc(col)}: {yes(v["today"])}, then {yes(v["ruled"])}</span>'
         names = [flip_name(table, row, col, v[s], s) for s in STAGES]
     else:

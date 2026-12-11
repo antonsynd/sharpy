@@ -143,7 +143,7 @@ def test_the_pending_rulings_are_exactly_their_table_cells():
     staged = {
         "read-above-own-binding",
         "interim-no-module-below",
-        "target-reused-read-after",
+        "binder-reuses-local",
     }
     for key in keys(landed) - stores:
         c = next(c for c in ALL if c.key() == key)
@@ -349,3 +349,41 @@ def test_no_shadowing(name, changed, refused, removed):
         and all(fr.binding == binding.NONE for fr in a.config.frames[1:])
         for a in out
     )  # a member alone shadows nothing
+
+
+def test_the_binders_ruling_and_its_options():
+    """The owner's ruling of 2026-12-11, "`for var x` only, var-like by default", replaces S2: a
+    bare binder target that reuses a visible local (of its function or an enclosing one, or a
+    binder's target in scope) is refused; the module's names and class members do not count.
+    Over the 174 reads after a binder: (1) today, (2) S2 extended to a `case` capture, (3) the
+    ruling, and its what-if with the module's names. (3) leaves 24 reads that print the module's
+    value where python prints the target's: a binder reusing a module name, which S2 refused."""
+    base = apply(VARIANTS["baseline"])
+    binders = [c for c in ALL if any(fr.region and base.regions[fr.region]["target"] for fr in c.frames)]
+    assert len(binders) == 174
+
+    def tally(model, stage):
+        out = [predict(judge(c, stage=stage, model=model)) for c in binders]
+        runs = [(o, SEEN[c.key()]["python"]) for c, o in zip(binders, out) if o.startswith("runs:")]
+        refused = sum(o.startswith("refused:") for o in out)
+        return refused, sum(o == p for o, p in runs), sum(o != p for o, p in runs)
+
+    assert tally(base, "today") == (48, 18, 108)
+    assert tally(apply(VARIANTS["s2-extended-to-case"]), "ruled") == (156, 18, 0)
+    assert tally(base, "ruled") == (144, 6, 24)
+    assert tally(apply(VARIANTS["binders-reuse-module-too"]), "ruled") == (174, 0, 0)
+    # A comprehension walrus is no binder: the ruling never fires where it is the only region.
+    walrus = [c for c in ALL if c.frames and c.frames[0].region == "comp-walrus"]
+    assert walrus and not any(
+        cl.id == "binder-reuses-local" for c in walrus for cl, _ in judge(c, stage="ruled").fired
+    )
+    # Point 1: a binder target is var-like once ruled; today's values were measured by hand.
+    cells = {r: binding.REGIONS[r]["rebindable"] for r in binding.BINDERS + ("comp-walrus",)}
+    assert cells == {
+        "for-target": True,
+        "except-as": True,
+        "with-as": {"today": False, "ruled": True},
+        "match-capture": True,
+        "comp-target": False,
+        "comp-walrus": {"today": True, "ruled": False},
+    }

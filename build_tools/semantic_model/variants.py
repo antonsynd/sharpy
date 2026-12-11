@@ -77,6 +77,18 @@ class Variant:
         return lines or ["(nothing: the baseline)"]
 
 
+def _per_stage(old: object, value: object) -> object:
+    """A cell's new value: a dict of stages changes those stages and keeps the others."""
+    if not isinstance(value, dict):
+        return value
+    unknown = set(value) - set(STAGES)
+    if unknown:
+        raise KeyError(f"no stage {sorted(unknown)}")
+    per_stage = dict(old) if isinstance(old, dict) else {s: old for s in STAGES}
+    per_stage.update(value)
+    return per_stage
+
+
 def apply(variant: Variant, base: Model = BASE) -> Model:
     """The model with `variant` applied. Unknown kinds, properties, claims or resolutions are an
     error, so a variant cannot silently change nothing."""
@@ -88,7 +100,7 @@ def apply(variant: Variant, base: Model = BASE) -> Model:
         for prop, value in row.items():
             if prop not in regions[region]:
                 raise KeyError(f"REGIONS[{region!r}] has no property {prop!r}")
-            regions[region][prop] = value
+            regions[region][prop] = _per_stage(regions[region][prop], value)
     for order, row in (variant.orders or {}).items():
         for prop, value in row.items():
             if prop not in orders[order]:
@@ -103,17 +115,7 @@ def apply(variant: Variant, base: Model = BASE) -> Model:
         for prop, value in row.items():
             if prop not in bindings[kind]:
                 raise KeyError(f"BINDING_KINDS[{kind!r}] has no property {prop!r}")
-            old = bindings[kind][prop]
-            if isinstance(value, dict):
-                unknown = set(value) - set(STAGES)
-                if unknown:
-                    raise KeyError(f"no stage {sorted(unknown)}")
-                per_stage = (
-                    dict(old) if isinstance(old, dict) else {s: old for s in STAGES}
-                )
-                per_stage.update(value)
-                value = per_stage
-            bindings[kind][prop] = value
+            bindings[kind][prop] = _per_stage(bindings[kind][prop], value)
     ids = {c.id for c in base.claims}
     missing = set(variant.disable) - ids
     if missing:
@@ -250,6 +252,61 @@ def _no_shadowing(name: str, module: bool) -> Variant:
     )
 
 
+# ---- the binders ruling's options (owner, 2026-12-11) ------------------------------------------
+# The ruling: a bare binder target that reuses a visible local (of its function, an enclosing one,
+# or a binder in scope) is refused (`binder-reuses-local`, pending). The options it was chosen
+# from, judged at `ruled`, and the what-if that adds the module's names.
+def _binder_reuses_module(c: Config, f: Facts) -> bool:
+    return any(f.region(i, "target") for i in f.regions) and bool(
+        f.bound(f.module) and f.has(f.module, "variable")
+    )
+
+
+def _s2(c: Config, f: Facts) -> bool:
+    """S2 as #2425 wrote it, extended to a `case` capture: a statement binder's target (a block
+    holds it) that reuses a name visible after the construct, which reads it."""
+    return any(
+        f.region(i, "target") and f.region(i, "holder") == "block" and not f.region_seen(i)
+        for i in f.regions
+    ) and (f.own_visible or f.outer_visible)
+
+
+def _binder_claim(cid: str, text: str, guard) -> Claim:
+    return Claim(cid, "-", text, USES, guard, lambda c, f: refuse("*"), stage="always")
+
+
+def _binder_variant(name: str, question: str, claim: Claim, disable: Tuple[str, ...] = ()) -> Variant:
+    return Variant(
+        name,
+        question,
+        disable=disable,
+        add=(claim,),
+        resolve=tuple(
+            Resolution(loser, (claim.id,), "text", f"Variant: {claim.source}")
+            for loser in ("read-own", "read-enclosing", "read-module")
+        ),
+        stage="ruled",
+    )
+
+
+BINDER_OPTIONS = {
+    "s2-extended-to-case": _binder_variant(
+        "s2-extended-to-case",
+        "Option (2): S2 as written, extended to a `case` capture, in place of the binders ruling: a "
+        "statement binder's target that reuses a visible name (the module's too) is refused where the "
+        "name is read after the construct.",
+        _binder_claim("s2-with-case", "S2 extended to a case capture", _s2),
+        disable=("binder-reuses-local",),
+    ),
+    "binders-reuse-module-too": _binder_variant(
+        "binders-reuse-module-too",
+        "What if the binders ruling also counted the module's variables: a binder target that reuses "
+        "a module variable's name is refused too?",
+        _binder_claim("binder-reuses-module", "a binder reuses a module variable", _binder_reuses_module),
+    ),
+}
+
+
 VARIANTS: Dict[str, Variant] = {
     v.name: v
     for v in (
@@ -360,5 +417,6 @@ VARIANTS: Dict[str, Variant] = {
         _reads_need_declaration("module-reads-need-a-declaration-per-def", enclosing=False, per_def=True),
         _no_shadowing("no-shadowing", module=False),
         _no_shadowing("no-shadowing-with-module", module=True),
+        *BINDER_OPTIONS.values(),
     )
 }

@@ -4,7 +4,7 @@
 > here is ruled. The model is `build_tools/semantic_model/`; its gate is `pytest
 > build_tools/tests/test_semantic_model.py build_tools/tests/test_semantic_model_variants.py
 > build_tools/tests/test_semantic_model_ruletable.py build_tools/tests/test_semantic_model_review.py`
-> (160 tests, about 2.5 min; one of them re-measures a sample and skips without a built compiler).
+> (165 tests, about 2.5 min; one of them re-measures a sample and skips without a built compiler).
 > The owner's review page is generated from the model, never written by hand: `python -m
 > build_tools.semantic_model.review --out <dir>/index.html` (its decision cards carry the owner's
 > questions below with every number computed at generation time). Measured
@@ -476,6 +476,53 @@ it would see with the outer binder alone, and the compiler agrees on all 84 (no 
 nested C# loop variables: the lowering names them apart). Python prints the inner binder's value
 in 60 of them.
 
+### The binders ruling (owner, 2026-12-11)
+
+"`for var x` only, var-like by default": (1) a binder target (`for`, `with ... as`, `except ...
+as`, a `case` capture) is var-like; (2) a bare binder target that reuses a name visible as a local
+variable or parameter of its function or an enclosing one is a compile error that steers to the
+keyworded form, comprehension targets included, and (the same day) a binder's target in scope counts
+too, so `[[x for x in row] for x in rows]` is refused; the module's names and class members do not
+count; (3) `for var x` (and `with ... as var x`, `except ... as var x`, `case var x`, `[... for var
+x in ...]`) introduces a new binding that may shadow, with no `for let x`; (4) it replaces S2.
+
+Modelled as the pending claim `binder-reuses-local` (Facts.binder_reuses_local) in place of S2's
+`target-reused-read-after`, with REGIONS `target` now true for all five binders and a new REGIONS
+column `rebindable` for point 1 (measured by hand; no shape stores in a binder's body, so no claim
+reads it). Point 3 has no shape: the parser has no such form (Limits). Its three resolutions
+replace S2's; `read-module < binder-reuses-local` is still needed, by 21 nested binders under a
+module variable that would clash without it, so none became unnecessary.
+
+| | Count |
+|---|---|
+| Shapes that change at `today` | 0 (every prediction of the 11,205 equal before and after) |
+| Reads after a binder (single or nested) | 174 |
+| Refused at `ruled` by the ruling | 129: 45 after one binder (9 of each kind), all 84 nested |
+| ... of which run today | 108; 12 printing python's output (a comprehension's target) |
+| Options over the 174 (refused / runs as python / runs otherwise) | (1) today 48 / 18 / 108; (2) S2 extended to `case` 156 / 18 / 0; (3) the ruling 144 / 6 / 24; (3m) with the module 174 / 0 / 0 |
+| Python-mismatch classes at `ruled` | a reused construct target 81 -> 12 and a match capture 27 -> 6 (6 more where python raises NameError); every one left reuses a module name |
+
+**Findings.**
+
+1. **The ruling leaves 24 reads that S2 refused.** A binder that reuses a *module* variable's name
+   is not counted, so `x: int = 10` at module level with `for x in [50]: pass` then `print(x)` in a
+   def prints 10 at `ruled`, where python prints 50 and S2 refused it. The what-if
+   `binders-reuse-module-too` refuses all 24 (and 6 that print python's value).
+2. **A comprehension's target is refused where python agrees.** 12 running reads after a
+   comprehension that reuses the def's own variable print python's output today (python keeps a
+   comprehension's target out of the function too); point 2 refuses them by its letter.
+3. **The comprehension walrus is unaffected.** It is no binder: `binder-reuses-local` fires on no
+   shape whose region is `comp-walrus`, and its `rebindable` cell changes only at `ruled`, by R-QS.
+4. **Nested binders are closed.** The open question (does a binder target count as a local for a
+   binder nested in it) is ruled yes; slice 7's 84 shapes are all refused at `ruled`.
+5. **A `with` target cannot be rebound today: the compiler crashes** (SPY0908, C#'s CS1656 on a
+   `using` variable). Point 1 makes the store legal, so the crash is a compiler bug under either
+   reading; `rebindable` is false today and true as ruled.
+6. **The parser has room for `var`.** `var` is no keyword today (`for var in [1, 2]: print(var)`
+   runs); `for var x in`, `with ... as var fh`, `except E as var e`, `case var v` and `[x for var x
+   in ...]` are each SPY0104 today, so reading `var` as a keyword only before an identifier changes
+   no program that parses.
+
 ### Layer S for reads
 
 `test_every_read_position_is_modelled_or_left_out` classifies all 82 expression slots of the AST.
@@ -548,6 +595,8 @@ one cell per stage) and ranks the flips by the shapes they change at either stag
 | `capture-by-value` | 772 | a nested function reads the enclosing binding as it was when made; 163 outputs change, 0 to python's |
 | `blocks-leak` (slice 2) | 191 | `block.hides=False`: 135 new clashes, a binding seen after its block but maybe unbound against the outer read the text gives; 34 refusals run (the `finally` and `with` bodies, the `with` and `case` binders, which always bind; 10 after a nested binder), 19 of 34 as python does |
 | `comprehensions-leak` (slice 2) | 18 | `comp.hides=False`: 18 new clashes of the same kind (the target is unbound for an empty iterable) |
+| `s2-extended-to-case` (against `ruled`) | 57 | the binders ruling's option (2): 24 module-name reuses run -> refuse; 12 comprehension targets refuse -> run (S2 never named them); 21 nested binders drop `*` |
+| `binders-reuse-module-too` (against `ruled`) | 30 | the binders ruling's what-if: 24 module-name reuses that print other than python and 6 that print python's value, run -> refuse |
 | `use-before-definition-raises` | 392 | a read above the own binding raises UnboundLocalError: 322 raise as python does; the 63 the interim rule refuses run and read the module, none as python does; 7 declared reads drop SPY0200 |
 
 The sweep's largest flips are the expected ones (a `def` that is not a function changes 8,396
@@ -725,6 +774,9 @@ after the others have settled the vocabulary.
 - **A claim is a reading of a sentence.** The guard is written by hand, and a reviewer checks it
   against the sentence it cites. The model catches a wrong reading only when the compiler disagrees.
 - **Stage 2's syntax is not modelled.** The `ruled` stage applies pending rulings to today's shapes.
+  So the keyworded binder (`for var x`, the binders ruling's point 3) has no shape: the parser has
+  no such form yet (work item "parser: keyworded binder"), and its effect on bare binders equals
+  point 2's. No shape stores in a binder's body either: REGIONS `rebindable` is measured by hand.
 - **Only the first error code is measured**, as `ruling_evidence.py` reports it.
 - **It is not a proof.** "Derivable" means derived for every shape within the bounds.
 
@@ -742,11 +794,15 @@ crossing (SPY0621), and `nonlocal` over it writes it. It supersedes R-GV's B3 an
 "SPY0225 like a let" ruling; the R-TI drafts are withdrawn (experiment bed, finding 1). Outside the
 model, the records that still say otherwise are listed for a follow-up; the model does not edit them.
 
+**Decided (owner, 2026-12-11): "`for var x` only, var-like by default"**, with "the nested
+comprehension needs `for var x` too". Modelled in "The binders ruling" below; it replaces S2 and
+answers question 4.
+
 1. Should the model's gate join the commit gate? It runs in the Python job in a few seconds without a compiler. The
    cache goes stale when the compiler changes, and re-measuring takes about 15 minutes.
 2. Is the walrus defect (finding 4) a cell of #2425 or a class of its own? (#2844 now holds the block
    positions; #2425 keeps the comprehension.)
-3. **When #2425 lands, does R-KX reach a nested function's read?** (Piece 2, findings 2 and 3.)
+3. **Decided 2026-12-10: (a).** When #2425 lands, does R-KX reach a nested function's read? (Piece 2, findings 2 and 3.)
    A read in a nested function past a binding its enclosing function makes below the nested def:
    72 such shapes run today and read the module's (or a farther function's) value, where python
    reads the enclosing one (68) or raises NameError (4); 20 more, with the module's variable below
@@ -755,7 +811,7 @@ model, the records that still say otherwise are listed for a follow-up; the mode
    (b) R-KX stays same-scope and the interim rule's nested half stays in force: the 20 stay
    refused, the 72 keep running; (c) R-KX stays same-scope and the interim retires as planned: all
    92 run, 86 printing a value python does not and 6 where python raises NameError.
-4. **Does S2 name a `case x:` capture?** (Piece 2, slice 2, finding 3.) Options: (a) yes, a capture
+4. **Decided 2026-12-11, superseded by the binders ruling below.** Does S2 name a `case x:` capture? (Piece 2, slice 2, finding 3.) Options: (a) yes, a capture
    is a construct's target: the 12 running shapes that print other than python, and 3 more, are
    refused at `ruled` (15); (b) no, and a `deviations.yaml` row states it (12 shapes keep running,
    printing the outer value).

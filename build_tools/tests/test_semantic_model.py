@@ -410,13 +410,14 @@ def _read_past_a_block_declaration(c) -> bool:
     return c.use == "read" and _region(c) in binding.BLOCK_FORMS
 
 
+S2_REGIONS = ("for-target", "except-as", "with-as")  # the constructs S2's sentence named
+
+
 def _read_past_a_reused_target(c) -> bool:
     """deviations.yaml `construct-target-reuses-outer-name` (PENDING S2, #2425): a `for`, `with` or
     `except ... as` target reusing a visible name leaves it unchanged; python rebinds it (and
     deletes an `except` target, so python raises)."""
-    return (
-        c.use == "read" and bool(_region(c)) and binding.REGIONS[_region(c)]["target"]
-    )
+    return c.use == "read" and _region(c) in S2_REGIONS
 
 
 def _read_past_a_match_capture(c) -> bool:
@@ -490,15 +491,27 @@ def test_what_the_pending_rulings_change_is_counted():
     assert len(past) == 24
     assert all(predict(judge(c)) == "refused:SPY0200" for c in past)
     assert all(_read_past_a_later_enclosing_binding(c) for c in past)
-    # Regions: 90 reads after a reused `for`, `with` or `except` target, which S2 refuses (9 of
-    # them refused today by the interim rule; 45 with a binder nested in it, slice 7); 30 reads after a block's binding with the module's
-    # variable below the functions, refused today by the interim rule and read from the module once
-    # it retires (the block-scoping-* rows' "the OUTER value").
+    # Regions. The binders ruling (owner, 2026-12-11) refuses 129 reads after a binder that reuses
+    # a visible local: 45 after one binder (the def's own variable bound above it, 9 of each
+    # binder kind) and all 84 after a binder nested in another (the inner reuses the outer's
+    # target). 108 of them run today, 12 of those printing python's output (a comprehension's
+    # target, which python keeps out of the function as well). 39 reads after a block's or a
+    # binder's binding, with the module's variable below the functions, are refused today by the
+    # interim rule and read the module once it retires: 27 block declarations (the block-scoping-*
+    # rows' "the OUTER value") and 12 binders, whose reuse of a module name the ruling does not count.
     regions = [c for c in reads if _region(c)]
-    s2 = [c for c in regions if predict(judge(c, stage="ruled")) == "refused:*"]
-    assert len(s2) == 90 and all(_read_past_a_reused_target(c) for c in s2)
-    rest = [c for c in regions if c not in s2]
-    assert len(rest) == 30
+    binders = [c for c in regions if "binder-reuses-local" in {cl.id for cl, _ in judge(c, stage="ruled").fired}]
+    assert all(predict(judge(c, stage="ruled")).startswith("refused:*") for c in binders)
+    nested = [c for c in binders if c.frames[0].inner]
+    assert (len(binders), len(nested)) == (129, 84)
+    assert nested == [c for c in ALL if c.frames and c.frames[0].inner]
+    running = [c for c in binders if SEEN[c.key()]["sharpy"].startswith("runs:")]
+    same = [c for c in running if SEEN[c.key()]["sharpy"] == SEEN[c.key()]["python"]]
+    assert (len(running), len(same)) == (108, 12)
+    assert all(_region(c) == "comp-target" for c in same)
+    rest = [c for c in regions if c not in binders]
+    assert len(rest) == 39
+    assert sum(binding.REGIONS[_region(c)]["target"] for c in rest) == 12
     assert all(predict(judge(c)) == "refused:SPY0200" for c in rest)
     assert all(predict(judge(c, stage="ruled")).startswith("runs:") for c in rest)
     # Declared reads (slice 6): 7 `nonlocal x` over a binding made below the nested def, with the
@@ -508,7 +521,7 @@ def test_what_the_pending_rulings_change_is_counted():
     for c in declared:
         today, ruled = predict(judge(c)), predict(judge(c, stage="ruled"))
         assert (today, ruled) == ("refused:SPY0200|SPY0623", "refused:SPY0623")
-    assert len(reads) == 299 + 120 + 7
+    assert len(reads) == 299 + 129 + 39 + 7
 
 
 # ---- The cache against the compiler under test ----------------------------------------------

@@ -59,7 +59,8 @@ def test_every_column_has_review_text():
         assert review.region_row(members).example
     per_stage = {
         (row, col)
-        for row, data in review.BINDING_KINDS.items()
+        for table in (review.BINDING_KINDS, review.REGIONS)
+        for row, data in table.items()
         for col, v in data.items()
         if isinstance(v, dict)
     }
@@ -149,25 +150,14 @@ def test_the_decision_numbers_are_the_models(pages):
     ran = [c for c in affected if runs(ruled[c.key()])]
     assert (n["rkx.c.refused"], n["rkx.c.runs"]) == (len(affected) - len(ran), len(ran))
     assert n["rkx.c.wrong"] == sum(differs(c, ruled[c.key()]) for c in ran)
-    # 2: S2 and a case capture
-    captures = [
-        c
-        for c in ALL
-        if c.use == "read" and any(f.region == "match-capture" for f in c.frames)
-    ]
-    wrong = [
-        c
-        for c in captures
-        if runs(SEEN[c.key()]["sharpy"])
-        and SEEN[c.key()]["sharpy"] != SEEN[c.key()]["python"]
-    ]
-    capture = Variant("capture", "", regions={"match-capture": {"target": True}})
-    assert (n["s2.captures"], n["s2.wrong"], n["s2.b.wrong"]) == (
-        len(captures),
-        len(wrong),
-        len(wrong),
-    )
-    assert n["s2.a.moved"] == compare(capture, "ruled", ALL).changed
+    # 2: the binders ruling (decided 2026-12-11) and its options; test_the_binders_ruling_and_its_
+    # options pins the same counts from the variants
+    assert n["s2.binders"] == 174 and n["s2.nested"] == 84
+    assert (n["s2.1.refused"], n["s2.1.same"], n["s2.1.wrong"]) == (48, 18, 108)
+    assert (n["s2.2.refused"], n["s2.2.same"], n["s2.2.wrong"]) == (156, 18, 0)
+    assert (n["s2.3.refused"], n["s2.3.same"], n["s2.3.wrong"]) == (144, 6, 24)
+    assert (n["s2.3m.refused"], n["s2.3m.same"], n["s2.3m.wrong"]) == (174, 0, 0)
+    assert (n["s2.module_left"], n["s2.module_same"]) == (24, 6)
     # 4: the bound extensions
     mapping = json.loads(MAPPING.read_text())
     reads = [c for c in ALL if c.use == "read"]
