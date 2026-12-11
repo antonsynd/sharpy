@@ -1,5 +1,10 @@
 version: 2
 
+# `target-branch` below steers version updates only. Security updates (the PRs for Dependabot alerts,
+# branch names like `dependabot/nuget/<dir>/nuget-<hash>`) ignore it and open against the
+# repository's DEFAULT branch, so while the default is `mainline` they land there (#2853 did, on
+# 2026-12-11) and must be retargeted to `dev` by hand. Set the default branch to `dev` to stop that.
+
 updates:
   # Keep GitHub Actions up to date (if/when workflows exist)
   - package-ecosystem: "github-actions"

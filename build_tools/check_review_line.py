@@ -47,12 +47,15 @@ branch gets the rebase hint; every one of them fails the check):
                  the `Version` attribute of a `<PackageReference>`/`<PackageVersion>` tag that
                  parses as a strict attribute sequence (a concrete version on both sides, never a
                  float or range) or a lock-file `resolved`, `requested`, `contentHash` or
-                 `"<package>": "<version>"` value. The diff is read as bytes and decoded as UTF-8
+                 `"<package>": "<version>"` value, or a hunk that only adds or only removes whole
+                 self-closed `<PackageReference .../>`/`<PackageVersion .../>` lines of an MSBuild
+                 manifest (never a lock file): the pin of a transitive dependency that a Dependabot
+                 security update writes (owner, 2026-12-11, #2853). The diff is read as bytes and decoded as UTF-8
                  with no newline translation. It is judged line by line and parses no context, so
                  a tag-shaped line inside a multi-line construct already on the base (an
                  `<Exec Command="...">` value spanning lines) is judged as a tag. Anything else
-                 (an added or binary file, no patch, a moved line, a `<Target>`, a property, a
-                 new package, a line holding a line separator other than `\n`, a diff that is
+                 (an added or binary file, no patch, a moved line, a `<Target>`, a property, an
+                 opened-not-closed or lock-file package line, a line holding a line separator other than `\n`, a diff that is
                  not UTF-8) needs the line;
   missing        no line counts;
   malformed      the last counted line does not parse;
@@ -124,8 +127,8 @@ CODE_FILES = frozenset(
 RULE_BASE = "dev"
 # Owner ruling (2026-11-17): a dependency bump opened by Dependabot needs no review line. The author
 # login is set by GitHub and cannot be chosen by a PR (a branch name can), and the exemption holds
-# only while every changed code path is a package manifest whose diff changes versions and nothing
-# else (version_only), so a bot PR that also edits source, scripts, workflows or MSBuild logic still
+# only while every changed code path is a package manifest whose diff changes versions or adds or
+# removes whole package tags and nothing else (version_only), so a bot PR that also edits source, scripts, workflows or MSBuild logic still
 # needs the line.
 DEPENDENCY_BOT = "dependabot[bot]"
 MANIFEST_NAMES = ("Directory.Packages.props", "packages.lock.json")
@@ -286,10 +289,23 @@ def version_only(diff, paths: Sequence[str]) -> Optional[str]:
     for p, hunks in changes.items():
         if p not in paths:
             return f"{p}: not a changed manifest"
+        # A pin only adds, an unpin only removes: a file with both moved a line (into a conditional
+        # ItemGroup, say), which a pair never allowed.
+        if any(not a for r, a in hunks if r) and any(not r for r, a in hunks if a):
+            return f"{p}: a package tag was moved"
         for removed, added in hunks:
             for text in removed + added:
                 if _version_key(p, text) is None:
                     return f"{p}: not a version change: {text.strip()[:120]}"
+            if not removed or not added:
+                # A pin: Dependabot's security update of a transitive dependency adds a whole
+                # `<PackageReference ... />` (and removes it again when a direct bump supersedes
+                # it). Only a self-closed tag, which no lock-file line is: the tag grammar above already
+                # refuses any other content, a float or range, and `$(...)`.
+                for text in removed + added:
+                    if not text.rstrip().endswith("/>"):
+                        return f"{p}: not a version change: {text.strip()[:120]}"
+                continue
             if len(removed) != len(added):
                 return (
                     f"{p}: a hunk removes {len(removed)} and adds {len(added)} line(s)"
