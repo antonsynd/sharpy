@@ -462,22 +462,15 @@ def test_a_program_that_runs_prints_what_python_prints():
 def test_what_the_pending_rulings_change_is_counted():
     """The configs whose answer differs between the two stages are #1974's and #2425's work list.
 
-    Stores: 2,350 = the 2,069 stores, walruses and `nonlocal`s over the own `let` or parameter or an
-    enclosing parameter (601 for the `if` body enumeration, 170 more for each of the 8 other block
-    bodies, 54 for each of the 2 tests), and 281 bare stores to an enclosing parameter, which the
-    owner's ruling of 2026-12-09 moves from SPY0621 to SPY0225 ("SPY0225 like a let")."""
+    Stores: 975, every one a store, augmented store or walrus over the function's own `let`, which
+    #1974 makes immutable. A parameter moves nowhere: the owner ruled on 2026-12-11 "keep params
+    reassignable", so its cells are the same at both stages (R-GV's B3 and the 2026-12-09 "SPY0225
+    like a let" ruling no longer move the 1,375 parameter shapes they moved)."""
     changed = [c for c in ALL if predict(judge(c)) != predict(judge(c, stage="ruled"))]
     stores = [c for c in changed if c.use != "read"]
     reads = [c for c in changed if c.use == "read"]
-
-    def over_a_parameter(f) -> bool:
-        near = f.nearest_enclosing[1] if f.nearest_enclosing else None
-        return near == "param" or f.outer[0] == "param"
-
-    assert all(
-        facts(c).own in ("let", "param") or over_a_parameter(facts(c)) for c in stores
-    )
-    assert len(stores) == 2350
+    assert all(facts(c).own == "let" for c in stores)
+    assert len(stores) == 975
     # The reads are #2425's: 275 reads above the function's own binding under an outer one, which
     # R-KX refuses (41 of them refused today by the interim rule too; 111 of the 275, 25 of the 41,
     # in a method or below one), and 24 reads (12 below a class body) in a nested

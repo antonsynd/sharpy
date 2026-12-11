@@ -4,11 +4,10 @@
 > here is ruled. The model is `build_tools/semantic_model/`; its gate is `pytest
 > build_tools/tests/test_semantic_model.py build_tools/tests/test_semantic_model_variants.py
 > build_tools/tests/test_semantic_model_ruletable.py build_tools/tests/test_semantic_model_review.py`
-> (143 tests, about 2.5 min; one of them re-measures a sample and skips without a built compiler).
+> (141 tests, about 2.5 min; one of them re-measures a sample and skips without a built compiler).
 > The owner's review page is generated from the model, never written by hand: `python -m
-> build_tools.semantic_model.review --out <dir>/index.html` (its decision cards carry open
-> questions 3 and 4 below, the R-TI record and the rule-table extensions, with every number
-> computed at generation time). Measured
+> build_tools.semantic_model.review --out <dir>/index.html` (its decision cards carry the owner's
+> questions below with every number computed at generation time). Measured
 > @ 1ac62e77d against CPython 3.15.2; the block forms (@ 66150144), the reads (@ bf60791f,
 > 29072df0 and 4f295370) and the class members below their method (slice 5, @ f59d479a) were
 > measured later with the same compiler source (`git diff 1ac62e77d f59d479a -- src/` is empty), so
@@ -105,6 +104,9 @@ land** (596 stores to an own `let`, 596 to an own parameter, 758 walruses, 77 `n
 enclosing parameter). Another 323 are refused at both stages with another code once they land: 281
 of them by the owner's ruling of 2026-12-09 (experiment bed, finding 1). No document says which
 sentences describe which stage. The owner has since ruled on it (see "Open for the owner").
+**History, 2026-12-11:** the owner ruled "keep params reassignable", so the parameter half of these
+counts no longer moves at any stage; at `ruled` only the `let` half does (975 of the store shapes
+in all; see the experiment bed, finding 1).
 
 **2. Two sentences claim more than they mean.**
 
@@ -448,7 +450,7 @@ property reaches every sentence that rests on it.
 ```bash
 python3 -m build_tools.semantic_model.experiment --list
 python3 -m build_tools.semantic_model.experiment --variant class-is-not-closed --examples 2
-python3 -m build_tools.semantic_model.experiment --variant parameters-stay-declarable --stage ruled
+python3 -m build_tools.semantic_model.experiment --variant parameters-let-like-now
 python3 -m build_tools.semantic_model.experiment --sweep --top 15
 ```
 
@@ -487,10 +489,9 @@ one cell per stage) and ranks the flips by the shapes they change at either stag
 | `lambda-can-declare` | 0 | 72 derivations only: see 2 below |
 | `comprehension-is-a-function` | 281 | 81 walruses that run (as in python) are refused SPY0621 or SPY0225; 200 reads in a comprehension change their derivation, 8 of them their output, none to python's |
 | `class-is-not-closed` | 1,338 | 100 new clashes; 10 nonlocals run that python refuses; 225 reads read the member (slice 3, finding 2; 90 of them with the member below, slice 5), none as python does; the rest drop SPY0606 or change code |
-| `let-immutable-now` | 975 | run->refuse: #1974's part of the 2,350 |
-| `parameters-let-like-now` | 1,375 | R-TB's part of the 2,350 (1,052 run->refuse; 323 change code) |
-| `parameters-stay-declarable` | 0 (281 at ruled) | undoes the 2026-12-09 ruling: SPY0225 -> SPY0621 for a bare store to an enclosing parameter |
-| `pending-rulings-landed` | 2,724 | the baseline judged at `ruled`; the same 2,350 stores and 374 reads the gate counts |
+| `let-immutable-now` | 975 | run->refuse: #1974's cell, all 975 pending stores |
+| `parameters-let-like-now` | 1,375 (at both stages) | the rejected option of the 2026-12-11 ruling (R-GV's B3 as the 2026-12-09 ruling read it): 1,052 run->refuse; 323 change code (281 SPY0621 -> SPY0225, 42 SPY0623 gain SPY0225) |
+| `pending-rulings-landed` | 1,349 | the baseline judged at `ruled`; the same 975 stores and 374 reads the gate counts |
 | `method-store-is-local` | 84 | SPY0606 -> a new local; all 84 print what python prints |
 | `capture-by-value` | 772 | a nested function reads the enclosing binding as it was when made; 163 outputs change, 0 to python's |
 | `blocks-leak` (slice 2) | 156 | `block.hides=False`: 120 new clashes, a binding seen after its block but maybe unbound against the outer read the text gives; 24 refusals run (the `finally` and `with` bodies, the `with` and `case` binders, which always bind), 18 of 24 as python does |
@@ -502,17 +503,17 @@ shapes, 6,814 left with no answer; a block that is a function changes 3,389; a c
 2,647).
 The findings are smaller:
 
-1. **R-TB's "`let`-like" was two properties, and the text used one of each.** Ruled, a parameter
-   could not be rebound, so `nonlocal` over it was SPY0225 "because a `let` is never written from
-   another function". A bare store to the same enclosing parameter was still SPY0621, where the same
-   store to an enclosing `let` is SPY0225. The two sentences agreed by accident: both are refusals,
-   and two refusals never clash, so only the code (N7) showed it. **Ruled by the owner on
-   2026-12-09: "SPY0225 like a let".** `param.declarable` is now false at `ruled`, which moves 281
-   shapes from SPY0621 to SPY0225 and none at `today`; `parameters-stay-declarable` is the undo.
-   `rebindable` and `declarable` still differ for a `let` today (rebound by its own function,
-   never written from another), so both properties stay. The claim `declaration-over-fixed` now
-   always fires with `never-written-from-another-function` and the same code; it still decides
-   alone under a variant in which a binding is declarable but not rebindable.
+1. **History: R-TB's "`let`-like" was two properties.** Ruled, a parameter could not be rebound
+   (`nonlocal` over it SPY0225) yet stayed declarable (a bare store to it from a nested function
+   SPY0621); the owner ruled on 2026-12-09 "SPY0225 like a let", which made it neither. **The owner
+   then ruled on 2026-12-11: "keep params reassignable".** That supersedes R-GV's B3 ("parameters
+   are `let`-like", #1974 comment 6159692382, 2026-10-14, which records no reason beyond the
+   escape `let s = s.strip()`) and makes the 2026-12-09 ruling and the R-TI drafts moot.
+   `param.rebindable` and `param.declarable` are now true at both stages: 0 shapes change at
+   `today`, and the 1,375 that moved at `ruled` (1,052 run -> refuse, 323 another code) are back
+   at their `today` verdicts. `parameters-let-like-now` keeps the rejected option as a what-if.
+   `rebindable` and `declarable` still differ for a `let` (rebound by its own function today,
+   never written from another), so both properties stay.
 2. **`declares` decides nothing.** No shape puts a declaration in a scope that cannot hold one
    (Layer S), so no claim refuses one, and the one claim that reads `declares`
    (`cannot-declare-crossing`, the lambda's walrus) always fires with `crossing` and the same code.
@@ -526,9 +527,8 @@ The findings are smaller:
 4. **A Python 3 comprehension is not a function for the walrus.** Making the comprehension a
    function refuses 81 walruses that python runs, because PEP 572 binds the walrus in the
    containing function. The model as written agrees with python.
-5. **The pending rulings are exactly their table cells.** `let.rebindable`, and
-   `param.rebindable` with `param.declarable`, at `ruled` account for all 2,350 shapes, with no
-   overlap between #1974's and R-TB's.
+5. **The pending rulings are exactly their table cells.** `let.rebindable` at `ruled` accounts
+   for all 975 pending stores; no parameter cell is pending since the 2026-12-11 ruling.
 
 ### Adding a property or a variant
 
@@ -610,6 +610,12 @@ planned, or the behaviour is a bug or gap, the spec states the aim alongside. So
 stage is what the spec's present tense must match, and `pending` claims are aims." This answers
 finding 1: the present tense describes `today`, and a stage value or a `pending` claim is an aim the
 spec states beside it.
+
+**Decided (owner, 2026-12-11): "keep params reassignable".** A parameter may be reassigned at every
+stage, as in C# and Python; a bare store from a nested function to an enclosing parameter is a
+crossing (SPY0621), and `nonlocal` over it writes it. It supersedes R-GV's B3 and the 2026-12-09
+"SPY0225 like a let" ruling; the R-TI drafts are withdrawn (experiment bed, finding 1). Outside the
+model, the records that still say otherwise are listed for a follow-up; the model does not edit them.
 
 1. Should the model's gate join the commit gate? It runs in the Python job in a few seconds without a compiler. The
    cache goes stale when the compiler changes, and re-measuring takes about 15 minutes.

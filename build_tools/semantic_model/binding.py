@@ -119,13 +119,14 @@ RUNS_LATER = ("def", "lambda")
 #
 #   variable    it holds a value a store can write (a def or a class name does not: SPY0622)
 #   rebindable  a store after its declaration may write it (#1974: a `let` is immutable once the
-#               ruling lands; R-TB: so is a parameter, which is `let`-like)
+#               ruling lands). A parameter stays reassignable at every stage: the owner's ruling of
+#               2026-12-11, "keep params reassignable", which supersedes R-GV's B3 ("parameters
+#               are `let`-like") and makes the 2026-12-09 "SPY0225 like a let" ruling moot
 #   declarable  another function may write it after declaring it `global` / `nonlocal`, so a bare
 #               store from there crosses a function boundary (SPY0621). False: "a `const` or a
-#               `let` binding is never written from another function" (SPY0225); and, once R-TB
-#               lands, a parameter: the owner's ruling of 2026-12-09, "SPY0225 like a let"
+#               `let` binding is never written from another function" (SPY0225)
 #   fixed_code  the code a store over it is refused with once it cannot be rebound; "*" where no
-#               sentence names one (R-TB rules parameters `let`-like and names no code)
+#               sentence names one (a kind that is always rebindable is never refused for it)
 # --------------------------------------------------------------------------------------------
 def _kind(variable, rebindable, declarable, fixed_code) -> Dict[str, object]:
     return {
@@ -137,7 +138,7 @@ def _kind(variable, rebindable, declarable, fixed_code) -> Dict[str, object]:
 
 
 def _until_ruled() -> Dict[str, bool]:
-    """True today, False once the pending rulings land (#1974, R-TB)."""
+    """True today, False once the pending rulings land (#1974)."""
     return {"today": True, "ruled": False}
 
 
@@ -146,7 +147,7 @@ BINDING_KINDS: Dict[str, Dict[str, object]] = {
     #                   variable rebindable      declarable code
     "var": _kind(True, True, True, "*"),
     "let": _kind(True, _until_ruled(), False, "SPY0225"),
-    "param": _kind(True, _until_ruled(), _until_ruled(), "*"),
+    "param": _kind(True, True, True, "*"),  # the owner, 2026-12-11: "keep params reassignable"
     "field": _kind(True, True, True, "*"),  # a class body's members
     "static": _kind(True, True, True, "*"),
     "const": _kind(True, False, False, "SPY0225"),  # a class body's or the module's
@@ -195,7 +196,8 @@ def split(binding: str) -> Tuple[str, str]:
 UNWRITTEN: Dict[Tuple[str, str, str], str] = {
     ("param", "rebindable", "today"): (
         "a store to the function's own parameter runs, and so does `nonlocal` over an enclosing "
-        "function's plain parameter; the text speaks only of `ref`, `out` and `in`"
+        "function's plain parameter; the text speaks only of `ref`, `out` and `in`. The owner's "
+        "ruling of 2026-12-11 keeps it at `ruled` too; no spec sentence states it yet"
     ),
 }
 
@@ -735,12 +737,14 @@ CLAIMS: List[Claim] = [
     _claim("own-fixed", "R-QS",
            _sources(f"{NR}: SPY0225: a store or declaration over a `const` or a `let`; R-QS's record: the let binding is "
                     "immutable and an attempt to rebind it is an error",
-                    f"{RY} R-TB: the rule that parameters are `let`-like (B3)"),
+                    "#1974 B1: a `let` is immutable once the ruling lands"),
            BARE, lambda c, f: f.has(f.own, "variable") and not f.has(f.own, "rebindable"),
            lambda c, f: refuse(str(f.has(f.own, "fixed_code"))), issue="#1974"),
     # The walrus is a use, not a kind: these two sentences are about the walrus form only.
     _claim("walrus-on-fixed", "R-QS",
-           f"{NR}: a walrus on a `let` or a parameter is an error",
+           _sources(f"{NR}: a walrus on a `let` or a parameter is an error",
+                    "its parameter half rests on B3 and is moot since the owner's 2026-12-11 ruling: a "
+                    "parameter is rebindable, so the guard never holds for one"),
            ("walrus",), lambda c, f: f.has(f.own, "variable") and not f.has(f.own, "rebindable"),
            lambda c, f: refuse("*"), issue="#2425"),
     _claim("walrus-follows-store", "R-QS",
@@ -751,9 +755,7 @@ CLAIMS: List[Claim] = [
     _claim("never-written-from-another-function", "N6",
            _sources(f"{VS}: a `const` or a `let` binding is never written from another function (SPY0225)",
                     f"{VS}: a `const` is never written from another function: declaring it is refused (SPY0225)",
-                    f"{VS}: a `let` binding is never written from another function: declaring it is refused (SPY0225)",
-                    "owner ruling 2026-12-09 (R-TB's let-like parameter, ruled stage): a bare store from another "
-                    "function to an enclosing parameter is refused \"SPY0225 like a let\""),
+                    f"{VS}: a `let` binding is never written from another function: declaring it is refused (SPY0225)"),
            BARE + DECLARATIONS, lambda c, f: f.has(f.other(c.use), "variable") and not f.has(f.other(c.use), "declarable"),
            lambda c, f: refuse("SPY0225")),
     _claim("crossing", "N6",
@@ -787,8 +789,9 @@ CLAIMS: List[Claim] = [
                     f"`nonlocal` over a parameter: {MEASURED} (UNWRITTEN)"),
            DECLARATIONS, lambda c, f: f.writable_by_declaration(f.other(c.use)) and f.declared_visible(c.use),
            lambda c, f: run("module") if c.use == "global" else run("frame", f.nearest_enclosing[0])),
-    _claim("declaration-over-fixed", "R-TB",
-           f"{RY} R-TB: parameters are `let`-like (B3), and a `let` is never written from another function",
+    _claim("declaration-over-fixed", "#1974",
+           f"{VS}: a `let` binding is never written from another function: declaring it is refused (SPY0225); "
+           "#1974 B1: once ruled, a `let` cannot be rebound at all",
            DECLARATIONS, lambda c, f: f.has(f.other(c.use), "variable") and not f.has(f.other(c.use), "rebindable"),
            lambda c, f: refuse("SPY0225"), issue="#1974"),
     _claim("global-names-a-variable", "R-RK",
