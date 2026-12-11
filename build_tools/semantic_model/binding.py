@@ -127,13 +127,18 @@ RUNS_LATER = ("def", "lambda")
 #               `let` binding is never written from another function" (SPY0225)
 #   fixed_code  the code a store over it is refused with once it cannot be rebound; "*" where no
 #               sentence names one (a kind that is always rebindable is never refused for it)
+#   bare        bound at module level, a function names it by bare name with no `global x`. False
+#               for a module variable once ruling 2 of 2026-12-11 lands (owner: "yes for `global x`
+#               for both reads and writes of module variables"): mutable module state is marked;
+#               a module constant, function or class stays bare. Read only for the module binding
 # --------------------------------------------------------------------------------------------
-def _kind(variable, rebindable, declarable, fixed_code) -> Dict[str, object]:
+def _kind(variable, rebindable, declarable, fixed_code, bare=True) -> Dict[str, object]:
     return {
         "variable": variable,
         "rebindable": rebindable,
         "declarable": declarable,
         "fixed_code": fixed_code,
+        "bare": bare,
     }
 
 
@@ -145,7 +150,7 @@ def _until_ruled() -> Dict[str, bool]:
 # fmt: off
 BINDING_KINDS: Dict[str, Dict[str, object]] = {
     #                   variable rebindable      declarable code
-    "var": _kind(True, True, True, "*"),
+    "var": _kind(True, True, True, "*", _until_ruled()),  # bare: ruling 2 of 2026-12-11
     "let": _kind(True, _until_ruled(), False, "SPY0225"),
     "param": _kind(True, True, True, "*"),  # the owner, 2026-12-11: "keep params reassignable"
     "field": _kind(True, True, True, "*"),  # a class body's members
@@ -198,6 +203,12 @@ UNWRITTEN: Dict[Tuple[str, str, str], str] = {
         "a store to the function's own parameter runs, and so does `nonlocal` over an enclosing "
         "function's plain parameter; the text speaks only of `ref`, `out` and `in`. The owner's "
         "ruling of 2026-12-11 keeps it at `ruled` too; no spec sentence states it yet"
+    ),
+    ("var", "bare", "ruled"): (
+        "ruling 2 of 2026-12-11 (owner): a function sees a module variable only under `global x` in "
+        "it or in a def around it. No spec sentence states it; the spec says the opposite today "
+        "(variable_scoping.md N1, \"Reads need no declaration\", \"A function reads a module variable "
+        "declared below it\")"
     ),
 }
 
@@ -338,6 +349,9 @@ def configs(max_frames: int = 3, max_bindings: int = 2) -> Iterator[Config]:
     yield from region_configs()
     yield from declared_read_configs(max_frames)
     yield from nested_binder_configs()
+    yield from global_binder_configs()
+    yield from global_workaround_configs(max_frames)
+    yield from declared_write_configs()
 
 
 def _store_configs(max_frames: int, max_bindings: int) -> Iterator[Config]:
@@ -474,6 +488,43 @@ def nested_binder_configs() -> Iterator[Config]:
                     yield Config(module, (Frame("def", own, region=outer, inner=inner),), "read")
 
 
+# The declared binders' bound (ruling 2 of 2026-12-11): a def that declares `global x` over a module
+# variable, then a binder of `x`, then the read. The binder reuses a module variable the function has
+# declared, which the ruling counts; without the declaration it would not.
+def global_binder_configs() -> Iterator[Config]:
+    for binder in BINDERS:
+        yield Config("var", (Frame("def", NONE, region=binder, declared="global"),), "read")
+
+
+# The declared writes' bound (ruling 2's open question): a def nested in one that declares `global x`
+# over a module variable writes `x`: bare, augmented, under its own `global x`, or under `nonlocal x`.
+def declared_write_configs() -> Iterator[Config]:
+    for use in ("store", "aug", "global", "nonlocal"):
+        yield Config("var", (Frame("def", NONE, declared="global"), Frame("def")), use)
+
+
+# The workarounds' bound (ruling 2): each read of a module variable whose functions bind nothing (a read
+# in a def, a method, a nested def, lambda or comprehension, or after a region), with `global x` added
+# to the innermost def at or around the read (also where a def enclosing it declares already: each
+# def declares its own): the program ruling 2 asks for, measured today.
+def global_workaround_configs(max_frames: int = 3) -> Iterator[Config]:
+    seen = {c.key() for c in itertools.chain(declared_read_configs(max_frames), global_binder_configs())}
+    for c in itertools.chain(read_configs(max_frames), region_configs(), declared_read_configs(max_frames)):
+        if c.module not in ("var", "var_after"):
+            continue
+        if any((f.binding != NONE and not SCOPE_KINDS[f.kind]["closed"]) or f.declared == "nonlocal" or f.rebound
+               or f.inner for f in c.frames):
+            continue  # a class member may stay: the method's `global x` does not name it
+        fn = max(i for i, f in enumerate(c.frames) if SCOPE_KINDS[f.kind]["function"])
+        j = max(i for i in range(fn + 1) if c.frames[i].kind in DECLARATION_FRAMES)
+        if c.frames[j].declared:
+            continue  # it declares already
+        frames = c.frames[:j] + (replace(c.frames[j], declared="global"),) + c.frames[j + 1 :]
+        w = Config(c.module, frames, "read")
+        if w.key() not in seen:
+            yield w
+
+
 # --------------------------------------------------------------------------------------------
 # Facts: derived from a config by the definitions alone.
 # --------------------------------------------------------------------------------------------
@@ -556,12 +607,26 @@ class Facts:
         return None
 
     @property
+    def module_seen(self) -> bool:
+        """A bare `x` in the use's function can name the module's binding: its kind is `bare`, or a
+        `global x` in this function or one enclosing it names it (ruling 2, the owner's lean of
+        2026-12-11: the declaration makes `x` a name of the declaring function's scope, and a nested
+        def, lambda or comprehension reads it as it reads any name of an open enclosing scope).
+        No special case: `declaring` is R-RK's nearest declaration, and FRAME_GRAMMAR puts no closed
+        frame between a def and a function nested in it."""
+        if not self.bound(self.module):
+            return False
+        if self.has(self.module, "bare"):
+            return True
+        return self.global_declared
+
+    @property
     def outer(self) -> Tuple[str, Optional[int]]:
         """The nearest binding a bare `x` can see outside the own function: (kind, frame)."""
         seen = self.visible_enclosing
         if seen:
             return seen[1], seen[0]
-        return self.module, None
+        return (self.module if self.module_seen else NONE), None
 
     def other(self, use: str) -> str:
         """The binding of another function, or of the module, that `use` would write.
@@ -595,7 +660,7 @@ class Facts:
     @property
     def outer_visible(self) -> bool:
         """A binding outside the own function is seen: an enclosing function's, or the module's."""
-        return self.visible_enclosing is not None or self.bound(self.module)
+        return self.visible_enclosing is not None or self.module_seen
 
     @property
     def sees_nothing(self) -> bool:
@@ -650,7 +715,8 @@ class Facts:
         """The binders ruling (owner, 2026-12-11), point 2: a bare binder target reuses a name
         visible there as a local: a variable or parameter of the binder's function, bound above it,
         or of a function enclosing it, or another binder's target in scope at that point (the
-        nested binder, ruled the same day). The module's names and class members do not count."""
+        nested binder, ruled the same day). The module's names and class members do not count; a
+        module variable the function declared `global x` is R-MI's (`binds_under_declaration`)."""
         for i in self.regions:
             if not self.region(i, "target"):
                 continue
@@ -665,6 +731,30 @@ class Facts:
             ):
                 return True
         return False
+
+    @property
+    def interim_below(self) -> bool:
+        """The interim refusal's condition (variable_scoping.md, until N5): the function, or one
+        enclosing it, binds `x` where the read does not see it, nothing nearer is seen, and the
+        module's variable is declared below the function. Measured: a read under `global x` meets it
+        too (the refusal comes first, SPY0200), so `declaration-reads` gives way to it there."""
+        return bool(
+            self.path_binds_later and not self.own_visible and self.visible_enclosing is None
+            and self.bound(self.module) and not self.has(self.module, "precedes")
+        )
+
+    @property
+    def global_declared(self) -> bool:
+        return self.declaring is not None and self.frames[self.declaring].declared == "global"
+
+    @property
+    def binds_under_declaration(self) -> bool:
+        """A binder's target, or a block's annotated declaration, names `x` in a function that
+        declares `global x` / `nonlocal x` (R-MI; R-RK): the name is the declared binding there."""
+        j = self.declaring
+        return j is not None and any(
+            self.region(i, "target") or self.frames[i].region in BLOCK_FORMS for i in self.regions if i >= j
+        )
 
     @property
     def declaring(self) -> Optional[int]:
@@ -920,8 +1010,10 @@ CLAIMS: List[Claim] = [
            READ, lambda c, f: f.visible_enclosing is not None,
            lambda c, f: run("frame", f.visible_enclosing[0], "call" if f.late else "made")),
     _claim("read-module", "N1",
-           f"{VS}: every module-level declaration is visible throughout its module, above and below the declaration",
-           READ, lambda c, f: f.bound(f.module), lambda c, f: run("module")),
+           _sources(f"{VS}: every module-level declaration is visible throughout its module, above and below the declaration",
+                    "owner, 2026-12-11, ruling 2: a module variable is seen from a function only under `global x` "
+                    "in it or in a function enclosing it (BINDING_KINDS `bare`)"),
+           READ, lambda c, f: f.module_seen, lambda c, f: run("module")),
     _claim("read-unbound", "N5",
            _sources(f"{VS}: `print(a, b)  # SPY0200`: a name no visible binding binds is undefined",
                     f"{NR}: N5: a local is visible from its declaration, so not above it"),
@@ -941,8 +1033,7 @@ CLAIMS: List[Claim] = [
            f"{VS}: interim refusal, until N5 (#2425): a read of a name the function binds after the read never "
            "binds a module variable of that name declared below the function (SPY0200); a read inside a lambda "
            "or nested def of the function is judged the same way",
-           READ, lambda c, f: f.path_binds_later and not f.own_visible and f.visible_enclosing is None
-           and f.bound(f.module) and not f.has(f.module, "precedes"),
+           READ, lambda c, f: f.interim_below,
            lambda c, f: refuse("SPY0200"), stage="now", issue="#2425"),
 
     # ---- a read under `global x` / `nonlocal x` (slice 6) ------------------------------------
@@ -950,7 +1041,18 @@ CLAIMS: List[Claim] = [
            _sources(f"{VS}: a declaration gives the name one meaning for the whole function (R-RK)",
                     f"{VS}: `global x` must name a module variable; `nonlocal x` a local of an enclosing function",
                     f"a read in a lambda, comprehension or def nested in the declaring function: {MEASURED}"),
-           READ, lambda c, f: f.declaring is not None, lambda c, f: _declared_read(c, f)),
+           READ, lambda c, f: f.declaring is not None and not (f.global_declared and f.interim_below),
+           lambda c, f: _declared_read(c, f)),
+
+    _claim("binding-under-declaration", "R-MI",
+           _sources("R-MI (#2424): under `global x`, `for`, `with` and `except` targets naming `x` are refused, with the "
+                    "steer to assign inside the body (SPY0623)",
+                    f"{VS}: a declaration gives the name one meaning for the whole function (R-RK): an annotated "
+                    f"declaration of it in a block after `global x` is refused, {MEASURED} (SPY0623)",
+                    f"a `case` capture and a comprehension's target: {MEASURED} (SPY0623)",
+                    "owner, 2026-12-11, ruling 2: a binder reusing a module variable the function declared `global x` "
+                    "is refused (steering to `for var x`): the same verdict"),
+           READ, lambda c, f: f.binds_under_declaration, lambda c, f: refuse("SPY0623")),
 
     Claim("declaration-outside-function", "N6",
           f"{VS}: a declaration at module level or in a class body is refused (SPY0623)",
@@ -1014,12 +1116,16 @@ RESOLUTIONS: List[Resolution] = [
     Resolution("read-module", ("declaration-reads",), "text",
                "R-RK: a declaration gives the name one meaning for the whole function: the binding it names, "
                "or the declaration's own refusal."),
+    Resolution("declaration-reads", ("binding-under-declaration",), "text",
+               "R-MI and R-RK: the declared name as a binder's target or a block's declaration refuses the program."),
+    Resolution("read-module", ("binding-under-declaration",), "text",
+               "R-MI and R-RK: the declared name as a binder's target or a block's declaration refuses the program."),
     Resolution("read-own", ("binder-reuses-local",), "text",
                "The binders ruling (2026-12-11): a binder that reuses a visible local refuses the program."),
     Resolution("read-enclosing", ("binder-reuses-local",), "text",
                "The binders ruling (2026-12-11): a binder that reuses a visible local refuses the program."),
-    Resolution("read-module", ("binder-reuses-local",), "text",
-               "The binders ruling (2026-12-11): a binder that reuses a visible local refuses the program."),
+    # `read-module < binder-reuses-local` was needed by 21 nested binders under a module variable; once
+    # ruling 2 lands the module variable is not seen there, so it settles nothing and is gone.
 ]
 # fmt: on
 

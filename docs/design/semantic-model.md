@@ -4,16 +4,16 @@
 > here is ruled. The model is `build_tools/semantic_model/`; its gate is `pytest
 > build_tools/tests/test_semantic_model.py build_tools/tests/test_semantic_model_variants.py
 > build_tools/tests/test_semantic_model_ruletable.py build_tools/tests/test_semantic_model_review.py
-> build_tools/tests/test_semantic_model_csharp.py` (187 tests, about 3 min; one re-measures a sample
+> build_tools/tests/test_semantic_model_csharp.py` (198 tests, about 3.5 min; one re-measures a sample
 > and skips without a built compiler, one re-measures C# twins and skips without dotnet).
 > The owner's review page is generated from the model, never written by hand: `python -m
 > build_tools.semantic_model.review --out <dir>/index.html` (its decision cards carry the owner's
 > questions below with every number computed at generation time). Measured
 > @ 1ac62e77d against CPython 3.15.2; the block forms (@ 66150144), the reads (@ bf60791f,
 > 29072df0 and 4f295370), the class members below their method (slice 5, @ f59d479a) and the
-> declared reads (slice 6, @ 09e2042d) and the nested binders (slice 7, @ fdb5a69b) were
-> measured later with the same compiler source (`git diff 1ac62e77d fdb5a69b -- src/` is empty), so
-> the cache keeps the sha 1ac62e77d.
+> declared reads (slice 6, @ 09e2042d), the nested binders (slice 7, @ fdb5a69b) and ruling 2's
+> shapes (@ 8d14a736) were measured later with the same compiler source (`git diff 1ac62e77d
+> 8d14a736 -- src/` is empty), so the cache keeps the sha 1ac62e77d.
 > **Companions:** [name-resolution.md](name-resolution.md), [verification-contract.md](verification-contract.md),
 > [the ruling records](../process/rulings/README.md).
 
@@ -205,13 +205,14 @@ shapes**, all measured.
 |---|---|---|---|
 | `read-own` | always | the read sees its own function's visible binding | N5 (a parameter: unwritten, measured) |
 | `read-enclosing` | always | it sees an enclosing function's visible binding, when it runs (`late`) | variable_scoping.md: "Reads need no declaration"; the capture is by reference |
-| `read-module` | always | it sees the module's binding, above or below | N1 |
+| `read-module` | always | it sees the module's binding, above or below; once ruling 2 lands, a module variable only under `global x` in the function or a def around it (BINDING_KINDS `bare`) | N1; ruling 2 (owner, 2026-12-11) |
 | `read-unbound` | always | no visible binding: SPY0200 | variable_scoping.md; N5 |
 | `read-above-own-binding` | pending (#2425) | above its own function's binding, with an outer one visible: refused | R-KX |
 | `interim-no-module-below` | now (#2425) | the function (or one enclosing it) binds `x` where the read does not see it: a module variable below the function is never bound in its place (SPY0200) | variable_scoping.md, "Interim refusal, until N5" |
 | `read-region-unready` (slice 2) | always | a region's binding is seen after its construct but may be unbound: SPY0200 | variable_scoping.md and N5 on a comprehension's walrus |
 | `binder-reuses-local` (binders ruling) | pending (owner, 2026-12-11) | a bare binder target reuses a visible local or parameter (or an enclosing binder's target), read after the construct: refused; it replaced S2's `target-reused-read-after` | the binders ruling |
 | `read-past-later-enclosing-binding` | pending (#2425; owner, 2026-12-10) | a nested function's read past a binding its enclosing function makes below the nested def: refused | R-KX, extended by option (a) |
+| `binding-under-declaration` (ruling 2) | always | the name a function declares `global` is a binder's target or a block's annotated declaration in it: SPY0623 | R-MI; R-RK; measured |
 
 No sentence is both a store's and a read's. `member-not-bare` ("methods cannot read or write
 class-body names") was expected to become the first two-use claim in slice 3; it did not, because
@@ -493,8 +494,9 @@ Modelled as the pending claim `binder-reuses-local` (Facts.binder_reuses_local) 
 `target-reused-read-after`, with REGIONS `target` now true for all five binders and a new REGIONS
 column `rebindable` for point 1 (measured by hand; no shape stores in a binder's body, so no claim
 reads it). Point 3 has no shape: the parser has no such form (Limits). Its three resolutions
-replace S2's; `read-module < binder-reuses-local` is still needed, by 21 nested binders under a
-module variable that would clash without it, so none became unnecessary.
+replace S2's. A fourth, `read-module < binder-reuses-local`, was needed by 21 nested binders under a
+module variable until ruling 2 (below) made the module variable unseen there; it is removed, and
+kept in the what-if `module-reads-bare`.
 
 | | Count |
 |---|---|
@@ -502,15 +504,17 @@ module variable that would clash without it, so none became unnecessary.
 | Reads after a binder (single or nested) | 174 |
 | Refused at `ruled` by the ruling | 129: 45 after one binder (9 of each kind), all 84 nested |
 | ... of which run today | 108; 12 printing python's output (a comprehension's target) |
-| Options over the 174 (refused / runs as python / runs otherwise) | (1) today 48 / 18 / 108; (2) S2 extended to `case` 156 / 18 / 0; (3) the ruling 144 / 6 / 24; (3m) with the module 174 / 0 / 0 |
-| Python-mismatch classes at `ruled` | a reused construct target 81 -> 12 and a match capture 27 -> 6 (6 more where python raises NameError); every one left reuses a module name |
+| Options over the 174 (refused / runs as python / runs otherwise) | (1) today 48 / 18 / 108; (2) S2 extended to `case` 156 / 18 / 0 (163 / 11 / 0 with ruling 2); (3) the ruling 144 / 6 / 24 as decided, 174 / 0 / 0 with ruling 2; (3m) with the module 174 / 0 / 0 |
+| Python-mismatch classes at `ruled` | a reused construct target 81 -> 12 and a match capture 27 -> 6 (6 more where python raises NameError); every one left reuses a module name, and ruling 2 refuses them all (SPY0200) |
 
 **Findings.**
 
 1. **The ruling leaves 24 reads that S2 refused.** A binder that reuses a *module* variable's name
    is not counted, so `x: int = 10` at module level with `for x in [50]: pass` then `print(x)` in a
    def prints 10 at `ruled`, where python prints 50 and S2 refused it. The what-if
-   `binders-reuse-module-too` refuses all 24 (and 6 that print python's value).
+   `binders-reuse-module-too` refuses all 24 (and 6 that print python's value). **Ruling 2 closes
+   it:** with no `global x` in the def, the module's `x` is not seen, so all 30 are unbound reads
+   (SPY0200); with `global x`, the binder is R-MI's SPY0623 (5 shapes, measured).
 2. **A comprehension's target is refused where python agrees.** 12 running reads after a
    comprehension that reuses the def's own variable print python's output today (python keeps a
    comprehension's target out of the function too); point 2 refuses them by its letter.
@@ -539,24 +543,129 @@ resolutions are needed. `rkx-same-scope-only` keeps the rejected option (c) as a
 |---|---|
 | Shapes that change at `today` | 0 |
 | Reads that change at `ruled` | 128 (48 below a class body): 80 run today (76 print other than python, 4 where python raises NameError) -> refused; 24 refused by the interim rule -> refused by R-KX; 24 SPY0200 with nothing outside -> SPY0200 and R-KX's code |
-| Pending reads in all | 578 (275 R-KX, 128 this, 129 binders, 39 interim retired, 7 declared) |
+| Pending reads in all (before ruling 2) | 578 (275 R-KX, 128 this, 129 binders, 39 interim retired, 7 declared) |
 | The later-enclosing class at `ruled` | 80 running mismatches -> 0 |
 
-**What still differs from python once every ruling lands.** Of today's 530 running reads that print
-something other than python, 410 are refused at `ruled` (R-KX 234, the later enclosing binding 80,
-a reused construct target 72, a match capture 24). 120 remain, and 39 reads refused today join them
-when the interim refusal retires (all with the module's variable below the functions), so 159 run at
-`ruled` and differ from python (`test_what_still_differs_from_python_once_the_rulings_land`):
+**What still differs from python once every ruling lands** (R-KX, the binders ruling and ruling 2,
+with the interim refusal retired; `test_what_still_differs_from_python_once_the_rulings_land`): of
+today's 530 running reads that print something other than python, 449 are refused at `ruled` and
+**81** remain; no read refused today joins them. All 81 are `block-scoping-*`: a declaration in a
+block body that shadows a local of the enclosing function, read after the block, which ruling 1
+(owner, 2026-12-11: "it prints 10 ... like Rust") decides is right. Before ruling 2 there were 159 (135 block-scoping, 18 construct targets and 6
+captures reusing a module name); ruling 2 makes the 54 block declarations under a module variable
+and the 24 binders unbound reads.
 
-| Class | Of the 530 | Refused today, running at `ruled` | At `ruled` |
+| Class | Of the 530 | At `ruled` before ruling 2 | At `ruled` |
 |---|---|---|---|
-| R-KX (both halves) | 0 | 0 | 0 |
-| `block-scoping-*` (deviations.yaml: the read prints the outer value) | 108 | 27 | 135 |
-| a reused construct target (a module name, not counted by the binders ruling) | 9 (3 where python raises) | 9 (3 where python raises) | 18 |
-| a match capture reusing a module name | 3 | 3 | 6 |
+| R-KX (both halves) | 234 | 0 | 0 |
+| a later enclosing binding (R-KX's nested half) | 80 | 0 | 0 |
+| `block-scoping-*`: a block declaration shadows an enclosing local (ruling 1) | 81 | 81 | 81 |
+| `block-scoping-*` under a module variable | 27 | 54 (27 refused today by the interim rule join) | 0 |
+| a reused construct target | 81 | 18 (a module name) | 0 |
+| a match capture | 27 | 6 (a module name) | 0 |
 
-Every row left is either a stated deviation (`block-scoping-*`) or the binders ruling's own
-exclusion of module names (finding 1 of the binders ruling; `binders-reuse-module-too` refuses them).
+### Ruling 2: `global x` for reads too (owner, 2026-12-11)
+
+"yes for `global x` for both reads and writes of module variables, binders counting only module
+variables the function has declared". A mutable module variable is seen in a function only after
+`global x`; without it a bare `x` never names the module's variable (with nothing else visible, the
+read is a plain unbound-name error, SPY0200). Module functions, classes, constants and imports stay
+bare. A binder that reuses a module variable the function declared is refused; an undeclared one
+does not count. On a nested def, the owner's lean (same day): "if an outer function declaring
+`global x` makes `x` in its body refer to the global one, then a nested def sees the global by
+default. this kind of extends from a def being an open scope that its bindings are read as such
+from the nested ones". That is the baseline: a nested def, lambda or comprehension reads the
+module's variable through the ordinary open-scope rule, with no special case (`Facts.module_seen`:
+`declaring` is R-RK's nearest declaration, and the frame grammar puts no closed frame between a def
+and a function nested in it). "Each def declares its own" is the what-if
+`global-each-def-declares-its-own`. `mod.x` as a qualifier was considered and deferred: new syntax,
+a collision with an imported module of the same name, and no Python twin.
+
+Modelled as one per-stage cell, BINDING_KINDS `bare` (true for every kind; `var`: true today,
+false as ruled; UNWRITTEN at `ruled`, no spec sentence states it), read by `Facts.module_seen`,
+which `outer` and the claims `read-module` and `interim-no-module-below` read. Three generators add
+154 shapes (11,359 in all), all measured: 5 binders under `global x` (R-MI), 145 workarounds (a
+refused read with `global x` added to the innermost def around it) and 4 writes from a def nested
+in a declaring one. The binders under a declaration were today's SPY0623, which no claim gave, so
+one claim is added, `binding-under-declaration` (R-MI, and R-RK's annotated block declaration under
+`global x`, measured), with two resolutions (`declaration-reads` and `read-module` lose to it).
+
+| | Count |
+|---|---|
+| Shapes that change at `today` | 0 (every prediction of the 11,205 older shapes equal before and after) |
+| Shapes it moves at `ruled` (against `module-reads-bare`, the same model with the module read bare) | 683 |
+| Running, refused by it | 170: 131 run today, 92 of them printing python's output |
+| Refused, running by it | 130: a bare store or walrus that crossed into the module (SPY0621) is a new local, each python's output |
+| Refusals that change code | 383 |
+| Reads refused, by kind | 60 in a method and 26 more plain reads from a def (all 86 run today and print python's output); 54 after a block declaration of `x` (block scoping under a module variable: 27 run today, 27 the interim rule refuses); 30 after a binder reusing the module name (the binders ruling's 24, and 6 printing python's value) |
+| R-KX | 82 reads above their own declaration with a module variable outside are plain unbound reads; R-KX fires on 193 shapes as ruled, its module half only for module constants (41) |
+| The rule table | 28 mapped shapes in 6 MustRun rows (lines 31, 32, 35, 122, 126, 131; 42 cells) say a function reads the module variable bare (`test_every_row_speaks_for_today`) |
+| C# | 409 twins move; 120 agreed with C# and no longer do; none move toward it (C# reads a static field by bare name) |
+
+**Findings.**
+
+1. **The workaround keeps Python's output where today's compiler allows it.** Adding `global x` to
+   the innermost def at or around each of the 131 refused reads that run today: 101 run today and
+   print python's output (the model agrees on all 131). The other 30 are refused today under the
+   declaration: 18 declare `x` in a block (SPY0623; python: SyntaxError, "annotated name can't be
+   global") and 12 reuse it as a binder's target (R-MI, SPY0623; python runs them). So the workaround
+   class is "add `global x`", except where the function also declares or binds `x` in a block or a
+   binder: there the program must rename.
+2. **The residue is only block scoping.** With ruling 2, the 24 module-name binder reads and the 54
+   block declarations under a module variable become unbound reads, leaving 81, which ruling 1 of the same day decides are right.
+3. **R-KX is now simply use-before-declaration** for a module variable: the read above the own
+   declaration has nothing outside it to read. R-KX's module half survives for a module constant.
+4. **Class bodies and methods.** A method reads a module variable only under `global x`, like any
+   def: 60 method reads that run today (all printing python's output) are refused. A class body's
+   own reads are outside the bound (piece 3), as is a read at module level.
+5. **C# moves away.** Of the 3,194 twins, ruling 2 takes 120 out of C#'s answer and brings none
+   in; 42 of them are now "Sharpy alone": Python and C# both read the module's value.
+6. **No longer needed:** the resolution `read-module < binder-reuses-local`. Nothing else: the
+   claims that decide nothing at `ruled` are the same five as before (`walrus-follows-store`,
+   `cannot-declare-crossing`, `declaration-over-fixed`, `nonlocal-not-nested`,
+   `read-region-unready`).
+7. **The what-ifs** (against `ruled`): `module-reads-bare` 683 (above); `global-each-def-declares-
+   its-own` 24, 16 running refused, each printing python's output today; the open write options
+   below.
+
+**Outside the model, what ruling 2 contradicts** (the model does not edit them):
+
+- The spec: variable_scoping.md:16 (N1, module-level names visible throughout), :21 (N5's interim
+  refusal presumes a bare module read), :22 (N6, `global x` for writing), :32 ("To write a module
+  variable from a function, declare `global x`"), :269 ("A module variable declared above the
+  function is unaffected: the read binds it, as N1 describes"), :305 ("Reads need no declaration"),
+  :353 ("A function reads a module variable declared below it", and its example), :369 ("A *store*
+  from a function to a module variable ... needs `global`"); module_system.md:288 (a method reads a
+  module variable its own field shadows).
+- The rule table: the 6 rows above.
+- **Real code (estimated by a regex scan of the `.spy` sources, not compiled; @ 8d14a736):** the
+  spy-sourced stdlib, 5 of 61 files, 21 functions, 51 read sites: `math` (`pi`), `re`
+  (`IGNORECASE`, `MULTILINE`, `DOTALL`), `random` and `socket` (`_lock`, `_random`,
+  `_default_timeout`), `subprocess` (`PIPE`); 3 of its 16 such variables are written somewhere under
+  `global`. The integration fixtures, 93 of 4,122 files, 108 functions, 289 sites: 67 run
+  (`.expected`), 25 `.error`; 35 under `scoping/`, 11 `classes/`, 10 `basics/`; for example
+  `builtins/iterable_tuple_bridge.spy` (`calls.append(1)` on a module list, a mutation that never
+  rebinds), `functions/fibonacci_recursive.spy` (`print(result)`). 25 of their 172 such variables
+  are written under `global`. Each needs `global x` in the function, or the binding made a `const`
+  where nothing writes it.
+
+### The open write question: a def nested in one that declares `global x`
+
+The nested def reads the module's variable (the lean). How does it write it? Measured today
+(`def f0(): global x; def f1(): <write>`):
+
+| f1's write | sharpyc | python |
+|---|---|---|
+| `x = 1` | SPY0621 | runs, a new local (the module keeps 10) |
+| `x += 1` | SPY0621 | UnboundLocalError |
+| `global x; x = 1` | runs, the module becomes 1 | the same |
+| `nonlocal x; x = 1` | SPY0623 | SyntaxError (no binding for nonlocal) |
+
+(a) it needs its own `global x`, as python: today's compiler and the model's pending baseline, 0
+shapes change; (b) `nonlocal x` reaches it (`nonlocal-reaches-declared-global`): 1 shape, refused ->
+runs, where python refuses; (c) a bare store writes through (`bare-store-writes-declared-global`): 2
+shapes, refused -> runs, where python makes a new local or raises. Ruling 2's reason (state that
+outlives the call is marked) favours (a) for module state.
 
 ### Layer S for reads
 
@@ -617,7 +726,7 @@ one cell per stage) and ranks the flips by the shapes they change at either stag
 
 ### What the bed found
 
-| Variant | Shapes changed (today, of 11,205) | What moved |
+| Variant | Shapes changed (today, of 11,359) | What moved |
 |---|---|---|
 | `baseline` | 0 | the control |
 | `lambda-can-declare` | 0 | 72 derivations only: see 2 below |
@@ -625,14 +734,17 @@ one cell per stage) and ranks the flips by the shapes they change at either stag
 | `class-is-not-closed` | 1,338 | 100 new clashes; 10 nonlocals run that python refuses; 225 reads read the member (slice 3, finding 2; 90 of them with the member below, slice 5), none as python does; the rest drop SPY0606 or change code |
 | `let-immutable-now` | 975 | run->refuse: #1974's cell, all 975 pending stores |
 | `parameters-let-like-now` | 1,403 (at both stages) | the rejected option of the 2026-12-11 ruling (R-GV's B3 as the 2026-12-09 ruling read it): 1,080 run->refuse (28 of them reads under `nonlocal`, slice 6); 323 change code (281 SPY0621 -> SPY0225, 42 SPY0623 gain SPY0225) |
-| `pending-rulings-landed` | 1,553 | the baseline judged at `ruled`; the same 975 stores and 578 reads the gate counts: 275 R-KX, 128 R-KX's nested extension, 129 the binders ruling, 39 the interim's retirement after a region, 7 declared |
-| `rkx-same-scope-only` | 1,449 (128 against `ruled`) | the rejected option (c) of 2026-12-10: R-KX stays same-scope; against `ruled`, the 128 nested reads run again (72 read the module, 32 a farther function) or keep only SPY0200 (24) |
+| `pending-rulings-landed` | 1,991 | the baseline judged at `ruled`; the 975 `let` stores, 296 stores ruling 2 moves (130 bare stores and walruses become new locals, as in python), and 720 reads the gate counts (`test_what_the_pending_rulings_change_is_counted`): 234 above their own binding, 128 past a later enclosing binding, 129 the binders ruling, 98 under a declaration, 45 after a region and 86 plain reads that ruling 2 leaves unbound |
+| `rkx-same-scope-only` | 1,887 (128 against `ruled`) | the rejected option (c) of 2026-12-10: R-KX stays same-scope; against `ruled`, 56 of the 128 nested reads run again and 72 change code |
 | `method-store-is-local` | 84 | SPY0606 -> a new local; all 84 print what python prints |
 | `capture-by-value` | 772 | a nested function reads the enclosing binding as it was when made; 163 outputs change, 0 to python's |
 | `blocks-leak` (slice 2) | 191 | `block.hides=False`: 135 new clashes, a binding seen after its block but maybe unbound against the outer read the text gives; 34 refusals run (the `finally` and `with` bodies, the `with` and `case` binders, which always bind; 10 after a nested binder), 19 of 34 as python does |
 | `comprehensions-leak` (slice 2) | 18 | `comp.hides=False`: 18 new clashes of the same kind (the target is unbound for an empty iterable) |
-| `s2-extended-to-case` (against `ruled`) | 57 | the binders ruling's option (2): 24 module-name reuses run -> refuse; 12 comprehension targets refuse -> run (S2 never named them); 21 nested binders drop `*` |
-| `binders-reuse-module-too` (against `ruled`) | 30 | the binders ruling's what-if: 24 module-name reuses that print other than python and 6 that print python's value, run -> refuse |
+| `s2-extended-to-case` (against `ruled`) | 77 | the binders ruling's option (2): 11 comprehension targets refuse -> run (S2 never named them), 4 run -> refuse, 58 change code (before ruling 2: 57, with 24 module-name reuses run -> refuse) |
+| `binders-reuse-module-too` (against `ruled`) | 60 | the binders ruling's what-if: 10 run -> refuse, 50 change code; before ruling 2 it refused the 24 module-name reuses that print other than python and 6 that print python's value, which ruling 2 now refuses as unbound |
+| `module-reads-bare` (against `ruled`) | 683 | ruling 2's rejected form, today's language: 170 refused that run, 130 new locals refused, 383 codes (section "Ruling 2") |
+| `global-each-def-declares-its-own` (against `ruled`) | 24 | ruling 2's other reading: 16 nested reads that run and print python's output are refused, 8 change code |
+| `nonlocal-reaches-declared-global`, `bare-store-writes-declared-global` (against `ruled`) | 1, 2 | the open write question's (b) and (c): refused -> runs, never python's answer |
 | `use-before-definition-raises` | 392 | a read above the own binding raises UnboundLocalError: 322 raise as python does; the 63 the interim rule refuses run and read the module, none as python does; 7 declared reads drop SPY0200 |
 
 The sweep's largest flips are the expected ones (a `def` that is not a function changes 8,396
@@ -706,7 +818,7 @@ member is never shadowed: the class body is closed, and a C# local may hide a fi
 | Variant | Changed | Run -> refuse | Mismatches removed | Refused that printed python's output |
 |---|---|---|---|---|
 | `no-shadowing` (enclosing functions) | 2,065 | 1,629 | 359 (R-KX 166, block 81, later 36, target 57, capture 19) | 1,270 |
-| `no-shadowing-with-module` | 4,924 | 3,352 | 530, all | 2,822 |
+| `no-shadowing-with-module` | 5,008 | 3,367 | 530, all | 2,837 |
 
 It refuses stores, walruses and `nonlocal`s too (a store's own binding shadows). Redundant under it:
 `read-own < target-reused-read-after`, `read-enclosing < read-own`, `read-enclosing <
@@ -738,7 +850,9 @@ how a function writes the outer binding: `global x` (`global @ module:var/def`, 
 becomes 1) and `nonlocal x` (`nonlocal @ module:none/def:var/def`, the enclosing function's value
 becomes 1), both as python does. The model derives each: `read-module`, `read-enclosing`,
 `crossing` and `declaration-writes`, and a read under the declaration
-(`declaration-reads`, slice 6) reads the binding it names.
+(`declaration-reads`, slice 6) reads the binding it names. Ruling 2 (2026-12-11) makes `global x`
+mark a module variable's reads too: as ruled, `read @ module:var/def` is SPY0200 and
+`read @ module:var/def+global` prints 10.
 
 ### Adding a property or a variant
 
@@ -754,7 +868,7 @@ becomes 1), both as python does. The model derives each: `read-module`, `read-en
 
 ### Limits of the bed
 
-- **The shapes are fixed.** A variant is judged on the baseline's 11,205 shapes. A lambda that holds
+- **The shapes are fixed.** A variant is judged on the baseline's 11,359 shapes. A lambda that holds
   statements, or a declaration in a comprehension, is not among them.
 - **Derived, not measured.** A variant's verdict is what the claims say under it. Where it runs,
   the python twin is the only observation.
@@ -796,23 +910,26 @@ whatever its code, a refusal never agrees with a raise):
 
 | Which agree | Sharpy today | Sharpy as ruled |
 |---|---|---|
-| all three | 1,942 | 1,930 |
-| Sharpy = C# != Python | 422 | 863 |
-| Sharpy = Python != C# | 75 | 75 |
-| Sharpy alone (Python = C#) | 0 | 12 |
-| all three differ | 755 | 314 |
+| all three | 1,942 | 1,888 |
+| Sharpy = C# != Python | 422 | 785 |
+| Sharpy = Python != C# | 75 | 25 |
+| Sharpy alone (Python = C#) | 0 | 54 |
+| all three differ | 755 | 442 |
 
-**Where a ruling is a C# rule.** The Sharpy = C# class grows from 422 to 863 as ruled
-(`pending-rulings-landed`: 445 twins toward C#, 16 away, every one of the 16 a comprehension's
-target, below). Explicitly:
+(Before ruling 2 the ruled column was 1,930 / 863 / 75 / 12 / 314.)
+
+**Where a ruling is a C# rule.** The Sharpy = C# class grows from 422 to 785 as ruled
+(`pending-rulings-landed`: 406 twins toward C#, 97 away: 22 a comprehension's target, below, and 75
+module-variable reads ruling 2 refuses). Explicitly:
 
 1. **The binders ruling is CS0136.** Of the 129 twin reads `binder-reuses-local` refuses, C#
    refuses 108 with CS0136 (a `foreach`, `catch`, `using` or pattern variable may not reuse an
    enclosing local's name). Every one of the other 21 involves a comprehension's target, whose twin
    is a lambda parameter, which C# lets shadow a local (since C# 8): there the ruling is stricter
    than C#, and 12 of them are the "Sharpy alone" class (python and C# both run and agree).
-2. **R-KX is CS0841.** All 275 reads above the function's own binding that R-KX refuses are refused
-   by C# as a local used before its declaration (CS0841; CS0844 where the local hides a field).
+2. **R-KX is CS0841.** All 193 reads above the function's own binding that R-KX refuses as ruled
+   (275 before ruling 2, which makes the other 82 plain unbound reads) are refused by C# as a local
+   used before its declaration (CS0841; CS0844 where the local hides a field).
 3. **R-KX's nested extension is CS0841 too.** All 128 nested reads option (a) refuses are refused by
    C# the same way: a local function may not read a local its enclosing method declares below it.
    The owner's option (a) is C#'s rule.
@@ -822,17 +939,20 @@ target, below). Explicitly:
 
 **Where Sharpy is not C#.**
 
-1. **A method reads a class member's name**: 75 reads in a method of a class with a member `x`
-   read the module's `x` in Sharpy and python and the member in C# (C# methods see members
-   unqualified). Unchanged by any ruling; `class-is-not-closed` brings 100 twins to C#'s answer.
-2. **The residue of the rulings.** Of the 159 twin reads that still print other than python once
-   every ruling lands (section "R-KX reaches a nested read"), 78 print what C# prints (54 block
-   declarations under a module variable, 18 construct targets and 6 captures reusing a module name),
-   and **81 differ from both**: a declaration in a block body that reuses an enclosing local. Sharpy
-   reads the outer local, python the block's, and C# refuses it (CS0136). These are the
-   `block-scoping-*` rows where a local, not the module, is outside; refusing them as C# does would
-   apply the binders ruling's principle to a block's own declaration.
-3. **An augmented store to a name C# can see**: 204 `x += 1` refused by Sharpy and raising in
+1. **A method reads a class member's name**: 25 reads in a method of a class with a member `x`
+   read the module's constant `x` in Sharpy and python and the member in C# (C# methods see members
+   unqualified); 75 today, the other 50 (a module variable) are refused by ruling 2.
+   `class-is-not-closed` brings 100 twins to C#'s answer.
+2. **Ruling 2 moves Sharpy away from C#.** C# reads a static field by bare name: 120 twins leave
+   C#'s answer and none join it (`module-reads-bare` against `ruled`). 42 of them are now "Sharpy
+   alone": Python and C# both read the module's value, Sharpy refuses (SPY0200). The other 12 of that
+   class are comprehension targets the binders ruling refuses.
+3. **The residue of the rulings.** All 81 twin reads that still print other than python once every
+   ruling lands differ from C# too: a declaration in a block body that reuses an enclosing local.
+   Sharpy reads the outer local, python the block's, and C# refuses it (CS0136). Ruling 1 decides
+   Sharpy's answer is right. (Before ruling 2 there were 159, 78 printing what C# prints: 54 block
+   declarations under a module variable, 18 construct targets and 6 captures reusing a module name.)
+4. **An augmented store to a name C# can see**: 204 `x += 1` refused by Sharpy and raising in
    python run in C#, which writes the enclosing local a nested function captures (132, SPY0621) or
    the class member a method sees (72, SPY0606 and a companion code). Sharpy and python both reject
    it; only the time differs.
@@ -842,7 +962,7 @@ and taken out of it; the what-ifs of a ruling against `ruled`, the rest against 
 
 | Variant | Against | Changed | Toward C# | Away from C# |
 |---|---|---|---|---|
-| `pending-rulings-landed` | today | 571 | 445 | 16 |
+| `pending-rulings-landed` | today | 710 | 406 | 97 |
 | `class-is-not-closed` | today | 333 | 100 | 65 |
 | `use-before-definition-raises` | today | 385 | 39 | 112 |
 | `outer-reads-need-a-declaration` | today | 918 | 296 | 468 |
@@ -854,12 +974,15 @@ and taken out of it; the what-ifs of a ruling against `ruled`, the rest against 
 | `capture-by-value` | today | 163 | 0 | 120 |
 | `comprehensions-leak` | today | 18 | 0 | 18 |
 | `comprehension-is-a-function` | today | 8 | 0 | 4 |
-| `rkx-same-scope-only` (option (c)) | ruled | 128 | 0 | 104 |
-| `binders-reuse-module-too` | ruled | 30 | 0 | 30 |
-| `s2-extended-to-case` | ruled | 57 | 12 | 24 |
+| `rkx-same-scope-only` (option (c)) | ruled | 128 | 0 | 56 |
+| `binders-reuse-module-too` | ruled | 30 | 0 | 0 |
+| `s2-extended-to-case` | ruled | 53 | 11 | 0 |
+| `module-reads-bare` (ruling 2's rejected form) | ruled | 409 | 120 | 0 |
 
-The rejected options all move away from C#: option (c) of R-KX takes 104 reads out of C#'s answer,
-the let-like parameters 200, and capturing by value 120 (C# captures the variable).
+The rejected options of R-KX, the parameters and the capture all move away from C#: option (c) of
+R-KX takes 56 reads out of C#'s answer as ruled (104 before ruling 2), the let-like parameters 200,
+and capturing by value 120 (C# captures the variable). Ruling 2 is the one decided ruling that
+moves away from C# (120).
 
 `class-is-not-closed` gives a member read the member's value (`render.member_value`, 30 + i): the
 prediction read 20 + i before the C# twin measured it, a renderer error that changed no pinned count
@@ -943,6 +1066,10 @@ model, the records that still say otherwise are listed for a follow-up; the mode
 comprehension needs `for var x` too". Modelled in "The binders ruling" below; it replaces S2 and
 answers question 4.
 
+**Decided (owner, 2026-12-11), ruling 2: `global x` for reads as well as writes** of a module
+variable; a nested def sees its enclosing def's declaration (the owner's lean). Pending in the
+model (section "Ruling 2"); `mod.x` deferred.
+
 1. Should the model's gate join the commit gate? It runs in the Python job in a few seconds without a compiler. The
    cache goes stale when the compiler changes, and re-measuring takes about 15 minutes.
 2. Is the walrus defect (finding 4) a cell of #2425 or a class of its own? (#2844 now holds the block
@@ -960,3 +1087,7 @@ answers question 4.
    is a construct's target: the 12 running shapes that print other than python, and 3 more, are
    refused at `ruled` (15); (b) no, and a `deviations.yaml` row states it (12 shapes keep running,
    printing the outer value).
+5. **Open: a write from a def nested in one that declares `global x`.** (a) its own `global x`
+   (python; today; the baseline, 0 shapes change), (b) `nonlocal x` reaches it (1 shape refused ->
+   runs, python refuses), (c) a bare store writes through (2 shapes refused -> runs, python makes a
+   new local or raises).
