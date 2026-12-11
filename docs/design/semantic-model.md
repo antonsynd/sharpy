@@ -4,14 +4,15 @@
 > here is ruled. The model is `build_tools/semantic_model/`; its gate is `pytest
 > build_tools/tests/test_semantic_model.py build_tools/tests/test_semantic_model_variants.py
 > build_tools/tests/test_semantic_model_ruletable.py build_tools/tests/test_semantic_model_review.py`
-> (119 tests, about 2.5 min; one of them re-measures a sample and skips without a built compiler).
+> (143 tests, about 2.5 min; one of them re-measures a sample and skips without a built compiler).
 > The owner's review page is generated from the model, never written by hand: `python -m
 > build_tools.semantic_model.review --out <dir>/index.html` (its decision cards carry open
 > questions 3 and 4 below, the R-TI record and the rule-table extensions, with every number
 > computed at generation time). Measured
-> @ 1ac62e77d against CPython 3.15.2; the block forms (@ 66150144) and the reads (@ bf60791f,
-> 29072df0 and 4f295370) were measured later with the same compiler source (`git diff 1ac62e77d
-> 4f295370 -- src/` is empty), so the cache keeps the sha 1ac62e77d.
+> @ 1ac62e77d against CPython 3.15.2; the block forms (@ 66150144), the reads (@ bf60791f,
+> 29072df0 and 4f295370) and the class members below their method (slice 5, @ f59d479a) were
+> measured later with the same compiler source (`git diff 1ac62e77d f59d479a -- src/` is empty), so
+> the cache keeps the sha 1ac62e77d.
 > **Companions:** [name-resolution.md](name-resolution.md), [verification-contract.md](verification-contract.md),
 > [the ruling records](../process/rulings/README.md).
 
@@ -324,8 +325,9 @@ load and is piece 3's, so a chain with no function in it is skipped. **636 shape
    now also answers "class-body names bare in methods, for reads": 54 refusals run and 81 module
    reads read the member instead; python reads the module (or raises NameError) in every one.
 3. **`class.ordered` and `class.late` decide nothing within the bound.** Their flips change no
-   shape: a member is never placed below, and a class body makes no function that runs later. Only
-   a read in the class body's own positions (piece 3) can test them.
+   shape: a member was never placed below (slice 5 places one, and `ordered` still decides nothing
+   alone), and a class body makes no function that runs later. Only a read in the class body's own
+   positions (piece 3) can test `late`.
 4. **Builtins are not needed for a bare name's read.** The chain ends at `read-unbound` (SPY0200)
    for every shape; a builtin's name is a different spelling (a qualified or aliased name), left to
    the rule-table slice.
@@ -351,8 +353,8 @@ allowlist holds as a known red would speak for `ruled`, and no mapped cell is on
 
 | | Rows | Cells |
 |---|---|---|
-| Derived: the model's verdict, and the compiler's, is the row's | 8 | 72, on 54 shapes |
-| Outside the bound | 125: 55 load-time positions (piece 3), 35 spellings, 13 routes, 12 binding kinds, 9 member relations, 1 host | 6,199 |
+| Derived: the model's verdict, and the compiler's, is the row's | 10 (8 before slice 5) | 104, on 78 shapes (72 on 54 before slice 5) |
+| Outside the bound | 123: 55 load-time positions (piece 3), 35 spellings, 13 routes, 10 binding kinds, 9 member relations, 1 host | 6,167 |
 | Disagree | 0 | 0 |
 
 The derived rows: N1's three rows for a function body, a nested function, a lambda and a
@@ -381,10 +383,44 @@ each entry also tallies every cell's reason.
    Read cells of the `NameResolutionDifferentialTests` pool. No test reads the header.
 3. **Cheap extensions, by rows gained per shape.** (a) A class member below its method
    (`static` and `const` placed `below`): about 288 shapes, brings lines 52 and 126 (20 cells) in,
-   and would measure finding 1 directly. (b) A module `let` above: about 411 shapes, lines 153 and
+   and would measure finding 1 directly. Done in slice 5. (b) A module `let` above: about 411 shapes, lines 153 and
    154 (`MayRefuse kind:SPY0340`, 17 cells). (c) A module constant below: about 411 shapes, no new
    row (its cells are in lines 32 and 35). The rest is other pieces: load-time positions (piece 3),
    member relations and kinds of a call or constructor form (piece 4).
+
+### Slice 5: a class member declared below its method
+
+The first of slice 4's extensions. A class body's `static` or `const` member may now be placed
+`below` the method that reads it (`static_after`, `const_after` in READ_FRAME_BINDINGS; render
+writes the member after the method). An instance field below is left out: the rule table places
+none. **288 shapes**, one twin per shape with a `static` or `const` member above; every existing
+key is unchanged. The total is 10,801.
+
+| | Count |
+|---|---|
+| New claims, resolutions or properties | 0 |
+| Model equals compiler | 288 of 288 (252 run, 36 refused SPY0200) |
+| Same observation as the twin with the member above | 288 of 288 |
+| Running reads that print something other than python | 32, in the two slice-1 classes (24 R-KX, 8 a later enclosing binding) |
+| Reads the pending rulings change | 36 (32 R-KX, 4 the interim's retirement) |
+| Rule-table rows newly derived | lines 52 (N1-innermost) and 126 (R-Y), 20 cells; line 58 (N1-methods) maps 12 more |
+
+**Findings.**
+
+1. **Where a member sits does not change what a method reads, today.** The compiler reads the
+   module's binding (or refuses SPY0200 with nothing outside) whether the member is above or below
+   the method, so N1-innermost's `order!=Earlier` row (slice 4, finding 1) is now measured, not
+   argued. The model derives it from `class.closed` alone: a closed frame's binding is never an
+   enclosing binding, so its place is never read.
+2. **`class.ordered` still decides nothing alone.** Its flip changes no shape at either stage:
+   while the class is closed, a method never sees the member, above or below. Together with an open
+   class (`class-is-not-closed` plus `ordered=True`) it decides 90 reads, every one with the member
+   below: an ordered class body hides the member from the method, which then reads the module as
+   python does; an unordered one shows it. So the owner's "allowed to bind, or we enforce ordering
+   even here" is a question only once methods see class-body names by bare name.
+3. **A member reached through `self.` or `C.` is outside the bound.** The model reads bare names
+   only; a qualified read of a member below its method is a spelling (slice 4's `spelling` reason)
+   and is piece 4's, with the circular-initializer question that comes with it.
 
 ### Layer S for reads
 
@@ -445,21 +481,21 @@ one cell per stage) and ranks the flips by the shapes they change at either stag
 
 ### What the bed found
 
-| Variant | Shapes changed (today, of 10,513) | What moved |
+| Variant | Shapes changed (today, of 10,801) | What moved |
 |---|---|---|
 | `baseline` | 0 | the control |
 | `lambda-can-declare` | 0 | 72 derivations only: see 2 below |
-| `comprehension-is-a-function` | 257 | 81 walruses that run (as in python) are refused SPY0621 or SPY0225; 176 reads after a comprehension change their derivation, 8 of them their output, none to python's |
-| `class-is-not-closed` | 1,248 | 100 new clashes; 10 nonlocals run that python refuses; 135 reads read the member (slice 3, finding 2), none as python does; the rest drop SPY0606 or change code |
+| `comprehension-is-a-function` | 281 | 81 walruses that run (as in python) are refused SPY0621 or SPY0225; 200 reads in a comprehension change their derivation, 8 of them their output, none to python's |
+| `class-is-not-closed` | 1,338 | 100 new clashes; 10 nonlocals run that python refuses; 225 reads read the member (slice 3, finding 2; 90 of them with the member below, slice 5), none as python does; the rest drop SPY0606 or change code |
 | `let-immutable-now` | 975 | run->refuse: #1974's part of the 2,350 |
 | `parameters-let-like-now` | 1,375 | R-TB's part of the 2,350 (1,052 run->refuse; 323 change code) |
 | `parameters-stay-declarable` | 0 (281 at ruled) | undoes the 2026-12-09 ruling: SPY0225 -> SPY0621 for a bare store to an enclosing parameter |
-| `pending-rulings-landed` | 2,688 | the baseline judged at `ruled`; the same 2,350 stores and 338 reads the gate counts |
+| `pending-rulings-landed` | 2,724 | the baseline judged at `ruled`; the same 2,350 stores and 374 reads the gate counts |
 | `method-store-is-local` | 84 | SPY0606 -> a new local; all 84 print what python prints |
-| `capture-by-value` | 700 | a nested function reads the enclosing binding as it was when made; 145 outputs change, 0 to python's |
+| `capture-by-value` | 772 | a nested function reads the enclosing binding as it was when made; 163 outputs change, 0 to python's |
 | `blocks-leak` (slice 2) | 156 | `block.hides=False`: 120 new clashes, a binding seen after its block but maybe unbound against the outer read the text gives; 24 refusals run (the `finally` and `with` bodies, the `with` and `case` binders, which always bind), 18 of 24 as python does |
 | `comprehensions-leak` (slice 2) | 15 | `comp.hides=False`: 15 new clashes of the same kind (the target is unbound for an empty iterable) |
-| `use-before-definition-raises` | 339 | a read above the own binding raises UnboundLocalError: 280 raise as python does; the 59 the interim rule refuses run and read the module, none as python does |
+| `use-before-definition-raises` | 385 | a read above the own binding raises UnboundLocalError: 322 raise as python does; the 63 the interim rule refuses run and read the module, none as python does |
 
 The sweep's largest flips are the expected ones (a `def` that is not a function changes 8,396
 shapes, 6,814 left with no answer; a block that is a function changes 3,389; a closed `def` changes
@@ -508,7 +544,7 @@ The findings are smaller:
 
 ### Limits of the bed
 
-- **The shapes are fixed.** A variant is judged on the baseline's 10,513 shapes. A lambda that holds
+- **The shapes are fixed.** A variant is judged on the baseline's 10,801 shapes. A lambda that holds
   statements, or a declaration in a comprehension, is not among them.
 - **Derived, not measured.** A variant's verdict is what the claims say under it. Where it runs,
   the python twin is the only observation.
@@ -523,8 +559,8 @@ The findings are smaller:
 - **Axioms and laws** stay the reason for a claim. A claim cites its law.
 - **A ruling** becomes a change to the model: a new claim, a new condition, or a new row in the
   definitions. The model then says which programs the ruling changes, before it lands.
-- **The rule table** for reads is a second oracle (piece 2, slice 4): 8 of its 133 Read rows are
-  derived, 125 are outside the bound with a named reason, and none disagrees.
+- **The rule table** for reads is a second oracle (piece 2, slices 4 and 5): 10 of its 133 Read
+  rows are derived, 123 are outside the bound with a named reason, and none disagrees.
 - **The C# differential harnesses** stay the place where large pools of programs run. The model
   needs only one program per shape.
 - **`check_rulings.py`'s collision check** compares recorded cases. The model compares sentences
@@ -538,7 +574,7 @@ enumeration, a measurement, and a list of findings for the owner.
 | Piece | Questions it answers | New definitions | Sources |
 |---|---|---|---|
 | 1. Stores (done) | Which binding does a store write, or why is it refused | function, closed, declares | N6, R-QS, R-RK, R-SZ |
-| 2. Reads and visibility (slices 1 to 4 done) | What a bare, qualified or aliased name means at a position | order, ordered, late (slice 1); hides, region (slice 2); spelling | N1, N2, N4, N5, N7; the 134-row table |
+| 2. Reads and visibility (slices 1 to 5 done) | What a bare, qualified or aliased name means at a position | order, ordered, late (slice 1); hides, region (slice 2); spelling | N1, N2, N4, N5, N7; the 134-row table |
 | 3. Readiness | Whether a value is initialized when read, and in what order initializers run | phase of a slot (now, at call, at iteration, at load), host | N3 and its residue |
 | 4. Members | Static, instance and `const` members; inheritance; nested types; generic statics | member kind, receiver, host identity | classes, inheritance, static_methods, R-KG |
 | 5. Control flow | Reachability, definite assignment, narrowing | flow edges per statement | walrus, type_narrowing, match |

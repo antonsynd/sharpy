@@ -66,21 +66,24 @@ def test_each_row_is_one_category_with_its_evidence():
 
 
 def test_the_classification_is_counted():
-    """8 rows derived, 125 outside the bound, none disagrees. The outside reasons, by the most
-    cells of each row: 55 load-time positions (piece 3), 35 spellings, 13 routes, 12 binding kinds,
-    9 member relations, 1 host. 72 of the Read section's 6,271 cells map to 54 model shapes."""
+    """10 rows derived, 123 outside the bound, none disagrees. The outside reasons, by the most
+    cells of each row: 55 load-time positions (piece 3), 35 spellings, 13 routes, 10 binding kinds,
+    9 member relations, 1 host. 104 of the Read section's 6,271 cells map to 78 model shapes; 32 of
+    them, in rows 52, 58 and 126, are a class member declared below its method (slice 5)."""
     tally = collections.Counter(e["category"] for e in MAP.values())
-    assert dict(tally) == {"derived": 8, "outside": 125}
+    assert dict(tally) == {"derived": 10, "outside": 123}
     reasons = collections.Counter(
         e["reason"] for e in MAP.values() if e["category"] == "outside"
     )
     assert dict(reasons) == {
-        "load-time position": 55, "spelling": 35, "route": 13, "binding kind": 12,
+        "load-time position": 55, "spelling": 35, "route": 13, "binding kind": 10,
         "member relation": 9, "host": 1,
     }  # fmt: skip
     assert sum(e["cells"] for e in MAP.values()) == 6271
-    assert len(DERIVED) == 54
-    assert sum(len(s["cells"]) for _, _, s in DERIVED) == 72
+    assert len(DERIVED) == 78
+    assert sum(len(s["cells"]) for _, _, s in DERIVED) == 104
+    below = [s for _, k, s in DERIVED if "class:static_after/" in k or "class:const_after/" in k]
+    assert sum(len(s["cells"]) for s in below) == 32
 
 
 @pytest.mark.parametrize("text,key,shape", DERIVED, ids=[k for _, k, _ in DERIVED])

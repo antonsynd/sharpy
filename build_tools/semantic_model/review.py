@@ -352,8 +352,6 @@ parameter is then refused with SPY0225, "like a let". That ruling has no record 
 
 EXTENSION_SHAPES: Dict[str, Callable[[Config], bool]] = {
     # one new shape per existing read shape that a twin of the extension would duplicate
-    "class-member-below": lambda c: c.use == "read" and bool(c.frames) and c.frames[0].kind == "class"
-    and c.frames[0].binding in ("static", "const"),
     "module-let-above": lambda c: c.use == "read" and c.module == "var",
 }  # fmt: skip
 
@@ -379,12 +377,12 @@ def decision_extensions(ctx: Context) -> Card:
         )  # fmt: skip
     card.body = f"""
 <p>The model enumerates program shapes up to a bound. Slice 4 compared it with the C# rule table
-(<code>name-resolution-rules.txt</code>): 8 of the table's Read rows are derived and the rest are
-outside the bound. Two small extensions bring whole rows in. Each keeps every existing shape and
-measurement as it is.</p>
+(<code>name-resolution-rules.txt</code>): {num("ext.derived_rows", sum(e["category"] == "derived" for e in mapping.values()), card)} of the table's Read rows are derived and the rest are
+outside the bound. A small extension brings whole rows in. It keeps every existing shape and
+measurement as it is. (A class member declared below its method was the first; it is now part
+of the bound.)</p>
 <ul class="options">{"".join(items)}</ul>
-<p>Yes or no for each. The first would also measure directly that a member declared below its
-method does not change what the method reads.</p>"""
+<p>Yes or no.</p>"""
     return card
 
 

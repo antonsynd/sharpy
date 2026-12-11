@@ -122,11 +122,14 @@ def render(c: Config, py: bool = False) -> str:
         last = i == len(frames) - 1
         lines: List[str] = []
         if frame.kind == "class":
-            lines += _decl(frame.binding, 30 + i, py)
+            member = _decl(frame.binding, 30 + i, py)
+            below = frame.binding.endswith(AFTER)  # a member declared below the method
+            lines += [] if below else member
             if last:
                 lines += [f"{c.use} x"]
             else:
                 lines += child(i + 1, in_class=True)[0]
+            lines += member if below else []
             return lines or ["pass"]
         below = frame.binding.endswith(AFTER)
         if frame.kind == "def" and frame.binding in ("var", "let"):

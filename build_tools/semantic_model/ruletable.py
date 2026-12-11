@@ -56,7 +56,7 @@ REASONS = {
     "constant or nested type in a class)",
     "outer kind": "the other binding of the name is one the model has no binding for (a builtin, "
     "an import, a module def, class or other kind; a comprehension's or a lambda's own variable)",
-    "order": "the target is placed where the model places none of its kind (a class member or a "
+    "order": "the target is placed where the model places none of its kind (an instance field or a "
     "module constant below its reader; a self or cyclic initializer)",
 }
 
@@ -71,7 +71,9 @@ REASONS = {
 # `const` above (READ_MODULE_BINDINGS).
 MODULE_TARGETS = {("ModuleVar", "Earlier"): "var", ("ModuleVar", "Later"): "var_after",
                   ("ModuleLiteralConst", "Earlier"): "const"}  # fmt: skip
-# A class-body target and the model's class binding, declared above the method (READ_FRAME_BINDINGS).
+# A class-body target and the model's class binding (READ_FRAME_BINDINGS): above the method, or
+# below it for a static member or a literal constant (`static_after`, `const_after`; slice 5).
+CLASS_BELOW = ("StaticField", "ClassLiteralConst")
 CLASS_TARGETS = {
     "StaticField": "static",
     "InstanceField": "field",
@@ -162,9 +164,9 @@ def key(module: str, frames: List[Tuple[str, str]]) -> str:
 
 # Extensions of the bound that would bring cells in: the shapes they would add are not enumerated,
 # so a cell mapped under one names a key the model does not have yet (EXTENSIONS' keys are read by
-# review.py, which counts the cost in shapes and the rows gained).
+# review.py, which counts the cost in shapes and the rows gained). "class-member-below" was the
+# first; slice 5 made it part of the bound (READ_FRAME_BINDINGS' `static_after`, `const_after`).
 EXTENSIONS = {
-    "class-member-below": "a class body's `static` or `const` member declared below the method",
     "module-let-above": "a module `let` declared above the functions",
 }
 
@@ -198,10 +200,7 @@ def map_cell(a: Dict[str, List[str]], extend: frozenset = frozenset()):
     module_targets = dict(MODULE_TARGETS)
     if "module-let-above" in extend:
         module_targets[("ModuleLet", "Earlier")] = "let"
-    class_below = "class-member-below" in extend and target in (
-        "StaticField",
-        "ClassLiteralConst",
-    )
+    class_below = target in CLASS_BELOW
     if not in_class and target not in {t for t, _ in module_targets}:
         return ("out", "binding kind")
     local = LOCAL_OUTERS.get((outer, pos))
