@@ -23,7 +23,10 @@ from build_tools.semantic_model.measure import load
 from build_tools.semantic_model.render import predict
 from build_tools.semantic_model.variants import VARIANTS, Variant, apply
 
-ALL = list(configs())
+# The shapes under a module `let` (the owner, 2026-12-11) are left out here: today each is refused
+# (SPY0340) and as ruled each is its module `const` twin, under the baseline and every variant, which
+# test_a_module_let_is_a_module_const_as_ruled (test_semantic_model.py) holds. The counts here are the rest.
+ALL = [c for c in configs() if c.module != "let"]
 SEEN = load()["observations"]
 
 
@@ -178,6 +181,7 @@ def test_class_is_not_closed_meets_nonlocal_not_nested():
     expected = {
         f"nonlocal @ module:{m}/class:{b}/{tail}"
         for m in binding.MODULE_BINDINGS
+        if m != "let"  # left out of ALL (see above)
         for b in ("field", "static")
         for tail in ["def", "def/block"]
         + [f"def/block[{f}]" for f in list(binding.BLOCK_FORMS)[1:]]
@@ -200,6 +204,7 @@ def test_class_is_not_closed_meets_nonlocal_not_nested():
     assert {a.config.key() for a in runs} == {
         f"nonlocal @ module:{m}/class:{b}/def/def"
         for m in binding.MODULE_BINDINGS
+        if m != "let"  # left out of ALL (see above)
         for b in ("field", "static")
     }
     assert all(SEEN[a.config.key()]["python"] == "refused:SyntaxError" for a in runs)

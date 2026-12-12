@@ -20,7 +20,10 @@ from build_tools.semantic_model.measure import load
 from build_tools.semantic_model.render import predict
 from build_tools.semantic_model.variants import VARIANTS
 
-ALL = list(configs())
+# The shapes under a module `let` (the owner, 2026-12-11) are left out here: today each is refused
+# (SPY0340) and as ruled each is its module `const` twin, under the baseline and every variant, which
+# test_a_module_let_is_a_module_const_as_ruled (test_semantic_model.py) holds. The counts here are the rest.
+ALL = [c for c in configs() if c.module != "let"]
 CACHE = load()
 SEEN = CACHE["observations"]
 TWINS = csharp.twins(ALL)

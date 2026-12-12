@@ -422,6 +422,13 @@ RULING_UNDO: Dict[str, Variant] = {
         "The binders ruling not landed: a binder may reuse a visible local, and a `with` target is "
         "read-only as today.",
         disable=("binder-reuses-local",), regions={"with-as": {"rebindable": {"ruled": False}}}, stage="ruled"),
+    "module-let-not-landed": Variant(
+        "module-let-not-landed",
+        "#1974 B9 not landed (the owner's 2026-12-11 \"give const its usual meaning\" undone): a module "
+        "`let` is refused (SPY0340) as today.",
+        bindings={"module_let": {"module": {"ruled": False}}}, stage="ruled",
+        resolve=(Resolution("bare-store-writes-through", ("module-let-refused",), "compiler",
+                            "As today: the refused module `let` refuses the program, so nothing of it runs."),)),
 }
 
 
