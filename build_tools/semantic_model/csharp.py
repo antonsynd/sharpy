@@ -242,6 +242,8 @@ def render_cs(c: Config) -> str:
         members += [f"static int x = {MODULE_VALUE};"]
     elif module_kind == "const":
         members += [f"const int x = {MODULE_VALUE};"]
+    elif module_kind == "let":  # assign-once with a value known only at run time: C#'s readonly
+        members += [f"static readonly int x = {MODULE_VALUE};"]
     calls: List[str] = []
     definition, call = child(0, in_class=False)
     members += definition
@@ -250,7 +252,7 @@ def render_cs(c: Config) -> str:
     else:
         args = str(frame_value(1)) if frames[1].binding == "param" else ""
         calls += [f"new C0().f1({args});"]
-    if module_kind in ("var", "const"):
+    if module_kind in ("var", "const", "let"):
         calls += ['print("mod", x);']
     members += _braced("static void Main()", calls)
     return PRELUDE + "\n".join(_ind(members)) + "\n}\n"

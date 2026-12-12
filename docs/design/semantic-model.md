@@ -4,7 +4,7 @@
 > here is ruled. The model is `build_tools/semantic_model/`; its gate is `pytest
 > build_tools/tests/test_semantic_model.py build_tools/tests/test_semantic_model_variants.py
 > build_tools/tests/test_semantic_model_ruletable.py build_tools/tests/test_semantic_model_review.py
-> build_tools/tests/test_semantic_model_csharp.py` (220 tests, about 5 min; one re-measures a sample
+> build_tools/tests/test_semantic_model_csharp.py` (225 tests, about 7 min; one re-measures a sample
 > and skips without a built compiler, one re-measures C# twins and skips without dotnet).
 > The owner's review page is generated from the model, never written by hand: `python -m
 > build_tools.semantic_model.review --out <dir>/index.html` (its decision cards carry the owner's
@@ -694,7 +694,8 @@ holds is refused. That is #1974's own design ("bare `=` writes through to the ne
 binding", its §5 "keep them out"), which the 2026-11-01 name-resolution principle reversed. The
 Stage 2 experiment of the previous hand-back is now the baseline at `ruled`, with ruling B; `today`
 is unchanged (0 shapes; `test_what_still_differs_from_python_once_the_rulings_land` checks no
-pending claim fires today).
+pending claim fires today). (The counts in this section were taken before the module `let` of
+the same day; each gains its twins under a module `let`: 658 bare stores through, not 558.)
 
 In the model: two pending claims and four resolutions, no new property. `bare-store-writes-through`
 (`Facts.write_through`: the function has no binding of its own, the nearest enclosing binding is
@@ -778,6 +779,94 @@ regex that spanned lines; the right ones are 2 and 19.
 **The model needs no change:** a module `const` is read bare at every stage
 (`BINDING_KINDS.const.bare`), so no shape moves.
 
+### `const` its usual meaning, and a module `let` (owner, 2026-12-11)
+
+"give const its usual meaning". As put to the owner (option 3): `const` is a compile-time constant
+(immutable value and binding); `let` is an assign-once binding at any level, the module's included,
+whose object may be mutable; every existing `const` with a computed initializer becomes `let`; a
+module-level `let` is read bare like a `const` (neither can be rebound). It refines ruling C: of the
+stdlib's 112 never-written module variables, the 78 with a compile-time-constant initializer become
+`const`, the 34 others `let` (`_lock = Lock()`). Only option 3's wording was relayed; the page
+reads the alternatives as (1) `const` as it is, all 112 `const`, and (2) `const` constant-only with
+the 34 left variables behind `global x`.
+
+**In the model.** `MODULE_BINDINGS` and `READ_MODULE_BINDINGS` gain `let` (last, so no existing key
+moves): 1,935 shapes, the same read and store shapes a module `const` has (13,294 in all). Its row
+is BINDING_KINDS `module_let` (`MODULE_ROWS` maps the keyword to it; a function's `let` keeps its
+row), with a new property `module`: the module may bind it. Today `module_let` is a variable that is
+rebindable and declarable with `module` false: the claim `module-let-refused` (SPY0340,
+statements.md:154) refuses the program and wins over the five claims that would run it
+(`MODULE_LET_LOSERS`, basis "compiler"). Measured: all 1,935 refused; 1,085 report SPY0340 first,
+850 a checker code first (SPY0621 396, SPY0623 383, SPY0225 71), because today's checker reads a
+module `let` as a module variable before the validator refuses it (a bare store from a function gets
+SPY0621 and the steer "declare 'global x'", wrong for a `let`); the model gives each its first code,
+so today still equals the compiler. As ruled every property of `module_let` equals `const`'s, and
+each of the 1,935 gives what its `const` twin gives (791 run), under the baseline and every variant
+(`test_a_module_let_is_a_module_const_as_ruled`); `module-let-not-landed` undoes the ruling.
+**Limit:** the model has no property that tells `const` from a module `let`; the difference is the
+initializer (a compile-time constant or not), and every shape's module initializer is the literal 10.
+C# twin: `static readonly int x` (673 twins measured, Roslyn 5.12.0).
+
+**(i) What a compile-time constant is today.** function_default_parameters.md:35: "A `const`
+declaration is a compile-time constant only when its declared type is C#-const-eligible (a numeric
+primitive, `char`, `str`, `bool`, or an enum) and its initializer folds to a constant expression
+without runtime calls"; the compiler's one seam is `ConstEligibility` (ConstEligibility.cs:55-61:
+an eligible type, an initializer `ConstantDefaultClassifier` admits, and for integers a fold; the
+causes at :13-38). statements.md:303-304 lets a `const` take any initializer: a constant one lowers
+to C# `const`, anything else to `static readonly` (example :313, `const ANSWER: int = compute()`).
+
+**(ii) The existing `const`s with a computed initializer** (what becomes `let`): the spy-sourced
+stdlib declares no `const`. The fixtures and conformance seeds declare 225 (a scan; the constant /
+computed split is sharpyc's emitted C# for the fixtures that compile, the initializer by hand for
+the refused ones): module 109 (77 constant, 26 computed, 6 in SPY0278 cycle fixtures); class body
+105 (74, 20, 11 a cycle or unknown); function body 11 (10, 1).
+
+**(iii) A class body (open).** A class-body `const` is implicitly static and takes any initializer
+today (measured: `const K: int = seven()` runs, a `static readonly` member); a class-body `let` is
+refused (SPY0340, statements.md:165, steering to a field or a `const`). The ruling leaves a computed
+class constant without a spelling: (a) a class-body `let` as an assign-once static member (C#
+`static readonly`), as at module level; (b) as an assign-once instance member (C# `readonly`; the
+spec says there is no per-instance constant, statements.md:348); (c) another spelling (a `@static`
+field, losing assign-once, or a read-only static property); (d) the class-body `const` keeps any
+initializer.
+
+**(iv) A function body.** A local `const` is allowed today (variable_declaration.md:10) with any
+initializer (measured: `const k: int = len([1, 2])` runs; rebinding it is SPY0225). A computed one
+becomes `let`, which is assign-once only once #1974 B1 lands.
+
+**(v) The generated C#.** The 78 become a C# `public const`, inlined into a consumer assembly and
+named by the constant convention (`math.pi` is `public const double Pi`, where the variable was a
+writable `public static ref double Pi`). The 34 become a module `let`, which has no lowering yet; the
+`const` experiment emitted them as a guarded `ref readonly` static property and renamed `_lock` to
+a public `Lock` (the variable was `_Lock`): a `let` is not a constant, so it can keep the variable's
+name (a compiler decision).
+
+### R-QS amended (owner, 2026-12-11)
+
+"yeah the proposed values in the examples make sense, so that amounts to amending R-QS as your
+last message". Row by row, with what carries each as ruled:
+
+| # | R-QS today | As amended | In the model, as ruled |
+|---|---|---|---|
+| 1 | a walrus on a new name declares a `let` in the block of its statement | unchanged | `new-local` runs it as a new binding. Not exercised: that it is a `let` and ends with its block (no shape stores to a walrus-made name or reads it after a block; REGIONS `comp-walrus.rebindable` is false as ruled, but no claim reads REGIONS `rebindable`) |
+| 2 | on an existing `var` it writes | unchanged | `own-rebindable` |
+| 3 | on a `let` or a parameter it is a compile error | on a `let` an error, on a parameter it writes | `own-fixed`, `walrus-on-fixed`; `param.rebindable` true |
+| 4 | across a function boundary it follows N6 | writes the nearest visible binding as a plain `=` does once Stage 2 lands, a module variable visible only under `global x` | `bare-store-writes-through`; `var.bare` false |
+| 5 | a name in a statement header is always a new `let` for that body | a new var-like binding; a bare one may not reuse a visible local or declared global; `var` makes an explicit new binding that may shadow | `binder-reuses-local`, `binding-under-declaration`; var-like recorded in REGIONS `rebindable` but read by no claim; `for var x` is not a shape |
+| 6 | "where either would print something other than Python does, the program is a compile error" | removed | no claim compares with Python |
+
+The header row by example (`review.RQS_PROBES`, measured today for the five binders; the other
+columns derived): reassigning the target in its body runs today as in Python for `for`, `except` and
+`case`, crashes for `with` (SPY0908), and is SPY0704 for a comprehension's target (Python's
+SyntaxError); R-QS as written refuses each (a `let` rebound); as amended each runs as Python, the
+comprehension's target staying refused (REGIONS: the row's "var-like" does not single it out). A
+target reusing a visible local, read after: today every bare binder shadows, so `for`, `with`,
+`except` and `case` print the outer local where Python prints the binder's value (or raises, for
+`except`), the comprehension prints `0` as Python does; R-QS as written refuses the four that differ;
+as amended all five are refused (`binder-reuses-local`). `var` over a visible local is SPY0104 today
+for all five; R-QS as written has no `var` binder; as amended it prints what today's bare reuse
+prints.
+
 ### Layer S for reads
 
 `test_every_read_position_is_modelled_or_left_out` classifies all 82 expression slots of the AST.
@@ -795,12 +884,17 @@ load, piece 3; a lambda or comprehension inside another is left out to bound the
 ## Where the rulings leave the language
 
 Every ruling to 2026-12-11 landed together (`ruled`): R-KX with its nested half, the binders
-ruling, the parameters ruling, rulings 1 and 2, and rulings A, B and C with #1974's Stage 2. The
+ruling, the parameters ruling, rulings 1 and 2, rulings A, B and C with #1974's Stage 2, C refined
+(`const` a compile-time constant, a module `let`) and R-QS as amended. The
 review page's first card ("Where the rulings leave the language") is generated from the same
 tables; `test_each_rule_in_force_is_carried_by_the_model` holds each line's tie.
 
-1. A new name is made only by `let`, an annotated declaration, a parameter or a binder; a bare
-   store never makes one (`bare-store-needs-let`).
+1. A new name is made only by `let` (at any level, the module's too), `const`, an annotated
+   declaration, a parameter, a binder or a walrus; a bare store never makes one
+   (`bare-store-needs-let`, `new-local`, `module_let.module`).
+1a. `const` is a compile-time constant; `let` is an assign-once binding whose object may be mutable,
+   and a computed initializer takes `let`; neither is rebound (`const.rebindable`,
+   `module_let.rebindable` and `.declarable` false; the initializer is outside the model).
 2. A binder shadows only when it says so (`for var x`, `case var x`, a comprehension's
    `for var x`); a bare binder may not reuse a visible local, nor a module variable the function
    declared `global` (`binder-reuses-local`, `binding-under-declaration`).
@@ -810,8 +904,8 @@ tables; `test_each_rule_in_force_is_carried_by_the_model` holds each line's tie.
    `read-enclosing`, `read-module`).
 5. A module variable is seen in a function only under `global x`, its own or an enclosing def's
    (ruling 2; `var.bare` false as ruled, `declaration-reads`).
-6. Module functions, classes, constants and imports are read bare (`def.bare`, `class.bare`,
-   `const.bare`; an import is outside the model).
+6. Module functions, classes, imports, `const`s and `let`s are read bare (`def.bare`, `class.bare`,
+   `const.bare`, `module_let.bare`; an import is outside the model).
 7. A class member is never bare in a method (`class.closed`, `member-not-bare`).
 8. A bare store writes the nearest visible binding, from a nested def, lambda or comprehension too,
    and never makes a name (rulings A and B; `own-rebindable`, `bare-store-writes-through`).
@@ -825,32 +919,35 @@ tables; `test_each_rule_in_force_is_carried_by_the_model` holds each line's tie.
     function past a binding its enclosing function makes later; a bare store past one is refused too
     (`read-above-own-binding`, `read-past-later-enclosing-binding`, `crossing`).
 
-**Counts** (11,359 shapes, derived; today's equal the compiler's): today 5,678 run and 5,681 are
-refused; as ruled 4,740 and 6,619 (none raise). 2,641 move: 1,584 run -> refuse, 646 refuse -> run,
-411 change code only. **Still not python:** 530 shapes today; as ruled 639, of two classes only: 81
-reads after a block declaration that shadows an enclosing local (ruling 1) and 558 bare stores that
-write an enclosing binding where python makes a new local (rulings A and B). **C#** (twins; today ->
-ruled): all three agree 1,942 -> 1,888; Sharpy = C# != python 422 -> 881; Sharpy = python != C#
-75 -> 25; python = C# != Sharpy 0 -> 54; all three differ 755 -> 346.
+**Counts** (13,294 shapes, derived; today's equal the compiler's): today 5,678 run and 7,616 are
+refused; as ruled 5,531 and 7,763 (none raise). 4,576 move: 1,584 run -> refuse, 1,437 refuse -> run,
+1,555 change code only (the 1,935 module `let`s among them: 791 to a run, 1,144 to another code).
+**Still not python:** 530 shapes today; as ruled 739, of two classes only: 81 reads after a block
+declaration that shadows an enclosing local (ruling 1) and 658 bare stores that write an enclosing
+binding where python makes a new local (rulings A and B; 100 of them under a module `let`). **C#**
+(twins; today -> ruled): all three agree 1,942 -> 2,320; Sharpy = C# != python 588 -> 1,075;
+Sharpy = python != C# 75 -> 50; python = C# != Sharpy 432 -> 54; all three differ 830 -> 368.
 
 **Each ruling's share**, with every other ruling landed (its counter variant against `ruled`, read
 in the ruling's direction; C# twins toward / away):
 
 | Ruling | Counter variant | Moves | runs, now refused | refused, now runs | code only | C# toward / away |
 |---|---|---|---|---|---|---|
-| A: bare store writes through, `nonlocal` retired | `nonlocal-required` | 556 | 0 | 556 | 0 | 96 / 0 |
+| A: bare store writes through, `nonlocal` retired | `nonlocal-required` | 656 | 0 | 656 | 0 | 124 / 0 |
 | B: a nested def writes its enclosing `global x` | `nested-write-needs-own-global` | 2 | 0 | 2 | 0 | 0 / 0 |
-| Stage 2 with A and B | `stage2-not-landed` | 738 | 111 | 558 | 69 | 96 / 0 |
-| #1974 B1: `let` immutable | `let-stays-mutable` | 975 | 975 | 0 | 0 | 0 / 0 |
-| R-KX, both halves | `rkx-not-landed` | 321 | 249 | 0 | 72 | 249 / 0 |
-| R-KX's nested half | `rkx-same-scope-only` | 128 | 56 | 0 | 72 | 56 / 0 |
+| Stage 2 with A and B | `stage2-not-landed` | 838 | 111 | 658 | 69 | 124 / 0 |
+| #1974 B1: `let` immutable | `let-stays-mutable` | 1,113 | 1,113 | 0 | 0 | 0 / 0 |
+| R-KX, both halves | `rkx-not-landed` | 421 | 349 | 0 | 72 | 349 / 0 |
+| R-KX's nested half | `rkx-same-scope-only` | 160 | 88 | 0 | 72 | 88 / 0 |
 | The binders ruling | `binders-not-landed` | 129 | 87 | 0 | 42 | 76 / 11 |
 | Ruling 2 | `module-reads-bare` | 683 | 170 | 75 | 438 | 0 / 120 |
+| `const` its usual meaning: a module `let` | `module-let-not-landed` | 1,935 | 0 | 791 | 1,144 | 460 / 0 |
 
-Rulings 1 and C and the parameters ruling move no shape. **Dead as ruled** (decides something today,
-nothing as ruled): the claims `cannot-declare-crossing` and `interim-no-module-below`; the
-resolution `read-module < interim-no-module-below`; the 14 `REGIONS.*.python_local` cells (they
-feed only the interim rule). `crossing` keeps 6 shapes.
+(Each row counts the module-`let` twins of the shapes it moves.) Rulings 1 and C and the parameters ruling move no shape; R-QS's amendment is
+carried by the rulings above. **Dead as ruled** (decides something today, nothing as ruled): the
+claims `cannot-declare-crossing`, `interim-no-module-below` and `module-let-refused`; the resolution
+`read-module < interim-no-module-below` and the five `... < module-let-refused`; the 14
+`REGIONS.*.python_local` cells (they feed only the interim rule). `crossing` keeps 6 shapes.
 
 **The work outside the model** (each item tagged; the page lists them with their references, and
 `test_the_work_list_cites_what_is_there` checks each spec line still says what it quotes):
@@ -860,36 +957,46 @@ feed only the interim rule). `crossing` keeps 6 shapes.
   example, :347 ("over a `var` local it is SPY0621"); keywords.md:59; README.md:147;
   walrus_operator.md:135; comprehensions.md:190. *Can land now:* statements.md:123 (Stage 2's
   description gains the retirement); variable_declaration.md:53 ("module scope `const`-only", stale
-  since the B9 amendment that statements.md:171 records); ruling 2's nine sentences.
-- *rulings.yaml and the charter:* R-SZ and R-QS (only with Stage 2: R-QS's "where either would print
-  something other than Python does, the program is a compile error" meets ruling A's 248 walruses);
+  since the B9 amendment that statements.md:171 records); ruling 2's nine sentences. For the const
+  ruling: statements.md:154 (module `let` refused, SPY0340), :165 (class-body `let`, per the open
+  class-body choice), :303 and its example :313 (any initializer); variable_declaration.md:10 (the
+  forms table), :44 and :266 (module `let` refused). For R-QS row 3: walrus_operator.md:135 ("over a
+  `let` or a parameter it is refused").
+- *rulings.yaml and the charter:* R-SZ (with Stage 2); R-QS amended: row 4 with Stage 2, rows 3, 5
+  and 6 now, rows 1 and 2 unchanged;
   R-RK, R-KX, R-GV (B3 withdrawn, B4 amended), R-TB (now); R-MI unchanged; new rows for rulings 1,
-  2, A, B, C, the binders and the parameters rulings; the charter rows P21c (index.md:87) and P108.
+  2, A, B, C (as refined), the binders and the parameters rulings; the charter rows P21c (index.md:87) and P108.
 - *The rule table:* ruling 2's 6 rows (28 shapes). No row maps a store, so A, B and Stage 2 move none.
-- *deviations.yaml:* new rows for A and B (with Stage 2), ruling 2, and ruling C's `math.pi`;
+- *deviations.yaml:* new rows for A and B (with Stage 2), ruling 2, and ruling C's `math.pi` and
+  `_lock` (not rebindable);
   `construct-target-reuses-outer-name` amended by the binders ruling; `block-scoping-*` unchanged.
 - *Issues:* #2425 (amend to the binders ruling and R-KX's nested half), #2844 (stays open, a bug),
-  #1974 (B3 withdrawn, B4 amended, the `nonlocal` deprecation added to Stage 2), #2153 (stays open;
-  its B3 premise goes).
+  #1974 (B3 withdrawn, B4 amended, the `nonlocal` deprecation added to Stage 2; B9: a module `let`
+  assign-once and read bare, landable before Stage 2), #2153 (stays open; its B3 premise goes).
 - *Compiler:* with Stage 2: the bare-store-to-a-new-name diagnostic and its `let` steer;
   write-through (A, B); the `nonlocal` deprecation. Now: `global x` for reads (with its steer, the
   interim retiring); `let` immutable; R-KX; `var` in binder positions and the bare-binder refusal;
-  the `with`-target rebind crash.
-- *Migration:* now: the stdlib's 112 `const`s and `global x` in 13 functions; the fixtures' 172
-  variables. With Stage 2: `nonlocal` in 9 lines of 7 fixtures (3 `.error`), none in the stdlib;
+  the `with`-target rebind crash; a module `let` accepted (SPY0340 and its steer retire at module
+  level; read bare, never rebound, a read-only static named as a variable); a new diagnostic for a
+  `const` whose initializer is not a compile-time constant, steering to `let`.
+- *Migration:* now: the stdlib's 78 `const`s and 34 `let`s, and `global x` in 13 functions; the
+  fixtures' 172 variables; the fixtures' computed `const`s to `let` (26 module, 20 class body, 1
+  local). With Stage 2: `nonlocal` in 9 lines of 7 fixtures (3 `.error`), none in the stdlib;
   every bare first binding to `let` (not counted).
 
 **In what order:**
 
 | Step | Needs first | Why |
 |---|---|---|
-| 1. Ruling C in the stdlib; `global x` in the readers of its 2 written variables | nothing | compiles today; must precede 3 |
-| 2. The fixtures' module-variable reads | nothing | each by what the fixture tests |
-| 3. Ruling 2 | 1, 2 | refuses 131 reads that run today |
-| 4. R-KX, binders (`var` in binders), `let` immutable, the `with` crash, #2844 | nothing | each stands alone |
-| 5. Stage 2 (a new name needs `let`) | the corpus migrated to `let` | every bare first binding is refused |
-| 6. Rulings A and B | 5, as ruled | all 558 are refused today, so it could land before 5 without changing a running program |
-| 7. `nonlocal` deprecated, then removed | 6 | until 6, `nonlocal` is the only way to write an enclosing local |
+| 1. A module `let` accepted (#1974 B9) | nothing | the stdlib's 34 need it; refused today (SPY0340) |
+| 2. Ruling C in the stdlib (78 `const`, 34 `let`); `global x` in the readers of its 2 written variables | 1 | must precede 4 and 5 |
+| 3. The fixtures' module-variable reads; their computed `const`s to `let` | 1; the class-body choice | each by what the fixture tests; a local one is assign-once only with B1 |
+| 4. A non-constant `const` initializer refused, steering to `let` | 2, 3 | it refuses every computed `const` today |
+| 5. Ruling 2 | 2, 3 | refuses 131 reads that run today |
+| 6. R-KX, binders (`var` in binders), `let` immutable, the `with` crash, #2844 | nothing | each stands alone |
+| 7. Stage 2 (a new name needs `let`) | the corpus migrated to `let` | every bare first binding is refused |
+| 8. Rulings A and B (R-QS row 4) | 7, as ruled | all 658 are refused today, so it could land before 7 without changing a running program |
+| 9. `nonlocal` deprecated, then removed | 8 | until 8, `nonlocal` is the only way to write an enclosing local |
 
 ## Experiment bed
 
@@ -936,7 +1043,7 @@ one cell per stage) and ranks the flips by the shapes they change at either stag
 
 ### What the bed found
 
-| Variant | Shapes changed (today, of 11,359) | What moved |
+| Variant | Shapes changed (today, of the 11,359 not under a module `let`) | What moved |
 |---|---|---|
 | `baseline` | 0 | the control |
 | `lambda-can-declare` | 0 | 72 derivations only: see 2 below |
@@ -1086,7 +1193,8 @@ writes the enclosing function's binding with no declaration, and `global x` is t
 
 ### Limits of the bed
 
-- **The shapes are fixed.** A variant is judged on the baseline's 11,359 shapes. A lambda that holds
+- **The shapes are fixed.** A variant is judged on the baseline's 13,294 shapes (the bed's tables count
+  the 11,359 not under a module `let`; those 1,935 are their `const` twins as ruled under every variant). A lambda that holds
   statements, or a declaration in a comprehension, is not among them.
 - **Derived, not measured.** A variant's verdict is what the claims say under it. Where it runs,
   the python twin is the only observation.
@@ -1307,6 +1415,11 @@ binding; `nonlocal` deprecated like `auto`); a def nested in one that declares `
 with a bare store (option (c)); the stdlib's never-written module variables become `const`. Sections
 "Ruling A", "Ruling B", "Ruling C" and "Where the rulings leave the language".
 
+**Decided (owner, 2026-12-11): "give const its usual meaning"** (ruling C refined: `const` a
+compile-time constant, `let` assign-once at any level, a module `let` read bare), and **R-QS
+amended** ("yeah the proposed values in the examples make sense"). Sections "`const` its usual
+meaning, and a module `let`" and "R-QS amended".
+
 1. Should the model's gate join the commit gate? It runs in the Python job in a few seconds without a compiler. The
    cache goes stale when the compiler changes, and re-measuring takes about 15 minutes.
 2. Is the walrus defect (finding 4) a cell of #2425 or a class of its own? (#2844 now holds the block
@@ -1332,10 +1445,13 @@ with a bare store (option (c)); the stdlib's never-written module variables beco
 7. **Open: when does write-through land?** (a) with Stage 2, as ruled; (b) before it: each of its
    558 shapes is refused today (SPY0621), so landing it in Stage 1 changes no running program, and
    `nonlocal`'s deprecation could start then.
-8. **Open: is a module `let` (#1974 B9, pending) read bare?** Ruling 2 makes module functions,
-   classes, constants and imports bare and a module variable marked; B9's module `let` is
-   immutable, like a `const`. The model has no module `let`.
-9. **Open: R-QS's last sentence.** "Where either would print something other than Python does,
-   the program is a compile error" meets ruling A's 248 walruses in a nested def or lambda (or a
-   block or comprehension of one) that write the enclosing binding where python makes a new local. Amend R-QS to ruling A, or refuse a
-   walrus that crosses (and keep the bare `=` that crosses running)?
+8. **Decided 2026-12-11: yes** ("give const its usual meaning"): a module `let` is read bare like a
+   `const`, and is in the model (section "`const` its usual meaning").
+9. **Decided 2026-12-11: R-QS amended** (section "R-QS amended"); its last sentence is removed.
+10. **Open: a computed class-body constant.** (a) a class-body `let` as an assign-once static
+    member; (b) as an assign-once instance member; (c) another spelling (a `@static` field or a
+    read-only static property); (d) the class-body `const` keeps any initializer (section
+    "`const` its usual meaning", (iii)).
+11. **Open (small): R-QS row 5's "var-like" and a comprehension's target.** The model keeps a
+    comprehension's `for` target not rebindable (a walrus onto it is SPY0704 today, Python's
+    SyntaxError); the amended row does not single it out. Keep it refused?

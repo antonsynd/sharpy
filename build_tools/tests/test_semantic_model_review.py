@@ -13,7 +13,7 @@ import re
 
 import pytest
 
-from build_tools.semantic_model import csharp, review
+from build_tools.semantic_model import binding, csharp, review
 from build_tools.semantic_model.binding import STAGES, configs, facts, judge
 from build_tools.semantic_model.experiment import compare
 from build_tools.semantic_model.measure import load
@@ -176,9 +176,7 @@ def test_the_decision_numbers_are_the_models(pages):
     # 4: the bound extensions
     mapping = json.loads(MAPPING.read_text())
     reads = [c for c in ALL if c.use == "read"]
-    assert n["ext.module-let-above.shapes"] == sum(
-        1 for c in reads if c.module == "var"
-    )
+    assert n["ext.module-let-above.shapes"] == sum(1 for c in ALL if c.module == "let") == 1935  # landed
     for ext in ("module-let-above",):
         gained = [
             e
@@ -216,6 +214,8 @@ def test_a_cells_weight_is_its_flip(ctx, pages):
         card, col, last = key.split(".")
         kind, row = card[len("tables-") :].split("-", 1)
         table = kinds[kind]
+        if row.replace("-", "_") in review.TABLES[table]:
+            row = row.replace("-", "_")  # an anchor spells module_let with a hyphen
         if last in review.REGIONS:  # a shared region card: one count per member
             name = review.flip_name(
                 table, last, col, review.TABLES[table][last][col], None
@@ -319,8 +319,12 @@ def test_the_glossary_examples_are_measured():
         if python != "-":
             assert measure_python(snippet + "main()\n") == python, snippet
     assert measure_sharpy(review.MODULE_LET) == review.MODULE_LET_SEEN[0]
-    for what, snippet, seen in review.CONST_PROBES:  # ruling C: what `const` takes today
+    for what, snippet, seen in review.CONST_PROBES + review.LET_PROBES:  # ruling C and its refinement
         assert measure_sharpy(snippet) == seen, what
+    for (program, binder), (snippet, sharpy, python) in review.RQS_PROBES.items():  # R-QS amended
+        assert measure_sharpy(snippet) == sharpy, (program, binder)
+        if python != "-":
+            assert measure_python(snippet + "main()\n") == python, (program, binder)
 
 
 def test_the_mental_model_reads_the_model(ctx, pages):
@@ -349,18 +353,19 @@ def test_the_mental_model_reads_the_model(ctx, pages):
 def test_the_three_oracles_card_is_the_cache(pages):
     """The C# card's numbers are csharp.py's over the cache; test_semantic_model_csharp pins them."""
     n = numbers(pages[0])
-    assert n["cs.twins"] == len(csharp.twins(ALL)) == 3194
+    assert n["cs.twins"] == len(csharp.twins(ALL)) == 3194 + 673  # 673 under a module `let` (2026-12-11)
     for stage in ("today", "ruled"):
         by = csharp.classes(ALL, SEEN, stage)
         for i, name in enumerate(csharp.CLASSES):
             assert n[f"cs.{stage}.{i}"] == len(by[name])
     for claim, (of, hit) in csharp.rule_matches(ALL, SEEN).items():
         assert (n[f"cs.match.{claim}.of"], n[f"cs.match.{claim}.hit"]) == (of, hit)
-    assert (n["cs.with_py"], n["cs.alone"]) == (25, 54)
+    assert (n["cs.with_py"], n["cs.alone"]) == (25 + 25, 54)  # 25 more under a module `let` (2026-12-11)
     assert (n["cs.alone_module"], n["cs.alone_comp"]) == (42, 12)
     assert n["cs.r2_away"] == csharp.variant_agreement(VARIANTS["module-reads-bare"], ALL, SEEN, "ruled")[1] == 120
-    assert (n["cs.left"], n["cs.left_cs"], n["cs.left_apart"]) == (177, 96, 81)
-    assert n["cs.ra_toward"] == csharp.variant_agreement(VARIANTS["nonlocal-required"], ALL, SEEN, "ruled")[2] == 96
+    # with 28 write-through twins under a module `let` (2026-12-11)
+    assert (n["cs.left"], n["cs.left_cs"], n["cs.left_apart"]) == (177 + 28, 96 + 28, 81)
+    assert n["cs.ra_toward"] == csharp.variant_agreement(VARIANTS["nonlocal-required"], ALL, SEEN, "ruled")[2] == 96 + 28
     reasons = sorted(v for k, v in n.items() if k.startswith("cs.no_twin."))
     assert sum(reasons) == len(ALL) - n["cs.twins"]
 
@@ -379,7 +384,8 @@ def test_the_rulings_of_2026_12_11_are_the_models(pages):
     assert (n["r2.changed"], n["r2.refused"], n["r2.ran"], n["r2.ran_py"]) == (683, 170, 131, 92)
     assert (n["r2.new"], n["r2.new_py"], n["r2.methods"]) == (75, 75, 60)  # walruses: a bare store needs `let`
     assert (n["r2.binders"], n["r2.binders.other"], n["r2.binders.same"]) == (30, 24, 6)
-    assert (n["r2.rkx_before"], n["r2.rkx_now"], n["r2.rkx_module"]) == (82, 193, 41)
+    # R-KX's module half: 41 over a module `const`, and their 41 twins over a module `let` (2026-12-11)
+    assert (n["r2.rkx_before"], n["r2.rkx_now"], n["r2.rkx_module"]) == (82, 261, 82)
     assert (n["r2.per_def.changed"], n["r2.per_def.refused"]) == (24, 16)
     assert n["r2.nested_seen"] == 50
     assert (n["r2.cs.changed"], n["r2.cs.away"], n["r2.cs.toward"]) == (409, 120, 0)
@@ -410,11 +416,14 @@ def test_the_rulings_of_2026_12_11_are_the_models(pages):
     through = [c for c in ALL if "bare-store-writes-through" in {cl.id for cl, _ in judge(c, stage="ruled").fired}]
     assert (n["ra.through"], n["ra.walrus"], n["ra.raises"]) == (
         len(through), sum(c.use == "walrus" for c in through),
-        sum(SEEN[c.key()]["python"].startswith("raises:") for c in through)) == (558, 248, 155)  # fmt: skip
+        sum(SEEN[c.key()]["python"].startswith("raises:") for c in through)) == (
+        558 + 100, 248 + 44, 155 + 28)  # with the 100 twins under a module `let` (2026-12-11)  # fmt: skip
     assert n["ra.needs_let"] == 180
-    assert (n["ra.old.changed"], n["ra.cs.changed"], n["ra.cs.away"], n["ra.cs.toward"]) == (556, 96, 96, 0)
-    assert (n["ra.s2.changed"], n["ra.s2.run"], n["ra.s2.new"], n["ra.s2.other"]) == (738, 558, 111, 69)
-    assert (n["ra.nl.running"], n["ra.nl.runs"], n["ra.nl.differs"]) == (154 + 56, 0, 1527)
+    assert (n["ra.old.changed"], n["ra.cs.changed"], n["ra.cs.away"], n["ra.cs.toward"]) == (
+        556 + 100, 96 + 28, 96 + 28, 0)  # with the module-`let` twins (2026-12-11)  # fmt: skip
+    # each count with its module-`let` twins (2026-12-11): 100 write-through, 42 nonlocal that run, 259 that differ
+    assert (n["ra.s2.changed"], n["ra.s2.run"], n["ra.s2.new"], n["ra.s2.other"]) == (738 + 100, 558 + 100, 111, 69)
+    assert (n["ra.nl.running"], n["ra.nl.runs"], n["ra.nl.differs"]) == (154 + 56 + 42, 0, 1527 + 259)
     assert (n["ra.gl.runs"], n["ra.gl.reads"]) == (276, 146)
     assert n["ra.crossing"] == 6
     page = pages[0]
@@ -435,7 +444,7 @@ def test_each_rule_in_force_is_carried_by_the_model():
     tables = {"SCOPE_KINDS": binding.SCOPE_KINDS, "BINDING_KINDS": binding.BINDING_KINDS,
               "ORDERS": binding.ORDERS, "REGIONS": binding.REGIONS}  # fmt: skip
     ids = {cl.id for cl in binding.CLAIMS}
-    assert len(review.RULES) == 12
+    assert len(review.RULES) == 13
     for text, ties in review.RULES:
         assert ties, text
         for tie in ties:
@@ -463,12 +472,16 @@ def test_where_the_rulings_leave_the_language(pages):
         kinds = [predict(judge(c, stage=stage)).split(":", 1)[0] for c in ALL]
         assert (n[f"rl.{stage}.runs"], n[f"rl.{stage}.refused"], n[f"rl.{stage}.raises"]) == (
             kinds.count("runs"), kinds.count("refused"), kinds.count("raises"))  # fmt: skip
-    assert (n["rl.today.runs"], n["rl.ruled.runs"]) == (5678, 4740)
+    # the 1,935 shapes under a module `let` (2026-12-11): refused today, as ruled their `const` twins'
+    # answers (791 run), so they add 791 runs and 1,935 moves (791 to a run, 1,144 to another code)
+    assert (n["rl.today.runs"], n["rl.ruled.runs"]) == (5678, 4740 + 791)
     landed = compare(VARIANTS["pending-rulings-landed"], "today", ALL)
-    assert n["rl.moved"] == landed.changed == 2641
-    assert (n["rl.moved.run_refuse"], n["rl.moved.refuse_run"], n["rl.moved.refuse_other"]) == (1584, 646, 411)
+    assert n["rl.moved"] == landed.changed == 2641 + 1935
+    assert (n["rl.moved.run_refuse"], n["rl.moved.refuse_run"], n["rl.moved.refuse_other"]) == (
+        1584, 646 + 791, 411 + 1144)  # fmt: skip
     assert n["rl.left.today"] == 530
-    assert (n["rl.left.ruled"], n["rl.left.block"], n["rl.left.through"], n["rl.left.other"]) == (639, 81, 558, 0)
+    # the 100 write-through twins over a module `let`
+    assert (n["rl.left.ruled"], n["rl.left.block"], n["rl.left.through"], n["rl.left.other"]) == (739, 81, 658, 0)
     for stage in STAGES:
         by = csharp.classes(ALL, SEEN, stage)
         assert [n[f"rl.cs.{stage}.{i}"] for i in range(len(csharp.CLASSES))] == [len(by[k]) for k in csharp.CLASSES]
@@ -479,15 +492,18 @@ def test_where_the_rulings_leave_the_language(pages):
             cmp.count("refuse->run"), cmp.count("run->refuse"))  # fmt: skip
         changed, toward, away = csharp.variant_agreement(VARIANTS[name], ALL, SEEN, "ruled")
         assert (n[f"rl.c.{name}.cs_toward"], n[f"rl.c.{name}.cs_away"]) == (away, toward)
-    assert n["rl.c.nonlocal-required.refuse_run"] == 556  # ruling A lets 556 run
+    assert n["rl.c.nonlocal-required.refuse_run"] == 556 + 100  # ruling A lets 556 run, and 100 module-let twins
+    assert n["rl.c.module-let-not-landed.refuse_run"] == 791  # the const ruling lets the module `let`s run
     assert n["rl.c.module-reads-bare.run_refuse"] == 170  # ruling 2 refuses 170 that run without it
     # dead as ruled: the interim rule's claim and resolution, `cannot-declare-crossing`, and the
     # 14 python_local cells; `crossing` keeps 6; three claims retire with `nonlocal`
     dead = review.dead_at_ruled(review.Context(ALL, SEEN, {}, {}, ""))
-    assert dead["claims"] == ["cannot-declare-crossing", "interim-no-module-below"]
-    assert dead["resolutions"] == ["read-module < interim-no-module-below"]
+    # and the module `let`'s refusal with the five resolutions it wins (2026-12-11)
+    assert dead["claims"] == ["cannot-declare-crossing", "interim-no-module-below", "module-let-refused"]
+    assert dead["resolutions"] == ["read-module < interim-no-module-below"] + [
+        f"{loser} < module-let-refused" for loser in binding.MODULE_LET_LOSERS]
     assert dead["nonlocal"] == ["nonlocal-names-a-local", "nonlocal-not-nested", "nonlocal-bound-below"]
-    assert (n["rl.dead.claims"], n["rl.dead.resolutions"], n["rl.dead.cells"]) == (2, 1, 14)
+    assert (n["rl.dead.claims"], n["rl.dead.resolutions"], n["rl.dead.cells"]) == (3, 6, 14)
     assert n["rl.crossing"] == len(_fires("crossing")) == 6
     assert all(c.frames[1].binding == "var_after" for c in _fires("crossing"))  # past a later binding
 
@@ -514,7 +530,7 @@ def test_the_work_list_cites_what_is_there():
         elif ref.startswith("docs/"):
             file, line = ref.rsplit(":", 1)
             assert "P21c" in (repo / file).read_text().split("\n")[int(line) - 1]
-    assert spec == 12
+    assert spec == 20
     assert all(any(w[0] == g for w in review.WORK) for g in review.WORK_GROUPS)
 
 
@@ -540,3 +556,95 @@ def test_ruling_c_is_the_stdlib():
                                  "never": len(found - written), "written": len(written)}  # fmt: skip
     assert sum(n for _, n in review.FIXTURE_CONST) == 172
     assert review.BINDING_KINDS["const"]["bare"] is True  # the model needs no change
+
+
+def _ties_hold(ties):
+    """A tie of the rules card or the R-QS card: a claim fires as ruled and decides (disabling it moves
+    a shape), or a cell has the value it names as ruled."""
+    tables = {"SCOPE_KINDS": binding.SCOPE_KINDS, "BINDING_KINDS": binding.BINDING_KINDS,
+              "ORDERS": binding.ORDERS, "REGIONS": binding.REGIONS}  # fmt: skip
+    for tie in ties:
+        kind, what = tie.split(":", 1)
+        if kind == "claim":
+            assert _fires(what), tie
+            off = apply(Variant("off", "", disable=(what,)))
+            assert any(judge(c, stage="ruled", model=off).verdicts != judge(c, stage="ruled").verdicts
+                       for c in ALL), tie  # fmt: skip
+        elif kind == "cell":
+            cell, value = what.split("=")
+            table, row, col = cell.split(".")
+            assert str(binding.value_at(tables[table][row][col], "ruled")) == value, tie
+        else:
+            assert kind == "outside", tie
+
+
+def test_the_const_ruling_is_the_models(pages):
+    """"give const its usual meaning" (owner, 2026-12-11): the module-const card's numbers, re-derived.
+    The module `let`'s shapes are refused today (measured) and are their `const` twins as ruled; the
+    fixture positions are a scan of the sources (the constant / computed split is sharpyc's, by hand)."""
+    from dataclasses import replace
+    from pathlib import Path
+
+    n = numbers(pages[0])
+    lets = [c for c in ALL if c.module == "let"]
+    seen = [SEEN[c.key()]["sharpy"] for c in lets]
+    assert n["cl.shapes"] == len(lets) == 1935
+    assert n["cl.today.refused"] == sum(o.startswith("refused:") for o in seen) == 1935
+    assert (n["cl.today.first"], n["cl.today.checker"]) == (1085, 850)
+    assert {o for o in seen if o != "refused:SPY0340"} == {"refused:SPY0621", "refused:SPY0623", "refused:SPY0225"}
+    assert n["cl.ruled.same"] == 1935 and n["cl.ruled.runs"] == 791
+    same = [c for c in lets if predict(judge(c, stage="ruled")) == predict(judge(replace(c, module="const"), stage="ruled"))]
+    assert len(same) == 1935
+    assert sum(review.STDLIB_SPLIT) == review.STDLIB_ALL["never"] == 112
+    assert (n["cl.split.const"], n["cl.split.let"]) == review.STDLIB_SPLIT
+    card = pages[0].split('id="decisions-module-const"', 1)[1].split("</section>", 1)[0]
+    assert "differ in no property of the model (none)" in card
+    assert review.RULING_CONST_WORDS in card and sum(chosen for _, chosen in review.CONST_OPTIONS) == 1
+    repo = Path(review.REPO)
+    for where, quote in review.CONST_DEFINITION:
+        file, line = where.rsplit(":", 1)
+        path = repo / file if file.startswith("src/") else repo / "docs/language_specification" / file
+        assert quote in path.read_text().split("\n")[int(line) - 1], where
+    # every `const` declaration of the fixtures and the conformance seeds, by position; none in the stdlib
+    roots = ["src/Sharpy.Compiler.Tests/Integration/TestFixtures", "src/Sharpy.Compiler.Tests/Conformance"]
+    found = {"module": 0, "class body": 0, "function body": 0}
+    for root in roots:
+        for f in sorted((repo / root).rglob("*.spy")):
+            stack = []
+            for line in f.read_text(encoding="utf-8").split("\n"):
+                text = line.strip()
+                if not text or text.startswith("#"):
+                    continue
+                indent = len(line) - len(line.lstrip())
+                while stack and stack[-1][0] >= indent:
+                    stack.pop()
+                if re.match(r"const\s+\w+\s*(?::\s*[^=]+?)?\s*=\s*\S", text):  # not a parser-recovery stub
+                    kinds = [k for _, k in stack]
+                    found["module" if not kinds else "function body" if "def" in kinds else "class body"] += 1
+                head = re.match(r"(async\s+)?(def|class|struct|interface|enum|union)\b", text)
+                if text.endswith(":"):
+                    stack.append((indent, "def" if head and head.group(2) == "def" else "class" if head else "block"))
+    assert found == {pos: sum(v) for pos, v in review.FIXTURE_CONSTS.items()} == {
+        "module": 109, "class body": 105, "function body": 11}
+    assert not any(re.search(r"^\s*const\s", f.read_text(), re.M) for f in (repo / review.STDLIB_DIR).glob("*.spy"))
+    assert sum(sum(v) for v in review.FIXTURE_CONSTS.values()) == n["cl.fix.total"] == 225
+
+
+def test_the_rqs_amendment_is_the_models(pages):
+    """R-QS amended (owner, 2026-12-11): each row's ties hold as ruled, and the derived columns of
+    the header-name examples are what the rows and the model give."""
+    assert len(review.RQS_ROWS) == 6
+    for today, amended, ties, _ in review.RQS_ROWS:
+        _ties_hold(ties)
+    assert review.STATUS["decisions-rqs-amendment"].startswith("<b>Decided 2026-12-11</b>")
+    card = pages[0].split('id="decisions-rqs-amendment"', 1)[1].split("</section>", 1)[0]
+    assert card.count("<tr><th scope=\"row\">") == 15
+    for binder, region in review.RQS_BINDERS:
+        _, reuse_today, _ = review.RQS_PROBES[("reuse", binder)]
+        written, amended = review.rqs_derived("reassign", binder, region)
+        python = review.RQS_PROBES[("reassign", binder)][2]
+        assert amended == (review.COMPILE_ERROR if binder == "comp" else python)
+        assert review.rqs_derived("reuse", binder, region)[1] == review.COMPILE_ERROR  # binder-reuses-local
+        assert review.rqs_derived("var", binder, region) == (
+            review.COMPILE_ERROR + " (no <code>var</code> binder)", reuse_today)
+        assert review.RQS_PROBES[("var", binder)][1] == "refused:SPY0104"  # no `var` binder today

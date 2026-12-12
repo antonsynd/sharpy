@@ -204,6 +204,7 @@ def render(c: Config, py: bool = False, cs: bool = False) -> str:
         "none": [],
         "var": [f"x: int = {MODULE_VALUE}"],
         "const": [f"x = {MODULE_VALUE}"] if py else [f"const x: int = {MODULE_VALUE}"],
+        "let": [f"x = {MODULE_VALUE}"] if py else [f"let x: int = {MODULE_VALUE}"],
         "def": ["def x() -> int:", f"    return {MODULE_VALUE}"],
         "class": ["class x:", "    pass"],
     }[module_kind]
@@ -223,7 +224,7 @@ def render(c: Config, py: bool = False, cs: bool = False) -> str:
             calls += [f"C0().f1({args})"]
     if module_order == "below":
         top += declared
-    if module_kind in ("var", "const"):
+    if module_kind in ("var", "const", "let"):
         calls += ['print("mod", x)']
     top += ["def main() -> None:"] + _indent(calls or ["pass"])
     if py:
@@ -266,7 +267,7 @@ def predict(j: Judgement) -> Optional[str]:
             out.append(
                 f"f{i} {stored(frame_value(i)) if written == i else frame_value(i)}"
             )
-    if c.module in ("var", "const"):
+    if c.module in ("var", "const", "let"):
         out.append(
             f"mod {stored(MODULE_VALUE) if written == 'module' else MODULE_VALUE}"
         )
@@ -296,6 +297,6 @@ def _predict_read(c: Config, f, what: Tuple) -> str:
         if frame.kind == "def" and frame.binding != "none":
             own = region_value(i) if f.region_visible == i else frame_value(i)
             out.append(f"f{i} {rebound_value(i) if frame.rebound else own}")
-    if split(c.module)[0] in ("var", "const"):
+    if split(c.module)[0] in ("var", "const", "let"):
         out.append(f"mod {MODULE_VALUE}")
     return "runs:" + "".join(line + "\n" for line in out)

@@ -69,7 +69,9 @@ FRAME_GRAMMAR: Dict[str, Tuple[str, ...]] = {
 }
 
 NONE = "none"  # nothing binds `x` in that frame: an absence, not a kind, so it has no row below
-MODULE_BINDINGS = (NONE, "var", "const", "def", "class")
+# `let` at the module: assign-once and read bare like a `const` (the owner, 2026-12-11, "give const
+# its usual meaning"); today refused (SPY0340, `module-let-refused`). Last, so no existing key moves.
+MODULE_BINDINGS = (NONE, "var", "const", "def", "class", "let")
 FRAME_BINDINGS: Dict[str, Tuple[str, ...]] = {
     "def": (
         NONE,
@@ -94,7 +96,7 @@ USES = STORE_USES + ("read",)
 # variable declared below the functions; in the read's own function, below the read. A class body's
 # `static_after` / `const_after` is that member declared below the method (slice 5, the rule
 # table's "class-member-below" extension; a field below is left out: the table places none).
-READ_MODULE_BINDINGS = (NONE, "var", "var_after", "const")
+READ_MODULE_BINDINGS = (NONE, "var", "var_after", "const", "let")
 READ_FRAME_BINDINGS: Dict[str, Tuple[str, ...]] = {
     "class": (NONE, "field", "static", "const", "static_after", "const_after"),  # a method's read
     "def": (NONE, "var", "let", "param", "var_after"),
@@ -131,14 +133,23 @@ RUNS_LATER = ("def", "lambda")
 #               for a module variable once ruling 2 of 2026-12-11 lands (owner: "yes for `global x`
 #               for both reads and writes of module variables"): mutable module state is marked;
 #               a module constant, function or class stays bare. Read only for the module binding
+#   module      the module may bind it. False for a `let` until #1974 B9 lands (statements.md: a
+#               module-level `let` is refused, SPY0340); the owner's ruling of 2026-12-11 ("give
+#               const its usual meaning") makes the module `let` the assign-once binding whose
+#               initializer is not a compile-time constant. Read only for the module binding
+#
+# Limit: at `ruled` a module `let` and a module `const` agree in every property above. What tells
+# them apart is the initializer (a compile-time constant or not), which no shape varies: every
+# shape's module initializer is the literal MODULE_VALUE.
 # --------------------------------------------------------------------------------------------
-def _kind(variable, rebindable, declarable, fixed_code, bare=True) -> Dict[str, object]:
+def _kind(variable, rebindable, declarable, fixed_code, bare=True, module=True) -> Dict[str, object]:
     return {
         "variable": variable,
         "rebindable": rebindable,
         "declarable": declarable,
         "fixed_code": fixed_code,
         "bare": bare,
+        "module": module,
     }
 
 
@@ -151,11 +162,15 @@ def _until_ruled() -> Dict[str, bool]:
 BINDING_KINDS: Dict[str, Dict[str, object]] = {
     #                   variable rebindable      declarable code
     "var": _kind(True, True, True, "*", _until_ruled()),  # bare: ruling 2 of 2026-12-11
-    "let": _kind(True, _until_ruled(), False, "SPY0225"),
+    "let": _kind(True, _until_ruled(), False, "SPY0225"),  # a function's own (FRAME_BINDINGS)
     "param": _kind(True, True, True, "*"),  # the owner, 2026-12-11: "keep params reassignable"
     "field": _kind(True, True, True, "*"),  # a class body's members
     "static": _kind(True, True, True, "*"),
     "const": _kind(True, False, False, "SPY0225"),  # a class body's or the module's
+    # The module's `let` (MODULE_ROWS). Today the compiler's checker reads it as a module variable
+    # (a bare store from a function is SPY0621, steering to `global x`) and its validator then
+    # refuses it (SPY0340); as ruled it is a `const` in every property (the owner, 2026-12-11)
+    "module_let": _kind(True, _until_ruled(), _until_ruled(), "SPY0225", module={"today": False, "ruled": True}),
     "def": _kind(False, False, False, "SPY0622"),  # the module's
     "class": _kind(False, False, False, "SPY0622"),
 }
@@ -195,6 +210,10 @@ def split(binding: str) -> Tuple[str, str]:
             return binding[: -len(suffix)], order
     return binding, next(iter(ORDERS))
 
+
+# A module binding whose row is not its own name: a shape writes `let` at the module (the keyword),
+# and the module's `let` is another row than a function's.
+MODULE_ROWS: Dict[str, str] = {"let": "module_let"}
 
 # Cells of BINDING_KINDS no sentence states: the compiler was measured to behave so. Each is a
 # sentence to write.
@@ -832,7 +851,7 @@ def facts(c: Config, stage: str = "today", model: Optional["Model"] = None) -> F
         nested=nested,
         enclosing=tuple(enclosing),
         members=tuple(members),
-        module=c.module,
+        module=MODULE_ROWS.get(c.module, c.module),
         fn_declares=bool(fn is not None and scopes[c.frames[fn].kind]["declares"]),
         stage=stage,
         model=model,
@@ -1087,6 +1106,14 @@ CLAIMS: List[Claim] = [
                     "is refused (steering to `for var x`): the same verdict"),
            READ, lambda c, f: f.binds_under_declaration, lambda c, f: refuse("SPY0623")),
 
+    # The module's binding: a program-wide refusal, judged whatever the use.
+    Claim("module-let-refused", "#1974",
+          _sources("docs/language_specification/statements.md: `let` declares a local binding, so it is refused at "
+                   "module level (SPY0340); pending #1974 (B9): module scope allows `let` and the refusal goes away",
+                   "owner, 2026-12-11 (\"give const its usual meaning\"): a module `let` is the assign-once binding "
+                   "with a computed initializer, read bare like a `const`"),
+          USES, lambda c, f: f.bound(f.module) and not f.has(f.module, "module"), lambda c, f: refuse("SPY0340"),
+          issue="#1974"),
     Claim("declaration-outside-function", "N6",
           f"{VS}: a declaration at module level or in a class body is refused (SPY0623)",
           DECLARATIONS, lambda c, f: f.fn is None, lambda c, f: refuse("SPY0623")),
@@ -1114,6 +1141,7 @@ class Resolution:
 
 
 RUNS_OWN = ("own-rebindable", "walrus-follows-store")
+MODULE_LET_LOSERS = ("own-rebindable", "declaration-writes", "read-own", "read-enclosing", "read-module")
 
 # fmt: off
 RESOLUTIONS: List[Resolution] = [
@@ -1165,6 +1193,11 @@ RESOLUTIONS: List[Resolution] = [
                "The binders ruling (2026-12-11): a binder that reuses a visible local refuses the program."),
     Resolution("read-enclosing", ("binder-reuses-local",), "text",
                "The binders ruling (2026-12-11): a binder that reuses a visible local refuses the program."),
+    # Today the module `let` refuses the whole program (SPY0340), so nothing of it runs.
+    *(Resolution(loser, ("module-let-refused",), "compiler",
+                 "statements.md refuses a module `let` (SPY0340) and says nothing of what the rest of the "
+                 "program does; measured: the program is refused, so no use of it runs.")
+      for loser in MODULE_LET_LOSERS),
     # `read-module < binder-reuses-local` was needed by 21 nested binders under a module variable; once
     # ruling 2 lands the module variable is not seen there, so it settles nothing and is gone.
 ]

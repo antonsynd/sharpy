@@ -8,6 +8,7 @@ measures a sample again, so a stale cache is a red and not a silent pass.
 from __future__ import annotations
 
 from collections import Counter
+from dataclasses import replace
 
 import pytest
 
@@ -313,7 +314,7 @@ def test_no_claim_names_a_kind():
 def test_the_tables_are_complete():
     """Every binding kind the grammar can place has a row, and every row has the same properties."""
     placed = {binding.split(f.binding) for c in ALL for f in c.frames} | {
-        binding.split(c.module) for c in ALL
+        binding.split(binding.MODULE_ROWS.get(c.module, c.module)) for c in ALL
     }
     assert {k for k, _ in placed} - {binding.NONE} == set(binding.BINDING_KINDS)
     assert {o for _, o in placed} == set(binding.ORDERS)
@@ -357,7 +358,8 @@ def known_divergence(c) -> bool:
     comprehension position under #2425; the block positions are named nowhere."""
     inside = c.frames[facts(c).fn + 1 :] if facts(c).fn is not None else ()
     return (
-        c.use == "walrus"
+        c.module != "let"  # measured: a module `let` refuses the program first (SPY0340)
+        and c.use == "walrus"
         and facts(c).own == "param"
         and any(
             f.kind == "comp" or (f.kind == "block" and f.form in WALRUS_REFUSED_IN)
@@ -494,7 +496,8 @@ def test_what_still_differs_from_python_once_the_rulings_land():
 
     Writes: exactly the 558 bare stores rulings A and B let through (310 stores and augmented
     stores, 248 walruses), each refused today (SPY0621): the owner's "bare store writes. it's
-    consistent" over python's new local. No other store prints other than python."""
+    consistent" over python's new local; and their 100 twins under a module `let` in place of a module
+    `const` (2026-12-11, "give const its usual meaning"). No other store prints other than python."""
     left = [
         c
         for c in ALL
@@ -509,8 +512,13 @@ def test_what_still_differs_from_python_once_the_rulings_land():
     assert all(SEEN[c.key()]["sharpy"] == predict(judge(c, stage="ruled")) for c in reads)  # today's
     assert all(any(f.kind == "def" and f.binding != "none" for f in c.frames) for c in reads)
     writes = [c for c in left if c.use != "read"]
-    assert all(_store_writes_through(c) for c in writes) and len(writes) == 558
-    assert Counter(c.use for c in writes) == {"walrus": 248, "store": 155, "aug": 155}
+    # a module `let` (the owner, 2026-12-11) adds the twin of each over a module `const`: as ruled the
+    # two are one binding in every property, so they write through alike
+    lets = [c for c in writes if c.module == "let"]
+    assert len(lets) == 100 and {replace(c, module="const").key() for c in lets} <= {c.key() for c in writes}
+    writes_ = [c for c in writes if c.module != "let"]
+    assert all(_store_writes_through(c) for c in writes) and len(writes_) == 558
+    assert Counter(c.use for c in writes_) == {"walrus": 248, "store": 155, "aug": 155}
     assert all(SEEN[c.key()]["sharpy"] == "refused:SPY0621" for c in writes)
     through = [c for c in ALL if _store_writes_through(c)]
     assert through == writes  # every one runs at `ruled`
@@ -526,7 +534,8 @@ def test_what_the_pending_rulings_change_is_counted():
     """The configs whose answer differs between the two stages are #1974's, #2425's and the
     owner's work list (the binders ruling, ruling 2 and rulings A and B of 2026-12-11).
 
-    Stores: 975, every one a store, augmented store or walrus over the function's own `let`, which
+    The 1,935 shapes under a module `let` (refused today, SPY0340) move by the owner's ruling of
+    2026-12-11 and are counted apart. Stores: 975, every one a store, augmented store or walrus over the function's own `let`, which
     #1974 makes immutable; 558 bare stores in a nested scope that rulings A and B let write the
     enclosing binding (SPY0621 today); 180 bare stores to a name no visible binding holds, which
     Stage 2 refuses (a new name needs `let`): 92 with no module variable, new locals today, and 88
@@ -536,7 +545,14 @@ def test_what_the_pending_rulings_change_is_counted():
     reassignable"."""
     bare = apply(VARIANTS["module-reads-bare"])  # ruling 2 not landed: everything else as ruled
     unstaged = apply(VARIANTS["stage2-not-landed"])  # Stage 2 not landed, so neither are A and B
-    changed = [c for c in ALL if predict(judge(c)) != predict(judge(c, stage="ruled"))]
+    # a module `let`: refused today (SPY0340), accepted as ruled, so each moves by that ruling (and
+    # by the others where its `const` twin moves); it is counted apart
+    module_let = apply(VARIANTS["module-let-not-landed"])
+    by_ml = {c.key() for c in ALL if c.module == "let"
+             and predict(judge(c, stage="ruled", model=module_let)) != predict(judge(c, stage="ruled"))}
+    assert len(by_ml) == 1935 and all("SPY0340" in predict(judge(c, stage="ruled", model=module_let))
+                                      for c in ALL if c.module == "let")
+    changed = [c for c in ALL if c.module != "let" and predict(judge(c)) != predict(judge(c, stage="ruled"))]
 
     def moved_by(model):
         return {
@@ -701,3 +717,26 @@ def test_what_global_and_nonlocal_are_for_today():
     assert (
         SEEN[store.key()]["python"] == "runs:site 1\nmod 10\n"
     )  # a new local: no write-through
+
+
+def test_a_module_let_is_a_module_const_as_ruled():
+    """The owner, 2026-12-11 ("give const its usual meaning"): a module `let` is assign-once and read
+    bare like a `const`. Today every shape under one is refused (SPY0340 is among the codes; the cache
+    agrees, test_today_the_model_is_the_compiler). As ruled each gives what its module-`const` twin
+    gives, under the baseline and under every variant but the one that undoes the ruling, which
+    refuses each again: the two rows differ in no property (the initializer, constant or not, is not
+    in the model)."""
+    lets = [c for c in ALL if c.module == "let"]
+    assert len(lets) == 1935 and len(lets) == sum(c.module == "const" for c in ALL)
+    assert all("SPY0340" in predict(judge(c)) for c in lets)
+    assert all(SEEN[c.key()]["sharpy"].startswith("refused:") for c in lets)
+    ruled = lambda row: {p: binding.value_at(v, "ruled") for p, v in row.items()}  # noqa: E731
+    assert ruled(binding.BINDING_KINDS["module_let"]) == ruled(binding.BINDING_KINDS["const"])
+    for name, variant in VARIANTS.items():
+        model = apply(variant)
+        for c in lets:
+            a, b = judge(c, stage="ruled", model=model), judge(replace(c, module="const"), stage="ruled", model=model)
+            if name == "module-let-not-landed":
+                assert "SPY0340" in predict(a), c.key()
+            else:
+                assert (a.verdicts, predict(a)) == (b.verdicts, predict(b)), (name, c.key())
