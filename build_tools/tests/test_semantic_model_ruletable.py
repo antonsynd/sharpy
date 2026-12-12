@@ -99,11 +99,10 @@ def test_a_derived_row_is_the_models_verdict_and_the_compilers(text, key, shape)
 
 def test_every_row_speaks_for_today():
     """No mapped cell is a known red of the differential allowlist, so every derived row states
-    what today's compiler does. Ruling 2 of 2026-12-11 (a module variable is seen from a function
-    only under `global x`) is the one pending ruling that touches mapped shapes: 28 shapes in 6
-    MustRun rows (lines 31, 32, 35, 122, 126 and 131 of the table; 42 cells), each a bare read of a module variable from a function with no
-    `global x`, the table says runs and reads the module, the ruling refuses SPY0200. They are the
-    rows the ruling contradicts; every other mapped shape keeps its verdict."""
+    what today's compiler does, and no pending ruling moves a mapped shape. Ruling 2 of 2026-12-11
+    (a module variable is seen from a function only under `global x`) moved 28 shapes in 6 MustRun
+    rows (lines 31, 32, 35, 122, 126 and 131 of the table; 42 cells); no-global (2026-12-12)
+    superseded it, so those rows read the module as the table says, today and as ruled."""
     assert {s["stage"] for _, _, s in DERIVED} == {"today"}
     rows = {text: n for n, text in ROWS}
     moved = [
@@ -111,11 +110,12 @@ def test_every_row_speaks_for_today():
         for text, k, s in DERIVED
         if model_verdict(k, "ruled") != model_verdict(k, "today")
     ]
-    assert len(moved) == 28 and sum(len(s["cells"]) for _, _, s in moved) == 42
-    assert sorted({rows[text] for text, _, _ in moved}) == [31, 32, 35, 122, 126, 131]
-    for text, k, s in moved:
-        assert parse(text)[0] == "MustRun" and s["expect"] == "reads:module", text
-        assert model_verdict(k, "today") == "reads:module", k
-        assert model_verdict(k, "ruled") == "refused:SPY0200", k
-        assert k.split(" @ ")[1].startswith(("module:var/", "module:var_after/")), k
-        assert "global" not in k, k
+    assert moved == []
+    module = [
+        (text, k)
+        for text, k, s in DERIVED
+        if s["expect"] == "reads:module" and k.split(" @ ")[1].startswith(("module:var/", "module:var_after/"))
+        and "global" not in k and k.startswith("read @") and "/def" in k
+    ]  # fmt: skip
+    assert {31, 32, 35, 122, 126, 131} <= {rows[text] for text, _ in module}  # ruling 2's rows, positive control
+    assert all(model_verdict(k, "ruled") == "reads:module" for _, k in module)

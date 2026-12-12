@@ -4,8 +4,8 @@
 > here is ruled. The model is `build_tools/semantic_model/`; its gate is `pytest
 > build_tools/tests/test_semantic_model.py build_tools/tests/test_semantic_model_variants.py
 > build_tools/tests/test_semantic_model_ruletable.py build_tools/tests/test_semantic_model_review.py
-> build_tools/tests/test_semantic_model_csharp.py` (225 tests, about 7 min; one re-measures a sample
-> and skips without a built compiler, one re-measures C# twins and skips without dotnet).
+> build_tools/tests/test_semantic_model_csharp.py` (247 tests, about 11 min; four re-measure programs
+> and skip without a built compiler, two re-measure C# twins and skip without dotnet).
 > The owner's review page is generated from the model, never written by hand: `python -m
 > build_tools.semantic_model.review --out <dir>/index.html` (its decision cards carry the owner's
 > questions below with every number computed at generation time). Measured
@@ -495,8 +495,16 @@ Modelled as the pending claim `binder-reuses-local` (Facts.binder_reuses_local) 
 column `rebindable` for point 1 (measured by hand; no shape stores in a binder's body, so no claim
 reads it). Point 3 has no shape: the parser has no such form (Limits). Its three resolutions
 replace S2's. A fourth, `read-module < binder-reuses-local`, was needed by 21 nested binders under a
-module variable until ruling 2 (below) made the module variable unseen there; it is removed, and
-kept in the what-if `module-reads-bare`.
+module variable until ruling 2 (below) made the module variable unseen there; it was removed then,
+came back with no-global (2026-12-12), and went again the same day with binders write: as ruled the
+claim holds only where a comprehension's target is involved, whose local hides the module's. The
+counter-variants that put the no-reuse rule back carry it.
+
+> **Superseded 2026-12-12 for statement binders** (owner: "i would go for consistency"): a bare
+> `for`, `with ... as`, `except ... as` or `case` target behaves like a walrus (section "Binders
+> write"). Point 2 now holds only for a comprehension's target (open). The 2026-12-11 rule, with the
+> morning's module half, is the counter-variant `binders-no-reuse`; without the module half,
+> `binders-ignore-module`. The table and findings below are the record of 2026-12-11.
 
 | | Count |
 |---|---|
@@ -564,7 +572,13 @@ and the 24 binders unbound reads.
 | a reused construct target | 81 | 18 (a module name) | 0 |
 | a match capture | 27 | 6 (a module name) | 0 |
 
-### Ruling 2: `global x` for reads too (owner, 2026-12-11)
+### Ruling 2: `global x` for reads too (owner, 2026-12-11; superseded 2026-12-12)
+
+> **Superseded by no-global (owner, 2026-12-12; section "No-global").** This section is the record
+> of ruling 2 as it was modelled. Its `ruled` model is now the counter-variant `global-kept` (0
+> verdicts differ from `ruled` before no-global); `module-reads-bare` is now the counter-variant
+> `module-writes-need-global` (the same model, 0 verdicts differ); `global-each-def-declares-its-own`
+> and `binders-reuse-module-too` were removed with the ruling.
 
 "yes for `global x` for both reads and writes of module variables, binders counting only module
 variables the function has declared". A mutable module variable is seen in a function only after
@@ -663,7 +677,10 @@ ruling 2, 54 shadowed a module variable and are unbound reads under ruling 2; th
 shadow a local of the enclosing function, and all 81 differ from C# too (CS0136: C# refuses a
 local that reuses an enclosing local's name).
 
-### Ruling B: a nested def writes its enclosing def's `global x` (owner, 2026-12-11)
+### Ruling B: a nested def writes its enclosing def's `global x` (owner, 2026-12-11; subsumed 2026-12-12)
+
+> **Subsumed by no-global** (2026-12-12): any function writes a module variable bare once Stage 2
+> lands, so ruling B's case is one of its cells; its undo `nested-write-needs-own-global` was removed.
 
 "bare store writes. it's consistent": option (c). A bare store in a def nested in one that declares
 `global x` writes the module's variable; `global x` is the one marker. In the model it is ruling A's
@@ -715,12 +732,14 @@ deprecation with the same meaning, and refused where today refuses it. So its cl
 are, and verdicts with and without it coincide: in all 210 shapes where it runs (154 writes, 56
 reads) the program without it does the same; the 1,527 pairs that differ are programs whose
 `nonlocal` is itself refused. `nonlocal x` over a declared global stays SPY0623. **`global x` still
-decides 276**: 130 writes and 146 reads differ without it, and it is redundant in 1 (ruling B's
-nested def). Module state is marked; enclosing-function state is not.
+decides 88** writes, each reaching the module's variable past an enclosing function's or a class's
+binding of the name; since no-global (2026-12-12) it decides no read (under ruling 2 it decided 276:
+130 writes and 146 reads). Deprecated with Stage 2, it keeps that meaning until it is removed.
 
-**Left deciding nothing or little as ruled:** `cannot-declare-crossing` fires nowhere;
-`crossing` (SPY0621) keeps 6 shapes, a bare store from a nested def past a binding the function
-between makes below it (R-KX's store half: `def f0: x; def f1: <nested>; x = ...`; python makes a
+**Left deciding little as ruled:** `crossing` (SPY0621) keeps 49 shapes (6 under ruling 2; no-global
+adds the stores to a module variable past a later enclosing binding, and with them
+`cannot-declare-crossing` fires again), a bare store from a nested def past a binding an enclosing
+function makes below it (R-KX's store half: `def f0: x; def f1: <nested>; x = ...`; python makes a
 new local or raises). `nonlocal`'s own three claims (`nonlocal-names-a-local`,
 `nonlocal-not-nested`, `nonlocal-bound-below`) retire only when the deprecation ends. The
 deprecation path, like `auto`'s, is a compiler work item; its diagnostics are not designed here.
@@ -974,45 +993,56 @@ load, piece 3; a lambda or comprehension inside another is left out to bound the
 
 ## Where the rulings leave the language
 
-Every ruling to 2026-12-12 landed together (`ruled`): R-KX with its nested half, the binders
-ruling, the parameters ruling, rulings 1 and 2, rulings A, B and C with #1974's Stage 2, C refined
-(`const` a compile-time constant, a module `let`), R-QS as amended (row 5's comprehension exception
-kept, 2026-12-12) and a class-body `let` an instance member (2026-12-12, outside the model's
-shapes). The
-review page's card "Where the rulings leave the language" (in "Start here") is generated from the
-same tables; `test_each_rule_in_force_is_carried_by_the_model` holds each line's tie.
+Every ruling to 2026-12-12 landed together (`ruled`): R-KX with its nested half; the binders ruling
+(a comprehension's target may not reuse a visible name) with binders writing (2026-12-12: a bare
+statement binder behaves like a walrus); the parameters ruling; ruling 1; rulings A and C with
+#1974's Stage 2; no-global with Stage 2 (2026-12-12: it supersedes ruling 2 and N6's `global`
+half and subsumes ruling B); C refined (`const` a compile-time constant, a module `let`); R-QS as
+amended (row 5's comprehension exception kept); a class-body `let` an instance member (outside the
+model's shapes); and the keywordless declaration retired with `var` a hard keyword (a spelling, which
+moves no verdict). The review page's card "Where the rulings leave the language" (in "Start here")
+is generated from the same tables; `test_each_rule_in_force_is_carried_by_the_model` holds each
+line's tie.
 
-1. A new name is made only by `let` (immutable) or `var` (mutable; #1974 B1, a hard keyword by
-   B11), at any level, the module's too, `const`, a parameter, a binder or a walrus; a bare store
-   never makes one (`bare-store-needs-let`, `new-local`, `module_let.module`). `var` does not parse
-   yet: the model spells it as today's annotated declaration `x: int = 1`, and whether that
-   keywordless form survives Stage 2 is open (next section).
+1. A new name is made only by `let` (immutable) or `var` (mutable; #1974 B1; a hard keyword, B11,
+   confirmed 2026-12-12, backticks escape it), at any level, `const`, a parameter, a binder or a
+   walrus; a bare store never makes one (`bare-store-needs-let`, `new-local`,
+   `module_let.module`). The keywordless `x: int = 1` is retired everywhere with Stage 2, a compile
+   error with a fix-it to `let` or `var`. The shapes spell the `var` row keywordless; as ruled the
+   verdicts are the `var` spelling's (`binding.SPELLING`).
 1a. `const` is a compile-time constant; `let` is an assign-once binding whose object may be mutable,
    and a computed initializer takes `let`; neither is rebound (`const.rebindable`,
    `module_let.rebindable` and `.declarable` false; the initializer is outside the model).
 1b. A class-body `let` is an instance member assigned exactly once, in its initializer or in
-   `__init__` (a second assignment is a compile error, stricter than C# `readonly`); it replaces
-   `@final` on a field, which is deprecated. A class-body `const` is static, and a computed class
-   constant is `@static let` (2026-12-12). Outside the model: a class member's kind decides no shape.
+   `__init__`; it replaces `@final` on a field, which is deprecated. A class-body `const` is static,
+   and a computed class constant is `@static let` (2026-12-12). Outside the model.
 2. A binder shadows only when it says so (`for var x`, `case var x`, a comprehension's
-   `for var x`); a bare binder may not reuse a visible local, nor a module variable the function
-   declared `global` (`binder-reuses-local`, `binding-under-declaration`).
+   `for var x`). A bare statement binder (`for`, `with ... as`, `except ... as`, a `case` capture)
+   behaves like a walrus: it declares an unbound name, writes a visible `var` (its function's, an
+   enclosing one's, the module's) and is refused over a `let` or `const` (`binder-writes`). A
+   comprehension's bare target may not reuse a visible local or module variable (open;
+   `binder-reuses-local`, `binder-reuses-module`); under `global x` a binder is R-MI's
+   (`binding-under-declaration`).
 3. An explicit declaration may shadow, in a block too, and ends with its block (ruling 1;
    `block.hides`).
 4. A read finds the innermost visible binding, outward: own, enclosing, module (`read-own`,
    `read-enclosing`, `read-module`).
-5. A module variable is seen in a function only under `global x`, its own or an enclosing def's
-   (ruling 2; `var.bare` false as ruled, `declaration-reads`).
+5. A module variable is the outermost scope: a function reads it bare, and with Stage 2 writes it
+   bare (no-global; `var.bare` true, `read-module`, `bare-store-writes-module`).
 6. Module functions, classes, imports, `const`s and `let`s are read bare (`def.bare`, `class.bare`,
    `const.bare`, `module_let.bare`; an import is outside the model).
 7. A class member is never bare in a method (`class.closed`, `member-not-bare`).
-8. A bare store writes the nearest visible binding, from a nested def, lambda or comprehension too,
-   and never makes a name (rulings A and B; `own-rebindable`, `bare-store-writes-through`).
-9. `global x` is the only marker; `nonlocal` is deprecated, accepted with today's meaning until
-   removed (`declaration-writes`, `global-names-a-variable`, `nonlocal-names-a-local`).
+8. A bare store (`=`, `+=`, a walrus) writes the nearest visible binding, from a nested def, lambda
+   or comprehension too, a module variable included, and never makes a name (rulings A, no-global;
+   `own-rebindable`, `bare-store-writes-through`, `bare-store-writes-module`). A walrus on a name
+   nothing visible binds declares one; a variable of that name added later turns it into a write
+   (the accepted hazard, "iii").
+9. `nonlocal` and `global` are deprecated with Stage 2: accepted with today's meaning until removed;
+   until Stage 2, `global x` is still how a function writes a module variable (`declaration-writes`,
+   `global-names-a-variable`, `nonlocal-names-a-local`).
 10. Parameters and binder targets are reassignable (`param.rebindable`, the binder regions'
     `rebindable`), except a comprehension's `for` target: a walrus onto it stays a compile error
-    (2026-12-12; `comp-target.rebindable` false).
+    (`comp-target.rebindable` false).
 11. A `let` is immutable (#1974; `let.rebindable` false as ruled, `own-fixed`, `walrus-on-fixed`,
     `never-written-from-another-function`).
 12. R-KX: no read above its declaration while an outer binding exists, including from a nested
@@ -1020,167 +1050,110 @@ same tables; `test_each_rule_in_force_is_carried_by_the_model` holds each line's
     (`read-above-own-binding`, `read-past-later-enclosing-binding`, `crossing`).
 
 **Counts** (13,294 shapes, derived; today's equal the compiler's): today 5,678 run and 7,616 are
-refused; as ruled 5,531 and 7,763 (none raise). 4,576 move: 1,584 run -> refuse, 1,437 refuse -> run,
-1,555 change code only (the 1,935 module `let`s among them: 791 to a run, 1,144 to another code).
-**Still not python:** 530 shapes today; as ruled 739, of two classes only: 81 reads after a block
-declaration that shadows an enclosing local (ruling 1) and 658 bare stores that write an enclosing
-binding where python makes a new local (rulings A and B; 100 of them under a module `let`). **C#**
-(twins; today -> ruled): all three agree 1,942 -> 2,320; Sharpy = C# != python 588 -> 1,075;
-Sharpy = python != C# 75 -> 50; python = C# != Sharpy 432 -> 54; all three differ 830 -> 368.
+refused; as ruled 5,774 and 7,520 (none raise). 4,438 move: 1,439 run -> refuse, 1,535 refuse ->
+run, 38 run with another output, 1,426 change code only. **Still not python:** 530 shapes today; as
+ruled 955: 135 reads after a block declaration that shadows an enclosing local or a module variable
+(ruling 1), 658 bare stores that write an enclosing binding where python makes a new local (ruling
+A), 142 that write a module variable from a function (no-global), and 20 reads after a bare binder
+that wrote a module variable (binders write). **C#** (twins; today -> ruled): all three agree 1,942
+-> 2,356; Sharpy = C# != python 588 -> 1,141; Sharpy = python != C# 75 -> 126; Sharpy alone 432 ->
+18; all three differ 830 -> 226.
 
 **Each ruling's share**, with every other ruling landed (its counter variant against `ruled`, read
 in the ruling's direction; C# twins toward / away):
 
-| Ruling | Counter variant | Moves | runs, now refused | refused, now runs | code only | C# toward / away |
-|---|---|---|---|---|---|---|
-| A: bare store writes through, `nonlocal` retired | `nonlocal-required` | 656 | 0 | 656 | 0 | 124 / 0 |
-| B: a nested def writes its enclosing `global x` | `nested-write-needs-own-global` | 2 | 0 | 2 | 0 | 0 / 0 |
-| Stage 2 with A and B | `stage2-not-landed` | 838 | 111 | 658 | 69 | 124 / 0 |
-| #1974 B1: `let` immutable | `let-stays-mutable` | 1,113 | 1,113 | 0 | 0 | 0 / 0 |
-| R-KX, both halves | `rkx-not-landed` | 421 | 349 | 0 | 72 | 349 / 0 |
-| R-KX's nested half | `rkx-same-scope-only` | 160 | 88 | 0 | 72 | 88 / 0 |
-| The binders ruling | `binders-not-landed` | 129 | 87 | 0 | 42 | 76 / 11 |
-| Ruling 2 | `module-reads-bare` | 683 | 170 | 75 | 438 | 0 / 120 |
-| `const` its usual meaning: a module `let` | `module-let-not-landed` | 1,935 | 0 | 791 | 1,144 | 460 / 0 |
+| Ruling | Counter variant | Moves | runs, now refused | refused, now runs | code only | other output | C# toward / away |
+|---|---|---|---|---|---|---|---|
+| A: bare store writes through, `nonlocal` retired | `nonlocal-required` | 656 | 0 | 656 | 0 | 0 | 124 / 0 |
+| Stage 2 with A and no-global | `stage2-not-landed` | 1,003 | 56 | 800 | 147 | 0 | 166 / 0 |
+| #1974 B1: `let` immutable | `let-stays-mutable` | 1,113 | 1,113 | 0 | 0 | 0 | 0 / 0 |
+| R-KX, both halves | `rkx-not-landed` | 503 | 479 | 0 | 24 | 0 | 479 / 0 |
+| R-KX's nested half | `rkx-same-scope-only` | 160 | 136 | 0 | 24 | 0 | 136 / 0 |
+| The binders rulings | `binders-not-landed` | 153 | 102 | 0 | 5 | 46 | 62 / 46 |
+| No-global (against ruling 2) | `global-kept` | 732 | 23 | 266 | 381 | 62 | 132 / 30 |
+| No-global's writes: N6's `global` half reversed | `module-writes-need-global` | 393 | 24 | 172 | 181 | 16 | 42 / 60 |
+| Binders write (against the no-reuse rule) | `binders-no-reuse` | 140 | 0 | 46 | 94 | 0 | 0 / 30 |
+| `const` its usual meaning: a module `let` | `module-let-not-landed` | 1,935 | 0 | 791 | 1,144 | 0 | 460 / 0 |
 
-(Each row counts the module-`let` twins of the shapes it moves.) Rulings 1 and C and the parameters ruling move no shape; R-QS's amendment is
-carried by the rulings above. **Dead as ruled** (decides something today, nothing as ruled): the
-claims `cannot-declare-crossing`, `interim-no-module-below` and `module-let-refused`; the resolution
-`read-module < interim-no-module-below` and the five `... < module-let-refused`; the 14
-`REGIONS.*.python_local` cells (they feed only the interim rule). `crossing` keeps 6 shapes.
+Rulings 1 and C and the parameters ruling move no shape; R-QS's amendment is carried by the rulings
+above. **Dead as ruled**: the claims `interim-no-module-below` and `module-let-refused`; 6
+resolutions (`read-module < interim-no-module-below` and the five `... < module-let-refused`); 9
+cells, the blocks' `REGIONS.*.python_local` (the binders' five decide since binders write: which
+binder writes and which may not reuse a name). `crossing` keeps 49 shapes (R-KX's store half).
 
-**The work outside the model** (each item tagged; the page lists them with their references, and
-`test_the_work_list_cites_what_is_there` checks each spec line still says what it quotes):
-
-- *Spec sentences, only with Stage 2:* variable_scoping.md:22 (N6's `nonlocal x`), :33 and its
-  example, :66 (the crossing store, SPY0621), :90 (the `nonlocal` bullets, R-SZ), :304 and its
-  example, :347 ("over a `var` local it is SPY0621"); keywords.md:59; README.md:147;
-  walrus_operator.md:135; comprehensions.md:190. *Can land now:* statements.md:123 (Stage 2's
-  description gains the retirement); variable_declaration.md:53 ("module scope `const`-only", stale
-  since the B9 amendment that statements.md:171 records); ruling 2's nine sentences. For the const
-  ruling: statements.md:154 (module `let` refused, SPY0340), :165 (class-body `let`: an instance
-  member, `@static let` a computed class constant), :303 and its example :313 (any initializer),
-  :348 ("no such thing as a per-instance constant"; its "`@final` field (if added in a future
-  version)" is stale, and `@final` on a field is deprecated); feature_roadmap.md:75, :79, :96, :98
-  and :99 (the `@final` field section: deprecated, `let` exactly once, `@static let`, a struct's
-  `let` once in each `__init__`); variable_declaration.md:10 (the
-  forms table), :44 and :266 (module `let` refused). For R-QS row 3: walrus_operator.md:135 ("over a
-  `let` or a parameter it is refused").
-- *rulings.yaml and the charter:* R-SZ (with Stage 2); R-QS amended: row 4 with Stage 2, rows 3, 5
-  and 6 now, rows 1 and 2 unchanged;
-  R-RK, R-KX, R-GV (B3 withdrawn, B4 amended), R-TB (now); R-MI unchanged; new rows for rulings 1,
-  2, A, B, C (as refined), the binders and the parameters rulings, and the 2026-12-12 class-body
-  rulings (with the stated departure from the CLR default: exactly once); the charter rows P21c
-  (index.md:87) and P108.
-- *The rule table:* ruling 2's 6 rows (28 shapes). No row maps a store, so A, B and Stage 2 move none.
-- *deviations.yaml:* new rows for A and B (with Stage 2), ruling 2, and ruling C's `math.pi` and
-  `_lock` (not rebindable);
-  `construct-target-reuses-outer-name` amended by the binders ruling; `block-scoping-*` unchanged.
-- *Issues:* #2425 (amend to the binders ruling and R-KX's nested half), #2844 (stays open, a bug),
-  #1974 (B3 withdrawn, B4 amended, the `nonlocal` deprecation added to Stage 2; B9: a module `let`
-  assign-once and read bare, landable before Stage 2), #2153 (stays open; its B3 premise goes);
-  #2435 has the two cells measured here, filed (a store to a `@final` field from outside its
-  class, CS0191: issuecomment-7641012941; to a `@static @final` field through the class, CS0117:
-  issuecomment-7641013154; both behind SPY0908); #2383 (an interface's `@static` field, CS0120):
-  until it is fixed the 8 computed interface `const`s stay `const` and the non-constant-`const`
-  diagnostic does not apply in an interface (owner: "sure. make sure it's tracked"; commented,
-  issuecomment-7641013410); #2147 already holds the `const`-through-an-instance cell (CS0176).
-- *Compiler:* with Stage 2: the bare-store-to-a-new-name diagnostic and its `let` steer;
-  write-through (A, B); the `nonlocal` deprecation (its warning's code and timeline left to the
-  implementation plan). Now: `global x` for reads (with its steer, the
-  interim retiring); `let` immutable; R-KX; `var` in binder positions and the bare-binder refusal;
-  the `with`-target rebind crash; a module `let` accepted (SPY0340 and its steer retire at module
-  level; read bare, never rebound, a read-only static named as a variable); a new diagnostic for a
-  `const` whose initializer is not a compile-time constant, steering to `let` (in an interface
-  after #2383); a class-body `let` accepted as an instance member and `@static` on it (SPY0340,
-  SPY0105 today); the at-most-once analysis (new: a may-assign twin of
-  `DefiniteFieldAssignmentAnalysis` over `__init__`'s CFG, the initializer counting) with a new code
-  for "assigned more than once" (number allocated in the semantic range) and its
-  `DiagnosticExplanations` entry; the every-path analysis extended to a class's instance `let`s,
-  reusing SPY0252, and a read in `__init__` before the assignment refused with SPY0252 too;
-  `FinalFieldValidator`'s gaps carried to
-  `let` (SPY0440 stays): it does not enter a def nested in `__init__` and checks only `self.x`, a
-  store through another receiver crashing (CS0191, #2435's class); `@final` on a field deprecated
-  like `auto` (`@static @final` works meanwhile; on a class or a method untouched; its warning's code
-  and timeline left to the implementation plan).
-- *Migration:* now: the stdlib's 78 `const`s and 34 `let`s, and `global x` in 13 functions; the
-  fixtures' 172 variables; the fixtures' computed `const`s to `let` (26 module, 1 local) and to
-  `@static let` (12 in a class or struct; the 8 in an interface stay `const` until #2383); `@final`
-  on a field to `let` (9 uses in 6 fixtures, none in the stdlib). With Stage 2: `nonlocal` in 9
-  lines of 7 fixtures (3 `.error`), none in the stdlib;
-  every bare first binding to `let` (not counted).
+**The work outside the model** (54 items can land now, 32 only with Stage 2; the page lists each
+with its reference, and `test_the_work_list_cites_what_is_there` checks each spec line still says
+what it quotes). New on 2026-12-12: the spec's N6 `global` half (variable_scoping.md:22, :32, :369;
+keywords.md:58) and its keywordless forms (variable_scoping.md:1367) with Stage 2, and `var` in the
+keyword table (keywords.md:34) now; R-KD reversed (#2424) and R-RK's "global, nonlocal or neither";
+new `deviations.yaml` rows for module writes and for binders that write (an enclosing function's or
+the module's variable, and `except ... as` keeping the exception); #1974 (B4, B9 restated, B11, the
+keywordless retirement) and #2424; the compiler's write-through to a module variable, `global`'s
+deprecation, the keywordless refusal with its fix-it, the binder that writes (each binder needs a
+write form: today's lowering declares) and a lint steering away from a bare binder that writes an
+existing variable (not designed); the migration's keywordless codemod and its respelling of each bare
+binder over a visible variable as `for var x`. Gone with ruling 2: its nine spec sentences, `global
+x` for reads, and the migration of 51 stdlib and 289 fixture read sites.
 
 **In what order:**
 
 | Step | Needs first | Why |
 |---|---|---|
 | 1. A module `let` accepted (#1974 B9); a class-body `let` (exactly once) and `@static let`, then `@final` on a field deprecated | nothing | the stdlib's 34 and the fixtures' 12 computed class and struct constants need them; refused today (SPY0340, SPY0105) |
-| 2. Ruling C in the stdlib (78 `const`, 34 `let`); `global x` in the readers of its 2 written variables | 1 | must precede 4 and 5 |
-| 3. The fixtures' module-variable reads; their computed `const`s to `let` | 1; the 8 in an interface wait on #2383 | each by what the fixture tests; a local one is assign-once only with B1 |
+| 2. Ruling C in the stdlib (78 `const`, 34 `let`) | 1 | the 78 compile as `const` today; it must precede 4 |
+| 3. The fixtures' computed `const`s to `let` | 1; the 8 in an interface wait on #2383 | each by what the fixture tests |
 | 4. A non-constant `const` initializer refused, steering to `let` | 2, 3; #2383 for an interface's | it refuses every computed `const` today |
-| 5. Ruling 2 | 2, 3 | refuses 131 reads that run today |
-| 6. R-KX, binders (`var` in binders), `let` immutable, the `with` crash, #2844 | nothing | each stands alone |
-| 7. Stage 2 (a new name needs `let`) | the corpus migrated to `let` | every bare first binding is refused |
-| 8. Rulings A and B (R-QS row 4) | 7 (decided 2026-12-12) | it lands with Stage 2; all 658 are refused today, so landing it earlier would have changed no running program, which was not chosen |
-| 9. `nonlocal` deprecated, then removed | 8 | until 8, `nonlocal` is the only way to write an enclosing local |
+| 5. `var` a hard keyword (B11) and in binder positions; R-KX, the binders ruling's comprehension half, `let` immutable, the `with` crash, #2844 | nothing | each stands alone; `var` as a name stops parsing |
+| 6. Stage 2: a new name needs `let` or `var`; the keywordless form refused with a fix-it | 5; the corpus migrated by #1974's codemod | every bare first binding and keywordless declaration is refused |
+| 7. Ruling A and no-global (R-QS row 4): write-through to an enclosing and a module variable; N6's `global` half reversed (#2424); binders write, and their lint | 6 | it lands with Stage 2 (decided); the store shapes are refused today, but a bare binder over a visible variable runs today and shadows, so the codemod of 6 respells it `for var x` (when binders write lands is open: with Stage 2 is the proposal) |
+| 8. `nonlocal` and `global` deprecated, then removed | 7 | until 7 they are the only way to write an enclosing local or a module variable |
 
-### #1974's October rulings, audited (2026-12-12; needs the owner)
+### #1974's October rulings, audited (2026-12-12; decided)
 
 The owner, on the mental model's "Only `let`, an annotated declaration": "don't we also have var?"
 #1974's October table (comment 6159692382, the B-table; 6159729921, B9 amended; 6160760816, B12)
-has `var`; the model's `ruled` stage spells none and uses the annotated declaration as the mutable
-form. An audit, no ruling: each row against what came after it (N6 and R-RK of #2424, R-KX, R-QS,
-and the rulings of 2026-12-09 to 2026-12-12) and against the model as ruled. The full table, with
-each row's wording, is `review.AUDIT_1974` (the "Start here" card "#1974's October rulings").
+has `var`. An audit, each row against what came after it (N6 and R-RK of #2424, R-KX, R-QS, and
+the rulings of 2026-12-09 to 2026-12-12) and against the model as ruled. The full table, with each
+row's wording, is `review.AUDIT_1974` (the "Start here" card "#1974's October rulings"). The two rows
+left open, B11 and 2026-09-21 A, were decided on 2026-12-12 with no-global.
 
 | Row | Later (when) | The model as ruled | Verdict |
 |---|---|---|---|
-| B1 `let` immutable, `var` mutable | confirmed by N5 (2026-11-01), R-GV (2026-11-21), R-QS (2026-11-24); refined by "give const its usual meaning" (2026-12-11) | `let.rebindable` false; the `var` row, spelled `x: int = 1` (`var` is SPY0103 today) | agrees |
-| B2 unrestricted shadowing | ruling 1 (2026-12-11); R-KX (reads above a shadow); the binders ruling (2026-12-11); R-LD (2026-11-05, module scope) | declarations shadow; `binder-reuses-local` | restated, tightened, contradicted |
+| B1 `let` immutable, `var` mutable | N5 (2026-11-01), R-GV (2026-11-21), R-QS (2026-11-24); "give const its usual meaning" (2026-12-11); `var` a hard keyword (2026-12-12) | `let.rebindable` false; the `var` row, spelled `var` as ruled | restated |
+| B2 unrestricted shadowing | ruling 1 (2026-12-11); R-KX; the binders rulings (2026-12-11, 2026-12-12); R-LD (module scope) | declarations shadow; `binder-writes`, `binder-reuses-local` | restated, tightened, contradicted |
 | B3 parameters `let`-like | "keep params reassignable" (2026-12-11) | `param.rebindable` true | superseded |
-| B4 a construct's binding is its `let` | the binders ruling (2026-12-11); comprehension target kept (2026-12-12) | REGIONS `rebindable` | superseded |
-| B5 the walrus | R-LR deferred, R-QS confirmed (2026-11-24), amended (2026-12-11) | `walrus-follows-store`, `walrus-on-fixed`, `new-local` | agrees |
-| B6 members need `let` / `var` / `const` | class-body rulings (2026-12-12): `let` instance member, `@final` field deprecated, `@static let` | outside; a `field` spelled keywordless | restated |
+| B4 a construct's binding is its `let` | the binders ruling (2026-12-11); a bare statement binder writes (2026-12-12); comprehension target kept | REGIONS `rebindable` | superseded |
+| B5 the walrus | R-QS (2026-11-24, amended 2026-12-11); no-global's walrus writes a module variable, the new-name hazard accepted (2026-12-12) | `walrus-follows-store`, `walrus-on-fixed`, `new-local` | restated |
+| B6 members need `let` / `var` / `const` | class-body rulings (2026-12-12) | outside; a `field` spelled `var` | restated |
 | B7 a `let` field assigned in every `__init__` | B12; R-RM, R-RQ; "exactly once" (2026-12-12) | outside | tightened |
 | B8 `let` field vs `prop get` | not re-asked | outside | outside |
-| B9 module `let`, `const`; amended: `var`, written with bare `=`, no `global` | N6 (2026-11-01, R-KD), R-RK (2026-11-24), landed (#2424 closed 2026-12-07); ruling 2 (2026-12-11); "const its usual meaning", ruling C | a module `var` only under `global x`; `let`, `const` bare | superseded, contradicted |
+| B9 module `let`, `const`; amended: `var`, written with bare `=`, no `global` | N6 (2026-11-01), ruling 2 (2026-12-11), both superseded by no-global (2026-12-12), with `global` deprecated rather than absent | a module `var` read bare and (with Stage 2) written bare | restated |
 | B10 lints | not re-asked | `own-fixed`; the warning outside | agrees |
-| B11 `var` a hard keyword | not re-asked; R-MF (2026-11-08): not a keyword today; this page's contextual reading (binders card) | no shape spells `var` | open |
+| B11 `var` a hard keyword | confirmed 2026-12-12 ("yes"); the binders card's contextual reading yields | a spelling: no verdict reads it | agrees |
 | B12 structs | R-RR (2026-11-25); exactly once (2026-12-12) | outside | outside |
 | Codemod: each declaration becomes `let` or `var` | ruling C, "const its usual meaning" | outside | restated |
-| 2026-09-21 A: "bare `x: int = 5` stops being a declaration" | reversed by nothing, restated only for class bodies (B6) | the keywordless form is the mutable declaration | open |
+| 2026-09-21 A: "bare `x: int = 5` stops being a declaration" | the keywordless form retired everywhere with Stage 2 (2026-12-12, "no") | refused as ruled, a fix-it to `let` or `var` | restated |
 
-**Restates:** B6 by the class-body rulings of 2026-12-12 ("retired" softened to "deprecated"); B2 by
-ruling 1; B9's `const` and `let` by "give const its usual meaning". **Tightens:** B7's "assigned in
-every `__init__`" (at least once on every path) becomes exactly once (2026-12-12); B2's shadowing,
-by R-KX. **Contradicts:** B2 read with B4 (a construct's binding is its own `let`, so it shadows),
-by the binders ruling's "a bare binder may not reuse a visible local"; B9 as amended ("a function
-writes a module `var` with bare `=`; there is no `global` keyword"), by N6 (writes need `global`)
-and ruling 2 (`global x` for reads and writes); B3, by "keep params reassignable"; R-QS's compile
-errors for its cells 8 to 10, by ruling 2 and R-QS row 4 as amended (recorded 2026-12-11).
-**Departs:** B11's hard keyword, by the binders card's contextual reading of `var` (the page is not
-a ruling). **Stale spec:** statements.md:279-281 ("no mutability axis", `let` "mutable") and
-variable_declaration.md:15 against B1; variable_declaration.md:52-53 ("module scope `const`-only")
-against B9 as amended.
+**Restates:** B6 by the class-body rulings ("retired" softened to "deprecated"); B2 by ruling 1;
+B9's `const` and `let` by "give const its usual meaning"; B9 as amended by no-global; 2026-09-21 A
+by the retirement of the keywordless form; B11 confirmed. **Tightens:** B7 becomes exactly once; B2's
+shadowing, by R-KX. **Contradicts:** B2 read with B4 (a construct's binding is its own `let`, so it
+shadows), by the binders rulings: a bare statement binder writes a visible `var` (2026-12-12), and a
+comprehension's may not reuse one (2026-12-11); B3, by "keep params reassignable". N6 and ruling 2,
+which contradicted B9 as amended, are superseded. **Stale spec:** statements.md:279-281 and
+variable_declaration.md:15 against B1; variable_declaration.md:52-53 against B9 as amended.
 
-**Undetermined.** (1) Whether a keywordless annotated declaration (`x: int = 1` in a function, a
-block or at the module) survives Stage 2: no ruling retires it outside class bodies (B6); against it
-stand 2026-09-21 A, the codemod ("each declaration becomes `let` or `var`") and the spec's "Stage 2
-retires the keywordless shadowing forms" (variable_scoping.md:1367); if it is retired, nothing says
-whether it becomes an error or a typed store. (2) Meanwhile, in Stage 1, it declares a new
-variable, shadowing any existing one (statements.md:121-123; measured, `x: int = 1` then
-`x: int = 2` prints 2), and is the only mutable declaration that parses (`var x: int = 1` is
-SPY0103; `var = 3` runs, so `var` is not a keyword yet). (3) When `var` parses, and whether as
-B11's hard keyword. (4) A walrus-made name is a `let` (B5, R-QS); no shape writes one twice.
-
-**`var` in the model (a proposal, not a ruling).** `var x = e` enters as a spelling of the existing
-`var` row at `ruled`: 0 verdicts move, since one row cannot tell two spellings apart. 7,179 of the
-13,294 shapes spell the keywordless form (5,013 in a function or a block, 2,852 at the module, 748 a
-class-body field, B6's `var` field). Its fate decides verdicts only if it survives Stage 2 with a
-meaning other than `var`: retired outright, each of those is refused until respelled; read as a
-typed store, the 3,090 in a function that re-declare a name bound outside the declaration (1,837
-run as ruled) are the ones whose meaning turns. The rules card and the mental model's row 1 now say
-"`let` or `var`", citing B1 and B11, and leave the keywordless form open (`review.keywordless`;
+**The keywordless form, as ruled (2026-12-12, "no"; the model's choice, asked "tell me what you
+chose and why").** The `var` row's verdicts at `ruled` are tied to the `var` spelling:
+`binding.SPELLING` maps `today` to the keywordless spelling and `ruled` to `var`, and
+`render(c, spelling="var")` prints the program as ruled; the keywordless program itself is refused as
+ruled (`binding.KEYWORDLESS_AS_RULED`: a compile error with a fix-it to `let` or `var`). The
+respelling covers 7,722 shapes: 7,179 with a keywordless variable (5,013 in a function or a block,
+2,852 at the module, 748 a class-body field) and 543 whose only keywordless line is a `@static`
+field (B6's `@static var`). 0 verdicts move, since one row cannot tell two spellings apart. The
+alternative, reading the keywordless form as a typed store, was not chosen: it would turn the 3,090
+shapes that re-declare a name bound outside the declaration (1,890 run as ruled) into writes of the
+outer binding, silently, which the owner's "no" and the fix-it rule out (`review.keywordless`;
 `test_the_1974_audit_is_the_models`).
 
 ## Experiment bed
@@ -1228,6 +1201,9 @@ one cell per stage) and ranks the flips by the shapes they change at either stag
 
 ### What the bed found
 
+Rows marked "against `ruled`" were measured against `ruled` as it stood when the row was added; the
+rows dated 2026-12-12 against `ruled` with no-global and binders writing.
+
 | Variant | Shapes changed (today, of the 11,359 not under a module `let`) | What moved |
 |---|---|---|
 | `baseline` | 0 | the control |
@@ -1243,11 +1219,14 @@ one cell per stage) and ranks the flips by the shapes they change at either stag
 | `blocks-leak` (slice 2) | 191 | `block.hides=False`: 135 new clashes, a binding seen after its block but maybe unbound against the outer read the text gives; 34 refusals run (the `finally` and `with` bodies, the `with` and `case` binders, which always bind; 10 after a nested binder), 19 of 34 as python does |
 | `comprehensions-leak` (slice 2) | 18 | `comp.hides=False`: 18 new clashes of the same kind (the target is unbound for an empty iterable) |
 | `s2-extended-to-case` (against `ruled`) | 77 | the binders ruling's option (2): 11 comprehension targets refuse -> run (S2 never named them), 4 run -> refuse, 58 change code (before ruling 2: 57, with 24 module-name reuses run -> refuse) |
-| `binders-reuse-module-too` (against `ruled`) | 60 | the binders ruling's what-if: 10 run -> refuse, 50 change code; before ruling 2 it refused the 24 module-name reuses that print other than python and 6 that print python's value, which ruling 2 now refuses as unbound |
-| `module-reads-bare` (against `ruled`) | 683 | ruling 2's rejected form, today's language: 170 refused that run, 75 new locals refused, 438 codes (section "Ruling 2") |
-| `global-each-def-declares-its-own` (against `ruled`) | 24 | ruling 2's other reading: 16 nested reads that run and print python's output are refused, 8 change code |
+| `global-kept` (against `ruled`, 2026-12-12) | 732 | ruling 2's model, no-global's counter-variant: 266 that run as ruled are refused, 23 refused run, 62 print another output, 381 change code |
+| `module-writes-need-global` (against `ruled`, 2026-12-12) | 393 | N6 kept through Stage 2 (formerly `module-reads-bare`): 172 refused, 24 run, 16 another output, 181 codes |
+| `binders-no-reuse` (against `ruled`, 2026-12-12) | 140 | the binders' no-reuse rule (2026-12-11, with the morning's module half): the 46 binders that write are refused, 94 change code |
+| `binders-ignore-module` (against `ruled`, 2026-12-12) | 140 | the no-reuse rule without its module half: 30 refused, 24 run, 16 another output, 70 codes |
+| `comp-target-writes` (against `ruled`, 2026-12-12) | 37 | a comprehension's target writes too: 26 refused now run (none as Python), 11 codes |
+| `positions` (against `ruled`, 2026-12-12) | 280 | design (B): 76 refused (the new-name walrus), 102 refused now run, 46 another output, 56 codes |
+| `keyword-only` (against `ruled`, 2026-12-12) | 190 | design (A): 76 refused, 26 run, 88 codes |
 | `nonlocal-reaches-declared-global` (against `ruled`) | 1 | ruling B's rejected (b): refused -> runs, where python refuses |
-| `nested-write-needs-own-global` (against `ruled`) | 2 | ruling B's rejected (a), python's rule: 2 refused that run as ruled |
 | `nonlocal-required` (against `ruled`) | 556 | ruling A's rejected form, the old rule: 556 refused (SPY0621) that run as ruled, none printing python's output |
 | `stage2-not-landed` (against `ruled`) | 738 | Stage 2 with A and B undone: 558 refused that run, 111 new locals (python's output) that run, 69 codes |
 | `let-stays-mutable` (against `ruled`) | 975 | #1974 B1 undone: the 975 `let` stores run |
@@ -1362,67 +1341,201 @@ becomes 1), both as python does. The model derives each: `read-module`, `read-en
 mark a module variable's reads too: as ruled, `read @ module:var/def` is SPY0200 and
 `read @ module:var/def+global` prints 10.
 Rulings A and B (2026-12-11) retire `nonlocal` with Stage 2: as ruled, `store @ module:none/def:var/def`
-writes the enclosing function's binding with no declaration, and `global x` is the only marker left.
+writes the enclosing function's binding with no declaration. No-global (2026-12-12) withdraws ruling
+2's read half and deprecates `global` too: as ruled, `read @ module:var/def` prints 10 again and
+`store @ module:var/def` writes the module's variable.
 
-### The `no-global` experiment (2026-12-12; not ruled)
+### No-global (owner, 2026-12-12: "yes"; the model's `ruled`)
 
-Asked from the owner's review: module variables as just the outermost scope. `VARIANTS["no-global"]`
-(`variants.NO_GLOBAL`), judged at `ruled`:
+Asked from the owner's review as an experiment, ruled the same day: module variables are just the
+outermost scope. Landing with Stage 2:
 
-- a function reads a module variable by bare name (`var.bare` true: ruling 2's read half undone);
-- with Stage 2, a bare store, augmented store or walrus writes it with no `global x` (the claim
-  `bare-store-writes-module`, pending; it wins over `crossing` and `cannot-declare-crossing` and
-  loses to `member-not-bare`), as ruling A writes an enclosing function's variable; a store past a
-  later enclosing binding stays refused (SPY0621);
-- `global x` is deprecated like `nonlocal`: accepted with today's meaning, so no shape moves for it;
-- a bare binder target may not reuse a module variable (`binder-reuses-module`); the sub-variant
-  `no-global-binders-ignore-module` lets it shadow.
+- a function reads a module variable by bare name (`var.bare` true at every stage; ruling 2's read
+  half withdrawn);
+- with Stage 2, a bare store, augmented store or walrus writes it with no `global x` (the pending
+  claim `bare-store-writes-module`; it wins over `crossing` and `cannot-declare-crossing` and loses
+  to `member-not-bare`), as ruling A writes an enclosing function's variable; a store past a later
+  enclosing binding stays refused (SPY0621); ruling B is subsumed;
+- `global x` is deprecated with Stage 2 like `nonlocal`: accepted with today's meaning, so no shape
+  moves for it, and until Stage 2 still how a function writes a module variable;
+- a bare binder over a module variable: "maybe compile error" that morning, superseded the same day
+  by binders write (next section).
 
-It is B9 as amended on 2026-10-13 again ("A function writes a module `var` with bare `=`. There is
-no `global` keyword"), which N6 reversed on 2026-11-01 and P79/P79b implemented (#2424, closed
-2026-12-07).
+It supersedes ruling 2 and N6's `global` half (#2424, P79/P79b, shipped 2026-12-07) and restates
+B9 as amended on 2026-10-13 ("A function writes a module `var` with bare `=`. There is no `global`
+keyword"), with `global` deprecated rather than absent. The counter-variants: `global-kept` (ruling
+2's model, 0 verdicts differ from `ruled` before no-global) and `module-writes-need-global` (N6 kept
+through Stage 2, today's language; formerly `module-reads-bare`, 0 verdicts differ). The no-global
+card ("Start here") compares no-global as decided that morning (`binders-no-reuse`) with
+`global-kept`:
 
-| Against `ruled` | `no-global` | binders ignore module |
+| Against ruling 2 (`global-kept`) | no-global, that morning | binders ignore module |
 |---|---|---|
 | shapes moved | 656 | 638 |
 | runs, now refused | 27 (17 walruses past a later enclosing binding, 10 reads after a binder that reuses the module's name) | 17 |
 | refused, now runs | 224 (140 reads, 42 stores, 42 `x += 1`) | 254 |
 | runs, writes another binding | 58 (walruses) | 58 |
 | refused, another code | 347 | 309 |
-| run and print other than Python (739 as ruled) | 935: +58 walrus, +42 store, +42 `x += 1`, +54 reads after a block declaration shadowing a module variable | 959 |
+| run and print other than Python (739 under ruling 2) | 935: +58 walrus, +42 store, +42 `x += 1`, +54 reads after a block declaration shadowing a module variable | 959 |
 | C# twins (409 move): toward / away | 132 / 0 (90 reads, 42 `x += 1`) | 162 / 0 |
 
-Ruling 2 took 120 reads away from C#'s answer; the experiment returns 90 (the binders it refuses
-cost 30, which C# lets shadow) and brings 42 augmented stores to C#'s `x += 1` on a static field.
+**Adding a module variable** (`review.added_module_variable`: 2,698 pairs, each shape with no
+module binding beside the same shape with a module variable). Under ruling 2: 0 change silently;
+182 refused programs run (130 `global x` declarations and 52 reads under one). Under no-global: **58
+change silently, one class**: a walrus on a name nothing else binds, in a function, declared a new
+local (R-QS; Python's answer) and now writes the module's variable, which outlives the call. Loud: 17
+walruses past a later enclosing binding are refused (SPY0621); 84 stores refused as ruled (a new name
+needs `let`) write the module; 192 reads that ran into nothing read it. One scope in, the same class
+exists under ruling A (`review.added_enclosing_variable`). B9's amendment argued "After Stage 2 a bare
+`=` never declares, so this is unambiguous"; R-QS kept the walrus declaring on a new name, so the
+walrus is the store form the argument does not cover. The options were (i) a walrus never declares
+once Stage 2 lands; (ii) a walrus on a module variable's name is refused; (iii) accept it.
+**Decided: (iii)** (owner, 2026-12-12: "iii"), a stated hazard (rule 8 above, a `deviations.yaml`
+row with Stage 2). The three-designs section below measures (i) as part of designs (B) and (A).
 
-**Adding a module variable** (`review.added_module_variable`: 2,698 pairs, each shape with no module
-binding beside the same shape with a module variable). As ruled: 0 change silently; 182 refused
-programs run (130 `global x` declarations and 52 reads under one, which name nothing until the
-variable exists); none that ran is refused. Under `no-global`: **58 change silently, one class**: a
-walrus on a name nothing else binds, in a function (a def, nested def, method, block body, `if` or
-`while` test, lambda or comprehension), declared a new local (R-QS; the ruled answer and Python's)
-and now writes the module's variable, which outlives the call. Loud: 17 walruses past a later
-enclosing binding are refused (SPY0621); 84 stores refused as ruled (a new name needs `let`) write
-the module; 192 reads that ran into nothing read it. One scope in, the same class exists as ruled:
-adding a variable to an enclosing function turns 46 nested walruses from a new local into a write of
-it (ruling A, `review.added_enclosing_variable`); the experiment extends the class from the
-enclosing function's text to the whole module, a variable below the function included (N1). Outside
-the bed: a binder's body (refused, loud; the sub-variant shadows, unchanged), an `out x` argument
-(if one on an unbound name declares, it joins the walrus's class) and an import (also adds a module
-name; not judged).
+**Real code.** No-global removes ruling 2's cost: 51 read sites (21 functions, 5 stdlib files) and
+289 (108 functions, 93 fixture files) need no `global x`. The 2 stdlib `global` lines
+(socket_module.spy:581, random_module.spy:16) and 46 fixture lines in 37 files (28 with `.expected`,
+9 with `.error`) become deprecated with Stage 2 and keep working. `test_the_no_global_card_is_the_models`
+(review) and `test_the_no_global_counter_variants` (variants) pin the numbers.
 
-B9's amendment argued "After Stage 2 a bare `=` never declares, so this is unambiguous". R-QS
-(2026-11-24) kept the walrus declaring a `let` on a new name, so the walrus is the store form the
-argument does not cover. Closing it: (i) a walrus never declares once Stage 2 lands; (ii) a walrus
-on a module variable's name is refused (N6 kept for the walrus alone); (iii) accept it.
+### Binders write (owner, 2026-12-12)
 
-**Real code.** It removes ruling 2's cost: 51 read sites (21 functions, 5 stdlib files) and 289
-(108 functions, 93 fixture files) need no `global x`; with ruling C the 13 stdlib functions that
-still would (the readers of `_random` and `_default_timeout`) need none. The 2 stdlib `global`
-lines (socket_module.spy:581, random_module.spy:16) and 46 fixture lines in 37 files (28 with
-`.expected`, 9 with `.error`) become deprecated and keep working. It adds the silent walrus class
-and module writes Python never makes. `test_the_no_global_experiment` (variants) and
-`test_the_no_global_card_is_the_models` (review) pin the numbers.
+"me personally, i would go for consistency. simpler language and mental model. linters can steer
+away from using them, but if someone wants to, they can." As ruled, a bare `for`, `with ... as`,
+`except ... as` or `case` target behaves like a walrus: on a name nothing visible binds it declares
+(a binding of its construct); on a visible `var` (its function's, bound above it; an enclosing
+function's; the module's) it writes that binding, and the value's type must fit the variable's; on a
+visible `let` or `const` it is a compile error; `for var x` shadows. It reverses the 2026-12-11
+no-reuse rule for statement binders (locals included) and the morning's "maybe compile error" over a
+module variable (counter-variants `binders-no-reuse`, `binders-ignore-module`). Under `global x` or
+`nonlocal x` R-MI's refusal stays. A lint steering away from a bare binder that writes an existing
+variable goes on the work list (not designed here).
+
+In the model: the pending claim `binder-writes` (`Facts.binder_written`; verdict `_binder_writes`,
+a `("binder", where, value, seen)` run that render predicts), which beats the read claims and
+`declaration-reads`; `binder-reuses-local` and `binder-reuses-module` now hold only where a
+comprehension's target is involved (the module's half not under a declaration, which is R-MI's
+`binding-under-declaration`). Which binder writes is read from REGIONS, not from a kind's name: a
+binder (`target`) that Python binds in its function (`python_local`) writes; a comprehension's target
+is the one that Python does not, so flipping either cell reaches the claim (`STATEMENT_BINDERS` is
+derived from them).
+
+| Against the morning's binders (`binders-no-reuse`) | Count |
+|---|---|
+| shapes moved | 140 |
+| refused, now run | 46: 26 write the function's own variable (all print Python's output), 20 the module's (none do: Python's binder makes a local) |
+| refused, another code | 94: 70 an `except ... as` or `with ... as` over the bed's `int` variable, the assignment's type error (SPY0220, measured for `x = ValueError("v")` and `x = open(...)`), the rest R-MI's code alone |
+| run and print other than Python | 955 (935 that morning) |
+| C# twins (124 move): toward / away | 0 / 30 (C# refuses a binder over a local, CS0136) |
+| adding a module variable: silent pairs / binder reads refused that now run | 58 (the walrus class, unchanged) / 16 more |
+| adding an enclosing local: binder pairs that change silently | 8 (the binder's write moves from the module's variable to the new local) |
+| against today: shapes `binder-writes` decides | 116: 38 run today and run with another output (26 now Python's, 12 module writes), 62 run today and are refused (the type error), 16 refused either way or refused today |
+
+The 38 are the migration hazard: today's bare binder shadows, so a program that runs today keeps
+running and means something else; the codemod can respell each bare binder over a visible variable
+`for var x`, which keeps today's meaning. **Per binder:** `except ... as` written into an outer
+variable outlives the handler (Python unbinds it; a later read raises UnboundLocalError, measured),
+and the variable's type must hold the exception; `with ... as` keeps the disposed resource (as
+Python keeps the closed file; today's lowering is `using var`, and a rebind crashes, SPY0908); a
+`case` capture in a pattern that fails after it needs a rule (write on a successful match only); a
+`for` target over an empty iterable leaves the variable as it was. A type mismatch between the
+element and the variable is SPY0220, where Python rebinds to any type.
+
+**Open: a comprehension's `for` target.** As ruled it may not reuse a visible name (it needs `for var
+x`) and a walrus onto it is a compile error. The variant `comp-target-writes` (not ruled) makes it
+write: `[x * 2 for x in items]` with a visible `var x` leaves `x` at the last item. It moves 37
+shapes (26 refused now run, 11 change code); Python agrees on 0 of the 26 (a Python 3
+comprehension's target is its own scope); C#: 35 twins move, 0 toward, 4 away (a lambda parameter
+shadows). Neither oracle writes, so there "consistency" departs from both.
+
+### Keyword walrus forms (needs the owner)
+
+The owner wondered about `(let x := 5)` and `(var x := 5)`. Measured today (sharpyc on this branch;
+CPython 3.15.2 for the bare twins, `review.KW_WALRUS`): a bare walrus runs in an `if` test, a `while`
+test, a comprehension's condition, a call argument, a lambda's body, a statement of its own and
+after the `if` whose test made it, each with Python's output; `(let x := 5)` is SPY0100 and
+`(var x := 5)` SPY0104 everywhere (`var` is not a keyword yet). Under R-QS a new-name walrus's
+binding lives in the block of its statement (a comprehension condition's in the function, unready
+after it); a keyword form could keep that scope or take the construct's, as `for var x` does (C#'s
+`is var` is scoped to the enclosing statement, Rust's `if let` to the arm). A bare walrus on a new
+name already makes a `let`, fresh per pass in a `while` test, so `while (let line := read())` says
+explicitly what the bare form does, and differs only where `line` is already visible (the bare form
+writes, the keyword form shadows). `(var x := e)` would be the one walrus-made name that can be
+written again. A lint steering every new-name walrus to `(let x := e)` would close the 58-pair silent
+class (a keyword walrus never writes). The choices: (a) neither; (b) `(var x := e)` only, mirroring
+`for var x`; (c) both; and for (b) or (c) the scope.
+
+### Declare or write: three designs (needs the owner)
+
+The owner, after ruling binders write, questioned the declare-or-write hybrid itself. Two variants
+against `ruled` (`variants.DESIGN_OPTIONS`), nothing ruled:
+
+- **(C)** `ruled`: a bare walrus or bare binder target declares on a new name and writes a visible
+  `var`.
+- **(B)** `positions`: declaring positions (`let`, `var`, a parameter, every binder target, a
+  comprehension's included) always make a fresh, block-scoped binding that shadows; store positions
+  (`=`, augmented `=`, the bare walrus) always write the nearest visible binding and are a compile
+  error on an unbound name (`walrus-needs-let`, `comp-walrus-needs-let`); `(let x := e)` declares in
+  an expression (not spelled by the bed). #1974 section 2's October position for binders, and close
+  to today's compiler for them.
+- **(A)** `keyword-only`: as (B), but a binder declares only with the keyword (`for var x in`); a
+  bare binder target is a store (`binder-stores`), a compile error on an unbound name
+  (`bare-binder-needs-var`).
+
+| | (C) as ruled | (B) positions | (A) keyword-only |
+|---|---|---|---|
+| shapes moved against today / against (C) | 6,014 / 0 | 6,004 / 280 | 6,172 / 190 |
+| add a module variable: silent pairs, a new name turned into a write | 58 | 0 | 0 |
+| add an enclosing local: the same | 24 | 0 | 0 |
+| add an enclosing local: a write / a read that moves to it (any write-through design) | 68 / 164 | 60 / 184 | 72 / 164 |
+| run and print other than Python | 955 | 1,055 | 981 |
+| ... a store reaching an outer binding / a read after a binder / after a block declaration | 800 / 20 / 135 | 800 / 120 / 135 | 800 / 46 / 135 |
+| C# twins: all agree / = C# only / = Python only / alone or all differ | 2,356 / 1,141 / 126 / 244 | 2,374 / 1,107 / 100 / 286 | 2,356 / 1,137 / 126 / 248 |
+| refused where Python runs | 3,699 | 3,712 | 3,749 |
+| ... a bare walrus on a new name / a comprehension's / a bare binder on a new name | 0 / 0 / 0 | 124 / 3 / 0 | 124 / 3 / 21 |
+| ... refused here, not in (C) / refused in (C), not here | 0 / 0 | 76 / 63 | 76 / 26 |
+| exceptions the rule needs | 3 (a comprehension's target; `except ... as` outlives its handler; a failed `case` capture) | 0 | 2 (the last two, for the bare form) |
+
+Adding a module variable moves no write or read in any design (the module is the outermost scope).
+(B) and (A) refuse the new-name walrus, so adding a variable turns a refusal into a run, which is
+loud. (B) leaves more reads unlike Python: a binder target is block-scoped, so the read after a loop
+sees the outer variable where Python's loop wrote it. (A) refuses every bare binder on a new name;
+spelled `for var x`, those mean what (B)'s do.
+
+**Real code** (`build_tools/semantic_model/corpus_scan.py`, a textual scan: indentation scopes, no
+parser; the stdlib's 61 files and the fixtures' 4,290, Integration and Conformance): bare walruses on
+a name nothing visible binds, each `(let ...)` under (B) and (A): stdlib 0, fixtures 56 of 88 (9 in
+`.error` fixtures). Binder targets that reuse a visible name: `for` stdlib 0 of 74, fixtures 19 of
+608 (10 `.error`); `with`/`except ... as` stdlib 0 of 39, fixtures 11 of 200; a comprehension's
+fixtures 7 of 245. Under (C) and (A) each writes the outer variable; under (B) each keeps today's
+meaning. Reads of a binder target after its block: 13 in the fixtures where the name is visible
+otherwise (today the outer binding; under (C) and (A) the loop's last value), 1 where it is not.
+Under (A), bare binders on a new name to respell: stdlib 113, fixtures 1,016.
+
+**One binding per loop, or one per pass?** Observable only through closures; measured (sharpyc on
+this branch, CPython 3.15.2, the C# twin with Roslyn; `review.CLOSURES`):
+
+| Program | sharpyc | Python | C# |
+|---|---|---|---|
+| (1) lambdas made in a `for` body, called after the loop | 0 1 2 | 2 2 2 | 0 1 2 |
+| (2) the same with a nested def | 0 1 2 | 2 2 2 | 0 1 2 |
+| (3) a comprehension of lambdas capturing its target | 0 1 2 | 2 2 2 | 0 1 2 |
+| (4) a `while` body's `let k`, captured on each pass | 0 1 2 | 2 2 2 | 0 1 2 |
+| (5) the target reassigned in the body before the capture | 0 10 20 | 20 20 20 | CS1656 |
+
+C#'s own `for (int i = 0; i < 3; i++)` shares one variable (3 3 3). The model's `late` (a def or a
+lambda reads an enclosing binding when it runs, by reference) is silent on how many bindings a loop
+makes, and no shape covers it: every binder shape iterates over a one-item list and makes its closure
+after the construct. **The owner's lean** (2026-12-12, to be confirmed with the three-design ruling):
+"maybe it's better to match C#/Rust, as it is fresh per pass as mentioned above". A `for` target a
+fresh binding per pass, as C#'s `foreach` and Rust's `for`; today's compiler already does it in all
+five cases. Python's one binding per loop makes it a silent deviation (a `deviations.yaml` row, "a
+loop target is fresh per pass"), with no shape in the bed. For a comprehension's target it means
+fresh per element (3), and for a `while` body's declaration fresh per pass (4), both today's. Under
+(C) and (A)'s bare form a binder over a visible `var` writes that one variable on every pass, so
+closures in the body see its last value (Python's), while over a new name each pass is fresh: the
+lean holds there only for a new name or `for var x`; (B) is fresh always.
 
 ### Adding a property or a variant
 
@@ -1481,27 +1594,32 @@ whatever its code, a refusal never agrees with a raise):
 
 | Which agree | Sharpy today | Sharpy as ruled |
 |---|---|---|
-| all three | 1,942 | 1,888 |
-| Sharpy = C# != Python | 422 | 881 |
-| Sharpy = Python != C# | 75 | 25 |
-| Sharpy alone (Python = C#) | 0 | 54 |
-| all three differ | 755 | 346 |
+| all three | 1,942 | 1,924 |
+| Sharpy = C# != Python | 422 | 947 |
+| Sharpy = Python != C# | 75 | 101 |
+| Sharpy alone (Python = C#) | 0 | 18 |
+| all three differ | 755 | 204 |
 
-(Before rulings A and B it was 1,888 / 785 / 25 / 54 / 442: their 96 augmented stores in a nested def move from "all three differ" to "Sharpy = C#". Before ruling 2 it was 1,930 / 863 / 75 / 12 / 314.)
+(Under ruling 2, before no-global and binders write (2026-12-12), it was 1,888 / 881 / 25 / 54 / 346;
+before rulings A and B 1,888 / 785 / 25 / 54 / 442: their 96 augmented stores in a nested def move
+from "all three differ" to "Sharpy = C#". Before ruling 2 it was 1,930 / 863 / 75 / 12 / 314.)
 
-**Where a ruling is a C# rule.** The Sharpy = C# class grows from 422 to 881 as ruled
-(`pending-rulings-landed`: 502 twins toward C#, 97 away: 22 a comprehension's target, below, and 75
-module-variable reads ruling 2 refuses). Explicitly (and rulings A and B: a C# local function writes
-the local it captures, so all 96 augmented-store twins they let run print what C# prints):
+**Where a ruling is a C# rule.** The Sharpy = C# class grows from 422 to 947 as ruled
+(`pending-rulings-landed`: 541 twins toward C#, 34 away). Explicitly (and rulings A and B with
+no-global: a C# local function writes the local it captures and a method a static field, so all 138
+augmented-store twins they let run print what C# prints):
 
-1. **The binders ruling is CS0136.** Of the 129 twin reads `binder-reuses-local` refuses, C#
-   refuses 108 with CS0136 (a `foreach`, `catch`, `using` or pattern variable may not reuse an
-   enclosing local's name). Every one of the other 21 involves a comprehension's target, whose twin
-   is a lambda parameter, which C# lets shadow a local (since C# 8): there the ruling is stricter
-   than C#, and 12 of them are the "Sharpy alone" class (python and C# both run and agree).
-2. **R-KX is CS0841.** All 193 reads above the function's own binding that R-KX refuses as ruled
-   (275 before ruling 2, which makes the other 82 plain unbound reads) are refused by C# as a local
-   used before its declaration (CS0841; CS0844 where the local hides a field).
+1. **The binders ruling was CS0136.** Before binders write (2026-12-12), `binder-reuses-local` refused
+   129 twin reads and C# refused 108 of them with CS0136 (a `foreach`, `catch`, `using` or pattern
+   variable may not reuse an enclosing local's name). As ruled it refuses only where a comprehension's
+   target is involved: 29, of which C# refuses 8 (a statement binder nested in the comprehension's
+   twin). The other 21 have a lambda parameter as the twin, which C# lets shadow a local (since C#
+   8): there the ruling is stricter than C#, and 18 reads are the "Sharpy alone" class (python and
+   C# both run and agree). A statement binder that writes its function's own variable prints
+   Python's answer where C# refuses (CS0136): 26 of the "Sharpy = Python" class.
+2. **R-KX is CS0841.** All 275 reads above the function's own binding that R-KX refuses as ruled
+   (193 under ruling 2, which made 82 plain unbound reads; no-global gives them back) are refused by
+   C# as a local used before its declaration (CS0841; CS0844 where the local hides a field).
 3. **R-KX's nested extension is CS0841 too.** All 128 nested reads option (a) refuses are refused by
    C# the same way: a local function may not read a local its enclosing method declares below it.
    The owner's option (a) is C#'s rule.
@@ -1511,20 +1629,25 @@ the local it captures, so all 96 augmented-store twins they let run print what C
 
 **Where Sharpy is not C#.**
 
-1. **A method reads a class member's name**: 25 reads in a method of a class with a member `x`
-   read the module's constant `x` in Sharpy and python and the member in C# (C# methods see members
-   unqualified); 75 today, the other 50 (a module variable) are refused by ruling 2.
-   `class-is-not-closed` brings 100 twins to C#'s answer.
-2. **Ruling 2 moves Sharpy away from C#.** C# reads a static field by bare name: 120 twins leave
-   C#'s answer and none join it (`module-reads-bare` against `ruled`). 42 of them are now "Sharpy
-   alone": Python and C# both read the module's value, Sharpy refuses (SPY0200). The other 12 of that
-   class are comprehension targets the binders ruling refuses.
-3. **The residue of the rulings.** All 81 twin reads that still print other than python once every
-   ruling lands differ from C# too: a declaration in a block body that reuses an enclosing local.
-   Sharpy reads the outer local, python the block's, and C# refuses it (CS0136). Ruling 1 decides
-   Sharpy's answer is right. (Before ruling 2 there were 159, 78 printing what C# prints: 54 block
-   declarations under a module variable, 18 construct targets and 6 captures reusing a module name.)
-   The 96 twin writes that print other than python as ruled (rulings A and B) print what C# prints.
+1. **A method reads a class member's name**: 75 reads in a method of a class with a member `x`
+   read the module's variable or constant `x` in Sharpy and python and the member in C# (C# methods
+   see members unqualified), today and as ruled (ruling 2 refused the 50 over a module variable;
+   no-global reads them again). `class-is-not-closed` brings 100 twins to C#'s answer. And 26 reads
+   after a bare binder that writes its function's own variable (binders write): Sharpy and python
+   print the binder's value, C# refuses the twin (CS0136).
+2. **Ruling 2 moved Sharpy away from C#; no-global moves it back.** C# reads a static field by bare
+   name: ruling 2 took 120 twins away from C#'s answer. As ruled (2026-12-12), against ruling 2's
+   model (`global-kept`), 132 come to C#'s answer and 30 leave it, the binders that write (C#'s
+   binder shadows a static field or is refused over a local, CS0136). "Sharpy alone" is 18, every
+   one a comprehension target the binders ruling still refuses.
+3. **The residue of the rulings.** 151 twin reads still print other than python once every ruling
+   lands: 81 block declarations that reuse an enclosing local (Sharpy reads the outer local, python
+   the block's, C# refuses it, CS0136; ruling 1 decides Sharpy's answer is right), 54 block
+   declarations under a module variable, which C# prints as Sharpy does (a block local hides a static
+   field), and 16 reads after a bare binder that wrote the module's variable or an enclosing local
+   (binders write), where C#'s binder shadows (12) or is refused (4). Under ruling 2 only the 81 were
+   left. The 138 twin writes that print other than python as ruled (rulings A and B, 96; no-global,
+   42) print what C# prints.
 4. **An augmented store to a name C# can see**: 204 `x += 1` refused by Sharpy and raising in
    python run in C#, which writes the enclosing local a nested function captures (132, SPY0621) or
    the class member a method sees (72, SPY0606 and a companion code). Sharpy and python both reject
@@ -1535,7 +1658,7 @@ and taken out of it; the what-ifs of a ruling against `ruled`, the rest against 
 
 | Variant | Against | Changed | Toward C# | Away from C# |
 |---|---|---|---|---|
-| `pending-rulings-landed` | today | 806 | 502 | 97 |
+| `pending-rulings-landed` | today | 744 | 541 | 34 |
 | `class-is-not-closed` | today | 333 | 100 | 65 |
 | `use-before-definition-raises` | today | 385 | 39 | 112 |
 | `outer-reads-need-a-declaration` | today | 918 | 296 | 468 |
@@ -1547,20 +1670,26 @@ and taken out of it; the what-ifs of a ruling against `ruled`, the rest against 
 | `capture-by-value` | today | 163 | 0 | 120 |
 | `comprehensions-leak` | today | 18 | 0 | 18 |
 | `comprehension-is-a-function` | today | 8 | 0 | 4 |
-| `rkx-same-scope-only` (option (c)) | ruled | 128 | 0 | 56 |
-| `binders-reuse-module-too` | ruled | 30 | 0 | 0 |
-| `s2-extended-to-case` | ruled | 53 | 11 | 0 |
-| `module-reads-bare` (ruling 2's rejected form) | ruled | 409 | 120 | 0 |
+| `rkx-same-scope-only` (option (c)) | ruled | 128 | 0 | 104 |
+| `let-stays-mutable` | ruled | 0 | 0 | 0 |
+| `global-kept` (ruling 2, 2026-12-12) | ruled | 493 | 30 | 132 |
+| `module-writes-need-global` (2026-12-12) | ruled | 205 | 60 | 42 |
+| `binders-no-reuse` (2026-12-12) | ruled | 124 | 30 | 0 |
+| `binders-ignore-module` (2026-12-12) | ruled | 130 | 60 | 0 |
+| `comp-target-writes` (2026-12-12) | ruled | 35 | 0 | 4 |
+| `positions` (design (B), 2026-12-12) | ruled | 143 | 46 | 62 |
+| `keyword-only` (design (A), 2026-12-12) | ruled | 61 | 0 | 4 |
+| `s2-extended-to-case` | ruled | 131 | 48 | 0 |
 | `nonlocal-required` (ruling A's rejected form) | ruled | 96 | 0 | 96 |
-| `stage2-not-landed` | ruled | 96 | 0 | 96 |
-| `nested-write-needs-own-global`, `let-stays-mutable` | ruled | 0 | 0 | 0 |
-| `rkx-not-landed` | ruled | 321 | 0 | 249 |
-| `binders-not-landed` | ruled | 129 | 11 | 76 |
+| `stage2-not-landed` | ruled | 171 | 0 | 138 |
+| `rkx-not-landed` | ruled | 403 | 0 | 379 |
+| `binders-not-landed` | ruled | 143 | 46 | 62 |
 
 The rejected options of R-KX, the parameters and the capture all move away from C#: option (c) of
-R-KX takes 56 reads out of C#'s answer as ruled (104 before ruling 2), the let-like parameters 200,
-and capturing by value 120 (C# captures the variable). Ruling 2 is the one decided ruling that
-moves away from C# (120); rulings A and B move only toward it (96).
+R-KX takes 104 reads out of C#'s answer as ruled (56 under ruling 2), the let-like parameters 200,
+and capturing by value 120 (C# captures the variable). Ruling 2 was the one decided ruling that moved
+away from C# (120; superseded); rulings A and B with no-global move only toward it (138). Binders write
+moves 30 away from C#'s answer against the no-reuse rule (CS0136 refuses a binder over a local).
 
 `class-is-not-closed` gives a member read the member's value (`render.member_value`, 30 + i): the
 prediction read 20 + i before the C# twin measured it, a renderer error that changed no pinned count
@@ -1644,7 +1773,8 @@ model, the records that still say otherwise are listed for a follow-up; the mode
 
 **Decided (owner, 2026-12-11): "`for var x` only, var-like by default"**, with "the nested
 comprehension needs `for var x` too". Modelled in "The binders ruling" below; it replaces S2 and
-answers question 4.
+answers question 4. **Superseded 2026-12-12 for statement binders** (binders write, like a walrus);
+a comprehension's target keeps the no-reuse rule (item 15). Counter-variant `binders-no-reuse`.
 
 **Decided (owner, 2026-12-11), ruling 1: a block declaration shadows** and ends with the block
 ("like Rust"). Today's behaviour; the 81 residue reads are its deviation from python (section
@@ -1652,7 +1782,8 @@ answers question 4.
 
 **Decided (owner, 2026-12-11), ruling 2: `global x` for reads as well as writes** of a module
 variable; a nested def sees its enclosing def's declaration (the owner's lean). Pending in the
-model (section "Ruling 2"); `mod.x` deferred.
+model (section "Ruling 2"); `mod.x` deferred. **Superseded 2026-12-12 by no-global**; its model is
+the counter-variant `global-kept`.
 
 **Decided (owner, 2026-12-11), rulings A, B and C: "1) retire. 2) bare store writes. it's
 consistent. 3) const".** `nonlocal` is retired with Stage 2 (a bare store writes the nearest visible
@@ -1677,7 +1808,20 @@ new code for "assigned more than once"), and "fold it into SPY0252, and leave de
 implementation plan" (a read before the assignment is SPY0252; the deprecation warnings are the
 implementation plan's).
 
-**Open (2026-12-12):** items 12 and 13, from the owner's review ("don't we also have var?").
+**Decided (owner, 2026-12-12), five answers from the review.** (1) No-global ("yes"), landing with
+Stage 2: a module variable is the outermost scope, read bare (ruling 2's read half withdrawn) and,
+with Stage 2, written bare by a store, augmented store or walrus; `global x` deprecated like
+`nonlocal` and still required to write until then. It supersedes ruling 2 and N6's `global` half
+(#2424), restates #1974 B9 as amended 2026-10-13 and subsumes ruling B. (2) The silent walrus class:
+"iii", accepted, a stated hazard. (3) A bare binder over a visible module variable a compile error
+("maybe compile error"), superseded the same day by (6). (4) The keywordless `x: int = 1` does not
+survive Stage 2 ("no"): retired everywhere, a compile error with a fix-it to `let` or `var`.
+(5) `var` a hard keyword ("yes"): B11 stands, backticks escape it. (6) **Binders write**, ruled the
+same day: "me personally, i would go for consistency. simpler language and mental model. linters can
+steer away from using them, but if someone wants to, they can." A bare statement binder behaves like
+a walrus (section "Binders write"). Items 12 and 13 below.
+
+**Open (2026-12-12):** items 14 to 18.
 
 1. **Decided: yes** ("yes they should"). Should the model's gate join the commit gate? It runs in
    the Python job without a compiler; the cache goes stale when the compiler changes, and
@@ -1698,7 +1842,8 @@ implementation plan's).
    refused at `ruled` (15); (b) no, and a `deviations.yaml` row states it (12 shapes keep running,
    printing the outer value).
 5. **Decided 2026-12-11, ruling B: (c).** A write from a def nested in one that declares `global x`:
-   a bare store writes it; `global x` is the one marker (section "Ruling B").
+   a bare store writes it; `global x` is the one marker (section "Ruling B"). Subsumed 2026-12-12 by
+   no-global, which writes a module variable bare from any function.
 6. **Decided 2026-12-11, ruling A: retire.** `nonlocal` is retired with Stage 2: a bare store writes
    the nearest visible binding (section "Ruling A"). Ruling C (the stdlib's never-written module
    variables become `const`) is a migration the model needs no change for (section "Ruling C").
@@ -1719,12 +1864,27 @@ implementation plan's).
 11. **Decided 2026-12-12: keep it refused.** R-QS row 5's "var-like" and a comprehension's target:
     the model keeps a comprehension's `for` target not rebindable (a walrus onto it is SPY0704 today,
     Python's SyntaxError); row 5 now states the exception.
-12. **Open.** Does a keywordless annotated declaration (`x: int = 1` in a function, a block or at
-    the module) survive Stage 2 as a spelling of `var`, or is it retired in favour of `let` / `var`
-    everywhere (2026-09-21 A, the codemod), and if retired, is it an error or a typed store? The
-    model reads it as `var` (0 verdicts move); section "#1974's October rulings, audited". Also
-    there: B11's hard keyword against the binders card's contextual `var`, and the B-rows the
-    rulings of 2026-12-09 to 12 restate, tighten or contradict.
-13. **Open (an experiment, not asked as a ruling).** `no-global`: module variables as the
-    outermost scope (section "The `no-global` experiment"). Its one silent class is the walrus on a
-    new name; if it were wanted, which of (i) to (iii) closes it.
+12. **Decided 2026-12-12: retired** ("no"). The keywordless `x: int = 1` is a compile error with a
+    fix-it to `let` or `var` everywhere once Stage 2 lands. In the model the `ruled` verdicts are tied
+    to the `var` spelling (`binding.SPELLING`, `render(..., spelling="var")`), and the keywordless
+    program is refused as ruled (`binding.KEYWORDLESS_AS_RULED`). B11 decided too: `var` a hard
+    keyword (section "#1974's October rulings, audited").
+13. **Decided 2026-12-12: yes** (no-global), with the silent walrus class accepted ("iii").
+14. **Open: declare or write, three designs** (section "Declare or write"). (C) as ruled, the
+    binder a walrus; (B) `positions`: declaring positions always fresh, store positions never
+    declare, `(let x := e)` in an expression; (A) `keyword-only`: (B) with `for var x` required to
+    declare. With it, the owner's lean (2026-12-12, "maybe it's better to match C#/Rust, as it is
+    fresh per pass"): a `for` target a fresh binding per pass, today's compiler's behaviour, a silent
+    deviation from Python stated as a `deviations.yaml` row.
+15. **Open: a comprehension's `for` target** under binders write: as ruled it may not reuse a
+    visible name (it needs `for var x`) and a walrus onto it is a compile error; the variant
+    `comp-target-writes` makes it write as the statement binders do (section "Binders write").
+16. **Open: when binders write lands.** Proposed with Stage 2 (work list, step 7): today a bare
+    binder over a visible variable runs and shadows, so landing it changes running programs silently
+    unless #1974's codemod respells each such binder `for var x`. And the lint's default (on or off).
+17. **Open: keyword walrus forms** `(let x := e)` / `(var x := e)` (section "Keyword walrus
+    forms"): (a) neither; (b) `(var x := e)` only; (c) both; and for (b) or (c) the scope, the
+    enclosing block (R-QS) or the construct.
+18. **Open (outside the bed):** a walrus-made `let` stored to later (B5: refused) is in no shape;
+    a binder in a nested function over an enclosing variable, a binder over a `let` or `const`, and
+    `for var x` are not shapes either.

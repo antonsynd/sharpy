@@ -8,6 +8,7 @@ of both tables, and one variant's result is pinned against shapes read by hand.
 from __future__ import annotations
 
 import copy
+from collections import Counter
 
 import pytest
 
@@ -127,12 +128,14 @@ def test_the_sweep_flips_every_boolean_of_the_tables():
 
 def test_the_pending_rulings_are_exactly_their_table_cells():
     """`pending-rulings-landed` (the baseline judged at ruled) moves the same shapes that
-    test_what_the_pending_rulings_change_is_counted counts by prediction. The 975 stores are
-    exactly #1974's cell (let.rebindable); the other stores are ruling 2's cell
-    (BINDING_KINDS.var.bare) or Stage 2's two claims (#1974, with rulings A and B of 2026-12-11),
-    and the 558 that A and B let through are exactly what their two rejected forms undo; no
-    parameter cell is pending since the owner's ruling of 2026-12-11; the reads are #2425's two
-    sentences."""
+    test_what_the_pending_rulings_change_is_counted counts by prediction (2,503). The 975 stores
+    are exactly #1974's cell (let.rebindable); the other 903 stores are Stage 2's three claims (#1974,
+    with rulings A and B of 2026-12-11 and no-global of 2026-12-12): the 556 that ruling A lets write
+    an enclosing binding are exactly what its rejected form undoes, the 253 that no-global lets write
+    the module's variable exactly what `module-writes-need-global` undoes, and the rest are ruling
+    B's two (a store in a def nested in one that declares `global x`) and the 92 new names Stage 2
+    refuses. No parameter cell is pending since the owner's ruling of 2026-12-11; the reads are
+    #2425's two sentences and the binders rulings."""
     landed = compare(VARIANTS["pending-rulings-landed"], "today", ALL)
     let = compare(VARIANTS["let-immutable-now"], "today", ALL)
     keys = lambda cmp: {
@@ -141,28 +144,31 @@ def test_the_pending_rulings_are_exactly_their_table_cells():
     by_prediction = {
         c.key() for c in ALL if predict(judge(c)) != predict(judge(c, stage="ruled"))
     }
-    assert keys(landed) == by_prediction
+    assert keys(landed) == by_prediction and len(by_prediction) == 2503
     stores = {k for k in keys(landed) if not k.startswith("read @")}
-    # Ruling 2's cell (BINDING_KINDS.var.bare at ruled): what it moves is what module-reads-bare
-    # (the cell kept true) tells apart from the model as ruled.
-    bare = keys(compare(VARIANTS["module-reads-bare"], "ruled", ALL))
     stage2 = keys(compare(VARIANTS["stage2-not-landed"], "ruled", ALL))
-    assert keys(let) == stores - bare - stage2 and len(keys(let)) == 975
-    assert not keys(let) & (bare | stage2)
-    assert len(stores & bare) == 296 and len(stage2) == 738 and stage2 <= stores
+    assert keys(let) == stores - stage2 and len(keys(let)) == 975
+    assert len(stage2) == 903 and stage2 <= stores
     a = keys(compare(VARIANTS["nonlocal-required"], "ruled", ALL))
-    b = keys(compare(VARIANTS["nested-write-needs-own-global"], "ruled", ALL))
-    assert (len(a), len(b)) == (556, 2) and not a & b and (a | b) <= stage2 - bare
-    assert len(stage2 - bare - a - b) == 92 and len(stage2 & bare) == 88
-    # A read's pending change is a sentence or ruling 2's cell: #2425's R-KX lands and its interim
-    # refusal retires, the binders ruling lands. Every read that moves is one of theirs.
+    m = keys(compare(VARIANTS["module-writes-need-global"], "ruled", ALL)) & stores
+    assert (len(a), len(m)) == (556, 253) and not a & m and (a | m) <= stage2
+    rest = stage2 - a - m
+    assert rest - {k for k in rest if k.startswith("store @ module:none/")} == {
+        "store @ module:var/def+global/def",
+        "aug @ module:var/def+global/def",
+    }
+    assert len(rest) == 94
+    # A read's pending change is a sentence: #2425's R-KX lands and its interim refusal retires, the
+    # binders rulings land. Every read that moves is one of theirs.
     staged = {
         "read-above-own-binding",
         "interim-no-module-below",
         "binder-reuses-local",
+        "binder-reuses-module",
+        "binder-writes",
         "read-past-later-enclosing-binding",
     }
-    for key in keys(landed) - stores - bare:
+    for key in keys(landed) - stores:
         c = next(c for c in ALL if c.key() == key)
         fired = {cl.id for s in STAGES for cl, _ in judge(c, stage=s).fired}
         assert fired & staged, key
@@ -378,13 +384,17 @@ def test_no_shadowing(name, changed, refused, removed):
 
 
 def test_the_binders_ruling_and_its_options():
-    """The owner's ruling of 2026-12-11, "`for var x` only, var-like by default", replaces S2: a
-    bare binder target that reuses a visible local (of its function or an enclosing one, or a
-    binder's target in scope) is refused; the module's names and class members do not count.
-    Over the 174 reads after a binder: (1) today, (2) S2 extended to a `case` capture, (3) the
-    ruling, and its what-if with the module's names. (3) left 24 reads that print the module's
-    value where python prints the target's (a binder reusing a module name, which S2 refused) until
-    ruling 2 of the same day made them unbound reads."""
+    """The owner's binders rulings over the 174 reads after a binder. 2026-12-11, "`for var x` only,
+    var-like by default", replaced S2: a bare binder target that reuses a visible local is refused
+    (`binders-ignore-module`, 144 refused; 24 reads print the module's value where python prints the
+    target's, 6 print python's), and the next morning a module variable too (`binders-no-reuse`, all
+    174 refused). 2026-12-12, "i would go for consistency": a bare statement binder writes a visible
+    `var` like a walrus (as ruled: 132 refused, most an exception or a file written into an `int`
+    variable or a comprehension's target that reuses a name; 26 print python's output, 16 print the
+    module's variable's new value where python's binder made a local). A comprehension's target
+    writing too (`comp-target-writes`, open): 108, 26, 40. S2 extended to a `case` capture: 156, 18,
+    0. The three designs (not ruled): `positions` shadows like today's binders (36, 18, 120);
+    `keyword-only` stores like `comp-target-writes`."""
     base = apply(VARIANTS["baseline"])
     binders = [c for c in ALL if any(fr.region and base.regions[fr.region]["target"] for fr in c.frames)
                and not any(fr.declared for fr in c.frames)]  # fmt: skip
@@ -397,13 +407,19 @@ def test_the_binders_ruling_and_its_options():
         return refused, sum(o == p for o, p in runs), sum(o != p for o, p in runs)
 
     assert tally(base, "today") == (48, 18, 108)
-    # As the ruling was decided (before ruling 2): (3) left 24 module-name reuses running.
-    assert tally(apply(VARIANTS["module-reads-bare"]), "ruled") == (144, 6, 24)
-    # With ruling 2 (a module variable unseen without `global x`) those 24 and the 6 that printed
-    # python's value are unbound reads: (3) and its what-if agree, and S2-to-case leaves 11.
-    assert tally(apply(VARIANTS["s2-extended-to-case"]), "ruled") == (163, 11, 0)
-    assert tally(base, "ruled") == (174, 0, 0)
-    assert tally(apply(VARIANTS["binders-reuse-module-too"]), "ruled") == (174, 0, 0)
+    assert tally(base, "ruled") == (132, 26, 16)
+    expected = {
+        "binders-no-reuse": (174, 0, 0),
+        "binders-ignore-module": (144, 6, 24),
+        "module-writes-need-global": (144, 6, 24),  # its binders are the 2026-12-11 rule's
+        "global-kept": (174, 0, 0),  # ruling 2 hides the module's variable: no read sees it
+        "comp-target-writes": (108, 26, 40),
+        "s2-extended-to-case": (156, 18, 0),
+        "binders-not-landed": (36, 18, 120),
+        "positions": (36, 18, 120),
+        "keyword-only": (108, 26, 40),
+    }
+    assert {n: tally(apply(VARIANTS[n]), "ruled") for n in expected} == expected
     # A comprehension walrus is no binder: the ruling never fires where it is the only region.
     walrus = [c for c in ALL if c.frames and c.frames[0].region == "comp-walrus"]
     assert walrus and not any(
@@ -421,54 +437,53 @@ def test_the_binders_ruling_and_its_options():
     }
 
 
-def test_ruling_2_what_ifs():
-    """Ruling 2 of 2026-12-11, judged against its rejected forms at `ruled`.
+def test_the_no_global_counter_variants():
+    """No-global (owner, 2026-12-12, "yes", with Stage 2) against its two counter-variants at `ruled`.
 
-    module-reads-bare (today's language): 683 shapes differ, 170 that run as ruled-without-it are
-    refused by the ruling (131 of them run today, 92 printing python's output), and 75 walruses
-    refused without it become new locals as in python (with Stage 2 a bare store to a name ruling 2
-    hides needs `let`, so no bare store does). Each def declares its own (the owner leaned against
-    it): 24 shapes, 16 that run refused, every one printing python's output."""
-    bare = compare(VARIANTS["module-reads-bare"], "ruled", ALL)
-    flip = [(b, a) for pairs in bare.classes.values() for b, a in pairs]
-    assert bare.changed == 683
-    refused = [b for b, a in flip if predict(a).startswith("runs:") and predict(b).startswith("refused:")]
-    assert len(refused) == 170
-    ran = [j for j in refused if SEEN[j.config.key()]["sharpy"].startswith("runs:")]
-    assert len(ran) == 131
-    assert sum(SEEN[j.config.key()]["sharpy"] == SEEN[j.config.key()]["python"] for j in ran) == 92
-    new = [(b, a) for b, a in flip if predict(b).startswith("runs:") and predict(a).startswith("refused:")]
-    assert len(new) == 75 and all(b.config.use == "walrus" for b, _ in new)
-    assert all(predict(b) == SEEN[b.config.key()]["python"] for b, _ in new)
+    `global-kept` (ruling 2 of 2026-12-11 as it was, with the binders' no-reuse rule): 732 shapes
+    differ. 266 that run as ruled are refused: 140 bare reads of a module variable (86 printing
+    python's output), 84 stores and `x += 1` that write it, 42 reads after a binder. 58 walruses that
+    write the module's variable as ruled declare python's new local instead, and 17 walruses refused
+    as ruled (crossing) do the same. `module-writes-need-global` (N6 as shipped, #2424): 393 differ,
+    142 module writes refused (SPY0621) and 30 reads after a binder; neither prints python's output
+    as ruled. C#: 132 and 42 twins move away from C#'s answer."""
+    from build_tools.semantic_model import csharp
 
-    per_def = compare(VARIANTS["global-each-def-declares-its-own"], "ruled", ALL)
-    assert (per_def.changed, per_def.count("run->refuse")) == (24, 16)
-    assert all(SEEN[b.config.key()]["sharpy"] == SEEN[b.config.key()]["python"]
-               for k, pairs in per_def.classes.items() if k[0] == "run->refuse" for b, _ in pairs)  # fmt: skip
+    kept = compare(VARIANTS["global-kept"], "ruled", ALL)
+    assert (kept.changed, kept.count("run->refuse"), kept.count("refuse->run"), kept.count("run->other"),
+            kept.count("refuse->other")) == (732, 266, 23, 62, 381)  # fmt: skip
+    flip = [(b, a) for k, pairs in kept.classes.items() for b, a in pairs if k[0] == "run->refuse"]
+    assert Counter(b.config.use for b, _ in flip) == {"read": 182, "store": 42, "aug": 42}
+    plain = [b for b, a in flip if b.config.use == "read" and b.verdicts == [("run", ("module",))]]
+    assert len(plain) == 140
+    assert sum(predict(b) == SEEN[b.config.key()]["python"] for b in plain) == 86
+    walrus = [(b, a) for k, pairs in kept.classes.items() for b, a in pairs if b.config.use == "walrus"]
+    assert len(walrus) == 58 + 17
+    assert all(a.verdicts == [("run", ("new",))] and predict(a) == SEEN[a.config.key()]["python"] for _, a in walrus)
+    assert csharp.variant_agreement(VARIANTS["global-kept"], ALL, SEEN, "ruled") == (493, 30, 132)
+
+    writes = compare(VARIANTS["module-writes-need-global"], "ruled", ALL)
+    assert (writes.changed, writes.count("run->refuse"), writes.count("refuse->run"), writes.count("run->other"),
+            writes.count("refuse->other")) == (393, 172, 24, 16, 181)  # fmt: skip
+    crossed = [a for k, pairs in writes.classes.items() for b, a in pairs
+               if k[0] == "run->refuse" and b.config.use != "read"]  # fmt: skip
+    assert len(crossed) == 142 and all(a.verdicts == [("refuse", ("SPY0621",))] for a in crossed)
+    assert not any(predict(b) == SEEN[b.config.key()]["python"] for b in crossed)
+    assert csharp.variant_agreement(VARIANTS["module-writes-need-global"], ALL, SEEN, "ruled") == (205, 60, 42)
 
 
 def test_ruling_b_what_ifs():
-    """Ruling B of 2026-12-11 (option (c)): a bare store in a def nested in one that declares
-    `global x` writes the module's variable; `global x` is the one marker. Its rejected forms at
-    `ruled`: (a) python's rule, the nested def needs its own `global x` (2 shapes refused, each
-    crossing today: SPY0621); (b) `nonlocal x` reaches the module's variable (1 shape; python:
-    SyntaxError, and at `ruled` it stays SPY0623). Neither moves a C# twin. A redundant `global x`
+    """Ruling B of 2026-12-11 (option (c)), subsumed by no-global (2026-12-12): a bare store in a
+    def nested in one that declares `global x` writes the module's variable, as any bare store over
+    a visible module variable does. Its rejected form (a), the nested def needs its own `global x`,
+    went with `global x` (no-global); (b) `nonlocal x` reaches the module's variable (1 shape;
+    python: SyntaxError, and at `ruled` it stays SPY0623) moves no C# twin. A redundant `global x`
     in the nested def is allowed with the same meaning."""
-    for name, kind, changed in (
-        ("nested-write-needs-own-global", "run->refuse", 2),
-        ("nonlocal-reaches-declared-global", "refuse->run", 1),
-    ):
-        cmp = compare(VARIANTS[name], "ruled", ALL)
-        assert (cmp.changed, cmp.count(kind)) == (changed, changed), name
-        for pairs in cmp.classes.values():
-            for b, a in pairs:  # neither form is python's answer
-                assert predict(a if kind == "refuse->run" else b) != SEEN[b.config.key()]["python"]
-        if kind == "run->refuse":
-            assert all(SEEN[b.config.key()]["sharpy"] == "refused:SPY0621" for ps in cmp.classes.values() for b, _ in ps)
-            assert {b.config.key() for ps in cmp.classes.values() for b, _ in ps} == {
-                "store @ module:var/def+global/def",
-                "aug @ module:var/def+global/def",
-            }
+    cmp = compare(VARIANTS["nonlocal-reaches-declared-global"], "ruled", ALL)
+    assert (cmp.changed, cmp.count("refuse->run")) == (1, 1)
+    for pairs in cmp.classes.values():
+        for _, a in pairs:  # not python's answer
+            assert predict(a) != SEEN[a.config.key()]["python"]
     shape = {c.key(): c for c in ALL}
     redundant, bare = shape["global @ module:var/def+global/def"], shape["store @ module:var/def+global/def"]
     assert judge(redundant, stage="ruled").verdicts == judge(redundant).verdicts == [("run", ("module",))]
@@ -486,15 +501,17 @@ def test_ruling_a_retires_nonlocal():
     `ruled`: 556 shapes refused (SPY0621), every one crossing today too and none printing python's
     output where it runs (python makes a new local, or raises for `x += 1`); C#: 96 twins move,
     all away from C#'s answer (a C# local function or lambda writes the captured local).
-    `stage2-not-landed` (neither Stage 2 nor A and B): 738 shapes, 558 refused that run, 111 new
-    locals that are refused as ruled (each python's answer), 69 codes.
+    `stage2-not-landed` (neither Stage 2 nor A and B nor no-global's write half): 903 shapes, 700
+    refused that run (558 enclosing writes, 142 module writes), 56 new locals that are refused as
+    ruled (each python's answer), 147 codes.
 
     What `nonlocal x` still decides at `ruled`: nothing. It is accepted during its deprecation
     with today's meaning (where today refuses it, so does `ruled`), so in each of the 154 writes and
     56 reads where it runs the program without it does the same; where it differs (1,527 pairs) the
-    `nonlocal` is itself refused (misplaced). `global x` decides 276: 130 writes and 146 reads,
-    refused or other without it (ruling 2), and is redundant in 1 write (ruling B's nested def):
-    module state is marked, enclosing-function state is not."""
+    `nonlocal` is itself refused (misplaced). `global x` decides 88 writes, each reaching the module's
+    variable past an enclosing function's or a class's binding of the name; no read (no-global, 2026-12-12:
+    a bare read sees the module's variable), and where it runs the program without it does the same
+    in 183."""
     from dataclasses import replace
 
     from build_tools.semantic_model import csharp
@@ -509,8 +526,8 @@ def test_ruling_a_retires_nonlocal():
     assert csharp.variant_agreement(old, ALL, SEEN, "ruled") == (96, 0, 96)
 
     unstaged = compare(VARIANTS["stage2-not-landed"], "ruled", ALL)
-    assert unstaged.changed == 738
-    assert (unstaged.count("run->refuse"), unstaged.count("refuse->run"), unstaged.count("refuse->other")) == (558, 111, 69)
+    assert unstaged.changed == 903
+    assert (unstaged.count("run->refuse"), unstaged.count("refuse->run"), unstaged.count("refuse->other")) == (700, 56, 147)
     for k, pairs in unstaged.classes.items():
         for b, a in pairs:
             if k[0] == "refuse->run":
@@ -541,36 +558,29 @@ def test_ruling_a_retires_nonlocal():
         return runs, differs, same
 
     assert decides("nonlocal") == (0, 1527, 154 + 56)
-    assert decides("global") == (276, 1851, 1)
+    assert decides("global") == (88, 1663, 183)
 
 
-def test_the_no_global_experiment():
-    """The no-global experiment (2026-12-12, not ruled) against the model as ruled: module variables
-    as the outermost scope (read bare; with Stage 2 a bare store, `x += 1` or walrus writes one with
-    no `global x`; `global x` deprecated, so no declaration moves; a bare binder may not reuse one).
-    656 shapes move: 27 that run are refused (17 walruses past a later enclosing binding, SPY0621;
-    10 reads after a binder that reuses the module's name), 224 refused run (140 reads, 42 stores,
-    42 `x += 1`, each writing the module), 58 walruses that declared a new local (python's answer)
-    write the module's variable, 347 change code. With binders that ignore module variables: 638.
-    C#: 409 twins move, 132 toward C#'s answer (162 for the sub-variant), none away."""
-    from build_tools.semantic_model import csharp
-
-    main = compare(VARIANTS["no-global"], "ruled", ALL)
-    assert (main.changed, main.count("run->refuse"), main.count("refuse->run"), main.count("run->other"),
-            main.count("refuse->other")) == (656, 27, 224, 58, 347)  # fmt: skip
-    sub = compare(VARIANTS["no-global-binders-ignore-module"], "ruled", ALL)
-    assert (sub.changed, sub.count("run->refuse"), sub.count("refuse->run"), sub.count("run->other")) == (638, 17, 254, 58)
-    moved = [(b, a) for pairs in main.classes.values() for b, a in pairs]
-    assert not any(b.config.use == "global" for b, _ in moved)  # `global x` deprecated with today's meaning
-    for k, pairs in main.classes.items():
-        for b, a in pairs:
-            if k[0] == "run->other":  # the walrus on a new name: python's local, now the module's variable
-                assert b.config.use == "walrus" and b.verdicts == [("run", ("new",))]
-                assert a.verdicts == [("run", ("module",))]
-                assert predict(b) == SEEN[b.config.key()]["python"] != predict(a)
-            if k[0] == "refuse->run" and b.config.use != "read":
-                assert b.config.use in ("store", "aug") and a.verdicts == [("run", ("module",))]
-            if k[0] == "run->refuse" and b.config.use == "walrus":
-                assert a.verdicts == [("refuse", ("SPY0621",))]
-    assert csharp.variant_agreement(VARIANTS["no-global"], ALL, SEEN, "ruled") == (409, 132, 0)
-    assert csharp.variant_agreement(VARIANTS["no-global-binders-ignore-module"], ALL, SEEN, "ruled") == (409, 162, 0)
+def test_the_three_designs_derive_every_shape():
+    """Declare or write (2026-12-12, not ruled): `positions` (B) and `keyword-only` (A) against the model
+    as ruled (C). Each gives every shape one answer; what each moves, and where its claims fire, is
+    pinned (the designs card has the rest). (B) refuses the 76 new-name walruses (python's new local)
+    and gives the binders today's shadowing back (102 run, 46 another output); (A) refuses the same
+    walruses and 36 binder reads on a name nothing visible binds (a code changes), and its bare
+    binders store."""
+    expected = {
+        "positions": ((280, 76, 102, 46, 56), {"walrus-needs-let": 124, "comp-walrus-needs-let": 3}),
+        "keyword-only": ((190, 76, 26, 0, 88), {"walrus-needs-let": 124, "comp-walrus-needs-let": 3,
+                                                "bare-binder-needs-var": 36, "binder-stores": 148}),
+    }  # fmt: skip
+    design = ("walrus-needs-let", "comp-walrus-needs-let", "bare-binder-needs-var", "binder-stores")
+    for name, (counts, claims) in expected.items():
+        model = apply(VARIANTS[name])
+        judged = [judge(c, stage="ruled", model=model) for c in ALL]
+        assert all(j.status == "derived" for j in judged), name
+        cmp = compare(VARIANTS[name], "ruled", ALL)
+        kinds = ("run->refuse", "refuse->run", "run->other", "refuse->other")
+        assert (cmp.changed, *(cmp.count(k) for k in kinds)) == counts, name
+        assert Counter(cl.id for j in judged for cl, _ in j.fired if cl.id in design) == claims, name
+        walrus = [j for j in judged if "walrus-needs-let" in {cl.id for cl, _ in j.fired}]
+        assert all(j.config.use == "walrus" and predict(j).startswith("refused:") for j in walrus), name

@@ -76,20 +76,21 @@ def test_the_agreement_classes():
         csharp.APART: 755,
     }
     assert ruled == {
-        csharp.AGREE: 1888,
-        csharp.WITH_CS: 881,  # 96 of them the bare stores rulings A and B let through
-        csharp.WITH_PY: 25,
-        csharp.ALONE: 54,
-        csharp.APART: 346,
+        csharp.AGREE: 1924,
+        csharp.WITH_CS: 947,  # 138 of them the bare stores rulings A and B and no-global let through
+        csharp.WITH_PY: 101,
+        csharp.ALONE: 18,
+        csharp.APART: 204,
     }
 
 
 def test_where_a_ruling_is_a_csharp_rule():
-    """The binders ruling is CS0136 for every statement binder; R-KX and its nested extension are
+    """The binders ruling is CS0136 for a statement binder (as ruled only a nested binder inside a
+    comprehension is left to it: binders write, 2026-12-12); R-KX and its nested extension are
     CS0841 (CS0844 over a field); a `with` and a `foreach` target are read-only in C# (CS1656)."""
     assert csharp.rule_matches(ALL, SEEN) == {
-        "binder-reuses-local": (129, 108),
-        "read-above-own-binding": (193, 193),  # ruling 2 makes the other 41 unbound reads
+        "binder-reuses-local": (29, 8),
+        "read-above-own-binding": (275, 275),  # no-global: the 41 ruling 2 made unbound are R-KX's again
         "read-past-later-enclosing-binding": (128, 128),
     }
     fired = [
@@ -112,24 +113,36 @@ def test_where_a_ruling_is_a_csharp_rule():
 
 
 def test_where_sharpy_is_not_csharp():
-    """As ruled: 25 method reads of a module constant's name where the class has a member `x` (C#
-    reads the member); 54 reads python and C# run alike that Sharpy refuses: 42 module-variable
-    reads ruling 2 leaves unbound (C# reads a static field bare) and 12 comprehension targets the
-    binders ruling refuses; and the 81 twin reads that still print other than python differ from
-    C# too, each a block declaration shadowing an enclosing local (ruling 1), which C# refuses. The
-    96 twin writes that print other than python (rulings A and B: an augmented store in a nested
-    def writes the enclosing local) print what C# prints: a C# local function writes its capture."""
+    """As ruled: 101 reads python and Sharpy run alike where C# differs: 75 method reads of a module
+    variable's or constant's name where the class has a member `x` (C# reads the member), and 26 reads
+    after a bare statement binder that writes its own function's local (binders write, 2026-12-12; the
+    C# twin's `foreach` variable may not reuse the local, CS0136). 18 reads python and C# run alike
+    that Sharpy refuses, every one a comprehension's target that reuses a name (open). The 151 twin
+    reads that still print other than python: 81 block declarations shadowing an enclosing local
+    (ruling 1), which C# refuses (CS0136); 54 block declarations under a module variable, which C#
+    reads as Sharpy does (a static field); 16 after a binder that writes the module's variable or an
+    enclosing local, where C# shadows (12) or refuses (4). The 138 twin writes that print other than
+    python (an augmented store in a nested def or a function writes the enclosing local or the
+    module's variable: rulings A and B, no-global) print what C# prints."""
     ruled = csharp.classes(ALL, SEEN, "ruled")
-    for c in ruled[csharp.WITH_PY]:
-        assert c.frames[0].kind == "class" and c.frames[0].binding != "none" and c.module == "const"
-        member = str(30)  # render.member_value(0): the member C# reads
-        assert re.match(rf"runs:r \[?{member}\b", SEEN[c.key()]["csharp"]), c.key()
+
+    def fired(c):
+        return {cl.id for cl, _ in judge(c, stage="ruled").fired}
+
+    member = [c for c in ruled[csharp.WITH_PY] if "binder-writes" not in fired(c)]
+    assert len(member) == 75
+    for c in member:
+        assert c.frames[0].kind == "class" and c.frames[0].binding != "none"
+        value = str(30)  # render.member_value(0): the member C# reads
+        assert re.match(rf"runs:r \[?{value}\b", SEEN[c.key()]["csharp"]), c.key()
+    binders = [c for c in ruled[csharp.WITH_PY] if c not in member]
+    assert len(binders) == 26 and all(SEEN[c.key()]["csharp"] == "refused:CS0136" for c in binders)
     alone = Counter(
         "comp" if any("comp-target" in (f.region, f.inner) for f in c.frames)
         and predict(judge(c, stage="ruled")).startswith("refused:*") else c.module
         for c in ruled[csharp.ALONE]
     )
-    assert alone == {"comp": 12, "var": 21, "var_after": 21}
+    assert alone == {"comp": 18}
     left = [
         c
         for c in TWINS
@@ -137,37 +150,50 @@ def test_where_sharpy_is_not_csharp():
         and r != SEEN[c.key()]["python"]
     ]
     reads = [c for c in left if c.use == "read"]
-    assert len(reads) == 81 and all(c in ruled[csharp.APART] for c in reads)
-    assert all(SEEN[c.key()]["csharp"] == "refused:CS0136" for c in reads)
-    assert all(any(f.region in csharp.BLOCK_FORMS for f in c.frames) for c in reads)
+    assert len(reads) == 151
+    blocks = [c for c in reads if any(f.region in csharp.BLOCK_FORMS for f in c.frames)]
+    shadow = [c for c in blocks if any(f.kind == "def" and f.binding != "none" for f in c.frames)]
+    assert (len(blocks), len(shadow)) == (135, 81)
+    assert all(c in ruled[csharp.APART] and SEEN[c.key()]["csharp"] == "refused:CS0136" for c in shadow)
+    assert all(c in ruled[csharp.WITH_CS] for c in blocks if c not in shadow)
+    written = [c for c in reads if c not in blocks]
+    assert len(written) == 16 and all("binder-writes" in fired(c) and c in ruled[csharp.APART] for c in written)
+    assert Counter(SEEN[c.key()]["csharp"] == "refused:CS0136" for c in written) == {False: 12, True: 4}
     writes = [c for c in left if c.use != "read"]
-    assert len(writes) == 96 and all(c.use == "aug" and c in ruled[csharp.WITH_CS] for c in writes)
+    assert len(writes) == 138 and all(c.use == "aug" and c in ruled[csharp.WITH_CS] for c in writes)
     assert all(SEEN[c.key()]["csharp"] == predict(judge(c, stage="ruled")) for c in writes)
-    assert all("bare-store-writes-through" in {cl.id for cl, _ in judge(c, stage="ruled").fired} for c in writes)
+    assert Counter(
+        tuple(sorted(fired(c) & {"bare-store-writes-through", "bare-store-writes-module"})) for c in writes
+    ) == {("bare-store-writes-through",): 96, ("bare-store-writes-module",): 42}
 
 
 @pytest.mark.parametrize(
     "name,against,expected",
     [
-        ("pending-rulings-landed", "today", (806, 502, 97)),
+        ("pending-rulings-landed", "today", (744, 541, 34)),
         ("class-is-not-closed", "today", (333, 100, 65)),
         ("use-before-definition-raises", "today", (385, 39, 112)),
-        ("rkx-same-scope-only", "ruled", (128, 0, 56)),
-        ("binders-reuse-module-too", "ruled", (30, 0, 0)),
-        ("s2-extended-to-case", "ruled", (53, 11, 0)),
-        # ruling 2 against C#: keeping the module variable bare brings 120 twins back to C#'s
-        # answer (C# reads a static field bare) and takes none away
-        ("module-reads-bare", "ruled", (409, 120, 0)),
-        # each ruling undone at `ruled` (RULING_UNDO): rulings A and B and Stage 2 move 96 twins
-        # toward C# (the old rule takes them away); #1974's `let` has no twin; R-KX is C#'s
-        # CS0841 (undoing it moves 249 away), the binders ruling CS0136 (76 away, 11 toward: the
-        # comprehension targets C# has no rule for)
+        ("rkx-same-scope-only", "ruled", (128, 0, 104)),
+        ("s2-extended-to-case", "ruled", (131, 48, 0)),
+        # no-global against C#: ruling 2 kept takes 132 twins away from C#'s answer (C# reads and
+        # writes a static field bare); writes that need `global x` take 42 away
+        ("global-kept", "ruled", (493, 30, 132)),
+        ("module-writes-need-global", "ruled", (205, 60, 42)),
+        # the binders: the no-reuse rule brings 30 toward C# (CS0136) and takes none away
+        ("binders-no-reuse", "ruled", (124, 30, 0)),
+        ("binders-ignore-module", "ruled", (130, 60, 0)),
+        ("comp-target-writes", "ruled", (35, 0, 4)),
+        # each ruling undone at `ruled` (RULING_UNDO): rulings A and B move 96 twins toward C# (the
+        # old rule takes them away), Stage 2 with no-global 138; #1974's `let` has no twin; R-KX is
+        # C#'s CS0841 (undoing it moves 379 away), the binders rulings shadow like C# in 46
         ("nonlocal-required", "ruled", (96, 0, 96)),
-        ("nested-write-needs-own-global", "ruled", (0, 0, 0)),
-        ("stage2-not-landed", "ruled", (96, 0, 96)),
+        ("stage2-not-landed", "ruled", (171, 0, 138)),
         ("let-stays-mutable", "ruled", (0, 0, 0)),
-        ("rkx-not-landed", "ruled", (321, 0, 249)),
-        ("binders-not-landed", "ruled", (129, 11, 76)),
+        ("rkx-not-landed", "ruled", (403, 0, 379)),
+        ("binders-not-landed", "ruled", (143, 46, 62)),
+        # the three designs (2026-12-12, not ruled)
+        ("positions", "ruled", (143, 46, 62)),
+        ("keyword-only", "ruled", (61, 0, 4)),
     ],
 )
 def test_a_variant_against_csharp(name, against, expected):
@@ -195,3 +221,17 @@ def test_the_csharp_cache_is_what_roslyn_does():
     cached = {c.key(): SEEN[c.key()]["csharp"] for c in sample}
     cached.update({"hand:" + k: v["csharp"] for k, v in CACHE["csharp_hand"].items()})
     assert seen == cached
+
+
+def test_the_closure_twins_are_what_roslyn_does():
+    """The per-pass table's C# column (review.CLOSURES; start-declare-or-write) and C#'s own `for`
+    loop, measured again: `foreach` makes a fresh variable per pass (C# 5 on), `for (;;)` shares one,
+    and a `foreach` variable is read-only (CS1656)."""
+    from build_tools.semantic_model import review
+
+    if shutil.which("dotnet") is None or not csharp.WRAPPER.is_file():
+        pytest.skip("no dotnet")
+    programs = {label: csharp._program([], list(main)) for label, _, main, _, _, _ in review.CLOSURES}
+    programs["for"] = csharp._program([], list(review.CS_FOR_LOOP[0]))
+    seen = csharp.measure_csharp(programs)
+    assert seen == {**{label: cs for label, _, _, _, _, cs in review.CLOSURES}, "for": review.CS_FOR_LOOP[1]}

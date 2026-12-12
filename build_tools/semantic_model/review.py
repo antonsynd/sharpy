@@ -36,11 +36,9 @@ from .binding import (
     UNWRITTEN,
     Claim,
     Config,
-    Resolution,
     configs,
     facts,
     judge,
-    refuse,
 )
 from .experiment import sweep
 from .measure import load
@@ -192,15 +190,16 @@ def residue(ctx: Context, card: Card) -> str:
     kept = [c for c in left if c.key() in ran]
     block = [c for c in left if any(fr.region in binding.BLOCK_FORMS for fr in c.frames)]
     return f"""<p><b>What still differs from Python once every ruling to date lands</b> (this one,
-the binders ruling, ruling 2, and the interim rule retired): of the {num("residue.today", len(today), card)}
+the binders ruling, no-global, and the interim rule retired): of the {num("residue.today", len(today), card)}
 reads that run today and print something other than Python,
 {num("residue.kept", len(kept), card)} still do, and {num("residue.joined", len(left) - len(kept), card)}
 reads refused today join them: {num("residue.left", len(left), card)} in all.
 {num("residue.block", len(block), card)} are block-scoping: a declaration in a block shadows a local
-of the enclosing function and ends with the block, which ruling 1 decides is right (see
+of the enclosing function, or a module variable, and ends with the block, which ruling 1 decides is right (see
 <a href="#decisions-block-shadow">its card</a>). {num("residue.binder", len(left) - len(block), card)}
-are anything else: the binders that reuse a module name and the block declarations under a module
-variable, which ran with another value before, are unbound reads once ruling 2 lands.</p>"""
+are anything else: a bare binder over a module variable, which as ruled writes the module's where
+Python's binds a local of the function (<code>binder-writes</code>, 2026-12-12; the binders-write
+card).</p>"""
 
 
 def decision_rkx(ctx: Context) -> Card:
@@ -254,9 +253,9 @@ first) and prints the enclosing value in the rest.</p>
 {num("rkx.c.refused", c_[0], card)} refused, {num("rkx.c.runs", c_[1], card)} run,
 {num("rkx.c.wrong", c_[2], card)} of them printing a value Python does not.</li>
 </ul>
-<p class="src">Counted as ruled, with ruling 2 of 2026-12-11: a module variable the function did not
-declare is not seen, so the interim rule has nothing left to refuse and (b) is (c). When (a) was
-chosen, (b) refused the interim shapes and ran those that run today.</p>
+<p class="src">Counted as ruled, with no-global (2026-12-12): a function reads a module variable
+bare, as when (a) was chosen, so (b) refuses the interim shapes and runs those that run today. Under
+ruling 2 (2026-12-11, withdrawn 2026-12-12) the module variable was not seen, and (b) was (c).</p>
 <div class="callout"><p><b>Chosen: (a)</b> (owner, 2026-12-10), as the model author recommended:
 the first tie-break is "no silently wrong value", and (b) and (c) keep programs running that print
 a different value from Python's; (a) turns every one into a compile error, which the second
@@ -290,7 +289,7 @@ BINDER_PARSE = (
 
 
 def decision_binders(ctx: Context) -> Card:
-    card = Card("decisions-s2-case-capture", "Binder targets: for var x only, var-like by default", "")
+    card = Card("decisions-s2-case-capture", "Binder targets: for var x only; a bare one writes like a walrus", "")
     base = apply(VARIANTS["baseline"])
     binders = [c for c in ctx.shapes if any(fr.region and base.regions[fr.region]["target"] for fr in c.frames)
                and not any(fr.declared for fr in c.frames)]  # a declared binder is R-MI's (SPY0623)
@@ -305,22 +304,23 @@ def decision_binders(ctx: Context) -> Card:
     options = [
         ("1", "Today: S2 not landed. A binder's target is scoped to its construct; the read after it sees the outer binding.", base, "today"),
         ("2", "S2 as #2425 wrote it, extended to a <code>case</code> capture: a statement binder's target that reuses a visible name (the module's included) is refused where the name is read after the construct.", apply(VARIANTS["s2-extended-to-case"]), "ruled"),
-        ("3", "Binders never reuse a visible local (the ruling): a bare binder target that reuses a local or parameter of its function or an enclosing one, or a binder's target in scope, is refused, read after or not. The module's names and class members do not count. With ruling 2, as ruled.", base, "ruled"),
-        ("3b", "(3) as it was decided, before ruling 2: a module variable read bare.", apply(VARIANTS["module-reads-bare"]), "ruled"),
-        ("4", "Keyworded <code>for var x</code>: a new binding that may shadow. No shape spells it (the parser has no such form), so on bare binders its effect equals (3).", None, None),
-        ("3m", "What-if, not ruled: (3) counting the module's variables too.", apply(VARIANTS["binders-reuse-module-too"]), "ruled"),
+        ("3", "Superseded: binders never reuse a visible name (2026-12-11, extended to the module the morning of 2026-12-12): a bare binder target that reuses a local or parameter of its function or an enclosing one, a binder's target in scope, or a module variable is refused, read after or not. Class members do not count. The counter-variant <code>binders-no-reuse</code>.", apply(VARIANTS["binders-no-reuse"]), "ruled"),
+        ("3b", "Superseded: (3) as decided on 2026-12-11, where a module variable does not count, so a binder over one shadows it (<code>binders-ignore-module</code>).", apply(VARIANTS["binders-ignore-module"]), "ruled"),
+        ("4", "Keyworded <code>for var x</code>: a new binding that may shadow. No shape spells it (the parser has no such form), so on bare binders it changes nothing.", None, None),
+        ("5", "As ruled (owner, 2026-12-12, for consistency): a bare statement binder target behaves like a walrus. On an unbound name it declares; on a visible <code>var</code> (its function's, an enclosing function's, the module's) it writes that binding; on a visible <code>let</code> or <code>const</code> it is a compile error. A comprehension's target stays as (3): open.", base, "ruled"),
+        ("6", "Not ruled: (5), and a comprehension's target writes too (<code>comp-target-writes</code>).", apply(VARIANTS["comp-target-writes"]), "ruled"),
     ]
     rows = []
     for key, text, model, stage in options:
         if model is None:
-            rows.append(f"<tr><td>({key})</td><td>{text}</td><td class=\"n\">as (3)</td><td class=\"n\">as (3)</td><td class=\"n\">as (3)</td></tr>")
+            rows.append(f"<tr><td>({key})</td><td>{text}</td><td class=\"n\">—</td><td class=\"n\">—</td><td class=\"n\">—</td></tr>")
             continue
         refused, same, wrong = tally(key, model, stage)
         rows.append(f"<tr><td>({key})</td><td>{text}</td><td class=\"n\">{refused}</td><td class=\"n\">{same}</td><td class=\"n\">{wrong}</td></tr>")
     rebind = "".join(f"<tr><td><code>{esc(p)}</code></td><td>{s}</td><td>{esc(py)}</td></tr>" for p, s, py in BINDER_REBIND)
     parse = "".join(f"<tr><td><code>{esc(p)}</code></td><td>{esc(o)}</td></tr>" for p, o in BINDER_PARSE)
     nested = [c for c in binders if c.frames[0].inner]
-    bare = apply(VARIANTS["module-reads-bare"])
+    bare = apply(VARIANTS["binders-ignore-module"])
     before = {c.key(): predict(judge(c, stage="ruled", model=bare)) for c in binders}
     module_left = [c for c in binders if before[c.key()].startswith("runs:")
                    and before[c.key()] != ctx.seen[c.key()]["python"]]  # fmt: skip
@@ -331,10 +331,15 @@ def decision_binders(ctx: Context) -> Card:
 <ol>
 <li>A binder target (<code>for</code>, <code>with … as</code>, <code>except … as</code>, a
 <code>case</code> capture) is var-like: a store in the body writes it. (REGIONS <code>rebindable</code>.)</li>
-<li>A bare binder target that reuses a name visible as a local variable or parameter of its function
-or an enclosing one, or as a binder's target in scope (<code>[[x for x in row] for x in rows]</code>,
-a <code>for x</code> inside a <code>for x</code>), is a compile error that steers to the keyworded
-form. The module's names and class members do not count.</li>
+<li>A bare statement binder target behaves like a walrus (owner, 2026-12-12: <q>i would go for
+consistency. simpler language and mental model. linters can steer away from using them, but if someone
+wants to, they can.</q>). On an unbound name it declares a <code>var</code>; on a visible
+<code>var</code>, its function's, an enclosing function's or the module's, it writes that binding; on
+a visible <code>let</code> or <code>const</code> it is a compile error. A lint steers away from a bare
+binder that writes an existing variable. This reverses the 2026-12-11 rule (a bare binder may not
+reuse a visible local) and the morning's compile error over a module variable; both are kept as
+counter-variants. A comprehension's target is not decided: as ruled it still may not reuse a visible
+name (<code>[[x for x in row] for x in rows]</code> is refused) and needs <code>for var x</code>.</li>
 <li><code>for var x</code> (and <code>with … as var x</code>, <code>except … as var x</code>,
 <code>case var x</code>, <code>[… for var x in …]</code>) introduces a new binding that may shadow.
 There is no <code>for let x</code>.</li>
@@ -345,15 +350,16 @@ There is no <code>for let x</code>.</li>
 <div class="tablewrap"><table>
 <thead><tr><th>Option</th><th>What it does</th><th class="n">Refused</th><th class="n">Runs, prints python's</th><th class="n">Runs, prints something else</th></tr></thead>
 <tbody>{"".join(rows)}</tbody></table></div>
-<p><b>What (3) left before ruling 2:</b> {num("s2.module_left", len(module_left), card)} reads
-printed a value Python does not. Each reuses a <em>module</em> variable's name, which the ruling does
-not count; S2 refused them. With {num("s2.module_same", len(module_same), card)} that printed
-Python's value (a comprehension's target, which Python also keeps from the function), they are
-unbound reads (SPY0200) once ruling 2 lands: the function has no <code>global x</code>, so the
-module's <code>x</code> is not seen. (3) and the what-if (3m) now agree on every binder.</p>
-<details><summary>The smallest read (3) left different from Python</summary>
-{example(ctx, ex, [("(3) before ruling 2, derived", observation(before[ex.key()])),
-                   ("As ruled (3, with ruling 2), derived", observation(predict(judge(ex, stage="ruled"))))])}
+<p><b>What (3b) leaves:</b> {num("s2.module_left", len(module_left), card)} reads print a value
+Python does not. Each reuses a <em>module</em> variable's name, which the 2026-12-11 ruling did not
+count; S2 refused them. With {num("s2.module_same", len(module_same), card)} that print Python's
+value (a comprehension's target, which Python also keeps from the function), the morning of
+2026-12-12 refused them (<code>binders-no-reuse</code>); as ruled the statement binders among them
+write the module's variable, and the comprehension targets are still refused. The binders-write card
+on the start page has the numbers.</p>
+<details><summary>The smallest read (3b) leaves different from Python</summary>
+{example(ctx, ex, [("(3b), derived", observation(before[ex.key()])),
+                   ("As ruled (5), derived", observation(predict(judge(ex, stage="ruled"))))])}
 </details>
 <details><summary>A store to the target in the body, today (measured by hand)</summary>
 <p>The specification says otherwise in three places: the #1974 B4 note ("A write to a
@@ -366,9 +372,11 @@ are "fresh bindings, fresh per iteration"). The compiler already treats most tar
 </details>
 <details><summary>Which binder forms need the keyword, and whether the parser has room</summary>
 <p>All five slots. <code>var</code> is not a keyword today: <code>for var in [1, 2]: print(var)</code>
-runs and prints 1 2, and <code>var = 3</code> is an ordinary store. Two identifiers in a row in a
-binder slot are a parse error today, so reading <code>var</code> as a keyword only when an identifier
-follows it changes no program that parses:</p>
+runs and prints 1 2, and <code>var = 3</code> is an ordinary store. <b>Decided 2026-12-12</b> (owner:
+<q>yes</q>): <code>var</code> is #1974 B11's hard keyword, so both programs stop parsing, and a backtick
+escape names the identifier. This card's earlier reading, a keyword only before an identifier (a
+contextual keyword, which changed no program that parses), yields. Two identifiers in a row in a binder
+slot are a parse error today:</p>
 <div class="tablewrap"><table><thead><tr><th>Program</th><th>sharpyc today</th></tr></thead>
 <tbody>{parse}</tbody></table></div>
 </details>"""  # fmt: skip
@@ -485,11 +493,11 @@ def decision_block_shadow(ctx: Context) -> Card:
     from . import csharp
 
     card = Card("decisions-block-shadow", "A declaration in a block shadows, and ends with the block", "")
-    bare = apply(VARIANTS["module-reads-bare"])
-    block = [c for c in _residue(ctx, bare) if any(fr.region in binding.BLOCK_FORMS for fr in c.frames)]
     left = [c for c in _residue(ctx) if any(fr.region in binding.BLOCK_FORMS for fr in c.frames)]
+    local = [c for c in left if any(fr.binding != binding.NONE for fr in c.frames)]
     twins = [c for c in left if not csharp.no_twin(c)]
     cs0136 = [c for c in twins if ctx.seen[c.key()].get("csharp") == "refused:CS0136"]
+    cs_same = [c for c in twins if csharp.same(predict(judge(c, stage="ruled")), ctx.seen[c.key()].get("csharp"))]
     changed = sum(predict(judge(c)) != ctx.seen[c.key()]["sharpy"] for c in left)
     ex = smallest(left)
     spec = "".join(f"<li><code>{esc(where)}</code>: {what}.</li>" for where, what in RULING1_SPEC)
@@ -500,13 +508,14 @@ the outer one to the end of the block; after the block the outer one is seen aga
 it, so no table cell is unwritten:</p>
 <ul>{spec}</ul>
 <p>It stays a stated deviation from Python (<code>block-scoping-*</code> in
-<code>docs/deviations.yaml</code>): Python prints the block's value. Before ruling 2,
-{num("blk.before", len(block), card)} reads after a block declaration printed other than Python;
-{num("blk.module", len(block) - len(left), card)} of them shadowed a module variable, and ruling 2
-makes those unbound reads. That leaves {num("blk.left", len(left), card)}, each shadowing a local
-of the enclosing function. All {num("blk.twins", len(twins), card)} of them have a C# twin, and
-{num("blk.cs0136", len(cs0136), card)} differ from C# too: C# refuses a local that reuses an
-enclosing local's name (CS0136).</p>
+<code>docs/deviations.yaml</code>): Python prints the block's value. As ruled,
+{num("blk.left", len(left), card)} reads after a block declaration print other than Python:
+{num("blk.local", len(local), card)} shadow a local of the enclosing function and
+{num("blk.module", len(left) - len(local), card)} a module variable (ruling 2 had made those unbound
+reads; no-global, 2026-12-12, makes them read the module variable after the block again, as today).
+{num("blk.twins", len(twins), card)} have a C# twin: C# refuses {num("blk.cs0136", len(cs0136), card)}
+(a local that reuses an enclosing local's name, CS0136) and prints Sharpy's value for
+{num("blk.cs_same", len(cs_same), card)} (a block local may hide a static field).</p>
 <details><summary>The smallest one</summary>
 {example(ctx, ex, [("As ruled, derived", observation(predict(judge(ex, stage="ruled")))),
                    ("C# twin (measured)", observation(ctx.seen[ex.key()].get("csharp")))])}
@@ -553,11 +562,10 @@ def _workaround(c: Config) -> Config:
 
 
 def decision_global_reads(ctx: Context) -> Card:
-    from . import csharp
-
-    card = Card("decisions-global-reads", "A module variable is read under global x too", "")
-    bare = apply(VARIANTS["module-reads-bare"])
-    ruled = {c.key(): predict(judge(c, stage="ruled")) for c in ctx.shapes}
+    card = Card("decisions-global-reads", "Superseded: a module variable is read under global x too", "")
+    bare = apply(VARIANTS["module-writes-need-global"])
+    kept = apply(VARIANTS["global-kept"])  # the model as ruled from 2026-12-11 to 2026-12-12
+    ruled = {c.key(): predict(judge(c, stage="ruled", model=kept)) for c in ctx.shapes}
     before = {c.key(): predict(judge(c, stage="ruled", model=bare)) for c in ctx.shapes}
     moved = [c for c in ctx.shapes if ruled[c.key()] != before[c.key()]]
 
@@ -573,10 +581,10 @@ def decision_global_reads(ctx: Context) -> Card:
     binder = [c for c in refused if c.use == "read" and any(fr.region in binding.BINDERS for fr in c.frames)]
     binder_py = [c for c in binder if before[c.key()] == ctx.seen[c.key()]["python"]]
     rkx_id = "read-above-own-binding"
-    rkx_now = [c for c in ctx.shapes if c.use == "read" and rkx_id in {cl.id for cl, _ in judge(c, stage="ruled").fired}]
+    rkx_now = [c for c in ctx.shapes if c.use == "read" and rkx_id in {cl.id for cl, _ in judge(c, stage="ruled", model=kept).fired}]
     rkx_before = [c for c in ctx.shapes if c.use == "read" and c not in rkx_now
                   and rkx_id in {cl.id for cl, _ in judge(c, stage="ruled", model=bare).fired}]  # fmt: skip
-    rkx_module = [c for c in rkx_now if facts(c, "ruled").outer[1] is None]
+    rkx_module = [c for c in rkx_now if facts(c, "ruled", kept).outer[1] is None]
     seen_nested = [c for c in ctx.shapes if c.use == "read" and runs(ruled[c.key()])
                    and any(f.declared == "global" for f in c.frames[: facts(c).fn or 0])]  # fmt: skip
     work = {c.key(): _workaround(c) for c in ran}
@@ -585,8 +593,7 @@ def decision_global_reads(ctx: Context) -> Card:
     blocked = [work[k] for k in work if k not in ok]
     w_block = [w for w in blocked if any(f.region in binding.BLOCK_FORMS for f in w.frames)]
     w_codes = sorted({ctx.seen[w.key()]["sharpy"] for w in blocked})
-    changed, toward, away = csharp.variant_agreement(VARIANTS["module-reads-bare"], ctx.shapes, ctx.seen, "ruled")
-    per_def = compare_variant(VARIANTS["global-each-def-declares-its-own"], "ruled", ctx)
+    changed, toward, away = models_agreement(ctx, kept, bare)
     rows = json.loads(MAPPING.read_text())
     table = sorted({e["line"] for t, e in rows.items() if e["category"] == "derived"
                     for k in e["shapes"] if k in before and before[k] != ruled[k]})  # fmt: skip
@@ -603,6 +610,12 @@ def decision_global_reads(ctx: Context) -> Card:
         for k, v in REAL_CODE.items()
     )
     card.body = f"""
+<div class="callout"><p><b>Superseded 2026-12-12</b> by no-global (owner: <q>yes</q>): a function reads
+a module variable bare again, and with Stage 2 writes it bare (the no-global card). This card is the
+record of ruling 2 as decided. Its numbers compare the model as it was ruled then (the counter-variant
+<code>global-kept</code>) with the same model reading the module variable bare
+(<code>module-writes-need-global</code>). None of it is in the model as ruled; its read migration, its
+spec sentences and its rule-table rows are off the work list.</p></div>
 <p>A mutable module variable is seen in a function only after <code>global x</code>. Without it a
 bare <code>x</code> never names the module's variable (with nothing else in scope, the read is a
 plain unbound-name error, SPY0200). Module functions, classes, constants and imports stay bare.
@@ -612,10 +625,7 @@ Owner: <q>{inline_md(RULING2_WORDS)}</q>; and, of a nested def: <q>{inline_md(RU
 comprehensions, read the module's variable through the ordinary open-scope rule: the declaration
 makes <code>x</code> a name of the declaring def's scope. No special case:
 {num("r2.nested_seen", len(seen_nested), card)} reads in a function nested in a declaring def run
-and read the module. The what-if "each def declares its own"
-(<code>global-each-def-declares-its-own</code>) changes {num("r2.per_def.changed", per_def.changed, card)}
-shapes, {num("r2.per_def.refused", per_def.count("run->refuse"), card)} of them refused that print
-Python's value today.</li>
+and read the module. (The what-if "each def declares its own" went with the ruling.)</li>
 <li><b>A binder</b> reusing a module variable the function declared <code>global</code> is refused
 (R-MI, today's SPY0623); an undeclared one does not count.</li>
 </ul>
@@ -646,8 +656,8 @@ R-MI and R-RK); Python refuses the annotated ones too.</p>
 C# and no longer do, and {num("r2.cs.toward", away, card)} move toward C#.</p>
 <p><b>Unchanged:</b> a read at module level or in a class body is outside the model's bound (it is
 not in a function). <code>mod.x</code> as a qualifier was considered and deferred: {esc("; ".join(DEFERRED_QUALIFIER))}.</p>
-<p><b>No longer needed:</b> the resolution <code>read-module &lt; binder-reuses-local</code> (no
-module variable is seen where a binder reuses a local). One claim is added,
+<p><b>No longer needed then:</b> the resolution <code>read-module &lt; binder-reuses-local</code> (no
+module variable was seen where a binder reuses a local; no-global restores it). One claim was added,
 <code>binding-under-declaration</code>: today's SPY0623 for a binder target or a block declaration
 of a name declared <code>global</code> (R-MI, R-RK).</p>
 <p><b>Outside the model, what it contradicts.</b> The spec:</p>
@@ -681,12 +691,13 @@ def decision_nested_write(ctx: Context) -> Card:
         f"<td>{observation(ctx.seen[keys[u]]['python'])}</td></tr>"
         for u, spelled in NESTED_WRITE.items()
     )
-    a = compare_variant(VARIANTS["nested-write-needs-own-global"], "ruled", ctx)
     b = compare_variant(VARIANTS["nonlocal-reaches-declared-global"], "ruled", ctx)
     card.body = f"""
-<p>A nested def reads a module variable its enclosing function declared <code>global</code> (ruling 2).
-Ruling B: it <em>writes</em> it with a bare store, and <code>global x</code> is the one marker. Owner:
-<q>{esc(RULING_B_WORDS)}</q>. In <code>def f0(): global x; def f1(): ...</code>:</p>
+<p>A nested def reads a module variable its enclosing function declared <code>global</code>.
+Ruling B: it <em>writes</em> it with a bare store. Owner: <q>{esc(RULING_B_WORDS)}</q>. <b>Subsumed
+2026-12-12</b> by no-global: with Stage 2 a bare store writes a module variable from any function,
+declared or not, so the enclosing declaration no longer decides it. In
+<code>def f0(): global x; def f1(): ...</code>:</p>
 <div class="tablewrap"><table><thead><tr><th>f1's write</th><th>sharpyc today</th><th>As ruled (derived)</th><th>Python</th></tr></thead>
 <tbody>{rows}</tbody></table></div>
 <ul class="options">
@@ -696,8 +707,8 @@ through the enclosing declaration). A redundant <code>global x</code> in the nes
 and means the same (the table's third row: one program, one answer). <code>nonlocal x</code> over it
 stays refused (SPY0623), as Python refuses it (SyntaxError); during its deprecation
 <code>nonlocal</code> keeps today's meaning (ruling A).</li>
-<li><b>(a) It needs its own <code>global x</code></b>, as Python (rejected; <code>nested-write-needs-own-global</code>):
-{num("nw.a.changed", a.changed, card)} shapes refused (SPY0621) that run as ruled.</li>
+<li><b>(a) It needs its own <code>global x</code></b>, as Python (rejected; moot since no-global, whose
+bare store needs no declaration anywhere).</li>
 <li><b>(b) <code>nonlocal x</code> reaches it</b> (rejected; <code>nonlocal-reaches-declared-global</code>):
 {num("nw.b.changed", b.changed, card)} shape changes, refused to runs; Python refuses it.</li>
 </ul>
@@ -759,8 +770,9 @@ requires <code>let</code> (or an annotated declaration) for a new name, a bare s
 walrus) or a comprehension it writes the nearest visible binding of an enclosing function, with no
 marker; a bare store to a name no visible binding holds is refused (a new name needs
 <code>let</code>). That is #1974's own design (<q>bare <code>=</code> writes through to the nearest
-existing binding</q>). Module state stays marked: <code>global x</code> (ruling 2), and ruling B
-lets a nested def write what its enclosing def declared.</p>
+existing binding</q>). Since 2026-12-12 (no-global) a module variable is written the same way, with
+no <code>global x</code>; <code>global</code> is deprecated like <code>nonlocal</code>, and ruling B (a
+nested def writes what its enclosing def declared) is subsumed.</p>
 <p><b>In the model</b> (pending: nothing changes today): <code>bare-store-writes-through</code> fires on
 {num("ra.through", len(through), card)} shapes, every one refused today (SPY0621), none printing
 Python's output ({num("ra.walrus", walrus, card)} walruses; Python makes a new local, or raises for
@@ -781,17 +793,19 @@ binding, the function binds <code>x</code> itself, a <code>let</code>, or a bind
 answer and {num("ra.cs.toward", toward, card)} toward it (a C# local function or lambda writes its
 captured local with no marker).</li>
 </ul>
-<p><b>Stage 2 itself</b> (<code>stage2-not-landed</code> undoes it with A and B):
+<p><b>Stage 2 itself</b> (<code>stage2-not-landed</code> undoes it with A, B and no-global's writes):
 {num("ra.s2.changed", unstaged.changed, card)} shapes, {num("ra.s2.run", unstaged.count("run->refuse"), card)}
 of them refused without it, {num("ra.s2.new", unstaged.count("refuse->run"), card)} new locals (each
 Python's answer) that it refuses, {num("ra.s2.other", unstaged.count("refuse->other"), card)} codes.</p>
 <p><b><code>global x</code> still decides {num("ra.gl.runs", gl[1], card)}</b> that run with it and
-differ without it ({num("ra.gl.reads", gl[2], card)} reads, {gl[1] - gl[2]} writes): module state is
-marked, enclosing-function state is not.</p>
+differ without it ({num("ra.gl.reads", gl[2], card)} reads, {gl[1] - gl[2]} writes): where the
+function, or one enclosing it, binds <code>x</code> too, the declaration names the module's variable
+past it. Deprecated with Stage 2 (no-global), it keeps that meaning until it is removed.</p>
 <p><b>Left deciding little:</b> <code>crossing</code> (SPY0621) keeps
-{num("ra.crossing", len(crossing), card)} shapes, a bare store from a nested def past a binding the
-function between makes below it (R-KX's store half; Python makes a new local);
-<code>cannot-declare-crossing</code> fires nowhere. <b>Not modelled</b> of Stage 2: its refusal code
+{num("ra.crossing", len(crossing), card)} shapes, a bare store from a nested def past a binding an
+enclosing function makes below it (R-KX's store half; Python makes a new local);
+<code>cannot-declare-crossing</code> fires on one, beside <code>crossing</code> and with its code (a
+lambda's walrus over a module variable past a later enclosing binding). <b>Not modelled</b> of Stage 2: its refusal code
 (no sentence names one); tuple and star targets; a type that changes on write-through.</p>"""  # fmt: skip
     return card
 
@@ -1130,7 +1144,8 @@ the alternatives):</p><ol>{options}</ol>
 <p><b>Why 3</b> (this page's summary): <code>const</code> keeps C#'s meaning, a value known when the
 program is compiled (so it can be inlined, used as a parameter default, an attribute argument or a
 <code>case</code> constant); a computed value keeps assign-once (a lock is never rebound) and stays
-bare, where option 2 would make it mutable module state behind <code>global x</code>; and
+bare, where option 2 would make it mutable module state behind <code>global x</code> (under ruling 2,
+withdrawn 2026-12-12); and
 <code>let</code> means one thing at every level, an assign-once binding (once #1974 B1 makes a
 function's <code>let</code> immutable).</p>
 <p><b>A compile-time constant, today</b> (<code>{esc(CONST_DEFINITION[0][0])}</code>): <q>{inline_md(CONST_DEFINITION[0][1])}</q>
@@ -1244,9 +1259,10 @@ measured <code>const</code> experiment emits them, a guarded <code>ref readonly<
 <code>Lock</code> (the variable was <code>_Lock</code>); a <code>let</code> is not a constant, so its
 name can keep the variable's convention (a compiler decision).</p>
 <p><b>Ruling C, measured.</b> The {num("rc.read_bare", len(STDLIB_READ_BARE), card)} stdlib variables a
-function reads by bare name (ruling 2's scope): {num("rc.never", len(never), card)} are never written;
+function reads by bare name: {num("rc.never", len(never), card)} are never written;
 {num("rc.written", len(STDLIB_READ_BARE) - len(never), card)} are written under <code>global x</code> and stay
-variables, so their readers need <code>global x</code>.</p>
+variables. Under ruling 2 their readers needed <code>global x</code>; under no-global (2026-12-12) they read
+them bare, and with Stage 2 the two writers' <code>global x</code> is deprecated.</p>
 <div class="tablewrap"><table><thead><tr><th>File</th><th>Name</th><th>Initializer</th><th>Written under <code>global</code></th><th><code>const</code> compiles today</th></tr></thead>
 <tbody>{rows}</tbody></table></div>
 <p><b>All of the stdlib:</b> {num("rc.all.vars", STDLIB_ALL["vars"], card)} module variables in
@@ -1256,7 +1272,7 @@ rebind <code>math.pi</code>, which Python allows.</p>
 <p><b>The fixtures</b> (counts only; a regex scan): of {num("rc.fix.total", sum(n for _, n in FIXTURE_CONST), card)}
 module variables some function reads by bare name:</p><ul>{fixtures}</ul>
 <p>Many of these fixtures test module-variable semantics, so <code>const</code> or <code>let</code> is
-not always their migration; <code>global x</code> is.</p>"""  # fmt: skip
+not always their migration; under no-global they need none: a module variable is read bare.</p>"""  # fmt: skip
     return card
 
 
@@ -1285,20 +1301,27 @@ RQS_ROWS = (
      "(SPY0600, #2844: a bug)."),
     ("across a function boundary it follows N6",
      "writes the nearest visible binding as a plain <code>=</code> does once Stage 2 lands, a module variable "
-     "visible only under <code>global x</code>",
-     ("claim:bare-store-writes-through", "cell:BINDING_KINDS.var.bare=False"),
+     "included (no-global, 2026-12-12; from 2026-12-11 it read \"visible only under <code>global x</code>\")",
+     ("claim:bare-store-writes-through", "claim:bare-store-writes-module", "cell:BINDING_KINDS.var.bare=True"),
      "applied as ruled: the walrus is a bare store, so <code>bare-store-writes-through</code> writes an "
-     "enclosing function's variable (ruling A) or the module's under an enclosing def's <code>global x</code> "
-     "(ruling B); without <code>global x</code> the module's variable is not seen (ruling 2), so it is a new "
-     "binding (<code>new-local</code>)."),
+     "enclosing function's variable (ruling A, or the module's under an enclosing def's <code>global x</code>) "
+     "and <code>bare-store-writes-module</code> the module's (no-global). On a name nothing visible binds it "
+     "declares (<code>new-local</code>); a module variable of that name added anywhere turns it into a write "
+     "of the module's, the hazard the owner accepted on 2026-12-12 (\"iii\")."),
     ("a name in a statement header is always a new <code>let</code> for that body",
      "a new var-like binding for that body, except a comprehension's <code>for</code> target, which is not "
-     "reassignable (a walrus onto it stays a compile error; 2026-12-12); a bare one may not reuse a visible "
-     "local or declared global; <code>var</code> makes an explicit new binding that may shadow",
-     ("claim:binder-reuses-local", "claim:binding-under-declaration", "cell:REGIONS.for-target.rebindable=True",
+     "reassignable (a walrus onto it stays a compile error; 2026-12-12); a bare statement binder behaves like "
+     "a walrus: on a visible <code>var</code> it writes it, on a <code>let</code> or <code>const</code> it is "
+     "refused (2026-12-12, for consistency; it read \"may not reuse a visible local\" on 2026-12-11); a "
+     "comprehension's bare target may not reuse a visible local or module variable (open); <code>var</code> "
+     "makes an explicit new binding that may shadow",
+     ("claim:binder-writes", "claim:binder-reuses-local", "claim:binder-reuses-module",
+      "claim:binding-under-declaration", "cell:REGIONS.for-target.rebindable=True",
       "cell:REGIONS.comp-target.rebindable=False"),
-     "applied as ruled for reuse: <code>binder-reuses-local</code> (a visible local or another binder's "
-     "target) and <code>binding-under-declaration</code> (a declared global, SPY0623). Var-like is recorded "
+     "applied as ruled: <code>binder-writes</code> (a statement binder over a visible variable), "
+     "<code>binder-reuses-local</code> and <code>binder-reuses-module</code> (a comprehension's target over a "
+     "visible local, another binder's target or a module variable) and <code>binding-under-declaration</code> "
+     "(a declared global, SPY0623). Var-like is recorded "
      "(REGIONS <code>rebindable</code>: <code>for</code>, <code>with</code>, <code>except</code>, "
      "<code>case</code>) but no claim reads it; <code>for var x</code> is not a shape (outside). A "
      "comprehension's target is not (REGIONS <code>comp-target</code>, false at every stage): the exception "
@@ -1336,11 +1359,17 @@ RQS_PROBES = {  # (program, binder): (Sharpy source, sharpyc today, python ("-":
 COMPILE_ERROR = "compile error"
 
 
+RQS_WRITES = "writes the visible variable (<code>binder-writes</code>, 2026-12-12)"
+
+
 def rqs_derived(program: str, binder: str, region: str) -> Tuple[str, str]:
     """(R-QS as written, as amended) for one probe, derived from the rows (not measured). As amended,
     reassigning reads REGIONS `rebindable` as ruled; a bare reuse is the model's own verdict for the
-    region shape that reuses a function's `var` (`binder-reuses-local`); `var` shadows, so it prints what
-    today's compiler prints for the bare reuse (today every binder shadows)."""
+    region shape that reuses a function's `var`: refused where `binder-reuses-local` fires (a
+    comprehension's target), and where `binder-writes` fires (binders write, 2026-12-12) it writes the
+    visible variable (the bed's `int` makes an exception or a file a type error; the probes' types
+    fit); `var` shadows, so it prints what today's compiler prints for the bare reuse (today every
+    binder shadows)."""
     _, today, python = RQS_PROBES[(program, binder)]
     if program == "reassign":
         written = COMPILE_ERROR + " (a <code>let</code> is rebound)"
@@ -1348,7 +1377,8 @@ def rqs_derived(program: str, binder: str, region: str) -> Tuple[str, str]:
     elif program == "reuse":
         written = today if today == python else COMPILE_ERROR + " (prints other than Python)"
         c = Config(binding.NONE, (binding.Frame("def", "var", region=region),), "read")
-        amended = COMPILE_ERROR if predict(judge(c, stage="ruled")).startswith("refused:") else "runs"
+        fired = {cl.id for cl, _ in judge(c, stage="ruled").fired}
+        amended = RQS_WRITES if "binder-writes" in fired else COMPILE_ERROR if "binder-reuses-local" in fired else "runs"
     else:
         written = COMPILE_ERROR + " (no <code>var</code> binder)"
         amended = RQS_PROBES[("reuse", binder)][1]
@@ -1388,7 +1418,7 @@ def decision_rqs(ctx: Context) -> Card:
     card.body = f"""
 <p>Owner, 2026-12-11: <q>{esc(RQS_WORDS)}</q>. R-QS (<code>rulings.yaml</code>, 2026-11-24) is amended
 row by row as below. The model already carries rows 2 to 6 as ruled through the parameters,
-write-through (A, B), <code>global x</code> (ruling 2) and binders rulings; the last column names what
+write-through (A, B), no-global and binders rulings; the last column names what
 carries each row and what of it the model does not exercise.</p>
 <div class="tablewrap"><table><thead><tr><th>#</th><th>R-QS today</th><th>As amended</th><th>In the model, as ruled</th></tr></thead>
 <tbody>{rows}</tbody></table></div>
@@ -1397,7 +1427,10 @@ R-QS as written and as amended (derived from their rows), and Python (measured).
 {"".join(tables)}
 <p>Today every bare binder shadows (a new binding for its body), so the reuse programs print the
 outer local where Python prints the binder's value (or raises, for <code>except</code>); as amended
-they are refused, and <code>var</code> keeps today's output by saying so. A comprehension's target
+on 2026-12-11 they were refused; since 2026-12-12 a bare statement binder writes the visible variable,
+so they print the binder's value as Python does (an <code>except</code> target stays bound after its
+handler, where Python unbinds it), and a comprehension's target is still refused. <code>var</code>
+keeps today's output by saying so. A comprehension's target
 reassigned by a walrus stays a compile error (Python's SyntaxError, SPY0704 today): the one binder that
 is not var-like, decided 2026-12-12 (owner: <q>{esc(RQS_COMP_WORDS)}</q>); a <code>with</code>
 target reassigned crashes today's compiler (SPY0908), and as amended it runs, as in Python.</p>"""  # fmt: skip
@@ -1416,18 +1449,23 @@ STATUS = {  # a decision card's status line: what was decided, and when
     "decisions-s2-case-capture": "<b>Decided 2026-12-11</b> (owner: \"<code>for var x</code> only, var-like by "
     "default\"; and \"the nested comprehension needs <code>for var x</code> too\"). It replaces S2 "
     f"(<a href=\"{RKX}\">#2425</a>) and extends it to a <code>case</code> capture and a comprehension's "
-    "target. Pending in the model: nothing changes today.",
+    "target. Pending in the model: nothing changes today. <b>Superseded 2026-12-12</b> (owner: \"i would go "
+    "for consistency. simpler language and mental model\"): a bare statement binder behaves like a walrus, "
+    "and writes a visible <code>var</code> (option 5). That reverses the no-reuse rule and the morning's "
+    "\"maybe compile error\" over a module variable (counter-variants <code>binders-no-reuse</code>, "
+    "<code>binders-ignore-module</code>). <b>Open:</b> a comprehension's target, left as (3).",
     "decisions-params": "<b>Decided 2026-12-11: (a)</b> reassignable, as in C# and Python (owner: "
     "\"keep params reassignable\").",
     "decisions-bound-extensions": "<b>Both landed.</b> Extension 1 with slice 5; extension 2 (a module "
     "<code>let</code>) with the owner's ruling of 2026-12-11, \"give const its usual meaning\".",
     "decisions-block-shadow": "<b>Decided 2026-12-11</b> (ruling 1): a block declaration shadows and ends with "
     "the block. Today's behaviour; nothing changes.",
-    "decisions-global-reads": "<b>Decided 2026-12-11</b> (ruling 2): <code>global x</code> for reads as well as "
-    "writes of a module variable; a nested def sees its enclosing def's declaration (the owner's lean). "
-    "Pending in the model: nothing changes today.",
+    "decisions-global-reads": "<b>Decided 2026-12-11</b> (ruling 2); <b>superseded 2026-12-12</b> by no-global "
+    "(owner: \"yes\"): a module variable is read bare, as today, and with Stage 2 written bare. Not in the "
+    "model as ruled; the counter-variant <code>global-kept</code> keeps it.",
     "decisions-nested-global-write": "<b>Decided 2026-12-11: (c)</b> (ruling B; owner: \"bare store writes. it's "
-    "consistent\"). <code>global x</code> is the one marker. Pending with Stage 2: nothing changes today.",
+    "consistent\"). <b>Subsumed 2026-12-12</b> by no-global: with Stage 2 a bare store writes a module variable "
+    "from any function. Pending with Stage 2: nothing changes today.",
     "decisions-stage2-nonlocal": "<b>Decided 2026-12-11</b> (ruling A; owner: \"retire\"). With Stage 2 (#1974) a "
     "bare store writes the nearest visible binding; <code>nonlocal</code> is deprecated like <code>auto</code>. "
     "Pending in the model: nothing changes today. <b>Decided 2026-12-12:</b> write-through lands with Stage 2, "
@@ -1640,8 +1678,8 @@ TEMPLATES: Dict[Tuple[str, str], Template] = {
         lambda v: "Another function may write it after declaring it global or nonlocal." if v
         else "No other function ever writes it, declared or not."),
     ("BINDING_KINDS", "bare"): Template(
-        "A function names it by bare name with no global x. A module variable loses it once ruling 2 "
-        "(2026-12-11) lands: a function sees it only under global x, in itself or in a def around it.",
+        "A function names it by bare name with no global x. Every kind has it at every stage: ruling 2 "
+        "(2026-12-11) took it from a module variable as ruled, and no-global (2026-12-12) gave it back.",
         lambda v: "A function names it by bare name, with no declaration." if v
         else "A function sees it only under global x (in itself or in a def around it); without one, "
         "a bare x does not name it."),
@@ -1700,7 +1738,6 @@ STAGE_RULINGS = {  # the ruling that changes a per-stage cell: its words, and it
     ("let", "rebindable"): ("a let becomes immutable", 1974),
     ("with-as", "rebindable"): ("a binder target is var-like", "owner, 2026-12-11"),
     ("comp-walrus", "rebindable"): ("the walrus declares a let (R-QS)", 1974),
-    ("var", "bare"): ("a module variable is seen from a function only under global x (ruling 2)", "owner, 2026-12-11"),
     ("module_let", "rebindable"): ("a module let is assign-once (give const its usual meaning)", "owner, 2026-12-11"),
     ("module_let", "declarable"): ("a module let is never written from a function (give const its usual meaning)", "owner, 2026-12-11"),
     ("module_let", "module"): ("a module let is accepted (give const its usual meaning; #1974 B9)", "owner, 2026-12-11"),
@@ -1953,7 +1990,7 @@ GLOSSARY_NOTES = {
     ("BINDING_KINDS", "declarable"): "n is declarable, so the bare store from inc is a crossing; nonlocal n would write it.",
     ("BINDING_KINDS", "fixed_code"): "A const is not declarable: the store is refused with its code.",
     ("BINDING_KINDS", "module"): "A module let is refused today; as ruled it is read bare like a const.",
-    ("BINDING_KINDS", "bare"): "Today main reads the module's x bare; as ruled (ruling 2) x is an unbound name in main until main declares global x.",
+    ("BINDING_KINDS", "bare"): "main reads the module's x bare, today and as ruled (no-global, 2026-12-12; under ruling 2 x was an unbound name in main until main declared global x).",
     ("ORDERS", "precedes"): "The module's x is below main (precedes: no), but the module is unordered, so main reads it.",
     ("REGIONS", "holder"): "k belongs to the comprehension.",
     ("REGIONS", "certain"): "The comprehension may not run, so w is not sure to have a value after it.",
@@ -2055,22 +2092,25 @@ MENTAL_ROWS = (  # question, shape, property, Python, C#, Rust, Sharpy today, Sh
      "Any assignment, function-wide; yes.", "A declaration; may hide a field, not an enclosing local (CS0136).",
      "<code>let</code>; yes, even in one scope.",
      "A declaration; yes. A bare store to an outer name is refused.",
-     "Only <code>let</code> or <code>var</code> (#1974 B1, B11; <code>var</code> does not parse yet, so the "
-     "model spells it <code>x: int = 1</code>; whether that keywordless form survives is open), a parameter or "
-     "a binder (Stage 2); yes, but a bare binder may not reuse a visible local (<code>for var x</code> may)."),
-    ("What does a read find?", "read @ module:var/def:var_after", "read-own, read-enclosing, read-module; R-KX; ruling 2",
+     "Only <code>let</code> or <code>var</code> (#1974 B1; <code>var</code> a hard keyword, B11, 2026-12-12), a "
+     "parameter or a binder (Stage 2); the keywordless <code>x: int = 1</code> is a compile error with a fix-it "
+     "to <code>let</code> or <code>var</code> (2026-12-12). Yes; a bare statement binder on a visible "
+     "<code>var</code> writes it, like a walrus (<code>for var x</code> shadows); a comprehension's may not "
+     "reuse it."),
+    ("What does a read find?", "read @ module:var/def:var_after", "read-own, read-enclosing, read-module; R-KX; no-global",
      "The local if assigned anywhere in the function; else enclosing, module, builtins.",
      "The nearest declaration in scope, even one below (then CS0841, CS0844 over a field).", "The nearest <code>let</code> above.",
      "The nearest visible: own, enclosing, module. Above its own declaration, the outer one.",
-     "Something local (own, parameter, enclosing, binder) or an immutable module-level definition; a "
-     "module variable only under <code>global x</code> (ruling 2). Above its own declaration: refused."),
-    ("What does a write reach?", "nonlocal @ module:none/def:var/def", "declaration-writes (N6); bare-store-writes-through (rulings A, B)",
+     "The nearest visible: own, enclosing, module, a module variable included (no-global, 2026-12-12). Above "
+     "its own declaration: refused."),
+    ("What does a write reach?", "nonlocal @ module:none/def:var/def",
+     "declaration-writes (N6); bare-store-writes-through (rulings A, B); bare-store-writes-module (no-global)",
      "The local, unless <code>global</code> / <code>nonlocal</code>.", "The nearest variable, from closures too.",
      "The nearest binding, if <code>mut</code>.",
      "Its own variable; an outer one only under <code>global</code> / <code>nonlocal</code>.",
-     "The nearest visible binding, from a nested def, lambda or comprehension too, with no marker (ruling A; "
-     "<code>nonlocal</code> deprecated); never a <code>let</code> (#1974); a module variable only under "
-     "<code>global x</code>, the one marker (ruling B)."),
+     "The nearest visible binding, from a nested def, lambda or comprehension too, a module variable "
+     "included, with no marker (ruling A, no-global; <code>nonlocal</code> and <code>global</code> deprecated), "
+     "by a bare store, walrus or statement binder (2026-12-12); never a <code>let</code> (#1974)."),
     ("Declared in a block: visible after it?", "read @ module:none/def<if>", "block.hides (N5)",
      "Yes.", "No.", "No.", "No.", "No."),
     ("Does a closure see a later rebinding?", "read @ module:none/def:var+rebound/lambda", "lambda.late",
@@ -2085,9 +2125,10 @@ MENTAL_ROWS = (  # question, shape, property, Python, C#, Rust, Sharpy today, Sh
 
 MENTAL_CAPTION = (
     "A bare name in a function is something local (a local, parameter, enclosing local, binder) or a "
-    "module-level name that cannot be rebound: a function, class, import, <code>const</code> (a compile-time "
-    "constant) or <code>let</code> (assign-once; its object may be mutable). Mutable state that outlives the "
-    "call is always marked: <code>self.x</code>, <code>C.x</code>, and <code>global x</code> for module state."
+    "module-level name: a function, class, import, <code>const</code> (a compile-time constant), <code>let</code> "
+    "(assign-once; its object may be mutable) or a module variable, the outermost scope, which a function reads "
+    "and (with Stage 2) writes bare (no-global, 2026-12-12). A class member is always marked: <code>self.x</code>, "
+    "<code>C.x</code>."
 )
 
 
@@ -2175,7 +2216,16 @@ def three_oracles(ctx: Context) -> Card:
     alone = by["ruled"][csharp.ALONE]
     alone_comp = [c for c in alone if any("comp-target" in (f.region, f.inner) for f in c.frames)
                   and predict(judge(c, stage="ruled")).startswith("refused:*")]  # fmt: skip
-    r2 = csharp.variant_agreement(VARIANTS["module-reads-bare"], ctx.shapes, ctx.seen, "ruled")
+    with_py = by["ruled"][csharp.WITH_PY]
+    method = [c for c in with_py if c.frames[0].kind == "class"]
+    writes = [c for c in with_py if _fired(c, "binder-writes")]
+    kept = apply(VARIANTS["global-kept"])
+    ng = models_agreement(ctx, kept, None)
+    ng_binders = sum(
+        _fired(c, "binder-writes") and csharp.same(predict(judge(c, stage="ruled", model=kept)), ctx.seen[c.key()]["csharp"])
+        and not csharp.same(predict(judge(c, stage="ruled")), ctx.seen[c.key()]["csharp"])
+        for c in twins
+    )  # fmt: skip
     ra = csharp.variant_agreement(VARIANTS["nonlocal-required"], ctx.shapes, ctx.seen, "ruled")
     ra = (ra[0], ra[2], ra[1])  # undoing A takes them away: as ruled, they come toward C#
     card.body = f"""
@@ -2195,20 +2245,27 @@ a <code>using</code> variable is read-only), as today's compiler crashes on it; 
 <code>foreach</code> variable ({esc(hand["rebind:for-target"].replace("refused:", ""))}), which Sharpy and
 Python rebind. A <code>catch</code> variable and a <code>case var</code> capture may be rebound in C#
 as in Sharpy.</li></ul>
-<p><b>Where Sharpy is not C#.</b> {num("cs.with_py", len(by["ruled"][csharp.WITH_PY]), card)} reads in a
-method of a class with a member <code>x</code> read the module's constant <code>x</code> in Sharpy and
-Python and the member in C#. {num("cs.alone", len(alone), card)} reads that Python and C# both run
-and agree on are refused: {num("cs.alone_module", len(alone) - len(alone_comp), card)} read a module
-variable from a function with no <code>global x</code> (ruling 2; C# reads a static field by bare
-name), and {num("cs.alone_comp", len(alone_comp), card)} read after a comprehension that reuses a
-local (the binders ruling; a C# lambda parameter may shadow a local). Ruling 2 takes
-{num("cs.r2_away", r2[1], card)} twins away from C#'s answer and brings none to it; rulings A and B
-bring {num("cs.ra_toward", ra[1], card)} to it. Of the {num("cs.left", len(left), card)} twins that
-still print other than Python once every ruling lands, {num("cs.left_cs", len(left_cs), card)} print
-what C# prints: an augmented store in a nested def writes the enclosing local (rulings A and B), as a
-C# local function writes its capture; and {num("cs.left_apart", len(left) - len(left_cs), card)}
-differ from both: a declaration in a block that reuses an enclosing local (ruling 1), which C#
-refuses (CS0136).</p>"""
+<p><b>Where Sharpy is not C#.</b> Of the {num("cs.with_py", len(with_py), card)} twins where Sharpy as
+ruled prints Python's answer and C# another, {num("cs.with_py.method", len(method), card)} are reads in a
+method of a class with a member <code>x</code>, which read the module's constant <code>x</code> in Sharpy
+and Python and the member in C#, and {num("cs.with_py.binder", len(writes), card)} a bare binder that
+writes its function's own variable (binders write, 2026-12-12), which C# refuses (CS0136).
+{num("cs.alone", len(alone), card)} reads that Python and C# both run and agree on are refused:
+{num("cs.alone_comp", len(alone_comp), card)} read after a comprehension that reuses a local or a module
+variable (the binders ruling, kept for a comprehension's target; a C# lambda parameter may shadow
+either), and {num("cs.alone_other", len(alone) - len(alone_comp), card)} others. No-global, with binders
+writing, brings {num("cs.ng_toward", ng[1], card)} twins to C#'s answer against ruling 2's model
+(<code>global-kept</code>) and takes {num("cs.ng_away", ng[2], card)} away
+({num("cs.ng_away.binder", ng_binders, card)} of them binders that write, where C#'s binder shadows a
+static field or is refused over a local);
+rulings A and B bring {num("cs.ra_toward", ra[1], card)} to it. Of the {num("cs.left", len(left), card)}
+twins that still print other than Python once every ruling lands, {num("cs.left_cs", len(left_cs), card)}
+print what C# prints: an augmented store in a nested def or a function writes the enclosing local or
+the module's variable (rulings A and B, no-global), as a C# local function writes its capture or a
+method a static field, and a block declaration that hides a module variable; and
+{num("cs.left_apart", len(left) - len(left_cs), card)} differ from both: a declaration in a block that
+reuses an enclosing local (ruling 1), which C# refuses (CS0136), and a bare store or walrus that
+writes an enclosing binding where C# has no twin of Python's new local.</p>"""
     return card
 
 
@@ -2218,12 +2275,14 @@ refuses (CS0136).</p>"""
 # Each rule in force, with what in the model carries it: a claim (live as ruled: it fires and decides),
 # a table cell (its value as ruled), or "outside" (not in the model's bound). A test checks each tie.
 RULES = (
-    ("A new name is made only by <code>let</code> (immutable) or <code>var</code> (mutable; #1974 B1, a hard "
-     "keyword by B11), at any level, the module's too, <code>const</code>, a parameter, a binder or a walrus; a "
-     "bare store never makes one (#1974 Stage 2). <code>var</code> does not parse yet: the model spells it as "
-     "today's annotated declaration <code>x: int = 1</code>, and whether that keywordless form survives Stage 2 "
-     "is open (the #1974 audit).",
-     ("claim:bare-store-needs-let", "claim:new-local", "cell:BINDING_KINDS.module_let.module=True")),
+    ("A new name is made only by <code>let</code> (immutable) or <code>var</code> (mutable; #1974 B1; a hard "
+     "keyword, B11, confirmed 2026-12-12: backticks escape it), at any level, the module's too, <code>const</code>, "
+     "a parameter, a binder or a walrus; a bare store never makes one (#1974 Stage 2). The keywordless "
+     "<code>x: int = 1</code> is retired everywhere with Stage 2, a compile error with a fix-it to <code>let</code> "
+     "or <code>var</code> (2026-12-12). The shapes spell the <code>var</code> row keywordless, the one form "
+     "today's compiler parses; as ruled their verdicts are the <code>var</code> spelling's (the #1974 audit).",
+     ("claim:bare-store-needs-let", "claim:new-local", "cell:BINDING_KINDS.module_let.module=True",
+      "outside:the spelling decides no verdict: one row, two spellings (render's spelling=\"var\")")),
     ("<code>const</code> is a compile-time constant; <code>let</code> is an assign-once binding whose object "
      "may be mutable, and a computed initializer takes <code>let</code>. Neither is rebound, from any function "
      "(2026-12-11, \"give const its usual meaning\").",
@@ -2236,17 +2295,21 @@ RULES = (
      "a computed class constant is <code>@static let</code> (2026-12-12).",
      ("outside:a class member's kind decides no shape: no group of member twins differs (the module-const card)",)),
     ("A binder shadows only when it says so: <code>for var x</code> (and <code>case var x</code>, a "
-     "comprehension's <code>for var x</code>). A bare binder may not reuse a visible local, nor a module "
-     "variable the function declared <code>global</code>.",
-     ("claim:binder-reuses-local", "claim:binding-under-declaration")),
+     "comprehension's <code>for var x</code>). A bare statement binder (<code>for</code>, <code>with … as</code>, "
+     "<code>except … as</code>, a <code>case</code> capture) behaves like a walrus: it declares an unbound name, "
+     "writes a visible <code>var</code> (its function's, an enclosing one's, the module's) and is refused over a "
+     "<code>let</code> or <code>const</code> (2026-12-12). A comprehension's bare target may not reuse a visible "
+     "local or module variable (open).",
+     ("claim:binder-writes", "claim:binder-reuses-local", "claim:binder-reuses-module",
+      "claim:binding-under-declaration")),
     ("An explicit declaration may shadow, in a block too, and ends with its block (ruling 1).",
      ("cell:SCOPE_KINDS.block.hides=True",)),
     ("A read finds the innermost visible binding, outward: the function's own, an enclosing "
      "function's, then the module's.",
      ("claim:read-own", "claim:read-enclosing", "claim:read-module")),
-    ("A module variable is seen in a function only under <code>global x</code>, its own or an "
-     "enclosing def's (ruling 2).",
-     ("cell:BINDING_KINDS.var.bare=False", "claim:declaration-reads")),
+    ("A module variable is the outermost scope: a function reads it bare, and with Stage 2 writes it bare "
+     "(no-global, 2026-12-12; ruling 2 and N6's <code>global</code> half superseded).",
+     ("cell:BINDING_KINDS.var.bare=True", "claim:read-module", "claim:bare-store-writes-module")),
     ("Module functions, classes, imports, <code>const</code>s and <code>let</code>s are read bare.",
      ("cell:BINDING_KINDS.def.bare=True", "cell:BINDING_KINDS.class.bare=True",
       "cell:BINDING_KINDS.const.bare=True", "cell:BINDING_KINDS.module_let.bare=True",
@@ -2254,10 +2317,13 @@ RULES = (
     ("A class member is never bare in a method: <code>self.x</code> or <code>C.x</code>.",
      ("cell:SCOPE_KINDS.class.closed=True", "claim:member-not-bare")),
     ("A bare store (<code>=</code>, <code>+=</code>, a walrus) writes the nearest visible binding, "
-     "from a nested def, lambda or comprehension too, and never makes a name (rulings A and B).",
-     ("claim:own-rebindable", "claim:bare-store-writes-through")),
-    ("<code>global x</code> is the only marker. <code>nonlocal</code> is deprecated: accepted, with "
-     "today's meaning, until it is removed (ruling A).",
+     "from a nested def, lambda or comprehension too, a module variable included, and never makes a name "
+     "(rulings A and B, no-global). A walrus on a name nothing visible binds declares one; a module variable "
+     "of that name added anywhere turns it into a write of the module's, a hazard accepted 2026-12-12.",
+     ("claim:own-rebindable", "claim:bare-store-writes-through", "claim:bare-store-writes-module")),
+    ("<code>nonlocal</code> and <code>global</code> are deprecated with Stage 2: accepted, with today's "
+     "meaning, until removed (ruling A; no-global). Until Stage 2, <code>global x</code> is still how a "
+     "function writes a module variable.",
      ("claim:declaration-writes", "claim:global-names-a-variable", "claim:nonlocal-names-a-local")),
     ("Parameters and binder targets are reassignable (2026-12-11), except a comprehension's <code>for</code> "
      "target: a walrus onto it stays a compile error (2026-12-12).",
@@ -2277,13 +2343,14 @@ RULES = (
 # its decision card). Rulings 1 and C and the parameters ruling change no verdict.
 CONTRIBUTIONS = (
     ("Ruling A: a bare store writes through; <code>nonlocal</code> retired", "nonlocal-required"),
-    ("Ruling B: a nested def writes its enclosing def's <code>global x</code>", "nested-write-needs-own-global"),
     ("Stage 2 with A and B: a new name needs <code>let</code> (#1974)", "stage2-not-landed"),
     ("#1974 B1: a <code>let</code> is immutable", "let-stays-mutable"),
     ("R-KX, both halves (#2425)", "rkx-not-landed"),
     ("R-KX's nested half (2026-12-10)", "rkx-same-scope-only"),
     ("The binders ruling (2026-12-11)", "binders-not-landed"),
-    ("Ruling 2: <code>global x</code> for reads", "module-reads-bare"),
+    ("No-global (2026-12-12): a module variable read and written bare (against ruling 2)", "global-kept"),
+    ("No-global's writes: N6's <code>global</code> half reversed (2026-12-12)", "module-writes-need-global"),
+    ("Binders write, like a walrus (2026-12-12; against the no-reuse rule)", "binders-no-reuse"),
     ("<code>const</code> its usual meaning: a module <code>let</code> (2026-12-11)", "module-let-not-landed"),
 )
 # The ruling's direction (what it does to a shape that runs, or is refused, without it) is the
@@ -2300,6 +2367,15 @@ WORK = (
      f"{VS_MD}:22|or `nonlocal x` (enclosing function)"),
     ("Spec sentences", STAGE2, "the <code>global</code>/<code>nonlocal</code> section's rule and its counter example",
      f"{VS_MD}:33|to write a local of an enclosing function, declare `nonlocal x`"),
+    ("Spec sentences", STAGE2, "N6's <code>global</code> half: with Stage 2 a function writes a module variable "
+     "bare, and <code>global</code> is deprecated (no-global, 2026-12-12, reversing #2424)",
+     f"{VS_MD}:22|Writing a binding outside the current function takes `global x` (module)"),
+    ("Spec sentences", STAGE2, "\"To write a module variable from a function, declare <code>global x</code>\": "
+     "with Stage 2, a bare store (no-global)", f"{VS_MD}:32|To write a module variable from a function,"),
+    ("Spec sentences", STAGE2, "\"A store from a function to a module variable ... needs <code>global</code>\": "
+     "with Stage 2 it writes it", f"{VS_MD}:369|A *store* from a function to a module variable"),
+    ("Spec sentences", STAGE2, "the keyword table's <code>global</code> row (deprecated)",
+     "keywords.md:58|Write a module variable from a function"),
     ("Spec sentences", STAGE2, "the bare store that crosses (SPY0621) and its example: with Stage 2 it needs <code>let</code>",
      f"{VS_MD}:66|A bare store that would cross a function boundary is refused (SPY0621)"),
     ("Spec sentences", STAGE2, "the declaration bullets: <code>nonlocal</code>'s rules become its deprecation's (R-SZ)",
@@ -2320,7 +2396,11 @@ WORK = (
      "statements.md:123|Stage 2 (#1974) makes `let` required for a new local"),
     ("Spec sentences", NOW, "\"module scope <code>const</code>-only\": stale since #1974's B9 amendment (statements.md:171 says so)",
      "variable_declaration.md:53|module scope `const`-only"),
-    ("Spec sentences", NOW, "ruling 2's nine sentences (its card lists them)", ""),
+    ("Spec sentences", NOW, "the keywordless shadowing forms Stage 2 retires: a compile error with a fix-it to "
+     "<code>let</code> or <code>var</code>, in a function, a block and at module level (2026-12-12)",
+     f"{VS_MD}:1367|Stage 1 also accepts the keywordless shadowing forms, which Stage 2 retires (#1974)"),
+    ("Spec sentences", NOW, "the keyword table gains <code>var</code>, a hard keyword (#1974 B11; 2026-12-12), "
+     "with the backtick escape", "keywords.md:34|Fresh block-scoped binding"),
     ("Spec sentences", NOW, "a module <code>let</code> is refused (SPY0340): it is accepted, assign-once and read "
      "bare (#1974 B9, and the const ruling)",
      "statements.md:154|`let` declares a local binding, so it is refused at module level"),
@@ -2361,43 +2441,59 @@ WORK = (
     ("rulings.yaml and the charter", STAGE2, "R-SZ: <code>nonlocal</code> past a later binding; it retires with "
      "<code>nonlocal</code>, and its refusal becomes the bare store's (<code>crossing</code>, R-KX)", "R-SZ"),
     ("rulings.yaml and the charter", STAGE2, "R-QS amended (2026-12-11), row 4: the walrus across a function "
-     "boundary writes the nearest visible binding, a module variable only under <code>global x</code>", "R-QS"),
+     "boundary writes the nearest visible binding, a module variable included (no-global, 2026-12-12)", "R-QS"),
     ("rulings.yaml and the charter", NOW, "R-QS amended (2026-12-11), rows 3, 5 and 6: a walrus on a parameter "
-     "writes; a header name is a new var-like binding, a bare one may not reuse a visible local or declared "
-     "global, <code>var</code> shadows; \"where either would print something other than Python does\" is "
-     "removed. Rows 1 and 2 are unchanged", "R-QS"),
-    ("rulings.yaml and the charter", NOW, "R-RK: \"reading an outer name needs no declaration\" (ruling 2); "
-     "\"global, nonlocal or neither\" (ruling A)", "R-RK"),
+     "writes; a header name is a new var-like binding, a bare statement binder writes a visible <code>var</code> "
+     "like a walrus and a comprehension's may not reuse a visible name (2026-12-12), <code>var</code> shadows; "
+     "\"where either would print something other than Python "
+     "does\" is removed. Rows 1 and 2 are unchanged", "R-QS"),
+    ("rulings.yaml and the charter", NOW, "R-RK: \"reading an outer name needs no declaration\" stands (ruling "
+     "2 withdrawn); \"global, nonlocal or neither\" (ruling A, no-global)", "R-RK"),
+    ("rulings.yaml and the charter", STAGE2, "R-KD (N6's <code>global</code> half, #2424): reversed by no-global "
+     "(2026-12-12), which restates #1974 B9 as amended 2026-10-13", "R-KD"),
     ("rulings.yaml and the charter", NOW, "R-KX: its nested half (2026-12-10) and its store half", "R-KX"),
     ("rulings.yaml and the charter", NOW, "R-GV's B3 (parameters <code>let</code>-like: withdrawn) and B4 "
      "(binder targets <code>let</code>-like: the binders ruling)", "R-GV"),
     ("rulings.yaml and the charter", NOW, "R-TB: \"the rule that parameters are <code>let</code>-like stays "
      "P21c's\" (withdrawn)", "R-TB"),
     ("rulings.yaml and the charter", NOW, "R-MI: unchanged (the model's <code>binding-under-declaration</code>)", "R-MI"),
-    ("rulings.yaml and the charter", NOW, "new rows: rulings 1, 2, A, B and C (C refined: \"give const its usual "
-     "meaning\"), the binders and the parameters rulings (2026-12-10 and 11); the class-body rulings "
+    ("rulings.yaml and the charter", NOW, "new rows: rulings 1, A, B (subsumed) and C (C refined: \"give const "
+     "its usual meaning\"), no-global (2026-12-12; ruling 2 superseded, recorded as such), the binders ruling "
+     "(2026-12-11; for statement binders superseded 2026-12-12 by binders writing like a walrus, recorded as "
+     "such; a comprehension's target open) and the parameters ruling (2026-12-11), the keywordless declaration "
+     "retired and <code>var</code> a hard keyword (2026-12-12); the class-body rulings "
      "(2026-12-12), with the stated departure from the CLR default (an instance <code>let</code> is assigned "
      "exactly once, where C# <code>readonly</code> allows more)", ""),
     ("rulings.yaml and the charter", NOW, "the charter: P21c (bindings under B1-B12: B3, B4) and P108 "
      "(#2153's emitter half)", "docs/process/rounds/index.md:87"),
-    ("The rule table", NOW, "ruling 2's 6 MustRun rows (28 mapped shapes; the ruling 2 card). Every row maps a "
-     "read: no row maps a store, so A, B and Stage 2 move none", ""),
+    ("The rule table", NOW, "nothing: ruling 2's 6 MustRun rows stay as they are (no-global reads bare, as they "
+     "say). Every row maps a read: no row maps a store, so A, B, no-global's writes and Stage 2 move none", ""),
     ("deviations.yaml", STAGE2, "new: a bare store in a nested scope writes the enclosing binding (A, B; Python "
      "makes a new local)", ""),
-    ("deviations.yaml", NOW, "new: a module variable read in a function needs <code>global x</code> (ruling 2; "
-     "a compile error where Python runs)", ""),
-    ("deviations.yaml", NOW, "<code>construct-target-reuses-outer-name</code>: refused for any reuse of a "
-     "visible local, read after or not; <code>for var x</code> shadows (the binders ruling)", ""),
+    ("deviations.yaml", STAGE2, "new: a bare store, augmented store or walrus in a function writes a module "
+     "variable (no-global; Python makes a new local, or raises), including the walrus on a new name that a "
+     "module variable added later turns into a write of the module's (the accepted hazard)", ""),
+    ("deviations.yaml", STAGE2, "<code>construct-target-reuses-outer-name</code>: a bare statement binder over "
+     "a visible <code>var</code> writes it, like a walrus (2026-12-12): a deviation where the variable is an "
+     "enclosing function's or the module's (Python makes a local), and for <code>except … as</code>, whose "
+     "variable keeps the exception after the handler (Python unbinds it); a comprehension's target that reuses "
+     "a visible name is refused; <code>for var x</code> shadows", ""),
     ("deviations.yaml", NOW, "new: a stdlib constant (<code>math.pi</code>) or <code>let</code> "
      "(<code>_lock</code>) cannot be rebound (ruling C)", ""),
     ("deviations.yaml", NOW, "<code>block-scoping-*</code>: unchanged (ruling 1 confirms them)", ""),
     ("Issues", NOW, "#2425: amend its contract to the binders ruling and R-KX's nested half", "#2425"),
     ("Issues", NOW, "#2844: stays open, a bug (a walrus onto the function's own parameter in a block); "
      "parameters stay reassignable", "#2844"),
-    ("Issues", NOW, "#1974: amend B3 (withdrawn) and B4 (binder targets <code>var</code>-like); Stage 2's "
+    ("Issues", NOW, "#1974: amend B3 (withdrawn) and B4 (binder targets <code>var</code>-like; a bare statement "
+     "binder writes a visible <code>var</code>, like a walrus, 2026-12-12); Stage 2's "
      "list gains the <code>nonlocal</code> deprecation (§5 already says \"keep them out\")", "#1974"),
     ("Issues", NOW, "#1974 B9: a module <code>let</code> is assign-once and read bare (the const ruling); it "
-     "can land before Stage 2", "#1974"),
+     "can land before Stage 2. B9 as amended 2026-10-13 (a function writes a module <code>var</code> bare) is "
+     "restated by no-global, with <code>global</code> deprecated rather than absent", "#1974"),
+    ("Issues", NOW, "#1974: the keywordless declaration is retired everywhere with Stage 2 (a compile error with "
+     "a fix-it), and B11 confirmed (<code>var</code> a hard keyword, backticks escape)", "#1974"),
+    ("Issues", NOW, "#2424 (closed 2026-12-07): N6's <code>global</code> half, which it shipped, is reversed "
+     "with Stage 2 (no-global, 2026-12-12)", "#2424"),
     ("Issues", NOW, "#2153: stays open (the name-keyed rewrite is a bug at every stage); its B3 premise "
      "(\"<code>let value = value</code> becomes the common idiom\") goes", "#2153"),
     ("Issues", NOW, "#2435 (a store through a qualified or <code>self</code> spelling): the two cells measured "
@@ -2414,12 +2510,14 @@ WORK = (
      "already a cell in its body", "#2147"),
     ("Compiler", STAGE2, "a bare store to a name no visible binding holds: a new diagnostic with the steer "
      "\"use <code>let</code>\" (#1974 §7)", ""),
-    ("Compiler", STAGE2, "write-through from a nested def, lambda or comprehension (A) and to an enclosing "
-     "def's <code>global x</code> (B); SPY0621 keeps only R-KX's store half", ""),
+    ("Compiler", STAGE2, "write-through from a nested def, lambda or comprehension (A) and to a module "
+     "variable from any function (no-global; B subsumed); SPY0621 keeps only R-KX's store half", ""),
+    ("Compiler", STAGE2, "<code>global</code>'s deprecation, like <code>nonlocal</code>'s: accepted with "
+     "today's meaning until removed; until Stage 2 it stays required to write a module variable", ""),
+    ("Compiler", STAGE2, "the keywordless <code>x: T = e</code> refused in a function, a block and at module "
+     "level, with a fix-it to <code>let</code> or <code>var</code> (2026-12-12)", ""),
     ("Compiler", STAGE2, "<code>nonlocal</code>'s deprecation, like <code>auto</code>'s: its warning's code and "
      "timeline are left to the implementation plan (owner, 2026-12-12)", ""),
-    ("Compiler", NOW, "<code>global x</code> for reads: a bare read of a module variable is refused, with the "
-     "steer \"declare <code>global x</code>\"; the interim refusal retires", ""),
     ("Compiler", NOW, "#1974 B1: a <code>let</code> is immutable (SPY0225)", ""),
     ("Compiler", NOW, "a module <code>let</code> accepted (B9): SPY0340 and its steer (\"module-scope bindings are "
      "<code>const</code>\") retire at module level; it is read bare, never rebound, and lowers to a read-only "
@@ -2446,24 +2544,37 @@ WORK = (
      "keeps working meanwhile; <code>@final</code> on a class or a method is untouched; the warning's code and "
      "timeline are left to the implementation plan (owner, 2026-12-12)", ""),
     ("Compiler", NOW, "R-KX: a read above its own declaration, or past a later enclosing binding", ""),
-    ("Compiler", NOW, "the parser takes <code>var</code> in binder positions (<code>for var x</code>, "
-     "<code>case var x</code>, a comprehension's <code>for var x</code>); a bare binder reusing a visible "
-     "local is refused", ""),
+    ("Compiler", NOW, "<code>var</code> a hard keyword (#1974 B11): <code>var</code> as a name stops parsing "
+     "(<code>var = 3</code> runs today), backticks escape it; the parser takes it in declarations and binder "
+     "positions (<code>for var x</code>, <code>case var x</code>, a comprehension's <code>for var x</code>); a "
+     "comprehension's bare target reusing a visible local or module variable is refused", ""),
+    ("Compiler", STAGE2, "a bare statement binder (<code>for</code>, <code>with … as</code>, <code>except … as</code>, "
+     "a <code>case</code> capture) over a visible <code>var</code> writes it, its function's, an enclosing "
+     "function's or the module's, like a walrus; over a <code>let</code> or <code>const</code> it is refused; the "
+     "value's type must fit the variable's (SPY0220). Today's lowering (<code>using var</code>, a "
+     "<code>foreach</code> variable) declares, so each binder needs a write form (2026-12-12)", ""),
+    ("Compiler", STAGE2, "a lint (a warning, off by default or not: undecided) steering away from a bare binder "
+     "that writes an existing variable, toward <code>for var x</code> or a new name (owner, 2026-12-12: "
+     "\"linters can steer away from using them\"; not designed here)", ""),
     ("Compiler", NOW, "a <code>with</code> target rebound in its body crashes today's compiler; as ruled it is "
      "reassignable", ""),
     ("Migration", NOW, "the stdlib: of its 112 never-written module variables, 78 become <code>const</code> and 34 "
-     "<code>let</code> (16 of them read by bare name), and <code>global x</code> in the 13 functions that read "
-     "the 2 written ones; regenerate the C#", ""),
+     "<code>let</code> (16 of them read by bare name); regenerate the C#", ""),
     ("Migration", NOW, "the fixtures' existing <code>const</code>s with a computed initializer become "
      "<code>let</code>: 26 at module level, 1 local, and 12 in a class or struct body to <code>@static let</code>; "
      "the 8 in an interface stay <code>const</code> until #2383", ""),
     ("Migration", NOW, "<code>@final</code> on a field to <code>let</code>: 9 uses in 6 fixture files, none in "
      "the stdlib", ""),
-    ("Migration", NOW, "the fixtures: 172 module variables read by bare name in 93 files (ruling C's card "
-     "classifies them)", ""),
     ("Migration", STAGE2, "<code>nonlocal</code>: 9 lines in 7 fixture files (3 of them <code>.error</code> "
      "fixtures); none in the stdlib", ""),
     ("Migration", STAGE2, "every bare first binding becomes <code>let</code> (#1974; not counted here)", ""),
+    ("Migration", STAGE2, "every keywordless <code>x: T = e</code> becomes <code>let</code> or <code>var</code> by "
+     "its write facts (#1974's codemod)", ""),
+    ("Migration", STAGE2, "every bare binder over a visible variable, which shadows today, becomes "
+     "<code>for var x</code> (the codemod), which keeps its meaning; unmigrated, it writes the variable "
+     "(not counted in the corpus)", ""),
+    ("Migration", STAGE2, "<code>global</code>: 2 lines in the stdlib and 46 in 37 fixture files, deprecated; "
+     "each keeps working until removed", ""),
 )
 WORK_GROUPS = ("Spec sentences", "rulings.yaml and the charter", "The rule table", "deviations.yaml", "Issues",
                "Compiler", "Migration")
@@ -2472,25 +2583,29 @@ DEPENDS = (  # step, what it needs first, why
      "<code>@static let</code>, then <code>@final</code> on a field deprecated",
      "nothing", "the 34 computed stdlib variables and the fixtures' 12 computed class and struct constants "
      "need them; today they are refused (SPY0340, SPY0105)"),
-    ("2. Ruling C in the stdlib (78 <code>const</code>, 34 <code>let</code>), and <code>global x</code> in the "
-     "readers of its 2 written variables", "1",
-     "the 78 compile as <code>const</code> today (measured); it must precede steps 4 and 5"),
-    ("3. The fixtures' module-variable reads, and their computed <code>const</code>s to <code>let</code>",
+    ("2. Ruling C in the stdlib (78 <code>const</code>, 34 <code>let</code>)", "1",
+     "the 78 compile as <code>const</code> today (measured); it must precede step 4"),
+    ("3. The fixtures' computed <code>const</code>s to <code>let</code>",
      "1; the 8 in an interface wait on #2383",
      "each fixture by what it tests; a local one keeps assign-once only with #1974 B1"),
     ("4. A <code>const</code> with a non-constant initializer refused, steering to <code>let</code>",
      "2, 3; #2383 for an interface's",
      "it refuses every computed <code>const</code> written today"),
-    ("5. Ruling 2: <code>global x</code> for reads", "2, 3", "it refuses reads that run today (131 shapes)"),
-    ("6. R-KX, the binders ruling (<code>var</code> in binder positions), #1974 B1, the <code>with</code> crash, #2844",
-     "nothing", "each refuses or fixes on its own; the binders ruling counts only declared module variables after 5"),
-    ("7. Stage 2: a new name needs <code>let</code>", "the corpus migrated to <code>let</code> (#1974)",
-     "every bare first binding is refused"),
-    ("8. Rulings A and B (and R-QS row 4): write-through", "7 (decided 2026-12-12)", "it lands with Stage 2 "
-     "(the owner, 2026-12-12); today each of its 658 shapes is refused, so landing it earlier would have "
-     "changed no running program, which was not chosen"),
-    ("9. <code>nonlocal</code> deprecated, then removed", "8", "until write-through lands, <code>nonlocal</code> is "
-     "the only way to write an enclosing local"),
+    ("5. <code>var</code> a hard keyword (#1974 B11) and in binder positions; R-KX, the binders ruling's "
+     "comprehension half (no reuse), #1974 B1, the <code>with</code> crash, #2844",
+     "nothing", "each refuses or fixes on its own; <code>var</code> as a name stops parsing (backticks escape it)"),
+    ("6. Stage 2: a new name needs <code>let</code> or <code>var</code>; the keywordless <code>x: T = e</code> "
+     "refused with a fix-it", "5; the corpus migrated by #1974's codemod",
+     "every bare first binding and every keywordless declaration is refused"),
+    ("7. Rulings A and no-global (and R-QS row 4): write-through to an enclosing function's variable and to a "
+     "module variable; the spec's N6 <code>global</code> half reversed (#2424); a bare statement binder writes "
+     "a visible <code>var</code> (2026-12-12), and its lint", "6 (decided 2026-12-12)",
+     "it lands with Stage 2 (the owner, 2026-12-12); today each of its store shapes is refused, so landing it "
+     "earlier would change no running program, which was not chosen. A bare binder over a visible variable "
+     "runs today and shadows: the codemod of 6 respells it <code>for var x</code>, so only unmigrated code "
+     "changes meaning (when binders write is open: with Stage 2 is this page's proposal)"),
+    ("8. <code>nonlocal</code> and <code>global</code> deprecated, then removed", "7",
+     "until write-through lands they are the only way to write an enclosing local or a module variable"),
 )
 
 
@@ -2552,6 +2667,8 @@ def where_the_rulings_leave(ctx: Context) -> Card:
     left = [c for c in ctx.shapes if (r := pred["ruled"][c.key()]).startswith("runs:") and r != ctx.seen[c.key()]["python"]]
     block = [c for c in left if c.use == "read" and any(f.region in binding.BLOCK_FORMS for f in c.frames)]
     through = [c for c in left if c.use != "read" and _fired(c, "bare-store-writes-through")]
+    module = [c for c in left if c.use != "read" and _fired(c, "bare-store-writes-module")]
+    binders = [c for c in left if c.use == "read" and _fired(c, "binder-writes")]
     today_left = [c for c in ctx.shapes if (r := ctx.seen[c.key()]["sharpy"]).startswith("runs:") and r != ctx.seen[c.key()]["python"]]
     cs = {s: csharp.classes(ctx.shapes, ctx.seen, s) for s in STAGES}
     cs_rows = "".join(
@@ -2587,11 +2704,15 @@ def where_the_rulings_leave(ctx: Context) -> Card:
 
     card.body = f"""
 <p>Every ruling to 2026-12-12, landed together (the model's <code>ruled</code> stage): R-KX with its
-nested half, the binders ruling, the parameters ruling, rulings 1 and 2, rulings A, B and C with
-#1974's Stage 2 (write-through lands with Stage 2, 2026-12-12), C refined (<code>const</code> a
+nested half, the binders ruling (a comprehension's target may not reuse a visible name) with binders
+writing (2026-12-12: a bare statement binder behaves like a walrus), the parameters ruling,
+ruling 1, rulings A, B and C with #1974's Stage 2 (write-through lands with Stage 2, 2026-12-12),
+no-global with Stage 2 (2026-12-12: module variables are the outermost scope, read and written bare;
+it supersedes ruling 2 and N6's <code>global</code> half and subsumes B), C refined (<code>const</code> a
 compile-time constant, a module <code>let</code>), R-QS as amended (row 5's comprehension exception kept,
-2026-12-12) and a class-body <code>let</code> an instance member (2026-12-12; no shape of the model
-tells it apart). Nothing here changes today's compiler.</p>
+2026-12-12), a class-body <code>let</code> an instance member (2026-12-12; no shape of the model
+tells it apart), and the keywordless declaration retired with <code>var</code> a hard keyword
+(2026-12-12; a spelling, which moves no verdict). Nothing here changes today's compiler.</p>
 <p><b>The rules in force.</b> Each line names what in the model carries it (a claim, a table cell, or
 outside the model); a test holds each tie.</p>
 <ol>{rules}</ol>
@@ -2603,9 +2724,12 @@ equal the compiler's):</p>
 <p><b>Still not Python.</b> Today {num("rl.left.today", len(today_left), card)} shapes run and print
 other than Python. As ruled, {num("rl.left.ruled", len(left), card)}:
 {num("rl.left.block", len(block), card)} reads after a block declaration that shadows an enclosing
-local (ruling 1, <code>block-scoping-*</code>) and {num("rl.left.through", len(through), card)} bare
-stores that write an enclosing binding where Python makes a new local (rulings A and B); every other
-class is empty ({num("rl.left.other", len(left) - len(block) - len(through), card)}).</p>
+local or a module variable (ruling 1, <code>block-scoping-*</code>), {num("rl.left.through", len(through), card)}
+bare stores that write an enclosing binding where Python makes a new local (rulings A and B), and
+{num("rl.left.module", len(module), card)} that write a module variable from a function with no
+declaration (no-global; Python makes a new local, or raises), and {num("rl.left.binder", len(binders), card)}
+reads after a bare binder that wrote a module variable (binders write; Python's binder makes a local);
+every other class is empty ({num("rl.left.other", len(left) - len(block) - len(through) - len(module) - len(binders), card)}).</p>
 <div class="tablewrap"><table><thead><tr><th>Which agree (C# twins)</th><th>Today</th><th>As ruled</th></tr></thead>
 <tbody>{cs_rows}</tbody></table></div>
 <p><b>Each ruling's own share</b>, with every other ruling landed: what it does to the shapes it
@@ -2616,7 +2740,7 @@ amendment is carried by the rulings above it.</p>
 <th>code only</th><th>other output</th><th>C# toward / away</th></tr></thead>
 <tbody>{"".join(contrib)}</tbody></table></div>
 <p><b>Dead as ruled</b> (decides something today, nothing as ruled): {dn["claims"]} claims,
-{names(dead["claims"])}; {dn["resolutions"]} resolution, {names(dead["resolutions"])}; {dn["cells"]}
+{names(dead["claims"])}; {dn["resolutions"]} resolutions, {names(dead["resolutions"])}; {dn["cells"]}
 table cells, {names(dead["cells"])}. <code>crossing</code> (SPY0621) is left with
 {num("rl.crossing", crossing, card)} shapes (R-KX's store half). When <code>nonlocal</code> is removed
 after its deprecation, its {dn["nonlocal"]} own claims retire with it: {names(dead["nonlocal"])}.</p>
@@ -2650,19 +2774,21 @@ AUDIT_1974 = (  # row, source, what #1974 says, what came later (when), the mode
      "never re-asked) and "
      "R-QS (2026-11-24: \"the let binding is immutable\"). Refined 2026-12-11 (\"give const its usual meaning\"): "
      "`const` a compile-time constant, `let` assign-once at every level.",
-     "`let` is not rebindable (`let.rebindable`). The mutable declaration is the `var` row, spelled `x: int = 1`: "
-     "`var x: int = 1` does not parse today (SPY0103, measured).",
+     "`let` is not rebindable (`let.rebindable`). The mutable declaration is the `var` row; its ruled verdicts "
+     "are about `var x: int = 1` (`binding.SPELLING`), which does not parse today (SPY0103, measured).",
      ("agrees",)),
     ("B2", "B",
      "Shadowing is unrestricted: `let` or `var` may shadow any binding, in the same block or an enclosing one, "
      "`var x = x` over a `let` or a parameter included.",
      "Confirmed by N5 (2026-11-01); restated by ruling 1 (2026-12-11: a block declaration shadows and ends with its "
      "block). Tightened by R-KX (#2425; its nested half 2026-12-10): no read above the shadowing declaration "
-     "while an outer binding exists. Contradicted, read with B4, by the binders ruling (2026-12-11): a bare binder "
-     "target may not reuse a visible local; `for var x` may. R-LD (2026-11-05) refuses a same-scope re-declaration "
-     "at module level (SPY0204), a scope B2 does not name.",
+     "while an outer binding exists. Contradicted, read with B4, by the binders rulings: a bare statement binder "
+     "over a visible `var` writes it, like a walrus (2026-12-12; on 2026-12-11 it was refused), and a comprehension's "
+     "may not reuse a visible name; `for var x` shadows. R-LD (2026-11-05) "
+     "refuses a same-scope re-declaration at module level (SPY0204), a scope B2 does not name.",
      "Explicit declarations shadow (`block.hides`; `no-shadowing` is a variant, not in force). "
-     "`read-above-own-binding`, `read-past-later-enclosing-binding`, `binder-reuses-local`.",
+     "`read-above-own-binding`, `read-past-later-enclosing-binding`, `binder-writes`, `binder-reuses-local`, "
+     "`binder-reuses-module`.",
      ("restated", "tightened", "contradicted")),
     ("B3", "B",
      "Parameters are `let`-like: reassigning one is an error. The escape is a shadow (`let s = s.strip()`).",
@@ -2675,7 +2801,8 @@ AUDIT_1974 = (  # row, source, what #1974 says, what came later (when), the mode
      "`let`-like; a write to a `for` target in the body is an error.",
      "R-QS (2026-11-24): a statement header's name is always a new `let`. Superseded 2026-12-11 by the binders "
      "ruling (var-like; `for var x` to shadow; R-QS row 5 amended), with one exception kept 2026-12-12: a "
-     "comprehension's target is not reassignable.",
+     "comprehension's target is not reassignable. Since 2026-12-12 a bare statement binder over a visible `var` "
+     "writes it, like a walrus.",
      "REGIONS `rebindable` is true as ruled, but for `comp-target`.",
      ("superseded",)),
     ("B5", "B",
@@ -2685,7 +2812,8 @@ AUDIT_1974 = (  # row, source, what #1974 says, what came later (when), the mode
      "or shadows.",
      "Deferred by R-LR (2026-11-08); the clash was posted 2026-11-22; confirmed by R-QS (2026-11-24), which adds "
      "\"across a function boundary it follows N6\". Amended 2026-12-11 (R-QS row 4): it writes the nearest visible "
-     "binding as `=` does once Stage 2 lands, a module variable only under `global x`.",
+     "binding as `=` does once Stage 2 lands, a module variable only under `global x`; since 2026-12-12 "
+     "(no-global) a module variable included, and its declaring on a new name kept as an accepted hazard (\"iii\").",
      "`walrus-follows-store`, `walrus-on-fixed`, `new-local`. A walrus-made name is a new binding; no shape "
      "writes it again, so that it is a `let` is not exercised.",
      ("agrees",)),
@@ -2693,8 +2821,8 @@ AUDIT_1974 = (  # row, source, what #1974 says, what came later (when), the mode
      "Class and struct members need `let` (a C# `readonly` field), `var` (a plain field) or `const`; a keywordless "
      "`x: T` in a class body is retired; `@final` on a field is retired; `@static let`, `@static var`.",
      "Restated 2026-12-12: a class-body `let` is an instance member (\"keep let only\": `@final` on a field is "
-     "deprecated, its deprecation left to the implementation plan; \"`@static let` yep\"). Not re-asked: the `var` "
-     "field, and the keywordless field's retirement.",
+     "deprecated, its deprecation left to the implementation plan; \"`@static let` yep\"). The keywordless field's "
+     "retirement restated 2026-12-12, with every keywordless declaration's. Not re-asked: the `var` field.",
      "Outside: a member's kind decides no shape. A class frame binds a `field` (spelled `x: int = 1`, B6's "
      "`var x: int = 1`), a `static` or a `const`.",
      ("restated",)),
@@ -2718,11 +2846,13 @@ AUDIT_1974 = (  # row, source, what #1974 says, what came later (when), the mode
      "`let` or `const`; `const` narrows to what C# can make a `const`.",
      "The write half reversed by N6 (2026-11-01, #2424; recorded as R-KD 2026-11-03): a write across a function "
      "boundary needs `global` / `nonlocal`. R-RK (2026-11-24): reads need no declaration. Landed (P79, P79b; #2424 "
-     "closed 2026-12-07). Contradicted further by ruling 2 (2026-12-11): `global x` for reads too. Restated by "
-     "\"give const its usual meaning\" and ruling C (2026-12-11).",
-     "A module `var` is read and written only under `global x` (`var.bare` false as ruled; `declaration-writes`); "
-     "a module `let` or `const` is read bare and never written.",
-     ("superseded", "contradicted")),
+     "closed 2026-12-07). Contradicted further by ruling 2 (2026-12-11): `global x` for reads too. Restated "
+     "2026-12-12 by no-global (owner: \"yes\"): with Stage 2 a function writes a module `var` with bare `=`; "
+     "`global` is deprecated rather than absent; ruling 2 and N6's `global` half are superseded. Its `const` and "
+     "`let` restated by \"give const its usual meaning\" and ruling C (2026-12-11).",
+     "A module `var` is read bare and, with Stage 2, written bare (`var.bare` true; `bare-store-writes-module`); "
+     "`global x` keeps today's meaning; a module `let` or `const` is read bare and never written.",
+     ("restated",)),
     ("B10", "B",
      "Lints with fix-its: \"`let x` is reassigned; declare it with `var`\" (an error); \"`var x` is never "
      "reassigned; use `let`\" (a warning).",
@@ -2731,11 +2861,11 @@ AUDIT_1974 = (  # row, source, what #1974 says, what came later (when), the mode
      ("agrees",)),
     ("B11", "B",
      "`var` is a hard keyword; backticks escape any keyword.",
-     "Not re-asked. R-MF (2026-11-08) records that `var` is not a keyword today. The binders card on this page "
-     "(2026-12-11) reads `var` as a keyword only before an identifier, so that no program that parses changes: a "
-     "contextual keyword, which is not B11's.",
-     "No shape spells `var`; `var = 3` runs today (measured).",
-     ("open",)),
+     "Confirmed 2026-12-12 (owner: \"yes\"). R-MF (2026-11-08) records that `var` is not a keyword today. The "
+     "binders card's contextual reading (a keyword only before an identifier, 2026-12-11) yields.",
+     "A spelling: no verdict reads it. `var = 3` runs today (measured) and stops parsing as ruled; a backtick "
+     "escape names the identifier.",
+     ("agrees",)),
     ("B12", "B12",
      "In a struct, a `let` or `var` field of a non-nullable reference type needs an initializer (`net10.0`) or a "
      "nullable type (`netstandard2.1`); value-typed fields keep their zero default; B7 is for classes.",
@@ -2756,42 +2886,43 @@ AUDIT_1974 = (  # row, source, what #1974 says, what came later (when), the mode
      "day's final resolution: module scope `const`-only; no `var`, `global` or `nonlocal`.)",
      "The October table reverses \"module scope `const`-only\" and \"no `var`\"; N6 (2026-11-01) reverses \"no "
      "`global` / `nonlocal`\"; ruling A (2026-12-11) retires `nonlocal` again with Stage 2. The sentence on the "
-     "keywordless form is reversed by nothing, and restated by nothing outside class bodies (B6); the codemod "
-     "implies it.",
-     "As ruled, the keywordless `x: int = 1` is the mutable declaration (the `var` row). Rule 1 of the rules card "
-     "named it a declaration until this audit.",
-     ("open",)),
+     "keywordless form is reversed by nothing; restated 2026-12-12 (owner: \"no\", it does not survive Stage 2): "
+     "retired in a function, a block and at module level (in a class body by B6), a compile error with a fix-it "
+     "to `let` or `var`, not a typed store.",
+     "As ruled, the keywordless program is refused (`binding.KEYWORDLESS_AS_RULED`); the `var` row's verdicts are "
+     "about its `var` spelling (`binding.SPELLING`), the codemod's respelling of every shape that spells it.",
+     ("restated",)),
 )  # fmt: skip
 AUDIT_FLAGS = (  # (kind, text): every place a later ruling restates, tightens or contradicts a row
     ("Restates", "B6, by the class-body rulings of 2026-12-12 (a `let` member, `@static let`), with \"retired\" "
-     "softened to \"deprecated\". B2, by ruling 1. B9's `const` and `let`, by \"give const its usual meaning\"."),
+     "softened to \"deprecated\". B2, by ruling 1. B9's `const` and `let`, by \"give const its usual meaning\". "
+     "B9 as amended (a function writes a module `var` bare), by no-global (2026-12-12), with `global` deprecated "
+     "rather than absent. 2026-09-21 A's keywordless sentence, by the retirement of 2026-12-12. B11, confirmed."),
     ("Tightens", "B7's \"assigned in every `__init__`\" (at least once on every path) becomes exactly once "
      "(2026-12-12). B2's shadowing, by R-KX: no read above the shadow while an outer binding exists."),
     ("Contradicts", "B2 read with B4 (a construct's binding is its own `let`, so it shadows), by the binders "
-     "ruling's \"a bare binder may not reuse a visible local\". B9 as amended (\"a function writes a module `var` "
-     "with bare `=`; there is no `global` keyword\"), by N6 (2026-11-01: writes need `global`) and by ruling 2 "
-     "(2026-12-11: `global x` for reads and writes). B3, by \"keep params reassignable\" (said as a supersession). "
+     "rulings: a bare statement binder writes a visible `var` (2026-12-12) and a comprehension's may not reuse "
+     "one (2026-12-11). B9 as amended "
+     "was contradicted by N6 (2026-11-01: writes need `global`) and by ruling 2 (2026-12-11: `global x` for reads "
+     "and writes), both superseded by no-global (2026-12-12). B3, by \"keep params reassignable\" (said as a "
+     "supersession). "
      "R-QS's compile errors for its cells 8 to 10, by ruling 2 and its row 4 as amended (cells 8 and 10 now run as "
      "Python; cell 9 writes the enclosing local), recorded 2026-12-11."),
-    ("Departs", "B11's hard keyword, by this page's own contextual reading of `var` (the binders card). The page "
-     "is not a ruling: either the card yields to B11, or B11 is re-asked."),
     ("Stale spec", "B1 already contradicts statements.md:280-281 (\"There is no mutability axis\"; `var`, `val` "
      "and `let mut` \"are not Sharpy syntax\") and statements.md:279 and variable_declaration.md:15 (`let` \"a fresh, "
      "mutable, block-scoped local\"); B9 as amended contradicts variable_declaration.md:52-53 (\"Stage 2 makes ... module "
      "scope `const`-only\"). This branch does not edit the spec."),
 )  # fmt: skip
-AUDIT_OPEN = (
-    "Whether a keywordless annotated declaration (`x: int = 1` in a function, a block or at the module) survives "
-    "Stage 2. No ruling retires it outside class bodies (B6). Against it: 2026-09-21 A (\"stops being a "
-    "declaration\"), the codemod (\"each declaration becomes `let` or `var`\") and the spec's \"Stage 2 retires the "
-    "keywordless shadowing forms\" (variable_scoping.md:1367). If it is retired, nothing says whether it becomes "
-    "an error or a typed store.",
-    "What it means meanwhile: in Stage 1, the language today, it declares a new variable, shadowing any existing "
-    "one (statements.md:121-123; measured below), and it is the only mutable declaration that parses. So until "
-    "`var` parses, the model's `var` row is spelled with it.",
-    "When `var` parses, and whether as B11's hard keyword.",
-    "A walrus-made name is a `let` (B5, R-QS): whether a later store to it is refused is not in the bed (no shape "
-    "writes it twice).",
+AUDIT_OPEN = (  # the audit's questions, as the owner answered them on 2026-12-12; and what stays unexercised
+    "Decided (\"no\"): the keywordless annotated declaration (`x: int = 1` in a function, a block or at the "
+    "module) does not survive Stage 2. It is a compile error with a fix-it to `let` or `var`, not a typed store; "
+    "class bodies already by B6.",
+    "Meanwhile, in Stage 1 (the language today), it declares a new variable, shadowing any existing one "
+    "(statements.md:121-123; measured below), and it is the only mutable declaration that parses, so the shapes "
+    "spell the `var` row with it and today's verdicts are measured on it.",
+    "Decided (\"yes\"): `var` is B11's hard keyword; backticks escape it.",
+    "Not exercised: a walrus-made name is a `let` (B5, R-QS); whether a later store to it is refused is not in "
+    "the bed (no shape writes it twice).",
 )
 VAR_PROBES = (  # measured today (sharpyc @ the cache's sha); re-measured by test_the_glossary_examples_are_measured
     ("a local <code>var</code>", "def main() -> None:\n    var x: int = 1\n    x = 2\n    print(x)\n", "refused:SPY0103"),
@@ -2824,14 +2955,16 @@ def keywordless(shapes: Sequence[Config]) -> Dict[str, List[Config]]:
         "function": fn,
         "module": [c for c in shapes if binding.split(c.module)[0] == "var"],
         "field": [c for c in shapes if any(fr.binding == "field" for fr in c.frames)],
+        "static": [c for c in shapes if any(binding.split(fr.binding)[0] == "static" for fr in c.frames)],
         "redeclares": [c for c in fn if any(bound_outside(c, i) for i in sites(c))],
     }  # fmt: skip
 
 
 def audit_1974(ctx: Context) -> Card:
     card = Card("start-1974-audit", "#1974's October rulings, against the model as ruled", "")
-    card.status = ("<b>Needs the owner.</b> An audit: nothing on this card is decided. It asks one question "
-                   "(the keywordless declaration) and records no ruling.")
+    card.status = ("<b>Decided 2026-12-12.</b> The owner answered the audit's questions: the keywordless "
+                   "declaration does not survive Stage 2 (\"no\"), and <code>var</code> is B11's hard keyword "
+                   "(\"yes\"); B9 as amended is restated by no-global (\"yes\"). Every row now has a verdict.")
     rows = []
     for row, src, says, later, model, verdicts in AUDIT_1974:
         cid, what = AUDIT_SOURCES[src]
@@ -2846,6 +2979,9 @@ def audit_1974(ctx: Context) -> Card:
                      for what, p, o in VAR_PROBES)  # fmt: skip
     kw = keywordless(ctx.shapes)
     spelled = {c.key() for k in ("function", "module", "field") for c in kw[k]}
+    respelled = [c for c in ctx.shapes if render(c, spelling="var") != render(c)]
+    statics = {c.key() for c in kw["static"]} - spelled
+    rex = smallest([c for c in kw["function"] if c.key() in {k.key() for k in kw["redeclares"]}])
     runs = [c for c in kw["redeclares"] if predict(judge(c, stage="ruled")).startswith("runs:")]
     card.body = f"""
 <p>The owner, on the mental model's <q>Only <code>let</code>, an annotated declaration</q>: <q>don't we
@@ -2860,28 +2996,39 @@ what the model does as ruled:</p>
 <tbody>{"".join(rows)}</tbody></table></div>
 <p><b>Where a later ruling meets a row:</b></p>
 <ul>{flags}</ul>
-<p><b>Undetermined:</b></p>
+<p><b>The questions, answered:</b></p>
 <ol>{undecided}</ol>
 <div class="tablewrap"><table><thead><tr><th>Measured today</th><th>Program</th><th>sharpyc</th></tr></thead>
 <tbody>{probes}</tbody></table></div>
-<p><b><code>var</code> in the model (a proposal, not landed as a ruling).</b> The model has one
-mutable declaration, the <code>var</code> row; its shapes spell it <code>x: int = 1</code> because
-<code>var</code> does not parse. Read that spelling as #1974's <code>var x: int = 1</code> (B1, B11)
-and {num("au.moved", 0, card)} verdicts move: there is one row, so no shape can tell the two apart.
-{num("au.spelled", len(spelled), card)} of the {num("au.shapes", len(ctx.shapes), card)} shapes spell
-the keywordless form ({num("au.function", len(kw["function"]), card)} in a function or a block,
-{num("au.module", len(kw["module"]), card)} at the module, {num("au.field", len(kw["field"]), card)} a
-class-body field, B6's <code>var</code> field). The keywordless question decides verdicts only if the
-form survives Stage 2 with a meaning other than <code>var</code>: retired outright, every one of them
-is refused until it is respelled; read as a typed store, the {num("au.redeclares", len(kw["redeclares"]), card)}
-in a function that re-declare a name bound outside the declaration ({num("au.redeclares_run", len(runs), card)}
-of them run as ruled) are the ones whose meaning turns. The rules card and the mental model now say
-<code>let</code> or <code>var</code>, citing B1 and B11, and leave the keywordless form open.</p>"""  # fmt: skip
+<p><b><code>var</code> and the keywordless form in the model (decided 2026-12-12).</b> The model has
+one mutable declaration, the <code>var</code> row. Today its shapes spell it <code>x: int = 1</code>, the
+one form that parses (<code>var</code> is SPY0103), and today's verdicts are measured on that spelling.
+As ruled the keywordless program is refused (<q>{esc(binding.KEYWORDLESS_AS_RULED)}</q>), and every ruled
+verdict is about the <code>var</code> spelling, the program #1974's codemod writes
+(<code>binding.SPELLING</code>; <code>render(c, spelling="var")</code>). That respells
+{num("au.respelled", len(respelled), card)} of the {num("au.shapes", len(ctx.shapes), card)} shapes:
+{num("au.spelled", len(spelled), card)} with a keywordless variable ({num("au.function", len(kw["function"]), card)}
+in a function or a block, {num("au.module", len(kw["module"]), card)} at the module,
+{num("au.field", len(kw["field"]), card)} a class-body field, B6's <code>var</code> field) and
+{num("au.static", len(statics), card)} more whose only keywordless line is a <code>@static</code> field
+(B6's <code>@static var</code>). {num("au.moved", 0, card)} verdicts move: there is one row, so no
+shape can tell the spellings apart. The choice not taken, the keywordless form as a typed store, would
+have turned the {num("au.redeclares", len(kw["redeclares"]), card)} in a function that re-declare a
+name bound outside the declaration ({num("au.redeclares_run", len(runs), card)} of them run as ruled)
+from a shadow into a store; retired, each is refused until respelled, and the codemod respells it
+<code>var</code> (a shadow, the meaning it has today).</p>
+<details><summary>A re-declaring shape in both spellings</summary>
+{code(render(rex).rstrip())}
+{code(render(rex, spelling="var").rstrip())}
+<p>As ruled: the first is refused (the keywordless form); the second
+{observation(predict(judge(rex, stage="ruled")))} (derived).</p>
+</details>"""  # fmt: skip
     return card
 
 
 # ------------------------------------------------------------------------------------------------
-# The experiment `no-global` (variants.NO_GLOBAL): module variables as the outermost scope. Not ruled.
+# No-global (owner, 2026-12-12): module variables as the outermost scope, the model's `ruled` stage; and
+# binders write (owner, 2026-12-12, the same day).
 # ------------------------------------------------------------------------------------------------
 def _pair_key(c: Config, a, b) -> Tuple[str, ...]:
     va = a.verdicts[0] if a.status == "derived" else None
@@ -2945,102 +3092,111 @@ STDLIB_GLOBAL_READERS = 13  # docs/design/semantic-model.md, ruling C (ii): read
 
 
 def no_global(ctx: Context) -> Card:
-    from . import csharp
-
-    card = Card("start-no-global", "An experiment: no global, module variables as the outermost scope", "")
-    card.status = ("<b>Not ruled; needs the owner.</b> A variant of the model judged at <code>ruled</code> "
-                   "(<code>no-global</code>); its verdicts are derived. Nothing here is decided.")
-    names = ("no-global", "no-global-binders-ignore-module")
-    cmp = {n: compare_variant(VARIANTS[n], "ruled", ctx) for n in names}
-    agree = {n: csharp.variant_agreement(VARIANTS[n], ctx.shapes, ctx.seen, "ruled") for n in names + ("module-reads-bare",)}
-    resid = {n: _residue_all(ctx, apply(VARIANTS[n])) for n in names}
-    toward = _toward_csharp(ctx, apply(VARIANTS["no-global"]))
-    base = _residue_all(ctx)
-    gained = {u: sum(1 for c in resid["no-global"] if c.use == u and c.key() not in {b.key() for b in base})
+    card = Card("start-no-global", "No global: module variables as the outermost scope", "")
+    card.status = ("<b>Decided 2026-12-12</b> (owner: \"yes\"; the walrus hazard: \"iii\"). It lands with Stage 2 "
+                   "and is the model's <code>ruled</code> stage; ruling 2 is superseded. Its binder answer of the "
+                   "morning (\"maybe compile error\") was superseded the same day: binders write (next card).")
+    kept, sub = apply(VARIANTS["global-kept"]), apply(VARIANTS["binders-ignore-module"])
+    morning = apply(VARIANTS["binders-no-reuse"])  # no-global as decided, before binders write
+    models = {"main": morning, "sub": sub}
+    cmp = {k: compare_models(ctx, kept, m) for k, m in models.items()}
+    agree = {k: models_agreement(ctx, kept, m) for k, m in models.items()}
+    r2 = models_agreement(ctx, kept, apply(VARIANTS["module-writes-need-global"]))
+    resid = {k: _residue_all(ctx, m) for k, m in models.items()}
+    toward = _toward_csharp(ctx, morning, kept)
+    base = _residue_all(ctx, kept)
+    base_keys = {b.key() for b in base}
+    gained = {u: sum(1 for c in resid["main"] if c.use == u and c.key() not in base_keys)
               for u in ("walrus", "store", "aug", "read")}
-    model = apply(VARIANTS["no-global"])
-    ruled_pairs = added_module_variable(ctx.shapes)
-    ng_pairs = added_module_variable(ctx.shapes, model)
-    enclosing = added_enclosing_variable(ctx.shapes)
+    ruled_pairs = added_module_variable(ctx.shapes, kept)
+    ng_pairs = added_module_variable(ctx.shapes, morning)
+    enclosing = added_enclosing_variable(ctx.shapes, kept)
     silent = [c for k, v in ng_pairs.items() if k[0] == "silent" for c in v]
     kinds = sorted({k for k in ng_pairs if k[0] == "silent"})
     ex = smallest(silent)
     enc_ex = smallest([c for k, v in enclosing.items() if k[:2] == ("silent", "walrus") and k[2] == "new" for c in v])
-    label = {"no-global": "main", "no-global-binders-ignore-module": "sub"}
-    n = {k: {kind: num(f"ng.{label[k]}.{kind.replace('->', '_')}", cmp[k].count(kind), card)
-             for kind in ("run->refuse", "refuse->run", "run->other", "refuse->other")} for k in names}
+    n = {k: {kind: num(f"ng.{k}.{kind.replace('->', '_')}", cmp[k].count(kind), card)
+             for kind in ("run->refuse", "refuse->run", "run->other", "refuse->other")} for k in models}
     real = REAL_CODE
     card.body = f"""
-<p>Asked from the owner's review (2026-12-12): what if a module variable were just the outermost
-scope?</p>
+<p>The owner, 2026-12-12: module variables are just the outermost scope (<q>yes</q>). It lands with
+Stage 2:</p>
 <ul>
-<li>A function reads a module variable by bare name (ruling 2's read half undone).</li>
+<li>A function reads a module variable by bare name, as today: ruling 2's read half (2026-12-11) is
+withdrawn.</li>
 <li>With Stage 2, a bare store, augmented store or walrus writes the nearest visible binding, a
 module variable included, with no <code>global x</code>, as ruling A lets it write an enclosing
-function's variable.</li>
-<li><code>global x</code> is deprecated like <code>nonlocal</code>: accepted with today's meaning, so
-no shape that declares it moves.</li>
-<li>A bare binder target may not reuse a visible module variable either (the sub-variant
-<code>no-global-binders-ignore-module</code> lets it shadow).</li>
+function's variable (<code>bare-store-writes-module</code>). Ruling B is subsumed.</li>
+<li><code>global x</code> is deprecated with Stage 2, like <code>nonlocal</code>: accepted with
+today's meaning until removed, so no shape that declares it moves; until Stage 2 it is still how a
+function writes a module variable.</li>
+<li>A bare binder target over a visible module variable: decided that morning as a compile error
+(owner: <q>maybe compile error</q>, unsure: shadowing would leave <code>for var x</code> pointless, and
+the module variable reachable in the loop only through another name); superseded the same day, when
+the owner ruled that bare statement binders write (the next card). This card's numbers are no-global
+as decided that morning (the counter-variant <code>binders-no-reuse</code>); the binders that ignore
+module variables are <code>binders-ignore-module</code>.</li>
 </ul>
-<p>It is #1974's B9 as amended again (<q>A function writes a module <code>var</code> with bare
-<code>=</code>. There is no <code>global</code> keyword</q>), which N6 reversed on 2026-11-01 and
-P79/P79b implemented (<a href="{ISSUE.format(2424)}">#2424</a>, closed 2026-12-07), with ruling A's
-write-through reaching the module.</p>
-<p><b>Against the model as ruled</b> ({num("ng.changed", cmp["no-global"].changed, card)} shapes move):
-{n["no-global"]["run->refuse"]} that run are refused, {n["no-global"]["refuse->run"]} that are refused run,
-{n["no-global"]["run->other"]} run and write another binding, {n["no-global"]["refuse->other"]} change only
-their code. The sub-variant: {num("ng.sub.changed", cmp[names[1]].changed, card)}
-({n[names[1]]["run->refuse"]}, {n[names[1]]["refuse->run"]}, {n[names[1]]["run->other"]},
-{n[names[1]]["refuse->other"]}).</p>
-<p><b>Python.</b> As ruled, {num("ng.resid.ruled", len(base), card)} shapes run and print other than
-Python; under the experiment {num("ng.resid", len(resid["no-global"]), card)}
-({num("ng.resid.sub", len(resid[names[1]]), card)} with the sub-variant). The new ones:
-{num("ng.resid.walrus", gained["walrus"], card)} walruses and {num("ng.resid.store", gained["store"], card)}
+<p>It supersedes ruling 2 and N6's <code>global</code> half (<a href="{ISSUE.format(2424)}">#2424</a>,
+P79/P79b, shipped 2026-12-07), and restates #1974's B9 as amended 2026-10-13 (<q>A function writes a
+module <code>var</code> with bare <code>=</code>. There is no <code>global</code> keyword</q>), with
+<code>global</code> deprecated rather than absent. Ruling 2's model is the counter-variant
+<code>global-kept</code>; every number below compares it with no-global as decided that morning.</p>
+<p><b>What it moved</b> ({num("ng.changed", cmp["main"].changed, card)} shapes):
+{n["main"]["run->refuse"]} that ran are refused, {n["main"]["refuse->run"]} that were refused run,
+{n["main"]["run->other"]} run and write another binding, {n["main"]["refuse->other"]} change only
+their code. With binders that ignore module variables: {num("ng.sub.changed", cmp["sub"].changed, card)}
+({n["sub"]["run->refuse"]}, {n["sub"]["refuse->run"]}, {n["sub"]["run->other"]}, {n["sub"]["refuse->other"]}).</p>
+<p><b>Python.</b> Under ruling 2, {num("ng.resid.ruled", len(base), card)} shapes ran and printed other
+than Python; as ruled {num("ng.resid", len(resid["main"]), card)}
+({num("ng.resid.sub", len(resid["sub"]), card)} with binders that ignore module variables). The new
+ones: {num("ng.resid.walrus", gained["walrus"], card)} walruses and {num("ng.resid.store", gained["store"], card)}
 stores and {num("ng.resid.aug", gained["aug"], card)} augmented stores that write the module's variable
 where Python makes a local (or raises), and {num("ng.resid.read", gained["read"], card)} reads after a
 block declaration that shadows a module variable (ruling 1's deviation, which ruling 2 had made an
 unbound read).</p>
-<p><b>C#.</b> Of the {num("ng.cs.changed", agree["no-global"][0], card)} C# twins that move, it brings
-{num("ng.cs.toward", agree["no-global"][1], card)} to C#'s answer and takes
-{num("ng.cs.away", agree["no-global"][2], card)} away (the sub-variant
-{num("ng.cs.sub.toward", agree[names[1]][1], card)} and {num("ng.cs.sub.away", agree[names[1]][2], card)}).
-Ruling 2 took {num("ng.cs.r2", agree["module-reads-bare"][1], card)} reads away from C#; the experiment
-returns {num("ng.cs.reads", toward["read"], card)} of them (the binders it refuses cost the rest: C# lets
-them shadow) and brings {num("ng.cs.aug", toward["aug"], card)} augmented stores to C#'s answer, a
+<p><b>C#.</b> Of the {num("ng.cs.changed", agree["main"][0], card)} C# twins that moved, it brought
+{num("ng.cs.toward", agree["main"][1], card)} to C#'s answer and took
+{num("ng.cs.away", agree["main"][2], card)} away (with binders that ignore module variables
+{num("ng.cs.sub.toward", agree["sub"][1], card)} and {num("ng.cs.sub.away", agree["sub"][2], card)}).
+Ruling 2 had taken {num("ng.cs.r2", r2[1], card)} reads away from C#; no-global returns
+{num("ng.cs.reads", toward["read"], card)} of them (the binders it refuses cost the rest: C# lets them
+shadow) and brings {num("ng.cs.aug", toward["aug"], card)} augmented stores to C#'s answer, a
 function's <code>x += 1</code> writing the static field.</p>
-<p><b>The key question: adding a module variable.</b> Over
-{num("ng.pairs", sum(len(v) for v in ng_pairs.values()), card)} pairs, a shape with no module binding
-beside the same shape with a module variable:</p>
+<p><b>Adding a module variable.</b> Over {num("ng.pairs", sum(len(v) for v in ng_pairs.values()), card)}
+pairs, a shape with no module binding beside the same shape with a module variable:</p>
 <ul>
-<li><b>As ruled</b>, {num("ng.pairs.ruled.silent", _count(ruled_pairs, "silent"), card)} change silently;
-{num("ng.pairs.ruled.refuse_run", _count(ruled_pairs, "refuse->run"), card)} that were refused run
+<li><b>Under ruling 2</b>, {num("ng.pairs.ruled.silent", _count(ruled_pairs, "silent"), card)} changed silently;
+{num("ng.pairs.ruled.refuse_run", _count(ruled_pairs, "refuse->run"), card)} that were refused ran
 ({num("ng.pairs.ruled.global", _count(ruled_pairs, "refuse->run", "global"), card)} <code>global x</code>
 declarations and {num("ng.pairs.ruled.declared_reads", _count(ruled_pairs, "refuse->run", "read"), card)}
-reads under one: the declaration names nothing until the variable exists); none that ran is refused.</li>
-<li><b>Under the experiment</b>, {num("ng.pairs.silent", len(silent), card)} change silently, all in
+reads under one: the declaration names nothing until the variable exists); none that ran was refused.</li>
+<li><b>Under no-global</b>, {num("ng.pairs.silent", len(silent), card)} change silently, all in
 {num("ng.pairs.silent_classes", len(kinds), card)} class: a walrus on a name nothing else binds,
 in a function (a def, a nested def, a method, a block body, an <code>if</code> or <code>while</code>
-test, a lambda, a comprehension). Without the module variable it declares a new local (R-QS; the
-ruled answer, and Python's); with it, it writes the module's variable, which outlives the call. Loud:
+test, a lambda, a comprehension). Without the module variable it declares a new local (R-QS, and
+Python's answer); with it, it writes the module's variable, which outlives the call. Loud:
 {num("ng.pairs.walrus_refused", _count(ng_pairs, "run->refuse", "walrus"), card)} walruses past a later
 enclosing binding are refused (SPY0621); {num("ng.pairs.stores", _count(ng_pairs, "refuse->run", "store") + _count(ng_pairs, "refuse->run", "aug"), card)}
-stores refused as ruled (a new name needs <code>let</code>) now write the module; and
+stores refused without it (a new name needs <code>let</code>) write the module; and
 {num("ng.pairs.reads", _count(ng_pairs, "refuse->run", "read"), card)} reads that ran into nothing read it.</li>
-<li><b>One scope in, as ruled:</b> adding a variable to an enclosing function turns
+<li><b>One scope in, under ruling 2:</b> adding a variable to an enclosing function turned
 {num("ng.enclosing.walrus", sum(len(v) for k, v in enclosing.items() if k[:2] == ("silent", "walrus") and k[2] == "new"), card)}
-nested walruses from a new local into a write of that variable (ruling A). The experiment extends that
+nested walruses from a new local into a write of that variable (ruling A). No-global extends that
 class from the enclosing function, whose text holds both, to the module, where the variable may be
 declared anywhere, below the function too (N1).</li>
-<li>Outside the bed: a binder's body (the experiment refuses the binder, which is loud; the sub-variant
-shadows, which changes nothing); an <code>out x</code> argument, if one on an unbound name declares
-(it would join the walrus's class); and an import, which adds a module name too (not judged).</li>
+<li>Outside the bed: a binder's body (that morning the binder over a module variable was refused,
+which is loud; binders write since, the next card);
+an <code>out x</code> argument, if one on an unbound name declares (it would join the walrus's class);
+and an import, which adds a module name too (not judged).</li>
 </ul>
-<p>Why the walrus: B9's amendment argued <q>After Stage 2 a bare <code>=</code> never declares, so this
-is unambiguous</q>. R-QS (2026-11-24) kept the walrus declaring a <code>let</code> on a new name, so the
-walrus is the one store form the argument does not cover. It could be closed by (i) a walrus never
-declares once Stage 2 lands (a new name needs <code>let</code> first); (ii) a walrus on a module
-variable's name is refused (N6 kept for the walrus alone); or (iii) accepting it.</p>
+<p><b>The walrus: accepted.</b> B9's amendment argued <q>After Stage 2 a bare <code>=</code> never
+declares, so this is unambiguous</q>. R-QS (2026-11-24) kept the walrus declaring a <code>let</code> on
+a new name, so the walrus is the one store form the argument does not cover. The options were (i) a
+walrus never declares once Stage 2 lands; (ii) a walrus on a module variable's name is refused (N6 kept
+for the walrus alone); (iii) accepting it. <b>Decided: (iii)</b> (owner, 2026-12-12: <q>iii</q>), as for
+nested functions: the {len(silent)} pairs are an accepted, stated hazard (rule 10 on the rulings card;
+a <code>deviations.yaml</code> row with Stage 2).</p>
 <p><b>Real code.</b> It removes ruling 2's cost: {real["stdlib"][3]} read sites in {real["stdlib"][2]}
 functions of {real["stdlib"][1]} stdlib files, and {real["fixtures"][3]} in {real["fixtures"][2]} functions
 of {real["fixtures"][1]} fixture files, need no <code>global x</code>; with ruling C, the
@@ -3049,23 +3205,539 @@ of {real["fixtures"][1]} fixture files, need no <code>global x</code>; with ruli
 {num("ng.global.stdlib", GLOBAL_LINES["stdlib"][0], card)} <code>global</code> lines of the stdlib
 ({GLOBAL_LINES["stdlib"][2]}) and the {num("ng.global.fixtures", GLOBAL_LINES["fixtures"][0], card)} of
 {num("ng.global.fixture_files", GLOBAL_LINES["fixtures"][1], card)} fixture files ({GLOBAL_LINES["fixtures"][2]})
-become deprecated; each keeps working. What it adds: the silent walrus class above, and module writes
-Python never makes.</p>
-<details><summary>The smallest silent shape, and its enclosing-function twin as ruled</summary>
-{example(ctx, ex, [("As ruled, derived", observation(predict(judge(ex, stage="ruled")))),
-                   ("Under no-global, derived", observation(predict(judge(ex, stage="ruled", model=model))))])}
-{example(ctx, enc_ex, [("As ruled, derived", observation(predict(judge(enc_ex, stage="ruled"))))])}
+become deprecated with Stage 2; each keeps working. What it adds: the accepted walrus class, and module
+writes Python never makes.</p>
+<details><summary>The smallest silent shape, and its enclosing-function twin under ruling 2</summary>
+{example(ctx, ex, [("Under ruling 2 (global-kept), derived", observation(predict(judge(ex, stage="ruled", model=kept)))),
+                   ("Under no-global, derived", observation(predict(judge(ex, stage="ruled", model=morning))))])}
+{example(ctx, enc_ex, [("Under ruling 2 (global-kept), derived", observation(predict(judge(enc_ex, stage="ruled", model=kept))))])}
 </details>"""  # fmt: skip
     return card
 
 
-def _toward_csharp(ctx: Context, model) -> Dict[str, int]:
-    """The C# twins `model` brings to C#'s answer against the model as ruled, by use."""
+# ------------------------------------------------------------------------------------------------
+# Binders write (owner, 2026-12-12, "consistency"): ruled. And the keyword walrus forms (needs the owner).
+# ------------------------------------------------------------------------------------------------
+BINDERS_WRITE_WORDS = ("me personally, i would go for consistency. simpler language and mental model. linters "
+                       "can steer away from using them, but if someone wants to, they can")
+
+
+def _written(j) -> object:
+    """The binding a `binder-writes` verdict wrote: a frame index, "module", or None."""
+    if j.status != "derived":
+        return None
+    v = j.verdicts[0]
+    return v[1][1] if v[0] == "run" and v[1][0] == "binder" else None
+
+
+def binders_write(ctx: Context) -> Card:
+    card = Card("start-binders-write", "Binders write: a bare binder target behaves like a walrus", "")
+    card.status = ("<b>Decided 2026-12-12</b> (owner: \"i would go for consistency\"). It supersedes the binders "
+                   "ruling's no-reuse rule (2026-12-11) for statement binders, and the same morning's compile error "
+                   "over a module variable (counter-variant <code>binders-no-reuse</code>). <b>Open:</b> a "
+                   "comprehension's <code>for</code> target (left as ruled; <code>comp-target-writes</code> is a "
+                   "variant only), and when it lands.")
+    morning = apply(VARIANTS["binders-no-reuse"])
+    cmp = compare_models(ctx, morning, None)
+    moved = [a for pairs in cmp.classes.values() for _, a in pairs]
+    runs = [a for a in moved if predict(a).startswith("runs:")]
+    mod = [a for a in runs if _written(a) == "module"]
+    py = [a for a in runs if predict(a) == ctx.seen[a.config.key()]["python"]]
+    typed = [a for a in moved if predict(a) == "refused:SPY0220"]
+    cs = models_agreement(ctx, morning, None)
+    resid, resid_morning = _residue_all(ctx), _residue_all(ctx, morning)
+    pairs, pairs_morning = added_module_variable(ctx.shapes), added_module_variable(ctx.shapes, morning)
+    enc = added_enclosing_variable(ctx.shapes)
+    fired = [c for c in ctx.shapes if _fired(c, "binder-writes")]
+
+    def kind(o: str) -> str:
+        return o.split(":", 1)[0]
+
+    today = {c.key(): ctx.seen[c.key()]["sharpy"] for c in fired}
+    ruled = {c.key(): predict(judge(c, stage="ruled")) for c in fired}
+    silent = [c for c in fired if kind(today[c.key()]) == kind(ruled[c.key()]) == "runs"
+              and today[c.key()] != ruled[c.key()]]
+    silent_py = [c for c in silent if ruled[c.key()] == ctx.seen[c.key()]["python"]]
+    loud = [c for c in fired if kind(today[c.key()]) == "runs" and kind(ruled[c.key()]) == "refused"]
+    comp = VARIANTS["comp-target-writes"]
+    ccmp = compare_variant(comp, "ruled", ctx)
+    cm = apply(comp)
+    cruns = [a for pairs_ in ccmp.classes.values() for _, a in pairs_ if predict(a).startswith("runs:")]
+    cpy = [a for a in cruns if predict(a) == ctx.seen[a.config.key()]["python"]]
+    ccs = models_agreement(ctx, None, cm)
+    ex = smallest([a.config for a in mod])
+    cex = smallest([a.config for a in cruns])
+    card.body = f"""
+<p>The owner, 2026-12-12: <q>{esc(BINDERS_WRITE_WORDS)}</q>. As ruled, a bare <code>for</code>,
+<code>with … as</code>, <code>except … as</code> or <code>case</code> target behaves like a walrus:</p>
+<ul>
+<li>on a name nothing visible binds, it declares (a binding of its construct, as today);</li>
+<li>on a visible <code>var</code> (its function's, bound above it; an enclosing function's; the
+module's) it writes that binding (<code>binder-writes</code>), and the value's type must fit the
+variable's;</li>
+<li>on a visible <code>let</code> or <code>const</code> it is a compile error;</li>
+<li><code>for var x</code> (and <code>case var x</code>, <code>with … as var x</code>,
+<code>except … as var x</code>) makes a new binding that shadows, for its construct.</li>
+</ul>
+<p>It supersedes the 2026-12-11 no-reuse rule for these binders (locals included) and the same
+morning's <q>maybe compile error</q> over a module variable; both are the counter-variants
+<code>binders-no-reuse</code> and <code>binders-ignore-module</code>. Under a <code>global x</code> or
+<code>nonlocal x</code> R-MI's refusal stays. A lint that steers away from a bare binder writing an
+existing variable is on the work list (not designed here).</p>
+<p><b>What it moves</b> (against the binders as ruled that morning):
+{num("bw.changed", cmp.changed, card)} shapes. {num("bw.refuse_run", cmp.count("refuse->run"), card)}
+refused then run now: {num("bw.own", len(runs) - len(mod), card)} write the function's own variable and
+{num("bw.module", len(mod), card)} the module's. {num("bw.refuse_other", cmp.count("refuse->other"), card)}
+change only their code: {num("bw.typed", len(typed), card)} are an <code>except … as</code> or
+<code>with … as</code> over the bed's <code>int</code> variable, whose write is the assignment's type
+error (SPY0220, measured for <code>x = ValueError("v")</code> and <code>x = open(...)</code>), and the
+rest R-MI's code alone. None that ran is refused.</p>
+<p><b>Python</b> prints the same for {num("bw.py", len(py), card)} of the {len(runs)} that run: every
+same-function reuse (Python writes the function's own local too) and no module write (Python makes the
+binder's name a local of the function). Shapes that run and print other than Python:
+{num("bw.resid", len(resid), card)}, against {num("bw.resid.morning", len(resid_morning), card)} that
+morning. <b>C#</b>: of {num("bw.cs.changed", cs[0], card)} twins that move, {num("bw.cs.toward", cs[1], card)}
+come to C#'s answer and {num("bw.cs.away", cs[2], card)} leave it: C# refuses a binder over a local
+(CS0136), as the no-reuse rule did, and lets a <code>foreach</code> variable hide a static field.</p>
+<p><b>The accepted hazard.</b></p>
+<ul>
+<li><b>Adding a module variable</b> ({sum(len(v) for v in pairs.values())} pairs): in the bed
+{num("bw.pairs.silent", _count(pairs, "silent"), card)} change silently, the walrus class of the no-global
+card, unchanged; {num("bw.pairs.binders", _count(pairs, "refuse->run", "read") - _count(pairs_morning, "refuse->run", "read"), card)}
+more reads that were refused run (without the module variable the binder's name ends with its block and
+the read after it is unbound; with it the binder writes the module's). The bed reads only after the
+binder, so it shows no silent binder pair, but the class is there: a <code>for x</code> over a new name
+whose <code>x</code> is read only in the body runs both ways, and a module variable <code>x</code> added
+anywhere in the module turns the loop into a write of module state. It is the walrus class (iii) for
+every loop.</li>
+<li><b>Adding an enclosing local</b>: {num("bw.enclosing.silent", sum(len(v) for k, v in enc.items() if k[0] == "silent" and k[2] == "binder"), card)}
+binder pairs change silently: the binder's write moves from the module's variable to the new local
+(the read prints the same; the module variable is no longer overwritten).</li>
+<li><b>Against today</b>: <code>binder-writes</code> decides {num("bw.fired", len(fired), card)} shapes.
+{num("bw.today.silent", len(silent), card)} run today and run as ruled with another output
+({num("bw.today.silent_py", len(silent_py), card)} now print Python's, a for or case target over the
+function's own variable; {len(silent) - len(silent_py)} write the module's variable): today's bare
+binder shadows. Under the no-reuse rule each of them was refused, which is loud; under this ruling a
+program that runs today keeps running and means something else. {num("bw.today.loud", len(loud), card)}
+that run today are refused (the type error). So when it lands matters: with Stage 2, the codemod can
+respell each bare binder that reuses a visible variable today as <code>for var x</code>, which keeps
+today's meaning.</li>
+</ul>
+<p><b>Per binder.</b> <code>except … as</code>: Python unbinds the name when the handler ends (a later
+read raises UnboundLocalError, measured on every such twin); written into an outer variable, the
+exception would outlive the handler, so no <code>except</code> program agrees with Python whatever
+the type, and the variable's type must hold the exception (in practice an <code>Exception?</code>
+variable). <code>with … as</code>: the resource is disposed when the block ends but the outer
+variable keeps it, as Python keeps the closed file; C# allows <code>using (x = e)</code> over an
+existing variable, while today's compiler lowers the target to <code>using var</code> (a rebind in its
+body crashes, SPY0908). A <code>case</code> capture: a capture in a pattern that fails after it
+(<code>case [x, 0]</code>) may be left bound by Python (PEP 634 leaves it open); writing an outer
+variable needs a rule, on a successful match only. A <code>for</code> target: an empty iterable leaves
+the variable as it was, and after the loop it holds the last item, as in Python. A type mismatch
+between the element and the variable is the assignment's compile error (SPY0220), where Python
+rebinds to any type. Not in the bed: a binder in a nested function over an enclosing variable (it
+writes it, as ruling A's store does), a binder over a <code>let</code> or <code>const</code>, a read in
+the binder's body, and <code>for var x</code>.</p>
+<p><b>Open: a comprehension's <code>for</code> target.</b> Left as ruled: a bare one may not reuse a
+visible name (it needs <code>for var x</code>), and a walrus onto it is a compile error. The variant
+<code>comp-target-writes</code> (not ruled) makes it write as the statement binders do:
+<code>[x * 2 for x in items]</code> with a visible <code>var x</code> leaves <code>x</code> at the last
+item. It moves {num("cw.changed", ccmp.changed, card)} shapes ({num("cw.refuse_run", ccmp.count("refuse->run"), card)}
+refused now run, {num("cw.refuse_other", ccmp.count("refuse->other"), card)} change code). Python agrees on
+{num("cw.py", len(cpy), card)} of the {len(cruns)}: a Python 3 comprehension's target is its own scope and
+never writes the function's variable. C#: {num("cw.cs.changed", ccs[0], card)} twins move,
+{num("cw.cs.toward", ccs[1], card)} toward and {num("cw.cs.away", ccs[2], card)} away (a lambda parameter
+shadows). Neither oracle writes, so here "consistency" departs from both.</p>
+<details><summary>The smallest binder that writes the module's variable, and the comprehension variant</summary>
+{example(ctx, ex, [("That morning (binders-no-reuse), derived", observation(predict(judge(ex, stage="ruled", model=morning)))),
+                   ("As ruled, derived", observation(predict(judge(ex, stage="ruled"))))])}
+{example(ctx, cex, [("As ruled, derived", observation(predict(judge(cex, stage="ruled")))),
+                    ("Under comp-target-writes, derived", observation(predict(judge(cex, stage="ruled", model=cm))))])}
+</details>"""  # fmt: skip
+    return card
+
+
+# The keyword walrus forms the owner wondered about (2026-12-12): measured with sharpyc @ the cache's sha and
+# CPython 3.15.2; re-measured by test_the_glossary_examples_are_measured. (position, program with {w}, bare
+# walrus today, python's bare walrus, `let x := 5` today, `var x := 5` today)
+KW_WALRUS = (
+    ("an <code>if</code> test", "    if ({w}) > 0:\n        print(x)\n", "runs:5\n", "runs:5\n", "refused:SPY0100", "refused:SPY0104"),
+    ("a <code>while</code> test", "    while ({w}) > 0:\n        print(x)\n        break\n", "runs:5\n", "runs:5\n", "refused:SPY0100", "refused:SPY0104"),
+    ("a comprehension's condition", "    print([y for y in [1, 2] if ({w}) > 0])\n", "runs:[1, 2]\n", "runs:[1, 2]\n", "refused:SPY0100", "refused:SPY0104"),
+    ("a call argument", "    print(({w}))\n", "runs:5\n", "runs:5\n", "refused:SPY0100", "refused:SPY0104"),
+    ("a lambda's body", "    g: () -> int = lambda: ({w})\n    print(g())\n", "runs:5\n", "runs:5\n", "refused:SPY0100", "refused:SPY0104"),
+    ("a statement of its own", "    ({w})\n    print(x)\n", "runs:5\n", "runs:5\n", "refused:SPY0100", "refused:SPY0104"),
+    ("after the <code>if</code> whose test made it", "    if ({w}) > 0:\n        pass\n    print(x)\n", "runs:5\n", "runs:5\n", "refused:SPY0100", "refused:SPY0104"),
+)  # fmt: skip
+KW_WALRUS_FORMS = {"bare": "x := 5", "let": "let x := 5", "var": "var x := 5"}
+
+
+def kw_walrus_program(body: str, form: str) -> str:
+    return "def main() -> None:\n" + body.format(w=KW_WALRUS_FORMS[form])
+
+
+def keyword_walrus(ctx: Context) -> Card:
+    card = Card("start-keyword-walrus", "Keyword walrus forms: (let x := e) and (var x := e)?", "")
+    card.status = "<b>Needs the owner.</b> An investigation: nothing here is ruled or in the model."
+    rows = "".join(
+        f"<tr><td>{where}</td><td><code>{esc(kw_walrus_program(body, 'bare').strip())}</code></td>"
+        f"<td>{observation(bare)}</td><td>{observation(py)}</td><td>{esc(let.replace('refused:', ''))}</td>"
+        f"<td>{esc(var.replace('refused:', ''))}</td></tr>"
+        for where, body, bare, py, let, var in KW_WALRUS
+    )
+    pairs = added_module_variable(ctx.shapes)
+    silent = [c for k, v in pairs.items() if k[0] == "silent" for c in v]
+    new_name = [c for k, v in pairs.items() if k[:3] == ("silent", "walrus", "new") for c in v]
+    card.body = f"""
+<p>The owner wondered (2026-12-12) about <code>(let x := 5)</code> and <code>(var x := 5)</code>: a
+walrus that always makes a fresh binding that shadows, as <code>for var x</code> does for a binder.
+Nothing is ruled; this is what is there today and what the forms would raise.</p>
+<p><b>Today</b> (measured): a bare walrus runs in every position Python allows one, with Python's
+output; both keyword forms are parse errors (<code>let</code> SPY0100, <code>var</code> SPY0104, the
+second because <code>var</code> is not a keyword yet).</p>
+<div class="tablewrap"><table><thead><tr><th>Position</th><th>Program (bare)</th><th>sharpyc, bare</th>
+<th>Python, bare</th><th><code>let x := 5</code></th><th><code>var x := 5</code></th></tr></thead>
+<tbody>{rows}</tbody></table></div>
+<p><b>Where the fresh binding would live.</b> R-QS (row 1) puts a walrus on a new name in the block of
+its statement: an <code>if</code> or <code>while</code> test's name outlives the statement (measured
+above: printed after the <code>if</code>), a call argument's or a statement's is the block's, a
+comprehension condition's belongs to the function holding the comprehension (unready after it,
+SPY0200, the model's <code>comp-walrus</code>), and a lambda's to the lambda. A keyword form could keep
+that scope (a fresh binding to the end of the enclosing block, shadowing from there on), or take the
+construct's, as <code>for var x</code> does: an <code>if (let m := match(s)):</code> name visible in
+the <code>if</code> and its <code>else</code> only (C#'s <code>is var</code> pattern variable is
+scoped to the enclosing statement; Rust's <code>if let</code> to the arm). The two differ only after
+the construct, which is where the binders' and ruling 1's block scoping already cut.</p>
+<p><b><code>let</code> and immutability.</b> A bare walrus on a new name already makes a
+<code>let</code> (#1974 B5, R-QS); in a <code>while</code> test it is <q>rebound each pass</q>, a fresh
+immutable binding per iteration, as a <code>for</code> target is fresh per pass. So
+<code>while (let line := read()):</code> says explicitly what the bare form does on a new name, and
+differs from it only where <code>line</code> is already visible: the bare form writes the visible
+<code>var</code> (or is refused over a <code>let</code>), the keyword form shadows.
+<b><code>(var x := e)</code></b> is the one form that would give a walrus-made name that can be
+written again: the bare form on a new name makes a <code>let</code>, so a later <code>x = 2</code> is
+refused (B5; no shape exercises it).</p>
+<p><b>The silent walrus class.</b> With a module variable added, {num("kw.silent", len(silent), card)} pairs
+change silently, {num("kw.new_name", len(new_name), card)} of them a walrus on a name nothing else binds
+(no-global's accepted class). A lint that steered every new-name walrus to <code>(let x := e)</code>
+would close all {len(new_name)}: a keyword walrus never writes, so the added module variable is shadowed,
+not written. The lint would need the keyword form to exist; without it, the only explicit spelling is
+a <code>let</code> statement before the expression.</p>
+<p><b>Symmetry.</b> The 2026-12-11 ruling is <q><code>for var x</code> only</q>: no <code>for let
+x</code>, and a binder target is var-like. Binders write since 2026-12-12, like the walrus, so a
+keyword walrus mirrors a keyword binder. The open choices: (a) neither (the bare walrus only, as
+today); (b) <code>(var x := e)</code> only, mirroring <code>for var x</code> (fresh, mutable, shadows),
+leaving the bare walrus's <code>let</code> implicit; (c) both, with <code>(let x := e)</code> the one
+<code>let</code> in an expression slot, which <code>for</code> does not have; and for (b) or (c), the
+scope: the enclosing block (R-QS) or the construct (<code>for var x</code>).</p>"""  # fmt: skip
+    return card
+
+
+# ------------------------------------------------------------------------------------------------
+# Declare or write (owner question, 2026-12-12, after ruling binders write): three designs, as variants
+# against `ruled`. Nothing here is ruled.
+# ------------------------------------------------------------------------------------------------
+DESIGNS = (  # key, variant (None: as ruled), name, the rule in one line, exceptions the rule needs
+    ("C", None, "as ruled (binder = walrus)",
+     "A bare walrus or bare binder target declares on a name nothing visible binds and writes a visible "
+     "<code>var</code>; <code>let</code>/<code>var</code> declare; <code>=</code> writes.",
+     ("a comprehension's target may not reuse a visible name (open)",
+      "<code>except … as</code> into an outer variable outlives the handler (Python unbinds it)",
+      "a <code>case</code> capture in a pattern that fails after it (write on success only?)")),
+    ("B", "positions", "positions",
+     "Declaring positions (<code>let</code>, <code>var</code>, a parameter, every binder target) always make a "
+     "fresh, block-scoped binding that shadows; store positions (<code>=</code>, augmented <code>=</code>, the "
+     "bare walrus) always write the nearest visible binding, and are a compile error on an unbound name. "
+     "<code>(let x := e)</code> declares in an expression.",
+     ()),
+    ("A", "keyword-only", "keyword-only",
+     "As (B), but a binder declares only with the keyword (<code>for var x in</code>); a bare binder target is a "
+     "store: it writes a visible <code>var</code> and is a compile error on an unbound name.",
+     ("<code>except … as</code> into an outer variable outlives the handler (as C)",
+      "a <code>case</code> capture as a store in a pattern that fails after it (as C)")),
+)  # fmt: skip
+# Is a `for` target one binding stored to on each pass (Python) or a fresh binding per pass (C# `foreach`
+# since C# 5)? Observable only through closures. Measured with sharpyc (this branch's build), CPython 3.15.2
+# and Roslyn (csharp.measure_csharp); re-measured by test_the_closure_programs_are_measured. (label, the body
+# of `def main() -> None:`, the C# twin's Main lines, sharpyc, python, C#)
+CLOSURES = (
+    ("(1) lambdas made in a <code>for</code> body, called after the loop",
+     "    fs: list[() -> int] = []\n    for i in [0, 1, 2]:\n        fs.append(lambda: i)\n    for f in fs:\n        print(f())\n",
+     ("var fs = new System.Collections.Generic.List<Func<int>>();", "foreach (var i in new[] { 0, 1, 2 })", "{",
+      "    fs.Add(() => i);", "}", "foreach (var f in fs)", "{", "    Console.WriteLine(f());", "}"),
+     "runs:0\n1\n2\n", "runs:2\n2\n2\n", "runs:0\n1\n2\n"),
+    ("(2) the same with a nested def",
+     "    fs: list[() -> int] = []\n    for i in [0, 1, 2]:\n        def g() -> int:\n            return i\n        fs.append(g)\n    for f in fs:\n        print(f())\n",
+     ("var fs = new System.Collections.Generic.List<Func<int>>();", "foreach (var i in new[] { 0, 1, 2 })", "{",
+      "    int g() => i;", "    fs.Add(g);", "}", "foreach (var f in fs)", "{", "    Console.WriteLine(f());", "}"),
+     "runs:0\n1\n2\n", "runs:2\n2\n2\n", "runs:0\n1\n2\n"),
+    ("(3) a comprehension of lambdas capturing its target",
+     "    fs: list[() -> int] = [lambda: i for i in [0, 1, 2]]\n    for f in fs:\n        print(f())\n",
+     ("var fs = new[] { 0, 1, 2 }.Select(i => (Func<int>)(() => i)).ToList();", "foreach (var f in fs)", "{",
+      "    Console.WriteLine(f());", "}"),
+     "runs:0\n1\n2\n", "runs:2\n2\n2\n", "runs:0\n1\n2\n"),
+    ("(4) a <code>while</code> body's declaration, captured on each pass",
+     "    fs: list[() -> int] = []\n    n: int = 0\n    while n < 3:\n        let k: int = n\n        fs.append(lambda: k)\n        n += 1\n    for f in fs:\n        print(f())\n",
+     ("var fs = new System.Collections.Generic.List<Func<int>>();", "int n = 0;", "while (n < 3)", "{",
+      "    int k = n;", "    fs.Add(() => k);", "    n += 1;", "}", "foreach (var f in fs)", "{", "    Console.WriteLine(f());", "}"),
+     "runs:0\n1\n2\n", "runs:2\n2\n2\n", "runs:0\n1\n2\n"),
+    ("(5) the target reassigned in the body before the capture",
+     "    fs: list[() -> int] = []\n    for i in [0, 1, 2]:\n        i = i * 10\n        fs.append(lambda: i)\n    for f in fs:\n        print(f())\n",
+     ("var fs = new System.Collections.Generic.List<Func<int>>();", "foreach (var i in new[] { 0, 1, 2 })", "{",
+      "    i = i * 10;", "    fs.Add(() => i);", "}", "foreach (var f in fs)", "{", "    Console.WriteLine(f());", "}"),
+     "runs:0\n10\n20\n", "runs:20\n20\n20\n", "refused:CS1656"),
+)  # fmt: skip
+PER_PASS_WORDS = "maybe it's better to match C#/Rust, as it is fresh per pass as mentioned above"
+# C#'s own `for (int i = 0; i < 3; i++)` shares one variable: (1) written with it prints 3 3 3 (measured).
+CS_FOR_LOOP = (("var fs = new System.Collections.Generic.List<Func<int>>();", "for (int i = 0; i < 3; i++)", "{",
+                "    fs.Add(() => i);", "}", "foreach (var f in fs)", "{", "    Console.WriteLine(f());", "}"),
+               "runs:3\n3\n3\n")  # fmt: skip
+
+
+def _printed(o: str) -> str:
+    """A closure program's observation on one line: what it prints, or the code that refuses it."""
+    kind, _, rest = o.partition(":")
+    return ("prints " + esc(" ".join(rest.split()))) if kind == "runs" else f"refused {esc(rest)}"
+
+
+def closure_python(body: str) -> str:
+    """The python twin of a CLOSURES program: the annotations and `let` dropped, `main()` called."""
+    py = ("def main() -> None:\n" + body).replace(" -> None", "").replace(" -> int", "")
+    return py.replace(": list[() -> int]", "").replace(": int", "").replace("let ", "") + "main()\n"
+
+
+def _silent_class(key: Tuple[str, ...]) -> str:
+    """A silent pair's class: a new name turned into a write (the hybrid's hazard), a write that moves to
+    the added binding, or a read that does (both as in any lexical scoping that writes through)."""
+    if key[2] == "new":
+        return "declare"
+    return "read" if key[1] == "read" and key[2] != "binder" else "write"
+
+
+def _residue_class(c: Config) -> str:
+    if c.use != "read":
+        return "store"
+    if any(fr.region and binding.REGIONS[fr.region]["target"] for fr in c.frames):
+        return "binder"
+    return "block" if any(fr.region for fr in c.frames) else "other"
+
+
+DESIGN_LOUD = (("walrus-needs-let", "a bare walrus on a new name"),
+               ("comp-walrus-needs-let", "a comprehension's walrus on a new name"),
+               ("bare-binder-needs-var", "a bare binder on a new name"))  # fmt: skip
+
+
+def _design_numbers(ctx: Context, key: str, model, base: Dict[str, str], card: Card) -> Dict[str, object]:
+    from . import csharp
+
+    js = {c.key(): judge(c, stage="ruled", model=model) for c in ctx.shapes}
+    pr = {k: predict(j) for k, j in js.items()}
+    py = {c.key(): ctx.seen[c.key()]["python"] for c in ctx.shapes}
+    n: Dict[str, object] = {}
+
+    def put(name: str, value: int) -> str:
+        n[name] = num(f"dw.{key}.{name}", value, card)
+        return n[name]
+
+    put("today", sum(pr[k] != ctx.seen[k]["sharpy"] for k in pr))
+    put("vs_c", sum(pr[k] != base[k] for k in pr))
+    for side, pairs in (("mod", added_module_variable(ctx.shapes, model)),
+                        ("enc", added_enclosing_variable(ctx.shapes, model))):  # fmt: skip
+        for cls in ("declare", "write", "read"):
+            put(f"{side}.{cls}", sum(len(v) for k, v in pairs.items() if k[0] == "silent" and _silent_class(k) == cls))
+    resid = [c for c in ctx.shapes if pr[c.key()].startswith("runs:") and pr[c.key()] != py[c.key()]]
+    put("resid", len(resid))
+    for cls in ("store", "binder", "block", "other"):
+        put(f"resid.{cls}", sum(_residue_class(c) == cls for c in resid))
+    classes = csharp.classes(ctx.shapes, ctx.seen, "ruled", model)
+    put("cs.agree", len(classes[csharp.AGREE]))
+    put("cs.with_cs", len(classes[csharp.WITH_CS]))
+    put("cs.with_py", len(classes[csharp.WITH_PY]))
+    put("cs.alone", len(classes[csharp.ALONE]) + len(classes[csharp.APART]))
+    loud = [c for c in ctx.shapes if pr[c.key()].startswith("refused:") and py[c.key()].startswith("runs:")]
+    put("loud", len(loud))
+    fired = {c.key(): {cl.id for cl, _ in js[c.key()].fired} for c in loud}
+    for cid, _ in DESIGN_LOUD:
+        put(f"loud.{cid}", sum(cid in fired[c.key()] for c in loud))
+    put("loud.new", sum(not base[c.key()].startswith("refused:") for c in loud))
+    put("loud.gone", sum(base[c.key()].startswith("refused:") and py[c.key()].startswith("runs:")
+                         and not pr[c.key()].startswith("refused:") for c in ctx.shapes))  # fmt: skip
+    return n
+
+
+def _corpus_counts(card: Card) -> Dict[str, str]:
+    from .corpus_scan import corpus
+
+    scan = corpus(REPO)
+    out: Dict[str, str] = {}
+    for name, r in scan.items():
+        def err(xs):
+            return sum((REPO / x.split(":")[0]).with_suffix(".error").exists() for x in xs)
+
+        for k, v in r.items():
+            out[f"{name}.{k}"] = num(f"dw.corpus.{name}.{k}", len(v) if isinstance(v, list) else v, card)
+            if isinstance(v, list):
+                out[f"{name}.{k}.error"] = num(f"dw.corpus.{name}.{k}.error", err(v), card)
+        out[f"{name}.respell"] = num(
+            f"dw.corpus.{name}.respell",
+            r["for_all"] - len(r["for_reuse"]) + r["binder_all"] - len(r["binder_reuse"]) + r["comp_all"] - len(r["comp_reuse"]),
+            card,
+        )
+    return out
+
+
+def declare_or_write(ctx: Context) -> Card:
+    card = Card("start-declare-or-write", "Declare or write: three designs", "")
+    card.status = ("<b>Needs the owner.</b> The owner questions the declare-or-write hybrid (2026-12-12). Two "
+                   "variants against <code>ruled</code>, <code>positions</code> and <code>keyword-only</code>; "
+                   "nothing here is ruled.")
+    base = {c.key(): predict(judge(c, stage="ruled")) for c in ctx.shapes}
+    nums = {key: _design_numbers(ctx, key, apply(VARIANTS[v]) if v else None, base, card) for key, v, *_ in DESIGNS}
+    cc = _corpus_counts(card)
+    head = "".join(f"<th>({k}) {esc(name)}</th>" for k, _, name, _, _ in DESIGNS)
+
+    def row(label: str, cell) -> str:
+        return f"<tr><td>{label}</td>" + "".join(f"<td>{cell(k)}</td>" for k, *_ in DESIGNS) + "</tr>"
+
+    def g(k: str, name: str) -> str:
+        return str(nums[k][name])
+
+    by_key = {d[0]: d for d in DESIGNS}
+    rules = row("The rule", lambda k: by_key[k][3])
+    exc = row("Exceptions the rule needs",
+              lambda k: str(len(by_key[k][4])) + "".join(": " + "; ".join(by_key[k][4]) for _ in by_key[k][4][:1]))
+    rows = [
+        rules,
+        row("Shapes that move against today (measured)", lambda k: g(k, "today")),
+        row("… against (C)", lambda k: g(k, "vs_c")),
+        row("Add a module variable: silent pairs, a new name turned into a write",
+            lambda k: g(k, "mod.declare")),
+        row("… a write that moves to it / a read that moves to it",
+            lambda k: f"{g(k, 'mod.write')} / {g(k, 'mod.read')}"),
+        row("Add an enclosing local: silent pairs, a new name turned into a write", lambda k: g(k, "enc.declare")),
+        row("… a write that moves to it / a read that moves to it",
+            lambda k: f"{g(k, 'enc.write')} / {g(k, 'enc.read')}"),
+        row("Runs and prints other than Python", lambda k: g(k, "resid")),
+        row("… a store that reaches an outer binding (Python makes a local)", lambda k: g(k, "resid.store")),
+        row("… a read after a binder", lambda k: g(k, "resid.binder")),
+        row("… a read after a block declaration (ruling 1)", lambda k: g(k, "resid.block")),
+        row("C# twins: all three agree / Sharpy = C# only / Sharpy = Python only / Sharpy alone or all differ",
+            lambda k: f"{g(k, 'cs.agree')} / {g(k, 'cs.with_cs')} / {g(k, 'cs.with_py')} / {g(k, 'cs.alone')}"),
+        row("Refused where Python runs (the loud divergence)", lambda k: g(k, "loud")),
+        row("… a bare walrus on a new name", lambda k: g(k, "loud.walrus-needs-let")),
+        row("… a comprehension's walrus on a new name", lambda k: g(k, "loud.comp-walrus-needs-let")),
+        row("… a bare binder on a new name", lambda k: g(k, "loud.bare-binder-needs-var")),
+        row("… refused here and not in (C) / refused in (C) and not here",
+            lambda k: f"{g(k, 'loud.new')} / {g(k, 'loud.gone')}"),
+        exc,
+    ]
+    clo = "".join(
+        f"<tr><td>{label}</td><td><code>{esc(body.strip())}</code></td><td>{_printed(s)}</td>"
+        f"<td>{_printed(p)}</td><td>{_printed(c)}</td></tr>"
+        for label, body, _, s, p, c in CLOSURES
+    )
+    card.body = f"""
+<p>The owner, after ruling that a bare binder behaves like a walrus, asked whether the hybrid itself is
+right: one form that declares on a new name and writes a visible <code>var</code>. Three designs, judged
+over the bed at <code>ruled</code> (B and A are variants of it; everything else as ruled: no-global,
+Stage 2, R-KX, <code>global</code>/<code>nonlocal</code> deprecated with R-MI's refusal kept):</p>
+<div class="tablewrap"><table><thead><tr><th></th>{head}</tr></thead>
+<tbody>{"".join(rows)}</tbody></table></div>
+<p><b>Reading it.</b> Only (C) has silent pairs of the first kind: a walrus whose name is new turns
+into a write when a module variable or an enclosing local of that name is added (the accepted hazard,
+iii), and the bed's binders read only after the construct, so (C)'s binder class is not counted here
+(the binders-write card). (B) and (A) refuse the new-name walrus instead (it is spelled
+<code>(let x := e)</code>), so the same edit turns a refusal into a run, which is loud. The other two
+kinds of silent pair are any write-through design's: an added nearer binding takes the write or the
+read, as Python's reads do. (B) leaves more reads different from Python: a binder target is
+block-scoped, so a read after the loop sees the outer variable where Python's loop wrote it; (C) and
+(A) write it. (A) refuses every bare binder on a name nothing visible binds: the bed's binder
+programs are spelled bare, and spelled <code>for var x</code> they mean what (B) does.</p>
+<p><b>Real code</b> (a textual scan of the .spy sources, <code>corpus_scan</code>: the stdlib's
+{cc["stdlib.files"]} files and the fixtures' {cc["fixtures.files"]}, Integration and Conformance):</p>
+<ul>
+<li>Bare walruses on a name nothing visible binds, each <code>(let …)</code> under (B) and (A): stdlib
+{cc["stdlib.walrus_new"]}; fixtures {cc["fixtures.walrus_new"]} of {cc["fixtures.walrus_all"]} walruses
+({cc["fixtures.walrus_new.error"]} in <code>.error</code> fixtures).</li>
+<li>Binder targets that reuse a visible name: <code>for</code> loops stdlib {cc["stdlib.for_reuse"]} of
+{cc["stdlib.for_all"]}, fixtures {cc["fixtures.for_reuse"]} of {cc["fixtures.for_all"]}
+({cc["fixtures.for_reuse.error"]} in <code>.error</code> fixtures); <code>with</code>/<code>except … as</code>
+stdlib {cc["stdlib.binder_reuse"]} of {cc["stdlib.binder_all"]}, fixtures {cc["fixtures.binder_reuse"]} of
+{cc["fixtures.binder_all"]}; a comprehension's fixtures {cc["fixtures.comp_reuse"]} of
+{cc["fixtures.comp_all"]}. Under (C) and (A) each writes the outer variable (today it shadows); under
+(B) each keeps today's meaning.</li>
+<li>Reads of a binder target after its block: {cc["fixtures.read_after_reused"]} in the fixtures where the
+name is visible otherwise (today they read the outer binding; under (C) and (A) the loop's last value),
+{cc["fixtures.read_after"]} where it is not (an error today); the stdlib {cc["stdlib.read_after_reused"]}
+and {cc["stdlib.read_after"]}.</li>
+<li>Under (A), bare binders on a new name to respell <code>for var x</code>: stdlib
+{cc["stdlib.respell"]}, fixtures {cc["fixtures.respell"]}.</li>
+</ul>
+<p><b>One binding per loop, or one per pass?</b> Observable only through closures. Measured (sharpyc on
+this branch, CPython 3.15.2, the C# twin with Roslyn):</p>
+<div class="tablewrap"><table><thead><tr><th>Program</th><th>Body of <code>main</code></th><th>sharpyc</th>
+<th>Python</th><th>C#</th></tr></thead><tbody>{clo}</tbody></table></div>
+<p>Sharpy today is C#'s <code>foreach</code> (a fresh binding per pass, C# 5 on); Python has one binding
+per loop. C#'s own <code>{esc(CS_FOR_LOOP[0][1])}</code> shares one variable ({_printed(CS_FOR_LOOP[1])}).
+C# refuses (5): a <code>foreach</code> variable is read-only (CS1656). The model's <code>late</code>
+(a def or a lambda reads an enclosing binding when it runs, by reference) is silent on how many
+bindings a loop makes, and no shape covers it: every binder shape iterates over a one-item list and
+makes its closure after the construct, so no shape of the bed counts this deviation.</p>
+<p><b>The owner's lean (2026-12-12, to be confirmed with the three-design ruling):</b> <q>{esc(PER_PASS_WORDS)}</q>
+A <code>for</code> target is a fresh binding per pass, as C#'s <code>foreach</code> and Rust's
+<code>for</code>: a closure captures that pass's value. Today's compiler already does it in all five
+cases: (1) to (4) print 0 1 2, C#'s answer, and (5) prints 0 10 20, each closure seeing its own pass's
+reassignment (C# refuses (5), CS1656; Rust's <code>for mut i</code> allows it, a fresh binding per pass).
+Python prints 2 2 2 and 20 20 20: one binding per loop, which every closure sees after the loop. Stated
+as a deviation (a <code>deviations.yaml</code> row, "a loop target is fresh per pass"), it is silent: the
+program runs in both and prints other values. For a comprehension's target it means the same, fresh per
+element ((3): already today's); for a declaration in a <code>while</code> body, a fresh binding per pass
+((4): already today's, as C#'s <code>int k</code> in the body and ruling 1's block scope give). Across the
+designs: (B) is fresh per pass everywhere. Under (C) and under (A)'s bare form, a binder over a visible
+<code>var x</code> writes that one variable on each pass, so closures made in the body all see its last
+value, Python's answer, while over a new name each pass is fresh; the lean holds there only for a new
+name or <code>for var x</code>.</p>"""  # fmt: skip
+    return card
+
+
+def compare_models(ctx: Context, before, after, stage: str = "ruled"):
+    """Every shape judged at `stage` under two models (None: the model as written), classified as
+    experiment.compare classifies a variant against the baseline."""
+    from .experiment import Comparison, classify
+
+    out = Comparison(VARIANTS["baseline"], stage, stage)
+    for c in ctx.shapes:
+        out.shapes += 1
+        key = classify(judge(c, stage=stage, model=before), judge(c, stage=stage, model=after))
+        if key is not None:
+            out.classes[key].append((judge(c, stage=stage, model=before), judge(c, stage=stage, model=after)))
+    return out
+
+
+def models_agreement(ctx: Context, before, after, stage: str = "ruled") -> Tuple[int, int, int]:
+    """(C# twins whose prediction differs between the two models, of which `after` brings into C#'s
+    agreement, of which it takes out of it): csharp.variant_agreement between any two models."""
+    from . import csharp
+
+    changed = toward = away = 0
+    for c in csharp.twins(ctx.shapes):
+        b, a = predict(judge(c, stage=stage, model=before)), predict(judge(c, stage=stage, model=after))
+        if b == a:
+            continue
+        changed += 1
+        cs = ctx.seen[c.key()]["csharp"]
+        toward += csharp.same(a, cs) and not csharp.same(b, cs)
+        away += csharp.same(b, cs) and not csharp.same(a, cs)
+    return changed, toward, away
+
+
+def _toward_csharp(ctx: Context, model, base=None) -> Dict[str, int]:
+    """The C# twins `model` brings to C#'s answer against `base` (None: the model as ruled), by use."""
     from . import csharp
 
     out = {u: 0 for u in binding.USES}
     for c in csharp.twins(ctx.shapes):
-        before, after = predict(judge(c, stage="ruled")), predict(judge(c, stage="ruled", model=model))
+        before, after = predict(judge(c, stage="ruled", model=base)), predict(judge(c, stage="ruled", model=model))
         cs = ctx.seen[c.key()]["csharp"]
         if before != after and csharp.same(after, cs) and not csharp.same(before, cs):
             out[c.use] += 1
@@ -3079,7 +3751,8 @@ def _residue_all(ctx: Context, model=None) -> List[Config]:
 
 
 def build_start(ctx: Context) -> List[Card]:
-    return [audit_1974(ctx), no_global(ctx), where_the_rulings_leave(ctx), mental_model(ctx), three_oracles(ctx)]
+    return [audit_1974(ctx), no_global(ctx), binders_write(ctx), keyword_walrus(ctx), declare_or_write(ctx),
+            where_the_rulings_leave(ctx), mental_model(ctx), three_oracles(ctx)]
 
 
 # ------------------------------------------------------------------------------------------------

@@ -14,6 +14,7 @@ import copy
 from dataclasses import dataclass
 from typing import Dict, List, Mapping, Optional, Tuple
 
+from . import binding
 from .binding import BASE, STAGES, USES, Claim, Config, Facts, Model, Resolution, refuse
 
 
@@ -233,7 +234,8 @@ def _shadows(module: bool) -> Claim:
     )
 
 
-RUNS = ("own-rebindable", "new-local", "declaration-writes", "bare-store-writes-through", "read-own", "read-enclosing", "read-module")
+RUNS = ("own-rebindable", "new-local", "declaration-writes", "bare-store-writes-through", "bare-store-writes-module",
+        "read-own", "read-enclosing", "read-module")
 
 
 def _no_shadowing(name: str, module: bool) -> Variant:
@@ -252,16 +254,12 @@ def _no_shadowing(name: str, module: bool) -> Variant:
     )
 
 
-# ---- the binders ruling's options (owner, 2026-12-11) ------------------------------------------
-# The ruling: a bare binder target that reuses a visible local (of its function, an enclosing one,
-# or a binder in scope) is refused (`binder-reuses-local`, pending). The options it was chosen
-# from, judged at `ruled`, and the what-if that adds the module's names.
-def _binder_reuses_module(c: Config, f: Facts) -> bool:
-    return any(f.region(i, "target") for i in f.regions) and bool(
-        f.bound(f.module) and f.has(f.module, "variable")
-    )
-
-
+# ---- the binders rulings' options (owner, 2026-12-11 and 2026-12-12) -----------------------------
+# As ruled (2026-12-12, "consistency"): a bare statement binder writes a visible `var` as a walrus does
+# (`binder-writes`); a comprehension's bare target may not reuse a visible local or module variable
+# (`binder-reuses-local`, `binder-reuses-module`, narrowed to it). The 2026-12-11 no-reuse rule and its
+# module half are the counter-variants `binders-ignore-module` and `binders-no-reuse` (GLOBAL_OPTIONS);
+# S2 extended to a `case` capture is the option the 2026-12-11 rule was chosen over.
 def _s2(c: Config, f: Facts) -> bool:
     """S2 as #2425 wrote it, extended to a `case` capture: a statement binder's target (a block
     holds it) that reuses a name visible after the construct, which reads it."""
@@ -299,61 +297,118 @@ BINDER_OPTIONS = {
         "statement binder's target that reuses a visible name (the module's too) is refused where the "
         "name is read after the construct.",
         _binder_claim("s2-with-case", "S2 extended to a case capture", _s2),
-        disable=("binder-reuses-local",),
-    ),
-    "binders-reuse-module-too": _binder_variant(
-        "binders-reuse-module-too",
-        "What if the binders ruling also counted the module's variables: a binder target that reuses "
-        "a module variable's name is refused too?",
-        _binder_claim("binder-reuses-module", "a binder reuses a module variable", _binder_reuses_module),
+        disable=("binder-reuses-local", "binder-reuses-module", "binder-writes"),
     ),
 }
 
 
-# ---- ruling 2 of 2026-12-11: `global x` for reads as well as writes of a module variable --------
-def _outer_global(f: Facts) -> bool:
-    """A `global x` in a def enclosing the use's function (not in the function itself)."""
+# ---- no-global (owner, 2026-12-12: "yes"): its counter-variants --------------------------------
+# The ruling: module variables are the outermost scope. A function reads one by bare name (ruling 2's
+# read half of 2026-12-11 withdrawn, so BINDING_KINDS var `bare` is True at every stage); with Stage 2
+# a bare store, augmented store or walrus writes it with no `global x` (`bare-store-writes-module`,
+# pending); `global x` is deprecated like `nonlocal`, accepted with today's meaning, so it moves no
+# shape; a bare binder target may not reuse a module variable (`binder-reuses-module`, pending; the
+# owner was unsure). Each counter-variant below takes a part out of the model as ruled.
+def _comp_writes(c: Config, f: Facts):
+    """`comp-target-writes`: as `binder-writes`, the comprehension's target included."""
+    where, kind = f.binder_written(comprehensions=True)
+    if not f.has(kind, "variable"):
+        return refuse("*")
+    i = f.regions[0]
+    if any(b in binding.TYPE_MISMATCH_BINDERS for b in (f.frames[i].region, f.frames[i].inner)):
+        return refuse("SPY0220")
+    value = (60 if f.frames[i].inner else 50) + i
     j = f.declaring
-    return j is not None and f.fn is not None and j < f.fn and f.frames[j].declared == "global"
-
-
-_PER_DEF = Claim(
-    "global-per-def", "-",
-    "variant: a def nested in one that declares `global x` does not see the module's variable without its own",
-    ("read",),
-    lambda c, f: _outer_global(f) and not f.has(f.module, "bare")
-    and any(f.frames[k].kind == "def" for k in range(f.declaring + 1, f.fn + 1)),
-    lambda c, f: refuse("SPY0200"),
-)
+    seen = where if j is None else "module" if f.frames[j].declared == "global" else j - 1
+    return ("run", ("binder", where, value, seen))
 
 
 def _DECLARED_WRITE(name: str, uses: Tuple[str, ...]) -> Claim:
+    def guard(c: Config, f: Facts) -> bool:
+        j = f.declaring
+        outer_global = j is not None and f.fn is not None and j < f.fn and f.frames[j].declared == "global"
+        return outer_global and f.writable_by_declaration(f.module)
+
     return Claim(name, "-", "variant: a write in a def nested in one that declares `global x` reaches the module's variable",
-                 uses, lambda c, f: _outer_global(f) and f.writable_by_declaration(f.module),
-                 lambda c, f: ("run", ("module",)))
+                 uses, guard, lambda c, f: ("run", ("module",)))
+
+
+# The binders' no-reuse rule as decided before binders write (2026-12-12): every bare binder, statement
+# or comprehension, that reuses a visible local (2026-12-11) or module variable (2026-12-12 morning) is
+# refused. The ruled claims of the same ids hold only where a comprehension's target is involved.
+_FULL_LOCAL = Claim("binder-reuses-local", "N5", "the binders ruling as decided 2026-12-11: no bare binder reuses a visible local",
+                    USES, lambda c, f: f.fn is not None and f.binder_reuses_local, lambda c, f: refuse("*"), stage="pending")
+_FULL_MODULE = Claim("binder-reuses-module", "N5", "2026-12-12 morning (\"maybe compile error\"): nor a visible module variable",
+                     USES, lambda c, f: f.binder_reuses_module, lambda c, f: refuse("*"), stage="pending")
+_NO_REUSE = ("binder-writes", "binder-reuses-local", "binder-reuses-module")
+# What the full claims meet that the comprehension-only ones never do: a statement binder that reuses
+# a local while the module binds the name too, and one over a module variable that a local hides or
+# its function declares.
+_LOCAL_OVER_MODULE = (
+    Resolution("read-module", ("binder-reuses-local",), "text",
+               "The binders ruling (2026-12-11): a binder that reuses a visible local refuses the program."),
+)
+_MODULE_RESOLUTIONS = (
+    *(Resolution(loser, ("binder-reuses-module",), "text",
+                 "The binders ruling extended (2026-12-12): a binder that reuses a module variable refuses the program.")
+      for loser in ("read-own", "read-enclosing")),
+    Resolution("binder-reuses-module", ("declaration-reads",), "text",
+               "R-RK: a read under its own function's declaration reads what the declaration names."),
+)
+
+
+def _no_reuse(module: bool) -> Dict[str, object]:
+    """The overlay that puts the no-reuse rule back: `binder-writes` out, the full claims in."""
+    return {
+        "disable": _NO_REUSE,
+        "add": (_FULL_LOCAL,) + ((_FULL_MODULE,) if module else ()),
+        "resolve": _LOCAL_OVER_MODULE + (_MODULE_RESOLUTIONS if module else ()),
+    }
+
 
 GLOBAL_OPTIONS = {
-    "module-reads-bare": Variant(
-        "module-reads-bare",
-        "The rejected form of ruling 2 (today's language): a function names a module variable by bare "
-        "name with no `global x`, for a read; a bare store to it crosses (SPY0621).",
-        bindings={"var": {"bare": {"ruled": True}}},
-        resolve=(
-            Resolution("read-module", ("binder-reuses-local",), "text",
-                       "The binders ruling (2026-12-11): a binder that reuses a visible local refuses the program."),
-        ),
+    "global-kept": Variant(
+        "global-kept",
+        "The `ruled` of 2026-12-11 (ruling 2, superseded 2026-12-12): a function sees a module variable only "
+        "under `global x` in it or in a def around it; a bare store to it crosses (SPY0621); a bare binder may "
+        "not reuse a visible local, and reuses a module variable freely unless the function declared it.",
+        bindings={"var": {"bare": {"ruled": False}}},
+        disable=("bare-store-writes-module",) + _NO_REUSE, add=(_FULL_LOCAL,),
         stage="ruled",
     ),
-    "global-each-def-declares-its-own": Variant(
-        "global-each-def-declares-its-own",
-        "The other reading of ruling 2 (the owner leaned against it, 2026-12-11): a `global x` names the "
-        "module's variable in the declaring def and its lambdas and comprehensions only; a def nested "
-        "in it declares its own (Python's rule for a write, applied to a read).",
-        add=(_PER_DEF,),
-        resolve=tuple(
-            Resolution(loser, (_PER_DEF.id,), "text", "Variant: each def declares its own `global x`.")
-            for loser in ("declaration-reads", "read-module")
-        ),
+    "module-writes-need-global": Variant(
+        "module-writes-need-global",
+        "N6 as shipped (#2424) kept through Stage 2, as the language is today: a function reads a module "
+        "variable by bare name, but writes it only under `global x` (a bare store crosses, SPY0621); binders "
+        "as decided 2026-12-11 (no reuse of a visible local; a module variable's name may be reused).",
+        disable=("bare-store-writes-module",) + _NO_REUSE, add=(_FULL_LOCAL,), resolve=_LOCAL_OVER_MODULE,
+        stage="ruled",
+    ),
+    "binders-no-reuse": Variant(
+        "binders-no-reuse",
+        "The binders as decided before 2026-12-12's \"consistency\" ruling (the 2026-12-11 no-reuse rule, "
+        "with the same morning's module half): a bare binder target that reuses a visible local or module "
+        "variable is a compile error that steers to `for var x`.",
+        **_no_reuse(module=True), stage="ruled",
+    ),
+    "binders-ignore-module": Variant(
+        "binders-ignore-module",
+        "The binders as decided 2026-12-11: a bare binder target that reuses a visible local is refused; one "
+        "that reuses a module variable's name shadows it for the construct, as a block declaration does.",
+        **_no_reuse(module=False), stage="ruled",
+    ),
+    "comp-target-writes": Variant(
+        "comp-target-writes",
+        "Not ruled (open, 2026-12-12): a comprehension's bare `for` target writes a visible `var` too, as the "
+        "statement binders do as ruled (`[x * 2 for x in items]` with a visible `var x` leaves `x` at the last "
+        "item); a walrus onto the target stays a compile error.",
+        disable=("binder-reuses-local", "binder-reuses-module"),
+        add=(Claim("comp-target-writes", "-", "variant: a comprehension's target writes a visible `var`",
+                   ("read",), lambda c, f: f.fn is not None and not f.binder_under_declaration and f.comp_binder
+                   and f.binder_written(comprehensions=True) is not None, _comp_writes, stage="pending"),),
+        resolve=tuple(Resolution(loser, ("comp-target-writes",), "text", "Variant: the read sees what the target wrote.")
+                      for loser in ("read-own", "read-enclosing", "read-module", "read-unbound", "read-region-unready",
+                                    "declaration-reads", "binder-writes")),
         stage="ruled",
     ),
     "nonlocal-reaches-declared-global": Variant(
@@ -368,77 +423,10 @@ GLOBAL_OPTIONS = {
 }  # fmt: skip
 
 
-# ---- the experiment `no-global` (2026-12-12, asked from the owner's review; not ruled) -----------
-# Module variables are just the outermost scope: a function reads one bare (ruling 2's read half
-# undone), and with Stage 2 a bare store, augmented store or walrus writes it with no `global x`, as
-# ruling A lets a nested scope write an enclosing function's variable. `global x` is deprecated like
-# `nonlocal`: accepted with today's meaning, so it moves no shape. A bare binder target may not reuse
-# a visible module variable either; the sub-variant lets binders ignore module variables.
-def _writes_module(c: Config, f: Facts) -> bool:
-    """A bare store in a function that binds nothing of `x`, whose nearest visible binding is the
-    module's variable, with no enclosing function binding `x` (seen or not: a store past a later
-    enclosing binding stays refused, R-KX's nested half) and no `global x` (ruling B's own case)."""
-    if f.fn is None or f.bound(f.own) or f.global_declared:
-        return False
-    kind, frame = f.outer
-    if frame is not None or not f.bound(kind) or any(f.bound(k) for _, k in f.enclosing):
-        return False
-    return f.writable_by_declaration(kind)
-
-
-_WRITES_MODULE = Claim(
-    "bare-store-writes-module", "-",
-    "variant no-global: with Stage 2, a bare store, augmented store or walrus in a function writes the "
-    "module's variable it sees, with no `global x`",
-    ("store", "aug", "walrus"), _writes_module, lambda c, f: ("run", ("module",)), stage="pending")
-
-
-def _no_global(name: str, question: str, binders_count_module: bool) -> Variant:
-    binder = _binder_claim("binder-reuses-module", "a binder reuses a module variable", _binder_reuses_module)
-    resolve = tuple(Resolution(loser, (_WRITES_MODULE.id,), "text",
-                               "Variant no-global: the store writes the module's variable it sees; it no longer crosses.")
-                    for loser in ("crossing", "cannot-declare-crossing"))
-    resolve += (
-        Resolution(_WRITES_MODULE.id, ("member-not-bare",), "text",
-                   "variable_scoping.md: a bare store in a method to a name the class binds stays SPY0606."),
-        Resolution("read-module", ("binder-reuses-local",), "text",
-                   "The binders ruling (2026-12-11): a binder that reuses a visible local refuses the program."),
-    )
-    if binders_count_module:
-        resolve += tuple(Resolution(loser, (binder.id,), "text", "Variant no-global: a binder may not reuse a module variable.")
-                         for loser in ("read-own", "read-enclosing", "read-module"))
-        resolve += (Resolution(binder.id, ("declaration-reads",), "text",
-                               "R-RK: a read under its own function's declaration reads what the declaration names."),)
-    return Variant(
-        name, question,
-        bindings={"var": {"bare": {"ruled": True}}},
-        add=(_WRITES_MODULE,) + ((binder,) if binders_count_module else ()),
-        resolve=resolve,
-        stage="ruled",
-        note="`global x` is deprecated like `nonlocal`: accepted with today's meaning, so no shape that "
-        "declares it moves. No shape stores to an imported name, so whether a bare store writes another "
-        "module's variable is not judged.",
-    )
-
-
-NO_GLOBAL = {
-    "no-global": _no_global(
-        "no-global",
-        "Not ruled (asked 2026-12-12): module variables are just the outermost scope. A function reads one "
-        "by bare name; with Stage 2 a bare store, augmented store or walrus writes it with no `global x`; "
-        "`global x` is deprecated like `nonlocal`; a bare binder target may not reuse a module variable.",
-        binders_count_module=True),
-    "no-global-binders-ignore-module": _no_global(
-        "no-global-binders-ignore-module",
-        "The no-global experiment, with binders that ignore module variables: a bare binder target that "
-        "reuses a module variable's name shadows it for the construct.",
-        binders_count_module=False),
-}  # fmt: skip
-
-
 # ---- rulings A and B of 2026-12-11 (Stage 2, #1974): their rejected forms, and one undo per ruling ---
 # The owner retired `nonlocal` with Stage 2 (A) and let a nested scope's bare store write a module
-# variable an enclosing function declared `global` (B): the baseline's pending claims
+# variable an enclosing function declared `global` (B; subsumed by no-global on 2026-12-12, so its
+# undo `nested-write-needs-own-global` is gone): the baseline's pending claims
 # `bare-store-writes-through` and `bare-store-needs-let`. Each undo below takes one ruling out of
 # the model as ruled, so `compare(undo, "ruled")` is what that ruling alone moves.
 def _store_crosses(name: str, target: str, source: str) -> Claim:
@@ -449,9 +437,6 @@ def _store_crosses(name: str, target: str, source: str) -> Claim:
 _ENCLOSING_CROSSES = _store_crosses(
     "enclosing-store-crosses", "frame",
     "what-if: a bare store to an enclosing function's variable still crosses (SPY0621); `nonlocal x` is required")
-_MODULE_CROSSES = _store_crosses(
-    "nested-module-store-crosses", "module",
-    "what-if: a nested def writes a module variable its enclosing def declared only under its own `global x`")
 
 
 def _undo_through(name: str, question: str, claim: Claim) -> Variant:
@@ -466,16 +451,11 @@ RULING_UNDO: Dict[str, Variant] = {
         "Ruling A rejected (the old rule): with Stage 2's `let` required, a bare store in a nested scope "
         "still may not write an enclosing function's variable without `nonlocal x` (SPY0621).",
         _ENCLOSING_CROSSES),
-    "nested-write-needs-own-global": _undo_through(
-        "nested-write-needs-own-global",
-        "Ruling B rejected (option (a), python's rule): a def nested in one that declares `global x` "
-        "writes the module's variable only under its own `global x`; a bare store there crosses (SPY0621).",
-        _MODULE_CROSSES),
     "stage2-not-landed": Variant(
         "stage2-not-landed",
-        "Stage 2 (#1974) not landed, with rulings A and B: a bare store declares a new local or crosses, "
-        "as today.",
-        disable=("bare-store-writes-through", "bare-store-needs-let"), stage="ruled"),
+        "Stage 2 (#1974) not landed, with rulings A and B and no-global's write half: a bare store declares "
+        "a new local or crosses, as today.",
+        disable=("bare-store-writes-through", "bare-store-needs-let", "bare-store-writes-module"), stage="ruled"),
     "let-stays-mutable": Variant(
         "let-stays-mutable",
         "#1974 B1 not landed: a `let` is rebound by its own function as today.",
@@ -487,9 +467,10 @@ RULING_UNDO: Dict[str, Variant] = {
         disable=("read-above-own-binding", "read-past-later-enclosing-binding"), stage="ruled"),
     "binders-not-landed": Variant(
         "binders-not-landed",
-        "The binders ruling not landed: a binder may reuse a visible local, and a `with` target is "
-        "read-only as today.",
-        disable=("binder-reuses-local",), regions={"with-as": {"rebindable": {"ruled": False}}}, stage="ruled"),
+        "The binders rulings not landed (2026-12-11 and 12): a bare binder shadows a visible local or module "
+        "variable for its construct, and a `with` target is read-only, as today.",
+        disable=("binder-reuses-local", "binder-reuses-module", "binder-writes"),
+        regions={"with-as": {"rebindable": {"ruled": False}}}, stage="ruled"),
     "module-let-not-landed": Variant(
         "module-let-not-landed",
         "#1974 B9 not landed (the owner's 2026-12-11 \"give const its usual meaning\" undone): a module "
@@ -498,6 +479,86 @@ RULING_UNDO: Dict[str, Variant] = {
         resolve=(Resolution("bare-store-writes-through", ("module-let-refused",), "compiler",
                             "As today: the refused module `let` refuses the program, so nothing of it runs."),)),
 }
+
+
+# ---- the declare-or-write question (owner, 2026-12-12, after ruling binders write): three designs -----
+# (C) the model as ruled: a bare walrus or a bare binder target declares on a name nothing visible binds
+# and writes a visible `var` (the hybrid). The two variants below take the hybrid out; neither is ruled.
+# (B) `positions`: a declaring position always makes a fresh binding and never writes (`let`, `var`, a
+#     parameter, every binder target, a comprehension's included, block-scoped and shadowing); a store
+#     position always writes the nearest visible binding and never declares (`=`, augmented `=`, the bare
+#     walrus); on an unbound name it is a compile error. A fresh binding in an expression is spelled
+#     `(let x := e)` / `(var x := e)`, which the bed does not spell: it means what C's new-name walrus does.
+#     #1974 section 2's October position for binders, and close to today's compiler for them.
+# (A) `keyword-only`: as (B), but a binder target needs the keyword too (`for var x in`): a bare binder
+#     target is a store, writing a visible `var` (its function's, an enclosing one's, the module's) or a
+#     compile error on a name nothing visible binds. `for var x` means what (B)'s bare binder does.
+# Both keep `global` / `nonlocal` as ruled (deprecated, accepted with today's meaning, R-MI's refusal).
+_RUNS = ("own-rebindable", "walrus-follows-store", "new-local", "bare-store-writes-through",
+         "bare-store-writes-module", "declaration-writes", "read-own", "read-enclosing", "read-module",
+         "declaration-reads", "binder-writes", "binder-stores")
+
+
+def _whole_program(claim: Claim, reason: str) -> Tuple[Resolution, ...]:
+    """A refusal of the program: every claim that would run loses to it."""
+    return tuple(Resolution(loser, (claim.id,), "text", reason) for loser in _RUNS)
+
+
+_WALRUS_NEEDS_LET = Claim(
+    "walrus-needs-let", "-",
+    "design variant: a store position never declares; a bare walrus on a name nothing visible binds is a compile "
+    "error that steers to `(let x := e)` / `(var x := e)`",
+    ("walrus",), lambda c, f: f.fn is not None and not f.bound(f.own) and not f.bound(f.outer[0]),
+    lambda c, f: refuse("*"), stage="pending")
+_COMP_WALRUS_NEEDS_LET = Claim(
+    "comp-walrus-needs-let", "-",
+    "design variant: the same for a walrus in a comprehension (R-QS: it belongs to the function) on a name "
+    "nothing visible binds there",
+    USES, lambda c, f: any(f.frames[i].region == "comp-walrus" for i in f.regions)
+    and f.binder_written(kinds=("comp-walrus",)) is None, lambda c, f: refuse("*"), stage="pending")
+_BARE_BINDER_NEEDS_VAR = Claim(
+    "bare-binder-needs-var", "-",
+    "design variant (keyword-only): a bare binder target is a store; on a name nothing visible binds it is a "
+    "compile error that steers to `for var x`",
+    USES, lambda c, f: any(f.region(i, "target") for i in f.regions) and not f.binder_under_declaration
+    and f.binder_written(comprehensions=True) is None, lambda c, f: refuse("*"), stage="pending")
+_BINDER_STORES = Claim(
+    "binder-stores", "-",
+    "design variant (keyword-only): a bare binder target, a comprehension's included, writes the visible `var`",
+    ("read",), lambda c, f: f.fn is not None and not f.binder_under_declaration
+    and f.binder_written(comprehensions=True) is not None, _comp_writes, stage="pending")
+_STORES_NEVER_DECLARE = (
+    Resolution("new-local", ("walrus-needs-let",), "text", "Design variant: a store position never declares."),
+    *_whole_program(_COMP_WALRUS_NEEDS_LET, "Design variant: a store position never declares; the program is refused."),
+)
+_FRESH = ("binder-writes", "binder-reuses-local", "binder-reuses-module")
+
+DESIGN_OPTIONS = {
+    "positions": Variant(
+        "positions",
+        "Design (B), not ruled: declaring positions (`let`, `var`, a parameter, every binder target, a "
+        "comprehension's included) always make a fresh, block-scoped binding that shadows; store positions (`=`, "
+        "augmented `=`, the bare walrus) always write the nearest visible binding and never declare (an unbound "
+        "name is a compile error; `(let x := e)` declares in an expression).",
+        regions={"comp-target": {"rebindable": {"ruled": True}}},
+        disable=_FRESH, add=(_WALRUS_NEEDS_LET, _COMP_WALRUS_NEEDS_LET), resolve=_STORES_NEVER_DECLARE,
+        stage="ruled",
+    ),
+    "keyword-only": Variant(
+        "keyword-only",
+        "Design (A), not ruled: as `positions`, but a binder target needs the keyword (`for var x in`); a bare "
+        "binder target, a comprehension's included, is a store: it writes a visible `var`, and on a name nothing "
+        "visible binds it is a compile error.",
+        regions={"comp-target": {"rebindable": {"ruled": True}}},
+        disable=_FRESH, add=(_WALRUS_NEEDS_LET, _COMP_WALRUS_NEEDS_LET, _BARE_BINDER_NEEDS_VAR, _BINDER_STORES),
+        resolve=_STORES_NEVER_DECLARE
+        + _whole_program(_BARE_BINDER_NEEDS_VAR, "Design variant: a bare binder on a new name refuses the program.")
+        + tuple(Resolution(loser, ("binder-stores",), "text", "Design variant: the read sees what the target wrote.")
+                for loser in ("read-own", "read-enclosing", "read-module", "read-unbound", "read-region-unready",
+                              "declaration-reads")),
+        stage="ruled",
+    ),
+}  # fmt: skip
 
 
 VARIANTS: Dict[str, Variant] = {
@@ -620,7 +681,7 @@ VARIANTS: Dict[str, Variant] = {
             stage="ruled",
         ),
         *GLOBAL_OPTIONS.values(),
-        *NO_GLOBAL.values(),
         *RULING_UNDO.values(),
+        *DESIGN_OPTIONS.values(),
     )
 }
