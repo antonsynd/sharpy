@@ -323,6 +323,10 @@ def test_the_glossary_examples_are_measured():
         assert measure_sharpy(snippet) == seen, what
     for _, what, snippet, seen in review.CLASS_PROBES:  # the class-body `let` (2026-12-12)
         assert measure_sharpy(snippet) == seen, what
+    for what, snippet, seen, _, _ in review.CLASS_ONCE:  # "exactly once": today's `@final`
+        assert measure_sharpy(snippet) == seen, what
+    for what, snippet, seen in review.CLASS_FLOW:
+        assert measure_sharpy(snippet) == seen, what
     for (program, binder), (snippet, sharpy, python) in review.RQS_PROBES.items():  # R-QS amended
         assert measure_sharpy(snippet) == sharpy, (program, binder)
         if python != "-":
@@ -532,7 +536,7 @@ def test_the_work_list_cites_what_is_there():
         elif ref.startswith("docs/"):
             file, line = ref.rsplit(":", 1)
             assert "P21c" in (repo / file).read_text().split("\n")[int(line) - 1]
-    assert spec == 21
+    assert spec == 26
     assert all(any(w[0] == g for w in review.WORK) for g in review.WORK_GROUPS)
 
 
@@ -659,6 +663,25 @@ def test_the_class_body_ruling_is_the_models(pages):
     for host in ("class", "struct", "interface"):
         assert n[f"cb.host.{host}"] == sum(row[3] == host for row in review.CLASS_COMPUTED)
     assert (n["cb.host.class"], n["cb.host.struct"], n["cb.host.interface"]) == (11, 1, 8)
+    # the owner's four answers (2026-12-12), and the "exactly once" cases: proposals, each with a reason
+    for words, _ in review.CLASS_ANSWERS:
+        assert f"<q>{review.esc(words)}</q>" in card, words
+    assert len(review.CLASS_ANSWERS) == 4
+    assert "The verdicts are proposals, not\nrulings." in card and "Proposed (not ruled)" in card
+    assert {p for _, _, _, p, _ in review.CLASS_ONCE} == {"accept", "refuse", "refuse (conservative)"}
+    assert all(why for *_, why in review.CLASS_ONCE)
+    assert card.count("stays a <code>const</code> until #2383") == n["cb.host.interface"]
+    # `@final` on a field: every use in the fixtures and the conformance seeds, none in the stdlib
+    found = {}
+    for root in ("Integration/TestFixtures", "Conformance"):
+        for f in sorted((tests / root).rglob("*.spy")):
+            if lines := review.final_fields(f.read_text(encoding="utf-8")):
+                found[str(f.relative_to(tests))] = tuple(lines)
+    assert found == dict(review.FINAL_FIELDS)
+    stdlib = Path(review.REPO) / review.STDLIB_DIR
+    assert not any(review.final_fields(f.read_text(encoding="utf-8")) for f in stdlib.glob("*.spy"))
+    assert any("@final" in f.read_text(encoding="utf-8") for f in stdlib.glob("*.spy"))  # on classes
+    assert (n["cb.final.fields"], n["cb.final.files"]) == (9, 6)
 
 
 def test_the_rqs_amendment_is_the_models(pages):

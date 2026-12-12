@@ -837,30 +837,73 @@ re-measured by `test_the_glossary_examples_are_measured`):
   let` needs both the decorator and the class-body `let` accepted. A spelling exists today: `@final`
   on a field is the assign-once instance field (feature_roadmap.md 1.3, C# `readonly`, SPY0440
   outside `__init__`), and `@static @final x: int = seven()` runs (a guarded `ref readonly` static
-  property). Under reading (ii) of (1) below, a class-body `let` means what a `@final` field means;
-  whether both stay is open.
+  property).
+- *The owner's four answers (2026-12-12)* (`review.CLASS_ANSWERS`):
+  1. "keep let only": a class-body `let` replaces `@final` on a field, which is deprecated (the path
+     of `auto` and `nonlocal`); `@final` on a class or a method is untouched.
+  2. "i would do strict once-only": an instance `let` is assigned in its initializer or in
+     `__init__`, exactly once; a second assignment is a compile error. A stated departure from the
+     CLR default: a C# `readonly` field, and today's `@final`, may be set any number of times in a
+     constructor. The defect it names: a member declared assign-once that a constructor sets twice
+     is not what its declaration says.
+  3. "`@static let` yep": a computed class constant is `@static let`; `@static @final` keeps working
+     during the deprecation.
+  4. "sure. make sure it's tracked": the 8 computed interface `const`s stay computed `const`s until
+     #2383 is fixed, and the non-constant-`const` diagnostic waits on the same fix for an interface.
 - *In the model: nothing changes, nothing is added.* A method never reads a class member bare (the
   class body is closed, `member-not-bare`), and no shape stores through `self.x` or `C.x` or has an
   `__init__`. Of the 933 groups of shapes that differ only in the class body's member (a field, a
   `@static` field or a `const`, above or below the method), none differs in verdict or output at
   either stage (`review.class_member_groups`, `test_the_class_body_ruling_is_the_models`): the
   member's kind decides no shape, so a class-body `let` would decide none either.
-- *(1) Where an instance `let` may be assigned (open).* Today a plain field is writable anywhere (in
-  `__init__`, twice, in a method, from outside: all run). A `@final` field is assignable in its
-  initializer and in `__init__`, any number of times there (set twice prints 3, as C# `readonly`
-  allows in a constructor), refused in a method (SPY0440), and a store from outside its class
-  crashes the compiler (CS0191 behind SPY0908). Reading (i), the initializer only: a `let` without
-  an initializer is refused, and a value from a constructor argument needs a field or `@final`.
-  Reading (ii), the initializer or `__init__` (C# `readonly`, today's `@final`): `self.name = name`
-  works and `let` means what `@final` means; "assign-once" then needs a rule C# does not have.
+- *(1) Where an instance `let` may be assigned (decided: its initializer or `__init__`, exactly
+  once).* Today a plain field is writable anywhere (in `__init__`, twice, in a method, from outside:
+  all run). A `@final` field is assignable in its initializer and in `__init__`, any number of times
+  there (set twice prints 3, as C# `readonly` allows in a constructor), refused in a method
+  (SPY0440), and a store from outside its class crashes the compiler (CS0191 behind SPY0908).
+  What "exactly once" must mean on the paths through `__init__` (`review.CLASS_ONCE`, today's
+  `@final` measured; **the verdicts are proposals, not rulings**):
+
+  | Case | `@final` today | Proposed | Why |
+  |---|---|---|---|
+  | `if`/`else`, each branch assigns once | runs, 2 | accept | once on every path |
+  | `if` without `else` | runs, 0 | refuse | a path leaves it unassigned; today the CLR default, a silently wrong value |
+  | a loop assigns in its body | runs, 2 | refuse | the back edge reaches the store again (and the loop may not run) |
+  | an early `return` before the assignment | runs, 0 | refuse | the return leaves it unassigned |
+  | an early `return` after the assignment | runs, 1 | accept | once before every exit |
+  | a helper method called from `__init__` assigns | SPY0440 | refuse | only `__init__`'s own body (today's rule) |
+  | the initializer and an `__init__` assignment | runs, 2 | refuse | the initializer is the first assignment |
+  | two assignments in `__init__` | runs, 3 | refuse | the ruling's own case |
+  | an augmented assignment after the first | runs, 3 | refuse | a second assignment |
+  | an augmented assignment in a method | SPY0440 | refuse | today's rule |
+  | a subclass's `__init__` assigns the base's member | SPY0440 | refuse | only the declaring type (today's rule) |
+  | a subclass's `__init__` leaves it to the base | runs, 1 | accept | the base assigns it once |
+  | a def nested in `__init__` assigns | crash (CS0191) | refuse | not `__init__`'s body |
+  | no initializer, never assigned | runs, 0 | refuse | no path assigns it (a struct's field is SPY0252) |
+  | read in `__init__` before the assignment | runs, 0 then 1 | refuse | the read sees the CLR default (as SPY0600 for a local) |
+  | `try` assigns, its handler assigns | runs, 0 | refuse (conservative) | an exception edge may leave the `try` after its store; C# accepts it |
+  | `__init__` assigns another instance's member | crash (CS0191) | refuse | only `self.x` |
+  | a struct's `__init__` assigns twice | runs, 3 | refuse | the same rule, once in each `__init__` |
+
+  What the compiler has: `FinalFieldValidator` (SPY0440) is a statement walk with no flow (any
+  method but the declaring type's `__init__`, and a subclass's `__init__`; it does not enter a
+  nested def and checks only `self.x`). The CFG engine (#1042, `MustAssignDataflow`) has two
+  must-assign analyses: `DefiniteAssignmentAnalysis` (SPY0600, a bare local read where a path has
+  not assigned it) and `DefiniteFieldAssignmentAnalysis` (a struct's `__init__` assigns each field
+  on every path, SPY0252). "At least once on every path" is the second, run for a class too; "at
+  most once" has no analysis: it is the may-assign (union) twin over the same CFG. A local `let`
+  offers nothing to reuse: it must have an initializer (`let k: int` is SPY0104).
+  Migration of `@final` on a field: 9 uses in 6 fixture files (`review.FINAL_FIELDS`, a scan the
+  test repeats), none in the spy-sourced stdlib (its three `@final`s are on classes); the C# tests'
+  inline sources are not counted.
 - *(2) A class-body `const` stays static* under the compile-time-constant meaning: one value for
   every instance, no instance `const` in C#, statements.md:321 ("implicitly `@static`"), and `@static
   const` is SPY0105. Reading one through an instance crashes (CS0176 behind SPY0908, #2147, where
   statements.md:345 says it works); a store through `self` or the class crashes (#2435).
 - *(3) The 20 computed class-body `const`s* (`review.CLASS_COMPUTED`, checked against the fixtures'
-  lines) each become `@static let`: 11 in a class, 1 in a struct, 8 in an interface. An interface's
-  `@static` field crashes today (CS0120, #2383) and a `let` in an interface is SPY0340, so the 8
-  need #2383 first; a computed interface `const` runs today.
+  lines): 11 in a class and 1 in a struct become `@static let`; the 8 in an interface stay computed
+  `const`s until #2383 is fixed (answer 4). An interface's `@static` field crashes today (CS0120,
+  #2383) and a `let` in an interface is SPY0340; a computed interface `const` runs today.
 
 **(iv) A function body.** A local `const` is allowed today (variable_declaration.md:10) with any
 initializer (measured: `const k: int = len([1, 2])` runs; rebinding it is SPY0225). A computed one
@@ -930,9 +973,10 @@ tables; `test_each_rule_in_force_is_carried_by_the_model` holds each line's tie.
 1a. `const` is a compile-time constant; `let` is an assign-once binding whose object may be mutable,
    and a computed initializer takes `let`; neither is rebound (`const.rebindable`,
    `module_let.rebindable` and `.declarable` false; the initializer is outside the model).
-1b. A class-body `let` is an assign-once instance member, and a class-body `const` is static
-   (2026-12-12); a computed class constant is `@static let` (derived). Outside the model: a class
-   member's kind decides no shape.
+1b. A class-body `let` is an instance member assigned exactly once, in its initializer or in
+   `__init__` (a second assignment is a compile error, stricter than C# `readonly`); it replaces
+   `@final` on a field, which is deprecated. A class-body `const` is static, and a computed class
+   constant is `@static let` (2026-12-12). Outside the model: a class member's kind decides no shape.
 2. A binder shadows only when it says so (`for var x`, `case var x`, a comprehension's
    `for var x`); a bare binder may not reuse a visible local, nor a module variable the function
    declared `global` (`binder-reuses-local`, `binding-under-declaration`).
@@ -1000,13 +1044,17 @@ claims `cannot-declare-crossing`, `interim-no-module-below` and `module-let-refu
   ruling: statements.md:154 (module `let` refused, SPY0340), :165 (class-body `let`: an instance
   member, `@static let` a computed class constant), :303 and its example :313 (any initializer),
   :348 ("no such thing as a per-instance constant"; its "`@final` field (if added in a future
-  version)" is stale); variable_declaration.md:10 (the
+  version)" is stale, and `@final` on a field is deprecated); feature_roadmap.md:75, :79, :96, :98
+  and :99 (the `@final` field section: deprecated, `let` exactly once, `@static let`, a struct's
+  `let` once in each `__init__`); variable_declaration.md:10 (the
   forms table), :44 and :266 (module `let` refused). For R-QS row 3: walrus_operator.md:135 ("over a
   `let` or a parameter it is refused").
 - *rulings.yaml and the charter:* R-SZ (with Stage 2); R-QS amended: row 4 with Stage 2, rows 3, 5
   and 6 now, rows 1 and 2 unchanged;
   R-RK, R-KX, R-GV (B3 withdrawn, B4 amended), R-TB (now); R-MI unchanged; new rows for rulings 1,
-  2, A, B, C (as refined), the binders and the parameters rulings; the charter rows P21c (index.md:87) and P108.
+  2, A, B, C (as refined), the binders and the parameters rulings, and the 2026-12-12 class-body
+  rulings (with the stated departure from the CLR default: exactly once); the charter rows P21c
+  (index.md:87) and P108.
 - *The rule table:* ruling 2's 6 rows (28 shapes). No row maps a store, so A, B and Stage 2 move none.
 - *deviations.yaml:* new rows for A and B (with Stage 2), ruling 2, and ruling C's `math.pi` and
   `_lock` (not rebindable);
@@ -1016,29 +1064,34 @@ claims `cannot-declare-crossing`, `interim-no-module-below` and `module-let-refu
   assign-once and read bare, landable before Stage 2), #2153 (stays open; its B3 premise goes);
   #2435 lacks two cells measured here (a store to a `@final` field from outside its class, CS0191;
   to a `@static @final` field through the class, CS0117; both behind SPY0908); #2383 (an
-  interface's `@static` field, CS0120) blocks `@static let` in an interface.
+  interface's `@static` field, CS0120): until it is fixed the 8 computed interface `const`s stay
+  `const` and the non-constant-`const` diagnostic does not apply in an interface (owner: "sure.
+  make sure it's tracked"; the comment on #2383 is being put separately).
 - *Compiler:* with Stage 2: the bare-store-to-a-new-name diagnostic and its `let` steer;
   write-through (A, B); the `nonlocal` deprecation. Now: `global x` for reads (with its steer, the
   interim retiring); `let` immutable; R-KX; `var` in binder positions and the bare-binder refusal;
   the `with`-target rebind crash; a module `let` accepted (SPY0340 and its steer retire at module
   level; read bare, never rebound, a read-only static named as a variable); a new diagnostic for a
-  `const` whose initializer is not a compile-time constant, steering to `let`; a class-body `let`
-  accepted as an instance member and `@static` on it (SPY0340, SPY0105 today), where it may be
-  assigned and whether a `@final` field stays beside it open.
+  `const` whose initializer is not a compile-time constant, steering to `let` (in an interface
+  after #2383); a class-body `let` accepted as an instance member and `@static` on it (SPY0340,
+  SPY0105 today); exactly once (a may-assign twin of `DefiniteFieldAssignmentAnalysis` over
+  `__init__`'s CFG, and the must-assign one run for a class too); `@final` on a field deprecated
+  like `auto` (`@static @final` works meanwhile; on a class or a method untouched).
 - *Migration:* now: the stdlib's 78 `const`s and 34 `let`s, and `global x` in 13 functions; the
   fixtures' 172 variables; the fixtures' computed `const`s to `let` (26 module, 1 local) and to
-  `@static let` (20 in a type body, 8 of them in an interface). With Stage 2: `nonlocal` in 9 lines
-  of 7 fixtures (3 `.error`), none in the stdlib;
+  `@static let` (12 in a class or struct; the 8 in an interface stay `const` until #2383); `@final`
+  on a field to `let` (9 uses in 6 fixtures, none in the stdlib). With Stage 2: `nonlocal` in 9
+  lines of 7 fixtures (3 `.error`), none in the stdlib;
   every bare first binding to `let` (not counted).
 
 **In what order:**
 
 | Step | Needs first | Why |
 |---|---|---|
-| 1. A module `let` accepted (#1974 B9); a class-body `let` and `@static let` | nothing | the stdlib's 34 and the fixtures' 20 computed class constants need them; refused today (SPY0340, SPY0105) |
+| 1. A module `let` accepted (#1974 B9); a class-body `let` (exactly once) and `@static let`, then `@final` on a field deprecated | nothing | the stdlib's 34 and the fixtures' 12 computed class and struct constants need them; refused today (SPY0340, SPY0105) |
 | 2. Ruling C in the stdlib (78 `const`, 34 `let`); `global x` in the readers of its 2 written variables | 1 | must precede 4 and 5 |
-| 3. The fixtures' module-variable reads; their computed `const`s to `let` | 1 (and #2383 for the 8 in an interface) | each by what the fixture tests; a local one is assign-once only with B1 |
-| 4. A non-constant `const` initializer refused, steering to `let` | 2, 3 | it refuses every computed `const` today |
+| 3. The fixtures' module-variable reads; their computed `const`s to `let` | 1; the 8 in an interface wait on #2383 | each by what the fixture tests; a local one is assign-once only with B1 |
+| 4. A non-constant `const` initializer refused, steering to `let` | 2, 3; #2383 for an interface's | it refuses every computed `const` today |
 | 5. Ruling 2 | 2, 3 | refuses 131 reads that run today |
 | 6. R-KX, binders (`var` in binders), `let` immutable, the `with` crash, #2844 | nothing | each stands alone |
 | 7. Stage 2 (a new name needs `let`) | the corpus migrated to `let` | every bare first binding is refused |
@@ -1470,7 +1523,10 @@ meaning, and a module `let`" and "R-QS amended".
 **Decided (owner, 2026-12-12):** a class-body `let` is an instance member ("class-body should be
 instance, because we have `@static` ..."; section "`const` its usual meaning", (iii)); write-through
 (rulings A and B) lands with Stage 2; R-QS row 5 keeps its exception ("keep the exception,
-comprehension target stays a compile error"). Items 7, 10 and 11 below.
+comprehension target stays a compile error"). Items 7, 10 and 11 below. The same day, the four
+questions item 10 left: "keep let only" (`@final` on a field deprecated), "i would do strict
+once-only" (exactly once, in the initializer or `__init__`), "`@static let` yep", and "sure. make
+sure it's tracked" (the 8 interface `const`s wait on #2383).
 
 1. Should the model's gate join the commit gate? It runs in the Python job in a few seconds without a compiler. The
    cache goes stale when the compiler changes, and re-measuring takes about 15 minutes.
@@ -1503,9 +1559,10 @@ comprehension target stays a compile error"). Items 7, 10 and 11 below.
 10. **Decided 2026-12-12: (b).** A computed class-body constant: (a) a class-body `let` as an
     assign-once static member; (b) as an assign-once instance member; (c) another spelling (a
     `@static` field or a read-only static property); (d) the class-body `const` keeps any
-    initializer. A computed class constant is then `@static let` (derived). Still open: where an
-    instance `let` may be assigned (the initializer only, or also `__init__`), and whether a
-    `@final` field stays beside it (section "`const` its usual meaning", (iii)).
+    initializer. Its four follow-ups, decided the same day: `let` only, `@final` on a field
+    deprecated; exactly once, in the initializer or `__init__`; a computed class constant is
+    `@static let`; the 8 interface `const`s wait on #2383 (section "`const` its usual meaning",
+    (iii)). Still open: the proposed verdicts for "exactly once" on the paths through `__init__`.
 11. **Decided 2026-12-12: keep it refused.** R-QS row 5's "var-like" and a comprehension's target:
     the model keeps a comprehension's `for` target not rebindable (a walrus onto it is SPY0704 today,
     Python's SyntaxError); row 5 now states the exception.
