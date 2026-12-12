@@ -675,7 +675,10 @@ def test_the_class_body_ruling_is_the_models(pages):
     assert {p for _, _, _, p, _ in review.CLASS_ONCE} == {"accept", "refuse", "refuse (conservative)"}
     assert all(why for *_, why in review.CLASS_ONCE)
     codes = (Path(review.REPO) / "src/Sharpy.Compiler/Diagnostics/DiagnosticCodes.cs").read_text()
-    for (what, code), name in zip(review.CLASS_CODES, ("FinalFieldAssignmentOutsideConstructor", "UninitializedStructField", None)):
+    assert len(review.CLASS_CODES) == 4 and f"<q>{review.esc(review.CODES_FOLD_WORDS)}</q>" in card
+    assert "are left to the implementation plan: not an owner question." in card
+    names = ("FinalFieldAssignmentOutsideConstructor", "UninitializedStructField", "UninitializedStructField", None)
+    for (what, code), name in zip(review.CLASS_CODES, names, strict=True):
         assert f"<li>{what}: {code}</li>" in card
         if name:  # an existing code, still the one the name says
             assert re.search(rf"\b{name} = \"{code.split()[0]}\"", codes), code
