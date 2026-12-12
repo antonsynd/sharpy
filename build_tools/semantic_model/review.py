@@ -989,9 +989,12 @@ ONCE_BASIS = ("The instance `let` lowers to C# `readonly`, but `readonly` backst
 # The diagnostics (owner, 2026-12-12: "sure"): (what is refused, its code). The new code's number is the
 # implementation's to allocate, in the semantic range.
 CODES_WORDS = "sure"
+CODES_FOLD_WORDS = "fold it into SPY0252, and leave deprecation to the implementation plan"  # owner, 2026-12-12
 CLASS_CODES = (
     ("assigned outside <code>__init__</code>", "SPY0440 (stays)"),
     ("not assigned on every path", "SPY0252 (reused: the analysis a struct's <code>__init__</code> already runs)"),
+    ("read in <code>__init__</code> before its assignment", "SPY0252 (the same fact, seen from the read; owner: "
+     "\"fold it into SPY0252\")"),
     ("assigned more than once", "a new code in the semantic range, its number allocated by the implementation"),
 )
 CLASS_ONCE = (  # (case, program, today's @final, the verdict (ruled 2026-12-12), why)
@@ -1193,7 +1196,10 @@ included). The rule: <q>{inline_md(ONCE_RULE)}</q> Structs follow the same rule.
 accepted: {inline_md(ONCE_BASIS)}</p>
 <div class="tablewrap"><table><thead><tr><th>Case</th><th><code>@final</code> today</th><th>Ruled (2026-12-12)</th><th>Why</th></tr></thead>
 <tbody>{once}</tbody></table></div>
-<p><b>The diagnostics</b> (owner: <q>{esc(CODES_WORDS)}</q>, 2026-12-12):</p><ul>{codes}</ul>
+<p><b>The diagnostics</b> (owner: <q>{esc(CODES_WORDS)}</q>, then <q>{esc(CODES_FOLD_WORDS)}</q>,
+2026-12-12):</p><ul>{codes}</ul>
+<p>The deprecation warnings (for <code>@final</code> on a field, and for <code>nonlocal</code>), their code
+and timeline, are left to the implementation plan: not an owner question.</p>
 <p><b>What the compiler already has.</b> <code>FinalFieldValidator</code> (SPY0440) is a walk of
 statements, with no flow: it refuses <code>self.x = ...</code> to a <code>@final</code> member in any
 method but the declaring type's <code>__init__</code>, and in a subclass's <code>__init__</code>; it does
@@ -1434,7 +1440,8 @@ STATUS = {  # a decision card's status line: what was decided, and when
     "only (<code>@final</code> on a field deprecated), exactly once in its initializer or <code>__init__</code> "
     "(stricter than C#), <code>@static let</code>, and the 8 interface <code>const</code>s wait on #2383; then "
     "the 18 \"exactly once\" verdicts (owner: \"accept\") and the diagnostics (SPY0440, SPY0252 reused, one new "
-    "code; owner: \"sure\"). Nothing changes in the model.",
+    "code; owner: \"sure\"), a read before the assignment folded into SPY0252 and the deprecation warnings "
+    "left to the implementation plan. Nothing changes in the model.",
     "decisions-rqs-amendment": "<b>Decided 2026-12-11</b> (owner: \"yeah the proposed values in the examples make "
     "sense\"). R-QS is amended in rows 3 to 6; the model already applies them as ruled, except what the "
     "card's last column names. <b>Row 5's exception decided 2026-12-12</b> (owner: \"keep the exception, "
@@ -2389,18 +2396,24 @@ WORK = (
      "can land before Stage 2", "#1974"),
     ("Issues", NOW, "#2153: stays open (the name-keyed rewrite is a bug at every stage); its B3 premise "
      "(\"<code>let value = value</code> becomes the common idiom\") goes", "#2153"),
-    ("Issues", NOW, "#2435 (a store through a qualified or <code>self</code> spelling): two cells measured here "
-     "and not on it, a store to a <code>@final</code> field from outside its class (CS0191) and to a "
-     "<code>@static @final</code> one through the class (CS0117), both behind SPY0908", "#2435"),
+    ("Issues", NOW, "#2435 (a store through a qualified or <code>self</code> spelling): the two cells measured "
+     "here are filed on it, a store to a <code>@final</code> field from outside its class (CS0191, "
+     f"<a href=\"{ISSUE.format(2435)}#issuecomment-7641012941\">comment</a>) and to a <code>@static @final</code> one "
+     f"through the class (CS0117, <a href=\"{ISSUE.format(2435)}#issuecomment-7641013154\">comment</a>), both behind "
+     "SPY0908", "#2435"),
     ("Issues", NOW, "#2383 (an interface's non-method members): an interface's <code>@static</code> field "
      "crashes (CS0120); until it is fixed the 8 computed interface <code>const</code>s stay <code>const</code>, "
      "and the non-constant-<code>const</code> diagnostic does not apply in an interface (owner, 2026-12-12: "
-     "\"sure. make sure it's tracked\"; the comment on #2383 is being put separately)", "#2383"),
+     f"\"sure. make sure it's tracked\"; the dependency is <a href=\"{ISSUE.format(2383)}#issuecomment-7641013410\">"
+     "commented on #2383</a>)", "#2383"),
+    ("Issues", NOW, "#2147: a class-body <code>const</code> read through an instance (CS0176 behind SPY0908) is "
+     "already a cell in its body", "#2147"),
     ("Compiler", STAGE2, "a bare store to a name no visible binding holds: a new diagnostic with the steer "
      "\"use <code>let</code>\" (#1974 §7)", ""),
     ("Compiler", STAGE2, "write-through from a nested def, lambda or comprehension (A) and to an enclosing "
      "def's <code>global x</code> (B); SPY0621 keeps only R-KX's store half", ""),
-    ("Compiler", STAGE2, "<code>nonlocal</code>'s deprecation, like <code>auto</code>'s (not designed here)", ""),
+    ("Compiler", STAGE2, "<code>nonlocal</code>'s deprecation, like <code>auto</code>'s: its warning's code and "
+     "timeline are left to the implementation plan (owner, 2026-12-12)", ""),
     ("Compiler", NOW, "<code>global x</code> for reads: a bare read of a module variable is refused, with the "
      "steer \"declare <code>global x</code>\"; the interim refusal retires", ""),
     ("Compiler", NOW, "#1974 B1: a <code>let</code> is immutable (SPY0225)", ""),
@@ -2417,15 +2430,17 @@ WORK = (
      "so a <code>try</code> and its handler that both assign are refused (the module-const card's 18 cases, "
      "ruled 2026-12-12)", ""),
     ("Compiler", NOW, "the every-path analysis (DefiniteFieldAssignmentAnalysis, a struct's <code>__init__</code>) "
-     "extended to a class's instance <code>let</code>s, reusing SPY0252 for \"not assigned on every path\"; a read "
-     "before the assignment is refused too", ""),
+     "extended to a class's instance <code>let</code>s, reusing SPY0252 for \"not assigned on every path\", and a "
+     "read in <code>__init__</code> before the assignment refused with SPY0252 too (owner, 2026-12-12: \"fold it "
+     "into SPY0252\")", ""),
     ("Compiler", NOW, "the new \"assigned more than once\" code, its number allocated in the semantic range, with "
      "its DiagnosticExplanations entry", ""),
     ("Compiler", NOW, "FinalFieldValidator's gaps, carried to <code>let</code> (SPY0440 stays for \"assigned "
      "outside <code>__init__</code>\"): it does not enter a def nested in <code>__init__</code>, and checks only "
      "<code>self.x</code>, so a store through another receiver crashes (CS0191; #2435's class)", "#2435"),
     ("Compiler", NOW, "<code>@final</code> on a field deprecated, like <code>auto</code>; <code>@static @final</code> "
-     "keeps working meanwhile; <code>@final</code> on a class or a method is untouched", ""),
+     "keeps working meanwhile; <code>@final</code> on a class or a method is untouched; the warning's code and "
+     "timeline are left to the implementation plan (owner, 2026-12-12)", ""),
     ("Compiler", NOW, "R-KX: a read above its own declaration, or past a later enclosing binding", ""),
     ("Compiler", NOW, "the parser takes <code>var</code> in binder positions (<code>for var x</code>, "
      "<code>case var x</code>, a comprehension's <code>for var x</code>); a bare binder reusing a visible "

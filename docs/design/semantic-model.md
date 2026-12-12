@@ -904,7 +904,10 @@ re-measured by `test_the_glossary_examples_are_measured`):
   **The diagnostics** (owner: "sure", 2026-12-12; `review.CLASS_CODES`): SPY0440 stays for
   "assigned outside `__init__`"; SPY0252 is reused for "not assigned on every path" (the analysis
   a struct's `__init__` already runs); one new code for "assigned more than once", in the semantic
-  range, its number allocated by the implementation.
+  range, its number allocated by the implementation. Then "fold it into SPY0252, and leave
+  deprecation to the implementation plan": a read in `__init__` before the assignment is SPY0252
+  too (the same fact, seen from the read), and the deprecation warnings (for `@final` on a field and
+  for `nonlocal`), their code and timeline, are the implementation plan's, not an owner question.
   Migration of `@final` on a field: 9 uses in 6 fixture files (`review.FINAL_FIELDS`, a scan the
   test repeats), none in the spy-sourced stdlib (its three `@final`s are on classes); the C# tests'
   inline sources are not counted.
@@ -1074,13 +1077,15 @@ claims `cannot-declare-crossing`, `interim-no-module-below` and `module-let-refu
 - *Issues:* #2425 (amend to the binders ruling and R-KX's nested half), #2844 (stays open, a bug),
   #1974 (B3 withdrawn, B4 amended, the `nonlocal` deprecation added to Stage 2; B9: a module `let`
   assign-once and read bare, landable before Stage 2), #2153 (stays open; its B3 premise goes);
-  #2435 lacks two cells measured here (a store to a `@final` field from outside its class, CS0191;
-  to a `@static @final` field through the class, CS0117; both behind SPY0908); #2383 (an
-  interface's `@static` field, CS0120): until it is fixed the 8 computed interface `const`s stay
-  `const` and the non-constant-`const` diagnostic does not apply in an interface (owner: "sure.
-  make sure it's tracked"; the comment on #2383 is being put separately).
+  #2435 has the two cells measured here, filed (a store to a `@final` field from outside its
+  class, CS0191: issuecomment-7641012941; to a `@static @final` field through the class, CS0117:
+  issuecomment-7641013154; both behind SPY0908); #2383 (an interface's `@static` field, CS0120):
+  until it is fixed the 8 computed interface `const`s stay `const` and the non-constant-`const`
+  diagnostic does not apply in an interface (owner: "sure. make sure it's tracked"; commented,
+  issuecomment-7641013410); #2147 already holds the `const`-through-an-instance cell (CS0176).
 - *Compiler:* with Stage 2: the bare-store-to-a-new-name diagnostic and its `let` steer;
-  write-through (A, B); the `nonlocal` deprecation. Now: `global x` for reads (with its steer, the
+  write-through (A, B); the `nonlocal` deprecation (its warning's code and timeline left to the
+  implementation plan). Now: `global x` for reads (with its steer, the
   interim retiring); `let` immutable; R-KX; `var` in binder positions and the bare-binder refusal;
   the `with`-target rebind crash; a module `let` accepted (SPY0340 and its steer retire at module
   level; read bare, never rebound, a read-only static named as a variable); a new diagnostic for a
@@ -1090,10 +1095,12 @@ claims `cannot-declare-crossing`, `interim-no-module-below` and `module-let-refu
   `DefiniteFieldAssignmentAnalysis` over `__init__`'s CFG, the initializer counting) with a new code
   for "assigned more than once" (number allocated in the semantic range) and its
   `DiagnosticExplanations` entry; the every-path analysis extended to a class's instance `let`s,
-  reusing SPY0252, and a read before the assignment refused; `FinalFieldValidator`'s gaps carried to
+  reusing SPY0252, and a read in `__init__` before the assignment refused with SPY0252 too;
+  `FinalFieldValidator`'s gaps carried to
   `let` (SPY0440 stays): it does not enter a def nested in `__init__` and checks only `self.x`, a
   store through another receiver crashing (CS0191, #2435's class); `@final` on a field deprecated
-  like `auto` (`@static @final` works meanwhile; on a class or a method untouched).
+  like `auto` (`@static @final` works meanwhile; on a class or a method untouched; its warning's code
+  and timeline left to the implementation plan).
 - *Migration:* now: the stdlib's 78 `const`s and 34 `let`s, and `global x` in 13 functions; the
   fixtures' 172 variables; the fixtures' computed `const`s to `let` (26 module, 1 local) and to
   `@static let` (12 in a class or struct; the 8 in an interface stay `const` until #2383); `@final`
@@ -1545,12 +1552,15 @@ questions item 10 left: "keep let only" (`@final` on a field deprecated), "i wou
 once-only" (exactly once, in the initializer or `__init__`), "`@static let` yep", and "sure. make
 sure it's tracked" (the 8 interface `const`s wait on #2383). Then "accept" (the 18 "exactly once"
 verdicts as proposed, with the rule and its basis) and "sure" (SPY0440 stays, SPY0252 reused, one
-new code for "assigned more than once").
+new code for "assigned more than once"), and "fold it into SPY0252, and leave deprecation to the
+implementation plan" (a read before the assignment is SPY0252; the deprecation warnings are the
+implementation plan's). No owner question is open.
 
-1. Should the model's gate join the commit gate? It runs in the Python job in a few seconds without a compiler. The
-   cache goes stale when the compiler changes, and re-measuring takes about 15 minutes.
-2. Is the walrus defect (finding 4) a cell of #2425 or a class of its own? (#2844 now holds the block
-   positions; #2425 keeps the comprehension.)
+1. **Decided: yes** ("yes they should"). Should the model's gate join the commit gate? It runs in
+   the Python job without a compiler; the cache goes stale when the compiler changes, and
+   `test_the_cache_is_what_this_compiler_does` re-measures a live sample where a compiler is built.
+2. **Decided: its own class.** Is the walrus defect (finding 4) a cell of #2425 or a class of its
+   own? Filed as #2844 for the block positions; the comprehension cell is a comment on #2425.
 3. **Decided 2026-12-10: (a).** When #2425 lands, does R-KX reach a nested function's read? (Piece 2, findings 2 and 3.)
    A read in a nested function past a binding its enclosing function makes below the nested def:
    72 such shapes run today and read the module's (or a farther function's) value, where python
