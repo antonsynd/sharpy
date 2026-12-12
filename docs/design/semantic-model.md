@@ -979,12 +979,14 @@ ruling, the parameters ruling, rulings 1 and 2, rulings A, B and C with #1974's 
 (`const` a compile-time constant, a module `let`), R-QS as amended (row 5's comprehension exception
 kept, 2026-12-12) and a class-body `let` an instance member (2026-12-12, outside the model's
 shapes). The
-review page's first card ("Where the rulings leave the language") is generated from the same
-tables; `test_each_rule_in_force_is_carried_by_the_model` holds each line's tie.
+review page's card "Where the rulings leave the language" (in "Start here") is generated from the
+same tables; `test_each_rule_in_force_is_carried_by_the_model` holds each line's tie.
 
-1. A new name is made only by `let` (at any level, the module's too), `const`, an annotated
-   declaration, a parameter, a binder or a walrus; a bare store never makes one
-   (`bare-store-needs-let`, `new-local`, `module_let.module`).
+1. A new name is made only by `let` (immutable) or `var` (mutable; #1974 B1, a hard keyword by
+   B11), at any level, the module's too, `const`, a parameter, a binder or a walrus; a bare store
+   never makes one (`bare-store-needs-let`, `new-local`, `module_let.module`). `var` does not parse
+   yet: the model spells it as today's annotated declaration `x: int = 1`, and whether that
+   keywordless form survives Stage 2 is open (next section).
 1a. `const` is a compile-time constant; `let` is an assign-once binding whose object may be mutable,
    and a computed initializer takes `let`; neither is rebound (`const.rebindable`,
    `module_let.rebindable` and `.declarable` false; the initializer is outside the model).
@@ -1121,6 +1123,65 @@ claims `cannot-declare-crossing`, `interim-no-module-below` and `module-let-refu
 | 7. Stage 2 (a new name needs `let`) | the corpus migrated to `let` | every bare first binding is refused |
 | 8. Rulings A and B (R-QS row 4) | 7 (decided 2026-12-12) | it lands with Stage 2; all 658 are refused today, so landing it earlier would have changed no running program, which was not chosen |
 | 9. `nonlocal` deprecated, then removed | 8 | until 8, `nonlocal` is the only way to write an enclosing local |
+
+### #1974's October rulings, audited (2026-12-12; needs the owner)
+
+The owner, on the mental model's "Only `let`, an annotated declaration": "don't we also have var?"
+#1974's October table (comment 6159692382, the B-table; 6159729921, B9 amended; 6160760816, B12)
+has `var`; the model's `ruled` stage spells none and uses the annotated declaration as the mutable
+form. An audit, no ruling: each row against what came after it (N6 and R-RK of #2424, R-KX, R-QS,
+and the rulings of 2026-12-09 to 2026-12-12) and against the model as ruled. The full table, with
+each row's wording, is `review.AUDIT_1974` (the "Start here" card "#1974's October rulings").
+
+| Row | Later (when) | The model as ruled | Verdict |
+|---|---|---|---|
+| B1 `let` immutable, `var` mutable | confirmed by N5 (2026-11-01), R-GV (2026-11-21), R-QS (2026-11-24); refined by "give const its usual meaning" (2026-12-11) | `let.rebindable` false; the `var` row, spelled `x: int = 1` (`var` is SPY0103 today) | agrees |
+| B2 unrestricted shadowing | ruling 1 (2026-12-11); R-KX (reads above a shadow); the binders ruling (2026-12-11); R-LD (2026-11-05, module scope) | declarations shadow; `binder-reuses-local` | restated, tightened, contradicted |
+| B3 parameters `let`-like | "keep params reassignable" (2026-12-11) | `param.rebindable` true | superseded |
+| B4 a construct's binding is its `let` | the binders ruling (2026-12-11); comprehension target kept (2026-12-12) | REGIONS `rebindable` | superseded |
+| B5 the walrus | R-LR deferred, R-QS confirmed (2026-11-24), amended (2026-12-11) | `walrus-follows-store`, `walrus-on-fixed`, `new-local` | agrees |
+| B6 members need `let` / `var` / `const` | class-body rulings (2026-12-12): `let` instance member, `@final` field deprecated, `@static let` | outside; a `field` spelled keywordless | restated |
+| B7 a `let` field assigned in every `__init__` | B12; R-RM, R-RQ; "exactly once" (2026-12-12) | outside | tightened |
+| B8 `let` field vs `prop get` | not re-asked | outside | outside |
+| B9 module `let`, `const`; amended: `var`, written with bare `=`, no `global` | N6 (2026-11-01, R-KD), R-RK (2026-11-24), landed (#2424 closed 2026-12-07); ruling 2 (2026-12-11); "const its usual meaning", ruling C | a module `var` only under `global x`; `let`, `const` bare | superseded, contradicted |
+| B10 lints | not re-asked | `own-fixed`; the warning outside | agrees |
+| B11 `var` a hard keyword | not re-asked; R-MF (2026-11-08): not a keyword today; this page's contextual reading (binders card) | no shape spells `var` | open |
+| B12 structs | R-RR (2026-11-25); exactly once (2026-12-12) | outside | outside |
+| Codemod: each declaration becomes `let` or `var` | ruling C, "const its usual meaning" | outside | restated |
+| 2026-09-21 A: "bare `x: int = 5` stops being a declaration" | reversed by nothing, restated only for class bodies (B6) | the keywordless form is the mutable declaration | open |
+
+**Restates:** B6 by the class-body rulings of 2026-12-12 ("retired" softened to "deprecated"); B2 by
+ruling 1; B9's `const` and `let` by "give const its usual meaning". **Tightens:** B7's "assigned in
+every `__init__`" (at least once on every path) becomes exactly once (2026-12-12); B2's shadowing,
+by R-KX. **Contradicts:** B2 read with B4 (a construct's binding is its own `let`, so it shadows),
+by the binders ruling's "a bare binder may not reuse a visible local"; B9 as amended ("a function
+writes a module `var` with bare `=`; there is no `global` keyword"), by N6 (writes need `global`)
+and ruling 2 (`global x` for reads and writes); B3, by "keep params reassignable"; R-QS's compile
+errors for its cells 8 to 10, by ruling 2 and R-QS row 4 as amended (recorded 2026-12-11).
+**Departs:** B11's hard keyword, by the binders card's contextual reading of `var` (the page is not
+a ruling). **Stale spec:** statements.md:279-281 ("no mutability axis", `let` "mutable") and
+variable_declaration.md:15 against B1; variable_declaration.md:52-53 ("module scope `const`-only")
+against B9 as amended.
+
+**Undetermined.** (1) Whether a keywordless annotated declaration (`x: int = 1` in a function, a
+block or at the module) survives Stage 2: no ruling retires it outside class bodies (B6); against it
+stand 2026-09-21 A, the codemod ("each declaration becomes `let` or `var`") and the spec's "Stage 2
+retires the keywordless shadowing forms" (variable_scoping.md:1367); if it is retired, nothing says
+whether it becomes an error or a typed store. (2) Meanwhile, in Stage 1, it declares a new
+variable, shadowing any existing one (statements.md:121-123; measured, `x: int = 1` then
+`x: int = 2` prints 2), and is the only mutable declaration that parses (`var x: int = 1` is
+SPY0103; `var = 3` runs, so `var` is not a keyword yet). (3) When `var` parses, and whether as
+B11's hard keyword. (4) A walrus-made name is a `let` (B5, R-QS); no shape writes one twice.
+
+**`var` in the model (a proposal, not a ruling).** `var x = e` enters as a spelling of the existing
+`var` row at `ruled`: 0 verdicts move, since one row cannot tell two spellings apart. 7,179 of the
+13,294 shapes spell the keywordless form (5,013 in a function or a block, 2,852 at the module, 748 a
+class-body field, B6's `var` field). Its fate decides verdicts only if it survives Stage 2 with a
+meaning other than `var`: retired outright, each of those is refused until respelled; read as a
+typed store, the 3,090 in a function that re-declare a name bound outside the declaration (1,837
+run as ruled) are the ones whose meaning turns. The rules card and the mental model's row 1 now say
+"`let` or `var`", citing B1 and B11, and leave the keywordless form open (`review.keywordless`;
+`test_the_1974_audit_is_the_models`).
 
 ## Experiment bed
 
@@ -1302,6 +1363,66 @@ mark a module variable's reads too: as ruled, `read @ module:var/def` is SPY0200
 `read @ module:var/def+global` prints 10.
 Rulings A and B (2026-12-11) retire `nonlocal` with Stage 2: as ruled, `store @ module:none/def:var/def`
 writes the enclosing function's binding with no declaration, and `global x` is the only marker left.
+
+### The `no-global` experiment (2026-12-12; not ruled)
+
+Asked from the owner's review: module variables as just the outermost scope. `VARIANTS["no-global"]`
+(`variants.NO_GLOBAL`), judged at `ruled`:
+
+- a function reads a module variable by bare name (`var.bare` true: ruling 2's read half undone);
+- with Stage 2, a bare store, augmented store or walrus writes it with no `global x` (the claim
+  `bare-store-writes-module`, pending; it wins over `crossing` and `cannot-declare-crossing` and
+  loses to `member-not-bare`), as ruling A writes an enclosing function's variable; a store past a
+  later enclosing binding stays refused (SPY0621);
+- `global x` is deprecated like `nonlocal`: accepted with today's meaning, so no shape moves for it;
+- a bare binder target may not reuse a module variable (`binder-reuses-module`); the sub-variant
+  `no-global-binders-ignore-module` lets it shadow.
+
+It is B9 as amended on 2026-10-13 again ("A function writes a module `var` with bare `=`. There is
+no `global` keyword"), which N6 reversed on 2026-11-01 and P79/P79b implemented (#2424, closed
+2026-12-07).
+
+| Against `ruled` | `no-global` | binders ignore module |
+|---|---|---|
+| shapes moved | 656 | 638 |
+| runs, now refused | 27 (17 walruses past a later enclosing binding, 10 reads after a binder that reuses the module's name) | 17 |
+| refused, now runs | 224 (140 reads, 42 stores, 42 `x += 1`) | 254 |
+| runs, writes another binding | 58 (walruses) | 58 |
+| refused, another code | 347 | 309 |
+| run and print other than Python (739 as ruled) | 935: +58 walrus, +42 store, +42 `x += 1`, +54 reads after a block declaration shadowing a module variable | 959 |
+| C# twins (409 move): toward / away | 132 / 0 (90 reads, 42 `x += 1`) | 162 / 0 |
+
+Ruling 2 took 120 reads away from C#'s answer; the experiment returns 90 (the binders it refuses
+cost 30, which C# lets shadow) and brings 42 augmented stores to C#'s `x += 1` on a static field.
+
+**Adding a module variable** (`review.added_module_variable`: 2,698 pairs, each shape with no module
+binding beside the same shape with a module variable). As ruled: 0 change silently; 182 refused
+programs run (130 `global x` declarations and 52 reads under one, which name nothing until the
+variable exists); none that ran is refused. Under `no-global`: **58 change silently, one class**: a
+walrus on a name nothing else binds, in a function (a def, nested def, method, block body, `if` or
+`while` test, lambda or comprehension), declared a new local (R-QS; the ruled answer and Python's)
+and now writes the module's variable, which outlives the call. Loud: 17 walruses past a later
+enclosing binding are refused (SPY0621); 84 stores refused as ruled (a new name needs `let`) write
+the module; 192 reads that ran into nothing read it. One scope in, the same class exists as ruled:
+adding a variable to an enclosing function turns 46 nested walruses from a new local into a write of
+it (ruling A, `review.added_enclosing_variable`); the experiment extends the class from the
+enclosing function's text to the whole module, a variable below the function included (N1). Outside
+the bed: a binder's body (refused, loud; the sub-variant shadows, unchanged), an `out x` argument
+(if one on an unbound name declares, it joins the walrus's class) and an import (also adds a module
+name; not judged).
+
+B9's amendment argued "After Stage 2 a bare `=` never declares, so this is unambiguous". R-QS
+(2026-11-24) kept the walrus declaring a `let` on a new name, so the walrus is the store form the
+argument does not cover. Closing it: (i) a walrus never declares once Stage 2 lands; (ii) a walrus
+on a module variable's name is refused (N6 kept for the walrus alone); (iii) accept it.
+
+**Real code.** It removes ruling 2's cost: 51 read sites (21 functions, 5 stdlib files) and 289
+(108 functions, 93 fixture files) need no `global x`; with ruling C the 13 stdlib functions that
+still would (the readers of `_random` and `_default_timeout`) need none. The 2 stdlib `global`
+lines (socket_module.spy:581, random_module.spy:16) and 46 fixture lines in 37 files (28 with
+`.expected`, 9 with `.error`) become deprecated and keep working. It adds the silent walrus class
+and module writes Python never makes. `test_the_no_global_experiment` (variants) and
+`test_the_no_global_card_is_the_models` (review) pin the numbers.
 
 ### Adding a property or a variant
 
@@ -1554,7 +1675,9 @@ sure it's tracked" (the 8 interface `const`s wait on #2383). Then "accept" (the 
 verdicts as proposed, with the rule and its basis) and "sure" (SPY0440 stays, SPY0252 reused, one
 new code for "assigned more than once"), and "fold it into SPY0252, and leave deprecation to the
 implementation plan" (a read before the assignment is SPY0252; the deprecation warnings are the
-implementation plan's). No owner question is open.
+implementation plan's).
+
+**Open (2026-12-12):** items 12 and 13, from the owner's review ("don't we also have var?").
 
 1. **Decided: yes** ("yes they should"). Should the model's gate join the commit gate? It runs in
    the Python job without a compiler; the cache goes stale when the compiler changes, and
@@ -1596,3 +1719,12 @@ implementation plan's). No owner question is open.
 11. **Decided 2026-12-12: keep it refused.** R-QS row 5's "var-like" and a comprehension's target:
     the model keeps a comprehension's `for` target not rebindable (a walrus onto it is SPY0704 today,
     Python's SyntaxError); row 5 now states the exception.
+12. **Open.** Does a keywordless annotated declaration (`x: int = 1` in a function, a block or at
+    the module) survive Stage 2 as a spelling of `var`, or is it retired in favour of `let` / `var`
+    everywhere (2026-09-21 A, the codemod), and if retired, is it an error or a typed store? The
+    model reads it as `var` (0 verdicts move); section "#1974's October rulings, audited". Also
+    there: B11's hard keyword against the binders card's contextual `var`, and the B-rows the
+    rulings of 2026-12-09 to 12 restate, tighten or contradict.
+13. **Open (an experiment, not asked as a ruling).** `no-global`: module variables as the
+    outermost scope (section "The `no-global` experiment"). Its one silent class is the walrus on a
+    new name; if it were wanted, which of (i) to (iii) closes it.

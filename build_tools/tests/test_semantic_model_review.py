@@ -319,7 +319,7 @@ def test_the_glossary_examples_are_measured():
         if python != "-":
             assert measure_python(snippet + "main()\n") == python, snippet
     assert measure_sharpy(review.MODULE_LET) == review.MODULE_LET_SEEN[0]
-    for what, snippet, seen in review.CONST_PROBES + review.LET_PROBES:  # ruling C and its refinement
+    for what, snippet, seen in review.CONST_PROBES + review.LET_PROBES + review.VAR_PROBES:  # and #1974's `var`
         assert measure_sharpy(snippet) == seen, what
     for _, what, snippet, seen in review.CLASS_PROBES:  # the class-body `let` (2026-12-12)
         assert measure_sharpy(snippet) == seen, what
@@ -721,3 +721,97 @@ def test_the_rqs_amendment_is_the_models(pages):
         assert review.rqs_derived("var", binder, region) == (
             review.COMPILE_ERROR + " (no <code>var</code> binder)", reuse_today)
         assert review.RQS_PROBES[("var", binder)][1] == "refused:SPY0104"  # no `var` binder today
+
+
+# ---- #1974's October rulings, audited, and the no-global experiment (2026-12-12; nothing ruled) ----
+def test_the_1974_audit_is_the_models(ctx, pages):
+    """The audit card: every B-row of #1974 (B1 to B12), the codemod and 2026-09-21 A, each with
+    verdicts from the fixed list, the comments it cites, a "needs the owner" status; its counts are
+    review.keywordless's; the rules card and the mental model say `let` or `var`, citing B1 and B11.
+    `var` enters as a spelling of the `var` row: the row is rendered keywordless, so no shape spells
+    `var` and no verdict can move."""
+    page = pages[0]
+    card = page.split('id="start-1974-audit"', 1)[1].split("</section>", 1)[0]
+    assert '<p class="status"><b>Needs the owner.</b>' in card
+    assert page.index('id="start-1974-audit"') < page.index('id="start-rulings"')
+    rows = [r[0] for r in review.AUDIT_1974]
+    assert rows == [f"B{i}" for i in range(1, 13)] + ["Codemod", "2026-09-21 A"]
+    for row, src, says, later, model, verdicts in review.AUDIT_1974:
+        assert src in review.AUDIT_SOURCES and says and later and model, row
+        assert verdicts and set(verdicts) <= set(review.AUDIT_VERDICTS), row
+    for cid in (6159692382, 6159729921, 6160760816, 5769046675):
+        assert f"issuecomment-{cid}" in card
+    open_rows = [r[0] for r in review.AUDIT_1974 if "open" in r[5]]
+    assert open_rows == ["B11", "2026-09-21 A"]
+    assert len(review.AUDIT_OPEN) == 4 and review.AUDIT_OPEN[0].startswith("Whether a keywordless")
+    n = numbers(page)
+    kw = review.keywordless(ctx.shapes)
+    spelled = {c.key() for k in ("function", "module", "field") for c in kw[k]}
+    runs = [c for c in kw["redeclares"] if predict(judge(c, stage="ruled")).startswith("runs:")]
+    assert (n["au.spelled"], n["au.function"], n["au.module"], n["au.field"]) == (
+        len(spelled), len(kw["function"]), len(kw["module"]), len(kw["field"])) == (7179, 5013, 2852, 748)  # fmt: skip
+    assert (n["au.redeclares"], n["au.redeclares_run"]) == (len(kw["redeclares"]), len(runs)) == (3090, 1837)
+    assert n["au.moved"] == 0 and n["au.shapes"] == len(ctx.shapes)
+    assert not any(re.search(r"\bvar x\b", review.render(c)) for c in ctx.shapes)  # no shape spells `var`
+    by_key = {c.key(): c for c in ctx.shapes}
+    assert "    x: int = " in review.render(by_key["store @ module:none/def:var"])
+    rule1, row1 = review.RULES[0][0], review.MENTAL_ROWS[0][7]
+    for text in (rule1, row1):
+        assert "<code>var</code>" in text and "B1" in text and "B11" in text and "open" in text, text
+    assert "an annotated declaration, a parameter" not in rule1 + row1
+
+
+def test_the_no_global_card_is_the_models(ctx, pages):
+    """The no-global experiment's card (variants.NO_GLOBAL, judged at `ruled`): what moves, the
+    Python residue, C#, the pairs that add a module variable (one silent class: the walrus on a new
+    name), the enclosing-function twin as ruled, and the `global` lines it deprecates (rescanned)."""
+    from pathlib import Path
+
+    page = pages[0]
+    card = page.split('id="start-no-global"', 1)[1].split("</section>", 1)[0]
+    assert '<p class="status"><b>Not ruled; needs the owner.</b>' in card
+    n = numbers(page)
+    for name, label in (("no-global", "main"), ("no-global-binders-ignore-module", "sub")):
+        cmp = compare(VARIANTS[name], "ruled", ctx.shapes)
+        for kind in ("run->refuse", "refuse->run", "run->other", "refuse->other"):
+            assert n[f"ng.{label}.{kind.replace('->', '_')}"] == cmp.count(kind)
+    assert (n["ng.changed"], n["ng.main.run_refuse"], n["ng.main.refuse_run"], n["ng.main.run_other"],
+            n["ng.main.refuse_other"]) == (656, 27, 224, 58, 347)  # fmt: skip
+    assert (n["ng.sub.changed"], n["ng.sub.run_refuse"], n["ng.sub.refuse_run"]) == (638, 17, 254)
+    assert (n["ng.resid.ruled"], n["ng.resid"], n["ng.resid.sub"]) == (739, 935, 959)
+    assert (n["ng.resid.walrus"], n["ng.resid.store"], n["ng.resid.aug"], n["ng.resid.read"]) == (58, 42, 42, 54)
+    assert n["ng.resid"] - n["ng.resid.ruled"] == 58 + 42 + 42 + 54  # nothing leaves the residue
+    agree = csharp.variant_agreement(VARIANTS["no-global"], ctx.shapes, SEEN, "ruled")
+    assert (n["ng.cs.changed"], n["ng.cs.toward"], n["ng.cs.away"]) == agree == (409, 132, 0)
+    assert (n["ng.cs.sub.toward"], n["ng.cs.sub.away"], n["ng.cs.r2"]) == (162, 0, 120)
+    assert (n["ng.cs.reads"], n["ng.cs.aug"]) == (90, 42) and 90 + 42 == n["ng.cs.toward"]
+    model = apply(VARIANTS["no-global"])
+    ruled = review.added_module_variable(ctx.shapes)
+    pairs = review.added_module_variable(ctx.shapes, model)
+    assert sum(len(v) for v in pairs.values()) == sum(len(v) for v in ruled.values()) == n["ng.pairs"] == 2698
+    assert not any(k[0] in ("silent", "run->refuse") for k in ruled)  # as ruled, adding one breaks nothing
+    assert (n["ng.pairs.ruled.silent"], n["ng.pairs.ruled.global"], n["ng.pairs.ruled.declared_reads"]) == (0, 130, 52)
+    assert all(any(f.declared == "global" for f in c.frames) for c in ruled[("refuse->run", "read")])
+    silent = {k: v for k, v in pairs.items() if k[0] == "silent"}
+    assert list(silent) == [("silent", "walrus", "new", "module")] and n["ng.pairs.silent"] == 58
+    for c in silent[("silent", "walrus", "new", "module")]:
+        alone = review.replace(c, module="none")
+        assert predict(judge(alone, stage="ruled")) == SEEN[alone.key()]["python"]  # a new local, as python
+        assert predict(judge(c, stage="ruled")) == SEEN[c.key()]["python"]  # as ruled, unchanged by the module
+        assert SEEN[c.key()]["sharpy"] == "refused:SPY0621"  # today: N6
+    assert (n["ng.pairs.walrus_refused"], n["ng.pairs.stores"], n["ng.pairs.reads"]) == (17, 84, 192)
+    enclosing = review.added_enclosing_variable(ctx.shapes)
+    assert n["ng.enclosing.walrus"] == len(enclosing[("silent", "walrus", "new", "frame")]) == 46
+    repo = Path(review.REPO)
+
+    def scan(root: Path):
+        files = [f for f in root.rglob("*.spy") if re.search(r"(?m)^\s*global\s", f.read_text(encoding="utf-8"))]
+        lines = sum(len(re.findall(r"(?m)^\s*global\s", f.read_text(encoding="utf-8"))) for f in files)
+        return files, lines
+
+    std, std_lines = scan(repo / review.STDLIB_DIR)
+    fix, fix_lines = scan(repo / "src/Sharpy.Compiler.Tests/Integration/TestFixtures")
+    assert (n["ng.global.stdlib"], len(std)) == (std_lines, 2) == review.GLOBAL_LINES["stdlib"][:2]
+    assert (n["ng.global.fixtures"], n["ng.global.fixture_files"]) == (fix_lines, len(fix)) == review.GLOBAL_LINES["fixtures"][:2]
+    assert sum(f.with_suffix(".expected").exists() for f in fix) == 28
+    assert sum(f.with_suffix(".error").exists() for f in fix) == 9

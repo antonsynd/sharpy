@@ -542,3 +542,35 @@ def test_ruling_a_retires_nonlocal():
 
     assert decides("nonlocal") == (0, 1527, 154 + 56)
     assert decides("global") == (276, 1851, 1)
+
+
+def test_the_no_global_experiment():
+    """The no-global experiment (2026-12-12, not ruled) against the model as ruled: module variables
+    as the outermost scope (read bare; with Stage 2 a bare store, `x += 1` or walrus writes one with
+    no `global x`; `global x` deprecated, so no declaration moves; a bare binder may not reuse one).
+    656 shapes move: 27 that run are refused (17 walruses past a later enclosing binding, SPY0621;
+    10 reads after a binder that reuses the module's name), 224 refused run (140 reads, 42 stores,
+    42 `x += 1`, each writing the module), 58 walruses that declared a new local (python's answer)
+    write the module's variable, 347 change code. With binders that ignore module variables: 638.
+    C#: 409 twins move, 132 toward C#'s answer (162 for the sub-variant), none away."""
+    from build_tools.semantic_model import csharp
+
+    main = compare(VARIANTS["no-global"], "ruled", ALL)
+    assert (main.changed, main.count("run->refuse"), main.count("refuse->run"), main.count("run->other"),
+            main.count("refuse->other")) == (656, 27, 224, 58, 347)  # fmt: skip
+    sub = compare(VARIANTS["no-global-binders-ignore-module"], "ruled", ALL)
+    assert (sub.changed, sub.count("run->refuse"), sub.count("refuse->run"), sub.count("run->other")) == (638, 17, 254, 58)
+    moved = [(b, a) for pairs in main.classes.values() for b, a in pairs]
+    assert not any(b.config.use == "global" for b, _ in moved)  # `global x` deprecated with today's meaning
+    for k, pairs in main.classes.items():
+        for b, a in pairs:
+            if k[0] == "run->other":  # the walrus on a new name: python's local, now the module's variable
+                assert b.config.use == "walrus" and b.verdicts == [("run", ("new",))]
+                assert a.verdicts == [("run", ("module",))]
+                assert predict(b) == SEEN[b.config.key()]["python"] != predict(a)
+            if k[0] == "refuse->run" and b.config.use != "read":
+                assert b.config.use in ("store", "aug") and a.verdicts == [("run", ("module",))]
+            if k[0] == "run->refuse" and b.config.use == "walrus":
+                assert a.verdicts == [("refuse", ("SPY0621",))]
+    assert csharp.variant_agreement(VARIANTS["no-global"], ALL, SEEN, "ruled") == (409, 132, 0)
+    assert csharp.variant_agreement(VARIANTS["no-global-binders-ignore-module"], ALL, SEEN, "ruled") == (409, 162, 0)

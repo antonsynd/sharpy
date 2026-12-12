@@ -368,6 +368,74 @@ GLOBAL_OPTIONS = {
 }  # fmt: skip
 
 
+# ---- the experiment `no-global` (2026-12-12, asked from the owner's review; not ruled) -----------
+# Module variables are just the outermost scope: a function reads one bare (ruling 2's read half
+# undone), and with Stage 2 a bare store, augmented store or walrus writes it with no `global x`, as
+# ruling A lets a nested scope write an enclosing function's variable. `global x` is deprecated like
+# `nonlocal`: accepted with today's meaning, so it moves no shape. A bare binder target may not reuse
+# a visible module variable either; the sub-variant lets binders ignore module variables.
+def _writes_module(c: Config, f: Facts) -> bool:
+    """A bare store in a function that binds nothing of `x`, whose nearest visible binding is the
+    module's variable, with no enclosing function binding `x` (seen or not: a store past a later
+    enclosing binding stays refused, R-KX's nested half) and no `global x` (ruling B's own case)."""
+    if f.fn is None or f.bound(f.own) or f.global_declared:
+        return False
+    kind, frame = f.outer
+    if frame is not None or not f.bound(kind) or any(f.bound(k) for _, k in f.enclosing):
+        return False
+    return f.writable_by_declaration(kind)
+
+
+_WRITES_MODULE = Claim(
+    "bare-store-writes-module", "-",
+    "variant no-global: with Stage 2, a bare store, augmented store or walrus in a function writes the "
+    "module's variable it sees, with no `global x`",
+    ("store", "aug", "walrus"), _writes_module, lambda c, f: ("run", ("module",)), stage="pending")
+
+
+def _no_global(name: str, question: str, binders_count_module: bool) -> Variant:
+    binder = _binder_claim("binder-reuses-module", "a binder reuses a module variable", _binder_reuses_module)
+    resolve = tuple(Resolution(loser, (_WRITES_MODULE.id,), "text",
+                               "Variant no-global: the store writes the module's variable it sees; it no longer crosses.")
+                    for loser in ("crossing", "cannot-declare-crossing"))
+    resolve += (
+        Resolution(_WRITES_MODULE.id, ("member-not-bare",), "text",
+                   "variable_scoping.md: a bare store in a method to a name the class binds stays SPY0606."),
+        Resolution("read-module", ("binder-reuses-local",), "text",
+                   "The binders ruling (2026-12-11): a binder that reuses a visible local refuses the program."),
+    )
+    if binders_count_module:
+        resolve += tuple(Resolution(loser, (binder.id,), "text", "Variant no-global: a binder may not reuse a module variable.")
+                         for loser in ("read-own", "read-enclosing", "read-module"))
+        resolve += (Resolution(binder.id, ("declaration-reads",), "text",
+                               "R-RK: a read under its own function's declaration reads what the declaration names."),)
+    return Variant(
+        name, question,
+        bindings={"var": {"bare": {"ruled": True}}},
+        add=(_WRITES_MODULE,) + ((binder,) if binders_count_module else ()),
+        resolve=resolve,
+        stage="ruled",
+        note="`global x` is deprecated like `nonlocal`: accepted with today's meaning, so no shape that "
+        "declares it moves. No shape stores to an imported name, so whether a bare store writes another "
+        "module's variable is not judged.",
+    )
+
+
+NO_GLOBAL = {
+    "no-global": _no_global(
+        "no-global",
+        "Not ruled (asked 2026-12-12): module variables are just the outermost scope. A function reads one "
+        "by bare name; with Stage 2 a bare store, augmented store or walrus writes it with no `global x`; "
+        "`global x` is deprecated like `nonlocal`; a bare binder target may not reuse a module variable.",
+        binders_count_module=True),
+    "no-global-binders-ignore-module": _no_global(
+        "no-global-binders-ignore-module",
+        "The no-global experiment, with binders that ignore module variables: a bare binder target that "
+        "reuses a module variable's name shadows it for the construct.",
+        binders_count_module=False),
+}  # fmt: skip
+
+
 # ---- rulings A and B of 2026-12-11 (Stage 2, #1974): their rejected forms, and one undo per ruling ---
 # The owner retired `nonlocal` with Stage 2 (A) and let a nested scope's bare store write a module
 # variable an enclosing function declared `global` (B): the baseline's pending claims
@@ -552,6 +620,7 @@ VARIANTS: Dict[str, Variant] = {
             stage="ruled",
         ),
         *GLOBAL_OPTIONS.values(),
+        *NO_GLOBAL.values(),
         *RULING_UNDO.values(),
     )
 }
