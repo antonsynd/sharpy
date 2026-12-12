@@ -321,6 +321,8 @@ def test_the_glossary_examples_are_measured():
     assert measure_sharpy(review.MODULE_LET) == review.MODULE_LET_SEEN[0]
     for what, snippet, seen in review.CONST_PROBES + review.LET_PROBES:  # ruling C and its refinement
         assert measure_sharpy(snippet) == seen, what
+    for _, what, snippet, seen in review.CLASS_PROBES:  # the class-body `let` (2026-12-12)
+        assert measure_sharpy(snippet) == seen, what
     for (program, binder), (snippet, sharpy, python) in review.RQS_PROBES.items():  # R-QS amended
         assert measure_sharpy(snippet) == sharpy, (program, binder)
         if python != "-":
@@ -444,7 +446,7 @@ def test_each_rule_in_force_is_carried_by_the_model():
     tables = {"SCOPE_KINDS": binding.SCOPE_KINDS, "BINDING_KINDS": binding.BINDING_KINDS,
               "ORDERS": binding.ORDERS, "REGIONS": binding.REGIONS}  # fmt: skip
     ids = {cl.id for cl in binding.CLAIMS}
-    assert len(review.RULES) == 13
+    assert len(review.RULES) == 14
     for text, ties in review.RULES:
         assert ties, text
         for tie in ties:
@@ -530,7 +532,7 @@ def test_the_work_list_cites_what_is_there():
         elif ref.startswith("docs/"):
             file, line = ref.rsplit(":", 1)
             assert "P21c" in (repo / file).read_text().split("\n")[int(line) - 1]
-    assert spec == 20
+    assert spec == 21
     assert all(any(w[0] == g for w in review.WORK) for g in review.WORK_GROUPS)
 
 
@@ -630,14 +632,48 @@ def test_the_const_ruling_is_the_models(pages):
     assert sum(sum(v) for v in review.FIXTURE_CONSTS.values()) == n["cl.fix.total"] == 225
 
 
+def test_the_class_body_ruling_is_the_models(pages):
+    """A class-body `let` is an instance member (owner, 2026-12-12). The model has no shape it changes:
+    no two shapes that differ only in the class body's member (a field, a `@static` field, a `const`)
+    differ in verdict or output at either stage. The 20 computed class constants are the fixtures'
+    lines, in the hosts the card counts."""
+    from pathlib import Path
+
+    n = numbers(pages[0])
+    assert review.STATUS["decisions-module-const"].count("<b>Decided 2026-12-12: (b)</b>") == 1
+    card = pages[0].split('id="decisions-module-const"', 1)[1].split("</section>", 1)[0]
+    assert review.esc(review.CLASS_LET_WORDS) in card
+    assert [i for i, (_, chosen) in enumerate(review.CLASS_OPTIONS) if chosen] == [1]
+    assert "<b>instance</b>" in review.CLASS_OPTIONS[1][0]
+    groups, differ = review.class_member_groups(ALL)
+    assert (n["cb.groups"], n["cb.differ"]) == (groups, differ) == (933, 0)
+    tests = Path(review.REPO) / "src/Sharpy.Compiler.Tests"
+    assert len(review.CLASS_COMPUTED) == review.FIXTURE_CONSTS["class body"][1] == 20
+    for file, line, decl, host in review.CLASS_COMPUTED:
+        lines = (tests / file).read_text(encoding="utf-8").split("\n")
+        text = lines[line - 1]
+        assert text.strip() == decl, (file, line)
+        indent = len(text) - len(text.lstrip())
+        header = next(l for l in reversed(lines[: line - 1]) if l.strip() and len(l) - len(l.lstrip()) < indent)
+        assert header.split()[0] == host, (file, line)
+    for host in ("class", "struct", "interface"):
+        assert n[f"cb.host.{host}"] == sum(row[3] == host for row in review.CLASS_COMPUTED)
+    assert (n["cb.host.class"], n["cb.host.struct"], n["cb.host.interface"]) == (11, 1, 8)
+
+
 def test_the_rqs_amendment_is_the_models(pages):
     """R-QS amended (owner, 2026-12-11): each row's ties hold as ruled, and the derived columns of
-    the header-name examples are what the rows and the model give."""
+    the header-name examples are what the rows and the model give. Row 5's exception (owner,
+    2026-12-12): a comprehension's target is not reassignable at any stage."""
     assert len(review.RQS_ROWS) == 6
     for today, amended, ties, _ in review.RQS_ROWS:
         _ties_hold(ties)
+    assert "cell:REGIONS.comp-target.rebindable=False" in review.RQS_ROWS[4][2]
+    assert binding.REGIONS["comp-target"]["rebindable"] is False  # every stage, not only as ruled
     assert review.STATUS["decisions-rqs-amendment"].startswith("<b>Decided 2026-12-11</b>")
+    assert review.RQS_COMP_WORDS in review.STATUS["decisions-rqs-amendment"]
     card = pages[0].split('id="decisions-rqs-amendment"', 1)[1].split("</section>", 1)[0]
+    assert review.esc(review.RQS_COMP_WORDS) in card
     assert card.count("<tr><th scope=\"row\">") == 15
     for binder, region in review.RQS_BINDERS:
         _, reuse_today, _ = review.RQS_PROBES[("reuse", binder)]

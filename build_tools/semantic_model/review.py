@@ -890,6 +890,94 @@ FIXTURE_CONSTS = {  # position: (compile-time constant, computed, cycle or unkno
 }
 STDLIB_SPLIT = (78, 34)  # the 112 never-written stdlib variables: a C# `const` / a computed initializer
 
+# ---- a class-body `let` (owner, 2026-12-12) --------------------------------------------------------
+CLASS_LET_WORDS = ("class-body should be instance, because we have `@static` and that would mean `let` is "
+                   "implicitly static in class bodies. at module level it makes sense because the way we model "
+                   "modules is a class with only static readonly or const members or nested def/classes.")
+CLASS_OPTIONS = (  # the class-body choice as put (the module-const card, 2026-12-11), and the one chosen
+    ("a class-body <code>let</code> is an assign-once <b>static</b> member (C# <code>static readonly</code>), as "
+     "at module level", False),
+    ("a class-body <code>let</code> is an assign-once <b>instance</b> member (C# <code>readonly</code>)", True),
+    ("computed class constants keep another spelling: a <code>@static</code> field (rebindable, so assign-once "
+     "is lost) or a read-only static property", False),
+    ("a class-body <code>const</code> keeps any initializer (the ruling holds at module and function level "
+     "only)", False),
+)  # fmt: skip
+# Measured with sharpyc @ 1ac62e77d (src/ unchanged since), for what the ruling leaves open: "spell"
+# (what `@static` takes), "assign" (where an instance member may be assigned today: a plain field, and
+# `@final`, today's assign-once instance field), "static" (a class-body `const` is a static member) and
+# "host" (the other type bodies the 20 computed class constants sit in).
+CLASS_PROBES = (
+    ("spell", "<code>@static</code> on a field, stored through the class", "class C:\n    @static\n    x: int = 1\ndef main() -> None:\n    C.x = 2\n    print(C.x)\n", "runs:2\n"),
+    ("spell", "<code>@static</code> on a computed field", "def seven() -> int:\n    return 7\nclass C:\n    @static\n    x: int = seven()\ndef main() -> None:\n    print(C.x)\n", "runs:7\n"),
+    ("spell", "<code>@static</code> on a <code>const</code>", "class C:\n    @static\n    const K: int = 1\ndef main() -> None:\n    print(C.K)\n", "refused:SPY0105"),
+    ("spell", "<code>@static</code> on a <code>let</code>", "class C:\n    @static\n    let k: int = 1\ndef main() -> None:\n    print(C.k)\n", "refused:SPY0105"),
+    ("spell", "a class-body <code>let</code>, read through an instance", "class C:\n    let k: int = 1\ndef main() -> None:\n    print(C().k)\n", "refused:SPY0203"),
+    ("spell", "<code>@static @final</code> on a computed field", "def seven() -> int:\n    return 7\nclass C:\n    @static\n    @final\n    x: int = seven()\ndef main() -> None:\n    print(C.x)\n", "runs:7\n"),
+    ("spell", "<code>@static @final</code> on a computed field, stored through the class", "def seven() -> int:\n    return 7\nclass C:\n    @static\n    @final\n    x: int = seven()\ndef main() -> None:\n    C.x = 2\n    print(C.x)\n", "crashes:SPY0908"),
+    ("assign", "a field reassigned in <code>__init__</code>", "class C:\n    x: int = 1\n    def __init__(self) -> None:\n        self.x = 2\ndef main() -> None:\n    print(C().x)\n", "runs:2\n"),
+    ("assign", "a field without an initializer, set in <code>__init__</code>", "class C:\n    x: int\n    def __init__(self) -> None:\n        self.x = 2\ndef main() -> None:\n    print(C().x)\n", "runs:2\n"),
+    ("assign", "a field without an initializer, never set", "class C:\n    x: int\ndef main() -> None:\n    print(C().x)\n", "runs:0\n"),
+    ("assign", "a field set twice in <code>__init__</code>", "class C:\n    x: int\n    def __init__(self) -> None:\n        self.x = 2\n        self.x = 3\ndef main() -> None:\n    print(C().x)\n", "runs:3\n"),
+    ("assign", "a field stored in a method", "class C:\n    x: int = 1\n    def bump(self) -> None:\n        self.x = 9\ndef main() -> None:\n    c = C()\n    c.bump()\n    print(c.x)\n", "runs:9\n"),
+    ("assign", "a field stored from outside, after construction", "class C:\n    x: int = 1\ndef main() -> None:\n    c = C()\n    c.x = 5\n    print(c.x)\n", "runs:5\n"),
+    ("assign", "a <code>@final</code> field reassigned in <code>__init__</code>", "class C:\n    @final\n    x: int = 1\n    def __init__(self) -> None:\n        self.x = 2\ndef main() -> None:\n    print(C().x)\n", "runs:2\n"),
+    ("assign", "a <code>@final</code> field without an initializer, set twice in <code>__init__</code>", "class C:\n    @final\n    x: int\n    def __init__(self) -> None:\n        self.x = 2\n        self.x = 3\ndef main() -> None:\n    print(C().x)\n", "runs:3\n"),
+    ("assign", "a <code>@final</code> field stored in a method", "class C:\n    @final\n    x: int = 1\n    def bump(self) -> None:\n        self.x = 9\ndef main() -> None:\n    c = C()\n    c.bump()\n    print(c.x)\n", "refused:SPY0440"),
+    ("assign", "a <code>@final</code> field stored from outside, after construction", "class C:\n    @final\n    x: int = 1\ndef main() -> None:\n    c = C()\n    c.x = 2\n    print(c.x)\n", "crashes:SPY0908"),
+    ("static", "a class-body <code>const</code>, read through the class", "class C:\n    const K: int = 1\ndef main() -> None:\n    print(C.K)\n", "runs:1\n"),
+    ("static", "a class-body <code>const</code>, read through an instance", "class C:\n    const K: int = 1\ndef main() -> None:\n    print(C().K)\n", "crashes:SPY0908"),
+    ("static", "a class-body <code>const</code>, stored through <code>self</code> in <code>__init__</code>", "class C:\n    const K: int = 1\n    def __init__(self) -> None:\n        self.K = 2\ndef main() -> None:\n    print(C().K)\n", "crashes:SPY0908"),
+    ("static", "a class-body <code>const</code>, stored through the class", "class C:\n    const K: int = 1\ndef main() -> None:\n    C.K = 2\n", "crashes:SPY0908"),
+    ("host", "an interface <code>const</code>, computed", "def seven() -> int:\n    return 7\ninterface I:\n    const K: int = seven()\ndef main() -> None:\n    print(I.K)\n", "runs:7\n"),
+    ("host", "an interface <code>@static</code> field, computed", "def seven() -> int:\n    return 7\ninterface I:\n    @static\n    v: int = seven()\ndef main() -> None:\n    print(I.v)\n", "crashes:SPY0908"),
+    ("host", "an interface <code>let</code>", "interface I:\n    let k: int = 1\ndef main() -> None:\n    print(I.k)\n", "refused:SPY0340"),
+    ("host", "a struct <code>let</code>", "struct P:\n    let k: int = 1\ndef main() -> None:\n    print(P().k)\n", "refused:SPY0203"),
+)  # fmt: skip
+# The fixtures' 20 class-body `const`s with a computed initializer (FIXTURE_CONSTS["class body"][1]):
+# (file under src/Sharpy.Compiler.Tests, line, the declaration as written, its host type's keyword).
+# The last three are in fixtures refused for another reason (SPY0619), the initializer read by hand.
+CLASS_COMPUTED = (
+    ("Integration/TestFixtures/constants/const_class_level_chain_runs_1728.spy", 5, "const B: int = C.A + 1", "class"),
+    ("Integration/TestFixtures/constants/const_given_clr_static_computed_2432.spy", 8, "const P: bool = not BitConverter.is_little_endian", "class"),
+    ("Integration/TestFixtures/constants/const_bare_static_prop_sibling_2432.spy", 8, "const c: int = x", "class"),
+    ("Integration/TestFixtures/classes/class_body_sibling_reads_2384.spy", 43, "const C2: int = s", "class"),
+    ("Integration/TestFixtures/classes/class_body_sibling_reads_2384.spy", 75, "const C2: int = s", "struct"),
+    ("Integration/TestFixtures/classes/class_body_sibling_reads_2384.spy", 105, "const C2: int = s", "class"),
+    ("Integration/TestFixtures/classes/static_prop_in_static_init_2396.spy", 14, "const C: int = sp", "class"),
+    ("Integration/TestFixtures/classes/static_prop_in_static_init_2396.spy", 31, "const K: int = later()", "class"),
+    ("Integration/TestFixtures/classes/static_init_source_order_0001.spy", 11, "const C: int = Host.sp", "class"),
+    ("Integration/TestFixtures/scoping/nested_type_read_controls_2423.spy", 54, "const A: int = T.v", "interface"),
+    ("Integration/TestFixtures/scoping/nested_type_read_controls_2423.spy", 55, "const D: int = U.v", "interface"),
+    ("Integration/TestFixtures/scoping/interface_const_forward_read_2423.spy", 4, "const B: int = [v0 for v0 in [K]][0]", "interface"),
+    ("Integration/TestFixtures/scoping/interface_const_forward_read_2423.spy", 5, "const C: int = [v0 for v0 in [T.v]][0]", "interface"),
+    ("Integration/TestFixtures/scoping/interface_const_forward_read_2423.spy", 6, "const D: int = (lambda: T.v)()", "interface"),
+    ("Integration/TestFixtures/scoping/interface_const_forward_read_2423.spy", 7, "const E: int = [T.v for v0 in [1]][0]", "interface"),
+    ("Conformance/NameResolutionSeed/C11.spy", 7, "const K: int = seven()", "class"),
+    ("Conformance/NameResolutionSeed/C12.spy", 5, "const K: int = s + one()", "class"),
+    ("Integration/TestFixtures/scoping/nested_type_read_at_or_after_2423.spy", 38, "const B: int = [v0 for v0 in [T.v]][0]", "interface"),
+    ("Integration/TestFixtures/scoping/nested_type_read_at_or_after_2423.spy", 39, "const C: int = (lambda p: int = T.v: p)()", "interface"),
+    ("Conformance/NameResolutionSeed/C08.spy", 10, "const K: int = seven()", "class"),
+)  # fmt: skip
+CLASS_MEMBERS = ("field", "static", "const")
+
+
+def class_member_groups(shapes: Sequence[Config]) -> Tuple[int, int]:
+    """The shapes whose class body binds a member, grouped by everything but which member (a field, a
+    `@static` field or a `const`; above or below the method is kept): (the groups of two members or
+    more, the groups whose members differ in verdict or output at either stage)."""
+    groups: Dict[tuple, Dict[str, tuple]] = {}
+    for c in shapes:
+        i = next((i for i, f in enumerate(c.frames) if f.kind == "class"), None)
+        if i is None or c.frames[i].binding.replace(binding.AFTER, "") not in CLASS_MEMBERS:
+            continue
+        member = c.frames[i].binding.replace(binding.AFTER, "")
+        after = binding.AFTER if c.frames[i].binding.endswith(binding.AFTER) else ""
+        rest = c.frames[:i] + (replace(c.frames[i], binding="*" + after),) + c.frames[i + 1:]
+        groups.setdefault((c.module, c.use, rest), {})[member] = tuple(predict(judge(c, stage=s)) for s in STAGES)
+    multi = [g for g in groups.values() if len(g) > 1]
+    return len(multi), sum(len(set(g.values())) > 1 for g in multi)
+
 
 def decision_module_const(ctx: Context) -> Card:
     card = Card("decisions-module-const", "const means a compile-time constant; let is assign-once at any level", "")
@@ -913,6 +1001,20 @@ def decision_module_const(ctx: Context) -> Card:
     props = sorted(p for p in BINDING_KINDS["const"]
                    if binding.value_at(BINDING_KINDS["const"][p], "ruled") != binding.value_at(BINDING_KINDS["module_let"][p], "ruled"))  # fmt: skip
     ruled = [predict(judge(c, stage="ruled")) for c in lets]
+    groups, differ = class_member_groups(ctx.shapes)
+    class_options = "".join(f"<li>{'<b>(chosen)</b> ' if chosen else ''}{text}</li>" for text, chosen in CLASS_OPTIONS)
+    class_probes = {
+        q: "<div class=\"tablewrap\"><table><thead><tr><th>Probe</th><th>sharpyc today</th></tr></thead><tbody>"
+        + "".join(f"<tr><td>{what}</td><td>{_cell(seen)}</td></tr>" for k, what, _, seen in CLASS_PROBES if k == q)
+        + "</tbody></table></div>"
+        for q in ("spell", "assign", "static", "host")
+    }
+    hosts = {h: sum(row[3] == h for row in CLASS_COMPUTED) for h in ("class", "struct", "interface")}
+    computed = "".join(
+        f"<tr><td><code>{esc(f.rsplit('/', 1)[1])}:{line}</code></td><td>{host}</td><td><code>{esc(decl)}</code></td>"
+        f"<td><code>@static let {esc(decl.split(' ', 1)[1])}</code></td></tr>"
+        for f, line, decl, host in CLASS_COMPUTED
+    )
     fx = "".join(
         f"<tr><th scope=\"row\">{pos}</th><td>{num(f'cl.fix.{i}.const', a, card)}</td>"
         f"<td>{num(f'cl.fix.{i}.computed', b, card)}</td><td>{num(f'cl.fix.{i}.other', c, card)}</td></tr>"
@@ -960,21 +1062,58 @@ represent: every shape's module initializer is the literal 10.</p>
 declare {num("cl.fix.total", sum(sum(v) for v in FIXTURE_CONSTS.values()), card)}:</p>
 <div class="tablewrap"><table><thead><tr><th>Position</th><th>a compile-time constant</th><th>computed (becomes <code>let</code>)</th><th>a cycle (SPY0278) or unknown</th></tr></thead>
 <tbody>{fx}</tbody></table></div>
-<p><b>A class body</b> (open). Today a class-body <code>const</code> is implicitly static and takes
-any initializer (a computed one is a <code>static readonly</code> member: 20 in the fixtures); a
-class-body <code>let</code> is refused (SPY0340, <code>statements.md:165</code>, steering to a field or a
-<code>const</code>). The ruling leaves a computed class constant without a spelling:</p>
-<ul class="options">
-<li><b>(a)</b> a class-body <code>let</code> is allowed as an assign-once <b>static</b> member (C#
-<code>static readonly</code>), as at module level: the 20 become <code>let</code>.</li>
-<li><b>(b)</b> a class-body <code>let</code> is allowed as an assign-once <b>instance</b> member (C#
-<code>readonly</code>, set by the initializer or <code>__init__</code>); statements.md:348 says there is no
-per-instance constant today.</li>
-<li><b>(c)</b> computed class constants keep another spelling: a <code>@static</code> field
-(<code>x: T = e</code>, rebindable, so assign-once is lost) or a read-only static property.</li>
-<li><b>(d)</b> a class-body <code>const</code> keeps any initializer (the ruling holds at module and
-function level only).</li>
-</ul>
+<p><b>A class body: decided 2026-12-12, (b).</b> Owner: <q>{esc(CLASS_LET_WORDS)}</q> A class-body
+<code>let</code> is an assign-once <b>instance</b> member (C# <code>readonly</code>); the module's
+<code>let</code> stays static, a module being a class of static members. The choice as put (today a
+class-body <code>const</code> is implicitly static and takes any initializer, a computed one a
+<code>static readonly</code> member; a class-body <code>let</code> is refused, SPY0340,
+<code>statements.md:165</code>):</p><ol type="a">{class_options}</ol>
+<p><b>Derived, not ruled: a computed class constant is <code>@static let</code></b> (static and
+assign-once, what the module's <code>let</code> is). Today <code>@static</code> is accepted on a field and
+refused on a <code>let</code> and on a <code>const</code> (SPY0105: decorators apply to functions, types,
+properties, events and field declarations), and a class-body <code>let</code> is refused, so it needs both
+accepted. <b>A spelling exists today:</b> <code>@final</code> on a field is the assign-once instance field
+(feature_roadmap.md 1.3, C# <code>readonly</code>, SPY0440 outside <code>__init__</code>), and
+<code>@static @final x: int = seven()</code> runs (a guarded <code>ref readonly</code> static property).
+Under reading (ii) of (1) below, a class-body <code>let</code> means what a <code>@final</code> field
+means: whether both stay is open.</p>
+{class_probes["spell"]}
+<p><b>In the model: nothing changes, and nothing is added.</b> A method never reads a class member bare
+(the class body is closed: <code>member-not-bare</code>, SPY0606), and no shape stores through
+<code>self.x</code> or <code>C.x</code> or has an <code>__init__</code>. Of the
+{num("cb.groups", groups, card)} groups of shapes that differ only in which member the class body binds
+(a field, a <code>@static</code> field or a <code>const</code>, above or below the method),
+{num("cb.differ", differ, card)} differ in verdict or output at either stage: the member's kind decides
+no shape, so a class-body <code>let</code>, instance or static, would decide none either. Modelling it
+would add cells no shape tests.</p>
+<p><b>(1) Where an instance <code>let</code> may be assigned</b> (open). Today a plain field is writable
+anywhere; a <code>@final</code> field is assignable in its initializer and in <code>__init__</code>, any
+number of times there (as C# <code>readonly</code> is in a constructor), refused in a method (SPY0440),
+and a store from outside the class crashes the compiler (C#'s CS0191 behind SPY0908; #2435's class):</p>
+{class_probes["assign"]}
+<p>Two readings. <b>(i) The initializer only:</b> every instance holds the value its initializer
+computes; a <code>let</code> without an initializer is refused, and a value from a constructor argument
+needs a field or a <code>@final</code> field (so <code>let</code> and <code>@final</code> differ).
+<b>(ii) The initializer or <code>__init__</code></b>, as C# <code>readonly</code> and today's
+<code>@final</code>: a constructor argument can be kept (<code>self.name = name</code>), and
+<code>let</code> and a <code>@final</code> field mean the same; "assign-once" then needs a rule C# does
+not have (a <code>readonly</code> field may be set any number of times in a constructor: set twice,
+today's <code>@final</code> prints 3).</p>
+<p><b>(2) A class-body <code>const</code> stays static</b> under the compile-time-constant meaning: it has
+one value for every instance, C# has no instance <code>const</code>, statements.md:321 says class-level
+constants are implicitly <code>@static</code>, and <code>@static const</code> is refused (SPY0105). Reading
+one through an instance crashes today, where statements.md:345 says it works (#2147); a store to one
+through <code>self</code> or the class crashes (#2435):</p>
+{class_probes["static"]}
+<p><b>(3) The 20 computed class-body <code>const</code>s</b>, derived: each becomes <code>@static let</code>
+(static and assign-once, read through its type as today): {num("cb.host.class", hosts["class"], card)} in a
+class, {num("cb.host.struct", hosts["struct"], card)} in a struct, {num("cb.host.interface", hosts["interface"], card)}
+in an interface. An interface's <code>@static</code> field crashes today (C#'s CS0120, #2383) and a
+<code>let</code> in an interface or a struct is refused, so the ones in an interface need #2383's
+interface members first; a computed interface <code>const</code> runs today.</p>
+{class_probes["host"]}
+<div class="tablewrap"><table><thead><tr><th>Fixture</th><th>Host</th><th>Today</th><th>Derived</th></tr></thead>
+<tbody>{computed}</tbody></table></div>
 <p><b>A function body:</b> a local <code>const</code> is allowed today (variable_declaration.md:10) and
 takes any initializer; a computed one becomes <code>let</code> (1 in the fixtures), which keeps
 assign-once only once #1974 B1 makes <code>let</code> immutable.</p>
@@ -1007,6 +1146,7 @@ not always their migration; <code>global x</code> is.</p>"""  # fmt: skip
 # ---- R-QS amended (owner, 2026-12-11) ------------------------------------------------------------
 RQS_WORDS = ("yeah the proposed values in the examples make sense, so that amounts to amending R-QS as your "
              "last message")
+RQS_COMP_WORDS = "keep the exception, comprehension target stays a compile error"  # owner, 2026-12-12
 # R-QS today / as amended, row by row, as put to the owner; and the claims (or cells) that carry each
 # row as ruled, with what of the row the model does not exercise. A test checks each tie.
 RQS_ROWS = (
@@ -1035,15 +1175,17 @@ RQS_ROWS = (
      "(ruling B); without <code>global x</code> the module's variable is not seen (ruling 2), so it is a new "
      "binding (<code>new-local</code>)."),
     ("a name in a statement header is always a new <code>let</code> for that body",
-     "a new var-like binding for that body; a bare one may not reuse a visible local or declared global; "
-     "<code>var</code> makes an explicit new binding that may shadow",
-     ("claim:binder-reuses-local", "claim:binding-under-declaration", "cell:REGIONS.for-target.rebindable=True"),
+     "a new var-like binding for that body, except a comprehension's <code>for</code> target, which is not "
+     "reassignable (a walrus onto it stays a compile error; 2026-12-12); a bare one may not reuse a visible "
+     "local or declared global; <code>var</code> makes an explicit new binding that may shadow",
+     ("claim:binder-reuses-local", "claim:binding-under-declaration", "cell:REGIONS.for-target.rebindable=True",
+      "cell:REGIONS.comp-target.rebindable=False"),
      "applied as ruled for reuse: <code>binder-reuses-local</code> (a visible local or another binder's "
      "target) and <code>binding-under-declaration</code> (a declared global, SPY0623). Var-like is recorded "
      "(REGIONS <code>rebindable</code>: <code>for</code>, <code>with</code>, <code>except</code>, "
      "<code>case</code>) but no claim reads it; <code>for var x</code> is not a shape (outside). A "
-     "comprehension's target stays not rebindable (REGIONS, as Python's SyntaxError), which the row's "
-     "\"var-like\" does not single out."),
+     "comprehension's target is not (REGIONS <code>comp-target</code>, false at every stage): the exception "
+     "the owner kept on 2026-12-12, Python's SyntaxError."),
     ("\"where either would print something other than Python does, the program is a compile error\"", "removed",
      (),
      "applied: no claim compares with Python. As ruled, the shapes that run and print other than Python "
@@ -1139,7 +1281,8 @@ R-QS as written and as amended (derived from their rows), and Python (measured).
 <p>Today every bare binder shadows (a new binding for its body), so the reuse programs print the
 outer local where Python prints the binder's value (or raises, for <code>except</code>); as amended
 they are refused, and <code>var</code> keeps today's output by saying so. A comprehension's target
-reassigned by a walrus stays a compile error (Python's SyntaxError, SPY0704 today); a <code>with</code>
+reassigned by a walrus stays a compile error (Python's SyntaxError, SPY0704 today): the one binder that
+is not var-like, decided 2026-12-12 (owner: <q>{esc(RQS_COMP_WORDS)}</q>); a <code>with</code>
 target reassigned crashes today's compiler (SPY0908), and as amended it runs, as in Python.</p>"""  # fmt: skip
     return card
 
@@ -1170,13 +1313,19 @@ STATUS = {  # a decision card's status line: what was decided, and when
     "consistent\"). <code>global x</code> is the one marker. Pending with Stage 2: nothing changes today.",
     "decisions-stage2-nonlocal": "<b>Decided 2026-12-11</b> (ruling A; owner: \"retire\"). With Stage 2 (#1974) a "
     "bare store writes the nearest visible binding; <code>nonlocal</code> is deprecated like <code>auto</code>. "
-    "Pending in the model: nothing changes today.",
+    "Pending in the model: nothing changes today. <b>Decided 2026-12-12:</b> write-through lands with Stage 2, "
+    "not before it.",
     "decisions-module-const": "<b>Decided 2026-12-11</b> (ruling C, owner: \"const\"; refined the same day: "
     "\"give const its usual meaning\"). <code>const</code> is a compile-time constant; a module <code>let</code> "
-    "(pending: SPY0340 today) is the assign-once binding read bare. The class-body spelling is open.",
+    "(pending: SPY0340 today) is the assign-once binding read bare. <b>Decided 2026-12-12: (b)</b> (owner: "
+    "\"class-body should be instance\"): a class-body <code>let</code> is an assign-once instance member; a "
+    "computed class constant is <code>@static let</code> (derived). Where an instance <code>let</code> may be "
+    "assigned is open. Nothing changes in the model.",
     "decisions-rqs-amendment": "<b>Decided 2026-12-11</b> (owner: \"yeah the proposed values in the examples make "
     "sense\"). R-QS is amended in rows 3 to 6; the model already applies them as ruled, except what the "
-    "card's last column names.",
+    "card's last column names. <b>Row 5's exception decided 2026-12-12</b> (owner: \"keep the exception, "
+    "comprehension target stays a compile error\"): a comprehension's <code>for</code> target is not "
+    "reassignable.",
 }  # fmt: skip
 
 
@@ -1942,7 +2091,7 @@ refuses (CS0136).</p>"""
 
 
 # ------------------------------------------------------------------------------------------------
-# Start: where the rulings leave the language (rulings to 2026-12-11, all landed: `ruled`).
+# Start: where the rulings leave the language (rulings to 2026-12-12, all landed: `ruled`).
 # ------------------------------------------------------------------------------------------------
 # Each rule in force, with what in the model carries it: a claim (live as ruled: it fires and decides),
 # a table cell (its value as ruled), or "outside" (not in the model's bound). A test checks each tie.
@@ -1956,6 +2105,10 @@ RULES = (
      ("cell:BINDING_KINDS.const.rebindable=False", "cell:BINDING_KINDS.module_let.rebindable=False",
       "cell:BINDING_KINDS.module_let.declarable=False",
       "outside:the initializer, a compile-time constant or not, is not in a shape")),
+    ("A class-body <code>let</code> is an assign-once instance member, and a class-body <code>const</code> is "
+     "static (2026-12-12, \"class-body should be instance\"); a computed class constant is <code>@static "
+     "let</code> (derived).",
+     ("outside:a class member's kind decides no shape: no group of member twins differs (the module-const card)",)),
     ("A binder shadows only when it says so: <code>for var x</code> (and <code>case var x</code>, a "
      "comprehension's <code>for var x</code>). A bare binder may not reuse a visible local, nor a module "
      "variable the function declared <code>global</code>.",
@@ -1980,10 +2133,11 @@ RULES = (
     ("<code>global x</code> is the only marker. <code>nonlocal</code> is deprecated: accepted, with "
      "today's meaning, until it is removed (ruling A).",
      ("claim:declaration-writes", "claim:global-names-a-variable", "claim:nonlocal-names-a-local")),
-    ("Parameters and binder targets are reassignable (2026-12-11).",
+    ("Parameters and binder targets are reassignable (2026-12-11), except a comprehension's <code>for</code> "
+     "target: a walrus onto it stays a compile error (2026-12-12).",
      ("cell:BINDING_KINDS.param.rebindable=True", "cell:REGIONS.for-target.rebindable=True",
       "cell:REGIONS.with-as.rebindable=True", "cell:REGIONS.except-as.rebindable=True",
-      "cell:REGIONS.match-capture.rebindable=True")),
+      "cell:REGIONS.match-capture.rebindable=True", "cell:REGIONS.comp-target.rebindable=False")),
     ("A <code>let</code> is immutable (#1974): no store, augmented store or walrus over it, from any "
      "function.",
      ("cell:BINDING_KINDS.let.rebindable=False", "claim:own-fixed", "claim:walrus-on-fixed",
@@ -2045,8 +2199,13 @@ WORK = (
      "bare (#1974 B9, and the const ruling)",
      "statements.md:154|`let` declares a local binding, so it is refused at module level"),
     ("Spec sentences", NOW, "a class-body <code>let</code> is refused, steering to a field or a <code>const</code>: "
-     "per the open class-body choice (the module-const card)",
+     "it is an assign-once instance member (2026-12-12), and <code>@static let</code> a computed class constant "
+     "(derived)",
      "statements.md:165|`let` is likewise refused in a class, struct or interface body"),
+    ("Spec sentences", NOW, "\"no such thing as a per-instance constant\": the per-instance assign-once member is "
+     "a class-body <code>let</code> (2026-12-12); \"<code>@final</code> field (if added in a future version)\" "
+     "is stale (feature_roadmap.md 1.3: implemented)",
+     "statements.md:348|There is no such thing as a per-instance constant"),
     ("Spec sentences", NOW, "\"the initializer may be any expression\": a <code>const</code> takes a compile-time "
      "constant; anything else is a <code>let</code>",
      "statements.md:303|Constants are declared with `const` and are assign-once"),
@@ -2102,6 +2261,11 @@ WORK = (
      "can land before Stage 2", "#1974"),
     ("Issues", NOW, "#2153: stays open (the name-keyed rewrite is a bug at every stage); its B3 premise "
      "(\"<code>let value = value</code> becomes the common idiom\") goes", "#2153"),
+    ("Issues", NOW, "#2435 (a store through a qualified or <code>self</code> spelling): two cells measured here "
+     "and not on it, a store to a <code>@final</code> field from outside its class (CS0191) and to a "
+     "<code>@static @final</code> one through the class (CS0117), both behind SPY0908", "#2435"),
+    ("Issues", NOW, "#2383 (an interface's non-method members): an interface's <code>@static</code> field "
+     "crashes (CS0120), so <code>@static let</code> in an interface waits on it", "#2383"),
     ("Compiler", STAGE2, "a bare store to a name no visible binding holds: a new diagnostic with the steer "
      "\"use <code>let</code>\" (#1974 §7)", ""),
     ("Compiler", STAGE2, "write-through from a nested def, lambda or comprehension (A) and to an enclosing "
@@ -2115,6 +2279,9 @@ WORK = (
      "static, named as a variable; today's checker reads it as a variable (SPY0621 first)", ""),
     ("Compiler", NOW, "a new diagnostic: a <code>const</code> whose initializer is not a compile-time constant, "
      "steering to <code>let</code> (ConstEligibility already records the cause)", ""),
+    ("Compiler", NOW, "a class-body <code>let</code> accepted as an assign-once instance member (SPY0340 retires "
+     "in a type body), and <code>@static</code> on it (SPY0105 today); where it may be assigned, and whether a "
+     "<code>@final</code> field stays beside it, are open (the module-const card)", ""),
     ("Compiler", NOW, "R-KX: a read above its own declaration, or past a later enclosing binding", ""),
     ("Compiler", NOW, "the parser takes <code>var</code> in binder positions (<code>for var x</code>, "
      "<code>case var x</code>, a comprehension's <code>for var x</code>); a bare binder reusing a visible "
@@ -2125,7 +2292,8 @@ WORK = (
      "<code>let</code> (16 of them read by bare name), and <code>global x</code> in the 13 functions that read "
      "the 2 written ones; regenerate the C#", ""),
     ("Migration", NOW, "the fixtures' existing <code>const</code>s with a computed initializer become "
-     "<code>let</code>: 26 at module level, 20 in a class body (per the class-body choice), 1 local", ""),
+     "<code>let</code>: 26 at module level, 1 local, and 20 in a type body to <code>@static let</code> (derived; "
+     "8 of them in an interface, after #2383)", ""),
     ("Migration", NOW, "the fixtures: 172 module variables read by bare name in 93 files (ruling C's card "
      "classifies them)", ""),
     ("Migration", STAGE2, "<code>nonlocal</code>: 9 lines in 7 fixture files (3 of them <code>.error</code> "
@@ -2135,13 +2303,14 @@ WORK = (
 WORK_GROUPS = ("Spec sentences", "rulings.yaml and the charter", "The rule table", "deviations.yaml", "Issues",
                "Compiler", "Migration")
 DEPENDS = (  # step, what it needs first, why
-    ("1. A module <code>let</code> accepted (#1974 B9)", "nothing",
-     "the 34 computed stdlib variables need it; today it is refused (SPY0340)"),
+    ("1. A module <code>let</code> accepted (#1974 B9); a class-body <code>let</code> and <code>@static let</code>",
+     "nothing", "the 34 computed stdlib variables and the fixtures' 20 computed class constants need them; "
+     "today they are refused (SPY0340, SPY0105)"),
     ("2. Ruling C in the stdlib (78 <code>const</code>, 34 <code>let</code>), and <code>global x</code> in the "
      "readers of its 2 written variables", "1",
      "the 78 compile as <code>const</code> today (measured); it must precede steps 4 and 5"),
     ("3. The fixtures' module-variable reads, and their computed <code>const</code>s to <code>let</code>",
-     "1; the class-body choice for the 20 in a class body",
+     "1 (and #2383 for the 8 in an interface)",
      "each fixture by what it tests; a local one keeps assign-once only with #1974 B1"),
     ("4. A <code>const</code> with a non-constant initializer refused, steering to <code>let</code>", "2, 3",
      "it refuses every computed <code>const</code> written today"),
@@ -2150,8 +2319,9 @@ DEPENDS = (  # step, what it needs first, why
      "nothing", "each refuses or fixes on its own; the binders ruling counts only declared module variables after 5"),
     ("7. Stage 2: a new name needs <code>let</code>", "the corpus migrated to <code>let</code> (#1974)",
      "every bare first binding is refused"),
-    ("8. Rulings A and B (and R-QS row 4): write-through", "7 (as ruled)", "today each of its 658 shapes is "
-     "refused, so it could land before 7 without changing a running program (an open choice)"),
+    ("8. Rulings A and B (and R-QS row 4): write-through", "7 (decided 2026-12-12)", "it lands with Stage 2 "
+     "(the owner, 2026-12-12); today each of its 658 shapes is refused, so landing it earlier would have "
+     "changed no running program, which was not chosen"),
     ("9. <code>nonlocal</code> deprecated, then removed", "8", "until write-through lands, <code>nonlocal</code> is "
      "the only way to write an enclosing local"),
 )
@@ -2249,10 +2419,12 @@ def where_the_rulings_leave(ctx: Context) -> Card:
         return ", ".join(f"<code>{esc(x)}</code>" for x in xs) or "none"
 
     card.body = f"""
-<p>Every ruling to 2026-12-11, landed together (the model's <code>ruled</code> stage): R-KX with its
+<p>Every ruling to 2026-12-12, landed together (the model's <code>ruled</code> stage): R-KX with its
 nested half, the binders ruling, the parameters ruling, rulings 1 and 2, rulings A, B and C with
-#1974's Stage 2, C refined (<code>const</code> a compile-time constant, a module <code>let</code>) and R-QS
-as amended. Nothing here changes today's compiler.</p>
+#1974's Stage 2 (write-through lands with Stage 2, 2026-12-12), C refined (<code>const</code> a
+compile-time constant, a module <code>let</code>), R-QS as amended (row 5's comprehension exception kept,
+2026-12-12) and a class-body <code>let</code> an instance member (2026-12-12; no shape of the model
+tells it apart). Nothing here changes today's compiler.</p>
 <p><b>The rules in force.</b> Each line names what in the model carries it (a claim, a table cell, or
 outside the model); a test holds each tie.</p>
 <ol>{rules}</ol>

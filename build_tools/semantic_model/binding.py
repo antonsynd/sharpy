@@ -311,6 +311,9 @@ REGIONS: Dict[str, Dict[str, object]] = {
     "except-as": _region("ExceptHandler.Body", "block", False, target=True, unbinds=True),
     "with-as": _region("WithItem.Target", "block", True, target=True, rebindable={"today": False, "ruled": True}),
     "match-capture": _region("BindingPattern.Name", "block", True, target=True),
+    # the one binder that is not reassignable at any stage: a walrus onto it stays a compile error
+    # (SPY0704, Python's SyntaxError). The owner, 2026-12-12: "keep the exception, comprehension
+    # target stays a compile error" (R-QS row 5 as amended)
     "comp-target": _region("ForClause.Target", "comp", False, target=True, python_local=False, rebindable=False),
     "comp-walrus": _region("WalrusExpression.Value", "", False, rebindable={"today": True, "ruled": False}),
 }
