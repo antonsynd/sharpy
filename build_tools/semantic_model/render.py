@@ -9,6 +9,7 @@ rebound frame 40 + i), so the output says which binding the read saw, and when.
 
 from __future__ import annotations
 
+import re
 from typing import List, Optional, Tuple
 
 from .binding import AFTER, Config, Judgement, facts, split
@@ -125,9 +126,24 @@ def _block(form: str, body: List[str]) -> List[str]:
     raise ValueError(form)
 
 
-def render(c: Config, py: bool = False, cs: bool = False) -> str:
+# A keywordless declaration line: the `var` row, a block's declaration, a module variable, a class field.
+_KEYWORDLESS = re.compile(r"^(\s*)x: int = (\d+)$", re.M)
+
+
+def respell(program: str) -> str:
+    """The program with every keywordless declaration spelled `var` (binding.SPELLING["ruled"]): the
+    `var` row, a block's declaration, a module variable, a class field (`@static var` for a static)."""
+    return _KEYWORDLESS.sub(r"\1var x: int = \2", program)
+
+
+def render(c: Config, py: bool = False, cs: bool = False, spelling: str = "keywordless") -> str:
     """The Sharpy program of `c`; with `py`, its python twin; with `cs`, its C# twin (csharp.py),
-    which only a shape csharp.no_twin gives no reason for has."""
+    which only a shape csharp.no_twin gives no reason for has. `spelling` is binding.SPELLING's: the
+    keywordless declaration today's compiler parses, or `var` (the spelling a ruled verdict is about)."""
+    if spelling not in ("keywordless", "var"):
+        raise ValueError(spelling)
+    if spelling == "var" and not py and not cs:
+        return respell(render(c))
     if cs:
         from .csharp import render_cs
 
@@ -277,6 +293,8 @@ def predict(j: Judgement) -> Optional[str]:
 def _predict_read(c: Config, f, what: Tuple) -> str:
     """What a read that runs prints: the value of the binding it saw, then every frame's own."""
     target = what[0]
+    if target == "binder":  # variant binder-writes: a binder wrote a frame's or the module's variable
+        return _predict_binder_write(c, what[1], what[2], what[3])
     if target == "own" and f.region_visible == f.fn:
         value = region_value(f.fn)
     elif target == "own":
@@ -299,4 +317,17 @@ def _predict_read(c: Config, f, what: Tuple) -> str:
             out.append(f"f{i} {rebound_value(i) if frame.rebound else own}")
     if split(c.module)[0] in ("var", "const", "let"):
         out.append(f"mod {MODULE_VALUE}")
+    return "runs:" + "".join(line + "\n" for line in out)
+
+
+def _predict_binder_write(c: Config, written, value: int, seen) -> str:
+    """A read of `seen` (a frame index or "module") after a binder wrote `written` with `value`."""
+    read = value if seen == written else MODULE_VALUE if seen == "module" else frame_value(seen)
+    out = [f"r [{read}]" if c.frames[-1].kind == "comp" else f"r {read}"]
+    for i in reversed(range(len(c.frames))):
+        frame = c.frames[i]
+        if frame.kind == "def" and frame.binding != "none":
+            out.append(f"f{i} {value if written == i else frame_value(i)}")
+    if split(c.module)[0] in ("var", "const", "let"):
+        out.append(f"mod {value if written == 'module' else MODULE_VALUE}")
     return "runs:" + "".join(line + "\n" for line in out)

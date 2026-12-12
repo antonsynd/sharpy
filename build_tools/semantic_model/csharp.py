@@ -366,9 +366,10 @@ def classes(shapes, seen: Dict[str, Dict[str, str]], stage: str = "today", model
 # Where a ruled Sharpy refusal is a C# rule: the claim that refuses, and the C# codes that refuse the
 # twin. Each pair is counted over the twin shapes the claim refuses at `ruled`.
 RULE_MATCHES = (
-    ("binder-reuses-local", ("CS0136",), "a binder reusing a visible local is refused, as C# refuses a "
-     "foreach/catch/using/pattern variable that reuses an enclosing local (CS0136); every other one "
-     "involves a comprehension's target, which C# lets shadow (a lambda parameter, since C# 8)"),
+    ("binder-reuses-local", ("CS0136",), "as ruled (2026-12-12: a bare statement binder writes instead) only a "
+     "comprehension's target that reuses a visible local or another binder's target is refused; C# refuses the "
+     "twin where a foreach/catch/using/pattern variable in it reuses an enclosing local (CS0136), and lets a "
+     "comprehension's target shadow elsewhere (a lambda parameter, since C# 8)"),
     ("read-above-own-binding", ("CS0841", "CS0844"), "R-KX: a read above the function's own binding is "
      "refused, as C# refuses a local used before its declaration (CS0841; CS0844 where it hides a field)"),
     ("read-past-later-enclosing-binding", ("CS0841", "CS0844"), "R-KX's nested extension (option (a)): C# "

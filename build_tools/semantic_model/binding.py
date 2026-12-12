@@ -129,10 +129,11 @@ RUNS_LATER = ("def", "lambda")
 #               `let` binding is never written from another function" (SPY0225)
 #   fixed_code  the code a store over it is refused with once it cannot be rebound; "*" where no
 #               sentence names one (a kind that is always rebindable is never refused for it)
-#   bare        bound at module level, a function names it by bare name with no `global x`. False
-#               for a module variable once ruling 2 of 2026-12-11 lands (owner: "yes for `global x`
-#               for both reads and writes of module variables"): mutable module state is marked;
-#               a module constant, function or class stays bare. Read only for the module binding
+#   bare        bound at module level, a function names it by bare name with no `global x`. True for
+#               every kind at every stage: the owner's ruling of 2026-12-12 ("yes", no-global: module
+#               variables are the outermost scope) withdraws ruling 2 of 2026-12-11, which made it
+#               false for a module variable as ruled (the counter-variant `global-kept` restores
+#               it). Read only for the module binding
 #   module      the module may bind it. False for a `let` until #1974 B9 lands (statements.md: a
 #               module-level `let` is refused, SPY0340); the owner's ruling of 2026-12-11 ("give
 #               const its usual meaning") makes the module `let` the assign-once binding whose
@@ -161,7 +162,7 @@ def _until_ruled() -> Dict[str, bool]:
 # fmt: off
 BINDING_KINDS: Dict[str, Dict[str, object]] = {
     #                   variable rebindable      declarable code
-    "var": _kind(True, True, True, "*", _until_ruled()),  # bare: ruling 2 of 2026-12-11
+    "var": _kind(True, True, True, "*"),  # bare at every stage: no-global (owner, 2026-12-12)
     "let": _kind(True, _until_ruled(), False, "SPY0225"),  # a function's own (FRAME_BINDINGS)
     "param": _kind(True, True, True, "*"),  # the owner, 2026-12-11: "keep params reassignable"
     "field": _kind(True, True, True, "*"),  # a class body's members
@@ -222,12 +223,6 @@ UNWRITTEN: Dict[Tuple[str, str, str], str] = {
         "a store to the function's own parameter runs, and so does `nonlocal` over an enclosing "
         "function's plain parameter; the text speaks only of `ref`, `out` and `in`. The owner's "
         "ruling of 2026-12-11 keeps it at `ruled` too; no spec sentence states it yet"
-    ),
-    ("var", "bare", "ruled"): (
-        "ruling 2 of 2026-12-11 (owner): a function sees a module variable only under `global x` in "
-        "it or in a def around it. No spec sentence states it; the spec says the opposite today "
-        "(variable_scoping.md N1, \"Reads need no declaration\", \"A function reads a module variable "
-        "declared below it\")"
     ),
 }
 
@@ -498,6 +493,14 @@ def declared_read_configs(max_frames: int = 3) -> Iterator[Config]:
 # above them and the module may bind it. A comprehension holds no statement, so a comprehension's
 # target holds only another comprehension (in its element).
 BINDERS = ("for-target", "except-as", "with-as", "match-capture", "comp-target")
+# The binders that write a visible variable as ruled (owner, 2026-12-12: "i would go for consistency");
+# a comprehension's target is not among them (it may not reuse a visible name; open). The table says
+# which: a comprehension's target is the one binder Python does not bind in the function.
+STATEMENT_BINDERS = tuple(b for b in BINDERS if REGIONS[b]["python_local"])
+# The bed's variables are `int`; these binders bind an exception and a file, so writing one into the
+# variable is the assignment's type error (measured: `x: int = 20` then `x = ValueError("v")`, or
+# `x = open("/dev/null")`, is SPY0220).
+TYPE_MISMATCH_BINDERS = ("except-as", "with-as")
 
 
 def nested_binder_configs() -> Iterator[Config]:
@@ -510,25 +513,26 @@ def nested_binder_configs() -> Iterator[Config]:
                     yield Config(module, (Frame("def", own, region=outer, inner=inner),), "read")
 
 
-# The declared binders' bound (ruling 2 of 2026-12-11): a def that declares `global x` over a module
-# variable, then a binder of `x`, then the read. The binder reuses a module variable the function has
-# declared, which the ruling counts; without the declaration it would not.
+# The declared binders' bound (ruling 2 of 2026-12-11, superseded 2026-12-12): a def that declares
+# `global x` over a module variable, then a binder of `x`, then the read. Ruling 2 counted the binder
+# only under the declaration; no-global counts it either way (`binder-reuses-module`).
 def global_binder_configs() -> Iterator[Config]:
     for binder in BINDERS:
         yield Config("var", (Frame("def", NONE, region=binder, declared="global"),), "read")
 
 
-# The declared writes' bound (ruling 2's open question): a def nested in one that declares `global x`
+# The declared writes' bound (ruling 2's open question, moot since 2026-12-12): a def nested in one that declares `global x`
 # over a module variable writes `x`: bare, augmented, under its own `global x`, or under `nonlocal x`.
 def declared_write_configs() -> Iterator[Config]:
     for use in ("store", "aug", "global", "nonlocal"):
         yield Config("var", (Frame("def", NONE, declared="global"), Frame("def")), use)
 
 
-# The workarounds' bound (ruling 2): each read of a module variable whose functions bind nothing (a read
-# in a def, a method, a nested def, lambda or comprehension, or after a region), with `global x` added
-# to the innermost def at or around the read (also where a def enclosing it declares already: each
-# def declares its own): the program ruling 2 asks for, measured today.
+# The workarounds' bound (ruling 2, superseded 2026-12-12; kept for the superseded card): each read of a
+# module variable whose functions bind nothing (a read in a def, a method, a nested def, lambda or
+# comprehension, or after a region), with `global x` added to the innermost def at or around the read
+# (also where a def enclosing it declares already: each def declares its own): the program ruling 2
+# asked for, measured today.
 def global_workaround_configs(max_frames: int = 3) -> Iterator[Config]:
     seen = {c.key() for c in itertools.chain(declared_read_configs(max_frames), global_binder_configs())}
     for c in itertools.chain(read_configs(max_frames), region_configs(), declared_read_configs(max_frames)):
@@ -630,10 +634,11 @@ class Facts:
 
     @property
     def module_seen(self) -> bool:
-        """A bare `x` in the use's function can name the module's binding: its kind is `bare`, or a
-        `global x` in this function or one enclosing it names it (ruling 2, the owner's lean of
-        2026-12-11: the declaration makes `x` a name of the declaring function's scope, and a nested
-        def, lambda or comprehension reads it as it reads any name of an open enclosing scope).
+        """A bare `x` in the use's function can name the module's binding: its kind is `bare` (every
+        kind, at every stage, since no-global of 2026-12-12), or a `global x` in this function or one
+        enclosing it names it (the declaration makes `x` a name of the declaring function's scope, and
+        a nested def, lambda or comprehension reads it as it reads any name of an open enclosing scope;
+        the counter-variant `global-kept` restores ruling 2, where only the declaration does).
         No special case: `declaring` is R-RK's nearest declaration, and FRAME_GRAMMAR puts no closed
         frame between a def and a function nested in it."""
         if not self.bound(self.module):
@@ -641,6 +646,68 @@ class Facts:
         if self.has(self.module, "bare"):
             return True
         return self.global_declared
+
+    @property
+    def writes_module(self) -> bool:
+        """No-global (owner, 2026-12-12), with Stage 2: a bare store in a function that binds nothing of
+        `x`, whose nearest visible binding is the module's variable, with no enclosing function binding
+        `x` (seen or not: a store past a later enclosing binding stays refused, R-KX's nested half) and
+        no `global x` (that is `write_through`'s own case, ruling B, now subsumed)."""
+        if self.fn is None or self.bound(self.own) or self.global_declared:
+            return False
+        kind, frame = self.outer
+        if frame is not None or not self.bound(kind) or any(self.bound(k) for _, k in self.enclosing):
+            return False
+        return self.writable_by_declaration(kind)
+
+    @property
+    def binder_reuses_module(self) -> bool:
+        """A binder's target names `x` while the module binds a variable `x` (owner, 2026-12-12: a bare
+        binder may not reuse a visible module variable; "maybe compile error")."""
+        return any(self.region(i, "target") for i in self.regions) and bool(
+            self.bound(self.module) and self.has(self.module, "variable")
+        )
+
+    @property
+    def comp_binder(self) -> bool:
+        """A comprehension's target is among the use's binders (outer or nested)."""
+        rows = self.model.regions
+        return any(
+            not value_at(rows[name]["python_local"], self.stage)
+            for i in self.regions
+            for name in (self.frames[i].region, self.frames[i].inner)
+            if name and value_at(rows[name]["target"], self.stage)
+        )
+
+    @property
+    def binder_under_declaration(self) -> bool:
+        """A binder is in or inside a function that declares `x` (R-MI's case)."""
+        return self.declaring is not None and any(i >= self.declaring for i in self.regions)
+
+    def binder_written(
+        self, comprehensions: bool = False, kinds: Optional[Tuple[str, ...]] = None
+    ) -> Optional[Tuple[object, str]]:
+        """Binders write (owner, 2026-12-12): (the binding a bare statement binder writes, a frame index
+        or "module"; its kind), or None where it declares. The nearest visible binding at the binder: a
+        function frame at or around it bound above it, else the module's. A comprehension's target
+        counts only with `comprehensions` (the variant `comp-target-writes`); `kinds` names the regions
+        to ask about instead (the design variants ask it of a comprehension's walrus)."""
+        for i in self.regions:
+            if kinds is not None:
+                if self.frames[i].region not in kinds:
+                    continue
+            elif not self.region(i, "target") or not (comprehensions or self.region(i, "python_local")):
+                continue
+            for k in range(i, -1, -1):
+                fr = self.frames[k]
+                if self.model.scopes[fr.kind]["function"] and self.bound(fr.binding) and self.visible_at(k):
+                    return k, fr.binding
+                if self.model.scopes[fr.kind]["closed"]:
+                    break
+            if self.bound(self.module):
+                return "module", self.module
+            return None
+        return None
 
     @property
     def outer(self) -> Tuple[str, Optional[int]]:
@@ -914,6 +981,15 @@ BARE = ("store", "aug", "walrus")
 READ = ("read",)
 DECLARATIONS = ("global", "nonlocal")
 STAGES = {"today": ("always", "now"), "ruled": ("always", "pending")}
+# The spelling of the mutable declaration each stage's verdicts are about (owner, 2026-12-12). Today it is
+# the keywordless `x: int = 1`, the one form the compiler parses (`var` is SPY0103). As ruled it is
+# `var x: int = 1` (#1974 B1; `var` a hard keyword, B11, "yes"), and the keywordless form does not survive
+# Stage 2 ("no"): a compile error with a fix-it to `let` or `var`, in a function, a block and at module
+# level (in a class body already by B6), never a typed store. The model has one `var` row, so the spelling
+# moves no verdict: a ruled verdict is about `render(c, spelling="var")`, and the keywordless program itself
+# is refused as ruled before any rule here applies (KEYWORDLESS_AS_RULED).
+SPELLING = {"today": "keywordless", "ruled": "var"}
+KEYWORDLESS_AS_RULED = "refused: a compile error with a fix-it to `let` or `var`"
 
 
 def in_function(c: Config, f: Facts) -> bool:
@@ -931,6 +1007,22 @@ def _claim(id, law, source, uses, guard, verdict, **more) -> Claim:
         verdict,
         **more,
     )
+
+
+def _binder_writes(c: Config, f: Facts) -> Verdict:
+    """`binder-writes`: the read after the binder sees the binding it wrote, with the binder's value
+    (render's region value, or 60 + i for a nested binder), unless a function nested in the binder's
+    declares `x` (then the read means what the declaration names, R-RK)."""
+    where, kind = f.binder_written()
+    if not f.has(kind, "variable"):
+        return refuse("*")  # a `let` or `const` (none in the bed)
+    i = f.regions[0]
+    if any(b in TYPE_MISMATCH_BINDERS for b in (f.frames[i].region, f.frames[i].inner)):
+        return refuse("SPY0220")
+    value = (60 if f.frames[i].inner else 50) + i
+    j = f.declaring
+    seen = where if j is None else "module" if f.frames[j].declared == "global" else j - 1
+    return ("run", ("binder", where, value, seen))
 
 
 def _sources(*sentences: str) -> str:
@@ -995,6 +1087,13 @@ CLAIMS: List[Claim] = [
                     "store writes the module's variable"),
            BARE, lambda c, f: f.write_through is not None, lambda c, f: run(*f.write_through),
            stage="pending", issue="#1974"),
+    _claim("bare-store-writes-module", "#1974",
+           _sources("owner, 2026-12-12 (\"yes\", no-global, landing with Stage 2): a module variable is the outermost "
+                    "scope; a bare store, augmented store or walrus in a function writes it with no `global x`",
+                    "#1974 B9 as amended 2026-10-13: \"A function writes a module `var` with bare `=`\" (restated; it "
+                    "supersedes N6's `global` half, #2424)"),
+           BARE, lambda c, f: f.writes_module, lambda c, f: run("module"),
+           stage="pending", issue="#1974"),
     _claim("bare-store-needs-let", "#1974",
            "#1974 Stage 2: `let` (or an annotated declaration) is required for a new local; a bare store to "
            "a name nothing binds visibly is refused (no sentence names the code)",
@@ -1055,9 +1154,32 @@ CLAIMS: List[Claim] = [
                     "(`for`, `with ... as`, `except ... as`, a `case` capture, a comprehension's `for`) that reuses a name "
                     "visible as a local variable or parameter of its function or an enclosing one is a compile error that "
                     "steers to `for var x`; the module's names and class members do not count",
-                    "owner, 2026-12-11: \"the nested comprehension needs `for var x` too\": a binder target in scope counts"),
-           USES, lambda c, f: f.binder_reuses_local,
+                    "owner, 2026-12-11: \"the nested comprehension needs `for var x` too\": a binder target in scope counts",
+                    "owner, 2026-12-12: binders write (`binder-writes`), so as ruled this holds only where a "
+                    "comprehension's target is involved; whether that target writes too is open"),
+           USES, lambda c, f: f.binder_reuses_local and f.comp_binder,
            lambda c, f: refuse("*"), stage="pending", issue="owner 2026-12-11"),
+    _claim("binder-writes", "N5",
+           _sources("owner, 2026-12-12 (\"me personally, i would go for consistency. simpler language and mental "
+                    "model. linters can steer away from using them, but if someone wants to, they can\"): a bare "
+                    "`for`, `with ... as`, `except ... as` or `case` target behaves like a walrus: on a name nothing "
+                    "visible binds it declares; on a visible `var` (its function's, an enclosing function's, the "
+                    "module's) it writes that binding; on a `let` or `const` it is a compile error; `for var x` "
+                    "shadows. It supersedes the binders ruling's no-reuse rule (2026-12-11) for these binders, and "
+                    "the same morning's compile error over a module variable",
+                    f"the written value's type must fit the variable's: the bed's variables are `int`, so an "
+                    f"exception or a file is SPY0220 ({MEASURED} on `x = ValueError(\"v\")`, `x = open(...)`)"),
+           READ, lambda c, f: not f.binder_under_declaration and not f.comp_binder and f.binder_written() is not None,
+           lambda c, f: _binder_writes(c, f), stage="pending", issue="owner 2026-12-12"),
+    # Not `_claim`: a module-level binder over a module variable counts too.
+    Claim("binder-reuses-module", "N5",
+          "owner, 2026-12-12 (\"maybe compile error\"; the owner was unsure, so it is cheap to revisit): a bare "
+          "binder target that reuses a visible module variable is a compile error that steers to `for var x`; "
+          "shadowing would leave `for var x` pointless and the module variable unreachable in the loop. Superseded "
+          "the same day for statement binders (`binder-writes`): as ruled it holds only where a comprehension's "
+          "target is involved",
+          USES, lambda c, f: f.binder_reuses_module and f.comp_binder and not f.binder_under_declaration,
+          lambda c, f: refuse("*"), stage="pending", issue="owner 2026-12-12"),
     _claim("read-enclosing", "N5",
            _sources(f"{VS}: across a function boundary a nested function writes the outer local only under "
                     "`nonlocal` (the capture is by reference, as in a C# closure). Reads need no declaration",
@@ -1066,8 +1188,8 @@ CLAIMS: List[Claim] = [
            lambda c, f: run("frame", f.visible_enclosing[0], "call" if f.late else "made")),
     _claim("read-module", "N1",
            _sources(f"{VS}: every module-level declaration is visible throughout its module, above and below the declaration",
-                    "owner, 2026-12-11, ruling 2: a module variable is seen from a function only under `global x` "
-                    "in it or in a function enclosing it (BINDING_KINDS `bare`)"),
+                    "owner, 2026-12-12 (no-global): a module variable is read by bare name, as today; ruling 2 of "
+                    "2026-12-11 (`global x` for reads) is withdrawn"),
            READ, lambda c, f: f.module_seen, lambda c, f: run("module")),
     _claim("read-unbound", "N5",
            _sources(f"{VS}: `print(a, b)  # SPY0200`: a name no visible binding binds is undefined",
@@ -1105,8 +1227,9 @@ CLAIMS: List[Claim] = [
                     f"{VS}: a declaration gives the name one meaning for the whole function (R-RK): an annotated "
                     f"declaration of it in a block after `global x` is refused, {MEASURED} (SPY0623)",
                     f"a `case` capture and a comprehension's target: {MEASURED} (SPY0623)",
-                    "owner, 2026-12-11, ruling 2: a binder reusing a module variable the function declared `global x` "
-                    "is refused (steering to `for var x`): the same verdict"),
+                    "owner, 2026-12-12 (`binder-reuses-module`, replacing ruling 2's \"a module variable the "
+                    "function declared global\"): a binder reusing a module variable is refused anyway; under "
+                    "`global x` this claim names the code"),
            READ, lambda c, f: f.binds_under_declaration, lambda c, f: refuse("SPY0623")),
 
     # The module's binding: a program-wide refusal, judged whatever the use.
@@ -1148,6 +1271,21 @@ MODULE_LET_LOSERS = ("own-rebindable", "declaration-writes", "read-own", "read-e
 
 # fmt: off
 RESOLUTIONS: List[Resolution] = [
+    *(Resolution(loser, ("bare-store-writes-module",), "text",
+                 "No-global (2026-12-12): once Stage 2 lands, a bare store writes the module's variable it sees, "
+                 "with no marker; it no longer crosses.")
+      for loser in ("crossing", "cannot-declare-crossing")),
+    Resolution("bare-store-writes-module", ("member-not-bare",), "text",
+               "variable_scoping.md: a bare store in a method to a name the class binds stays SPY0606."),
+    # Only a comprehension's target is left to it (binders write, 2026-12-12), and a comprehension's
+    # target that reuses a module variable with no local between reads the module's; under a
+    # declaration it is `binding-under-declaration`'s (R-MI), so the claim stays out.
+    Resolution("read-module", ("binder-reuses-module",), "text",
+               "The binders ruling extended (2026-12-12): a binder that reuses a module variable refuses the program."),
+    *(Resolution(loser, ("binder-writes",), "text",
+                 "Binders write (2026-12-12): the read after the binder sees the binding it wrote; its value "
+                 "decides the output.")
+      for loser in ("read-own", "read-enclosing", "read-module", "declaration-reads")),
     *(Resolution(loser, ("bare-store-writes-through",), "text",
                  "Rulings A and B (2026-12-11): once Stage 2 lands, a bare store writes the binding it sees, "
                  "with no marker; it no longer crosses.")
@@ -1201,8 +1339,9 @@ RESOLUTIONS: List[Resolution] = [
                  "statements.md refuses a module `let` (SPY0340) and says nothing of what the rest of the "
                  "program does; measured: the program is refused, so no use of it runs.")
       for loser in MODULE_LET_LOSERS),
-    # `read-module < binder-reuses-local` was needed by 21 nested binders under a module variable; once
-    # ruling 2 lands the module variable is not seen there, so it settles nothing and is gone.
+    # `read-module < binder-reuses-local` is gone again (2026-12-12): no-global brought it back for the
+    # nested statement binders, and binders-write took them from `binder-reuses-local`. A comprehension's
+    # target that reuses a local reads that local, which hides the module's.
 ]
 # fmt: on
 

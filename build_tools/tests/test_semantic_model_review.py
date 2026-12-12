@@ -154,24 +154,25 @@ def test_the_decision_numbers_are_the_models(pages):
     ran = [c for c in affected if runs(ruled[c.key()])]
     assert (n["rkx.c.refused"], n["rkx.c.runs"]) == (len(affected) - len(ran), len(ran))
     assert n["rkx.c.wrong"] == sum(differs(c, ruled[c.key()]) for c in ran)
-    # (b) keeps the interim rule; with ruling 2 as ruled it has nothing left to refuse (a module
-    # variable the function did not declare is not seen), so (b) is (c). Before ruling 2 it refused
-    # the 24 interim shapes and ran the 80 that run today.
-    assert (n["rkx.b.refused"], n["rkx.b.runs"], n["rkx.b.wrong"]) == (
-        n["rkx.c.refused"], n["rkx.c.runs"], n["rkx.c.wrong"]) == (48, 56, 54)  # fmt: skip
+    # (b) keeps the interim rule: it refuses the 24 interim shapes and runs the 80 that run today.
+    # (Under ruling 2, superseded 2026-12-12, it had nothing left to refuse and was (c).)
+    assert (n["rkx.b.refused"], n["rkx.b.runs"], n["rkx.b.wrong"]) == (24, 80, 76)
+    assert (n["rkx.c.refused"], n["rkx.c.runs"], n["rkx.c.wrong"]) == (0, 104, 98)
     assert (len(interim), len(running)) == (24, 80)
     # What still differs once every ruling lands: test_what_still_differs_from_python_once_the_
     # rulings_land pins the same counts by class
-    assert (n["residue.today"], n["residue.kept"], n["residue.joined"]) == (530, 81, 0)
-    assert (n["residue.left"], n["residue.block"], n["residue.binder"]) == (81, 81, 0)
-    # 2: the binders ruling (decided 2026-12-11) and its options; test_the_binders_ruling_and_its_
+    assert (n["residue.today"], n["residue.kept"], n["residue.joined"]) == (530, 118, 37)
+    assert (n["residue.left"], n["residue.block"], n["residue.binder"]) == (155, 135, 20)
+    # 2: the binders rulings (2026-12-11 and 12) and their options; test_the_binders_ruling_and_its_
     # options pins the same counts from the variants
     assert n["s2.binders"] == 174 and n["s2.nested"] == 84
     assert (n["s2.1.refused"], n["s2.1.same"], n["s2.1.wrong"]) == (48, 18, 108)
-    assert (n["s2.2.refused"], n["s2.2.same"], n["s2.2.wrong"]) == (163, 11, 0)  # with ruling 2
-    assert (n["s2.3.refused"], n["s2.3.same"], n["s2.3.wrong"]) == (174, 0, 0)  # with ruling 2
-    assert (n["s2.3b.refused"], n["s2.3b.same"], n["s2.3b.wrong"]) == (144, 6, 24)  # as decided
-    assert (n["s2.3m.refused"], n["s2.3m.same"], n["s2.3m.wrong"]) == (174, 0, 0)
+    assert (n["s2.2.refused"], n["s2.2.same"], n["s2.2.wrong"]) == (156, 18, 0)
+    assert (n["s2.3.refused"], n["s2.3.same"], n["s2.3.wrong"]) == (174, 0, 0)  # binders-no-reuse
+    assert (n["s2.3b.refused"], n["s2.3b.same"], n["s2.3b.wrong"]) == (144, 6, 24)  # as decided 2026-12-11
+    assert (n["s2.5.refused"], n["s2.5.same"], n["s2.5.wrong"]) == (132, 26, 16)  # as ruled: binders write
+    assert (n["s2.6.refused"], n["s2.6.same"], n["s2.6.wrong"]) == (108, 26, 40)  # comp-target-writes
+    assert "s2.4.refused" not in n  # `for var x`: no shape spells it
     assert (n["s2.module_left"], n["s2.module_same"]) == (24, 6)
     # 4: the bound extensions
     mapping = json.loads(MAPPING.read_text())
@@ -331,6 +332,13 @@ def test_the_glossary_examples_are_measured():
         assert measure_sharpy(snippet) == sharpy, (program, binder)
         if python != "-":
             assert measure_python(snippet + "main()\n") == python, (program, binder)
+    for where, body, bare, python, let, var in review.KW_WALRUS:  # the keyword walrus forms (2026-12-12)
+        program = review.kw_walrus_program(body, "bare")
+        assert measure_sharpy(program) == bare, where
+        twin = program.replace(" -> None", "").replace(": () -> int", "") + "main()\n"
+        assert measure_python(twin) == python, where
+        assert measure_sharpy(review.kw_walrus_program(body, "let")) == let, where
+        assert measure_sharpy(review.kw_walrus_program(body, "var")) == var, where
 
 
 def test_the_mental_model_reads_the_model(ctx, pages):
@@ -366,51 +374,61 @@ def test_the_three_oracles_card_is_the_cache(pages):
             assert n[f"cs.{stage}.{i}"] == len(by[name])
     for claim, (of, hit) in csharp.rule_matches(ALL, SEEN).items():
         assert (n[f"cs.match.{claim}.of"], n[f"cs.match.{claim}.hit"]) == (of, hit)
-    assert (n["cs.with_py"], n["cs.alone"]) == (25 + 25, 54)  # 25 more under a module `let` (2026-12-11)
-    assert (n["cs.alone_module"], n["cs.alone_comp"]) == (42, 12)
-    assert n["cs.r2_away"] == csharp.variant_agreement(VARIANTS["module-reads-bare"], ALL, SEEN, "ruled")[1] == 120
-    # with 28 write-through twins under a module `let` (2026-12-11)
-    assert (n["cs.left"], n["cs.left_cs"], n["cs.left_apart"]) == (177 + 28, 96 + 28, 81)
+    ruled = csharp.classes(ALL, SEEN, "ruled")
+    method = [c for c in ruled[csharp.WITH_PY] if c.frames[0].kind == "class"]
+    writes = [c for c in ruled[csharp.WITH_PY] if "binder-writes" in {cl.id for cl, _ in judge(c, stage="ruled").fired}]
+    # 75 method reads and 25 more under a module `let` (2026-12-11); 26 binders that write (2026-12-12)
+    assert (n["cs.with_py"], n["cs.with_py.method"], n["cs.with_py.binder"]) == (
+        len(ruled[csharp.WITH_PY]), len(method), len(writes)) == (126, 75 + 25, 26)  # fmt: skip
+    assert (n["cs.alone"], n["cs.alone_comp"], n["cs.alone_other"]) == (18, 18, 0)  # a comprehension's target
+    kept = csharp.variant_agreement(VARIANTS["global-kept"], ALL, SEEN, "ruled")
+    assert (n["cs.ng_toward"], n["cs.ng_away"]) == (kept[2], kept[1]) == (132, 30)  # read backwards: as ruled against it
+    assert n["cs.ng_away.binder"] == 30
+    # with 28 write-through twins under a module `let` (2026-12-11) and 42 module writes (no-global)
+    assert (n["cs.left"], n["cs.left_cs"], n["cs.left_apart"]) == (317, 220, 97)
     assert n["cs.ra_toward"] == csharp.variant_agreement(VARIANTS["nonlocal-required"], ALL, SEEN, "ruled")[2] == 96 + 28
     reasons = sorted(v for k, v in n.items() if k.startswith("cs.no_twin."))
     assert sum(reasons) == len(ALL) - n["cs.twins"]
 
 
 def test_the_rulings_of_2026_12_11_are_the_models(pages):
-    """Ruling 1 (a block declaration shadows), ruling 2 (`global x` for reads too), ruling B (the
-    nested write) and ruling A (`nonlocal` retired with Stage 2): their cards' numbers, re-derived
-    here from the variants and the cache where they are not pinned elsewhere
-    (test_semantic_model_variants.test_ruling_2_what_ifs, _ruling_a_... and _ruling_b_...)."""
+    """Ruling 1 (a block declaration shadows), ruling 2 (`global x` for reads too; superseded
+    2026-12-12 by no-global, its card a record), ruling B (the nested write; subsumed) and ruling A
+    (`nonlocal` retired with Stage 2): their cards' numbers, re-derived here from the variants and the
+    cache where they are not pinned elsewhere (test_semantic_model_variants)."""
     n = numbers(pages[0])
-    # ruling 1: today's behaviour, 135 block reads differed from python before ruling 2, 81 after
+    # ruling 1: today's behaviour; as ruled 135 block reads differ from python, 81 shadowing a local
+    # (C# refuses each, CS0136) and 54 a module variable (C# prints Sharpy's value: a static field)
     assert n["blk.changed"] == 0
-    assert (n["blk.before"], n["blk.module"], n["blk.left"]) == (135, 54, 81)
-    assert (n["blk.twins"], n["blk.cs0136"]) == (81, 81)
-    # ruling 2
-    assert (n["r2.changed"], n["r2.refused"], n["r2.ran"], n["r2.ran_py"]) == (683, 170, 131, 92)
+    assert (n["blk.left"], n["blk.local"], n["blk.module"]) == (135, 81, 54)
+    assert (n["blk.twins"], n["blk.cs0136"], n["blk.cs_same"]) == (135, 81, 54)
+    # ruling 2, as decided: its model (`global-kept`) against the same model reading the module bare
+    # (`module-writes-need-global`)
+    kept, bare = apply(VARIANTS["global-kept"]), apply(VARIANTS["module-writes-need-global"])
+    after = {c.key(): predict(judge(c, stage="ruled", model=kept)) for c in ALL}
+    before = {c.key(): predict(judge(c, stage="ruled", model=bare)) for c in ALL}
+    moved = [c for c in ALL if after[c.key()] != before[c.key()]]
+    refused = [c for c in moved if before[c.key()].startswith("runs:") and not after[c.key()].startswith("runs:")]
+    ran = [c for c in refused if SEEN[c.key()]["sharpy"].startswith("runs:")]
+    assert (n["r2.changed"], n["r2.refused"], n["r2.ran"]) == (len(moved), len(refused), len(ran)) == (683, 170, 131)
+    assert n["r2.ran_py"] == sum(SEEN[c.key()]["sharpy"] == SEEN[c.key()]["python"] for c in ran) == 92
     assert (n["r2.new"], n["r2.new_py"], n["r2.methods"]) == (75, 75, 60)  # walruses: a bare store needs `let`
     assert (n["r2.binders"], n["r2.binders.other"], n["r2.binders.same"]) == (30, 24, 6)
     # R-KX's module half: 41 over a module `const`, and their 41 twins over a module `let` (2026-12-11)
     assert (n["r2.rkx_before"], n["r2.rkx_now"], n["r2.rkx_module"]) == (82, 261, 82)
-    assert (n["r2.per_def.changed"], n["r2.per_def.refused"]) == (24, 16)
     assert n["r2.nested_seen"] == 50
     assert (n["r2.cs.changed"], n["r2.cs.away"], n["r2.cs.toward"]) == (409, 120, 0)
     assert (n["r2.table.shapes"], n["r2.table.rows"]) == (28, 6)
     # the workaround, re-derived: `global x` added to the innermost def of each refused read that
     # runs today is itself a measured shape
-    bare = apply(VARIANTS["module-reads-bare"])
-    ran = [c for c in ALL if predict(judge(c, stage="ruled", model=bare)).startswith("runs:")
-           and predict(judge(c, stage="ruled")).startswith("refused:")
-           and SEEN[c.key()]["sharpy"].startswith("runs:")]  # fmt: skip
     work = [review._workaround(c).key() for c in ran]
-    assert len(ran) == n["r2.ran"] and all(w in SEEN for w in work)
+    assert all(w in SEEN for w in work)
     ok = [w for w in work if SEEN[w]["sharpy"].startswith("runs:") and SEEN[w]["sharpy"] == SEEN[w]["python"]]
-    assert (n["r2.work.ok"], n["r2.work.blocked"], n["r2.work.block"]) == (len(ok), len(work) - len(ok), 18)
+    assert (n["r2.work.ok"], n["r2.work.blocked"], n["r2.work.block"]) == (len(ok), len(work) - len(ok), 18) == (101, 30, 18)
     assert {SEEN[w]["sharpy"] for w in work if w not in ok} == {"refused:SPY0623"}
-    # ruling B: (c) chosen; (a) and (b) are the rejected what-ifs
-    assert (n["nw.a.changed"], n["nw.b.changed"]) == (
-        compare(VARIANTS["nested-write-needs-own-global"], "ruled", ALL).changed,
-        compare(VARIANTS["nonlocal-reaches-declared-global"], "ruled", ALL).changed) == (2, 1)  # fmt: skip
+    # ruling B: (c) chosen and subsumed by no-global; (b) the rejected what-if left
+    assert n["nw.b.changed"] == compare(VARIANTS["nonlocal-reaches-declared-global"], "ruled", ALL).changed == 1
+    assert "nw.a.changed" not in n
     measured = {u: SEEN[f"{u} @ module:var/def+global/def"] for u in review.NESTED_WRITE}
     assert measured["store"]["sharpy"] == measured["aug"]["sharpy"] == "refused:SPY0621"
     assert measured["global"]["sharpy"] == measured["global"]["python"] == "runs:site 1\nmod 1\n"
@@ -418,20 +436,22 @@ def test_the_rulings_of_2026_12_11_are_the_models(pages):
     card = pages[0].split('id="decisions-nested-global-write"', 1)[1].split("</section>", 1)[0]
     # one program, one answer: the bare store as ruled prints what `global x` prints today, as ruled and in python
     assert card.count("<code>site 1 · mod 1</code>") == 4
-    # ruling A
+    # ruling A, with no-global's module writes beside it (Stage 2 undoes both)
     through = [c for c in ALL if "bare-store-writes-through" in {cl.id for cl, _ in judge(c, stage="ruled").fired}]
     assert (n["ra.through"], n["ra.walrus"], n["ra.raises"]) == (
         len(through), sum(c.use == "walrus" for c in through),
         sum(SEEN[c.key()]["python"].startswith("raises:") for c in through)) == (
         558 + 100, 248 + 44, 155 + 28)  # with the 100 twins under a module `let` (2026-12-11)  # fmt: skip
-    assert n["ra.needs_let"] == 180
+    assert n["ra.needs_let"] == 92  # ruling 2 hid 88 more module variables; no-global shows them
     assert (n["ra.old.changed"], n["ra.cs.changed"], n["ra.cs.away"], n["ra.cs.toward"]) == (
         556 + 100, 96 + 28, 96 + 28, 0)  # with the module-`let` twins (2026-12-11)  # fmt: skip
-    # each count with its module-`let` twins (2026-12-11): 100 write-through, 42 nonlocal that run, 259 that differ
-    assert (n["ra.s2.changed"], n["ra.s2.run"], n["ra.s2.new"], n["ra.s2.other"]) == (738 + 100, 558 + 100, 111, 69)
+    unstaged = compare(VARIANTS["stage2-not-landed"], "ruled", ALL)
+    assert (n["ra.s2.changed"], n["ra.s2.run"], n["ra.s2.new"], n["ra.s2.other"]) == (
+        unstaged.changed, unstaged.count("run->refuse"), unstaged.count("refuse->run"), unstaged.count("refuse->other")
+    ) == (903 + 100, 700 + 100, 56, 147)  # with the module-`let` twins
     assert (n["ra.nl.running"], n["ra.nl.runs"], n["ra.nl.differs"]) == (154 + 56 + 42, 0, 1527 + 259)
-    assert (n["ra.gl.runs"], n["ra.gl.reads"]) == (276, 146)
-    assert n["ra.crossing"] == 6
+    assert (n["ra.gl.runs"], n["ra.gl.reads"]) == (88, 0)  # no-global: `global x` decides no read
+    assert n["ra.crossing"] == 49
     page = pages[0]
     assert review.MENTAL_CAPTION in page
     assert "mod.x" in page and "no Python twin" in page
@@ -480,14 +500,18 @@ def test_where_the_rulings_leave_the_language(pages):
             kinds.count("runs"), kinds.count("refused"), kinds.count("raises"))  # fmt: skip
     # the 1,935 shapes under a module `let` (2026-12-11): refused today, as ruled their `const` twins'
     # answers (791 run), so they add 791 runs and 1,935 moves (791 to a run, 1,144 to another code)
-    assert (n["rl.today.runs"], n["rl.ruled.runs"]) == (5678, 4740 + 791)
+    assert (n["rl.today.runs"], n["rl.ruled.runs"]) == (5678, 4983 + 791)
     landed = compare(VARIANTS["pending-rulings-landed"], "today", ALL)
-    assert n["rl.moved"] == landed.changed == 2641 + 1935
-    assert (n["rl.moved.run_refuse"], n["rl.moved.refuse_run"], n["rl.moved.refuse_other"]) == (
-        1584, 646 + 791, 411 + 1144)  # fmt: skip
+    assert n["rl.moved"] == landed.changed == 2503 + 1935
+    assert (n["rl.moved.run_refuse"], n["rl.moved.refuse_run"], n["rl.moved.refuse_other"], n["rl.moved.run_other"]) == (
+        landed.count("run->refuse"), landed.count("refuse->run"), landed.count("refuse->other"), landed.count("run->other")
+    ) == (1439, 744 + 791, 282 + 1144, 38)  # fmt: skip
     assert n["rl.left.today"] == 530
-    # the 100 write-through twins over a module `let`
-    assert (n["rl.left.ruled"], n["rl.left.block"], n["rl.left.through"], n["rl.left.other"]) == (739, 81, 658, 0)
+    # test_what_still_differs_from_python_once_the_rulings_land's classes, with the 100 write-through
+    # twins over a module `let`: 658 writes through, 142 to the module (no-global), 135 block reads, 20
+    # reads after a binder that wrote (binders write)
+    assert (n["rl.left.ruled"], n["rl.left.block"], n["rl.left.through"], n["rl.left.module"], n["rl.left.binder"],
+            n["rl.left.other"]) == (955, 135, 658, 142, 20, 0)  # fmt: skip
     for stage in STAGES:
         by = csharp.classes(ALL, SEEN, stage)
         assert [n[f"rl.cs.{stage}.{i}"] for i in range(len(csharp.CLASSES))] == [len(by[k]) for k in csharp.CLASSES]
@@ -500,18 +524,20 @@ def test_where_the_rulings_leave_the_language(pages):
         assert (n[f"rl.c.{name}.cs_toward"], n[f"rl.c.{name}.cs_away"]) == (away, toward)
     assert n["rl.c.nonlocal-required.refuse_run"] == 556 + 100  # ruling A lets 556 run, and 100 module-let twins
     assert n["rl.c.module-let-not-landed.refuse_run"] == 791  # the const ruling lets the module `let`s run
-    assert n["rl.c.module-reads-bare.run_refuse"] == 170  # ruling 2 refuses 170 that run without it
-    # dead as ruled: the interim rule's claim and resolution, `cannot-declare-crossing`, and the
-    # 14 python_local cells; `crossing` keeps 6; three claims retire with `nonlocal`
+    assert n["rl.c.global-kept.refuse_run"] == 266  # no-global lets 266 run that ruling 2 refused
+    # dead as ruled: the interim rule's claim and resolution, and 9 cells (the blocks' python_local;
+    # the binders' five decide where a binder writes and which binder may not reuse a name, 2026-12-12); `crossing` keeps 49 (no-global's stores past a later enclosing
+    # binding among them) and `cannot-declare-crossing` fires again; three claims retire with `nonlocal`
     dead = review.dead_at_ruled(review.Context(ALL, SEEN, {}, {}, ""))
     # and the module `let`'s refusal with the five resolutions it wins (2026-12-11)
-    assert dead["claims"] == ["cannot-declare-crossing", "interim-no-module-below", "module-let-refused"]
+    assert dead["claims"] == ["interim-no-module-below", "module-let-refused"]
     assert dead["resolutions"] == ["read-module < interim-no-module-below"] + [
         f"{loser} < module-let-refused" for loser in binding.MODULE_LET_LOSERS]
     assert dead["nonlocal"] == ["nonlocal-names-a-local", "nonlocal-not-nested", "nonlocal-bound-below"]
-    assert (n["rl.dead.claims"], n["rl.dead.resolutions"], n["rl.dead.cells"]) == (3, 6, 14)
-    assert n["rl.crossing"] == len(_fires("crossing")) == 6
-    assert all(c.frames[1].binding == "var_after" for c in _fires("crossing"))  # past a later binding
+    assert (n["rl.dead.claims"], n["rl.dead.resolutions"], n["rl.dead.cells"]) == (2, 6, 9)
+    assert n["rl.crossing"] == len(_fires("crossing")) == 49
+    assert all(any(f.binding == "var_after" for f in c.frames) for c in _fires("crossing"))  # past a later binding
+    assert all(predict(judge(c, stage="ruled")) == "refused:SPY0621" for c in _fires("crossing"))
 
 
 def test_the_work_list_cites_what_is_there():
@@ -536,7 +562,7 @@ def test_the_work_list_cites_what_is_there():
         elif ref.startswith("docs/"):
             file, line = ref.rsplit(":", 1)
             assert "P21c" in (repo / file).read_text().split("\n")[int(line) - 1]
-    assert spec == 26
+    assert spec == 32  # no-global, binders write and the retired keywordless form added six (2026-12-12)
     assert all(any(w[0] == g for w in review.WORK) for g in review.WORK_GROUPS)
 
 
@@ -717,7 +743,9 @@ def test_the_rqs_amendment_is_the_models(pages):
         written, amended = review.rqs_derived("reassign", binder, region)
         python = review.RQS_PROBES[("reassign", binder)][2]
         assert amended == (review.COMPILE_ERROR if binder == "comp" else python)
-        assert review.rqs_derived("reuse", binder, region)[1] == review.COMPILE_ERROR  # binder-reuses-local
+        # binders write (2026-12-12); a comprehension's target is still refused (binder-reuses-local)
+        reuse = review.COMPILE_ERROR if binder == "comp" else review.RQS_WRITES
+        assert review.rqs_derived("reuse", binder, region)[1] == reuse
         assert review.rqs_derived("var", binder, region) == (
             review.COMPILE_ERROR + " (no <code>var</code> binder)", reuse_today)
         assert review.RQS_PROBES[("var", binder)][1] == "refused:SPY0104"  # no `var` binder today
@@ -726,13 +754,14 @@ def test_the_rqs_amendment_is_the_models(pages):
 # ---- #1974's October rulings, audited, and the no-global experiment (2026-12-12; nothing ruled) ----
 def test_the_1974_audit_is_the_models(ctx, pages):
     """The audit card: every B-row of #1974 (B1 to B12), the codemod and 2026-09-21 A, each with
-    verdicts from the fixed list, the comments it cites, a "needs the owner" status; its counts are
-    review.keywordless's; the rules card and the mental model say `let` or `var`, citing B1 and B11.
-    `var` enters as a spelling of the `var` row: the row is rendered keywordless, so no shape spells
-    `var` and no verdict can move."""
+    verdicts from the fixed list, the comments it cites, a "decided" status (the owner answered its
+    questions on 2026-12-12, so no row is open); its counts are review.keywordless's; the rules card
+    and the mental model say `let` or `var`, citing B1 and B11. `var` enters as a spelling of the
+    `var` row: the cached programs spell it keywordless, a ruled verdict is about the `var` spelling
+    (binding.SPELLING), and no verdict can move between them."""
     page = pages[0]
     card = page.split('id="start-1974-audit"', 1)[1].split("</section>", 1)[0]
-    assert '<p class="status"><b>Needs the owner.</b>' in card
+    assert '<p class="status"><b>Decided 2026-12-12.</b>' in card
     assert page.index('id="start-1974-audit"') < page.index('id="start-rulings"')
     rows = [r[0] for r in review.AUDIT_1974]
     assert rows == [f"B{i}" for i in range(1, 13)] + ["Codemod", "2026-09-21 A"]
@@ -742,54 +771,68 @@ def test_the_1974_audit_is_the_models(ctx, pages):
     for cid in (6159692382, 6159729921, 6160760816, 5769046675):
         assert f"issuecomment-{cid}" in card
     open_rows = [r[0] for r in review.AUDIT_1974 if "open" in r[5]]
-    assert open_rows == ["B11", "2026-09-21 A"]
-    assert len(review.AUDIT_OPEN) == 4 and review.AUDIT_OPEN[0].startswith("Whether a keywordless")
+    assert open_rows == []
+    assert len(review.AUDIT_OPEN) == 4 and review.AUDIT_OPEN[0].startswith('Decided ("no")')
     n = numbers(page)
     kw = review.keywordless(ctx.shapes)
     spelled = {c.key() for k in ("function", "module", "field") for c in kw[k]}
     runs = [c for c in kw["redeclares"] if predict(judge(c, stage="ruled")).startswith("runs:")]
     assert (n["au.spelled"], n["au.function"], n["au.module"], n["au.field"]) == (
         len(spelled), len(kw["function"]), len(kw["module"]), len(kw["field"])) == (7179, 5013, 2852, 748)  # fmt: skip
-    assert (n["au.redeclares"], n["au.redeclares_run"]) == (len(kw["redeclares"]), len(runs)) == (3090, 1837)
+    assert (n["au.redeclares"], n["au.redeclares_run"]) == (len(kw["redeclares"]), len(runs)) == (3090, 1890)
     assert n["au.moved"] == 0 and n["au.shapes"] == len(ctx.shapes)
+    assert (n["au.respelled"], n["au.static"]) == (7722, 7722 - 7179)
     assert not any(re.search(r"\bvar x\b", review.render(c)) for c in ctx.shapes)  # no shape spells `var`
     by_key = {c.key(): c for c in ctx.shapes}
     assert "    x: int = " in review.render(by_key["store @ module:none/def:var"])
     rule1, row1 = review.RULES[0][0], review.MENTAL_ROWS[0][7]
     for text in (rule1, row1):
-        assert "<code>var</code>" in text and "B1" in text and "B11" in text and "open" in text, text
+        assert "<code>var</code>" in text and "B1" in text and "B11" in text and "2026-12-12" in text, text
+        assert "compile error with a fix-it" in text, text  # the keywordless form retired (2026-12-12)
     assert "an annotated declaration, a parameter" not in rule1 + row1
 
 
 def test_the_no_global_card_is_the_models(ctx, pages):
-    """The no-global experiment's card (variants.NO_GLOBAL, judged at `ruled`): what moves, the
-    Python residue, C#, the pairs that add a module variable (one silent class: the walrus on a new
-    name), the enclosing-function twin as ruled, and the `global` lines it deprecates (rescanned)."""
+    """No-global's card (decided 2026-12-12): ruling 2's model (`global-kept`) against no-global as decided
+    that morning (`binders-no-reuse`; binders write later the same day, their own card), each judged at
+    `ruled` and compared here shape by shape: what moves, the Python residue, C#, the pairs that add a
+    module variable (one silent class: the walrus on a new name, the accepted hazard "iii"), the
+    enclosing-function twin, and the `global` lines it deprecates (rescanned)."""
     from pathlib import Path
+
+    from build_tools.semantic_model.experiment import classify
 
     page = pages[0]
     card = page.split('id="start-no-global"', 1)[1].split("</section>", 1)[0]
-    assert '<p class="status"><b>Not ruled; needs the owner.</b>' in card
+    assert '<p class="status"><b>Decided 2026-12-12</b>' in card
     n = numbers(page)
-    for name, label in (("no-global", "main"), ("no-global-binders-ignore-module", "sub")):
-        cmp = compare(VARIANTS[name], "ruled", ctx.shapes)
+    kept = apply(VARIANTS["global-kept"])
+    models = {"main": apply(VARIANTS["binders-no-reuse"]), "sub": apply(VARIANTS["binders-ignore-module"])}
+    for label, model in models.items():
+        kinds = [classify(judge(c, stage="ruled", model=kept), judge(c, stage="ruled", model=model)) for c in ctx.shapes]
         for kind in ("run->refuse", "refuse->run", "run->other", "refuse->other"):
-            assert n[f"ng.{label}.{kind.replace('->', '_')}"] == cmp.count(kind)
+            assert n[f"ng.{label}.{kind.replace('->', '_')}"] == sum(k is not None and k[0] == kind for k in kinds)
     assert (n["ng.changed"], n["ng.main.run_refuse"], n["ng.main.refuse_run"], n["ng.main.run_other"],
             n["ng.main.refuse_other"]) == (656, 27, 224, 58, 347)  # fmt: skip
     assert (n["ng.sub.changed"], n["ng.sub.run_refuse"], n["ng.sub.refuse_run"]) == (638, 17, 254)
-    assert (n["ng.resid.ruled"], n["ng.resid"], n["ng.resid.sub"]) == (739, 935, 959)
+
+    def residue(model):
+        return {c.key() for c in ctx.shapes if (r := predict(judge(c, stage="ruled", model=model))).startswith("runs:")
+                and r != SEEN[c.key()]["python"]}  # fmt: skip
+
+    base, main = residue(kept), residue(models["main"])
+    assert (n["ng.resid.ruled"], n["ng.resid"], n["ng.resid.sub"]) == (len(base), len(main), len(residue(models["sub"]))) == (739, 935, 959)
+    assert base <= main  # nothing leaves the residue
     assert (n["ng.resid.walrus"], n["ng.resid.store"], n["ng.resid.aug"], n["ng.resid.read"]) == (58, 42, 42, 54)
-    assert n["ng.resid"] - n["ng.resid.ruled"] == 58 + 42 + 42 + 54  # nothing leaves the residue
-    agree = csharp.variant_agreement(VARIANTS["no-global"], ctx.shapes, SEEN, "ruled")
+    assert n["ng.resid"] - n["ng.resid.ruled"] == 58 + 42 + 42 + 54
+    agree = review.models_agreement(ctx, kept, models["main"])
     assert (n["ng.cs.changed"], n["ng.cs.toward"], n["ng.cs.away"]) == agree == (409, 132, 0)
     assert (n["ng.cs.sub.toward"], n["ng.cs.sub.away"], n["ng.cs.r2"]) == (162, 0, 120)
     assert (n["ng.cs.reads"], n["ng.cs.aug"]) == (90, 42) and 90 + 42 == n["ng.cs.toward"]
-    model = apply(VARIANTS["no-global"])
-    ruled = review.added_module_variable(ctx.shapes)
-    pairs = review.added_module_variable(ctx.shapes, model)
+    ruled = review.added_module_variable(ctx.shapes, kept)
+    pairs = review.added_module_variable(ctx.shapes, models["main"])
     assert sum(len(v) for v in pairs.values()) == sum(len(v) for v in ruled.values()) == n["ng.pairs"] == 2698
-    assert not any(k[0] in ("silent", "run->refuse") for k in ruled)  # as ruled, adding one breaks nothing
+    assert not any(k[0] in ("silent", "run->refuse") for k in ruled)  # under ruling 2, adding one breaks nothing
     assert (n["ng.pairs.ruled.silent"], n["ng.pairs.ruled.global"], n["ng.pairs.ruled.declared_reads"]) == (0, 130, 52)
     assert all(any(f.declared == "global" for f in c.frames) for c in ruled[("refuse->run", "read")])
     silent = {k: v for k, v in pairs.items() if k[0] == "silent"}
@@ -797,10 +840,12 @@ def test_the_no_global_card_is_the_models(ctx, pages):
     for c in silent[("silent", "walrus", "new", "module")]:
         alone = review.replace(c, module="none")
         assert predict(judge(alone, stage="ruled")) == SEEN[alone.key()]["python"]  # a new local, as python
-        assert predict(judge(c, stage="ruled")) == SEEN[c.key()]["python"]  # as ruled, unchanged by the module
+        assert predict(judge(c, stage="ruled", model=kept)) == SEEN[c.key()]["python"]  # under ruling 2, unchanged
         assert SEEN[c.key()]["sharpy"] == "refused:SPY0621"  # today: N6
+    as_ruled = review.added_module_variable(ctx.shapes)  # binders write: the same one silent class
+    assert {k: len(v) for k, v in as_ruled.items() if k[0] == "silent"} == {("silent", "walrus", "new", "module"): 58}
     assert (n["ng.pairs.walrus_refused"], n["ng.pairs.stores"], n["ng.pairs.reads"]) == (17, 84, 192)
-    enclosing = review.added_enclosing_variable(ctx.shapes)
+    enclosing = review.added_enclosing_variable(ctx.shapes, kept)
     assert n["ng.enclosing.walrus"] == len(enclosing[("silent", "walrus", "new", "frame")]) == 46
     repo = Path(review.REPO)
 
@@ -815,3 +860,157 @@ def test_the_no_global_card_is_the_models(ctx, pages):
     assert (n["ng.global.fixtures"], n["ng.global.fixture_files"]) == (fix_lines, len(fix)) == review.GLOBAL_LINES["fixtures"][:2]
     assert sum(f.with_suffix(".expected").exists() for f in fix) == 28
     assert sum(f.with_suffix(".error").exists() for f in fix) == 9
+
+
+# ---- binders write, the keyword walrus, declare or write (2026-12-12) --------------------------
+def test_the_var_spelling_respells_every_keywordless_line():
+    """Decided 2026-12-12: the keywordless `x: int = 1` is retired, and every ruled verdict is about
+    the `var` spelling #1974's codemod writes (binding.SPELLING). Respelling changes 7,722 programs
+    and leaves no keywordless line; today's spelling is the one the cache measured."""
+    from build_tools.semantic_model.render import render
+
+    assert binding.SPELLING == {"today": "keywordless", "ruled": "var"}
+    changed = 0
+    for c in ALL:
+        today, ruled = render(c), render(c, spelling="var")
+        assert not re.search(r"(?m)^\s*x: int = ", ruled), c.key()
+        assert ruled.replace("var x: int = ", "x: int = ") == today, c.key()
+        changed += today != ruled
+    assert changed == 7722
+    with pytest.raises(ValueError):
+        render(ALL[0], spelling="let")
+
+
+def test_the_binders_write_card_is_the_models(ctx, pages):
+    """Binders write (owner, 2026-12-12): the card's numbers against the binders as ruled that morning
+    (`binders-no-reuse`), re-derived here; test_the_binders_ruling_and_its_options pins the 174."""
+    page = pages[0]
+    card = page.split('id="start-binders-write"', 1)[1].split("</section>", 1)[0]
+    assert '<p class="status"><b>Decided 2026-12-12</b>' in card
+    assert review.esc(review.BINDERS_WRITE_WORDS) in card
+    n = numbers(page)
+    morning = apply(VARIANTS["binders-no-reuse"])
+    before = {c.key(): predict(judge(c, stage="ruled", model=morning)) for c in ALL}
+    after = {c.key(): predict(judge(c, stage="ruled")) for c in ALL}
+    moved = [c for c in ALL if before[c.key()] != after[c.key()]]
+    runs = [c for c in moved if after[c.key()].startswith("runs:")]
+    assert all(before[c.key()].startswith("refused:") for c in moved)  # none that ran is refused
+    module = [c for c in runs if judge(c, stage="ruled").verdicts[0][1][1] == "module"]
+    py = [c for c in runs if after[c.key()] == SEEN[c.key()]["python"]]
+    typed = [c for c in moved if after[c.key()] == "refused:SPY0220"]
+    assert (n["bw.changed"], n["bw.refuse_run"], n["bw.refuse_other"]) == (len(moved), len(runs), len(moved) - len(runs)) == (140, 46, 94)
+    assert (n["bw.own"], n["bw.module"], n["bw.py"], n["bw.typed"]) == (len(runs) - len(module), len(module), len(py), len(typed)) == (26, 20, 26, 70)
+    assert not set(map(id, py)) & set(map(id, module))  # python's binder never writes the module's variable
+    fired = [c for c in ALL if "binder-writes" in {cl.id for cl, _ in judge(c, stage="ruled").fired}]
+    silent = [c for c in fired if SEEN[c.key()]["sharpy"].startswith("runs:") and after[c.key()].startswith("runs:")
+              and SEEN[c.key()]["sharpy"] != after[c.key()]]  # fmt: skip
+    loud = [c for c in fired if SEEN[c.key()]["sharpy"].startswith("runs:") and after[c.key()].startswith("refused:")]
+    assert (n["bw.fired"], n["bw.today.silent"], n["bw.today.loud"]) == (len(fired), len(silent), len(loud)) == (116, 38, 62)
+    assert n["bw.today.silent_py"] == sum(after[c.key()] == SEEN[c.key()]["python"] for c in silent) == 26
+    assert (n["bw.cs.changed"], n["bw.cs.toward"], n["bw.cs.away"]) == (124, 0, 30)
+    assert (n["bw.resid"], n["bw.resid.morning"]) == (955, 935)
+    assert (n["bw.pairs.silent"], n["bw.pairs.binders"], n["bw.enclosing.silent"]) == (58, 16, 8)
+    comp = compare(VARIANTS["comp-target-writes"], "ruled", ALL)
+    assert (n["cw.changed"], n["cw.refuse_run"], n["cw.refuse_other"]) == (comp.changed, comp.count("refuse->run"), comp.count("refuse->other")) == (37, 26, 11)
+    assert n["cw.py"] == 0  # a Python 3 comprehension's target never writes the function's variable
+    assert (n["cw.cs.changed"], n["cw.cs.toward"], n["cw.cs.away"]) == csharp.variant_agreement(
+        VARIANTS["comp-target-writes"], [c for c in ALL if c.module != "let"], SEEN, "ruled") == (35, 0, 4)
+
+
+def test_the_keyword_walrus_card(ctx, pages):
+    """The keyword walrus investigation (needs the owner): every position, and the silent class a lint
+    to `(let x := e)` would close (the no-global card's walrus on a new name)."""
+    page = pages[0]
+    card = page.split('id="start-keyword-walrus"', 1)[1].split("</section>", 1)[0]
+    assert '<p class="status"><b>Needs the owner.</b>' in card
+    assert card.count("<tr><td>") == len(review.KW_WALRUS) == 7
+    n = numbers(page)
+    assert (n["kw.silent"], n["kw.new_name"]) == (58, 58)
+    for _, _, bare, python, let, var in review.KW_WALRUS:
+        assert bare == python and (let, var) == ("refused:SPY0100", "refused:SPY0104")
+
+
+def test_the_closure_programs_are_measured():
+    """The per-pass table (start-declare-or-write): python here, and this compiler where one is built.
+    The C# column is test_the_closure_twins_are_what_roslyn_does's (test_semantic_model_csharp)."""
+    from build_tools.ruling_evidence import EvidenceError, measure_python, measure_sharpy, sharpyc_path
+
+    assert len(review.CLOSURES) == 5
+    for label, body, _, _, python, _ in review.CLOSURES:
+        assert measure_python(review.closure_python(body)) == python, label
+
+    try:
+        sharpyc_path()
+    except (EvidenceError, OSError, FileNotFoundError) as exc:
+        pytest.skip(f"no built compiler: {exc}")
+    for label, body, _, sharpy, _, _ in review.CLOSURES:
+        assert measure_sharpy("def main() -> None:\n" + body) == sharpy, label
+
+
+def test_the_corpus_scan_counts():
+    """corpus_scan: a textual estimate, pinned; three fixtures are its positive controls (one hit per
+    class the card counts), and a float literal's exponent is not a name."""
+    from pathlib import Path
+
+    from build_tools.semantic_model.corpus_scan import corpus, scan
+
+    repo = Path(review.REPO)
+    counts = {name: {k: len(v) if isinstance(v, list) else v for k, v in r.items()} for name, r in corpus(repo).items()}
+    assert counts["stdlib"] == {"files": 61, "walrus_new": 0, "walrus_all": 0, "for_reuse": 0, "for_all": 74,
+                                "binder_reuse": 0, "binder_all": 39, "comp_reuse": 0, "comp_all": 0,
+                                "read_after": 0, "read_after_reused": 0}  # fmt: skip
+    assert counts["fixtures"] == {"files": 4290, "walrus_new": 56, "walrus_all": 88, "for_reuse": 19, "for_all": 608,
+                                  "binder_reuse": 11, "binder_all": 200, "comp_reuse": 7, "comp_all": 245,
+                                  "read_after": 1, "read_after_reused": 13}  # fmt: skip
+    fixtures = repo / "src/Sharpy.Compiler.Tests/Integration/TestFixtures"
+    walrus = scan(fixtures / "basics/walrus_operator_0001.spy")
+    assert [w.split(":", 1)[1] for w in walrus["walrus_new"]] == ["3:n"]
+    loop = scan(fixtures / "basics/let_after_for_loop.spy")
+    assert [w.split(":", 1)[1] for w in loop["for_reuse"]] == ["5:x:def"]
+    assert [w.split(":", 1)[1] for w in loop["read_after_reused"]] == ["7:x"]
+    leak = scan(fixtures / "errors/for_loop_scope_leak_error.spy")
+    assert [w.split(":", 1)[1] for w in leak["read_after"]] == ["4:i"]
+
+
+def test_the_designs_card_is_the_models(ctx, pages):
+    """Declare or write (needs the owner): the three designs' numbers. Independently: under (B) and (A)
+    no pair that adds a module variable or an enclosing local turns a new name into a write (the
+    walrus on a new name is refused instead), as (C) has 58 and 24; and `walrus-needs-let` refuses
+    exactly the walruses that declare a new local as ruled."""
+    page = pages[0]
+    card = page.split('id="start-declare-or-write"', 1)[1].split("</section>", 1)[0]
+    assert '<p class="status"><b>Needs the owner.</b>' in card
+    assert review.esc(review.PER_PASS_WORDS) in card
+    n = numbers(page)
+    models = {"C": None, "B": apply(VARIANTS["positions"]), "A": apply(VARIANTS["keyword-only"])}
+    for key, model in models.items():
+        mod = review.added_module_variable(ctx.shapes, model)
+        enc = review.added_enclosing_variable(ctx.shapes, model)
+        new = (sum(len(v) for k, v in mod.items() if k[0] == "silent" and k[2] == "new"),
+               sum(len(v) for k, v in enc.items() if k[0] == "silent" and k[2] == "new"))  # fmt: skip
+        assert new == {"C": (58, 24), "B": (0, 0), "A": (0, 0)}[key], key
+        assert (n[f"dw.{key}.mod.declare"], n[f"dw.{key}.enc.declare"]) == new
+        assert n[f"dw.{key}.mod.write"] == n[f"dw.{key}.mod.read"] == 0  # a module variable takes no write or read
+    walrus = [c for c in ctx.shapes if c.use == "walrus"]
+    fires = 0
+    for c in walrus:
+        new_local = judge(c, stage="ruled").verdicts == [("run", ("new",))]
+        refused = "walrus-needs-let" in {cl.id for cl, _ in judge(c, stage="ruled", model=models["B"]).fired}
+        # every walrus that declares as ruled is refused; the rest it reaches are refused as ruled too
+        # (a method's walrus over a member, SPY0606)
+        assert refused if new_local else (not refused or predict(judge(c, stage="ruled")) == "refused:SPY0606"), c.key()
+        fires += refused
+    assert fires == 76 + 48
+    expected = {
+        "C": {"today": 6014, "vs_c": 0, "resid": 955, "resid.store": 800, "resid.binder": 20, "resid.block": 135,
+              "loud": 3699, "loud.walrus-needs-let": 0, "loud.bare-binder-needs-var": 0},
+        "B": {"today": 6004, "vs_c": 280, "resid": 1055, "resid.store": 800, "resid.binder": 120, "resid.block": 135,
+              "loud": 3712, "loud.walrus-needs-let": 124, "loud.bare-binder-needs-var": 0},
+        "A": {"today": 6172, "vs_c": 190, "resid": 981, "resid.store": 800, "resid.binder": 46, "resid.block": 135,
+              "loud": 3749, "loud.walrus-needs-let": 124, "loud.bare-binder-needs-var": 21},
+    }  # fmt: skip
+    for key, values in expected.items():
+        assert {k: n[f"dw.{key}.{k}"] for k in values} == values, key
+        assert n[f"dw.{key}.vs_c"] == sum(
+            predict(judge(c, stage="ruled", model=models[key])) != predict(judge(c, stage="ruled")) for c in ctx.shapes)
+    assert sum(len(d[4]) for d in review.DESIGNS) == 3 + 0 + 2
