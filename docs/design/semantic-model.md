@@ -821,14 +821,46 @@ computed split is sharpyc's emitted C# for the fixtures that compile, the initia
 the refused ones): module 109 (77 constant, 26 computed, 6 in SPY0278 cycle fixtures); class body
 105 (74, 20, 11 a cycle or unknown); function body 11 (10, 1).
 
-**(iii) A class body (open).** A class-body `const` is implicitly static and takes any initializer
-today (measured: `const K: int = seven()` runs, a `static readonly` member); a class-body `let` is
-refused (SPY0340, statements.md:165, steering to a field or a `const`). The ruling leaves a computed
-class constant without a spelling: (a) a class-body `let` as an assign-once static member (C#
-`static readonly`), as at module level; (b) as an assign-once instance member (C# `readonly`; the
-spec says there is no per-instance constant, statements.md:348); (c) another spelling (a `@static`
-field, losing assign-once, or a read-only static property); (d) the class-body `const` keeps any
-initializer.
+**(iii) A class body: decided 2026-12-12, (b).** "class-body should be instance, because we have
+`@static` and that would mean `let` is implicitly static in class bodies. at module level it makes
+sense because the way we model modules is a class with only static readonly or const members or
+nested def/classes." A class-body `let` is an assign-once instance member (C# `readonly`). The choice
+as put: (a) a static member, as at module level; (b) an instance member (chosen); (c) another
+spelling (a `@static` field, losing assign-once, or a read-only static property); (d) the class-body
+`const` keeps any initializer. Today a class-body `const` is implicitly static and takes any
+initializer (`const K: int = seven()` runs, a `static readonly` member); a class-body `let` is
+refused (SPY0340, statements.md:165). Measured with sharpyc @ 1ac62e77d (`review.CLASS_PROBES`,
+re-measured by `test_the_glossary_examples_are_measured`):
+
+- *Derived, not ruled: a computed class constant is `@static let`.* `@static` is accepted on a field
+  (`@static x: int = seven()` runs) and refused on a `let` and on a `const` (SPY0105), so `@static
+  let` needs both the decorator and the class-body `let` accepted. A spelling exists today: `@final`
+  on a field is the assign-once instance field (feature_roadmap.md 1.3, C# `readonly`, SPY0440
+  outside `__init__`), and `@static @final x: int = seven()` runs (a guarded `ref readonly` static
+  property). Under reading (ii) of (1) below, a class-body `let` means what a `@final` field means;
+  whether both stay is open.
+- *In the model: nothing changes, nothing is added.* A method never reads a class member bare (the
+  class body is closed, `member-not-bare`), and no shape stores through `self.x` or `C.x` or has an
+  `__init__`. Of the 933 groups of shapes that differ only in the class body's member (a field, a
+  `@static` field or a `const`, above or below the method), none differs in verdict or output at
+  either stage (`review.class_member_groups`, `test_the_class_body_ruling_is_the_models`): the
+  member's kind decides no shape, so a class-body `let` would decide none either.
+- *(1) Where an instance `let` may be assigned (open).* Today a plain field is writable anywhere (in
+  `__init__`, twice, in a method, from outside: all run). A `@final` field is assignable in its
+  initializer and in `__init__`, any number of times there (set twice prints 3, as C# `readonly`
+  allows in a constructor), refused in a method (SPY0440), and a store from outside its class
+  crashes the compiler (CS0191 behind SPY0908). Reading (i), the initializer only: a `let` without
+  an initializer is refused, and a value from a constructor argument needs a field or `@final`.
+  Reading (ii), the initializer or `__init__` (C# `readonly`, today's `@final`): `self.name = name`
+  works and `let` means what `@final` means; "assign-once" then needs a rule C# does not have.
+- *(2) A class-body `const` stays static* under the compile-time-constant meaning: one value for
+  every instance, no instance `const` in C#, statements.md:321 ("implicitly `@static`"), and `@static
+  const` is SPY0105. Reading one through an instance crashes (CS0176 behind SPY0908, #2147, where
+  statements.md:345 says it works); a store through `self` or the class crashes (#2435).
+- *(3) The 20 computed class-body `const`s* (`review.CLASS_COMPUTED`, checked against the fixtures'
+  lines) each become `@static let`: 11 in a class, 1 in a struct, 8 in an interface. An interface's
+  `@static` field crashes today (CS0120, #2383) and a `let` in an interface is SPY0340, so the 8
+  need #2383 first; a computed interface `const` runs today.
 
 **(iv) A function body.** A local `const` is allowed today (variable_declaration.md:10) with any
 initializer (measured: `const k: int = len([1, 2])` runs; rebinding it is SPY0225). A computed one
@@ -852,14 +884,15 @@ last message". Row by row, with what carries each as ruled:
 | 2 | on an existing `var` it writes | unchanged | `own-rebindable` |
 | 3 | on a `let` or a parameter it is a compile error | on a `let` an error, on a parameter it writes | `own-fixed`, `walrus-on-fixed`; `param.rebindable` true |
 | 4 | across a function boundary it follows N6 | writes the nearest visible binding as a plain `=` does once Stage 2 lands, a module variable visible only under `global x` | `bare-store-writes-through`; `var.bare` false |
-| 5 | a name in a statement header is always a new `let` for that body | a new var-like binding; a bare one may not reuse a visible local or declared global; `var` makes an explicit new binding that may shadow | `binder-reuses-local`, `binding-under-declaration`; var-like recorded in REGIONS `rebindable` but read by no claim; `for var x` is not a shape |
+| 5 | a name in a statement header is always a new `let` for that body | a new var-like binding, except a comprehension's `for` target, which is not reassignable (a walrus onto it stays a compile error; 2026-12-12); a bare one may not reuse a visible local or declared global; `var` makes an explicit new binding that may shadow | `binder-reuses-local`, `binding-under-declaration`; var-like recorded in REGIONS `rebindable` but read by no claim; `comp-target.rebindable` false at every stage; `for var x` is not a shape |
 | 6 | "where either would print something other than Python does, the program is a compile error" | removed | no claim compares with Python |
 
 The header row by example (`review.RQS_PROBES`, measured today for the five binders; the other
 columns derived): reassigning the target in its body runs today as in Python for `for`, `except` and
 `case`, crashes for `with` (SPY0908), and is SPY0704 for a comprehension's target (Python's
 SyntaxError); R-QS as written refuses each (a `let` rebound); as amended each runs as Python, the
-comprehension's target staying refused (REGIONS: the row's "var-like" does not single it out). A
+comprehension's target staying refused (the owner, 2026-12-12: "keep the exception, comprehension
+target stays a compile error"; REGIONS `comp-target.rebindable` is false at every stage). A
 target reusing a visible local, read after: today every bare binder shadows, so `for`, `with`,
 `except` and `case` print the outer local where Python prints the binder's value (or raises, for
 `except`), the comprehension prints `0` as Python does; R-QS as written refuses the four that differ;
@@ -883,9 +916,11 @@ load, piece 3; a lambda or comprehension inside another is left out to bound the
 
 ## Where the rulings leave the language
 
-Every ruling to 2026-12-11 landed together (`ruled`): R-KX with its nested half, the binders
+Every ruling to 2026-12-12 landed together (`ruled`): R-KX with its nested half, the binders
 ruling, the parameters ruling, rulings 1 and 2, rulings A, B and C with #1974's Stage 2, C refined
-(`const` a compile-time constant, a module `let`) and R-QS as amended. The
+(`const` a compile-time constant, a module `let`), R-QS as amended (row 5's comprehension exception
+kept, 2026-12-12) and a class-body `let` an instance member (2026-12-12, outside the model's
+shapes). The
 review page's first card ("Where the rulings leave the language") is generated from the same
 tables; `test_each_rule_in_force_is_carried_by_the_model` holds each line's tie.
 
@@ -895,6 +930,9 @@ tables; `test_each_rule_in_force_is_carried_by_the_model` holds each line's tie.
 1a. `const` is a compile-time constant; `let` is an assign-once binding whose object may be mutable,
    and a computed initializer takes `let`; neither is rebound (`const.rebindable`,
    `module_let.rebindable` and `.declarable` false; the initializer is outside the model).
+1b. A class-body `let` is an assign-once instance member, and a class-body `const` is static
+   (2026-12-12); a computed class constant is `@static let` (derived). Outside the model: a class
+   member's kind decides no shape.
 2. A binder shadows only when it says so (`for var x`, `case var x`, a comprehension's
    `for var x`); a bare binder may not reuse a visible local, nor a module variable the function
    declared `global` (`binder-reuses-local`, `binding-under-declaration`).
@@ -912,7 +950,8 @@ tables; `test_each_rule_in_force_is_carried_by_the_model` holds each line's tie.
 9. `global x` is the only marker; `nonlocal` is deprecated, accepted with today's meaning until
    removed (`declaration-writes`, `global-names-a-variable`, `nonlocal-names-a-local`).
 10. Parameters and binder targets are reassignable (`param.rebindable`, the binder regions'
-    `rebindable`).
+    `rebindable`), except a comprehension's `for` target: a walrus onto it stays a compile error
+    (2026-12-12; `comp-target.rebindable` false).
 11. A `let` is immutable (#1974; `let.rebindable` false as ruled, `own-fixed`, `walrus-on-fixed`,
     `never-written-from-another-function`).
 12. R-KX: no read above its declaration while an outer binding exists, including from a nested
@@ -958,8 +997,10 @@ claims `cannot-declare-crossing`, `interim-no-module-below` and `module-let-refu
   walrus_operator.md:135; comprehensions.md:190. *Can land now:* statements.md:123 (Stage 2's
   description gains the retirement); variable_declaration.md:53 ("module scope `const`-only", stale
   since the B9 amendment that statements.md:171 records); ruling 2's nine sentences. For the const
-  ruling: statements.md:154 (module `let` refused, SPY0340), :165 (class-body `let`, per the open
-  class-body choice), :303 and its example :313 (any initializer); variable_declaration.md:10 (the
+  ruling: statements.md:154 (module `let` refused, SPY0340), :165 (class-body `let`: an instance
+  member, `@static let` a computed class constant), :303 and its example :313 (any initializer),
+  :348 ("no such thing as a per-instance constant"; its "`@final` field (if added in a future
+  version)" is stale); variable_declaration.md:10 (the
   forms table), :44 and :266 (module `let` refused). For R-QS row 3: walrus_operator.md:135 ("over a
   `let` or a parameter it is refused").
 - *rulings.yaml and the charter:* R-SZ (with Stage 2); R-QS amended: row 4 with Stage 2, rows 3, 5
@@ -972,30 +1013,36 @@ claims `cannot-declare-crossing`, `interim-no-module-below` and `module-let-refu
   `construct-target-reuses-outer-name` amended by the binders ruling; `block-scoping-*` unchanged.
 - *Issues:* #2425 (amend to the binders ruling and R-KX's nested half), #2844 (stays open, a bug),
   #1974 (B3 withdrawn, B4 amended, the `nonlocal` deprecation added to Stage 2; B9: a module `let`
-  assign-once and read bare, landable before Stage 2), #2153 (stays open; its B3 premise goes).
+  assign-once and read bare, landable before Stage 2), #2153 (stays open; its B3 premise goes);
+  #2435 lacks two cells measured here (a store to a `@final` field from outside its class, CS0191;
+  to a `@static @final` field through the class, CS0117; both behind SPY0908); #2383 (an
+  interface's `@static` field, CS0120) blocks `@static let` in an interface.
 - *Compiler:* with Stage 2: the bare-store-to-a-new-name diagnostic and its `let` steer;
   write-through (A, B); the `nonlocal` deprecation. Now: `global x` for reads (with its steer, the
   interim retiring); `let` immutable; R-KX; `var` in binder positions and the bare-binder refusal;
   the `with`-target rebind crash; a module `let` accepted (SPY0340 and its steer retire at module
   level; read bare, never rebound, a read-only static named as a variable); a new diagnostic for a
-  `const` whose initializer is not a compile-time constant, steering to `let`.
+  `const` whose initializer is not a compile-time constant, steering to `let`; a class-body `let`
+  accepted as an instance member and `@static` on it (SPY0340, SPY0105 today), where it may be
+  assigned and whether a `@final` field stays beside it open.
 - *Migration:* now: the stdlib's 78 `const`s and 34 `let`s, and `global x` in 13 functions; the
-  fixtures' 172 variables; the fixtures' computed `const`s to `let` (26 module, 20 class body, 1
-  local). With Stage 2: `nonlocal` in 9 lines of 7 fixtures (3 `.error`), none in the stdlib;
+  fixtures' 172 variables; the fixtures' computed `const`s to `let` (26 module, 1 local) and to
+  `@static let` (20 in a type body, 8 of them in an interface). With Stage 2: `nonlocal` in 9 lines
+  of 7 fixtures (3 `.error`), none in the stdlib;
   every bare first binding to `let` (not counted).
 
 **In what order:**
 
 | Step | Needs first | Why |
 |---|---|---|
-| 1. A module `let` accepted (#1974 B9) | nothing | the stdlib's 34 need it; refused today (SPY0340) |
+| 1. A module `let` accepted (#1974 B9); a class-body `let` and `@static let` | nothing | the stdlib's 34 and the fixtures' 20 computed class constants need them; refused today (SPY0340, SPY0105) |
 | 2. Ruling C in the stdlib (78 `const`, 34 `let`); `global x` in the readers of its 2 written variables | 1 | must precede 4 and 5 |
-| 3. The fixtures' module-variable reads; their computed `const`s to `let` | 1; the class-body choice | each by what the fixture tests; a local one is assign-once only with B1 |
+| 3. The fixtures' module-variable reads; their computed `const`s to `let` | 1 (and #2383 for the 8 in an interface) | each by what the fixture tests; a local one is assign-once only with B1 |
 | 4. A non-constant `const` initializer refused, steering to `let` | 2, 3 | it refuses every computed `const` today |
 | 5. Ruling 2 | 2, 3 | refuses 131 reads that run today |
 | 6. R-KX, binders (`var` in binders), `let` immutable, the `with` crash, #2844 | nothing | each stands alone |
 | 7. Stage 2 (a new name needs `let`) | the corpus migrated to `let` | every bare first binding is refused |
-| 8. Rulings A and B (R-QS row 4) | 7, as ruled | all 658 are refused today, so it could land before 7 without changing a running program |
+| 8. Rulings A and B (R-QS row 4) | 7 (decided 2026-12-12) | it lands with Stage 2; all 658 are refused today, so landing it earlier would have changed no running program, which was not chosen |
 | 9. `nonlocal` deprecated, then removed | 8 | until 8, `nonlocal` is the only way to write an enclosing local |
 
 ## Experiment bed
@@ -1420,6 +1467,11 @@ compile-time constant, `let` assign-once at any level, a module `let` read bare)
 amended** ("yeah the proposed values in the examples make sense"). Sections "`const` its usual
 meaning, and a module `let`" and "R-QS amended".
 
+**Decided (owner, 2026-12-12):** a class-body `let` is an instance member ("class-body should be
+instance, because we have `@static` ..."; section "`const` its usual meaning", (iii)); write-through
+(rulings A and B) lands with Stage 2; R-QS row 5 keeps its exception ("keep the exception,
+comprehension target stays a compile error"). Items 7, 10 and 11 below.
+
 1. Should the model's gate join the commit gate? It runs in the Python job in a few seconds without a compiler. The
    cache goes stale when the compiler changes, and re-measuring takes about 15 minutes.
 2. Is the walrus defect (finding 4) a cell of #2425 or a class of its own? (#2844 now holds the block
@@ -1442,16 +1494,18 @@ meaning, and a module `let`" and "R-QS amended".
 6. **Decided 2026-12-11, ruling A: retire.** `nonlocal` is retired with Stage 2: a bare store writes
    the nearest visible binding (section "Ruling A"). Ruling C (the stdlib's never-written module
    variables become `const`) is a migration the model needs no change for (section "Ruling C").
-7. **Open: when does write-through land?** (a) with Stage 2, as ruled; (b) before it: each of its
-   558 shapes is refused today (SPY0621), so landing it in Stage 1 changes no running program, and
-   `nonlocal`'s deprecation could start then.
+7. **Decided 2026-12-12: (a), with Stage 2.** When does write-through land? (a) with Stage 2, as
+   ruled; (b) before it: each of its 658 shapes is refused today (SPY0621), so landing it in Stage 1
+   would change no running program, and `nonlocal`'s deprecation could start then.
 8. **Decided 2026-12-11: yes** ("give const its usual meaning"): a module `let` is read bare like a
    `const`, and is in the model (section "`const` its usual meaning").
 9. **Decided 2026-12-11: R-QS amended** (section "R-QS amended"); its last sentence is removed.
-10. **Open: a computed class-body constant.** (a) a class-body `let` as an assign-once static
-    member; (b) as an assign-once instance member; (c) another spelling (a `@static` field or a
-    read-only static property); (d) the class-body `const` keeps any initializer (section
-    "`const` its usual meaning", (iii)).
-11. **Open (small): R-QS row 5's "var-like" and a comprehension's target.** The model keeps a
-    comprehension's `for` target not rebindable (a walrus onto it is SPY0704 today, Python's
-    SyntaxError); the amended row does not single it out. Keep it refused?
+10. **Decided 2026-12-12: (b).** A computed class-body constant: (a) a class-body `let` as an
+    assign-once static member; (b) as an assign-once instance member; (c) another spelling (a
+    `@static` field or a read-only static property); (d) the class-body `const` keeps any
+    initializer. A computed class constant is then `@static let` (derived). Still open: where an
+    instance `let` may be assigned (the initializer only, or also `__init__`), and whether a
+    `@final` field stays beside it (section "`const` its usual meaning", (iii)).
+11. **Decided 2026-12-12: keep it refused.** R-QS row 5's "var-like" and a comprehension's target:
+    the model keeps a comprehension's `for` target not rebindable (a walrus onto it is SPY0704 today,
+    Python's SyntaxError); row 5 now states the exception.
