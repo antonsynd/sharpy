@@ -977,7 +977,24 @@ CLASS_ANSWERS = (
 )  # fmt: skip
 # "Exactly once" on the paths through `__init__` (ruling 2's investigation): each case measured with
 # today's `@final` (sharpyc @ 1ac62e77d, src/ unchanged since), and a PROPOSED verdict (not ruled).
-CLASS_ONCE = (  # (case, program, today's @final, proposal, why)
+# Ruled 2026-12-12 (owner: "accept"): every row of CLASS_ONCE as proposed, the rule as put, and its basis.
+ONCE_WORDS = "accept"
+ONCE_RULE = ("On every path through `__init__`, the member is assigned exactly once, by a plain `self.x = …` "
+             "written directly in `__init__`'s own body, and it is not read before that. An initializer at the "
+             "declaration counts as the one assignment.")
+ONCE_BASIS = ("The instance `let` lowers to C# `readonly`, but `readonly` backstops only \"never written after "
+              "construction\"; \"assigned on every path\" and \"assigned at most once\" are enforced by Sharpy's own "
+              "analysis alone, which is conservative: when it cannot prove exactly once it refuses, so the failure "
+              "mode is refusing a correct program, not admitting a wrong one.")
+# The diagnostics (owner, 2026-12-12: "sure"): (what is refused, its code). The new code's number is the
+# implementation's to allocate, in the semantic range.
+CODES_WORDS = "sure"
+CLASS_CODES = (
+    ("assigned outside <code>__init__</code>", "SPY0440 (stays)"),
+    ("not assigned on every path", "SPY0252 (reused: the analysis a struct's <code>__init__</code> already runs)"),
+    ("assigned more than once", "a new code in the semantic range, its number allocated by the implementation"),
+)
+CLASS_ONCE = (  # (case, program, today's @final, the verdict (ruled 2026-12-12), why)
     ("<code>if</code>/<code>else</code>, each branch assigns once", "class C:\n    @final\n    x: int\n    def __init__(self, f: bool) -> None:\n        if f:\n            self.x = 1\n        else:\n            self.x = 2\ndef main() -> None:\n    print(C(False).x)\n", "runs:2\n", "accept", "once on every path"),
     ("<code>if</code> without <code>else</code>: the other path assigns nothing", "class C:\n    @final\n    x: int\n    def __init__(self, f: bool) -> None:\n        if f:\n            self.x = 1\ndef main() -> None:\n    print(C(False).x)\n", "runs:0\n", "refuse", "a path leaves it unassigned; today it reads the CLR default, a silently wrong value"),
     ("a loop assigns in its body", "class C:\n    @final\n    x: int\n    def __init__(self) -> None:\n        for i in range(3):\n            self.x = i\ndef main() -> None:\n    print(C().x)\n", "runs:2\n", "refuse", "the back edge reaches the store again (and the loop may not run)"),
@@ -1088,10 +1105,11 @@ def decision_module_const(ctx: Context) -> Card:
     )
     answers = "".join(f"<li><q>{esc(words)}</q>: {what}.</li>" for words, what in CLASS_ANSWERS)
     once = "".join(
-        f"<tr><td>{case}</td><td>{_cell(today)}</td><td>{proposal}</td><td>{why}</td></tr>"
-        for case, _, today, proposal, why in CLASS_ONCE
+        f"<tr><td>{case}</td><td>{_cell(today)}</td><td>{verdict}</td><td>{why}</td></tr>"
+        for case, _, today, verdict, why in CLASS_ONCE
     )
     flow = "".join(f"<tr><td>{what}</td><td>{_cell(seen)}</td></tr>" for what, _, seen in CLASS_FLOW)
+    codes = "".join(f"<li>{what}: {code}</li>" for what, code in CLASS_CODES)
     finals = sum(len(lines) for _, lines in FINAL_FIELDS)
     fx = "".join(
         f"<tr><th scope=\"row\">{pos}</th><td>{num(f'cl.fix.{i}.const', a, card)}</td>"
@@ -1169,11 +1187,13 @@ is assignable in its initializer and in <code>__init__</code>, any number of tim
 <code>readonly</code> is in a constructor), refused in a method (SPY0440), and a store from outside the class
 crashes the compiler (C#'s CS0191 behind SPY0908; #2435's class):</p>
 {class_probes["assign"]}
-<p><b>What "exactly once" must mean on the paths through <code>__init__</code></b>: today's
-<code>@final</code> measured, and a verdict for each case. <b>The verdicts are proposals, not
-rulings.</b></p>
-<div class="tablewrap"><table><thead><tr><th>Case</th><th><code>@final</code> today</th><th>Proposed (not ruled)</th><th>Why</th></tr></thead>
+<p><b>What "exactly once" means on the paths through <code>__init__</code>: ruled 2026-12-12</b>
+(owner: <q>{esc(ONCE_WORDS)}</q>, every row as proposed, the <code>try</code> and its handler refused
+included). The rule: <q>{inline_md(ONCE_RULE)}</q> Structs follow the same rule. <b>Its basis</b>, as
+accepted: {inline_md(ONCE_BASIS)}</p>
+<div class="tablewrap"><table><thead><tr><th>Case</th><th><code>@final</code> today</th><th>Ruled (2026-12-12)</th><th>Why</th></tr></thead>
 <tbody>{once}</tbody></table></div>
+<p><b>The diagnostics</b> (owner: <q>{esc(CODES_WORDS)}</q>, 2026-12-12):</p><ul>{codes}</ul>
 <p><b>What the compiler already has.</b> <code>FinalFieldValidator</code> (SPY0440) is a walk of
 statements, with no flow: it refuses <code>self.x = ...</code> to a <code>@final</code> member in any
 method but the declaring type's <code>__init__</code>, and in a subclass's <code>__init__</code>; it does
@@ -1412,8 +1432,9 @@ STATUS = {  # a decision card's status line: what was decided, and when
     "\"class-body should be instance\"): a class-body <code>let</code> is an assign-once instance member; a "
     "computed class constant is <code>@static let</code>. The owner's four answers, the same day: <code>let</code> "
     "only (<code>@final</code> on a field deprecated), exactly once in its initializer or <code>__init__</code> "
-    "(stricter than C#), <code>@static let</code>, and the 8 interface <code>const</code>s wait on #2383. Nothing "
-    "changes in the model.",
+    "(stricter than C#), <code>@static let</code>, and the 8 interface <code>const</code>s wait on #2383; then "
+    "the 18 \"exactly once\" verdicts (owner: \"accept\") and the diagnostics (SPY0440, SPY0252 reused, one new "
+    "code; owner: \"sure\"). Nothing changes in the model.",
     "decisions-rqs-amendment": "<b>Decided 2026-12-11</b> (owner: \"yeah the proposed values in the examples make "
     "sense\"). R-QS is amended in rows 3 to 6; the model already applies them as ruled, except what the "
     "card's last column names. <b>Row 5's exception decided 2026-12-12</b> (owner: \"keep the exception, "
@@ -2390,10 +2411,19 @@ WORK = (
      "steering to <code>let</code> (ConstEligibility already records the cause)", ""),
     ("Compiler", NOW, "a class-body <code>let</code> accepted as an instance member (SPY0340 retires in a class "
      "or struct body), and <code>@static</code> on it (SPY0105 today)", ""),
-    ("Compiler", NOW, "exactly once: a store to an instance <code>let</code> where it may already be assigned "
-     "is refused (a may-assign twin of DefiniteFieldAssignmentAnalysis over <code>__init__</code>'s CFG), and "
-     "one not assigned on every path too (the must-assign analysis, run for a class as for a struct); the "
-     "cases are the module-const card's proposals", ""),
+    ("Compiler", NOW, "the at-most-once analysis (new): a may-assign twin of DefiniteFieldAssignmentAnalysis over "
+     "<code>__init__</code>'s CFG; a store to an instance <code>let</code> where it may already be assigned (the "
+     "declaration's initializer counts) is refused with the new code \"assigned more than once\"; conservative, "
+     "so a <code>try</code> and its handler that both assign are refused (the module-const card's 18 cases, "
+     "ruled 2026-12-12)", ""),
+    ("Compiler", NOW, "the every-path analysis (DefiniteFieldAssignmentAnalysis, a struct's <code>__init__</code>) "
+     "extended to a class's instance <code>let</code>s, reusing SPY0252 for \"not assigned on every path\"; a read "
+     "before the assignment is refused too", ""),
+    ("Compiler", NOW, "the new \"assigned more than once\" code, its number allocated in the semantic range, with "
+     "its DiagnosticExplanations entry", ""),
+    ("Compiler", NOW, "FinalFieldValidator's gaps, carried to <code>let</code> (SPY0440 stays for \"assigned "
+     "outside <code>__init__</code>\"): it does not enter a def nested in <code>__init__</code>, and checks only "
+     "<code>self.x</code>, so a store through another receiver crashes (CS0191; #2435's class)", "#2435"),
     ("Compiler", NOW, "<code>@final</code> on a field deprecated, like <code>auto</code>; <code>@static @final</code> "
      "keeps working meanwhile; <code>@final</code> on a class or a method is untouched", ""),
     ("Compiler", NOW, "R-KX: a read above its own declaration, or past a later enclosing binding", ""),

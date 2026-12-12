@@ -625,8 +625,8 @@ one claim is added, `binding-under-declaration` (R-MI, and R-RK's annotated bloc
    `cannot-declare-crossing`, `declaration-over-fixed`, `nonlocal-not-nested`,
    `read-region-unready`).
 7. **The what-ifs** (against `ruled`): `module-reads-bare` 683 (above); `global-each-def-declares-
-   its-own` 24, 16 running refused, each printing python's output today; the open write options
-   below.
+   its-own` 24, 16 running refused, each printing python's output today; the write options below
+   (ruling B chose (c)).
 
 **Outside the model, what ruling 2 contradicts** (the model does not edit them):
 
@@ -861,10 +861,18 @@ re-measured by `test_the_glossary_examples_are_measured`):
   all run). A `@final` field is assignable in its initializer and in `__init__`, any number of times
   there (set twice prints 3, as C# `readonly` allows in a constructor), refused in a method
   (SPY0440), and a store from outside its class crashes the compiler (CS0191 behind SPY0908).
-  What "exactly once" must mean on the paths through `__init__` (`review.CLASS_ONCE`, today's
-  `@final` measured; **the verdicts are proposals, not rulings**):
+  What "exactly once" means on the paths through `__init__` (`review.CLASS_ONCE`, today's `@final`
+  measured). **Ruled 2026-12-12** (owner: "accept"), every row as proposed, the `try` and its
+  handler refused included. The rule: "On every path through `__init__`, the member is assigned
+  exactly once, by a plain `self.x = …` written directly in `__init__`'s own body, and it is not
+  read before that. An initializer at the declaration counts as the one assignment." Structs follow
+  the same rule. **Its basis**, as accepted: the instance `let` lowers to C# `readonly`, but
+  `readonly` backstops only "never written after construction"; "assigned on every path" and
+  "assigned at most once" are enforced by Sharpy's own analysis alone, which is conservative: when
+  it cannot prove exactly once it refuses, so the failure mode is refusing a correct program, not
+  admitting a wrong one.
 
-  | Case | `@final` today | Proposed | Why |
+  | Case | `@final` today | Ruled | Why |
   |---|---|---|---|
   | `if`/`else`, each branch assigns once | runs, 2 | accept | once on every path |
   | `if` without `else` | runs, 0 | refuse | a path leaves it unassigned; today the CLR default, a silently wrong value |
@@ -893,6 +901,10 @@ re-measured by `test_the_glossary_examples_are_measured`):
   on every path, SPY0252). "At least once on every path" is the second, run for a class too; "at
   most once" has no analysis: it is the may-assign (union) twin over the same CFG. A local `let`
   offers nothing to reuse: it must have an initializer (`let k: int` is SPY0104).
+  **The diagnostics** (owner: "sure", 2026-12-12; `review.CLASS_CODES`): SPY0440 stays for
+  "assigned outside `__init__`"; SPY0252 is reused for "not assigned on every path" (the analysis
+  a struct's `__init__` already runs); one new code for "assigned more than once", in the semantic
+  range, its number allocated by the implementation.
   Migration of `@final` on a field: 9 uses in 6 fixture files (`review.FINAL_FIELDS`, a scan the
   test repeats), none in the spy-sourced stdlib (its three `@final`s are on classes); the C# tests'
   inline sources are not counted.
@@ -1074,8 +1086,13 @@ claims `cannot-declare-crossing`, `interim-no-module-below` and `module-let-refu
   level; read bare, never rebound, a read-only static named as a variable); a new diagnostic for a
   `const` whose initializer is not a compile-time constant, steering to `let` (in an interface
   after #2383); a class-body `let` accepted as an instance member and `@static` on it (SPY0340,
-  SPY0105 today); exactly once (a may-assign twin of `DefiniteFieldAssignmentAnalysis` over
-  `__init__`'s CFG, and the must-assign one run for a class too); `@final` on a field deprecated
+  SPY0105 today); the at-most-once analysis (new: a may-assign twin of
+  `DefiniteFieldAssignmentAnalysis` over `__init__`'s CFG, the initializer counting) with a new code
+  for "assigned more than once" (number allocated in the semantic range) and its
+  `DiagnosticExplanations` entry; the every-path analysis extended to a class's instance `let`s,
+  reusing SPY0252, and a read before the assignment refused; `FinalFieldValidator`'s gaps carried to
+  `let` (SPY0440 stays): it does not enter a def nested in `__init__` and checks only `self.x`, a
+  store through another receiver crashing (CS0191, #2435's class); `@final` on a field deprecated
   like `auto` (`@static @final` works meanwhile; on a class or a method untouched).
 - *Migration:* now: the stdlib's 78 `const`s and 34 `let`s, and `global x` in 13 functions; the
   fixtures' 172 variables; the fixtures' computed `const`s to `let` (26 module, 1 local) and to
@@ -1526,7 +1543,9 @@ instance, because we have `@static` ..."; section "`const` its usual meaning", (
 comprehension target stays a compile error"). Items 7, 10 and 11 below. The same day, the four
 questions item 10 left: "keep let only" (`@final` on a field deprecated), "i would do strict
 once-only" (exactly once, in the initializer or `__init__`), "`@static let` yep", and "sure. make
-sure it's tracked" (the 8 interface `const`s wait on #2383).
+sure it's tracked" (the 8 interface `const`s wait on #2383). Then "accept" (the 18 "exactly once"
+verdicts as proposed, with the rule and its basis) and "sure" (SPY0440 stays, SPY0252 reused, one
+new code for "assigned more than once").
 
 1. Should the model's gate join the commit gate? It runs in the Python job in a few seconds without a compiler. The
    cache goes stale when the compiler changes, and re-measuring takes about 15 minutes.
@@ -1562,7 +1581,8 @@ sure it's tracked" (the 8 interface `const`s wait on #2383).
     initializer. Its four follow-ups, decided the same day: `let` only, `@final` on a field
     deprecated; exactly once, in the initializer or `__init__`; a computed class constant is
     `@static let`; the 8 interface `const`s wait on #2383 (section "`const` its usual meaning",
-    (iii)). Still open: the proposed verdicts for "exactly once" on the paths through `__init__`.
+    (iii)). The 18 "exactly once" verdicts were ruled the same day as proposed ("accept"), and the
+    diagnostics ("sure": SPY0440, SPY0252 reused, one new code).
 11. **Decided 2026-12-12: keep it refused.** R-QS row 5's "var-like" and a comprehension's target:
     the model keeps a comprehension's `for` target not rebindable (a walrus onto it is SPY0704 today,
     Python's SyntaxError); row 5 now states the exception.

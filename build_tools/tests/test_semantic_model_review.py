@@ -663,13 +663,24 @@ def test_the_class_body_ruling_is_the_models(pages):
     for host in ("class", "struct", "interface"):
         assert n[f"cb.host.{host}"] == sum(row[3] == host for row in review.CLASS_COMPUTED)
     assert (n["cb.host.class"], n["cb.host.struct"], n["cb.host.interface"]) == (11, 1, 8)
-    # the owner's four answers (2026-12-12), and the "exactly once" cases: proposals, each with a reason
+    # the owner's four answers (2026-12-12), and the "exactly once" cases: ruled (owner: "accept"), each
+    # with a reason, the rule and its basis beside them; the diagnostics (owner: "sure")
     for words, _ in review.CLASS_ANSWERS:
         assert f"<q>{review.esc(words)}</q>" in card, words
     assert len(review.CLASS_ANSWERS) == 4
-    assert "The verdicts are proposals, not\nrulings." in card and "Proposed (not ruled)" in card
+    assert "<th>Ruled (2026-12-12)</th>" in card and "Proposed (not ruled)" not in card and "proposals" not in card
+    assert f"<q>{review.esc(review.ONCE_WORDS)}</q>" in card and f"<q>{review.esc(review.CODES_WORDS)}</q>" in card
+    assert review.inline_md(review.ONCE_RULE) in card and review.inline_md(review.ONCE_BASIS) in card
+    assert len(review.CLASS_ONCE) == 18
     assert {p for _, _, _, p, _ in review.CLASS_ONCE} == {"accept", "refuse", "refuse (conservative)"}
     assert all(why for *_, why in review.CLASS_ONCE)
+    codes = (Path(review.REPO) / "src/Sharpy.Compiler/Diagnostics/DiagnosticCodes.cs").read_text()
+    for (what, code), name in zip(review.CLASS_CODES, ("FinalFieldAssignmentOutsideConstructor", "UninitializedStructField", None)):
+        assert f"<li>{what}: {code}</li>" in card
+        if name:  # an existing code, still the one the name says
+            assert re.search(rf"\b{name} = \"{code.split()[0]}\"", codes), code
+        else:  # a new code: no number is invented here
+            assert not re.search(r"SPY\d{4}", code)
     assert card.count("stays a <code>const</code> until #2383") == n["cb.host.interface"]
     # `@final` on a field: every use in the fixtures and the conformance seeds, none in the stdlib
     found = {}
