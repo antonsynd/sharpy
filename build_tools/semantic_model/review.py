@@ -960,6 +960,76 @@ CLASS_COMPUTED = (
     ("Conformance/NameResolutionSeed/C08.spy", 10, "const K: int = seven()", "class"),
 )  # fmt: skip
 CLASS_MEMBERS = ("field", "static", "const")
+# The owner's answers to the four questions the class-body ruling left (2026-12-12): (words, what was decided).
+CLASS_ANSWERS = (
+    ("keep let only", "a class-body <code>let</code> replaces <code>@final</code> on a field, which is deprecated "
+     "(the path of <code>auto</code> and <code>nonlocal</code>); <code>@final</code> on a class or a method is untouched"),
+    ("i would do strict once-only", "an instance <code>let</code> is assigned in its initializer or in "
+     "<code>__init__</code>, exactly once; a second assignment is a compile error. A stated departure from the "
+     "CLR default (a C# <code>readonly</code> field, and today's <code>@final</code>, may be set any number of "
+     "times in a constructor); the defect it names: a member declared assign-once that a constructor sets twice "
+     "is not what its declaration says"),
+    ("`@static let` yep", "a computed class constant is <code>@static let</code>; <code>@static @final</code> "
+     "keeps working during the deprecation"),
+    ("sure. make sure it's tracked", "the 8 computed interface <code>const</code>s stay computed "
+     "<code>const</code>s until #2383 is fixed, and the diagnostic for a non-constant <code>const</code> waits "
+     "on the same fix for an interface"),
+)  # fmt: skip
+# "Exactly once" on the paths through `__init__` (ruling 2's investigation): each case measured with
+# today's `@final` (sharpyc @ 1ac62e77d, src/ unchanged since), and a PROPOSED verdict (not ruled).
+CLASS_ONCE = (  # (case, program, today's @final, proposal, why)
+    ("<code>if</code>/<code>else</code>, each branch assigns once", "class C:\n    @final\n    x: int\n    def __init__(self, f: bool) -> None:\n        if f:\n            self.x = 1\n        else:\n            self.x = 2\ndef main() -> None:\n    print(C(False).x)\n", "runs:2\n", "accept", "once on every path"),
+    ("<code>if</code> without <code>else</code>: the other path assigns nothing", "class C:\n    @final\n    x: int\n    def __init__(self, f: bool) -> None:\n        if f:\n            self.x = 1\ndef main() -> None:\n    print(C(False).x)\n", "runs:0\n", "refuse", "a path leaves it unassigned; today it reads the CLR default, a silently wrong value"),
+    ("a loop assigns in its body", "class C:\n    @final\n    x: int\n    def __init__(self) -> None:\n        for i in range(3):\n            self.x = i\ndef main() -> None:\n    print(C().x)\n", "runs:2\n", "refuse", "the back edge reaches the store again (and the loop may not run)"),
+    ("an early <code>return</code> before the assignment", "class C:\n    @final\n    x: int\n    def __init__(self, f: bool) -> None:\n        if f:\n            return\n        self.x = 1\ndef main() -> None:\n    print(C(True).x)\n", "runs:0\n", "refuse", "the return leaves it unassigned"),
+    ("an early <code>return</code> after the assignment", "class C:\n    @final\n    x: int\n    def __init__(self, f: bool) -> None:\n        self.x = 1\n        if f:\n            return\ndef main() -> None:\n    print(C(True).x)\n", "runs:1\n", "accept", "once before every exit"),
+    ("a helper method called from <code>__init__</code> assigns", "class C:\n    @final\n    x: int\n    def __init__(self) -> None:\n        self.setup()\n    def setup(self) -> None:\n        self.x = 1\ndef main() -> None:\n    print(C().x)\n", "refused:SPY0440", "refuse", "only <code>__init__</code>'s own body assigns (today's rule)"),
+    ("the initializer and an <code>__init__</code> assignment", "class C:\n    @final\n    x: int = 1\n    def __init__(self) -> None:\n        self.x = 2\ndef main() -> None:\n    print(C().x)\n", "runs:2\n", "refuse", "the initializer is the first assignment"),
+    ("two assignments in <code>__init__</code>", "class C:\n    @final\n    x: int\n    def __init__(self) -> None:\n        self.x = 2\n        self.x = 3\ndef main() -> None:\n    print(C().x)\n", "runs:3\n", "refuse", "the second assignment (the ruling's own case)"),
+    ("an augmented assignment after the first", "class C:\n    @final\n    x: int\n    def __init__(self) -> None:\n        self.x = 2\n        self.x += 1\ndef main() -> None:\n    print(C().x)\n", "runs:3\n", "refuse", "an augmented store is a second assignment"),
+    ("an augmented assignment in a method", "class C:\n    @final\n    x: int = 1\n    def bump(self) -> None:\n        self.x += 1\ndef main() -> None:\n    c = C()\n    c.bump()\n    print(c.x)\n", "refused:SPY0440", "refuse", "outside <code>__init__</code> (today's rule)"),
+    ("a subclass's <code>__init__</code> assigns the base's member", "class B:\n    @final\n    x: int = 1\nclass D(B):\n    def __init__(self) -> None:\n        super().__init__()\n        self.x = 2\ndef main() -> None:\n    print(D().x)\n", "refused:SPY0440", "refuse", "only the declaring type assigns it (today's rule)"),
+    ("a subclass's <code>__init__</code> leaves it to the base", "class B:\n    @final\n    x: int\n    def __init__(self) -> None:\n        self.x = 1\nclass D(B):\n    def __init__(self) -> None:\n        super().__init__()\ndef main() -> None:\n    print(D().x)\n", "runs:1\n", "accept", "the base's <code>__init__</code> assigns it once"),
+    ("a def nested in <code>__init__</code> assigns", "class C:\n    @final\n    x: int\n    def __init__(self) -> None:\n        def set_it() -> None:\n            self.x = 1\n        set_it()\ndef main() -> None:\n    print(C().x)\n", "crashes:SPY0908", "refuse", "a nested def is not <code>__init__</code>'s body (today C#'s CS0191)"),
+    ("no initializer, never assigned", "class C:\n    @final\n    x: int\ndef main() -> None:\n    print(C().x)\n", "runs:0\n", "refuse", "no path assigns it (a struct's field is SPY0252 today)"),
+    ("read in <code>__init__</code> before the assignment", "class C:\n    @final\n    x: int\n    def __init__(self) -> None:\n        print(self.x)\n        self.x = 1\ndef main() -> None:\n    print(C().x)\n", "runs:0\n1\n", "refuse", "the read sees the CLR default (as SPY0600 for a local)"),
+    ("<code>try</code> assigns, its handler assigns", "class C:\n    @final\n    x: int\n    def __init__(self, s: str) -> None:\n        try:\n            self.x = int(s)\n        except ValueError:\n            self.x = 0\ndef main() -> None:\n    print(C(\"z\").x)\n", "runs:0\n", "refuse (conservative)", "an exception edge may leave the try after its store, so the handler's store may be a second one; C# accepts it"),
+    ("<code>__init__</code> assigns another instance's member", "class C:\n    @final\n    x: int\n    def __init__(self, n: int) -> None:\n        self.x = n\n        if n > 0:\n            o = C(0)\n            o.x = 5\ndef main() -> None:\n    print(C(1).x)\n", "crashes:SPY0908", "refuse", "only <code>self.x</code> (today C#'s CS0191)"),
+    ("a struct's <code>__init__</code> assigns twice", "struct P:\n    @final\n    x: int\n    def __init__(self) -> None:\n        self.x = 2\n        self.x = 3\ndef main() -> None:\n    print(P().x)\n", "runs:3\n", "refuse", "the same rule in a struct, once in each <code>__init__</code>"),
+)  # fmt: skip
+# What the compiler's flow analysis gives today, by probe: a local `let` takes no deferred assignment, and a
+# bare local declaration read on a path that does not assign it is SPY0600 (DefiniteAssignmentAnalysis).
+CLASS_FLOW = (
+    ("a local <code>let</code> without an initializer", "def main() -> None:\n    let k: int\n    k = 1\n    print(k)\n", "refused:SPY0104"),
+    ("a bare local assigned on one branch, then read", "def f(b: bool) -> None:\n    k: int\n    if b:\n        k = 1\n    print(k)\ndef main() -> None:\n    f(True)\n", "refused:SPY0600"),
+)  # fmt: skip
+# `@final` on a field (what the deprecation migrates): fixture lines, none in the spy-sourced stdlib (whose
+# three `@final`s are on classes). The C# tests' inline sources are not counted.
+FINAL_FIELDS = (
+    ("Integration/TestFixtures/nested_validator_lookup_1461.spy", (65,)),
+    ("Integration/TestFixtures/structs/final_field_struct.spy", (2, 5)),
+    ("Integration/TestFixtures/classes/final_field_invalid_method.spy", (2,)),
+    ("Integration/TestFixtures/classes/final_field_valid.spy", (2, 5)),
+    ("Integration/TestFixtures/classes/final_field_derived.spy", (2,)),
+    ("Integration/TestFixtures/builtins/constructor_reference_user_class.spy", (47, 50)),
+)
+
+
+def final_fields(text: str) -> List[int]:
+    """The lines of `text` that hold a bare `@final` decorating a field (the next line that is not a
+    decorator or blank declares `name: T`, not a def, type, property or event)."""
+    lines = text.split("\n")
+    found = []
+    for i, line in enumerate(lines):
+        if line.strip() != "@final":
+            continue
+        j = i + 1
+        while j < len(lines) and (not lines[j].strip() or lines[j].strip().startswith("@")):
+            j += 1
+        nxt = lines[j].strip() if j < len(lines) else ""
+        if re.match(r"\w+\s*:", nxt) and not re.match(r"(async\s+)?(def|class|struct|interface|enum|union|property|event)\b", nxt):
+            found.append(i + 1)
+    return found
 
 
 def class_member_groups(shapes: Sequence[Config]) -> Tuple[int, int]:
@@ -1012,9 +1082,17 @@ def decision_module_const(ctx: Context) -> Card:
     hosts = {h: sum(row[3] == h for row in CLASS_COMPUTED) for h in ("class", "struct", "interface")}
     computed = "".join(
         f"<tr><td><code>{esc(f.rsplit('/', 1)[1])}:{line}</code></td><td>{host}</td><td><code>{esc(decl)}</code></td>"
-        f"<td><code>@static let {esc(decl.split(' ', 1)[1])}</code></td></tr>"
+        + (f"<td><code>@static let {esc(decl.split(' ', 1)[1])}</code></td></tr>" if host != "interface"
+           else "<td>stays a <code>const</code> until #2383</td></tr>")
         for f, line, decl, host in CLASS_COMPUTED
     )
+    answers = "".join(f"<li><q>{esc(words)}</q>: {what}.</li>" for words, what in CLASS_ANSWERS)
+    once = "".join(
+        f"<tr><td>{case}</td><td>{_cell(today)}</td><td>{proposal}</td><td>{why}</td></tr>"
+        for case, _, today, proposal, why in CLASS_ONCE
+    )
+    flow = "".join(f"<tr><td>{what}</td><td>{_cell(seen)}</td></tr>" for what, _, seen in CLASS_FLOW)
+    finals = sum(len(lines) for _, lines in FINAL_FIELDS)
     fx = "".join(
         f"<tr><th scope=\"row\">{pos}</th><td>{num(f'cl.fix.{i}.const', a, card)}</td>"
         f"<td>{num(f'cl.fix.{i}.computed', b, card)}</td><td>{num(f'cl.fix.{i}.other', c, card)}</td></tr>"
@@ -1074,9 +1152,8 @@ refused on a <code>let</code> and on a <code>const</code> (SPY0105: decorators a
 properties, events and field declarations), and a class-body <code>let</code> is refused, so it needs both
 accepted. <b>A spelling exists today:</b> <code>@final</code> on a field is the assign-once instance field
 (feature_roadmap.md 1.3, C# <code>readonly</code>, SPY0440 outside <code>__init__</code>), and
-<code>@static @final x: int = seven()</code> runs (a guarded <code>ref readonly</code> static property).
-Under reading (ii) of (1) below, a class-body <code>let</code> means what a <code>@final</code> field
-means: whether both stay is open.</p>
+<code>@static @final x: int = seven()</code> runs (a guarded <code>ref readonly</code> static property).</p>
+<p><b>The owner's four answers, 2026-12-12</b> (to the questions this card left open):</p><ol>{answers}</ol>
 {class_probes["spell"]}
 <p><b>In the model: nothing changes, and nothing is added.</b> A method never reads a class member bare
 (the class body is closed: <code>member-not-bare</code>, SPY0606), and no shape stores through
@@ -1086,31 +1163,45 @@ means: whether both stay is open.</p>
 {num("cb.differ", differ, card)} differ in verdict or output at either stage: the member's kind decides
 no shape, so a class-body <code>let</code>, instance or static, would decide none either. Modelling it
 would add cells no shape tests.</p>
-<p><b>(1) Where an instance <code>let</code> may be assigned</b> (open). Today a plain field is writable
-anywhere; a <code>@final</code> field is assignable in its initializer and in <code>__init__</code>, any
-number of times there (as C# <code>readonly</code> is in a constructor), refused in a method (SPY0440),
-and a store from outside the class crashes the compiler (C#'s CS0191 behind SPY0908; #2435's class):</p>
+<p><b>(1) Where an instance <code>let</code> may be assigned</b> (decided: its initializer or
+<code>__init__</code>, exactly once). Today a plain field is writable anywhere; a <code>@final</code> field
+is assignable in its initializer and in <code>__init__</code>, any number of times there (as C#
+<code>readonly</code> is in a constructor), refused in a method (SPY0440), and a store from outside the class
+crashes the compiler (C#'s CS0191 behind SPY0908; #2435's class):</p>
 {class_probes["assign"]}
-<p>Two readings. <b>(i) The initializer only:</b> every instance holds the value its initializer
-computes; a <code>let</code> without an initializer is refused, and a value from a constructor argument
-needs a field or a <code>@final</code> field (so <code>let</code> and <code>@final</code> differ).
-<b>(ii) The initializer or <code>__init__</code></b>, as C# <code>readonly</code> and today's
-<code>@final</code>: a constructor argument can be kept (<code>self.name = name</code>), and
-<code>let</code> and a <code>@final</code> field mean the same; "assign-once" then needs a rule C# does
-not have (a <code>readonly</code> field may be set any number of times in a constructor: set twice,
-today's <code>@final</code> prints 3).</p>
+<p><b>What "exactly once" must mean on the paths through <code>__init__</code></b>: today's
+<code>@final</code> measured, and a verdict for each case. <b>The verdicts are proposals, not
+rulings.</b></p>
+<div class="tablewrap"><table><thead><tr><th>Case</th><th><code>@final</code> today</th><th>Proposed (not ruled)</th><th>Why</th></tr></thead>
+<tbody>{once}</tbody></table></div>
+<p><b>What the compiler already has.</b> <code>FinalFieldValidator</code> (SPY0440) is a walk of
+statements, with no flow: it refuses <code>self.x = ...</code> to a <code>@final</code> member in any
+method but the declaring type's <code>__init__</code>, and in a subclass's <code>__init__</code>; it does
+not enter a nested def (the crash above) and checks only <code>self.x</code>. The flow engine (#1042's
+CFG, <code>MustAssignDataflow</code>) has two must-assign analyses: <code>DefiniteAssignmentAnalysis</code>
+(SPY0600: a bare local read where some path has not assigned it) and
+<code>DefiniteFieldAssignmentAnalysis</code> (a struct's <code>__init__</code> must assign each field on
+every path, SPY0252). "At least once on every path" is the second one, run for a class too; "at most
+once" has no analysis today: it is the may-assign (union) twin over the same CFG, a store refused where
+the member may already be assigned (a loop's back edge, a second store, the initializer). A local
+<code>let</code> offers nothing to reuse: it must have an initializer.</p>
+<div class="tablewrap"><table><thead><tr><th>Probe</th><th>sharpyc today</th></tr></thead><tbody>{flow}</tbody></table></div>
+<p><b>The migration of <code>@final</code> on a field</b> (deprecated): {num("cb.final.fields", finals, card)}
+uses in {num("cb.final.files", len(FINAL_FIELDS), card)} fixture files; none in the spy-sourced stdlib (its
+three <code>@final</code>s are on classes). The C# tests' inline sources are not counted.</p>
 <p><b>(2) A class-body <code>const</code> stays static</b> under the compile-time-constant meaning: it has
 one value for every instance, C# has no instance <code>const</code>, statements.md:321 says class-level
 constants are implicitly <code>@static</code>, and <code>@static const</code> is refused (SPY0105). Reading
 one through an instance crashes today, where statements.md:345 says it works (#2147); a store to one
 through <code>self</code> or the class crashes (#2435):</p>
 {class_probes["static"]}
-<p><b>(3) The 20 computed class-body <code>const</code>s</b>, derived: each becomes <code>@static let</code>
-(static and assign-once, read through its type as today): {num("cb.host.class", hosts["class"], card)} in a
-class, {num("cb.host.struct", hosts["struct"], card)} in a struct, {num("cb.host.interface", hosts["interface"], card)}
-in an interface. An interface's <code>@static</code> field crashes today (C#'s CS0120, #2383) and a
-<code>let</code> in an interface or a struct is refused, so the ones in an interface need #2383's
-interface members first; a computed interface <code>const</code> runs today.</p>
+<p><b>(3) The 20 computed class-body <code>const</code>s</b>: {num("cb.host.class", hosts["class"], card)} in a
+class and {num("cb.host.struct", hosts["struct"], card)} in a struct become <code>@static let</code> (static
+and assign-once, read through its type as today); the {num("cb.host.interface", hosts["interface"], card)} in
+an interface stay computed <code>const</code>s until #2383 is fixed (owner: <q>sure. make sure it's
+tracked</q>). An interface's <code>@static</code> field crashes today (C#'s CS0120, #2383) and a
+<code>let</code> in an interface or a struct is refused; a computed interface <code>const</code> runs
+today.</p>
 {class_probes["host"]}
 <div class="tablewrap"><table><thead><tr><th>Fixture</th><th>Host</th><th>Today</th><th>Derived</th></tr></thead>
 <tbody>{computed}</tbody></table></div>
@@ -1319,8 +1410,10 @@ STATUS = {  # a decision card's status line: what was decided, and when
     "\"give const its usual meaning\"). <code>const</code> is a compile-time constant; a module <code>let</code> "
     "(pending: SPY0340 today) is the assign-once binding read bare. <b>Decided 2026-12-12: (b)</b> (owner: "
     "\"class-body should be instance\"): a class-body <code>let</code> is an assign-once instance member; a "
-    "computed class constant is <code>@static let</code> (derived). Where an instance <code>let</code> may be "
-    "assigned is open. Nothing changes in the model.",
+    "computed class constant is <code>@static let</code>. The owner's four answers, the same day: <code>let</code> "
+    "only (<code>@final</code> on a field deprecated), exactly once in its initializer or <code>__init__</code> "
+    "(stricter than C#), <code>@static let</code>, and the 8 interface <code>const</code>s wait on #2383. Nothing "
+    "changes in the model.",
     "decisions-rqs-amendment": "<b>Decided 2026-12-11</b> (owner: \"yeah the proposed values in the examples make "
     "sense\"). R-QS is amended in rows 3 to 6; the model already applies them as ruled, except what the "
     "card's last column names. <b>Row 5's exception decided 2026-12-12</b> (owner: \"keep the exception, "
@@ -2105,9 +2198,10 @@ RULES = (
      ("cell:BINDING_KINDS.const.rebindable=False", "cell:BINDING_KINDS.module_let.rebindable=False",
       "cell:BINDING_KINDS.module_let.declarable=False",
       "outside:the initializer, a compile-time constant or not, is not in a shape")),
-    ("A class-body <code>let</code> is an assign-once instance member, and a class-body <code>const</code> is "
-     "static (2026-12-12, \"class-body should be instance\"); a computed class constant is <code>@static "
-     "let</code> (derived).",
+    ("A class-body <code>let</code> is an instance member assigned exactly once, in its initializer or in "
+     "<code>__init__</code> (a second assignment is a compile error, stricter than C# <code>readonly</code>); it "
+     "replaces <code>@final</code> on a field, which is deprecated. A class-body <code>const</code> is static, and "
+     "a computed class constant is <code>@static let</code> (2026-12-12).",
      ("outside:a class member's kind decides no shape: no group of member twins differs (the module-const card)",)),
     ("A binder shadows only when it says so: <code>for var x</code> (and <code>case var x</code>, a "
      "comprehension's <code>for var x</code>). A bare binder may not reuse a visible local, nor a module "
@@ -2204,8 +2298,19 @@ WORK = (
      "statements.md:165|`let` is likewise refused in a class, struct or interface body"),
     ("Spec sentences", NOW, "\"no such thing as a per-instance constant\": the per-instance assign-once member is "
      "a class-body <code>let</code> (2026-12-12); \"<code>@final</code> field (if added in a future version)\" "
-     "is stale (feature_roadmap.md 1.3: implemented)",
+     "is stale, and <code>@final</code> on a field is deprecated",
      "statements.md:348|There is no such thing as a per-instance constant"),
+    ("Spec sentences", NOW, "the <code>@final</code> field section: deprecated, replaced by a class-body "
+     "<code>let</code>", "feature_roadmap.md:75|`@final` Field Decorator"),
+    ("Spec sentences", NOW, "\"Maps directly to C# <code>readonly</code>\": a <code>let</code> is stricter "
+     "(exactly once)", "feature_roadmap.md:79|Maps directly to C# `readonly` field modifier"),
+    ("Spec sentences", NOW, "\"can only be assigned in <code>__init__</code> ... mirrors C# <code>readonly</code>\": "
+     "a <code>let</code> is assigned exactly once, in its initializer or <code>__init__</code>",
+     "feature_roadmap.md:96|it can only be assigned in `__init__`"),
+    ("Spec sentences", NOW, "\"Class-level constants use <code>const</code>\": a computed one is "
+     "<code>@static let</code>", "feature_roadmap.md:98|Class-level constants use `const`"),
+    ("Spec sentences", NOW, "\"<code>@final</code> fields can be assigned in any constructor overload\": a "
+     "struct's <code>let</code>, once in each", "feature_roadmap.md:99|can be assigned in any constructor overload"),
     ("Spec sentences", NOW, "\"the initializer may be any expression\": a <code>const</code> takes a compile-time "
      "constant; anything else is a <code>let</code>",
      "statements.md:303|Constants are declared with `const` and are assign-once"),
@@ -2238,7 +2343,9 @@ WORK = (
      "P21c's\" (withdrawn)", "R-TB"),
     ("rulings.yaml and the charter", NOW, "R-MI: unchanged (the model's <code>binding-under-declaration</code>)", "R-MI"),
     ("rulings.yaml and the charter", NOW, "new rows: rulings 1, 2, A, B and C (C refined: \"give const its usual "
-     "meaning\"), the binders and the parameters rulings (2026-12-10 and 11)", ""),
+     "meaning\"), the binders and the parameters rulings (2026-12-10 and 11); the class-body rulings "
+     "(2026-12-12), with the stated departure from the CLR default (an instance <code>let</code> is assigned "
+     "exactly once, where C# <code>readonly</code> allows more)", ""),
     ("rulings.yaml and the charter", NOW, "the charter: P21c (bindings under B1-B12: B3, B4) and P108 "
      "(#2153's emitter half)", "docs/process/rounds/index.md:87"),
     ("The rule table", NOW, "ruling 2's 6 MustRun rows (28 mapped shapes; the ruling 2 card). Every row maps a "
@@ -2265,7 +2372,9 @@ WORK = (
      "and not on it, a store to a <code>@final</code> field from outside its class (CS0191) and to a "
      "<code>@static @final</code> one through the class (CS0117), both behind SPY0908", "#2435"),
     ("Issues", NOW, "#2383 (an interface's non-method members): an interface's <code>@static</code> field "
-     "crashes (CS0120), so <code>@static let</code> in an interface waits on it", "#2383"),
+     "crashes (CS0120); until it is fixed the 8 computed interface <code>const</code>s stay <code>const</code>, "
+     "and the non-constant-<code>const</code> diagnostic does not apply in an interface (owner, 2026-12-12: "
+     "\"sure. make sure it's tracked\"; the comment on #2383 is being put separately)", "#2383"),
     ("Compiler", STAGE2, "a bare store to a name no visible binding holds: a new diagnostic with the steer "
      "\"use <code>let</code>\" (#1974 §7)", ""),
     ("Compiler", STAGE2, "write-through from a nested def, lambda or comprehension (A) and to an enclosing "
@@ -2279,9 +2388,14 @@ WORK = (
      "static, named as a variable; today's checker reads it as a variable (SPY0621 first)", ""),
     ("Compiler", NOW, "a new diagnostic: a <code>const</code> whose initializer is not a compile-time constant, "
      "steering to <code>let</code> (ConstEligibility already records the cause)", ""),
-    ("Compiler", NOW, "a class-body <code>let</code> accepted as an assign-once instance member (SPY0340 retires "
-     "in a type body), and <code>@static</code> on it (SPY0105 today); where it may be assigned, and whether a "
-     "<code>@final</code> field stays beside it, are open (the module-const card)", ""),
+    ("Compiler", NOW, "a class-body <code>let</code> accepted as an instance member (SPY0340 retires in a class "
+     "or struct body), and <code>@static</code> on it (SPY0105 today)", ""),
+    ("Compiler", NOW, "exactly once: a store to an instance <code>let</code> where it may already be assigned "
+     "is refused (a may-assign twin of DefiniteFieldAssignmentAnalysis over <code>__init__</code>'s CFG), and "
+     "one not assigned on every path too (the must-assign analysis, run for a class as for a struct); the "
+     "cases are the module-const card's proposals", ""),
+    ("Compiler", NOW, "<code>@final</code> on a field deprecated, like <code>auto</code>; <code>@static @final</code> "
+     "keeps working meanwhile; <code>@final</code> on a class or a method is untouched", ""),
     ("Compiler", NOW, "R-KX: a read above its own declaration, or past a later enclosing binding", ""),
     ("Compiler", NOW, "the parser takes <code>var</code> in binder positions (<code>for var x</code>, "
      "<code>case var x</code>, a comprehension's <code>for var x</code>); a bare binder reusing a visible "
@@ -2292,8 +2406,10 @@ WORK = (
      "<code>let</code> (16 of them read by bare name), and <code>global x</code> in the 13 functions that read "
      "the 2 written ones; regenerate the C#", ""),
     ("Migration", NOW, "the fixtures' existing <code>const</code>s with a computed initializer become "
-     "<code>let</code>: 26 at module level, 1 local, and 20 in a type body to <code>@static let</code> (derived; "
-     "8 of them in an interface, after #2383)", ""),
+     "<code>let</code>: 26 at module level, 1 local, and 12 in a class or struct body to <code>@static let</code>; "
+     "the 8 in an interface stay <code>const</code> until #2383", ""),
+    ("Migration", NOW, "<code>@final</code> on a field to <code>let</code>: 9 uses in 6 fixture files, none in "
+     "the stdlib", ""),
     ("Migration", NOW, "the fixtures: 172 module variables read by bare name in 93 files (ruling C's card "
      "classifies them)", ""),
     ("Migration", STAGE2, "<code>nonlocal</code>: 9 lines in 7 fixture files (3 of them <code>.error</code> "
@@ -2303,16 +2419,18 @@ WORK = (
 WORK_GROUPS = ("Spec sentences", "rulings.yaml and the charter", "The rule table", "deviations.yaml", "Issues",
                "Compiler", "Migration")
 DEPENDS = (  # step, what it needs first, why
-    ("1. A module <code>let</code> accepted (#1974 B9); a class-body <code>let</code> and <code>@static let</code>",
-     "nothing", "the 34 computed stdlib variables and the fixtures' 20 computed class constants need them; "
-     "today they are refused (SPY0340, SPY0105)"),
+    ("1. A module <code>let</code> accepted (#1974 B9); a class-body <code>let</code> (exactly once) and "
+     "<code>@static let</code>, then <code>@final</code> on a field deprecated",
+     "nothing", "the 34 computed stdlib variables and the fixtures' 12 computed class and struct constants "
+     "need them; today they are refused (SPY0340, SPY0105)"),
     ("2. Ruling C in the stdlib (78 <code>const</code>, 34 <code>let</code>), and <code>global x</code> in the "
      "readers of its 2 written variables", "1",
      "the 78 compile as <code>const</code> today (measured); it must precede steps 4 and 5"),
     ("3. The fixtures' module-variable reads, and their computed <code>const</code>s to <code>let</code>",
-     "1 (and #2383 for the 8 in an interface)",
+     "1; the 8 in an interface wait on #2383",
      "each fixture by what it tests; a local one keeps assign-once only with #1974 B1"),
-    ("4. A <code>const</code> with a non-constant initializer refused, steering to <code>let</code>", "2, 3",
+    ("4. A <code>const</code> with a non-constant initializer refused, steering to <code>let</code>",
+     "2, 3; #2383 for an interface's",
      "it refuses every computed <code>const</code> written today"),
     ("5. Ruling 2: <code>global x</code> for reads", "2, 3", "it refuses reads that run today (131 shapes)"),
     ("6. R-KX, the binders ruling (<code>var</code> in binder positions), #1974 B1, the <code>with</code> crash, #2844",
