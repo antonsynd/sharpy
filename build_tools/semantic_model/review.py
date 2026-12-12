@@ -2055,8 +2055,9 @@ MENTAL_ROWS = (  # question, shape, property, Python, C#, Rust, Sharpy today, Sh
      "Any assignment, function-wide; yes.", "A declaration; may hide a field, not an enclosing local (CS0136).",
      "<code>let</code>; yes, even in one scope.",
      "A declaration; yes. A bare store to an outer name is refused.",
-     "Only <code>let</code>, an annotated declaration, a parameter or a binder (Stage 2); yes, but a bare "
-     "binder may not reuse a visible local (<code>for var x</code> may)."),
+     "Only <code>let</code> or <code>var</code> (#1974 B1, B11; <code>var</code> does not parse yet, so the "
+     "model spells it <code>x: int = 1</code>; whether that keywordless form survives is open), a parameter or "
+     "a binder (Stage 2); yes, but a bare binder may not reuse a visible local (<code>for var x</code> may)."),
     ("What does a read find?", "read @ module:var/def:var_after", "read-own, read-enclosing, read-module; R-KX; ruling 2",
      "The local if assigned anywhere in the function; else enclosing, module, builtins.",
      "The nearest declaration in scope, even one below (then CS0841, CS0844 over a field).", "The nearest <code>let</code> above.",
@@ -2217,8 +2218,11 @@ refuses (CS0136).</p>"""
 # Each rule in force, with what in the model carries it: a claim (live as ruled: it fires and decides),
 # a table cell (its value as ruled), or "outside" (not in the model's bound). A test checks each tie.
 RULES = (
-    ("A new name is made only by <code>let</code> (at any level, the module's too), <code>const</code>, an "
-     "annotated declaration, a parameter, a binder or a walrus; a bare store never makes one (#1974 Stage 2).",
+    ("A new name is made only by <code>let</code> (immutable) or <code>var</code> (mutable; #1974 B1, a hard "
+     "keyword by B11), at any level, the module's too, <code>const</code>, a parameter, a binder or a walrus; a "
+     "bare store never makes one (#1974 Stage 2). <code>var</code> does not parse yet: the model spells it as "
+     "today's annotated declaration <code>x: int = 1</code>, and whether that keywordless form survives Stage 2 "
+     "is open (the #1974 audit).",
      ("claim:bare-store-needs-let", "claim:new-local", "cell:BINDING_KINDS.module_let.module=True")),
     ("<code>const</code> is a compile-time constant; <code>let</code> is an assign-once binding whose object "
      "may be mutable, and a computed initializer takes <code>let</code>. Neither is rebound, from any function "
@@ -2625,8 +2629,457 @@ can land now, {num("rl.work.stage2", sum(w[1] == STAGE2 for w in WORK), card)} o
     return card
 
 
+# ------------------------------------------------------------------------------------------------
+# #1974's October rulings, audited against the model's `ruled` stage (asked 2026-12-12 from the
+# owner's comment on the mental model, "don't we also have var?"). An audit: it records no ruling.
+# ------------------------------------------------------------------------------------------------
+I1974 = ISSUE.format(1974) + "#issuecomment-{}"
+AUDIT_SOURCES = {  # the comment each row quotes
+    "B": (6159692382, "the B-table, 2026-10-13"),
+    "B9": (6159729921, "B9 amended, 2026-10-13"),
+    "B12": (6160760816, "B12, 2026-10-14"),
+    "codemod": (6159692382, "the B-table's codemod, 2026-10-13"),
+    "A": (5769046675, "rulings of 2026-09-21"),
+}
+AUDIT_VERDICTS = ("agrees", "restated", "tightened", "superseded", "contradicted", "open", "outside")
+AUDIT_1974 = (  # row, source, what #1974 says, what came later (when), the model as ruled, verdicts
+    ("B1", "B",
+     "`let x = e` is a fresh, **immutable** binding; `var x = e` a fresh, mutable one; `const` keeps its role. "
+     "`let` restricts the binding, not the value.",
+     "Confirmed by N5 (2026-11-01, #2427: B1 to B8 and B10 to B12 unchanged), R-GV (the 2026-11-21 ruling audit: "
+     "never re-asked) and "
+     "R-QS (2026-11-24: \"the let binding is immutable\"). Refined 2026-12-11 (\"give const its usual meaning\"): "
+     "`const` a compile-time constant, `let` assign-once at every level.",
+     "`let` is not rebindable (`let.rebindable`). The mutable declaration is the `var` row, spelled `x: int = 1`: "
+     "`var x: int = 1` does not parse today (SPY0103, measured).",
+     ("agrees",)),
+    ("B2", "B",
+     "Shadowing is unrestricted: `let` or `var` may shadow any binding, in the same block or an enclosing one, "
+     "`var x = x` over a `let` or a parameter included.",
+     "Confirmed by N5 (2026-11-01); restated by ruling 1 (2026-12-11: a block declaration shadows and ends with its "
+     "block). Tightened by R-KX (#2425; its nested half 2026-12-10): no read above the shadowing declaration "
+     "while an outer binding exists. Contradicted, read with B4, by the binders ruling (2026-12-11): a bare binder "
+     "target may not reuse a visible local; `for var x` may. R-LD (2026-11-05) refuses a same-scope re-declaration "
+     "at module level (SPY0204), a scope B2 does not name.",
+     "Explicit declarations shadow (`block.hides`; `no-shadowing` is a variant, not in force). "
+     "`read-above-own-binding`, `read-past-later-enclosing-binding`, `binder-reuses-local`.",
+     ("restated", "tightened", "contradicted")),
+    ("B3", "B",
+     "Parameters are `let`-like: reassigning one is an error. The escape is a shadow (`let s = s.strip()`).",
+     "R-QS (2026-11-24): a walrus on a parameter is an error; 2026-12-09: \"SPY0225 like a let\". Superseded "
+     "2026-12-11: \"keep params reassignable\" (R-QS row 3 amended the same day: on a parameter the walrus writes).",
+     "`param.rebindable` is true at every stage; `walrus-on-fixed` never fires for a parameter.",
+     ("superseded",)),
+    ("B4", "B",
+     "A construct's binding (`for`, `with ... as`, `except ... as`, a `case` capture, `out let`) is owned by it and "
+     "`let`-like; a write to a `for` target in the body is an error.",
+     "R-QS (2026-11-24): a statement header's name is always a new `let`. Superseded 2026-12-11 by the binders "
+     "ruling (var-like; `for var x` to shadow; R-QS row 5 amended), with one exception kept 2026-12-12: a "
+     "comprehension's target is not reassignable.",
+     "REGIONS `rebindable` is true as ruled, but for `comp-target`.",
+     ("superseded",)),
+    ("B5", "B",
+     "The walrus: on an existing `var` it writes; on no binding it introduces a `let` (in a `while` condition, "
+     "rebound each pass); on a `let` it is an error with a \"declare it with `var`\" fix-it. It never silently "
+     "shadows, so that flipping a declaration between `let` and `var` cannot change whether a nested `:=` writes "
+     "or shadows.",
+     "Deferred by R-LR (2026-11-08); the clash was posted 2026-11-22; confirmed by R-QS (2026-11-24), which adds "
+     "\"across a function boundary it follows N6\". Amended 2026-12-11 (R-QS row 4): it writes the nearest visible "
+     "binding as `=` does once Stage 2 lands, a module variable only under `global x`.",
+     "`walrus-follows-store`, `walrus-on-fixed`, `new-local`. A walrus-made name is a new binding; no shape "
+     "writes it again, so that it is a `let` is not exercised.",
+     ("agrees",)),
+    ("B6", "B",
+     "Class and struct members need `let` (a C# `readonly` field), `var` (a plain field) or `const`; a keywordless "
+     "`x: T` in a class body is retired; `@final` on a field is retired; `@static let`, `@static var`.",
+     "Restated 2026-12-12: a class-body `let` is an instance member (\"keep let only\": `@final` on a field is "
+     "deprecated, its deprecation left to the implementation plan; \"`@static let` yep\"). Not re-asked: the `var` "
+     "field, and the keywordless field's retirement.",
+     "Outside: a member's kind decides no shape. A class frame binds a `field` (spelled `x: int = 1`, B6's "
+     "`var x: int = 1`), a `static` or a `const`.",
+     ("restated",)),
+    ("B7", "B",
+     "A `let` field with no initializer must be assigned in every `__init__`; a `var` field too, unless its type "
+     "has a meaningful default.",
+     "B12 (2026-10-14): for classes; structs differ. R-RM and R-RQ (2026-11-24/25) restate it as checks. Tightened "
+     "2026-12-12 (\"accept\"): exactly once on every path, the initializer counting as the first; a read before it "
+     "is SPY0252.",
+     "Outside (the 18 measured cases of the exactly-once table).",
+     ("tightened",)),
+    ("B8", "B",
+     "A `let` field and a `prop get` differ: a field can be passed by `ref` and is serialized by Unity; "
+     "`[SerializeField]` on a `let` field is an error.",
+     "Not re-asked.",
+     "Outside.",
+     ("outside",)),
+    ("B9", "B9",
+     "Module scope allows `let` (`static readonly`), `const` and, as amended the same day, `var`: \"A function writes "
+     "a module `var` with bare `=`. There is no `global` keyword (it stays rejected).\" No function writes a module "
+     "`let` or `const`; `const` narrows to what C# can make a `const`.",
+     "The write half reversed by N6 (2026-11-01, #2424; recorded as R-KD 2026-11-03): a write across a function "
+     "boundary needs `global` / `nonlocal`. R-RK (2026-11-24): reads need no declaration. Landed (P79, P79b; #2424 "
+     "closed 2026-12-07). Contradicted further by ruling 2 (2026-12-11): `global x` for reads too. Restated by "
+     "\"give const its usual meaning\" and ruling C (2026-12-11).",
+     "A module `var` is read and written only under `global x` (`var.bare` false as ruled; `declaration-writes`); "
+     "a module `let` or `const` is read bare and never written.",
+     ("superseded", "contradicted")),
+    ("B10", "B",
+     "Lints with fix-its: \"`let x` is reassigned; declare it with `var`\" (an error); \"`var x` is never "
+     "reassigned; use `let`\" (a warning).",
+     "Not re-asked.",
+     "The error is `own-fixed` (the model's code is SPY0225; the fix-it is not modelled). The warning is outside.",
+     ("agrees",)),
+    ("B11", "B",
+     "`var` is a hard keyword; backticks escape any keyword.",
+     "Not re-asked. R-MF (2026-11-08) records that `var` is not a keyword today. The binders card on this page "
+     "(2026-12-11) reads `var` as a keyword only before an identifier, so that no program that parses changes: a "
+     "contextual keyword, which is not B11's.",
+     "No shape spells `var`; `var = 3` runs today (measured).",
+     ("open",)),
+    ("B12", "B12",
+     "In a struct, a `let` or `var` field of a non-nullable reference type needs an initializer (`net10.0`) or a "
+     "nullable type (`netstandard2.1`); value-typed fields keep their zero default; B7 is for classes.",
+     "R-RR (2026-11-25) adds two routes: assignment in every `__init__`, and `T?`. The exactly-once rule "
+     "(2026-12-12) holds in a struct's `__init__` too.",
+     "Outside.",
+     ("outside",)),
+    ("Codemod", "codemod",
+     "Each declaration becomes `let` or `var` from its write facts: one written after it is declared (by `=`, an "
+     "augmented assignment or `:=`) is a `var`, any other a `let`; a field written outside a constructor is a "
+     "`var`. As B9 was amended: a module binding written from a function is a `var`.",
+     "Refined 2026-12-11 (ruling C; \"give const its usual meaning\"): a never-written module binding with a "
+     "compile-time-constant initializer becomes a `const`, any other a `let`.",
+     "Outside.",
+     ("restated",)),
+    ("2026-09-21 A", "A",
+     "\"Bare `x: int = 5` (no keyword) stops being a declaration\"; `let` and `const` at every scope. (The same "
+     "day's final resolution: module scope `const`-only; no `var`, `global` or `nonlocal`.)",
+     "The October table reverses \"module scope `const`-only\" and \"no `var`\"; N6 (2026-11-01) reverses \"no "
+     "`global` / `nonlocal`\"; ruling A (2026-12-11) retires `nonlocal` again with Stage 2. The sentence on the "
+     "keywordless form is reversed by nothing, and restated by nothing outside class bodies (B6); the codemod "
+     "implies it.",
+     "As ruled, the keywordless `x: int = 1` is the mutable declaration (the `var` row). Rule 1 of the rules card "
+     "named it a declaration until this audit.",
+     ("open",)),
+)  # fmt: skip
+AUDIT_FLAGS = (  # (kind, text): every place a later ruling restates, tightens or contradicts a row
+    ("Restates", "B6, by the class-body rulings of 2026-12-12 (a `let` member, `@static let`), with \"retired\" "
+     "softened to \"deprecated\". B2, by ruling 1. B9's `const` and `let`, by \"give const its usual meaning\"."),
+    ("Tightens", "B7's \"assigned in every `__init__`\" (at least once on every path) becomes exactly once "
+     "(2026-12-12). B2's shadowing, by R-KX: no read above the shadow while an outer binding exists."),
+    ("Contradicts", "B2 read with B4 (a construct's binding is its own `let`, so it shadows), by the binders "
+     "ruling's \"a bare binder may not reuse a visible local\". B9 as amended (\"a function writes a module `var` "
+     "with bare `=`; there is no `global` keyword\"), by N6 (2026-11-01: writes need `global`) and by ruling 2 "
+     "(2026-12-11: `global x` for reads and writes). B3, by \"keep params reassignable\" (said as a supersession). "
+     "R-QS's compile errors for its cells 8 to 10, by ruling 2 and its row 4 as amended (cells 8 and 10 now run as "
+     "Python; cell 9 writes the enclosing local), recorded 2026-12-11."),
+    ("Departs", "B11's hard keyword, by this page's own contextual reading of `var` (the binders card). The page "
+     "is not a ruling: either the card yields to B11, or B11 is re-asked."),
+    ("Stale spec", "B1 already contradicts statements.md:280-281 (\"There is no mutability axis\"; `var`, `val` "
+     "and `let mut` \"are not Sharpy syntax\") and statements.md:279 and variable_declaration.md:15 (`let` \"a fresh, "
+     "mutable, block-scoped local\"); B9 as amended contradicts variable_declaration.md:52-53 (\"Stage 2 makes ... module "
+     "scope `const`-only\"). This branch does not edit the spec."),
+)  # fmt: skip
+AUDIT_OPEN = (
+    "Whether a keywordless annotated declaration (`x: int = 1` in a function, a block or at the module) survives "
+    "Stage 2. No ruling retires it outside class bodies (B6). Against it: 2026-09-21 A (\"stops being a "
+    "declaration\"), the codemod (\"each declaration becomes `let` or `var`\") and the spec's \"Stage 2 retires the "
+    "keywordless shadowing forms\" (variable_scoping.md:1367). If it is retired, nothing says whether it becomes "
+    "an error or a typed store.",
+    "What it means meanwhile: in Stage 1, the language today, it declares a new variable, shadowing any existing "
+    "one (statements.md:121-123; measured below), and it is the only mutable declaration that parses. So until "
+    "`var` parses, the model's `var` row is spelled with it.",
+    "When `var` parses, and whether as B11's hard keyword.",
+    "A walrus-made name is a `let` (B5, R-QS): whether a later store to it is refused is not in the bed (no shape "
+    "writes it twice).",
+)
+VAR_PROBES = (  # measured today (sharpyc @ the cache's sha); re-measured by test_the_glossary_examples_are_measured
+    ("a local <code>var</code>", "def main() -> None:\n    var x: int = 1\n    x = 2\n    print(x)\n", "refused:SPY0103"),
+    ("a module <code>var</code>", "var x: int = 1\ndef main() -> None:\n    print(x)\n", "refused:SPY0103"),
+    ("<code>var</code> as a name", "def main() -> None:\n    var = 3\n    print(var)\n", "runs:3\n"),
+    ("a keywordless re-declaration in one block", "def main() -> None:\n    x: int = 1\n    x: int = 2\n    print(x)\n", "runs:2\n"),
+)  # fmt: skip
+
+
+def keywordless(shapes: Sequence[Config]) -> Dict[str, List[Config]]:
+    """The shapes that spell a keywordless declaration: in a function (its own `var` binding, or a block's
+    declaration), at the module (a module `var`), as a class-body field; and, of those in a function, the
+    ones that re-declare a name already bound outside the declaration (an enclosing function's variable or
+    parameter, an enclosing block's declaration, the function's own variable under a block's, or any module
+    binding but a def or a class)."""
+    variable = ("var", "let", "param")
+
+    def sites(c: Config) -> List[int]:
+        return [i for i, fr in enumerate(c.frames)
+                if (fr.kind == "def" and binding.split(fr.binding)[0] == "var") or fr.region in binding.BLOCK_FORMS]
+
+    def bound_outside(c: Config, i: int) -> bool:
+        return (any(c.frames[j].kind == "def" and binding.split(c.frames[j].binding)[0] in variable for j in range(i))
+                or any(c.frames[j].region in binding.BLOCK_FORMS for j in range(i))
+                or (c.frames[i].region in binding.BLOCK_FORMS and binding.split(c.frames[i].binding)[0] in variable)
+                or binding.split(c.module)[0] in ("var", "let", "const"))
+
+    fn = [c for c in shapes if sites(c)]
+    return {
+        "function": fn,
+        "module": [c for c in shapes if binding.split(c.module)[0] == "var"],
+        "field": [c for c in shapes if any(fr.binding == "field" for fr in c.frames)],
+        "redeclares": [c for c in fn if any(bound_outside(c, i) for i in sites(c))],
+    }  # fmt: skip
+
+
+def audit_1974(ctx: Context) -> Card:
+    card = Card("start-1974-audit", "#1974's October rulings, against the model as ruled", "")
+    card.status = ("<b>Needs the owner.</b> An audit: nothing on this card is decided. It asks one question "
+                   "(the keywordless declaration) and records no ruling.")
+    rows = []
+    for row, src, says, later, model, verdicts in AUDIT_1974:
+        cid, what = AUDIT_SOURCES[src]
+        rows.append(
+            f"<tr><th scope=\"row\"><a href=\"{I1974.format(cid)}\" title=\"{esc(what)}\">{esc(row)}</a></th>"
+            f"<td>{inline_md(says)}</td><td>{inline_md(later)}</td><td>{inline_md(model)}</td>"
+            f"<td>{esc(', '.join(verdicts))}</td></tr>"
+        )
+    flags = "".join(f"<li><b>{esc(k)}.</b> {inline_md(t)}</li>" for k, t in AUDIT_FLAGS)
+    undecided = "".join(f"<li>{inline_md(t)}</li>" for t in AUDIT_OPEN)
+    probes = "".join(f"<tr><td>{what}</td><td><code>{esc(p.strip())}</code></td><td>{observation(o)}</td></tr>"
+                     for what, p, o in VAR_PROBES)  # fmt: skip
+    kw = keywordless(ctx.shapes)
+    spelled = {c.key() for k in ("function", "module", "field") for c in kw[k]}
+    runs = [c for c in kw["redeclares"] if predict(judge(c, stage="ruled")).startswith("runs:")]
+    card.body = f"""
+<p>The owner, on the mental model's <q>Only <code>let</code>, an annotated declaration</q>: <q>don't we
+also have var?</q> #1974's October table (<a href="{I1974.format(6159692382)}">B1 to B11</a>,
+<a href="{I1974.format(6159729921)}">B9 as amended</a>, <a href="{I1974.format(6160760816)}">B12</a>)
+has <code>var</code>; the model's <code>ruled</code> stage spells no <code>var</code> and uses the
+annotated declaration as the mutable form. Each row, with what came after it (N6 and R-RK of
+<a href="{ISSUE.format(2424)}">#2424</a>, R-KX, R-QS, and the rulings of 2026-12-09 to 2026-12-12) and
+what the model does as ruled:</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Row</th><th>#1974 says</th><th>Later (when)</th><th>The model as ruled</th><th>Verdict</th></tr></thead>
+<tbody>{"".join(rows)}</tbody></table></div>
+<p><b>Where a later ruling meets a row:</b></p>
+<ul>{flags}</ul>
+<p><b>Undetermined:</b></p>
+<ol>{undecided}</ol>
+<div class="tablewrap"><table><thead><tr><th>Measured today</th><th>Program</th><th>sharpyc</th></tr></thead>
+<tbody>{probes}</tbody></table></div>
+<p><b><code>var</code> in the model (a proposal, not landed as a ruling).</b> The model has one
+mutable declaration, the <code>var</code> row; its shapes spell it <code>x: int = 1</code> because
+<code>var</code> does not parse. Read that spelling as #1974's <code>var x: int = 1</code> (B1, B11)
+and {num("au.moved", 0, card)} verdicts move: there is one row, so no shape can tell the two apart.
+{num("au.spelled", len(spelled), card)} of the {num("au.shapes", len(ctx.shapes), card)} shapes spell
+the keywordless form ({num("au.function", len(kw["function"]), card)} in a function or a block,
+{num("au.module", len(kw["module"]), card)} at the module, {num("au.field", len(kw["field"]), card)} a
+class-body field, B6's <code>var</code> field). The keywordless question decides verdicts only if the
+form survives Stage 2 with a meaning other than <code>var</code>: retired outright, every one of them
+is refused until it is respelled; read as a typed store, the {num("au.redeclares", len(kw["redeclares"]), card)}
+in a function that re-declare a name bound outside the declaration ({num("au.redeclares_run", len(runs), card)}
+of them run as ruled) are the ones whose meaning turns. The rules card and the mental model now say
+<code>let</code> or <code>var</code>, citing B1 and B11, and leave the keywordless form open.</p>"""  # fmt: skip
+    return card
+
+
+# ------------------------------------------------------------------------------------------------
+# The experiment `no-global` (variants.NO_GLOBAL): module variables as the outermost scope. Not ruled.
+# ------------------------------------------------------------------------------------------------
+def _pair_key(c: Config, a, b) -> Tuple[str, ...]:
+    va = a.verdicts[0] if a.status == "derived" else None
+    vb = b.verdicts[0] if b.status == "derived" else None
+    if va is None or vb is None:
+        return ("no single answer",)
+    if va[0] != vb[0]:
+        return (f"{va[0]}->{vb[0]}", c.use)
+    if va[0] == "run" and va != vb:
+        return ("silent", c.use, str(va[1][0]), str(vb[1][0]))
+    return ("same",)
+
+
+def added_module_variable(shapes: Sequence[Config], model=None) -> Dict[Tuple[str, ...], List[Config]]:
+    """Each shape with no module binding beside the same shape with a module variable (above, or below
+    where the bed has the shape), judged at `ruled` under `model`. "silent": both run, and the use
+    reaches another binding (a program that ran keeps running and means something else)."""
+    keys = {c.key() for c in shapes}
+    out: Dict[Tuple[str, ...], List[Config]] = {}
+    for c in shapes:
+        if c.module != binding.NONE:
+            continue
+        for module in ("var", "var" + binding.AFTER):
+            added = replace(c, module=module)
+            if added.key() in keys:
+                key = _pair_key(c, judge(c, stage="ruled", model=model), judge(added, stage="ruled", model=model))
+                out.setdefault(key, []).append(added)
+    return out
+
+
+def added_enclosing_variable(shapes: Sequence[Config], model=None) -> Dict[Tuple[str, ...], List[Config]]:
+    """The same, one scope in: a function enclosing the use's own that binds nothing, beside it binding a
+    variable above the nested scope."""
+    keys = {c.key() for c in shapes}
+    out: Dict[Tuple[str, ...], List[Config]] = {}
+    for c in shapes:
+        fn = facts(c, "ruled").fn
+        for j in range(fn or 0):
+            if c.frames[j].kind != "def" or c.frames[j].binding != binding.NONE:
+                continue
+            frames = list(c.frames)
+            frames[j] = replace(frames[j], binding="var")
+            added = replace(c, frames=tuple(frames))
+            if added.key() in keys:
+                key = _pair_key(c, judge(c, stage="ruled", model=model), judge(added, stage="ruled", model=model))
+                out.setdefault(key, []).append(added)
+    return out
+
+
+def _count(pairs: Dict[Tuple[str, ...], List[Config]], first: str, use: Optional[str] = None) -> int:
+    return sum(len(v) for k, v in pairs.items() if k[0] == first and (use is None or k[1] == use))
+
+
+# `global` statements today (a scan of the .spy sources for `^\s*global\s`, at 81da6eae); each becomes
+# deprecated under the experiment. Rescanned by test_the_no_global_experiment_is_the_models.
+GLOBAL_LINES = {
+    "stdlib": (2, 2, "socket_module.spy:581 (<code>_default_timeout</code>), random_module.spy:16 (<code>_random</code>)"),
+    "fixtures": (46, 37, "28 files with <code>.expected</code>, 9 with <code>.error</code>"),
+}
+STDLIB_GLOBAL_READERS = 13  # docs/design/semantic-model.md, ruling C (ii): readers of the 2 written variables
+
+
+def no_global(ctx: Context) -> Card:
+    from . import csharp
+
+    card = Card("start-no-global", "An experiment: no global, module variables as the outermost scope", "")
+    card.status = ("<b>Not ruled; needs the owner.</b> A variant of the model judged at <code>ruled</code> "
+                   "(<code>no-global</code>); its verdicts are derived. Nothing here is decided.")
+    names = ("no-global", "no-global-binders-ignore-module")
+    cmp = {n: compare_variant(VARIANTS[n], "ruled", ctx) for n in names}
+    agree = {n: csharp.variant_agreement(VARIANTS[n], ctx.shapes, ctx.seen, "ruled") for n in names + ("module-reads-bare",)}
+    resid = {n: _residue_all(ctx, apply(VARIANTS[n])) for n in names}
+    toward = _toward_csharp(ctx, apply(VARIANTS["no-global"]))
+    base = _residue_all(ctx)
+    gained = {u: sum(1 for c in resid["no-global"] if c.use == u and c.key() not in {b.key() for b in base})
+              for u in ("walrus", "store", "aug", "read")}
+    model = apply(VARIANTS["no-global"])
+    ruled_pairs = added_module_variable(ctx.shapes)
+    ng_pairs = added_module_variable(ctx.shapes, model)
+    enclosing = added_enclosing_variable(ctx.shapes)
+    silent = [c for k, v in ng_pairs.items() if k[0] == "silent" for c in v]
+    kinds = sorted({k for k in ng_pairs if k[0] == "silent"})
+    ex = smallest(silent)
+    enc_ex = smallest([c for k, v in enclosing.items() if k[:2] == ("silent", "walrus") and k[2] == "new" for c in v])
+    label = {"no-global": "main", "no-global-binders-ignore-module": "sub"}
+    n = {k: {kind: num(f"ng.{label[k]}.{kind.replace('->', '_')}", cmp[k].count(kind), card)
+             for kind in ("run->refuse", "refuse->run", "run->other", "refuse->other")} for k in names}
+    real = REAL_CODE
+    card.body = f"""
+<p>Asked from the owner's review (2026-12-12): what if a module variable were just the outermost
+scope?</p>
+<ul>
+<li>A function reads a module variable by bare name (ruling 2's read half undone).</li>
+<li>With Stage 2, a bare store, augmented store or walrus writes the nearest visible binding, a
+module variable included, with no <code>global x</code>, as ruling A lets it write an enclosing
+function's variable.</li>
+<li><code>global x</code> is deprecated like <code>nonlocal</code>: accepted with today's meaning, so
+no shape that declares it moves.</li>
+<li>A bare binder target may not reuse a visible module variable either (the sub-variant
+<code>no-global-binders-ignore-module</code> lets it shadow).</li>
+</ul>
+<p>It is #1974's B9 as amended again (<q>A function writes a module <code>var</code> with bare
+<code>=</code>. There is no <code>global</code> keyword</q>), which N6 reversed on 2026-11-01 and
+P79/P79b implemented (<a href="{ISSUE.format(2424)}">#2424</a>, closed 2026-12-07), with ruling A's
+write-through reaching the module.</p>
+<p><b>Against the model as ruled</b> ({num("ng.changed", cmp["no-global"].changed, card)} shapes move):
+{n["no-global"]["run->refuse"]} that run are refused, {n["no-global"]["refuse->run"]} that are refused run,
+{n["no-global"]["run->other"]} run and write another binding, {n["no-global"]["refuse->other"]} change only
+their code. The sub-variant: {num("ng.sub.changed", cmp[names[1]].changed, card)}
+({n[names[1]]["run->refuse"]}, {n[names[1]]["refuse->run"]}, {n[names[1]]["run->other"]},
+{n[names[1]]["refuse->other"]}).</p>
+<p><b>Python.</b> As ruled, {num("ng.resid.ruled", len(base), card)} shapes run and print other than
+Python; under the experiment {num("ng.resid", len(resid["no-global"]), card)}
+({num("ng.resid.sub", len(resid[names[1]]), card)} with the sub-variant). The new ones:
+{num("ng.resid.walrus", gained["walrus"], card)} walruses and {num("ng.resid.store", gained["store"], card)}
+stores and {num("ng.resid.aug", gained["aug"], card)} augmented stores that write the module's variable
+where Python makes a local (or raises), and {num("ng.resid.read", gained["read"], card)} reads after a
+block declaration that shadows a module variable (ruling 1's deviation, which ruling 2 had made an
+unbound read).</p>
+<p><b>C#.</b> Of the {num("ng.cs.changed", agree["no-global"][0], card)} C# twins that move, it brings
+{num("ng.cs.toward", agree["no-global"][1], card)} to C#'s answer and takes
+{num("ng.cs.away", agree["no-global"][2], card)} away (the sub-variant
+{num("ng.cs.sub.toward", agree[names[1]][1], card)} and {num("ng.cs.sub.away", agree[names[1]][2], card)}).
+Ruling 2 took {num("ng.cs.r2", agree["module-reads-bare"][1], card)} reads away from C#; the experiment
+returns {num("ng.cs.reads", toward["read"], card)} of them (the binders it refuses cost the rest: C# lets
+them shadow) and brings {num("ng.cs.aug", toward["aug"], card)} augmented stores to C#'s answer, a
+function's <code>x += 1</code> writing the static field.</p>
+<p><b>The key question: adding a module variable.</b> Over
+{num("ng.pairs", sum(len(v) for v in ng_pairs.values()), card)} pairs, a shape with no module binding
+beside the same shape with a module variable:</p>
+<ul>
+<li><b>As ruled</b>, {num("ng.pairs.ruled.silent", _count(ruled_pairs, "silent"), card)} change silently;
+{num("ng.pairs.ruled.refuse_run", _count(ruled_pairs, "refuse->run"), card)} that were refused run
+({num("ng.pairs.ruled.global", _count(ruled_pairs, "refuse->run", "global"), card)} <code>global x</code>
+declarations and {num("ng.pairs.ruled.declared_reads", _count(ruled_pairs, "refuse->run", "read"), card)}
+reads under one: the declaration names nothing until the variable exists); none that ran is refused.</li>
+<li><b>Under the experiment</b>, {num("ng.pairs.silent", len(silent), card)} change silently, all in
+{num("ng.pairs.silent_classes", len(kinds), card)} class: a walrus on a name nothing else binds,
+in a function (a def, a nested def, a method, a block body, an <code>if</code> or <code>while</code>
+test, a lambda, a comprehension). Without the module variable it declares a new local (R-QS; the
+ruled answer, and Python's); with it, it writes the module's variable, which outlives the call. Loud:
+{num("ng.pairs.walrus_refused", _count(ng_pairs, "run->refuse", "walrus"), card)} walruses past a later
+enclosing binding are refused (SPY0621); {num("ng.pairs.stores", _count(ng_pairs, "refuse->run", "store") + _count(ng_pairs, "refuse->run", "aug"), card)}
+stores refused as ruled (a new name needs <code>let</code>) now write the module; and
+{num("ng.pairs.reads", _count(ng_pairs, "refuse->run", "read"), card)} reads that ran into nothing read it.</li>
+<li><b>One scope in, as ruled:</b> adding a variable to an enclosing function turns
+{num("ng.enclosing.walrus", sum(len(v) for k, v in enclosing.items() if k[:2] == ("silent", "walrus") and k[2] == "new"), card)}
+nested walruses from a new local into a write of that variable (ruling A). The experiment extends that
+class from the enclosing function, whose text holds both, to the module, where the variable may be
+declared anywhere, below the function too (N1).</li>
+<li>Outside the bed: a binder's body (the experiment refuses the binder, which is loud; the sub-variant
+shadows, which changes nothing); an <code>out x</code> argument, if one on an unbound name declares
+(it would join the walrus's class); and an import, which adds a module name too (not judged).</li>
+</ul>
+<p>Why the walrus: B9's amendment argued <q>After Stage 2 a bare <code>=</code> never declares, so this
+is unambiguous</q>. R-QS (2026-11-24) kept the walrus declaring a <code>let</code> on a new name, so the
+walrus is the one store form the argument does not cover. It could be closed by (i) a walrus never
+declares once Stage 2 lands (a new name needs <code>let</code> first); (ii) a walrus on a module
+variable's name is refused (N6 kept for the walrus alone); or (iii) accepting it.</p>
+<p><b>Real code.</b> It removes ruling 2's cost: {real["stdlib"][3]} read sites in {real["stdlib"][2]}
+functions of {real["stdlib"][1]} stdlib files, and {real["fixtures"][3]} in {real["fixtures"][2]} functions
+of {real["fixtures"][1]} fixture files, need no <code>global x</code>; with ruling C, the
+{num("ng.stdlib_readers", STDLIB_GLOBAL_READERS, card)} stdlib functions that still would (the readers of
+<code>_random</code> and <code>_default_timeout</code>) need none either. The
+{num("ng.global.stdlib", GLOBAL_LINES["stdlib"][0], card)} <code>global</code> lines of the stdlib
+({GLOBAL_LINES["stdlib"][2]}) and the {num("ng.global.fixtures", GLOBAL_LINES["fixtures"][0], card)} of
+{num("ng.global.fixture_files", GLOBAL_LINES["fixtures"][1], card)} fixture files ({GLOBAL_LINES["fixtures"][2]})
+become deprecated; each keeps working. What it adds: the silent walrus class above, and module writes
+Python never makes.</p>
+<details><summary>The smallest silent shape, and its enclosing-function twin as ruled</summary>
+{example(ctx, ex, [("As ruled, derived", observation(predict(judge(ex, stage="ruled")))),
+                   ("Under no-global, derived", observation(predict(judge(ex, stage="ruled", model=model))))])}
+{example(ctx, enc_ex, [("As ruled, derived", observation(predict(judge(enc_ex, stage="ruled"))))])}
+</details>"""  # fmt: skip
+    return card
+
+
+def _toward_csharp(ctx: Context, model) -> Dict[str, int]:
+    """The C# twins `model` brings to C#'s answer against the model as ruled, by use."""
+    from . import csharp
+
+    out = {u: 0 for u in binding.USES}
+    for c in csharp.twins(ctx.shapes):
+        before, after = predict(judge(c, stage="ruled")), predict(judge(c, stage="ruled", model=model))
+        cs = ctx.seen[c.key()]["csharp"]
+        if before != after and csharp.same(after, cs) and not csharp.same(before, cs):
+            out[c.use] += 1
+    return out
+
+
+def _residue_all(ctx: Context, model=None) -> List[Config]:
+    """Every shape, any use, that runs at `ruled` under `model` and prints other than Python."""
+    return [c for c in ctx.shapes if (r := predict(judge(c, stage="ruled", model=model))).startswith("runs:")
+            and r != ctx.seen[c.key()]["python"]]  # fmt: skip
+
+
 def build_start(ctx: Context) -> List[Card]:
-    return [where_the_rulings_leave(ctx), mental_model(ctx), three_oracles(ctx)]
+    return [audit_1974(ctx), no_global(ctx), where_the_rulings_leave(ctx), mental_model(ctx), three_oracles(ctx)]
 
 
 # ------------------------------------------------------------------------------------------------
