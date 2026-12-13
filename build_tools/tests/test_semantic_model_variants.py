@@ -443,7 +443,7 @@ def test_the_binders_ruling_and_its_options():
         "except-as": True,
         "with-as": {"today": False, "ruled": True},
         "match-capture": True,
-        "comp-target": False,
+        "comp-target": {"today": False, "ruled": True},  # B's exception dropped (owner, 2026-12-13)
         "comp-walrus": {"today": True, "ruled": False},
     }
 

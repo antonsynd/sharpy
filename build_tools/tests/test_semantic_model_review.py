@@ -477,8 +477,11 @@ def test_each_rule_in_force_is_carried_by_the_model():
               "ORDERS": binding.ORDERS, "REGIONS": binding.REGIONS}  # fmt: skip
     ids = {cl.id for cl in binding.CLAIMS}
     assert len(review.RULES) == 13  # design B (2026-12-13): one rule for declaring positions
-    assert len(review.RULE_EXCEPTIONS) == 1  # the comprehension target's walrus, carried by REGIONS
-    assert "cell:REGIONS.comp-target.rebindable=False" in dict(review.RULES)[review.RULES[10][0]]
+    # B's one exception (a walrus onto a comprehension's target) dropped 2026-12-13: the target is
+    # var-like as ruled, carried by REGIONS like every binder
+    assert review.RULE_EXCEPTIONS == ()
+    assert "cell:REGIONS.comp-target.rebindable=True" in dict(review.RULES)[review.RULES[10][0]]
+    assert binding.value_at(binding.REGIONS["comp-target"]["rebindable"], "today") is False
     for text, ties in review.RULES:
         assert ties, text
         for tie in ties:
@@ -580,8 +583,9 @@ def test_the_work_list_cites_what_is_there():
             file, line = ref.rsplit(":", 1)
             assert "P21c" in (repo / file).read_text().split("\n")[int(line) - 1]
     # no-global, binders write and the retired keywordless form added six (2026-12-12); design B three
-    # (2026-12-13: the walrus's scoping, the comprehension walrus, N5's S2 sentence)
-    assert spec == 35
+    # (2026-12-13: the walrus's scoping, the comprehension walrus, N5's S2 sentence); the scope rulings
+    # three (2026-12-13: the walrus's lifetime, and the iteration-variable rebinding in both chapters)
+    assert spec == 38
     assert all(any(w[0] == g for w in review.WORK) for g in review.WORK_GROUPS)
 
 
@@ -746,24 +750,32 @@ def test_the_class_body_ruling_is_the_models(pages):
 def test_the_rqs_amendment_is_the_models(pages):
     """R-QS amended (owner, 2026-12-11): each row's ties hold as ruled, and the derived columns of
     the header-name examples are what the rows and the model give. Row 5's exception (owner,
-    2026-12-12): a comprehension's target is not reassignable at any stage. Rows 1 and 5 restated
-    2026-12-13 under design B: a bare walrus never declares, a binder target is always fresh."""
+    2026-12-12) kept a comprehension's target not reassignable. Rows 1 and 5 restated 2026-12-13 under
+    design B: a bare walrus never declares, a binder target is always fresh; and again that day ("i
+    agree to all"): a keyword walrus's name lives in its construct, and row 5's exception is dropped,
+    so a walrus writes a comprehension's target (Python's SyntaxError; C# runs the twin)."""
     assert len(review.RQS_ROWS) == 6
     for today, amended, ties, _ in review.RQS_ROWS:
         _ties_hold(ties)
-    assert "cell:REGIONS.comp-target.rebindable=False" in review.RQS_ROWS[4][2]
-    assert binding.REGIONS["comp-target"]["rebindable"] is False  # every stage, not only as ruled
+    assert "cell:REGIONS.comp-target.rebindable=True" in review.RQS_ROWS[4][2]
+    assert binding.REGIONS["comp-target"]["rebindable"] == {"today": False, "ruled": True}  # SPY0704 today
     assert review.STATUS["decisions-rqs-amendment"].startswith("<b>Decided 2026-12-11</b>")
     assert review.RQS_COMP_WORDS in review.STATUS["decisions-rqs-amendment"]
     assert "<b>Rows 1 and 5 restated 2026-12-13</b>" in review.STATUS["decisions-rqs-amendment"]
+    assert "<b>Restated again 2026-12-13</b>" in review.STATUS["decisions-rqs-amendment"]
+    assert review.SCOPE_WORDS in review.STATUS["decisions-rqs-amendment"]
+    assert "lives in the construct" in review.RQS_ROWS[0][1] and "superseding" in review.RQS_ROWS[4][1]
     assert review.RQS_ROWS[0][2] == ("claim:bare-store-needs-let", "claim:comp-walrus-needs-let")
     card = pages[0].split('id="decisions-rqs-amendment"', 1)[1].split("</section>", 1)[0]
-    assert review.esc(review.RQS_COMP_WORDS) in card
+    assert review.esc(review.RQS_COMP_WORDS) in card and review.esc(review.SCOPE_WORDS) in card
     assert card.count("<tr><th scope=\"row\">") == 15
     for binder, region in review.RQS_BINDERS:
         written, amended = review.rqs_derived("reassign", binder, region)
         python = review.RQS_PROBES[("reassign", binder)][2]
-        assert amended == (review.COMPILE_ERROR if binder == "comp" else python)
+        # every binder var-like as ruled: the walrus writes, Python's output where Python runs it, and
+        # the comprehension's target (Python's SyntaxError) written as C#'s twin runs
+        assert amended == (review.RQS_WRITES if binder == "comp" else python)
+        assert python.startswith("runs:") == (binder != "comp")
         # design B (2026-12-13): every binder, a comprehension's included, is fresh: the read after it
         # sees the visible local, as today's compiler prints (`read-own` alone decides it)
         assert review.rqs_derived("reuse", binder, region)[1] == review.RQS_FRESH
@@ -955,12 +967,16 @@ def test_the_binders_write_card_is_the_models(ctx, pages):
 
 def test_the_keyword_walrus_card(ctx, pages):
     """The keyword walrus (decided 2026-12-13: a bare walrus never declares, and both `(let x := e)` and
-    `(var x := e)` exist; where the name lives needs the owner): every position today, the scope table
-    and the fixture counts. The silent class a lint would have closed is gone with design B (the
+    `(var x := e)` exist; and, "i agree to all", the name lives in its construct, an `elif`'s from its
+    own test down, a `while`'s fresh per pass): every position today, the scope table and the fixture
+    counts. The silent class a lint would have closed is gone with design B (the
     no-global card's `ng.pairs.silent.b`)."""
     page = pages[0]
     card = page.split('id="start-keyword-walrus"', 1)[1].split("</section>", 1)[0]
-    assert '<p class="status"><b>Decided 2026-12-13</b>' in card and "<b>Needs the owner:</b>" in card
+    assert '<p class="status"><b>Decided 2026-12-13</b>' in card and "<b>Needs the owner" not in card
+    assert "<b>Scope decided 2026-12-13</b>" in card and review.esc(review.SCOPE_WORDS) in card
+    for fixture in ("walrus_sibling_rebind_1560", "walrus_while_else_declaring_read_1724"):
+        assert fixture in card and any(fixture in w[2] for w in review.WORK)
     assert review.esc(review.KW_WALRUS_DECIDED) in card and review.esc(review.KW_SCOPE_LEAN) in card
     assert len(review.KW_WALRUS) == 7
     for _, _, bare, python, let, var in review.KW_WALRUS:
@@ -1137,7 +1153,11 @@ def test_the_designs_card_is_the_models(ctx, pages):
         assert {k: n[f"dw.{key}.{k}"] for k in values} == values, key
         assert n[f"dw.{key}.vs_b"] == sum(
             predict(judge(c, stage="ruled", model=models[key])) != predict(judge(c, stage="ruled")) for c in ctx.shapes)
-    # exceptions each rule needs: (B) one (the comprehension target's walrus), (C) four, (A) three
-    assert [len(d[4]) for d in review.DESIGNS] == [1, 4, 3]
-    assert all(d[4][0] == review.COMP_TARGET_EXCEPTION for d in review.DESIGNS)
-    assert len(review.RULE_EXCEPTIONS) == 1 and "a walrus onto it is a compile error" in review.RULE_EXCEPTIONS[0]
+    # exceptions each rule needs: (B) none (its one, the comprehension target's walrus, dropped
+    # 2026-12-13), (C) four, (A) three, as put
+    assert [len(d[4]) for d in review.DESIGNS] == [0, 4, 3]
+    assert all(d[4][0] == review.COMP_TARGET_EXCEPTION for d in review.DESIGNS[1:])
+    assert review.RULE_EXCEPTIONS == () and "a walrus onto it was a compile error" in review.DROPPED_EXCEPTION
+    # C# runs the dropped exception's twin (a lambda parameter reassigned); Python refuses it
+    assert CACHE["csharp_hand"]["rebind:comp-target"]["csharp"] == "runs:r [2, 3]\n"
+    assert review.RQS_PROBES[("reassign", "comp")][2] == "refused:SyntaxError"

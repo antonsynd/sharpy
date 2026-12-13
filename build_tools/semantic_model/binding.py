@@ -307,12 +307,14 @@ REGIONS: Dict[str, Dict[str, object]] = {
     "except-as": _region("ExceptHandler.Body", "block", False, target=True, unbinds=True),
     "with-as": _region("WithItem.Target", "block", True, target=True, rebindable={"today": False, "ruled": True}),
     "match-capture": _region("BindingPattern.Name", "block", True, target=True),
-    # the one binder that is not reassignable at any stage: a walrus onto it stays a compile error
-    # (SPY0704, Python's SyntaxError). The owner, 2026-12-12: "keep the exception, comprehension
-    # target stays a compile error" (R-QS row 5 as amended). Under design B (2026-12-13) a walrus is a
-    # store position that writes the nearest visible binding, here the fresh target, so this is the
-    # one exception B's rules need; no shape stores there, so it moves no verdict
-    "comp-target": _region("ForClause.Target", "comp", False, target=True, python_local=False, rebindable=False),
+    # reassignable as ruled, like every binder: a walrus onto it writes the fresh target (owner,
+    # 2026-12-13, "i agree to all": B's one exception dropped, superseding 2026-12-12's "keep the
+    # exception, comprehension target stays a compile error"). Today it is SPY0704 (Python's
+    # SyntaxError); C# runs the twin (a lambda parameter is assignable). No shape stores there, so it
+    # moves no verdict
+    "comp-target": _region(
+        "ForClause.Target", "comp", False, target=True, python_local=False, rebindable={"today": False, "ruled": True}
+    ),
     "comp-walrus": _region("WalrusExpression.Value", "", False, rebindable={"today": True, "ruled": False}),
 }
 # fmt: on

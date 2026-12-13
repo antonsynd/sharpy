@@ -971,7 +971,8 @@ columns derived): reassigning the target in its body runs today as in Python for
 `case`, crashes for `with` (SPY0908), and is SPY0704 for a comprehension's target (Python's
 SyntaxError); R-QS as written refuses each (a `let` rebound); as amended each runs as Python, the
 comprehension's target staying refused (the owner, 2026-12-12: "keep the exception, comprehension
-target stays a compile error"; REGIONS `comp-target.rebindable` is false at every stage). A
+target stays a compile error"; dropped 2026-12-13, below: REGIONS `comp-target.rebindable` is now
+false today and true as ruled). A
 target reusing a visible local, read after: today every bare binder shadows, so `for`, `with`,
 `except` and `case` print the outer local where Python prints the binder's value (or raises, for
 `except`), the comprehension prints `0` as Python does; R-QS as written refuses the four that differ;
@@ -983,12 +984,23 @@ table as it now reads (`review.RQS_ROWS`; `test_the_rqs_amendment_is_the_models`
 
 | # | R-QS today | Under design B | In the model, as ruled |
 |---|---|---|---|
-| 1 | a walrus on a new name declares a `let` in the block of its statement | a bare walrus never declares: on a name nothing visible binds it is a compile error (Stage 2); `(let x := e)` and `(var x := e)` make a fresh binding in an expression (2026-12-13: "var x := e yes"), whose scope is open (section "Keyword walrus forms") | `bare-store-needs-let` (a walrus too), `comp-walrus-needs-let`; no shape spells a keyword walrus |
+| 1 | a walrus on a new name declares a `let` in the block of its statement | a bare walrus never declares: on a name nothing visible binds it is a compile error (Stage 2); `(let x := e)` and `(var x := e)` make a fresh binding in an expression (2026-12-13: "var x := e yes"), whose name lives in its construct, read only where definitely assigned and refused after it; an `elif`'s from its own test downward, a `while`'s fresh per pass (2026-12-13, "i agree to all"; section "Keyword walrus forms") | `bare-store-needs-let` (a walrus too), `comp-walrus-needs-let`; no shape spells a keyword walrus |
 | 2 | on an existing `var` it writes | unchanged | `own-rebindable` |
 | 3 | on a `let` or a parameter it is a compile error | on a `let` an error, on a parameter it writes | `own-fixed`, `walrus-on-fixed`; `param.rebindable` true |
 | 4 | across a function boundary it follows N6 | writes the nearest visible binding as `=` does once Stage 2 lands, a module variable included (no-global); with design B the silent hazard is gone: a module variable added later turns a refusal into a write | `bare-store-writes-through`, `bare-store-writes-module` |
-| 5 | a name in a statement header is always a new `let` for that body | a fresh var-like binding of its construct that shadows any visible name, every binder alike, a comprehension's target included and not reassignable (a walrus onto it stays a compile error, 2026-12-12); fresh per pass (2026-12-13); no keyword in a binder slot | `block.hides`, `comp.hides`, `binding-under-declaration`; REGIONS `rebindable` (true but `comp-target`) |
+| 5 | a name in a statement header is always a new `let` for that body | a fresh var-like binding of its construct that shadows any visible name, every binder alike, a comprehension's target included, which a walrus writes (2026-12-13, superseding 2026-12-12's compile error); fresh per pass (2026-12-13); no keyword in a binder slot | `block.hides`, `comp.hides`, `binding-under-declaration`; REGIONS `rebindable` (true as ruled for every binder) |
 | 6 | "where either would print something other than Python does, the program is a compile error" | removed | no claim compares with Python |
+
+**Restated again 2026-12-13** (owner: "i agree to all", to four questions as put): row 1's keyword
+walrus name lives in the construct whose header or test it sits in (an `if` with its `elif` and
+`else` arms, a `while` with its `else`, a comprehension, a lambda body; in an ordinary statement,
+the enclosing block, as the option was put), a read is allowed only where it is definitely assigned
+(SPY0600 covers the short-circuits) and a read after the construct is refused, superseding "ends
+with its (enclosing) block" for a walrus-made name; an `elif` test's name starts at that test and runs
+downward (C#'s `else if`); a `while` test's is fresh per pass, like a `for` target; and row 5's
+exception is dropped, superseding 2026-12-12's "keep the exception": a walrus writes a comprehension's
+target like any binder (Python refuses it, a SyntaxError; C# runs its twin, a lambda parameter
+reassigned: `review.RQS_WRITES`).
 
 Superseded, each with its date: row 1's "a walrus on a new name declares" (R-QS 2026-11-24, kept
 2026-12-11) and the 2026-12-12 accepted hazard ("iii": a walrus whose name is new turns silently
@@ -1019,18 +1031,20 @@ Every ruling to 2026-12-13 landed together (`ruled`): R-KX with its nested half;
 ruling; ruling 1; rulings A and C with #1974's Stage 2; no-global with Stage 2 (2026-12-12: it
 supersedes ruling 2 and N6's `global` half and subsumes ruling B); C refined (`const` a compile-time
 constant, a module `let`); R-QS as amended and restated under design B (row 5's comprehension
-exception kept); a class-body `let` an instance member (outside the model's shapes); the keywordless
+exception kept 2026-12-12 and dropped 2026-12-13; row 1's keyword walrus in its construct); a class-body `let` an instance member (outside the model's shapes); the keywordless
 declaration retired with `var` a hard keyword (a spelling, which moves no verdict); and **design B**
 (2026-12-13, owner: "B"): "declaring positions make new names; stores write existing ones". It
 supersedes, each recorded with its date, the binders ruling's no-reuse rule and `for var x`
 (2026-12-11), the morning's module half (2026-12-12), binders write (2026-12-12), and the accepted
 silent-walrus hazard (2026-12-12). With it the owner decided a loop target fresh per pass ("fresh per
-pass yes") and `(var x := e)` beside `(let x := e)` ("var x := e yes"). The review page's card "Where
+pass yes") and `(var x := e)` beside `(let x := e)` ("var x := e yes"), and then ("i agree to all")
+a keyword walrus's name in its construct, an `elif`'s from its own test downward, a `while` test's
+fresh per pass, and B's one exception dropped. The review page's card "Where
 the rulings leave the language" (in "Start here") is generated from the same tables;
 `test_each_rule_in_force_is_carried_by_the_model` holds each line's tie.
 
-**Thirteen rules and one exception** (`review.RULES`, `review.RULE_EXCEPTIONS`; fourteen rules
-before B):
+**Thirteen rules and no exception** (`review.RULES`, `review.RULE_EXCEPTIONS`, empty; fourteen rules
+before B, and one exception until 2026-12-13):
 
 1. Declaring positions make new names; stores write existing ones. A new name is made only by a
    declaring position: `let` (immutable) or `var` (mutable; #1974 B1; a hard keyword, B11, backticks
@@ -1049,7 +1063,11 @@ before B):
 4. A declaration is fresh: it shadows any visible name and ends with its block (ruling 1) or, for a
    binder target, with its construct, a comprehension's included (design B); a loop's target is
    fresh per pass (2026-12-13). No keyword goes in a binder slot (`block.hides`, `comp.hides`,
-   `binding-under-declaration`; one binding per pass is not a shape).
+   `binding-under-declaration`; one binding per pass is not a shape). A keyword walrus's name lives in
+   the construct whose header or test it sits in (an `if` with its arms, a `while` with its `else`, a
+   comprehension, a lambda body; in an ordinary statement, the enclosing block), read only where
+   definitely assigned and refused after it; an `elif`'s from its own test downward; a `while`
+   test's fresh per pass (2026-12-13; no shape spells a keyword walrus).
 5. A read finds the innermost visible binding, outward: own, enclosing, module (`read-own`,
    `read-enclosing`, `read-module`).
 6. A module variable is the outermost scope: a function reads it bare, and with Stage 2 writes it
@@ -1064,21 +1082,24 @@ before B):
     until Stage 2, `global x` is still how a function writes a module variable (`declaration-writes`,
     `global-names-a-variable`, `nonlocal-names-a-local`).
 11. Parameters and binder targets are reassignable (`param.rebindable`, the binder regions'
-    `rebindable`), except a comprehension's `for` target (`comp-target.rebindable` false).
+    `rebindable`), a comprehension's `for` target included (`comp-target.rebindable` true as ruled,
+    2026-12-13).
 12. A `let` is immutable (#1974; `let.rebindable` false as ruled, `own-fixed`, `walrus-on-fixed`,
     `never-written-from-another-function`).
 13. R-KX: no read above its declaration while an outer binding exists, including from a nested
     function past a binding its enclosing function makes later; a bare store past one is refused too
     (`read-above-own-binding`, `read-past-later-enclosing-binding`, `crossing`).
 
-*The exception:* a comprehension's `for` target is not reassignable: a walrus onto it is a compile
-error (2026-12-12; Python's SyntaxError), where rule 9 would write it. It is an exception to B, not
-a consequence: B makes the target a declaring position and says nothing about a store to it. It
-decides no shape (no shape stores to a comprehension's target; `comp-target.rebindable` is read by
-no claim), so keeping or dropping it is the owner's (open item 20).
+*No exception* (2026-12-13). B had one: a comprehension's `for` target was not reassignable, a walrus
+onto it a compile error (kept 2026-12-12; Python's SyntaxError), where rule 9 would write it. The
+owner dropped it ("i agree to all"), superseding "keep the exception": as ruled the walrus writes the
+target like any var-like binder. C# runs the twin (`x => x = x + 1`, the cached hand program
+`rebind:comp-target`, prints `[2, 3]`), so the change moves Sharpy toward C# and away from Python's
+SyntaxError. It decides no shape (no shape stores to a comprehension's target; `comp-target.rebindable`
+is read by no claim), so no count moves; SPY0704 on the target is retired (a work item).
 
 **What still stands under B**, checked against the model: binder targets var-like (rule 11; the
-REGIONS cells); the walrus onto a comprehension's target a compile error (the exception); block
+REGIONS cells, a comprehension's target included since 2026-12-13); block
 declarations shadow and end with the block (rule 4, `block.hides`); R-KX, both halves (rule 13:
 `rkx-not-landed` moves 503, `rkx-same-scope-only` 160, as before); `let` immutable (rule 12);
 parameters reassignable (rule 11); no-global (rules 6 and 9); the keywordless declaration retired
@@ -1124,7 +1145,7 @@ interim-no-module-below` and the five `... < module-let-refused`); 14 cells, the
 `python_local` column, which only the counter-variant `binders-write` reads (which binder writes).
 `crossing` keeps 49 shapes (R-KX's store half).
 
-**The work outside the model** (58 items can land now, 31 only with Stage 2; the page lists each
+**The work outside the model** (69 items can land now, 32 only with Stage 2; the page lists each
 with its reference, and `test_the_work_list_cites_what_is_there` checks each spec line still says
 what it quotes). New on 2026-12-13 (design B): the spec's walrus scoping (variable_scoping.md:202, a
 bare walrus introduces no name; the keyword forms do), the comprehension walrus refused at the walrus
@@ -1137,7 +1158,17 @@ walrus on no binding is a compile error); the compiler's walrus fix-it to `(let 
 := e)`, `var` taken in `(var x := e)` and never in a binder slot, and the keyword walrus forms
 (their scope first); the migration respells the fixtures' 56 new-name walruses (none in the stdlib).
 Gone with B: the binders-write compiler item (a binder's write form), its lint, and the codemod's
-`for var x` respelling (a binder keeps today's meaning). From 2026-12-12 and still on the list: the
+`for var x` respelling (a binder keeps today's meaning). New with the scope rulings (2026-12-13): the
+spec's walrus lifetime (walrus_operator.md:181, "readable ... after the loop") and the
+iteration-variable rebinding refusal in both chapters (comprehensions.md:196, walrus_operator.md:383);
+rulings.yaml's R-QS row 1 (construct scope) and row 5 (the exception dropped) and the new rows;
+deviations.yaml: "a `while` test's keyword-walrus name is fresh per pass" beside the `for` row (a
+change from today's one hoisted local); the compiler's scope-end check, the `if` lowering wrapped in a
+block, the `elif` scope start, a `while` test per pass, and SPY0704 on the comprehension target
+retired; a finding, not filed (the SPY0600 lambda capture below); the migration's two running
+fixtures read after their construct (`walrus_sibling_rebind_1560`,
+`walrus_while_else_declaring_read_1724`) and the `.error` fixture `walrus_rebinding_iter_var_1724`,
+which runs. From 2026-12-12 and still on the list: the
 spec's N6 `global` half (variable_scoping.md:22, :32, :369; keywords.md:58) and its keywordless
 forms (variable_scoping.md:1367) with Stage 2, and `var` in the keyword table (keywords.md:34) now;
 R-KD reversed (#2424) and R-RK's "global, nonlocal or neither"; #1974 (B9 restated, B11, the
@@ -1152,7 +1183,7 @@ deprecation, the keywordless refusal with its fix-it; the migration's keywordles
 | 2. Ruling C in the stdlib (78 `const`, 34 `let`) | 1 | the 78 compile as `const` today; it must precede 4 |
 | 3. The fixtures' computed `const`s to `let` | 1; the 8 in an interface wait on #2383 | each by what the fixture tests |
 | 4. A non-constant `const` initializer refused, steering to `let` | 2, 3; #2383 for an interface's | it refuses every computed `const` today |
-| 5. `var` a hard keyword (B11); `(let x := e)` and `(var x := e)` parsed (their scope ruled first); R-KX, `let` immutable, the `with` crash, #2844 | nothing | each stands alone; `var` as a name stops parsing; the keyword walrus forms parse nowhere today, so adding them changes no program |
+| 5. `var` a hard keyword (B11); `(let x := e)` and `(var x := e)` parsed, with their construct scope (the scope-end check, the `if` lowering in a block, the `elif` start, a `while` test per pass); SPY0704 on a comprehension's target retired; R-KX, `let` immutable, the `with` crash, #2844 | nothing | each stands alone; `var` as a name stops parsing; the keyword walrus forms parse nowhere today, so adding them changes no program |
 | 6. Stage 2: a new name needs `let` or `var`; the keywordless form refused with a fix-it; a bare walrus on a new name refused (design B) | 5; the corpus migrated by #1974's codemod, the 56 fixture walruses on a new name respelled with a keyword | every bare first binding, keywordless declaration and new-name walrus is refused |
 | 7. Ruling A and no-global (R-QS row 4): write-through to an enclosing and a module variable; N6's `global` half reversed (#2424) | 6 | it lands with Stage 2 (decided); the store shapes are refused today. Design B moves no binder: a binder is fresh today, so nothing waits on the codemod for it |
 | 8. `nonlocal` and `global` deprecated, then removed | 7 | until 7 they are the only way to write an enclosing local or a module variable |
@@ -1171,8 +1202,8 @@ left open, B11 and 2026-09-21 A, were decided on 2026-12-12 with no-global.
 | B1 `let` immutable, `var` mutable | N5 (2026-11-01), R-GV (2026-11-21), R-QS (2026-11-24); "give const its usual meaning" (2026-12-11); `var` a hard keyword (2026-12-12) | `let.rebindable` false; the `var` row, spelled `var` as ruled | restated |
 | B2 unrestricted shadowing | ruling 1 (2026-12-11); R-KX; the binders rulings (2026-12-11, 2026-12-12), both superseded by design B (2026-12-13: a binder is fresh and shadows); R-LD (module scope) | declarations shadow (`block.hides`, `comp.hides`); no binder claim | restated, tightened |
 | B3 parameters `let`-like | "keep params reassignable" (2026-12-11) | `param.rebindable` true | superseded |
-| B4 a construct's binding is its `let` | the binders ruling (2026-12-11); a bare statement binder writes (2026-12-12); comprehension target kept; restated 2026-12-13 by design B: the binding is the construct's, fresh (#1974 §2's "binders are fresh"), var-like rather than a `let` | REGIONS `rebindable` | restated, superseded |
-| B5 the walrus | R-QS (2026-11-24, amended 2026-12-11); no-global's walrus writes a module variable, the new-name hazard accepted (2026-12-12); design B (2026-12-13): a bare walrus never declares, `(let x := e)` and `(var x := e)` do | `walrus-follows-store`, `walrus-on-fixed`, `bare-store-needs-let` | agrees, superseded |
+| B4 a construct's binding is its `let` | the binders ruling (2026-12-11); a bare statement binder writes (2026-12-12); comprehension target kept (dropped 2026-12-13); restated 2026-12-13 by design B: the binding is the construct's, fresh (#1974 §2's "binders are fresh"), var-like rather than a `let` | REGIONS `rebindable` | restated, superseded |
+| B5 the walrus | R-QS (2026-11-24, amended 2026-12-11); no-global's walrus writes a module variable, the new-name hazard accepted (2026-12-12); design B (2026-12-13): a bare walrus never declares, `(let x := e)` and `(var x := e)` do, their name in its construct, a `while`'s fresh per pass ("rebound each pass" restated) | `walrus-follows-store`, `walrus-on-fixed`, `bare-store-needs-let` | agrees, superseded |
 | B6 members need `let` / `var` / `const` | class-body rulings (2026-12-12) | outside; a `field` spelled `var` | restated |
 | B7 a `let` field assigned in every `__init__` | B12; R-RM, R-RQ; "exactly once" (2026-12-12) | outside | tightened |
 | B8 `let` field vs `prop get` | not re-asked | outside | outside |
@@ -1512,7 +1543,7 @@ element and the variable is SPY0220, where Python rebinds to any type.
 binder, as Python 3's and C#'s lambda parameter are. The variant `comp-target-writes` that made it
 write (37 shapes, none Python's output) went with the question.
 
-### Keyword walrus forms (decided 2026-12-13; their scope needs the owner)
+### Keyword walrus forms (decided 2026-12-13, their scope too)
 
 **Decided 2026-12-13** (owner: "B"; "var x := e yes"): under design B a bare walrus is a store
 position, so it never declares; a fresh binding in an expression is `(let x := e)` (immutable) or
@@ -1523,14 +1554,19 @@ a call argument, a lambda's body, a statement of its own and after the `if` whos
 with Python's output; `(let x := 5)` is SPY0100 and `(var x := 5)` SPY0104 everywhere (`var` is not
 a keyword yet). The 2026-12-12 silent class a lint to `(let x := e)` would have closed is gone.
 
-**Needs the owner: where a keyword walrus's name lives** (the owner leans to the construct: "i feel
-the construct block is better and safer/analogous to rust and swift"). For a walrus in a statement's
-header (an `if`, `elif` or `while` test, a `case` guard): (1) **the enclosing block**, R-QS row 1 as
+**Where a keyword walrus's name lives: the construct** (decided 2026-12-13, "i agree to all", after
+the lean "i feel the construct block is better and safer/analogous to rust and swift"). The options
+as put, for a walrus in a statement's header (an `if`, `elif` or `while` test, a `case` guard): (1) **the enclosing block**, R-QS row 1 as
 written and today's bare walrus (today's lowering hoists one C# local, `int m = default!;`, into the
 enclosing block); (2) **the construct**, Rust's `if let`/`while let` and Swift's `if let`: the name
 lives in the test and the arms and ends with the statement. A walrus in an ordinary statement has no
 construct and lives in the enclosing block under both; a comprehension's is the comprehension's
-under both.
+under both. As ruled: the name lives in the construct whose header or test it sits in (an `if` with
+its `elif` and `else` arms, a `while` with its `else`, a comprehension, a lambda body; in an ordinary
+statement, the enclosing block); a read is allowed only where it is definitely assigned, and a read
+after the construct is refused; an `elif`'s name runs from its own test downward (earlier arms do not
+see it, and it hides nothing there); a `while` test's is fresh per pass. It supersedes R-QS row 1's
+"ends with its (enclosing) block" for a walrus-made name, and costs two running fixtures (below).
 
 What today's compiler does with a bare walrus on a new name, read in each place (sharpyc · Python ·
 C#, the C# twin `f() is var m`; `review.WALRUS_SCOPE_SEEN`, re-measured by
@@ -1559,15 +1595,17 @@ name lives from that test downward.
 
 **One statement covers the short-circuit and `elif` cases**: "a keyword walrus's name lives in its
 construct, and a read is allowed only where it is definitely assigned". The existing analysis gives
-every cell inside the construct. Missing: (a) the scope's end, a check that refuses a read after the
+every cell inside the construct. Missing, each ruled 2026-12-13 and a work item: (a) the scope's end, a check that refuses a read after the
 construct (today it runs after an `if` and a `while`); (b) where an `elif`'s name starts, the whole
 `if` statement (an earlier arm's read is in scope but unassigned, SPY0600, and hides an outer binding
 there) or from that test downward (C#'s nesting, and the owner's note "an elif-declared name lives
-only from that test downward": an earlier arm reads the outer binding); (c) per pass for a `while`
+only from that test downward": an earlier arm reads the outer binding), ruled from that test
+downward; (c) per pass for a `while`
 test: today's lowering hoists one local, so closures made in the body all see the last value (prints
 -1 -1 -1, as Python), where C#'s `while (pop() is var k ...)` is fresh per pass (0 1 2); the
 construct makes `(let k := pop())` naturally per pass (2026-12-13's "fresh per pass" reaches it), the
-enclosing block does not. **Lowering:** the enclosing block is today's hoisted local (a second `(let
+enclosing block does not; ruled per pass, a change from today and a deviation from Python (a
+`deviations.yaml` row beside the `for` one). **Lowering:** the enclosing block is today's hoisted local (a second `(let
 m := ...)` in the block shadows, so it needs a second, renamed C# local); the construct is a C#
 pattern variable, whose own scope is the construct's for a `while` and an `else if` but the
 enclosing block for an `if`, so the emitter wraps an `if` in a block and the semantic check, not
@@ -1584,7 +1622,10 @@ operator: 3 `and`, 0 `or`; under `not` 1; in a conditional expression's branch 2
 3 in a comprehension (2 read after it, both `.error` fixtures), 2 in a lambda, 21 in an ordinary
 statement (9 read in a later statement, which neither option changes). So the construct option
 refuses only the header names read after their statement: 2 outside `.error` fixtures
-(`walrus_sibling_rebind_1560`, `walrus_while_else_declaring_read_1724`).
+(`walrus_sibling_rebind_1560`, `walrus_while_else_declaring_read_1724`), the ruling's cost. The ruling
+as relayed also said "the statement itself otherwise"; read literally, an ordinary statement's name
+would end with that statement, refusing the 9 read in a later statement too (none in an `.error`
+fixture). As put and recorded it is the enclosing block (open item 22 asks the owner to confirm).
 
 ### Declare or write: three designs (decided 2026-12-13: (B))
 
@@ -1616,7 +1657,7 @@ its counter-variants (`variants.DESIGN_OPTIONS`):
 | refused where Python runs | 3,712 | 3,699 | 3,749 |
 | ... a bare walrus on a new name / a comprehension's / a bare binder on a new name | 124 / 3 / 0 | 0 / 0 / 0 | 124 / 3 / 21 |
 | ... refused here, not in (B) / refused in (B), not here | 0 / 0 | 63 / 76 | 37 / 0 |
-| exceptions the rule needs | 1 (a walrus onto a comprehension's target) | 4 (that; a comprehension's target may not reuse a visible name; `except ... as` outlives its handler; a failed `case` capture) | 3 (the first and the last two, for the bare form) |
+| exceptions the rule needs | 0 (its one, a walrus onto a comprehension's target a compile error, dropped 2026-12-13) | 4 (that; a comprehension's target may not reuse a visible name; `except ... as` outlives its handler; a failed `case` capture) | 3 (the first and the last two, for the bare form) |
 
 Adding a module variable moves no write or read in any design (the module is the outermost scope).
 (B) and (A) refuse the new-name walrus, so adding a variable turns a refusal into a run, which is
@@ -1954,7 +1995,12 @@ R-QS rows 1 and 5 as amended (restated, section "R-QS amended"), and the accepte
 hazard (0 pairs now). The same day: "fresh per pass yes" (a loop target fresh per pass) and "var x
 := e yes" (`(var x := e)` beside `(let x := e)`). Items 14 to 17 below.
 
-**Open (2026-12-13):** items 18 to 21.
+**Decided (owner, 2026-12-13): "i agree to all"**, to four questions as put: a keyword walrus's
+name lives in its construct, reads after it refused (R-QS row 1 restated); an `elif`'s from its own
+test downward; a `while` test's fresh per pass; and B's one exception dropped (superseding item 11).
+Items 18 and 20 below.
+
+**Open:** items 19, 21 and 22.
 
 1. **Decided: yes** ("yes they should"). Should the model's gate join the commit gate? It runs in
    the Python job without a compiler; the cache goes stale when the compiler changes, and
@@ -1994,7 +2040,7 @@ hazard (0 pairs now). The same day: "fresh per pass yes" (a loop target fresh pe
     `@static let`; the 8 interface `const`s wait on #2383 (section "`const` its usual meaning",
     (iii)). The 18 "exactly once" verdicts were ruled the same day as proposed ("accept"), and the
     diagnostics ("sure": SPY0440, SPY0252 reused, one new code).
-11. **Decided 2026-12-12: keep it refused.** R-QS row 5's "var-like" and a comprehension's target:
+11. **Decided 2026-12-12: keep it refused; superseded 2026-12-13 (item 20): dropped.** R-QS row 5's "var-like" and a comprehension's target:
     the model keeps a comprehension's `for` target not rebindable (a walrus onto it is SPY0704 today,
     Python's SyntaxError); row 5 now states the exception.
 12. **Decided 2026-12-12: retired** ("no"). The keywordless `x: int = 1` is a compile error with a
@@ -2015,17 +2061,19 @@ hazard (0 pairs now). The same day: "fresh per pass yes" (a loop target fresh pe
     keeps today's meaning, so nothing waits on the codemod for it.
 17. **Decided 2026-12-13: both** ("var x := e yes"): `(let x := e)` and `(var x := e)` exist (section
     "Keyword walrus forms").
-18. **Open: where a keyword walrus's name lives** (section "Keyword walrus forms"; the owner leans
-    to the construct): (1) the enclosing block (R-QS row 1 as written, today's lowering) or (2) the
-    construct (Rust, Swift). Under (2), with "a read only where definitely assigned" (today's
-    SPY0600), the rest to settle: the scope's end (a read after the construct refused: 2 fixtures
-    outside `.error` read one), where an `elif`'s name starts (the whole `if`, or from its test
-    downward as C# nests `else if` and the owner's note has it), and per pass for a `while` test.
+18. **Decided 2026-12-13: (2) the construct** ("i agree to all"; section "Keyword walrus forms"),
+    with a read only where definitely assigned and reads after the construct refused (2 fixtures
+    outside `.error` read one); an `elif`'s name from its own test downward (C#'s `else if`); a
+    `while` test's fresh per pass (a change from today's one hoisted local).
 19. **Open: `for let x`** (an immutable binder target): lukewarm, additive later; not offered by B.
-20. **Open: keep or drop B's one exception**, a walrus onto a comprehension's `for` target a compile
-    error (2026-12-12, Python's SyntaxError). It is an exception to B (B makes the target a
-    declaring position and says nothing about a store to it), and no shape reads it
-    (`comp-target.rebindable` decides nothing).
+20. **Decided 2026-12-13: drop it** ("i agree to all"; superseding item 11): a walrus onto a
+    comprehension's `for` target writes it like any var-like binder (Python's SyntaxError, SPY0704
+    today; C# runs the twin). B has no exception; no shape reads it (`comp-target.rebindable`, false
+    today and true as ruled, decides nothing).
 21. **Open (outside the bed):** a walrus-made binding stored to later is in no shape; a binder in a
     nested function over an enclosing variable, a binder over a `let` or `const`, and a keyword
     walrus are not shapes either.
+22. **Open (to confirm): an ordinary statement's keyword walrus.** Recorded as put: it has no
+    construct and lives in the enclosing block. The ruling as relayed said "the statement itself
+    otherwise"; under that reading the 9 fixture walruses read in a later statement (none in an
+    `.error` fixture) would be refused too.
