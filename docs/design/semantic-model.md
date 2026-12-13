@@ -1165,7 +1165,7 @@ rulings.yaml's R-QS row 1 (construct scope) and row 5 (the exception dropped) an
 deviations.yaml: "a `while` test's keyword-walrus name is fresh per pass" beside the `for` row (a
 change from today's one hoisted local); the compiler's scope-end check, the `if` lowering wrapped in a
 block, the `elif` scope start, a `while` test per pass, and SPY0704 on the comprehension target
-retired; a finding, not filed (the SPY0600 lambda capture below); the migration's two running
+retired; the SPY0600 lambda capture below, filed as a cell on #2144; the migration's two running
 fixtures read after their construct (`walrus_sibling_rebind_1560`,
 `walrus_while_else_declaring_read_1724`) and the `.error` fixture `walrus_rebinding_iter_var_1724`,
 which runs. From 2026-12-12 and still on the list: the
@@ -1609,9 +1609,11 @@ enclosing block does not; ruled per pass, a change from today and a deviation fr
 m := ...)` in the block shadows, so it needs a second, renamed C# local); the construct is a C#
 pattern variable, whose own scope is the construct's for a `while` and an `else if` but the
 enclosing block for an `if`, so the emitter wraps an `if` in a block and the semantic check, not
-C#, refuses the read after it. A finding, not filed: a lambda in a `while` body capturing a walrus
-name made under `and` in the test is refused SPY0600 though the name is definitely assigned there
-(Python runs it).
+C#, refuses the read after it. A finding, filed as a cell on the class tracker #2144
+([comment](https://github.com/antonsynd/sharpy/issues/2144#issuecomment-7665799163)): a lambda in a
+`while` body capturing a walrus name made under `and` in the test is refused SPY0600 though the name
+is definitely assigned there (Python runs it); it needs a walrus on the right of `and` and a closure
+read (a lambda or a nested def), and reproduces in an `if` test too.
 
 **Real code** (`corpus_scan.walrus_positions`, a textual scan): the stdlib has 0 walruses on a new
 name; the fixtures 56, each `(let ...)` or `(var ...)` under B. 30 sit in a statement's header (9
@@ -1625,7 +1627,8 @@ refuses only the header names read after their statement: 2 outside `.error` fix
 (`walrus_sibling_rebind_1560`, `walrus_while_else_declaring_read_1724`), the ruling's cost. The ruling
 as relayed also said "the statement itself otherwise"; read literally, an ordinary statement's name
 would end with that statement, refusing the 9 read in a later statement too (none in an `.error`
-fixture). As put and recorded it is the enclosing block (open item 22 asks the owner to confirm).
+fixture). As put and recorded it is the enclosing block, confirmed 2026-12-13 ("yes enclosing
+block"; item 22).
 
 ### Declare or write: three designs (decided 2026-12-13: (B))
 
@@ -2000,7 +2003,10 @@ name lives in its construct, reads after it refused (R-QS row 1 restated); an `e
 test downward; a `while` test's fresh per pass; and B's one exception dropped (superseding item 11).
 Items 18 and 20 below.
 
-**Open:** items 19, 21 and 22.
+**Decided (owner, 2026-12-13): "yes enclosing block"**: a keyword walrus in a plain statement (no
+construct header around it) lives in the enclosing block. Item 22 below.
+
+**Open:** items 19 and 21.
 
 1. **Decided: yes** ("yes they should"). Should the model's gate join the commit gate? It runs in
    the Python job without a compiler; the cache goes stale when the compiler changes, and
@@ -2073,7 +2079,7 @@ Items 18 and 20 below.
 21. **Open (outside the bed):** a walrus-made binding stored to later is in no shape; a binder in a
     nested function over an enclosing variable, a binder over a `let` or `const`, and a keyword
     walrus are not shapes either.
-22. **Open (to confirm): an ordinary statement's keyword walrus.** Recorded as put: it has no
-    construct and lives in the enclosing block. The ruling as relayed said "the statement itself
-    otherwise"; under that reading the 9 fixture walruses read in a later statement (none in an
-    `.error` fixture) would be refused too.
+22. **Decided 2026-12-13: the enclosing block** ("yes enclosing block"): a keyword walrus in a plain
+    statement, with no construct header around it, lives in the enclosing block, as put and recorded.
+    The relayed "the statement itself otherwise", read literally, would have refused the 9 fixture
+    walruses read in a later statement (none in an `.error` fixture); they keep running.

@@ -1288,6 +1288,9 @@ RQS_COMP_WORDS = "keep the exception, comprehension target stays a compile error
 # after the construct refused; an `elif` name starts at its own test and runs downward; a `while` test's
 # name is fresh per pass; and B's one exception is dropped (superseding RQS_COMP_WORDS)
 SCOPE_WORDS = "i agree to all"
+# owner, 2026-12-13, confirming the option as put: a keyword walrus in a plain statement (no construct
+# header around it) lives in the enclosing block, not in the statement itself
+STMT_SCOPE_WORDS = "yes enclosing block"
 # R-QS today / as amended, row by row, as put to the owner; and the claims (or cells) that carry each
 # row as ruled, with what of the row the model does not exercise. A test checks each tie.
 RQS_ROWS = (
@@ -2634,10 +2637,12 @@ WORK = (
     ("Compiler", NOW, "SPY0704 on a comprehension's target retired (WalrusPositionValidator's rebinding check): "
      "<code>(x := e)</code> onto it writes it, as C# lets a lambda parameter be reassigned; SPY0704 stays for "
      "a walrus in the iterable", ""),
-    ("Compiler", NOW, "a finding, not filed (the owner is asked): a lambda in a <code>while</code> body "
-     "capturing a walrus-made name under <code>and</code> (<code>while len(xs) &gt; 0 and (k := pop(xs)) &gt;= "
-     "0: fs.append(lambda: k)</code>) is refused SPY0600 though <code>k</code> is definitely assigned there (a "
-     "plain <code>print(k)</code> in the same body runs; Python prints 2 2 2)", ""),
+    ("Compiler", NOW, "a lambda in a <code>while</code> body capturing a walrus-made name under <code>and</code> "
+     "(<code>while len(xs) &gt; 0 and (k := pop(xs)) &gt;= 0: fs.append(lambda: k)</code>) is refused SPY0600 "
+     "though <code>k</code> is definitely assigned there (a plain <code>print(k)</code> in the same body runs; "
+     "Python prints 2 2 2); it needs a walrus on the right of <code>and</code> and a closure read (a lambda or "
+     "a nested def), in an <code>if</code> test too. Filed as a cell on the class tracker #2144 "
+     f"(<a href=\"{ISSUE.format(2144)}#issuecomment-7665799163\">comment</a>)", "#2144"),
     ("Compiler", NOW, "a <code>with</code> target rebound in its body crashes today's compiler; as ruled it is "
      "reassignable", ""),
     ("Migration", NOW, "the stdlib: of its 112 never-written module variables, 78 become <code>const</code> and 34 "
@@ -3748,7 +3753,9 @@ after their statement: the {fx["header.after"]} above, less the
 the two named above. The ruling as relayed also said "the statement itself otherwise": read
 literally, it would scope an ordinary
 statement's name to that statement too, and refuse the {fx["stmt.after"]} read in a later statement as
-well; the option as put and ruled keeps them (the enclosing block).</p>"""  # fmt: skip
+well. <b>Confirmed 2026-12-13</b> (owner: <q>{esc(STMT_SCOPE_WORDS)}</q>): a keyword walrus in a plain
+statement, with no construct header around it, lives in the enclosing block, so those
+{fx["stmt.after"]} keep running.</p>"""  # fmt: skip
     return card
 
 

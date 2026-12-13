@@ -975,6 +975,12 @@ def test_the_keyword_walrus_card(ctx, pages):
     card = page.split('id="start-keyword-walrus"', 1)[1].split("</section>", 1)[0]
     assert '<p class="status"><b>Decided 2026-12-13</b>' in card and "<b>Needs the owner" not in card
     assert "<b>Scope decided 2026-12-13</b>" in card and review.esc(review.SCOPE_WORDS) in card
+    # a plain statement's keyword walrus: the enclosing block (owner, 2026-12-13, confirming the option)
+    assert f"<b>Confirmed 2026-12-13</b> (owner: <q>{review.esc(review.STMT_SCOPE_WORDS)}</q>)" in card
+    # the SPY0600 closure finding is cited where it was filed (a cell on #2144), not listed unfiled
+    finding = [w for w in review.WORK if "is refused SPY0600" in w[2]]
+    assert len(finding) == 1 and finding[0][3] == "#2144" and "#issuecomment-7665799163" in finding[0][2]
+    assert not any("not filed" in w[2] for w in review.WORK)
     for fixture in ("walrus_sibling_rebind_1560", "walrus_while_else_declaring_read_1724"):
         assert fixture in card and any(fixture in w[2] for w in review.WORK)
     assert review.esc(review.KW_WALRUS_DECIDED) in card and review.esc(review.KW_SCOPE_LEAN) in card
