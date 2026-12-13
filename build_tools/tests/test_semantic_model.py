@@ -329,7 +329,7 @@ def _literals(fn, seen=None, values=None):
     """The string constants `fn` uses: its own code, the functions it closes over, the helpers of
     binding.py (module functions, Facts members) it names, followed transitively, and the strings
     of the module-level values it names (a container's keys and members), but STRUCTURE's. The
-    names of the values followed are added to `values`."""
+    names of the values reached that hold a string, STRUCTURE's included, are added to `values`."""
     import types
 
     seen = set() if seen is None else seen
@@ -347,9 +347,10 @@ def _literals(fn, seen=None, values=None):
         for name in code.co_names:
             helper = getattr(binding, name, None)
             member = getattr(binding.Facts, name, None)
-            if name not in STRUCTURE and not callable(helper) and not isinstance(helper, types.ModuleType):
-                out |= _strings(helper)
-                if values is not None and _strings(helper):
+            if not callable(helper) and not isinstance(helper, types.ModuleType) and _strings(helper):
+                if name not in STRUCTURE:
+                    out |= _strings(helper)
+                if values is not None:
                     values.add(name)
             for target in (
                 helper,
@@ -387,11 +388,12 @@ def test_no_claim_names_a_kind():
     }
     assert {k: v for k, v in named.items() if v and k not in NAMES_A_KIND} == {}
     assert set(NAMES_A_KIND) <= set(named)
-    # every STRUCTURE value is one a claim reads, and holds a kind's name: no entry is idle
+    # no entry is idle: every STRUCTURE value is reached from a claim, and holds a kind's name
     values = set()
     for claim in CLAIMS:
         _literals(claim.guard, values=values) | _literals(claim.verdict, values=values)
-    assert not any(_strings(getattr(binding, v)) & kinds for v in values)
+    assert not any(_strings(getattr(binding, v)) & kinds for v in values - set(STRUCTURE))
+    assert set(STRUCTURE) <= values
     assert all(_strings(getattr(binding, v)) & kinds for v in STRUCTURE)
 
 
