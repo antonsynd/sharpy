@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import Dict, List, Mapping, Optional, Tuple
 
 from . import binding
-from .binding import BASE, STAGES, USES, Claim, Config, Facts, Model, Resolution, refuse
+from .binding import BASE, STAGES, USES, WALRUS_HEADERS, Claim, Config, Facts, Model, Resolution, refuse
 
 
 @dataclass(frozen=True)
@@ -235,7 +235,7 @@ def _shadows(module: bool) -> Claim:
 
 
 RUNS = ("own-rebindable", "new-local", "declaration-writes", "bare-store-writes-through", "bare-store-writes-module",
-        "read-own", "read-enclosing", "read-module")
+        "read-own", "read-enclosing", "read-module", "binder-body-store")
 
 
 def _no_shadowing(name: str, module: bool) -> Variant:
@@ -363,7 +363,7 @@ _BINDER_LOSERS = (
                "The binders ruling extended (2026-12-12): a binder that reuses a module variable refuses the program."),
     *(Resolution(loser, ("binder-reuses-local",), "text",
                  "The binders ruling (2026-12-11): a binder that reuses a visible local refuses the program.")
-      for loser in ("read-own", "read-enclosing")),
+      for loser in ("read-own", "read-enclosing", "binder-body-store")),
 )
 # The no-reuse rule over every bare binder (2026-12-11; the module half the morning of 2026-12-12).
 _FULL_LOCAL = Claim("binder-reuses-local", "N5", "the binders ruling as decided 2026-12-11: no bare binder reuses a visible local",
@@ -373,7 +373,7 @@ _FULL_MODULE = Claim("binder-reuses-module", "N5", "2026-12-12 morning (\"maybe 
 _LOCAL_RESOLUTIONS = tuple(
     Resolution(loser, ("binder-reuses-local",), "text",
                "The binders ruling (2026-12-11): a binder that reuses a visible local refuses the program.")
-    for loser in ("read-own", "read-enclosing", "read-module"))
+    for loser in ("read-own", "read-enclosing", "binder-body-store", "read-module"))  # global-kept takes the first 3
 _MODULE_RESOLUTIONS = (
     *(Resolution(loser, ("binder-reuses-module",), "text",
                  "The binders ruling extended (2026-12-12): a binder that reuses a module variable refuses the program.")
@@ -445,7 +445,7 @@ GLOBAL_OPTIONS = {
         "walrus on a new name declares.",
         bindings={"var": {"bare": {"ruled": False}}},
         disable=("bare-store-writes-module",) + _WALRUS_DECLARES["disable"],
-        add=_WALRUS_DECLARES["add"] + (_FULL_LOCAL,), resolve=_LOCAL_RESOLUTIONS[:2],
+        add=_WALRUS_DECLARES["add"] + (_FULL_LOCAL,), resolve=_LOCAL_RESOLUTIONS[:3],
         stage="ruled",
     ),
     "module-writes-need-global": Variant(
@@ -513,8 +513,10 @@ RULING_UNDO: Dict[str, Variant] = {
     "stage2-not-landed": Variant(
         "stage2-not-landed",
         "Stage 2 (#1974) not landed, with rulings A and B, no-global's write half and design B's store half: a "
-        "bare store or walrus declares a new local or crosses, as today.",
-        disable=("bare-store-writes-through", "bare-store-needs-let", "bare-store-writes-module"), stage="ruled"),
+        "bare store or walrus declares a new local or crosses, as today; a walrus header stays today's bare "
+        "walrus, a `var` of the function (the codemod to `(let x := e)` is Stage 2's).",
+        disable=("bare-store-writes-through", "bare-store-needs-let", "bare-store-writes-module"),
+        regions={r: {"rebindable": {"ruled": True}, "holder": {"ruled": ""}} for r in WALRUS_HEADERS}, stage="ruled"),
     "let-stays-mutable": Variant(
         "let-stays-mutable",
         "#1974 B1 not landed: a `let` is rebound by its own function as today.",
@@ -529,6 +531,17 @@ RULING_UNDO: Dict[str, Variant] = {
         "Binder targets var-like (2026-12-11) not landed: a `with` target is read-only, as today. (A bare binder "
         "shadows as ruled, design B, as it does today.)",
         regions={"with-as": {"rebindable": {"ruled": False}}}, stage="ruled"),
+    "comp-target-exception-kept": Variant(
+        "comp-target-exception-kept",
+        "B's one exception kept (2026-12-12, dropped 2026-12-13): a walrus onto a comprehension's target is a "
+        "compile error, as today (SPY0704; Python's SyntaxError).",
+        regions={"comp-target": {"rebindable": {"ruled": False}}}, stage="ruled"),
+    "walrus-scope-enclosing-block": Variant(
+        "walrus-scope-enclosing-block",
+        "The keyword walrus's name in the enclosing block, the option not ruled (2026-12-13: \"i agree to "
+        "all\" chose the construct): it is read, or refused as not definitely assigned, after its statement.",
+        regions={r: {"holder": {"ruled": ""}} for r in ("if-walrus", "elif-walrus", "and-walrus", "or-walrus",
+                                                         "while-walrus")}, stage="ruled"),
     "module-let-not-landed": Variant(
         "module-let-not-landed",
         "#1974 B9 not landed (the owner's 2026-12-11 \"give const its usual meaning\" undone): a module "
@@ -549,7 +562,7 @@ RULING_UNDO: Dict[str, Variant] = {
 #     compile error on a name nothing visible binds. `for var x` means what (B)'s bare binder does.
 _RUNS = ("own-rebindable", "walrus-follows-store", "new-local", "bare-store-writes-through",
          "bare-store-writes-module", "declaration-writes", "read-own", "read-enclosing", "read-module",
-         "declaration-reads", "binder-stores")
+         "declaration-reads", "binder-stores", "binder-body-store")
 
 
 def _whole_program(claim: Claim, reason: str) -> Tuple[Resolution, ...]:

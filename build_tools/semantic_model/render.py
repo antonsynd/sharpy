@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from typing import List, Optional, Tuple
 
-from .binding import AFTER, Config, Judgement, facts, split
+from .binding import AFTER, WALRUS_HEADERS, Config, Judgement, facts, split
 
 MODULE_VALUE, STORED = 10, 1
 
@@ -44,6 +44,8 @@ def _region(region: str, i: int, inner: str = "") -> List[str]:
         outer = _region(region, i)  # its body is one `pass`: the nested binder replaces it
         indent = outer[-1][: -len("pass")]
         return outer[:-1] + [indent + ln for ln in nested]
+    if region in WALRUS_HEADERS:  # the header alone, each arm one `pass` (a card's example)
+        return _walrus_header(region, i, "", [])
     v = region_value(i)
     if region == "for-target":
         return [f"for x in [{v}]:", "    pass"]
@@ -65,6 +67,52 @@ def _region(region: str, i: int, inner: str = "") -> List[str]:
     return _block(
         region, [f"x: int = {v}"]
     )  # a declaration in a block body of that form
+
+
+# A store to a binder's own target in its body (open item 21) stores a value of the target's type; the
+# bed's other values are `int`, and the exception and file binders print a fixed `site 1` after it.
+BINDER_STORE_VALUES = {"except-as": 'ValueError("s")', "with-as": 'open("/dev/null")'}
+
+
+def _binder_body(region: str, i: int, use: str) -> List[str]:
+    """The binder of frame i with the use in its body, a store or walrus to its own target (Frame.at)."""
+    v = region_value(i)
+    if region == "comp-target":  # the walrus is the element: `w [1]`, and nothing after it
+        return [f'print("w", [(x := 1) for x in [{v}]])']
+    if region in BINDER_STORE_VALUES:
+        site = [f"x = {BINDER_STORE_VALUES[region]}", 'print("site", 1)']
+    else:
+        site = _site(use)
+    outer = _region(region, i)  # its body is one `pass`
+    indent = outer[-1][: -len("pass")]
+    return outer[:-1] + [indent + ln for ln in site]
+
+
+def _walrus_header(region: str, i: int, at: str, site: List[str]) -> List[str]:
+    """A walrus header (binding.WALRUS_SITES) with the use at `at`; each test is chosen so that the arm
+    holding the use runs, in Sharpy and in python alike."""
+    v = region_value(i)
+
+    def arm(here: str) -> List[str]:
+        return _indent(site if at == here else ["pass"])
+
+    after = site if at in ("after", "next") else []
+    test = 99 if at == "else" else 0
+    if region == "if-walrus":
+        return [f"if (x := {v}) > {test}:"] + arm("body") + ["else:"] + arm("else") + after
+    if region == "elif-walrus":
+        lead = "_t" if at == "earlier" else "_f"
+        return (["_t: bool = True", "_f: bool = False", f"if {lead}:"] + arm("earlier")
+                + [f"elif (x := {v}) > {test}:"] + arm("body") + ["else:"] + arm("else") + after)
+    if region == "and-walrus":
+        return ["_t: bool = True", f"if _t and (x := {v}) > {test}:"] + arm("body") + ["else:"] + arm("else") + after
+    if region == "or-walrus":
+        return ["_f: bool = False", f"if _f or (x := {v}) > {test}:"] + arm("body") + ["else:"] + arm("else") + after
+    if region == "while-walrus":
+        return [f"while (x := {v}) > 0:"] + _indent((site if at == "body" else []) + ["break"]) + after
+    if region in ("stmt-walrus", "stmt-walrus-var"):
+        return [f"_w: int = (x := {v})"] + after
+    raise ValueError(region)
 
 
 def _decl(kind: str, value: int, py: bool) -> List[str]:
@@ -171,10 +219,13 @@ def render(c: Config, py: bool = False, cs: bool = False, spelling: str = "keywo
             lines += [f"{frame.declared} x"]
         if frame.kind == "def" and frame.binding in ("var", "let"):
             lines += _decl(frame.binding, frame_value(i), py)
-        if frame.region:
+        if frame.region and frame.at:  # the use sits in or beside the construct (open item 21)
+            lines += (_walrus_header(frame.region, i, frame.at, _site(c.use)) if frame.region in WALRUS_HEADERS
+                      else _binder_body(frame.region, i, c.use))
+        elif frame.region:
             lines += _region(frame.region, i, frame.inner)
         if last:
-            lines += _site(c.use)
+            lines += [] if frame.at else _site(c.use)
             if below:
                 lines += _decl(frame.binding, frame_value(i), py)
         else:
@@ -263,12 +314,16 @@ def predict(j: Judgement) -> Optional[str]:
     target = what[0]
     written = (
         None
-        if target == "new"
+        if target in ("new", "region")  # a binder's own target, or a walrus header's name (open item 21)
         else (f.fn if target == "own" else what[1] if target == "frame" else "module")
     )
     stored = lambda old: old + 1 if c.use == "aug" else STORED  # noqa: E731
     out: List[str] = []
     terminal = c.frames[-1].kind in ("lambda", "comp")
+    if c.use == "walrus" and c.frames[-1].region == "comp-target" and c.frames[-1].at:
+        return "runs:w [1]\n" + "".join(  # the walrus is the comprehension's element (render._binder_body)
+            f"f{i} {frame_value(i)}\n" for i in reversed(range(len(c.frames)))
+            if c.frames[i].kind == "def" and c.frames[i].binding != "none")
     if c.use == "walrus":
         out.append("w [1]" if c.frames[-1].kind == "comp" else "w 1")
     if not terminal:

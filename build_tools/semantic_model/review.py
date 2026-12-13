@@ -556,6 +556,17 @@ DEFERRED_QUALIFIER = (
 )
 
 
+REACH_KEYS = frozenset(c.key() for c in binding.reach_configs())  # open item 21's shapes (2026-12-13)
+
+
+def dated(ctx: Context) -> Context:
+    """A decision card is the record of its day's models: its numbers are over the shapes before open item
+    21's family (binding.reach_configs, appended 2026-12-13 after every decision on the page was taken).
+    The current cards (where the rulings leave the language, the mental model, the three oracles, the
+    tables) count every shape."""
+    return replace(ctx, shapes=[c for c in ctx.shapes if c.key() not in REACH_KEYS])
+
+
 def _workaround(c: Config) -> Config:
     """The program with `global x` added to the innermost def at or around the use."""
     fn = max(i for i, f in enumerate(c.frames) if f.kind in ("def", "lambda"))
@@ -567,11 +578,12 @@ def _workaround(c: Config) -> Config:
 
 def decision_global_reads(ctx: Context) -> Card:
     card = Card("decisions-global-reads", "Superseded: a module variable is read under global x too", "")
+    shapes = ctx.shapes  # build_decisions passes the dated shapes
     bare = apply(VARIANTS["module-writes-need-global"])
     kept = apply(VARIANTS["global-kept"])  # the model as ruled from 2026-12-11 to 2026-12-12
-    ruled = {c.key(): predict(judge(c, stage="ruled", model=kept)) for c in ctx.shapes}
-    before = {c.key(): predict(judge(c, stage="ruled", model=bare)) for c in ctx.shapes}
-    moved = [c for c in ctx.shapes if ruled[c.key()] != before[c.key()]]
+    ruled = {c.key(): predict(judge(c, stage="ruled", model=kept)) for c in shapes}
+    before = {c.key(): predict(judge(c, stage="ruled", model=bare)) for c in shapes}
+    moved = [c for c in shapes if ruled[c.key()] != before[c.key()]]
 
     def runs(o: Optional[str]) -> bool:
         return bool(o) and o.startswith("runs:")
@@ -585,11 +597,11 @@ def decision_global_reads(ctx: Context) -> Card:
     binder = [c for c in refused if c.use == "read" and any(fr.region in binding.BINDERS for fr in c.frames)]
     binder_py = [c for c in binder if before[c.key()] == ctx.seen[c.key()]["python"]]
     rkx_id = "read-above-own-binding"
-    rkx_now = [c for c in ctx.shapes if c.use == "read" and rkx_id in {cl.id for cl, _ in judge(c, stage="ruled", model=kept).fired}]
-    rkx_before = [c for c in ctx.shapes if c.use == "read" and c not in rkx_now
+    rkx_now = [c for c in shapes if c.use == "read" and rkx_id in {cl.id for cl, _ in judge(c, stage="ruled", model=kept).fired}]
+    rkx_before = [c for c in shapes if c.use == "read" and c not in rkx_now
                   and rkx_id in {cl.id for cl, _ in judge(c, stage="ruled", model=bare).fired}]  # fmt: skip
     rkx_module = [c for c in rkx_now if facts(c, "ruled", kept).outer[1] is None]
-    seen_nested = [c for c in ctx.shapes if c.use == "read" and runs(ruled[c.key()])
+    seen_nested = [c for c in shapes if c.use == "read" and runs(ruled[c.key()])
                    and any(f.declared == "global" for f in c.frames[: facts(c).fn or 0])]  # fmt: skip
     work = {c.key(): _workaround(c) for c in ran}
     ok = [k for k, w in work.items() if runs(ctx.seen[w.key()]["sharpy"])
@@ -1331,11 +1343,13 @@ RQS_ROWS = (
      "(2026-12-13). A comprehension's target is reassignable too: a walrus onto it writes it (2026-12-13, "
      "superseding 2026-12-12's compile error). No keyword in the slot: <code>for var x</code> is not a form",
      ("cell:SCOPE_KINDS.block.hides=True", "cell:SCOPE_KINDS.comp.hides=True", "claim:binding-under-declaration",
-      "cell:REGIONS.for-target.rebindable=True", "cell:REGIONS.comp-target.rebindable=True"),
+      "cell:REGIONS.for-target.rebindable=True", "cell:REGIONS.comp-target.rebindable=True",
+      "claim:binder-body-store"),
      "applied as ruled: no claim treats a binder specially, so the read after it is an ordinary read of what it "
      "saw before (<code>block.hides</code>, <code>comp.hides</code>); under a declared name R-MI refuses it "
      "(<code>binding-under-declaration</code>, SPY0623). Var-like is recorded (REGIONS <code>rebindable</code>) "
-     "but no claim reads it. A comprehension's target is var-like as ruled (REGIONS <code>comp-target</code>, "
+     "and read by <code>binder-body-store</code> (open item 21: a store in a binder's body writes its target; "
+     "a <code>with</code> target's crashes the compiler today, SPY0908). A comprehension's target is var-like as ruled (REGIONS <code>comp-target</code>, "
      "false today, true as ruled): the exception kept on 2026-12-12 is dropped (2026-12-13), so B's rules need "
      "none; today it is SPY0704, Python's SyntaxError, and C# runs the twin. Per pass is not a shape."),
     ("\"where either would print something other than Python does, the program is a compile error\"", "removed",
@@ -1516,6 +1530,7 @@ STATUS = {  # a decision card's status line: what was decided, and when
 
 
 def build_decisions(ctx: Context) -> List[Card]:
+    ctx = dated(ctx)  # records: the shapes of their day
     cards = [decision_stage2(ctx), decision_nested_write(ctx), decision_module_const(ctx), decision_rqs(ctx),
              decision_global_reads(ctx), decision_block_shadow(ctx), decision_rkx(ctx), decision_binders(ctx),
              decision_params(ctx), decision_extensions(ctx)]
@@ -1573,6 +1588,11 @@ REGION_NAMES = {
     "for-target": "a for target", "except-as": "an except ... as name", "with-as": "a with ... as name",
     "match-capture": "a case capture", "comp-target": "a comprehension's target",
     "comp-walrus": "a walrus in a comprehension",
+    # the walrus headers (open item 21): today a bare `(x := e)`, as ruled `(let x := e)` (`(var x := e)`)
+    "if-walrus": "a walrus in an if test", "elif-walrus": "a walrus in an elif test",
+    "and-walrus": "a walrus right of `and` in an if test", "or-walrus": "a walrus right of `or` in an if test",
+    "while-walrus": "a walrus in a while test", "stmt-walrus": "a walrus in a plain statement",
+    "stmt-walrus-var": "a `(var x := e)` in a plain statement",
 }  # fmt: skip
 SLOT = "slot"  # REGIONS' Layer S pointer: evidence for a test, not a property of the language
 
@@ -1766,6 +1786,12 @@ STAGE_RULINGS = {  # the ruling that changes a per-stage cell: its words, and it
     ("with-as", "rebindable"): ("a binder target is var-like", "owner, 2026-12-11"),
     ("comp-target", "rebindable"): ("a walrus writes a comprehension's target, like any binder (B's one exception dropped)", "owner, 2026-12-13"),
     ("comp-walrus", "rebindable"): ("(let x := e) declares a let; a bare walrus never declares (design B)", "owner, 2026-12-13"),
+    **{(r, "holder"): ("a keyword walrus's name lives in the construct whose header or test it sits in", "owner, 2026-12-13")
+       for r in ("if-walrus", "elif-walrus", "and-walrus", "or-walrus", "while-walrus")},
+    **{(r, "holder"): ("in a plain statement, its name lives in the enclosing block (\"yes enclosing block\")", "owner, 2026-12-13")
+       for r in ("stmt-walrus", "stmt-walrus-var")},
+    **{(r, "rebindable"): ("a walrus header's new name is (let x := e), immutable (design B, \"var x := e yes\")", "owner, 2026-12-13")
+       for r in ("if-walrus", "elif-walrus", "and-walrus", "or-walrus", "while-walrus", "stmt-walrus")},
     ("module_let", "rebindable"): ("a module let is assign-once (give const its usual meaning)", "owner, 2026-12-11"),
     ("module_let", "declarable"): ("a module let is never written from a function (give const its usual meaning)", "owner, 2026-12-11"),
     ("module_let", "module"): ("a module let is accepted (give const its usual meaning; #1974 B9)", "owner, 2026-12-11"),
@@ -1821,8 +1847,10 @@ def cell_html(
         why, issue = STAGE_RULINGS[(row, col)]
         where = f'<a href="{ISSUE.format(issue)}">#{issue}</a>' if isinstance(issue, int) else esc(issue)
         text += f' <span class="src">(as ruled: {esc(why)}; {where})</span>'
-        pill = f'<span class="pill note">{esc(col)}: {yes(v["today"])}, then {yes(v["ruled"])}</span>'
-        names = [flip_name(table, row, col, v[s], s) for s in STAGES]
+        word = lambda x: yes(x) if isinstance(x, bool) else (x or "function")  # noqa: E731
+        pill = f'<span class="pill note">{esc(col)}: {word(v["today"])}, then {word(v["ruled"])}</span>'
+        # a holder that moves (a walrus header's: the function, then its construct) is no boolean to flip
+        names = [flip_name(table, row, col, v[s], s) for s in STAGES] if isinstance(v["today"], bool) else []
     else:
         text = esc(tpl.say(v)) + cell_note(table, row, col)
         pill = f'<span class="pill {"yes" if v is True else "no" if v is False else "note"}">' + (
@@ -2306,10 +2334,12 @@ RULES = (
      "visible binds it is a compile error (#1974 Stage 2). The keywordless <code>x: int = 1</code> is retired "
      "everywhere with Stage 2, a compile error with a fix-it to <code>let</code> or <code>var</code> (2026-12-12). "
      "The shapes spell the <code>var</code> row keywordless, the one form today's compiler parses; as ruled their "
-     "verdicts are the <code>var</code> spelling's (the #1974 audit).",
+     "verdicts are the <code>var</code> spelling's (the #1974 audit). Likewise a walrus header's shapes spell "
+     "today's bare <code>(x := e)</code>; as ruled their verdicts are <code>(let x := e)</code>'s, one row "
+     "<code>(var x := e)</code>'s (open item 21).",
      ("claim:bare-store-needs-let", "claim:comp-walrus-needs-let", "cell:BINDING_KINDS.module_let.module=True",
-      "outside:the spelling decides no verdict: one row, two spellings (render's spelling=\"var\")",
-      "outside:no shape spells a keyword walrus")),
+      "claim:walrus-name-store", "cell:REGIONS.if-walrus.rebindable=False", "cell:REGIONS.stmt-walrus-var.rebindable=True",
+      "outside:the spelling decides no verdict: one row, two spellings (render's spelling=\"var\")")),
     ("<code>const</code> is a compile-time constant; <code>let</code> is an assign-once binding whose object "
      "may be mutable, and a computed initializer takes <code>let</code>. Neither is rebound, from any function "
      "(2026-12-11, \"give const its usual meaning\").",
@@ -2329,8 +2359,12 @@ RULES = (
      "the enclosing block), read only where definitely assigned and refused after it; an <code>elif</code>'s "
      "from its own test downward; a <code>while</code> test's fresh per pass (2026-12-13).",
      ("cell:SCOPE_KINDS.block.hides=True", "cell:SCOPE_KINDS.comp.hides=True", "claim:binding-under-declaration",
-      "outside:one binding per pass is not a shape (the declare-or-write card)",
-      "outside:no shape spells a keyword walrus (the keyword walrus card)")),
+      "cell:REGIONS.if-walrus.holder=block", "cell:REGIONS.elif-walrus.holder=block",
+      "cell:REGIONS.while-walrus.holder=block", "cell:REGIONS.stmt-walrus.holder=block",
+      "claim:walrus-name-unassigned",
+      "outside:one binding per pass is not a shape: no shape calls a closure after its pass (the declare-or-write card)",
+      "outside:an elif's own start and \"hides nothing\" decide no shape: a keyword walrus over a visible name has no "
+      "program today, a bare walrus there being a store (the keyword walrus card)")),
     ("A read finds the innermost visible binding, outward: the function's own, an enclosing "
      "function's, then the module's.",
      ("claim:read-own", "claim:read-enclosing", "claim:read-module")),
@@ -2354,7 +2388,8 @@ RULES = (
      "included: a walrus onto it writes it (2026-12-13, superseding the compile error kept 2026-12-12).",
      ("cell:BINDING_KINDS.param.rebindable=True", "cell:REGIONS.for-target.rebindable=True",
       "cell:REGIONS.with-as.rebindable=True", "cell:REGIONS.except-as.rebindable=True",
-      "cell:REGIONS.match-capture.rebindable=True", "cell:REGIONS.comp-target.rebindable=True")),
+      "cell:REGIONS.match-capture.rebindable=True", "cell:REGIONS.comp-target.rebindable=True",
+      "claim:binder-body-store")),
     ("A <code>let</code> is immutable (#1974): no store, augmented store or walrus over it, from any "
      "function.",
      ("cell:BINDING_KINDS.let.rebindable=False", "claim:own-fixed", "claim:walrus-on-fixed",
@@ -2386,6 +2421,12 @@ CONTRIBUTIONS = (
     ("Design B (2026-12-13): binders fresh, a bare walrus never declares (against design C, binders write)",
      "binders-write"),
     ("<code>const</code> its usual meaning: a module <code>let</code> (2026-12-11)", "module-let-not-landed"),
+    # open item 21 (2026-12-13): the shapes that exercise three rulings no shape decided before
+    ("Binder targets var-like (2026-12-11): a store to a <code>with</code> target in its body", "binders-not-landed"),
+    ("B's one exception dropped (2026-12-13): a walrus onto a comprehension's target writes it",
+     "comp-target-exception-kept"),
+    ("A keyword walrus's name lives in its construct (2026-12-13), not the enclosing block",
+     "walrus-scope-enclosing-block"),
 )
 # The ruling's direction (what it does to a shape that runs, or is refused, without it) is the
 # counter variant's comparison read backwards.
@@ -2803,13 +2844,14 @@ def where_the_rulings_leave(ctx: Context) -> Card:
 nested half, design B (2026-12-13: declaring positions make new names, stores write existing ones; a
 binder is always fresh, a bare walrus never declares; it supersedes the binders rulings of 2026-12-11
 and 2026-12-12), a loop target fresh per pass and <code>(var x := e)</code> beside
-<code>(let x := e)</code> (2026-12-13; no shape spells either), the parameters ruling, ruling 1, rulings A, B and C with #1974's Stage 2 (write-through lands with Stage 2, 2026-12-12),
+<code>(let x := e)</code> (2026-12-13; the walrus-header shapes of open item 21 decide them, spelled
+today's bare way; per pass is not a shape), the parameters ruling, ruling 1, rulings A, B and C with #1974's Stage 2 (write-through lands with Stage 2, 2026-12-12),
 no-global with Stage 2 (2026-12-12: module variables are the outermost scope, read and written bare;
 it supersedes ruling 2 and N6's <code>global</code> half and subsumes B), C refined (<code>const</code> a
 compile-time constant, a module <code>let</code>), R-QS as amended and restated under B (row 5's
 comprehension exception kept 2026-12-12 and dropped 2026-12-13; row 1's keyword walrus name in its
 construct, an <code>elif</code>'s from its own test down, a <code>while</code>'s fresh per pass, 2026-12-13;
-no shape spells them), a class-body <code>let</code> an instance member (2026-12-12; no shape of the model
+the construct scope decides shapes, the <code>elif</code> start's hiding and the per-pass binding none), a class-body <code>let</code> an instance member (2026-12-12; no shape of the model
 tells it apart), and the keywordless declaration retired with <code>var</code> a hard keyword
 (2026-12-12; a spelling, which moves no verdict). Nothing here changes today's compiler.</p>
 <p><b>The rules in force</b>: {num("rl.rules", len(RULES), card)} rules and
@@ -2822,7 +2864,7 @@ cell, or outside the model); a test holds each tie.</p>
 <ol>{rules}</ol>
 {exceptions}
 <p><b>The {num("rl.shapes", len(ctx.shapes), card)} shapes, today and as ruled</b> (derived; today's
-equal the compiler's):</p>
+equal the compiler's, but for the two stores to a <code>with</code> target in its body, which crash it, SPY0908):</p>
 <div class="tablewrap"><table><thead><tr><th></th><th>Today</th><th>As ruled</th></tr></thead>
 <tbody>{totals}</tbody></table></div>
 <p>{num("rl.moved", landed.changed, card)} shapes move:</p><ul>{moves}</ul>
@@ -2834,15 +2876,16 @@ bare stores that write an enclosing binding where Python makes a new local (ruli
 {num("rl.left.module", len(module), card)} that write a module variable from a function with no
 declaration (no-global; Python makes a new local, or raises), and {num("rl.left.binder", len(binders), card)}
 reads after a binder that reuses a visible name (design B: the binder is fresh, so the read sees the
-outer binding, where Python's binder wrote the function's local);
-every other class is empty ({num("rl.left.other", len(left) - len(block) - len(through) - len(module) - len(binders), card)}).</p>
+outer binding, where Python's binder wrote the function's local); and
+{num("rl.left.other", len(left) - len(block) - len(through) - len(module) - len(binders), card)} of open item 21's:
+stores in a binder's body that write its fresh target (Python's target is the function's variable), and
+walruses onto a comprehension's target, which Python refuses (SyntaxError).</p>
 <div class="tablewrap"><table><thead><tr><th>Which agree (C# twins)</th><th>Today</th><th>As ruled</th></tr></thead>
 <tbody>{cs_rows}</tbody></table></div>
 <p><b>Each ruling's own share</b>, with every other ruling landed: what it does to the shapes it
 moves (counted by its counter variant, named under it, against the model as ruled), and the C# twins
 it brings toward / takes away from C#'s answer. Rulings 1 and C and the parameters ruling move none; R-QS's
-amendment is carried by the rulings above it, and binder targets var-like (2026-12-11) moves none
-either (no shape stores in a binder's body).</p>
+amendment is carried by the rulings above it.</p>
 <div class="tablewrap"><table><thead><tr><th>Ruling</th><th>Moves</th><th>runs, now refused</th><th>refused, now runs</th>
 <th>code only</th><th>other output</th><th>C# toward / away</th></tr></thead>
 <tbody>{"".join(contrib)}</tbody></table></div>
@@ -3039,8 +3082,8 @@ AUDIT_OPEN = (  # the audit's questions, as the owner answered them on 2026-12-1
     "spell the `var` row with it and today's verdicts are measured on it.",
     "Decided (\"yes\"): `var` is B11's hard keyword; backticks escape it.",
     "Decided 2026-12-13 (design B; \"var x := e yes\"): a bare walrus makes no name; `(let x := e)` makes a "
-    "`let` and `(var x := e)` a `var`. Not exercised: no shape spells either, so whether a later store to the "
-    "`let` is refused is not in the bed.",
+    "`let` and `(var x := e)` a `var`. Exercised since open item 21 (2026-12-13): a later store to a walrus "
+    "header's name is refused as ruled for `(let x := e)` (SPY0225) and writes `(var x := e)`'s.",
 )
 VAR_PROBES = (  # measured today (sharpyc @ the cache's sha); re-measured by test_the_glossary_examples_are_measured
     ("a local <code>var</code>", "def main() -> None:\n    var x: int = 1\n    x = 2\n    print(x)\n", "refused:SPY0103"),
@@ -3606,8 +3649,11 @@ def keyword_walrus(ctx: Context) -> Card:
                    "both <code>(let x := e)</code> and <code>(var x := e)</code> exist. <b>Scope decided 2026-12-13</b> "
                    "(owner: \"i agree to all\"): the name lives in its construct, reads after it are refused, a read "
                    "is allowed only where the name is definitely assigned, an <code>elif</code>'s name runs from its "
-                   "own test downward, and a <code>while</code> test's is fresh per pass. No shape spells a keyword "
-                   "walrus, so none of it moves a verdict of the model.")
+                   "own test downward, and a <code>while</code> test's is fresh per pass. Since open item 21 "
+                   "(2026-12-13) the model has the walrus headers as shapes (spelled today's bare way; as ruled their "
+                   "verdicts are the keyword forms'): the construct scope moves 7 of them (the rulings card). The "
+                   "<code>elif</code> start's \"hides nothing\" and a <code>while</code> test per pass decide none: "
+                   "a keyword walrus over a visible name has no program today, and no shape calls a closure later.")
     rows = "".join(
         f"<tr><td>{where}</td><td><code>{esc(kw_walrus_program(body, 'bare').strip())}</code></td>"
         f"<td>{observation(bare)}</td><td>{observation(py)}</td><td>{esc(let.replace('refused:', ''))}</td>"
@@ -4088,7 +4134,8 @@ def _residue_all(ctx: Context, model=None) -> List[Config]:
 
 
 def build_start(ctx: Context) -> List[Card]:
-    return [audit_1974(ctx), no_global(ctx), binders_write(ctx), keyword_walrus(ctx), declare_or_write(ctx),
+    old = dated(ctx)  # the decision records count the shapes of their day; the current cards, every shape
+    return [audit_1974(old), no_global(old), binders_write(old), keyword_walrus(old), declare_or_write(old),
             where_the_rulings_leave(ctx), mental_model(ctx), three_oracles(ctx)]
 
 
@@ -4097,8 +4144,8 @@ def build_start(ctx: Context) -> List[Card]:
 # ------------------------------------------------------------------------------------------------
 
 GROUPS: Dict[str, Tuple[str, str, Callable[[Context], List[Card]]]] = {
-    "start": ("Start here", "How Sharpy answers the three questions about a name, beside Python, C# and Rust.", build_start),
-    "decisions": ("Decisions", "Questions only you can answer. Each has its options, the numbers each moves, and the model author's recommendation.", build_decisions),
+    "start": ("Start here", "How Sharpy answers the three questions about a name, beside Python, C# and Rust. The decision records here (the #1974 audit, no-global, binders write, the keyword walrus, declare or write) count the shapes of their day, before open item 21's 72 (2026-12-13).", build_start),
+    "decisions": ("Decisions", "Questions only you can answer. Each has its options, the numbers each moves, and the model author's recommendation. Each card is the record of its day: its numbers count the shapes before open item 21's 72 (2026-12-13).", build_decisions),
     "tables": ("The property tables", "What the model believes about each kind of scope, binding, order and construct, one card per row.", build_tables),
     # later: "claims", "resolutions", "findings"
 }  # fmt: skip

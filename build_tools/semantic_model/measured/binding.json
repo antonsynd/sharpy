@@ -25883,6 +25883,31 @@
 "python": "runs:r 20\nf0 20\nmod 10\n",
 "sharpy": "runs:r 10\nf0 20\nmod 10\n"
 },
+"read @ module:const/def<comp-target>": {
+"csharp": "runs:r 10\nmod 10\n",
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:const/def<except-as>": {
+"csharp": "runs:r 10\nmod 10\n",
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:const/def<for-target>": {
+"csharp": "runs:r 10\nmod 10\n",
+"python": "runs:r 50\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:const/def<match-capture>": {
+"csharp": "runs:r 10\nmod 10\n",
+"python": "runs:r 50\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:const/def<with-as>": {
+"csharp": "runs:r 10\nmod 10\n",
+"python": "runs:r <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
 "read @ module:let/class/def": {
 "csharp": "runs:r 10\nmod 10\n",
 "python": "runs:r 10\nmod 10\n",
@@ -28568,6 +28593,31 @@
 "python": "runs:r 20\nf0 20\nmod 10\n",
 "sharpy": "refused:SPY0340"
 },
+"read @ module:let/def<comp-target>": {
+"csharp": "runs:r 10\nmod 10\n",
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "refused:SPY0340"
+},
+"read @ module:let/def<except-as>": {
+"csharp": "runs:r 10\nmod 10\n",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0340"
+},
+"read @ module:let/def<for-target>": {
+"csharp": "runs:r 10\nmod 10\n",
+"python": "runs:r 50\nmod 10\n",
+"sharpy": "refused:SPY0340"
+},
+"read @ module:let/def<match-capture>": {
+"csharp": "runs:r 10\nmod 10\n",
+"python": "runs:r 50\nmod 10\n",
+"sharpy": "refused:SPY0340"
+},
+"read @ module:let/def<with-as>": {
+"csharp": "runs:r 10\nmod 10\n",
+"python": "runs:r <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\nmod 10\n",
+"sharpy": "refused:SPY0340"
+},
 "read @ module:none/class/def": {
 "csharp": "refused:CS0103",
 "python": "raises:NameError",
@@ -30648,6 +30698,31 @@
 "python": "runs:r 21\nf1 21\n",
 "sharpy": "refused:SPY0200"
 },
+"read @ module:none/def/def<comp-target>": {
+"csharp": "refused:CS0103",
+"python": "raises:NameError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/def/def<except-as>": {
+"csharp": "refused:CS0103",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/def/def<for-target>": {
+"csharp": "refused:CS0103",
+"python": "runs:r 51\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/def/def<match-capture>": {
+"csharp": "refused:CS0103",
+"python": "runs:r 51\n",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/def/def<with-as>": {
+"csharp": "refused:CS0103",
+"python": "runs:r <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\n",
+"sharpy": "refused:SPY0200"
+},
 "read @ module:none/def/lambda": {
 "csharp": "refused:CS0103",
 "python": "raises:NameError",
@@ -31913,6 +31988,31 @@
 "python": "runs:r 21\nf1 21\nf0 20\n",
 "sharpy": "runs:r 20\nf1 21\nf0 20\n"
 },
+"read @ module:none/def:var/def<comp-target>": {
+"csharp": "runs:r 20\nf0 20\n",
+"python": "runs:r 20\nf0 20\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def:var/def<except-as>": {
+"csharp": "runs:r 20\nf0 20\n",
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def:var/def<for-target>": {
+"csharp": "runs:r 20\nf0 20\n",
+"python": "runs:r 51\nf0 20\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def:var/def<match-capture>": {
+"csharp": "runs:r 20\nf0 20\n",
+"python": "runs:r 51\nf0 20\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def:var/def<with-as>": {
+"csharp": "runs:r 20\nf0 20\n",
+"python": "runs:r <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\nf0 20\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
 "read @ module:none/def:var/lambda": {
 "csharp": "runs:r 20\nf0 20\n",
 "python": "runs:r 20\nf0 20\n",
@@ -32253,6 +32353,18 @@
 "python": "runs:r 20\nf0 20\n",
 "sharpy": "refused:SPY0200"
 },
+"read @ module:none/def<and-walrus~after>": {
+"python": "runs:r 50\n",
+"sharpy": "refused:SPY0600"
+},
+"read @ module:none/def<and-walrus~body>": {
+"python": "runs:r 50\n",
+"sharpy": "runs:r 50\n"
+},
+"read @ module:none/def<and-walrus~else>": {
+"python": "runs:r 50\n",
+"sharpy": "refused:SPY0600"
+},
 "read @ module:none/def<comp-target(comp-target)>": {
 "csharp": "refused:CS0103",
 "python": "raises:NameError",
@@ -32277,6 +32389,11 @@
 "csharp": "refused:CS0103",
 "python": "raises:NameError",
 "sharpy": "refused:SPY0200"
+},
+"read @ module:none/def<comp-target>:let": {
+"csharp": "runs:r 20\nf0 20\n",
+"python": "runs:r 20\nf0 20\n",
+"sharpy": "runs:r 20\nf0 20\n"
 },
 "read @ module:none/def<comp-target>:var": {
 "csharp": "runs:r 20\nf0 20\n",
@@ -32304,6 +32421,22 @@
 "read @ module:none/def<comp-walrus>/lambda": {
 "python": "runs:r 50\n",
 "sharpy": "refused:SPY0200"
+},
+"read @ module:none/def<elif-walrus~after>": {
+"python": "runs:r 50\n",
+"sharpy": "refused:SPY0600"
+},
+"read @ module:none/def<elif-walrus~body>": {
+"python": "runs:r 50\n",
+"sharpy": "runs:r 50\n"
+},
+"read @ module:none/def<elif-walrus~earlier>": {
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0200"
+},
+"read @ module:none/def<elif-walrus~else>": {
+"python": "runs:r 50\n",
+"sharpy": "runs:r 50\n"
 },
 "read @ module:none/def<else>": {
 "csharp": "refused:CS0103",
@@ -32399,6 +32532,11 @@
 "csharp": "refused:CS0103",
 "python": "raises:NameError",
 "sharpy": "refused:SPY0200"
+},
+"read @ module:none/def<except-as>:let": {
+"csharp": "refused:CS0136",
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 20\nf0 20\n"
 },
 "read @ module:none/def<except-as>:var": {
 "csharp": "refused:CS0136",
@@ -32540,6 +32678,11 @@
 "python": "runs:r 50\n",
 "sharpy": "refused:SPY0200"
 },
+"read @ module:none/def<for-target>:let": {
+"csharp": "refused:CS0136",
+"python": "runs:r 50\nf0 50\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
 "read @ module:none/def<for-target>:var": {
 "csharp": "refused:CS0136",
 "python": "runs:r 50\nf0 50\n",
@@ -32584,6 +32727,18 @@
 "csharp": "refused:CS0136",
 "python": "runs:r 50\nf0 50\n",
 "sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def<if-walrus~after>": {
+"python": "runs:r 50\n",
+"sharpy": "runs:r 50\n"
+},
+"read @ module:none/def<if-walrus~body>": {
+"python": "runs:r 50\n",
+"sharpy": "runs:r 50\n"
+},
+"read @ module:none/def<if-walrus~else>": {
+"python": "runs:r 50\n",
+"sharpy": "runs:r 50\n"
 },
 "read @ module:none/def<if>": {
 "csharp": "refused:CS0103",
@@ -32680,6 +32835,11 @@
 "python": "runs:r 50\n",
 "sharpy": "refused:SPY0200"
 },
+"read @ module:none/def<match-capture>:let": {
+"csharp": "refused:CS0136",
+"python": "runs:r 50\nf0 50\n",
+"sharpy": "runs:r 20\nf0 20\n"
+},
 "read @ module:none/def<match-capture>:var": {
 "csharp": "refused:CS0136",
 "python": "runs:r 50\nf0 50\n",
@@ -32725,6 +32885,26 @@
 "python": "runs:r 50\nf0 50\n",
 "sharpy": "runs:r 20\nf0 20\n"
 },
+"read @ module:none/def<or-walrus~after>": {
+"python": "runs:r 50\n",
+"sharpy": "refused:SPY0600"
+},
+"read @ module:none/def<or-walrus~body>": {
+"python": "runs:r 50\n",
+"sharpy": "refused:SPY0600"
+},
+"read @ module:none/def<or-walrus~else>": {
+"python": "runs:r 50\n",
+"sharpy": "runs:r 50\n"
+},
+"read @ module:none/def<stmt-walrus-var~next>": {
+"python": "runs:r 50\n",
+"sharpy": "runs:r 50\n"
+},
+"read @ module:none/def<stmt-walrus~next>": {
+"python": "runs:r 50\n",
+"sharpy": "runs:r 50\n"
+},
 "read @ module:none/def<try>": {
 "csharp": "refused:CS0103",
 "python": "runs:r 50\n",
@@ -32754,6 +32934,14 @@
 "csharp": "refused:CS0136",
 "python": "runs:r 50\nf0 50\n",
 "sharpy": "runs:r 20\nf0 20\n"
+},
+"read @ module:none/def<while-walrus~after>": {
+"python": "runs:r 50\n",
+"sharpy": "runs:r 50\n"
+},
+"read @ module:none/def<while-walrus~body>": {
+"python": "runs:r 50\n",
+"sharpy": "runs:r 50\n"
 },
 "read @ module:none/def<while>": {
 "csharp": "refused:CS0103",
@@ -32849,6 +33037,11 @@
 "csharp": "refused:CS0103",
 "python": "runs:r <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\n",
 "sharpy": "refused:SPY0200"
+},
+"read @ module:none/def<with-as>:let": {
+"csharp": "refused:CS0136",
+"python": "runs:r <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\nf0 <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\n",
+"sharpy": "runs:r 20\nf0 20\n"
 },
 "read @ module:none/def<with-as>:var": {
 "csharp": "refused:CS0136",
@@ -34607,6 +34800,31 @@
 "python": "runs:r 21\nf1 21\nmod 10\n",
 "sharpy": "runs:r 10\nf1 21\nmod 10\n"
 },
+"read @ module:var/def/def<comp-target>": {
+"csharp": "runs:r 10\nmod 10\n",
+"python": "runs:r 10\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def/def<except-as>": {
+"csharp": "runs:r 10\nmod 10\n",
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def/def<for-target>": {
+"csharp": "runs:r 10\nmod 10\n",
+"python": "runs:r 51\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def/def<match-capture>": {
+"csharp": "runs:r 10\nmod 10\n",
+"python": "runs:r 51\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
+"read @ module:var/def/def<with-as>": {
+"csharp": "runs:r 10\nmod 10\n",
+"python": "runs:r <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\nmod 10\n",
+"sharpy": "runs:r 10\nmod 10\n"
+},
 "read @ module:var/def/lambda": {
 "csharp": "runs:r 10\nmod 10\n",
 "python": "runs:r 10\nmod 10\n",
@@ -35471,6 +35689,31 @@
 "csharp": "refused:CS0844",
 "python": "runs:r 21\nf1 21\nf0 20\nmod 10\n",
 "sharpy": "runs:r 20\nf1 21\nf0 20\nmod 10\n"
+},
+"read @ module:var/def:var/def<comp-target>": {
+"csharp": "runs:r 20\nf0 20\nmod 10\n",
+"python": "runs:r 20\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def:var/def<except-as>": {
+"csharp": "runs:r 20\nf0 20\nmod 10\n",
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def:var/def<for-target>": {
+"csharp": "runs:r 20\nf0 20\nmod 10\n",
+"python": "runs:r 51\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def:var/def<match-capture>": {
+"csharp": "runs:r 20\nf0 20\nmod 10\n",
+"python": "runs:r 51\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
+},
+"read @ module:var/def:var/def<with-as>": {
+"csharp": "runs:r 20\nf0 20\nmod 10\n",
+"python": "runs:r <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\nf0 20\nmod 10\n",
+"sharpy": "runs:r 20\nf0 20\nmod 10\n"
 },
 "read @ module:var/def:var/lambda": {
 "csharp": "runs:r 20\nf0 20\nmod 10\n",
@@ -46203,6 +46446,62 @@
 "python": "runs:site 1\nf1 21\nf0 20\n",
 "sharpy": "runs:site 1\nf1 21\nf0 20\n"
 },
+"store @ module:none/def<except-as~body>": {
+"python": "runs:site 1\n",
+"sharpy": "runs:site 1\n"
+},
+"store @ module:none/def<except-as~body>:var": {
+"python": "raises:UnboundLocalError\nsite 1\n",
+"sharpy": "runs:site 1\nf0 20\n"
+},
+"store @ module:none/def<for-target~body>": {
+"python": "runs:site 1\n",
+"sharpy": "runs:site 1\n"
+},
+"store @ module:none/def<for-target~body>:var": {
+"python": "runs:site 1\nf0 1\n",
+"sharpy": "runs:site 1\nf0 20\n"
+},
+"store @ module:none/def<if-walrus~after>": {
+"python": "runs:site 1\n",
+"sharpy": "runs:site 1\n"
+},
+"store @ module:none/def<if-walrus~body>": {
+"python": "runs:site 1\n",
+"sharpy": "runs:site 1\n"
+},
+"store @ module:none/def<match-capture~body>": {
+"python": "runs:site 1\n",
+"sharpy": "runs:site 1\n"
+},
+"store @ module:none/def<match-capture~body>:var": {
+"python": "runs:site 1\nf0 1\n",
+"sharpy": "runs:site 1\nf0 20\n"
+},
+"store @ module:none/def<stmt-walrus-var~next>": {
+"python": "runs:site 1\n",
+"sharpy": "runs:site 1\n"
+},
+"store @ module:none/def<stmt-walrus~next>": {
+"python": "runs:site 1\n",
+"sharpy": "runs:site 1\n"
+},
+"store @ module:none/def<while-walrus~after>": {
+"python": "runs:site 1\n",
+"sharpy": "runs:site 1\n"
+},
+"store @ module:none/def<while-walrus~body>": {
+"python": "runs:site 1\n",
+"sharpy": "runs:site 1\n"
+},
+"store @ module:none/def<with-as~body>": {
+"python": "runs:site 1\n",
+"sharpy": "crashes:SPY0908"
+},
+"store @ module:none/def<with-as~body>:var": {
+"python": "runs:site 1\nf0 <_io.TextIOWrapper name='/dev/null' mode='r' encoding='utf-8'>\n",
+"sharpy": "crashes:SPY0908"
+},
 "store @ module:var/class/def": {
 "python": "runs:site 1\nmod 10\n",
 "sharpy": "refused:SPY0621"
@@ -55694,6 +55993,30 @@
 "walrus @ module:none/def:var_after/def:var_after/def": {
 "python": "runs:w 1\nsite 1\nf1 21\nf0 20\n",
 "sharpy": "runs:w 1\nsite 1\nf1 21\nf0 20\n"
+},
+"walrus @ module:none/def<comp-target~body>": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0704"
+},
+"walrus @ module:none/def<comp-target~body>:var": {
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0704"
+},
+"walrus @ module:none/def<for-target~body>": {
+"python": "runs:w 1\nsite 1\n",
+"sharpy": "runs:w 1\nsite 1\n"
+},
+"walrus @ module:none/def<for-target~body>:var": {
+"python": "runs:w 1\nsite 1\nf0 1\n",
+"sharpy": "runs:w 1\nsite 1\nf0 20\n"
+},
+"walrus @ module:none/def<match-capture~body>": {
+"python": "runs:w 1\nsite 1\n",
+"sharpy": "runs:w 1\nsite 1\n"
+},
+"walrus @ module:none/def<match-capture~body>:var": {
+"python": "runs:w 1\nsite 1\nf0 1\n",
+"sharpy": "runs:w 1\nsite 1\nf0 20\n"
 },
 "walrus @ module:var/class/def": {
 "python": "runs:w 1\nsite 1\nmod 10\n",

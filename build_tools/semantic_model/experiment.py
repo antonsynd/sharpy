@@ -232,7 +232,7 @@ def flips(base: Model = BASE) -> Iterator[Variant]:
                     "sweep",
                     regions={region: {prop: not value}},
                 )
-            elif isinstance(value, dict):
+            elif isinstance(value, dict) and isinstance(value["today"], bool):  # a moving holder is no boolean
                 for stage in STAGES:
                     yield Variant(
                         f"REGIONS.{region}.{prop}@{stage}={not value[stage]}",

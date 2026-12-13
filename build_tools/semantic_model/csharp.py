@@ -28,7 +28,7 @@ import tempfile
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-from .binding import AFTER, BLOCK_FORMS, Config, split
+from .binding import AFTER, BLOCK_FORMS, WALRUS_HEADERS, Config, split
 from .render import MODULE_VALUE, frame_value, member_value, rebound_value, region_value
 
 HERE = Path(__file__).resolve().parent
@@ -81,7 +81,7 @@ def no_twin(c: Config) -> Optional[str]:
         return NO_TWIN["let-aug"]
     if split(c.module)[0] in ("def", "class"):
         return NO_TWIN["module-object"]
-    if any(f.region == "comp-walrus" or f.form.endswith("-test") for f in c.frames):
+    if any(f.region == "comp-walrus" or f.region in WALRUS_HEADERS or f.form.endswith("-test") for f in c.frames):
         return NO_TWIN["walrus"]
     # Every other shape is a read or an augmented store in a def: no site in a class body or at
     # module level, and a class only at frame 0 (render_cs checks).

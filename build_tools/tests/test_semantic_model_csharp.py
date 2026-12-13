@@ -15,7 +15,7 @@ from collections import Counter
 import pytest
 
 from build_tools.semantic_model import csharp
-from build_tools.semantic_model.binding import configs, judge
+from build_tools.semantic_model.binding import configs, judge, reach_configs
 from build_tools.semantic_model.measure import load
 from build_tools.semantic_model.render import predict
 from build_tools.semantic_model.variants import VARIANTS
@@ -23,7 +23,11 @@ from build_tools.semantic_model.variants import VARIANTS
 # The shapes under a module `let` (the owner, 2026-12-11) are left out here: today each is refused
 # (SPY0340) and as ruled each is its module `const` twin, under the baseline and every variant, which
 # test_a_module_let_is_a_module_const_as_ruled (test_semantic_model.py) holds. The counts here are the rest.
-ALL = [c for c in configs() if c.module != "let"]
+# The shapes open item 21 added (binding.reach_configs, 2026-12-13) are left out too, so each count keeps the
+# meaning its docstring gives it; test_semantic_model.py's test_open_item_21_* pin that family's own counts.
+EVERY = [c for c in configs() if c.module != "let"]
+REACH = {c.key() for c in reach_configs()}
+ALL = [c for c in EVERY if c.key() not in REACH]
 CACHE = load()
 SEEN = CACHE["observations"]
 TWINS = csharp.twins(ALL)

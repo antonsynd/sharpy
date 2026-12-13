@@ -316,7 +316,42 @@ REGIONS: Dict[str, Dict[str, object]] = {
         "ForClause.Target", "comp", False, target=True, python_local=False, rebindable={"today": False, "ruled": True}
     ),
     "comp-walrus": _region("WalrusExpression.Value", "", False, rebindable={"today": True, "ruled": False}),
+    # A walrus in a statement's header, or in a plain statement (open item 21, 2026-12-13). Today a bare
+    # walrus on a new name binds a local of the whole function (R-QS row 1); as ruled it is spelled
+    # `(let x := e)` (a bare walrus never declares, design B), whose name lives in its construct (owner,
+    # 2026-12-13, "i agree to all"): the block of the construct, or the enclosing block for a plain
+    # statement ("yes enclosing block"). Where the use sees it, and whether it has a value there, is
+    # WALRUS_SITES's; `certain` is the after-the-statement cell. `-var` is spelled `(var x := e)`.
+    **{name: _region("WalrusExpression.Value", {"today": "", "ruled": "block"}, certain,
+                     rebindable={"today": True, "ruled": False})
+       for name, certain in (("if-walrus", True), ("elif-walrus", False), ("and-walrus", False),
+                             ("or-walrus", False), ("while-walrus", True))},
+    "stmt-walrus": _region("WalrusExpression.Value", {"today": "", "ruled": "block"}, True,
+                           rebindable={"today": True, "ruled": False}),
+    "stmt-walrus-var": _region("WalrusExpression.Value", {"today": "", "ruled": "block"}, True),
 }
+# Where a use sits against a walrus-header region (Frame.at), and whether the name is definitely assigned
+# there (DefiniteAssignmentAnalysis, SPY0600; the same at both stages). "after" is after the statement, where
+# its holder decides whether the name is seen (today the function's, R-QS row 1; as ruled the construct's
+# block); "next" is the statement after a plain statement, in the same block; "earlier" an arm above an
+# `elif` test, which never sees it (today the declaration is below; as ruled an `elif`'s name runs from
+# its own test down, C#'s `else if`); the arms of the construct see it at both stages.
+WALRUS_SITES: Dict[Tuple[str, str], bool] = {
+    ("if-walrus", "body"): True, ("if-walrus", "else"): True, ("if-walrus", "after"): True,
+    ("elif-walrus", "earlier"): False, ("elif-walrus", "body"): True, ("elif-walrus", "else"): True,
+    ("elif-walrus", "after"): False,
+    ("and-walrus", "body"): True, ("and-walrus", "else"): False, ("and-walrus", "after"): False,
+    ("or-walrus", "body"): False, ("or-walrus", "else"): True, ("or-walrus", "after"): False,
+    ("while-walrus", "body"): True, ("while-walrus", "after"): True,
+    ("stmt-walrus", "next"): True, ("stmt-walrus-var", "next"): True,
+}  # fmt: skip
+WALRUS_HEADERS = tuple(dict.fromkeys(r for r, _ in WALRUS_SITES))
+# A binder's body (open item 21): the use is a store in the construct's body, to its own target.
+BINDER_BODY = "body"
+# What a store to a binder's own target in its body is refused with where its REGIONS `rebindable` is
+# false: measured today. A `with` target crashes the compiler (SPY0908: C#'s CS1656 on a `using`
+# variable), a finding to file; a comprehension's target is SPY0704 (Python's SyntaxError).
+BINDER_STORE_CODES = {"with-as": "SPY0908", "comp-target": "SPY0704"}
 # fmt: on
 
 
@@ -334,6 +369,7 @@ class Frame:
     region: str = ""  # a construct (REGIONS) before the use, or before the nested scope, binds `x`
     declared: str = ""  # "global" / "nonlocal": its body opens with that declaration of `x`
     inner: str = ""  # a binder of `x` (BINDERS) written inside the region's construct (slice 7)
+    at: str = ""  # where the use sits against the region's construct (REGION_SITES): "" after it
 
 
 @dataclass(frozen=True)
@@ -346,7 +382,8 @@ class Config:
         chain = "/".join(
             f.kind
             + (f"[{f.form}]" if f.form not in ("", "if") else "")
-            + (f"<{f.region}" + (f"({f.inner})" if f.inner else "") + ">" if f.region else "")
+            + (f"<{f.region}" + (f"({f.inner})" if f.inner else "") + (f"~{f.at}" if f.at else "") + ">"
+               if f.region else "")
             + (f":{f.binding}" if f.binding != NONE else "")
             + (f"+{f.declared}" if f.declared else "")
             + ("+rebound" if f.rebound else "")
@@ -374,6 +411,7 @@ def configs(max_frames: int = 3, max_bindings: int = 2) -> Iterator[Config]:
     yield from global_binder_configs()
     yield from global_workaround_configs(max_frames)
     yield from declared_write_configs()
+    yield from reach_configs()
 
 
 def _store_configs(max_frames: int, max_bindings: int) -> Iterator[Config]:
@@ -458,6 +496,8 @@ REGION_MODULE = (NONE, "var", "var_after")
 def region_configs() -> Iterator[Config]:
     for chain in REGION_CHAINS:
         for region in REGIONS:
+            if region in WALRUS_HEADERS:
+                continue  # open item 21's (reach_configs), with the use's site
             for module in REGION_MODULE:
                 for own in REGION_OWN:
                     if REGIONS[region]["holder"] == "" and (own, module) != (
@@ -556,6 +596,43 @@ def global_workaround_configs(max_frames: int = 3) -> Iterator[Config]:
         w = Config(c.module, frames, "read")
         if w.key() not in seen:
             yield w
+
+
+# Open item 21 (2026-12-13): the rulings the bed stated but no shape exercised, appended so that no key
+# before them changes. (1) A binder in a def nested in one that binds the name (or nothing, the control),
+# the read after it in the nested def; a binder over its own function's `let`, and over a module `const`
+# or `let`. Left out: a binder in a lambda or a comprehension (an expression holds only a comprehension's
+# target, slice 7's nested binder). (2) A store to a binder's own target in its body, the function binding
+# the name above it or not: `x = e` in each statement binder, a walrus in a `for`, a `case` and a
+# comprehension (whose element it is); the exception and file binders store a value of their type. (3) A
+# walrus header's name read at each site of WALRUS_SITES, and stored again in the body of an `if` and a
+# `while`, after them, and after a plain statement (`(let x := e)` and `(var x := e)` as ruled). Each
+# function binds nothing else, and the module nothing: under a visible binding of the name today's bare
+# walrus is a store (piece 1's: SPY0621 over a module variable, measured), which the codemod keeps bare,
+# so a keyword walrus over an outer name (what the `elif` start decides) is spelled by no program today.
+REACH_STORES = (("if-walrus", "body"), ("if-walrus", "after"), ("while-walrus", "body"), ("while-walrus", "after"),
+                ("stmt-walrus", "next"), ("stmt-walrus-var", "next"))
+
+
+def reach_configs() -> Iterator[Config]:
+    for binder in BINDERS:
+        for outer in (NONE, "var"):
+            for module in (NONE, "var"):
+                yield Config(module, (Frame("def", outer), Frame("def", NONE, region=binder)), "read")
+    for binder in BINDERS:
+        yield Config(NONE, (Frame("def", "let", region=binder),), "read")
+        for module in ("const", "let"):
+            yield Config(module, (Frame("def", NONE, region=binder),), "read")
+    for binder in BINDERS:
+        for own in (NONE, "var"):
+            uses = () if binder == "comp-target" else ("store",)
+            uses += ("walrus",) if binder in ("for-target", "match-capture", "comp-target") else ()
+            for use in uses:
+                yield Config(NONE, (Frame("def", own, region=binder, at=BINDER_BODY),), use)
+    for region, at in WALRUS_SITES:
+        yield Config(NONE, (Frame("def", region=region, at=at),), "read")
+    for region, at in REACH_STORES:
+        yield Config(NONE, (Frame("def", region=region, at=at),), "store")
 
 
 # --------------------------------------------------------------------------------------------
@@ -719,7 +796,8 @@ class Facts:
     def walrus_declares(self) -> bool:
         """A region with no scope of its own (a comprehension's walrus: R-QS gives it to the function)
         binds `x` where nothing visible binds it: the walrus would make a new name."""
-        return any(not self.region(i, "holder") and self.region_writes(i) is None for i in self.regions)
+        return any(not self.region(i, "holder") and self.region_writes(i) is None and self.frames[i].region
+                   not in WALRUS_HEADERS for i in self.regions)  # a walrus header is `(let x := e)` as ruled
 
     @property
     def outer(self) -> Tuple[str, Optional[int]]:
@@ -784,7 +862,7 @@ class Facts:
 
     @property
     def sees_nothing(self) -> bool:
-        return not self.own_visible and not self.outer_visible
+        return not self.own_visible and not self.outer_visible and not self.walrus_unassigned
 
     @property
     def path_binds_later(self) -> bool:
@@ -806,9 +884,39 @@ class Facts:
     def region_seen(self, i: int) -> bool:
         """Frame i's region binding is visible after its construct (R-QS: a walrus belongs to the
         function; N5: a block's or a comprehension's binding ends with it)."""
+        at = self.frames[i].at
+        if at == "earlier":  # an arm above an `elif` test: the name is below it (today) or not yet in scope
+            return False
+        if at and at != "after":  # an arm of the construct, a binder's body, the statement after a plain one
+            return True
         holder = self.region(i, "holder")
         hidden = bool(holder) and self.model.scopes[holder]["hides"]
         return not hidden and not self.region(i, "unbinds")
+
+    def region_certain(self, i: int) -> bool:
+        """Frame i's region binding has a value where the use sees it: `certain` after the construct, or
+        WALRUS_SITES's cell at a walrus header's site (DefiniteAssignmentAnalysis)."""
+        fr = self.frames[i]
+        if fr.region in WALRUS_HEADERS:
+            return WALRUS_SITES[(fr.region, fr.at)]
+        return True if fr.at else bool(self.region(i, "certain"))
+
+    @property
+    def walrus_unassigned(self) -> bool:
+        """A walrus header's name is in scope at the use and may have no value there (SPY0600)."""
+        return any(self.frames[i].region in WALRUS_HEADERS and self.region_seen(i) and not self.region_certain(i)
+                   for i in self.regions)
+
+    @property
+    def walrus_name_seen(self) -> Optional[int]:
+        """The frame whose walrus header's name the use sees (in scope at the use), if any."""
+        return next((i for i in self.regions if self.frames[i].region in WALRUS_HEADERS and self.region_seen(i)),
+                    None)
+
+    @property
+    def body_binder(self) -> Optional[int]:
+        """The frame whose binder holds the use in its body, storing to its own target (open item 21)."""
+        return next((i for i in self.regions if self.frames[i].at == BINDER_BODY and self.region(i, "target")), None)
 
     @property
     def regions(self) -> Tuple[int, ...]:
@@ -819,7 +927,7 @@ class Facts:
     def region_visible(self) -> Optional[int]:
         """The nearest frame whose region binding the read sees, and which has a value there."""
         for i in reversed(self.regions):
-            if self.region_seen(i) and self.region(i, "certain"):
+            if self.region_seen(i) and self.region_certain(i):
                 return i
         return None
 
@@ -827,7 +935,8 @@ class Facts:
     def region_unready(self) -> bool:
         """A region binding is seen after its construct, and the construct may not have bound it."""
         return any(
-            self.region_seen(i) and not self.region(i, "certain") for i in self.regions
+            self.region_seen(i) and not self.region_certain(i) and self.frames[i].region not in WALRUS_HEADERS
+            for i in self.regions
         )
 
     @property
@@ -1204,6 +1313,31 @@ CLAIMS: List[Claim] = [
                     "meaning, so a binder of the declared name is still refused"),
            READ, lambda c, f: f.binds_under_declaration, lambda c, f: refuse("SPY0623")),
 
+    # ---- what open item 21 adds (2026-12-13): a binder's body, a walrus header's name -------------
+    _claim("binder-body-store", "R-QS",
+           _sources("owner, 2026-12-11: a binder target is var-like (R-QS row 5 amended); 2026-12-13 (\"i agree to "
+                    "all\"): a comprehension's target included, B's one exception dropped",
+                    f"today: {MEASURED}: a `for`, `except` or `case` target is rebound; a `with` target crashes the "
+                    "compiler (SPY0908, C#'s CS1656); a comprehension's target is SPY0704 (Python's SyntaxError)"),
+           BARE, lambda c, f: f.body_binder is not None,
+           lambda c, f: run("region") if f.region(f.body_binder, "rebindable")
+           else refuse(BINDER_STORE_CODES.get(f.frames[f.body_binder].region, "*"))),
+    _claim("walrus-name-unassigned", "N5",
+           _sources(f"{WO}: `w` is definitely assigned regardless of the `and` result (the read where a short "
+                    "circuit may skip the walrus is refused, SPY0600, DefiniteAssignmentAnalysis, #1559)",
+                    "owner, 2026-12-13 (\"i agree to all\"): a read is allowed only where the name is definitely "
+                    "assigned"),
+           READ, lambda c, f: f.walrus_unassigned, lambda c, f: refuse("SPY0600")),
+    _claim("walrus-name-store", "R-QS",
+           _sources("owner, 2026-12-13 (\"B\"; \"var x := e yes\"): a walrus header on a new name is spelled "
+                    "`(let x := e)`, immutable, or `(var x := e)`, which a later store writes",
+                    "owner, 2026-12-13 (\"i agree to all\"; \"yes enclosing block\"): its name lives in its "
+                    "construct, or the enclosing block for a plain statement",
+                    f"today: {MEASURED}: the bare walrus binds a local of the function, which the store writes"),
+           BARE, lambda c, f: f.walrus_name_seen is not None,
+           # today the cell is true (a bare walrus's name is a `var`); as ruled `(let x := e)`'s is not (#1974)
+           lambda c, f: run("region") if f.region(f.walrus_name_seen, "rebindable") else refuse("SPY0225")),
+
     # The module's binding: a program-wide refusal, judged whatever the use.
     Claim("module-let-refused", "#1974",
           _sources("docs/language_specification/statements.md: `let` declares a local binding, so it is refused at "
@@ -1298,6 +1432,16 @@ RESOLUTIONS: List[Resolution] = [
                  "statements.md refuses a module `let` (SPY0340) and says nothing of what the rest of the "
                  "program does; measured: the program is refused, so no use of it runs.")
       for loser in MODULE_LET_LOSERS),
+    # Open item 21 (2026-12-13): a store to a binder's own target in its body writes that target (or is
+    # refused), whatever the function binds and whatever Stage 2 says of a new name; a store to a walrus
+    # header's name in scope writes or is refused by its spelling, as ruled.
+    *(Resolution(loser, ("binder-body-store",), "text",
+                 "N1: the innermost binding wins: in a binder's body its target is the nearest binding.")
+      for loser in ("new-local", "own-rebindable", "bare-store-needs-let")),
+    *(Resolution(loser, ("walrus-name-store",), "text",
+                 "owner, 2026-12-13: a keyword walrus declares the name (today a bare one), so a store in its scope "
+                 "is not to a new name.")
+      for loser in ("new-local", "bare-store-needs-let")),
     # Design B (2026-12-13) leaves no resolution for a binder: a binder declares, so the read after it is
     # an ordinary read. The binders rulings' resolutions are their counter-variants' (variants.py).
 ]

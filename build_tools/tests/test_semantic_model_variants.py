@@ -13,7 +13,7 @@ from collections import Counter
 import pytest
 
 from build_tools.semantic_model import binding
-from build_tools.semantic_model.binding import STAGES, configs, judge
+from build_tools.semantic_model.binding import STAGES, configs, judge, reach_configs
 from build_tools.semantic_model.experiment import (
     DERIVED_NOTE,
     compare,
@@ -27,7 +27,11 @@ from build_tools.semantic_model.variants import VARIANTS, Variant, apply
 # The shapes under a module `let` (the owner, 2026-12-11) are left out here: today each is refused
 # (SPY0340) and as ruled each is its module `const` twin, under the baseline and every variant, which
 # test_a_module_let_is_a_module_const_as_ruled (test_semantic_model.py) holds. The counts here are the rest.
-ALL = [c for c in configs() if c.module != "let"]
+# The shapes open item 21 added (binding.reach_configs, 2026-12-13) are left out too, so each count keeps the
+# meaning its docstring gives it; test_semantic_model.py's test_open_item_21_* pin that family's own counts.
+EVERY = [c for c in configs() if c.module != "let"]
+REACH = {c.key() for c in reach_configs()}
+ALL = [c for c in EVERY if c.key() not in REACH]
 SEEN = load()["observations"]
 
 
@@ -113,10 +117,10 @@ def test_the_sweep_flips_every_boolean_of_the_tables():
             for prop, value in row.items():
                 if isinstance(value, bool):
                     cells.add(f"{table}.{kind}.{prop}={not value}")
-                elif isinstance(value, dict):
+                elif isinstance(value, dict) and all(isinstance(value[s], bool) for s in STAGES):
                     cells |= {
                         f"{table}.{kind}.{prop}@{s}={not value[s]}" for s in STAGES
-                    }
+                    }  # a per-stage holder (a walrus header's: the function, then its construct) is no boolean
     names = [v.name for v in flips()]
     assert sorted(names) == sorted(cells)
     assert any(name.startswith("SCOPE_KINDS.") for name in names)
