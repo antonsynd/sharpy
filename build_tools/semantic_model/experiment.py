@@ -23,11 +23,12 @@ how many shapes change.
 from __future__ import annotations
 
 import argparse
+import functools
 from collections import defaultdict
 from dataclasses import dataclass, field
-from typing import Dict, Iterator, List, Optional, Tuple
+from typing import Dict, Iterator, List, Mapping, Optional, Tuple
 
-from .binding import BASE, STAGES, Config, Judgement, Model, configs, judge
+from .binding import BASE, STAGES, Config, Judgement, Model, Resolution, configs, judge
 from .measure import load
 from .render import predict, render
 from .variants import VARIANTS, Variant, apply
@@ -122,14 +123,18 @@ def compare(
     stage: str = "today",
     shapes: Optional[List[Config]] = None,
     model: Optional[Model] = None,
+    only: Optional[set] = None,
 ) -> Comparison:
     """Judge every shape at baseline (at `stage`) and under the variant (at its own stage, or
-    `stage`)."""
+    `stage`). `only`: the shapes the variant can move (sweep's readers); the rest are counted as
+    unmoved without judging them."""
     model = apply(variant) if model is None else model
     variant_stage = variant.stage or stage
     out = Comparison(variant, stage, variant_stage)
     for c in configs() if shapes is None else shapes:
         out.shapes += 1
+        if only is not None and c not in only:
+            continue
         before = judge(c, stage=stage)
         after = judge(c, stage=variant_stage, model=model)
         key = classify(before, after)
@@ -256,14 +261,117 @@ def flips(base: Model = BASE) -> Iterator[Variant]:
                     )
 
 
+# Which table cells a shape's judgement reads. A judgement is a function of the cells it reads (the
+# claims, the resolutions and the shape are the same under a flip), so a flip of a cell no judgement of
+# a shape reads leaves that shape's judgement as it is: the sweep judges again only the shapes that read
+# the flipped cell. Every read of a table goes through the model's Mappings (binding.Facts, the claims'
+# guards through `f.model`), and a row's every cell counts as read when the row is iterated, so the set
+# is never smaller than what the judgement used. test_the_pruned_sweep_is_the_full_sweep holds it.
+Cell = Tuple[str, str, str]  # (table, row, column), as flips() names them
+
+
+class _Row(Mapping):
+    def __init__(self, row: Mapping, where: Tuple[str, str], seen: set):
+        self._row, self._where, self._seen = row, where, seen
+
+    def __getitem__(self, col):
+        value = self._row[col]
+        self._seen.add((*self._where, col))
+        return value
+
+    def __iter__(self):
+        self._seen.update((*self._where, col) for col in self._row)
+        return iter(self._row)
+
+    def __len__(self):
+        return len(self._row)
+
+
+class _Table(Mapping):
+    def __init__(self, table: Mapping, name: str, seen: set):
+        self._table, self._name, self._seen = table, name, seen
+
+    def __getitem__(self, row):
+        return _Row(self._table[row], (self._name, row), self._seen)
+
+    def __iter__(self):
+        return iter(self._table)
+
+    def __len__(self):
+        return len(self._table)
+
+
+class _Resolution:
+    """A resolution whose `winners` are read only where its loser fired (judge's `and`), and recorded."""
+
+    def __init__(self, r: Resolution, seen: set):
+        self.loser, self._r, self._seen = r.loser, r, seen
+
+    @property
+    def winners(self):
+        self._seen.add(("RESOLUTIONS", self._r.key, ""))
+        return self._r.winners
+
+
+def readers(shapes: List[Config], base: Model = BASE) -> Dict[Tuple[str, Cell], set]:
+    """{(stage, cell): the shapes whose judgement at `stage` reads `cell`} under `base`. A resolution
+    is the cell ("RESOLUTIONS", key, "") wherever its loser fired: only there can removing it move
+    a judgement. Under BASE, computed once per list of shapes for the process (do not change it)."""
+    if base is BASE:
+        return _base_readers(tuple(shapes))
+    return _readers(shapes, base)
+
+
+@functools.lru_cache(maxsize=8)
+def _base_readers(shapes: Tuple[Config, ...]) -> Dict[Tuple[str, Cell], set]:
+    return _readers(list(shapes), BASE)
+
+
+def _readers(shapes: List[Config], base: Model) -> Dict[Tuple[str, Cell], set]:
+    seen: set = set()
+    traced = Model(
+        _Table(base.scopes, "SCOPE_KINDS", seen), _Table(base.bindings, "BINDING_KINDS", seen),
+        base.claims, tuple(_Resolution(r, seen) for r in base.resolutions),
+        _Table(base.orders, "ORDERS", seen), _Table(base.regions, "REGIONS", seen),
+    )  # fmt: skip
+    out: Dict[Tuple[str, Cell], set] = defaultdict(set)
+    for stage in STAGES:
+        for c in shapes:
+            seen.clear()
+            j = judge(c, stage=stage, model=traced)
+            if (j.status, j.verdicts) != (judge(c, stage=stage, model=base).status,
+                                          judge(c, stage=stage, model=base).verdicts):  # fmt: skip
+                raise AssertionError(f"tracing the tables changed {c.key()} at {stage}")
+            for cell in seen:
+                out[(stage, cell)].add(c)
+    return out
+
+
+def flipped_cell(v: Variant) -> Cell:
+    """The one cell a flip of flips() changes."""
+    for table, rows in (("SCOPE_KINDS", v.scopes), ("ORDERS", v.orders), ("REGIONS", v.regions),
+                        ("BINDING_KINDS", v.bindings)):  # fmt: skip
+        for row, cols in (rows or {}).items():
+            (col,) = cols
+            return (table, row, col)
+    raise ValueError(f"{v.name} flips no cell")
+
+
 def sweep(
-    shapes: Optional[List[Config]] = None,
+    shapes: Optional[List[Config]] = None, pruned: bool = True,
 ) -> List[Tuple[Variant, Dict[str, Comparison]]]:
+    """Every flip of flips(), compared at both stages. `pruned` judges again only the shapes that read
+    the flipped cell (readers); the result is the same as judging every shape."""
     shapes = list(configs()) if shapes is None else shapes
+    reads = readers(shapes) if pruned else None
     rows = []
     for v in flips():
         model = apply(v)
-        rows.append((v, {s: compare(v, s, shapes, model) for s in STAGES}))
+        cell = flipped_cell(v)
+        rows.append((v, {
+            s: compare(v, s, shapes, model, only=reads.get((s, cell), set()) if reads is not None else None)
+            for s in STAGES
+        }))  # fmt: skip
     rows.sort(key=lambda row: (-sum(c.changed for c in row[1].values()), row[0].name))
     return rows
 

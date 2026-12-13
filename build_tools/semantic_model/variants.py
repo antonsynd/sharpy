@@ -90,9 +90,21 @@ def _per_stage(old: object, value: object) -> object:
     return per_stage
 
 
+_BUILT: Dict[str, Model] = {}
+
+
 def apply(variant: Variant, base: Model = BASE) -> Model:
     """The model with `variant` applied. Unknown kinds, properties, claims or resolutions are an
-    error, so a variant cannot silently change nothing."""
+    error, so a variant cannot silently change nothing. A registered variant (VARIANTS) on BASE is
+    built once and keeps its judgements (binding.memoized); any other is built afresh."""
+    if base is BASE and VARIANTS.get(variant.name) is variant:
+        if variant.name not in _BUILT:
+            _BUILT[variant.name] = binding.memoized(_apply(variant, base))
+        return _BUILT[variant.name]
+    return _apply(variant, base)
+
+
+def _apply(variant: Variant, base: Model) -> Model:
     scopes = copy.deepcopy(dict(base.scopes))
     bindings = copy.deepcopy(dict(base.bindings))
     orders = copy.deepcopy(dict(base.orders))

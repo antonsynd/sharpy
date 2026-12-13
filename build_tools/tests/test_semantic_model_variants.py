@@ -17,8 +17,11 @@ from build_tools.semantic_model.binding import STAGES, configs, judge, reach_con
 from build_tools.semantic_model.experiment import (
     DERIVED_NOTE,
     compare,
+    flipped_cell,
     flips,
+    readers,
     report,
+    sweep,
 )
 from build_tools.semantic_model.measure import load
 from build_tools.semantic_model.render import predict
@@ -69,8 +72,12 @@ def test_applying_a_variant_leaves_the_baseline_unchanged():
         for c in ALL
         for s in STAGES
     }
-    for variant in list(VARIANTS.values()) + list(flips()):
-        compare(variant, "today", ALL[::7])
+    sample = ALL[::7]
+    reach = readers(sample)  # a flip judges again only the shapes that read its cell (experiment.sweep)
+    for variant in VARIANTS.values():
+        compare(variant, "today", sample)
+    for variant in flips():
+        compare(variant, "today", sample, only=reach.get(("today", flipped_cell(variant)), set()))
     assert (
         binding.SCOPE_KINDS,
         binding.BINDING_KINDS,
@@ -128,6 +135,38 @@ def test_the_sweep_flips_every_boolean_of_the_tables():
     assert any(
         "@ruled" in name for name in names
     )  # a per-stage cell is one flip per stage
+
+
+def _comparisons(rows):
+    return [(v.name, {s: (c.shapes, c.changed, c.derivation_only, sorted((k, len(p)) for k, p in c.classes.items()))
+                      for s, c in by.items()}) for v, by in rows]  # fmt: skip
+
+
+def test_the_pruned_sweep_is_the_full_sweep_on_a_sample():
+    """experiment.sweep judges again only the shapes that read the flipped cell (readers). Every 41st
+    flip, judged on every shape, gives the same comparison; and a cell the readers miss would show: the
+    control drops one reader of a flip that moves shapes, and that flip's pruned count falls."""
+    every = list(configs())
+    reach = readers(every)
+    sample = list(flips())[::41]
+    for v in sample:
+        model = apply(v)
+        for s in STAGES:
+            full = compare(v, s, every, model)
+            pruned = compare(v, s, every, model, only=reach.get((s, flipped_cell(v)), set()))
+            assert _comparisons([(v, {s: pruned})]) == _comparisons([(v, {s: full})]), (v.name, s)
+    moving = next(v for v in sample if compare(v, "today", every).changed)
+    cell = reach[("today", flipped_cell(moving))]
+    moved = {after.config for pairs in compare(moving, "today", every).classes.values() for _, after in pairs}
+    short = compare(moving, "today", every, only=cell - {next(iter(moved))})
+    assert short.changed == len(moved) - 1
+
+
+@pytest.mark.semantic_live
+def test_the_pruned_sweep_is_the_full_sweep():
+    """The same, for every flip (the full sweep: about two minutes here)."""
+    every = list(configs())
+    assert _comparisons(sweep(every)) == _comparisons(sweep(every, pruned=False))
 
 
 def test_the_pending_rulings_are_exactly_their_table_cells():

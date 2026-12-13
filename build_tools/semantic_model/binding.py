@@ -379,6 +379,12 @@ class Config:
     use: str
 
     def key(self) -> str:
+        """The shape's name: its use, its module binding and its frames. Kept once computed (a frozen
+        instance never changes; the judgements, the cache and the page look shapes up by it millions
+        of times)."""
+        cached = self.__dict__.get("_key")
+        if cached is not None:
+            return cached
         chain = "/".join(
             f.kind
             + (f"[{f.form}]" if f.form not in ("", "if") else "")
@@ -389,7 +395,9 @@ class Config:
             + ("+rebound" if f.rebound else "")
             for f in self.frames
         )
-        return f"{self.use} @ module:{self.module}/{chain}"
+        key = f"{self.use} @ module:{self.module}/{chain}"
+        object.__setattr__(self, "_key", key)
+        return key
 
 
 def _chains(parent: str, depth: int) -> Iterator[Tuple[str, ...]]:
@@ -1482,6 +1490,8 @@ BASE = Model(
     SCOPE_KINDS, BINDING_KINDS, tuple(CLAIMS), tuple(RESOLUTIONS), ORDERS, REGIONS
 )
 
+# BASE is memoized below `judge` (`memoized(BASE)`), once the memo exists.
+
 
 @dataclass
 class Judgement:
@@ -1518,6 +1528,20 @@ class Judgement:
         return {0: "gap", 1: "derived"}.get(len(self.verdicts), "clash")
 
 
+# A model's tables never change once it is built, and the gate, the bed and the page judge the same
+# model at every shape many times over; so BASE, and each registered variant's model
+# (variants.variant_model), keeps its judgements. A model built for one sweep flip does not: 205 of
+# them at 13k shapes and two stages would hold millions. The model is held with its memo, so its id
+# is never reused while the memo lives.
+_MEMO: Dict[int, Tuple["Model", Dict[Tuple[str, Config], "Judgement"]]] = {}
+
+
+def memoized(model: "Model") -> "Model":
+    """`model`, with its judgements kept from now on (judged without `resolutions`)."""
+    _MEMO.setdefault(id(model), (model, {}))
+    return model
+
+
 def judge(
     c: Config,
     resolutions: Optional[List[Resolution]] = None,
@@ -1528,6 +1552,18 @@ def judge(
     "ruled": every ruling landed). `resolutions` replaces the model's own when given."""
     model = BASE if model is None else model
     stage = stage or "today"
+    memo = _MEMO.get(id(model)) if resolutions is None else None
+    if memo is not None:
+        hit = memo[1].get((stage, c))
+        if hit is not None:
+            return hit
+        j = _judge(c, None, stage, model)
+        memo[1][(stage, c)] = j
+        return j
+    return _judge(c, resolutions, stage, model)
+
+
+def _judge(c: Config, resolutions: Optional[List[Resolution]], stage: str, model: Model) -> Judgement:
     f = facts(c, stage, model)
     live = STAGES[stage]
     fired = [
@@ -1540,6 +1576,9 @@ def judge(
         if r.loser in ids and ids & set(r.winners):
             fired = [(claim, v) for claim, v in fired if claim.id != r.loser]
     return Judgement(c, fired, stage, model)
+
+
+memoized(BASE)
 
 
 def _as_store(c: Config, f: Facts) -> Optional[Verdict]:

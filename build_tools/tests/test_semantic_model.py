@@ -251,11 +251,16 @@ def test_every_config_has_exactly_one_answer(stage):
 
 
 def test_every_resolution_is_needed():
-    """Mutation: without any one of them, two sentences give some program two answers."""
+    """Mutation: without any one of them, two sentences give some program two answers. Only a shape
+    whose judgement reaches the resolution (its loser fired: experiment.readers) can clash without it."""
+    from build_tools.semantic_model.experiment import readers
+
+    reach = readers(ALL)
     for i, dropped in enumerate(RESOLUTIONS):
         rest = RESOLUTIONS[:i] + RESOLUTIONS[i + 1 :]
+        where = {s: reach.get((s, ("RESOLUTIONS", dropped.key, "")), set()) for s in ("today", "ruled")}
         assert any(
-            judge(c, rest, s).status == "clash" for s in ("today", "ruled") for c in ALL
+            judge(c, rest, s).status == "clash" for s in ("today", "ruled") for c in where[s]
         ), dropped
 
 

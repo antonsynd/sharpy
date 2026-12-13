@@ -498,10 +498,11 @@ def test_each_rule_in_force_is_carried_by_the_model():
             kind, what = tie.split(":", 1)
             if kind == "claim":
                 assert what in ids, tie
-                assert _fires(what), tie
+                fired = _fires(what)
+                assert fired, tie
                 off = apply(Variant("off", "", disable=(what,)))
                 assert any(judge(c, stage="ruled", model=off).verdicts != judge(c, stage="ruled").verdicts
-                           for c in ALL), tie  # fmt: skip
+                           for c in [*fired, *ALL]), tie  # where it fires first: `any` stops at the first  # fmt: skip
             elif kind == "cell":
                 cell, value = what.split("=")
                 table, row, col = cell.split(".")
@@ -654,10 +655,11 @@ def _ties_hold(ties):
     for tie in ties:
         kind, what = tie.split(":", 1)
         if kind == "claim":
-            assert _fires(what), tie
+            fired = _fires(what)
+            assert fired, tie
             off = apply(Variant("off", "", disable=(what,)))
             assert any(judge(c, stage="ruled", model=off).verdicts != judge(c, stage="ruled").verdicts
-                       for c in ALL), tie  # fmt: skip
+                       for c in [*fired, *ALL]), tie  # fmt: skip
         elif kind == "cell":
             cell, value = what.split("=")
             table, row, col = cell.split(".")

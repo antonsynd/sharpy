@@ -40,7 +40,7 @@ from .binding import (
     facts,
     judge,
 )
-from .experiment import sweep
+from .experiment import readers, sweep
 from .measure import load
 from .render import _region, predict, render
 from .ruletable import EXTENSIONS, MAPPING
@@ -2752,11 +2752,10 @@ DEPENDS = (  # step, what it needs first, why
 
 
 def _decides(model, shapes: Sequence[Config], stage: str) -> int:
-    return sum(
-        (judge(c, stage=stage).status, judge(c, stage=stage).verdicts)
-        != (judge(c, stage=stage, model=model).status, judge(c, stage=stage, model=model).verdicts)
-        for c in shapes
-    )
+    def answer(j: binding.Judgement) -> Tuple[str, object]:
+        return j.status, j.verdicts
+
+    return sum(answer(judge(c, stage=stage)) != answer(judge(c, stage=stage, model=model)) for c in shapes)
 
 
 def dead_at_ruled(ctx: Context) -> Dict[str, List[str]]:
@@ -2766,9 +2765,11 @@ def dead_at_ruled(ctx: Context) -> Dict[str, List[str]]:
     fires = {s: {cl.id for c in ctx.shapes for cl, _ in judge(c, stage=s).fired} for s in STAGES}
     claims = [cl.id for cl in CLAIMS if cl.id in fires["today"] and cl.id not in fires["ruled"]]
     resolutions = []
+    reads = readers(ctx.shapes)  # a resolution moves only shapes where its loser fired
     for r in binding.RESOLUTIONS:
         model = apply(Variant("drop", "", drop=(r.key,)))
-        if _decides(model, ctx.shapes, "ruled") == 0 and _decides(model, ctx.shapes, "today") > 0:
+        where = {s: [c for c in ctx.shapes if c in reads.get((s, ("RESOLUTIONS", r.key, "")), ())] for s in STAGES}
+        if _decides(model, where["ruled"], "ruled") == 0 and _decides(model, where["today"], "today") > 0:
             resolutions.append(r.key)
     cells = sorted(
         name for name, by in ctx.flips.items()
@@ -3152,7 +3153,8 @@ def audit_1974(ctx: Context) -> Card:
     spelled = {c.key() for k in ("function", "module", "field") for c in kw[k]}
     respelled = [c for c in ctx.shapes if render(c, spelling="var") != render(c)]
     statics = {c.key() for c in kw["static"]} - spelled
-    rex = smallest([c for c in kw["function"] if c.key() in {k.key() for k in kw["redeclares"]}])
+    redeclares = {k.key() for k in kw["redeclares"]}
+    rex = smallest([c for c in kw["function"] if c.key() in redeclares])
     runs = [c for c in kw["redeclares"] if predict(judge(c, stage="ruled")).startswith("runs:")]
     card.body = f"""
 <p>The owner, on the mental model's <q>Only <code>let</code>, an annotated declaration</q>: <q>don't we
