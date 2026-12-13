@@ -302,3 +302,161 @@ def corpus(repo: Path) -> dict:
 if __name__ == "__main__":
     for name, r in corpus(Path(__file__).resolve().parents[2]).items():
         print(name, {k: (len(v) if isinstance(v, list) else v) for k, v in r.items()})
+
+
+# ---- where a new-name walrus sits, and where its name is read (owner question, 2026-12-13) -----------------
+# For each bare walrus on a name nothing visible binds (scan()'s `walrus_new`): the construct whose header or
+# expression holds it, whether it is a short-circuit or conditional operand there, and where the name is read.
+# Same heuristic as scan(): logical statements and indentation, no parser.
+HEADERS = ("if", "elif", "while", "case")
+POSITIONS = ("if", "elif", "while", "case", "comprehension", "lambda", "statement")
+READS = ("same", "own", "earlier", "later-arm", "after")
+
+
+def _enclosing_bracket(s: str, at: int):
+    """(open, close) offsets of the innermost bracket around offset `at`, or None."""
+    depth, opens = 0, []
+    for i, ch in enumerate(s):
+        if i == at:
+            break
+        if ch in "([{":
+            opens.append(i)
+        elif ch in ")]}" and opens:
+            opens.pop()
+    if not opens:
+        return None
+    start = opens[-1]
+    depth = 0
+    for j in range(start, len(s)):
+        if s[j] in "([{":
+            depth += 1
+        elif s[j] in ")]}":
+            depth -= 1
+            if depth == 0:
+                return start, j
+    return start, len(s)
+
+
+def _operand(s: str, at: int, lo: int) -> str:
+    """How the walrus at `at` is evaluated within s[lo:]: "or" / "and" (a right operand of a short-circuit
+    operator, at its own bracket depth or an enclosing one), "not", "ternary" (a branch of a conditional
+    expression), or "" (always evaluated)."""
+    found = ""
+    depth = 0
+    levels = []  # per offset: depth
+    for i in range(lo, at):
+        ch = s[i]
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        levels.append(depth)
+    # walk back from the walrus: a token at a depth <= the walrus's own counts (it is in an enclosing group)
+    own = depth
+    for m in re.finditer(r"\b(and|or|not|else)\b", s[lo:at]):
+        d = levels[m.start()] if m.start() < len(levels) else own
+        if d <= own and all(levels[k] >= d for k in range(m.start(), len(levels))):
+            word = m.group(1)
+            found = {"else": "ternary"}.get(word, word)
+    # the value before a conditional expression's `if`: evaluated only when its test holds
+    depth = own
+    for i in range(at, len(s)):
+        ch = s[i]
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif depth < own and re.match(r"\bif\b", s[i:]) and re.search(r"\belse\b", s[i:]) and s[i - 1] == " ":
+            return found or "ternary"
+        if depth < own - 1 or (depth < own and ch == ":" and i == len(s) - 1):
+            break
+    return found
+
+
+def walrus_sites(path: Path):
+    """[(line, name, position, operand, reads)] for each new-name walrus in `path`; reads is a set of READS."""
+    lines = clean(path.read_text(errors="replace"))
+    stmts = logical(lines)
+    news = {(int(x.rsplit(":", 2)[1]), x.rsplit(":", 2)[2]) for x in scan(path)["walrus_new"]}
+    out = []
+    for k, (ind, s, ln) in enumerate(stmts):
+        for m in re.finditer(rf"(?<![.\w])({NAME})\s*:=", s):
+            n = m.group(1)
+            if (ln, n) not in news:
+                continue
+            head = s.split(None, 1)[0] if s.split() else ""
+            br = _enclosing_bracket(s, m.start())
+            lam = re.search(r"\blambda\b[^:]*:", s[: m.start()])
+            in_comp = br is not None and re.search(r"\bfor\b.+\bin\b", s[br[0] : br[1]]) is not None
+            if in_comp:
+                position = "comprehension"
+            elif lam:
+                position = "lambda"
+            elif head in HEADERS and s.endswith(":"):
+                position = head
+            else:
+                position = "statement"
+            lo = len(head) if position in HEADERS else 0
+            operand = _operand(s, m.start(), lo)
+            word = re.compile(rf"(?<![.\w]){n}\b(?!\s*:=)")
+            reads = set()
+            rest = s[m.end() :]
+            if position == "comprehension":
+                inside = s[m.end() : br[1]]
+                outside = s[br[1] :]
+                if word.search(inside):
+                    reads.add("same")
+                if word.search(outside):
+                    reads.add("after")
+            elif word.search(rest if position not in HEADERS else rest.rsplit(":", 1)[0]):
+                reads.add("same")
+            # the enclosing function's extent
+            fn_ind = next((i2 for i2, s2, _ in reversed(stmts[:k]) if i2 < ind and s2.startswith(("def ", "async def "))), -1)
+            arm = "own" if position in HEADERS else None
+            # earlier arms of the same if (for an elif)
+            if position == "elif":
+                j = k - 1
+                while j >= 0 and stmts[j][0] >= ind:
+                    if stmts[j][0] > ind and word.search(stmts[j][1]):
+                        reads.add("earlier")
+                    if stmts[j][0] == ind and stmts[j][1].startswith("if "):
+                        break
+                    j -= 1
+            for ind2, s2, _ in stmts[k + 1 :]:
+                if ind2 <= fn_ind:
+                    break
+                if position in HEADERS:
+                    if ind2 == ind and re.match(r"(elif|else)\b", s2) and position in ("if", "elif") and arm != "after":
+                        arm = "later-arm"
+                        if word.search(s2):
+                            reads.add("later-arm")
+                        continue
+                    if ind2 == ind and s2.startswith("else") and position == "while" and arm != "after":
+                        arm = "later-arm"
+                        continue
+                    if ind2 == ind and position == "case" and s2.startswith("case "):
+                        arm = "later-arm"
+                        continue
+                    if ind2 < ind or (ind2 == ind and not (position == "case" and s2.startswith("case "))):
+                        arm = "after"
+                    if word.search(s2):
+                        reads.add(arm)
+                else:
+                    if word.search(s2):
+                        reads.add("after")
+            out.append((ln, n, position, operand, reads))
+    return out
+
+
+def walrus_positions(repo: Path) -> dict:
+    """{corpus: [(path:line:name, position, operand, sorted reads, in an .error fixture)]} over ROOTS."""
+    out = {}
+    for name, roots in ROOTS.items():
+        rows = []
+        for root in roots:
+            for p in sorted((repo / root).rglob("*.spy")):
+                for ln, n, position, operand, reads in walrus_sites(p):
+                    rel = p.relative_to(repo)
+                    rows.append((f"{rel}:{ln}:{n}", position, operand, tuple(sorted(reads)), p.with_suffix(".error").exists()))
+        out[name] = rows
+    return out

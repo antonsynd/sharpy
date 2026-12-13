@@ -311,21 +311,27 @@ def test_no_claim_names_a_kind():
     assert set(NAMES_A_KIND) <= set(named)
 
 
-def test_which_binders_write_is_the_tables():
-    """Binders write (owner, 2026-12-12), read from REGIONS: a binder (`target`) that Python binds in
-    its function (`python_local`) writes a visible `var`; a comprehension's target, the one Python
-    does not, writes only when asked (the variant `comp-target-writes`). STATEMENT_BINDERS is derived
-    from the same two columns, and is exactly where `binder-writes` fires."""
+def test_binder_targets_declare_and_the_counter_variant_writes():
+    """Design B (owner, 2026-12-13, "positions"): every binder target is a declaring position, a fresh
+    binding that never writes, so no claim of the model as ruled reads a binder as a store. The
+    superseded reading of 2026-12-12 (binders write: the counter-variant `binders-write`) writes a
+    visible `var` from a binder Python binds in its function (`python_local`); STATEMENT_BINDERS is
+    derived from REGIONS' two columns and is exactly where that variant's `binder-writes` fires. A
+    comprehension's target, the one Python does not bind in the function, writes only when asked."""
+    assert binding.STATEMENT_BINDERS == tuple(b for b in binding.BINDERS if binding.REGIONS[b]["python_local"])
+    assert all(binding.REGIONS[b]["target"] for b in binding.BINDERS)
+    assert all("binder-writes" not in {cl.id for cl, _ in judge(c, stage="ruled").fired} for c in ALL)
+    counter = apply(VARIANTS["binders-write"])
     fired = {
         r
         for c in ALL
-        if "binder-writes" in {cl.id for cl, _ in judge(c, stage="ruled").fired}
+        if "binder-writes" in {cl.id for cl, _ in judge(c, stage="ruled", model=counter).fired}
         for r in (f.region for f in c.frames)
         if r
     }
     assert fired == set(binding.STATEMENT_BINDERS) == {"for-target", "except-as", "with-as", "match-capture"}
     comp = binding.Config("var", (binding.Frame("def", "none", region="comp-target"),), "read")
-    assert facts(comp, "ruled").binder_written() is None  # as ruled a comprehension's target does not write
+    assert facts(comp, "ruled").binder_written() is None  # a comprehension's target never writes
     assert facts(comp, "ruled").binder_written(comprehensions=True) == ("module", "var")
     loop = binding.Config("var", (binding.Frame("def", "none", region="for-target"),), "read")
     assert facts(loop, "ruled").binder_written() == ("module", "var")
@@ -511,32 +517,22 @@ def _store_writes_module(c) -> bool:
     return c.use in binding.BARE and facts(c).writes_module
 
 
-def _binder_writes_past_python(c) -> bool:
-    """Binders write (owner, 2026-12-12, "i would go for consistency"): a bare `for`, `with`,
-    `except` or `case` target over a visible `var` the function does not own (the module's, or an
-    enclosing function's) writes it. Python binds the target in the binder's own function and leaves
-    the visible variable alone."""
-    f = facts(c)
-    if c.use != "read" or f.binder_under_declaration or f.comp_binder:
-        return False
-    written = f.binder_written()
-    binders = [i for i in f.regions if c.frames[i].region in binding.STATEMENT_BINDERS]
-    return written is not None and written[0] != binders[0]
-
-
 def test_what_still_differs_from_python_once_the_rulings_land():
     """The residue: shapes that run at `ruled` (every ruling to date landed: R-KX with the owner's
-    extension of 2026-12-10, the binders ruling, rulings 1, A and B of 2026-12-11 with Stage 2, and
-    no-global and binders-write of 2026-12-12; the interim refusal retired) and print something other
-    than python. 955 in all.
+    extension of 2026-12-10, rulings 1, A and B of 2026-12-11 with Stage 2, no-global of 2026-12-12
+    and design B of 2026-12-13, "declaring positions make new names; stores write existing ones"; the
+    interim refusal retired) and print something other than python. 1055 in all.
 
-    Reads (155): 135 block-scoping, the reads after a block declaration that shadows an outer binding,
+    Reads (255): 135 block-scoping, the reads after a block declaration that shadows an outer binding,
     which ruling 1 of 2026-12-11 decides is right ("it prints 10 ... like Rust"): 81 shadow a
     function's local and 27 the module's variable, each printing what it prints today, and 27 under a
     module variable bound below the function are refused today (SPY0200, the interim refusal) and read
-    the module's as ruled. Ruling 2 left only the 81; no-global (the module's variable is visible with
-    no `global x`) brings the 54 back. And 20 reads after a bare statement binder that writes a variable its own
-    function does not own: the owner's "consistency" over python's function-local target.
+    the module's as ruled. And 120 reads after a statement binder (30 each of `for`, `except`, `with`
+    and `case`) whose target reuses a visible name: design B makes the target a fresh binding of the
+    construct, so the read after sees the outer binding, where python's target rebinds the function's
+    variable (deviations.yaml `construct-target-reuses-outer-name`; the match capture's #2425 cells).
+    108 of them print what they print today; 12 under a module variable bound below the function
+    (refused today, SPY0200) read the module's. The 2026-12-12 reading (binders write) left 20 here.
 
     Writes (800): the 558 bare stores rulings A and B let write an enclosing binding (310 stores and
     augmented stores, 248 walruses) and the 142 that no-global lets write the module's variable (84
@@ -548,17 +544,18 @@ def test_what_still_differs_from_python_once_the_rulings_land():
         if (r := predict(judge(c, stage="ruled"))).startswith("runs:")
         and r != SEEN[c.key()]["python"]
     ]
-    assert len(left) == 955
+    assert len(left) == 1055
     reads = [c for c in left if c.use == "read"]
-    binders = [c for c in reads if _binder_writes_past_python(c)]
-    assert len(binders) == 20
-    assert all("binder-writes" in {cl.id for cl, _ in judge(c, stage="ruled").fired} for c in binders)
-    named = {c.key(): [n for n, p in PYTHON_DIFFERS.items() if p(c)] for c in reads if c not in binders}
+    named = {c.key(): [n for n, p in PYTHON_DIFFERS.items() if p(c)] for c in reads}
     assert {k: v for k, v in named.items() if len(v) != 1} == {}
     rkx, later, block, target, capture = PYTHON_DIFFERS
-    assert Counter(v[0] for v in named.values()) == {block: 135}
-    moved = [c for c in reads if c not in binders and SEEN[c.key()]["sharpy"] != predict(judge(c, stage="ruled"))]
-    assert len(moved) == 27
+    assert Counter(v[0] for v in named.values()) == {block: 135, target: 90, capture: 30}
+    binders = [c for c in reads if _region(c) in binding.BINDERS]
+    assert Counter(_region(c) for c in binders) == {b: 30 for b in binding.STATEMENT_BINDERS}
+    assert not any("binder-writes" in {cl.id for cl, _ in judge(c, stage="ruled").fired} for c in binders)
+    assert sum(SEEN[c.key()]["sharpy"] == predict(judge(c, stage="ruled")) for c in binders) == 108
+    moved = [c for c in reads if SEEN[c.key()]["sharpy"] != predict(judge(c, stage="ruled"))]
+    assert (len(moved), sum(c in binders for c in moved)) == (39, 12)
     assert all(c.module == "var_after" and SEEN[c.key()]["sharpy"] == "refused:SPY0200" for c in moved)
     kept = [c for c in reads if c not in binders and c not in moved]
     local = [c for c in kept if any(f.kind == "def" and f.binding != "none" for f in c.frames)]
@@ -591,19 +588,25 @@ def test_what_still_differs_from_python_once_the_rulings_land():
 
 def test_what_the_pending_rulings_change_is_counted():
     """The configs whose answer differs between the two stages are #1974's, #2425's and the
-    owner's work list (the binders ruling, rulings A and B of 2026-12-11, no-global and binders-write
-    of 2026-12-12). 2,503 outside a module `let`.
+    owner's work list (rulings A and B of 2026-12-11, no-global of 2026-12-12 and design B of
+    2026-12-13). 2,493 outside a module `let`.
 
     The 1,935 shapes under a module `let` (refused today, SPY0340) move by the owner's ruling of
     2026-12-11 and are counted apart.
 
-    Stores (1,878): 975, every one a store, augmented store or walrus over the function's own `let`,
+    Stores (2,002): 975, every one a store, augmented store or walrus over the function's own `let`,
     which #1974 makes immutable; 558 bare stores in a nested scope that rulings A and B let write the
     enclosing binding (SPY0621 today); 253 that no-global lets write the module's variable (142 run,
     each SPY0621 today; 111 in a method of a class with a member of the name stay SPY0606, a code
-    dropping); and 92 bare stores to a name no visible binding holds, which Stage 2 refuses (a new
-    name needs `let`): 56 new locals today, 36 refused today with another code. Each but the `let`
-    stores moves only with Stage 2. A parameter moves nowhere: "keep params reassignable"."""
+    dropping); and 216 bare stores to a name no visible binding holds, which Stage 2 refuses (a new
+    name needs `let`): 92 stores (56 new locals today, 36 refused today, SPY0606) and, since design
+    B (a bare `:=` is a store position: "var x := e yes", the new name is `(let x := e)` or
+    `(var x := e)`), 124 walruses (76 new locals today, each printing python's output; 48 SPY0606).
+    Each but the `let` stores moves only with Stage 2. A parameter moves nowhere: "keep params
+    reassignable".
+
+    Reads (491). Design B retired the binders-write reading of 2026-12-12, so a read after a binder
+    moves only where the interim refusal goes (below)."""
     unstaged = apply(VARIANTS["stage2-not-landed"])  # Stage 2 not landed, so neither are A and B
     # a module `let`: refused today (SPY0340), accepted as ruled, so each moves by that ruling (and
     # by the others where its `const` twin moves); it is counted apart
@@ -613,7 +616,7 @@ def test_what_the_pending_rulings_change_is_counted():
     assert len(by_ml) == 1935 and all("SPY0340" in predict(judge(c, stage="ruled", model=module_let))
                                       for c in ALL if c.module == "let")
     changed = [c for c in ALL if c.module != "let" and predict(judge(c)) != predict(judge(c, stage="ruled"))]
-    assert len(changed) == 2503
+    assert len(changed) == 2493
     by_s2 = {
         c.key()
         for c in ALL
@@ -636,11 +639,15 @@ def test_what_the_pending_rulings_change_is_counted():
     assert all(predict(judge(c, stage="ruled")) == "refused:SPY0606" for c in member)
     assert all(SEEN[c.key()]["sharpy"] == "refused:SPY0621" for c in module if c not in member)
     rest = [c for c in stores if c not in let + through + module]
-    assert len(rest) == 92 and all(c.key() in by_s2 and c.use == "store" and c.module == "none" for c in rest)
+    assert len(rest) == 216 and all(c.key() in by_s2 and c.module == "none" for c in rest)
+    assert Counter(c.use for c in rest) == {"store": 92, "walrus": 124}
     assert all("bare-store-needs-let" in fired(c) for c in rest)
     assert all(predict(judge(c, stage="ruled")).startswith("refused:*") for c in rest)
-    assert sum(SEEN[c.key()]["sharpy"].startswith("runs:") for c in rest) == 56
-    # The reads (625). 275 above the function's own binding under an outer one, refused by R-KX: 234
+    today = Counter((c.use, SEEN[c.key()]["sharpy"].startswith("runs:")) for c in rest)
+    assert today == {("store", True): 56, ("store", False): 36, ("walrus", True): 76, ("walrus", False): 48}
+    assert all(SEEN[c.key()]["sharpy"] == SEEN[c.key()]["python"] for c in rest if c.use == "walrus"
+               and SEEN[c.key()]["sharpy"].startswith("runs:"))  # fmt: skip
+    # The reads (491). 275 above the function's own binding under an outer one, refused by R-KX: 234
     # run today, and 41 are unbound today (SPY0200, the interim refusal); ruling 2 had kept those 41.
     above = [c for c in reads if facts(c).own_below]
     assert len(above) == 275
@@ -664,51 +671,33 @@ def test_what_the_pending_rulings_change_is_counted():
     interim = [c for c in past if "interim-no-module-below" in {cl.id for cl, _ in judge(c).fired}]
     assert len(interim) == 24 and all(predict(judge(c)) == "refused:SPY0200" for c in interim)
     assert sum(c.frames[0].kind == "class" for c in past) == 48
-    # Regions (170). Binders write (2026-12-12): 108 reads after a bare statement binder over a
-    # visible `var`: 66 are an exception or a file written into an `int` (SPY0220), 26 run printing
-    # python's output (the binder writes its own function's local, as python's does), and 16 write
-    # the module's variable (python's binder makes a local), the residue. A comprehension's target
-    # that reuses a visible name stays refused (35; 30 run today, 18 printing python's output). And
-    # 27 reads after a block declaration under a module variable bound below the function, refused
-    # today by the interim rule, read the module's (block-scoping's residue).
+    # Regions (42). Design B: a binder never writes, so a read after one is today's read. What moves
+    # is the interim refusal: 39 reads after a block declaration or a statement binder under a module
+    # variable bound below the function, refused today (SPY0200), read the module's (13 regions, 3
+    # each); and 3 reads after a comprehension's walrus where nothing visible binds the name, which
+    # `comp-walrus-needs-let` refuses beside today's SPY0200 (a bare `:=` never makes a name).
     regions = [c for c in reads if _region(c) and c not in declared]
-    assert len(regions) == 170
-    writes = [c for c in regions if "binder-writes" in fired(c)]
-    ruled = Counter(
-        "SPY0220" if predict(judge(c, stage="ruled")) == "refused:SPY0220"
-        else "python" if predict(judge(c, stage="ruled")) == SEEN[c.key()]["python"]
-        else "module"
-        for c in writes
-    )  # fmt: skip
-    assert ruled == {"SPY0220": 66, "python": 26, "module": 16}
-    assert all(
-        c.frames[0].region in binding.TYPE_MISMATCH_BINDERS or c.frames[0].inner in binding.TYPE_MISMATCH_BINDERS
-        for c in writes
-        if predict(judge(c, stage="ruled")) == "refused:SPY0220"
-    )
-    runs = [c for c in writes if predict(judge(c, stage="ruled")).startswith("runs:")]
-    assert sum(_binder_writes_past_python(c) for c in runs) == 16
-    comp = [c for c in regions if fired(c) & {"binder-reuses-local", "binder-reuses-module"}]
-    assert len(comp) == 35 and all(facts(c).comp_binder for c in comp)
-    assert all(predict(judge(c, stage="ruled")).startswith("refused:*") for c in comp)
-    running = [c for c in comp if SEEN[c.key()]["sharpy"].startswith("runs:")]
-    same = [c for c in running if SEEN[c.key()]["sharpy"] == SEEN[c.key()]["python"]]
-    assert (len(running), len(same)) == (30, 18)
-    blocks = [c for c in regions if c not in writes + comp]
-    assert len(blocks) == 27 and all(_read_past_a_block_declaration(c) and c.module == "var_after" for c in blocks)
-    assert all(SEEN[c.key()]["sharpy"] == "refused:SPY0200" for c in blocks)
-    # Declared reads (slice 6): 52. 33 refused today by the interim rule now refused by the
-    # declaration's own SPY0623; 9 `global x` reads run and read the module, as python does; 4 read
-    # what a binder wrote into the module's variable (the residue); 4 are SPY0220 and 2 a
-    # comprehension's target under the declaration.
-    assert len(declared) == 52
+    assert len(regions) == 42
+    assert all(SEEN[c.key()]["sharpy"] == "refused:SPY0200" for c in regions)
+    assert not any("binder-writes" in fired(c) for c in regions)
+    walrus = [c for c in regions if "comp-walrus-needs-let" in fired(c)]
+    assert len(walrus) == 3 and all(_region(c) == "comp-walrus" and c.module == "none" for c in walrus)
+    assert all(predict(judge(c, stage="ruled")) == "refused:*|SPY0200" for c in walrus)
+    module_reads = [c for c in regions if c not in walrus]
+    assert Counter(_region(c) for c in module_reads) == {
+        r: 3 for r in (*binding.BLOCK_FORMS, *binding.STATEMENT_BINDERS)
+    }
+    assert all(c.module == "var_after" and predict(judge(c, stage="ruled")).startswith("runs:") for c in module_reads)
+    # Declared reads (slice 6): 46. 33 refused today by the interim rule now refused by the
+    # declaration's own SPY0623; 13 `global x` reads run and read the module, as python does (one per
+    # region: with design B no binder writes the module's variable under the declaration).
+    assert len(declared) == 46
     ran = [c for c in declared if predict(judge(c, stage="ruled")).startswith("runs:")]
-    assert sum(predict(judge(c, stage="ruled")) == SEEN[c.key()]["python"] for c in ran) == 9
-    assert sum(_binder_writes_past_python(c) for c in ran) == 4 and len(ran) == 13
+    assert sum(predict(judge(c, stage="ruled")) == SEEN[c.key()]["python"] for c in ran) == 13 == len(ran)
     assert sum(predict(judge(c, stage="ruled")) == "refused:SPY0623" for c in declared) == 33
     other = [c for c in reads if c not in above + declared + past + regions]
     assert other == []  # ruling 2's plain reads (86) went with it
-    assert len(reads) == 275 + 128 + 170 + 52
+    assert len(reads) == 275 + 128 + 42 + 46
 
 
 # ---- The cache against the compiler under test ----------------------------------------------
