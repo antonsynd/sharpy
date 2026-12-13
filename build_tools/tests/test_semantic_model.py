@@ -259,6 +259,42 @@ def test_every_resolution_is_needed():
         ), dropped
 
 
+def _transitive(c, stage, order):
+    """The reading binding.Resolution rejects: each loser removed only where a winner is still
+    fired after the removals before it."""
+    f = binding.facts(c, stage)
+    fired = [(cl, cl.verdict(c, f)) for cl in CLAIMS
+             if cl.stage in binding.STAGES[stage] and c.use in cl.uses and cl.guard(c, f)]  # fmt: skip
+    for r in order:
+        ids = {cl.id for cl, _ in fired}
+        if r.loser in ids and ids & set(r.winners):
+            fired = [(cl, v) for cl, v in fired if cl.id != r.loser]
+    return binding.Judgement(c, fired, stage)
+
+
+def test_the_resolution_order_changes_nothing():
+    """`judge` reads which claims fired once, before removing any loser (binding.Resolution): the
+    reverse order and two shuffles give every shape the same answer at both stages. The control is
+    the transitive reading, which does depend on the order: it adds a second refusal code to 144
+    shape-stages, all `member-not-bare` (111, ruled) or `module-let-refused` (33, today)."""
+    import random
+
+    rng = random.Random(2859)
+    orders = [RESOLUTIONS[::-1], rng.sample(RESOLUTIONS, len(RESOLUTIONS)), rng.sample(RESOLUTIONS, len(RESOLUTIONS))]
+    moved = Counter()
+    for stage in ("today", "ruled"):
+        for c in ALL:
+            j = judge(c, stage=stage)
+            for order in orders:
+                k = judge(c, order, stage)
+                assert (k.status, k.verdicts) == (j.status, j.verdicts), (stage, c.key())
+            t = [_transitive(c, stage, o) for o in [RESOLUTIONS, *orders]]
+            if any((x.status, x.verdicts) != (j.status, j.verdicts) for x in t):
+                assert all(x.status == "derived" and x.verdicts[0][0] == "refuse" for x in t), c.key()
+                moved[(stage, tuple(cl.id for cl, _ in j.fired))] += 1
+    assert moved == {("ruled", ("member-not-bare",)): 111, ("today", ("module-let-refused",)): 33}
+
+
 def _literals(fn, seen=None):
     """The string constants `fn` uses: its own code, the functions it closes over, and the helpers
     of binding.py (module functions, Facts members) it names, followed transitively."""

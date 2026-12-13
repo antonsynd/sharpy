@@ -73,7 +73,15 @@ Each is recorded as data, and no other way exists in the model.
 2. **One sentence gains a condition.** A `Resolution` names the claim that yields, the claims it
    yields to, and whether another sentence already states the condition (`text`) or only the
    compiler does (`compiler`). The gate removes each resolution in turn and requires a clash, so an
-   unnecessary one cannot stay.
+   unnecessary one cannot stay. A winner yields its loser wherever its guard holds, even where
+   another resolution removes the winner itself: the claims that fired are read once, before any
+   removal, so the order of the resolutions changes nothing. The rule is not transitive: `crossing`
+   yields to `bare-store-writes-module`, which yields to `member-not-bare`, so a member's bare store
+   is refused SPY0606 alone. Re-reading the winners after each removal would add the first loser's
+   code as a second refusal code on 144 shape-stages (111 such stores at ruled; 33 a module `let`'s
+   `global`, SPY0340, today) and change no other verdict. The compiler reports one code, so it cannot
+   tell the readings apart; the model keeps the simultaneous one, which needs no order
+   (`test_the_resolution_order_changes_nothing`).
 3. **The two sentences are never in force together.** A claim has a stage: `always`, `now` (in
    force until a ruling lands) or `pending` (ruled, not landed). Where a ruling changes a property
    of a kind rather than a sentence (a `let` becomes immutable), the property has one value per

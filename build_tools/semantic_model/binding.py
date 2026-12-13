@@ -1363,6 +1363,14 @@ CLAIMS: List[Claim] = [
 class Resolution:
     """A clash settled by a condition on one claim's guard: where a winner applies, `loser` does not.
 
+    A winner applies where its guard holds, whether or not another resolution removes it: `judge`
+    reads which claims fired once, before it removes any loser, so every resolution sees the same
+    claims and their order changes nothing. It is not transitive: a loser stays removed when its
+    winner is itself a loser (`crossing` yields to `bare-store-writes-module`, which yields to
+    `member-not-bare`, so a member's bare store is SPY0606 alone, never SPY0621 too). Reading the
+    winners after each removal instead would add a second refusal code to 144 shape-stages and
+    decide nothing else (test_the_resolution_order_changes_nothing).
+
     basis  "text"      another sentence of the specification states the condition; the loser's
                        sentence is the one to reword
            "compiler"  no sentence does; the condition is what the compiler was measured to do
