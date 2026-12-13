@@ -591,8 +591,8 @@ x in ...]`) introduces a new binding that may shadow, with no `for let x`; (4) i
 
 Modelled as the pending claim `binder-reuses-local` (Facts.binder_reuses_local) in place of S2's
 `target-reused-read-after`, with REGIONS `target` now true for all five binders and a new REGIONS
-column `rebindable` for point 1 (measured by hand; no shape stores in a binder's body, so no claim
-reads it). Point 3 has no shape: the parser has no such form (Limits). Its three resolutions
+column `rebindable` for point 1 (measured by hand; until slice 8, 2026-12-13, no shape stored in a
+binder's body, so no claim read it; `binder-body-store` reads it now). Point 3 has no shape: the parser has no such form (Limits). Its three resolutions
 replace S2's. A fourth, `read-module < binder-reuses-local`, was needed by 21 nested binders under a
 module variable until ruling 2 (below) made the module variable unseen there; it was removed then,
 came back with no-global (2026-12-12), and went again the same day with binders write; design B
@@ -1059,11 +1059,11 @@ last message". Row by row, with what carries each as ruled:
 
 | # | R-QS today | As amended | In the model, as ruled |
 |---|---|---|---|
-| 1 | a walrus on a new name declares a `let` in the block of its statement | unchanged | `new-local` runs it as a new binding. Not exercised: that it is a `let` and ends with its block (no shape stores to a walrus-made name or reads it after a block; REGIONS `comp-walrus.rebindable` is false as ruled, but no claim reads REGIONS `rebindable`) |
+| 1 | a walrus on a new name declares a `let` in the block of its statement | unchanged | `new-local` runs it as a new binding. Restated under design B (a bare walrus never declares; `(let x := e)`, in its construct); since slice 8 (2026-12-13) exercised: the walrus headers' `rebindable` (false as ruled) is read by `walrus-name-store`, their `holder` decides a read after the construct, and a binder's `rebindable` is read by `binder-body-store` |
 | 2 | on an existing `var` it writes | unchanged | `own-rebindable` |
 | 3 | on a `let` or a parameter it is a compile error | on a `let` an error, on a parameter it writes | `own-fixed`, `walrus-on-fixed`; `param.rebindable` true |
 | 4 | across a function boundary it follows N6 | writes the nearest visible binding as a plain `=` does once Stage 2 lands, a module variable visible only under `global x` | `bare-store-writes-through`; `var.bare` false |
-| 5 | a name in a statement header is always a new `let` for that body | a new var-like binding, except a comprehension's `for` target, which is not reassignable (a walrus onto it stays a compile error; 2026-12-12); a bare one may not reuse a visible local or declared global; `var` makes an explicit new binding that may shadow | `binder-reuses-local`, `binding-under-declaration`; var-like recorded in REGIONS `rebindable` but read by no claim; `comp-target.rebindable` false at every stage; `for var x` is not a shape |
+| 5 | a name in a statement header is always a new `let` for that body | a new var-like binding, except a comprehension's `for` target, which is not reassignable (a walrus onto it stays a compile error; 2026-12-12); a bare one may not reuse a visible local or declared global; `var` makes an explicit new binding that may shadow | `binder-reuses-local`, `binding-under-declaration`; var-like recorded in REGIONS `rebindable`, read since slice 8 by `binder-body-store`; `comp-target.rebindable` false today and true as ruled since 2026-12-13 (the exception dropped); `for var x` is gone with design B |
 | 6 | "where either would print something other than Python does, the program is a compile error" | removed | no claim compares with Python |
 
 The header row by example (`review.RQS_PROBES`, measured today for the five binders; the other
@@ -2048,10 +2048,10 @@ after the others have settled the vocabulary.
   Stage 2's bare-store semantics (rulings A and B) is two pending claims, not a stage of its own.
   A program spelled with `let` is the same shape as its annotated twin.
   So the keyworded binder (`for var x`, the binders ruling's point 3) had no shape, and is gone with
-  design B (2026-12-13): a binder always declares. Nor has the keyword walrus (`(let x := e)`,
-  `(var x := e)`): the parser has no such form yet (SPY0100, SPY0104), and the bed spells no new
-  name in an expression. No shape stores in a binder's body either: REGIONS `rebindable` is measured
-  by hand.
+  design B (2026-12-13): a binder always declares. The keyword walrus (`(let x := e)`,
+  `(var x := e)`) has no program today (SPY0100, SPY0104): slice 8's walrus-header shapes spell
+  today's bare walrus, and as ruled their verdicts are the keyword forms' (one row per spelling).
+  Slice 8 also stores in a binder's body (14 shapes), so REGIONS `rebindable` is measured.
 - **Only the first error code is measured**, as `ruling_evidence.py` reports it.
 - **It is not a proof.** "Derivable" means derived for every shape within the bounds.
 
