@@ -403,8 +403,31 @@ def known_divergence(c) -> bool:
 
 
 def test_the_cache_covers_every_config():
+    from build_tools.semantic_model.measure import host_failure
+
     assert set(SEEN) == {c.key() for c in ALL}
     assert not [k for k, v in SEEN.items() if "unmeasured" in v["sharpy"] + v["python"]]
+    # a host failure (no dotnet host, a package not fetched, ...) is the machine's, never an observation
+    assert not [k for k, v in SEEN.items() if host_failure(v["sharpy"])]
+    assert not [k for k, v in CACHE["excluded"].items() if host_failure(v)]
+    assert host_failure("crashes:SPY0913") and not host_failure("crashes:SPY0908")
+
+
+def test_a_host_failure_is_retried_and_never_an_observation(monkeypatch):
+    """A crash that is the machine's (SPY0913, no dotnet host) is measured again, and if it persists it
+    raises instead of being cached or compared; a crash that is the compiler's (SPY0908) is an observation."""
+    from build_tools.ruling_evidence import EvidenceError
+    from build_tools.semantic_model import measure
+
+    monkeypatch.setattr(measure.time, "sleep", lambda s: None)
+    seen = iter(["crashes:SPY0913", "runs:1\n"])
+    monkeypatch.setattr(measure, "measure_sharpy", lambda p: next(seen))
+    assert measure.measure_sharpy_stable("program") == "runs:1\n"
+    monkeypatch.setattr(measure, "measure_sharpy", lambda p: "crashes:SPY0913")
+    with pytest.raises(EvidenceError):
+        measure.measure_sharpy_stable("program")
+    monkeypatch.setattr(measure, "measure_sharpy", lambda p: "crashes:SPY0908")
+    assert measure.measure_sharpy_stable("program") == "crashes:SPY0908"
 
 
 def with_target_crash(c) -> bool:
@@ -742,7 +765,8 @@ def test_the_cache_is_what_this_compiler_does():
     `python3 -m build_tools.semantic_model.measure --fresh` and judge what moved."""
     from concurrent.futures import ThreadPoolExecutor
 
-    from build_tools.ruling_evidence import EvidenceError, measure_sharpy
+    from build_tools.ruling_evidence import EvidenceError
+    from build_tools.semantic_model.measure import measure_sharpy_stable as measure_sharpy
     from build_tools.semantic_model.render import render
 
     ordered = sorted(ALL, key=lambda c: c.key())

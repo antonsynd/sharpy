@@ -14,6 +14,7 @@ import argparse
 import json
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -24,10 +25,32 @@ from .render import render
 
 DEFAULT_OUT = Path(__file__).resolve().parent / "measured" / "binding.json"
 
+# The infrastructure codes (SPY0900-SPY0999) that say the machine failed, not the compiler or the
+# program: a cancelled compile, an unreadable file, a reference or package that could not be fetched,
+# no dotnet host (DiagnosticCodes.cs). Measured under load, SPY0913 came back for programs that run.
+# The others in the range (SPY0908 a C# compile error behind the lowering, SPY0909 an internal error,
+# ...) are the compiler's own and are observations.
+HOST_FAILURES = frozenset({"SPY0901", "SPY0903", "SPY0910", "SPY0911", "SPY0913"})
+
+
+def host_failure(observation: str) -> bool:
+    return observation.startswith("crashes:") and observation.split(":", 1)[1] in HOST_FAILURES
+
+
+def measure_sharpy_stable(program: str, attempts: int = 3) -> str:
+    """ruling_evidence.measure_sharpy, but a host failure is no observation: it is tried again, and after
+    `attempts` it raises EvidenceError, so it is neither cached nor compared."""
+    for attempt in range(attempts):
+        seen = measure_sharpy(program)
+        if not host_failure(seen):
+            return seen
+        time.sleep(1 + attempt)
+    raise EvidenceError(f"the host failed {attempts} times ({seen}); nothing was measured")
+
 
 def one(config, python):
     try:
-        sharpy = measure_sharpy(render(config))
+        sharpy = measure_sharpy_stable(render(config))
     except EvidenceError as exc:
         sharpy = "unmeasured:" + str(exc)[:300]
     try:
@@ -75,7 +98,7 @@ def main(argv=None) -> int:
     version = subprocess.check_output([args.python, "--version"], text=True).split()[-1]
     cache["python"] = version
     cache["excluded"] = {
-        key: measure_sharpy(program) for key, program in EXCLUDED.items()
+        key: measure_sharpy_stable(program) for key, program in EXCLUDED.items()
     }
     todo = [c for c in configs() if c.key() not in done]
     print(f"{len(done)} cached, {len(todo)} to measure", flush=True)

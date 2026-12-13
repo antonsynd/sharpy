@@ -311,7 +311,8 @@ def test_the_glossary_has_an_example_for_every_term(pages):
 def test_the_glossary_examples_are_measured():
     """The hand measurements on the page are what this compiler and python do. Skips without a
     built compiler, like test_the_cache_is_what_this_compiler_does."""
-    from build_tools.ruling_evidence import EvidenceError, measure_python, measure_sharpy, sharpyc_path
+    from build_tools.ruling_evidence import EvidenceError, measure_python, sharpyc_path
+    from build_tools.semantic_model.measure import measure_sharpy_stable as measure_sharpy
 
     try:
         sharpyc_path()
@@ -1078,7 +1079,8 @@ def test_the_walrus_positions_scan():
 def test_the_walrus_scope_probes_are_measured():
     """The keyword walrus card's scope table (review.WALRUS_SCOPE_SEEN): python here, this compiler
     where one is built; the C# column is test_the_walrus_scope_twins_are_what_roslyn_does's."""
-    from build_tools.ruling_evidence import EvidenceError, measure_python, measure_sharpy, sharpyc_path
+    from build_tools.ruling_evidence import EvidenceError, measure_python, sharpyc_path
+    from build_tools.semantic_model.measure import measure_sharpy_stable as measure_sharpy
 
     for (case, site), (_, python, _) in review.WALRUS_SCOPE_SEEN.items():
         assert measure_python(review.walrus_scope_python(review.walrus_scope_program(case, site))) == python, (case, site)
@@ -1111,7 +1113,8 @@ def test_the_walrus_scope_twins_are_what_roslyn_does():
 def test_the_closure_programs_are_measured():
     """The per-pass table (start-declare-or-write): python here, and this compiler where one is built.
     The C# column is test_the_closure_twins_are_what_roslyn_does's (test_semantic_model_csharp)."""
-    from build_tools.ruling_evidence import EvidenceError, measure_python, measure_sharpy, sharpyc_path
+    from build_tools.ruling_evidence import EvidenceError, measure_python, sharpyc_path
+    from build_tools.semantic_model.measure import measure_sharpy_stable as measure_sharpy
 
     assert len(review.CLOSURES) == 5
     for label, body, _, _, python, _ in review.CLOSURES:
