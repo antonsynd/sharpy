@@ -62,16 +62,24 @@ def test_the_baseline_changes_nothing(stage):
     assert (cmp.changed, cmp.derivation_only) == (0, 0)
 
 
+def _fresh_base():
+    """Every shape judged under BASE at both stages, bypassing the memo: `judge` would hand back the
+    judgements kept before a variant ran, so a baseline mutated in place would go unseen."""
+    out = {}
+    for c in ALL:
+        for s in STAGES:
+            j = binding._judge(c, None, s, binding.BASE)
+            out[(c.key(), s)] = (j.status, j.verdicts)
+    return out
+
+
 def test_applying_a_variant_leaves_the_baseline_unchanged():
     tables = copy.deepcopy(
         (binding.SCOPE_KINDS, binding.BINDING_KINDS, binding.ORDERS, binding.REGIONS)
     )
-    claims, resolutions = list(binding.CLAIMS), list(binding.RESOLUTIONS)
-    before = {
-        (c.key(), s): (judge(c, stage=s).status, judge(c, stage=s).verdicts)
-        for c in ALL
-        for s in STAGES
-    }
+    # copies, not the same objects: a Claim or Resolution changed in place no longer equals its copy
+    claims, resolutions = copy.deepcopy((binding.CLAIMS, binding.RESOLUTIONS))
+    before = _fresh_base()
     sample = ALL[::7]
     reach = readers(sample)  # a flip judges again only the shapes that read its cell (experiment.sweep)
     for variant in VARIANTS.values():
@@ -85,18 +93,18 @@ def test_applying_a_variant_leaves_the_baseline_unchanged():
         binding.REGIONS,
     ) == tables
     assert (binding.CLAIMS, binding.RESOLUTIONS) == (claims, resolutions)
+    assert (list(binding.BASE.claims), list(binding.BASE.resolutions)) == (claims, resolutions)
     assert (
         binding.BASE.scopes is binding.SCOPE_KINDS
         and binding.BASE.bindings is binding.BINDING_KINDS
         and binding.BASE.orders is binding.ORDERS
         and binding.BASE.regions is binding.REGIONS
     )
-    after = {
-        (c.key(), s): (judge(c, stage=s).status, judge(c, stage=s).verdicts)
-        for c in ALL
-        for s in STAGES
-    }
+    after = _fresh_base()
     assert after == before
+    # and the memo still holds what BASE judges
+    assert all((judge(c, stage=s).status, judge(c, stage=s).verdicts) == after[(c.key(), s)]
+               for c in ALL[::97] for s in STAGES)
 
 
 def test_a_variant_names_only_what_exists():
