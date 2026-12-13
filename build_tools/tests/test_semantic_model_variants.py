@@ -107,6 +107,27 @@ def test_applying_a_variant_leaves_the_baseline_unchanged():
                for c in ALL[::97] for s in STAGES)
 
 
+def test_an_unsettled_verdict_reads_as_unsettled():
+    """A claim that defers to a sub-judgement's clash or gap (binding.unsettled) is shown as unsettled
+    in a class key (experiment) and in check's text, never through the run branch, which would spell
+    the status letter by letter as a target. Flipping the module's `var` row off the module makes
+    walrus-follows-store's sub-judgement a clash: the positive control that one is shown."""
+    from build_tools.semantic_model import check
+
+    variant = next(v for v in flips() if v.name == "BINDING_KINDS.var.module=False")
+    shown = 0
+    for stage in STAGES:
+        for key, pairs in compare(variant, stage, ALL).classes.items():
+            for _, after in pairs:
+                for claim, verdict in after.fired:
+                    if verdict[0] == "unsettled":
+                        shown += 1
+                        assert f"{claim.id} -> unsettled: {verdict[1]}" in key, key
+                        assert check._verdict_text(verdict) == f"unsettled: {verdict[1]}"
+            assert not any(" -> run, " in line and line.endswith(("c l a s h", "g a p")) for line in key), key
+    assert shown
+
+
 def test_a_variant_names_only_what_exists():
     for bad in (
         Variant("x", "?", scopes={"lambda": {"statement": True}}),

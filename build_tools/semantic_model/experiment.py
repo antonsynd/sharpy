@@ -56,6 +56,8 @@ def _one(v, use: str = "store") -> str:
         return "refuse " + (v[1] if isinstance(v[1], str) else "|".join(v[1]))
     if v[0] == "raise":
         return "raise " + str(v[1])
+    if v[0] == "unsettled":  # a sub-judgement's clash or gap, passed on (binding.unsettled)
+        return "unsettled: " + str(v[1])
     verb = "reads" if use == "read" else "writes"
     return f"run, {verb} " + " ".join(str(p) for p in v[1])
 
