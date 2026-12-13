@@ -22,7 +22,10 @@ observation is `runs:<stdout>`, `refused:CS0136|CS0841` (every error code, sorte
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -268,26 +271,46 @@ def normal(observation: Optional[str]) -> Optional[str]:
     return re.sub(r"<[^<>\n]*>", "<object>", observation)
 
 
+_ORACLE: Optional[Path] = None
+
+
+def oracle() -> Path:
+    """CsOracle.dll, built once per version of its sources and reused (by every call in a process, and
+    by later processes): the project is copied out of the repository and built there, so no `obj/` lands
+    in the tree and the repository's Directory.Build.props (warnings as errors, the git-hash target)
+    does not apply to it. The cache is SHARPY_CSORACLE_CACHE, else the system temp directory."""
+    global _ORACLE
+    if _ORACLE is not None and _ORACLE.is_file():
+        return _ORACLE
+    sources = (PROJECT, PROJECT.parent / "Program.cs")
+    digest = hashlib.sha256(b"".join(p.read_bytes() for p in sources)).hexdigest()[:16]
+    root = Path(os.environ.get("SHARPY_CSORACLE_CACHE") or tempfile.gettempdir()) / f"sharpy-csoracle-{digest}"
+    dll = root / "bin" / "CsOracle.dll"
+    if not dll.is_file():
+        work = Path(tempfile.mkdtemp(prefix="sharpy-csoracle-build-"))
+        try:
+            for p in sources:
+                shutil.copy(p, work / p.name)
+            _dotnet(["build", str(work / PROJECT.name), "-c", "Release", "-o", str(work / "bin"), "--nologo", "-v", "q"])
+            root.mkdir(parents=True, exist_ok=True)
+            try:
+                os.replace(work / "bin", root / "bin")  # the first finished build wins
+            except OSError:
+                if not dll.is_file():
+                    raise
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+    _ORACLE = dll
+    return dll
+
+
 def measure_csharp(programs: Dict[str, str]) -> Dict[str, str]:
     """Compile and run each program with Roslyn in one process; {key: observation}."""
+    built = oracle()
     with tempfile.TemporaryDirectory(prefix="semantic-model-cs-") as tmp:
         src, out = Path(tmp) / "in.json", Path(tmp) / "out.json"
         src.write_text(json.dumps(programs), encoding="utf-8")
-        built = Path(tmp) / "bin"
-        _dotnet(
-            [
-                "build",
-                str(PROJECT),
-                "-c",
-                "Release",
-                "-o",
-                str(built),
-                "--nologo",
-                "-v",
-                "q",
-            ]
-        )
-        _dotnet(["exec", str(built / "CsOracle.dll"), str(src), str(out)])
+        _dotnet(["exec", str(built), str(src), str(out)])
         return json.loads(out.read_text(encoding="utf-8"))
 
 

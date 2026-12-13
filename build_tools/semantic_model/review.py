@@ -128,6 +128,10 @@ def observation(text: Optional[str]) -> str:
         return "refuses it (" + esc(rest) + ")"
     if kind == "raises":
         return "raises " + esc(rest)
+    if kind == "crashes":
+        return "crashes the compiler (" + esc(rest) + ")"
+    if kind == "unmeasured":
+        return "not measured (" + esc(rest.strip()[:120]) + ")"
     return esc(text)
 
 

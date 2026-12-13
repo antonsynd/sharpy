@@ -581,6 +581,14 @@ def test_where_the_rulings_leave_the_language(pages):
     assert all(predict(judge(c, stage="ruled")) == "refused:SPY0621" for c in _fires("crossing"))
 
 
+def test_an_observation_says_what_happened():
+    """Every kind of observation reads as words on the page, a compiler crash and an unmeasured program
+    included."""
+    assert review.observation("crashes:SPY0908") == "crashes the compiler (SPY0908)"
+    assert review.observation("unmeasured:no built compiler").startswith("not measured (")
+    assert review.observation("refused:SPY0200") == "refuses it (SPY0200)"
+
+
 def test_the_work_list_cites_what_is_there():
     """Each work item is in a named group, tagged now or Stage 2; a spec reference's line still says
     what the item quotes, and a ruling's id is a row of rulings.yaml."""

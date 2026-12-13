@@ -216,6 +216,23 @@ def test_the_csharp_cache_is_what_roslyn_does():
     assert seen == cached
 
 
+def test_the_oracle_is_built_outside_the_tree(tmp_path, monkeypatch):
+    """CsOracle is built once per version of its sources, in a cache outside the repository: building it
+    writes nothing under build_tools/semantic_model/csharp (no `obj/`, so the repository's
+    Directory.Build.props does not apply), and a second call reuses the build."""
+    if shutil.which("dotnet") is None or not csharp.WRAPPER.is_file():
+        pytest.skip("no dotnet")
+    tree = csharp.PROJECT.parent
+    before = {p: p.stat().st_mtime_ns for p in tree.rglob("*")}
+    monkeypatch.setenv("SHARPY_CSORACLE_CACHE", str(tmp_path))
+    monkeypatch.setattr(csharp, "_ORACLE", None)
+    dll = csharp.oracle()
+    assert dll.is_file() and tmp_path in dll.parents and csharp.REPO not in dll.parents
+    assert {p: p.stat().st_mtime_ns for p in tree.rglob("*")} == before
+    monkeypatch.setattr(csharp, "_ORACLE", None)
+    assert csharp.oracle() == dll and dll.stat().st_mtime_ns == dll.stat().st_mtime_ns
+
+
 def test_the_closure_twins_are_what_roslyn_does():
     """The per-pass table's C# column (review.CLOSURES; start-declare-or-write) and C#'s own `for`
     loop, measured again: `foreach` makes a fresh variable per pass (C# 5 on), `for (;;)` shares one,
