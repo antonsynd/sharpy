@@ -4,7 +4,7 @@
 > here is ruled. The model is `build_tools/semantic_model/`; its gate is `pytest
 > build_tools/tests/test_semantic_model.py build_tools/tests/test_semantic_model_variants.py
 > build_tools/tests/test_semantic_model_ruletable.py build_tools/tests/test_semantic_model_review.py
-> build_tools/tests/test_semantic_model_csharp.py` (270 tests). 261 read the cache and run in about
+> build_tools/tests/test_semantic_model_csharp.py` (272 tests). 263 read the cache and run in about
 > 1.5 min (`-m "not semantic_live"`, CI's `test` job); the 9 marked `semantic_live` (build_tools/pytest.ini)
 > take about 5 min and run in CI's `semantic-live` job: five re-measure programs with sharpyc and python
 > (they skip without a built compiler), three re-measure C# twins (they skip without dotnet; the job
@@ -45,7 +45,7 @@ Four layers. Each is data, and each has a check of its own.
 | Layer | What it holds | Where it comes from | Its check |
 |---|---|---|---|
 | **S. Syntax** (`syntax.py`) | Every node type, its slots, and what each slot can hold | Read off the AST records in `Parser/Ast/`; nothing by hand | Reachability by graph search |
-| **D. Definitions** (`SCOPE_KINDS`, `BINDING_KINDS`, `FRAME_GRAMMAR`, `facts()`) | The properties a rule may refer to: is this scope a *function* for stores, is it *closed* to the bodies inside it, can a declaration be written in it; is this binding a *variable*, can it be *rebound*, can another function write it after a *declaration*, can a nested scope *reach* it | One row per scope kind and per binding kind; a value may differ by stage | A flipped cell that moves a shape turns the gate red: 84 of the 205 boolean cells do; the 121 that move none are listed with their reasons (`test_every_cell_moves_a_shape_or_says_why`: 99 no judgement of a shape reads, 22 another claim masks); no claim names a kind |
+| **D. Definitions** (`SCOPE_KINDS`, `BINDING_KINDS`, `FRAME_GRAMMAR`, `facts()`) | The properties a rule may refer to: is this scope a *function* for stores, is it *closed* to the bodies inside it, can a declaration be written in it; is this binding a *variable*, can it be *rebound*, can another function write it after a *declaration*, can a nested scope *reach* it | One row per scope kind and per binding kind; a value may differ by stage | A flipped cell that moves a shape turns the gate red: 82 of the 205 boolean cells do; the 123 that move none are listed with their reasons (`test_every_cell_moves_a_shape_or_says_why`: 99 no judgement of a shape reads, 24 another claim masks); no claim names a kind |
 | **C. Claims** (`CLAIMS`) | One record per sentence of the specification: a guard over the facts, a verdict, the sentence it encodes | The spec and the rulings | Every claim decides at least one program |
 | **M. Measurement** (`measure.py`) | What the compiler and python did with each program | `sharpyc run`, CPython | Cached with its sha |
 
@@ -197,7 +197,7 @@ Every new word is a table property, not a condition inside a claim.
 | `SCOPE_KINDS` | `ordered` | A local is visible from its declaration on (N5); a class body's and the module's names throughout (N1). With `precedes`, it defines `Facts.visible_at` | N5, N1 |
 | `SCOPE_KINDS` | `late` | A function made here reads an enclosing binding when it runs (by reference, "as in a C# closure"), not when it is made | variable_scoping.md |
 | `SCOPE_KINDS` | `hides` (slice 2) | A binding that belongs to it is not visible after it ends: "block hides its locals" is `block.hides` | N5; variable_scoping.md, Block Scoping |
-| `REGIONS` (new, slice 2) | `holder`, `certain`, `target`, `unbinds`, `python_local`, `slot` | A construct before the read binds `x` inside it: a declaration in a block body of each of the nine forms, a `for`, `except ... as`, `with ... as` or `case` binder, a comprehension's target or walrus. Its scope kind, whether every completed run binds it, whether S2 names it, whether python deletes it, whether python makes it a local of the whole function, and its Layer S slot | N5, S2, R-QS, the interim refusal |
+| `REGIONS` (new, slice 2) | `holder`, `certain`, `target`, `unbinds`, `python_local`, `rebindable`, `fixed_code`, `slot` | A construct before the read binds `x` inside it: a declaration in a block body of each of the nine forms, a `for`, `except ... as`, `with ... as` or `case` binder, a comprehension's target or walrus. Its scope kind, whether every completed run binds it, whether S2 names it, whether python deletes it, whether python makes it a local of the whole function, whether a store in its body writes it and the code it is refused with where not, and its Layer S slot | N5, S2, R-QS, the interim refusal |
 
 Piece 1's `var_after` kind is now a `var` placed `below`, and `reachable` is no longer a column of
 `BINDING_KINDS`: it was a property of the place, not of the kind. Shape keys are unchanged
@@ -525,9 +525,10 @@ are).
 Three claims are added:
 
 - `binder-body-store`: a store in a binder's body writes the target, or is refused where the cell
-  says read-only (SPY0908 for `with`, SPY0704 for a comprehension's target).
+  says read-only, with the row's `fixed_code` (SPY0908 for `with`, SPY0704 for a comprehension's target).
 - `walrus-name-unassigned`: SPY0600.
-- `walrus-name-store`: writes the walrus's name, or SPY0225 as ruled.
+- `walrus-name-store`: writes the walrus's name, or its row's `fixed_code` as ruled (SPY0225: `(let x := e)`
+  is a `let`).
 
 **Model against the compiler: 70 of 72.** The two others are a store to a `with` target in its
 body, which crashes the compiler (`crashes:SPY0908`, Roslyn's CS1656 on the lowered `using` variable;
@@ -1857,8 +1858,12 @@ rule held there only for a new name or `for var x`; (B), as ruled, is fresh alwa
   read it in `facts()` or in a claim through `f.has(kind, prop)`, and mutation-test the claim that
   reads it. A value that a pending ruling changes is a dict with one value per stage, not a pair of
   `now`/`pending` claims. A cell no sentence states goes in `UNWRITTEN`.
-- **A claim**: read properties, never a kind's name. A claim whose cited sentence names one
-  construct and nothing else may be exempted in `NAMES_A_KIND`, with the reason; none is today.
+- **A claim**: read properties, never a kind's name, directly or through a module-level value keyed
+  by kind (a per-row value is a column: the refusal code of a store in a binder's body is REGIONS'
+  `fixed_code`). The test follows the values a claim names; the few that say which rows a table has or
+  how a key is spelled (`WALRUS_HEADERS`, `BLOCK_FORMS`, ...) are listed in `STRUCTURE` with the reason.
+  A claim whose cited sentence names one construct and nothing else may be exempted in `NAMES_A_KIND`,
+  with the reason; none is today.
 - **A variant**: add a `Variant` to `VARIANTS` in `variants.py` (property values, a value for one
   stage, claims disabled or added, resolutions dropped or added, a stage). The tests run every
   registered variant. Pin a result only after reading its examples.

@@ -286,6 +286,9 @@ INERT_MASKED = {
     **{f"REGIONS.{r}.target=True": "read on 4 reads per stage under `global x` past a block's declaration; "
        "binding-under-declaration refuses each SPY0623 either way, and no claim fires differently"
        for r in ("if", "else", "while", "for", "try", "except", "finally", "match", "with")},
+    **{f"REGIONS.{r}.target=True": "read by Facts.body_binder at a store in the header's body; as a binder's, "
+       "binder-body-store gives the row's fixed_code, SPY0225 as ruled, as walrus-name-store does, and today both write it"
+       for r in ("if-walrus", "while-walrus")},
 }  # fmt: skip
 
 
@@ -311,7 +314,7 @@ def test_every_cell_moves_a_shape_or_says_why(ctx):
     for name in inert:
         read = any(reach.get((s, flipped_cell(by_name[name]))) for s in STAGES)
         assert read == (name in INERT_MASKED), name
-    assert (len(ctx.flips), len(unread), len(INERT_MASKED)) == (205, 99, 22)
+    assert (len(ctx.flips), len(unread), len(INERT_MASKED)) == (205, 99, 24)
 
 
 def test_every_decision_card_has_a_status_line(pages):

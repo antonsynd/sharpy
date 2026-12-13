@@ -281,11 +281,16 @@ BLOCK_SLOTS_LEFT_OUT: Dict[str, str] = {
 #            SyntaxError); a comprehension walrus's name is rebound today and a `let` under R-QS.
 #            Ruled: every binder target is var-like (owner, 2026-12-11), but a comprehension's
 #            (2026-12-12); a comprehension walrus's name, spelled `(let x := e)` as ruled, is a `let`.
+#   fixed_code  the code a store to `x` in the construct's body is refused with where it is not
+#            rebindable (BINDING_KINDS' column of the same name); "*" where none is named. Measured
+#            today: a `with` target crashes the compiler (SPY0908: C#'s CS1656 on a `using`
+#            variable; #2858, an IDisposable manager only); a comprehension's target is SPY0704
+#            (python's SyntaxError). A walrus's `(let x := e)` is a `let` (SPY0225, #1974)
 #   slot     the Layer S slot that binds (an `as` name and a walrus target are a string field of
 #            their node, so the slot is the node's body or value); read by a test, never a claim
 # --------------------------------------------------------------------------------------------
 def _region(
-    slot, holder, certain, target=False, unbinds=False, python_local=True, rebindable=True
+    slot, holder, certain, target=False, unbinds=False, python_local=True, rebindable=True, fixed_code="*"
 ) -> Dict[str, object]:
     return {
         "holder": holder,
@@ -294,6 +299,7 @@ def _region(
         "unbinds": unbinds,
         "python_local": python_local,
         "rebindable": rebindable,
+        "fixed_code": fixed_code,
         "slot": slot,
     }
 
@@ -305,7 +311,8 @@ REGIONS: Dict[str, Dict[str, object]] = {
     # a construct's own binder
     "for-target": _region("ForStatement.Target", "block", False, target=True),
     "except-as": _region("ExceptHandler.Body", "block", False, target=True, unbinds=True),
-    "with-as": _region("WithItem.Target", "block", True, target=True, rebindable={"today": False, "ruled": True}),
+    "with-as": _region("WithItem.Target", "block", True, target=True, rebindable={"today": False, "ruled": True},
+                       fixed_code="SPY0908"),
     "match-capture": _region("BindingPattern.Name", "block", True, target=True),
     # reassignable as ruled, like every binder: a walrus onto it writes the fresh target (owner,
     # 2026-12-13, "i agree to all": B's one exception dropped, superseding 2026-12-12's "keep the
@@ -313,9 +320,11 @@ REGIONS: Dict[str, Dict[str, object]] = {
     # SyntaxError); C# runs the twin (a lambda parameter is assignable). No shape stores there, so it
     # moves no verdict
     "comp-target": _region(
-        "ForClause.Target", "comp", False, target=True, python_local=False, rebindable={"today": False, "ruled": True}
+        "ForClause.Target", "comp", False, target=True, python_local=False, rebindable={"today": False, "ruled": True},
+        fixed_code="SPY0704",
     ),
-    "comp-walrus": _region("WalrusExpression.Value", "", False, rebindable={"today": True, "ruled": False}),
+    "comp-walrus": _region("WalrusExpression.Value", "", False, rebindable={"today": True, "ruled": False},
+                           fixed_code="SPY0225"),
     # A walrus in a statement's header, or in a plain statement (open item 21, 2026-12-13). Today a bare
     # walrus on a new name binds a local of the whole function (R-QS row 1); as ruled it is spelled
     # `(let x := e)` (a bare walrus never declares, design B), whose name lives in its construct (owner,
@@ -323,11 +332,11 @@ REGIONS: Dict[str, Dict[str, object]] = {
     # statement ("yes enclosing block"). Where the use sees it, and whether it has a value there, is
     # WALRUS_SITES's; `certain` is the after-the-statement cell. `-var` is spelled `(var x := e)`.
     **{name: _region("WalrusExpression.Value", {"today": "", "ruled": "block"}, certain,
-                     rebindable={"today": True, "ruled": False})
+                     rebindable={"today": True, "ruled": False}, fixed_code="SPY0225")
        for name, certain in (("if-walrus", True), ("elif-walrus", False), ("and-walrus", False),
                              ("or-walrus", False), ("while-walrus", True))},
     "stmt-walrus": _region("WalrusExpression.Value", {"today": "", "ruled": "block"}, True,
-                           rebindable={"today": True, "ruled": False}),
+                           rebindable={"today": True, "ruled": False}, fixed_code="SPY0225"),
     "stmt-walrus-var": _region("WalrusExpression.Value", {"today": "", "ruled": "block"}, True),
 }
 # Where a use sits against a walrus-header region (Frame.at), and whether the name is definitely assigned
@@ -348,10 +357,6 @@ WALRUS_SITES: Dict[Tuple[str, str], bool] = {
 WALRUS_HEADERS = tuple(dict.fromkeys(r for r, _ in WALRUS_SITES))
 # A binder's body (open item 21): the use is a store in the construct's body, to its own target.
 BINDER_BODY = "body"
-# What a store to a binder's own target in its body is refused with where its REGIONS `rebindable` is
-# false: measured today. A `with` target crashes the compiler (SPY0908: C#'s CS1656 on a `using`
-# variable; #2858, an IDisposable manager only); a comprehension's target is SPY0704 (Python's SyntaxError).
-BINDER_STORE_CODES = {"with-as": "SPY0908", "comp-target": "SPY0704"}
 # fmt: on
 
 
@@ -1335,7 +1340,7 @@ CLAIMS: List[Claim] = [
                     "compiler (SPY0908, C#'s CS1656; #2858); a comprehension's target is SPY0704 (Python's SyntaxError)"),
            BARE, lambda c, f: f.body_binder is not None,
            lambda c, f: run("region") if f.region(f.body_binder, "rebindable")
-           else refuse(BINDER_STORE_CODES.get(f.frames[f.body_binder].region, "*"))),
+           else refuse(str(f.region(f.body_binder, "fixed_code")))),
     _claim("walrus-name-unassigned", "N5",
            _sources(f"{WO}: `w` is definitely assigned regardless of the `and` result (the read where a short "
                     "circuit may skip the walrus is refused, SPY0600, DefiniteAssignmentAnalysis, #1559)",
@@ -1350,7 +1355,8 @@ CLAIMS: List[Claim] = [
                     f"today: {MEASURED}: the bare walrus binds a local of the function, which the store writes"),
            BARE, lambda c, f: f.walrus_name_seen is not None,
            # today the cell is true (a bare walrus's name is a `var`); as ruled `(let x := e)`'s is not (#1974)
-           lambda c, f: run("region") if f.region(f.walrus_name_seen, "rebindable") else refuse("SPY0225")),
+           lambda c, f: run("region") if f.region(f.walrus_name_seen, "rebindable")
+           else refuse(str(f.region(f.walrus_name_seen, "fixed_code")))),
 
     # The module's binding: a program-wide refusal, judged whatever the use.
     Claim("module-let-refused", "#1974",

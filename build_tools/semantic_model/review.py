@@ -1768,6 +1768,11 @@ TEMPLATES: Dict[Tuple[str, str], Template] = {
         "A store to x in the construct's body writes the binding.",
         lambda v: "A store to x in its body writes it." if v
         else "A store to x in its body is refused (or, for the with target today, crashes)."),
+    ("REGIONS", "fixed_code"): Template(
+        "The code a store to x in the construct's body is refused with, where it cannot be written; "
+        "\"no code named\" where no sentence names one.",
+        lambda v: "Where a store in its body cannot write x, no code named." if v == "*"
+        else f"Where a store in its body cannot write x, it is refused with {v}."),
     ("REGIONS", "unbinds"): Template(
         "Python deletes the binding when the construct ends.",
         lambda v: "Python deletes x when it ends." if v else "Python keeps x after it ends."),
@@ -2034,6 +2039,7 @@ GLOSSARY_EXAMPLES: Dict[Tuple[str, str], Tuple[str, str, str]] = {
     ("REGIONS", "certain"): ("def main() -> None:\n    ys: list[int] = [(w := k) for k in [1, 2]]\n    print(w)\n", "refused:SPY0200", "runs:2\n"),
     ("REGIONS", "target"): ("def main() -> None:\n    x: int = 10\n    for x in [1, 2, 3]:\n        pass\n    print(x)\n", "runs:10\n", "runs:3\n"),
     ("REGIONS", "rebindable"): ("def main() -> None:\n    for x in [1, 2]:\n        x = x * 10\n        print(x)\n", "runs:10\n20\n", "runs:10\n20\n"),
+    ("REGIONS", "fixed_code"): ("def main() -> None:\n    print([(x := x + 10) for x in [1, 2]])\n", "refused:SPY0704", "refused:SyntaxError"),
     ("REGIONS", "unbinds"): ("def main() -> None:\n    try:\n        raise ValueError(\"v\")\n    except ValueError as e:\n        pass\n    print(e)\n", "refused:SPY0200", "raises:UnboundLocalError"),
     ("REGIONS", "python_local"): ("x: int = 1\ndef main() -> None:\n    print(x)\n    for x in [2]:\n        pass\n", "runs:1\n", "raises:UnboundLocalError"),
     ("REGIONS", "slot"): ("for x in [1]:\n    pass\n", "", ""),
@@ -2057,6 +2063,7 @@ GLOSSARY_NOTES = {
     ("REGIONS", "certain"): "The comprehension may not run, so w is not sure to have a value after it.",
     ("REGIONS", "target"): "The for target reuses x: today the read after sees main's x; ruled, it is refused.",
     ("REGIONS", "rebindable"): "A store to the for target in its body writes it.",
+    ("REGIONS", "fixed_code"): "A comprehension's target is not rebindable today: the walrus onto it is refused with its code.",
     ("REGIONS", "unbinds"): "Python deletes e when the except ends.",
     ("REGIONS", "python_local"): "Python makes x local to all of main, so the print raises; Sharpy reads the module's.",
     ("REGIONS", "slot"): "Not run: x here is the ForStatement.Target slot.",

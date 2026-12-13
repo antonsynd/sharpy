@@ -300,9 +300,36 @@ def test_the_resolution_order_changes_nothing():
     assert moved == {("ruled", ("member-not-bare",)): 111, ("today", ("module-let-refused",)): 33}
 
 
-def _literals(fn, seen=None):
-    """The string constants `fn` uses: its own code, the functions it closes over, and the helpers
-    of binding.py (module functions, Facts members) it names, followed transitively."""
+def _strings(value):
+    """The strings in a module-level value of binding.py: itself, or a container's keys and members."""
+    if isinstance(value, str):
+        return {value}
+    if isinstance(value, dict):
+        return set().union(set(), *(_strings(k) | _strings(v) for k, v in value.items()))
+    if isinstance(value, (tuple, list, set, frozenset)):
+        return set().union(set(), *(_strings(v) for v in value))
+    return set()
+
+
+# The module-level values of binding.py a claim may read although they hold a kind's name: each names
+# which rows a table has, or how a key is spelled, never a property of one row. Any other value read
+# by name counts as the claim's own literal (a per-row value belongs in a table's column).
+STRUCTURE = {
+    "NONE": "the absence of a binding: no row, not a kind",
+    "ORDERS": "the ORDERS table itself (Facts reads its `precedes` column through it)",
+    "ORDER_SUFFIXES": "how a `below` binding is spelled in a shape's key (`var_after`)",
+    "MODULE_ROWS": "which BINDING_KINDS row the module's `let` is (`module_let`)",
+    "BLOCK_FORMS": "the block forms REGIONS has a declaration row for: which rows, as `target` says the binders",
+    "WALRUS_SITES": "a table of its own, keyed by (walrus header, site): definite assignment as measured",
+    "WALRUS_HEADERS": "the rows WALRUS_SITES has: a region is a walrus header iff it has sites there",
+}
+
+
+def _literals(fn, seen=None, values=None):
+    """The string constants `fn` uses: its own code, the functions it closes over, the helpers of
+    binding.py (module functions, Facts members) it names, followed transitively, and the strings
+    of the module-level values it names (a container's keys and members), but STRUCTURE's. The
+    names of the values followed are added to `values`."""
     import types
 
     seen = set() if seen is None else seen
@@ -320,6 +347,10 @@ def _literals(fn, seen=None):
         for name in code.co_names:
             helper = getattr(binding, name, None)
             member = getattr(binding.Facts, name, None)
+            if name not in STRUCTURE and not callable(helper) and not isinstance(helper, types.ModuleType):
+                out |= _strings(helper)
+                if values is not None and _strings(helper):
+                    values.add(name)
             for target in (
                 helper,
                 member.fget if isinstance(member, property) else member,
@@ -328,10 +359,10 @@ def _literals(fn, seen=None):
                     isinstance(target, types.FunctionType)
                     and target.__module__ == binding.__name__
                 ):
-                    out |= _literals(target, seen)
+                    out |= _literals(target, seen, values)
     for cell in fn.__closure__ or ():
         if isinstance(cell.cell_contents, types.FunctionType):
-            out |= _literals(cell.cell_contents, seen)
+            out |= _literals(cell.cell_contents, seen, values)
     return out
 
 
@@ -356,6 +387,25 @@ def test_no_claim_names_a_kind():
     }
     assert {k: v for k, v in named.items() if v and k not in NAMES_A_KIND} == {}
     assert set(NAMES_A_KIND) <= set(named)
+    # every STRUCTURE value is one a claim reads, and holds a kind's name: no entry is idle
+    values = set()
+    for claim in CLAIMS:
+        _literals(claim.guard, values=values) | _literals(claim.verdict, values=values)
+    assert not any(_strings(getattr(binding, v)) & kinds for v in values)
+    assert all(_strings(getattr(binding, v)) & kinds for v in STRUCTURE)
+
+
+def test_a_claim_reading_a_kind_through_a_value_names_it(monkeypatch):
+    """The positive control of test_no_claim_names_a_kind's reach: a verdict that looks its code up in
+    a module-level dict keyed by region (as binder-body-store did through BINDER_STORE_CODES) names
+    those regions, and the same lookup through a STRUCTURE value does not."""
+    monkeypatch.setattr(binding, "_CONTROL_CODES", {"with-as": "SPY0908"}, raising=False)
+    looked_up = lambda c, f: _CONTROL_CODES.get(f.frames[f.body_binder].region, "*")  # noqa: E731,F821
+    through_structure = lambda c, f: f.frames[f.body_binder].region in WALRUS_HEADERS  # noqa: E731,F821
+    kinds = set(binding.REGIONS)
+    assert _literals(looked_up) & kinds == {"with-as"}
+    assert _literals(through_structure) & kinds == set()
+    assert _literals(lambda c, f: f.region(f.body_binder, "fixed_code")) & kinds == set()
 
 
 def test_binder_targets_declare_and_the_counter_variant_writes():
