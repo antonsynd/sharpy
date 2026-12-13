@@ -608,6 +608,9 @@ def test_the_work_list_cites_what_is_there():
     # three (2026-12-13: the walrus's lifetime, and the iteration-variable rebinding in both chapters)
     assert spec == 38
     assert all(any(w[0] == g for w in review.WORK) for g in review.WORK_GROUPS)
+    # open item 21's compiler finding is cited where it was filed (#2858), as the shapes that pin it are
+    crash = [w for w in review.WORK if w[3] == "#2858"]
+    assert len(crash) == 1 and "SPY0908" in crash[0][2] and "with" in crash[0][2]
 
 
 def test_ruling_c_is_the_stdlib():

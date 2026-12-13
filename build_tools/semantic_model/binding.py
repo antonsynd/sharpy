@@ -350,7 +350,7 @@ WALRUS_HEADERS = tuple(dict.fromkeys(r for r, _ in WALRUS_SITES))
 BINDER_BODY = "body"
 # What a store to a binder's own target in its body is refused with where its REGIONS `rebindable` is
 # false: measured today. A `with` target crashes the compiler (SPY0908: C#'s CS1656 on a `using`
-# variable), a finding to file; a comprehension's target is SPY0704 (Python's SyntaxError).
+# variable; #2858, an IDisposable manager only); a comprehension's target is SPY0704 (Python's SyntaxError).
 BINDER_STORE_CODES = {"with-as": "SPY0908", "comp-target": "SPY0704"}
 # fmt: on
 
@@ -1318,7 +1318,7 @@ CLAIMS: List[Claim] = [
            _sources("owner, 2026-12-11: a binder target is var-like (R-QS row 5 amended); 2026-12-13 (\"i agree to "
                     "all\"): a comprehension's target included, B's one exception dropped",
                     f"today: {MEASURED}: a `for`, `except` or `case` target is rebound; a `with` target crashes the "
-                    "compiler (SPY0908, C#'s CS1656); a comprehension's target is SPY0704 (Python's SyntaxError)"),
+                    "compiler (SPY0908, C#'s CS1656; #2858); a comprehension's target is SPY0704 (Python's SyntaxError)"),
            BARE, lambda c, f: f.body_binder is not None,
            lambda c, f: run("region") if f.region(f.body_binder, "rebindable")
            else refuse(BINDER_STORE_CODES.get(f.frames[f.body_binder].region, "*"))),

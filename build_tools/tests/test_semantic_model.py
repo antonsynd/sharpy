@@ -408,9 +408,10 @@ def test_the_cache_covers_every_config():
 
 
 def with_target_crash(c) -> bool:
-    """A finding to file (open item 21, 2026-12-13): a store to a `with` target in its body crashes the
-    compiler (SPY0908; the lowering's `using` variable is read-only in C#, CS1656). Python rebinds it, and
-    as ruled it is var-like (2026-12-11). The model refuses it today with that code."""
+    """#2858 (open item 21, 2026-12-13): a store to a `with` target in its body crashes the compiler
+    (SPY0908; the lowering's `using` variable is read-only in C#, CS1656; an IDisposable manager only, a
+    dunder `__enter__`/`__exit__` manager runs). Python rebinds it, and as ruled it is var-like
+    (2026-12-11). The model refuses it today with that code."""
     return c.use in binding.BARE and any(f.region == "with-as" and f.at for f in c.frames)
 
 
@@ -883,7 +884,7 @@ def test_open_item_21_the_family_is_appended_and_derived():
 
 def test_open_item_21_today_is_the_compiler():
     """Measured with sharpyc (cache): the model's `today` is the compiler on 70 of 72. The other two are
-    a store to a `with` target in its body, which crashes the compiler (SPY0908, C#'s CS1656 on the
+    a store to a `with` target in its body, which crashes the compiler (#2858: SPY0908, C#'s CS1656 on the
     lowered `using` variable); the model says the refusal it would be (with-as.rebindable today)."""
     reach = list(binding.reach_configs())
     off = [c for c in reach if predict(judge(c)) != SEEN[c.key()]["sharpy"]]

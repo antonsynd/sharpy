@@ -2619,6 +2619,9 @@ WORK = (
      "commented on #2383</a>)", "#2383"),
     ("Issues", NOW, "#2147: a class-body <code>const</code> read through an instance (CS0176 behind SPY0908) is "
      "already a cell in its body", "#2147"),
+    ("Issues", NOW, "#2858: a store to a <code>with</code> target in its body crashes the compiler (SPY0908, C#'s "
+     "CS1656 on the lowered <code>using</code> variable; an IDisposable manager only, a dunder manager runs); "
+     "binder targets var-like (2026-12-11) needs it fixed. Two shapes pin it (open item 21)", "#2858"),
     ("Compiler", STAGE2, "a bare store or walrus to a name no visible binding holds: a new diagnostic with the "
      "steer \"use <code>let</code>\" (#1974 §7), for a walrus a fix-it to <code>(let x := e)</code> or "
      "<code>(var x := e)</code> (design B)", ""),
@@ -2864,7 +2867,8 @@ cell, or outside the model); a test holds each tie.</p>
 <ol>{rules}</ol>
 {exceptions}
 <p><b>The {num("rl.shapes", len(ctx.shapes), card)} shapes, today and as ruled</b> (derived; today's
-equal the compiler's, but for the two stores to a <code>with</code> target in its body, which crash it, SPY0908):</p>
+equal the compiler's, but for the two stores to a <code>with</code> target in its body, which crash it, SPY0908,
+#2858):</p>
 <div class="tablewrap"><table><thead><tr><th></th><th>Today</th><th>As ruled</th></tr></thead>
 <tbody>{totals}</tbody></table></div>
 <p>{num("rl.moved", landed.changed, card)} shapes move:</p><ul>{moves}</ul>

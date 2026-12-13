@@ -514,7 +514,8 @@ Three claims are added:
 
 **Model against the compiler: 70 of 72.** The two others are a store to a `with` target in its
 body, which crashes the compiler (`crashes:SPY0908`, Roslyn's CS1656 on the lowered `using` variable;
-Python runs it). The model says the refusal it would be. This is unfiled; listed for filing.
+Python runs it). The model says the refusal it would be. Filed as #2858 (it reproduces only for an
+IDisposable manager, a C# `using` variable; a dunder `__enter__`/`__exit__` manager runs).
 
 **Each ruling now decides shapes.** Its counter-variant, judged as ruled over every shape, moves only
 this family's:
@@ -1214,7 +1215,7 @@ variable now changes 0 pairs silently (58 under binders write) and turns 58 refu
 writes, which is loud.
 
 **Counts** (13,366 shapes with slice 8's 72, derived). Today's equal the compiler's, except the two
-`with`-target body stores, which crash it (SPY0908). Today 5,730 run and 7,636 are refused; as ruled
+`with`-target body stores, which crash it (SPY0908, #2858). Today 5,730 run and 7,636 are refused; as ruled
 5,854 and 7,512 (none raise). 4,447 move:
 
 - 1,428 run -> refuse;
