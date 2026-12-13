@@ -4,7 +4,7 @@
 > here is ruled. The model is `build_tools/semantic_model/`; its gate is `pytest
 > build_tools/tests/test_semantic_model.py build_tools/tests/test_semantic_model_variants.py
 > build_tools/tests/test_semantic_model_ruletable.py build_tools/tests/test_semantic_model_review.py
-> build_tools/tests/test_semantic_model_csharp.py` (272 tests). 263 read the cache and run in about
+> build_tools/tests/test_semantic_model_csharp.py` (274 tests). 265 read the cache and run in about
 > 1.5 min (`-m "not semantic_live"`, CI's `test` job); the 9 marked `semantic_live` (build_tools/pytest.ini)
 > take about 5 min and run in CI's `semantic-live` job: five re-measure programs with sharpyc and python
 > (they skip without a built compiler), three re-measure C# twins (they skip without dotnet; the job
