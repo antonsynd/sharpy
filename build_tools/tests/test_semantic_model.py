@@ -839,6 +839,31 @@ def test_the_cache_is_what_this_compiler_does():
         if SEEN[c.key()]["sharpy"] != now
     ]
     assert stale == [], f"measured at {CACHE.get('compiler_sha')}; stale: {stale[:5]}"
+    # the shapes the frame grammar leaves out rest on a measured refusal: the premise, measured again
+    excluded = {key: measure_sharpy(program) for key, program in EXCLUDED.items()}
+    assert excluded == CACHE["excluded"]
+
+
+def test_the_cache_is_extended_only_by_the_same_compiler(tmp_path, monkeypatch):
+    """The cache has one `compiler_sha`; `measure` adds an observation at another HEAD only where the
+    compiler's inputs are unchanged since it, and otherwise refuses and measures nothing. The control:
+    the newest commit that touched the compiler differs from its parent."""
+    import json
+    import subprocess
+
+    from build_tools.semantic_model import measure
+
+    assert measure.compiler_changed("HEAD", "HEAD") == []
+    last = subprocess.run(["git", "log", "-1", "--format=%H", "--", "src/Sharpy.Compiler"], capture_output=True,
+                          text=True, check=True, cwd=binding.__file__.rsplit('/build_tools/', 1)[0]).stdout.strip()  # fmt: skip
+    assert any(p.startswith("src/Sharpy.Compiler/") for p in measure.compiler_changed(last + "^", last))
+    assert measure.compiler_changed("0" * 40) == list(measure.COMPILER_INPUTS)  # an unknown sha
+    out = tmp_path / "cache.json"
+    out.write_text(json.dumps({"observations": {"k": {}}, "compiler_sha": "old"}))
+    monkeypatch.setattr(measure, "compiler_changed", lambda cached, head="HEAD": ["src/Sharpy.Compiler/X.cs"])
+    monkeypatch.setattr(measure, "measure_sharpy_stable", lambda p: pytest.fail("measured"))
+    assert measure.main(["--out", str(out)]) == 2
+    assert json.loads(out.read_text())["compiler_sha"] == "old"
 
 
 def test_what_global_and_nonlocal_are_for_today():

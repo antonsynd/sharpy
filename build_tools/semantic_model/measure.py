@@ -69,6 +69,24 @@ EXCLUDED = {
 }
 
 
+# What `sharpyc` is built from (src/Sharpy.Cli and the projects it references, and the build's own
+# settings). The cache records one `compiler_sha`; an observation may be added at another HEAD only where
+# none of these differs from that sha, so the one sha stays true of every observation.
+COMPILER_INPUTS = (
+    "src/Sharpy.Cli", "src/Sharpy.Compiler", "src/Sharpy.Core", "src/Sharpy.Stdlib", "src/Sharpy.Lsp",
+    "Directory.Build.props", "Directory.Build.targets", "global.json",
+)  # fmt: skip
+
+
+def compiler_changed(cached: str, head: str = "HEAD") -> list:
+    """The compiler's inputs that differ between `cached` and `head` (an unknown sha differs in all)."""
+    out = subprocess.run(
+        ["git", "diff", "--name-only", cached, head, "--", *COMPILER_INPUTS],
+        capture_output=True, text=True, cwd=Path(__file__).resolve().parents[2],
+    )  # fmt: skip
+    return out.stdout.split() if out.returncode == 0 else list(COMPILER_INPUTS)
+
+
 def load(path: Path = DEFAULT_OUT) -> dict:
     if not path.is_file():
         return {"observations": {}, "excluded": {}}
@@ -89,10 +107,15 @@ def main(argv=None) -> int:
     done = cache["observations"]
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     if done and cache.get("compiler_sha") != sha:
-        print(
-            f"the cache was measured at {cache.get('compiler_sha')}; --fresh measures at {sha}",
-            flush=True,
-        )
+        changed = compiler_changed(str(cache.get("compiler_sha")), sha)
+        if changed:  # the observations added now would be another compiler's, under the cache's one sha
+            print(
+                f"the cache was measured at {cache.get('compiler_sha')} and the compiler has changed since "
+                f"({', '.join(changed[:5])}{', ...' if len(changed) > 5 else ''}); measure everything with --fresh",
+                flush=True,
+            )
+            return 2
+        # the same compiler sources: the cache's sha stays true of every observation, the new ones included
     else:
         cache["compiler_sha"] = sha
     version = subprocess.check_output([args.python, "--version"], text=True).split()[-1]
