@@ -903,9 +903,10 @@ def test_the_cache_is_what_this_compiler_does():
 
 
 def test_the_cache_is_extended_only_by_the_same_compiler(tmp_path, monkeypatch):
-    """The cache has one `compiler_sha`; `measure` adds an observation at another HEAD only where the
-    compiler's inputs are unchanged since it, and otherwise refuses and measures nothing. The control:
-    the newest commit that touched the compiler differs from its parent."""
+    """The cache has one `compiler_sha`; `measure` adds an observation only where the compiler's inputs
+    in the working tree (sharpyc's build, uncommitted edits included) are unchanged since it, at
+    another HEAD or the same one, and otherwise refuses and measures nothing. The control: the newest
+    commit that touched the compiler differs from its parent."""
     import json
     import subprocess
 
@@ -916,12 +917,38 @@ def test_the_cache_is_extended_only_by_the_same_compiler(tmp_path, monkeypatch):
                           text=True, check=True, cwd=binding.__file__.rsplit('/build_tools/', 1)[0]).stdout.strip()  # fmt: skip
     assert any(p.startswith("src/Sharpy.Compiler/") for p in measure.compiler_changed(last + "^", last))
     assert measure.compiler_changed("0" * 40) == list(measure.COMPILER_INPUTS)  # an unknown sha
+    # with no head, against the working tree sharpyc is built from: an uncommitted edit and a new file
+    # count, a file outside the compiler's inputs does not (a repository of its own, so the shared tree
+    # is never touched)
+    repo = tmp_path / "repo"
+    (repo / "src/Sharpy.Compiler").mkdir(parents=True)
+    (repo / "src/Sharpy.Compiler/A.cs").write_text("class A {}\n")
+    (repo / "notes.md").write_text("n\n")
+    git = lambda *a: subprocess.run(["git", "-c", "commit.gpgsign=false", "-c", "user.name=t", "-c",  # noqa: E731
+                                     "user.email=t@t", *a], cwd=repo, check=True, capture_output=True, text=True)
+    git("init", "-q")
+    git("add", ".")
+    git("commit", "-q", "-m", "c")
+    sha = git("rev-parse", "HEAD").stdout.strip()
+    assert measure.compiler_changed(sha, repo=repo) == []
+    (repo / "notes.md").write_text("m\n")
+    assert measure.compiler_changed(sha, repo=repo) == []
+    (repo / "src/Sharpy.Compiler/A.cs").write_text("class A { }\n")
+    (repo / "src/Sharpy.Compiler/B.cs").write_text("class B {}\n")
+    assert measure.compiler_changed(sha, repo=repo) == ["src/Sharpy.Compiler/A.cs", "src/Sharpy.Compiler/B.cs"]
+    assert measure.compiler_changed(sha, "HEAD", repo=repo) == []  # between commits, the edits do not count
+    assert measure.compiler_changed("0" * 40, repo=repo) == list(measure.COMPILER_INPUTS)
+    # main compares the cache's sha with the working tree, at another HEAD and at the same one
     out = tmp_path / "cache.json"
-    out.write_text(json.dumps({"observations": {"k": {}}, "compiler_sha": "old"}))
-    monkeypatch.setattr(measure, "compiler_changed", lambda cached, head="HEAD": ["src/Sharpy.Compiler/X.cs"])
+    head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    asked = []
+    monkeypatch.setattr(measure, "compiler_changed", lambda *a, **k: asked.append(a) or ["src/Sharpy.Compiler/X.cs"])
     monkeypatch.setattr(measure, "measure_sharpy_stable", lambda p: pytest.fail("measured"))
-    assert measure.main(["--out", str(out)]) == 2
-    assert json.loads(out.read_text())["compiler_sha"] == "old"
+    for recorded in ("old", head):
+        out.write_text(json.dumps({"observations": {"k": {}}, "compiler_sha": recorded}))
+        assert measure.main(["--out", str(out)]) == 2
+        assert json.loads(out.read_text())["compiler_sha"] == recorded
+    assert asked == [("old",), (head,)]
 
 
 def test_what_global_and_nonlocal_are_for_today():

@@ -17,6 +17,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Optional
 
 from build_tools.ruling_evidence import EvidenceError, measure_python, measure_sharpy
 
@@ -78,13 +79,20 @@ COMPILER_INPUTS = (
 )  # fmt: skip
 
 
-def compiler_changed(cached: str, head: str = "HEAD") -> list:
-    """The compiler's inputs that differ between `cached` and `head` (an unknown sha differs in all)."""
-    out = subprocess.run(
-        ["git", "diff", "--name-only", cached, head, "--", *COMPILER_INPUTS],
-        capture_output=True, text=True, cwd=Path(__file__).resolve().parents[2],
-    )  # fmt: skip
-    return out.stdout.split() if out.returncode == 0 else list(COMPILER_INPUTS)
+def compiler_changed(cached: str, head: Optional[str] = None, repo: Optional[Path] = None) -> list:
+    """The compiler's inputs that differ between `cached` and `head`; with no `head`, between `cached`
+    and the working tree, which sharpyc is built from: uncommitted edits and new files count. An
+    unknown sha differs in all."""
+    repo = repo or Path(__file__).resolve().parents[2]
+    git = lambda *a: subprocess.run(["git", *a], capture_output=True, text=True, cwd=repo)  # noqa: E731
+    out = git("diff", "--name-only", cached, *([head] if head else []), "--", *COMPILER_INPUTS)
+    if out.returncode != 0:
+        return list(COMPILER_INPUTS)
+    changed = out.stdout.split()
+    if head is None:
+        new = git("ls-files", "--others", "--exclude-standard", "--", *COMPILER_INPUTS)
+        changed += new.stdout.split()
+    return sorted(set(changed))
 
 
 def load(path: Path = DEFAULT_OUT) -> dict:
@@ -106,18 +114,19 @@ def main(argv=None) -> int:
     cache = {"observations": {}} if args.fresh else load(args.out)
     done = cache["observations"]
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-    if done and cache.get("compiler_sha") != sha:
-        changed = compiler_changed(str(cache.get("compiler_sha")), sha)
-        if changed:  # the observations added now would be another compiler's, under the cache's one sha
-            print(
-                f"the cache was measured at {cache.get('compiler_sha')} and the compiler has changed since "
-                f"({', '.join(changed[:5])}{', ...' if len(changed) > 5 else ''}); measure everything with --fresh",
-                flush=True,
-            )
-            return 2
-        # the same compiler sources: the cache's sha stays true of every observation, the new ones included
-    else:
-        cache["compiler_sha"] = sha
+    # sharpyc is built from the working tree: compare the recorded sha with it, uncommitted edits included
+    recorded = str(cache.get("compiler_sha")) if done else sha
+    changed = compiler_changed(recorded)
+    if changed:  # the observations added now would be another compiler's, under the cache's one sha
+        print(
+            f"the compiler's sources differ from {recorded} "
+            f"({', '.join(changed[:5])}{', ...' if len(changed) > 5 else ''}); "
+            + ("measure everything with --fresh" if done else "commit them first"),
+            flush=True,
+        )
+        return 2
+    # the same compiler sources: the recorded sha stays true of every observation, the new ones included
+    cache["compiler_sha"] = recorded
     version = subprocess.check_output([args.python, "--version"], text=True).split()[-1]
     cache["python"] = version
     cache["excluded"] = {
