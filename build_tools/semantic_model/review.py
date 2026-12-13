@@ -908,10 +908,10 @@ LET_PROBES = (
     ("a local <code>const</code> rebound", "def main() -> None:\n    const k: int = 3\n    k = 4\n", "refused:SPY0225"),
 )  # fmt: skip
 # The spec's and the compiler's definition of a compile-time constant (what lowers to C# `const`).
-CONST_DEFINITION = (
-    ("function_default_parameters.md:35", "A `const` declaration is a compile-time constant only when its "
+CONST_DEFINITION = (  # (file, text): the page shows the line the text is found on (cite)
+    ("function_default_parameters.md", "A `const` declaration is a compile-time constant only when its "
      "**declared type** is C#-const-eligible"),
-    ("src/Sharpy.Compiler/Semantic/ConstEligibility.cs:55", "A <c>const</c> is a C# compile-time constant iff"),
+    ("src/Sharpy.Compiler/Semantic/ConstEligibility.cs", "A <c>const</c> is a C# compile-time constant iff"),
 )
 # Every existing `const` declaration in the fixtures (Integration/TestFixtures and Conformance; the
 # spy-sourced stdlib has none), by position and by whether its initializer is a compile-time constant:
@@ -1169,10 +1169,10 @@ bare, where option 2 would make it mutable module state behind <code>global x</c
 withdrawn 2026-12-12); and
 <code>let</code> means one thing at every level, an assign-once binding (once #1974 B1 makes a
 function's <code>let</code> immutable).</p>
-<p><b>A compile-time constant, today</b> (<code>{esc(CONST_DEFINITION[0][0])}</code>): <q>{inline_md(CONST_DEFINITION[0][1])}</q>
+<p><b>A compile-time constant, today</b> (<code>{esc(cite(*CONST_DEFINITION[0]))}</code>): <q>{inline_md(CONST_DEFINITION[0][1])}</q>
 (a numeric primitive, <code>char</code>, <code>str</code>, <code>bool</code> or an enum) <q>and its
 <b>initializer</b> folds to a constant expression without runtime calls</q>; the compiler's one
-seam is <code>{esc(CONST_DEFINITION[1][0])}</code>. <code>statements.md:303</code> lets a
+seam is <code>{esc(cite(*CONST_DEFINITION[1]))}</code>. <code>statements.md:303</code> lets a
 <code>const</code> take any initializer: a constant one lowers to C# <code>const</code>, anything else
 to <code>static readonly</code>. That second half is what the ruling moves to <code>let</code>.</p>
 <p><b>In the model</b>: a module binding <code>let</code> (row <code>module_let</code> of
@@ -2447,104 +2447,119 @@ CONTRIBUTION_KINDS = (("run_refuse", "refuse->run"), ("refuse_run", "run->refuse
 
 NOW, STAGE2 = "can land now", "only with Stage 2"
 VS_MD = "variable_scoping.md"
+
+
+def cited_path(file: str) -> Path:
+    """A cited file: under the repository when it names a top folder, else a spec chapter."""
+    return REPO / file if file.startswith(("src/", "docs/")) else REPO / "docs/language_specification" / file
+
+
+def cite(file: str, quote: str) -> str:
+    """`file:line`, the line `quote` starts on in the file as it is now; a quote no longer there
+    fails the page (test_the_work_list_cites_what_is_there names it)."""
+    text = cited_path(file).read_text(encoding="utf-8")
+    at = text.find(quote)
+    if at < 0:
+        raise ValueError(f"{file} no longer says: {quote}")
+    return f"{file}:{text.count(chr(10), 0, at) + 1}"
 # The work outside the model, by group: (group, when, what, reference). A spec reference is
-# "file:line|text", and test_the_work_list_cites_what_is_there checks the line still says it.
+# "file|text": the page shows the file and the line the text is found on (cite).
 WORK = (
     ("Spec sentences", STAGE2, "N6: <code>nonlocal x</code> for an enclosing function's local; a crossing bare store refused (A, B)",
-     f"{VS_MD}:22|or `nonlocal x` (enclosing function)"),
+     f"{VS_MD}|or `nonlocal x` (enclosing function)"),
     ("Spec sentences", STAGE2, "the <code>global</code>/<code>nonlocal</code> section's rule and its counter example",
-     f"{VS_MD}:33|to write a local of an enclosing function, declare `nonlocal x`"),
+     f"{VS_MD}|to write a local of an enclosing function, declare `nonlocal x`"),
     ("Spec sentences", STAGE2, "N6's <code>global</code> half: with Stage 2 a function writes a module variable "
      "bare, and <code>global</code> is deprecated (no-global, 2026-12-12, reversing #2424)",
-     f"{VS_MD}:22|Writing a binding outside the current function takes `global x` (module)"),
+     f"{VS_MD}|Writing a binding outside the current function takes `global x` (module)"),
     ("Spec sentences", STAGE2, "\"To write a module variable from a function, declare <code>global x</code>\": "
-     "with Stage 2, a bare store (no-global)", f"{VS_MD}:32|To write a module variable from a function,"),
+     "with Stage 2, a bare store (no-global)", f"{VS_MD}|To write a module variable from a function,"),
     ("Spec sentences", STAGE2, "\"A store from a function to a module variable ... needs <code>global</code>\": "
-     "with Stage 2 it writes it", f"{VS_MD}:369|A *store* from a function to a module variable"),
+     "with Stage 2 it writes it", f"{VS_MD}|A *store* from a function to a module variable"),
     ("Spec sentences", STAGE2, "the keyword table's <code>global</code> row (deprecated)",
-     "keywords.md:58|Write a module variable from a function"),
+     "keywords.md|Write a module variable from a function"),
     ("Spec sentences", STAGE2, "the bare store that crosses (SPY0621) and its example: with Stage 2 it needs <code>let</code>",
-     f"{VS_MD}:66|A bare store that would cross a function boundary is refused (SPY0621)"),
+     f"{VS_MD}|A bare store that would cross a function boundary is refused (SPY0621)"),
     ("Spec sentences", STAGE2, "the declaration bullets: <code>nonlocal</code>'s rules become its deprecation's (R-SZ)",
-     f"{VS_MD}:90|`nonlocal x` names an enclosing local bound above the nested def"),
+     f"{VS_MD}|`nonlocal x` names an enclosing local bound above the nested def"),
     ("Spec sentences", STAGE2, "\"over a <code>var</code> local it is SPY0621\": it writes through",
-     f"{VS_MD}:347|over a `var` local it is SPY0621"),
+     f"{VS_MD}|over a `var` local it is SPY0621"),
     ("Spec sentences", STAGE2, "\"writes the outer local only under <code>nonlocal</code>\", and its example",
-     f"{VS_MD}:304|writes the outer local only under `nonlocal`"),
+     f"{VS_MD}|writes the outer local only under `nonlocal`"),
     ("Spec sentences", STAGE2, "the keyword table's <code>nonlocal</code> row (deprecated)",
-     "keywords.md:59|Write an enclosing function's local"),
+     "keywords.md|Write an enclosing function's local"),
     ("Spec sentences", STAGE2, "the index's <code>global</code>/<code>nonlocal</code> line",
-     "README.md:147|`global` and `nonlocal` declarations"),
+     "README.md|`global` and `nonlocal` declarations"),
     ("Spec sentences", STAGE2, "the walrus over an enclosing local (R-QS): it writes through",
-     "walrus_operator.md:135|refused without `global` / `nonlocal`"),
+     "walrus_operator.md|refused without `global` / `nonlocal`"),
     ("Spec sentences", STAGE2, "the comprehension walrus note: the same",
-     "comprehensions.md:190|refused without `global` / `nonlocal`"),
+     "comprehensions.md|refused without `global` / `nonlocal`"),
     ("Spec sentences", STAGE2, "the walrus's scoping: \"a new name it introduces belongs to the block of the "
      "statement it sits in\": a bare walrus introduces no name (design B, 2026-12-13); <code>(let x := e)</code> "
      "and <code>(var x := e)</code> do, in a scope still open",
-     f"{VS_MD}:202|a new name it introduces belongs to the block of the statement it sits in"),
+     f"{VS_MD}|a new name it introduces belongs to the block of the statement it sits in"),
     ("Spec sentences", STAGE2, "the comprehension walrus: a new name is refused at the walrus (design B), not "
-     "after the comprehension", "walrus_operator.md:113|A name that `:=` introduces inside a comprehension"),
+     "after the comprehension", "walrus_operator.md|A name that `:=` introduces inside a comprehension"),
     ("Spec sentences", NOW, "N5: \"reusing a name that is read after the construct is refused\" (S2) goes: a "
      "binder target is always fresh and shadows (design B, 2026-12-13); \"fresh per iteration\" stands "
      "(2026-12-13: \"fresh per pass yes\")",
-     f"{VS_MD}:21|reusing a name that is read after the construct is refused"),
+     f"{VS_MD}|reusing a name that is read after the construct is refused"),
     ("Spec sentences", NOW, "the walrus's lifetime, \"readable in the loop's <code>else</code> clause and after "
      "the loop\": a keyword walrus's name lives in its construct (2026-12-13), so the <code>else</code> reads it "
      "and a read after the loop is refused; an <code>elif</code>'s name from its own test down; a "
      "<code>while</code> test's fresh per pass; the example becomes <code>(let n := probe(xs))</code> without "
-     "the read after", "walrus_operator.md:181|readable in the loop's `else` clause and after the loop"),
+     "the read after", "walrus_operator.md|readable in the loop's `else` clause and after the loop"),
     ("Spec sentences", NOW, "\"Rebinding the iteration variable with a walrus ... is also refused\" (SPY0704) "
      "and its example: retired, the walrus writes the target (2026-12-13, B's exception dropped)",
-     "comprehensions.md:196|Rebinding the iteration variable with a walrus in the element or condition is also refused"),
+     "comprehensions.md|Rebinding the iteration variable with a walrus in the element or condition is also refused"),
     ("Spec sentences", NOW, "the same sentence and example in the walrus chapter",
-     "walrus_operator.md:383|Rebinding the iteration variable with a walrus in the element or condition is also refused"),
+     "walrus_operator.md|Rebinding the iteration variable with a walrus in the element or condition is also refused"),
     ("Spec sentences", NOW, "Stage 2's description: add that it retires <code>nonlocal</code> (a pending note)",
-     "statements.md:123|Stage 2 (#1974) makes `let` required for a new local"),
+     "statements.md|Stage 2 (#1974) makes `let` required for a new local"),
     ("Spec sentences", NOW, "\"module scope <code>const</code>-only\": stale since #1974's B9 amendment (statements.md:171 says so)",
-     "variable_declaration.md:53|module scope `const`-only"),
+     "variable_declaration.md|module scope `const`-only"),
     ("Spec sentences", NOW, "the keywordless shadowing forms Stage 2 retires: a compile error with a fix-it to "
      "<code>let</code> or <code>var</code>, in a function, a block and at module level (2026-12-12)",
-     f"{VS_MD}:1367|Stage 1 also accepts the keywordless shadowing forms, which Stage 2 retires (#1974)"),
+     f"{VS_MD}|Stage 1 also accepts the keywordless shadowing forms, which Stage 2 retires (#1974)"),
     ("Spec sentences", NOW, "the keyword table gains <code>var</code>, a hard keyword (#1974 B11; 2026-12-12), "
-     "with the backtick escape", "keywords.md:34|Fresh block-scoped binding"),
+     "with the backtick escape", "keywords.md|Fresh block-scoped binding"),
     ("Spec sentences", NOW, "a module <code>let</code> is refused (SPY0340): it is accepted, assign-once and read "
      "bare (#1974 B9, and the const ruling)",
-     "statements.md:154|`let` declares a local binding, so it is refused at module level"),
+     "statements.md|`let` declares a local binding, so it is refused at module level"),
     ("Spec sentences", NOW, "a class-body <code>let</code> is refused, steering to a field or a <code>const</code>: "
      "it is an assign-once instance member (2026-12-12), and <code>@static let</code> a computed class constant "
      "(derived)",
-     "statements.md:165|`let` is likewise refused in a class, struct or interface body"),
+     "statements.md|`let` is likewise refused in a class, struct or interface body"),
     ("Spec sentences", NOW, "\"no such thing as a per-instance constant\": the per-instance assign-once member is "
      "a class-body <code>let</code> (2026-12-12); \"<code>@final</code> field (if added in a future version)\" "
      "is stale, and <code>@final</code> on a field is deprecated",
-     "statements.md:348|There is no such thing as a per-instance constant"),
+     "statements.md|There is no such thing as a per-instance constant"),
     ("Spec sentences", NOW, "the <code>@final</code> field section: deprecated, replaced by a class-body "
-     "<code>let</code>", "feature_roadmap.md:75|`@final` Field Decorator"),
+     "<code>let</code>", "feature_roadmap.md|`@final` Field Decorator"),
     ("Spec sentences", NOW, "\"Maps directly to C# <code>readonly</code>\": a <code>let</code> is stricter "
-     "(exactly once)", "feature_roadmap.md:79|Maps directly to C# `readonly` field modifier"),
+     "(exactly once)", "feature_roadmap.md|Maps directly to C# `readonly` field modifier"),
     ("Spec sentences", NOW, "\"can only be assigned in <code>__init__</code> ... mirrors C# <code>readonly</code>\": "
      "a <code>let</code> is assigned exactly once, in its initializer or <code>__init__</code>",
-     "feature_roadmap.md:96|it can only be assigned in `__init__`"),
+     "feature_roadmap.md|it can only be assigned in `__init__`"),
     ("Spec sentences", NOW, "\"Class-level constants use <code>const</code>\": a computed one is "
-     "<code>@static let</code>", "feature_roadmap.md:98|Class-level constants use `const`"),
+     "<code>@static let</code>", "feature_roadmap.md|Class-level constants use `const`"),
     ("Spec sentences", NOW, "\"<code>@final</code> fields can be assigned in any constructor overload\": a "
-     "struct's <code>let</code>, once in each", "feature_roadmap.md:99|can be assigned in any constructor overload"),
+     "struct's <code>let</code>, once in each", "feature_roadmap.md|can be assigned in any constructor overload"),
     ("Spec sentences", NOW, "\"the initializer may be any expression\": a <code>const</code> takes a compile-time "
      "constant; anything else is a <code>let</code>",
-     "statements.md:303|Constants are declared with `const` and are assign-once"),
+     "statements.md|Constants are declared with `const` and are assign-once"),
     ("Spec sentences", NOW, "the example <code>const ANSWER: int = compute()</code> becomes a <code>let</code>",
-     "statements.md:313|const ANSWER: int = compute()"),
+     "statements.md|const ANSWER: int = compute()"),
     ("Spec sentences", NOW, "the forms table: <code>let</code> \"Function bodies\" becomes any level; "
      "<code>const</code> a compile-time constant",
-     "variable_declaration.md:10|Module, class, function"),
+     "variable_declaration.md|Module, class, function"),
     ("Spec sentences", NOW, "\"<code>let</code> is refused at module level ...: module-scope bindings are "
      "<code>const</code>\"",
-     "variable_declaration.md:44|module-scope bindings are `const`"),
+     "variable_declaration.md|module-scope bindings are `const`"),
     ("Spec sentences", NOW, "\"A module-level <code>let</code> is refused today\" (its section)",
-     "variable_declaration.md:266|A module-level `let` is refused today"),
+     "variable_declaration.md|A module-level `let` is refused today"),
     ("Spec sentences", NOW, "the walrus over a parameter: it writes (R-QS row 3)",
-     "walrus_operator.md:135|over a `let` or a parameter it is refused as any write to them is"),
+     "walrus_operator.md|over a `let` or a parameter it is refused as any write to them is"),
     ("rulings.yaml and the charter", STAGE2, "R-SZ: <code>nonlocal</code> past a later binding; it retires with "
      "<code>nonlocal</code>, and its refusal becomes the bare store's (<code>crossing</code>, R-KX)", "R-SZ"),
     ("rulings.yaml and the charter", STAGE2, "R-QS amended (2026-12-11), row 4: the walrus across a function "
@@ -2844,7 +2859,7 @@ def where_the_rulings_leave(ctx: Context) -> Card:
     for g in WORK_GROUPS:
         items = "".join(
             f"<li><span class=\"tag\">{when}</span> {what}"
-            + (f" <span class=\"src\">{esc(ref.split('|')[0])}</span>" if ref else "") + "</li>"
+            + (f" <span class=\"src\">{esc(cite(*ref.split('|', 1)) if '|' in ref else ref)}</span>" if ref else "") + "</li>"
             for group, when, what, ref in WORK if group == g
         )
         groups.append(f"<p><b>{esc(g)}</b></p><ul>{items}</ul>")

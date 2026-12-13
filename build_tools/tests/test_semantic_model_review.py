@@ -680,9 +680,19 @@ def test_an_observation_says_what_happened():
     assert review.observation("refused:SPY0200") == "refuses it (SPY0200)"
 
 
-def test_the_work_list_cites_what_is_there():
-    """Each work item is in a named group, tagged now or Stage 2; a spec reference's line still says
-    what the item quotes, and a ruling's id is a row of rulings.yaml."""
+def _cited_line_holds(file: str, quote: str) -> str:
+    """The `file:line` the page shows for a quote, checked: the quote is in the file, and that line is
+    where it starts (its first line is on it)."""
+    shown = review.cite(file, quote)
+    line = int(shown.rsplit(":", 1)[1])
+    lines = review.cited_path(file).read_text(encoding="utf-8").split("\n")
+    assert quote.split("\n")[0] in lines[line - 1], (shown, quote)
+    return shown
+
+
+def test_the_work_list_cites_what_is_there(pages):
+    """Each work item is in a named group, tagged now or Stage 2; a spec reference's quote is in the
+    chapter and the page shows the line it starts on, and a ruling's id is a row of rulings.yaml."""
     from pathlib import Path
 
     repo = Path(review.REPO)
@@ -691,10 +701,10 @@ def test_the_work_list_cites_what_is_there():
     assert {w[1] for w in review.WORK} == {review.NOW, review.STAGE2}
     spec = 0
     for group, when, what, ref in review.WORK:
-        if "|" in ref:  # the quote is still in the chapter; the line number is the page's pointer only
-            where, quote = ref.split("|", 1)
-            file, _ = where.rsplit(":", 1)
-            assert quote in (repo / "docs/language_specification" / file).read_text(), ref
+        if "|" in ref:  # the page's pointer is the line the quote starts on, wherever it now is
+            file, quote = ref.split("|", 1)
+            assert ":" not in file, ref  # no stored line number to go stale
+            assert f'<span class="src">{_cited_line_holds(file, quote)}</span>' in pages[0], ref
             spec += 1
         elif ref.startswith("R-"):
             assert f"\n- id: {ref}\n" in rulings, ref
@@ -781,11 +791,8 @@ def test_the_const_ruling_is_the_models(pages):
     assert review.RULING_CONST_WORDS in card and sum(chosen for _, chosen in review.CONST_OPTIONS) == 1
     from build_tools.semantic_model.corpus_scan import snapshot
 
-    repo = Path(review.REPO)
-    for where, quote in review.CONST_DEFINITION:  # still in the file; the line number is the page's pointer
-        file, _ = where.rsplit(":", 1)
-        path = repo / file if file.startswith("src/") else repo / "docs/language_specification" / file
-        assert quote in path.read_text(), where
+    for file, quote in review.CONST_DEFINITION:  # the page shows the line the quote starts on
+        assert f"<code>{_cited_line_holds(file, quote)}</code>" in card, file
     # every `const` declaration of the fixtures and the conformance seeds, by position; none in the stdlib:
     # the corpus as scanned (corpus_scan.CORPUS_AT), so a later fixture moves no count
     snap = snapshot()
