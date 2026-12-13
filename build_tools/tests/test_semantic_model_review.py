@@ -240,6 +240,80 @@ def test_a_cells_weight_is_its_flip(ctx, pages):
     assert "decides nothing within the current bound" in pages[0]
 
 
+# The boolean cells whose flip moves no shape at either stage (experiment.sweep: no verdict, status or output
+# changes), each with its reason. UNREAD: no judgement of any shape reads the cell (experiment.readers), so the
+# shapes the frame grammar builds never reach the fact that would ask it for these rows. MASKED: a judgement
+# reads it, and another claim gives the same answer either way. A row is uniform across its table, so these
+# stay: each is still the row's answer, read by the bed's counter-variants or by shapes not yet built.
+INERT_UNREAD = {
+    ("SCOPE_KINDS", "statements"): ("block class comp def lambda", "the frame grammar's (which nestings are shapes), never a judgement's"),
+    ("SCOPE_KINDS", "declares"): ("block class comp", "read for the use's own function (Facts.fn_declares), a def or a lambda"),
+    ("SCOPE_KINDS", "late"): ("block class comp", "read for the use's own function (Facts.late), a def or a lambda"),
+    ("SCOPE_KINDS", "hides"): ("class def lambda", "read for a region's holder (Facts.region_seen), a block or a comprehension"),
+    ("SCOPE_KINDS", "closed"): ("block comp lambda", "read for a frame that binds `x` (Facts.outer, facts()); the frame grammar binds it in a def or a class body only, a block's, a comprehension's or a lambda's binding being a region's"),
+    ("SCOPE_KINDS", "ordered"): ("block class comp lambda", "read for an enclosing def's binding (Facts.visible_at); a class body's is a member (closed), and the others bind no `x` in a frame"),
+    ("BINDING_KINDS", "bare"): ("field let param static", "read for the module's binding (a var, const, module_let, def or class: a module `let` is the module_let row)"),
+    ("BINDING_KINDS", "module"): ("field let param static", "read for the module's binding, as `bare`"),
+    ("BINDING_KINDS", "variable"): ("field static", "read for the use's own, enclosing or module binding; a field or a static is a class member, which no bare name reaches"),
+    ("BINDING_KINDS", "declarable"): ("class def field static", "read for an outer binding once it is a variable (a def or a class is not), never for a member"),
+    ("BINDING_KINDS", "rebindable"): ("class def field static", "read for a binding once it is a variable (a def or a class is not), never for a member"),
+    ("REGIONS", "certain"): ("and-walrus comp-target elif-walrus else except except-as finally for for-target if if-walrus match "
+                             "match-capture or-walrus stmt-walrus stmt-walrus-var try while while-walrus with with-as",
+                             "read after a construct whose binding is seen there (Facts.region_certain); a block's or a "
+                             "comprehension's is hidden there (its holder hides), and a walrus header's is WALRUS_SITES's cell"),
+    ("REGIONS", "unbinds"): ("comp-target else except except-as finally for for-target if match match-capture stmt-walrus "
+                             "stmt-walrus-var try while with with-as",
+                             "read after a construct whose holder does not hide it (Facts.region_seen); a plain statement's "
+                             "walrus is seen at the next statement, never after"),
+    ("REGIONS", "target"): ("and-walrus comp-walrus elif-walrus or-walrus stmt-walrus stmt-walrus-var",
+                            "read by Facts.body_binder at a use in a construct's body, which only a binder's shapes have (the "
+                            "other readers, binder_reuses_* and binder_written, are the counter-variants')"),
+    ("REGIONS", "rebindable"): ("and-walrus@ruled and-walrus@today comp-walrus@ruled comp-walrus@today elif-walrus@ruled "
+                                "elif-walrus@today else except finally for if match or-walrus@ruled or-walrus@today try while with",
+                                "read for a store to the region's binding where it is in scope (binder-body-store, "
+                                "walrus-name-store); no shape stores to a block's declaration in its body, to a "
+                                "comprehension walrus's name, or to an `and`/`or`/`elif` header's name where it is seen"),
+}  # fmt: skip
+INERT_MASKED = {
+    "BINDING_KINDS.const.rebindable=True": "declaration-over-fixed stops on 256 declarations over a const; the claims left still give SPY0225 and SPY0623",
+    "BINDING_KINDS.module_let.rebindable@ruled=True": "the same 256 over a module `let`, as ruled",
+    "REGIONS.comp-walrus.unbinds=True": "read-region-unready stops on 3 reads after a comprehension walrus; read-unbound still refuses each SPY0200",
+    "SCOPE_KINDS.def.declares=False": "cannot-declare-crossing fires on 1,166 more shapes today (48 ruled), each also refused SPY0621 by crossing",
+    "SCOPE_KINDS.lambda.declares=True": "cannot-declare-crossing stops on 90 shapes today (1 ruled), each still refused SPY0621 by crossing",
+    **{f"REGIONS.{r}.python_local=False": "read by Facts.comp_binder on 1 to 4 reads today; no claim fires differently"
+       for r in ("and-walrus", "comp-walrus", "elif-walrus", "if-walrus", "or-walrus", "stmt-walrus", "stmt-walrus-var",
+                 "while-walrus")},
+    **{f"REGIONS.{r}.target=True": "read on 4 reads per stage under `global x` past a block's declaration; "
+       "binding-under-declaration refuses each SPY0623 either way, and no claim fires differently"
+       for r in ("if", "else", "while", "for", "try", "except", "finally", "match", "with")},
+}  # fmt: skip
+
+
+def test_every_cell_moves_a_shape_or_says_why(ctx):
+    """The cells a flip moves nothing for are exactly INERT_UNREAD's and INERT_MASKED's, each with its reason: every
+    other boolean cell's flip moves at least one shape at a stage, so a mutated one turns the gate red. An UNREAD
+    cell is read by no judgement (experiment.readers), a MASKED one by some."""
+    from build_tools.semantic_model.experiment import flipped_cell, flips, readers
+
+    reach = readers(ctx.shapes)
+    by_name = {v.name: v for v in flips()}
+    inert = {name for name, by in ctx.flips.items() if all(c.changed == 0 for c in by.values())}
+    unread = set()
+    for (table, col), (rows, why) in INERT_UNREAD.items():
+        assert why
+        for row in rows.split():
+            stage = f"@{row.split('@')[1]}" if "@" in row else ""
+            row = row.split("@")[0]
+            value = binding.value_at(getattr(binding, table)[row][col], stage[1:] or "today")
+            unread.add(f"{table}.{row}.{col}{stage}={not value}")
+    assert unread.isdisjoint(INERT_MASKED) and all(INERT_MASKED.values())
+    assert inert == unread | set(INERT_MASKED)
+    for name in inert:
+        read = any(reach.get((s, flipped_cell(by_name[name]))) for s in STAGES)
+        assert read == (name in INERT_MASKED), name
+    assert (len(ctx.flips), len(unread), len(INERT_MASKED)) == (205, 99, 22)
+
+
 def test_every_decision_card_has_a_status_line(pages):
     """The status lines come from one table (review.STATUS), keyed by the stable anchors."""
     page = pages[0]
