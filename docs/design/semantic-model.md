@@ -56,6 +56,12 @@ A claim does not know the other claims exist. `judge()` applies all of them to a
 Two refusals never clash. A program can be wrong twice, and the compiler reports the one it reaches
 first.
 
+Two claims answer by judging another program: a read under a declaration reads what the declaration
+names (the same program with the `global x` / `nonlocal x` as the use), and a walrus does what its
+store does. Where that judgement is a clash or a gap, the claim passes it on (`unsettled`): the outer
+program is a clash or a gap too, never a derived refusal that agrees with any code. No variant leaves
+one unsettled (`test_no_answer_rests_on_an_unsettled_one`).
+
 ### The three ways a clash is settled
 
 Each is recorded as data, and no other way exists in the model.

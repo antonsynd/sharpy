@@ -286,7 +286,9 @@ def _binder_variant(name: str, question: str, claim: Claim, disable: Tuple[str, 
         add=(claim,),
         resolve=tuple(
             Resolution(loser, (claim.id,), "text", f"Variant: {claim.source}")
-            for loser in ("read-own", "read-enclosing", "read-module")
+            # declaration-writes: a nested def's `global x` under the refused binder (the declared read's
+            # sub-judgement), which the refusal of the program decides
+            for loser in ("read-own", "read-enclosing", "read-module", "declaration-writes")
         ) + (
             Resolution(claim.id, ("declaration-reads",), "text",
                        "R-RK: a read under its own function's declaration reads what the declaration names."),
@@ -359,8 +361,9 @@ _BINDER_LOSERS = (
     *(Resolution(loser, ("binder-writes",), "text",
                  "Binders write (2026-12-12): the read after the binder sees the binding it wrote.")
       for loser in ("read-own", "read-enclosing", "read-module", "declaration-reads")),
-    Resolution("read-module", ("binder-reuses-module",), "text",
-               "The binders ruling extended (2026-12-12): a binder that reuses a module variable refuses the program."),
+    *(Resolution(loser, ("binder-reuses-module",), "text",
+                 "The binders ruling extended (2026-12-12): a binder that reuses a module variable refuses the program.")
+      for loser in ("read-module", "declaration-writes")),
     *(Resolution(loser, ("binder-reuses-local",), "text",
                  "The binders ruling (2026-12-11): a binder that reuses a visible local refuses the program.")
       for loser in ("read-own", "read-enclosing", "binder-body-store")),
@@ -377,7 +380,7 @@ _LOCAL_RESOLUTIONS = tuple(
 _MODULE_RESOLUTIONS = (
     *(Resolution(loser, ("binder-reuses-module",), "text",
                  "The binders ruling extended (2026-12-12): a binder that reuses a module variable refuses the program.")
-      for loser in ("read-own", "read-enclosing", "read-module")),
+      for loser in ("read-own", "read-enclosing", "read-module", "declaration-writes")),
     Resolution("binder-reuses-module", ("declaration-reads",), "text",
                "R-RK: a read under its own function's declaration reads what the declaration names."),
 )

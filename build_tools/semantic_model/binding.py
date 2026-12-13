@@ -1057,11 +1057,17 @@ Verdict = Tuple[
     str, object
 ]  # ("refuse", "SPY0621") | ("refuse", "*") | ("run", target) | ("raise", "UnboundLocalError")
 #   target: ("own",) | ("frame", i) | ("module",) | ("new",); a read's ("frame", i, when), when
-#   "call" or "made"; "raise" (a run that stops with that exception) is a variant's only
+#   "call" or "made"; "raise" (a run that stops with that exception) is a variant's only;
+#   ("unsettled", "clash" | "gap"): a claim that defers to another judgement (a declared read, a walrus
+#   that does what its store does) and found it unsettled, which leaves this one unsettled too
 
 
 def refuse(code: str) -> Verdict:
     return ("refuse", code)
+
+
+def unsettled(status: str) -> Verdict:
+    return ("unsettled", status)
 
 
 def run(*target: object) -> Verdict:
@@ -1486,6 +1492,8 @@ class Judgement:
         runs: List[Verdict] = []
         codes: List[str] = []
         for _, v in self.fired:
+            if v[0] == "unsettled":
+                continue  # no verdict: `status` says the judgement is unsettled
             if v[0] in ("run", "raise") and v not in runs:
                 runs.append(v)
             elif v[0] == "refuse" and v[1] not in codes:
@@ -1494,6 +1502,11 @@ class Judgement:
 
     @property
     def status(self) -> str:
+        """`derived` (one verdict), `gap` (none) or `clash` (more than one). A claim that defers to an
+        unsettled judgement passes its status on: a derived answer is never built on an unsettled one."""
+        deferred = [v[1] for _, v in self.fired if v[0] == "unsettled"]
+        if deferred:
+            return "clash" if "clash" in deferred else "gap"
         return {0: "gap", 1: "derived"}.get(len(self.verdicts), "clash")
 
 
@@ -1525,9 +1538,9 @@ def _as_store(c: Config, f: Facts) -> Optional[Verdict]:
     """What the same program does with `x = 1` in place of the walrus, where that is derived and
     runs: judged at the same stage, under the same model and with all of its resolutions."""
     j = judge(replace(c, use="store"), stage=f.stage, model=f.model)
-    return (
-        j.verdicts[0] if j.status == "derived" and j.verdicts[0][0] == "run" else None
-    )
+    if j.status != "derived":
+        return unsettled(j.status)  # the store is unsettled, so what the walrus does is too
+    return j.verdicts[0] if j.verdicts[0][0] == "run" else None
 
 
 def _declared_read(c: Config, f: Facts) -> Verdict:
@@ -1538,7 +1551,7 @@ def _declared_read(c: Config, f: Facts) -> Verdict:
     frames = tuple(replace(fr, declared="") for fr in c.frames[: j + 1])
     d = judge(Config(c.module, frames, c.frames[j].declared), stage=f.stage, model=f.model)
     if d.status != "derived":
-        return refuse("*")
+        return unsettled(d.status)  # never a wildcard refusal: `*` agrees with any refused code
     v = d.verdicts[0]
     if v[0] == "refuse":
         return refuse("|".join(v[1]))

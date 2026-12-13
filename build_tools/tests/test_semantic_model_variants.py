@@ -586,6 +586,33 @@ def test_ruling_a_retires_nonlocal():
     assert decides("global") == (88, 1663, 189)
 
 
+def _unsettled(j) -> list:
+    return [cl.id for cl, v in j.fired if v[0] == "unsettled"]
+
+
+def test_no_answer_rests_on_an_unsettled_one():
+    """A claim that defers to another judgement (a declared read: the declaration's own; a walrus: its
+    store's) passes that judgement's clash or gap on (binding.unsettled), never a wildcard refusal that
+    agrees with any code. Under the baseline and every variant, at both stages, no claim defers to an
+    unsettled judgement, so every derived verdict rests on a derived one. The control drops the
+    resolution that lets the binder-reuse refusal decide a nested `global x` write: the sub-judgement
+    clashes, and the read under it is a clash too, not a derived refusal."""
+    for name in [None, *sorted(VARIANTS)]:
+        model = apply(VARIANTS[name]) if name else None
+        for stage in STAGES:
+            at = (VARIANTS[name].stage if name else None) or stage
+            for c in EVERY:
+                j = judge(c, stage=at, model=model)
+                assert not _unsettled(j), (name, at, c.key(), _unsettled(j))
+    control = apply(
+        Variant("control", "?", drop=("declaration-writes < binder-reuses-module",)),
+        base=apply(VARIANTS["binders-no-reuse"]),
+    )
+    judged = [judge(c, stage="ruled", model=control) for c in EVERY]
+    hit = [j for j in judged if _unsettled(j)]
+    assert any(j.config.use == "read" for j in hit) and all(j.status == "clash" for j in hit)
+
+
 def test_the_three_designs_derive_every_shape():
     """Declare or write, decided 2026-12-13 (owner: "B"): `positions` (B) is the model as ruled, and
     the hybrid ruled 2026-12-12 (C, `binders-write`) and `keyword-only` (A) are its counter-variants.
