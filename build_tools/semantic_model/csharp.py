@@ -274,6 +274,24 @@ def normal(observation: Optional[str]) -> Optional[str]:
 _ORACLE: Optional[Path] = None
 
 
+def oracle_sources() -> List[str]:
+    """CsOracle's sources: every file git tracks, or would track, in its directory (relative paths,
+    sorted). A file added there changes the build's digest and is copied with the rest."""
+    done = subprocess.run(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "--", "."],
+        cwd=PROJECT.parent, capture_output=True, text=True, check=True,
+    )
+    return sorted(set(done.stdout.split()))
+
+
+def oracle_digest(root: Path, files: List[str]) -> str:
+    """The digest of `files` under `root`: each one's relative path and bytes."""
+    h = hashlib.sha256()
+    for name in files:
+        h.update(name.encode() + b"\0" + (root / name).read_bytes() + b"\0")
+    return h.hexdigest()[:16]
+
+
 def oracle() -> Path:
     """CsOracle.dll, built once per version of its sources and reused (by every call in a process, and
     by later processes): the project is copied out of the repository and built there, so no `obj/` lands
@@ -282,15 +300,16 @@ def oracle() -> Path:
     global _ORACLE
     if _ORACLE is not None and _ORACLE.is_file():
         return _ORACLE
-    sources = (PROJECT, PROJECT.parent / "Program.cs")
-    digest = hashlib.sha256(b"".join(p.read_bytes() for p in sources)).hexdigest()[:16]
+    sources = oracle_sources()
+    digest = oracle_digest(PROJECT.parent, sources)
     root = Path(os.environ.get("SHARPY_CSORACLE_CACHE") or tempfile.gettempdir()) / f"sharpy-csoracle-{digest}"
     dll = root / "bin" / "CsOracle.dll"
     if not dll.is_file():
         work = Path(tempfile.mkdtemp(prefix="sharpy-csoracle-build-"))
         try:
-            for p in sources:
-                shutil.copy(p, work / p.name)
+            for name in sources:
+                (work / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(PROJECT.parent / name, work / name)
             _dotnet(["build", str(work / PROJECT.name), "-c", "Release", "-o", str(work / "bin"), "--nologo", "-v", "q"])
             root.mkdir(parents=True, exist_ok=True)
             try:

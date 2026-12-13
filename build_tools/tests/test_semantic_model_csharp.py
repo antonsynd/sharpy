@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 import shutil
+import subprocess
 from collections import Counter
 
 import pytest
@@ -234,6 +235,23 @@ def test_the_oracle_is_built_outside_the_tree(tmp_path, monkeypatch):
     built = dll.stat().st_mtime_ns  # taken before the second call: a rebuild would move it
     monkeypatch.setattr(csharp, "_ORACLE", None)
     assert csharp.oracle() == dll and dll.stat().st_mtime_ns == built
+
+
+def test_the_oracle_digests_every_source_in_its_directory(tmp_path):
+    """CsOracle's build is keyed by every file git tracks in its directory, not a fixed list: the
+    project and its program are among them, and a file added changes the digest (so the cache cannot
+    serve a build made without it)."""
+    sources = csharp.oracle_sources()
+    tracked = subprocess.run(
+        ["git", "ls-files", "--", "."], cwd=csharp.PROJECT.parent, capture_output=True, text=True, check=True
+    ).stdout.split()
+    assert set(tracked) <= set(sources) and {"CsOracle.csproj", "Program.cs"} <= set(sources)
+    (tmp_path / "A.cs").write_text("class A {}")
+    (tmp_path / "B.cs").write_text("class B {}")
+    one, two = csharp.oracle_digest(tmp_path, ["A.cs"]), csharp.oracle_digest(tmp_path, ["A.cs", "B.cs"])
+    assert one != two
+    (tmp_path / "B.cs").write_text("class B { }")
+    assert csharp.oracle_digest(tmp_path, ["A.cs", "B.cs"]) != two
 
 
 @pytest.mark.semantic_live
