@@ -308,6 +308,17 @@ def test_the_glossary_has_an_example_for_every_term(pages):
     assert "part of the same function" not in page
 
 
+def _mismatches(checks):
+    """Run (what, measure, program, expected) checks four at a time (each a sharpyc or python process);
+    the (what, expected, measured) of every one that differs."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(4) as pool:
+        seen = list(pool.map(lambda check: check[1](check[2]), checks))
+    return [(what, expected, got) for (what, _, _, expected), got in zip(checks, seen) if got != expected]
+
+
+@pytest.mark.semantic_live
 def test_the_glossary_examples_are_measured():
     """The hand measurements on the page are what this compiler and python do. Skips without a
     built compiler, like test_the_cache_is_what_this_compiler_does."""
@@ -318,33 +329,34 @@ def test_the_glossary_examples_are_measured():
         sharpyc_path()
     except (EvidenceError, OSError, FileNotFoundError) as exc:
         pytest.skip(f"no built compiler: {exc}")
+    checks = []  # (what, measure, program, expected), run four at a time
     programs = list(review.GLOSSARY_EXAMPLES.values()) + [review.BLOCKS_EXAMPLE, review.BLOCKS_AFTER]
     for snippet, sharpy, python in programs:
         if not sharpy:
             continue
-        assert measure_sharpy(snippet) == sharpy, snippet
+        checks.append((snippet, measure_sharpy, snippet, sharpy))
         if python != "-":
-            assert measure_python(snippet + "main()\n") == python, snippet
-    assert measure_sharpy(review.MODULE_LET) == review.MODULE_LET_SEEN[0]
+            checks.append((snippet, measure_python, snippet + "main()\n", python))
+    checks.append(("MODULE_LET", measure_sharpy, review.MODULE_LET, review.MODULE_LET_SEEN[0]))
     for what, snippet, seen in review.CONST_PROBES + review.LET_PROBES + review.VAR_PROBES:  # and #1974's `var`
-        assert measure_sharpy(snippet) == seen, what
+        checks.append((what, measure_sharpy, snippet, seen))
     for _, what, snippet, seen in review.CLASS_PROBES:  # the class-body `let` (2026-12-12)
-        assert measure_sharpy(snippet) == seen, what
+        checks.append((what, measure_sharpy, snippet, seen))
     for what, snippet, seen, _, _ in review.CLASS_ONCE:  # "exactly once": today's `@final`
-        assert measure_sharpy(snippet) == seen, what
+        checks.append((what, measure_sharpy, snippet, seen))
     for what, snippet, seen in review.CLASS_FLOW:
-        assert measure_sharpy(snippet) == seen, what
+        checks.append((what, measure_sharpy, snippet, seen))
     for (program, binder), (snippet, sharpy, python) in review.RQS_PROBES.items():  # R-QS amended
-        assert measure_sharpy(snippet) == sharpy, (program, binder)
+        checks.append(((program, binder), measure_sharpy, snippet, sharpy))
         if python != "-":
-            assert measure_python(snippet + "main()\n") == python, (program, binder)
+            checks.append(((program, binder), measure_python, snippet + "main()\n", python))
     for where, body, bare, python, let, var in review.KW_WALRUS:  # the keyword walrus forms (2026-12-12)
         program = review.kw_walrus_program(body, "bare")
-        assert measure_sharpy(program) == bare, where
         twin = program.replace(" -> None", "").replace(": () -> int", "") + "main()\n"
-        assert measure_python(twin) == python, where
-        assert measure_sharpy(review.kw_walrus_program(body, "let")) == let, where
-        assert measure_sharpy(review.kw_walrus_program(body, "var")) == var, where
+        checks += [(where, measure_sharpy, program, bare), (where, measure_python, twin, python),
+                   (where, measure_sharpy, review.kw_walrus_program(body, "let"), let),
+                   (where, measure_sharpy, review.kw_walrus_program(body, "var"), var)]  # fmt: skip
+    assert len(checks) > 100 and _mismatches(checks) == []
 
 
 def test_the_mental_model_reads_the_model(ctx, pages):
@@ -1083,25 +1095,29 @@ def test_the_walrus_positions_scan():
         "while": 19, "statement": 21, "if": 9, "comprehension": 3, "lambda": 2, "elif": 1, "case": 1}
 
 
+@pytest.mark.semantic_live
 def test_the_walrus_scope_probes_are_measured():
     """The keyword walrus card's scope table (review.WALRUS_SCOPE_SEEN): python here, this compiler
     where one is built; the C# column is test_the_walrus_scope_twins_are_what_roslyn_does's."""
     from build_tools.ruling_evidence import EvidenceError, measure_python, sharpyc_path
     from build_tools.semantic_model.measure import measure_sharpy_stable as measure_sharpy
 
-    for (case, site), (_, python, _) in review.WALRUS_SCOPE_SEEN.items():
-        assert measure_python(review.walrus_scope_python(review.walrus_scope_program(case, site))) == python, (case, site)
     program, sharpy, python = review.WALRUS_WHILE_CLOSURE
-    assert measure_python(review.walrus_scope_python(program)) == python
+    checks = [((case, site), measure_python, review.walrus_scope_python(review.walrus_scope_program(case, site)), py)
+              for (case, site), (_, py, _) in review.WALRUS_SCOPE_SEEN.items()]  # fmt: skip
+    checks.append(("while-closure", measure_python, review.walrus_scope_python(program), python))
+    assert _mismatches(checks) == []
     try:
         sharpyc_path()
     except (EvidenceError, OSError, FileNotFoundError) as exc:
         pytest.skip(f"no built compiler: {exc}")
-    for (case, site), (sharpy_seen, _, _) in review.WALRUS_SCOPE_SEEN.items():
-        assert measure_sharpy(review.walrus_scope_program(case, site)) == sharpy_seen, (case, site)
-    assert measure_sharpy(program) == sharpy
+    checks = [((case, site), measure_sharpy, review.walrus_scope_program(case, site), seen)
+              for (case, site), (seen, _, _) in review.WALRUS_SCOPE_SEEN.items()]  # fmt: skip
+    checks.append(("while-closure", measure_sharpy, program, sharpy))
+    assert _mismatches(checks) == []
 
 
+@pytest.mark.semantic_live
 def test_the_walrus_scope_twins_are_what_roslyn_does():
     """The scope table's C# column and the `while` closure twin, measured again with Roslyn."""
     import shutil
@@ -1117,6 +1133,7 @@ def test_the_walrus_scope_twins_are_what_roslyn_does():
     assert seen == expected
 
 
+@pytest.mark.semantic_live
 def test_the_closure_programs_are_measured():
     """The per-pass table (start-declare-or-write): python here, and this compiler where one is built.
     The C# column is test_the_closure_twins_are_what_roslyn_does's (test_semantic_model_csharp)."""

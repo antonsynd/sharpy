@@ -202,6 +202,7 @@ def test_the_hand_programs_are_the_cached_ones():
 LIVE_EVERY = 200
 
 
+@pytest.mark.semantic_live
 def test_the_csharp_cache_is_what_roslyn_does():
     """A sample of twins and every hand program, measured again; a difference means the cache is
     stale: `python3 -m build_tools.semantic_model.measure --csharp --fresh`."""
@@ -216,6 +217,7 @@ def test_the_csharp_cache_is_what_roslyn_does():
     assert seen == cached
 
 
+@pytest.mark.semantic_live
 def test_the_oracle_is_built_outside_the_tree(tmp_path, monkeypatch):
     """CsOracle is built once per version of its sources, in a cache outside the repository: building it
     writes nothing under build_tools/semantic_model/csharp (no `obj/`, so the repository's
@@ -233,6 +235,7 @@ def test_the_oracle_is_built_outside_the_tree(tmp_path, monkeypatch):
     assert csharp.oracle() == dll and dll.stat().st_mtime_ns == dll.stat().st_mtime_ns
 
 
+@pytest.mark.semantic_live
 def test_the_closure_twins_are_what_roslyn_does():
     """The per-pass table's C# column (review.CLOSURES; start-declare-or-write) and C#'s own `for`
     loop, measured again: `foreach` makes a fresh variable per pass (C# 5 on), `for (;;)` shares one,

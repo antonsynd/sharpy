@@ -4,8 +4,11 @@
 > here is ruled. The model is `build_tools/semantic_model/`; its gate is `pytest
 > build_tools/tests/test_semantic_model.py build_tools/tests/test_semantic_model_variants.py
 > build_tools/tests/test_semantic_model_ruletable.py build_tools/tests/test_semantic_model_review.py
-> build_tools/tests/test_semantic_model_csharp.py` (253 tests, about 11 min; five re-measure programs
-> and skip without a built compiler, three re-measure C# twins and skip without dotnet).
+> build_tools/tests/test_semantic_model_csharp.py` (270 tests). 261 read the cache and run in about
+> 1.5 min (`-m "not semantic_live"`, CI's `test` job); the 9 marked `semantic_live` (build_tools/pytest.ini)
+> take about 5 min and run in CI's `semantic-live` job: five re-measure programs with sharpyc and python
+> (they skip without a built compiler), three re-measure C# twins (they skip without dotnet; the job
+> fails on a skip), and the full sweep against its pruned form.
 > The owner's review page is generated from the model, never written by hand: `python -m
 > build_tools.semantic_model.review --out <dir>/index.html` (its decision cards carry the owner's
 > questions below with every number computed at generation time). Measured

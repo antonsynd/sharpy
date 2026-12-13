@@ -800,6 +800,7 @@ def test_what_the_pending_rulings_change_is_counted():
 LIVE_EVERY = 100  # one config in a hundred, across the sorted keys: every chain and every use is in it
 
 
+@pytest.mark.semantic_live
 def test_the_cache_is_what_this_compiler_does():
     """The other tests read the cache. This one keeps it honest where a compiler is built (CI builds
     one): a sample is measured again, and a difference means the cache is stale, so
