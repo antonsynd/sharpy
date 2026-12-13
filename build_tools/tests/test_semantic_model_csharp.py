@@ -231,8 +231,9 @@ def test_the_oracle_is_built_outside_the_tree(tmp_path, monkeypatch):
     dll = csharp.oracle()
     assert dll.is_file() and tmp_path in dll.parents and csharp.REPO not in dll.parents
     assert {p: p.stat().st_mtime_ns for p in tree.rglob("*")} == before
+    built = dll.stat().st_mtime_ns  # taken before the second call: a rebuild would move it
     monkeypatch.setattr(csharp, "_ORACLE", None)
-    assert csharp.oracle() == dll and dll.stat().st_mtime_ns == dll.stat().st_mtime_ns
+    assert csharp.oracle() == dll and dll.stat().st_mtime_ns == built
 
 
 @pytest.mark.semantic_live
