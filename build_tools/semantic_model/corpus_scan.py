@@ -10,8 +10,78 @@ body (`for x in y: f(x)`) and `case` captures are not scanned.
     python3 -m build_tools.semantic_model.corpus_scan    # prints the counts
 """
 
+import functools
 import re
+import subprocess
 from pathlib import Path
+from typing import Dict, List, Optional
+
+# The corpus the review page's scans count: the .spy sources at this commit of `dev`, read from git, so the
+# counts are a dated record that no later fixture change moves (and no CI path filter has to watch). The
+# working tree is read only where `at` is None. Re-pinned by hand, with the page's numbers re-derived.
+CORPUS_AT = "73ac98cf28c9f4a5a783c1a23ac65f7924040ddc"  # dev, 2026-12-11 (#2857)
+REPO = Path(__file__).resolve().parents[2]
+
+
+class Snapshot:
+    """The repository's files at a commit (`at`), or in the working tree (None)."""
+
+    def __init__(self, repo: Path = REPO, at: Optional[str] = CORPUS_AT):
+        self.repo, self.at = Path(repo), at
+        self._listing: Optional[List[str]] = None
+        self._text: Dict[str, str] = {}
+
+    def _git(self, *args: str, data: Optional[bytes] = None) -> bytes:
+        return subprocess.run(["git", *args], cwd=self.repo, input=data, capture_output=True, check=True).stdout
+
+    def listing(self) -> List[str]:
+        """Every file at `at` (git mode only)."""
+        if self._listing is None:
+            self._listing = sorted(self._git("ls-tree", "-r", "--name-only", self.at).decode().split("\n")[:-1])
+            self._listed = set(self._listing)
+        return self._listing
+
+    def files(self, root: str, suffix: str = ".spy") -> List[str]:
+        """The files under `root` (repo-relative) ending in `suffix`, sorted."""
+        if self.at is None:
+            return sorted(str(p.relative_to(self.repo)) for p in (self.repo / root).rglob("*" + suffix))
+        prefix = root.rstrip("/") + "/"
+        return [f for f in self.listing() if f.startswith(prefix) and f.endswith(suffix)]
+
+    def exists(self, path: str) -> bool:
+        if self.at is None:
+            return (self.repo / path).is_file()
+        self.listing()
+        return path in self._listed
+
+    def text(self, path: str) -> str:
+        if path not in self._text:
+            if self.at is None:
+                self._text[path] = (self.repo / path).read_text(encoding="utf-8", errors="replace")
+            elif path.endswith(".spy"):  # the first .spy read brings every .spy at the commit, in one batch
+                self.preload([f for f in self.listing() if f.endswith(".spy")])
+            else:
+                self._text[path] = self._git("show", f"{self.at}:{path}").decode("utf-8", errors="replace")
+        return self._text[path]
+
+    def preload(self, paths: List[str]) -> None:
+        """Read `paths` in one `git cat-file --batch` (thousands of `git show` would take a minute)."""
+        todo = [p for p in paths if p not in self._text]
+        if self.at is None or not todo:
+            return
+        out = self._git("cat-file", "--batch", data="".join(f"{self.at}:{p}\n" for p in todo).encode())
+        i = 0
+        for path in todo:
+            header_end = out.index(b"\n", i)
+            size = int(out[i:header_end].split()[2])
+            self._text[path] = out[header_end + 1 : header_end + 1 + size].decode("utf-8", errors="replace")
+            i = header_end + 1 + size + 1
+
+
+@functools.lru_cache(maxsize=None)
+def snapshot(at: Optional[str] = CORPUS_AT) -> Snapshot:
+    """One Snapshot per commit for the process: the corpus is read once however many scans read it."""
+    return Snapshot(REPO, at)
 
 KW = {
     "False",
@@ -108,8 +178,8 @@ def binds(stmt: str):
     return []
 
 
-def scan(path: Path):
-    lines = clean(path.read_text(errors="replace"))
+def scan(path: Path, text: Optional[str] = None):
+    lines = clean(path.read_text(errors="replace") if text is None else text)
     stmts = logical(lines)
     modvars = set()
     for ind, s, _ in stmts:
@@ -266,21 +336,6 @@ def scan(path: Path):
     return res
 
 
-def main(roots):
-    tot = {}
-    files = 0
-    for root in roots:
-        for p in sorted(Path(root).rglob("*.spy")):
-            files += 1
-            r = scan(p)
-            for k, v in r.items():
-                if isinstance(v, list):
-                    tot.setdefault(k, []).extend(v)
-                else:
-                    tot[k] = tot.get(k, 0) + v
-    return files, tot
-
-
 ROOTS = {
     "stdlib": ("src/Sharpy.Stdlib/spy",),
     "fixtures": (
@@ -290,17 +345,27 @@ ROOTS = {
 }
 
 
-def corpus(repo: Path) -> dict:
-    """{corpus: {"files": n, key: count or list of "path:line:name"}} over ROOTS."""
+@functools.lru_cache(maxsize=None)
+def corpus(at: Optional[str] = CORPUS_AT) -> dict:
+    """{corpus: {"files": n, key: count or list of "path:line:name"}} over ROOTS, at `at` (Snapshot)."""
+    snap = snapshot(at)
     out = {}
     for name, roots in ROOTS.items():
-        files, tot = main([repo / r for r in roots])
-        out[name] = {"files": files, **tot}
+        paths = [f for r in roots for f in snap.files(r)]
+        snap.preload(paths)
+        tot: dict = {}
+        for path in paths:
+            for k, v in scan(snap.repo / path, snap.text(path)).items():
+                if isinstance(v, list):
+                    tot.setdefault(k, []).extend(v)
+                else:
+                    tot[k] = tot.get(k, 0) + v
+        out[name] = {"files": len(paths), **tot}
     return out
 
 
 if __name__ == "__main__":
-    for name, r in corpus(Path(__file__).resolve().parents[2]).items():
+    for name, r in corpus().items():
         print(name, {k: (len(v) if isinstance(v, list) else v) for k, v in r.items()})
 
 
@@ -373,11 +438,12 @@ def _operand(s: str, at: int, lo: int) -> str:
     return found
 
 
-def walrus_sites(path: Path):
+def walrus_sites(path: Path, text: Optional[str] = None):
     """[(line, name, position, operand, reads)] for each new-name walrus in `path`; reads is a set of READS."""
-    lines = clean(path.read_text(errors="replace"))
+    text = path.read_text(errors="replace") if text is None else text
+    lines = clean(text)
     stmts = logical(lines)
-    news = {(int(x.rsplit(":", 2)[1]), x.rsplit(":", 2)[2]) for x in scan(path)["walrus_new"]}
+    news = {(int(x.rsplit(":", 2)[1]), x.rsplit(":", 2)[2]) for x in scan(path, text)["walrus_new"]}
     out = []
     for k, (ind, s, ln) in enumerate(stmts):
         for m in re.finditer(rf"(?<![.\w])({NAME})\s*:=", s):
@@ -448,15 +514,18 @@ def walrus_sites(path: Path):
     return out
 
 
-def walrus_positions(repo: Path) -> dict:
-    """{corpus: [(path:line:name, position, operand, sorted reads, in an .error fixture)]} over ROOTS."""
+@functools.lru_cache(maxsize=None)
+def walrus_positions(at: Optional[str] = CORPUS_AT) -> dict:
+    """{corpus: [(path:line:name, position, operand, sorted reads, in an .error fixture)]} over ROOTS, at `at`."""
+    snap = snapshot(at)
     out = {}
     for name, roots in ROOTS.items():
         rows = []
-        for root in roots:
-            for p in sorted((repo / root).rglob("*.spy")):
-                for ln, n, position, operand, reads in walrus_sites(p):
-                    rel = p.relative_to(repo)
-                    rows.append((f"{rel}:{ln}:{n}", position, operand, tuple(sorted(reads)), p.with_suffix(".error").exists()))
+        paths = [f for r in roots for f in snap.files(r)]
+        snap.preload(paths)
+        for rel in paths:
+            for ln, n, position, operand, reads in walrus_sites(snap.repo / rel, snap.text(rel)):
+                error = snap.exists(rel[: -len(".spy")] + ".error")
+                rows.append((f"{rel}:{ln}:{n}", position, operand, tuple(sorted(reads)), error))
         out[name] = rows
     return out

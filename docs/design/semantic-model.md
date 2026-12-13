@@ -1759,7 +1759,7 @@ C#, refuses the read after it. A finding, filed as a cell on the class tracker #
 is definitely assigned there (Python runs it); it needs a walrus on the right of `and` and a closure
 read (a lambda or a nested def), and reproduces in an `if` test too.
 
-**Real code** (`corpus_scan.walrus_positions`, a textual scan): the stdlib has 0 walruses on a new
+**Real code** (`corpus_scan.walrus_positions`, a textual scan at `CORPUS_AT`): the stdlib has 0 walruses on a new
 name; the fixtures 56, each `(let ...)` or `(var ...)` under B. 30 sit in a statement's header (9
 `if`, 1 `elif`, 19 `while`, 1 `case`): 3 are read after the statement (1 of them in an `.error`
 fixture that expects that read refused), 26 only inside it, 1 never; 2 are read in a later arm (an
@@ -1813,7 +1813,9 @@ the outer variable where Python's loop wrote it. (A) refuses every bare binder o
 spelled `for var x`, those mean what (B)'s do.
 
 **Real code** (`build_tools/semantic_model/corpus_scan.py`, a textual scan: indentation scopes, no
-parser; the stdlib's 61 files and the fixtures' 4,290, Integration and Conformance): bare walruses on
+parser; the stdlib's 61 files and the fixtures' 4,290, Integration and Conformance, read from git at
+`corpus_scan.CORPUS_AT`, a commit of `dev`, so the counts are a dated record no later fixture moves; the
+page's other scans of the fixtures and the stdlib, and the tests that pin them, read the same commit): bare walruses on
 a name nothing visible binds, each `(let ...)` under (B) and (A): stdlib 0, fixtures 56 of 88 (9 in
 `.error` fixtures). Binder targets that reuse a visible name: `for` stdlib 0 of 74, fixtures 19 of
 608 (10 `.error`); `with`/`except ... as` stdlib 0 of 39, fixtures 11 of 200; a comprehension's

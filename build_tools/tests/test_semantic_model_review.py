@@ -602,17 +602,16 @@ def test_the_work_list_cites_what_is_there():
     assert {w[1] for w in review.WORK} == {review.NOW, review.STAGE2}
     spec = 0
     for group, when, what, ref in review.WORK:
-        if "|" in ref:
+        if "|" in ref:  # the quote is still in the chapter; the line number is the page's pointer only
             where, quote = ref.split("|", 1)
-            file, line = where.rsplit(":", 1)
-            text = (repo / "docs/language_specification" / file).read_text().split("\n")[int(line) - 1]
-            assert quote in text, ref
+            file, _ = where.rsplit(":", 1)
+            assert quote in (repo / "docs/language_specification" / file).read_text(), ref
             spec += 1
         elif ref.startswith("R-"):
             assert f"\n- id: {ref}\n" in rulings, ref
         elif ref.startswith("docs/"):
-            file, line = ref.rsplit(":", 1)
-            assert "P21c" in (repo / file).read_text().split("\n")[int(line) - 1]
+            file, _ = ref.rsplit(":", 1)
+            assert "P21c" in (repo / file).read_text()
     # no-global, binders write and the retired keywordless form added six (2026-12-12); design B three
     # (2026-12-13: the walrus's scoping, the comprehension walrus, N5's S2 sentence); the scope rulings
     # three (2026-12-13: the walrus's lifetime, and the iteration-variable rebinding in both chapters)
@@ -627,20 +626,21 @@ def test_ruling_c_is_the_stdlib():
     """Ruling C's card against the stdlib sources: each of the 16 is declared at module level with the
     initializer the card shows, and is written under `global x` exactly where the card says; the
     whole-stdlib counts are a scan of the same files."""
-    from pathlib import Path
+    from build_tools.semantic_model.corpus_scan import snapshot
 
-    spy = Path(review.REPO) / review.STDLIB_DIR
+    snap = snapshot()  # the stdlib as scanned (corpus_scan.CORPUS_AT): a dated record no later edit moves
     for file, name, init, written, probe in review.STDLIB_READ_BARE:
-        lines = (spy / file).read_text().split("\n")
+        lines = snap.text(f"{review.STDLIB_DIR}/{file}").split("\n")
         assert any(re.fullmatch(rf"{re.escape(name)}\s*:\s*[^=]+?\s*=\s*{re.escape(init)}\s*", l) for l in lines), name
         globals_ = [i for i, l in enumerate(lines, 1) if re.match(rf"\s+global\b.*\b{re.escape(name)}\b", l)]
         assert globals_ == ([written] if written else []), (file, name)
         assert (probe is None) == bool(written)
     decl = re.compile(r"^(?!const\b|let\b|var\b|def\b|class\b)([A-Za-z_]\w*)\s*:\s*[^=]+?=")
-    files = sorted(spy.glob("*.spy"))
-    found = {(f.name, m[1]) for f in files for l in f.read_text().split("\n") if (m := decl.match(l))}
+    files = [f for f in snap.files(review.STDLIB_DIR) if "/" not in f[len(review.STDLIB_DIR) + 1 :]]
+    name = lambda f: f.rsplit("/", 1)[1]  # noqa: E731
+    found = {(name(f), m[1]) for f in files for l in snap.text(f).split("\n") if (m := decl.match(l))}
     written = {(f, n) for f, n in found
-               if re.search(rf"^\s+global\b.*\b{re.escape(n)}\b", (spy / f).read_text(), re.M)}  # fmt: skip
+               if re.search(rf"^\s+global\b.*\b{re.escape(n)}\b", snap.text(f"{review.STDLIB_DIR}/{f}"), re.M)}  # fmt: skip
     assert review.STDLIB_ALL == {"files": len(files), "with": len({f for f, _ in found}), "vars": len(found),
                                  "never": len(found - written), "written": len(written)}  # fmt: skip
     assert sum(n for _, n in review.FIXTURE_CONST) == 172
@@ -690,18 +690,22 @@ def test_the_const_ruling_is_the_models(pages):
     card = pages[0].split('id="decisions-module-const"', 1)[1].split("</section>", 1)[0]
     assert "differ in no property of the model (none)" in card
     assert review.RULING_CONST_WORDS in card and sum(chosen for _, chosen in review.CONST_OPTIONS) == 1
+    from build_tools.semantic_model.corpus_scan import snapshot
+
     repo = Path(review.REPO)
-    for where, quote in review.CONST_DEFINITION:
-        file, line = where.rsplit(":", 1)
+    for where, quote in review.CONST_DEFINITION:  # still in the file; the line number is the page's pointer
+        file, _ = where.rsplit(":", 1)
         path = repo / file if file.startswith("src/") else repo / "docs/language_specification" / file
-        assert quote in path.read_text().split("\n")[int(line) - 1], where
-    # every `const` declaration of the fixtures and the conformance seeds, by position; none in the stdlib
+        assert quote in path.read_text(), where
+    # every `const` declaration of the fixtures and the conformance seeds, by position; none in the stdlib:
+    # the corpus as scanned (corpus_scan.CORPUS_AT), so a later fixture moves no count
+    snap = snapshot()
     roots = ["src/Sharpy.Compiler.Tests/Integration/TestFixtures", "src/Sharpy.Compiler.Tests/Conformance"]
     found = {"module": 0, "class body": 0, "function body": 0}
     for root in roots:
-        for f in sorted((repo / root).rglob("*.spy")):
+        for f in snap.files(root):
             stack = []
-            for line in f.read_text(encoding="utf-8").split("\n"):
+            for line in snap.text(f).split("\n"):
                 text = line.strip()
                 if not text or text.startswith("#"):
                     continue
@@ -716,7 +720,7 @@ def test_the_const_ruling_is_the_models(pages):
                     stack.append((indent, "def" if head and head.group(2) == "def" else "class" if head else "block"))
     assert found == {pos: sum(v) for pos, v in review.FIXTURE_CONSTS.items()} == {
         "module": 109, "class body": 105, "function body": 11}
-    assert not any(re.search(r"^\s*const\s", f.read_text(), re.M) for f in (repo / review.STDLIB_DIR).glob("*.spy"))
+    assert not any(re.search(r"^\s*const\s", snap.text(f), re.M) for f in snap.files(review.STDLIB_DIR))
     assert sum(sum(v) for v in review.FIXTURE_CONSTS.values()) == n["cl.fix.total"] == 225
 
 
@@ -735,10 +739,13 @@ def test_the_class_body_ruling_is_the_models(pages):
     assert "<b>instance</b>" in review.CLASS_OPTIONS[1][0]
     groups, differ = review.class_member_groups(ALL)
     assert (n["cb.groups"], n["cb.differ"]) == (groups, differ) == (933, 0)
-    tests = Path(review.REPO) / "src/Sharpy.Compiler.Tests"
+    from build_tools.semantic_model.corpus_scan import snapshot
+
+    snap = snapshot()  # the fixtures as scanned (corpus_scan.CORPUS_AT)
+    tests = "src/Sharpy.Compiler.Tests"
     assert len(review.CLASS_COMPUTED) == review.FIXTURE_CONSTS["class body"][1] == 20
     for file, line, decl, host in review.CLASS_COMPUTED:
-        lines = (tests / file).read_text(encoding="utf-8").split("\n")
+        lines = snap.text(f"{tests}/{file}").split("\n")
         text = lines[line - 1]
         assert text.strip() == decl, (file, line)
         indent = len(text) - len(text.lstrip())
@@ -772,13 +779,13 @@ def test_the_class_body_ruling_is_the_models(pages):
     # `@final` on a field: every use in the fixtures and the conformance seeds, none in the stdlib
     found = {}
     for root in ("Integration/TestFixtures", "Conformance"):
-        for f in sorted((tests / root).rglob("*.spy")):
-            if lines := review.final_fields(f.read_text(encoding="utf-8")):
-                found[str(f.relative_to(tests))] = tuple(lines)
+        for f in snap.files(f"{tests}/{root}"):
+            if lines := review.final_fields(snap.text(f)):
+                found[f[len(tests) + 1 :]] = tuple(lines)
     assert found == dict(review.FINAL_FIELDS)
-    stdlib = Path(review.REPO) / review.STDLIB_DIR
-    assert not any(review.final_fields(f.read_text(encoding="utf-8")) for f in stdlib.glob("*.spy"))
-    assert any("@final" in f.read_text(encoding="utf-8") for f in stdlib.glob("*.spy"))  # on classes
+    stdlib = [f for f in snap.files(review.STDLIB_DIR) if "/" not in f[len(review.STDLIB_DIR) + 1 :]]
+    assert not any(review.final_fields(snap.text(f)) for f in stdlib)
+    assert any("@final" in snap.text(f) for f in stdlib)  # on classes
     assert (n["cb.final.fields"], n["cb.final.files"]) == (9, 6)
 
 
@@ -876,8 +883,6 @@ def test_the_no_global_card_is_the_models(ctx, pages):
     design B on 2026-12-13), the enclosing-function twin, and the `global` lines it deprecates
     (rescanned)."""
     ctx = review.dated(ctx)  # a record: the shapes of its day
-    from pathlib import Path
-
     from build_tools.semantic_model.experiment import classify
 
     page = pages[0]
@@ -932,19 +937,21 @@ def test_the_no_global_card_is_the_models(ctx, pages):
     assert (n["ng.pairs.walrus_refused"], n["ng.pairs.stores"], n["ng.pairs.reads"]) == (17, 84, 192)
     enclosing = review.added_enclosing_variable(ctx.shapes, kept)
     assert n["ng.enclosing.walrus"] == len(enclosing[("silent", "walrus", "new", "frame")]) == 46
-    repo = Path(review.REPO)
+    from build_tools.semantic_model.corpus_scan import snapshot
 
-    def scan(root: Path):
-        files = [f for f in root.rglob("*.spy") if re.search(r"(?m)^\s*global\s", f.read_text(encoding="utf-8"))]
-        lines = sum(len(re.findall(r"(?m)^\s*global\s", f.read_text(encoding="utf-8"))) for f in files)
+    snap = snapshot()  # the sources as scanned (corpus_scan.CORPUS_AT), so a later `global` moves no count
+
+    def scan(root: str):
+        files = [f for f in snap.files(root) if re.search(r"(?m)^\s*global\s", snap.text(f))]
+        lines = sum(len(re.findall(r"(?m)^\s*global\s", snap.text(f))) for f in files)
         return files, lines
 
-    std, std_lines = scan(repo / review.STDLIB_DIR)
-    fix, fix_lines = scan(repo / "src/Sharpy.Compiler.Tests/Integration/TestFixtures")
+    std, std_lines = scan(review.STDLIB_DIR)
+    fix, fix_lines = scan("src/Sharpy.Compiler.Tests/Integration/TestFixtures")
     assert (n["ng.global.stdlib"], len(std)) == (std_lines, 2) == review.GLOBAL_LINES["stdlib"][:2]
     assert (n["ng.global.fixtures"], n["ng.global.fixture_files"]) == (fix_lines, len(fix)) == review.GLOBAL_LINES["fixtures"][:2]
-    assert sum(f.with_suffix(".expected").exists() for f in fix) == 28
-    assert sum(f.with_suffix(".error").exists() for f in fix) == 9
+    assert sum(snap.exists(f[: -len(".spy")] + ".expected") for f in fix) == 28
+    assert sum(snap.exists(f[: -len(".spy")] + ".error") for f in fix) == 9
 
 
 # ---- binders write, the keyword walrus, declare or write (2026-12-12) --------------------------
@@ -1052,8 +1059,6 @@ def test_the_walrus_positions_scan():
     """corpus_scan.walrus_positions, the keyword walrus card's real-code counts: a textual estimate,
     pinned with a positive control per class it counts (a header read after it, a later arm, an
     `elif`, `and`, `not`, a conditional expression, an `.error` fixture)."""
-    from pathlib import Path
-
     from collections import Counter
 
     from build_tools.semantic_model.corpus_scan import _operand, walrus_positions
@@ -1064,7 +1069,7 @@ def test_the_walrus_positions_scan():
                           ("    if a or (m := f()) > 0:", "or"), ("    if a and (m := f()) > 0:", "and"),
                           ("    if not (m := f()) > 0:", "not"), ("    if (m := f()) > 0:", "")):  # fmt: skip
         assert _operand(line, line.index(":="), 0) == operand, line
-    rows = walrus_positions(Path(review.REPO))
+    rows = walrus_positions()  # at corpus_scan.CORPUS_AT
     assert rows["stdlib"] == [] and len(rows["fixtures"]) == 56
     by = {"/".join(r[0].split("/")[-2:]): r[1:] for r in rows["fixtures"]}
     assert by["control_flow/walrus_while_else_declaring_read_1724.spy:11:n"] == ("while", "", ("after", "later-arm"), False)
@@ -1131,28 +1136,63 @@ def test_the_closure_programs_are_measured():
 
 
 def test_the_corpus_scan_counts():
-    """corpus_scan: a textual estimate, pinned; three fixtures are its positive controls (one hit per
-    class the card counts), and a float literal's exponent is not a name."""
-    from pathlib import Path
+    """corpus_scan: a textual estimate, pinned on the corpus as scanned (CORPUS_AT, a commit of `dev`, read
+    from git: no later fixture moves a count); three fixtures are its positive controls (one hit per class
+    the card counts), and a float literal's exponent is not a name."""
+    from build_tools.semantic_model.corpus_scan import corpus, scan, snapshot
 
-    from build_tools.semantic_model.corpus_scan import corpus, scan
-
-    repo = Path(review.REPO)
-    counts = {name: {k: len(v) if isinstance(v, list) else v for k, v in r.items()} for name, r in corpus(repo).items()}
+    snap = snapshot()
+    counts = {name: {k: len(v) if isinstance(v, list) else v for k, v in r.items()} for name, r in corpus().items()}
     assert counts["stdlib"] == {"files": 61, "walrus_new": 0, "walrus_all": 0, "for_reuse": 0, "for_all": 74,
                                 "binder_reuse": 0, "binder_all": 39, "comp_reuse": 0, "comp_all": 0,
                                 "read_after": 0, "read_after_reused": 0}  # fmt: skip
     assert counts["fixtures"] == {"files": 4290, "walrus_new": 56, "walrus_all": 88, "for_reuse": 19, "for_all": 608,
                                   "binder_reuse": 11, "binder_all": 200, "comp_reuse": 7, "comp_all": 245,
                                   "read_after": 1, "read_after_reused": 13}  # fmt: skip
-    fixtures = repo / "src/Sharpy.Compiler.Tests/Integration/TestFixtures"
-    walrus = scan(fixtures / "basics/walrus_operator_0001.spy")
+    fixtures = "src/Sharpy.Compiler.Tests/Integration/TestFixtures"
+
+    def fixture(rel: str) -> dict:
+        return scan(snap.repo / f"{fixtures}/{rel}", snap.text(f"{fixtures}/{rel}"))
+
+    walrus = fixture("basics/walrus_operator_0001.spy")
     assert [w.split(":", 1)[1] for w in walrus["walrus_new"]] == ["3:n"]
-    loop = scan(fixtures / "basics/let_after_for_loop.spy")
+    loop = fixture("basics/let_after_for_loop.spy")
     assert [w.split(":", 1)[1] for w in loop["for_reuse"]] == ["5:x:def"]
     assert [w.split(":", 1)[1] for w in loop["read_after_reused"]] == ["7:x"]
-    leak = scan(fixtures / "errors/for_loop_scope_leak_error.spy")
+    leak = fixture("errors/for_loop_scope_leak_error.spy")
     assert [w.split(":", 1)[1] for w in leak["read_after"]] == ["4:i"]
+
+
+def test_the_corpus_is_read_at_its_commit(tmp_path):
+    """The page's scans of the fixtures and the stdlib read the corpus at corpus_scan.CORPUS_AT from git, so a
+    later file moves no count and no CI path filter has to watch the fixtures. CORPUS_AT is a commit HEAD
+    contains (CI fetches the history). The control is a repository of two commits: a snapshot at the first
+    neither lists the second's file nor reads the working tree's edit."""
+    import subprocess
+
+    from build_tools.semantic_model.corpus_scan import CORPUS_AT, Snapshot, snapshot
+
+    repo = review.REPO
+    assert snapshot().at == CORPUS_AT
+    assert subprocess.run(["git", "merge-base", "--is-ancestor", CORPUS_AT, "HEAD"], cwd=repo).returncode == 0
+
+    def git(*args):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=tmp_path,
+                              capture_output=True, text=True, check=True).stdout.strip()  # fmt: skip
+
+    git("init", "-q")
+    (tmp_path / "d").mkdir()
+    (tmp_path / "d/a.spy").write_text("x = 1\n")
+    git("add", "d/a.spy")
+    git("commit", "-q", "-m", "one")
+    first = git("rev-parse", "HEAD")
+    (tmp_path / "d/b.spy").write_text("y = 2\n")
+    git("add", "d/b.spy")
+    git("commit", "-q", "-m", "two")
+    (tmp_path / "d/a.spy").write_text("x = 3\n")  # an edit in the working tree
+    then, now = Snapshot(tmp_path, first), Snapshot(tmp_path, None)
+    assert then.files("d") == ["d/a.spy"] and then.text("d/a.spy") == "x = 1\n" and not then.exists("d/b.spy")
+    assert now.files("d") == ["d/a.spy", "d/b.spy"] and now.text("d/a.spy") == "x = 3\n"
 
 
 def test_the_designs_card_is_the_models(ctx, pages):

@@ -44,6 +44,7 @@ from .experiment import readers, sweep
 from .measure import load
 from .render import _region, predict, render
 from .ruletable import EXTENSIONS, MAPPING
+from .corpus_scan import CORPUS_AT
 from .csharp import MENTAL_HAND
 from .variants import VARIANTS, Variant, apply
 
@@ -3256,7 +3257,7 @@ def _count(pairs: Dict[Tuple[str, ...], List[Config]], first: str, use: Optional
 
 
 # `global` statements today (a scan of the .spy sources for `^\s*global\s`, at 81da6eae); each becomes
-# deprecated under the experiment. Rescanned by test_the_no_global_experiment_is_the_models.
+# deprecated under the experiment. Rescanned at corpus_scan.CORPUS_AT by test_the_no_global_card_is_the_models.
 GLOBAL_LINES = {
     "stdlib": (2, 2, "socket_module.spy:581 (<code>_default_timeout</code>), random_module.spy:16 (<code>_random</code>)"),
     "fixtures": (46, 37, "28 files with <code>.expected</code>, 9 with <code>.error</code>"),
@@ -3679,8 +3680,8 @@ def keyword_walrus(ctx: Context) -> Card:
                          "<td>" + " · ".join(_seen_short(o) for o in seen) + "</td>")
         scope_rows.append(f"<tr><td>{label}</td>{''.join(cells)}</tr>")
     head = "".join(f"<th>{WALRUS_SCOPE_SITE_NAMES[s]}</th>" for s in WALRUS_SCOPE_SITES)
-    rows_fx = walrus_positions(REPO)["fixtures"]
-    n_std = len(walrus_positions(REPO)["stdlib"])
+    rows_fx = walrus_positions()["fixtures"]
+    n_std = len(walrus_positions()["stdlib"])
     headers = ("if", "elif", "while", "case")
     in_header = [r for r in rows_fx if r[1] in headers]
 
@@ -3805,7 +3806,7 @@ operator {fx["and"]} (<code>and</code>) and {fx["or"]} (<code>or</code>), under 
 {fx["lambda"]} in a lambda, {fx["stmt"]} in an ordinary statement ({fx["stmt.after"]} read in a later
 statement, which neither option changes). So the construct option refuses only the header names read
 after their statement: the {fx["header.after"]} above, less the
-{fx["header.after.error"]} already expected refused (a textual scan, <code>corpus_scan.walrus_positions</code>):
+{fx["header.after.error"]} already expected refused (a textual scan at <code>{CORPUS_AT[:8]}</code>, <code>corpus_scan.walrus_positions</code>):
 the two named above. The ruling as relayed also said "the statement itself otherwise": read
 literally, it would scope an ordinary
 statement's name to that statement too, and refuse the {fx["stmt.after"]} read in a later statement as
@@ -3952,13 +3953,15 @@ def _design_numbers(ctx: Context, key: str, model, base: Dict[str, str], card: C
 
 
 def _corpus_counts(card: Card) -> Dict[str, str]:
-    from .corpus_scan import corpus
+    from .corpus_scan import corpus, snapshot
 
-    scan = corpus(REPO)
+    scan = corpus()
+    snap = snapshot()
     out: Dict[str, str] = {}
     for name, r in scan.items():
         def err(xs):
-            return sum((REPO / x.split(":")[0]).with_suffix(".error").exists() for x in xs)
+            rels = (str(Path(x.split(":")[0]).relative_to(snap.repo)) for x in xs)
+            return sum(snap.exists(rel[: -len(".spy")] + ".error") for rel in rels)
 
         for k, v in r.items():
             out[f"{name}.{k}"] = num(f"dw.corpus.{name}.{k}", len(v) if isinstance(v, list) else v, card)
@@ -4046,8 +4049,8 @@ carried the exception the owner kept on 2026-12-12 (a comprehension's target is 
 only one; it was dropped 2026-12-13 (owner: <q>{esc(SCOPE_WORDS)}</q>), so as ruled a walrus writes the
 target like any var-like binder and (B) needs no exception. C# runs the twin (a lambda parameter
 reassigned, <code>x =&gt; x = x + 1</code>); Python refuses it (a SyntaxError).</p>
-<p><b>Real code</b> (a textual scan of the .spy sources, <code>corpus_scan</code>: the stdlib's
-{cc["stdlib.files"]} files and the fixtures' {cc["fixtures.files"]}, Integration and Conformance):</p>
+<p><b>Real code</b> (a textual scan of the .spy sources at <code>{CORPUS_AT[:8]}</code>, <code>corpus_scan</code>:
+the stdlib's {cc["stdlib.files"]} files and the fixtures' {cc["fixtures.files"]}, Integration and Conformance):</p>
 <ul>
 <li>Bare walruses on a name nothing visible binds, each <code>(let …)</code> under (B) and (A): stdlib
 {cc["stdlib.walrus_new"]}; fixtures {cc["fixtures.walrus_new"]} of {cc["fixtures.walrus_all"]} walruses
