@@ -1278,8 +1278,8 @@ def test_the_corpus_is_read_at_its_commit(tmp_path):
     assert subprocess.run(["git", "merge-base", "--is-ancestor", CORPUS_AT, "HEAD"], cwd=repo).returncode == 0
 
     def git(*args):
-        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=tmp_path,
-                              capture_output=True, text=True, check=True).stdout.strip()  # fmt: skip
+        return subprocess.run(["git", "-c", "commit.gpgsign=false", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                              cwd=tmp_path, capture_output=True, text=True, check=True).stdout.strip()  # fmt: skip
 
     git("init", "-q")
     (tmp_path / "d").mkdir()
