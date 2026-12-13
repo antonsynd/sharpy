@@ -1,3 +1,5 @@
+.agents/
+.codex/
 .bash_profile
 .bashrc
 .claude/commands

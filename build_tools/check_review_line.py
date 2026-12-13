@@ -33,6 +33,11 @@ every later `review @` on it is a `second|third|fourth|fifth|final review @ <hex
 punctuation, a dash or the end of the line. So `Independent review @ head pending; ... second
 review @ X: merge` is malformed, not passed on the later clause.
 
+Path names (#2856). git is run with `core.quotePath=false`, so a non-ASCII name is read as itself;
+a name git still prints C-quoted (`"`, a backslash, a tab, a newline) cannot be matched against a
+prefix and counts as a code path, so no name is a way past the check (a docs file named so needs the
+line, and is never a manifest for the Dependabot exemption).
+
 Verdicts, in the order they are decided (the sha checks come before `do not merge`, so a rebased
 branch gets the rebase hint; every one of them fails the check):
 
@@ -47,12 +52,16 @@ branch gets the rebase hint; every one of them fails the check):
                  the `Version` attribute of a `<PackageReference>`/`<PackageVersion>` tag that
                  parses as a strict attribute sequence (a concrete version on both sides, never a
                  float or range) or a lock-file `resolved`, `requested`, `contentHash` or
-                 `"<package>": "<version>"` value. The diff is read as bytes and decoded as UTF-8
+                 `"<package>": "<version>"` value, or a hunk that only adds or only removes whole
+                 `<PackageReference Include="id" Version="1.2.3" />` (or `<PackageVersion .../>`)
+                 lines of an MSBuild manifest, exactly those two attributes (never a lock file),
+                 with no pure removal elsewhere in the diff: the pin of a transitive dependency that
+                 a Dependabot security update writes (owner, 2026-12-11, #2853). The diff is read as bytes and decoded as UTF-8
                  with no newline translation. It is judged line by line and parses no context, so
                  a tag-shaped line inside a multi-line construct already on the base (an
                  `<Exec Command="...">` value spanning lines) is judged as a tag. Anything else
                  (an added or binary file, no patch, a moved line, a `<Target>`, a property, a
-                 new package, a line holding a line separator other than `\n`, a diff that is
+                 package line with any other attribute, a lock-file line, a line holding a line separator other than `\n`, a diff that is
                  not UTF-8) needs the line;
   missing        no line counts;
   malformed      the last counted line does not parse;
@@ -124,8 +133,8 @@ CODE_FILES = frozenset(
 RULE_BASE = "dev"
 # Owner ruling (2026-11-17): a dependency bump opened by Dependabot needs no review line. The author
 # login is set by GitHub and cannot be chosen by a PR (a branch name can), and the exemption holds
-# only while every changed code path is a package manifest whose diff changes versions and nothing
-# else (version_only), so a bot PR that also edits source, scripts, workflows or MSBuild logic still
+# only while every changed code path is a package manifest whose diff changes versions or adds or
+# removes whole package tags and nothing else (version_only), so a bot PR that also edits source, scripts, workflows or MSBuild logic still
 # needs the line.
 DEPENDENCY_BOT = "dependabot[bot]"
 MANIFEST_NAMES = ("Directory.Packages.props", "packages.lock.json")
@@ -137,6 +146,11 @@ MANIFEST_SUFFIXES = (".csproj",)
 VERSION_TAG = re.compile(
     r"\s*<(?:PackageReference|PackageVersion)"
     r"((?:\s+[\w.:-]+\s*=\s*(?:\"[^\"]*\"|'[^']*'))*)\s*/?>\s*"
+)
+# A pin Dependabot writes or removes whole: exactly `Include` then `Version`, a plain package id and
+# a concrete version (`_version_key` checks the version), nothing else on the line.
+PIN_TAG = re.compile(
+    r'\s*<(?:PackageReference|PackageVersion) Include="[A-Za-z0-9._-]+" Version="[^"]*" />\s*'
 )
 TAG_ATTR = re.compile(r"\s+([\w.:-]+)\s*=\s*(?:\"([^\"]*)\"|'([^']*)')")
 # A lock-file line `"<key>": "<value>",`; `resolved`/`requested`/`contentHash` take any value, any
@@ -199,7 +213,10 @@ REBASE_HINT = "; if the branch was rebased with changes, the review must be repe
 
 
 def is_code_path(path: str) -> bool:
-    return path.startswith(CODE_PREFIXES) or path in CODE_FILES
+    # A path git still prints C-quoted (`"..."`: a `"`, a backslash or a control character in the
+    # name; non-ASCII names are printed raw, see Git.NO_QUOTE) cannot be matched against a prefix,
+    # so it counts as code: a name must not be a way past the check (#2856).
+    return path.startswith('"') or path.startswith(CODE_PREFIXES) or path in CODE_FILES
 
 
 def is_manifest_path(path: str) -> bool:
@@ -272,7 +289,12 @@ def version_only(diff, paths: Sequence[str]) -> Optional[str]:
             changes[path].append(([], []))
         elif not in_hunk:
             # Extended headers: only the index line and the two file names are a modification.
-            if not line.startswith(("index ", "--- a/", "+++ b/")):
+            if line.startswith("index "):
+                # A regular file only: the mode is the index line's last word. A symlink (120000)
+                # shows its target as the "content", a gitlink (160000) its commit.
+                if line.split(" ")[-1] not in ("100644", "100755"):
+                    return f"{path}: not a regular file: {line.strip()[:120]}"
+            elif not line.startswith(("--- a/", "+++ b/")):
                 return f"{path}: {line.strip()[:120]}"
         elif line.startswith("-"):
             changes[path][-1][0].append(line[1:])
@@ -283,6 +305,12 @@ def version_only(diff, paths: Sequence[str]) -> Optional[str]:
     for p in paths:
         if p not in changes or not any(r or a for r, a in changes[p]):
             return f"{p}: no patch"
+    # A pin only adds, an unpin only removes: a diff with both moved a line (into a conditional
+    # ItemGroup, from Directory.Packages.props into a csproj), which a pair never allowed.
+    if any(not a for hs in changes.values() for r, a in hs if r) and any(
+        not r for hs in changes.values() for r, a in hs if a
+    ):
+        return "a package tag was moved"
     for p, hunks in changes.items():
         if p not in paths:
             return f"{p}: not a changed manifest"
@@ -290,6 +318,15 @@ def version_only(diff, paths: Sequence[str]) -> Optional[str]:
             for text in removed + added:
                 if _version_key(p, text) is None:
                     return f"{p}: not a version change: {text.strip()[:120]}"
+            if not removed or not added:
+                # A pin: Dependabot's security update of a transitive dependency adds a whole
+                # `<PackageReference Include=".." Version=".." />` (and removes it again when a
+                # direct bump supersedes it). No Condition, Update, evaluated or wildcard Include,
+                # PrivateAssets...; the version grammar above refuses a float, range or `$(...)`.
+                for text in removed + added:
+                    if not PIN_TAG.fullmatch(text):
+                        return f"{p}: not a version change: {text.strip()[:120]}"
+                continue
             if len(removed) != len(added):
                 return (
                     f"{p}: a hunk removes {len(removed)} and adds {len(added)} line(s)"
@@ -428,9 +465,22 @@ class Git:
     def __init__(self, cwd: Optional[str] = None) -> None:
         self.cwd = cwd
 
+    # Without it git prints a non-ASCII path as `"src/A\\303\\251.cs"`, which no prefix matches (#2856).
+    NO_QUOTE = ("-c", "core.quotePath=false")
+    # A `.gitmodules` entry with `ignore = all` (the PR's own) hides a changed gitlink from diff and
+    # log unless the command line says otherwise.
+    ALL_SUBMODULES = "--ignore-submodules=none"
+
     def _run(self, *args: str) -> subprocess.CompletedProcess:
         return subprocess.run(
-            ["git", *args], capture_output=True, text=True, cwd=self.cwd, check=False
+            ["git", *self.NO_QUOTE, *args],
+            capture_output=True,
+            text=True,
+            # A name that is not UTF-8 is read as surrogates, never a crash: it keeps its prefix, so
+            # it counts as code.
+            errors="surrogateescape",
+            cwd=self.cwd,
+            check=False,
         )
 
     def is_ancestor(self, ancestor: str, head: str) -> bool:
@@ -444,9 +494,10 @@ class Git:
         what its own resolution changed (its remerge diff)."""
         r = self._run(
             "log",
+            self.ALL_SUBMODULES,
             "--no-renames",
             "--remerge-diff",
-            "--format=@%H %P",
+            "--format=%x00@%H %P",
             "--name-only",
             f"{covered}..{head}",
             f"^{base}",
@@ -455,9 +506,11 @@ class Git:
             raise RuntimeError(r.stderr.strip() or "git log failed")
         out: List[str] = []
         sha = None
-        for line in r.stdout.splitlines():
-            if line.startswith("@"):
-                sha, *parents = line[1:].split()
+        # git ends a path line at "\n" only (a name holds no raw newline, but U+2028/2029 and U+0085
+        # come out raw, and str.splitlines cuts a name there into fragments: #2856).
+        for line in r.stdout.split("\n"):
+            if line.startswith("\x00@"):
+                sha, *parents = line[2:].split()
                 # git computes no remerge diff for an octopus: unknowable, so stale.
                 if len(parents) > 2 and sha not in out:
                     out.append(sha)
@@ -471,6 +524,7 @@ class Git:
         r = subprocess.run(
             [
                 "git",
+                *self.NO_QUOTE,
                 "diff",
                 "--no-renames",
                 "--no-color",
@@ -493,10 +547,12 @@ class Git:
         return r.stdout
 
     def changed_paths(self, base: str, head: str) -> List[str]:
-        r = self._run("diff", "--no-renames", "--name-only", f"{base}...{head}")
+        r = self._run(
+            "diff", self.ALL_SUBMODULES, "--no-renames", "--name-only", f"{base}...{head}"
+        )
         if r.returncode != 0:
             raise RuntimeError(r.stderr.strip() or "git diff failed")
-        return [p for p in r.stdout.splitlines() if p]
+        return [p for p in r.stdout.split("\n") if p]
 
 
 def judge(

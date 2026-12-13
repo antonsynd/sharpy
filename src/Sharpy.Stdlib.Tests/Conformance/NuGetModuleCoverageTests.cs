@@ -34,6 +34,8 @@ public class NuGetModuleCoverageTests
         ["Microsoft.Data.Sqlite"] = new[] { "sqlite3" },
         // The SQLitePCLRaw bundle is Microsoft.Data.Sqlite's native provider, not a module.
         ["SQLitePCLRaw.bundle_e_sqlite3"] = System.Array.Empty<string>(),
+        // Pinned on netstandard2.1 only to lift Tomlyn's transitive 10.0.2 past GHSA-jhxf-6qff-p2jg.
+        ["System.Text.Json"] = System.Array.Empty<string>(),
         ["Tomlyn"] = new[] { "toml" },
         ["YamlDotNet"] = new[] { "yaml" },
     };
