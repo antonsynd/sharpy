@@ -112,6 +112,13 @@ public class SemanticBinding
     // Maps FromImportStatement nodes to the source FILE their module resolved to (#1948)
     private readonly ConcurrentDictionary<FromImportStatement, string> _resolvedModuleFilePaths = new();
 
+    // Each import statement's chain (plan-775c50 D5): the Sharpy sources it makes Python run, in order,
+    // recorded by ImportResolver at resolution and read by the importer's CodeGenInfoComputer, which
+    // records the layouts on SemanticInfo (GetImportRequirements). Keyed on the ImportStatement or
+    // FromImportStatement node by identity.
+    private readonly ConcurrentDictionary<Statement, IReadOnlyList<ImportRequirement>> _importChains =
+        new(ReferenceEqualityComparer.Instance);
+
     // Maps FromImportStatement nodes to their re-exported symbols
     private readonly ConcurrentDictionary<FromImportStatement, Dictionary<string, Symbol>> _reExportedSymbols = new();
 
@@ -122,6 +129,11 @@ public class SemanticBinding
     // Maps a .NET stdlib module name to the simple class name of its [SharpyModule]
     // class (e.g. "email" -> "EmailModule"), null if not available from discovery.
     private readonly ConcurrentDictionary<string, string?> _netModuleClassNames = new();
+
+    // Each Sharpy module's own HasSweep fact (plan-775c50 D2), keyed by its normalized file path:
+    // recorded declarer-side by CodeGenInfoComputer, read by an importer through ImportedStaticFacts,
+    // persisted on the incremental cache's FileCacheEntry and restored on a warm build.
+    private readonly ConcurrentDictionary<string, bool> _moduleHasSweep = new(StringComparer.Ordinal);
 
     // Phase-gating freeze flags - prevent mutations after a phase completes.
     // Volatile for thread safety when per-file bindings are frozen concurrently.
@@ -406,6 +418,20 @@ public class SemanticBinding
     }
 
     /// <summary>
+    /// Removes the base type edge of a type symbol whose chain closes a cycle (SPY0288), so no walk
+    /// of the hierarchy after the refusal can loop on it.
+    /// </summary>
+    public void RemoveBaseType(TypeSymbol symbol)
+    {
+        if (_inheritanceFrozen)
+        {
+            AssertNotFrozen("Inheritance", symbol.Name);
+        }
+        _baseTypes.TryRemove(symbol, out _);
+        _baseTypeRefs.TryRemove(symbol, out _);
+    }
+
+    /// <summary>
     /// Gets the base type for a type symbol, or null if not set.
     /// </summary>
     public TypeSymbol? GetBaseType(TypeSymbol symbol)
@@ -501,10 +527,14 @@ public class SemanticBinding
 
     /// <summary>
     /// Bridges auxiliary CodeGenInfo facts (CLR overrides, forwarding constructors,
-    /// self-interface bridges, synthesized interfaces) into the CodeGenInfo entries.
-    /// Called at the CodeGenInfo freeze point.
+    /// self-interface bridges, synthesized interfaces, a rebinding's chain root) into the
+    /// CodeGenInfo entries. Called at the CodeGenInfo freeze point.
     /// </summary>
-    internal void MaterializeCodeGenInfo()
+    /// <param name="semanticInfo">The analysis whose rebinding chains the entries' variables belong
+    /// to — the project-level <see cref="SemanticInfo"/> every per-file one merged into — from which
+    /// each variable's <see cref="CodeGenInfo.BindingChainRoot"/> is recorded (plan-4f7aad D5). Null
+    /// only in a unit test that emits nothing from the record: no chain, no root.</param>
+    internal void MaterializeCodeGenInfo(SemanticInfo? semanticInfo)
     {
         // Ordering invariant: the bridging below only fires for symbols that already have a
         // _codeGenInfo entry. CodeGenInfoComputer unconditionally records CodeGenInfo for every
@@ -584,6 +614,17 @@ public class SemanticBinding
                 && constFact.IsCompileTime)
                 effective = effective with { IsCompileTimeConstant = true };
 
+            // Record the binding a rebinding was declared as (plan-4f7aad D5): which chain member
+            // roots at which binding is the checker's fact, so code generation reads it here and
+            // never walks the chain (Rule 2). A chain member often shares its root's record (the
+            // allocator copies it), so the copy that gains the root is this member's alone.
+            if (semanticInfo != null
+                && symbol is VariableSymbol variable
+                && semanticInfo.GetRootBinding(variable) is var root
+                && !ReferenceEquals(root, variable)
+                && !ReferenceEquals(effective.BindingChainRoot, root))
+                effective = effective with { BindingChainRoot = root };
+
             _codeGenInfo[symbol] = effective;
         }
     }
@@ -619,6 +660,12 @@ public class SemanticBinding
             // `from system import Action as A` would alias an open generic group (#2320).
             if (!merged.IsOpenGenericDefinition && info.IsOpenGenericDefinition)
                 merged = merged with { IsOpenGenericDefinition = true };
+            // The storage and sweep facts are recorded by CodeGenInfoComputer only (plan-775c50 D2):
+            // an earlier import-resolution entry gains them here, as it gains the layout.
+            if (merged.StaticStorage == null && info.StaticStorage != null)
+                merged = merged with { StaticStorage = info.StaticStorage, IsOnGenericHost = info.IsOnGenericHost };
+            if (!merged.HasSweep && info.HasSweep)
+                merged = merged with { HasSweep = true };
             if (!ReferenceEquals(merged, existing))
                 _codeGenInfo[symbol] = merged;
         }
@@ -665,6 +712,12 @@ public class SemanticBinding
 
         foreach (var (stmt, symbols) in other._reExportedSymbols)
             _reExportedSymbols.TryAdd(stmt, symbols);
+
+        foreach (var (stmt, chain) in other._importChains)
+            _importChains.TryAdd(stmt, chain);
+
+        foreach (var (path, hasSweep) in other._moduleHasSweep)
+            _moduleHasSweep.TryAdd(path, hasSweep);
     }
 
     #region Module Resolution
@@ -695,6 +748,32 @@ public class SemanticBinding
     /// </summary>
     public string? GetResolvedModuleFilePath(FromImportStatement stmt)
         => _resolvedModuleFilePaths.TryGetValue(stmt, out var path) ? path : null;
+
+    /// <summary>
+    /// Records the Sharpy sources <paramref name="statement"/> (an <c>import</c> or <c>from … import</c>)
+    /// makes Python run, in Python's order (plan-775c50 D5): written by <c>ImportResolver</c>.
+    /// </summary>
+    public void SetImportChain(Statement statement, IReadOnlyList<ImportRequirement> chain)
+        => _importChains[statement] = chain;
+
+    /// <summary>The chain <see cref="SetImportChain"/> recorded for <paramref name="statement"/>, or null.</summary>
+    public IReadOnlyList<ImportRequirement>? GetImportChain(Statement statement)
+        => _importChains.TryGetValue(statement, out var chain) ? chain : null;
+
+    /// <summary>
+    /// Records a module's own <c>HasSweep</c> fact (plan-775c50 D2) under its file path: written once
+    /// by the declaring module's <c>CodeGenInfoComputer</c>, or restored from the incremental cache.
+    /// </summary>
+    public void SetModuleHasSweep(string filePath, bool hasSweep)
+        => _moduleHasSweep[Utilities.PathNormalizer.Normalize(filePath)] = hasSweep;
+
+    /// <summary>
+    /// The <c>HasSweep</c> fact the module at <paramref name="filePath"/> recorded, or null when it has
+    /// none (not compiled from Sharpy source here, or a deferred-cycle peer not yet checked). Read
+    /// through <see cref="ImportedStaticFacts.ImportedSweep"/>, the one predicate.
+    /// </summary>
+    public bool? GetModuleHasSweep(string filePath)
+        => _moduleHasSweep.TryGetValue(Utilities.PathNormalizer.Normalize(filePath), out var hasSweep) ? hasSweep : null;
 
     /// <summary>
     /// Sets the re-exported symbols for a FromImportStatement.

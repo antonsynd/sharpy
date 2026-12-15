@@ -20,13 +20,13 @@
     <ProjectReference Include="../Sharpy.TestInfrastructure/Sharpy.TestInfrastructure.csproj" />
 
     <!-- Unit testing framework (choose one based on preference) -->
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
 
     <!-- Optional: Fluent assertions for better readability -->
     <PackageReference Include="FluentAssertions" Version="8.11.0" />
-    <PackageReference Include="CsCheck" Version="5.0.1" />
+    <PackageReference Include="CsCheck" Version="5.0.2" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />

@@ -1,0 +1,40 @@
+# The controls of the generator-expression ruling (2026-11-30): a list, set or dict comprehension runs
+# where it is written, and so does a generator's first iterable. Python reads the builtin there (the
+# module has not bound the name yet; python3.15.2 prints [1, 2] set() {-1: -1} [2] [97]) and scope reads
+# the module's later 'def': SPY0619 (plan-777361 D6).
+l: list[int] = [abs(x) for x in [-1, -2]]
+
+s: set[int] = {x for x in [1, 2] if max(x, 0) > 150}
+
+d: dict[int, int] = {x: min(x, 0) for x in [-1]}
+
+g: Iterator[int] = (x for x in [len("ab")])
+
+
+class H:
+    @static
+    o: list[int] = [ord(c) for c in ["a"]]
+
+
+def abs(n: int) -> int:
+    return n * 100
+
+
+def max(a: int, b: int) -> int:
+    return 200
+
+
+def min(a: int, b: int) -> int:
+    return 300
+
+
+def len(s: str) -> int:
+    return 400
+
+
+def ord(c: str) -> int:
+    return 500
+
+
+def main() -> None:
+    print(l, s, d, list(g), H.o)

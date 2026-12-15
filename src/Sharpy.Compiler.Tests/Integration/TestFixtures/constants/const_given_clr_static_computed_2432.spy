@@ -1,0 +1,13 @@
+# plan-777361 D8 (#2432): a const handed a non-constant is a computed constant (static readonly), never C#'s
+# const (CS0133 behind SPY0908 before), at module, class and block level.
+from system import BitConverter
+
+const K: bool = BitConverter.is_little_endian
+
+class H:
+    const P: bool = not BitConverter.is_little_endian
+
+def main() -> None:
+    if True:
+        const L: bool = BitConverter.is_little_endian
+        print(K, H.P, L)

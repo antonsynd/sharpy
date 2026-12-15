@@ -1,0 +1,65 @@
+# The controls of N2 for a nested type (plan-777361 D3, T5b's H1). A nested type declared BEFORE the
+# read is the member, whatever the module binds: python reads it too (4). With no outer binding of the
+# name, a nested type declared after the read is the member, a forward read (N3; Q-T5 (a)): 5.
+class T:
+    @static
+    v: int = 94
+
+
+class Cls:
+    class T:
+        @static
+        v: int = 4
+        const K: int = 4
+
+    @static
+    a: int = T.v
+    @static
+    b: int = [v0 for v0 in [T.v]][0]
+    @static
+    c: int = (lambda p: int = T.K: p)()
+    @static
+    d: int = U.v
+    @static
+    e: int = [v0 for v0 in [U.v]][0]
+    @static
+    f: int = (lambda p: int = U.K: p)()
+
+    class U:
+        @static
+        v: int = 5
+        const K: int = 5
+
+
+struct S:
+    class T:
+        @static
+        v: int = 4
+
+    @static
+    a: int = T.v
+    @static
+    d: int = U.v
+
+    class U:
+        @static
+        v: int = 5
+
+
+interface I:
+    class T:
+        @static
+        v: int = 4
+
+    const A: int = T.v
+    const D: int = U.v
+
+    class U:
+        @static
+        v: int = 5
+
+
+def main():
+    print(Cls.a, Cls.b, Cls.c, Cls.d, Cls.e, Cls.f)
+    print(S.a, S.d)
+    print(I.A, I.D)

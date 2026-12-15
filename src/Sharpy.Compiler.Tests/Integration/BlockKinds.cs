@@ -165,6 +165,28 @@ internal static class BlockKinds
         => spelling.WritesThrough && predecessor.Scope != PredecessorScope.None;
 
     /// <summary>
+    /// N6 (plan-074752 D6, A6): does the predecessor sit across a function boundary from the store? A module binding always does
+    /// (<c>main</c> is a function), and an enclosing block's or function's does for the <c>nested-def</c> kind, whose store is in
+    /// <c>inner1</c>. Across that boundary the write-through law holds only under <c>global</c> / <c>nonlocal</c>: refused
+    /// undeclared (SPY0621), writes through declared.
+    /// </summary>
+    public static bool CrossesAFunction(string kind, Predecessor predecessor)
+        => predecessor.Scope == PredecessorScope.Module
+           || (kind == "nested-def" && predecessor.Scope is PredecessorScope.EnclosingBlock or PredecessorScope.EnclosingFunction);
+
+    /// <summary>
+    /// The declaration axis (plan-074752 D6): <c>global x</c> / <c>nonlocal x</c> in the storing function, for a write-through
+    /// spelling over a predecessor across a function boundary. An introducing spelling under a declaration is a declared name's
+    /// binder target (SPY0623, R-KX / Q4), which the name-resolution differential's axis 12 generates; it is no write-through cell.
+    /// </summary>
+    public static bool HasDeclaredTwin(string kind, Spelling spelling, Predecessor predecessor)
+        => spelling.WritesThrough && CrossesAFunction(kind, predecessor);
+
+    /// <summary>The declaration's keyword: <c>global</c> over the module, <c>nonlocal</c> over the function that encloses <c>inner1</c>.</summary>
+    public static string DeclarationKeyword(Predecessor predecessor)
+        => predecessor.Scope == PredecessorScope.Module ? "global" : "nonlocal";
+
+    /// <summary>
     /// The law's refusal (SPY0225): a store is refused when it would reach a <c>const</c> — by
     /// writing through to it, or by re-declaring it in the SAME scope (an introducing spelling
     /// shadows an OUTER const, as the annotated form does today).
@@ -184,15 +206,25 @@ internal static class BlockKinds
             : null;
 
     /// <summary>
+    /// The law's refusal code with N6's half (plan-074752 D6): a write-through spelling over a predecessor across a function
+    /// boundary is SPY0621 undeclared and writes through declared; over a <c>const</c> it is SPY0225 either way (D2: the
+    /// declaration over a constant is refused as any write to it is). Otherwise <see cref="RefusalCode(Spelling, Predecessor)"/>.
+    /// </summary>
+    public static string? RefusalCode(string kind, Spelling spelling, Predecessor predecessor, bool declared)
+        => RefusalCode(spelling, predecessor) is { } code ? code
+            : spelling.WritesThrough && CrossesAFunction(kind, predecessor) && !declared ? "SPY0621"
+            : null;
+
+    /// <summary>
     /// A generated binding-law program. <see cref="ExpectedOutput"/> (a run) or
     /// <see cref="ExpectedCode"/> (a refusal) is COMPUTED from <see cref="StoreWritesThrough"/> /
     /// <see cref="StoreRefused"/>, never tabled by hand.
     /// </summary>
     public sealed record BindingLawCell(
-        string Kind, Spelling Spelling, Predecessor Predecessor, string Source, string? ExpectedOutput, string? ExpectedCode)
+        string Kind, Spelling Spelling, Predecessor Predecessor, string Source, string? ExpectedOutput, string? ExpectedCode, bool Declared = false)
     {
         /// <summary>The cell's name inside its kind, the ratchet key's second half.</summary>
-        public string Cell => $"{Spelling.Id}/{Predecessor.Id}";
+        public string Cell => $"{Spelling.Id}/{Predecessor.Id}{(Declared ? "/declared" : "")}";
     }
 
     /// <summary>
@@ -220,12 +252,17 @@ internal static class BlockKinds
     /// is itself a <c>defer</c> registered BEFORE the store's (LIFO: it runs after), which keeps
     /// the printed order "inner, then outer" for every kind.
     /// </summary>
-    public static BindingLawCell BindingLaw(string kind, Spelling spelling, Predecessor predecessor)
+    public static BindingLawCell BindingLaw(string kind, Spelling spelling, Predecessor predecessor, bool declared = false)
     {
+        if (declared && !HasDeclaredTwin(kind, spelling, predecessor))
+            throw new System.ArgumentException($"{kind}/{spelling.Id}/{predecessor.Id} has no declared twin", nameof(declared));
         var scope = predecessor.Scope;
         var plant = (predecessor.IsConst ? "const " : "") + $"x: {spelling.SlotType} = {spelling.Literal("1")}";
 
         var inner = new System.Collections.Generic.List<string>();
+        // The storing function declares the name: inner1 for the nested-def kind, main otherwise (below).
+        if (declared && kind == "nested-def")
+            inner.Add($"{DeclarationKeyword(predecessor)} x");
         var capturesPredecessor = scope == PredecessorScope.SameScope && !predecessor.IsConst && !predecessor.IsDef;
         if (predecessor.IsDef)
         {
@@ -263,6 +300,8 @@ internal static class BlockKinds
         var mainBody = level.ToString();
         if (scope == PredecessorScope.EnclosingBlock)
             mainBody = "    if True:\n" + string.Concat(mainBody.Split('\n').Select(l => l.Length == 0 ? "" : "    " + l + "\n"));
+        if (declared && kind != "nested-def")
+            mainBody = $"    {DeclarationKeyword(predecessor)} x\n" + mainBody;
 
         var modulePrefix = scope == PredecessorScope.Module
             ? plant + $"\n\ndef outer_x() -> {spelling.SlotType}:\n    return x\n\n"
@@ -270,7 +309,7 @@ internal static class BlockKinds
 
         string? expectedOutput = null;
         string? expectedCode = null;
-        if (RefusalCode(spelling, predecessor) is { } refusal)
+        if (RefusalCode(kind, spelling, predecessor, declared) is { } refusal)
         {
             expectedCode = refusal;
         }
@@ -282,27 +321,32 @@ internal static class BlockKinds
             expectedOutput = string.Join("\n", lines);
         }
 
-        return new BindingLawCell(kind, spelling, predecessor, Program(modulePrefix, mainBody), expectedOutput, expectedCode);
+        return new BindingLawCell(kind, spelling, predecessor, Program(modulePrefix, mainBody), expectedOutput, expectedCode, declared);
     }
 
-    /// <summary>Every applicable binding-law cell, in kind × spelling × predecessor order.</summary>
+    /// <summary>Every applicable binding-law cell, in kind × spelling × predecessor × declaration order.</summary>
     public static System.Collections.Generic.IEnumerable<BindingLawCell> BindingLawCells()
     {
         foreach (var kind in StoreKinds)
             foreach (var spelling in Spellings)
                 foreach (var predecessor in Predecessors)
                     if (BindingLawNotApplicable(kind, predecessor) == null)
+                    {
                         yield return BindingLaw(kind, spelling, predecessor);
+                        if (HasDeclaredTwin(kind, spelling, predecessor))
+                            yield return BindingLaw(kind, spelling, predecessor, declared: true);
+                    }
     }
 
-    /// <summary>The cell with id <c>kind/spelling/predecessor</c> (theory rows carry ids, not records).</summary>
+    /// <summary>The cell with id <c>kind/spelling/predecessor[/declared]</c> (theory rows carry ids, not records).</summary>
     public static BindingLawCell BindingLawCellById(string id)
     {
         var parts = id.Split('/');
         return BindingLaw(
             parts[0],
             Spellings.Single(s => s.Id == parts[1]),
-            Predecessors.Single(p => p.Id == parts[2]));
+            Predecessors.Single(p => p.Id == parts[2]),
+            declared: parts.Length > 3 && parts[3] == "declared");
     }
 
     /// <summary>

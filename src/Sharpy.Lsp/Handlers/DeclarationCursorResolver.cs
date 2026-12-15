@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Sharpy.Compiler;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Semantic;
 using Sharpy.Compiler.Services;
@@ -18,15 +19,88 @@ namespace Sharpy.Lsp.Handlers;
 internal static class DeclarationCursorResolver
 {
     /// <summary>
-    /// Returns the full binding chain for a symbol if it is a rebinding, or the symbol itself
-    /// in a single-element list. References/highlight/rename all operate on the whole set (#1602).
+    /// The bindings of the one variable <paramref name="symbol"/> is a binding of: the root of its
+    /// rebinding chain and every binding whose chain has that root; for a symbol that is no
+    /// variable, the symbol alone. References/highlight/rename all operate on the whole set (#1602).
     /// </summary>
-    public static IReadOnlyList<Symbol> BindingSet(Symbol symbol, ISemanticQuery query)
+    /// <remarks>
+    /// The chain is a tree, not a line: every store under <c>global x</c> / <c>nonlocal x</c>
+    /// rebinds the binding the declaration names (the checker's declaration record), so two stores
+    /// in one function are two successors of one binding, and stores in two declaring functions are
+    /// more. <see cref="ISemanticQuery.GetBindingChain"/> walks one successor per link, so the set is
+    /// completed here from the recorded bindings of the module's binder nodes, in the walk's order, each
+    /// kept when it is in the root's rebinding tree (<see cref="SemanticInfo.GetRebindingTree"/>: by the
+    /// identity of its chain root, #2424 c16, plan-4f7aad T11) — never by spelling, which would take a
+    /// nearer binding of the name in an intermediate function for the declared one. A tree the chain
+    /// already holds whole has nothing to add, and the module is not walked.
+    /// </remarks>
+    public static IReadOnlyList<Symbol> BindingSet(Symbol symbol, SemanticResult analysis)
     {
+        var query = analysis.SemanticQuery!;
         var chain = query.GetBindingChain(symbol);
-        return chain.Count > 0
-            ? chain.Cast<Symbol>().ToList()
-            : new System.Collections.Generic.List<Symbol> { symbol };
+        if (chain.Count == 0)
+            return new System.Collections.Generic.List<Symbol> { symbol };
+
+        var root = chain[0];
+        var members = new System.Collections.Generic.List<Symbol>(chain);
+        if (chain.Count == 1 || analysis.Ast == null)
+            return members;
+
+        var tree = analysis.SemanticInfo!.GetRebindingTree(root);
+        var seen = new HashSet<VariableSymbol>(chain, ReferenceEqualityComparer.Instance);
+        if (seen.IsSupersetOf(tree))
+            return members;
+
+        foreach (var bound in BoundVariables(analysis))
+        {
+            // The name is a cost filter only (a rebinding is the same variable, so it carries the
+            // root's name); the chain root's identity decides membership.
+            if (!string.Equals(bound.Name, root.Name, StringComparison.Ordinal) || !seen.Add(bound))
+                continue;
+
+            if (tree.Contains(bound))
+                members.Add(bound);
+        }
+
+        return members;
+    }
+
+    /// <summary>
+    /// The variable every binder node of the analyzed module is recorded to bind or read: an
+    /// identifier (a store target, a read), a walrus, an inline <c>out</c> argument, an annotated
+    /// declaration, an except handler's <c>as</c> name.
+    /// </summary>
+    private static IEnumerable<VariableSymbol> BoundVariables(SemanticResult analysis)
+    {
+        var query = analysis.SemanticQuery!;
+        var pending = new Stack<Node>();
+        pending.Push(analysis.Ast!);
+        while (pending.Count > 0)
+        {
+            var node = pending.Pop();
+            var bound = node switch
+            {
+                Identifier id => query.GetIdentifierSymbol(id),
+                WalrusExpression walrus => query.GetWalrusSymbol(walrus),
+                ModifiedArgument argument => analysis.SemanticInfo?.GetInlineOutSymbol(argument),
+                VariableDeclaration declaration => query.GetDeclarationSymbol(declaration),
+                _ => null,
+            };
+            if (bound is VariableSymbol variable)
+                yield return variable;
+
+            if (node is TryStatement tryStatement)
+            {
+                foreach (var handler in tryStatement.Handlers)
+                {
+                    if (query.GetExceptHandlerSymbol(handler) is { } handlerSymbol)
+                        yield return handlerSymbol;
+                }
+            }
+
+            foreach (var child in node.GetChildNodes())
+                pending.Push(child);
+        }
     }
 
     /// <summary>
@@ -86,6 +160,9 @@ internal static class DeclarationCursorResolver
                 return lambdaParameterSymbol;
         }
 
+        if (node is GlobalStatement or NonlocalStatement)
+            return ResolveDeclaredNameSymbol((Statement)node, query, line, col);
+
         if (node is TryStatement tryStmt)
             return ResolveExceptHandlerSymbol(tryStmt, query, line, col, logger);
 
@@ -140,6 +217,69 @@ internal static class DeclarationCursorResolver
             && cursorCol >= nameColStart
             && cursorCol < nameColEnd;
     }
+
+    /// <summary>
+    /// The name of a <c>global</c> / <c>nonlocal</c> statement under the cursor, or null when the
+    /// cursor is on the keyword or a comma, or the node is neither statement. Its names are not
+    /// child nodes, so the innermost-node search lands on the statement itself (N6, plan-074752 A8).
+    /// </summary>
+    public static DeclaredName? DeclaredNameAt(Node node, int line, int col)
+    {
+        var names = node is GlobalStatement global ? global.Names
+            : node is NonlocalStatement nonlocal ? nonlocal.Names
+            : System.Collections.Immutable.ImmutableArray<DeclaredName>.Empty;
+
+        foreach (var declared in names)
+        {
+            if (IsOnNameExtent(line, col, declared.LineStart, declared.ColumnStart, declared.ColumnEnd))
+                return declared;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The outer binding a declared name under the cursor names (the checker's node-keyed record,
+    /// <see cref="ISemanticQuery.GetDeclaredNameSymbol"/>), shared by every navigation handler and
+    /// hover. Null off a name, or for a declaration that names nothing (SPY0623).
+    /// </summary>
+    public static Symbol? ResolveDeclaredNameSymbol(Node node, ISemanticQuery query, int line, int col)
+        => DeclaredNameAt(node, line, col) is { } declared ? query.GetDeclaredNameSymbol(declared) : null;
+
+    /// <summary>
+    /// The outer binding an occurrence under <c>global x</c> / <c>nonlocal x</c> names, for
+    /// go-to-definition (N6, plan-074752 A8). A declared store's target binds a chain member of the
+    /// outer binding in the function (the checker's flow-typing record), and a later read binds that
+    /// member: the store answers from its own record, the read from the record of the store that
+    /// bound its member, found at the member's name position. A store target is an identifier or a
+    /// walrus (whose target is no child node, so the cursor and the position search both land on the
+    /// walrus itself). Null for every other occurrence.
+    /// </summary>
+    public static Symbol? DeclaredStoreOuterBinding(
+        Node node, Module ast, ISemanticQuery query, Sharpy.Compiler.CompilerApi api)
+    {
+        if (query.GetDeclaredStoreBinding(node) is { } written)
+            return written;
+
+        if (node is Identifier id
+            && query.GetIdentifierSymbol(id) is VariableSymbol { EffectiveNameLine: int line, EffectiveNameColumn: int col } bound
+            && api.FindNodeAtPosition(ast, line, col) is { } store
+            && !ReferenceEquals(store, id)
+            && ReferenceEquals(StoreTargetBinding(store, query), bound))
+        {
+            return query.GetDeclaredStoreBinding(store);
+        }
+
+        return null;
+    }
+
+    /// <summary>The variable a store target binds: an identifier's symbol, a walrus's own record.</summary>
+    private static Symbol? StoreTargetBinding(Node store, ISemanticQuery query) => store switch
+    {
+        Identifier target => query.GetIdentifierSymbol(target),
+        WalrusExpression walrus => query.GetWalrusSymbol(walrus),
+        _ => null,
+    };
 
     private static Symbol? ResolveParameterSymbol(
         System.Collections.Immutable.ImmutableArray<Parameter> parameters,

@@ -1,0 +1,24 @@
+# The controls of read_past_block_of_later_module_variable_*_2425 (P78 review F2): a read of a module
+# variable declared below the function with no block-scoped variable of its name runs (plan-777361 D1; 10);
+# so does a read past a comprehension's variable, which does not leak in python either (python: 14 too),
+# and a read past a NESTED function's own block, which python reads as the module variable too (30).
+def f() -> int:
+    return x
+
+def g() -> int:
+    squares: list[int] = [x * x for x in range(3)]
+    return x + squares[2]
+
+def k() -> int:
+    def inner() -> int:
+        for z in range(3):
+            pass
+        return 0
+    inner()
+    return z
+
+x: int = 10
+z: int = 30
+
+def main() -> None:
+    print(f(), g(), k())

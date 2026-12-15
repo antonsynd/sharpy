@@ -1,0 +1,125 @@
+# A type-test operand read from a body binds the module type past a same-named nested type of an
+# enclosing type (plan-777361 D4, ruling A: a type-test operand is an evaluated read, and python reads
+# the module T there). The emitted test names that module type too: a short `T` there is the nested
+# type in C#, which tested the wrong type and printed 0 (P78 review F7, #2812). Every operand position:
+# isinstance in a method, a @static method and a lambda, a negated isinstance with an early return,
+# `as!`, `as?`, `except T`, and an `except (T, U) as e` alternation whose base is the module type,
+# under a nested class, enum and struct of the same name.
+class T:
+    only_mod: int = 3
+
+
+class Fault(Exception):
+    pass
+
+
+class SubFault(Fault):
+    pass
+
+
+def raise_fault() -> None:
+    raise Fault()
+
+
+def raise_sub() -> None:
+    raise SubFault()
+
+
+class Outer:
+    class Inner:
+        class T:
+            only_inner: int = 2
+
+        class Fault(Exception):
+            pass
+
+        def by_isinstance(self, o: object) -> int:
+            if isinstance(o, T):
+                return o.only_mod
+            return 0
+
+        def by_negated_isinstance(self, o: object) -> int:
+            if not isinstance(o, T):
+                return 0
+            return o.only_mod
+
+        @static
+        def by_static(o: object) -> int:
+            if isinstance(o, T):
+                return o.only_mod
+            return 0
+
+        def by_lambda(self, o: object) -> int:
+            f = lambda: o.only_mod if isinstance(o, T) else 0
+            return f()
+
+        def by_cast(self, o: object) -> int:
+            return (o as! T).only_mod
+
+        def by_safe_cast(self, o: object) -> int:
+            x = o as? T
+            if x is not None:
+                return x.only_mod
+            return 0
+
+        def by_except(self) -> str:
+            try:
+                raise_fault()
+            except Fault:
+                return "caught Fault"
+            return "missed"
+
+        def by_except_alternation(self) -> str:
+            try:
+                raise_sub()
+            except (Fault, SubFault) as e:
+                return "caught " + type(e).__name__
+            return "missed"
+
+
+class EnumHost:
+    enum T:
+        A = 1
+
+    def by_isinstance(self, o: object) -> int:
+        if isinstance(o, T):
+            return o.only_mod
+        return 0
+
+    def by_cast(self, o: object) -> int:
+        return (o as! T).only_mod
+
+
+class StructHost:
+    struct T:
+        only_inner: int
+
+    @static
+    def by_isinstance(o: object) -> int:
+        if isinstance(o, T):
+            return o.only_mod
+        return 0
+
+    def by_safe_cast(self, o: object) -> int:
+        x = o as? T
+        if x is not None:
+            return x.only_mod
+        return 0
+
+
+def main() -> None:
+    inner = Outer.Inner()
+    print(inner.by_isinstance(T()))
+    print(inner.by_isinstance(Outer.Inner.T()))
+    print(inner.by_negated_isinstance(T()))
+    print(Outer.Inner.by_static(T()))
+    print(inner.by_lambda(T()))
+    print(inner.by_cast(T()))
+    print(inner.by_safe_cast(T()))
+    print(inner.by_safe_cast(Outer.Inner.T()))
+    print(inner.by_except())
+    print(inner.by_except_alternation())
+    print(EnumHost().by_isinstance(T()))
+    print(EnumHost().by_cast(T()))
+    print(StructHost.by_isinstance(T()))
+    print(StructHost().by_safe_cast(T()))

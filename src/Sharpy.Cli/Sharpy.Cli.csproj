@@ -12,8 +12,8 @@
     <ToolCommandName>sharpyc</ToolCommandName>
     <Description>Sharpy compiler — a statically-typed Pythonic language for .NET. Compile .spy files to C# and run them on the CLR.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <!-- Ships code ported from CPython (THIRD-PARTY-NOTICES.txt), so the PSF licence joins the expression -->
-    <PackageLicenseExpression>(Apache-2.0 OR MIT) AND PSF-2.0</PackageLicenseExpression>
+    <!-- Ships Sharpy.Core.dll and Sharpy.Stdlib.dll (THIRD-PARTY-NOTICES.txt): CPython ports (Python-2.0), Unicode case-folding data (Unicode-3.0) and PyYAML-derived code (MIT) -->
+    <PackageLicenseExpression>(Apache-2.0 OR MIT) AND Python-2.0 AND Unicode-3.0 AND MIT</PackageLicenseExpression>
   </PropertyGroup>
 
   <ItemGroup>
@@ -23,7 +23,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="System.CommandLine" Version="2.0.14" />
+    <PackageReference Include="System.CommandLine" Version="3.0.1" />
     <!-- #1107: runtime-only assets (batteries_v2/provider/native e_sqlite3) don't flow through the
          Stdlib reference (ReferenceOutputAssembly="false" carries only lib assets like SQLitePCLRaw.core);
          reference the bundle directly so the managed provider DLLs and runtimes/*/native/*e_sqlite3*

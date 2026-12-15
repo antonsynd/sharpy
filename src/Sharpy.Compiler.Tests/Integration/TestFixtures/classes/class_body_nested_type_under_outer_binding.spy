@@ -1,0 +1,27 @@
+# plan-777361 D4 / R-Y (lead ruling (d) on T5): a method body does not see the class body, so a bare name
+# that a nested type and a module binding both hold is the module binding — a type, an alias or a
+# function alike. python3.15 prints 14 7.
+
+class x:
+    v: int = 14
+
+
+def y() -> int:
+    return 7
+
+
+class H:
+    class x:
+        v: int = 20
+
+    type y = int
+
+    def r(self) -> int:
+        return x().v
+
+    def q(self) -> int:
+        return y()
+
+
+def main() -> None:
+    print(H().r(), H().q())

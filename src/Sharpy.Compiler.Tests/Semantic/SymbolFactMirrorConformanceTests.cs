@@ -1021,6 +1021,11 @@ def main() -> None:
         ["NamespaceSegments"] = "RoundTrips",
         ["MembersClassName"] = "RoundTrips",
         ["IsNamespaceSibling"] = "RoundTrips",
+        // plan-775c50 D2: a value's storage and its module's sweep are read cross-file (an importer's
+        // store and sweep arms), so carried through CachedCodeGenInfo (schema 42).
+        ["StaticStorage"] = "RoundTrips",
+        ["IsOnGenericHost"] = "RoundTrips",
+        ["HasSweep"] = "RoundTrips",
 
         // --- Same-file-only: read by the emitter for the file that declares the symbol ---
         ["IsCompileTimeConstant"] = "same-file-only — read at RoslynEmitter.Statements.Assignments.cs module-level const path (#1460)",
@@ -1031,6 +1036,7 @@ def main() -> None:
         ["SynthesizedInterfaces"] = "derived — restored from InterfaceReference.SynthesizedVia on warm restore (#1746)",
         ["OperatorParameterShape"] = "same-file-only — read at RoslynEmitter.Operators.cs equality synthesis (#1719)",
         ["HasRuntimeAssignedFlag"] = "same-file-only — a runtime-checked LOCAL fact recomputed by LocalNameAllocator every build (never module-level, so never served from a warm cache); read at RoslynEmitter.Statements.Assignments.cs (declaration flag + MaybeWrapRuntimeAssignedStore) and RoslynEmitter.Expressions.cs (CheckedLocal read) (#1839)",
+        ["BindingChainRoot"] = "same-file-only — a rebinding's chain root (plan-4f7aad D5), recorded at MaterializeCodeGenInfo from SemanticInfo.GetRootBinding over the chains the file's own checker linked (a rebinding chain lives in the file that stores it, never served from a warm cache); read at RoslynEmitter.Expressions.cs ModuleMemberContainerSegments and RoslynEmitter.Statements.Assignments.cs RuntimeAssignedFlagFor",
         ["RequiresPerInstanceDefault"] = "same-file-only — a dataclass/struct field's mutable-collection-default fact (#1684, R-A), computed by CodeGenInfoComputer.ProcessField from ConstantDefaultClassifier for the file being emitted; read by the synthesized-constructor emitter (RoslynEmitter.ClassMembers.Dataclass.cs / RoslynEmitter.ClassMembers.Constructors.cs) once P3.5 lands the per-instance lowering — same invariant as IsCompileTimeConstant, since constructor generation is always same-file",
         ["IsOpenGenericDefinition"] = "same-file-only — a from-imported type's 'names a generic definition' fact (#2320), computed by CodeGenInfoComputer.ProcessFromImport from the symbol's arity group for the importing file; read only by that file's using-alias emission (RoslynEmitter.CompilationUnit.cs GenerateFromImportUsings), which runs only when no ProjectNamespace is set — a single-file build, never served from a warm cache",
         ["RequiresInstanceImpl"] = "same-file-only — a method's method-lowered-super-call fact (#1740), marked by TypeChecker.RecordSuperDunderLoweringFact and bridged at MaterializeCodeGenInfo; read by the operator-dunder emitter (RoslynEmitter.Operators.cs :250/:313/:368) once P4.2 lands the instance-_Impl-split decision — same invariant as OverridesClrBaseMember, since a method's own emission shape is always same-file",
@@ -1094,6 +1100,9 @@ def main() -> None:
             NamespaceSegments = new List<string> { "Pkg", "Thing" },
             MembersClassName = "ThingModule",
             IsNamespaceSibling = true,
+            StaticStorage = StaticStorage.Guarded,
+            IsOnGenericHost = true,
+            HasSweep = true,
             OverridesClrBaseMember = true,
             ForwardingConstructors = new List<FunctionSymbol>(),
             SelfInterfaceBridges = new List<SelfInterfaceBridgeSpec>(),
@@ -1141,6 +1150,9 @@ def main() -> None:
             cgi.NamespaceSegments == null ? null : string.Join(".", cgi.NamespaceSegments));
         Check("MembersClassName", original.MembersClassName, cgi.MembersClassName);
         Check("IsNamespaceSibling", original.IsNamespaceSibling, cgi.IsNamespaceSibling);
+        Check("StaticStorage", original.StaticStorage, cgi.StaticStorage);
+        Check("IsOnGenericHost", original.IsOnGenericHost, cgi.IsOnGenericHost);
+        Check("HasSweep", original.HasSweep, cgi.HasSweep);
 
         failures.Should().BeEmpty(
             "a property declared as RoundTrips must survive SymbolSerializer. If the serializer no "

@@ -1,0 +1,6 @@
+SPY0619: 'abs' is ambiguous in a comprehension's body: the module's 'abs' is a function declared later than the read @5:17
+SPY0619: 'max' is ambiguous in a comprehension's body @7:37
+SPY0619: 'min' is ambiguous in a comprehension's body @9:25
+SPY0619: 'len' is ambiguous in a module-level initializer @11:33
+SPY0619: 'ord' is ambiguous in a comprehension's body @16:21
+!count 5

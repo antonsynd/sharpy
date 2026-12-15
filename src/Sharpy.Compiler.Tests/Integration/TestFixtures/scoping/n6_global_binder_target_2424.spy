@@ -1,0 +1,13 @@
+# P79 D2 (#2424; Q4, O1, R-MI): a declared name is no `for` target; the construct binds a fresh name.
+# The steer is to bind another name and assign inside. The running twin follows it:
+# n6_global_assigned_in_loop_2424.
+total: int = 0
+
+def f() -> None:
+    global total
+    for total in [1, 2, 3]:
+        pass
+
+def main() -> None:
+    f()
+    print(total)

@@ -62,11 +62,34 @@ public class SemanticInfoMergeConformanceTests
     /// 85: <c>_optionalStoreWraps</c> moved onto <c>IrOptionalStoreWrap</c>,
     /// <c>IrOptionalWrappedElement</c> and <c>IrOptionalWalrusStore</c> (P82 tranche 1).
     /// 84: <c>_matchScrutineeLowerings</c> moved onto <c>IrTypedNullScrutinee</c> (P82 tranche 2).
-    /// 85: <c>_membershipNeedleBindings</c> added by P93 D2 (plan-67a01f, #2645): the converged plan
-    /// rules the needle's binding type a new node-keyed <c>SemanticInfo</c> dictionary in
-    /// <c>MergeFrom</c>, read by the emitter's needle-first bind; it drains with the operator facts.
+    /// 85: <c>_membershipNeedleBindings</c> (P93, PR #2699), raised by the implementing session
+    /// without the owner's word; owner, 2026-11-17: not a precedent, the table moves onto an IR node
+    /// in the next P82 tranche.
+    /// 86: <c>_asyncGuardedUses</c> (P77 D6, plan-775c50 T6): which uses of a Guarded value in an
+    /// <c>async def</c> body take the ensure arm, node-keyed on the use.
+    /// 87: <c>_importRequirements</c> (P77 D5, plan-775c50 T5): the modules each import statement
+    /// makes Python run, node-keyed on the statement.
+    /// Owner, 2026-11-18, for 86 and 87: "Raise, not a precedent": both tables move onto IR nodes in
+    /// the next P82 tranche, as P93's does.
+    /// 88: <c>_checkedAttributeArguments</c> (P78 D8, plan-777361 T10): the attribute arguments the
+    /// checker type-checked and bound, node-keyed on the argument. Owner, 2026-11-30: "Raise 88, not
+    /// a precedent": the table moves onto an IR node in the next P82 tranche, as 85–87 do.
+    /// 89: <c>_declaredNameSymbols</c> (P79 A8, plan-074752 T8): the outer binding each name of a
+    /// <c>global</c> / <c>nonlocal</c> statement declares, keyed on the <c>DeclaredName</c> — an
+    /// LSP-only fact (hover, go-to-definition, references, rename), no emitter reads it. The plan's
+    /// D5 names it ("a new SemanticInfo dictionary, A8's included, joins MergeFrom and the
+    /// semanticinfo pin"). Raised at implementation under that sentence and approved by the owner,
+    /// "Approve 89 (Recommended)" (2026-12-03, #2424 issuecomment-7388070048).
+    /// 90: <c>_n6BodyDeclarations</c> (P79b D1, plan-4f7aad T1): the names each function or accessor
+    /// body declares <c>global</c> / <c>nonlocal</c> and each <c>global</c>'s module binding, keyed on
+    /// the declaring body and recorded by the checker's pre-pass before any body is checked, so a
+    /// consumer ahead of the declaring body (a reader's narrowing flow) has the fact. The plan's D1
+    /// names it ("a new SemanticInfo dictionary ... joined to MergeFrom ... pin 89 → 90"); approved by
+    /// the owner, "Approve 90 (Recommended)" (2026-12-05, #2424 issuecomment-7429217065).
+    /// This pin is raised only on the owner's word, quoted in the pull request body, as a scorecard
+    /// baseline is.
     /// </summary>
-    private const int MaximumSideTableFieldCount = 85;
+    private const int MaximumSideTableFieldCount = 90;
 
     /// <summary>
     /// #1887: the real property — an entry recorded on one SemanticInfo survives <c>MergeFrom</c>

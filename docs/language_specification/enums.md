@@ -28,7 +28,9 @@ def main() -> None:
 ```
 
 **Rules:**
-- All cases must have explicit constant values
+- All cases must have explicit constant values: a literal, or an expression C# folds from literals,
+  `const`s and an int enum's member values (`HIGH = BASE + 1` under `const BASE: int = 10`). Any
+  other bound name — a module variable, a `@static` member — is refused (SPY0401)
 - All values must be of the same type, either an integer type or the `str` type.
 - Enums must have at least one case
 

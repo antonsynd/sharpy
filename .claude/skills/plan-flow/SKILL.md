@@ -41,7 +41,7 @@ Sync first (`git fetch origin`), then read the plan's first line to find where i
 
 A revision returns the plan to DRAFT, so the loop is draft → verify → (revise → verify)\* and it stops on a decision, not on a count (contract §12 Convergence).
 
-**The pass cap.** Two verify passes (R-LW). Before spawning a third or later pass, ask the owner once. A pass beyond the cap runs only on the owner's words, recorded as below and written into the plan's `## Scope` as `Extra verify pass <n>: owner, <date> "<words>"` by the revising agent, or by the verifier when no revision came between.
+**The pass cap.** Two verify passes per plan (R-LW). When the second stamps NEEDS REVISION, bring each open finding to the owner as a decision (options, your recommendation, its `/verify-plan` second-pass label; churn with both texts) and offer no further pass. A further pass runs only when the owner asks for one in their own words, recorded as below and written into the plan's `## Scope` as `Extra verify pass <n>: owner, <date> "<words>"` by the revising agent, or by the verifier when no revision came between.
 
 **Owner-only questions, once per stage, in one batch.** After each stage, collect what only the owner can answer: a NEEDS REVISION finding that is a decision (a hand-listed axis to close or rule out, a change that turns working code into a refusal, a tier or scope change, an unruled door, a scorecard baseline raise) and every Unchecked Claim that needs the owner's word. Ask them together, each with its options and your recommendation, before the revision starts. Do not start a revision around a question you have not asked.
 
@@ -54,8 +54,8 @@ Spawn one `general-purpose` agent per stage, in the background, with no model ov
 - the stage's `SKILL.md` to read and follow, the plan path, the branch and its tip sha;
 - the owner rulings that apply, as comment ids to read, never as your paraphrase;
 - for a verifier, the previous agent's notable claims **listed as claims to grade, not as facts**, with what it said it measured and what it said it inferred. Hand over the code and the question, not your conclusion: an agent given a hypothesis tends to return it confirmed;
-- the environment rules from CLAUDE.md the agent will otherwise trip on: `.claude/scripts/dotnet-serialized` for every dotnet call, the cloud-session prefixes, `run` not `emit` for a crash claim, the CPython oracle version;
-- the shared-tree contract (contract §9): a temporary mutation is copied aside first and restored with `cp` and checked with `cmp`; never `git checkout`, `restore`, `clean`, `stash`, `reset` or `rm` on repo paths; never `--no-build` after an edit; scratch files in a named scratchpad directory;
+- the environment rules from CLAUDE.md the agent will otherwise trip on: the cloud-session prefixes, `run` not `emit` for a crash claim, the CPython oracle version;
+- the contract §9 block, verbatim (`.claude/hooks/require-agent-brief.sh` denies a brief without it), plus: check a `cp`-restored mutation with `cmp`; never `--no-build` after an edit; scratch files in a named scratchpad directory;
 - its limits: which files it may commit, the branch it pushes, and that it opens no pull request, posts nothing on GitHub, files no issue and merges nothing. What its skill would have it post, it lists as owed;
 - what to report: the verdict or result, each finding with its measurement (command, sha, output), what it measured against what it inferred, what it did not run, the sha it pushed and `git status --short`.
 
@@ -69,7 +69,7 @@ Check before you relay. An agent's mistakes arrive in the same confident registe
 2. The plan's first line matches the result the agent reported.
 3. `git diff --name-only origin/dev...HEAD` lists only the plan file and, for a `full` generator group, its stage-0 test files (contract §11). A product path there is a stage that went wrong: stop and report it.
 4. File the out-of-contract cells it reported (contract §10), and point any exclusion or allowlist citation that borrowed an issue number at the right tracker in the next agent's brief.
-5. Tell the user the result in a few lines: the verdict, what was measured and what was only inferred, what is owed, and what you are starting next. Say whose claim each figure is.
+5. Tell the user the result in a few lines: the verdict and a verifier's paraphrase, what was measured and what was only inferred, what is owed, and what you are starting next. Say whose claim each figure is.
 
 ## The pull request
 

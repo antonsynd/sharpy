@@ -115,6 +115,12 @@ internal class ModuleLevelValidator : SemanticValidatorBase
                     executableStatements.Add(stmt);
                     break;
 
+                case GlobalStatement:
+                case NonlocalStatement:
+                    // N6 (#2424): a declaration at module level is the type checker's SPY0623
+                    // (plan-074752 D2), its one diagnostic.
+                    break;
+
                 default:
                     // Unknown statement type - treat as executable
                     executableStatements.Add(stmt);

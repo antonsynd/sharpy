@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# pre-push: the quick checks CI runs on every PR, run on what is about to be pushed.
+#   1. Commit subjects and closing keywords (.github/workflows/commit-subjects.yml) over each pushed
+#      branch's new commits: `<remote sha>..<local sha>` for a branch the remote has, else the
+#      commits on no remote-tracking branch of that remote (of any remote, when the push names a URL
+#      or a remote with no tracking refs yet). This also covers commits no commit-msg hook saw
+#      (`git commit-tree`, a rebase, a commit made before the install).
+#   2. build_tools/check_skill_refs.py (python-build-tools.yml's test_check_skill_refs.py), when the
+#      repository has .claude/skills. It reads the working tree, so it runs only when what is pushed
+#      is that tree: every pushed ref is the checked-out HEAD and nothing is modified or untracked.
+#      Otherwise it says it skipped; CI runs it on the pushed commit either way.
+# Installed by build_tools/install_githooks.sh. Bypass once with `git push --no-verify`; CI still
+# runs every check. A tag push or a branch deletion is not judged.
+set -uo pipefail
+
+remote="$1"
+tools="$(cd "$(dirname "$0")/.." && pwd)"
+top="$(git rev-parse --show-toplevel)"
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "pre-push: python3 not found; nothing checked (CI still checks)" >&2
+  exit 0
+fi
+
+is_zero() { case "$1" in *[!0]*) return 1 ;; *) return 0 ;; esac; }
+
+# The remote-tracking refs a new branch's commits are measured against: the named remote's, or every
+# remote's when it has none (a URL, a first push to a new remote).
+if [ -n "$(git for-each-ref --count=1 "refs/remotes/$remote/")" ]; then
+  known="--remotes=$remote"
+else
+  known="--remotes"
+fi
+head_sha="$(git rev-parse -q --verify HEAD || true)"
+
+rc=0
+branches=0
+pushes_head=1
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$remote_ref" in refs/heads/*) ;; *) continue ;; esac
+  is_zero "$local_sha" && continue
+  branches=$((branches + 1))
+  [ "$local_sha" = "$head_sha" ] || pushes_head=0
+  if ! is_zero "$remote_sha" && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+    range=("$remote_sha..$local_sha")
+  else
+    range=("$local_sha" --not "$known")
+  fi
+  echo "pre-push: commit subjects for $local_ref -> $remote_ref"
+  python3 "$tools/check_commit_subjects.py" -- "${range[@]}" || rc=1
+done
+
+if [ "$branches" -gt 0 ] && [ -d "$top/.claude/skills" ]; then
+  if [ "$pushes_head" -eq 1 ] && [ -z "$(git status --porcelain --untracked-files=normal)" ]; then
+    echo "pre-push: procedure references (check_skill_refs.py)"
+    out="$(python3 "$tools/check_skill_refs.py" --repo "$top" 2>&1)" || { printf '%s\n' "$out"; rc=1; }
+  else
+    echo "pre-push: check_skill_refs.py skipped: the push is not the clean checkout (CI runs it)"
+  fi
+fi
+
+if [ "$rc" -ne 0 ]; then
+  echo "pre-push: push refused; fix the above (git push --no-verify skips this, CI does not)" >&2
+fi
+exit "$rc"

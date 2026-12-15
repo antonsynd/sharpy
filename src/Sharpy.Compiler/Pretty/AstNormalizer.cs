@@ -290,6 +290,10 @@ public sealed class AstNormalizer : AstVisitor<Node>
         Zero(node) with { Test = (Expression)Visit(node.Test), Message = node.Message != null ? (Expression)Visit(node.Message) : null };
 
     public override Node VisitPassStatement(PassStatement node) => Zero(node);
+    public override Node VisitGlobalStatement(GlobalStatement node) =>
+        Zero(node) with { Names = NormalizeDeclaredNames(node.Names) };
+    public override Node VisitNonlocalStatement(NonlocalStatement node) =>
+        Zero(node) with { Names = NormalizeDeclaredNames(node.Names) };
     public override Node VisitBreakStatement(BreakStatement node) => Zero(node);
     public override Node VisitContinueStatement(ContinueStatement node) => Zero(node);
 
@@ -713,6 +717,9 @@ public sealed class AstNormalizer : AstVisitor<Node>
 
     private static ImmutableArray<ImportAlias> NormalizeImportAliases(ImmutableArray<ImportAlias> aliases) =>
         aliases.Select(a => a with { LineStart = 0, ColumnStart = 0, LineEnd = 0, ColumnEnd = 0, Span = null }).ToImmutableArray();
+
+    private static ImmutableArray<DeclaredName> NormalizeDeclaredNames(ImmutableArray<DeclaredName> names) =>
+        names.Select(n => n with { LineStart = 0, ColumnStart = 0, LineEnd = 0, ColumnEnd = 0, Span = null }).ToImmutableArray();
 
     #endregion
 }

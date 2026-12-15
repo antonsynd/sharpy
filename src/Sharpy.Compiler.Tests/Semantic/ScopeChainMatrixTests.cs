@@ -451,6 +451,9 @@ def main() -> None:
     public void StatementStore_RecordsModuleCrossing_OnlyForWriteThrough(
         string store, string name, bool recordsCrossing)
     {
+        // N6 (plan-074752 D6): the bare store writes through to the module variable only declared `global`
+        // (undeclared it is SPY0621); a `let` store under `global` would be SPY0623 (R-KX), so it stays undeclared.
+        var declaration = recordsCrossing ? "global " + name + "\n        " : "";
         var source = $@"
 count: int = 100
 tail: list[int] = [0]
@@ -460,7 +463,7 @@ class C:
     tail: list[int] = [9]
 
     def m(self) -> None:
-        {store}
+        {declaration}{store}
         print(1)
 
 def main() -> None:
@@ -752,6 +755,7 @@ class C:
     v: int = 1
 
     def store(self) -> None:
+        global v
 " + body.Replace("\\n", "\n") + @"
 
 def main() -> None:
@@ -787,6 +791,7 @@ class C:
     other: int = 1
 
     def store(self) -> None:
+        global v
 " + body.Replace("\\n", "\n") + @"
 
 def main() -> None:

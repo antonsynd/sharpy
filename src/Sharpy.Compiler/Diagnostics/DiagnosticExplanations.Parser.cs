@@ -190,10 +190,13 @@ public static partial class DiagnosticExplanations
             "result = f(g(_)(_))",
             "Break into separate expressions:\ninner = g(_)\nresult = f(inner(_))");
 
-        Add(dict, DiagnosticCodes.Parser.RejectedPythonKeyword, "Rejected Python keyword", "Parser",
-            "This Python keyword is not supported in Sharpy. Sharpy follows C# scoping and lifetime rules (Axiom 1: .NET first), so Python-specific scope modifiers like 'global' and 'nonlocal' do not apply.",
-            "global x",
-            "Remove the keyword. Variables in Sharpy follow C# scoping rules — closures capture by reference automatically.");
+        Add(dict, DiagnosticCodes.Parser.RejectedPythonKeyword, "Rejected Python keyword (retired)", "Parser",
+            "RETIRED (#2424, plan-074752 D1): 'global' and 'nonlocal', the only words this code refused, are statements " +
+            "under rule N6 — a store that writes a module binding from a function declares 'global x', one that writes " +
+            "an enclosing function's local declares 'nonlocal x'. No site emits SPY0134 any longer; this explanation is " +
+            "retained only for historical lookups.",
+            "count: int = 0\n\ndef bump() -> None:\n    global count\n    count += 1",
+            "No action needed; the code is retired and never reported. Write 'global x' / 'nonlocal x' where a store crosses a function boundary.");
 
         Add(dict, DiagnosticCodes.Parser.AutoEventWithBody, "Auto-event with accessor keyword", "Parser",
             "An auto-event declaration ('event name: DelegateType') must not have an 'add' or 'remove' accessor keyword. Auto-events generate backing delegate fields and accessors automatically.",

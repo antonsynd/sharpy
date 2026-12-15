@@ -1,13 +1,8 @@
 # The STORE half of the module/class-member shadow (#1786, R-Y). Semantic analysis binds the bare
-# name to the MODULE variable — the class body is invisible to a method — and a bare store to a
-# name that exists in an enclosing scope writes THROUGH to it (variable_scoping.md,
-# Write-Through Assignment). The emitter must therefore qualify the store target: an unqualified
-# name in the generated C# binds the class member, so every form below wrote the field's storage
-# and left the module variable untouched.
-#
-# Python differs here and deliberately: a bare store in a method is a fresh LOCAL, so python3
-# prints 99 for the module and 1 for the member. Sharpy's write-through rule is what makes the
-# module variable the target.
+# name to the MODULE variable — the class body is invisible to a method — and a store under
+# `global v` (N6, #2424) writes THROUGH to it. The emitter must therefore qualify the store target:
+# an unqualified name in the generated C# binds the class member, so every form below wrote the
+# field's storage and left the module variable untouched. python3 prints the same.
 v: int = 99
 
 
@@ -15,6 +10,7 @@ class Plain:
     v: int = 1
 
     def store(self) -> None:
+        global v
         v = 5
 
 
@@ -22,6 +18,7 @@ class Augmented:
     v: int = 1
 
     def store(self) -> None:
+        global v
         v += 1
 
 
@@ -29,6 +26,7 @@ class Walrus:
     v: int = 1
 
     def store(self) -> None:
+        global v
         w: int = (v := 7)
         print(w)
 
@@ -37,6 +35,7 @@ class TupleElement:
     v: int = 1
 
     def store(self) -> None:
+        global v
         v, n = 5, 1
         print(n)
 

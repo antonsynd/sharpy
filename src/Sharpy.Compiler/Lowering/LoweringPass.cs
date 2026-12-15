@@ -245,7 +245,15 @@ internal sealed partial class LoweringPass
             var emitted = alternatives
                 .Where((_, typeIndex) => verdict.TypeReachable[typeIndex])
                 .ToImmutableArray();
-            alternations.Add(new IrAlternationCatch(bindAt, emitted));
+
+            // Each element carries its own spelling fact (P78 review F7), keyed on its annotation —
+            // the elements are the alternatives, in source order.
+            var emittedShadowed = annotation.TypeArguments
+                .Where((_, typeIndex) => verdict.TypeReachable[typeIndex])
+                .Select(semanticInfo.IsTypeTestBareSpellingShadowed)
+                .ToImmutableArray();
+            alternations.Add(new IrAlternationCatch(
+                bindAt, emitted, semanticInfo.IsTypeTestBareSpellingShadowed(annotation), emittedShadowed));
         }
 
         return alternations.MoveToImmutable();

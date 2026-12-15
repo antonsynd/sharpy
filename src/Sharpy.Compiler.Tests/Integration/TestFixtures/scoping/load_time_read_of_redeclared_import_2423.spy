@@ -1,0 +1,21 @@
+# An import its module redeclares (R-LJ; plan-777361 D6) is refused once, with SPY0204 at the import. A
+# read of the name at load above the redeclaration is answered by that refusal alone, for a const, a
+# def and a property. (The NR sweep's twin cells import string.digits; a fixture has no stdlib.)
+from system import Math, Environment, Char
+
+a: float = Math.sqrt(4.0)
+b: int = Environment.processor_count
+c: int = Char.max_value
+
+const Math: int = 7
+
+
+def Environment() -> int:
+    return 7
+
+
+property Char: int = 7
+
+
+def main() -> None:
+    print(a, b, c)

@@ -1,0 +1,22 @@
+# Owner ruling Q-T5 (a), 2026-11-28 (plan-777361 T5): a method body names a sibling nested type by its bare
+# name, with no binding of the name outside the class, and the nested type binds — C#'s nested-type
+# visibility. Python raises NameError here (a method does not see the class body), which is no twin. The
+# method constructs the nested type, annotates its local with the bare name and reads a static of it
+# through the bare name. (A bare `Node()` call is SPY0908 CS1955 today, #2397's emitter defect.) With a
+# module binding of the name the method reads that binding instead (R-Y):
+# class_body_nested_type_under_outer_binding.
+
+class List:
+    class Node:
+        v: int = 0
+        @static
+        base: int = 3
+
+    def push(self, v: int) -> int:
+        n: Node = List.Node()
+        n.v = v
+        return n.v + Node.base
+
+
+def main() -> None:
+    print(List().push(4))

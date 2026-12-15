@@ -299,7 +299,7 @@ internal partial class TypeChecker
     {
         if (!introduces)
         {
-            if (TryRefuseBareClassAttributeStore(
+            if (TryRefuseBareStore(
                     id.Name, id, BareStoreForm.TupleElement, id.LineStart, id.ColumnStart, id.Span))
             {
                 return null;
@@ -346,6 +346,8 @@ internal partial class TypeChecker
         DefineUnpackingSymbol(id, boundType,
             predecessor != null ? TargetBindingKind.Rebinds : TargetBindingKind.Declares,
             predecessor);
+        if (introduces && _semanticInfo.GetIdentifierSymbol(id) is VariableSymbol letSymbol)
+            RecordLetBinding(letSymbol);
         return boundType;
     }
 
@@ -373,7 +375,7 @@ internal partial class TypeChecker
         _semanticInfo.SetIdentifierSymbol(id, symbol);
         if (predecessor != null && bindingKind == TargetBindingKind.Rebinds)
             _semanticInfo.SetRebindingPredecessor(symbol, predecessor);
-        _semanticInfo.SetTargetBinding(id, new TargetBinding(bindingKind));
+        _semanticInfo.SetTargetBinding(id, StoreTargetBinding(id.Name, bindingKind == TargetBindingKind.Rebinds));
         _semanticInfo.SetExpressionType(id, type);
     }
 }

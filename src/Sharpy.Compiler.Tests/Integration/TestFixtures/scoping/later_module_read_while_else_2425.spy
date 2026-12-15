@@ -1,0 +1,15 @@
+# P78 review F2b (lead ruling, interim until N5, #2425): a declaration in a while loop's else block makes
+# the name the function's local in python, which reads it (7); the read would bind the module variable
+# declared below (100). It is refused.
+def f() -> int:
+    m: int = 0
+    while m < 1:
+        m += 1
+    else:
+        x: int = 7
+    return x
+
+x: int = 100
+
+def main() -> None:
+    print(f())

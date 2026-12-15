@@ -1,0 +1,25 @@
+# R-QI (plan-777361 D7): a '@static' auto-property with no initializer is refused at its
+# declaration, in a class and in a struct, once for split auto halves (at the first). An instance
+# auto-property and a '@static' property made of accessor bodies are untouched.
+class Config:
+    @static
+    property level: int
+
+    property name: str = "c"
+
+    @static
+    property get version() -> int:
+        return 3
+
+
+struct Gauge:
+    @static
+    property get reading: float
+    @static
+    property set reading: float
+
+
+def main() -> None:
+    print(Config.level)
+    print(Config.version)
+    print(Gauge.reading)

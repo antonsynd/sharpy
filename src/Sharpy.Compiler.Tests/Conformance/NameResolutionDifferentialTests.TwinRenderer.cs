@@ -20,6 +20,8 @@ namespace Sharpy.Compiler.Tests.Conformance;
 /// <c>x: object</c> (python's own "declares, binds nothing": inside a function it still makes the name local, which
 /// dropping the line would not); <c>@static</c>/<c>const</c>/<c>property</c> inside a dataclass are python class
 /// attributes, unannotated, because they are not constructor parameters; <c>@lru_cache</c> adds its import (C50);
+/// <c>@override</c> on a method is python's <c>typing.override</c>, with its import (plan-777361's stage 0: a redefined
+/// dunder of a dataclass; the 8951 pool has no cell that spells it);
 /// a docstring is printed; a callable held in a type body is <c>staticmethod(…)</c> and a dataclass field with an
 /// unhashable default is an unannotated class attribute, because python raises on the plain spelling of each.
 /// </summary>
@@ -36,24 +38,10 @@ internal static class TwinRenderer
     /// <summary>M6: every annotation stripped; false passes each through verbatim from the source.</summary>
     private static readonly bool RowStripAnnotations = true;
 
-    /// <summary>The placeholder call carrying a <c>global</c>/<c>nonlocal</c> line through the parser.</summary>
-    private const string ScopeStatementMarker = "__twin_scope_statement__";
-
-    /// <summary>
-    /// The one line-level row. The parser refuses <c>global</c>/<c>nonlocal</c> with SPY0134 and yields no node
-    /// (<c>Parser.cs</c>'s statement dispatch; seed A20), so for this row alone the line is rewritten to a placeholder
-    /// call before parsing and printed back verbatim from the AST. A keyword at the start of a statement line cannot
-    /// mean anything else; the placeholder is a name no source declares.
-    /// </summary>
-    private static readonly Regex ScopeStatementLine = new(
-        @"^(?<indent>[ \t]*)(?<statement>(?:global|nonlocal)[ \t]+[^#\r\n]*?)[ \t]*(?:#[^\r\n]*)?$",
-        RegexOptions.Multiline | RegexOptions.CultureInvariant);
-
     /// <summary>The python twin of <paramref name="spySource"/>. A parser refusal or a construct with no row throws.</summary>
     public static string Render(string spySource)
     {
-        var source = ScopeStatementLine.Replace(
-            spySource, m => $"{m.Groups["indent"].Value}{ScopeStatementMarker}(\"{m.Groups["statement"].Value}\")");
+        var source = spySource;
         var lexer = new SharpyLexer(source);
         var tokens = lexer.TokenizeAll();
         var parser = new SharpyParser(tokens);
@@ -84,6 +72,7 @@ internal static class TwinRenderer
         private bool _usesDataclass;
         private bool _usesEnum;
         private bool _usesLruCache;
+        private bool _usesOverride;
         private bool _usesSome;
 
         public Walker(string source) => _source = source;
@@ -101,6 +90,8 @@ internal static class TwinRenderer
                 output.Append("from enum import Enum\n");
             if (_usesLruCache)
                 output.Append("from functools import lru_cache\n");
+            if (_usesOverride)
+                output.Append("from typing import override\n");
             if (_usesSome && !module.Body.OfType<ClassDef>().Any(c => c.Name == "Some"))
             {
                 output.Append("class Some:\n");
@@ -121,8 +112,12 @@ internal static class TwinRenderer
         {
             switch (statement)
             {
-                case ExpressionStatement { Expression: FunctionCall { Function: Identifier { Name: ScopeStatementMarker } } scope }:
-                    Line(indent, ((StringLiteral)scope.Arguments[0]).Value);
+                // N6 (plan-074752 D1): the parser yields both declarations as nodes, and python spells them alike.
+                case GlobalStatement global:
+                    Line(indent, "global " + string.Join(", ", global.Names.Select(n => n.Name)));
+                    break;
+                case NonlocalStatement nonlocal:
+                    Line(indent, "nonlocal " + string.Join(", ", nonlocal.Names.Select(n => n.Name)));
                     break;
                 case ExpressionStatement { Expression: FunctionCall call } when call.Arguments.Any(a => a is ModifiedArgument):
                     WriteOutCall(call, indent);
@@ -350,16 +345,22 @@ internal static class TwinRenderer
                     _usesLruCache = true;
                     Line(indent, DecoratorText(decorator));
                 }
+                else if (decorator.Name == "override" && decorator.Arguments.IsEmpty && decorator.KeywordArguments.IsEmpty)
+                {
+                    _usesOverride = true;
+                    Line(indent, "@override");
+                }
                 else
                 {
                     throw NoDecoratorRow(decorator, function.Name);
                 }
             }
 
-            var outParameters = function.Parameters.Where(p => p.Modifier == ParameterModifier.Out).ToList();
+            // The `out` / `ref` pair: the one parameter the callee stores through. An `out` leaves the twin's parameters, a `ref` stays as a plain one.
+            var outParameters = function.Parameters.Where(p => p.Modifier is ParameterModifier.Out or ParameterModifier.Ref).ToList();
             var parameters = function.Parameters
                 .Where(p => p.Modifier != ParameterModifier.Out)
-                .Select(ParameterText)
+                .Select(p => p.Modifier == ParameterModifier.Ref ? ParameterText(p with { Modifier = ParameterModifier.None }) : ParameterText(p))
                 .ToList();
 
             // context_managers.md: Sharpy's __exit__ takes no arguments, python passes three.
@@ -376,7 +377,7 @@ internal static class TwinRenderer
                 WriteOutBody(function, outParameters, indent + 1);
         }
 
-        /// <summary>The <c>out</c> pair, callee half: python's idiom is a return, so the final <c>v = E</c> is <c>return E</c>.</summary>
+        /// <summary>The <c>out</c> / <c>ref</c> pair, callee half: python's idiom is a return, so the final <c>v = E</c> is <c>return E</c>.</summary>
         private void WriteOutBody(FunctionDef function, List<Parameter> outParameters, int indent)
         {
             var last = function.Body.IsEmpty ? null : function.Body[^1];
@@ -385,7 +386,7 @@ internal static class TwinRenderer
                 || target.Name != outParameters[0].Name)
             {
                 throw new NotSupportedException(
-                    $"TwinRenderer: the out row needs one out parameter whose final statement assigns it ('{function.Name}', L{function.LineStart}).");
+                    $"TwinRenderer: the out row needs one out or ref parameter whose final statement assigns it ('{function.Name}', L{function.LineStart}).");
             }
 
             foreach (var statement in function.Body.RemoveAt(function.Body.Length - 1))
@@ -393,14 +394,18 @@ internal static class TwinRenderer
             Line(indent, $"return {Expr(assignment.Value)}");
         }
 
-        /// <summary>The <c>out</c> pair, call half: <c>f(out let v)</c> → <c>v = f()</c>, in statement position only.</summary>
+        /// <summary>The <c>out</c> / <c>ref</c> pair, call half: <c>f(out let v)</c> and <c>f(out v)</c> → <c>v = f()</c>, <c>f(ref v)</c> → <c>v = f(v)</c> (the callee
+        /// reads what it is handed), in statement position only.</summary>
         private void WriteOutCall(FunctionCall call, int indent)
         {
             var modified = call.Arguments.OfType<ModifiedArgument>().ToList();
-            if (modified.Count != 1 || modified[0].Modifier != ParameterModifier.Out)
+            if (modified.Count != 1 || modified[0].Modifier is not (ParameterModifier.Out or ParameterModifier.Ref)
+                || (modified[0].Modifier == ParameterModifier.Ref && modified[0].InlineName != null))
                 throw NoRow(modified[0]);
             var name = modified[0].InlineName ?? Expr(modified[0].Argument);
-            var rest = call.Arguments.Where(a => a is not ModifiedArgument).Select(Expr)
+            var rest = call.Arguments
+                .Where(a => a is not ModifiedArgument { Modifier: ParameterModifier.Out })
+                .Select(a => a is ModifiedArgument ? name : Expr(a))
                 .Concat(call.KeywordArguments.Select(KeywordText));
             Line(indent, $"{name} = {Expr(call.Function)}({string.Join(", ", rest)})");
         }
@@ -1071,6 +1076,33 @@ public partial class NameResolutionDifferentialTests
             main()
             """,
             "15 15\n"),
+        ["out_ref_store"] = new(
+            """
+            x: int = 1
+            def f(v: out int) -> None:
+                v = 15
+            def r(v: ref int) -> None:
+                v = v + 1
+            def main() -> None:
+                n: int = 1
+                f(out n)
+                r(ref n)
+                print(n)
+            """,
+            """
+            x = 1
+            def f():
+                return 15
+            def r(v):
+                return v + 1
+            def main():
+                n = 1
+                n = f()
+                n = r(n)
+                print(n)
+            main()
+            """,
+            "16\n"),
         ["type_body_fields"] = new(
             """
             e: int = 5

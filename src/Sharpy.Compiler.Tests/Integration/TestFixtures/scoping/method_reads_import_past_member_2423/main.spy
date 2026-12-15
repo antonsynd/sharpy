@@ -1,0 +1,34 @@
+# A method body reads a from-imported name past a same-named member of its class: the read is the
+# import (N1, R-Y; plan-777361 D4), spelled where the import lives (its declaring module), for every
+# member kind that holds the name. The member stays reachable qualified; the module-variable form
+# beside it is this module's own binding read the same way.
+from lib import label
+
+title: str = "xyz"
+
+class Lit:
+    const label: int = 7
+    def r(self) -> int:
+        return len(label)
+
+class Inst:
+    label: int = 8
+    def r(self) -> int:
+        return len(label) + self.label
+
+class Stat:
+    @static
+    label: int = 9
+    @static
+    title: int = 1
+    def r(self) -> int:
+        return len(label) + Stat.label
+    def t(self) -> str:
+        return label + title
+
+def main() -> None:
+    print(Lit().r())
+    print(Lit.label)
+    print(Inst().r())
+    print(Stat().r())
+    print(Stat().t())

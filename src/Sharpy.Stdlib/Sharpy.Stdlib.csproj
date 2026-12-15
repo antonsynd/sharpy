@@ -13,8 +13,8 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <Description>Standard library for the Sharpy programming language. Provides json, os, re, math, and 60+ modules with Pythonic APIs on .NET.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <!-- Ships code ported from CPython (THIRD-PARTY-NOTICES.txt), so the PSF licence joins the expression -->
-    <PackageLicenseExpression>(Apache-2.0 OR MIT) AND PSF-2.0</PackageLicenseExpression>
+    <!-- Ships code ported from CPython and from PyYAML (THIRD-PARTY-NOTICES.txt), so the CPython licence (SPDX Python-2.0) and PyYAML's MIT licence join the expression -->
+    <PackageLicenseExpression>(Apache-2.0 OR MIT) AND Python-2.0 AND MIT</PackageLicenseExpression>
     <!-- CS1574/CS1580: XML doc cref resolution issues for generic/dunder methods -->
     <!-- CS1591: missing XML docs — suppressed for simple data types -->
     <NoWarn>CS1574;CS1580;CS1591</NoWarn>
@@ -36,10 +36,14 @@
 
   <ItemGroup>
     <PackageReference Include="MathNet.Numerics" Version="5.0.0" />
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
     <PackageReference Include="Tomlyn" Version="2.11.1" />
-    <PackageReference Include="YamlDotNet" Version="18.1.0" />
+    <!-- Tomlyn's netstandard2.0 build depends on System.Text.Json 10.0.2, which GHSA-jhxf-6qff-p2jg
+         (CVE-2026-128145, 2026-12-10) flags; NU1903 is an error here. Pin the patched version for the
+         netstandard2.1 target; net10.0 uses the shared framework's copy. Drop it once Tomlyn requires >= 10.0.16. -->
+    <PackageReference Include="System.Text.Json" Version="11.0.1" Condition="'$(TargetFramework)' == 'netstandard2.1'" />
+    <PackageReference Include="YamlDotNet" Version="18.1.1" />
   </ItemGroup>
 
   <ItemGroup>

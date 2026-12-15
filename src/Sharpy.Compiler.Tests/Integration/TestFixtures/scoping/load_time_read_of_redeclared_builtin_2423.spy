@@ -1,0 +1,42 @@
+# N2 at module level (plan-777361 D6, R-LJ): a read evaluated at load, of a builtin its module
+# declares at or after the reader, is ambiguous. Python reads the builtin there (3 2 5 2 97), because
+# the module has not bound the name yet; scope reads the module's declaration.
+r: int = abs(-3)
+
+
+class H:
+    @static
+    v: int = max(1, 2)
+
+
+def g(k: int = len("ab")) -> int:
+    return k
+
+
+o: int = ord("a")
+
+
+# Function bodies are not evaluated at load: these reads are the module's declarations, unrefused.
+def f() -> int:
+    return abs(-4) + len
+
+
+h: function[int] = lambda : abs(-5)
+
+
+def abs(x: int) -> int:
+    return 7
+
+
+max: int = max(4, 5)
+
+const len: int = 1
+
+
+class ord:
+    def __init__(self, c: str) -> None:
+        pass
+
+
+def main() -> None:
+    print(r, H.v, max, g(), o, f(), h())

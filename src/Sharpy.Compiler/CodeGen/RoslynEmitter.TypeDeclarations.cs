@@ -1024,7 +1024,7 @@ internal partial class RoslynEmitter
         _currentTypeSymbol = typeSymbol;
 
         // Generate interface members
-        var members = GenerateInterfaceMembers(interfaceDef.Body);
+        var members = GenerateInterfaceMembers(interfaceDef.Body, interfaceName);
         interfaceDecl = interfaceDecl.WithMembers(List(members));
 
         _currentTypeSymbol = previousTypeSymbol;
@@ -1538,12 +1538,7 @@ internal partial class RoslynEmitter
         // [global::Sharpy.SharpyFieldName("red")] — the python-name channel, only when the emitted
         // identifier differs (#2007).
         if (pythonName != null)
-        {
-            enumMember = PrependAttributeList(enumMember, AttributeList(SingletonSeparatedList(
-                Attribute(MakeGlobalQualifiedName("Sharpy", "SharpyFieldName"))
-                    .WithArgumentList(AttributeArgumentList(SingletonSeparatedList(AttributeArgument(
-                        LiteralExpression(SyntaxKind.StringLiteralExpression, Literal(pythonName)))))))));
-        }
+            enumMember = PrependAttributeList(enumMember, SharpyFieldNameAttributeList(pythonName));
 
         // Add explicit value if present
         if (member.Value != null)
@@ -1967,9 +1962,15 @@ internal partial class RoslynEmitter
             // type(X) → typeof(X)
             FunctionCall { Function: Identifier { Name: "type" }, Arguments.Length: 1, KeywordArguments.Length: 0 } call
                 => TypeOfExpression(_typeMapper.MapTypeFromExpression(call.Arguments[0])),
-            // Member access (e.g., StringComparison.ordinal → StringComparison.Ordinal)
-            // Intentionally permissive — accepts any Identifier.Member form. Invalid cases
-            // (non-enum, non-const fields) are caught downstream by the C# compiler.
+            // An argument the checker type-checked in its declaration's scope (plan-777361 D8) is printed by the
+            // ordinary read route, which spells what the checker bound: a module's or an imported type's member
+            // qualified as every other read of it is, a CLR member by its recorded name, a chain by its links.
+            MemberAccess or ComparisonChain when _context.SemanticInfo?.IsCheckedAttributeArgument(expr) == true
+                => GenerateExpression(expr),
+            // Member access (e.g., StringComparison.ordinal → StringComparison.Ordinal) on an argument no
+            // checker typed (an attribute that is not on a type's method: #2779). Intentionally permissive —
+            // accepts any Identifier.Member form. Invalid cases (non-enum, non-const fields) are caught
+            // downstream by the C# compiler.
             MemberAccess { Object: Identifier objId } memberAccess => MemberAccessExpression(
                 SyntaxKind.SimpleMemberAccessExpression,
                 IdentifierName(NameCasing.ResolveType(objId.Name, objId.IsNameBacktickEscaped)),

@@ -144,7 +144,7 @@ See [del_statement.md](del_statement.md) for the `del` statement.
 ## Variable Scoping Rules
 
 See [variable_scoping.md](variable_scoping.md) for:
-- No `global` or `nonlocal` keywords
+- `global` and `nonlocal` declarations: writing a binding outside the current function
 - Block-scoped vs containing-scope constructs
 - Variable shadowing
 - Variable declaration and assignment

@@ -68,6 +68,8 @@ public class DocumentSymbolDispatchTotalityTests
         [nameof(BreakStatement)] = KeywordOnly,
         [nameof(ContinueStatement)] = KeywordOnly,
         [nameof(PassStatement)] = KeywordOnly,
+        [nameof(GlobalStatement)] = "CONTRACTUAL: names an outer binding, declares none — nothing for the outline to list",
+        [nameof(NonlocalStatement)] = "CONTRACTUAL: names an outer binding, declares none — nothing for the outline to list",
     };
 
     [Fact]
@@ -122,6 +124,8 @@ public class DocumentSymbolDispatchTotalityTests
         [nameof(BreakStatement)] = KeywordOnly,
         [nameof(ContinueStatement)] = KeywordOnly,
         [nameof(PassStatement)] = KeywordOnly,
+        [nameof(GlobalStatement)] = "CONTRACTUAL: names an outer binding, declares none — nothing for the outline to list",
+        [nameof(NonlocalStatement)] = "CONTRACTUAL: names an outer binding, declares none — nothing for the outline to list",
     };
 
     [Fact]

@@ -201,7 +201,7 @@ internal class FileCompilationPipeline
     /// </summary>
     public void MaterializeTypeInfo()
     {
-        _semanticBinding.MaterializeCodeGenInfo();
+        _semanticBinding.MaterializeCodeGenInfo(_semanticInfo);
         _semanticBinding.MaterializeVariableTypes();
         DualWriteAssertions.AssertVariableTypeConsistency(_symbolTable, _semanticBinding);
     }

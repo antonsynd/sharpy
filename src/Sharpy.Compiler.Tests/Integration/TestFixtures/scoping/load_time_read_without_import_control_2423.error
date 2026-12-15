@@ -1,0 +1,4 @@
+SPY0320: Type 'int32' does not support len() @3:10
+!count 1
+!SPY0619
+!SPY0204

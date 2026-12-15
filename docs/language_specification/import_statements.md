@@ -163,6 +163,29 @@ def main() -> None:
 *Implementation*
 - *✅ Native — every imported module-level member is emitted fully `global::`-qualified through its module's class — for a Sharpy module, its members class in its namespace (`from lib import f` in root namespace `App` → `global::App.Lib.LibModule.F(...)`); there is no `using static` directive. See [module_system.md](module_system.md#name-qualification-in-generated-c).*
 
+### Writing an Imported Variable
+
+A function writes an imported module variable as it writes its own module's: under `global`
+([N6](variable_scoping.md#global-and-nonlocal-declarations)). The store writes the variable in the
+module that declares it, its only storage, so every reader sees the value, `string.digits` as well as
+the imported `digits`. Python rebinds only the importer's name and leaves `string.digits` unchanged
+(deviation `global-import-writes-source`).
+
+<!-- spec-sweep: output "ab\nab" -->
+```python
+import string
+from string import digits
+
+def f() -> None:
+    global digits
+    digits = "ab"
+
+def main() -> None:
+    f()
+    print(digits)          # ab
+    print(string.digits)   # ab: the source module's variable was written
+```
+
 ### Parenthesized Names
 
 As in Python (PEP 328), the imported names may be wrapped in parentheses. Only then may the list

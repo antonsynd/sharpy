@@ -1,0 +1,13 @@
+# plan-777361 D8 (#2432): a struct auto-property's default is a constructor parameter only for a constant. A
+# static field read through its type keeps its initializer and runs (CS1736 behind SPY0908 before).
+class Q:
+    @static
+    x: int = 4
+
+struct H:
+    property p: int = Q.x
+    property r: int = 7
+
+def main() -> None:
+    h = H()
+    print(h.p, h.r)

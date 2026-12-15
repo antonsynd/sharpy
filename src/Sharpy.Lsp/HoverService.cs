@@ -164,6 +164,8 @@ public sealed class HoverService
                 => (d.NameLineStart, d.NameColumnStart, d.NameColumnEnd),
             EventDef ev when IsOnHeaderName(cursorLine, cursorCol, ev.NameLineStart, ev.NameColumnStart, ev.NameColumnEnd)
                 => (ev.NameLineStart, ev.NameColumnStart, ev.NameColumnEnd),
+            GlobalStatement or NonlocalStatement when DeclarationCursorResolver.DeclaredNameAt(node, cursorLine, cursorCol) is { } declared
+                => (declared.LineStart, declared.ColumnStart, declared.ColumnEnd),
             AwaitExpression aw
                 => (aw.LineStart, aw.ColumnStart, aw.ColumnStart + 5), // "await"
             ReturnStatement ret
@@ -533,6 +535,15 @@ public sealed class HoverService
                             return null;
                     }
                     return $"```sharpy\nbool\n```";
+                }
+
+            // A name of `global x` / `nonlocal x`: the outer binding it declares, as a read of the
+            // name in the function shows it (N6, plan-074752 A8). Off a name (the keyword, a comma)
+            // there is nothing to describe.
+            case GlobalStatement or NonlocalStatement:
+                {
+                    var declared = DeclarationCursorResolver.ResolveDeclaredNameSymbol(node, query, line, col);
+                    return declared != null ? SymbolFormatter.FormatSymbolWithDocs(declared) : null;
                 }
 
             // Import hover

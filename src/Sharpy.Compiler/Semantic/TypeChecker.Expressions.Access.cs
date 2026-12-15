@@ -185,6 +185,13 @@ internal partial class TypeChecker
         // Sharpy.StringExtensions call rather than an instance call a shadowing BCL method captures (#1071, #1072, #1085).
         RecordStaticExtensionDispatch(memberAccess, objectType);
 
+        // A static or const field through ANY type-denoting receiver spelling binds here, by the ONE
+        // resolver (plan-775c50): the arms below never bind a static value of their own.
+        if (BindStaticValueThroughType(memberAccess, objectType) is { } staticValueType)
+            return staticValueType;
+        if (TryRefuseAbsentMemberThroughNestedType(memberAccess, objectType))
+            return SemanticType.Unknown;
+
         // Resolve type-name member access (int.parse(), Color.RED, MyClass.FIELD, Shape.Circle)
         // regardless of what CheckIdentifier returned for the type name. This handles cases
         // where primitive TypeSymbols return FunctionType instead of Unknown (#432).
@@ -595,9 +602,12 @@ internal partial class TypeChecker
                 return effectiveMember == "name" || isStringEnum ? SemanticType.Str : SemanticType.Int;
             }
 
-            // Look for field or property (including inherited fields)
+            // Look for field or property (including inherited fields). A field binds only where its
+            // type is the FIRST on the chain to declare the name (MRO by name, plan-775c50): a
+            // subclass's property or method of that name hides a base's field.
             var (field, fieldOwner) = FindFieldInHierarchy(udt.Symbol, effectiveMember);
-            if (field != null && fieldOwner != null)
+            if (field != null && fieldOwner != null
+                && ReferenceEquals(TypeHierarchyService.FirstDeclaringType(udt.Symbol, effectiveMember, SemanticBinding), fieldOwner))
             {
                 // Access level validation is handled by AccessValidator in the validation pipeline
 
@@ -696,6 +706,9 @@ internal partial class TypeChecker
                     return FunctionType.FromParameters(invokeMethod.Parameters, invokeMethod.ReturnType);
                 }
             }
+
+            if (ChainingInitializerSetType(memberAccess, udt.Symbol) is { } chainingSet)
+                return chainingSet;
 
             // Look for method (including inherited methods)
             var (method, methodOwner) = FindMethodInHierarchy(udt.Symbol, effectiveMember);
@@ -2048,7 +2061,8 @@ internal partial class TypeChecker
         var member = memberAccess.Member;
 
         var (field, fieldOwner) = FindFieldInHierarchy(genDef, member);
-        if (field != null && fieldOwner != null)
+        if (field != null && fieldOwner != null
+            && ReferenceEquals(TypeHierarchyService.FirstDeclaringType(genDef, member, SemanticBinding), fieldOwner))
         {
             // A const is reached through the type exactly as a @static field is (`G[int].K`), so the
             // emitter needs the resolution to spell the owner from the denoted closed type (#1817).
@@ -2060,6 +2074,9 @@ internal partial class TypeChecker
         var (prop, propOwner) = FindPropertyInHierarchy(genDef, member);
         if (prop != null && propOwner != null)
             return SubstituteMemberForReceiver(genDef, typeArgs, propOwner, prop.Type);
+
+        if (ChainingInitializerSetType(memberAccess, genDef) is { } chainingSet)
+            return chainingSet;
 
         var (method, methodOwner) = FindMethodInHierarchy(genDef, member);
         if (method != null && methodOwner != null)
@@ -2086,6 +2103,21 @@ internal partial class TypeChecker
     /// </summary>
     private (PropertySymbol? Property, TypeSymbol? Owner) FindPropertyInHierarchy(TypeSymbol type, string propertyName)
         => TypeHierarchyService.FindProperty(type, propertyName, SemanticBinding);
+
+    /// <summary>
+    /// <c>self.__init__</c> on a class with several constructors names an overload SET, not one
+    /// method: typed as whichever <c>__init__</c> was declared first, a chain to any other overload
+    /// was refused (constructors.md's "Constructor Chaining" example). It is typed as
+    /// <c>super().__init__</c> over an overloaded base is (<see cref="DeferredInitializerSetSignature"/>),
+    /// over the same set <c>CheckChainingInitializerCall</c> resolves it against. Null for every
+    /// other access, which keeps its existing typing.
+    /// </summary>
+    private FunctionType? ChainingInitializerSetType(MemberAccess memberAccess, TypeSymbol receiver)
+        => memberAccess.Member == DunderNames.Init
+            && memberAccess.Object is Identifier { Name: PythonNames.Self }
+            && ResolveInitializerConstructorOwner(receiver) is { Constructors.Count: > 1 }
+                ? DeferredInitializerSetSignature()
+                : null;
 
     /// <summary>
     /// Finds a method by name in the type's hierarchy (including parent classes and interfaces).
@@ -2620,14 +2652,8 @@ internal partial class TypeChecker
                 return SemanticType.Unknown;
             }
 
-            var field = typeSym.Fields.FirstOrDefault(f => f.Name == memberAccess.Member);
-            if (field != null && (field.IsConstant || field.IsStatic))
-            {
-                var fieldType = GetVariableType(field);
-                _semanticInfo.SetExpressionType(memberAccess, fieldType);
-                _semanticInfo.SetMemberAccessResolution(memberAccess, typeSym, field);
-                return fieldType;
-            }
+            // A static or const field never binds here: BindStaticValueThroughType, the one resolver every
+            // receiver spelling reaches, bound it before this seam (plan-775c50).
 
             // An instance field reached here is NOT refused a second time: TryRefuseInstanceMemberViaTypeName
             // owns that refusal for every receiver spelling (SPY0290) and runs before this seam, so a
@@ -3246,7 +3272,9 @@ internal partial class TypeChecker
         if (fallback.TypeParameters.Count == typeArgCount)
             return fallback;
 
-        var overloads = _symbolTable.BuiltinRegistry.GetFunctionOverloads(name);
+        // The set the bound symbol denotes (the callee resolver, D5): the registry's, only when
+        // `fallback` is the registry's own symbol.
+        var overloads = BareCalleeOf(name, fallback).BuiltinOverloads;
         if (overloads == null)
             return fallback;
 
@@ -3377,7 +3405,7 @@ internal partial class TypeChecker
             };
             // A type-operand position, so a bare generic name is fillable from the subject and the
             // classifier owns its refusal; the annotation arity error (#1331) must not fire here.
-            var resolved = _typeResolver.ResolveTypeAnnotation(
+            var resolved = _typeResolver.ResolveEvaluatedType(
                 typeAnnotation, AnnotationPosition.Value, bareGenericFillsFromContext: true);
             RecordTypeArgumentIdentifierSymbol(typeId, resolved);
             return resolved != SemanticType.Unknown ? resolved : null;

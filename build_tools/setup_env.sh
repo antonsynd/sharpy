@@ -17,6 +17,9 @@
 #      (pyyaml, click, ruff, and build_tools/sharpy_auto_builder[dev] with pytest, which
 #      `pytest build_tools/tests` imports).
 #   6. .venv/sharpy-env.sh, which puts all of the above on PATH; source it in each shell.
+#   7. The git hooks in build_tools/githooks (build_tools/install_githooks.sh): commit-msg and
+#      pre-push run CI's commit-subject and procedure-reference checks before the push.
+#   8. Afterwards, build_tools/dev.py doctor checks the result (dev.py sync repairs the cheap parts).
 #
 # Usage: build_tools/setup_env.sh [options]
 #
@@ -28,6 +31,8 @@
 #   --no-auto-builder     skip sharpy_auto_builder (LangGraph); most build_tools tests then fail to import.
 #   --profile             source .venv/sharpy-env.sh from the first line of ~/.bashrc (and ~/.zshrc under zsh).
 #   --build               build sharpy.sln and run the README hello-world smoke test.
+#   --with-codex          also `npm install -g @openai/codex` (needs node/npm; skipped if `codex` is
+#                         already on PATH). Login stays manual: `codex login --device-auth`.
 #
 # Afterwards: `source .venv/sharpy-env.sh`
 set -euo pipefail
@@ -36,7 +41,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RUFF_VERSION="0.16.9"   # keep in sync with .github/workflows/python-build-tools.yml
 
 PYTHON_VERSION="3.15"; DOTNET_DIR="${DOTNET_INSTALL_DIR:-$HOME/.dotnet}"; DOTNET11_DIR="$HOME/.dotnet11"
-DOTNET11=1; WITH_DOCS=0; AUTO_BUILDER=1; PROFILE=0; BUILD=0
+DOTNET11=1; WITH_DOCS=0; AUTO_BUILDER=1; PROFILE=0; BUILD=0; WITH_CODEX=0
 while (($#)); do
   case "$1" in
     --python) PYTHON_VERSION="${2:?--python needs a version}"; shift ;;
@@ -50,11 +55,17 @@ while (($#)); do
     --no-auto-builder) AUTO_BUILDER=0 ;;
     --profile) PROFILE=1 ;;
     --build) BUILD=1 ;;
-    -h|--help) sed -n '2,29p' "$0"; exit 0 ;;
+    --with-codex) WITH_CODEX=1 ;;
+    -h|--help) sed -n '2,32p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1 (see --help)" >&2; exit 2 ;;
   esac
   shift
 done
+
+# --with-codex fails here, before the slow steps, when npm is missing and codex is not installed.
+if ((WITH_CODEX)) && ! command -v codex >/dev/null 2>&1 && ! command -v npm >/dev/null 2>&1; then
+  echo "setup_env.sh: --with-codex needs npm on PATH (or codex already installed)" >&2; exit 1
+fi
 
 log() { printf '\033[1;34m[setup-env]\033[0m %s\n' "$*" >&2; }
 die() { printf '\033[1;31m[setup-env]\033[0m %s\n' "$*" >&2; exit 1; }
@@ -254,6 +265,26 @@ if ((PROFILE)); then
   done
 fi
 
+# 6a. git hooks ----------------------------------------------------------------------------
+# commit-msg and pre-push run CI's quick checks before the push (build_tools/install_githooks.sh).
+# A clone whose hooks directory holds hooks of its own keeps them: the installer refuses and says so.
+"$ROOT/build_tools/install_githooks.sh" >&2 || log "warning: git hooks not installed (see above)"
+
+# 6b. optional Codex CLI ------------------------------------------------------------------
+if ((WITH_CODEX)); then
+  if command -v codex >/dev/null 2>&1; then
+    log "codex already installed: $(codex --version 2>&1 | head -n 1)"
+  else
+    log "installing @openai/codex"
+    npm install -g @openai/codex >&2 || die "npm install -g @openai/codex failed"
+    if command -v codex >/dev/null 2>&1; then
+      log "installed $(codex --version 2>&1 | head -n 1); log in with: codex login --device-auth"
+    else
+      log "warning: installed, but codex is not on PATH; add $(npm prefix -g)/bin to PATH"
+    fi
+  fi
+fi
+
 # 7. optional build + smoke --------------------------------------------------------------
 if ((BUILD)); then
   log "building sharpy.sln"
@@ -268,4 +299,8 @@ if [[ -n "$ORACLE_VERSION" && "$ORACLE_VERSION" != "$PYTHON_VERSION" ]]; then
   log "note: CI's CPython oracle is $ORACLE_VERSION (.python-version); python$ORACLE_VERSION is installed too"
 fi
 [[ -z "$PRERELEASE_NOTE" ]] || log "warning: $PRERELEASE_NOTE"
+# The doctor checks the environment this script wrote (the env file, not this shell's PATH): a
+# problem left over, such as a DOTNET_ROOT a shell profile sets, is named with its fix.
+log "checking the result (build_tools/dev.py doctor)"
+(. "$ENV_FILE" && "$VENV/bin/python" "$ROOT/build_tools/dev.py" doctor) >&2 || log "warning: build_tools/dev.py doctor found a failure or could not run (above)"
 log "run: source .venv/sharpy-env.sh"

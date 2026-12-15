@@ -1,8 +1,15 @@
 # Name resolution, shadowing and initialization order
 
 > **Status:** Principle — ruled by the owner 2026-11-01 (model **B**; sub-rulings **S1 a**, **S2 a**,
-> **S3**). **Not yet implemented**: each rule below names the issue that implements it and today's
-> behavior until then. Tracker: #2427.
+> **S3**). **N1, N2, N3, N4, N6 and N7 are implemented** (N3 by plan-775c50, #2422; N1, N2, N4 and
+> N7 by plan-777361, #2423; N6 by plan-074752, #2424). N5's refusals are **not yet implemented**: they
+> name the issue that implements them and today's behavior until then. Tracker: #2427.
+> **The rules as data:** the rule table
+> `src/Sharpy.Compiler.Tests/Conformance/name-resolution-rules.txt`
+> (#2487) gives every generated cell of the two differential harnesses its tag and the rule it answers
+> to ([gap-discovery-contracts.md](gap-discovery-contracts.md)). The examples in this file are not
+> run by `check_spec_blocks.sh`, which reads `docs/language_specification/` only; each rule's executed
+> example is in [variable_scoping.md](../language_specification/variable_scoping.md).
 > **Supersedes as the governing rule:** R-JJ ("resolve what C# resolves in that position"), F1,
 > F1-const / L16, F2, L20, R-JT's forward refusal, R-JV(b), #1974 ruling D and its B9 write-through
 > amendment, and the CLAUDE.md axiom row "`global`/`nonlocal`: Axiom 1 wins". See
@@ -64,7 +71,12 @@ def main() -> None:
     show()              # 3
 ```
 
-*Today:* a function reading a module variable declared below it is SPY0200. Implemented by #2423.
+*Implemented* by plan-777361 (#2423): the example prints `3`. A body here is a method, an accessor,
+a nested `def`, a lambda, a comprehension's body (all but its first iterable) and a nested type's
+body, which does not see its enclosing type's variables either (R-KG). A class-body type or alias
+read from one of them yields to a binding outside the type body, as python reads it; with none it
+binds, as C# binds a nested type (Q-T5 (a)). The spec's statement is
+[variable_scoping.md](../language_specification/variable_scoping.md#scope-decides-meaning-n1).
 
 ### N2. Ambiguity is an error
 
@@ -91,9 +103,17 @@ Without the outer binding there is no ambiguity, and the forward read simply wor
 The second: **a module-level initializer that reads a builtin or imported name at or before its own
 same-named declaration is refused.**
 
-*Today:* a later `@static`, property or method yields to the outer binding (prints `64`, Python's
-value), and a later literal `const` outranks it (prints Sharpy's value, not Python's). Census @
-d2d5cbcab: 2 sites in the corpus, both in the fixture written for the old rule. Implemented by #2423.
+*Implemented* by plan-777361 (#2423), under N2's own code, SPY0619. The class-body place is every
+position the class body evaluates, not only an initializer: a field, `@static` field, `const` or
+property initializer, a parameter default, and a method's bracket-attribute argument. The member's
+kind does not matter (a field, a property, a method, a literal or computed `const`, a nested type, an
+instance member), and a member read in its own initializer counts as read at its declaration. The
+module place is a module-level or class-level initializer or default that reads a builtin name its
+module declares at or after the reader; a function body never counts, and neither does a generator
+expression's body: its element, conditions and every iterable after the first run when the generator
+is iterated, so they read the module's declaration, as C# binds them (owner ruling, 2026-11-30). A
+list, set or dict comprehension and a generator's first iterable run where they are written and still
+count. An import its module redeclares stays SPY0204 at the declaration.
 
 ### N3. Values are ready before use
 
@@ -120,11 +140,13 @@ def main() -> None:
     print(total)          # compute / 14   (python3: NameError — an order-only error)
 ```
 
-*Today:* the example above is refused (SPY0200: a module variable's initializer may not read a later
-module variable), but the same forward read of a later computed `const` or module property silently
-reads `0`; a forward `@static` read is refused (SPY0618, P75); and module initializers run after
-`main` starts. Implemented by #2422 (see
-[How N3 is emitted](#how-n3-is-emitted)).
+*Implemented* by plan-775c50 (#2422; see [How N3 is emitted](#how-n3-is-emitted)). Since N1 landed
+(plan-777361, #2423) the example above runs and prints `compute` then `14`, and so does the same
+forward read of a later computed `const` or `@static` member, bare or through the type name. Module initializers
+run before `main`, in source order. A cycle is SPY0278 where every read on it is evaluated whenever
+its initializer is, or where it lies among `const`s alone, and `NameError` at run time otherwise. The
+spec's statement, with its residue, is
+[variable_scoping.md](../language_specification/variable_scoping.md#values-are-ready-before-use-n3).
 
 ### N4. Constants are not special
 
@@ -132,8 +154,8 @@ A `const` is an immutable value the compiler may also fold. It follows N1–N3 l
 binding. There is no separate ordering rule for literal and computed constants, and a constant never
 outranks an outer binding by being a constant.
 
-*Today:* a literal `const` is unordered and outranks outer bindings; a computed `const` is ordered.
-Implemented by #2423.
+*Implemented* by plan-777361 (#2423): a later literal `const` under an outer binding of its name is
+SPY0619, as a later computed one is, and with no outer binding either is read forward.
 
 ### N5. Locals are ordered
 
@@ -145,6 +167,11 @@ Implemented by #2423.
   (S3; Python raises at run time).
 - `for`, `except`, `with` and comprehension targets are **fresh bindings for their block**, and a
   loop variable is **fresh per iteration**. Rust, Swift and C# `foreach` agree.
+- A walrus (`:=`) is **assignment as an expression** and has no scope of its own (R-QS, 2026-11-24).
+  On a new name it declares a `let` in the block of the statement it sits in, so the name is visible
+  in both branches of an `if` and after it (definite assignment still decides whether it has a value
+  there: a walrus that may not have run leaves it unassigned); on an existing `var` it writes; on a
+  `let` or a parameter it is an error; across a function boundary it is N6's store.
 
 **Designed deviations from Python (the closed list):**
 
@@ -164,15 +191,19 @@ def main() -> None:
 
    The refusal applies to any visible binding the target reuses — local, enclosing or module. Without
    a later read the program is legal and prints what Python prints. A walrus inside a comprehension is
-   the same shape: its binding is local to the comprehension, so where a visible outer name is read
-   after it, the program is refused (owner ruling 2026-11-06).
+   NOT a target of this kind: it is an assignment, so over a `var` local of the same function it
+   writes through, as Python does (R-MH, R-QS; this replaces the owner ruling of 2026-11-06 that kept
+   the binding local to the comprehension). Over a `let` or a parameter it is an error, as any write to
+   them is; over a module or enclosing-function name it is N6's store. A walrus name that is new is
+   usable inside the comprehension; reading it after the comprehension is an error, since it has no
+   value when the iterable is empty.
 3. Forward reads that Python rejects with `NameError` run (N1 + N3). This is an addition, not a
    divergence of output.
 
 *Today:* the target is a fresh binding and the later read silently sees the outer value. Census @
 d2d5cbcab: 4 refused sites (2 `for`, 2 `with`). Implemented by #2425. A comprehension's walrus today is
 SPY0600 over a module, parameter or enclosing outer read in its own body, runs over an outer in the same
-function (ruling open on #2427), and writes an outer with no read in that body (#2425).
+function (ruled: R-MH, R-QS), and writes an outer with no read in that body (#2425; N6 refuses it).
 
 ### N6. Writing across a function boundary needs a declaration
 
@@ -198,20 +229,35 @@ def make_counter() -> () -> int:
 ```
 
 - This is Python's rule. On .NET it costs nothing: a static field write and a by-reference capture.
-  It was never a .NET constraint, so the CLAUDE.md axiom row that said so is removed when N6 lands.
+  It was never a .NET constraint, so the CLAUDE.md axiom row that said so is removed (plan-074752).
 - **Module properties are module bindings.** Assigning a module-level property from a function
   calls its setter only under `global`; spelling never changes the verdict (N7).
 - The declared name must resolve to a writable binding in the named scope; `global` or `nonlocal`
-  on a `let` or `const` is refused as any write to them is. Whether `global x` may *create* a module
-  binding (Python allows it) is decided in #2424's plan; the default is no — declarations are
-  explicit.
+  on a `let` or `const` is refused as any write to them is. `global x` never *creates* a module
+  binding (Python allows it; R-RK, 2026-11-24): declarations are explicit.
 - Python's own errors are kept: `nonlocal` with no enclosing binding, and a name used before its
   `global` / `nonlocal` declaration in the same function.
 
-*Today:* `global` / `nonlocal` are refused (SPY0134), and a bare store writes through to the module
-variable or enclosing local — where Python makes a new local (`5` / `1`). Census @ d2d5cbcab: 49
-module stores in 25 files (at most 29 `global` lines; 2 in the `.spy` stdlib), 2 enclosing stores.
-Implemented by #2424.
+*Implemented* (plan-074752, #2424): one status per name per function (R-RK), held by the checker for
+every use of the name in that function. The codes:
+- **SPY0621:** an undeclared store that would cross a function boundary, in every store form (plain,
+  augmented, `??=`, walrus, tuple and star element, an `out` / `ref` argument). A comprehension is not
+  a function: its stores are its containing function's (R-QS). A lambda cannot declare, so its
+  crossing walrus, `out` or `ref` is always SPY0621.
+- **SPY0622:** a store to a name that is not a variable: a def, a type, an alias, an enclosing
+  function's nested def, an imported def or class, or an imported module's own name (R-KY).
+- **SPY0623:** a declaration that names nothing or is used wrongly. That covers module level and type
+  bodies, no binding (`global` creates none), `nonlocal` outside a nested function, a name declared
+  both ways, the function's own parameter, `nonlocal` over an enclosing `ref` / `out` / `in`
+  parameter, a use before the declaration (R-KX), or the declared name as a binder's target (R-MI).
+- **SPY0225:** a store or declaration over a `const` or a `let`, an imported or enclosing one too
+  ("Refuse now", 7360624467).
+
+A declared store over an imported variable writes the source module's variable, its only storage
+(Q3; python rebinds the importer's name instead: the `global-import-writes-source` deviation). An
+inline `out x: T` declaration is always a fresh local and never crosses (O2). The census @ d2d5cbcab
+(49 module stores in 25 files, 2 enclosing stores) was restated under the rule by plan-074752's
+direction pass (A9).
 
 ### N7. Spelling never changes the verdict
 
@@ -224,40 +270,50 @@ per-spelling rule is ever needed.
 
 C# gives Sharpy name lookup it can emit around (qualified and renamed names), but its static
 initialization runtime is per type, lazy, and silent on order and cycles. N3 therefore does not use
-C# type initializers to order Sharpy values. Each non-constant module or `@static` value is emitted
-with its own initialization state, and readiness is checked through a flag the JIT folds away once
-the sweep has run:
+C# type initializers to order Sharpy values. Each module or `@static` value with an initializer that
+is not a C# `const` is emitted with its own initialization state, and readiness is checked through a
+flag the JIT folds away once the value's host has swept (plan-775c50 D3–D5; the runtime is
+`Sharpy.StaticInit` in Sharpy.Core):
 
 ```csharp
-static class Swept { public static readonly bool Done = RunSweep(); }   // one per module host
-
-static int s_x; static byte s_x_state;          // 0 Uninitialized, 1 Initializing, 2 Ready
-public static int x
+static int x__field; static byte x__state;    // Uninitialized, Initializing, Assigned, StoredInitializing, Ready
+static void x__init() { x__field = /* initializer */; }
+public static ref int x                         // a computed const: ref readonly; a property default: get / set
 {
-    get
-    {
-        if (!Swept.Done && Volatile.Read(ref s_x_state) != 2) Init_x();
-        return s_x;
-    }
+    get { if (!__Swept.Done) StaticInit.Read(ref __host, __Sweep, ref x__state, "x", x__init); return ref x__field; }
 }
-// Init_x: Initializing on entry (re-entry => circular-initialization error), Ready on success,
-//         back to Uninitialized on throw (the next read retries); a lock in this slow path only.
+static void __Sweep() { StaticInit.Run(ref a__state, "a", a__init); StaticInit.Run(ref x__state, "x", x__init); }
+static class __Swept { internal static readonly bool Done; static __Swept() { Done = StaticInit.TryLoad(ref __host, __Sweep); } }
 ```
 
 - **Literal constants** stay C# `const` with no check.
-- **Load order:** the entry point runs each imported module's sweep in import order, then its own,
-  before `main`; a class's statics are swept at the class's position in its module. A library
-  consumed from C# without a Sharpy entry point initializes lazily on first read.
-- **Measured cost** (M4 Max, .NET 10.0.14, BenchmarkDotNet 0.15.8; full numbers on #2422): the
-  folded flag runs at **0.99–1.01×** an unchecked static read under the default JIT, without PGO, and
-  without tiered compilation. A plain per-read state check costs up to 1.77× (default JIT) and 2.5×
+- **States:** a read in the Initializing state raises `NameError` (a cycle the compiler did not
+  refuse); a plain store marks the value stored, so a read returns the store until the initializer's
+  result replaces it; a throwing initializer restores the state it found and rethrows the original
+  exception, so the next read retries. One process-wide re-entrant lock covers every sweep and every
+  state change below Ready; a type initializer only tries it (`TryLoad`) and never waits.
+- **Load order:** `Main` requires its module, which sweeps once, in declaration order; an importer's
+  sweep requires the imported module at the import's position; a non-generic class sweeps at its line
+  in the sweep around it (a nested class inside its outer class's). Each closed generic type is its
+  own host and sweeps on its first use, as does a library consumed from C# without a Sharpy entry
+  point. A host sweeps whole, so a read that comes back to a host still sweeping raises `NameError` by
+  first-touch order.
+- **Measured cost** (M4 Max, .NET 10.0.14, BenchmarkDotNet 0.15.8; full numbers on #2422, measured
+  on the prototype before plan-775c50): the folded flag runs at **0.99–1.01×** an unchecked static
+  read under the default JIT, without PGO, and without tiered compilation. A plain per-read state check costs up to 1.77× (default JIT) and 2.5×
   (no PGO), because the JIT never hoists it out of a loop. `static readonly` + cctor and holder-class
   shapes were rejected: they cannot detect a cycle or retry after a throw. `Lazy<T>` costs up to
   3.5×.
-- **Residue:**
+- **Residue** (each stated in
+  [variable_scoping.md](../language_specification/variable_scoping.md#what-n3-does-not-cover)):
   - Code compiled before the sweep and never recompiled keeps the check (ReadyToRun before tier-up;
     probably NativeAOT, not measured).
-  - A failed sweep leaves the slow path on for the rest of the process.
+  - A failed or lock-losing sweep leaves the slow path on for the rest of the process.
+  - A host sweeps whole on first use, so a read-back raises by first-touch order.
+  - In an `async def` body, a use other than a plain read or store initializes the value at the
+    start of its statement, before the statement's other operands.
+  - An initializer that waits on a thread reading a value of a host still sweeping never finishes.
+  - A store from another module does not lift SPY0278 from a cycle it could break.
   - Generic-class statics initialize per closed type on first use; the sweep cannot enumerate
     instantiations.
 
@@ -305,7 +361,7 @@ are lazily ready", and Python's run order and write declarations.
 
 | Ruling or behavior | Was | Now |
 |---|---|---|
-| R-JT forward refusal (P75, SPY0618) | Forward static read refused | Works (N3). P75's source-order emission stays as the sweep order. |
+| R-JT forward refusal (P75, SPY0618) | Forward static read refused | Works (N3). P75's source-order emission stays as the sweep order. SPY0618 is retired; N2's ambiguity is SPY0619 (plan-777361 D9). |
 | F1: initializers read only earlier siblings (SPY0200 "declared later") | Refused | Works (N1 + N3) |
 | F1-const / L16: a literal const is unordered and outranks the outer binding | Sharpy's value, not Python's | Refused as ambiguous (N2 + N4) |
 | F2: a later member yields to the outer binding | Python's value by a special rule | Refused as ambiguous (N2) |
@@ -317,7 +373,7 @@ are lazily ready", and Python's run order and write declarations.
 | Module variable visible only below (#2207's premise) | SPY0200 | Visible (N1) |
 | Module initializers run after `main` starts | Yes | Before `main`, in source order (N3) |
 | #1974 ruling D and the B9 write-through | A bare store writes the outer binding | `global` / `nonlocal` required (N6) |
-| CLAUDE.md axiom row "`global`/`nonlocal`: Axiom 1 wins" | Refused (SPY0134) | Row removed when N6 lands |
+| CLAUDE.md axiom row "`global`/`nonlocal`: Axiom 1 wins" | Refused (SPY0134, retired) | Row removed (plan-074752) |
 
 **Unchanged:** the methods rule (class names are not bare in methods); block scoping; #1974's
 `let` / `var` / `const` and shadowing; SPY0278 static cycle detection (it becomes N3's compile-time
@@ -333,10 +389,10 @@ behavior already fits "same or refuse", and the sentence is replaced by this pri
 | Issue | Scope | Order |
 |---|---|---|
 | #2421 | Generative differential harness: Sharpy vs python3, "same output or compile-time refusal", over binding kind × read position × order × spelling × outer binding | **First** |
-| #2422 | N3: per-value state, folded readiness flag, load-order sweep, cycle and retry semantics | After #2421 |
-| #2423 | N1, N2, N4, N7 | After #2422 (forward reads need N3 to be safe) |
-| #2424 | N6: `global` / `nonlocal` | Independent |
-| #2425 | S2: refuse a construct target whose outer name is read after | Independent |
+| #2422 | N3: per-value state, folded readiness flag, load-order sweep, cycle and retry semantics | After #2421 (implemented: plan-775c50) |
+| #2423 | N1, N2, N4, N7 | After #2422 (forward reads need N3 to be safe) (implemented: plan-777361) |
+| #2424 | N6: `global` / `nonlocal` | Independent (implemented: plan-074752) |
+| #2425 | S2: refuse a construct target whose outer name is read after; S3: a local `def` called above its definition (def-only, R-LI); R-KX: a read above a same-scope declaration under an outer binding | Independent |
 | #2426 | This file, the `variable_scoping.md` rewrite, stale spec and deviation rows | Rolling, with each rule |
 
 Placement into plans happens at `/batch-issues`; the tracker is #2427.

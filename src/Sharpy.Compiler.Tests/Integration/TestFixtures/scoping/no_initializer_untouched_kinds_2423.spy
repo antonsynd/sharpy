@@ -1,0 +1,37 @@
+# R-QI (plan-777361 D7) leaves these declarations alone: an instance field and an instance
+# auto-property a constructor assigns, a struct's instance fields, a local assigned before its read,
+# and properties made only of accessor bodies (module and '@static'). The same declarations as module
+# or '@static' storage with no initializer are SPY0620 (the no_initializer_*_2423 error fixtures).
+class Holder:
+    x: int
+    property y: int
+
+    def __init__(self):
+        self.x = 5
+        self.y = 6
+
+    @static
+    property get z() -> int:
+        return 7
+
+
+struct Point:
+    x: int
+    y: int
+
+
+property get w() -> int:
+    return 8
+
+
+def main() -> None:
+    a: int
+    a = 4
+    print(a)
+    h = Holder()
+    print(h.x)
+    print(h.y)
+    print(Holder.z)
+    print(w)
+    p = Point(1, 2)
+    print(p.x + p.y)

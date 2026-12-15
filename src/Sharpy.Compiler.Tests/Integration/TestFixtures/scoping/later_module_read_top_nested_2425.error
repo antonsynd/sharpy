@@ -1,0 +1,4 @@
+SPY0200: 'x' is declared in an enclosing function at line 7 @6:16
+SPY0200: 'x' is declared later in this function at line 12 @11:17
+!Undefined identifier
+!count 2
