@@ -1,0 +1,12 @@
+# plan-777361 D8 (#2432): a static field of a referenced type that is no literal is no constant at a parameter
+# default: SPY0401 (it reached C# as CS1736 behind SPY0908 before). A literal of the same type runs.
+from system import BitConverter
+
+def f(p: bool = BitConverter.is_little_endian) -> bool:
+    return p
+
+def g(p: int = int.max_value) -> int:
+    return p
+
+def main() -> None:
+    print(f(), g())

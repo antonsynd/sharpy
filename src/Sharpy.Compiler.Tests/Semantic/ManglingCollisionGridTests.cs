@@ -136,7 +136,7 @@ public class ManglingCollisionGridTests : IntegrationTestBase
         yield return new object[] { "var cap_q + property CAP_Q", "cap_q: int = 1\n\nproperty CAP_Q: int = 7\n", "Refused", "cap_q|CAP_Q" };
         yield return new object[] { "property get_x + def GetX", "property get_x: int = 1\n\ndef GetX() -> int:\n    return 2\n", "Refused", "get_x|GetX" };
         yield return new object[] { "var cap_x + var CapX (control)", "cap_x: int = 1\n\nCapX: int = 2\n", "Refused", "cap_x|CapX" };
-        yield return new object[] { "property split halves (control)", "_v: int = 1\nproperty get sp() -> int:\n    return _v\nproperty set sp(x: int):\n    _v = x\n", "Compiles", "" };
+        yield return new object[] { "property split halves (control)", "_v: int = 1\nproperty get sp() -> int:\n    return _v\nproperty set sp(x: int):\n    global _v\n    _v = x\n", "Compiles", "" };
         yield return new object[] { "type Num + class num (control)", "type Num = int\n\nclass num:\n    v: int = 6\n", "Compiles", "" };
         // Generic arity (verify-implementation of P21i): a type is named by its spelling AND its arity — C# declares
         // `Box` beside `Box<T>` — so a generic union or class beside a same-spelled type of ANOTHER arity compiles (the

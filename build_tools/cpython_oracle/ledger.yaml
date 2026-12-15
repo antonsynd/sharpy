@@ -373,13 +373,13 @@ deviations:
   spec_ref: docs/language_specification/generators.md
   existing_diagnostic: null
   planned_diagnostic: null
-- id: global-nonlocal-keywords
-  category: syntax
+- id: global-import-writes-source
+  category: scoping
   audience: python
-  severity: error
-  code: SPY0134
-  spec_ref: docs/language_specification/variable_scoping.md
-  existing_diagnostic: SPY0134
+  severity: none
+  code: null
+  spec_ref: docs/language_specification/import_statements.md
+  existing_diagnostic: null
   planned_diagnostic: null
 - id: homogeneous-variadic-args
   category: types

@@ -1,0 +1,13 @@
+# P78 second review, finding 3 (lead ruling F2b, interim until N5, #2425): a local type alias named x inside
+# a for block is the function's local in python, so the read after the block reads the alias
+# (f.<locals>.x); Sharpy's read would bind the module variable declared below (100). It is refused.
+def f() -> int:
+    for i in range(1):
+        type x = int
+    y: int = x
+    return y
+
+x: int = 100
+
+def main() -> None:
+    print(f())

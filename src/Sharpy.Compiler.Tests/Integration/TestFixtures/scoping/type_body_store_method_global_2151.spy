@@ -1,0 +1,25 @@
+# plan-4f7aad D4 positive controls (R-SY, #2151): the type-body refusal is the initializer's alone.
+# A walrus and an 'out' argument in a METHOD under 'global total' still write the module variable,
+# and a lambda in a field initializer whose walrus binds its own local still runs.
+total: int = 1
+
+def setit(v: out int) -> int:
+    v = 9
+    return 3
+
+class C:
+    r: (int) -> int = lambda v: (k := v + total) * 2
+
+    def w(self) -> int:
+        global total
+        return (total := 5)
+
+    def o(self) -> int:
+        global total
+        return setit(out total)
+
+def main() -> None:
+    c = C()
+    print(c.r(3), total)
+    print(c.w(), total)
+    print(c.o(), total)

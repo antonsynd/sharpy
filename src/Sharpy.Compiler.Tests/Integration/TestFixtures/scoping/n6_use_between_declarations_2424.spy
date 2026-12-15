@@ -1,0 +1,15 @@
+# plan-4f7aad D8 (#2424 c13; CPython 3.15.2: "name 'x' is assigned to before global declaration"):
+# a use between two declarations of the name is prior to the second, as one above the first is.
+# The walrus ran and printed `[15]`; it is SPY0623.
+x: list[int] = [5]
+
+
+def g() -> None:
+    global x
+    print((x := [15]))
+    global x
+
+
+def main() -> None:
+    g()
+    print(x)

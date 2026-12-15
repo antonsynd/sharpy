@@ -1,2 +1,0 @@
-SPY0200: Undefined identifier 'sp' in a '@static' initializer. 'sp' is declared later than 'a' in 'C' @12:27
-!count 1

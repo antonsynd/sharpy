@@ -1,0 +1,23 @@
+# P79 D2 (#2424; R-MI): the steer for a declared name as an `assert_raises` capture: capture a fresh
+# name and assign the declared one from it. The refused twin is n6_assert_raises_capture_2424.
+from unittest import assert_raises
+
+last: str = ""
+
+
+def parse(text: str) -> int:
+    if text == "":
+        raise ValueError("empty input")
+    return len(text)
+
+
+def check() -> None:
+    global last
+    with assert_raises(ValueError) as exc:
+        parse("")
+    last = str(exc)
+
+
+def main() -> None:
+    check()
+    print(last)

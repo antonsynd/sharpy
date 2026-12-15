@@ -1,0 +1,23 @@
+# plan-777361 D8 (#2432): a method's attribute argument is checked in its type's body, so a bare sibling const,
+# a module const and a referenced type's literal are constants there, printed by the ordinary read route
+# (SPY0425 or SPY0908 before). (An imported module literal is Sharpy.Stdlib.Tests' attr_arg_module_literal_runs_2432.)
+const M: int = 2
+
+class H:
+    const K: int = 1
+
+    @[system.component_model.default_value(K)]
+    def a(self) -> int:
+        return H.K
+
+    @[system.component_model.default_value(M)]
+    def b(self) -> int:
+        return M
+
+    @[system.component_model.default_value(int.max_value)]
+    def d(self) -> int:
+        return 4
+
+def main() -> None:
+    h = H()
+    print(h.a(), h.b(), h.d())

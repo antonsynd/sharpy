@@ -1,0 +1,104 @@
+# A type body's alias to `Self` names its host, whichever entry into the body meets the alias first:
+# the type's checker or the declaration pre-pass (plan-777361 D2). Both go through one entry, which
+# sets the class context before it registers the body's aliases, so the alias's target judgement
+# (D10) resolves `Self` against the host. A hand copy of that entry registered the aliases first, and
+# every alias below was SPY0384 "'Self' can only be used inside a class...", where each ran before P78.
+# Hosts: class, struct, interface, @dataclass, a type nested two deep, a generic class. Targets:
+# `Self`, `Self | None`, a host type parameter. Uses: return, parameter, local, property; the alias
+# above its use and below it.
+class Node:
+    type Me = Self
+    value: int
+
+    def __init__(self, v: int):
+        self.value = v
+
+    def same(self) -> Me:
+        return self
+
+    def plus(self, other: Later) -> int:
+        return self.value + other.value
+
+    type Later = Self
+
+
+struct Pair:
+    type Me = Self
+    a: int
+
+    def __init__(self, a: int):
+        self.a = a
+
+    def bumped(self, other: Me) -> int:
+        copy: Me = other
+        return copy.a + 1
+
+
+interface Shape:
+    type Me = Self
+
+    def area(self) -> int:
+        return 6
+
+    def itself(self) -> Me:
+        return self
+
+
+class Square(Shape):
+    def __init__(self):
+        pass
+
+
+@dataclass
+class Cell:
+    type Maybe = Self | None
+    value: int
+
+    property get me(self) -> Maybe:
+        return self
+
+
+class Outer:
+    class Mid:
+        class Leaf:
+            type Me = Self
+            depth: int
+
+            def __init__(self, d: int):
+                self.depth = d
+
+            def same(self) -> Me:
+                return self
+
+
+class Box[T]:
+    type Me = Self
+    type Items = list[T]
+    item: T
+
+    def __init__(self, item: T):
+        self.item = item
+
+    def same(self) -> Me:
+        return self
+
+    def items(self) -> Items:
+        return [self.item, self.item]
+
+
+def main():
+    n = Node(3)
+    print(n.same().value)
+    print(n.plus(Node(4)))
+    p = Pair(10)
+    print(p.bumped(Pair(20)))
+    s: Shape = Square()
+    print(s.itself().area())
+    c = Cell(5)
+    m = c.me
+    if m is not None:
+        print(m.value)
+    print(Outer.Mid.Leaf(2).same().depth)
+    b = Box[str]("x")
+    print(b.same().item)
+    print(len(b.items()))

@@ -100,9 +100,28 @@ public class BlockScopeRedeclarationMatrixTests : IntegrationTestBase
     public void OuterDeclaredReassignInside_WritesThrough(string kind)
     {
         var result = Run(kind, "    x = 10\n" + BlockKinds.Wrap(kind, 1, "x = 20") + "    print(x)\n");
-        // A deferred block has not run when the print executes; every other kind (the nested def
-        // included, per the owner's write-through ruling) has assigned 20 by then.
-        BlockKinds.Cell(kind, "WriteThrough", () => AssertOutput(kind, result, BlockKinds.RunsAtExit(kind) ? "10" : "20"));
+        // A deferred block has not run when the print executes; every other kind has assigned 20 by
+        // then. The nested def's store crosses a function boundary: N6 refuses it undeclared (SPY0621,
+        // plan-074752 D6, superseding the owner's earlier write-through ruling for an undeclared store),
+        // and the declared twin below writes through.
+        BlockKinds.Cell(kind, "WriteThrough", () =>
+        {
+            if (kind == "nested-def")
+                AssertDiagnostic(kind, result, "SPY0621");
+            else
+                AssertOutput(kind, result, BlockKinds.RunsAtExit(kind) ? "10" : "20");
+        });
+    }
+
+    /// <summary>
+    /// The nested def's declared twin (plan-074752 D6, A6): under <c>nonlocal x</c> the store writes
+    /// the enclosing function's <c>x</c>, which <c>main</c> prints after the call. Python 3.15.2 prints 20.
+    /// </summary>
+    [Fact]
+    public void OuterDeclaredReassignInsideNestedDef_Nonlocal_WritesThrough()
+    {
+        var result = Run("nested-def", "    x = 10\n" + BlockKinds.Wrap("nested-def", 1, "nonlocal x\nx = 20") + "    print(x)\n");
+        AssertOutput("nested-def", result, "20");
     }
 
     [Theory]
@@ -140,11 +159,27 @@ public class BlockScopeRedeclarationMatrixTests : IntegrationTestBase
         var result = Run(kind, "    x: int\n" + BlockKinds.Wrap(kind, 1, "x = 1") + BlockKinds.Wrap(kind, 2, "print(x)"));
         BlockKinds.Cell(kind, "UseBeforeAssign", () =>
         {
-            if (DefinitelyRunBeforeSibling.Contains(kind))
+            // The nested def's store crosses a function boundary: refused undeclared (N6, SPY0621);
+            // its `nonlocal` twin is the fact below.
+            if (kind == "nested-def")
+                AssertDiagnostic(kind, result, "SPY0621");
+            else if (DefinitelyRunBeforeSibling.Contains(kind))
                 AssertOutput(kind, result, "1");
             else
                 AssertDiagnostic(kind, result, "SPY0600");
         });
+    }
+
+    /// <summary>
+    /// The nested def's declared twin of <see cref="UseBeforeAssignInSibling_SPY0600"/> (plan-074752 D6):
+    /// under <c>nonlocal x</c> the called def assigns the enclosing <c>x</c>, so the sibling def reads 1.
+    /// Python 3.15.2 prints 1.
+    /// </summary>
+    [Fact]
+    public void UseBeforeAssignInSiblingNestedDef_Nonlocal_ReadsTheAssignedValue()
+    {
+        var result = Run("nested-def", "    x: int\n" + BlockKinds.Wrap("nested-def", 1, "nonlocal x\nx = 1") + BlockKinds.Wrap("nested-def", 2, "print(x)"));
+        AssertOutput("nested-def", result, "1");
     }
 
     // ================================================================
@@ -163,7 +198,10 @@ public class BlockScopeRedeclarationMatrixTests : IntegrationTestBase
     /// A store of <c>x</c> in the cell's spelling, over the cell's predecessor, inside the cell's
     /// kind, prints the stored value and then the PREDECESSOR's value — 2 when the store wrote
     /// through, 1 when it introduced a fresh binding — or is refused SPY0225 when it reaches a
-    /// const. The expectation is <see cref="BlockKinds.BindingLaw"/>'s, computed from the
+    /// const. Across a function boundary (a module predecessor, or the nested def's enclosing
+    /// block or function) the write-through law is N6's (plan-074752 D6): refused undeclared
+    /// (SPY0621), writes through under <c>global</c> / <c>nonlocal</c>, the declaration axis.
+    /// The expectation is <see cref="BlockKinds.BindingLaw"/>'s, computed from the
     /// spelling's law. Mutations (recorded in the commit bodies): with the checker ignoring
     /// <c>IsLet</c> (P21a Phase 1 state) every <c>let</c>/<c>let-tuple</c>/<c>let-star</c> cell over
     /// any existing predecessor except a same-scope const is red — it prints the write-through
@@ -193,12 +231,16 @@ public class BlockScopeRedeclarationMatrixTests : IntegrationTestBase
     /// <summary>
     /// The binding-law matrix is total over its axes, anchored to LITERAL counts (a count derived
     /// from the same enumeration would be vacuous): 16 store kinds × 12 spellings × 9 predecessors,
-    /// less the 3 function-body predecessors that are not applicable (× 12 spellings); 192 SPY0204
-    /// refusals (same-scope def × 12 spellings × 16 kinds); 347 SPY0225 refusals
-    /// (same-scope const × 12 spellings × 16 kinds = 192; the five write-through spellings to a
-    /// module const × 16 kinds = 80 and to an enclosing-function const × 15 kinds = 75); 310
-    /// write-through runs (5 write-through spellings × (same scope 16 + enclosing block 15 +
-    /// enclosing function 15 + module variable 16)).
+    /// less the 3 function-body predecessors that are not applicable (× 12 spellings), and the
+    /// declaration axis (plan-074752 D6): one declared twin per write-through spelling over a
+    /// predecessor across a function boundary, 5 × (16 kinds × 2 module predecessors + the nested
+    /// def's 3 enclosing ones) = 175. Undeclared: 192 SPY0204 (same-scope def × 12 spellings × 16
+    /// kinds); 347 SPY0225 (same-scope const × 12 × 16 = 192; the five write-through spellings to a
+    /// module const × 16 = 80 and to an enclosing-function const × 15 = 75); 90 SPY0621 (N6: the
+    /// five write-through spellings to a module variable × 16 = 80, and from the nested def to its
+    /// enclosing block's or function's variable, 5 × 2); 220 write-through runs (5 × (same scope 16
+    /// + enclosing block 14 + enclosing function 14)). Declared: 85 SPY0225 (the module const × 16
+    /// and the nested def's enclosing const, × 5) and 90 write-through runs.
     /// </summary>
     [Fact]
     public void BindingLaw_MatrixIsTotalOverItsAxes()
@@ -207,10 +249,15 @@ public class BlockScopeRedeclarationMatrixTests : IntegrationTestBase
         Assert.Equal(16, BlockKinds.StoreKinds.Length);
         Assert.Equal(12, BlockKinds.Spellings.Length);
         Assert.Equal(9, BlockKinds.Predecessors.Length);
-        Assert.Equal(16 * 12 * 9 - 3 * 12, cells.Count);
+        Assert.Equal(16 * 12 * 9 - 3 * 12 + 175, cells.Count);
+        Assert.Equal(175, cells.Count(c => c.Declared));
         Assert.Equal(192, cells.Count(c => c.ExpectedCode == "SPY0204"));
-        Assert.Equal(347, cells.Count(c => c.ExpectedCode == "SPY0225"));
-        Assert.Equal(310, cells.Count(c => c.ExpectedCode == null && BlockKinds.StoreWritesThrough(c.Spelling, c.Predecessor)));
+        Assert.Equal(347, cells.Count(c => !c.Declared && c.ExpectedCode == "SPY0225"));
+        Assert.Equal(85, cells.Count(c => c.Declared && c.ExpectedCode == "SPY0225"));
+        Assert.Equal(90, cells.Count(c => c.ExpectedCode == "SPY0621"));
+        Assert.Equal(0, cells.Count(c => c.Declared && c.ExpectedCode == "SPY0621"));
+        Assert.Equal(220, cells.Count(c => !c.Declared && c.ExpectedCode == null && BlockKinds.StoreWritesThrough(c.Spelling, c.Predecessor)));
+        Assert.Equal(90, cells.Count(c => c.Declared && c.ExpectedCode == null));
         Assert.Equal(cells.Count, cells.Select(c => $"{c.Kind}/{c.Cell}").Distinct().Count());
     }
 

@@ -578,6 +578,7 @@ def getdefaulttimeout() -> float | None:
 
 def setdefaulttimeout(timeout: float | None) -> None:
     """Set the default timeout for new sockets. None means blocking mode."""
+    global _default_timeout
     _check_timeout(timeout)
     with _lock:
         _default_timeout = timeout

@@ -1,0 +1,12 @@
+# P79 D2 (#2424): `global y` names the module's own `y`, so the store writes it (python 3.15: 15, 15).
+# The refused twin, with no module `y`, is n6_global_creates_no_binding_2424.
+y: int = 0
+
+def f() -> None:
+    global y
+    y = 15
+    print(y)
+
+def main() -> None:
+    f()
+    print(y)

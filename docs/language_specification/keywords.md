@@ -55,6 +55,8 @@ The following are reserved keywords in Sharpy:
 | `super` | Base class method access |
 | `union` | Union type declaration |
 | `Self` | Self-referential type annotation |
+| `global` | Write a module variable from a function ([variable_scoping.md](variable_scoping.md#global-and-nonlocal-declarations)) |
+| `nonlocal` | Write an enclosing function's local ([variable_scoping.md](variable_scoping.md#global-and-nonlocal-declarations)) |
 
 ### Using a keyword as a name
 
@@ -78,15 +80,6 @@ def main():
     print(m.`type`)             # 3
     print(describe("A"))        # class A
 ```
-
-## Reserved Rejected Keywords
-
-The following Python keywords are reserved by the lexer and produce a compile-time error if used. Sharpy uses C# scoping rules instead.
-
-| Keyword | Notes |
-|---------|-------|
-| `global` | C# scoping rules apply; `global` is not needed |
-| `nonlocal` | C# scoping rules apply; `nonlocal` is not needed |
 
 ## Soft Keywords (Context-Dependent)
 

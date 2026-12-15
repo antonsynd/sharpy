@@ -1,6 +1,6 @@
 # #1974 (P21a): the starred leaf of an assignment is a statement store like every other leaf. A
-# bare store writes through to the existing binding — a module variable (read back through a
-# module function) and a local in an enclosing scope — and a `let` store is fresh. Before the fix
+# store writes through to the existing binding — a module variable under `global` (N6; read back
+# through a module function) and a local in an enclosing block — and a `let` store is fresh. Before the fix
 # the starred leaf always declared a new local, so the module and outer bindings were never
 # written.
 rest: list[int] = [0]
@@ -9,6 +9,7 @@ def show() -> None:
     print(rest)
 
 def main():
+    global rest
     first, *rest = [1, 2, 3]
     print(first)
     show()

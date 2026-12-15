@@ -836,7 +836,12 @@ internal partial class TypeChecker
         // We need to re-validate with x prepended to arguments
         if (target is FunctionCall funcCall)
         {
-            return CheckPipeForwardWithFunctionCall(leftType, funcCall, binOp);
+            var pipedCallType = CheckPipeForwardWithFunctionCall(leftType, funcCall, binOp);
+            // #1675, as CheckFunctionCall does once every route has had its chance: an inline
+            // `out x: auto` / `out let x` of the pipe's call still Unknown never met a resolved
+            // parameter, and is refused by name (SPY0203), never left to the emitter (plan-775c50 D6).
+            RefuseUnresolvedAutoOutBindings(funcCall);
+            return pipedCallType;
         }
 
         // Case 2: x |> f - right side is an identifier or expression that should be callable
@@ -1047,6 +1052,12 @@ internal partial class TypeChecker
                         break; // Shouldn't happen due to tooMany check
                     }
 
+                    // #1675 on the pipe route (plan-775c50 D6): an inline `out x: auto` / `out let x`
+                    // argument takes this parameter's type, as on the direct-call route. A still-open
+                    // generic parameter is left to the C# inference it has today.
+                    if (i > 0 && SubstitutedParameterType(param.Type, null) is { } closedParamType)
+                        WriteBackAutoOutBindingType(call.Arguments[i - 1], closedParamType);
+
                     if (!IsAssignable(argType, param.Type))
                     {
                         var argDesc = i == 0 ? "piped value" : $"argument {i}";
@@ -1075,6 +1086,8 @@ internal partial class TypeChecker
                     {
                         // Check if this parameter was already provided positionally (including piped value)
                         var paramIndex = funcSymbol.Parameters.ToList().IndexOf(param);
+                        if (SubstitutedParameterType(param.Type, null) is { } closedKwargType)
+                            WriteBackAutoOutBindingType(kwarg.Value, closedKwargType);
                         if (paramIndex < allArgTypes.Count)
                         {
                             AddError($"Argument '{kwarg.Name}' was already provided positionally",
@@ -1124,16 +1137,28 @@ internal partial class TypeChecker
                 return SemanticType.Unknown;
             }
 
+            // The signature the call binds, as a direct call binds it (InferFunctionTypeSignature): a
+            // method's receiver-substituted formals, its method-level type parameters inferred, and the
+            // return type at the same inferred arguments (`"s" |> Box().gm()` is `str`, not `U`).
+            var (pipeParamTypes, pipeReturnType) = InferFunctionTypeSignature(ft, allArgTypes);
+
             // Validate positional argument types
             for (int i = 0; i < allArgTypes.Count; i++)
             {
-                if (!IsAssignable(allArgTypes[i], ft.ParameterTypes[i]))
+                // #1675 on the pipe route (plan-775c50 D6): an inline `out x: auto` / `out let x`
+                // argument takes this parameter's type, as CheckLambdaCall writes it back on the
+                // direct-call route for a method, a static method, a generic class's method and a
+                // module-qualified function.
+                if (i > 0)
+                    WriteBackAutoOutBindingType(call.Arguments[i - 1], pipeParamTypes[i]);
+
+                if (!IsAssignable(allArgTypes[i], pipeParamTypes[i]))
                 {
                     var argDesc = i == 0 ? "piped value" : $"argument {i}";
                     var argNode = i == 0 ? binOp.Left : call.Arguments[i - 1];
                     ReportValueTypeMismatch(
-                        $"Cannot pass {argDesc} of type '{allArgTypes[i].GetDisplayName()}' where '{ft.ParameterTypes[i].GetDisplayName()}' is expected",
-                        argNode, ft.ParameterTypes[i],
+                        $"Cannot pass {argDesc} of type '{allArgTypes[i].GetDisplayName()}' where '{pipeParamTypes[i].GetDisplayName()}' is expected",
+                        argNode, pipeParamTypes[i],
                         argNode.LineStart,
                         argNode.ColumnStart,
                         code: DiagnosticCodes.Semantic.TypeMismatch,
@@ -1141,7 +1166,7 @@ internal partial class TypeChecker
                 }
             }
 
-            return ft.ReturnType;
+            return pipeReturnType;
         }
 
         AddError($"Pipe target must be callable, got '{calleeType.GetDisplayName()}'",
@@ -2414,7 +2439,7 @@ internal partial class TypeChecker
                 IsCSharpNullable = false,
                 ErrorType = null
             };
-            var baseTargetType = _typeResolver.ResolveTypeAnnotation(baseAnnotation, AnnotationPosition.Value);
+            var baseTargetType = _typeResolver.ResolveEvaluatedType(baseAnnotation, AnnotationPosition.Value);
             if (baseTargetType is not UnknownType)
             {
                 _semanticInfo.SetTypeTestType(coercion.TargetType, baseTargetType);
@@ -2432,7 +2457,7 @@ internal partial class TypeChecker
             ? (coercion.Mode == CastFailureMode.Null
                 ? new OptionalType { UnderlyingType = decidedTarget }
                 : decidedTarget)
-            : _typeResolver.ResolveTypeAnnotation(targetAnnotation, AnnotationPosition.Value);
+            : _typeResolver.ResolveEvaluatedType(targetAnnotation, AnnotationPosition.Value);
 
         // If either type is unknown, skip validation to avoid cascading errors
         if (sourceType is UnknownType || targetType is UnknownType)
@@ -2717,8 +2742,9 @@ internal partial class TypeChecker
     /// <item>the same enum on both sides (either possibly <c>E | None</c>) →
     /// <see cref="OperatorLoweringKind.EnumIdentityEquals"/>, the native (lifted) <c>==</c>;</item>
     /// <item>an enum against anything else — <c>object</c>, another enum type, an untyped operand —
-    /// → <see cref="OperatorLoweringKind.EnumIdentityObjectEquals"/>, <c>object.Equals</c>, which
-    /// is right for every pair: a boxed member equals only the same member of the same enum. So a
+    /// → <see cref="OperatorLoweringKind.EnumIdentityObjectEquals"/>, <c>EnumHelpers.Identity</c>,
+    /// which is right for every pair and runs no user code (#2680): a boxed member is identical only
+    /// to the same member of the same enum, and any other pair compares by reference. So a
     /// same-enum pair this classifier fails to recognise as one (two import clones of one
     /// declaration) still gets the right answer, and a different-enum pair never reaches the native
     /// <c>==</c> C# refuses (CS0019).</item>
@@ -2752,11 +2778,11 @@ internal partial class TypeChecker
     {
         var parts = annotation.NameParts;
         if (parts.Length < 2 || !annotation.TypeArguments.IsEmpty
-            || _typeResolver.ResolveDottedTypeName(annotation.Name, escaped: false) != null)
+            || _typeResolver.ResolveDottedTypeName(annotation.Name, escaped: false, NameUse.Value) != null)
             return null;
 
         var qualifier = string.Join(".", parts.Take(parts.Length - 1));
-        return _typeResolver.ResolveDottedTypeName(qualifier, escaped: false) is { TypeKind: TypeKind.Enum } enumSymbol
+        return _typeResolver.ResolveDottedTypeName(qualifier, escaped: false, NameUse.Value) is { TypeKind: TypeKind.Enum } enumSymbol
             && enumSymbol.Fields.Any(f => f.Name == parts[^1])
             ? enumSymbol
             : null;
@@ -2791,7 +2817,7 @@ internal partial class TypeChecker
     /// singleton; for an int-backed one the classifier answers from the operand types, and when it
     /// has no answer (the member's own access is left untyped — a nested enum's chain, #2038 — and the
     /// value is not an enum either), the member is still a member of <paramref name="memberEnum"/>,
-    /// and object.Equals is right for every pair.
+    /// and <c>EnumHelpers.Identity</c> is right for every pair.
     /// </summary>
     private OperatorLoweringKind TypeSpelledIdentityKind(
         TypeSymbol memberEnum, SemanticType valueType, SemanticType memberType)
@@ -2901,7 +2927,7 @@ internal partial class TypeChecker
             var exceptionSymbol = _symbolTable.BuiltinRegistry.TryResolveClrType("Exception");
             foreach (var typeAnnotation in tryExpr.ExceptionTypes)
             {
-                var resolvedType = _typeResolver.ResolveTypeAnnotation(typeAnnotation, AnnotationPosition.Value);
+                var resolvedType = _typeResolver.ResolveEvaluatedType(typeAnnotation, AnnotationPosition.Value);
                 if (resolvedType is UnknownType)
                 {
                     resolved.Add(resolvedType);

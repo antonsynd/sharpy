@@ -1,6 +1,7 @@
 x: int = 42
 
 def bump() -> None:
+    global x
     x = "s"
 
 def main() -> None:
@@ -9,6 +10,7 @@ def main() -> None:
         d = "t"
     c: bool = True
     def inner() -> None:
+        nonlocal c
         c = "u"
     inner()
     bump()

@@ -275,12 +275,14 @@ internal partial class TypeChecker
                 return SemanticType.Unknown;
 
             // `out let v` introduces (#1974, R-BM): it has no predecessor and, like a `let`
-            // statement, is refused only by a const of the name in the SAME scope; `out v: T`
-            // keeps today's rebinding of an existing variable.
+            // statement, is refused only by a const of the name in the SAME scope. `out v: T` /
+            // `out v: auto` rebind an existing variable only where it is the calling function's own
+            // (N6 D8, the owner's O2 ruling): a name bound outside the function is no predecessor, so
+            // the declaration is a fresh local, reaching no const, type or N6 check of the outer name.
             var candidate = modArg.IsLet
                 ? _symbolTable.Lookup(modArg.InlineName, searchParents: false)
                 : _symbolTable.Lookup(modArg.InlineName, searchParents: false)
-                    ?? _symbolTable.Lookup(modArg.InlineName, searchParents: true);
+                    ?? InlineOutSameFunctionBinding(modArg.InlineName);
             if (candidate is VariableSymbol { IsConstant: true })
             {
                 AddError(modArg.IsLet
@@ -335,6 +337,8 @@ internal partial class TypeChecker
                 DeclaringFilePath = _currentFilePath
             };
             _symbolTable.Define(newSymbol);
+            if (modArg.IsLet)
+                RecordLetBinding(newSymbol);
             RecordExpressionBinding(modArg, newSymbol, predecessor, bindingType);
             _semanticInfo.SetInlineOutSymbol(modArg, newSymbol);
 
@@ -355,18 +359,128 @@ internal partial class TypeChecker
             return bindingType;
         }
 
+        var keyword = modArg.Modifier.ToString().ToLowerInvariant();
         if (modArg.Modifier is Parser.Ast.ParameterModifier.Ref or Parser.Ast.ParameterModifier.Out)
         {
             if (modArg.Argument is not (Identifier or MemberAccess or IndexAccess))
             {
-                AddError($"'{modArg.Modifier.ToString().ToLowerInvariant()}' argument must be a variable",
+                AddError($"'{keyword}' argument must be a variable",
                     modArg.Argument.LineStart, modArg.Argument.ColumnStart,
                     code: DiagnosticCodes.Semantic.ModifierRequiresVariable,
                     span: modArg.Argument.Span);
+                return CheckExpression(modArg.Argument);
             }
         }
-        return CheckExpression(modArg.Argument);
+
+        var operandType = CheckExpression(modArg.Argument);
+
+        // plan-775c50 D7: a name-shaped operand is refused by what it RESOLVES to, never by its
+        // spelling — a bare, qualified or aliased spelling of one value gets one verdict. A property
+        // has no storage to pass by reference, under any modifier, in every host, with a default or
+        // not (Q8). A const is no variable the callee may write, under `ref` / `out`. `in` on a const
+        // is not refused here: a computed const runs, and a literal const is the owner's open cell
+        // (SPY0908 CS8156 today, left exactly as it is).
+        var refusedKind = (ResolveModifiedOperandKind(modArg.Argument), modArg.Modifier) switch
+        {
+            (ModifiedOperandKind.Property, _) => "a property",
+            (ModifiedOperandKind.Const, Parser.Ast.ParameterModifier.Ref or Parser.Ast.ParameterModifier.Out) => "a const",
+            _ => null,
+        };
+        if (refusedKind != null)
+        {
+            AddError(
+                $"'{keyword}' argument must be a variable; '{DescribeOperand(modArg.Argument)}' is {refusedKind}",
+                modArg.Argument.LineStart, modArg.Argument.ColumnStart,
+                code: DiagnosticCodes.Semantic.ModifierRequiresVariable,
+                span: modArg.Argument.Span);
+        }
+        else if (modArg.Modifier is Parser.Ast.ParameterModifier.Ref or Parser.Ast.ParameterModifier.Out
+            && modArg.Argument is Identifier storedId)
+        {
+            // N6 (plan-074752 D3, Q2): the callee writes an `out x` / `ref x` operand, so it is a store and
+            // asks the one bare-store seam: an undeclared operand of another function or the module is
+            // SPY0621; a declared one writes the declared binding the read above bound. A refused
+            // operand is error recovery: a definition's type (SPY0622) never meets the parameter's.
+            if (TryRefuseArgumentStore(modArg, storedId))
+                return SemanticType.Unknown;
+        }
+        return operandType;
     }
+
+    /// <summary>What a <c>ref</c> / <c>out</c> / <c>in</c> operand resolves to (plan-775c50 D7).</summary>
+    private enum ModifiedOperandKind
+    {
+        /// <summary>Anything the rule admits: a variable, a field, an element, or an unresolved name.</summary>
+        Other,
+        Property,
+        Const,
+    }
+
+    /// <summary>
+    /// Classifies a modified operand by the symbol the checker bound it to: the identifier's bound
+    /// symbol, a module-qualified member's resolved export, a type-qualified member's resolved field,
+    /// or the member the receiver's resolved type declares (a type-denoting receiver of any spelling
+    /// through <see cref="DenotedTypeSymbolOf"/>, an instance receiver through its type). Called after
+    /// the operand is checked, so every record it reads is in place.
+    /// </summary>
+    private ModifiedOperandKind ResolveModifiedOperandKind(Expression operand)
+    {
+        static ModifiedOperandKind OfSymbol(Symbol? symbol) => symbol switch
+        {
+            VariableSymbol { IsModuleProperty: true } => ModifiedOperandKind.Property,
+            VariableSymbol { IsConstant: true } => ModifiedOperandKind.Const,
+            _ => ModifiedOperandKind.Other,
+        };
+
+        switch (operand)
+        {
+            case Identifier id:
+                // A rebinding is the binding it rebinds (plan-4f7aad D2): after a declared store (`global x`,
+                // `x = 3`) the read binds the store's chain member, whose root is the declared binding — a
+                // module property there, which no `out` / `ref` / `in` operand may be.
+                return OfSymbol(RootOf(_semanticInfo.GetIdentifierSymbol(id)));
+            case MemberAccess { Member.Length: > 0 } access:
+                if (_semanticInfo.GetModuleMemberResolution(access) is { } moduleMember)
+                    return OfSymbol(moduleMember.Member);
+                if (_semanticInfo.GetMemberAccessResolution(access) is { } typeMember)
+                    return OfSymbol(typeMember.Member);
+
+                var receiverType = _semanticInfo.GetExpressionType(access.Object) ?? SemanticType.Unknown;
+                var owner = DenotedTypeSymbolOf(access.Object, receiverType) is var (denoted, _)
+                    ? denoted
+                    : (access.IsNullConditional ? UnwrapNullable(receiverType) : receiverType) switch
+                    {
+                        UserDefinedType udt => udt.Symbol ?? _symbolTable.LookupType(udt.Name),
+                        GenericType generic => GenericDefinitionOf(generic),
+                        _ => null,
+                    };
+                if (owner == null)
+                    return ModifiedOperandKind.Other;
+                if (FindFieldInHierarchy(owner, access.Member).Field is { } field)
+                    return OfSymbol(field);
+                return FindPropertyInHierarchy(owner, access.Member).Property != null
+                    ? ModifiedOperandKind.Property
+                    : ModifiedOperandKind.Other;
+            default:
+                return ModifiedOperandKind.Other;
+        }
+
+        static SemanticType UnwrapNullable(SemanticType type) => type switch
+        {
+            NullableType nullable => nullable.UnderlyingType,
+            OptionalType optional => optional.UnderlyingType,
+            _ => type,
+        };
+    }
+
+    /// <summary>The operand's source spelling for a diagnostic: a name or a dotted member chain.</summary>
+    private static string DescribeOperand(Expression operand) => operand switch
+    {
+        Identifier id => id.Name,
+        MemberAccess { Object: Identifier or MemberAccess } access => $"{DescribeOperand(access.Object)}.{access.Member}",
+        MemberAccess access => access.Member,
+        _ => "the operand",
+    };
 
     /// <summary>
     /// #1675: once a call's callee has resolved to a concrete signature, writes that signature's
@@ -397,6 +511,11 @@ internal partial class TypeChecker
             return; // Not an auto binding, or already typed (explicit annotation or rebinding).
         }
 
+        // Both channels (plan-775c50 D6): CheckModifiedArgument recorded the Unknown placeholder in
+        // the binding too (RecordExpressionBinding), and MaterializeVariableTypes copies the binding
+        // onto symbol.Type at the freeze point, so writing symbol.Type alone was undone there and
+        // every reader after analysis (the emitter's predeclared `out` local) saw Unknown.
+        SemanticBinding.SetVariableType(symbol, resolvedParamType);
         symbol.Type = resolvedParamType;
         _semanticInfo.SetExpressionType(modArg, resolvedParamType);
         _semanticInfo.SetExpressionType(modArg.Argument, resolvedParamType);
@@ -560,6 +679,17 @@ internal partial class TypeChecker
         if (!escapeDeclaredShadow && TryResolveClassBodySiblingRead(id, symbol) is { } siblingReadType)
             return siblingReadType;
 
+        if (symbol == null && DeclarationGoverning(id.Name) is { Refused: true })
+        {
+            // N6 (plan-074752 D2): the name's declaration was refused for naming no binding; that refusal
+            // is the one diagnostic, so a read under it is not "undefined" a second time, and no consumer
+            // that reads this identifier reports a consequence of it (plan-4f7aad T9: RefusedN6Reads).
+            _refusedN6Reads.Add(id);
+            MarkExpressionAsErrorRecovery(id,
+                ErrorRecoveryReason.AlreadyReported("its 'global' / 'nonlocal' declaration was refused (SPY0623)"));
+            return SemanticType.Unknown;
+        }
+
         if (symbol == null)
         {
             // Don't error on tagged union constructors — they're handled by CheckFunctionCall
@@ -657,6 +787,16 @@ internal partial class TypeChecker
             return SemanticType.Unknown;
         }
 
+        // N2 at module level (plan-777361 D6, R-LJ): a read evaluated at load of a builtin its module declares at or
+        // after the reader. Python's top-to-bottom reading finds the builtin, and scope finds the declaration.
+        if (TryRefuseLoadTimeReadOfRedeclaredBuiltin(id, symbol))
+            return SemanticType.Unknown;
+
+        // A read past a function's own block-scoped variable of a module variable declared below the function: SPY0200,
+        // interim until N5 rules it (#2425; P78 review F2).
+        if (TryRefuseReadPastBlockOfLaterModuleVariable(id, symbol))
+            return SemanticType.Unknown;
+
         // #1786 (R-Y): the name bound, but the walk passed a class/struct body that declares the
         // same name. The binding is right — Python resolves the module variable too — and the
         // EMISSION is not: a bare name in a C# method body binds the field. Record the crossing so
@@ -687,7 +827,11 @@ internal partial class TypeChecker
         // live type (#1042). Each narrowing that implies an accessor also records a
         // NarrowedReadLowering so codegen applies it without re-deriving flow (#1081). Type-test
         // operands (`x is (not) None`, isinstance subjects) are exempt — they read the raw value.
-        if (!ReferenceEquals(id, _typeTestOperand))
+        // R-TA (plan-4f7aad D3): a binding some function declares `global` / `nonlocal` is never narrowed — the facts and
+        // the context entries are symbolic, keyed by spelling, and the binding the read resolved decides (NarrowsBinding).
+        var rootBinding = symbol is VariableSymbol variable ? _semanticInfo.GetRootBinding(variable) : null;
+        bool narrows = NarrowsRoot(rootBinding);
+        if (!ReferenceEquals(id, _typeTestOperand) && narrows)
         {
             if (_narrowingContext.TryGetNarrowing(id.Name, out var contextNarrowed, out var contextLowering))
             {
@@ -709,10 +853,12 @@ internal partial class TypeChecker
 
         // R-T read-side: a rebinding version whose type is the payload of a wrapper
         // root binding needs the accessor to read through the C# slot (#1768).
-        if (symbol is VariableSymbol rebindVar && !ReferenceEquals(id, _typeTestOperand))
+        // R-TA (plan-4f7aad D3, W2): a store narrows too — its rebinding version is typed by the stored value, the
+        // payload of a wrapper root. Under a declaration a call may store through it before this read, so a declared
+        // binding's read keeps the declared type: the root's (the switch below), with no accessor.
+        if (symbol is VariableSymbol rebindVar && !ReferenceEquals(id, _typeTestOperand) && narrows)
         {
-            var rootBinding = _semanticInfo.GetRootBinding(rebindVar);
-            if (!ReferenceEquals(rootBinding, rebindVar))
+            if (rootBinding is not null && !ReferenceEquals(rootBinding, rebindVar))
             {
                 var rootType = GetVariableType(rootBinding);
                 var versionType = GetVariableType(rebindVar);
@@ -726,7 +872,7 @@ internal partial class TypeChecker
 
         var identifierType = symbol switch
         {
-            VariableSymbol varSymbol => GetVariableType(varSymbol),
+            VariableSymbol varSymbol => GetVariableType(narrows ? varSymbol : rootBinding!),
             FunctionSymbol funcSymbol => FunctionType.FromParameters(funcSymbol.Parameters, funcSymbol.ReturnType),
             ModuleSymbol moduleSymbol => new ModuleType { Symbol = moduleSymbol },
             // Type aliases are transparent in every position (#1527): resolve the alias
@@ -818,7 +964,7 @@ internal partial class TypeChecker
         if (aliasSymbol.TypeAnnotation == null)
             return SemanticType.Unknown;
 
-        var expanded = _typeResolver.ResolveTypeAnnotation(aliasSymbol.TypeAnnotation, AnnotationPosition.Value);
+        var expanded = _typeResolver.ResolveAliasTarget(aliasSymbol, AnnotationPosition.Value);
         if (expanded is BuiltinType bt)
         {
             var registryType = _symbolTable.BuiltinRegistry.GetType(bt.Name);
@@ -845,7 +991,7 @@ internal partial class TypeChecker
         if (aliasSymbol.TypeAnnotation == null)
             return SemanticType.Unknown;
 
-        var expanded = _typeResolver.ResolveTypeAnnotation(aliasSymbol.TypeAnnotation, AnnotationPosition.Value);
+        var expanded = _typeResolver.ResolveAliasTarget(aliasSymbol, AnnotationPosition.Value);
         if (expanded is BuiltinType)
         {
             var lookupName = aliasSymbol.TypeAnnotation.Name;
@@ -901,7 +1047,7 @@ internal partial class TypeChecker
         // Python class-scope rule (#1786, R-Y): ':=' is a store, so a bare walrus onto a name the
         // enclosing class body declares is refused like every other store form. Without this it
         // declared a fresh local and the program compiled, writing nothing the reader meant.
-        if (TryRefuseBareClassAttributeStore(
+        if (TryRefuseBareStore(
                 walrus.Target, walrus, BareStoreForm.Walrus,
                 walrus.LineStart, walrus.ColumnStart, walrus.Span))
         {
@@ -910,8 +1056,9 @@ internal partial class TypeChecker
 
         RecordModuleAccessCrossingClassMember(walrus.Target, walrus);
 
-        var candidate = _symbolTable.Lookup(walrus.Target, searchParents: false)
-            ?? _symbolTable.Lookup(walrus.Target, searchParents: true);
+        // N6 (plan-074752 D2, plan-4f7aad D2): a declared name's candidate is the binding its declaration
+        // names, read from the declaration (StoreValidationBinding), never a nearer binding of the spelling.
+        var candidate = StoreValidationBinding(walrus.Target);
         if (candidate is VariableSymbol { IsConstant: true })
         {
             AddError($"Cannot reassign constant variable '{walrus.Target}'",
@@ -979,7 +1126,9 @@ internal partial class TypeChecker
                     : boundExisting is NullableType { IsValueType: true } nt ? nt.UnderlyingType
                     : (SemanticType?)null;
 
+                // R-TA (plan-4f7aad D3): a declared binding is never narrowed (NarrowsBinding).
                 if (payloadType != null
+                    && NarrowsBinding(predecessor)
                     && HasRemoveNoneFact(walrus.Target)
                     && (IsAssignable(valueType, payloadType)
                         || IsAcceptedVerdict(ClassifyStore(StorePosition.Walrus, walrus.Value, valueType, payloadType))))
@@ -1057,8 +1206,7 @@ internal partial class TypeChecker
     {
         if (predecessor != null)
             _semanticInfo.SetRebindingPredecessor(symbol, predecessor);
-        _semanticInfo.SetTargetBinding(bindingNode,
-            new TargetBinding(predecessor != null ? TargetBindingKind.Rebinds : TargetBindingKind.Declares));
+        _semanticInfo.SetTargetBinding(bindingNode, StoreTargetBinding(symbol.Name, rebinds: predecessor != null));
         SemanticBinding.SetVariableType(symbol, type);
     }
 
@@ -1181,6 +1329,179 @@ internal partial class TypeChecker
         }
 
         return resultType ?? SemanticType.Void;
+    }
+
+    /// <summary>The body of the module being checked: the top-level statements whose order D6 compares.</summary>
+    private System.Collections.Immutable.ImmutableArray<Statement> _loadTimeModuleBody;
+
+    /// <summary>The reads D6 refused. A call of one is error recovery, so it does not dispatch on the declaration.</summary>
+    private readonly HashSet<Identifier> _loadTimeAmbiguousReads = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
+    /// N2 at module level (plan-777361 D6, R-LJ). A bare read evaluated at load, of a builtin name its module declares at
+    /// or after the reader, is one SPY0619. A read is evaluated at load when it sits in a module-level or class-level
+    /// initializer or default, never in a function body nor in a generator expression's body
+    /// (<see cref="IsReadEvaluatedAtLoad"/>). Python's top-to-bottom reading finds the builtin there, because
+    /// the module has not bound the name yet, and scope (N1) finds the module's declaration. The facts all come from the
+    /// symbol table:
+    /// <list type="bullet">
+    /// <item>the read bound a symbol of this module's own scope;</item>
+    /// <item>the name also resolves as a builtin in the registry, or the module refused an explicit import of it. An import
+    /// its module redeclares stays the import's SPY0204 (R-LJ): such a read is marked error recovery and reports nothing
+    /// of its own;</item>
+    /// <item>the module's first declaration of the name stands in the reader's top-level statement or a later one;</item>
+    /// <item>no function-like scope, and no generator expression's body, lies between the read and the module.</item>
+    /// </list>
+    /// Returns true when the read was refused and reported. The read is then marked as error recovery, so the call or
+    /// the constant position around it reports nothing more.
+    /// </summary>
+    private bool TryRefuseLoadTimeReadOfRedeclaredBuiltin(Identifier id, Symbol symbol)
+    {
+        // The cheap position test first: a read in a function body is never evaluated at load, and the scope walk below
+        // is the costly part. Every predicate here is pure, so the order decides nothing but the cost.
+        var registry = _symbolTable.BuiltinRegistry;
+        if (_loadTimeModuleBody.IsDefaultOrEmpty
+            || registry.IsBuiltinSymbol(symbol)
+            || !string.Equals(symbol.DeclaringFilePath, _currentFilePath, StringComparison.Ordinal)
+            || !IsReadEvaluatedAtLoad()
+            || _symbolTable.Resolve(id.Name) is not { DeclaringScope: { } declaringScope } resolution
+            || !ReferenceEquals(resolution.Bound, symbol)
+            || declaringScope.Kind != SymbolTable.ScopeKind.Module)
+        {
+            return false;
+        }
+
+        // The outer binding python reads at load: an import of the name, or the builtin. An import the module redeclares
+        // was refused at the import (SPY0204), so its record is the refused one; the declaration holds the name.
+        bool redeclaresImport = declaringScope.LookupRefusedImportBinding(id.Name) != null;
+        if (!redeclaresImport && registry.GetFunction(id.Name) == null && registry.GetType(id.Name) == null)
+            return false;
+
+        var declarations = symbol is FunctionSymbol
+            && declaringScope.LookupFunctionOverloads(id.Name, searchParent: false) is { Count: > 0 } overloads
+                ? overloads.Cast<Symbol>()
+                : new[] { symbol };
+        int? declarationIndex = null;
+        foreach (var declaration in declarations)
+        {
+            if (declaration.EffectiveNameLine is not { } line || declaration.EffectiveNameColumn is not { } column)
+                return false;
+            var index = TopLevelStatementIndexAt(line, column);
+            declarationIndex = declarationIndex is { } earliest ? Math.Min(earliest, index) : index;
+        }
+
+        var readerIndex = TopLevelStatementIndexAt(id.LineStart, id.ColumnStart);
+        if (declarationIndex is not { } declared || readerIndex < 0 || declared < readerIndex)
+            return false;
+
+        // An import its module redeclares is refused (SPY0204, R-LJ). That refusal is the program's one verdict, so the read
+        // reports nothing of its own and is not typed by the declaration.
+        if (redeclaresImport)
+        {
+            MarkExpressionAsErrorRecovery(id,
+                ErrorRecoveryReason.AlreadyReported(
+                    "a load-time read of an import its module redeclares, already refused (SPY0204, R-LJ)"));
+            _loadTimeAmbiguousReads.Add(id);
+            return true;
+        }
+
+        AddError(DescribeLoadTimeReadOfRedeclaredBuiltin(id.Name, symbol, isSelfRead: declared == readerIndex),
+            id.LineStart, id.ColumnStart,
+            code: DiagnosticCodes.SemanticOverflow.OrderScopeAmbiguousRead,
+            span: id.Span);
+        MarkExpressionAsErrorRecovery(id,
+            ErrorRecoveryReason.AlreadyReported(
+                "a load-time read of a builtin its module declares at or after the reader (SPY0619, N2, R-LJ)"));
+        _loadTimeAmbiguousReads.Add(id);
+        return true;
+    }
+
+    /// <summary>
+    /// Whether the read being checked is evaluated at load: no function-like scope (a function, method, lambda or accessor
+    /// body) and no generator expression's body lies between it and the module. A type body, an initializer, a block, a
+    /// list, set or dict comprehension and a generator expression's first iterable are evaluated where they stand. A
+    /// default is checked in its function's declaring scope, so a module function's default is evaluated at load, and a
+    /// nested function's default is evaluated in the enclosing body.
+    /// <para>A generator expression's body — its element, its conditions and every iterable after the first — is a
+    /// deferred body: it runs when the generator is iterated, never where it is written, so it reads the binding scope
+    /// gives, as C# binds the lowered iterator's lambdas (owner ruling, 2026-11-30, on P78's final verification). Python
+    /// agrees whenever the generator is consumed after the declaration.</para>
+    /// </summary>
+    private bool IsReadEvaluatedAtLoad()
+    {
+        for (var scope = _symbolTable.CurrentScope; scope != null; scope = scope.Parent)
+        {
+            switch (scope.Kind)
+            {
+                case SymbolTable.ScopeKind.Module:
+                    return true;
+                case SymbolTable.ScopeKind.Block when scope.IsComprehensionBody && scope.Name == GeneratorExpressionScopeName:
+                    return false;
+                case SymbolTable.ScopeKind.TypeBody:
+                case SymbolTable.ScopeKind.Block:
+                case SymbolTable.ScopeKind.Transparent:
+                case SymbolTable.ScopeKind.InitializerHost:
+                    continue;
+                case SymbolTable.ScopeKind.FunctionLike:
+                    return false;
+                case null:
+                    // An unclassified scope is the roster guard's red, never a refusal here.
+                    return false;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>The scope name <see cref="CheckGeneratorExpression"/> enters, which <see cref="SymbolTable.ClassifyScope"/>
+    /// classifies as a block.</summary>
+    private const string GeneratorExpressionScopeName = "generator-expression";
+
+    /// <summary>The index of the module's top-level statement that holds the position, or -1 before the first one.</summary>
+    private int TopLevelStatementIndexAt(int line, int column)
+    {
+        var index = -1;
+        for (var i = 0; i < _loadTimeModuleBody.Length; i++)
+        {
+            var statement = _loadTimeModuleBody[i];
+            if ((statement.LineStart, statement.ColumnStart).CompareTo((line, column)) > 0)
+                break;
+            index = i;
+        }
+
+        return index;
+    }
+
+    /// <summary>The SPY0619 text for D6, in the one N2 sentence (<see cref="OrderScopeAmbiguityText"/>).</summary>
+    private string DescribeLoadTimeReadOfRedeclaredBuiltin(string name, Symbol declaration, bool isSelfRead)
+    {
+        // The read is evaluated at load (IsReadEvaluatedAtLoad), so no function-like scope lies between it and the module,
+        // and the classifier never answers a method or lambda body here. A comprehension's body is one: ReadPositionPhrase
+        // words it for "not visible by bare name inside ...", and this sentence takes the noun ("ambiguous in ...").
+        var phrase = ClassifyClassBodyReadPosition() switch
+        {
+            { Position: ClassBodyReadPosition.ComprehensionBody } => "a comprehension's body",
+            { } reader => ReadPositionPhrase(reader),
+            null => _initializerOwner is { Slot: ClassBodyReadSlot.Parameter }
+                ? "a parameter default"
+                : "a module-level initializer",
+        };
+        var noun = declaration switch
+        {
+            VariableSymbol { IsConstant: true } => "'const'",
+            VariableSymbol { IsModuleProperty: true } => "property",
+            VariableSymbol => "variable",
+            FunctionSymbol => "function",
+            TypeAliasSymbol => "type alias",
+            TypeSymbol => "type",
+            _ => "declaration",
+        };
+        var scope = isSelfRead
+            ? $"the module's '{name}' is the {noun} whose declaration holds the read, so the read is of itself"
+            : $"the module's '{name}' is a {noun} {DeclaredLaterPhrase} than the read";
+        return OrderScopeAmbiguityText(name, phrase, scope, $"the builtin '{name}'", $"the builtin '{name}'", "the module",
+            $"the module's '{name}'",
+            $"Write 'builtins.{name}' (after 'import builtins') to read the builtin, or rename the module's '{name}'");
     }
 
     /// <summary>

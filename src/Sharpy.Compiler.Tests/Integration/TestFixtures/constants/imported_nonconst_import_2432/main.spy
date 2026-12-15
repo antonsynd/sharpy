@@ -1,0 +1,12 @@
+# plan-777361 A14 (#2432), importer form `import lib`: an imported module variable and an imported computed const
+# are no constants at a parameter default (SPY0401 each; before, both reached C# as CS1736 behind SPY0908).
+import lib
+
+def h(p: int = lib.v) -> int:
+    return p
+
+def k(p: int = lib.C) -> int:
+    return p
+
+def main() -> None:
+    print(h(), k())

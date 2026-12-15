@@ -1,0 +1,15 @@
+# plan-777361 D8 (#2432): an int enum's member value typed Unknown with no refusal behind it is still judged: a
+# @static field whose type is inferred and a @static property are SPY0401 (CS0133 behind SPY0908 before).
+class G:
+    @static
+    x: auto = 5
+    @static
+    property y: int = 6
+
+enum H:
+    A = G.x
+    B = G.y
+    C = 7
+
+def main() -> None:
+    print(H.C.value)

@@ -1,0 +1,6 @@
+SPY0620: Module variable 'count' is declared without an initializer @4:1
+'count: int32 = <value>'
+'count: int32 | None = None'
+!count 1
+!SPY0200
+!SPY0600

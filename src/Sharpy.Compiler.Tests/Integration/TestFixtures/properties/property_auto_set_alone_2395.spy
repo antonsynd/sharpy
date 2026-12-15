@@ -14,7 +14,7 @@ class Defaulted:
 
 class Shared:
     @static
-    property set A: int
+    property set A: int = 0
 
 interface IWriter:
     property set A: int

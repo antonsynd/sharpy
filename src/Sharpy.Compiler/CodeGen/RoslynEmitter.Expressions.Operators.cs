@@ -84,8 +84,8 @@ internal partial class RoslynEmitter
     /// <list type="bullet">
     /// <item><see cref="OperatorLoweringKind.EnumIdentityEquals"/> — the native <c>l == r</c> /
     /// <c>l != r</c> of one int-backed enum type (lifted over <c>E?</c>);</item>
-    /// <item><see cref="OperatorLoweringKind.EnumIdentityObjectEquals"/> — <c>object.Equals(l, r)</c>,
-    /// negated for <c>is not</c>;</item>
+    /// <item><see cref="OperatorLoweringKind.EnumIdentityObjectEquals"/> —
+    /// <c>global::Sharpy.EnumHelpers.Identity(l, r)</c>, negated for <c>is not</c>;</item>
     /// <item>anything else — <c>object.ReferenceEquals(l, r)</c>, negated for <c>is not</c>.</item>
     /// </list>
     /// Each operand syntax is spliced exactly once in every arm.
@@ -98,11 +98,12 @@ internal partial class RoslynEmitter
             return Binary(negated ? SyntaxKind.NotEqualsExpression : SyntaxKind.EqualsExpression, left, right);
         }
 
-        var comparer = kind == OperatorLoweringKind.EnumIdentityObjectEquals ? "Equals" : "ReferenceEquals";
-        ExpressionSyntax call = InvocationExpression(
-            MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
+        ExpressionSyntax comparer = kind == OperatorLoweringKind.EnumIdentityObjectEquals
+            ? MakeGlobalQualifiedName("Sharpy", "EnumHelpers", "Identity")
+            : MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
                 PredefinedType(Token(SyntaxKind.ObjectKeyword)),
-                IdentifierName(comparer)))
+                IdentifierName("ReferenceEquals"));
+        ExpressionSyntax call = InvocationExpression(comparer)
             .AddArgumentListArguments(
                 Argument(left),
                 Argument(right));
@@ -643,22 +644,27 @@ internal partial class RoslynEmitter
         // x |> f(y, z) → f(x, y, z)
         if (rightExpr is FunctionCall funcCall)
         {
-            // Generate the function name with proper name mangling (same as GenerateCall)
-            var func = GeneratePipeCallTarget(funcCall.Function);
+            // The call `f(x, y, z)` is a call like any other: an `out` operand on a Guarded value
+            // among its arguments is committed by the one commit seam (plan-775c50 D4/D6).
+            return GenerateCallWithOutCommits(funcCall, () =>
+            {
+                // Generate the function name with proper name mangling (same as GenerateCall)
+                var func = GeneratePipeCallTarget(funcCall.Function);
 
-            // Resolve the callee's FunctionSymbol for parameter reordering
-            var pipeFuncSymbol = _context.SemanticInfo?.GetCallTarget(funcCall);
-            if (pipeFuncSymbol == null
-                && Shared.AstHelper.UnwrapParenthesized(funcCall.Function) is Identifier pipeFuncId)
-                pipeFuncSymbol = _context.LookupSymbol(pipeFuncId.Name) as FunctionSymbol;
+                // Resolve the callee's FunctionSymbol for parameter reordering
+                var pipeFuncSymbol = _context.SemanticInfo?.GetCallTarget(funcCall);
+                if (pipeFuncSymbol == null
+                    && Shared.AstHelper.UnwrapParenthesized(funcCall.Function) is Identifier pipeFuncId)
+                    pipeFuncSymbol = _context.LookupSymbol(pipeFuncId.Name) as FunctionSymbol;
 
-            // Delegate to shared call-site reordering with the piped value prepended. Passing the
-            // un-generated expression lets it participate in left-to-right operand ordering with the
-            // call's own arguments (#1853).
-            var allArgs = GenerateReorderedCallArguments(funcCall, pipeFuncSymbol, leftExpr);
+                // Delegate to shared call-site reordering with the piped value prepended. Passing the
+                // un-generated expression lets it participate in left-to-right operand ordering with
+                // the call's own arguments (#1853).
+                var allArgs = GenerateReorderedCallArguments(funcCall, pipeFuncSymbol, leftExpr);
 
-            return InvocationExpression(func)
-                .WithArgumentList(ArgumentList(SeparatedList(allArgs)));
+                return InvocationExpression(func)
+                    .WithArgumentList(ArgumentList(SeparatedList(allArgs)));
+            });
         }
 
         // Case 2: Right side is a lambda from partial application lowering
@@ -719,10 +725,28 @@ internal partial class RoslynEmitter
             {
                 return MakeGlobalQualifiedName("Sharpy", "Builtins", NameCasing.ResolveMethod(funcName.Name, funcName.IsNameBacktickEscaped));
             }
-            return ParseQualifiedName(NameCasing.ResolveMethod(funcName.Name, funcName.IsNameBacktickEscaped));
+
+            // A target the checker bound to a function-local binding (materialized IsModuleLevel:
+            // false — a local or parameter holding a callable) is a value read: the identifier read
+            // arm's, which spells it as its declaration does. Any other target — a module-level
+            // function or variable, own or imported, aliased or not — is the plain call's callee:
+            // named by the one callee-name helper from the symbol the checker bound and put behind
+            // the members class that owns it (#2151, plan-074752 D7). Spelled bare, every pipe
+            // target named nothing from a type body or for any from-import, and a local or a
+            // parameter came out PascalCased (CS0103 both).
+            // The function-local target falls through to the one read below: this method generates
+            // exactly one user expression on every path.
+            var bound = _context.SemanticInfo?.GetIdentifierSymbol(funcName) ?? symbol;
+            var boundInfo = bound != null ? GetCodeGenInfo(bound) : null;
+            if (boundInfo is not { IsModuleLevel: false })
+            {
+                var callee = ModuleFunctionMember(boundInfo, GetClrMethodName(bound), funcName);
+                return (bound != null ? QualifyModuleMember(bound, callee) : null) ?? callee;
+            }
         }
 
-        // For member access and other expressions, use standard expression generation
+        // A member access, any other expression, and a function-local identifier target: a value
+        // read through standard expression generation.
         return GenerateExpression(expr);
     }
 

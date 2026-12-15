@@ -12,6 +12,12 @@
 #              gate: tuning-constant (evidence: the identifier), fixed-input (evidence: the named stems, or the member
 #              that reads no corpus). in: a count a new fixture can move, which plan-88736c D3 converted to a set file: none may remain.
 # A new hit is red until its row lands; an edited literal re-keys its row (red twice: unlisted, and a row with no hit).
+Sharpy.Compiler.Tests/BlastRadius/SuperCallOrderProbeTests.cs | areas[0].GetProperty("analysed").GetInt32().Should().Be(1); | ×1 | fixed-input | in-test outcomes of TheReportCountsSitesByAreaAndVerdictAndNamesEveryOne (three programs written in the test)
+Sharpy.Compiler.Tests/BlastRadius/SuperCallOrderProbeTests.cs | areas[0].GetProperty("programs").GetInt32().Should().Be(2); | ×1 | fixed-input | in-test outcomes of TheReportCountsSitesByAreaAndVerdictAndNamesEveryOne (three programs written in the test)
+Sharpy.Compiler.Tests/BlastRadius/SuperCallOrderProbeTests.cs | areas[0].GetProperty("verdicts").GetProperty("refused").GetInt32().Should().Be(1); | ×1 | fixed-input | in-test outcomes of TheReportCountsSitesByAreaAndVerdictAndNamesEveryOne (three programs written in the test)
+Sharpy.Compiler.Tests/BlastRadius/SuperCallOrderProbeTests.cs | areas[1].GetProperty("verdicts").GetProperty("refused").GetInt32().Should().Be(0); | ×1 | fixed-input | in-test outcomes of TheReportCountsSitesByAreaAndVerdictAndNamesEveryOne (three programs written in the test)
+Sharpy.Compiler.Tests/BlastRadius/SuperCallOrderProbeTests.cs | outcomes.Count(o => o.Skipped == null).Should().BeGreaterThan(500, "positive control: the pages are read"); | ×1 | floor | lower bound
+Sharpy.Compiler.Tests/BlastRadius/SuperCallOrderProbeTests.cs | site.Line.Should().Be(13); | ×1 | fixed-input | in-test page of TheCorpusReadsSpyFilesAndSpecBlocksAndSetsAsideWhatIsExpectedToFail (a temp directory, no corpus)
 Sharpy.Compiler.Tests/CodeGen/EmittedOptionalConstructionConformanceTests.cs | Assert.True(fixtures.Count > 0, | ×1 | floor | lower bound
 Sharpy.Compiler.Tests/CodeGen/EmittedOptionalConstructionConformanceTests.cs | Assert.True(scannedUnits > 0, | ×1 | floor | lower bound
 Sharpy.Compiler.Tests/CodeGen/EmittedOptionalConstructionConformanceTests.cs | Assert.True(snapshotFiles.Length > 0, | ×1 | floor | lower bound
@@ -22,11 +28,15 @@ Sharpy.Compiler.Tests/CodeGen/EventStubEmissionTests.cs | sources.Where(s => s.S
 Sharpy.Compiler.Tests/CodeGen/GenerateExpressionReentryTests.cs | fixtures.Should().HaveCountGreaterThan(1_000, | ×1 | floor | lower bound
 Sharpy.Compiler.Tests/CodeGen/LayoutFactConsumerScanTests.cs | ScannedSources().Should().HaveCountGreaterThan(20, "the scan reads the CodeGen directory and the CLI commands"); | ×1 | floor | lower bound
 Sharpy.Compiler.Tests/CodeGen/LayoutFactConsumerScanTests.cs | derivations.Should().Be(2); | ×1 | code-site-roster | counts compiler/LSP/Stdlib source or code-site rows
-Sharpy.Compiler.Tests/CodeGen/LayoutFactConsumerScanTests.cs | private const int ReaderCount = 15; | ×1 | code-site-roster | counts compiler/LSP/Stdlib source or code-site rows
+Sharpy.Compiler.Tests/CodeGen/LayoutFactConsumerScanTests.cs | private const int ReaderCount = 17; | ×1 | code-site-roster | counts compiler/LSP/Stdlib source or code-site rows
 Sharpy.Compiler.Tests/CodeGen/ReparseEquivalenceConformanceTests.cs | const int cap = 25; | ×3 | tuning-constant | cap
 Sharpy.Compiler.Tests/CodeGen/SharpyNameStampTests.cs | Assert.True(sharpyModule > 0, "no [SharpyModule] in any snapshot — the attribute scan reads nothing"); | ×1 | floor | lower bound
 Sharpy.Compiler.Tests/CodeGen/SharpyNameStampTests.cs | Assert.True(snapshots.Length >= 100, $"only {snapshots.Length} snapshots under {FixturesRoot} — the scan is vacuous"); | ×1 | floor | lower bound
 Sharpy.Compiler.Tests/CodeGen/SharpyNameStampTests.cs | Assert.True(stamps.Count <= 1, $"{identifier}: {stamps.Count} [SharpyName] stamps"); | ×1 | fixed-input | per-identifier invariant (at most one stamp per identifier), not a corpus count
+Sharpy.Compiler.Tests/CodeGen/StaticInitializerCensusTests.cs | "class A { public static int T = 7; private static readonly object O = new object(); public const int K = 3; static A() { } }" | ×1 | fixed-input | in-test input of PositiveControl_AnInitializedStaticAndAStaticConstructor_AreFlagged
+Sharpy.Compiler.Tests/CodeGen/StaticInitializerCensusTests.cs | Assert.True(fixtures.Count > 1000, $"only {fixtures.Count} fixtures discovered: the census reads nothing"); | ×1 | floor | lower bound
+Sharpy.Compiler.Tests/CodeGen/StaticInitializerCensusTests.cs | Assert.True(pool.Count > 1000, $"the stage-0 pool holds {pool.Count} cells: the census reads nothing"); | ×1 | floor | lower bound
+Sharpy.Compiler.Tests/CodeGen/StaticInitializerCensusTests.cs | Assert.True(scannedPrograms > 2000, $"only {scannedPrograms} programs reached code generation: the census reads nothing"); | ×1 | floor | lower bound
 Sharpy.Compiler.Tests/CodeGen/emitter-inspection-allowlist.txt | (integer column) | ×1 | code-site-roster | per-file occurrence column over src/Sharpy.Compiler sources
 Sharpy.Compiler.Tests/Conformance/ContextualKeywordEscapeSweepTests.cs | Assert.True(verdicts.Count > 0, "the sweep enumerates no cell"); | ×1 | floor | lower bound
 Sharpy.Compiler.Tests/Conformance/FormatterBlankLineSweepTests.cs | allowlist.Count(e => !e.IsPin).Should().Be(0, "the blank-line sweep has no per-stem rows"); | ×1 | drained-empty | allowlist asserted empty (P50)
@@ -267,6 +277,7 @@ Sharpy.Lsp.Tests/Conformance/WarmInstanceParityTests.cs | internal const int Dop
 Sharpy.Lsp.Tests/Conformance/WarmInstanceParityTests.cs | internal const int PrefixStride = 1024; | ×1 | tuning-constant | PrefixStride
 Sharpy.Lsp.Tests/Conformance/WarmInstanceParityTests.cs | internal const int Repetitions = 4; | ×1 | tuning-constant | Repetitions
 Sharpy.Lsp.Tests/Conformance/formatting-route-census.txt | (integer column) | ×1 | set-file | the per-stem cell count n of the D3(i) census rows
+Sharpy.Lsp.Tests/N6DeclaredBindingSetLspTests.cs | matches.Count.Should().Be(1, "a tagged line holds one occurrence of `x`: {0}", all[i].Text); | ×1 | fixed-input | per-line invariant of Build over the in-test probe programs (one tagged `x` per line); the file reads the repository only for the N6Nearer enum source, no corpus
 Sharpy.Stdlib.Tests/Conformance/NuGetModuleCoverageTests.cs | ["MathNet.Numerics"] = new[] { "numpy" }, | ×1 | non-integer | route/bucket/name table row
 Sharpy.Stdlib.Tests/Conformance/NuGetModuleCoverageTests.cs | ["Microsoft.Data.Sqlite"] = new[] { "sqlite3" }, | ×1 | non-integer | route/bucket/name table row
 Sharpy.Stdlib.Tests/Conformance/NuGetModuleCoverageTests.cs | ["Tomlyn"] = new[] { "toml" }, | ×1 | non-integer | route/bucket/name table row

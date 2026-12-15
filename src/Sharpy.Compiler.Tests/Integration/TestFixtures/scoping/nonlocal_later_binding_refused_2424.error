@@ -1,0 +1,2 @@
+SPY0623: 'nonlocal x' names a binding made after this def: 'middle' binds 'x' at line 10, below the def @8:22
+!count 1

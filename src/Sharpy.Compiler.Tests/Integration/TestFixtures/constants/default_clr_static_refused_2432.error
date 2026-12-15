@@ -1,0 +1,2 @@
+SPY0401: Default value for parameter 'p' in function 'f' must be a compile-time constant expression @5:7
+!count 1

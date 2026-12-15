@@ -80,7 +80,6 @@ BUILTIN_TYPES = frozenset(
 # AST-feature → docs/deviations.yaml id. These make the DIVERGENT bucket double as
 # a machine-checkable map onto the divergence ledger.
 DEVIATION_HUGE_INT = "int-overflow-checked"
-DEVIATION_GLOBAL_NONLOCAL = "global-nonlocal-keywords"
 DEVIATION_METACLASS = "no-metaclasses"
 DEVIATION_DOUBLE_STAR_KWARGS = "no-double-star-kwargs"
 DEVIATION_CLASSMETHOD = "no-classmethod"
@@ -506,30 +505,6 @@ class _MethodVisitor(ast.NodeVisitor):
                     deviation_id=DEVIATION_HUGE_INT,
                 )
             )
-        self.generic_visit(node)
-
-    def visit_Global(self, node: ast.Global) -> None:
-        self._add(
-            Reason(
-                code="global-nonlocal",
-                category=Category.DIVERGENT,
-                detail="uses global (C# scoping rules apply)",
-                line=node.lineno,
-                deviation_id=DEVIATION_GLOBAL_NONLOCAL,
-            )
-        )
-        self.generic_visit(node)
-
-    def visit_Nonlocal(self, node: ast.Nonlocal) -> None:
-        self._add(
-            Reason(
-                code="global-nonlocal",
-                category=Category.DIVERGENT,
-                detail="uses nonlocal (C# scoping rules apply)",
-                line=node.lineno,
-                deviation_id=DEVIATION_GLOBAL_NONLOCAL,
-            )
-        )
         self.generic_visit(node)
 
     # -- nested defs --------------------------------------------------------- #

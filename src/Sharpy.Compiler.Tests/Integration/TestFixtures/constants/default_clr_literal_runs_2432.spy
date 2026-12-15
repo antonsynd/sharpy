@@ -1,0 +1,19 @@
+# plan-777361 D8 (#2432): what C# reads as a constant from a referenced assembly is a constant at a parameter
+# default: a type's literal field, a .NET enum's member and a const decimal. (A referenced module's literal,
+# discovery's IsConst, is Sharpy.Stdlib.Tests' default_module_literal_runs_2432.)
+from system import Math, DayOfWeek
+
+def a(p: int = int.max_value) -> int:
+    return p
+
+def b(p: float = Math.PI) -> float:
+    return p
+
+def c(p: DayOfWeek = DayOfWeek.Monday) -> DayOfWeek:
+    return p
+
+def d(p: decimal = decimal.one) -> decimal:
+    return p
+
+def main() -> None:
+    print(a(), b(), c(), d())

@@ -1,0 +1,10 @@
+# P79 D2 (#2424; "Refuse it", 7355081315; #2151): `global x` in a class body is SPY0623, a type body
+# is no function. The running twin declares it from a function: n6_global_names_module_binding_2424.
+x: int = 1
+
+class Holder:
+    global x
+    v: int = 2
+
+def main() -> None:
+    print(Holder().v)

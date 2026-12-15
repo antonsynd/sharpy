@@ -214,6 +214,61 @@ public record AssertStatement : Statement
 public record PassStatement : Statement;
 
 /// <summary>
+/// <c>global a, b</c> (N6, #2424): the named bindings of this function are the module's. A
+/// declaration only: it emits nothing. Its names are not child nodes (no visitor reads them as
+/// expressions); each carries its own span for diagnostics and the LSP.
+/// </summary>
+public record GlobalStatement : Statement
+{
+    public ImmutableArray<DeclaredName> Names { get; init; } = ImmutableArray<DeclaredName>.Empty;
+
+    /// <inheritdoc/>
+    public override void ValidateInvariants()
+    {
+        base.ValidateInvariants();
+        Debug.Assert(!Names.IsDefaultOrEmpty, "GlobalStatement.Names cannot be empty");
+    }
+}
+
+/// <summary>
+/// <c>nonlocal a, b</c> (N6, #2424): the named bindings of this function are the nearest enclosing
+/// function's. A declaration only: it emits nothing. Its names are not child nodes; each carries
+/// its own span.
+/// </summary>
+public record NonlocalStatement : Statement
+{
+    public ImmutableArray<DeclaredName> Names { get; init; } = ImmutableArray<DeclaredName>.Empty;
+
+    /// <inheritdoc/>
+    public override void ValidateInvariants()
+    {
+        base.ValidateInvariants();
+        Debug.Assert(!Names.IsDefaultOrEmpty, "NonlocalStatement.Names cannot be empty");
+    }
+}
+
+/// <summary>
+/// One name of a <see cref="GlobalStatement"/> or <see cref="NonlocalStatement"/>, with the extent
+/// of its token (a backtick-escaped name's extent includes its backticks).
+/// </summary>
+public record DeclaredName
+{
+    public string Name { get; init; } = "";
+    public bool IsNameBacktickEscaped { get; init; }
+
+    // Source location
+    public int LineStart { get; init; }
+    public int ColumnStart { get; init; }
+    public int LineEnd { get; init; }
+    public int ColumnEnd { get; init; }
+
+    /// <summary>
+    /// Character offset-based span. May be null if not tracked.
+    /// </summary>
+    public Text.TextSpan? Span { get; init; }
+}
+
+/// <summary>
 /// Break statement
 /// </summary>
 public record BreakStatement : Statement;

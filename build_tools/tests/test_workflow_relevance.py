@@ -52,7 +52,7 @@ GATES = {
 
 # A path a `run:` or a script names under one of these roots is a file it reads; `./` is accepted.
 READ_PATH = re.compile(
-    r"(?<![\w./$}-])(?:\./)?((?:build_tools|\.claude/scripts|\.claude/hooks)/[\w./-]*[\w-])"
+    r"(?<![\w./$}-])(?:\./)?((?:build_tools|\.claude/scripts|\.claude/hooks|benchmarks)/[\w./-]*[\w-])"
 )
 # `python -m build_tools.cpython_oracle ...` runs build_tools/cpython_oracle/__main__.py.
 READ_MODULE = re.compile(r"\bpython3?\s+-m\s+(build_tools(?:\.\w+)*)")
@@ -120,6 +120,13 @@ RUNTIME_READS: Dict[str, Dict[str, str]] = {
         "THIRD-PARTY-NOTICES.txt": "third-party notices guard",
         "src/Sharpy.Core": "third-party notices guard",
         "src/Sharpy.Stdlib": "third-party notices guard",
+        # The semantic model (build_tools/semantic_model/): ruletable.py checks the model against the
+        # name-resolution rule table and its allowlist; the review page's tests read the rulings and
+        # the cited spec and compiler lines. Its scans of the fixtures and the stdlib read git at
+        # corpus_scan.CORPUS_AT, not the working tree.
+        "src/Sharpy.Compiler.Tests/Conformance/name-resolution-rules.txt": "semantic model rule table",
+        "src/Sharpy.Compiler.Tests/Conformance/name-resolution-differential-allowlist.txt": "semantic model rule table",
+        "docs/process/rulings/rulings.yaml": "semantic model work list",
     },
 }
 
@@ -590,7 +597,7 @@ def test_every_file_a_workflow_reads_is_in_its_filter(path: Path) -> None:
 
 def test_python_suite_runs_on_the_files_its_checks_read() -> None:
     # build_tools/tests/ checks read these, which no workflow step names, so the scanner cannot see
-    # them: the SemanticInfo scorecard ratchet and the allowlist severity check.
+    # them: the SemanticInfo scorecard ratchet, the allowlist severity check and the licence-id check.
     workflow = load(WORKFLOWS / "python-build-tools.yml")
     listed = relevant_paths(workflow)
     assert listed
@@ -604,6 +611,7 @@ def test_python_suite_runs_on_the_files_its_checks_read() -> None:
         "CLAUDE.md",
         ".claude/settings.json",
         "docs/process/README.md",
+        "README.md",
         *allowlists,
     ]:
         assert matches(read, listed), read

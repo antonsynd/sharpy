@@ -1,0 +1,25 @@
+# plan-777361 D4 (rule N1, R-KG): a body does not see a type body's names by bare name. The body of a
+# lambda written in a class-level initializer, the body of a comprehension there (all of it but its
+# first iterable, which python evaluates in the class body), and a nested type's body read for an
+# enclosing type's member: python3.15 raises NameError for each read below. With no binding outside the
+# class each is one SPY0200 naming the body and the spelling that compiles. The running twin, under a
+# module binding of each name, is class_body_names_hidden_in_bodies_outer_d4.
+
+class H:
+    const k: int = 5
+    @static
+    s: int = 6
+    @static
+    by_lambda: int = (lambda: k)()
+    @static
+    by_comprehension: list[int] = [s for v0 in [1]]
+    @static
+    iterable_reads_member: list[int] = [v0 for v0 in [k]]
+
+    class I:
+        @static
+        r: int = k
+
+
+def main() -> None:
+    print(H.by_lambda, H.by_comprehension[0], H.iterable_reads_member[0], H.I.r)

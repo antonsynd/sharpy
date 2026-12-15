@@ -1,0 +1,3 @@
+SPY0621: The ':=' store to 'total' would write the module's variable 'total' from a type body (an initializer or a default), where no function hosts the store to declare 'global total' (N6, R-SY): write it from a method or function that declares 'global total' @8:15
+!a lambda cannot declare it
+!count 1

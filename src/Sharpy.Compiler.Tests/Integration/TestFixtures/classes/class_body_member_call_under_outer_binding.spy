@@ -1,0 +1,16 @@
+# plan-777361 D3: a call of an EARLIER class-body member is a call of the member, not of an outer binding of its
+# name. `x` is an int property, so `x()` is not callable (SPY0230); it once called the outer class and printed 14,
+# where python3 raises TypeError (the class body has bound `x`, a property object, which is not callable).
+
+class x:
+    v: int = 14
+
+
+class H:
+    @static
+    property x: int = 4
+    r: int = x().v
+
+
+def main() -> None:
+    print(H().r)

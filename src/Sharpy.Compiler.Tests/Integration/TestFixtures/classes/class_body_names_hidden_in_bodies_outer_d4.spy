@@ -1,0 +1,30 @@
+# plan-777361 D4 (R-Y): the running twin of class_body_names_hidden_in_bodies_d4. A body that does not see
+# the type body's names reads the binding outside the class: the lambda's body, the comprehension's body
+# and the nested type's body each print the module's value (python3.15: 12 13 5 12), while the
+# comprehension's first iterable is read in the class body and prints the member (5). A lambda's
+# parameter default is not its body: it stands in the initializer and reads the member (5).
+
+k: int = 12
+s: int = 13
+
+
+class H:
+    const k: int = 5
+    @static
+    s: int = 6
+    @static
+    by_lambda: int = (lambda: k)()
+    @static
+    by_comprehension: list[int] = [s for v0 in [1]]
+    @static
+    iterable_reads_member: list[int] = [v0 for v0 in [k]]
+    @static
+    default_reads_member: int = (lambda p1: int = k: p1)()
+
+    class I:
+        @static
+        r: int = k
+
+
+def main() -> None:
+    print(H.by_lambda, H.by_comprehension[0], H.iterable_reads_member[0], H.default_reads_member, H.I.r)

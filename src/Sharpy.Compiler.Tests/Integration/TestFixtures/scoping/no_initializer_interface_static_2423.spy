@@ -1,0 +1,16 @@
+# R-QI (plan-777361 D7) in an interface host: a '@static' auto-property with no initializer is
+# refused at its declaration, as in every other host, a lone auto half too. With an initializer it
+# is #2383's (SPY0908 today), and so is an interface's '@static' field either way: the interface
+# walk registers no symbol for a non-const interface field.
+interface Registry:
+    @static
+    property name: str
+
+    @static
+    property get count: int
+
+    def size(self) -> int: ...
+
+
+def main() -> None:
+    print(Registry.name)

@@ -1,0 +1,16 @@
+# The control for type_body_self_alias_2423: entering a type body sets the class context, and leaving
+# it restores the context around the type. A module-level alias to `Self`, declared after a class
+# whose body the checker and the declaration pre-pass entered, stands outside every type, and so does
+# a module function that names it: SPY0384, as before P78.
+class Node:
+    value: int = 3
+
+type Me = Self
+
+
+def make() -> Me:
+    return Node()
+
+
+def main():
+    print(make().value)

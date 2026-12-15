@@ -3,16 +3,14 @@
 # name an outer binding also holds reads the outer binding, as python3 reads it — `a`, `b` and the
 # parameter default read the module's 9 and 7, not Base's 3 and 4, and the inherited @static mk() yields
 # to the module function (99), an inherited instance field and method to the module variables (7 7).
-# A SELF read is no member yet either: `@static x: int = x + 1` under a module `x = 5` reads the module's
-# 5 and gives 6, and the instance twin likewise. With no outer binding these reads are refused
-# (class_body_inherited_read_refused_2384.error).
+# With no outer binding these reads are refused (class_body_inherited_read_refused_2384.error). A SELF
+# read under an outer binding of its name ran here with the module's value until the class-body rule
+# (plan-777361 D3) made it N2's refusal: class_body_member_at_or_after_outer_binding_n2.error.
 
 unit: int = 9
 const K: int = 7
 g: int = 7
 im: int = 7
-x: int = 5
-f: int = 5
 
 
 def mk() -> int:
@@ -44,15 +42,8 @@ class Child(Base):
         return v
 
 
-class Own:
-    @static
-    x: int = x + 1
-    f: int = f + 1
-
-
 def main() -> None:
     c = Child()
     print(c.a, c.b, c.m())
     print(c.c)
     print(c.d, c.e)
-    print(Own.x, Own().f)

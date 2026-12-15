@@ -361,6 +361,18 @@ internal sealed class SharpySemanticTokensHandler : SemanticTokensHandlerBase
                 CollectStatementTokens(decorated.Statement, tokens, parameterNames, semanticQuery);
                 break;
 
+            case GlobalStatement global:
+                // `global a, b` (N6, plan-074752 A8): the word is a keyword, each name a variable
+                // token — not a declaration, the binding it names is declared elsewhere.
+                PushNameToken(tokens, global.LineStart, global.ColumnStart, GlobalKeywordLength, TKeyword, 0);
+                PushDeclaredNameTokens(global.Names, tokens);
+                break;
+
+            case NonlocalStatement nonlocal:
+                PushNameToken(tokens, nonlocal.LineStart, nonlocal.ColumnStart, NonlocalKeywordLength, TKeyword, 0);
+                PushDeclaredNameTokens(nonlocal.Names, tokens);
+                break;
+
             case DeferStatement deferStmt:
                 // The deferred suite (inline or `defer:` block) is ordinary statements in the
                 // enclosing scope: parameter usages and literals inside it color like any body.
@@ -420,6 +432,24 @@ internal sealed class SharpySemanticTokensHandler : SemanticTokensHandlerBase
 
     /// <summary>Source length of the <c>let</c> keyword (#1974).</summary>
     private const int LetKeywordLength = 3;
+
+    /// <summary>Source length of the <c>global</c> keyword (N6).</summary>
+    private const int GlobalKeywordLength = 6;
+
+    /// <summary>Source length of the <c>nonlocal</c> keyword (N6).</summary>
+    private const int NonlocalKeywordLength = 8;
+
+    /// <summary>
+    /// A <see cref="TVariable"/> token for each name of a <c>global</c> / <c>nonlocal</c> statement,
+    /// over the name token's recorded extent (backticks included for an escaped name).
+    /// </summary>
+    private static void PushDeclaredNameTokens(
+        System.Collections.Immutable.ImmutableArray<DeclaredName> names,
+        System.Collections.Generic.List<RawToken> tokens)
+    {
+        foreach (var declared in names)
+            PushNameToken(tokens, declared.LineStart, declared.ColumnStart, declared.ColumnEnd - declared.ColumnStart, TVariable, 0);
+    }
 
     /// <summary>
     /// Pushes a <see cref="TVariable"/> declaration token for every name under a <c>let</c>

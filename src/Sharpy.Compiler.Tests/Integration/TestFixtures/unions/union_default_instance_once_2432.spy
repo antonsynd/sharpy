@@ -1,0 +1,11 @@
+# plan-777361 A10 (#2398, #2432): a union method's parameter default that reads an instance member bare is the
+# checker's one refusal (SPY0200); the constant position does not report the same read again (SPY0401).
+union U:
+    case A()
+    def m(self, p: int = q) -> int:
+        return p
+    def q(self) -> int:
+        return 1
+
+def main() -> None:
+    print(1)

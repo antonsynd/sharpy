@@ -13,6 +13,7 @@ _lock: Lock = Lock()
 
 def seed(s: int) -> None:
     """Initialize the random number generator with the given seed."""
+    global _random
     with _lock:
         _random = SysRandom(s)
 

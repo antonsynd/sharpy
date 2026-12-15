@@ -57,6 +57,8 @@ public class CodeLensDocumentLinkDispatchTotalityTests
         [nameof(ImportStatement)] = NoDeclaration,
         [nameof(MatchStatement)] = NoDeclaration,
         [nameof(PassStatement)] = NoDeclaration,
+        [nameof(GlobalStatement)] = "CONTRACTUAL: names an outer binding, declares none — nothing whose references a lens could count",
+        [nameof(NonlocalStatement)] = "CONTRACTUAL: names an outer binding, declares none — nothing whose references a lens could count",
         [nameof(RaiseStatement)] = NoDeclaration,
         [nameof(ReturnStatement)] = NoDeclaration,
         [nameof(TryStatement)] = NoDeclaration,

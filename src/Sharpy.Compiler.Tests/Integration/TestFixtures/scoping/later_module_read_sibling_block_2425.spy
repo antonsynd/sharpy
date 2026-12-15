@@ -1,0 +1,18 @@
+# The control of later_module_read_*_2425 (P78 review F2b): a block binding of x in ANOTHER function does
+# not refuse this one's read of the module variable declared below: python reads the module variable too
+# (0 10). Nor does a block binding of another name in this function.
+def f() -> int:
+    for x in range(3):
+        pass
+    return 0
+
+def g() -> int:
+    for i in range(2):
+        y: int = i
+        print(y)
+    return x
+
+x: int = 10
+
+def main() -> None:
+    print(f(), g())

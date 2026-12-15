@@ -1,0 +1,36 @@
+# The control of nested_type_reads_own_nested_type_over_enclosing_2423: where the MODULE binds T, a body
+# inside Inner reads the module's T past both type bodies (N1, R-Y; python's value, 3), and a nested type's
+# initializer reads it too (T5b's H2). A module binding is one python sees from every nested scope.
+class T:
+    @static
+    v: int = 3
+
+
+class Outer:
+    class T:
+        @static
+        v: int = 1
+
+    class Inner:
+        class T:
+            @static
+            v: int = 2
+
+        def m(self) -> int:
+            return T.v
+
+        @static
+        def s() -> int:
+            return T.v
+
+        def lam(self) -> int:
+            f = lambda: T.v
+            return f()
+
+        class J:
+            @static
+            r: int = T.v
+
+
+def main() -> None:
+    print(Outer.Inner().m(), Outer.Inner.s(), Outer.Inner().lam(), Outer.Inner.J.r)

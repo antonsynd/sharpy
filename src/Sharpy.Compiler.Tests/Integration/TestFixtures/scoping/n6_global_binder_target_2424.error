@@ -1,0 +1,1 @@
+so it cannot be the target of a 'for' loop (R-MI): 'total' is the module's binding, and the construct binds a fresh name. Bind another name and assign it inside, as in 'for t in ...: total = t' @8:9

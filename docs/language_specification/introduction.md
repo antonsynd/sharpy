@@ -43,9 +43,11 @@ Given any language design question, apply the axioms in order:
 | Can a variable be uninitialized? | Axiom 3 → No |
 | In what order do a class's initializers run? | Axiom 1 → Declaration order (C#'s rule, and Python's for a class body) |
 | What does passing an argument `out` mean, when Python has no such thing? | Axiom 2 is silent (no twin) → Axiom 1 (C#'s rule) |
-| What does a read give when the value's initializer has not run? | Axiom 3 → Never a default: the initializer runs first, or it is an error ([N3](variable_scoping.md#governing-principle); pending #2422) |
+| What does a read give when the value's initializer has not run? | Axiom 3 → Never a default: the initializer runs first, or it is an error ([N3](variable_scoping.md#values-are-ready-before-use-n3)) |
 | Why `snake_case` in source but `PascalCase` in .NET? | Resolution → Zero-cost naming transformation |
 | Why do builtins like `len()` work on both Sharpy and .NET types? | Resolution → Zero-cost polymorphic dispatch |
+
+> **Ruled, not yet implemented (R-RQ, R-RP and R-RT, 2026-11-25).** "Can a variable be uninitialized? No" gains ruled exceptions: a `var` field or `var` local whose type has a default (a value type, `T | None`, `T?`), and an auto-property of a value type that has a setter, may be declared without an initializer and read as that default. Axiom 3's own sentence is not edited here.
 
 ## One-Liner Summary
 

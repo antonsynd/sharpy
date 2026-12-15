@@ -425,6 +425,72 @@ public class EmitterBannedTokenScanTests
         _ => null,
     };
 
+    // ---- whole-CodeGen guard: the rebinding chain is walked by semantic analysis only (plan-4f7aad D5) ----
+
+    /// <summary>
+    /// The two <c>SemanticInfo</c> walks of a rebinding chain. Which binding a chain member was declared
+    /// as is a lowering decision (the imported variable's members class, the runtime-checked local's
+    /// assigned-flag), so semantic analysis records it on the member's
+    /// <c>CodeGenInfo.BindingChainRoot</c> at <c>MaterializeCodeGenInfo</c> and code generation reads
+    /// that; a walk here would decide it again. <c>SemanticInfo</c> is a carrier, so
+    /// <see cref="EmitterCarrierOnlyConformanceTests"/> admits these calls by type: this list is what
+    /// refuses them by member.
+    /// </summary>
+    private static readonly string[] BindingChainWalkTokens = { "GetBindingChain", "GetRootBinding" };
+
+    /// <summary>Every binding-chain walk in <paramref name="source"/>, as (line, member). Identifier nodes
+    /// only, so a comment or <c>&lt;see cref&gt;</c> naming the member is trivia, not a site.</summary>
+    private static IEnumerable<(int Line, string Member)> FindBindingChainWalks(string source)
+        => CSharpSyntaxTree.ParseText(source).GetRoot().DescendantNodes()
+            .OfType<IdentifierNameSyntax>()
+            .Where(id => Array.IndexOf(BindingChainWalkTokens, id.Identifier.Text) >= 0)
+            .Select(id => (LineOf(id), id.Identifier.Text));
+
+    /// <summary>
+    /// plan-4f7aad D5: no CodeGen source walks a rebinding chain. <c>ModuleMemberContainerSegments</c> and
+    /// <c>RuntimeAssignedFlagFor</c> each took <c>GetBindingChain(symbol)[0]</c>, deciding in the emitter
+    /// which binding a chain member roots at (Critical Rule 2); both read
+    /// <c>CodeGenInfo.BindingChainRoot</c> now.
+    /// </summary>
+    [Fact]
+    public void CodeGenSources_NeverWalkTheBindingChain()
+    {
+        var files = Directory.GetFiles(FindCodeGenSourceDirectory(), "*.cs", SearchOption.AllDirectories);
+        files.Should().NotBeEmpty("Should find CodeGen source files");
+
+        var violations = files
+            .OrderBy(f => f, StringComparer.Ordinal)
+            .SelectMany(f => FindBindingChainWalks(File.ReadAllText(f))
+                .Select(w => $"{Path.GetFileName(f)}:{w.Line} — walks the rebinding chain via '{w.Member}'"))
+            .ToList();
+
+        violations.Should().BeEmpty(
+            "which binding a rebinding was declared as is semantic analysis's fact: read "
+            + "CodeGenInfo.BindingChainRoot (recorded at SemanticBinding.MaterializeCodeGenInfo from "
+            + "SemanticInfo.GetRootBinding), never walk the chain in the emitter (plan-4f7aad D5, Critical "
+            + "Rule 2).\nViolations:\n" + string.Join("\n", violations));
+    }
+
+    /// <summary>
+    /// Positive control for <see cref="FindBindingChainWalks"/>: each walk, planted in a synthetic method,
+    /// is reported — and the materialized read, a comment naming the walk, and a cref are not — so a green
+    /// <see cref="CodeGenSources_NeverWalkTheBindingChain"/> is evidence about the emitter.
+    /// </summary>
+    [Theory]
+    [InlineData("var chain = _context.SemanticInfo?.GetBindingChain(symbol);", "GetBindingChain")]
+    [InlineData("var root = _context.SemanticInfo!.GetRootBinding(variable);", "GetRootBinding")]
+    public void BindingChainWalkDetector_FlagsEachWalk_PositiveControl(string statement, string expected)
+    {
+        FindBindingChainWalks("class C { void M() { " + statement + " } }")
+            .Select(w => w.Member).Should().Equal(new[] { expected },
+                "the detector must recognise this walk, otherwise the CodeGen scan passes vacuously");
+
+        FindBindingChainWalks(
+                "/// <see cref=\"SemanticInfo.GetBindingChain\"/>\nclass C { void M() { "
+                + "// GetRootBinding(x)\nvar root = GetCodeGenInfo(symbol)?.BindingChainRoot ?? symbol; } }")
+            .Should().BeEmpty("a materialized read, a comment and a cref are not walks");
+    }
+
     /// <summary>
     /// Removes a single-line <c>//</c> comment from a line so that a banned type named only in a
     /// comment (historical context) is not treated as a code reference. Naive: does not attempt to

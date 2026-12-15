@@ -1,0 +1,14 @@
+# plan-4f7aad D6 (R-SZ, #2424 c11): 'middle' binds 'x' only below 'def inner', so python's
+# 'nonlocal x' names middle's binding and prints `3 1`. That binding is not made when the def is;
+# the declaration was captured from main's 'x' and printed `2 3`. It is refused with SPY0623.
+def main() -> None:
+    x: int = 1
+    def middle() -> None:
+        def inner() -> None:
+            nonlocal x
+            x = 3
+        x: int = 2
+        inner()
+        print(x)
+    middle()
+    print(x)

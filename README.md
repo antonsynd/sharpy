@@ -18,6 +18,62 @@
 <p align="center"><strong>A statically-typed Pythonic language for .NET</strong></p>
 
 ```python
+# shapes.spy
+from system import Math
+
+union Shape:
+    case Circle(radius: float)
+    case Rect(width: float, height: float)
+
+def area(shape: Shape) -> float:
+    match shape:
+        case Circle(r):
+            return Math.PI * r ** 2
+        case Rect(w, h):
+            return w * h
+
+def parse(spec: str) -> Shape !str:
+    match spec.split():
+        case ["circle", r]:
+            return Ok(Shape.Circle(float(r)))
+        case ["rect", w, h]:
+            return Ok(Shape.Rect(float(w), float(h)))
+        case _:
+            return Err(f"unknown shape: {spec}")
+
+def describe(spec: str) -> str !str:
+    shape = parse(spec)?
+    return Ok(f"{spec}: {area(shape):.2f}")
+
+def main():
+    for spec in ["circle 1", "rect 2 3", "hexagon 4"]:
+        match describe(spec):
+            case Ok(line):
+                print(line)
+            case Err(reason):
+                print(reason)
+```
+
+```bash
+$ sharpyc run shapes.spy
+circle 1: 3.14
+rect 2 3: 6.00
+unknown shape: hexagon 4
+```
+
+## Getting Started
+
+Requires [.NET 10.0 SDK](https://dotnet.microsoft.com/download). .NET 11 (released 2026-11-10) is not a
+target yet ([#2548](https://github.com/antonsynd/sharpy/issues/2548)): `sharpyc` and the programs it
+compiles target `net10.0`, so they need the .NET 10 runtime even on a machine that has .NET 11.
+
+```bash
+dotnet tool install -g sharpyc
+```
+
+Then save this as `hello.spy` and run it:
+
+```python
 # hello.spy
 def greet(name: str) -> str:
     return f"Hello, {name}!"
@@ -29,16 +85,6 @@ def main():
 ```bash
 $ sharpyc run hello.spy
 Hello, World!
-```
-
-## Getting Started
-
-Requires [.NET 10.0 SDK](https://dotnet.microsoft.com/download). .NET 11 (released 2026-11-10) is not a
-target yet ([#2548](https://github.com/antonsynd/sharpy/issues/2548)): `sharpyc` and the programs it
-compiles target `net10.0`, so they need the .NET 10 runtime even on a machine that has .NET 11.
-
-```bash
-dotnet tool install -g sharpyc
 ```
 
 ### Release Archives
@@ -80,4 +126,4 @@ Unless you explicitly state otherwise, any contribution intentionally submitted
 for inclusion in this project shall be dual licensed as above, without any
 additional terms or conditions.
 
-Sharpy is Apache-2.0 OR MIT; portions ported from CPython are under PSF-2.0, see [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+Sharpy is Apache-2.0 OR MIT. Some packages also ship third-party code or data, credited with its licence text in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), and their licence expressions add those licences (SPDX ids): `SharpyLang.Core` adds `Python-2.0` (CPython ports) and `Unicode-3.0` (Unicode case-folding data); `SharpyLang.Stdlib` adds `Python-2.0` (CPython ports) and `MIT` (PyYAML's resolver patterns and scalar-style rules); `sharpyc`, which ships both libraries, adds `Python-2.0`, `Unicode-3.0` and `MIT`.

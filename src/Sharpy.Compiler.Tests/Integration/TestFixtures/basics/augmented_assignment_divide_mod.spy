@@ -2,6 +2,7 @@
 value: int = 100
 
 def main():
+    global value
     value //= 3
     print(value)
 

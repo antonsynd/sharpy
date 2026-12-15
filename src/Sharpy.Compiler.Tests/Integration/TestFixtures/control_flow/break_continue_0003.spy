@@ -24,6 +24,7 @@ odd_sum: int = sum_odd_numbers(10)
 outer: int = 0
 
 def main():
+    global outer
     print(first_mult)
 
     # Test continue: sum odd numbers from 1 to 10

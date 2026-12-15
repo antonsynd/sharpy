@@ -8,6 +8,7 @@ _backing: int = 0
 
 
 property set level(v: int):
+    global _backing
     _backing = v + 1
 
 
@@ -16,5 +17,6 @@ def read_level() -> int:
 
 
 def main() -> None:
+    global level
     level = 6
     print(read_level())

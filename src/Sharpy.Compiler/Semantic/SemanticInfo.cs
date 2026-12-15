@@ -179,7 +179,11 @@ public class SemanticInfo : ISemanticQuery
     // Map member access expressions to their resolved symbols (type owner + member).
     // Used to communicate TypeChecker's resolution to codegen so it doesn't re-resolve.
     // Covers: ClassName.FIELD (static/const), ClassName.method (static), self.static_field.
-    private readonly ConcurrentDictionary<MemberAccess, (TypeSymbol Owner, Symbol Member)> _memberAccessResolutions =
+    // ChainSpelled (plan-775c50): a static bound through a receiver naming a type nested under a
+    // generic (`G[int].N.s`); its owner has no closed carrier of its own (#1941), so the emitter
+    // spells the receiver as its own chain generates it (`G<int>.N`), never the owner's open name
+    // (`G.N`, CS0305). A bare `N.s` inside `G[T]` is spelled `G.N` and is still CS0305 (#1941).
+    private readonly ConcurrentDictionary<MemberAccess, (TypeSymbol Owner, Symbol Member, bool ChainSpelled)> _memberAccessResolutions =
         new(ReferenceEqualityComparer.Instance);
 
     // #2242 (P53 D6): which export a MODULE-qualified member access bound — `lib.build`,
@@ -294,6 +298,22 @@ public class SemanticInfo : ISemanticQuery
     // slot (#2249) and a needle only the CLR call seam takes. Read by the emitter's needle-first bind.
     private readonly ConcurrentDictionary<Expression, SemanticType> _membershipNeedleBindings = new(ReferenceEqualityComparer.Instance);
 
+    // plan-775c50 D6 (P77 T6): inside an `async def` body, a use of a Guarded module or `@static` value
+    // that is neither a plain read nor a plain store — a ref / in / out operand, or the receiver root of
+    // a member or element path that is stored to, passed by modifier, or a method call's receiver. The
+    // value's accessor returns by reference (D4) and a reference cannot live across an `await`
+    // (CS8178), so the emitter hoists the value's ensure (or, for an `out` operand, its arm pick) before
+    // the enclosing statement and names the backing field at the use. Node-keyed on the use node (the
+    // Identifier or MemberAccess that names the value); recorded by AsyncGuardedUseAnalyzer.
+    private readonly ConcurrentDictionary<Expression, AsyncGuardedUse> _asyncGuardedUses = new(ReferenceEqualityComparer.Instance);
+
+    // plan-775c50 D5 (P77 T5): per import statement (`import` and `from … import`), the Sharpy modules it
+    // makes Python run, in Python's order, each with its layout and HasSweep — what an importer requires
+    // at the import's position. Which modules run depends on the statement's spelling (`import a.b.c`
+    // and `import a.b` both bind `a`), so the fact is per statement, never on the bound ModuleSymbol.
+    private readonly ConcurrentDictionary<Statement, IReadOnlyList<ModuleLayout>> _importRequirements =
+        new(ReferenceEqualityComparer.Instance);
+
     // #1747: a null-conditional access (`obj?.member`, `obj?.method()`) whose member/result type
     // is a bare T that the checker WRAPPED into Optional<T> (the "flatten" rule leaves an already
     // Optional member unwrapped). The recorded type of the node is Optional<T> in both cases, so
@@ -326,6 +346,12 @@ public class SemanticInfo : ISemanticQuery
     // Critical Rule 2 pattern (b). Replaces the emitter's own `Member is "name" or "value"` compare
     // plus its IsEnumInstance re-derivation.
     private readonly ConcurrentDictionary<MemberAccess, EnumMemberAccessLowering> _enumMemberAccessLowerings =
+        new(ReferenceEqualityComparer.Instance);
+
+    // The bracket-attribute arguments the checker type-checked, in the scope their declaration stands in, and bound
+    // (plan-777361 D8): the emitter prints such an argument by the ordinary read route, which reads what the checker
+    // recorded for it. A member access the checker bound nothing to is not one.
+    private readonly ConcurrentDictionary<Expression, bool> _checkedAttributeArguments =
         new(ReferenceEqualityComparer.Instance);
 
     // The module-as-namespace layout of a module the file names without a ModuleSymbol (#2039,
@@ -443,6 +469,24 @@ public class SemanticInfo : ISemanticQuery
     private readonly ConcurrentDictionary<WalrusExpression, VariableSymbol> _walrusSymbols =
         new(ReferenceEqualityComparer.Instance);
     private readonly ConcurrentDictionary<ModifiedArgument, VariableSymbol> _inlineOutSymbols =
+        new(ReferenceEqualityComparer.Instance);
+
+    // Map each name of a `global` / `nonlocal` statement to the outer binding it declares (N6,
+    // plan-074752 D5 / A8). A DeclaredName is not a Node and no Identifier carries the symbol, so
+    // this is the only route from the declaration line back to the binding; the setter records the
+    // name's extent as a reference too, so rename and references reach the declaration line.
+    // Mirrors _parameterSymbols in shape and merge.
+    private readonly ConcurrentDictionary<DeclaredName, Symbol> _declaredNameSymbols =
+        new(ReferenceEqualityComparer.Instance);
+
+    // Map each function or accessor body that declares a name `global` / `nonlocal` to the names
+    // it declares and, for `global`, the module binding of each (N6, plan-4f7aad D1). Recorded by
+    // the checker's pre-pass before ANY body is checked, so a consumer that runs ahead of the
+    // declaring body (the narrowing flow of a reader, a call into the declaring function) has the
+    // fact; keyed on the declaring FunctionDef / PropertyDef / EventDef / PropertyObserver (an
+    // observer is no Node, hence `object`). _declaredNameSymbols is the per-name verdict at the
+    // body's entry, for the LSP; this is the per-body record ahead of it.
+    private readonly ConcurrentDictionary<object, N6BodyDeclarations> _n6BodyDeclarations =
         new(ReferenceEqualityComparer.Instance);
 
     // Map each rebinding to the binding it REPLACED in the same scope. A plain `x = ...` defines a
@@ -618,10 +662,12 @@ public class SemanticInfo : ISemanticQuery
         new(ReferenceEqualityComparer.Instance);
 
     // Map function calls by Identifier callee to whether the call resolves to a builtin or a user
-    // symbol. Recorded by the TypeChecker while scopes are live so the emitter (scope-collapsed at
-    // codegen time) applies the routing verbatim instead of re-deriving it from a lookup that can
-    // only see the global builtin (#1326, Critical Rule 2 pattern (b)).
-    private readonly ConcurrentDictionary<FunctionCall, CalleeRouting> _calleeRoutings =
+    // symbol, and to the symbol the scope walk bound for the callee. Recorded by the TypeChecker
+    // while scopes are live so the emitter (scope-collapsed at codegen time) applies the routing and
+    // the binding verbatim instead of re-deriving them from a lookup that can only see the global
+    // builtin and the module's names (#1326; plan-777361 D5: a bare callee dispatches on the symbol
+    // it bound, whatever an outer binding of the name is; Critical Rule 2 pattern (b)).
+    private readonly ConcurrentDictionary<FunctionCall, CalleeFact> _calleeRoutings =
         new(ReferenceEqualityComparer.Instance);
 
     private readonly ConcurrentDictionary<FunctionCall, string> _calleeAliasTargetNames =
@@ -903,13 +949,37 @@ public class SemanticInfo : ISemanticQuery
 
     public void SetCalleeRouting(FunctionCall call, CalleeRouting routing)
     {
-        Put(_calleeRoutings, call, routing);
+        // Guarded before the read of the call's other half: a setter call after the freeze is a
+        // phase violation whatever the entry holds (#2443).
+        ThrowIfFrozen(nameof(_calleeRoutings), call);
+        Put(_calleeRoutings, call, CalleeFactOf(call) with { Routing = routing });
     }
 
     public CalleeRouting? GetCalleeRouting(FunctionCall call)
     {
-        return _calleeRoutings.TryGetValue(call, out var routing) ? routing : null;
+        return _calleeRoutings.TryGetValue(call, out var fact) ? fact.Routing : null;
     }
+
+    /// <summary>
+    /// Records <paramref name="bound"/> as the symbol the scope walk bound for the bare callee of
+    /// <paramref name="call"/> (D5): the binding, not the overload the call selects, which the
+    /// callee identifier's own symbol is re-pointed at.
+    /// </summary>
+    public void SetCalleeBinding(FunctionCall call, Symbol bound)
+    {
+        ThrowIfFrozen(nameof(_calleeRoutings), call);
+        Put(_calleeRoutings, call, CalleeFactOf(call) with { Binding = bound });
+    }
+
+    /// <summary>The symbol the scope walk bound for the bare callee of <paramref name="call"/>, or null
+    /// when the checker recorded none.</summary>
+    public Symbol? GetCalleeBinding(FunctionCall call)
+    {
+        return _calleeRoutings.TryGetValue(call, out var fact) ? fact.Binding : null;
+    }
+
+    private CalleeFact CalleeFactOf(FunctionCall call)
+        => _calleeRoutings.TryGetValue(call, out var fact) ? fact : default;
 
     public void SetCalleeAliasTargetName(FunctionCall call, string targetName)
     {
@@ -1106,11 +1176,21 @@ public class SemanticInfo : ISemanticQuery
     /// filter over these: <c>catch (Base e) when (e is A || e is B)</c> (#1235). <c>null</c> for every
     /// other operand.
     /// </param>
+    /// <param name="bareSpellingShadowed">See <see cref="TypeTestType.BareSpellingShadowed"/> (P78 review F7).</param>
     public void SetTypeTestType(
-        Node typeOperand, SemanticType testType, IReadOnlyList<SemanticType>? alternatives = null)
+        Node typeOperand, SemanticType testType, IReadOnlyList<SemanticType>? alternatives = null,
+        bool bareSpellingShadowed = false)
     {
-        Put(_typeTestTypes, typeOperand, new TypeTestType(testType, alternatives));
+        Put(_typeTestTypes, typeOperand, new TypeTestType(testType, alternatives, bareSpellingShadowed));
     }
+
+    /// <summary>
+    /// Whether the type recorded for <paramref name="typeOperand"/> must be spelled qualified at that
+    /// operand, because its short spelling there names a nested type its binding yielded past
+    /// (<see cref="TypeTestType.BareSpellingShadowed"/>, P78 review F7). False when nothing was recorded.
+    /// </summary>
+    public bool IsTypeTestBareSpellingShadowed(Node typeOperand)
+        => _typeTestTypes.TryGetValue(typeOperand, out var recorded) && recorded.BareSpellingShadowed;
 
     /// <summary>
     /// Gets the type recorded for a type operand — the type it tests and the narrowing target (for an
@@ -1314,9 +1394,10 @@ public class SemanticInfo : ISemanticQuery
     /// static method access via type name (ClassName.method).
     /// Allows codegen to skip re-resolving the symbol table lookup.
     /// </summary>
-    public void SetMemberAccessResolution(MemberAccess memberAccess, TypeSymbol owner, Symbol member)
+    public void SetMemberAccessResolution(MemberAccess memberAccess, TypeSymbol owner, Symbol member,
+        bool chainSpelledReceiver = false)
     {
-        Put(_memberAccessResolutions, memberAccess, (owner, member));
+        Put(_memberAccessResolutions, memberAccess, (owner, member, chainSpelledReceiver));
     }
 
     /// <summary>
@@ -1325,8 +1406,14 @@ public class SemanticInfo : ISemanticQuery
     /// </summary>
     public (TypeSymbol Owner, Symbol Member)? GetMemberAccessResolution(MemberAccess memberAccess)
     {
-        return _memberAccessResolutions.TryGetValue(memberAccess, out var resolution) ? resolution : null;
+        return _memberAccessResolutions.TryGetValue(memberAccess, out var resolution)
+            ? (resolution.Owner, resolution.Member)
+            : null;
     }
+
+    /// <summary>Whether the bound static value's receiver is spelled by its own chain (plan-775c50).</summary>
+    public bool IsChainSpelledStaticReceiver(MemberAccess memberAccess)
+        => _memberAccessResolutions.TryGetValue(memberAccess, out var resolution) && resolution.ChainSpelled;
 
     /// <summary>
     /// Records that a module-qualified MemberAccess (<c>lib.build</c>, <c>l.build</c> after
@@ -1344,6 +1431,18 @@ public class SemanticInfo : ISemanticQuery
     {
         return _moduleMemberResolutions.TryGetValue(memberAccess, out var resolution) ? resolution : null;
     }
+
+    /// <summary>
+    /// The symbol a use binds, as the checker recorded it: an identifier's bound symbol, or a member
+    /// access's type-member resolution, else its module-member resolution. Null for any other
+    /// expression and for an unresolved use. A reader over the tables above, never a lookup by spelling.
+    /// </summary>
+    public Symbol? GetBoundValueSymbol(Expression use) => use switch
+    {
+        Identifier id => GetIdentifierSymbol(id),
+        MemberAccess ma => GetMemberAccessResolution(ma)?.Member ?? GetModuleMemberResolution(ma)?.Member,
+        _ => null,
+    };
 
     /// <summary>
     /// Records that a pattern was resolved to a specific union case type symbol, together with the
@@ -1633,6 +1732,53 @@ public class SemanticInfo : ISemanticQuery
         return _membershipNeedleBindings.TryGetValue(needle, out bindingType);
     }
 
+    /// <summary>
+    /// Records that <paramref name="node"/>, inside an <c>async def</c> body, names the Guarded value
+    /// <paramref name="value"/> by a use other than a plain read or a plain store (plan-775c50 D6), and
+    /// the arm it takes. Set only by <c>AsyncGuardedUseAnalyzer</c>, after the storage facts are computed.
+    /// </summary>
+    public void SetAsyncGuardedUse(Expression node, Symbol value, AsyncGuardedUseKind kind)
+    {
+        Put(_asyncGuardedUses, node, new AsyncGuardedUse(node, value, kind));
+    }
+
+    /// <summary>
+    /// The D6 fact recorded on <paramref name="node"/> (an Identifier or MemberAccess naming a Guarded
+    /// value in an <c>async def</c> body), or null for every other node: a plain read, a plain store,
+    /// a use outside an <c>async def</c> body, or a node naming no Guarded value.
+    /// <para><b>Contract (the emitter).</b> For <see cref="AsyncGuardedUseKind.Ensure"/> the emitter
+    /// hoists the value's ensure call before the enclosing statement and names the backing field at the
+    /// node; for <see cref="AsyncGuardedUseKind.OutOperand"/> it picks the <c>out</c> arm before the
+    /// statement. Recorded whether or not the statement holds an <c>await</c>.</para>
+    /// </summary>
+    public AsyncGuardedUse? GetAsyncGuardedUse(Expression node)
+        => _asyncGuardedUses.TryGetValue(node, out var use) ? use : null;
+
+    /// <summary>
+    /// Records the modules the import statement <paramref name="importStatement"/> makes Python run
+    /// (plan-775c50 D5). Set only by <c>CodeGenInfoComputer</c>, on every module-level <c>import</c> and
+    /// <c>from … import</c>.
+    /// </summary>
+    public void SetImportRequirements(Statement importStatement, IReadOnlyList<ModuleLayout> modules)
+    {
+        Put(_importRequirements, importStatement, modules);
+    }
+
+    /// <summary>
+    /// The Sharpy modules an <c>import</c> or <c>from … import</c> statement makes Python run, in
+    /// Python's order, each once, as its <see cref="ModuleLayout"/> with <see cref="ModuleLayout.HasSweep"/>
+    /// (plan-775c50 D5): <c>import a.b.c</c> → a, a.b, a.b.c; <c>import a.b as x</c> → a, a.b; several
+    /// aliases → each chain in turn; <c>from a.b import n</c> → a, a.b, then a.b.n when n is a submodule and
+    /// no export of a.b. A Sharpy module imported by reference (every regenerated Sharpy.Stdlib module, a
+    /// referenced Sharpy library) is in the list by its discovered load entry (D10):
+    /// <see cref="ModuleLayout.ClrMembersClass"/> set, no namespace segments. Empty for a statement whose
+    /// modules are all .NET with no load entry, synthetic or unresolved; a
+    /// namespace-only package (no <c>__init__.spy</c>) and the importing module itself stand for nothing.
+    /// Null for any other statement, and for an import the checker did not reach.
+    /// </summary>
+    public IReadOnlyList<ModuleLayout>? GetImportRequirements(Statement importStatement)
+        => _importRequirements.TryGetValue(importStatement, out var modules) ? modules : null;
+
     public SemanticType? GetConditionalBranchNarrowing(Expression branch)
         => _conditionalBranchNarrowing.TryGetValue(branch, out var t) ? t : null;
 
@@ -1800,6 +1946,13 @@ public class SemanticInfo : ISemanticQuery
     /// </summary>
     public EnumMemberAccessLowering? GetEnumMemberAccessLowering(MemberAccess access) =>
         _enumMemberAccessLowerings.TryGetValue(access, out var lowering) ? lowering : null;
+
+    /// <summary>Records that the checker type-checked a bracket-attribute argument in its declaration's scope (plan-777361 D8).</summary>
+    public void MarkCheckedAttributeArgument(Expression argument) =>
+        Put(_checkedAttributeArguments, argument, true);
+
+    /// <summary>Whether the checker type-checked this bracket-attribute argument (plan-777361 D8).</summary>
+    public bool IsCheckedAttributeArgument(Expression argument) => _checkedAttributeArguments.ContainsKey(argument);
 
     /// <summary>Records the module layout of <paramref name="node"/> — the own <see cref="Module"/> root, or a <see cref="FromImportStatement"/>'s source module (#2039).</summary>
     public void SetModuleLayout(Node node, ModuleLayout layout) =>
@@ -2046,6 +2199,54 @@ public class SemanticInfo : ISemanticQuery
         => _inlineOutSymbols.GetValueOrDefault(argument);
 
     /// <summary>
+    /// Records the outer binding one name of a <c>global</c> / <c>nonlocal</c> statement declares
+    /// (N6, plan-074752 A8), and the name's extent as a reference to it: the declaration line is an
+    /// occurrence of the binding, which rename must rewrite with every read and store.
+    /// </summary>
+    public void SetDeclaredNameSymbol(DeclaredName declaredName, Symbol symbol)
+    {
+        Put(_declaredNameSymbols, declaredName, symbol);
+        if (declaredName.Span is { } span)
+            RecordReference(symbol, span, declaredName.LineStart, declaredName.ColumnStart, declaredName);
+    }
+
+    /// <inheritdoc/>
+    public Symbol? GetDeclaredNameSymbol(DeclaredName declaredName)
+        => _declaredNameSymbols.GetValueOrDefault(declaredName);
+
+    /// <summary>
+    /// Records the names a function or accessor body declares <c>global</c> / <c>nonlocal</c>
+    /// (plan-4f7aad D1), keyed on the declaring <see cref="FunctionDef"/>, <see cref="PropertyDef"/>
+    /// or <see cref="EventDef"/>.
+    /// </summary>
+    internal void SetN6BodyDeclarations(Statement declaringBody, N6BodyDeclarations declarations)
+        => Put(_n6BodyDeclarations, declaringBody, declarations);
+
+    /// <summary>Records the names a property observer's body declares (plan-4f7aad D1).</summary>
+    internal void SetN6BodyDeclarations(PropertyObserver observer, N6BodyDeclarations declarations)
+        => Put(_n6BodyDeclarations, observer, declarations);
+
+    /// <summary>
+    /// The names a function or accessor body declares <c>global</c> / <c>nonlocal</c>, recorded
+    /// before any body is checked (plan-4f7aad D1); null when the body declares none.
+    /// </summary>
+    internal N6BodyDeclarations? GetN6BodyDeclarations(Statement declaringBody)
+        => _n6BodyDeclarations.GetValueOrDefault(declaringBody);
+
+    /// <summary>The names a property observer's body declares (plan-4f7aad D1); null when none.</summary>
+    internal N6BodyDeclarations? GetN6BodyDeclarations(PropertyObserver observer)
+        => _n6BodyDeclarations.GetValueOrDefault(observer);
+
+    /// <summary>
+    /// Whether an inline <c>out</c> argument's binding has a resolved type on its symbol: its
+    /// annotation, or for <c>auto</c> / <c>out let</c> the callee's resolved, substituted parameter
+    /// type the checker wrote back (#1675). plan-775c50 D6: the emitter declares such a binding by
+    /// that type before a call emitted once per arm, and has no declaration without one.
+    /// </summary>
+    public bool HasResolvedInlineOutType(ModifiedArgument argument)
+        => GetInlineOutSymbol(argument)?.Type is { } type && type is not UnknownType;
+
+    /// <summary>
     /// Records that <paramref name="rebinding"/> replaced <paramref name="predecessor"/> — the same
     /// variable, rebound. Called from the checker where both are in hand and the scope is alive.
     /// </summary>
@@ -2061,8 +2262,12 @@ public class SemanticInfo : ISemanticQuery
     /// </summary>
     public VariableSymbol GetRootBinding(VariableSymbol variable)
     {
-        var root = variable;
-        var guard = _rebindingPredecessors.Count + 1;
+        // A binding never rebound answers at once: `Count` locks every stripe of the map.
+        if (!_rebindingPredecessors.TryGetValue(variable, out var root))
+            return variable;
+
+        // The first link is taken; the guard (against a cycle the checker never records) allows `Count` more.
+        var guard = _rebindingPredecessors.Count;
         while (_rebindingPredecessors.TryGetValue(root, out var previous) && guard-- > 0)
             root = previous;
         return root;
@@ -2103,11 +2308,32 @@ public class SemanticInfo : ISemanticQuery
         return chain;
     }
 
+    /// <summary>
+    /// Every binding whose rebinding chain has <paramref name="root"/> as its root (<see cref="GetRootBinding"/>): the root
+    /// and every rebinding of it, direct or through another. The chain is a tree — two stores under one <c>global x</c>
+    /// are two successors of one binding — of which <see cref="GetBindingChain"/> follows one branch.
+    /// </summary>
+    internal IReadOnlySet<VariableSymbol> GetRebindingTree(VariableSymbol root)
+    {
+        var tree = new HashSet<VariableSymbol>(ReferenceEqualityComparer.Instance) { root };
+        foreach (var rebinding in _rebindingPredecessors.Keys)
+        {
+            if (ReferenceEquals(GetRootBinding(rebinding), root))
+                tree.Add(rebinding);
+        }
+
+        return tree;
+    }
+
     public void SetTargetBinding(Node node, TargetBinding binding)
         => Put(_targetBindings, node, binding);
 
     public TargetBinding? GetTargetBinding(Node node)
         => _targetBindings.GetValueOrDefault(node);
+
+    /// <inheritdoc/>
+    public Symbol? GetDeclaredStoreBinding(Node storeTarget)
+        => GetTargetBinding(storeTarget)?.Writes;
 
     /// <summary>
     /// Records the symbol a function definition declares. Called where the checker resolves it, so
@@ -2428,6 +2654,12 @@ public class SemanticInfo : ISemanticQuery
         foreach (var kvp in other._membershipNeedleBindings)
             MergeEntry(_membershipNeedleBindings, kvp, other);
 
+        foreach (var kvp in other._asyncGuardedUses)
+            MergeEntry(_asyncGuardedUses, kvp, other);
+
+        foreach (var kvp in other._importRequirements)
+            MergeEntry(_importRequirements, kvp, other, SequenceValueComparer<ModuleLayout>.Instance);
+
         foreach (var kvp in other._charMaterializations)
             MergeEntry(_charMaterializations, kvp, other);
 
@@ -2491,6 +2723,9 @@ public class SemanticInfo : ISemanticQuery
         foreach (var kvp in other._enumMemberAccessLowerings)
             MergeEntry(_enumMemberAccessLowerings, kvp, other);
 
+        foreach (var kvp in other._checkedAttributeArguments)
+            MergeEntry(_checkedAttributeArguments, kvp, other);
+
         foreach (var kvp in other._moduleLayouts)
             MergeEntry(_moduleLayouts, kvp, other);
 
@@ -2538,6 +2773,12 @@ public class SemanticInfo : ISemanticQuery
 
         foreach (var kvp in other._inlineOutSymbols)
             MergeEntry(_inlineOutSymbols, kvp, other);
+
+        foreach (var kvp in other._declaredNameSymbols)
+            MergeEntry(_declaredNameSymbols, kvp, other);
+
+        foreach (var kvp in other._n6BodyDeclarations)
+            MergeEntry(_n6BodyDeclarations, kvp, other);
 
         foreach (var kvp in other._rebindingPredecessors)
             MergeEntry(_rebindingPredecessors, kvp, other);
@@ -2679,7 +2920,14 @@ public class SemanticInfo : ISemanticQuery
         if (node.Span == null)
             return;
 
-        var reference = new SymbolReference(CurrentFilePath, node.Span.Value, node.LineStart, node.ColumnStart);
+        RecordReference(symbol, node.Span.Value, node.LineStart, node.ColumnStart, node);
+    }
+
+    /// <summary>The one reference recorder: a location by its span and 1-based start.</summary>
+    private void RecordReference(Symbol symbol, Text.TextSpan span, int line, int column, object key)
+    {
+        ThrowIfFrozen(nameof(_symbolReferences), key);
+        var reference = new SymbolReference(CurrentFilePath, span, line, column);
         var bag = _symbolReferences.GetOrAdd(symbol, static _ => new ConcurrentBag<SymbolReference>());
 
         // A symbol's reference set holds each LOCATION once. Two distinct spellings never share a
@@ -2979,9 +3227,17 @@ public sealed record UnionCaseConstruction(
 /// <c>catch (Base e) when (e is A || e is B)</c> (#1235). The isinstance tuple form denotes
 /// <c>tuple[A, B]</c> (#1532) — one closed type — so only an <c>except</c> binding records a list.
 /// </param>
+/// <param name="BareSpellingShadowed">
+/// Whether the operand's bare name bound <see cref="TestType"/> by yielding past a same-named nested
+/// type of a type enclosing the operand (<see cref="NameResolution.YieldedType"/>; plan-777361 D4,
+/// ruling A). C# looks a bare name up through the enclosing types' nested types first, so at this site
+/// the short spelling names that nested type, not <see cref="TestType"/>: the emitter spells it
+/// qualified (P78 review F7). False everywhere else, where the short spelling is kept, as before.
+/// </param>
 public sealed record TypeTestType(
     SemanticType TestType,
-    IReadOnlyList<SemanticType>? Alternatives = null);
+    IReadOnlyList<SemanticType>? Alternatives = null,
+    bool BareSpellingShadowed = false);
 
 /// <summary>
 /// The emission shape codegen applies for a cast (<c>value to T?</c> / <c>value as? T</c> /
@@ -3212,6 +3468,13 @@ public enum IndexAccessLowering
 }
 
 /// <summary>
+/// What the checker decided about a call's bare callee (one <see cref="SemanticInfo"/> entry per
+/// call): its <see cref="CalleeRouting"/>, when one was recorded, and the symbol the scope walk bound
+/// for it (plan-777361 D5), when one was.
+/// </summary>
+public readonly record struct CalleeFact(CalleeRouting? Routing, Symbol? Binding);
+
+/// <summary>
 /// Whether a function call by Identifier resolves to a builtin or a user-defined symbol.
 /// Recorded by the TypeChecker (scope live) so the emitter (scope collapsed) applies it
 /// verbatim (#1326, Critical Rule 2 pattern (b)).
@@ -3265,13 +3528,36 @@ public enum InterpolationKind
 /// collision check seeds the namespace with them, and the emitter names the classes from them.
 /// Recorded by <c>CodeGenInfoComputer</c>. Not on the incremental-cache wire (a per-node fact); an
 /// imported module's layout crosses files on its <see cref="ModuleSymbol"/>'s CodeGenInfo.
+/// <see cref="HasSweep"/> is set only on the source layout a <c>from m import x</c> records: the
+/// imported module has a sweep its importer requires at the import's position (plan-775c50 D2, read
+/// through <see cref="ImportedStaticFacts"/>, the same fact an <c>import m</c> carries on
+/// <see cref="CodeGenInfo.HasSweep"/>).
 /// </summary>
 public sealed record ModuleLayout(
     IReadOnlyList<string> NamespaceSegments,
     string MembersClassName,
     string? TestClassName = null,
-    IReadOnlyDictionary<string, string>? FixtureClassNames = null)
+    IReadOnlyDictionary<string, string>? FixtureClassNames = null,
+    bool HasSweep = false,
+    string? ClrMembersClass = null)
 {
+    /// <summary>
+    /// The layout of a Sharpy module imported by reference (plan-775c50 D10), as an import requirement
+    /// names it (<see cref="SemanticInfo.GetImportRequirements"/>): <see cref="ClrMembersClass"/> is the
+    /// discovered <c>[SharpyModule]</c> class's CLR full name (nested types joined by <c>.</c>, as
+    /// discovery reports it), the class whose
+    /// <c>Sharpy.SharpyLoadEntryAttribute</c> member loads it; <see cref="NamespaceSegments"/> is empty
+    /// (the module is no source of this project, so no project namespace applies), and
+    /// <see cref="MembersClassName"/> is the class's simple name. Never on the incremental-cache wire:
+    /// the cache carries a file's OWN layout only (a source module's, which has no CLR class), and
+    /// import requirements are recomputed whenever their importer is checked.
+    /// </summary>
+    public static ModuleLayout ByReference(string clrMembersClass, bool hasSweep)
+    {
+        var simple = clrMembersClass[(Math.Max(clrMembersClass.LastIndexOf('.'), clrMembersClass.LastIndexOf('+')) + 1)..];
+        return new ModuleLayout(Array.Empty<string>(), simple, HasSweep: hasSweep, ClrMembersClass: clrMembersClass);
+    }
+
     /// <summary>
     /// The C# namespace the module's members class and sibling types are declared in, under
     /// <paramref name="rootNamespace"/> (the project namespace; empty or null for none).
@@ -3290,7 +3576,7 @@ public sealed record ModuleLayout(
     /// type a self-contained publish invokes <c>Main</c> on (<c>Thing.ThingModule</c>).
     /// </summary>
     public string MembersClassFullName(string? rootNamespace)
-        => string.Join(".", NamespaceParts(rootNamespace).Append(MembersClassName));
+        => ClrMembersClass ?? string.Join(".", NamespaceParts(rootNamespace).Append(MembersClassName));
 
     /// <summary>
     /// The ONE layout authority for a module's own layout (#2039, #2102): its namespace segments and
@@ -3358,6 +3644,24 @@ public enum EnumMemberAccessKind
 /// where it types the access (#2007, #2069). Not on the incremental-cache wire (a per-node fact).
 /// </summary>
 public sealed record EnumMemberAccessLowering(EnumMemberAccessKind Kind);
+
+/// <summary>
+/// Whether a member of a referenced (CLR) type, read in value position, is one C# reads as a constant (plan-777361
+/// D8, #2432): a literal field (<c>FieldInfo.IsLiteral</c>, an enum's members included), a <c>const decimal</c>
+/// (<c>DecimalConstantAttribute</c>, a constant wherever a decimal can be one but never at an attribute argument), or
+/// any other member. Computed on demand by the constant positions from metadata through <c>ClrTypeHelper</c>.
+/// </summary>
+public enum ClrMemberConstancy
+{
+    /// <summary>A static property, a <c>static readonly</c> field, a method: no constant.</summary>
+    NotConstant,
+
+    /// <summary>A literal field: a C# constant everywhere.</summary>
+    Literal,
+
+    /// <summary>A <c>const decimal</c>: a C# constant at a default and a <c>const</c>, never at an attribute argument.</summary>
+    DecimalConstant,
+}
 
 public enum ReturnLoweringKind
 {
@@ -3437,9 +3741,11 @@ public enum OperatorLoweringKind
     /// <summary>
     /// <c>is</c> / <c>is not</c> with an int-backed enum operand against anything that is not the same
     /// enum type — <c>object</c>, another enum type, a type parameter, any other value (#2669).
-    /// Emitted as <c>object.Equals(l, r)</c> / <c>!object.Equals(l, r)</c>: each operand is evaluated
-    /// once, a boxed enum equals only a boxed member of the same enum with the same value (an
-    /// <c>object</c> holding the member → True; a different enum type → False, the owner's ruling).
+    /// Emitted as <c>EnumHelpers.Identity(l, r)</c> / <c>!EnumHelpers.Identity(l, r)</c>: each operand
+    /// is evaluated once, left first, a boxed enum is identical only to a boxed member of the same enum
+    /// with the same value (an <c>object</c> holding the member → True; a different enum type → False,
+    /// the owner's ruling), and no operand's own <c>Equals</c> is called — <c>is</c> never runs user code
+    /// (#2680: <c>object.Equals(l, r)</c> ran a user <c>__eq__</c> on the left).
     /// </summary>
     EnumIdentityObjectEquals,
 
@@ -3668,7 +3974,17 @@ public sealed record InterfaceCastLowering(string InterfaceTypeName, IReadOnlyLi
 
 public enum TargetBindingKind { Declares, Rebinds }
 
-public sealed record TargetBinding(TargetBindingKind Kind);
+/// <summary>
+/// What a store target binds (#1974): a fresh binding or a write into an existing one.
+/// </summary>
+/// <param name="Kind">Whether the store declares a binding or writes through to one.</param>
+/// <param name="Writes">
+/// The binding a store under the function's <c>global</c> / <c>nonlocal</c> declaration writes (N6,
+/// plan-074752 D3): the module's variable or property, an imported variable's source-module symbol
+/// (Q3), or the enclosing function's variable. The emitter's store target (D5); null for every
+/// other store, which writes its own function's binding.
+/// </param>
+public sealed record TargetBinding(TargetBindingKind Kind, Symbol? Writes = null);
 
 /// <summary>
 /// Recorded on a <see cref="FunctionCall"/> whose callee resolves through <c>__call__</c>.

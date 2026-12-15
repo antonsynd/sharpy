@@ -1,0 +1,21 @@
+# P78 review F2 (lead ruling, interim until N5, #2425): a closure in the function reads past the block too.
+# Python's lambda and local def read the enclosing function's leaked loop variable (2 2); the read would
+# bind the module variable declared below (10 20). Both are refused, as at cd2d9cd40.
+def f() -> int:
+    for x in range(3):
+        pass
+    g = lambda: x
+    return g()
+
+def h() -> int:
+    for y in range(3):
+        pass
+    def inner() -> int:
+        return y
+    return inner()
+
+x: int = 10
+y: int = 20
+
+def main() -> None:
+    print(f(), h())

@@ -82,7 +82,7 @@ internal static class EmitterTestPipeline
         typeChecker.CheckModule(module, computeCodeGenInfo: true, isEntryPoint: isEntryPoint);
 
         // The materialization boundary — after this the emitter may read Symbol.CodeGenInfo.
-        semanticBinding.MaterializeCodeGenInfo();
+        semanticBinding.MaterializeCodeGenInfo(semanticInfo);
         semanticBinding.MaterializeVariableTypes();
 
         beforeLowering?.Invoke(module, semanticInfo);

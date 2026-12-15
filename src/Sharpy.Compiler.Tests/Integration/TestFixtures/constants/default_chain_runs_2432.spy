@@ -1,0 +1,12 @@
+# plan-777361 D8 (#2432): a comparison chain is a constant when each link is (it was refused SPY0401 before),
+# at a parameter default and at a method's attribute argument.
+def f(p: bool = 1 < 2 < 3) -> bool:
+    return p
+
+class H:
+    @[system.component_model.default_value(1 < 2 < 3)]
+    def g(self, q: bool = 3 > 2 > 1) -> bool:
+        return q
+
+def main() -> None:
+    print(f(), H().g())

@@ -310,6 +310,13 @@ def test_crlf_body() -> None:
         ("a/src/b.cs", False),
         ("build_tools", False),
         ("README.md", False),
+        ("Directory.Build.props", True),
+        ("Directory.Build.targets", True),
+        ("global.json", True),
+        ("docs/Directory.Build.props", False),
+        ("Directory.Build.props.user", False),
+        ("global.json.bak", False),
+        ("Directory.Packages.props", False),
     ],
 )
 def test_code_path_classifier(path: str, code: bool) -> None:
@@ -529,11 +536,34 @@ def test_no_code_path_and_other_bases_are_not_required() -> None:
         )
 
 
+class VersionOnlyGit(mod.Git):
+    """Every manifest's diff is a one-line version bump (the content table below uses real git)."""
+
+    def manifest_diff(self, base: str, head: str, paths) -> str:
+        return "".join(
+            f"diff --git a/{p} b/{p}\nindex 1..2 100644\n--- a/{p}\n+++ b/{p}\n@@ -1 +1 @@\n"
+            + (
+                '-    "resolved": "1.0.0",\n+    "resolved": "1.1.0",\n'
+                if p.endswith(".json")
+                else '-<PackageReference Include="A" Version="1.0.0" />\n'
+                '+<PackageReference Include="A" Version="1.1.0" />\n'
+            )
+            for p in paths
+        )
+
+
 def test_dependabot_manifest_only_pr_is_not_required() -> None:
-    g, bot = mod.Git(), "dependabot[bot]"
-    paths = ["src/Sharpy.Core/Sharpy.Core.csproj", "Directory.Packages.props", "src/x/packages.lock.json"]
+    g, bot = VersionOnlyGit(), "dependabot[bot]"
+    paths = [
+        "src/Sharpy.Core/Sharpy.Core.csproj",
+        "Directory.Packages.props",
+        "src/x/packages.lock.json",
+    ]
     for outside in (".github/x.csproj", "build_tools/x.csproj"):
-        assert mod.judge("", paths + [outside], "h", "b", g, author=bot).verdict == mod.MISSING
+        assert (
+            mod.judge("", paths + [outside], "h", "b", g, author=bot).verdict
+            == mod.MISSING
+        )
     result = mod.judge("", paths, "h", "b", g, author=bot)
     assert result.verdict == mod.NOT_REQUIRED, result.detail
     # Controls: the same paths from a human, a lookalike login, and a bot PR that also edits code.
@@ -541,11 +571,14 @@ def test_dependabot_manifest_only_pr_is_not_required() -> None:
     assert mod.judge("", paths, "h", "b", g, author="dependabot").verdict == mod.MISSING
     assert mod.judge("", paths, "h", "b", g, author="someone").verdict == mod.MISSING
     for extra in ("src/a.cs", ".github/workflows/x.yml", "build_tools/x.py"):
-        assert mod.judge("", paths + [extra], "h", "b", g, author=bot).verdict == mod.MISSING
+        assert (
+            mod.judge("", paths + [extra], "h", "b", g, author=bot).verdict
+            == mod.MISSING
+        )
 
 
 def test_main_passes_the_author_to_the_judge(monkeypatch, capsys) -> None:
-    class Fake(mod.Git):
+    class Fake(VersionOnlyGit):
         def changed_paths(self, base: str, head: str) -> List[str]:
             return ["src/Sharpy.Core/Sharpy.Core.csproj"]
 
@@ -934,3 +967,999 @@ def test_a_comment_closed_on_its_line_is_removed_mid_line() -> None:
     # And a comment opened at the start of a line and closed later hides only its contents.
     # (Each hidden line stays as an empty string, so line positions are kept.)
     assert mod.visible_lines("<!-- x\ny\nz --> w\nv") == ["", "", " w", "v"]
+
+
+# --- The Dependabot exemption's content check (owner ruling 2026-11-17) --------------------------
+# "make the review-line exemption require every changed line to be a version attribute": the table
+# is {author} x {diff kind}, built on a scratch repository and judged through real `git diff`.
+
+CSPROJ = """<Project Sdk="Microsoft.NET.Sdk">
+  <Sdk Name="Some.Sdk" Version="1.0.0" />
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Foo" Version="1.0.0" />
+    <PackageReference Include="Bar" Version="2.0.0">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="F1" Version="1.*" />
+    <PackageReference Include="F2" Version="[1.0,)" />
+    <PackageReference Include="F3" Version="(,2.0]" />
+    <PackageReference Include="F4" Version="*" />
+    <PackageReference Include="Cond" Version="1.0.0" Condition='x Version="1.0.0" y' />
+    <PackageReference Include="Dup" Version="1.0.0" Version="1.0.0" />
+    <PackageReference Include="Tail" Version="1.0.0" /> trailing text
+    <PackageReference Include=Unq Version="1.0.0" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.1'">
+    <Compile Remove="Tarfile/**" />
+  </ItemGroup>
+</Project>
+"""
+PROPS = """<Project>
+  <ItemGroup>
+    <PackageVersion Include="Baz" Version="3.0.0" />
+  </ItemGroup>
+</Project>
+"""
+LOCK = """{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "Foo": {
+        "type": "Direct",
+        "requested": "[1.0.0, )",
+        "resolved": "1.0.0",
+        "contentHash": "AAAA+/==",
+        "dependencies": {
+          "Qux": "4.0.0"
+        }
+      }
+    }
+  }
+}
+"""
+CRLF_PJ = "src/C/C.csproj"
+CRLF_CSPROJ = '<Project>\r\n  <ItemGroup>\r\n    <PackageReference Include="Foo" Version="1.0.0" />\r\n  </ItemGroup>\r\n</Project>\r\n'
+PJ, PP, LK = (
+    "src/A/A.csproj",
+    "src/Directory.Packages.props",
+    "src/A/packages.lock.json",
+)
+FOO_BUMP = ('Include="Foo" Version="1.0.0"', 'Include="Foo" Version="1.1.0"')
+
+
+# kind -> list of (path, ((old, new), ...)) edits, or a callable(repo) for the odd ones.
+KINDS = {
+    "csproj version only": [
+        (
+            PJ,
+            (
+                FOO_BUMP,
+                ('Include="Bar" Version="2.0.0"', 'Include="Bar" Version="2.1.0"'),
+            ),
+        )
+    ],
+    "props version only": [(PP, (('Version="3.0.0"', 'Version="3.1.0"'),))],
+    "lock file only": [
+        (
+            LK,
+            (
+                ('"[1.0.0, )"', '"[1.1.0, )"'),
+                ('"resolved": "1.0.0"', '"resolved": "1.1.0"'),
+                ('"AAAA+/=="', '"BBBB+/=="'),
+                ('"Qux": "4.0.0"', '"Qux": "4.1.0"'),
+            ),
+        )
+    ],
+    "csproj with a Target added": [
+        (
+            PJ,
+            (
+                FOO_BUMP,
+                (
+                    "</Project>",
+                    '  <Target Name="x" BeforeTargets="Build"><Exec Command="echo hi" /></Target>\n</Project>',
+                ),
+            ),
+        )
+    ],
+    "version bump plus a property change": [
+        (
+            PJ,
+            (FOO_BUMP, ("<Nullable>enable</Nullable>", "<Nullable>disable</Nullable>")),
+        )
+    ],
+    "an Sdk element's Version changed": [
+        (PJ, (('Version="1.0.0" />\n  <Prop', 'Version="6.6.6" />\n  <Prop'),))
+    ],
+    "a Version that MSBuild evaluates": [
+        (
+            PJ,
+            (
+                (
+                    'Include="Foo" Version="1.0.0"',
+                    'Include="Foo" Version="$([System.IO.File]::ReadAllText(\'x\'))"',
+                ),
+            ),
+        )
+    ],
+    "a package pinned (a new tag line)": [
+        (
+            PJ,
+            (
+                (
+                    '    <PackageReference Include="Foo"',
+                    '    <PackageReference Include="Pin" Version="1.0.0" />\n    <PackageReference Include="Foo"',
+                ),
+            ),
+        )
+    ],
+    "a package pin removed (a tag line gone)": [
+        (PJ, (('    <PackageReference Include="Foo" Version="1.0.0" />\n', ""),))
+    ],
+    "a new package tag left open": [
+        (
+            PJ,
+            (
+                (
+                    '    <PackageReference Include="Foo"',
+                    '    <PackageReference Include="Evil" Version="1.0.0">\n    <PackageReference Include="Foo"',
+                ),
+            ),
+        )
+    ],
+    "a new package pinned to a range": [
+        (
+            PJ,
+            (
+                (
+                    '    <PackageReference Include="Foo"',
+                    '    <PackageReference Include="Evil" Version="[1.0,)" />\n    <PackageReference Include="Foo"',
+                ),
+            ),
+        )
+    ],
+    "a new package with an evaluated Version": [
+        (
+            PJ,
+            (
+                (
+                    '    <PackageReference Include="Foo"',
+                    '    <PackageReference Include="Evil" Version="$(Evil)" />\n    <PackageReference Include="Foo"',
+                ),
+            ),
+        )
+    ],
+    "a new package line added to a lock file": [
+        (LK, (('"Qux": "4.0.0"', '"Evil": "1.0.0",\n          "Qux": "4.0.0"'),))
+    ],
+    "a property added next to a new package": [
+        (
+            PJ,
+            (
+                (
+                    '    <PackageReference Include="Foo"',
+                    '    <PackageReference Include="Pin" Version="1.0.0" />\n    <Evil>1</Evil>\n    <PackageReference Include="Foo"',
+                ),
+            ),
+        )
+    ],
+    'a new package with a Condition': [
+        (
+            PJ,
+            (
+                (
+                    '    <PackageReference Include="Foo"',
+                    '    <PackageReference Include="Pin" Version="1.0.0" Condition="\'$(CI)\'==\'true\'" />\n    <PackageReference Include="Foo"',
+                ),
+            ),
+        )
+    ],
+    'a new package with PrivateAssets': [
+        (
+            PJ,
+            (
+                (
+                    '    <PackageReference Include="Foo"',
+                    '    <PackageReference Include="Pin" Version="1.0.0" PrivateAssets="none" />\n    <PackageReference Include="Foo"',
+                ),
+            ),
+        )
+    ],
+    'a new package Update': [
+        (
+            PJ,
+            (
+                (
+                    '    <PackageReference Include="Foo"',
+                    '    <PackageReference Update="Pin" Version="1.0.0" />\n    <PackageReference Include="Foo"',
+                ),
+            ),
+        )
+    ],
+    'a new package with an evaluated Include': [
+        (
+            PJ,
+            (
+                (
+                    '    <PackageReference Include="Foo"',
+                    '    <PackageReference Include="$(Pin)" Version="1.0.0" />\n    <PackageReference Include="Foo"',
+                ),
+            ),
+        )
+    ],
+    'a new package with a wildcard Include': [
+        (
+            PJ,
+            (
+                (
+                    '    <PackageReference Include="Foo"',
+                    '    <PackageReference Include="*" Version="1.0.0" />\n    <PackageReference Include="Foo"',
+                ),
+            ),
+        )
+    ],
+    'a new package with the attributes reversed': [
+        (
+            PJ,
+            (
+                (
+                    '    <PackageReference Include="Foo"',
+                    '    <PackageReference Version="1.0.0" Include="Pin" />\n    <PackageReference Include="Foo"',
+                ),
+            ),
+        )
+    ],
+    "a package swapped": [
+        (PJ, (('Include="Foo" Version="1.0.0"', 'Include="Evil" Version="1.1.0"'),))
+    ],
+    "a lock-file type changed": [(LK, (('"type": "Direct"', '"type": "Transitive"'),))],
+    "a manifest added": "add",
+    "a binary manifest (no patch)": "binary",
+    "a .cs file too": [
+        (PJ, (FOO_BUMP,)),
+        ("src/A/a.cs", (("class A {}", "class A { int x; }"),)),
+    ],
+}
+# Review of PR #2726 @ 54991d373: a line that moves (here into the netstandard-only ItemGroup, the
+# shape of src/Sharpy.Stdlib/Sharpy.Stdlib.csproj) is no version change, bumped or not.
+FOO_LINE = '    <PackageReference Include="Foo" Version="1.0.0" />\n'
+TARFILE = '    <Compile Remove="Tarfile/**" />\n'
+for _bump in ("1.1.0", "1.0.0"):
+    KINDS[f"a line moved into a conditional ItemGroup, version {_bump}"] = [
+        (PJ, ((FOO_LINE, ""), (TARFILE, TARFILE + FOO_LINE.replace("1.0.0", _bump))))
+    ]
+# A float or range on either side is more than a version change: later restores pick versions.
+for _i, _float in enumerate(("1.*", "[1.0,)", "(,2.0]", "*"), 1):
+    KINDS[f"Foo pinned to {_float}"] = [
+        (PJ, ((FOO_BUMP[0], f'Include="Foo" Version="{_float}"'),))
+    ]
+    KINDS[f"F{_i} from {_float} to 1.1.0"] = [
+        (
+            PJ,
+            (
+                (
+                    f'Include="F{_i}" Version="{_float}"',
+                    f'Include="F{_i}" Version="1.1.0"',
+                ),
+            ),
+        )
+    ]
+# The reviewer's line: a version tag, U+2028, then text a str.splitlines() reader would drop.
+KINDS["U+2028 after a version tag"] = [
+    (
+        PJ,
+        (
+            (
+                'Include="Foo" Version="1.0.0" />',
+                'Include="Foo" Version="1.1.0" />\u2028\\ junk <Target Name="E"/>',
+            ),
+        ),
+    )
+]
+# Second review of PR #2726 @ df64f7aa6, all through real git and Git.manifest_diff:
+# a lone CR inside an added line (text-mode subprocess turned it into a line end, hiding the rest),
+KINDS["a lone CR inside an added line"] = [
+    (PJ, ((FOO_BUMP[0] + " />", FOO_BUMP[1] + ' />\r\\ <Target Name="E"/>'),))
+]
+# and the reviewer's second shape, a lone CR then text a line-splitting reader takes as a hunk header,
+KINDS["a lone CR then a hunk header inside an added line"] = [
+    (PJ, ((FOO_BUMP[0] + " />", FOO_BUMP[1] + ' />\r@@ <Target Name="E"/>'),))
+]
+# bytes that are not UTF-8 (a traceback before; now the exemption is not taken),
+KINDS["a byte that is not UTF-8"] = [
+    (PJ, (FOO_BUMP, ('Include="Bar" Version="2.0.0"', 'Include="B\udcffr" Version="2.0.0"')))
+]
+# a `Version="..."` inside another attribute's value (text, not the Version attribute),
+KINDS["a Version inside another attribute's value"] = [
+    (PJ, (("Condition='x Version=\"1.0.0\" y'", "Condition='x Version=\"9.0.0\" y'"),))
+]
+# Third review @ f575abeae: one row per structural guard of the tag parser, each red under exactly
+# the mutant that drops that guard: exactly one Version attribute (two, the first bumped), the end
+# anchor after `/>` (trailing text on the line), and quoted attribute values (an unquoted one).
+KINDS["a tag with two Version attributes, the first bumped"] = [
+    (PJ, (('Include="Dup" Version="1.0.0"', 'Include="Dup" Version="1.1.0"'),))
+]
+KINDS["a bumped tag followed by text on its line"] = [
+    (PJ, (('Include="Tail" Version="1.0.0"', 'Include="Tail" Version="1.1.0"'),))
+]
+KINDS["a bumped tag with an unquoted attribute value"] = [
+    (PJ, (('Include=Unq Version="1.0.0"', 'Include=Unq Version="1.1.0"'),))
+]
+# and their positive controls: a CRLF file's bump, and the real Version beside that attribute.
+KINDS["a CRLF csproj version only"] = [(CRLF_PJ, (FOO_BUMP,))]
+KINDS["a tag with a quoted Version text, real Version bumped"] = [
+    (PJ, (('Include="Cond" Version="1.0.0"', 'Include="Cond" Version="1.1.0"'),))
+]
+EXEMPT_KINDS = {
+    "csproj version only",
+    "props version only",
+    "lock file only",
+    "a CRLF csproj version only",
+    "a tag with a quoted Version text, real Version bumped",
+    "a package pinned (a new tag line)",
+    "a package pin removed (a tag line gone)",
+}
+AUTHORS = ["dependabot[bot]", "dependabot", "someone", None]
+
+
+@pytest.fixture(scope="module")
+def manifests(tmp_path_factory) -> Dict[str, str]:
+    r = tmp_path_factory.mktemp("manifests") / "repo"
+    r.mkdir()
+    git(r, "init", "-q", "-b", "dev")
+    git(r, "config", "user.email", "t@example.invalid")
+    git(r, "config", "user.name", "t")
+    git(r, "config", "commit.gpgsign", "false")
+    git(r, "config", "core.autocrlf", "false")
+    for path, text in (
+        (PJ, CSPROJ),
+        (PP, PROPS),
+        (LK, LOCK),
+        ("src/A/a.cs", "class A {}"),
+        (CRLF_PJ, CRLF_CSPROJ),
+    ):
+        (r / path).parent.mkdir(parents=True, exist_ok=True)
+        (r / path).write_bytes(text.encode("utf-8"))
+    git(r, "add", "-A")
+    git(r, "commit", "-q", "-m", "base")
+    s = {"repo": str(r), "base": git(r, "rev-parse", "HEAD")}
+    for i, (kind, edits) in enumerate(KINDS.items()):
+        git(r, "switch", "-q", "-c", f"k{i}", s["base"])
+        if edits == "add":
+            (r / "src/B").mkdir(exist_ok=True)
+            (r / "src/B/B.csproj").write_text(
+                '<Project>\n<PackageReference Include="Foo" Version="1.0.0" />\n</Project>\n'
+            )
+        elif edits == "binary":
+            (r / PJ).write_bytes(CSPROJ.replace("1.0.0", "1.1.0").encode() + b"\0")
+        else:
+            for path, pairs in edits:
+                # Bytes in and out: no newline translation; a lone surrogate writes a raw byte.
+                text = (r / path).read_bytes().decode("utf-8", "surrogateescape")
+                for old, new in pairs:
+                    assert old in text, (kind, old)
+                    text = text.replace(old, new, 1)
+                (r / path).write_bytes(text.encode("utf-8", "surrogateescape"))
+        git(r, "add", "-A")
+        git(r, "commit", "-q", "-m", kind)
+        s[kind] = git(r, "rev-parse", "HEAD")
+    return s
+
+
+@pytest.mark.parametrize("author", AUTHORS)
+@pytest.mark.parametrize("kind", list(KINDS))
+def test_dependabot_exemption_content_table(manifests, kind: str, author) -> None:
+    g = mod.Git(manifests["repo"])
+    base, head = manifests["base"], manifests[kind]
+    result = mod.judge("", g.changed_paths(base, head), head, base, g, author=author)
+    want = (
+        mod.NOT_REQUIRED
+        if author == "dependabot[bot]" and kind in EXEMPT_KINDS
+        else mod.MISSING
+    )
+    assert result.verdict == want, result.detail
+    # Every refused manifest-only kind is refused by the content check, not by something else.
+    content_refused = author == "dependabot[bot]" and kind not in EXEMPT_KINDS | {
+        "a .cs file too"
+    }
+    assert ("exemption not taken" in result.detail) is content_refused, result.detail
+
+
+@pytest.mark.parametrize(
+    "diff",
+    [
+        "",  # no patch at all
+        "diff --git a/src/A/A.csproj b/src/A/A.csproj\nindex 1..2 100644\n",  # header, no hunk
+        "diff --git a/src/A/A.csproj b/src/A/A.csproj\n--- a/src/A/A.csproj\n+++ b/src/A/A.csproj\n",
+    ],
+)
+def test_a_missing_or_truncated_patch_is_not_version_only(diff: str) -> None:
+    assert mod.version_only(diff, ["src/A/A.csproj"]) is not None
+
+
+CSPROJ_DIFF = (
+    "diff --git a/src/A/A.csproj b/src/A/A.csproj\nindex 1..2 100644\n"
+    "--- a/src/A/A.csproj\n+++ b/src/A/A.csproj\n@@ -7 +7 @@\n"
+)
+TAG = '    <PackageReference Include="Foo" Version="{}" />'
+
+
+@pytest.mark.parametrize(
+    "ch", ["\r", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"]
+)
+def test_a_changed_line_holding_a_line_separator_is_not_a_version_change(
+    ch: str,
+) -> None:
+    # Git ends a diff line at \n only; text after any of these must not be hidden from the check.
+    for added in (
+        TAG.format("1.1.0") + ch + " ",
+        TAG.format("1.1.0") + ch + '\\ <Target Name="E"/>',
+    ):
+        diff = CSPROJ_DIFF + "-" + TAG.format("1.0.0") + "\n+" + added + "\n"
+        assert mod.version_only(diff, ["src/A/A.csproj"]) is not None, repr(added)
+    # The same separator on both sides of the pair: the pairing alone would accept it.
+    both = TAG + ch + " "
+    diff = (
+        CSPROJ_DIFF + "-" + both.format("1.0.0") + "\n+" + both.format("1.1.0") + "\n"
+    )
+    assert mod.version_only(diff, ["src/A/A.csproj"]) is not None
+
+
+def test_a_crlf_line_pair_is_a_version_change() -> None:
+    # Positive control for the separator rule: a `\r` that ends the line (a CRLF file) is allowed.
+    diff = (
+        CSPROJ_DIFF + "-" + TAG.format("1.0.0") + "\r\n+" + TAG.format("1.1.0") + "\r\n"
+    )
+    assert mod.version_only(diff, ["src/A/A.csproj"]) is None
+
+
+@pytest.mark.parametrize(
+    "value", ["10.0.15", "18.12.0", "5.12.0", "11.0.0", "1.2.3-rc.1", "1.0.0+b.5"]
+)
+def test_concrete_versions(value: str) -> None:
+    assert mod.CONCRETE_VERSION.fullmatch(value)
+
+
+@pytest.mark.parametrize(
+    "value", ["1.*", "[1.0,)", "(,2.0]", "*", "$(V)", "1.0 ", "[1.0.0, )"]
+)
+def test_floats_and_ranges_are_not_concrete(value: str) -> None:
+    assert not mod.CONCRETE_VERSION.fullmatch(value)
+
+
+def test_an_unchanged_version_is_no_version_change() -> None:
+    # A removed/added pair that keeps its version is not a version change.
+    diff = CSPROJ_DIFF + "-" + TAG.format("1.0.0") + "\n+" + TAG.format("1.0.0") + "\n"
+    assert mod.version_only(diff, ["src/A/A.csproj"]) is not None
+
+
+def test_version_only_positive_control() -> None:
+    diff = (
+        "diff --git a/src/A/A.csproj b/src/A/A.csproj\nindex 1..2 100644\n"
+        "--- a/src/A/A.csproj\n+++ b/src/A/A.csproj\n@@ -7 +7 @@\n"
+        '-    <PackageReference Include="Foo" Version="1.0.0" />\n'
+        '+    <PackageReference Include="Foo" Version="1.1.0" />\n'
+    )
+    assert mod.version_only(diff, ["src/A/A.csproj"]) is None
+    # One manifest of two without a patch is enough to lose the exemption.
+    assert mod.version_only(diff, ["src/A/A.csproj", "src/B/B.csproj"]) is not None
+
+
+def test_the_missing_verdict_names_why_the_exemption_was_not_taken(manifests) -> None:
+    g = mod.Git(manifests["repo"])
+    base, head = manifests["base"], manifests["csproj with a Target added"]
+    result = mod.judge(
+        "", g.changed_paths(base, head), head, base, g, author="dependabot[bot]"
+    )
+    assert "exemption not taken" in result.detail and "<Target" in result.detail, (
+        result.detail
+    )
+
+
+# The eight real Dependabot diffs (GitHub "list pull request files" patches, fetched 2026-11-17,
+# context lines dropped: the -U0 view the check reads), hunk by hunk: (path, removed, added).
+REAL_DEPENDABOT = {
+    2706: [
+        (
+            "src/Sharpy.Cli.Tests/Sharpy.Cli.Tests.csproj",
+            [
+                '    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />'
+            ],
+            [
+                '    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />'
+            ],
+        ),
+        (
+            "src/Sharpy.Compiler.Tests/Sharpy.Compiler.Tests.csproj",
+            [
+                '    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />'
+            ],
+            [
+                '    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />'
+            ],
+        ),
+        (
+            "src/Sharpy.Core.Tests/Sharpy.Core.Tests.csproj",
+            [
+                '    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />'
+            ],
+            [
+                '    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />'
+            ],
+        ),
+        (
+            "src/Sharpy.Lsp.Tests/Sharpy.Lsp.Tests.csproj",
+            [
+                '    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />'
+            ],
+            [
+                '    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />'
+            ],
+        ),
+        (
+            "src/Sharpy.Stdlib.Tests/Sharpy.Stdlib.Tests.csproj",
+            [
+                '    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />'
+            ],
+            [
+                '    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />'
+            ],
+        ),
+    ],
+    2707: [
+        (
+            "src/Sharpy.Compiler/Sharpy.Compiler.csproj",
+            [
+                '    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />',
+                '    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.9.0" />',
+            ],
+            [
+                '    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />',
+                '    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.12.0" />',
+            ],
+        ),
+    ],
+    2708: [
+        (
+            "src/Sharpy.Playground/Sharpy.Playground.csproj",
+            [
+                '    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.14" />'
+            ],
+            [
+                '    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.15" />'
+            ],
+        ),
+    ],
+    2711: [
+        (
+            "src/Sharpy.Stdlib/Sharpy.Stdlib.csproj",
+            [
+                '    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />'
+            ],
+            [
+                '    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />'
+            ],
+        ),
+        (
+            "src/Sharpy.Stdlib/modules/Sharpy.Stdlib.Sqlite3.csproj",
+            [
+                '    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />'
+            ],
+            [
+                '    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />'
+            ],
+        ),
+    ],
+    2714: [
+        (
+            "src/Sharpy.Cli/Sharpy.Cli.csproj",
+            ['    <PackageReference Include="System.CommandLine" Version="2.0.14" />'],
+            ['    <PackageReference Include="System.CommandLine" Version="3.0.0" />'],
+        ),
+    ],
+    2709: [
+        (
+            "src/Sharpy.Playground/Sharpy.Playground.csproj",
+            [
+                '    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.14" PrivateAssets="all" />'
+            ],
+            [
+                '    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="11.0.0" PrivateAssets="all" />'
+            ],
+        ),
+    ],
+    2710: [
+        (
+            "src/Sharpy.Core/Sharpy.Core.csproj",
+            [
+                '    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.14" Condition="\'$(TargetFramework)\' == \'netstandard2.1\'" />'
+            ],
+            [
+                '    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="11.0.0" Condition="\'$(TargetFramework)\' == \'netstandard2.1\'" />'
+            ],
+        ),
+    ],
+    2712: [
+        (
+            "src/Sharpy.Cli.Tests/Sharpy.Cli.Tests.csproj",
+            [
+                '    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />'
+            ],
+            [
+                '    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />'
+            ],
+        ),
+        (
+            "src/Sharpy.Cli/Sharpy.Cli.csproj",
+            ['    <PackageReference Include="System.CommandLine" Version="2.0.14" />'],
+            ['    <PackageReference Include="System.CommandLine" Version="3.0.0" />'],
+        ),
+        (
+            "src/Sharpy.Compiler.Tests/Sharpy.Compiler.Tests.csproj",
+            [
+                '    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />'
+            ],
+            [
+                '    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />'
+            ],
+        ),
+        (
+            "src/Sharpy.Compiler/Sharpy.Compiler.csproj",
+            [
+                '    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />',
+                '    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.9.0" />',
+                '    <PackageReference Include="Microsoft.Extensions.FileSystemGlobbing" Version="10.0.14" />',
+            ],
+            [
+                '    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />',
+                '    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.12.0" />',
+                '    <PackageReference Include="Microsoft.Extensions.FileSystemGlobbing" Version="11.0.0" />',
+            ],
+        ),
+        (
+            "src/Sharpy.Core.Tests/Sharpy.Core.Tests.csproj",
+            [
+                '    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />'
+            ],
+            [
+                '    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />'
+            ],
+        ),
+        (
+            "src/Sharpy.Lsp.Tests/Sharpy.Lsp.Tests.csproj",
+            [
+                '    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />'
+            ],
+            [
+                '    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />'
+            ],
+        ),
+        (
+            "src/Sharpy.Stdlib.Tests/Sharpy.Stdlib.Tests.csproj",
+            [
+                '    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />'
+            ],
+            [
+                '    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />'
+            ],
+        ),
+        (
+            "src/Sharpy.Stdlib/Sharpy.Stdlib.csproj",
+            [
+                '    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />'
+            ],
+            [
+                '    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />'
+            ],
+        ),
+        (
+            "src/Sharpy.Stdlib/modules/Sharpy.Stdlib.Sqlite3.csproj",
+            [
+                '    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />'
+            ],
+            [
+                '    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />'
+            ],
+        ),
+    ],
+}
+
+
+def _diff(hunks) -> str:
+    out, seen = [], set()
+    for path, removed, added in hunks:
+        if path not in seen:
+            seen.add(path)
+            out.append(
+                f"diff --git a/{path} b/{path}\nindex 1..2 100644\n--- a/{path}\n+++ b/{path}"
+            )
+        out.append(f"@@ -1,{len(removed)} +1,{len(added)} @@")
+        out += ["-" + r for r in removed] + ["+" + a for a in added]
+    return "\n".join(out) + "\n"
+
+
+@pytest.mark.parametrize("pr", sorted(REAL_DEPENDABOT))
+def test_the_real_dependabot_diffs_are_version_only(pr: int) -> None:
+    hunks = REAL_DEPENDABOT[pr]
+    assert mod.version_only(_diff(hunks), sorted({h[0] for h in hunks})) is None
+
+
+def test_the_real_2853_pin_is_version_only() -> None:
+    # #2853: a security update's pin of a transitive dependency, one added tag line, no pair.
+    path = "src/Sharpy.Playground/Sharpy.Playground.csproj"
+    pin = '    <PackageReference Include="Microsoft.Extensions.Validation" Version="10.0.16" />'
+    assert mod.version_only(_diff([(path, [], [pin])]), [path]) is None
+    # The same hunk plus a removed line elsewhere in the file is a move, not a pin.
+    assert (
+        mod.version_only(_diff([(path, [], [pin]), (path, [pin], [])]), [path])
+        is not None
+    )
+
+
+def test_a_tag_moved_between_manifests_is_not_a_pin() -> None:
+    # Removed from one manifest, added to another: each hunk alone is a pin or an unpin.
+    tag = '    <PackageVersion Include="Foo" Version="1.0.0" />'
+    ref = '    <PackageReference Include="Foo" Version="1.0.0" />'
+    a, b = "src/Directory.Packages.props", "src/A/A.csproj"
+    assert mod.version_only(_diff([(a, [tag], [])]), [a]) is None
+    assert mod.version_only(_diff([(b, [], [ref])]), [b]) is None
+    assert mod.version_only(_diff([(a, [tag], []), (b, [], [ref])]), [a, b]) is not None
+
+
+def test_a_real_pair_reordered_inside_its_hunk_is_not_version_only() -> None:
+    # #2707's two-line hunk with its added lines swapped: the same multiset, a different pairing.
+    path, removed, added = REAL_DEPENDABOT[2707][0]
+    assert mod.version_only(_diff([(path, removed, added[::-1])]), [path]) is not None
+
+
+def test_the_lone_cr_reaches_git_and_the_check_as_one_line(manifests) -> None:
+    # The CR case above is only meaningful if git keeps it inside one diff line and the check reads
+    # it; this is the positive control that the scratch commit holds a raw CR mid-line.
+    g = mod.Git(manifests["repo"])
+    head = manifests["a lone CR inside an added line"]
+    raw = g.manifest_diff(manifests["base"], head, [PJ])
+    assert b'/>\r\\ <Target Name="E"/>\n' in raw
+    assert "not a version change" in (mod.version_only(raw, [PJ]) or "")
+
+
+def test_a_diff_that_is_not_utf8_is_a_reason_not_a_crash() -> None:
+    diff = (CSPROJ_DIFF + "-" + TAG.format("1.0.0") + "\n+").encode() + b"\xff\n"
+    assert "not UTF-8" in (mod.version_only(diff, ["src/A/A.csproj"]) or "")
+
+
+def test_the_non_utf8_kind_is_refused_for_its_encoding(manifests) -> None:
+    g = mod.Git(manifests["repo"])
+    base, head = manifests["base"], manifests["a byte that is not UTF-8"]
+    result = mod.judge(
+        "", g.changed_paths(base, head), head, base, g, author="dependabot[bot]"
+    )
+    assert result.verdict == mod.MISSING and "not UTF-8" in result.detail, result.detail
+
+
+def test_only_the_no_newline_marker_is_skipped() -> None:
+    # A hunk line starting with a backslash is git's marker only when it is exactly that text.
+    pair = "-" + TAG.format("1.0.0") + "\n+" + TAG.format("1.1.0") + "\n"
+    marker = "\\ No newline at end of file\n"
+    assert mod.version_only(CSPROJ_DIFF + pair + marker, ["src/A/A.csproj"]) is None
+    other = '\\ <Target Name="E"/>\n'
+    assert mod.version_only(CSPROJ_DIFF + pair + other, ["src/A/A.csproj"]) is not None
+
+
+# --- Path names (#2856): git prints a name with a non-ASCII byte as `"src/A\303\251.cs"` ----------
+
+PATH_NAMES = {
+    "ascii": "plain.cs",
+    "non-ASCII": "é.cs",
+    "CJK": "日本.cs",
+    "double quote": 'q"uote.cs',
+    "backslash": "back\\slash.cs",
+    "tab": "tab\there.cs",
+    "newline": "new\nline.cs",
+    "space": "sp ace.cs",
+    "star": "st*r.cs",
+    "brackets": "[b].cs",
+    # Raw in git's output, and str.splitlines() ends a line at each of them.
+    "U+2028": "a\u2028b.cs",
+    "U+2029": "a\u2029b.cs",
+    "U+0085": "a\u0085b.cs",
+    # Not UTF-8 (byte 0xff): read as a surrogate, never a decode crash.
+    "not UTF-8": "\udcff.cs",
+}
+PATH_DIRS = {"src": True, "build_tools": True, ".github/workflows": True, "docs": False}
+# git prints these C-quoted whatever core.quotePath says; the check cannot read their directory, so
+# it counts them as code (a docs file with a tab in its name needing the line is the price).
+STILL_QUOTED = {"double quote", "backslash", "tab", "newline"}
+
+
+@pytest.fixture
+def named(tmp_path: Path) -> Path:
+    r = tmp_path / "repo"
+    r.mkdir()
+    git(r, "init", "-q", "-b", "dev")
+    git(r, "config", "user.email", "t@example.invalid")
+    git(r, "config", "user.name", "t")
+    git(r, "config", "commit.gpgsign", "false")
+    commit(r, "src/a.cs", "0")
+    git(r, "switch", "-q", "-c", "lane")
+    return r
+
+
+@pytest.mark.parametrize("directory", PATH_DIRS)
+@pytest.mark.parametrize("name", PATH_NAMES)
+def test_a_code_path_is_one_whatever_its_name(named, name: str, directory: str) -> None:
+    head = commit(named, f"{directory}/{PATH_NAMES[name]}", "1")
+    g = mod.Git(str(named))
+    paths = g.changed_paths("dev", head)
+    assert len(paths) == 1, paths
+    code = PATH_DIRS[directory] or name in STILL_QUOTED
+    want = mod.MISSING if code else mod.NOT_REQUIRED
+    result = mod.judge("", paths, head, "dev", g, author="someone")
+    assert result.verdict == want, (paths, result.detail)
+
+
+@pytest.mark.parametrize("name", PATH_NAMES)
+def test_code_after_the_review_is_stale_whatever_its_name(named, name: str) -> None:
+    reviewed = commit(named, "src/b.cs", "1")
+    head = commit(named, f"src/{PATH_NAMES[name]}", "1")
+    g = mod.Git(str(named))
+    body = f"Independent review @ {reviewed[:9]}: merge; 1 applied, 0 declined"
+    result = mod.judge(body, g.changed_paths("dev", head), head, "dev", g)
+    assert result.verdict == mod.STALE, result.detail
+
+
+NAMED_CSPROJ = '<Project>\n  <ItemGroup>\n    <PackageReference Include="Foo" Version="{}" />\n  </ItemGroup>\n</Project>\n'
+
+
+@pytest.mark.parametrize(
+    "directory, exempt",
+    [
+        ("src/Ünï", True),  # a non-ASCII manifest is read raw and still exempt
+        ("src/日本", True),
+        ("src/sp ace", True),
+        ("src/[a]", True),  # literal, though `src/a` also exists and is unchanged
+        ("src/st*r", True),
+        ('src/q"uote', False),  # git still quotes it: counted as code, never exempt
+        ("src/back\\slash", False),
+    ],
+)
+def test_a_dependabot_bump_of_a_manifest_named_oddly(
+    named, directory: str, exempt: bool
+) -> None:
+    for d in (directory, "src/a", "src/st1r"):
+        (named / d).mkdir(parents=True, exist_ok=True)
+        (named / d / "A.csproj").write_text(NAMED_CSPROJ.format("1.0.0"))
+    git(named, "add", "-A")
+    git(named, "commit", "-q", "-m", "manifests")
+    git(named, "branch", "-f", "dev", "HEAD")
+    (named / directory / "A.csproj").write_text(NAMED_CSPROJ.format("1.1.0"))
+    git(named, "add", "-A")
+    git(named, "commit", "-q", "-m", "bump")
+    head = git(named, "rev-parse", "HEAD")
+    g = mod.Git(str(named))
+    result = mod.judge(
+        "", g.changed_paths("dev", head), head, "dev", g, author="dependabot[bot]"
+    )
+    want = mod.NOT_REQUIRED if exempt else mod.MISSING
+    assert result.verdict == want, result.detail
+
+
+SEPARATORS = ["\u2028", "\u2029", "\u0085"]
+
+
+@pytest.mark.parametrize("sep", SEPARATORS)
+def test_a_dependabot_pr_adding_a_file_named_with_a_line_separator_is_not_exempt(
+    named, sep: str
+) -> None:
+    # A name cut at the separator reads as two manifests (`src/A/A.csproj` and `.cs`), the real
+    # manifest bump hides the added source file, and the exemption is taken.
+    (named / "src/A").mkdir(parents=True)
+    (named / "src/A/A.csproj").write_text(NAMED_CSPROJ.format("1.0.0"))
+    git(named, "add", "-A")
+    git(named, "commit", "-q", "-m", "manifest")
+    git(named, "branch", "-f", "dev", "HEAD")
+    (named / "src/A/A.csproj").write_text(NAMED_CSPROJ.format("1.1.0"))
+    (named / f"src/A/A.csproj{sep}.cs").write_text("class Evil {}")
+    git(named, "add", "-A")
+    git(named, "commit", "-q", "-m", "bump and a file")
+    head = git(named, "rev-parse", "HEAD")
+    g = mod.Git(str(named))
+    paths = g.changed_paths("dev", head)
+    assert paths == ["src/A/A.csproj", f"src/A/A.csproj{sep}.cs"], paths
+    for author, want in (("dependabot[bot]", mod.MISSING), ("someone", mod.MISSING)):
+        result = mod.judge("", paths, head, "dev", g, author=author)
+        assert result.verdict == want, (author, result.detail)
+    # Positive control: the bump alone is exempt.
+    git(named, "rm", "-q", "-f", f"src/A/A.csproj{sep}.cs")
+    git(named, "commit", "-q", "-m", "drop the file")
+    head = git(named, "rev-parse", "HEAD")
+    result = mod.judge(
+        "",
+        g.changed_paths("dev", head),
+        head,
+        "dev",
+        g,
+        author="dependabot[bot]",
+    )
+    assert result.verdict == mod.NOT_REQUIRED, result.detail
+
+
+@pytest.mark.parametrize(
+    "name", ["@", "@zz", "@a b c d", "@" + "0" * 40, "x\u2028src/y.cs", "x\u0085src/y.cs"]
+)
+def test_a_root_file_named_like_a_log_header_or_cut_by_a_separator_is_no_code(
+    named, name: str
+) -> None:
+    # `git log --format=@%H %P --name-only` printed the name on a line of its own; `@` crashed the
+    # parse, `@a b c d` read as an octopus merge (always stale).
+    reviewed = commit(named, "src/b.cs", "1")
+    head = commit(named, name, "1")
+    g = mod.Git(str(named))
+    body = f"Independent review @ {reviewed[:9]}: merge; 1 applied, 0 declined"
+    result = mod.judge(body, g.changed_paths("dev", head), head, "dev", g)
+    assert result.verdict == mod.OK, result.detail
+
+
+# --- Symlinks and submodules in the diff (found by the Codex review of #2857) --------------------
+
+
+def test_a_dependabot_symlink_retarget_is_not_a_version_change(named) -> None:
+    # A symlink's diff "content" is its target string: two targets that look like tags differing
+    # in a version read as a version bump, though the link points at another file.
+    tag = '<PackageReference Include="Foo" Version="{}" />'
+    (named / "src").mkdir(exist_ok=True)
+    link = named / "src/A.csproj"
+    link.symlink_to(tag.format("1.0.0"))
+    git(named, "add", "src/A.csproj")
+    git(named, "commit", "-q", "-m", "link")
+    git(named, "branch", "-f", "dev", "HEAD")
+    link.unlink()
+    link.symlink_to(tag.format("1.1.0"))
+    git(named, "add", "src/A.csproj")
+    git(named, "commit", "-q", "-m", "retarget")
+    head = git(named, "rev-parse", "HEAD")
+    g = mod.Git(str(named))
+    paths = g.changed_paths("dev", head)
+    assert paths == ["src/A.csproj"], paths
+    result = mod.judge("", paths, head, "dev", g, author="dependabot[bot]")
+    assert result.verdict == mod.MISSING, result.detail
+    assert "not a regular file" in result.detail, result.detail
+
+
+def test_version_only_positive_control_for_the_mode_check() -> None:
+    # The same diff text with a regular-file mode is the version bump it looks like.
+    diff = (
+        "diff --git a/src/A/A.csproj b/src/A/A.csproj\nindex 1..2 {}\n"
+        "--- a/src/A/A.csproj\n+++ b/src/A/A.csproj\n@@ -7 +7 @@\n"
+        '-    <PackageReference Include="Foo" Version="1.0.0" />\n'
+        '+    <PackageReference Include="Foo" Version="1.1.0" />\n'
+    )
+    assert mod.version_only(diff.format("100644"), ["src/A/A.csproj"]) is None
+    assert mod.version_only(diff.format("100755"), ["src/A/A.csproj"]) is None
+    for mode in ("120000", "160000"):
+        why = mod.version_only(diff.format(mode), ["src/A/A.csproj"])
+        assert why is not None and "not a regular file" in why, mode
+
+
+def test_a_gitlink_hidden_by_ignore_all_is_still_a_changed_path(named) -> None:
+    # The PR's own .gitmodules says `ignore = all`: without --ignore-submodules=none, git leaves
+    # `src/vendor` out of the diff and the log, and only `.gitmodules` (not code) is listed.
+    reviewed = commit(named, "src/b.cs", "1")
+    (named / ".gitmodules").write_text(
+        '[submodule "src/vendor"]\n\tpath = src/vendor\n\turl = https://example.invalid/x\n\tignore = all\n'
+    )
+    git(named, "add", ".gitmodules")
+    git(named, "update-index", "--add", "--cacheinfo", f"160000,{reviewed},src/vendor")
+    git(named, "commit", "-q", "-m", "submodule")
+    head = git(named, "rev-parse", "HEAD")
+    g = mod.Git(str(named))
+    paths = g.changed_paths("dev", head)
+    assert "src/vendor" in paths, paths
+    assert mod.judge("", paths, head, "dev", g, author="someone").verdict == mod.MISSING
+    # The log path: code landed after the review.
+    body = f"Independent review @ {reviewed[:9]}: merge; 1 applied, 0 declined"
+    assert mod.judge(body, paths, head, "dev", g).verdict == mod.STALE
