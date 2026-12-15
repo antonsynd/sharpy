@@ -1,0 +1,15 @@
+# P78 review F2b (lead ruling, interim until N5, #2425): a read in a loop body before the body's own
+# declaration of the name. Python reads the previous iteration's value (5); the read would bind the module
+# variable declared below (100). It is refused.
+def f() -> int:
+    t: int = 0
+    for it in range(2):
+        if it == 1:
+            t = x
+        x: int = it + 5
+    return t
+
+x: int = 100
+
+def main() -> None:
+    print(f())

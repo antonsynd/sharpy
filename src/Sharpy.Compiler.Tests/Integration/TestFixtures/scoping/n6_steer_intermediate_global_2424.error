@@ -1,0 +1,2 @@
+SPY0621: The store to 'x' would write the module's variable 'x', and a bare store stays in its own function (N6): declare 'global x' in this function @15:13
+!count 1

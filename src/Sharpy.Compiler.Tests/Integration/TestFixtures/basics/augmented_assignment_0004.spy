@@ -2,6 +2,7 @@
 x: int = 10
 
 def main():
+    global x
     print(x)
 
     x += 5

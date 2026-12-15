@@ -46,6 +46,7 @@ name ??= "Anonymous"  # name is still "Alice"
 _instance: MyService | None = None
 
 def get_service() -> MyService:
+    global _instance
     _instance ??= MyService()  # Create only if None
     return _instance
 
@@ -266,6 +267,7 @@ _instance: MyService | None = None
 _lock: object = object()
 
 def get_instance() -> MyService:
+    global _instance
     if _instance is None:
         with lock(_lock):
             _instance ??= MyService()

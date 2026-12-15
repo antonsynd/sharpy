@@ -1,0 +1,27 @@
+# The controls of later_module_read_top_*_2425 (P78 review F2b): a top-level declaration BEFORE the read
+# binds the read to the local (6), and so does an enclosing function's declaration before its nested def
+# (5); a nested def's own declaration leaves its enclosing function's read of the module variable (100).
+# python3: 6, then 5 100.
+def f() -> int:
+    x: int = 3
+    y: int = x
+    return y + x
+
+def g() -> int:
+    x: int = 5
+    def h() -> int:
+        return x
+    return h()
+
+def k() -> int:
+    def inner() -> int:
+        x: int = 1
+        return x
+    inner()
+    return x
+
+x: int = 100
+
+def main() -> None:
+    print(f())
+    print(g(), k())

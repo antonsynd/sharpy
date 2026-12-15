@@ -55,6 +55,8 @@ public class CfgStatementTotalityTests
         nameof(VariableDeclaration),
         nameof(AssertStatement),
         nameof(PassStatement),
+        nameof(GlobalStatement),
+        nameof(NonlocalStatement),
         nameof(YieldStatement),
         nameof(UnionDef),
         nameof(DelegateDef),

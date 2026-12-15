@@ -1,0 +1,53 @@
+# plan-4f7aad D5 (#2424, #1839): every store below binds a rebinding-chain member whose chain root
+# is another binding, and code generation reads that root from CodeGenInfo.BindingChainRoot:
+# a `global` store chain over a module variable, a `nonlocal` store chain over an enclosing local
+# read after the nested def runs, and a runtime-checked local (a suppressing `with`) stored twice,
+# whose stores and read share the ROOT's assigned-flag (python 3.15: 9 9 11 22 2 and the
+# UnboundLocalError message).
+class Sup:
+    def __enter__(self) -> int:
+        return 1
+    def __exit__(self, t: object?, v: Exception?, b: object?) -> bool:
+        return True
+
+def maybe_raise(flag: bool) -> None:
+    if flag:
+        raise ValueError("boom")
+
+total: int = 1
+
+def add() -> None:
+    global total
+    total = total + 2
+    total = total * 3
+    print(total)
+
+def make() -> () -> int:
+    count: int = 0
+    def step() -> int:
+        nonlocal count
+        count = count + 1
+        count = count + 10
+        return count
+    step()
+    print(count)
+    return step
+
+def flagged(flag: bool) -> None:
+    n: int
+    with Sup():
+        maybe_raise(flag)
+        n = 1
+        n = n + 1
+    try:
+        print(n)
+    except UnboundLocalError as e:
+        print(str(e))
+
+def main() -> None:
+    add()
+    print(total)
+    s: () -> int = make()
+    print(s())
+    flagged(False)
+    flagged(True)

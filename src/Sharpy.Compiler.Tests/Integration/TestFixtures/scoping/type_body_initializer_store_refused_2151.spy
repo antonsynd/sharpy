@@ -1,0 +1,11 @@
+# plan-4f7aad D4 (R-SY, #2151; #2424 comment 7421509157, Q1 "SPY0621", Q2 "Refuse"): a field
+# initializer is no function, so nothing there can declare 'global total'. Its walrus to the module
+# variable was SPY0908 CS0103 'Total__set'; it is SPY0621 with the type-body steer. python binds a
+# class attribute C.total and prints `5 1`.
+total: int = 1
+
+class C:
+    y: int = (total := 5)
+
+def main() -> None:
+    print(C().y, total)

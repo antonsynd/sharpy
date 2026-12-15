@@ -1,0 +1,9 @@
+SPY0619: 'x' is ambiguous in a '@static' initializer: 'Own.x' is the '@static' attribute whose declaration holds the read @17:14
+SPY0619: 'f' is ambiguous in a field initializer: 'Own.f' is the instance attribute whose declaration holds the read @18:14
+SPY0619: 'size' is ambiguous in a '@static' initializer: 'Own.size' is a '@static' attribute declared later than 'area' @20:17
+SPY0619: 'K' is ambiguous in a '@static' initializer: 'Own.K' is a 'const' declared later than 'v' @22:14
+Python reads the outer 'size' here
+Write 'Own.size' to read the member
+!count 4
+!SPY0200
+!SPY0401

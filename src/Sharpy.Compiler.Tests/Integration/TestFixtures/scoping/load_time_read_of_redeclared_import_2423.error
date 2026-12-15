@@ -1,0 +1,6 @@
+SPY0204: 'Math' is already defined in this module (constant, line 10) @4:20
+SPY0204: 'Environment' is already defined in this module (function, line 13) @4:26
+SPY0204: 'Char' is already defined in this module (property, line 17) @4:39
+!count 3
+!SPY0203
+!SPY0619

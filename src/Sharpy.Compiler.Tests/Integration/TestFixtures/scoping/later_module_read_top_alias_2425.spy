@@ -1,0 +1,12 @@
+# P78 second review, finding 3 (lead ruling F2b, interim until N5, #2425): a local type alias named x AFTER
+# the read makes the name the function's local in python, so the read raises UnboundLocalError; Sharpy's
+# read would bind the module variable declared below (100). It is refused.
+def f() -> int:
+    r: int = x
+    type x = int
+    return r
+
+x: int = 100
+
+def main() -> None:
+    print(f())

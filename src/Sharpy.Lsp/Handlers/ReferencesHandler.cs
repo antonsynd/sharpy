@@ -45,7 +45,7 @@ internal sealed class SharpyReferencesHandler : ReferencesHandlerBase
 
         var locations = new System.Collections.Generic.List<Location>();
         var seen = new RangeDedupe();
-        var bindings = DeclarationCursorResolver.BindingSet(symbol, analysis.SemanticQuery);
+        var bindings = DeclarationCursorResolver.BindingSet(symbol, analysis);
 
         foreach (var binding in bindings)
         {

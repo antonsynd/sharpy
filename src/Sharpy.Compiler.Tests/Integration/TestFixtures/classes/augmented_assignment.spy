@@ -26,6 +26,7 @@ class Accumulator:
 counter: int = 0
 
 def main():
+    global counter
     acc = Accumulator(100)
     print(acc.get_total())
 

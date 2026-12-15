@@ -39,6 +39,12 @@ internal partial class TypeChecker
     // Track current function return type for return statement checking
     private SemanticType? _currentFunctionReturnType = null;
 
+    // The block-scoped bindings of the function-like body being checked and of every enclosing one, innermost first
+    // (P78 review F2b, #2425): TryRefuseReadPastBlockOfLaterModuleVariable asks them whether python would read a local
+    // where a bare read binds a module variable declared below. Lambdas and comprehensions push nothing: they bind no
+    // block-scoped name.
+    private ImmutableStack<FunctionBlockBindings> _enclosingFunctionBodies = ImmutableStack<FunctionBlockBindings>.Empty;
+
     // Expected type for constructor inference (Some/None()/Ok/Err)
     // Set temporarily when checking initializers, return values, and arguments
     private SemanticType? _expectedType = null;
@@ -282,7 +288,7 @@ internal partial class TypeChecker
     private bool _hoistedInitializerCallRepeated;
     // Names of the module's top-level @dataclass classes, read from the AST before any class is checked:
     // a subclass checked before its dataclass base must not assume an implicit constructor (#2508).
-    private HashSet<string> _moduleDataclassNames = new(StringComparer.Ordinal);
+    private HashSet<TypeSymbol> _moduleDataclassSymbols = new(ReferenceEqualityComparer.Instance);
 
     // Symbols of range(...)-loop induction variables currently in scope that are provably >= 0
     // (single-arg range, or non-negative-literal start with positive step) AND not reassigned in
@@ -516,10 +522,24 @@ internal partial class TypeChecker
     /// Gets the type for a VariableSymbol from SemanticBinding.
     /// Falls back to symbol.Type for symbols not tracked by this binding.
     /// </summary>
+    /// <remarks>
+    /// An aliased from-import binds a clone of the export, made at import binding, before any
+    /// declaration is checked; its own type is that moment's copy (for a module variable's
+    /// <c>auto</c>, ModuleLoader's unresolved annotation). The export is the declared symbol
+    /// (plan-777361 D1), so the clone reads the type its declaration was checked to.
+    /// </remarks>
     private SemanticType GetVariableType(VariableSymbol symbol)
     {
-        var bindingType = SemanticBinding.GetVariableType(symbol);
-        return bindingType != SemanticType.Unknown ? bindingType : symbol.Type;
+        // An unannotated module-level or type-level value is typed at its first read (plan-777361 D2).
+        if (_valueSites.Count > 0)
+            CheckValueAtFirstRead(symbol);
+
+        // An import clone the binding has not typed reads its declaration's type.
+        if (symbol.OriginSymbol != null && SemanticBinding.GetVariableType(symbol) == SemanticType.Unknown
+            && symbol.DeclarationRoot() is VariableSymbol { Type: not UnknownType } declaration
+            && !ReferenceEquals(declaration, symbol))
+            return declaration.Type;
+        return GetVariableTypeRaw(symbol);
     }
 
     /// <summary>
@@ -663,14 +683,19 @@ internal partial class TypeChecker
         _isEntryPoint = isEntryPoint;
         _cancellationToken = cancellationToken;
         _cancellationCheckCounter = 0;
+        _loadTimeModuleBody = module.Body;
 
         // Propagate SemanticBinding to sub-services
         _genericInference.SemanticBinding = SemanticBinding;
 
-        _moduleDataclassNames = module.Body.OfType<ClassDef>()
-            .Where(c => DataclassSynthesis.ReadOptions(c) != null)
-            .Select(c => c.Name)
-            .ToHashSet(StringComparer.Ordinal);
+        // By symbol, not name: a nested class sharing a module dataclass's name is not that
+        // dataclass (#2796 review).
+        _moduleDataclassSymbols = new HashSet<TypeSymbol>(
+            module.Body.OfType<ClassDef>()
+                .Where(c => DataclassSynthesis.ReadOptions(c) != null)
+                .Select(c => LookupTypeDefinitionSymbol(c, c.Name))
+                .OfType<TypeSymbol>(),
+            ReferenceEqualityComparer.Instance);
 
         // Pre-pass: resolve return types and parameter types for all module-level functions
         // so that forward references from class methods have resolved type information.
@@ -724,23 +749,34 @@ internal partial class TypeChecker
             }
         } while (foldedAny);
 
-        // Dependency-graph DFS cycle detection for module-level consts (#1728).
-        // Type-independent: works for int, float, str, bool, decimal — any const whose
-        // value was not folded in the fixed-point pass above.
-        DetectConstantCycles(module);
+        // A const cycle (#1728) is the validation pipeline's: InitializerCycleValidator holds every
+        // value with an initializer in one graph (plan-775c50 D8).
+
+        // Pre-pass (plan-4f7aad D1): every body's `global` / `nonlocal` names, and each `global`'s
+        // module binding, before the first narrowing flow below and before any body is checked.
+        RecordN6BodyDeclarations(module);
 
         // Compute statement-level narrowing facts for the module body (#1042). Module-level code is
         // its own narrowing scope; nested functions/lambdas get their own flow when checked.
         var previousFlow = _narrowingFlow;
         var previousFacts = _currentFacts;
-        _narrowingFlow = ComputeNarrowingFlow(module.Body);
+        _moduleNarrowingFlow = ComputeNarrowingFlow(module.Body);
+        _narrowingFlow = _moduleNarrowingFlow;
         _currentFacts = System.Array.Empty<Analysis.ControlFlow.NarrowingFact>();
+
+        // Pre-pass (plan-777361 D2): every declared type — annotated module variables and properties,
+        // each type's annotated members, nested types included — before any body or initializer, so
+        // no read is untyped because of where its declaration stands.
+        ResolveDeclaredTypesBeforeBodies(module);
 
         foreach (var statement in module.Body)
         {
             _cancellationToken.ThrowIfCancellationRequested();
             CheckStatement(statement);
         }
+
+        // D10: every alias's target, judged where the alias is declared, now that every scope is whole.
+        JudgePendingTypeAliasTargets();
 
         _narrowingFlow = previousFlow;
         _currentFacts = previousFacts;
@@ -791,7 +827,11 @@ internal partial class TypeChecker
             // The file's NAME, not its symbol identity (#1433): module-class derivation must keep
             // working for an entry file whose symbol paths are nulled for the #1087 contract.
             codeGenInfoComputer.ComputeForModule(module, ModuleIdentityFilePath ?? _currentFilePath, _isEntryPoint,
-                SourceRootPath, ImportFactsBinding, RootNamespace);
+                SourceRootPath, ImportFactsBinding, RootNamespace, DeferredCycleFiles);
+
+            // plan-775c50 D6: the async uses of Guarded values, read from the storage facts just computed.
+            AsyncGuardedUseAnalyzer.Analyze(module, _semanticInfo, SemanticBinding, ImportFactsBinding,
+                requireBound: _diagnostics.ErrorCount == 0);
         }
 
         _logger.LogInfo($"Completed type checking ({module.Body.Length} statements, {_diagnostics.ErrorCount} errors)");
@@ -848,180 +888,6 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Reports SPY0278 on every constant that lies on a reference cycle (#1728). The graph is
-    /// built structurally from initializer expressions and walked with a DFS, so it is independent
-    /// of the constant's TYPE and of whether the fixed-point fold above could evaluate it: an
-    /// acyclic chain the folder cannot evaluate (<c>const A: int = ident(5)</c>) runs, and a
-    /// <c>float</c>/<c>str</c>/<c>bool</c> cycle is refused like an <c>int</c> one.
-    /// <para><b>Scope of the graph.</b> Module-level consts (keyed by name) AND the consts of every
-    /// type body — class, struct, interface and union, nested ones included (keyed by the type's
-    /// dotted path, <c>Outer.Inner.Member</c>). A type-body const reaches another through the
-    /// qualified spelling (<c>Host.B</c>) or, from a sibling's initializer, by bare name (P21h D8
-    /// admits a bare <c>const</c> sibling in a const initializer): a bare name in a type-body const
-    /// names that body's member when the body declares one, else a module const. A class-level
-    /// cycle was SPY0908/CS0110 ("the evaluation of the constant value involves a circular
-    /// definition") and a module↔class cycle SPY0908/CS0133 before they entered this graph; a
-    /// bare-name cycle (<c>const B: int = B + 1</c>), and any cycle in a struct, interface, union
-    /// or nested type, ran printing the <c>static readonly</c> default before its arm here
-    /// (P21h, lead ruling on gen-reads' cell; #2384). Two shapes are impossible rather than
-    /// missing: a FUNCTION-level const cannot forward-reference (SPY0200 — its scope is
-    /// sequential), and a CROSS-MODULE const cycle needs each module to import the other, which
-    /// SPY0302 ("Circular dependency detected") already refuses.</para>
-    /// <para><b>Deliberately partial dispatch.</b> The member-name switch lists the statement kinds
-    /// that declare a member name in a type body (any other kind — <c>pass</c>, a docstring — names
-    /// none, so a bare name falls to the module lookup), and <c>QualifiedTypePath</c> reads only an
-    /// identifier chain rooted at a module-level type, the one spelling that names a type-body
-    /// const from outside its body.</para>
-    /// <para><b>No lambda boundary.</b> Unlike the walrus walk (<c>ContainsWalrusExpression</c>),
-    /// this walk does not stop at a <see cref="LambdaExpression"/>: the walrus rule is about where
-    /// a binding takes effect, while a const initializer's VALUE flows through an
-    /// immediately-invoked lambda — <c>const A: int = (lambda: B)()</c> is a dependency on
-    /// <c>B</c>, and stopping there printed <c>0 1</c> for a cycle.</para>
-    /// </summary>
-    private void DetectConstantCycles(Module module)
-    {
-        var constDecls = new Dictionary<string, Parser.Ast.VariableDeclaration>();
-        // The type body a type-body const is declared in: its dotted path and the names its body
-        // declares, which a bare name in the const's initializer reads before a module const.
-        var typeBodyOf = new Dictionary<string, (string Path, HashSet<string> MemberNames)>();
-
-        void CollectTypeBodyConsts(string path, IEnumerable<Statement> body)
-        {
-            // Type-body consts have not been checked yet (the type checks run after this pass), so
-            // there is no folded value to filter on — every one enters the graph and the DFS
-            // decides. A non-cyclic member simply has no back edge.
-            var memberNames = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var member in body.Select(m => m.UnwrapDecorated()))
-            {
-                switch (member)
-                {
-                    case Parser.Ast.VariableDeclaration variable:
-                        memberNames.Add(variable.Name);
-                        if (variable.IsConst && variable.InitialValue != null)
-                        {
-                            constDecls[$"{path}.{variable.Name}"] = variable;
-                            typeBodyOf[$"{path}.{variable.Name}"] = (path, memberNames);
-                        }
-                        break;
-                    case FunctionDef function:
-                        memberNames.Add(function.Name);
-                        break;
-                    case PropertyDef property when property.ExplicitInterface == null:
-                        memberNames.Add(property.Name);
-                        break;
-                    case EventDef @event:
-                        memberNames.Add(@event.Name);
-                        break;
-                }
-                if (member.TryGetNestedDeclaration(out var nested))
-                {
-                    memberNames.Add(nested.Name);
-                    CollectTypeBodyConsts($"{path}.{nested.Name}", nested.Body);
-                }
-            }
-        }
-
-        foreach (var statement in module.Body.Select(s => s.UnwrapDecorated()))
-        {
-            if (statement is Parser.Ast.VariableDeclaration { IsConst: true } decl
-                && decl.InitialValue != null
-                && _symbolTable.Lookup(decl.Name) is VariableSymbol { IsConstant: true, ConstantValue: null })
-            {
-                constDecls[decl.Name] = decl;
-            }
-            else if (statement.TryGetNestedDeclaration(out var typeDeclaration))
-            {
-                CollectTypeBodyConsts(typeDeclaration.Name, typeDeclaration.Body);
-            }
-        }
-
-        if (constDecls.Count == 0)
-            return;
-
-        var deps = new Dictionary<string, HashSet<string>>();
-        foreach (var (name, decl) in constDecls)
-        {
-            var referencedConsts = new HashSet<string>();
-            var typeBody = typeBodyOf.TryGetValue(name, out var declaringBody) ? declaringBody : default;
-            AstHelper.ContainsDescendant(
-                decl.InitialValue!,
-                n =>
-                {
-                    if (n is Identifier id && typeBody.MemberNames?.Contains(id.Name) == true)
-                    {
-                        // A bare name the declaring type body declares is that member: a sibling
-                        // const is an edge, any other member kind is not a const.
-                        if (constDecls.ContainsKey($"{typeBody.Path}.{id.Name}"))
-                            referencedConsts.Add($"{typeBody.Path}.{id.Name}");
-                    }
-                    else if (n is Identifier moduleId
-                        && _symbolTable.Lookup(moduleId.Name) is VariableSymbol { IsConstant: true } vs
-                        && constDecls.ContainsKey(vs.Name))
-                    {
-                        referencedConsts.Add(vs.Name);
-                    }
-                    else if (n is MemberAccess memberAccess
-                        && QualifiedTypePath(memberAccess.Object) is { } ownerPath
-                        && constDecls.ContainsKey($"{ownerPath}.{memberAccess.Member}"))
-                    {
-                        referencedConsts.Add($"{ownerPath}.{memberAccess.Member}");
-                    }
-                    return false;
-                });
-            deps[name] = referencedConsts;
-        }
-
-        var onCycle = new HashSet<string>();
-        var visited = new HashSet<string>();
-        var inProgress = new HashSet<string>();
-
-        void Dfs(string name, List<string> path)
-        {
-            if (visited.Contains(name))
-                return;
-            if (inProgress.Contains(name))
-            {
-                var cycleStart = path.IndexOf(name);
-                for (int i = cycleStart; i < path.Count; i++)
-                    onCycle.Add(path[i]);
-                return;
-            }
-            inProgress.Add(name);
-            path.Add(name);
-            if (deps.TryGetValue(name, out var neighbors))
-            {
-                foreach (var neighbor in neighbors)
-                    Dfs(neighbor, path);
-            }
-            path.RemoveAt(path.Count - 1);
-            inProgress.Remove(name);
-            visited.Add(name);
-        }
-
-        foreach (var name in constDecls.Keys)
-            Dfs(name, new List<string>());
-
-        foreach (var name in onCycle)
-        {
-            var decl = constDecls[name];
-            AddError(
-                $"Circular constant reference: '{name}' depends on a constant that references it back",
-                decl.LineStart, decl.ColumnStart,
-                code: DiagnosticCodes.Semantic.CircularConstantReference,
-                span: decl.Span);
-        }
-
-        // The dotted path of a qualified type reference rooted at a module-level type
-        // (`Host`, `Outer.Inner`), or null for any other expression.
-        string? QualifiedTypePath(Expression expression) => expression switch
-        {
-            Identifier root when _symbolTable.Lookup(root.Name) is TypeSymbol => root.Name,
-            MemberAccess { Object: var inner } access when QualifiedTypePath(inner) is { } prefix => $"{prefix}.{access.Member}",
-            _ => null,
-        };
-    }
-
-    /// <summary>
     /// True when <paramref name="diagnostic"/> may be silenced by <c>@suppress</c>: any
     /// non-error diagnostic, plus a warning that <c>-Werror</c> promoted to an error (recognized
     /// via the original severity stamped into <see cref="DiagnosticBag.OriginalSeverityDataKey"/>).
@@ -1062,6 +928,7 @@ internal partial class TypeChecker
         switch (statement)
         {
             case FunctionDef functionDef:
+                CheckMemberAttributeArguments(functionDef);
                 CheckFunction(functionDef);
                 break;
 
@@ -1094,7 +961,18 @@ internal partial class TypeChecker
                 break;
 
             case VariableDeclaration varDecl:
-                CheckVariableDeclaration(varDecl);
+                // A value its first read already checked is checked once (plan-777361 D2).
+                if (ClaimValueDeclarationCheck(varDecl))
+                {
+                    try
+                    {
+                        CheckVariableDeclaration(varDecl);
+                    }
+                    finally
+                    {
+                        CompleteValueDeclarationCheck(varDecl);
+                    }
+                }
                 break;
 
             case ReturnStatement returnStmt:
@@ -1230,6 +1108,17 @@ internal partial class TypeChecker
 
             case PassStatement:
                 // No type checking needed
+                break;
+
+            case GlobalStatement globalStatement:
+                // N6 declarations (#2424) bind nothing here: in a function body the status map read
+                // them before the body was checked (DeclareN6Names, plan-074752 D2); outside one they
+                // are refused.
+                RefuseN6DeclarationOutsideAFunction("global", globalStatement.Names);
+                break;
+
+            case NonlocalStatement nonlocalStatement:
+                RefuseN6DeclarationOutsideAFunction("nonlocal", nonlocalStatement.Names);
                 break;
 
             case BreakStatement breakStmt:

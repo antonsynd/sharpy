@@ -1,0 +1,13 @@
+# plan-777361 D8 (#2432): a literal a Sharpy class inherits from a referenced base, read through the class at a
+# parameter default, is a name the checker leaves unbound, so the shape rule keeps it a constant and it runs, as
+# before T10. (C# reads GregorianCalendar.ADEra, a const, through the derived class.)
+from system.globalization import GregorianCalendar
+
+class G(GregorianCalendar):
+    pass
+
+def f(p: int = G.ADEra) -> int:
+    return p
+
+def main() -> None:
+    print(f())

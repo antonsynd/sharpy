@@ -1,0 +1,12 @@
+SPY0619: 'abs' is ambiguous in a module-level initializer: the module's 'abs' is a function declared later than the read @4:10
+SPY0619: 'max' is ambiguous in a '@static' initializer: the module's 'max' is a variable declared later than the read @9:14
+SPY0619: 'len' is ambiguous in a parameter default: the module's 'len' is a 'const' declared later than the read @12:16
+SPY0619: 'ord' is ambiguous in a module-level initializer: the module's 'ord' is a type declared later than the read @16:10
+SPY0619: 'max' is ambiguous in a module-level initializer: the module's 'max' is the variable whose declaration holds the read, so the read is of itself @31:12
+Python reads the builtin 'abs' here, because the module has not bound 'abs' yet; scope reads the module's 'abs'
+Write 'builtins.abs' (after 'import builtins') to read the builtin
+!count 5
+!SPY0220
+!SPY0230
+!SPY0320
+!SPY0401

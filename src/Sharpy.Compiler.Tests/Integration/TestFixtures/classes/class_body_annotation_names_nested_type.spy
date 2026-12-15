@@ -1,0 +1,19 @@
+# plan-777361 T5, lead ruling (i): inside a method body an ANNOTATION names the class-body type, and an
+# evaluated read of the same bare name reads the module binding (ruling (d), python R-Y). python3.15
+# never evaluates the local annotation, and its x() reads the module class: it prints 34.
+
+class x:
+    v: int = 14
+
+
+class H:
+    class x:
+        v: int = 20
+
+    def r(self) -> int:
+        a: x = H.x()
+        return a.v + x().v
+
+
+def main() -> None:
+    print(H().r())

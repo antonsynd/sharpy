@@ -1,0 +1,5 @@
+SPY0620: '@static' property 'level' is declared without an initializer @6:5
+SPY0620: '@static' property 'reading' is declared without an initializer @17:5
+!count 2
+!SPY0200
+!SPY0600

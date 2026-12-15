@@ -722,11 +722,8 @@ internal partial class RoslynEmitter
             if (varExistsInOuterScope)
             {
                 // Variable exists in outer scope - just assign to it
-                loopVarInit = ExpressionStatement(
-                    AssignmentExpression(
-                        SyntaxKind.SimpleAssignmentExpression,
-                        IdentifierName(loopVar),
-                        loopVarValue));
+                // A Guarded value's store is N__set (plan-775c50 D4).
+                loopVarInit = ExpressionStatement(PlainStore(varName, IdentifierName(loopVar), loopVarValue));
             }
             else
             {
@@ -1869,8 +1866,10 @@ internal partial class RoslynEmitter
         var catchBlock = GenerateSuiteBlock(handler.Body);
 
         var alternationTest = alternation.Alternatives
+            .Zip(alternation.AlternativeSpellingsShadowed)
             .Select(alternative => (ExpressionSyntax)BinaryExpression(
-                SyntaxKind.IsExpression, IdentifierName(exceptionVar), MapTypeTestTypeName(alternative)))
+                SyntaxKind.IsExpression, IdentifierName(exceptionVar),
+                MapTypeTestTypeName(alternative.First, alternative.Second)))
             .Aggregate((left, right) => BinaryExpression(SyntaxKind.LogicalOrExpression, left, right));
 
         var filter = userFilter == null
@@ -1881,7 +1880,8 @@ internal partial class RoslynEmitter
                 ParenthesizedExpression(userFilter.FilterExpression)));
 
         return CatchClause(
-            CatchDeclaration(MapTypeTestTypeName(alternation.BindAt), Identifier(exceptionVar)),
+            CatchDeclaration(
+                MapTypeTestTypeName(alternation.BindAt, alternation.BindAtSpellingShadowed), Identifier(exceptionVar)),
             filter,
             catchBlock);
     }

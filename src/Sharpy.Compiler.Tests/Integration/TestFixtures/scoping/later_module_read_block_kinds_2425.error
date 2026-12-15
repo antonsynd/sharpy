@@ -1,0 +1,10 @@
+SPY0200: 'a' declared inside the try block at line 13 is out of scope here @16:12
+SPY0200: 'b' declared inside the try block at line 24 is out of scope here @25:12
+SPY0200: 'c' declared inside the try block at line 31 is out of scope here @32:12
+SPY0200: 'd' declared inside the if block at line 38 is out of scope here @39:12
+SPY0200: 'e' declared inside the match block at line 44 is out of scope here @47:12
+SPY0200: 'g' declared inside the with block at line 50 is out of scope here @52:12
+SPY0200: 'k' declared inside the for block at line 55 is out of scope here @57:12
+SPY0200: 'm' declared inside the except block at line 62 is out of scope here @64:16
+!Undefined identifier
+!count 8

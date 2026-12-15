@@ -1,0 +1,15 @@
+# plan-4f7aad D8 (#2424 c12; CPython 3.15.2: "name 'x' is used prior to global declaration"):
+# a 'for' target that subscripts 'x' binds nothing and reads 'x', so above the declaration it is
+# a use prior to it. No section of the declaration's use check read the receiver, and the loop ran.
+x: list[int] = [5]
+
+
+def g() -> None:
+    for x[0] in [15]:
+        pass
+    global x
+
+
+def main() -> None:
+    g()
+    print(x)

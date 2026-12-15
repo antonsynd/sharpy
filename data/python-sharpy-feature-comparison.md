@@ -32,7 +32,7 @@
 | Bytes literals (`b"..."`) | — | ✅ | `BytesLiteralExpression` AST node |
 | Ellipsis (`...`) as general expression | — | ✅ | Used for abstract method bodies |
 | Non-ASCII identifiers | 3131 | ✅ | Unicode identifiers via `char.IsLetter` |
-| `nonlocal` statement | 3104 | ❌ | Explicitly rejected — C# block scoping rules |
+| `nonlocal` statement | 3104 | ✅ | With `global`: required to write an outer binding from a function (N6); a `global` over an imported variable writes the source module's variable (`global-import-writes-source` deviation) |
 | `print()` as function | 3105 | ✅ | Always a function in Sharpy |
 | `super()` without arguments | 3135 | ✅ | |
 | `str` = Unicode, `bytes` = binary | — | 🔀 | `str` = .NET `string` (UTF-16); `bytes` = `byte[]` |

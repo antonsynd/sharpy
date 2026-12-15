@@ -69,6 +69,30 @@ internal sealed partial class UnparseVisitor
         _w.WriteLine("pass");
     }
 
+    public override void VisitGlobalStatement(GlobalStatement node)
+    {
+        _w.Write("global ");
+        WriteDeclaredNames(node.Names);
+        _w.WriteLine();
+    }
+
+    public override void VisitNonlocalStatement(NonlocalStatement node)
+    {
+        _w.Write("nonlocal ");
+        WriteDeclaredNames(node.Names);
+        _w.WriteLine();
+    }
+
+    private void WriteDeclaredNames(System.Collections.Immutable.ImmutableArray<DeclaredName> names)
+    {
+        for (int i = 0; i < names.Length; i++)
+        {
+            if (i > 0)
+                _w.Write(", ");
+            WriteName(names[i].Name, names[i].IsNameBacktickEscaped);
+        }
+    }
+
     public override void VisitBreakStatement(BreakStatement node)
     {
         _w.WriteLine("break");

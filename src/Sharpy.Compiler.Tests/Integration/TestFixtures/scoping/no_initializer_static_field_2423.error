@@ -1,0 +1,5 @@
+SPY0620: '@static' field 'total' is declared without an initializer @5:5
+SPY0620: '@static' field 'limit' is declared without an initializer @10:5
+!count 2
+!SPY0200
+!SPY0600

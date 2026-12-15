@@ -302,6 +302,11 @@ public static class AstFingerprint
                 && ExpressionEquals(aa.Target, ab.Target)
                 && ExpressionEquals(aa.Value, ab.Value),
             (PassStatement, PassStatement) => true,
+            // `global x` / `nonlocal x` decide which binding the body's stores write (N6).
+            (GlobalStatement ga, GlobalStatement gb) =>
+                ga.Names.Select(n => n.Name).SequenceEqual(gb.Names.Select(n => n.Name)),
+            (NonlocalStatement na, NonlocalStatement nb) =>
+                na.Names.Select(n => n.Name).SequenceEqual(nb.Names.Select(n => n.Name)),
             (BreakStatement, BreakStatement) => true,
             (ContinueStatement, ContinueStatement) => true,
             (IfStatement ia, IfStatement ib) =>

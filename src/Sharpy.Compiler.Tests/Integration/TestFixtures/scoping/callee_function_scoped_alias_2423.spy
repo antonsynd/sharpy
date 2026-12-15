@@ -1,0 +1,5 @@
+# D5 (plan-777361): a function-scoped alias called as its target (#1527 transparency)
+# dispatches on the alias the walk bound, which the collapsed module scope cannot see.
+def main() -> None:
+    type K = int
+    print(K("4") + 1)

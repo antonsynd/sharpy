@@ -1,0 +1,10 @@
+# plan-4f7aad D4, W3 (#2151): a lambda in a field initializer hosts its own scope, so its undeclared
+# walrus to the module variable is N6's crossing store (SPY0621 with N6's lambda text), not the
+# type-body steer a store the initializer itself makes gets (R-SY).
+total: int = 1
+
+class C:
+    r: () -> int = lambda: (total := 5)
+
+def main() -> None:
+    print(C().r(), total)

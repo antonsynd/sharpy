@@ -213,6 +213,59 @@ public class DiagnosticExplanationsTests
     }
 
     [Fact]
+    public void StaticInitializerForwardRead_IsRetiredIntoTheOrderScopeAmbiguity()
+    {
+        // SPY0618 retired (plan-777361 D9, #2423): rule N3 retired its forward-read rule, and the shape it was narrowed to
+        // is rule N2's, whose own code is SPY0619. No site emits it.
+        var explanation = DiagnosticExplanations.Get(DiagnosticCodes.SemanticOverflow.StaticInitializerForwardRead);
+
+        Assert.NotNull(explanation);
+        Assert.Equal("SPY0618", explanation!.Code);
+        Assert.Contains("RETIRED", explanation.Description);
+        Assert.Contains("SPY0619", explanation.Description);
+    }
+
+    [Fact]
+    public void OrderScopeAmbiguousRead_NamesBothReadingsAndTheQualifiedSpelling()
+    {
+        // SPY0619 is rule N2 (plan-777361 D9): the text carries python's reading, scope's reading and the qualified spelling.
+        var explanation = DiagnosticExplanations.Get(DiagnosticCodes.SemanticOverflow.OrderScopeAmbiguousRead);
+
+        Assert.NotNull(explanation);
+        Assert.Equal("SPY0619", explanation!.Code);
+        Assert.DoesNotContain("RETIRED", explanation.Description);
+        Assert.Contains("top to bottom", explanation.Description);
+        Assert.Contains("by scope", explanation.Description);
+        Assert.Contains("Box.size", explanation.Fix);
+    }
+
+    [Fact]
+    public void DeclarationWithoutInitializer_StatesRQiAndBothSteers()
+    {
+        // SPY0620 is R-QI (plan-777361 D7, D9): the steer names a value and the explicit absence.
+        var explanation = DiagnosticExplanations.Get(DiagnosticCodes.SemanticOverflow.DeclarationWithoutInitializer);
+
+        Assert.NotNull(explanation);
+        Assert.Equal("SPY0620", explanation!.Code);
+        Assert.Contains("count: int = 0", explanation.Fix);
+        Assert.Contains("count: int | None = None", explanation.Fix);
+    }
+
+    [Fact]
+    public void InvalidN6Declaration_StatesRRkAndTheConstructSteer()
+    {
+        // SPY0623 is N6's declaration refusal (plan-074752 D2, R-RK, R-MI): 'global' never creates a
+        // binding, and a declared name bound by a construct is steered to assign inside it.
+        var explanation = DiagnosticExplanations.Get(DiagnosticCodes.SemanticOverflow.InvalidN6Declaration);
+
+        Assert.NotNull(explanation);
+        Assert.Equal("SPY0623", explanation!.Code);
+        Assert.Contains("never creates one", explanation.Description);
+        Assert.Contains("SPY0225", explanation.Description);
+        Assert.Contains("for t in [1, 2, 3]:\n          total = t", explanation.Fix);
+    }
+
+    [Fact]
     public void GenericTypeInPattern_IsRetiredIntoTheClosedSpelling()
     {
         // SPY0125 retired (#1708/#1619): explicit type arguments in a pattern head are now accepted;

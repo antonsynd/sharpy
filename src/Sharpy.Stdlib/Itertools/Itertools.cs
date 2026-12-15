@@ -1,5 +1,12 @@
 // Generated from src/Sharpy.Stdlib/spy/itertools.spy — do not edit directly.
 // To regenerate: sharpyc emit csharp src/Sharpy.Stdlib/spy/itertools.spy -t library -n Sharpy
+// Portions of this file are a Sharpy port of the pure-Python equivalents in CPython's
+// Doc/library/itertools.rst (CPython 3.14): combinations, permutations (its indices/cycles
+// algorithm) and combinations_with_replacement.
+// Copyright (c) 2001 Python Software Foundation; All Rights Reserved
+// Licensed under the PSF License Version 2; see THIRD-PARTY-NOTICES.txt at the repository root.
+// Changes: translated from Python to Sharpy with explicit while loops; each result is a list, and
+// all results are collected before the first is yielded.
 #nullable enable
 
 using System;
@@ -836,6 +843,12 @@ namespace Sharpy.Itertools
         public static global::Sharpy.Iterator<Sharpy.List<T>> CombinationsWithReplacement<T>(Sharpy.List<T> iterable, int r)
         {
             return global::Sharpy.Builtins.Iter<Sharpy.List<T>>(global::Sharpy.Itertools.ItertoolsModule._CombinationsWithReplacementCore<T>(iterable, r));
+        }
+
+        [global::System.Runtime.CompilerServices.CompilerGenerated]
+        [global::Sharpy.SharpyLoadEntry(false)]
+        public static void __Load()
+        {
         }
     }
 }

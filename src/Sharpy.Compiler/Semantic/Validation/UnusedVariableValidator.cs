@@ -320,6 +320,8 @@ internal class UnusedVariableValidator : ValidatingAstWalker
                 break;
 
             case PassStatement:
+            case GlobalStatement:
+            case NonlocalStatement:
             case BreakStatement:
             case ContinueStatement:
             case ImportStatement:

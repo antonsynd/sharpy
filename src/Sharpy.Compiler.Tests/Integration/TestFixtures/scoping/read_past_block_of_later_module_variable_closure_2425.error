@@ -1,0 +1,4 @@
+SPY0200: 'x' declared inside the for block at line 5 is out of scope here @7:17
+SPY0200: 'y' declared inside the for block at line 11 is out of scope here @14:16
+!Undefined identifier
+!count 2
