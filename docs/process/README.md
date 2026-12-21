@@ -65,7 +65,8 @@ The shared rules for `/create-plan`, `/verify-plan`, `/implement-plan` and `/ver
    `docs/language_specification/` or the root `Directory.Build.props`, `Directory.Build.targets` or
    `global.json` (owner, 2026-11-20); any other pull request needs green alone. Green never stands in
    for a required review. A Dependabot pull request that changes only package manifests under `src/`
-   (`*.csproj`, `packages.lock.json`) needs green alone (owner, 2026-11-17). Merge with a merge commit, the head sha the gate measured as the expected
+   (`*.csproj`, `packages.lock.json`) needs green alone (owner, 2026-11-17); that covers a security
+   update's pin of a transitive dependency, a new `<PackageReference ... />` line (owner, 2026-12-11). Merge with a merge commit, the head sha the gate measured as the expected
    head, so a later push cannot ride in unmeasured. A red or a pending check is never merged over:
    the red is fixed, or — a flake with an open issue — its job is re-run once and the re-run decides.
    After the merge, `git pull origin dev`. `mainline` stays the owner's.

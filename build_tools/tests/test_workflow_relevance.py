@@ -120,6 +120,13 @@ RUNTIME_READS: Dict[str, Dict[str, str]] = {
         "THIRD-PARTY-NOTICES.txt": "third-party notices guard",
         "src/Sharpy.Core": "third-party notices guard",
         "src/Sharpy.Stdlib": "third-party notices guard",
+        # The semantic model (build_tools/semantic_model/): ruletable.py checks the model against the
+        # name-resolution rule table and its allowlist; the review page's tests read the rulings and
+        # the cited spec and compiler lines. Its scans of the fixtures and the stdlib read git at
+        # corpus_scan.CORPUS_AT, not the working tree.
+        "src/Sharpy.Compiler.Tests/Conformance/name-resolution-rules.txt": "semantic model rule table",
+        "src/Sharpy.Compiler.Tests/Conformance/name-resolution-differential-allowlist.txt": "semantic model rule table",
+        "docs/process/rulings/rulings.yaml": "semantic model work list",
     },
 }
 
