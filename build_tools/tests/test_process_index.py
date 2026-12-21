@@ -264,3 +264,44 @@ def test_real_charter_write_then_check_is_clean(tmp_path: Path):
     index = tmp_path / "index.md"
     assert mod.main(["--index", str(index), "--write"]) == 0
     assert mod.main(["--index", str(index), "--check"]) == 0
+
+
+def test_a_sixth_order_cell_is_the_model_column():
+    # Call 49 added a `Model` column to §1: the row still parses, and the index shows the column
+    # only when some row carries a value.
+    six = CHARTER.replace(
+        "| # | Group (§3 section) | Tier | Issues | Constraints |\n|---|---|---|---|---|",
+        "| # | Group (§3 section) | Tier | Issues | Constraints | Model |\n|---|---|---|---|---|---|",
+    ).replace("| after nothing (R-E) |", "| after nothing (R-E) | piece 4 |")
+    assert six != CHARTER
+    idx = mod.parse_charter(six, "c.md")
+    assert {g.position: g.model for g in idx.groups}["1"] == "piece 4"
+    assert not [u for u in idx.unparsed if "6 cells" in u.reason]
+    text = mod.render(idx)
+    assert "| Current rulings | Model |" in text and "| piece 4 |" in text
+    assert "| Model |" not in mod.render(mod.parse_charter(CHARTER, "c.md"))
+
+
+def test_the_header_decides_how_many_cells_a_row_has():
+    # A stray pipe in a five-column table is not a Model cell, and a five-cell row in a six-column
+    # table is not silently given none.
+    stray = CHARTER.replace("| after nothing (R-E) |", "| after a | b (R-E) |")
+    idx = mod.parse_charter(stray, "c.md")
+    assert "6 cells, expected 5" in {u.reason for u in idx.unparsed}
+    assert "1" not in {g.position for g in idx.groups}
+    assert not any(g.model for g in idx.groups)
+    six = CHARTER.replace(
+        "| # | Group (§3 section) | Tier | Issues | Constraints |\n|---|---|---|---|---|",
+        "| # | Group (§3 section) | Tier | Issues | Constraints | Model |\n|---|---|---|---|---|---|",
+    )
+    short = mod.parse_charter(six, "c.md")
+    assert "5 cells, expected 6" in {u.reason for u in short.unparsed}
+
+
+def test_a_ruling_cited_in_the_model_cell_is_indexed():
+    six = CHARTER.replace(
+        "| # | Group (§3 section) | Tier | Issues | Constraints |\n|---|---|---|---|---|",
+        "| # | Group (§3 section) | Tier | Issues | Constraints | Model |\n|---|---|---|---|---|---|",
+    ).replace("| after nothing (R-E) |", "| after nothing (R-E) | piece 6 (runs, R-D) |")
+    group = {g.position: g for g in mod.parse_charter(six, "c.md").groups}["1"]
+    assert "R-D" in group.rulings

@@ -2595,7 +2595,7 @@ WORK = (
      "the class-body rulings (2026-12-12), with the stated departure from the CLR default (an instance "
      "<code>let</code> is assigned exactly once, where C# <code>readonly</code> allows more)", ""),
     ("rulings.yaml and the charter", NOW, "the charter: P21c (bindings under B1-B12: B3, B4) and P108 "
-     "(#2153's emitter half)", "docs/process/rounds/index.md:87"),
+     "(#2153's emitter half)", "docs/process/rounds/index.md:88"),
     ("The rule table", NOW, "nothing: ruling 2's 6 MustRun rows stay as they are (no-global reads bare, as they "
      "say). Every row maps a read: no row maps a store, so A, B, no-global's writes and Stage 2 move none", ""),
     ("deviations.yaml", STAGE2, "new: a bare store in a nested scope writes the enclosing binding (A, B; Python "

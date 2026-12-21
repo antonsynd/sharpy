@@ -12757,3 +12757,191 @@ rulings:
         runs:True 15
       python: no-twin
       after: refused:code_not_ruled
+- id: R-TI
+  date: '2026-12-19'
+  issue: '#2834'
+  kind: process
+  rule: '#2834 is closed as not planned: `global` is removed with Stage 2, so its refusal is not widened and the spec
+    sentence is left for the Stage 2 text.'
+  options:
+  - text: close as not planned
+    chosen: true
+  - text: narrow the spec sentence to the ruled scope
+    recommended: true
+  - text: widen the refusal to the spec's wording
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-19
+  owner_words:
+  - shouldn't we just close this as won't do since global is going away in stage 2?
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-TJ
+  date: '2026-12-19'
+  issue: '#2835'
+  kind: test-instrument
+  rule: A ruling record gains a `landed` field; `recheck` compares a landed ruling's cases against `after` alone and
+    an unlanded one's against `sharpy` alone, with a mutation-tested revert case.
+  options:
+  - text: a `landed` field
+    chosen: true
+    recommended: true
+  - text: keep the applied rule (neither `sharpy` nor `after` is drift)
+  - text: a separate re-measured field
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-19
+  owner_words:
+  - i agree
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-TK
+  date: '2026-12-21'
+  issue: '#2838'
+  kind: process
+  rule: R-SY's sentence is written into the spec now, verbatim; R-TA's sentence is held and written once, in its
+    Stage 2 wording.
+  options:
+  - text: the type-body rule now, the narrowing rule at Stage 2
+    chosen: true
+    recommended: true
+  - text: both sentences verbatim now
+  - text: other text for the type-body rule
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-21
+  owner_words:
+  - write the type-body rule now, hold the narrowing one
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-TL
+  date: '2026-12-21'
+  issue: '#2425'
+  kind: process
+  rule: 'P80 is re-scoped to what design B leaves of #2425 and lands before Stage 2: the nested-read refusal of
+    2026-12-10, #2844 and the comprehension-walrus cell.'
+  options:
+  - text: re-scope P80 and land it before Stage 2
+    chosen: true
+    recommended: true
+  - text: dissolve P80 into the Stage 2 group
+  - text: reverse the nested-read refusal and record a deviation
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-21
+  owner_words:
+  - i think that's fair to keep
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-TM
+  date: '2026-12-21'
+  issue: '#2858'
+  kind: process
+  rule: '#2858 runs as one no-plan lane with a generated matrix over binder kind, store form and depth; the owner''s
+    override of contract §12 (c) for a `CodeGen/` seam.'
+  options:
+  - text: one no-plan lane
+    chosen: true
+    recommended: true
+  - text: a full plan
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-21
+  owner_words:
+  - sure
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-TN
+  date: '2026-12-21'
+  issue: '#1974'
+  kind: process
+  rule: P21b → P21c is re-chartered from the semantic model's landing order in two halves; the function and module
+    steps (5 to 8) are chartered now and the class-body steps (1 to 4) wait on a slice of model piece 4.
+  options:
+  - text: split the group
+    chosen: true
+    recommended: true
+  - text: re-charter the whole group now
+  - text: hold the whole group for model piece 4
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-21
+  owner_words:
+  - sure
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-TO
+  date: '2026-12-21'
+  issue: '#2486'
+  kind: process
+  rule: 'The semantic model''s next pieces are built in the order 4 (members, its class-body slice first), 5 (control
+    flow), 3 (readiness), 6 (types).'
+  options:
+  - text: 4, then 5, then 3, then 6
+    chosen: true
+    recommended: true
+  - text: 5 first, then 4
+  - text: 3 first, as the model document orders them
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-21
+  owner_words:
+  - sure
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-TP
+  date: '2026-12-21'
+  issue: '#2674'
+  kind: process
+  rule: Of the groups that wait on model piece 6, only P94 and P74 are held for it; the other seventeen run in charter
+    order, and a plan among them that meets an unruled choice stops and asks.
+  options:
+  - text: hold only P94 and P74
+    chosen: true
+    recommended: true
+  - text: hold all 95 issues until piece 6
+  - text: hold all 95 and pull the internal-error cells forward
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-21
+  owner_words:
+  - sure
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-TQ
+  date: '2026-12-21'
+  issue: '#1974'
+  kind: process
+  rule: Before 1.0 a feature that is ruled out is removed, not deprecated; `global`, `nonlocal` and `@final` on a field
+    are removed in the change that lands their replacement, with an error that names the replacement.
+  options:
+  - text: remove in the change that lands the replacement
+    chosen: true
+    recommended: true
+  - text: deprecate with a warning, then remove
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-21
+  owner_words:
+  - until 1.0, we are allowed to break whatever we want and unceremoniously kill off features we decide no longer survive
+  - scope is fine
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
