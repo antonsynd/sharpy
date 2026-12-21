@@ -264,3 +264,19 @@ def test_real_charter_write_then_check_is_clean(tmp_path: Path):
     index = tmp_path / "index.md"
     assert mod.main(["--index", str(index), "--write"]) == 0
     assert mod.main(["--index", str(index), "--check"]) == 0
+
+
+def test_a_sixth_order_cell_is_the_model_column():
+    # Call 49 added a `Model` column to §1: the row still parses, and the index shows the column
+    # only when some row carries a value.
+    six = CHARTER.replace(
+        "| # | Group (§3 section) | Tier | Issues | Constraints |\n|---|---|---|---|---|",
+        "| # | Group (§3 section) | Tier | Issues | Constraints | Model |\n|---|---|---|---|---|---|",
+    ).replace("| after nothing (R-E) |", "| after nothing (R-E) | piece 4 |")
+    assert six != CHARTER
+    idx = mod.parse_charter(six, "c.md")
+    assert {g.position: g.model for g in idx.groups}["1"] == "piece 4"
+    assert not [u for u in idx.unparsed if "6 cells" in u.reason]
+    text = mod.render(idx)
+    assert "| Current rulings | Model |" in text and "| piece 4 |" in text
+    assert "| Model |" not in mod.render(mod.parse_charter(CHARTER, "c.md"))

@@ -240,6 +240,7 @@ class Group:
     status: str
     rulings: list[str]
     predecessor: str = ""
+    model: str = ""  # the optional sixth §1 cell: which semantic-model piece the group waits on
 
 
 @dataclass
@@ -379,12 +380,14 @@ def parse_order(
     ledger2: list[tuple[int, str, str]],
 ) -> None:
     for i, ln, cells in table_rows(lines, lo, hi, "#"):
-        if len(cells) != 5:
+        # Five cells, or six once the charter carries the `Model` column (call 49).
+        if len(cells) not in (5, 6):
             idx.unparsed.append(
                 Unparsed(i + 1, "§1", f"{len(cells)} cells, expected 5", excerpt(ln))
             )
             continue
-        pos, gtext, ttext, itext, ctext = cells
+        pos, gtext, ttext, itext, ctext = cells[:5]
+        mtext = plain(cells[5]) if len(cells) == 6 else ""
         if plain(gtext).lower().startswith("parked"):
             continue  # rendered from §3's last section
         if plain(gtext).lower() == "release":
@@ -455,6 +458,7 @@ def parse_order(
                 status=status,
                 rulings=sorted(rulings_in(cites_text), key=ruling_key),
                 predecessor=predecessor,
+                model=mtext,
             )
         )
 
@@ -789,8 +793,9 @@ def render(idx: Index) -> str:
     w("")
     w("## Execution order (§1)")
     w("")
-    w("| # | Group (§ref) | Tier | Issues | Status | Current rulings |")
-    w("|---|---|---|---|---|---|")
+    with_model = any(g.model for g in idx.groups)
+    w("| # | Group (§ref) | Tier | Issues | Status | Current rulings |" + (" Model |" if with_model else ""))
+    w("|---|---|---|---|---|---|" + ("---|" if with_model else ""))
     for g in idx.groups:
         pid = " → ".join(g.pids)
         name = f"**{pid}** — {g.name}" if pid else f"**{g.name}**"
@@ -803,6 +808,7 @@ def render(idx: Index) -> str:
         w(
             f"| {cell(g.position)} | {cell(name)} | {tier} | {cell(issues)} | {cell(g.status)} | "
             f"{cell(current_rulings(idx, g.rulings))} |"
+            + (f" {cell(g.model or '—')} |" if with_model else "")
         )
     w("")
     counts: dict[str, list[str]] = {}
