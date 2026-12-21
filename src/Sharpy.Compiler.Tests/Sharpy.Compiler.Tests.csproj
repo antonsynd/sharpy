@@ -19,7 +19,7 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="FluentAssertions" Version="8.11.0" />
+    <PackageReference Include="FluentAssertions" Version="8.12.1" />
     <PackageReference Include="CsCheck" Version="5.0.2" />
     <!-- [SkippableFact]/[SkippableTheory]: a python twin whose oracle is absent reports Skipped (#2342) -->
     <PackageReference Include="Xunit.SkippableFact" Version="1.5.85" />
