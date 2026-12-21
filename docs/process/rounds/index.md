@@ -4,7 +4,7 @@
 
 - **Charter:** [`remediation-round-2026-09-20-batching.md`](remediation-round-2026-09-20-batching.md) (`docs/process/rounds/remediation-round-2026-09-20-batching.md`)
 - **Call:** 49 (2026-12-21) @ 9909056e1 — the newest §7 history row (charter line 2293)
-- **Census:** 382 open = 17 parked (§3.last) + 365 batched (charter line 9)
+- **Census:** 381 open = 17 parked (§3.last) + 364 batched (charter line 9)
 - **Release:** 0.24.0 on dev (bump b4dfa88e5, PR #2535); last release v0.24.0 (tag cd830450, `git ls-remote` at call 42) — `/bump-version` before any further release-destined push
 - **Reading:** one row per §1 execution position. Issues: **FIRST** marked; struck ones as the charter left them (closed, done, or → the group they moved to). Rulings: those cited on the §1 row, its §3 heading and its `**Tier:**` line; a superseded one is shown as `R-xx → R-yy` (its chain to the end), one superseded in part as `R-xx (in part → R-yy)`.
 
@@ -28,9 +28,9 @@
 | after P98 (R-PM carries ~~R-PH~~'s relative order; was "after P93") | **P94** — nullability: the ledger matches its target (§3.20x) | full (a, c) | **#2674 FIRST** · #2644 · #2672 · #2675 · #2676 | OPEN | R-OB · R-OD · R-OP · R-OQ · R-OS · R-OT · R-OU · R-OV · R-PI · R-QN · R-QV · R-TA · R-TP | piece 6 (held, R-TP) |
 | 6c⁶⁷⁗ | **DISSOLVED into P105 at call 47 (R-SC)** (§3.20q) | full (c) | ~~#2508~~ → P105 · ~~#2507~~ closed | OPEN | R-ML · R-MM · R-SC | — |
 | 6c⁶⁷⁗″ | **P95** — operator-site totality (§3.20u) | full (b, c, d) | **#2657 FIRST** · #2656 | OPEN | R-OG · R-OH | free |
-| 6c⁶⁷⁗″′ | **P99** — operator admission: accepted compiles, refused draws one code (§3.20z) | full (b, c) | **#2695 FIRST** · #2687 | OPEN | R-OY · R-PI · R-PJ | piece 6 (runs, R-TP) |
+| 6c⁶⁷⁗″′ | **P99** — operator admission: accepted compiles, refused draws one code (§3.20z) | full (b, c) | **#2695 FIRST** · #2687 | OPEN | R-OY · R-PI · R-PJ · R-TP | piece 6 (runs, R-TP) |
 | compiler lane, FIRST (call 47) | **P108** — the emitter prints the binding the checker made (§3.20aa) | full (b, c) | #2812 · #2153 | OPEN | R-SH · R-TB | free |
-| compiler lane, after P108 (call 48) | **P111** — a type alias is its target at every position (§3.20aa′) | full (b, c) | #1925 | OPEN | R-SM · R-TE | piece 6 (runs, R-TP) |
+| compiler lane, after P108 (call 48) | **P111** — a type alias is its target at every position (§3.20aa′) | full (b, c) | #1925 | OPEN | R-SM · R-TE · R-TP | piece 6 (runs, R-TP) |
 | compiler lane, after P108 (call 47) | **P103** — per-call parameter defaults; `=>` retired (§3.20ad) | full (b, c) | **#2793 FIRST** · #2772 · #2768 | OPEN | R-RB · R-RG · R-SB · R-TE | piece 3 |
 | after P103 (call 47) | **P106** — a conditional expression as a statement (§3.20ae) | full (c) | #2794 | OPEN | R-RJ · R-SL | free |
 | after P106 (call 47) | **P109** — every declaration host visits its constant slots and decorators (§3.20ab) | full (b, c) | **#2779 FIRST** · #2797 · #2432 · #2120 | OPEN | R-RW · R-SF | piece 3 |
@@ -53,8 +53,8 @@
 | 6c⁹ | **P21k** — one name, one meaning at every consumer: residue (§3.20i) | full (b, c, d) | **#2402 FIRST** · #1928 · #2403 · #2408 | OPEN | R-CZ · R-JY · R-JZ | piece 2 (qualified, alias) |
 | 6d | **P69** — variance respelled `produces T` / `consumes T` (§3.6d) | light (e) | #2305 | OPEN | R-GW · R-JR | free |
 | 6e | **P70** — `property` → `prop` (§3.6e) | light (e) | #2306 | OPEN | R-GW · R-JR | free |
-| 6f | **P37** — slot-directed operand totality (§3.21) | full (b, c) | **#2162 FIRST** | OPEN | R-GX | piece 6 (runs, R-TP) |
-| 6g | **P16b** — type-grammar totality in expression & type-test positions, incl. `T !E` (§3.34) | full (c) | **#1976 FIRST** · #1981 · #2002 · #2003 · #2203 · #2187 · #2307 | OPEN | R-BP · R-BQ · R-DY · R-GX | piece 6 (runs, R-TP) |
+| 6f | **P37** — slot-directed operand totality (§3.21) | full (b, c) | **#2162 FIRST** | OPEN | R-GX · R-TP | piece 6 (runs, R-TP) |
+| 6g | **P16b** — type-grammar totality in expression & type-test positions, incl. `T !E` (§3.34) | full (c) | **#1976 FIRST** · #1981 · #2002 · #2003 · #2203 · #2187 · #2307 | OPEN | R-BP · R-BQ · R-DY · R-GX · R-TP | piece 6 (runs, R-TP) |
 | 7b | **P81** — Core sequence protocol (§3.7c) | light | #2436 | OPEN | R-KS | free |
 | 7c | **P100** — container element comparison: identity, then `__eq__` (§3.7d) | full (b, c) | #2696 | OPEN | R-PL | free |
 | 8 | **P33** — exception model fidelity (§3.8) | full | ~~#2124~~ closed · **#2130 FIRST** · #2087 · #2476 | OPEN | R-LU · R-MD · R-NM | free |
@@ -64,7 +64,7 @@
 | 8a″ | **P88** — `open()` and archive-opener mode totality (§3.8d) | full (b) | #2565 | OPEN | R-ND | free |
 | 8a‴ | **P89** — builtin exception inventory & Stdlib exception bases (§3.8e) | light | **#2573 FIRST** · #2554 · #2555 | OPEN | R-NE · R-NN | free |
 | 8a⁗ | **P96** — socket boundary translation (§3.8f) | light | #2664 | OPEN | R-NR · R-NS · R-OI | free |
-| 9 | **P35** — culture invariance + datetime fidelity (§3.9) | light | **#2056 FIRST** · ~~#2080~~ closed · ~~#2109~~ closed · #2133 · #2134 | OPEN | R-CI · R-CL · R-DB | free |
+| 9 | **P35** — culture invariance + datetime fidelity (§3.9) | light | **#2056 FIRST** · ~~#2080~~ closed · ~~#2109~~ closed · #2133 · #2134 · #2866 · #2868 | OPEN | R-CI · R-CL · R-DB | free |
 | 9b | **P56** — `Popen` process-state fidelity (§3.9b) | light | #2266 | OPEN | R-FL | free |
 | 9c | **P73** — stdlib math numerics accuracy (§3.7b) | full (b) | #2349 | OPEN | R-HL · R-IQ · R-NH | free |
 | 10 | **P13b** — pattern residue (§3.10) | full (b, c) | **#2240 FIRST** · #1923 · #2120 · ~~#2070~~ closed · #2205 · ~~#2352~~ closed · #2353 · #2366 · #2363 · #2418 | OPEN | R-IN · R-IU · R-IV · R-MP · R-MR | piece 5 |
@@ -77,7 +77,7 @@
 | 10h | **P63c** — injection instrument residue (§3.6b″) | light (e) | #2324 | OPEN | R-HQ · R-IX · R-JR | free |
 | 12 | **P51** — narrowing authority (§3.12) | full (b, c) | **#2248 FIRST** · #2246 | OPEN | R-EU · R-LO | piece 5 |
 | 12b | **P57** — a no-return callee is a terminator (§3.12b) | full (b, c) | #2269 | OPEN | R-FM | piece 5 |
-| 12c | **P60** — function-value route parity (§3.12c) | full (b, c) | #2277 · #2419 | OPEN | R-FW · R-GC · R-KW | piece 6 (runs, R-TP) |
+| 12c | **P60** — function-value route parity (§3.12c) | full (b, c) | #2277 · #2419 | OPEN | R-FW · R-GC · R-KW · R-TP | piece 6 (runs, R-TP) |
 | 12d | **P61** — canonical stdlib & the ideal sweep (§3.12d) | full (b) | #2281 · #2282 · #2283 · #2284 · #2285 · #2321 · #2350 | OPEN | R-GA · R-HL · R-IQ | free |
 | 13 | **P38** — stdlib mapping method-surface totality (§3.13) | light | #2161 | OPEN | — | free |
 | 14 | **P55** — stdlib parameter-default fidelity (§3.14) | full (b) | #2260 | OPEN | R-FA · R-FB | free |
@@ -87,7 +87,7 @@
 | 18 | **P23** — enum surface totality (§3.18) | full (c) | **#2069 FIRST** · #2073 · #2083 · #2185 · #2680 | OPEN | R-CQ · R-DZ · R-OW · R-PK → R-QW · R-QG | piece 4 |
 | 19 | **P21b → P21c** — bindings under B1–B12 (§3.22) | full (c) | **#1974 FIRST** · #2153 · #2150 · #2155 · ~~#2151~~ → P79 · #2125 · #2144 · #2148 · #2361 | OPEN | R-BI (in part → R-CN → R-GV) · R-BM · R-CN (in part → R-GV) · R-GV · R-IL · R-LD · R-LF · R-LR → R-QS · R-PM · R-SQ · R-TB · R-TH · R-TN · R-TQ | built 1–2 (steps 5–8); piece 4 slice (steps 1–4), R-TN |
 | 20 | **P21d** — binding-law residue (§3.19) | full (c) | #2154 · #2156 · #2152 · #2206 | OPEN | R-CN (in part → R-GV) · R-EA · R-GV | built 1–2 |
-| 21b | **P58** — target-typed implicit member `.RED` (§3.21b) | full (c) | #2267 | OPEN | R-FN · R-GV | piece 6 (runs, R-TP) |
+| 21b | **P58** — target-typed implicit member `.RED` (§3.21b) | full (c) | #2267 | OPEN | R-FN · R-GV · R-TP | piece 6 (runs, R-TP) |
 | 23 | **P25** — import-binding authority (§3.23) | full (b, c) | **#2097 FIRST** · #2132 · #2116 · #2049 · ~~#2112~~ closed · #2093 · #2122 · #2096 · #2165 · #2186 · #2217 · #2406 | OPEN | R-CX · R-DJ · R-KC | piece 2 (qualified, alias) |
 | 24 | **P26** — emitted-name & layout authority (§3.24) | full (b, c) | **#2065 FIRST** · #2098 · #2086 · #2046 · #2127 · #2160 · #2170 · #2213 · #2335 | OPEN | R-CR · R-CZ · R-DH · R-HR | free |
 | 25 | **P43** — entry independence: per-file emit ≡ project (§3.25) | full (b, c) | **#2192 FIRST** · #2216 · #2215 · #2219 | OPEN | R-DP · R-DQ | free |
@@ -99,22 +99,22 @@
 | 30 | **P42** — reference-assembly loading & target surface (§3.30) | light | **#2182 FIRST** · #2322 · #2183 · #2191 · #2222 | OPEN | R-DN · R-DO · R-HI · R-HN | free |
 | 30b | **P46b** — project-file item & reference-recording residue (§3.5b) | full (b) | #2313 | OPEN | R-HE · R-HF · R-HG | free |
 | 32 | **P15** — producer & protocol ring on hosts (§3.32) | full (c) | #1912 · #1914 · ~~#1915~~ → P98 · #1918 · #1927 · ~~#1931~~ → P98 · #1982 · #1994 · #2072 · #2121 · #2081 · #2198 · #2241 · #2315 | OPEN | R-BB · R-BT · R-CU · R-DX · R-PG | piece 4 |
-| 33 | **P16** — type-denoting reference totality (§3.33) | full (c) | #1941 · #1909 · #1894 · #1886 · #1926 · ~~#1925~~ → P111 · ~~#1928~~ → P21k · #1971 · #2038 · #2082 · #2202 · #2212 · #2397 · #2401 · #2414 | OPEN | R-GX · R-JW (in part → R-KF) · R-JY · R-LQ · R-MG · R-OX · R-SM · R-TE | piece 6 (runs, R-TP) |
-| 35 | **P17** — call-route parity: sentinel, constructor ring, shadowing, coercion forms (§3.35) | full (c) | **#1946 FIRST** · #1931 · #1881 · #1892 · #1947 · #1951 · #1993 · #2075 · #2079 · #2365 · #2410 · #2351 | OPEN | R-AY · R-AZ · R-BV · R-IT · R-JE · R-KL | piece 6 (runs, R-TP) |
-| 36 | **P17b** — params-tail binding parity (§3.36) | full (c) | #1985 · #1990 · #1992 · #2011 | OPEN | — | piece 6 (runs, R-TP) |
-| 37 | **P17c** — pipe-route parity (§3.37) | full (c) | #1999 · #2000 · #2001 · #2745 | OPEN | R-MW | piece 6 (runs, R-TP) |
-| 38 | **P17d** — argument-binding totality (§3.38) | full (b) | #2021 · #2023 · #2042 · #2025 · #2146 · #2145 · #2184 · #2317 | OPEN | R-MT · R-PT · R-QJ · R-TD | piece 6 (runs, R-TP) |
-| 38b | **P59** — `ref` bindings (§3.38b) | full (b, c) | #2268 | OPEN | R-FO · R-QK | piece 6 (runs, R-TP) |
-| 39 | **P18** — CLR bridge totality & module resolution (§3.39) | full (c) | #1921 · #2721 · #1975 · #1973 · #2197 · #1969 · #1987 · #2195 · #2196 · #1898 · #2113 · #2175 | OPEN | R-BA → R-RA · R-BO · R-BU · R-CV · R-DV · R-SA · R-SJ | piece 6 (runs, R-TP) |
-| 40 | **P48** — platform nullability (§3.40) | full (b, c) | #2230 · #2199 | OPEN | R-DW (in part → R-EH) · R-EH · R-EN | piece 6 (runs, R-TP) |
-| 41 | **P18b** — explicit CLR-collection bridging (§3.41) | full (c) | #1965 · #1960 | OPEN | R-BH | piece 6 (runs, R-TP) |
-| 42 | **P19** — comprehension typing (§3.42) | full (c) | #1934 · #1882 · #2697 | OPEN | R-OK | piece 6 (runs, R-TP) |
+| 33 | **P16** — type-denoting reference totality (§3.33) | full (c) | #1941 · #1909 · #1894 · #1886 · #1926 · ~~#1925~~ → P111 · ~~#1928~~ → P21k · #1971 · #2038 · #2082 · #2202 · #2212 · #2397 · #2401 · #2414 | OPEN | R-GX · R-JW (in part → R-KF) · R-JY · R-LQ · R-MG · R-OX · R-SM · R-TE · R-TP | piece 6 (runs, R-TP) |
+| 35 | **P17** — call-route parity: sentinel, constructor ring, shadowing, coercion forms (§3.35) | full (c) | **#1946 FIRST** · #1931 · #1881 · #1892 · #1947 · #1951 · #1993 · #2075 · #2079 · #2365 · #2410 · #2351 | OPEN | R-AY · R-AZ · R-BV · R-IT · R-JE · R-KL · R-TP | piece 6 (runs, R-TP) |
+| 36 | **P17b** — params-tail binding parity (§3.36) | full (c) | #1985 · #1990 · #1992 · #2011 | OPEN | R-TP | piece 6 (runs, R-TP) |
+| 37 | **P17c** — pipe-route parity (§3.37) | full (c) | #1999 · #2000 · #2001 · #2745 | OPEN | R-MW · R-TP | piece 6 (runs, R-TP) |
+| 38 | **P17d** — argument-binding totality (§3.38) | full (b) | #2021 · #2023 · #2042 · #2025 · #2146 · #2145 · #2184 · #2317 | OPEN | R-MT · R-PT · R-QJ · R-TD · R-TP | piece 6 (runs, R-TP) |
+| 38b | **P59** — `ref` bindings (§3.38b) | full (b, c) | #2268 | OPEN | R-FO · R-QK · R-TP | piece 6 (runs, R-TP) |
+| 39 | **P18** — CLR bridge totality & module resolution (§3.39) | full (c) | #1921 · #2721 · #1975 · #1973 · #2197 · #1969 · #1987 · #2195 · #2196 · #1898 · #2113 · #2175 | OPEN | R-BA → R-RA · R-BO · R-BU · R-CV · R-DV · R-SA · R-SJ · R-TP | piece 6 (runs, R-TP) |
+| 40 | **P48** — platform nullability (§3.40) | full (b, c) | #2230 · #2199 | OPEN | R-DW (in part → R-EH) · R-EH · R-EN · R-TP | piece 6 (runs, R-TP) |
+| 41 | **P18b** — explicit CLR-collection bridging (§3.41) | full (c) | #1965 · #1960 | OPEN | R-BH · R-TP | piece 6 (runs, R-TP) |
+| 42 | **P19** — comprehension typing (§3.42) | full (c) | #1934 · #1882 · #2697 | OPEN | R-OK · R-TP | piece 6 (runs, R-TP) |
 | 43 | **P20** — spec-block allowlist triage (§3.43) | light | #1952 · #1977 · #1939 | OPEN | R-BD · R-BG · R-BR · R-MV | free |
 | 44 | **P27** — module-surface totality (§3.44) | full (c) | **#2064 FIRST** · #2053 · #2110 | OPEN | R-CT | piece 4 |
 | 45 | **P29** — access authority (§3.45) | full (c) | **#2074 FIRST** · #2052 · #2131 · #2167 | OPEN | R-CW · R-HS | piece 4 |
 | 46 | **P30** — member-shape/self/static totality (§3.46) | full (b, c) | **#2051 FIRST** · #2111 · #2147 · #2067 · #2417 · #2369 · #2383 · #2400 | OPEN | R-JD · R-JL · R-JN · R-JW (in part → R-KF) · R-KB · R-KT · R-KU · R-QM | piece 4 |
 | 47 | **P31** — CLR-base subclassing totality (§3.47) | full (c) | **#2200 FIRST** · #2143 · #2142 · #2141 · #2229 · #2673 | OPEN | R-EG | piece 4 |
-| 48 | **P32** — typed-load doors (§3.48) | full (c) | ~~#2099~~ closed · #2135 · #2136 · #2117 · #2723 | OPEN | R-DE · R-QN | piece 6 (runs, R-TP) |
+| 48 | **P32** — typed-load doors (§3.48) | full (c) | ~~#2099~~ closed · #2135 · #2136 · #2117 · #2723 | OPEN | R-DE · R-QN · R-TP | piece 6 (runs, R-TP) |
 | 48b | **P62** — executable grammar: generation + differential parse (§3.48b) | light (e) | #2287 | OPEN | R-FX · R-GC · R-JR | free |
 | 49 | **P45** — loop lowering (§3.49) | full (c) | #2194 | OPEN | R-DU | free |
 
@@ -158,7 +158,7 @@
 
 ## Open items pending owner confirmation
 
-none from call 49's decisions (D1–D8 ruled 2026-12-19 and 2026-12-21: R-TI…R-TQ). Not lettered: the owner's model rulings of 2026-12-09…13 and R-TA re-affirmed (state line, call 49); their records are the first task of P21b's re-charter. Still open on #2487: whether it closes now that the model is its second oracle (kept open by the owner's word of 2026-11-21). `auto` is outside R-TQ's ruled scope. **next** = the class-body slice of model piece 4 (R-TO) beside the `free` groups in §1's order: P108 (`/create-plan #2812`, full (b, c); Gen REQUIRED FIRST) in the compiler lane, P110, the no-plan lanes (R-SI, R-TC, R-TG, R-TM) and the bands; then P80 as re-scoped (`/create-plan #2425 #2844`, full (c)).
+none from call 49's decisions (D1–D8 ruled 2026-12-19 and 2026-12-21: R-TI…R-TQ). Not lettered: the owner's model rulings of 2026-12-09…13 and R-TA re-affirmed (state line, call 49); their records are the first task of P21b's re-charter. `auto` is outside R-TQ's ruled scope. **next** = the class-body slice of model piece 4 (R-TO) beside the `free` groups in §1's order: P108 (`/create-plan #2812`, full (b, c); Gen REQUIRED FIRST) in the compiler lane, P110, the no-plan lanes (R-SI, R-TC, R-TG, R-TM) and the bands; then P80 as re-scoped (`/create-plan #2425 #2844`, full (c)).
 
 ## Unparsed
 

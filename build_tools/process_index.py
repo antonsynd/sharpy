@@ -379,11 +379,19 @@ def parse_order(
     sec3: dict,
     ledger2: list[tuple[int, str, str]],
 ) -> None:
+    # The header decides the arity: five cells, or six once the charter carries the `Model` column
+    # (call 49). A row that differs from its own header is unparsed, so a stray pipe in a cell of a
+    # five-column table is not read as a sixth cell.
+    headers = [
+        split_row(lines[i])
+        for i in range(lo, hi)
+        if lines[i].startswith("|") and split_row(lines[i])[:1] == ["#"]
+    ]
+    arity = 6 if headers and len(headers[0]) == 6 else 5
     for i, ln, cells in table_rows(lines, lo, hi, "#"):
-        # Five cells, or six once the charter carries the `Model` column (call 49).
-        if len(cells) not in (5, 6):
+        if len(cells) != arity:
             idx.unparsed.append(
-                Unparsed(i + 1, "§1", f"{len(cells)} cells, expected 5", excerpt(ln))
+                Unparsed(i + 1, "§1", f"{len(cells)} cells, expected {arity}", excerpt(ln))
             )
             continue
         pos, gtext, ttext, itext, ctext = cells[:5]
@@ -435,7 +443,7 @@ def parse_order(
                 else " (" + "; ".join(hits) + ")"
             )
         # Rulings cited on the row (struck text excluded) + the §3 heading and its Tier line.
-        cites_text = " ".join(strip_struck(c) for c in (current, ttext, itext, ctext))
+        cites_text = " ".join(strip_struck(c) for c in (current, ttext, itext, ctext, mtext))
         if sref in sec3:
             s_lo, s_hi, title = sec3[sref]
             cites_text += " " + strip_struck(title)
