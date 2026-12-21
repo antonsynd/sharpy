@@ -136,6 +136,8 @@ public class DatetimeValueDifferentialTests
         "2020-01-02", "20200102", "2020-W01-1", "2020W011", "2020-W01", "2020W01", "2020-W53-7", "2021-W53-1", "2015-W53-1",
         "9999-W52-6", "0001-W01-1", "2020-13-01", "2020-02-30", "0000-01-01", "9999-12-31", "2020-12-31", "2020-1-02",
         "2020-01-2a", "202001",
+        // Day 0 (and month 0, whose month length is 0) at 24:00: CPython 3.15.3 rolls neither over to the next day.
+        "2020-01-00", "2020-00-00",
     };
 
     private static readonly string[] IsoSeparators = { "T", " ", "x", "é" };

@@ -1,4 +1,4 @@
-// Portions of this file are a C# port of CPython's Modules/_datetimemodule.c (CPython 3.15):
+// Portions of this file are a C# port of CPython's Modules/_datetimemodule.c (CPython 3.15.3):
 // the entry points date_fromisoformat and datetime_fromisoformat (the length check, the multi-byte
 // separator skip, the 24:00 rollover and its message), _sanitize_isoformat_str (the separator-surrogate
 // replacement), _find_isoformat_datetime_separator, parse_isoformat_date, parse_isoformat_time,
@@ -80,7 +80,7 @@ namespace Sharpy
             if (hour == 24 && month <= 12)
             {
                 int inMonth = DaysInMonth(year, month);
-                if (day <= inMonth)
+                if (day >= 1 && day <= inMonth)
                 {
                     if (minute != 0 || second != 0 || microsecond != 0)
                         throw new ValueError("minute, second, and microsecond must be 0 when hour is 24");
@@ -174,6 +174,9 @@ namespace Sharpy
                     if (p < 0)
                         return -4;
                 }
+                // CPython 3.15.3 refuses text left over after the date part (`20200102T1` as a date), in both branches.
+                if (p != length)
+                    return -1;
                 return IsoToYmd(year, week, isoDay, out year, out month, out day);
             }
 
@@ -183,7 +186,7 @@ namespace Sharpy
             if (separator && At(s, p++) != '-')
                 return -2;
             p = ParseDigits(s, p, 2, out day);
-            return p < 0 ? -1 : 0;
+            return p < 0 || p != length ? -1 : 0;
         }
 
         /// <summary>CPython's <c>iso_to_ymd</c>; a result past 9999-12-31 is left for the constructor to refuse.</summary>
