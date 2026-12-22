@@ -5521,6 +5521,7 @@ rulings:
     laws: [N1, A2]
     law_cited: false
     confidence: medium
+  superseded_by: [R-UL]
 - id: R-LR
   seed: audit-2026-11-21
   round: '2026-09-20'
@@ -14222,8 +14223,8 @@ rulings:
   basis: choice
   considered:
   - id: R-TW
-    why: R-TW makes the class-body `let` a member and R-TU keeps `@static let` for the static one; this names the code
-      of a store to that one
+    why: R-TW makes the class-body `let` an instance member and names `@static let` for the static one; this names the
+      code of a store to that one
   - id: R-TY
     why: R-TY keeps SPY0440 for an instance `let` assigned outside `__init__`; a static member is never assigned in an
       `__init__`, and R-TY's text does not name it
@@ -14240,17 +14241,19 @@ rulings:
   kind: diagnostic
   rule: Every removed spelling (`@final` on a field, `global`, `nonlocal`, `auto`, the keywordless declaration) is refused
     with one shared diagnostic code whose message says the spelling was removed and names what to write instead; the
-    code's number is allocated by the implementation. It says which code carries the error R-TQ asks for. The code for
-    a second assignment to an instance `let` (R-TY) and the code of R-KU's refusal are allocations the implementation
-    makes, not part of this ruling.
+    code's number is allocated by the implementation. R-TQ asks only for an error that names the replacement, which one
+    code or one each would both give; the shared code is the owner's choice. The code for a second assignment to an instance
+    `let` (R-TY) and the code of R-KU's refusal are allocations the implementation makes, not part of this ruling.
   options:
   - text: one shared code, its message naming the replacement
     chosen: true
     recommended: true
   - text: one code for each removed spelling
-  basis: follows
-  laws: [R-TQ]
+  basis: choice
   considered:
+  - id: R-TQ
+    why: R-TQ removes a ruled-out feature with an error that names the replacement; it does not say which code, and this
+      does
   - id: R-UD
     why: R-UD puts `auto` among the removed spellings; this says which code refuses it
   - id: R-UA
@@ -14276,6 +14279,12 @@ rulings:
     of the type) or a derived type is a compile error that steers to write through the declaring type; only the declaring
     type''s name stores. R-KU said self or a derived type; the conformance gate and the semantic model already read it
     for every receiver but the type''s name.'
+  note: 'The programs are in today''s spelling: a keywordless `count: int` is the `var` of R-UA, which as ruled is itself
+    refused, and `@static var count: int` does not parse today (SPY0103, measured). Each `after` is this ruling''s verdict
+    on the `@static var count: int` spelling of the same program, where the access through the type''s name (`Counter.count`)
+    is the positive control that still runs. Today the compiler warns on each program, SPY0459 ("Accessing static field
+    ''count'' via instance. Prefer ''Counter.count''.", measured); the ruling turns the warned program into an error,
+    and whether that error reuses SPY0459 is the implementation''s allocation.'
   options:
   - text: through any instance or a derived type
     chosen: true
@@ -14286,6 +14295,11 @@ rulings:
   considered:
   - id: R-UJ
     why: R-UJ is the read through an instance, ruled the same day; this is the store
+  - id: R-UK
+    why: R-UK is a static method or property through an instance, ruled the same day; this is the store to a field or
+      property
+  - id: R-UL
+    why: R-UL is a nested type through `self`, ruled the same day; a nested type is not stored to
   decided_by: owner
   source: session 2026-12-22
   owner_words:
@@ -14315,16 +14329,47 @@ rulings:
         runs:1
       python: no-twin
       after: refused:code_not_ruled
+  - family: static-member-use
+    coords:
+      use: store
+      member: static-field
+      receiver: self
+    verdict: refuse
+    evidence:
+      program: |
+        class Counter:
+            @static
+            count: int = 0
+
+            def bump(self) -> None:
+                self.count = 1
+
+        def main() -> None:
+            a: Counter = Counter()
+            a.bump()
+            print(Counter.count)
+      sharpy: |
+        runs:1
+      python: no-twin
+      after: refused:code_not_ruled
 - id: R-UJ
   date: '2026-12-22'
   issue: '#2147'
   kind: language
-  rule: 'A static member read through an instance (`m.PI`, `self.PI`) is a compile error that steers to the type''s name,
-    as in C# (CS0176): one spelling, `Math.PI`. It covers every static member, a `const` and a `@static` field alike.
-    A deviation from Python, which reads a class attribute through an instance. It reverses #2147''s expected result
-    (the read was to work) and leaves a stale sentence in statements.md, whose example says the read works but is discouraged;
-    the spec is not edited by this record. No code is named: the implementation allocates one or reuses the error of
-    R-KU''s refusal.'
+  rule: 'A `const` or a `@static` field read through an instance (`m.PI`, `self.PI`) is a compile error that steers to
+    the type''s name, as in C# (CS0176): one spelling, `Math.PI`. The owner''s words cover a `const` and a `@static`
+    field; a static method or a static property reached through an instance is ruled the same day by R-UK, and a nested
+    type through `self` by R-UL. A deviation from Python, which reads a class attribute through an instance. It reverses
+    #2147''s expected result (the read was to work) and leaves a stale sentence in statements.md, whose example says
+    the read works but is discouraged; the spec is not edited by this record. No code is named: the implementation allocates
+    one or reuses the error of R-KU''s refusal.'
+  note: 'The programs are in today''s spelling: a keywordless `count: int` is the `var` of R-UA, which as ruled is itself
+    refused, and `@static var count: int` does not parse today (SPY0103, measured). Each `after` is this ruling''s verdict
+    on the `@static var count: int` spelling of the same program; there the read through the type''s name, `print(Counter.count)`,
+    is the positive control that still runs. Today the compiler warns on each program, SPY0459 ("Accessing static field
+    ''count'' via instance. Prefer ''Counter.count''.", measured); the ruling turns the warned program into an error,
+    and whether that error reuses SPY0459 is the implementation''s allocation. The `const` program (third case) needs
+    no respelling and is an internal error today, with no warning.'
   options:
   - text: 'B. refused, as in C#: the type''s name is the one spelling'
     chosen: true
@@ -14335,6 +14380,15 @@ rulings:
   considered:
   - id: R-UI
     why: R-UI (R-KU amended) refuses the store through any instance; this is the read, refused through any instance too
+  - id: R-LQ
+    why: 'R-LQ admits `self.N()` on a nested type as the same rule as other class attributes read through self, the rule
+      #2147 was to give const and static members; this removes that rule for a `const` and a `@static` field. Whether
+      a nested type called through `self` stays admitted is not ruled here; R-UL rules it the same day (refused) and
+      supersedes R-LQ'
+  - id: R-UK
+    why: R-UK extends this refusal to a static method and a static property through an instance
+  - id: R-UL
+    why: R-UL refuses a nested type through `self`, the last class-level member an instance could reach
   decided_by: owner
   source: session 2026-12-22
   owner_words:
@@ -14376,6 +14430,41 @@ rulings:
   - family: static-member-use
     coords:
       use: read
+      member: static-field
+      receiver: self
+    verdict: refuse
+    evidence:
+      program: |
+        class Counter:
+            @static
+            count: int = 5
+
+            def show(self) -> None:
+                print(self.count)
+
+        def main() -> None:
+            a: Counter = Counter()
+            a.show()
+      twin: |
+        class Counter:
+            count: int = 5
+
+            def show(self) -> None:
+                print(self.count)
+
+        def main() -> None:
+            a: Counter = Counter()
+            a.show()
+
+        main()
+      sharpy: |
+        runs:5
+      python: |
+        runs:5
+      after: refused:code_not_ruled
+  - family: static-member-use
+    coords:
+      use: read
       member: const
       receiver: another-instance
     verdict: refuse
@@ -14389,4 +14478,217 @@ rulings:
             print(c.PI)
       sharpy: crashes:SPY0908
       python: no-twin
+      after: refused:code_not_ruled
+- id: R-UK
+  date: '2026-12-22'
+  issue: '#2147'
+  kind: language
+  rule: 'A class-level member is reached through the type''s name, never through an instance: a `@static` field, a `const`,
+    a static method, a static property and a nested type alike. So a static method called, or a static property read,
+    through an instance (`t.from_f(32.0)`, `self.from_f(212.0)`) is a compile error that steers to the type''s name;
+    it extends R-UJ, and every member kind of #2147''s matrix (const, static field, static method, static property) is
+    now a refusal. A deviation from Python, where `self.helper()` on a `@staticmethod` is a common habit. No code is
+    named.'
+  note: Today each of the four programs is an internal error (CS0176 behind SPY0908), so the refusal breaks no running
+    program; the same call or read through the type's name runs (`Temp.from_f(32.0)` prints 0.0, `App.build` prints 42;
+    measured). The static property is spelled as properties_function_style.md has it, `@static` over `property get build()
+    -> int:`; Python has no static property, so those two cases have no twin.
+  options:
+  - text: 'refused: one rule for every static member, always through the type''s name'
+    chosen: true
+    recommended: true
+  - text: 'allowed: the receiver is still evaluated, and a subclass''s redeclaration gives Python''s answer from the
+      object''s class but a static lowering''s from the variable''s type'
+  basis: follows
+  laws: [R-UJ]
+  considered:
+  - id: R-UI
+    why: R-UI refuses the store to a static field through an instance; this is the call and the read of the other static
+      member kinds
+  - id: R-UL
+    why: R-UL is the same principle for a nested type through `self`, ruled the same day
+  decided_by: owner
+  source: session 2026-12-22
+  owner_words:
+  - 2) refuse
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+  cases:
+  - family: static-member-use
+    coords:
+      use: read
+      member: static-method
+      receiver: another-instance
+    verdict: refuse
+    evidence:
+      program: |
+        class Temp:
+            @static
+            def from_f(f: float) -> float:
+                return (f - 32.0) * 5.0 / 9.0
+
+        def main() -> None:
+            t: Temp = Temp()
+            print(t.from_f(32.0))
+      twin: |
+        class Temp:
+            @staticmethod
+            def from_f(f: float) -> float:
+                return (f - 32.0) * 5.0 / 9.0
+
+        def main() -> None:
+            t: Temp = Temp()
+            print(t.from_f(32.0))
+
+        main()
+      sharpy: crashes:SPY0908
+      python: |
+        runs:0.0
+      after: refused:code_not_ruled
+  - family: static-member-use
+    coords:
+      use: read
+      member: static-method
+      receiver: self
+    verdict: refuse
+    evidence:
+      program: |
+        class Temp:
+            @static
+            def from_f(f: float) -> float:
+                return (f - 32.0) * 5.0 / 9.0
+
+            def show(self) -> None:
+                print(self.from_f(212.0))
+
+        def main() -> None:
+            t: Temp = Temp()
+            t.show()
+      twin: |
+        class Temp:
+            @staticmethod
+            def from_f(f: float) -> float:
+                return (f - 32.0) * 5.0 / 9.0
+
+            def show(self) -> None:
+                print(self.from_f(212.0))
+
+        def main() -> None:
+            t: Temp = Temp()
+            t.show()
+
+        main()
+      sharpy: crashes:SPY0908
+      python: |
+        runs:100.0
+      after: refused:code_not_ruled
+  - family: static-member-use
+    coords:
+      use: read
+      member: static-property
+      receiver: another-instance
+    verdict: refuse
+    evidence:
+      program: |
+        class App:
+            @static
+            property get build() -> int:
+                return 42
+
+        def main() -> None:
+            a: App = App()
+            print(a.build)
+      sharpy: crashes:SPY0908
+      python: no-twin
+      after: refused:code_not_ruled
+  - family: static-member-use
+    coords:
+      use: read
+      member: static-property
+      receiver: self
+    verdict: refuse
+    evidence:
+      program: |
+        class App:
+            @static
+            property get build() -> int:
+                return 42
+
+            def show(self) -> None:
+                print(self.build)
+
+        def main() -> None:
+            a: App = App()
+            a.show()
+      sharpy: crashes:SPY0908
+      python: no-twin
+      after: refused:code_not_ruled
+- id: R-UL
+  date: '2026-12-22'
+  issue: '#2397'
+  kind: language
+  rule: 'A class-level member is reached through the type''s name, never through an instance: a `@static` field, a `const`,
+    a static method, a static property and a nested type alike. So `self.N()`, with `N` a type nested in the class, is
+    a compile error that steers to `C.N()`, the one spelling. It supersedes R-LQ, which admitted `self.N()` lowered to
+    `C.N()` as the same rule as other class attributes read through self: R-UJ and R-UK removed that rule, and R-LQ''s
+    record holds nothing else. A deviation from Python, which runs `self.N()`. No code is named.'
+  note: Today `self.Node()` is refused, SPY0203 (Type 'Tree' has no member 'Node'), so nothing that runs breaks; `Tree.Node()`
+    in the same method runs and prints 7 (measured). R-LQ's charter row also notes that two `isinstance` cells follow
+    R-MG with no ruling; that note is not a ruling and stands.
+  options:
+  - text: 'refused: `Tree.Node()` is the one spelling'
+    chosen: true
+    recommended: true
+  - text: 'stays allowed: the only class-level thing reachable through `self`, with the subclass-nesting problem'
+  basis: follows
+  laws: [R-UJ, R-UK]
+  considered:
+  - id: R-UI
+    why: R-UI is the store to a static field through an instance; a nested type is not stored to
+  decided_by: owner
+  source: session 2026-12-22
+  owner_words:
+  - 1) refuse
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+  supersedes: [R-LQ]
+  cases:
+  - family: static-member-use
+    coords:
+      use: read
+      member: nested-type
+      receiver: self
+    verdict: refuse
+    evidence:
+      program: |
+        class Tree:
+            class Node:
+                v: int = 7
+
+            def make(self) -> int:
+                n = self.Node()
+                return n.v
+
+        def main() -> None:
+            t: Tree = Tree()
+            print(t.make())
+      twin: |
+        class Tree:
+            class Node:
+                v: int = 7
+
+            def make(self) -> int:
+                n = self.Node()
+                return n.v
+
+        def main() -> None:
+            t: Tree = Tree()
+            print(t.make())
+
+        main()
+      sharpy: refused:SPY0203
+      python: |
+        runs:7
       after: refused:code_not_ruled
