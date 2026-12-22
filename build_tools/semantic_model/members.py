@@ -535,7 +535,13 @@ CLAIMS: List[Claim] = [
            _sources(f"{ST}: `print(m.PI)` works but discouraged; prefer `Math.PI` (its example is a `const`)",
                     f"for an `@static` field: {MEASURED} (UNWRITTEN)"),
            READ, lambda s, f: f.kind("shared") and f.receiver("instance"), lambda s, f: run("member"),
-           unwritten=True),
+           stage="now", issue="#2147", unwritten=True),
+    _claim("static-read-through-instance-refused", "R-UJ",
+           f"{RY} R-UJ: a static member read through an instance is a compile error that steers to the type's "
+           "name, a `const` and a `@static` field alike (owner, 2026-12-22: \"feels like too much machinery, B is "
+           "my choice\"; \"yes, both const and @static\"). It names no code",
+           READ, lambda s, f: f.kind("shared") and f.receiver("instance"), lambda s, f: refuse(NEW_CODE),
+           stage="pending", issue="#2147"),
 
     # ---- stores ----------------------------------------------------------------------------
     _claim("store-instance-member", "N7",
@@ -556,7 +562,8 @@ CLAIMS: List[Claim] = [
                     "src/Sharpy.Compiler.Tests/Conformance/NameResolutionDifferentialTests.Axes.cs reads it for "
                     "every receiver that is not the type's name (`Refuse(python, \"R-KU\")`; the instance-local "
                     "row of its allowlist is `SilentWrong # #2435 missing-refusal`), which N7 gives: spelling "
-                    "never changes the verdict. R-KU's own words name `self` and a derived type"),
+                    "never changes the verdict. R-KU's own words name `self` and a derived type; R-UI amends them to any "
+                    "instance or a derived type (owner, 2026-12-22: \"sure the amendment makes sense\")"),
            WRITES, lambda s, f: f.kind("shared") and not f.kind("once") and f.receiver("instance"),
            lambda s, f: refuse(NEW_CODE), stage="pending", issue="#2435"),
     _claim("store-static-through-another-instance", "R-KU",
@@ -580,9 +587,11 @@ CLAIMS: List[Claim] = [
     _claim("static-once-not-stored", "B6",
            f"derived (UNWRITTEN): {FR}'s `@final` rule \"applies to instance fields only\", and the 2026-12-12 "
            "answers keep SPY0440 for \"assigned outside `__init__`\"; a static member is never assigned in an "
-           "`__init__`, so every store to an assign-once one is outside one. No sentence names the code for it",
+           "`__init__`, so every store to an assign-once one is outside one. No sentence names the code for "
+           f"today's `@static @final`; as ruled, for a `@static let`, {RY} R-UG (owner, 2026-12-22: \"B\"): SPY0225, the "
+           "code a store to a `const` gets",
            WRITES, lambda s, f: f.kind("once") and f.kind("shared") and not f.kind("constant") and _suits(f),
-           lambda s, f: refuse("SPY0440"), unwritten=True),
+           lambda s, f: refuse("SPY0225" if f.stage == "ruled" else "SPY0440"), unwritten=True),
     _claim("once-in-init-any-number", "B6",
            f"{FR}: `@final` mirrors C# `readonly`, which a constructor may set any number of times "
            "(the CLR default the strict rule departs from)",
@@ -770,7 +779,8 @@ DIVERGENCES: Tuple[Divergence, ...] = (
                ("CS1673",),
                lambda s, f: _captures_self_in_value_type(s, f) and (not f.kind("shared") or bool(f.kind("constant")))),
     Divergence("constant-read-through-instance", "#2147",
-               "a `const` read through an instance: CS0176 behind SPY0908, where statements.md says it works",
+               "a `const` read through an instance: CS0176 behind SPY0908, where statements.md says it works. As ruled "
+               "(R-UJ) the expected result is a refusal that steers to the type's name; today's crash stands",
                ("CS0176",),
                lambda s, f: bool(f.kind("constant")) and not f.writes and f.receiver("instance")),
     Divergence("constant-store", "#2435",

@@ -122,7 +122,7 @@ def test_every_claim_decides_a_shape():
     decided = Counter(
         c.id for stage in STAGES for s in ALL for c, _ in judge(s, stage).fired
     )
-    assert set(decided) == {c.id for c in CLAIMS} and len(CLAIMS) == 21
+    assert set(decided) == {c.id for c in CLAIMS} and len(CLAIMS) == 22
     # a `now` claim decides nothing as ruled, a `pending` one nothing today
     for c in CLAIMS:
         for stage, live in STAGES.items():
@@ -209,6 +209,8 @@ INERT = {
     "instance alike, and as ruled is refused through either (R-KU as the conformance gate reads it)",
     **{("kinds", k, "strict", ""): "a static member's one assignment is its initializer: no claim counts the "
        "assignments an `__init__` makes to it" for k in ("static", "const", "static_let", "static_final")},
+    ("kinds", "static_let", "constant", ""): "as ruled a store to a `@static let` gets the code a store to a `const` "
+    "gets (R-UG, SPY0225), and both are read alike, so the two differ in no verdict",
     **{("sites", site, prop, ""): MASKED for site, prop in (
         ("method", "declaring"), ("method", "direct"), ("sub_init", "constructor"), ("sub_init", "direct"),
         ("sub_method", "constructor"), ("sub_method", "declaring"), ("sub_method", "direct"),
@@ -295,7 +297,7 @@ def test_a_refusal_code_is_never_the_wildcard_today():
     """`*` agrees with any code, so a `today` verdict that rested on it would be checked by nothing. Today
     every refusal names its codes; as ruled the codes no sentence names are counted."""
     assert not [s.key() for s in ALL if "*" in predict(judge(s, "today"))]
-    assert sum("*" in predict(judge(s, "ruled")) for s in ALL) == 302
+    assert sum("*" in predict(judge(s, "ruled")) for s in ALL) == 338
 
 
 def test_python_differs_only_where_a_deviation_is_recorded():
@@ -354,13 +356,15 @@ def test_what_the_rulings_change():
             ] += 1
     assert moved == {
         ("let", False, False): 164, ("let", False, True): 30,  # the class-body `let` (2026-12-12)
-        ("static_let", False, False): 36, ("static_let", False, True): 18,  # `@static let`
+        ("static_let", False, False): 48, ("static_let", False, True): 6,  # `@static let`
         ("final", False, False): 120, ("final", True, False): 74,  # `@final` on a field removed (R-TQ)
         ("static_final", False, False): 36, ("static_final", True, False): 18,
-        ("static", True, False): 24,  # R-KU: a store through an instance to an `@static` field
+        # R-KU as amended (R-UI): 24 stores through an instance to an `@static` field; R-UJ: its 12 reads
+        ("static", True, False): 36,
+        ("const", True, False): 12,  # R-UJ: a `const` read through an instance
     }  # fmt: skip
-    # a plain field and a `const` are decided by no pending ruling
-    assert not {k for k in moved if k[0] in ("field", "const")}
+    # a plain field is decided by no pending ruling
+    assert not {k for k in moved if k[0] == "field"}
 
 
 # review.CLASS_ONCE's rows (the 18 "exactly once" verdicts the owner accepted, 2026-12-12), each as the
@@ -455,12 +459,19 @@ def test_a_class_body_let_is_a_strict_final():
         ("strict-assigned-twice", "strict-not-on-every-path"): 1,
         ("strict-read-before-assignment",): 3,
     }
-    # and `@static let` is today's `@static @final` with the checker's gap closed: every store refused
+    # and `@static let` is today's `@static @final` with the checker's gap closed: every store refused,
+    # with the code a store to a `const` gets (R-UG) where the `@final` one has SPY0440, and a read through
+    # an instance refused (R-UJ) where the `@final` one runs
+    through_instance = 0
     for s in ALL:
         if s.kind == "static_let":
-            assert predict(judge(s, "ruled")) == predict(
-                judge(replace(s, kind="static_final"), "today")
-            ), s.key()
+            final = predict(judge(replace(s, kind="static_final"), "today"))
+            if s.use == "read" and s.receiver != "type":
+                assert (predict(judge(s, "ruled")), final) == ("refused:*", "runs:10\n"), s.key()
+                through_instance += 1
+                continue
+            assert predict(judge(s, "ruled")) == final.replace("refused:SPY0440", "refused:SPY0225"), s.key()
+    assert through_instance == 12
 
 
 # ---- the cache against the compiler under test ---------------------------------------------------
