@@ -2223,10 +2223,6 @@ class DogfoodOrchestrator:
         Returns None if code passes, or an error message if it fails.
         This catches obvious issues before expensive AI validation.
 
-        Uses the Sharpy lexer (emit tokens) to check for forbidden keyword tokens,
-        which avoids false positives from keywords inside f-string text or string
-        literals. Falls back to regex if the lexer fails.
-
         Validates against phases 0.1.0-0.2.6 (includes all implemented features:
         f-strings, collections, exception handling, lambdas, .NET interop, Optional/Result types,
         maybe/try expressions, generators, async/await, tagged unions, pattern matching,
@@ -2243,11 +2239,6 @@ class DogfoodOrchestrator:
             if _has_multi_arg_print(stripped):
                 return f"Line {i}: multi-argument print (use multiple print() calls) - '{stripped[:50]}...'"
 
-        # Try lexer-based token checking
-        token_result = await self._check_forbidden_tokens_via_lexer(code)
-        if token_result is not None:
-            return token_result
-
         # Check for @abstract + @virtual combination (decorators on consecutive lines)
         for i, line in enumerate(lines):
             stripped = line.split("#")[0].strip()
@@ -2263,57 +2254,6 @@ class DogfoodOrchestrator:
                     ):
                         return f"Line {j + 1}: @abstract and @virtual combined (abstract methods are inherently virtual — use only @abstract)"
                     break  # Stop at first non-empty, non-decorator line
-
-        return None
-
-    async def _check_forbidden_tokens_via_lexer(self, code: str) -> Optional[str]:
-        """Use the Sharpy lexer to check for forbidden keyword tokens.
-
-        Returns an error message if forbidden tokens are found, None if clean.
-        Returns None (passes) if the lexer itself fails (falls back to allow).
-        """
-        import tempfile
-
-        # Forbidden token types that indicate unimplemented features
-        forbidden_tokens: dict[str, str] = {
-            # Currently no keyword tokens are forbidden — all phases through 0.2.6 implemented
-        }
-
-        try:
-            # Write code to a temp file for the lexer
-            with tempfile.NamedTemporaryFile(
-                mode="w", suffix=".spy", delete=False
-            ) as f:
-                f.write(code)
-                temp_path = Path(f.name)
-
-            try:
-                result = await self.compiler.emit_tokens(
-                    temp_path, timeout=self._timeout(15.0)
-                )
-            finally:
-                try:
-                    temp_path.unlink()
-                except Exception:
-                    pass
-
-            if not result.success:
-                # Lexer failed (e.g., syntax error) — fall back to allowing
-                return None
-
-            # Parse token output lines: "   0: With                 @ L1:C1 = 'with'"
-            token_pattern = re.compile(r"\d+:\s+(\w+)\s+@\s+L(\d+):C(\d+)")
-            for line in result.output.split("\n"):
-                m = token_pattern.search(line)
-                if m:
-                    token_type = m.group(1)
-                    token_line = m.group(2)
-                    if token_type in forbidden_tokens:
-                        return f"Line {token_line}: {forbidden_tokens[token_type]}"
-
-        except Exception:
-            # Any unexpected error — fall back to allowing
-            return None
 
         return None
 
