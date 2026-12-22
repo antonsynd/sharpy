@@ -2718,6 +2718,47 @@ def discover_all(
     return discover_builtins(source_dir), discover_core_types(source_dir), modules
 
 
+def _write_pages(
+    output_dir: Path,
+    builtins: DocModule,
+    core_types: list[DocModule],
+    modules: list[DocModule],
+    force: bool,
+    verbose: bool,
+) -> list[Path]:
+    """Write each generator-owned page missing from *output_dir* (every one with *force*).
+
+    Returns the written paths. *output_dir* must exist.
+    """
+    generated: list[Path] = []
+
+    def emit(name: str, render, *args) -> None:
+        # The page is rendered only when it is written.
+        out_path = output_dir / name
+        if force or not out_path.exists():
+            out_path.write_text(render(*args), encoding="utf-8")
+            generated.append(out_path)
+            if verbose:
+                print(f"  Generated: {out_path.name}")
+
+    emit("builtins.md", render_module_page, builtins)
+    for ct in core_types:
+        emit(f"{ct.name}.md", render_module_page, ct)
+
+    # Hand-authored pages are never overwritten or generated, even with --force; they are owned
+    # outside this tool.
+    for mod in modules:
+        if mod.name in HAND_AUTHORED_MODULES:
+            if verbose:
+                print(f"  Skipping hand-authored page: {mod.name}.md")
+            continue
+        emit(f"{mod.name}.md", render_module_page, mod)
+
+    # The index merges hand-authored modules into the Modules table.
+    emit("index.md", render_index_page, builtins, core_types, modules)
+    return generated
+
+
 def generate(
     source_dir: Path,
     output_dir: Path,
@@ -2732,7 +2773,6 @@ def generate(
     Returns list of generated file paths.
     """
     output_dir.mkdir(parents=True, exist_ok=True)
-    generated: list[Path] = []
 
     if verbose:
         print(f"Source: {source_dir}")
@@ -2751,47 +2791,7 @@ def generate(
         print(f"  Found {len(builtins.members)} builtin members")
         print()
 
-    # Render builtins
-    out_path = output_dir / "builtins.md"
-    if force or not out_path.exists():
-        out_path.write_text(render_module_page(builtins), encoding="utf-8")
-        generated.append(out_path)
-        if verbose:
-            print(f"  Generated: {out_path.name}")
-
-    # Render core types
-    for ct in core_types:
-        out_path = output_dir / f"{ct.name}.md"
-        if force or not out_path.exists():
-            out_path.write_text(render_module_page(ct), encoding="utf-8")
-            generated.append(out_path)
-            if verbose:
-                print(f"  Generated: {out_path.name}")
-
-    # Render modules. Hand-authored pages are never overwritten or generated,
-    # even with --force; they are owned outside this tool.
-    for mod in modules:
-        if mod.name in HAND_AUTHORED_MODULES:
-            if verbose:
-                print(f"  Skipping hand-authored page: {mod.name}.md")
-            continue
-        out_path = output_dir / f"{mod.name}.md"
-        if force or not out_path.exists():
-            out_path.write_text(render_module_page(mod), encoding="utf-8")
-            generated.append(out_path)
-            if verbose:
-                print(f"  Generated: {out_path.name}")
-
-    # Render index (merges hand-authored modules into the Modules table).
-    out_path = output_dir / "index.md"
-    if force or not out_path.exists():
-        out_path.write_text(
-            render_index_page(builtins, core_types, modules),
-            encoding="utf-8",
-        )
-        generated.append(out_path)
-        if verbose:
-            print(f"  Generated: {out_path.name}")
+    generated = _write_pages(output_dir, builtins, core_types, modules, force, verbose)
 
     # Update the mkdocs nav (only when requested; never for temp/check dirs —
     # the caller controls this via update_nav / mkdocs_path).
@@ -2833,15 +2833,10 @@ def check_docs(
     tmp_root = Path(tempfile.mkdtemp(prefix="sharpy-doc-check-"))
     try:
         tmp_out = tmp_root / "stdlib"
-        # Generate into the temp dir with force, no nav writing.
-        generate(
-            source_dir=source_dir,
-            output_dir=tmp_out,
-            force=True,
-            verbose=False,
-            stdlib_dir=stdlib_dir,
-            update_nav=False,
-        )
+        tmp_out.mkdir()
+        # One discovery serves both the pages and the nav. Write every page into the temp dir.
+        builtins, core_types, modules = discover_all(source_dir, stdlib_dir)
+        _write_pages(tmp_out, builtins, core_types, modules, force=True, verbose=False)
 
         # Compare generator-owned pages.
         generated_pages = sorted(p.name for p in tmp_out.glob("*.md"))
@@ -2866,7 +2861,6 @@ def check_docs(
         # Compare mkdocs nav.
         if mkdocs_path is not None and mkdocs_path.exists():
             current = mkdocs_path.read_text(encoding="utf-8")
-            _, core_types, modules = discover_all(source_dir, stdlib_dir)
             desired = compute_mkdocs_nav(mkdocs_path, core_types, modules)
             if current != desired:
                 messages.append(f"out-of-date nav: {mkdocs_path.name}")
