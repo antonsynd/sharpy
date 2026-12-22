@@ -14,6 +14,7 @@ from typing import Optional, Any
 from collections import deque
 
 from .config import Config, BackendConfig, RateLimitConfig, BackendType
+from .tasks import _communicate_with_heartbeat
 
 # Import shared rate limiting utilities
 import sys
@@ -126,6 +127,7 @@ class Backend(ABC):
         self.config = config
         self.project_root = project_root
         self.rate_limit_state = RateLimitState()
+        self.heartbeat_interval = 60.0  # Log heartbeat every 60 seconds
 
     @property
     def name(self) -> str:
@@ -192,6 +194,89 @@ class Backend(ABC):
         """
         pass
 
+    async def _run_shell_command(
+        self,
+        command: str,
+        cwd: Optional[Path] = None,
+        env_override: dict[str, str] | None = None,
+        timeout: Optional[float] = None,
+    ) -> ExecutionResult:
+        """Execute a shell command with optional timeout and heartbeat logging.
+
+        Args:
+            command: The shell command to execute
+            cwd: Working directory for the command
+            env_override: Environment variables to override
+            timeout: Maximum seconds to wait (None for no timeout)
+
+        Returns:
+            ExecutionResult with timed_out=True if timeout was exceeded
+        """
+        import os
+
+        start_time = time.time()
+
+        # Merge environment overrides with current environment
+        env = os.environ.copy()
+        if env_override:
+            env.update(env_override)
+
+        try:
+            process = await asyncio.create_subprocess_shell(
+                command,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                cwd=cwd or self.project_root,
+                env=env,
+            )
+
+            # Execute with timeout and heartbeat logging
+            try:
+                stdout, stderr = await asyncio.wait_for(
+                    _communicate_with_heartbeat(
+                        process,
+                        None,
+                        start_time,
+                        self.heartbeat_interval,
+                        label="Command",
+                    ),
+                    timeout=timeout,
+                )
+                duration = time.time() - start_time
+
+                return ExecutionResult(
+                    success=process.returncode == 0,
+                    output=stdout.decode(),
+                    error=stderr.decode() if process.returncode != 0 else None,
+                    duration_seconds=duration,
+                    backend=self.name,
+                )
+            except asyncio.TimeoutError:
+                # Kill the process tree on timeout
+                duration = time.time() - start_time
+                try:
+                    process.kill()
+                    await process.wait()
+                except Exception:
+                    pass  # Process may have already exited
+
+                return ExecutionResult(
+                    success=False,
+                    output="",
+                    error=f"Command timed out after {timeout:.1f} seconds. This may indicate an infinite loop in the code.",
+                    duration_seconds=duration,
+                    backend=self.name,
+                    timed_out=True,
+                )
+        except Exception as e:
+            return ExecutionResult(
+                success=False,
+                output="",
+                error=str(e),
+                duration_seconds=time.time() - start_time,
+                backend=self.name,
+            )
+
 
 class ClaudeCodeBackend(Backend):
     """Backend for Claude Code CLI."""
@@ -201,7 +286,6 @@ class ClaudeCodeBackend(Backend):
         self.claude_code_path = config.claude_code_path or "claude"
         # Default timeout of 10 minutes if not specified in backend config
         self.execution_timeout = config.execution_timeout or 600.0
-        self.heartbeat_interval = 60.0  # Log heartbeat every 60 seconds
 
     async def execute(
         self,
@@ -364,36 +448,6 @@ class ClaudeCodeBackend(Backend):
             except asyncio.CancelledError:
                 pass
 
-    async def _communicate_command_with_heartbeat(
-        self, process: asyncio.subprocess.Process, start_time: float
-    ) -> tuple[bytes, bytes]:
-        """Communicate with command process while logging periodic heartbeats.
-
-        This helps track long-running shell commands (like tests) and provides
-        visibility into whether the process is still active.
-        """
-        import sys
-
-        async def heartbeat_logger():
-            while True:
-                await asyncio.sleep(self.heartbeat_interval)
-                elapsed = time.time() - start_time
-                print(
-                    f"[heartbeat] Command still running... ({elapsed:.0f}s elapsed)",
-                    file=sys.stderr,
-                )
-
-        heartbeat_task = asyncio.create_task(heartbeat_logger())
-        try:
-            stdout, stderr = await process.communicate()
-            return stdout, stderr
-        finally:
-            heartbeat_task.cancel()
-            try:
-                await heartbeat_task
-            except asyncio.CancelledError:
-                pass
-
     async def execute_command(
         self,
         command: str,
@@ -401,75 +455,8 @@ class ClaudeCodeBackend(Backend):
         env_override: dict[str, str] | None = None,
         timeout: Optional[float] = None,
     ) -> ExecutionResult:
-        """Execute a shell command with optional timeout and heartbeat logging.
-
-        Args:
-            command: The shell command to execute
-            cwd: Working directory for the command
-            env_override: Environment variables to override
-            timeout: Maximum seconds to wait (None for no timeout)
-
-        Returns:
-            ExecutionResult with timed_out=True if timeout was exceeded
-        """
-        import os
-
-        start_time = time.time()
-
-        # Merge environment overrides with current environment
-        env = os.environ.copy()
-        if env_override:
-            env.update(env_override)
-
-        try:
-            process = await asyncio.create_subprocess_shell(
-                command,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-                cwd=cwd or self.project_root,
-                env=env,
-            )
-
-            # Execute with timeout and heartbeat logging
-            try:
-                stdout, stderr = await asyncio.wait_for(
-                    self._communicate_command_with_heartbeat(process, start_time),
-                    timeout=timeout,
-                )
-                duration = time.time() - start_time
-
-                return ExecutionResult(
-                    success=process.returncode == 0,
-                    output=stdout.decode(),
-                    error=stderr.decode() if process.returncode != 0 else None,
-                    duration_seconds=duration,
-                    backend=self.name,
-                )
-            except asyncio.TimeoutError:
-                # Kill the process tree on timeout
-                duration = time.time() - start_time
-                try:
-                    process.kill()
-                    await process.wait()
-                except Exception:
-                    pass  # Process may have already exited
-
-                return ExecutionResult(
-                    success=False,
-                    output="",
-                    error=f"Command timed out after {timeout:.1f} seconds. This may indicate an infinite loop in the code.",
-                    duration_seconds=duration,
-                    backend=self.name,
-                    timed_out=True,
-                )
-        except Exception as e:
-            return ExecutionResult(
-                success=False,
-                output="",
-                error=str(e),
-                duration_seconds=time.time() - start_time,
-                backend=self.name,
-            )
+        """Execute a shell command with optional timeout and heartbeat logging."""
+        return await self._run_shell_command(command, cwd, env_override, timeout)
 
 
 class CopilotBackend(Backend):
@@ -490,7 +477,6 @@ class CopilotBackend(Backend):
         self.copilot_cli_path = config.copilot_cli_path or "copilot"
         # Default timeout of 10 minutes if not specified in backend config
         self.execution_timeout = config.execution_timeout or 600.0
-        self.heartbeat_interval = 60.0  # Log heartbeat every 60 seconds
 
     async def execute(
         self,
@@ -537,7 +523,13 @@ class CopilotBackend(Backend):
             # Execute with timeout and heartbeat logging
             try:
                 stdout, stderr = await asyncio.wait_for(
-                    self._communicate_with_heartbeat_copilot(process, start_time),
+                    _communicate_with_heartbeat(
+                        process,
+                        None,
+                        start_time,
+                        self.heartbeat_interval,
+                        label="Copilot agent",
+                    ),
                     timeout=effective_timeout,
                 )
             except asyncio.TimeoutError:
@@ -616,66 +608,6 @@ class CopilotBackend(Backend):
                 backend=self.name,
             )
 
-    async def _communicate_with_heartbeat_copilot(
-        self, process: asyncio.subprocess.Process, start_time: float
-    ) -> tuple[bytes, bytes]:
-        """Communicate with Copilot process while logging periodic heartbeats.
-
-        This helps track long-running operations and provides visibility
-        into whether the process is still active.
-        """
-        import sys
-
-        async def heartbeat_logger():
-            while True:
-                await asyncio.sleep(self.heartbeat_interval)
-                elapsed = time.time() - start_time
-                print(
-                    f"[heartbeat] Copilot agent still running... ({elapsed:.0f}s elapsed)",
-                    file=sys.stderr,
-                )
-
-        heartbeat_task = asyncio.create_task(heartbeat_logger())
-        try:
-            stdout, stderr = await process.communicate()
-            return stdout, stderr
-        finally:
-            heartbeat_task.cancel()
-            try:
-                await heartbeat_task
-            except asyncio.CancelledError:
-                pass
-
-    async def _communicate_command_with_heartbeat(
-        self, process: asyncio.subprocess.Process, start_time: float
-    ) -> tuple[bytes, bytes]:
-        """Communicate with command process while logging periodic heartbeats.
-
-        This helps track long-running shell commands (like tests) and provides
-        visibility into whether the process is still active.
-        """
-        import sys
-
-        async def heartbeat_logger():
-            while True:
-                await asyncio.sleep(self.heartbeat_interval)
-                elapsed = time.time() - start_time
-                print(
-                    f"[heartbeat] Command still running... ({elapsed:.0f}s elapsed)",
-                    file=sys.stderr,
-                )
-
-        heartbeat_task = asyncio.create_task(heartbeat_logger())
-        try:
-            stdout, stderr = await process.communicate()
-            return stdout, stderr
-        finally:
-            heartbeat_task.cancel()
-            try:
-                await heartbeat_task
-            except asyncio.CancelledError:
-                pass
-
     async def execute_command(
         self,
         command: str,
@@ -683,75 +615,8 @@ class CopilotBackend(Backend):
         env_override: dict[str, str] | None = None,
         timeout: Optional[float] = None,
     ) -> ExecutionResult:
-        """Execute a shell command with optional timeout and heartbeat logging.
-
-        Args:
-            command: The shell command to execute
-            cwd: Working directory for the command
-            env_override: Environment variables to override
-            timeout: Maximum seconds to wait (None for no timeout)
-
-        Returns:
-            ExecutionResult with timed_out=True if timeout was exceeded
-        """
-        import os
-
-        start_time = time.time()
-
-        # Merge environment overrides with current environment
-        env = os.environ.copy()
-        if env_override:
-            env.update(env_override)
-
-        try:
-            process = await asyncio.create_subprocess_shell(
-                command,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-                cwd=cwd or self.project_root,
-                env=env,
-            )
-
-            # Execute with timeout and heartbeat logging
-            try:
-                stdout, stderr = await asyncio.wait_for(
-                    self._communicate_command_with_heartbeat(process, start_time),
-                    timeout=timeout,
-                )
-                duration = time.time() - start_time
-
-                return ExecutionResult(
-                    success=process.returncode == 0,
-                    output=stdout.decode(),
-                    error=stderr.decode() if process.returncode != 0 else None,
-                    duration_seconds=duration,
-                    backend=self.name,
-                )
-            except asyncio.TimeoutError:
-                # Kill the process tree on timeout
-                duration = time.time() - start_time
-                try:
-                    process.kill()
-                    await process.wait()
-                except Exception:
-                    pass  # Process may have already exited
-
-                return ExecutionResult(
-                    success=False,
-                    output="",
-                    error=f"Command timed out after {timeout:.1f} seconds. This may indicate an infinite loop in the code.",
-                    duration_seconds=duration,
-                    backend=self.name,
-                    timed_out=True,
-                )
-        except Exception as e:
-            return ExecutionResult(
-                success=False,
-                output="",
-                error=str(e),
-                duration_seconds=time.time() - start_time,
-                backend=self.name,
-            )
+        """Execute a shell command with optional timeout and heartbeat logging."""
+        return await self._run_shell_command(command, cwd, env_override, timeout)
 
 
 class BackendManager:
