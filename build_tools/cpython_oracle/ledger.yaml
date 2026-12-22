@@ -325,6 +325,14 @@ deviations:
   spec_ref: docs/language_specification/type_casting.md
   existing_diagnostic: SPY0334
   planned_diagnostic: null
+- id: field-without-initializer-reads-default
+  category: semantics
+  audience: python
+  severity: none
+  code: null
+  spec_ref: docs/language_specification/classes.md
+  existing_diagnostic: null
+  planned_diagnostic: null
 - id: float-is-double
   category: types
   audience: python
