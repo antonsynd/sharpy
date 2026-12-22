@@ -1146,7 +1146,7 @@ load, piece 3; a lambda or comprehension inside another is left out to bound the
 ## Piece 4: a member through a receiver
 
 Slice 1: the class body (`members.py`; R-TO, 2026-12-21: "members, its class-body slice first"). Its
-gate is `pytest build_tools/tests/test_semantic_model_members.py` (18 tests; 17 read the cache
+gate is `pytest build_tools/tests/test_semantic_model_members.py` (19 tests; 18 read the cache
 `measured/members.json`, 1 marked `semantic_live` re-measures an eighth of it). For a shape that does
 not run the cache holds every error code the compile reports, and behind a crash the C# compiler's. Measured @ 57cd28082
 against CPython 3.15.2 with `python3 -m build_tools.semantic_model.measure_members`.
@@ -1183,11 +1183,12 @@ value, and a claim reads a property of a row, never a row's name
 - a **host** `checks_init` (its `__init__` must assign every field) and `copies` (an argument is a
   copy).
 
-The tables hold 85 boolean cells. Flipping one moves a shape's verdict or output for 68; the 17
+The tables hold 85 boolean cells. Flipping one moves a shape's verdict or output for 67; the 18
 that move none are listed with their reasons (`test_every_cell_moves_a_shape_or_says_why`: 4 a
 static member's `strict`, 10 masked by another cell of the same site, 2 a path that is already
 refused with the same code, 1 the other instance's `this`, which no verdict reads since a store to
-a `@static` field is judged alike through `self` and through another instance).
+a `@static` field is judged alike through `self` and through another instance, 1 a `@static let`'s
+`constant`, since as ruled a store to it gets the code a store to a `const` gets, R-UG).
 
 A `ruled` verdict of a field or a `@static` field is about the `var` spelling (`members.SPELLING`,
 `render(s, spelling="var")`): the keywordless declaration is retired as ruled (2026-12-12), in a
@@ -1196,24 +1197,25 @@ in piece 2.
 
 ### Claims
 
-21 claims, each one sentence with its source (5 marked unwritten: measured or derived, no sentence
+22 claims, each one sentence with its source (5 marked unwritten: measured or derived, no sentence
 states them); 4 resolutions, each needed (without it a shape clashes).
 
 | Claim | Sentence | Stage |
 |---|---|---|
-| `absent` | a class-body `let` is refused (SPY0340), `@static` on one is SPY0105; `@final` on a field is removed (R-TQ) | always, over `exists` |
+| `absent` | a class-body `let` is refused (SPY0340), `@static` on one is SPY0105; `@final` on a field is removed (R-TQ) with the one code every removed spelling shares (R-UH; `*removed` in the model) | always, over `exists` |
 | `absent-member-unknown` | a use of a class-body `let`'s name is SPY0203 beside SPY0340; a read through the type's name is SPY0340 alone (measured, unwritten) | now |
 | `let-needs-initializer` | a `let` has an initializer (SPY0104) | now |
 | `instance-member-through-type` | an instance field reached through the type name is SPY0290 | always |
 | `read-instance-member`, `read-static-member` | a field is reached through `self.name`, a `const` or `@static` member through `ClassName.name` | always |
-| `read-static-through-instance` | a `const` through an instance "works but discouraged"; a `@static` field likewise (measured, unwritten) | always |
+| `read-static-through-instance` | a `const` through an instance "works but discouraged"; a `@static` field likewise (measured, unwritten; the compiler warns SPY0459) | now |
+| `static-read-through-instance-refused` | R-UJ (2026-12-22): a `const` or a `@static` field read through an instance is a compile error steering to the type's name; no code is named (whether it reuses SPY0459 is the implementation's) | pending |
 | `store-instance-member`, `store-static-member` | `self.age += 1`; `Registry.total += 1` | always |
-| `store-static-through-self` | a store through `self` to a `@static` field writes the type's slot (measured, unwritten) | now |
+| `store-static-through-self` | a store through `self` to a `@static` field writes the type's slot (measured, unwritten; the compiler warns SPY0459) | now |
 | `store-static-through-another-instance` | the same store through another instance runs (measured, unwritten) | now |
-| `static-store-through-instance-refused` | R-KU: a store to a static field through an instance is a compile error (its words name `self` and a derived type; the conformance gate reads it for every receiver but the type's name) | pending |
+| `static-store-through-instance-refused` | R-KU: a store to a static field through an instance is a compile error (its words name `self` and a derived type; the conformance gate reads it for every receiver but the type's name; R-UI, 2026-12-22, amends the words to any instance) | pending |
 | `constant-not-stored` | a constant cannot be assigned through any spelling (SPY0225) | always |
 | `once-outside-init` | an assign-once instance member is assigned only in `__init__`'s own body (SPY0440) | always |
-| `static-once-not-stored` | a static assign-once member is never assigned in an `__init__`, so every store to it is outside one (SPY0440; derived, unwritten: the roadmap's `@final` rule "applies to instance fields only") | always |
+| `static-once-not-stored` | a static assign-once member is never assigned in an `__init__`, so every store to it is outside one (SPY0440 today, derived, unwritten: the roadmap's `@final` rule "applies to instance fields only"; as ruled SPY0225 for a `@static let`, R-UG) | always |
 | `once-in-init-any-number` | `@final` mirrors C# `readonly`: a constructor may set it any number of times | always, over `strict` |
 | `strict-assigned-once`, `-twice`, `-not-on-every-path`, `-read-before-assignment` | the 2026-12-12 rule: exactly once on every path, not read before; SPY0252 for a path that does not assign and for a read first, a new code for a second assignment | always, over `strict` |
 | `struct-init-assigns-every-field` | when a struct defines a constructor it must initialize all fields (the code, SPY0252, is measured) | always |
@@ -1229,8 +1231,8 @@ analysis and the validators report together (`members.reported`).
 |---|---|---|
 | derived | 798 | 798 |
 | clash, gap | 0 | 0 |
-| the model runs | 296 | 228 |
-| the model refuses | 502 | 570 |
+| the model runs | 296 | 192 |
+| the model refuses | 502 | 606 |
 | the compiler agrees | 675 | — |
 
 **Today the model is the compiler on 675 of 798**: where it runs, the same output; where it refuses,
@@ -1243,7 +1245,7 @@ classes hold shows the first's:
 | Class | Shapes | C# | The model | Tracker |
 |---|---|---|---|---|
 | `self` in a def nested in a struct's `__init__` (a field, a `const`, a `@final` field) | 15 | CS1673 | runs, SPY0225 or SPY0440 | #2434 |
-| a `const` read through an instance | 11 | CS0176 | runs | #2147 |
+| a `const` read through an instance | 11 | CS0176 | runs (refused as ruled, R-UJ) | #2147 |
 | a store to a `const`, any spelling | 34 | CS0131, CS0176 | SPY0225 | #2435 |
 | a store to a `@final` field that is not `self.x` in a method or subclass (another instance, a def nested in `__init__`, any store to a `@static @final`) | 58 | CS0117, CS0176, CS0191 | SPY0440 | #2435 |
 | a plain store through `self` to a `@static` field directly in an `__init__` | 3 | CS0176 | runs (refused as ruled, R-KU) | #2435 |
@@ -1258,17 +1260,19 @@ runs where the model refuses, and none is refused where the model runs: every di
 crash or that missing code. The slice found no defect without a tracker.
 
 **What the rulings change** (`test_what_the_rulings_change`), today to ruled, in the model's verdicts
-(of the model's runs today the compiler crashes on 2 of the `@final` field's 74 and 3 of the `@static`
-field's stores through `self`):
+(of the model's runs today the compiler crashes on 2 of the `@final` field's 74, 3 of the `@static`
+field's stores through `self`, and all 12 of the `const`'s reads through an instance: 11 CS0176, 1
+CS1673):
 
 | Kind | Shapes | Change |
 |---|---|---|
 | a class-body `let` | 194 | all refused today; 30 run, 164 are refused for another reason |
-| a `@static let` | 54 | all refused today (SPY0105); 18 run (the reads), 36 are refused (every store, SPY0440) |
+| a `@static let` | 54 | all refused today (SPY0105); 6 run (the reads through the type's name), 48 are refused (every store, SPY0225, R-UG; the 12 reads through an instance, R-UJ) |
 | a `@final` field | 194 | 74 run today in the model; all refused (removed, R-TQ) |
 | a `@static @final` field | 54 | 18 run today; all refused |
-| a `@static` field | 54 | 24 stores through an instance (16 `self`, 8 another) run today in the model and are refused (R-KU) |
-| a field, a `const` | 248 | none |
+| a `@static` field | 54 | 24 stores through an instance (16 `self`, 8 another) run today in the model and are refused (R-KU, R-UI); so are the 12 reads through an instance (8 `self`, 4 another; R-UJ) |
+| a `const` | 54 | the 12 reads through an instance (8 `self`, 4 another) run today in the model and are refused (R-UJ) |
+| a field | 194 | none |
 
 **The "exactly once" table is derived.** The claims give each of the 18 rows the owner accepted on
 2026-12-12 its verdict for a `let` (3 accepted, 15 refused). 16 rows are shapes, and what each
@@ -1280,7 +1284,8 @@ instance's member" (the `init` site has `self` only; the shape stores from a met
 strict: where `@final` is refused today the `let` is refused, and of the shapes where `@final` runs,
 44 are refused for a `let` (28 a second assignment, 16 a path that does not assign or a read first)
 and the rest print the same (`test_a_class_body_let_is_a_strict_final`). A `@static let` as ruled is
-today's `@static @final` with the checker's gap closed.
+today's `@static @final` with the checker's gap closed, a store refused with SPY0225 (R-UG) where
+the `@final` one has SPY0440, and its 12 reads through an instance refused (R-UJ).
 
 **Python.** 149 shapes have a python twin (a field through an instance, a `@static` field through
 the type); the other 649 have none ("No twin, no vote": python has no assign-once member, its class
@@ -1297,18 +1302,33 @@ time: a struct's `__init__` that leaves the field unassigned is SPY0252, where p
    self or a derived type". `o.x = 1` with `o` another instance runs today (8 shapes) and is not in
    those words; the name-resolution conformance gate already expects a refusal for every receiver but
    the type's name (its allowlist row is a missing refusal under #2435), which is N7. The model
-   follows the gate. The record's text wants the receiver stated.
+   follows the gate. The record's text wants the receiver stated. **Answered 2026-12-22 by R-UI**
+   (owner: "sure the amendment makes sense"): any instance or a derived type.
 2. **A store to a `@static let` gets SPY0440 by derivation, not by a ruling.** The 2026-12-12 answer
    keeps SPY0440 for "assigned outside `__init__`"; a static member is never assigned in an
    `__init__`, so every store to it is outside one (36 shapes). The code's message speaks of a
-   constructor, which a static member does not have.
-3. **302 refusals as ruled have no code** (`*` in the model): 248 a removed `@final` (R-TQ says the
+   constructor, which a static member does not have. **Answered 2026-12-22 by R-UG** (owner: "B"):
+   a store to a `@static let` is SPY0225, the code a store to a `const` gets; today's `@static @final`
+   stays as measured.
+3. **338 refusals as ruled have no code** (a code that starts with `*` in the model; 302 before
+   R-UJ, whose 36 reads through an instance name none): 248 a removed `@final` (R-TQ says the
    error names the replacement, not which code), 30 a second assignment (the new code, to be
    allocated), 24 R-KU's (no code allocated on #2435). The `try` row is counted with the second
-   assignments: the ruling refuses it and names no code.
+   assignments: the ruling refuses it and names no code. **Answered 2026-12-22 by R-UH** (owner:
+   "sure, one shared code") for the 248: every removed spelling shares one code, its number the
+   implementation's. The model spells it `*removed` on all 248 and on nothing else
+   (`test_every_removed_spelling_shares_one_code_and_nothing_else_has_it`); the other 90 carry `*`
+   (30 a second assignment, 24 R-KU's, 36 R-UJ's) and are allocations, not decisions.
 4. **statements.md says both things about a `const` through an instance.** Its example's comment
    reads "Cannot access via instance" and the next line "Works but discouraged; prefer `Math.PI`".
-   The model takes the second (it is #2147's expected result). The first is a sentence to remove.
+   The model takes the second today (it was #2147's expected result). **Answered 2026-12-22 by R-UJ**
+   (owner: "feels like too much machinery, B is my choice"; "yes, both const and @static"): a static
+   `const` or a `@static` field read through an instance is a compile error steering to the type's
+   name, as in C#. The second sentence is now the stale one; the crash #2147 reports stands until
+   the refusal lands. A static method or property through an instance (R-UK, "2) refuse") and
+   `self.N()` on a nested type (R-UL, "1) refuse", superseding R-LQ) were refused the same day; the
+   slice holds neither member kind. The `@static` field's read and store through an instance
+   warn today (SPY0459); whether the error reuses that code is the implementation's.
 5. **Behaviours no sentence states** (`unwritten`): a class-body `let`'s use is SPY0203 beside
    SPY0340; a `@static` field read through an instance runs; a store through `self` or another
    instance to a `@static` field writes the type's slot; and no sentence gives a struct's unassigned
@@ -1317,8 +1337,9 @@ time: a struct's `__init__` that leaves the field unassigned is SPY0252, where p
 ### Limits
 
 Left out, each with its reason (`members.LEFT_OUT`): an interface host (#2383); a property, an event
-or a method as the member; inheritance beyond one subclass; a derived type's name as the receiver
-(R-KU's other half); a generic host; a nested type; a second constructor; a `@static` method as the
+or a method as the member (a static method or property through an instance is refused as ruled,
+R-UK); inheritance beyond one subclass; a derived type's name as the receiver
+(R-KU's other half); a generic host; a nested type (`self.N()` is refused as ruled, R-UL); a second constructor; a `@static` method as the
 site. Every initializer is the literal 10, so a `const` and a `@static let` differ only in
 `constant`. R-RN (inside `__init__`, `self` is used only to assign until every field is assigned) is
 not modelled: no shape uses `self` as a value before a field is assigned, except the nested def,

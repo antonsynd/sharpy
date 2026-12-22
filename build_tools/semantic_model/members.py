@@ -57,7 +57,8 @@ def _stage(today: object, ruled: object) -> Dict[str, object]:
 #                2026-12-12). `@final` on a field exists today and is removed as ruled (owner,
 #                2026-12-12 "keep let only"; R-TQ, 2026-12-21: removed, not deprecated)
 #   absent_code  the code its declaration is refused with where it does not exist; "*" where no
-#                sentence names one
+#                sentence names one, "*removed" for a removed spelling (R-UH: every removed spelling
+#                shares one code, its number the implementation's)
 #   shared       one slot for the type, not one per instance (statements.md: a class-level constant
 #                is implicitly `@static`)
 #   once         assign-once: an instance member is assigned in its initializer or in `__init__` and
@@ -78,6 +79,9 @@ def _kind(decl, static, once, constant=False, strict=False, exists=True, absent_
 
 
 INSTANCE_FIRST = ("decl", "ctor", "none")
+# A code no sentence names starts with `*`: the implementation allocates its number. `*removed` is the
+# one code every removed spelling shares (rulings.yaml R-UH, owner 2026-12-22: "sure, one shared code").
+REMOVED_CODE = "*removed"
 # fmt: off
 MEMBER_KINDS: Dict[str, Dict[str, object]] = {
     "field": _kind(("x: int",), False, False, first=INSTANCE_FIRST),
@@ -86,8 +90,10 @@ MEMBER_KINDS: Dict[str, Dict[str, object]] = {
     "let": _kind(("let x: int",), False, True, strict=True, exists=_stage(False, True), absent_code="SPY0340",
                  first=INSTANCE_FIRST),
     "static_let": _kind(("@static", "let x: int"), True, True, exists=_stage(False, True), absent_code="SPY0105"),
-    "final": _kind(("@final", "x: int"), False, True, exists=_stage(True, False), first=INSTANCE_FIRST),
-    "static_final": _kind(("@static", "@final", "x: int"), True, True, exists=_stage(True, False)),
+    "final": _kind(("@final", "x: int"), False, True, exists=_stage(True, False), absent_code=REMOVED_CODE,
+                   first=INSTANCE_FIRST),
+    "static_final": _kind(("@static", "@final", "x: int"), True, True, exists=_stage(True, False),
+                          absent_code=REMOVED_CODE),
 }
 # fmt: on
 
@@ -196,10 +202,11 @@ USES = ("read", "store", "aug")
 LEFT_OUT: Dict[str, str] = {
     "an interface host": "an interface's `@static` field crashes and its `const` is computed (#2383); the 8 "
     "interface `const`s wait on that fix (owner, 2026-12-12)",
-    "a property, an event, a method as the member": "member kinds of the next slice (host identity, R-KG)",
+    "a property, an event, a method as the member": "member kinds of the next slice (host identity, R-KG); a "
+    "static method or property through an instance is refused as ruled (R-UK)",
     "inheritance beyond one subclass": "hiding, `@override` and `super()` chains are the inheritance slice's",
     "a generic host": "a generic type's statics are per construction (the generic-statics slice)",
-    "a nested type": "the nested-types slice",
+    "a nested type": "the nested-types slice; `self.N()` is refused as ruled (R-UL, superseding R-LQ)",
     "a derived type's name as the receiver": "R-KU's other half (a store through a derived type); the "
     "inheritance slice's",
     "a bare use": "piece 2: a method never names a member bare (`member-not-bare`)",
@@ -505,7 +512,8 @@ CLAIMS: List[Claim] = [
           _sources(f"{ST}: `let` is likewise refused in a class, struct or interface body (SPY0340)",
                    f"{SM}: `@static` is refused on a `let` (SPY0105)",
                    f"{RY} R-TQ with the owner's \"keep let only\" (2026-12-12): `@final` on a field is removed "
-                   "in the change that lands the class-body `let`, with an error that names the replacement"),
+                   "in the change that lands the class-body `let`, with an error that names the replacement",
+                   f"{RY} R-UH: every removed spelling shares one code (`*removed`), its number the implementation's"),
           ALL, lambda s, f: not f.kind("exists"), lambda s, f: refuse(str(f.kind("absent_code")))),
     Claim("absent-member-unknown", "B6",
           f"{MEASURED}: the checker does not record a class-body `let` as a member, so a use of its name "
@@ -533,9 +541,17 @@ CLAIMS: List[Claim] = [
            READ, lambda s, f: f.kind("shared") and not f.receiver("instance"), lambda s, f: run("member")),
     _claim("read-static-through-instance", "N7",
            _sources(f"{ST}: `print(m.PI)` works but discouraged; prefer `Math.PI` (its example is a `const`)",
-                    f"for an `@static` field: {MEASURED} (UNWRITTEN)"),
+                    f"for an `@static` field: {MEASURED} (UNWRITTEN); the compiler warns SPY0459 (\"Accessing "
+                    "static field ... via instance\"), which R-UJ turns into an error (whether it reuses "
+                    "SPY0459 is the implementation's)"),
            READ, lambda s, f: f.kind("shared") and f.receiver("instance"), lambda s, f: run("member"),
-           unwritten=True),
+           stage="now", issue="#2147", unwritten=True),
+    _claim("static-read-through-instance-refused", "R-UJ",
+           f"{RY} R-UJ: a static member read through an instance is a compile error that steers to the type's "
+           "name, a `const` and a `@static` field alike (owner, 2026-12-22: \"feels like too much machinery, B is "
+           "my choice\"; \"yes, both const and @static\"). It names no code",
+           READ, lambda s, f: f.kind("shared") and f.receiver("instance"), lambda s, f: refuse(NEW_CODE),
+           stage="pending", issue="#2147"),
 
     # ---- stores ----------------------------------------------------------------------------
     _claim("store-instance-member", "N7",
@@ -547,7 +563,9 @@ CLAIMS: List[Claim] = [
            WRITES, lambda s, f: f.kind("shared") and not f.kind("once") and not f.receiver("instance"),
            lambda s, f: run("member")),
     _claim("store-static-through-self", "R-KU",
-           f"{MEASURED}: a store through `self` to an `@static` field writes the type's one slot",
+           f"{MEASURED}: a store through `self` to an `@static` field writes the type's one slot; the compiler "
+           "warns SPY0459 (\"Accessing static field ... via instance\"), which R-KU as amended (R-UI) turns "
+           "into an error (whether it reuses SPY0459 is the implementation's)",
            WRITES, lambda s, f: f.kind("shared") and not f.kind("once") and f.receiver("this"),
            lambda s, f: run("member"), stage="now", issue="#2435", unwritten=True),
     _claim("static-store-through-instance-refused", "R-KU",
@@ -556,11 +574,13 @@ CLAIMS: List[Claim] = [
                     "src/Sharpy.Compiler.Tests/Conformance/NameResolutionDifferentialTests.Axes.cs reads it for "
                     "every receiver that is not the type's name (`Refuse(python, \"R-KU\")`; the instance-local "
                     "row of its allowlist is `SilentWrong # #2435 missing-refusal`), which N7 gives: spelling "
-                    "never changes the verdict. R-KU's own words name `self` and a derived type"),
+                    "never changes the verdict. R-KU's own words name `self` and a derived type; R-UI amends them to any "
+                    "instance or a derived type (owner, 2026-12-22: \"sure the amendment makes sense\")"),
            WRITES, lambda s, f: f.kind("shared") and not f.kind("once") and f.receiver("instance"),
            lambda s, f: refuse(NEW_CODE), stage="pending", issue="#2435"),
     _claim("store-static-through-another-instance", "R-KU",
-           f"{MEASURED}: a store through another instance to an `@static` field writes the type's one slot",
+           f"{MEASURED}: a store through another instance to an `@static` field writes the type's one slot, "
+           "with the same SPY0459 warning",
            WRITES, lambda s, f: f.kind("shared") and not f.kind("once") and f.receiver("instance")
            and not f.receiver("this"),
            lambda s, f: run("member"), stage="now", issue="#2435", unwritten=True),
@@ -580,9 +600,11 @@ CLAIMS: List[Claim] = [
     _claim("static-once-not-stored", "B6",
            f"derived (UNWRITTEN): {FR}'s `@final` rule \"applies to instance fields only\", and the 2026-12-12 "
            "answers keep SPY0440 for \"assigned outside `__init__`\"; a static member is never assigned in an "
-           "`__init__`, so every store to an assign-once one is outside one. No sentence names the code for it",
+           "`__init__`, so every store to an assign-once one is outside one. No sentence names the code for "
+           f"today's `@static @final`; as ruled, for a `@static let`, {RY} R-UG (owner, 2026-12-22: \"B\"): SPY0225, the "
+           "code a store to a `const` gets",
            WRITES, lambda s, f: f.kind("once") and f.kind("shared") and not f.kind("constant") and _suits(f),
-           lambda s, f: refuse("SPY0440"), unwritten=True),
+           lambda s, f: refuse("SPY0225" if f.stage == "ruled" else "SPY0440"), unwritten=True),
     _claim("once-in-init-any-number", "B6",
            f"{FR}: `@final` mirrors C# `readonly`, which a constructor may set any number of times "
            "(the CLR default the strict rule departs from)",
@@ -703,7 +725,7 @@ def output(s: Shape, model: Optional[Model] = None) -> str:
 
 def _parser(code: str) -> bool:
     """A parser code (CLAUDE.md, Diagnostics: Parser 0100-0199)."""
-    return code != NEW_CODE and int(code[3:]) < 200
+    return not code.startswith(NEW_CODE) and int(code[3:]) < 200
 
 
 def reported(codes) -> Tuple[str, ...]:
@@ -725,10 +747,11 @@ def predict(j: Judgement, model: Optional[Model] = None) -> str:
 
 def agrees(predicted: str, seen: Dict[str, str]) -> bool:
     """`seen` is a cache entry: its observation, and for a refusal every code the compile reported. A
-    predicted refusal agrees when the compiler reports exactly its codes; `*` agrees with any."""
+    predicted refusal agrees when the compiler reports exactly its codes; a code that starts with `*`
+    (unallocated) agrees with any."""
     if predicted.startswith("refused:") and seen["sharpy"].startswith("refused:"):
         codes = predicted.split(":", 1)[1].split("|")
-        return "*" in codes or sorted(codes) == sorted(seen["codes"].split(","))
+        return any(c.startswith(NEW_CODE) for c in codes) or sorted(codes) == sorted(seen["codes"].split(","))
     return predicted == seen["sharpy"]
 
 
@@ -770,7 +793,8 @@ DIVERGENCES: Tuple[Divergence, ...] = (
                ("CS1673",),
                lambda s, f: _captures_self_in_value_type(s, f) and (not f.kind("shared") or bool(f.kind("constant")))),
     Divergence("constant-read-through-instance", "#2147",
-               "a `const` read through an instance: CS0176 behind SPY0908, where statements.md says it works",
+               "a `const` read through an instance: CS0176 behind SPY0908, where statements.md says it works. As ruled "
+               "(R-UJ) the expected result is a refusal that steers to the type's name; today's crash stands",
                ("CS0176",),
                lambda s, f: bool(f.kind("constant")) and not f.writes and f.receiver("instance")),
     Divergence("constant-store", "#2435",

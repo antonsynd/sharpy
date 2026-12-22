@@ -5,7 +5,7 @@
 # The first five families are the ones the 2026-11-21 audit's verified conflicts needed; the rest were
 # added for the owner's rulings of 2026-11-24 (R-QS to R-RN), of 2026-11-25 (R-RO to R-RU) and of 2026-11-26
 # (R-RV), at call 47, 2026-12-02 (R-RX to R-SM), at call 48, 2026-12-04 (R-SN to R-TH), and for
-# the owner's model rulings of 2026-12-11 to 2026-12-13 (R-TR to R-UC) and of 2026-12-22 (R-UD): the last four families. All are listed by hand.
+# the owner's model rulings of 2026-12-11 to 2026-12-13 (R-TR to R-UC) and of 2026-12-22 (R-UD, R-UI to R-UL): the last five families. All are listed by hand.
 # Contract section 11 wants each axis to be the image of a compiler enumeration; #2486, #2487 and #2733
 # are where that is built, and these lists should be replaced by theirs as they land.
 families:
@@ -223,3 +223,10 @@ families:
       keyword: [let, var, bare]
       host: [if-test, plain-statement]
       read: [inside-construct, after-construct, later-statement]
+  static-member-use:
+    doc: A read of or a store to a class-level member, by the use (a call of a method or of a nested type is a
+      read), by the member and by the receiver it is written through.
+    axes:
+      use: [read, store]
+      member: [static-field, const, static-method, static-property, nested-type]
+      receiver: [type-name, self, another-instance, derived-type]
