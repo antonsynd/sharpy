@@ -649,10 +649,6 @@ class BackendManager:
                     return backend
         return None
 
-    def get_backend(self, backend_type: BackendType) -> Optional[Backend]:
-        """Get a specific backend."""
-        return self.backends.get(backend_type)
-
     async def execute_with_failover(
         self,
         prompt: str,

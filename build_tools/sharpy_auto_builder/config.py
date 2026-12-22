@@ -459,7 +459,3 @@ class Config(BaseConfig):
         with open(path) as f:
             data = json.load(f)
         return cls.from_dict(data)
-
-
-# Default configuration instance
-DEFAULT_CONFIG = Config()

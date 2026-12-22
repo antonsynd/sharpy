@@ -7,8 +7,7 @@ for different types of tasks.
 
 from dataclasses import dataclass, field
 from enum import Enum
-from pathlib import Path
-from typing import Optional, Callable, Any
+from typing import Callable, Any
 import json
 
 
@@ -57,16 +56,6 @@ class AgentConfig:
     owned_paths: list[str] = field(default_factory=list)
     tools: list[str] = field(default_factory=list)
     prompt_template: str = ""
-
-    def to_dict(self) -> dict:
-        return {
-            "role": self.role.value,
-            "name": self.name,
-            "description": self.description,
-            "is_read_only": self.is_read_only,
-            "owned_paths": self.owned_paths,
-            "tools": self.tools,
-        }
 
 
 # Agent configurations based on .claude/agents/
@@ -590,11 +579,3 @@ def get_specialist_for_task(task_id: str, files: list[str]) -> AgentRole:
 
     # Default to implementer for cross-cutting tasks
     return AgentRole.IMPLEMENTER
-
-
-def load_agent_md(agents_dir: Path, role: AgentRole) -> Optional[str]:
-    """Load the agent markdown file content."""
-    md_file = agents_dir / f"{role.value}.md"
-    if md_file.exists():
-        return md_file.read_text()
-    return None
