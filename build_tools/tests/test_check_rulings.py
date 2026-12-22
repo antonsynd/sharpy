@@ -1235,6 +1235,21 @@ STRICT_RULINGS = {
     "R-TO": ("2026-12-21", "c0cafcf0e2d6a236"),
     "R-TP": ("2026-12-21", "c0cafcf0e2d6a236"),
     "R-TQ": ("2026-12-21", "0375e87dd7fc8d65"),
+    "R-TR": ("2026-12-11", "e05964132611af2c"),
+    "R-TS": ("2026-12-11", "54048ddd8eda2336"),
+    "R-TT": ("2026-12-11", "2dd242054a07191b"),
+    "R-TU": ("2026-12-11", "b0f983d4c81edc31"),
+    "R-TV": ("2026-12-11", "edbebf52f23f864c"),
+    "R-TW": ("2026-12-12", "286f87715967a972"),
+    "R-TX": ("2026-12-12", "8a3c53fa68c91150"),
+    "R-TY": ("2026-12-12", "5734380b9fc7f6f4"),
+    "R-TZ": ("2026-12-12", "8a798890fe938171"),
+    "R-UA": ("2026-12-12", "8daa3c979ada0d18"),
+    "R-UB": ("2026-12-13", "21c6084d2c4c1ad1"),
+    "R-UC": ("2026-12-13", "3ca00e66287d5054"),
+    "R-UD": ("2026-12-22", "d00e81a17346c5b9"),
+    "R-UE": ("2026-12-09", "73030ee61a14c2ee"),
+    "R-UF": ("2026-12-12", "8066eaf859eff07a"),
 }
 
 
@@ -1276,6 +1291,7 @@ def test_the_families_are_pinned(real):
         "alias-position",
         "outer-binding-argument", "n6-declaration", "declared-name-binder", "module-level-store",
         "non-variable-store", "type-body-store", "declared-binding-narrowing",
+        "outer-store", "declaring-position", "declaration-keyword", "keyword-walrus",
     ]
 
 
@@ -1312,11 +1328,13 @@ def test_the_field_rulings_on_b7_say_which_unassigned_field_runs(real):
     # is the reference-type field: it runs only where some constructor assigns it (every __init__,
     # the one an __init__ chains to, or the constructor the compiler writes for a dataclass).
     records = {r["id"]: r for r in real.rulings}
-    assert records["R-GV"]["amended_by"] == ["R-RM", "R-RR"] and "R-GV" in records["R-RM"]["amends"]
+    # After them: R-TR (2026-12-11) amends B3, R-TX (2026-12-12) tightens B7 to exactly once for a
+    # `let`, and R-UB (2026-12-13) amends B4 and B5.
+    assert records["R-GV"]["amended_by"] == ["R-RM", "R-RR", "R-TR", "R-TX", "R-UB"] and "R-GV" in records["R-RM"]["amends"]
     found = keys(mod.run_checks(real))
     assert ("charter-mark", ("R-GV", "R-RM")) not in found and ("charter-mark", ("R-RM", "R-RQ")) not in found
     verdicts = {(c["coords"]["type"], c["coords"]["assigned"]): c["verdict"] for c in records["R-RM"]["cases"]}
-    assert {t for t, _ in verdicts} == {"reference-type"} and records["R-RM"]["amended_by"] == ["R-RQ"]
+    assert {t for t, _ in verdicts} == {"reference-type"} and records["R-RM"]["amended_by"] == ["R-RQ", "R-TX"]
     assert {a for (_, a), v in verdicts.items() if v == "run"} == {"in-every-init", "by-chained-init", "by-synthesized-init"}
     assert verdicts[("reference-type", "in-no-init")] == "refuse"
     # R-RQ: unassigned, only a `var` field of a type with a default runs.
@@ -1394,8 +1412,10 @@ def test_a_struct_field_follows_the_field_rule_and_the_super_call_is_written(rea
     assert omitted["parameterless"] == omitted["needs-argument"] == omitted["calls-overridden-method"] == "refuse"
     # ... and an __init__ that chains to another of its own class is exempt (it cannot write both).
     assert [c["verdict"] for c in records["R-RS"]["cases"] if c["coords"]["call"] == "chained-to-own-init"] == ["run"]
-    # R-RQ narrows three rulings, and each one's row says so.
-    assert [r for r in ("R-RM", "R-RN", "R-RO") if records[r].get("amended_by") != ["R-RQ"]] == []
+    # R-RQ narrows three rulings, and each one's row says so. R-TX (2026-12-12, exactly once for a
+    # `let` field) amends R-RM after it.
+    assert [r for r in ("R-RN", "R-RO") if records[r].get("amended_by") != ["R-RQ"]] == []
+    assert records["R-RM"]["amended_by"] == ["R-RQ", "R-TX"]
     assert not [k for k in keys(mod.run_checks(real)) if k[0] == "charter-mark" and k[1][1] == "R-RQ"]
 
 
@@ -1405,8 +1425,9 @@ def test_properly_marked_amendments_are_not_reported(real):
     assert ("charter-mark", ("R-ON", "R-QG")) not in found
     assert ("charter-mark", ("R-MH", "R-MJ")) not in found
     records = {r["id"]: r for r in real.rulings}
-    # R-MJ is amended a second time by R-QS (2026-11-24), and its row names that one too.
-    assert records["R-ON"]["amended_by"] == ["R-QG"] and records["R-MJ"]["amended_by"] == ["R-MH", "R-QS"]
+    # R-MJ is amended a second time by R-QS (2026-11-24), and its row names that one too; and a third
+    # time by R-TV (2026-12-11), before R-TZ supersedes it.
+    assert records["R-ON"]["amended_by"] == ["R-QG"] and records["R-MJ"]["amended_by"] == ["R-MH", "R-QS", "R-TV"]
     assert ("charter-mark", ("R-MJ", "R-QS")) not in found
 
 
@@ -1425,13 +1446,16 @@ def test_every_known_row_points_at_a_file_that_exists(real):
 
 def test_the_readme_template_passes_the_checks_it_documents(real):
     # The template in docs/process/rulings/README.md, added to the real records. R-QS gets the
-    # matching `amended_by`, as the template's `amends` requires; nothing else is adjusted.
+    # matching `amended_by`, as the template's `amends` requires, and three later rulings consider it.
     text = (REPO / mod.RULINGS_DIR / "README.md").read_text(encoding="utf-8")
     block = text.split("```yaml\n", 1)[1].split("```", 1)[0]
     (template,) = yaml.safe_load(block)
     assert "seed" not in template
     rulings_ = copy.deepcopy(real.rulings)
-    next(r for r in rulings_ if r["id"] == "R-QS")["amended_by"] = [template["id"]]
+    next(r for r in rulings_ if r["id"] == "R-QS")["amended_by"].append(template["id"])
+    # The real rulings made after the template's date with a case in its family answer it too.
+    for rid in ("R-TV", "R-TZ", "R-UB"):
+        next(r for r in rulings_ if r["id"] == rid)["considered"].append({"id": template["id"], "why": "the template"})
     # Its own charter row quotes the owner's words it carries.
     row = " #1 (owner: " + "; ".join(f'"{w}"' for w in template["owner_words"]) + ") | ruled |"
     charter = dict(real.charter, **{template["id"]: (False, row)})
