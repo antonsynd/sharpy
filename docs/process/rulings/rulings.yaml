@@ -5142,6 +5142,7 @@ rulings:
     laws: [N2, A2]
     law_cited: false
     confidence: medium
+  amended_by: [R-UI]
 - id: R-KV
   seed: audit-2026-11-21
   round: '2026-09-20'
@@ -14204,3 +14205,188 @@ rulings:
   door: two-way
   breaks_running: false
   undo_breaks: false
+- id: R-UG
+  date: '2026-12-22'
+  issue: '#1974'
+  kind: diagnostic
+  rule: 'A store to a `@static let` is refused with SPY0225, the code a store to a `const` gets: in both the member has
+    its value from the declaration and nothing may store to it. SPY0440 stays R-TY''s code for an instance `let` assigned
+    outside `__init__`; R-TY''s text is about the instance `let`, so it is not amended. Wording SPY0225''s message to
+    cover a `let` is the implementation''s.'
+  options:
+  - text: B. SPY0225, the code a store to a `const` gets
+    chosen: true
+    recommended: true
+  - text: A. SPY0440, with a second message for static members
+  - text: C. a new code
+  basis: choice
+  considered:
+  - id: R-TW
+    why: R-TW makes the class-body `let` a member and R-TU keeps `@static let` for the static one; this names the code
+      of a store to that one
+  - id: R-TY
+    why: R-TY keeps SPY0440 for an instance `let` assigned outside `__init__`; a static member is never assigned in an
+      `__init__`, and R-TY's text does not name it
+  decided_by: owner
+  source: session 2026-12-22
+  owner_words:
+  - B
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-UH
+  date: '2026-12-22'
+  issue: '#1974'
+  kind: diagnostic
+  rule: Every removed spelling (`@final` on a field, `global`, `nonlocal`, `auto`, the keywordless declaration) is refused
+    with one shared diagnostic code whose message says the spelling was removed and names what to write instead; the
+    code's number is allocated by the implementation. It says which code carries the error R-TQ asks for. The code for
+    a second assignment to an instance `let` (R-TY) and the code of R-KU's refusal are allocations the implementation
+    makes, not part of this ruling.
+  options:
+  - text: one shared code, its message naming the replacement
+    chosen: true
+    recommended: true
+  - text: one code for each removed spelling
+  basis: follows
+  laws: [R-TQ]
+  considered:
+  - id: R-UD
+    why: R-UD puts `auto` among the removed spellings; this says which code refuses it
+  - id: R-UA
+    why: R-UA retires the keywordless declaration with a fix-it; this gives its refusal the shared code
+  - id: R-TT
+    why: R-TT removes `nonlocal`; its error's code is this one
+  - id: R-TZ
+    why: R-TZ removes `global`; its error's code is this one
+  - id: R-TW
+    why: R-TW removes `@final` on a field; its error's code is this one
+  decided_by: owner
+  source: session 2026-12-22
+  owner_words:
+  - sure, one shared code
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-UI
+  date: '2026-12-22'
+  issue: '#2435'
+  kind: language
+  rule: 'R-KU''s receiver is stated: a store to a static field or property through any instance (`self` or another object
+    of the type) or a derived type is a compile error that steers to write through the declaring type; only the declaring
+    type''s name stores. R-KU said self or a derived type; the conformance gate and the semantic model already read it
+    for every receiver but the type''s name.'
+  options:
+  - text: through any instance or a derived type
+    chosen: true
+    recommended: true
+  - text: through `self` or a derived type only, as R-KU is worded
+  basis: follows
+  laws: [R-KU, N7]
+  considered:
+  - id: R-UJ
+    why: R-UJ is the read through an instance, ruled the same day; this is the store
+  decided_by: owner
+  source: session 2026-12-22
+  owner_words:
+  - sure the amendment makes sense
+  door: two-way
+  breaks_running: true
+  undo_breaks: false
+  amends: [R-KU]
+  cases:
+  - family: static-member-use
+    coords:
+      use: store
+      member: static-field
+      receiver: another-instance
+    verdict: refuse
+    evidence:
+      program: |
+        class Counter:
+            @static
+            count: int = 0
+
+        def main() -> None:
+            a: Counter = Counter()
+            a.count = 1
+            print(Counter.count)
+      sharpy: |
+        runs:1
+      python: no-twin
+      after: refused:code_not_ruled
+- id: R-UJ
+  date: '2026-12-22'
+  issue: '#2147'
+  kind: language
+  rule: 'A static member read through an instance (`m.PI`, `self.PI`) is a compile error that steers to the type''s name,
+    as in C# (CS0176): one spelling, `Math.PI`. It covers every static member, a `const` and a `@static` field alike.
+    A deviation from Python, which reads a class attribute through an instance. It reverses #2147''s expected result
+    (the read was to work) and leaves a stale sentence in statements.md, whose example says the read works but is discouraged;
+    the spec is not edited by this record. No code is named: the implementation allocates one or reuses the error of
+    R-KU''s refusal.'
+  options:
+  - text: 'B. refused, as in C#: the type''s name is the one spelling'
+    chosen: true
+  - text: A. it works, the receiver expression still evaluated and a derived type's redeclaration of the member refused
+      or recorded as a deviation
+    recommended: true
+  basis: choice
+  considered:
+  - id: R-UI
+    why: R-UI (R-KU amended) refuses the store through any instance; this is the read, refused through any instance too
+  decided_by: owner
+  source: session 2026-12-22
+  owner_words:
+  - feels like too much machinery, B is my choice
+  - yes, both const and @static
+  door: two-way
+  breaks_running: true
+  undo_breaks: false
+  cases:
+  - family: static-member-use
+    coords:
+      use: read
+      member: static-field
+      receiver: another-instance
+    verdict: refuse
+    evidence:
+      program: |
+        class Counter:
+            @static
+            count: int = 5
+
+        def main() -> None:
+            a: Counter = Counter()
+            print(a.count)
+      twin: |
+        class Counter:
+            count: int = 5
+
+        def main() -> None:
+            a: Counter = Counter()
+            print(a.count)
+
+        main()
+      sharpy: |
+        runs:5
+      python: |
+        runs:5
+      after: refused:code_not_ruled
+  - family: static-member-use
+    coords:
+      use: read
+      member: const
+      receiver: another-instance
+    verdict: refuse
+    evidence:
+      program: |
+        class Circle:
+            const PI: float = 3.5
+
+        def main() -> None:
+            c: Circle = Circle()
+            print(c.PI)
+      sharpy: crashes:SPY0908
+      python: no-twin
+      after: refused:code_not_ruled

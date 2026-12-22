@@ -1250,6 +1250,10 @@ STRICT_RULINGS = {
     "R-UD": ("2026-12-22", "d00e81a17346c5b9"),
     "R-UE": ("2026-12-09", "73030ee61a14c2ee"),
     "R-UF": ("2026-12-12", "8066eaf859eff07a"),
+    "R-UG": ("2026-12-22", "df7e70e5021544f4"),
+    "R-UH": ("2026-12-22", "a5e2e68145e85e66"),
+    "R-UI": ("2026-12-22", "3417909aafa62e2d"),
+    "R-UJ": ("2026-12-22", "71bd9abe9d580487"),
 }
 
 
@@ -1291,7 +1295,7 @@ def test_the_families_are_pinned(real):
         "alias-position",
         "outer-binding-argument", "n6-declaration", "declared-name-binder", "module-level-store",
         "non-variable-store", "type-body-store", "declared-binding-narrowing",
-        "outer-store", "declaring-position", "declaration-keyword", "keyword-walrus",
+        "outer-store", "declaring-position", "declaration-keyword", "keyword-walrus", "static-member-use",
     ]
 
 
