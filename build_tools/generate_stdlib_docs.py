@@ -1502,61 +1502,28 @@ def _count_code_braces(line: str, in_block_comment: bool) -> tuple[int, int, boo
 
             # Inside a string literal (not in a hole)
             if string_state["verbatim"]:
-                if c == '"':
-                    if nxt == '"':
-                        i += 2  # escaped quote
-                        continue
-                    if string_state["interpolated"]:
-                        # End of verbatim interpolated string
-                        string_state = None
-                        i += 1
-                        continue
-                    string_state = None
-                    i += 1
+                if c == '"' and nxt == '"':
+                    i += 2  # escaped quote
                     continue
-                if string_state["interpolated"]:
-                    if c == "{":
-                        if nxt == "{":
-                            i += 2  # escaped brace
-                            continue
-                        string_state["hole_depth"] = 1
-                        open_count += 1
-                        i += 1
-                        continue
-                    if c == "}":
-                        if nxt == "}":
-                            i += 2
-                            continue
-                        # Stray } in verbatim interpolated — treat as literal
-                        i += 1
-                        continue
+            elif c == "\\" and i + 1 < n:
+                i += 2
+                continue
+            if c == '"':
+                string_state = None
                 i += 1
                 continue
-            else:
-                if c == "\\" and i + 1 < n:
-                    i += 2
+            if string_state["interpolated"] and c in "{}":
+                if nxt == c:
+                    i += 2  # escaped brace
                     continue
-                if c == '"':
-                    string_state = None
-                    i += 1
-                    continue
-                if string_state["interpolated"]:
-                    if c == "{":
-                        if nxt == "{":
-                            i += 2
-                            continue
-                        string_state["hole_depth"] = 1
-                        open_count += 1
-                        i += 1
-                        continue
-                    if c == "}":
-                        if nxt == "}":
-                            i += 2
-                            continue
-                        i += 1
-                        continue
+                if c == "{":
+                    string_state["hole_depth"] = 1
+                    open_count += 1
+                # A stray } is literal
                 i += 1
                 continue
+            i += 1
+            continue
 
         # Plain code context
         if c == "/" and nxt == "/":
