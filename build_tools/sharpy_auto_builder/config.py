@@ -120,6 +120,37 @@ class MemoryConfig:
     max_patterns_stored: int = 10000
 
 
+# Config.from_dict copies each of these keys, when present, onto the
+# matching attribute unchanged.
+_RATE_LIMIT_KEYS = (
+    "max_requests_per_window",
+    "window_seconds",
+    "request_cooldown",
+    "max_consecutive_errors",
+    "backoff_multiplier",
+    "max_backoff",
+)
+_SCALAR_KEYS = (
+    "backend_priority",
+    "run_spec_adherence_check",
+    "run_verification_after_implementation",
+    "run_hallucination_defense",
+    "max_retries_per_task",
+    "max_test_fix_attempts",
+    "create_followup_task_on_fix_failure",
+    "require_human_approval_for_critical",
+    "auto_commit",
+    "create_pr",
+    "rate_limit_pause_hours",
+    "test_timeout",
+    "agent_execution_timeout",
+    "agent_heartbeat_interval",
+    "human_wait_timeout",
+    "human_check_interval",
+    "max_validation_fix_attempts",
+)
+
+
 @dataclass
 class Config(BaseConfig):
     """
@@ -360,62 +391,12 @@ class Config(BaseConfig):
                     if "rate_limit" in cfg_data:
                         rl_data = cfg_data["rate_limit"]
                         rl = config.backends[name].rate_limit
-                        if "max_requests_per_window" in rl_data:
-                            rl.max_requests_per_window = rl_data[
-                                "max_requests_per_window"
-                            ]
-                        if "window_seconds" in rl_data:
-                            rl.window_seconds = rl_data["window_seconds"]
-                        if "request_cooldown" in rl_data:
-                            rl.request_cooldown = rl_data["request_cooldown"]
-                        if "max_consecutive_errors" in rl_data:
-                            rl.max_consecutive_errors = rl_data[
-                                "max_consecutive_errors"
-                            ]
-                        if "backoff_multiplier" in rl_data:
-                            rl.backoff_multiplier = rl_data["backoff_multiplier"]
-                        if "max_backoff" in rl_data:
-                            rl.max_backoff = rl_data["max_backoff"]
-        if "backend_priority" in data:
-            config.backend_priority = data["backend_priority"]
-        if "run_spec_adherence_check" in data:
-            config.run_spec_adherence_check = data["run_spec_adherence_check"]
-        if "run_verification_after_implementation" in data:
-            config.run_verification_after_implementation = data[
-                "run_verification_after_implementation"
-            ]
-        if "run_hallucination_defense" in data:
-            config.run_hallucination_defense = data["run_hallucination_defense"]
-        if "max_retries_per_task" in data:
-            config.max_retries_per_task = data["max_retries_per_task"]
-        if "max_test_fix_attempts" in data:
-            config.max_test_fix_attempts = data["max_test_fix_attempts"]
-        if "create_followup_task_on_fix_failure" in data:
-            config.create_followup_task_on_fix_failure = data[
-                "create_followup_task_on_fix_failure"
-            ]
-        if "require_human_approval_for_critical" in data:
-            config.require_human_approval_for_critical = data[
-                "require_human_approval_for_critical"
-            ]
-        if "auto_commit" in data:
-            config.auto_commit = data["auto_commit"]
-        if "create_pr" in data:
-            config.create_pr = data["create_pr"]
-        if "rate_limit_pause_hours" in data:
-            config.rate_limit_pause_hours = data["rate_limit_pause_hours"]
-        if "test_timeout" in data:
-            config.test_timeout = data["test_timeout"]
-        if "agent_execution_timeout" in data:
-            config.agent_execution_timeout = data["agent_execution_timeout"]
-        if "agent_heartbeat_interval" in data:
-            config.agent_heartbeat_interval = data["agent_heartbeat_interval"]
-        if "human_wait_timeout" in data:
-            config.human_wait_timeout = data["human_wait_timeout"]
-        if "human_check_interval" in data:
-            config.human_check_interval = data["human_check_interval"]
-        if "max_validation_fix_attempts" in data:
-            config.max_validation_fix_attempts = data["max_validation_fix_attempts"]
+                        for key in _RATE_LIMIT_KEYS:
+                            if key in rl_data:
+                                setattr(rl, key, rl_data[key])
+        for key in _SCALAR_KEYS:
+            if key in data:
+                setattr(config, key, data[key])
         if "checkpoint" in data:
             cp_data = data["checkpoint"]
             config.checkpoint = CheckpointConfig(
