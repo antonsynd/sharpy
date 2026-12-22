@@ -208,6 +208,7 @@ class HumanLoopManager:
         self.questions_dir = questions_dir
         self.answers_dir = answers_dir
         self.review_dir = review_dir
+        # Unread since the polling methods went; kept so the constructor signature is stable.
         self.check_interval = check_interval
 
         # Ensure directories exist

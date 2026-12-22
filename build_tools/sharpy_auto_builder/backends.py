@@ -427,7 +427,7 @@ class ClaudeCodeBackend(Backend):
             await process.stdin.drain()
             process.stdin.close()
 
-        # Simpler approach: just use communicate with periodic heartbeat in parallel
+        # Use communicate() with a periodic heartbeat logger in parallel
         async def heartbeat_logger():
             while True:
                 await asyncio.sleep(self.heartbeat_interval)
