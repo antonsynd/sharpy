@@ -2970,3 +2970,24 @@ deviations:
                 print('exc')
             except SystemExit:  # ERROR SPY0709: move this handler before the 'Exception' handler
                 print('exit')
+
+  - id: field-without-initializer-reads-default
+    code: null
+    category: semantics
+    audience: python
+    severity: none
+    python_behavior: "A class-body annotation without a value (`x: int`) binds nothing: the instance has no attribute `x` until a store makes one, and a read before that raises `AttributeError: 'C' object has no attribute 'x'`."
+    sharpy_behavior: "A field is a slot of the instance from construction. A mutable field whose type has a default and that nothing assigns reads as that default (zero for a value type, `None` for `T | None`, `None()` for `T?`): ruling R-RQ (2026-11-25). An assign-once field (`let`) and a field of a non-nullable reference type must be assigned (ruled, tracked by #2788). Measured by the semantic model's member shapes (`build_tools/semantic_model/members.py`, 21 shapes): Sharpy prints `0` where CPython 3.15 raises."
+    spec_ref: docs/language_specification/classes.md
+    existing_diagnostic: null
+    planned_diagnostic: null
+    example:
+      python: |
+        class C:
+            x: int
+        print(C().x)          # AttributeError: 'C' object has no attribute 'x'
+      sharpy: |
+        class C:
+            x: int
+        def main() -> None:
+            print(C().x)      # 0

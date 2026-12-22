@@ -1143,6 +1143,158 @@ checks the frame grammar against the AST's reachability: 13 nestings the syntax 
 modelled, each with its reason (a class in a def is refused; module- and class-level code runs at
 load, piece 3; a lambda or comprehension inside another is left out to bound the shapes).
 
+## Piece 4: a member through a receiver
+
+Slice 1: the class body (`members.py`; R-TO, 2026-12-21: "members, its class-body slice first"). Its
+gate is `pytest build_tools/tests/test_semantic_model_members.py` (16 tests; 15 read the cache
+`measured/members.json`, 1 marked `semantic_live` re-measures an eighth of it). Measured @ 57cd28082
+against CPython 3.15.2 with `python3 -m build_tools.semantic_model.measure_members`.
+
+Pieces 1 and 2 are about a bare name, and a method never names a member bare (`member-not-bare`), so
+they decide nothing about a member: of piece 2's 933 groups of shapes that differ only in the class
+body's member, none differs in verdict. The class-body rulings of 2026-12-12 are about the qualified
+use `r.x`. This slice is that use.
+
+### The vocabulary
+
+A shape is one type that declares one member `x`, and one use of `x`:
+
+| Axis | Values |
+|---|---|
+| host | a class, a struct |
+| kind | a field, a `@static` field, a `const`, a `let`, a `@static let`, a `@final` field, a `@static @final` field |
+| first | where the member gets its first value: its initializer (`decl`), one `self.x = 10` in `__init__` (`ctor`), nowhere (`none`); a static kind has `decl` only |
+| use | a read, a store, an augmented store |
+| receiver | `self`, the type's name, another instance |
+| site | the declaring type's `__init__`, a method of it, a def nested in its `__init__`, a subclass's `__init__`, a subclass's method, a module-level function |
+| path | for a store through `self` directly in `__init__`: plain, twice, `if`/`else`, `if` alone, a loop, an early `return` before or after, `try`/`except`, a read first |
+
+798 shapes (438 on a class, 360 on a struct, which has no subclass). The definitions are one row per
+value, and a claim reads a property of a row, never a row's name
+(`test_no_claim_names_a_row`):
+
+- a **member kind** `exists` (per stage), is `shared` (one slot for the type), `once` (assign-once),
+  `constant` (no slot a store could write), `strict` (exactly once on every path);
+- a **receiver** is an `instance`, and is `this` (the object the method runs on);
+- a **site** is in a `constructor`, in the `declaring` type, and `direct` (not in a nested def);
+- a **path** makes `least` and `most` stores, `exits` between two of them on an exception edge, and
+  `reads` the member first;
+- a **host** `checks_init` (its `__init__` must assign every field) and `copies` (an argument is a
+  copy).
+
+The tables hold 85 boolean cells. Flipping one moves a shape's verdict or output for 69; the 16
+that move none are listed with their reasons (`test_every_cell_moves_a_shape_or_says_why`: 4 a
+static member's `strict`, 10 masked by another cell of the same site, 2 a path that is already
+refused with the same code).
+
+### Claims
+
+19 claims, each one sentence with its source; 4 resolutions, each needed (without it a shape clashes;
+with none, 34 shape-stages clash).
+
+| Claim | Sentence | Stage |
+|---|---|---|
+| `absent` | a class-body `let` is refused (SPY0340), `@static` on one is SPY0105; `@final` on a field is removed (R-TQ) | always, over `exists` |
+| `absent-member-unknown` | a use of a class-body `let`'s name is SPY0203 before the validator's SPY0340 (measured, unwritten) | now |
+| `let-needs-initializer` | a `let` has an initializer (SPY0104) | now |
+| `instance-member-through-type` | an instance field reached through the type name is SPY0290 | always |
+| `read-instance-member`, `read-static-member` | a field is reached through `self.name`, a `const` or `@static` member through `ClassName.name`; through an instance it "works but discouraged" | always |
+| `store-instance-member`, `store-static-member` | `self.age += 1`; `Registry.total += 1` | always |
+| `store-static-through-self` | a store through `self` to a `@static` field writes the type's slot (measured, unwritten) | now |
+| `static-store-through-self-refused` | R-KU: that store is a compile error | pending |
+| `store-static-through-another-instance` | the same store through another instance runs (measured, unwritten) | always |
+| `constant-not-stored` | a constant cannot be assigned through any spelling (SPY0225) | always |
+| `once-outside-init` | an assign-once member is assigned only in `__init__`'s own body (SPY0440) | always |
+| `once-in-init-any-number` | `@final` mirrors C# `readonly`: a constructor may set it any number of times | always, over `strict` |
+| `strict-assigned-once`, `-twice`, `-not-on-every-path`, `-read-before-assignment` | the 2026-12-12 rule: exactly once on every path, not read before; SPY0252 for a path that does not assign and for a read first, a new code for a second assignment | always, over `strict` |
+| `struct-init-assigns-every-field` | when a struct defines a constructor it must initialize all fields (SPY0252) | always |
+
+What a run prints is not a claim: `output()` follows the one slot statement by statement (10 from the
+initializer or `__init__`, 0 where nothing assigns it, a store writes 1, an augmented store adds 5).
+
+### Results
+
+| | today | ruled |
+|---|---|---|
+| derived | 798 | 798 |
+| clash, gap | 0 | 0 |
+| the model runs | 296 | 236 |
+| the model refuses | 502 | 562 |
+| the compiler agrees | 677 | — |
+
+**Today the model is the compiler on 677 of 798.** The other 121 are crashes of the compiler (SPY0908:
+the generated C# does not compile), in five classes, each a guard over the facts and each under an
+open tracker (`DIVERGENCES`; every shape a class holds crashes, and every crash is in exactly one):
+
+| Class | Shapes | The model | Tracker |
+|---|---|---|---|
+| a store to a `const`, any spelling | 36 | SPY0225 | #2435 |
+| a store to a `@final` field that is not `self.x` in a method or subclass (another instance, a def nested in `__init__`, any store to a `@static @final`) | 62 | SPY0440 | #2435 |
+| a `const` read through an instance | 12 | runs | #2147 |
+| `self` in a def nested in a struct's `__init__` | 8 | runs | #2434 |
+| a plain store through `self` to a `@static` field directly in an `__init__` | 3 | runs (refused as ruled, R-KU) | #2435 |
+
+No shape runs where the model refuses, and none is refused where the model runs: every disagreement
+is a crash. The slice found no defect without a tracker.
+
+**What the rulings change** (`test_what_the_rulings_change`), today to ruled:
+
+| Kind | Shapes | Change |
+|---|---|---|
+| a class-body `let` | 194 | all refused today; 30 run, 164 are refused for another reason |
+| a `@static let` | 54 | all refused today (SPY0105); 18 run (the reads), 36 are refused (every store, SPY0440) |
+| a `@final` field | 194 | 74 run today; all refused (removed, R-TQ) |
+| a `@static @final` field | 54 | 18 run today; all refused |
+| a `@static` field | 54 | 16 stores through `self` run today and are refused (R-KU) |
+| a field, a `const` | 248 | none |
+
+**The "exactly once" table is derived.** Each of the 18 rows the owner accepted on 2026-12-12 is a
+shape, and the claims give the row's verdict for a `let` (3 accepted, 15 refused); what each row
+measured for today's `@final` is what the cache holds for the same shape of a `@final` field
+(`test_the_exactly_once_table_is_derived`). A class-body `let` as ruled is today's `@final` made
+strict: where `@final` is refused today the `let` is refused, and of the shapes where `@final` runs,
+44 are refused for a `let` (28 a second assignment, 16 a path that does not assign or a read first)
+and the rest print the same (`test_a_class_body_let_is_a_strict_final`). A `@static let` as ruled is
+today's `@static @final` with the checker's gap closed.
+
+**Python.** 149 shapes have a python twin (a field through an instance, a `@static` field through
+the type); the other 649 have none ("No twin, no vote": python has no assign-once member, its class
+attribute and instance attribute are two bindings, and it has no value type). Of the twins that run
+in both, 21 print something else: a field with no initializer that nothing assigns reads 0 (R-RQ)
+where python raises AttributeError. `docs/deviations.yaml` had no row for it; it has one now
+(`field-without-initializer-reads-default`).
+
+### What it found
+
+1. **A store through another instance to a `@static` field has no sentence.** R-KU refuses the
+   store through `self` and through a derived type. `o.x = 1` on a `@static` field, with `o` another
+   instance, runs today (8 shapes) and no ruling names it; the model keeps it running, marked
+   unwritten. N7 ("spelling never changes the verdict") suggests it is refused like `self`'s.
+2. **A store to a `@static let` gets SPY0440 by derivation, not by a ruling.** The 2026-12-12 answer
+   keeps SPY0440 for "assigned outside `__init__`"; a static member is never assigned in an
+   `__init__`, so every store to it is outside one (36 shapes). The code's message speaks of a
+   constructor, which a static member does not have.
+3. **294 refusals as ruled have no code** (`*` in the model): 248 a removed `@final` (R-TQ says the
+   error names the replacement, not which code), 30 a second assignment (the new code, to be
+   allocated), 16 R-KU's (no code allocated on #2435). The `try` row is counted with the second
+   assignments: the ruling refuses it and names no code.
+4. **statements.md says both things about a `const` through an instance.** Its example's comment
+   reads "Cannot access via instance" and the next line "Works but discouraged; prefer `Math.PI`".
+   The model takes the second (it is #2147's expected result). The first is a sentence to remove.
+5. **Three compiler behaviours no sentence states** (`unwritten`): a class-body `let`'s use is
+   SPY0203 before SPY0340; a store through `self` to a `@static` field writes the type's slot; the
+   same through another instance.
+
+### Limits
+
+Left out, each with its reason (`members.LEFT_OUT`): an interface host (#2383); a property, an event
+or a method as the member; inheritance beyond one subclass; a derived type's name as the receiver
+(R-KU's other half); a generic host; a nested type; a second constructor; a `@static` method as the
+site. Every initializer is the literal 10, so a `const` and a `@static let` differ only in
+`constant`. R-RN (inside `__init__`, `self` is used only to assign until every field is assigned) is
+not modelled: no shape uses `self` as a value before a field is assigned, except the nested def,
+whose member already has its value or is refused. The C# twins are not measured for this slice.
+
 ## Where the rulings leave the language
 
 Every ruling to 2026-12-13 landed together (`ruled`): R-KX with its nested half; the parameters
@@ -2043,7 +2195,7 @@ enumeration, a measurement, and a list of findings for the owner.
 | 1. Stores (done) | Which binding does a store write, or why is it refused | function, closed, declares | N6, R-QS, R-RK, R-SZ |
 | 2. Reads and visibility (slices 1 to 7 done) | What a bare, qualified or aliased name means at a position | order, ordered, late (slice 1); hides, region (slice 2); spelling | N1, N2, N4, N5, N7; the 134-row table |
 | 3. Readiness | Whether a value is initialized when read, and in what order initializers run | phase of a slot (now, at call, at iteration, at load), host | N3 and its residue |
-| 4. Members | Static, instance and `const` members; inheritance; nested types; generic statics | member kind, receiver, host identity | classes, inheritance, static_methods, R-KG |
+| 4. Members (slice 1 done: the class body) | Static, instance and `const` members; inheritance; nested types; generic statics | member kind, receiver, site, path, host (slice 1); host identity | classes, inheritance, static_methods, R-KG, R-KU; the class-body rulings of 2026-12-12 |
 | 5. Control flow | Reachability, definite assignment, narrowing | flow edges per statement | walrus, type_narrowing, match |
 | 6. Types | Assignability, nullability, common type, overloads | the type lattice | nullable_types, generics, overload_resolution |
 
