@@ -664,8 +664,8 @@ async def _node(self, state: OrchestratorState) -> OrchestratorState:
 
 3. **Add CLI support** (if needed):
    ```python
-   # cli.py - update namespace_map
-   namespace_map = {
+   # cli.py - update _MEMORY_NAMESPACES
+   _MEMORY_NAMESPACES = {
        # ... existing
        "your_namespace": MemoryManager.NS_YOUR_NAMESPACE,
    }
