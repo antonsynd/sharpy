@@ -567,6 +567,17 @@ def _invocations(toks: list[Tok], pairs: dict[int, int]) -> list[Invocation]:
     return out
 
 
+def _skip_to_semicolon(toks: list[Tok], pairs: dict[int, int], j: int, hi: int) -> int:
+    """Index of the next depth-0 ``;`` from ``j``, skipping bracket groups (``>= hi`` if none)."""
+    while j < hi and not (toks[j].kind == "punct" and toks[j].text == ";"):
+        j = (
+            pairs[j] + 1
+            if toks[j].kind == "punct" and toks[j].text in "([{"
+            else j + 1
+        )
+    return j
+
+
 def _members(
     toks: list[Tok],
     pairs: dict[int, int],
@@ -618,15 +629,7 @@ def _members(
                     continue
                 if u.text in ("=", "=>"):
                     name = name or (header_ids[-1].text if header_ids else "?")
-                    while j < hi and not (
-                        toks[j].kind == "punct" and toks[j].text == ";"
-                    ):
-                        j = (
-                            pairs[j] + 1
-                            if toks[j].kind == "punct" and toks[j].text in "([{"
-                            else j + 1
-                        )
-                    end_idx = j
+                    end_idx = _skip_to_semicolon(toks, pairs, j, hi)
                     break
                 if u.text == ";":
                     name = name or (header_ids[-1].text if header_ids else "?")
@@ -666,18 +669,9 @@ def _members(
                         and toks[close + 1].kind == "punct"
                         and toks[close + 1].text == "="
                     ):
-                        k = close + 1
-                        while k < hi and not (
-                            toks[k].kind == "punct" and toks[k].text == ";"
-                        ):
-                            k = (
-                                pairs[k] + 1
-                                if toks[k].kind == "punct" and toks[k].text in "([{"
-                                else k + 1
-                            )
-                        end_idx = k
+                        end_idx = _skip_to_semicolon(toks, pairs, close + 1, hi)
                     break
-                if u.text in "([" and u.text in "([{":
+                if u.text in "([":
                     j = pairs[j] + 1
                     continue
             j += 1
@@ -686,8 +680,6 @@ def _members(
             end_idx = hi - 1
         if end_idx is None:
             continue
-        if kind == "container" and end_idx is not None and name is None:
-            name = "?"
         end_idx = min(end_idx, len(toks) - 1)
         out.append(
             Member(
