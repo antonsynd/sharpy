@@ -2424,23 +2424,34 @@ def _render_member(member: DocMember, prefix: str = "") -> str:
     return "\n".join(lines)
 
 
-def _render_constants_table(constants: list[DocMember]) -> str:
-    """Render constants as a markdown table."""
-    if not constants:
+def _render_member_table(heading: str, members: list[DocMember]) -> str:
+    """Render constants or properties as a markdown table under ``heading``."""
+    if not members:
         return ""
 
     lines = [
-        "## Constants",
+        heading,
         "",
         "| Name | Type | Description |",
         "|------|------|-------------|",
     ]
-    for c in constants:
+    for c in members:
         lines.append(
             f"| `{c.name}` | `{_type_cell(c.return_type)}` | {_escape_table_cell(c.summary)} |"
         )
     lines.append("")
     return "\n".join(lines)
+
+
+def _unique_by_name(members: list[DocMember]) -> list[DocMember]:
+    """Drop members whose name was already seen; the first occurrence wins, order kept."""
+    seen: set[str] = set()
+    unique: list[DocMember] = []
+    for m in members:
+        if m.name not in seen:
+            seen.add(m.name)
+            unique.append(m)
+    return unique
 
 
 def render_module_page(module: DocModule) -> str:
@@ -2460,26 +2471,12 @@ def render_module_page(module: DocModule) -> str:
     # Constants
     constants = [m for m in module.members if m.kind == "constant"]
     if constants:
-        lines.append(_render_constants_table(constants))
+        lines.append(_render_member_table("## Constants", constants))
 
     # Properties (deduplicated by name — multiple classes may define the same property)
     properties = [m for m in module.members if m.kind == "property"]
     if properties:
-        seen_props: set[str] = set()
-        unique_props: list[DocMember] = []
-        for p in properties:
-            if p.name not in seen_props:
-                seen_props.add(p.name)
-                unique_props.append(p)
-        lines.append("## Properties")
-        lines.append("")
-        lines.append("| Name | Type | Description |")
-        lines.append("|------|------|-------------|")
-        for p in unique_props:
-            lines.append(
-                f"| `{p.name}` | `{_type_cell(p.return_type)}` | {_escape_table_cell(p.summary)} |"
-            )
-        lines.append("")
+        lines.append(_render_member_table("## Properties", _unique_by_name(properties)))
 
     # Methods/Functions
     methods = [m for m in module.members if m.kind == "method"]
@@ -2511,18 +2508,10 @@ def render_module_page(module: DocModule) -> str:
         lines.append("")
         sub_constants = [m for m in sub.members if m.kind == "constant"]
         if sub_constants:
-            lines.append("#" + _render_constants_table(sub_constants))
+            lines.append(_render_member_table("### Constants", sub_constants))
         sub_properties = [m for m in sub.members if m.kind == "property"]
         if sub_properties:
-            lines.append("### Properties")
-            lines.append("")
-            lines.append("| Name | Type | Description |")
-            lines.append("|------|------|-------------|")
-            for p in sub_properties:
-                lines.append(
-                    f"| `{p.name}` | `{_type_cell(p.return_type)}` | {_escape_table_cell(p.summary)} |"
-                )
-            lines.append("")
+            lines.append(_render_member_table("### Properties", sub_properties))
         for m in (m for m in sub.members if m.kind == "method"):
             lines.append(_render_member(m, prefix=f"{sub.name}."))
 
@@ -2548,33 +2537,13 @@ def render_module_page(module: DocModule) -> str:
 
         type_constants = [m for m in doc_type.members if m.kind == "constant"]
         if type_constants:
-            lines.append("### Constants")
-            lines.append("")
-            lines.append("| Name | Type | Description |")
-            lines.append("|------|------|-------------|")
-            for c in type_constants:
-                lines.append(
-                    f"| `{c.name}` | `{_type_cell(c.return_type)}` | {_escape_table_cell(c.summary)} |"
-                )
-            lines.append("")
+            lines.append(_render_member_table("### Constants", type_constants))
 
         type_properties = [m for m in doc_type.members if m.kind == "property"]
         if type_properties:
-            seen_type_props: set[str] = set()
-            unique_type_props: list[DocMember] = []
-            for p in type_properties:
-                if p.name not in seen_type_props:
-                    seen_type_props.add(p.name)
-                    unique_type_props.append(p)
-            lines.append("### Properties")
-            lines.append("")
-            lines.append("| Name | Type | Description |")
-            lines.append("|------|------|-------------|")
-            for p in unique_type_props:
-                lines.append(
-                    f"| `{p.name}` | `{_type_cell(p.return_type)}` | {_escape_table_cell(p.summary)} |"
-                )
-            lines.append("")
+            lines.append(
+                _render_member_table("### Properties", _unique_by_name(type_properties))
+            )
 
         type_methods = [m for m in doc_type.members if m.kind == "method"]
         for m in type_methods:
