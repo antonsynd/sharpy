@@ -1072,7 +1072,7 @@ rulings:
     laws: [A2, T3]
     law_cited: false
     confidence: high
-  amended_by: [R-GV, R-QS]
+  amended_by: [R-GV, R-QS, R-UB, R-UC]
   cases:
   - family: walrus-target
     coords:
@@ -3437,7 +3437,7 @@ rulings:
     law_cited: false
     confidence: medium
   amends: [R-CN, R-BK, R-BL]
-  amended_by: [R-RM, R-RR, R-TR]
+  amended_by: [R-RM, R-RR, R-TR, R-TX, R-UB]
   cases:
   - family: walrus-target
     coords:
@@ -4884,6 +4884,7 @@ rulings:
     law_cited: true
     confidence: high
   amends: [R-JJ, R-JT]
+  amended_by: [R-TZ]
 - id: R-KE
   seed: audit-2026-11-21
   round: '2026-09-20'
@@ -5228,6 +5229,7 @@ rulings:
     laws: [S2, N5, T4]
     law_cited: true
     confidence: high
+  amended_by: [R-UB]
 - id: R-LA
   seed: audit-2026-11-21
   round: '2026-09-20'
@@ -5246,6 +5248,7 @@ rulings:
     laws: [S2, T4]
     law_cited: true
     confidence: high
+  superseded_by: [R-UB]
 - id: R-LB
   seed: audit-2026-11-21
   round: '2026-09-20'
@@ -5840,7 +5843,8 @@ rulings:
     laws: [S2]
     law_cited: true
     confidence: medium
-  amended_by: [R-MH, R-QS]
+  amended_by: [R-MH, R-QS, R-TV]
+  superseded_by: [R-TZ]
 - id: R-MK
   seed: audit-2026-11-21
   round: '2026-09-20'
@@ -9337,7 +9341,7 @@ rulings:
   breaks_running: true
   undo_breaks: false
   amends: [R-GV]
-  amended_by: [R-RQ]
+  amended_by: [R-RQ, R-TX]
   note: 'Its rejected option, a `var` local left to its type''s default, is what R-RT (2026-11-25) later adopted
     for a `var` local of a type with a default. The recorder''s reading, not the owner''s words, of what "assigned
     in every `__init__`" means at three edges: an `__init__` that chains to another with `self.__init__(...)`
@@ -10259,6 +10263,7 @@ rulings:
     P21c), so the check is expected to arrive with the keywords; which lands first is not ruled. A `docs/deviations.yaml`
     row is owed with the implementation (python3 raises `AttributeError` where a `var` field reads its default);
     none exists for today''s behaviour either.'
+  amended_by: [R-TX]
   cases:
   - family: field-assignment
     coords:
@@ -10407,6 +10412,7 @@ rulings:
     of non-nullable reference type, is the option''s own ("Such a field"); a value-typed or `let` struct field
     is not touched here, and SPY0252 (a struct''s `__init__` assigns every field) stands as it is. Not measured:
     `netstandard2.1`, where C# 9 has no struct field initializers.'
+  amended_by: [R-TX]
   cases:
   - family: struct-field-assignment
     coords:
@@ -12609,6 +12615,7 @@ rulings:
   door: two-way
   breaks_running: false
   undo_breaks: false
+  amended_by: [R-TR]
 - id: R-TC
   date: '2026-12-04'
   issue: '#2427'
@@ -12953,8 +12960,9 @@ rulings:
   issue: '#1974'
   kind: language
   rule: A parameter may be reassigned at every stage, as in C# and Python, and a store that reaches an enclosing function's
-    parameter is treated as one to an enclosing variable. It supersedes B3 of R-GV (parameters `let`-like) and the 2026-12-09
-    reading of B3 (a store to a parameter is SPY0225, like a `let`), which has no record of its own.
+    parameter is treated as one to an enclosing variable. It supersedes B3 of R-GV (parameters `let`-like), which R-TB
+    restated on 2026-12-04, and the 2026-12-09 reading of B3 (a store to a parameter is SPY0225, like a `let`), which
+    has no record of its own.
   options:
   - text: parameters stay reassignable
     chosen: true
@@ -12973,7 +12981,7 @@ rulings:
   door: two-way
   breaks_running: false
   undo_breaks: false
-  amends: [R-GV]
+  amends: [R-GV, R-TB]
   cases:
   - family: declaring-position
     coords:
@@ -13088,11 +13096,14 @@ rulings:
   owner_words:
   - 1) retire. 2) bare store writes. it's consistent. 3) const
   door: one-way
-  breaks_running: false
+  breaks_running: true
   undo_breaks: true
+  exception_to: N6
   amends: [R-RK]
   note: The program is in today's spelling (a keywordless declaration is the `var` of R-UA); `after` is what this ruling
-    decides for it with the other rulings set aside.
+    decides for it with the other rulings set aside. The record is dated by the owner's words of 2026-12-11; that write-through
+    lands with Stage 2 and not before it was decided on 2026-12-12 (docs/design/semantic-model.md, Open for the owner,
+    item 7), for which the document holds no verbatim words, so it is folded in here.
   cases:
   - family: outer-store
     coords:
@@ -13120,6 +13131,26 @@ rulings:
         runs:10
       after: |
         runs:11
+  - family: outer-store
+    coords:
+      target: new-name
+    verdict: refuse
+    evidence:
+      program: |
+        def main() -> None:
+            x = 1
+            print(x)
+      twin: |
+        def main() -> None:
+            x = 1
+            print(x)
+
+        main()
+      sharpy: |
+        runs:1
+      python: |
+        runs:1
+      after: refused:code_not_ruled
 - id: R-TU
   date: '2026-12-11'
   issue: '#1974'
@@ -13190,12 +13221,15 @@ rulings:
   date: '2026-12-11'
   issue: '#1974'
   kind: language
-  rule: 'R-QS is amended row by row. Row 3: a walrus onto a parameter writes it (R-TR); onto a `let` it stays a compile
-    error. Row 4: across a function boundary a walrus writes the nearest visible binding, as a plain store does once
-    Stage 2 lands (R-TT). Row 6, the sentence that a program which would print something other than Python does is a
-    compile error, is removed. Row 2 is unchanged. Rows 1 and 5 as amended that day (a header name var-like, a bare one
-    not reusing a visible local, `var` in a binder slot) were restated by R-UB and R-UC, and row 4''s module half by
-    R-TZ.'
+  rule: 'R-QS is amended row by row, as of 2026-12-11. Rows 1 and 2 are unchanged. Row 3: a walrus onto a parameter writes
+    it (R-TR); onto a `let` it stays a compile error. Row 4: across a function boundary a walrus writes the nearest visible
+    binding, as a plain store does once Stage 2 lands (R-TT), a module variable being visible only under `global x`.
+    Row 5: a name in a statement header is a new var-like binding; a bare one may not reuse a visible local or declared
+    global, and `var` makes an explicit new binding that may shadow. Row 6, the sentence that a program which would print
+    something other than Python does is a compile error, is removed. Later: R-TZ (2026-12-12) lifted row 4''s `global
+    x` condition; row 5''s no-reuse half was replaced by binders write (2026-12-12, no record) and that, with `var` in
+    a binder slot, by R-UB (2026-12-13), which also restated row 1 with R-UC. It ends R-MJ''s refusal of a comprehension''s
+    walrus over an enclosing function''s name; R-TZ ends the module half and with it R-MJ.'
   options:
   - text: amend R-QS with the values proposed in the examples
     chosen: true
@@ -13223,7 +13257,8 @@ rulings:
   door: one-way
   breaks_running: false
   undo_breaks: true
-  amends: [R-QS]
+  exception_to: N5
+  amends: [R-QS, R-MJ]
   amended_by: [R-TZ, R-UB]
   note: The program is in today's spelling (a keywordless declaration is the `var` of R-UA); `after` is what this ruling
     decides for it with the other rulings set aside.
@@ -13285,6 +13320,7 @@ rulings:
         runs:10
       after: |
         runs:11
+    exception_to: N6
 - id: R-TW
   date: '2026-12-12'
   issue: '#1974'
@@ -13321,7 +13357,7 @@ rulings:
   - '`@static let` yep'
   - sure. make sure it's tracked
   door: one-way
-  breaks_running: false
+  breaks_running: true
   undo_breaks: true
   cases:
   - family: declaration-keyword
@@ -13362,6 +13398,24 @@ rulings:
       python: no-twin
       after: |
         runs:7
+  - family: declaration-keyword
+    coords:
+      keyword: final-field
+      host: class-body
+      initializer: constant
+    verdict: refuse
+    evidence:
+      program: |
+        class P:
+            @final
+            x: int = 3
+
+        def main() -> None:
+            print(P().x)
+      sharpy: |
+        runs:3
+      python: no-twin
+      after: refused:code_not_ruled
 - id: R-TX
   date: '2026-12-12'
   issue: '#1974'
@@ -13371,9 +13425,10 @@ rulings:
     at the declaration counts as the one assignment; structs follow the same rule. The analysis is conservative: where
     it cannot prove exactly once it refuses. The 18 verdicts of the table in docs/design/semantic-model.md (`const` its
     usual meaning, (iii)) are ruled as proposed, 3 accepted and 15 refused, the `try` that assigns in its body and in
-    its handler among the refused. A stated departure from the CLR default, where a `readonly` field may be set any number
-    of times in a constructor: a member declared assign-once that a constructor sets twice is not what its declaration
-    says.'
+    its handler among the refused. It tightens B7 of R-GV, R-RM and R-RQ (assigned on every path) and, for a struct,
+    R-RR''s route by assignment in every `__init__`, to exactly once for a `let`. A stated departure from the CLR default,
+    where a `readonly` field may be set any number of times in a constructor: a member declared assign-once that a constructor
+    sets twice is not what its declaration says.'
   options:
   - text: 'strict: exactly once on every path through `__init__`, the 18 verdicts as proposed'
     chosen: true
@@ -13383,13 +13438,7 @@ rulings:
     recommended first; the flag sits on the chosen option
   basis: follows
   laws: [R-TW]
-  considered:
-  - id: R-RM
-    why: R-RM asks that every field is given a value on every path; this adds, for a `let`, that it is given one at most
-      once, and its on-one-branch case agrees with R-RM's
-  - id: R-RQ
-    why: R-RQ lets a `var` field rest on its type's default and refuses a `let` no `__init__` assigns; this rule's cases
-      are a `let` that an `__init__` does assign
+  considered: []
   decided_by: owner
   source: session 2026-12-12
   owner_words:
@@ -13398,6 +13447,7 @@ rulings:
   door: one-way
   breaks_running: false
   undo_breaks: true
+  amends: [R-GV, R-RM, R-RQ, R-RR]
   cases:
   - family: field-assignment
     coords:
@@ -13517,8 +13567,10 @@ rulings:
     B of 2026-12-11, neither of which has a record; it reverses N6''s `global` half (#2424) and restates #1974 B9 as
     amended on 2026-10-13. The record of 2026-12-12 says `global` is deprecated; by R-TQ it is removed in the change
     that lands write-through, and until then `global x` is how a function writes a module variable. Two answers of the
-    same day were superseded by R-UB and have no record: the accepted hazard of a new-name walrus that turns silently
-    into a write, and a compile error for a bare binder over a module variable.'
+    same day have no record: a compile error for a bare binder over a module variable, which gave way that day to binders
+    write and that, on 2026-12-13, to design B (R-UB); and the accepted hazard of a new-name walrus that turns silently
+    into a write, which design B ended. It reverses what P79 landed for N6''s `global` half (R-KD''s fourth plan) and,
+    after R-TV, leaves nothing of R-MJ''s refusal of a comprehension''s walrus over an outer name, which it supersedes.'
   options:
   - text: 'no-global: read bare, and written bare with Stage 2'
     chosen: true
@@ -13538,16 +13590,30 @@ rulings:
     why: R-GV's case is a walrus onto a `let`; a module `let` is not written (R-TU)
   - id: R-MH
     why: R-MH is the comprehension position over the function's own local
+  - id: R-SO
+    why: R-SO is `global` over an imported variable, which it admits until `global` goes; this case is the removal of
+      `global x` over the module's own variable
+  - id: R-ST
+    why: R-ST refuses `global` in a class body, which stays refused
+  - id: R-SU
+    why: R-SU is what `nonlocal` may name; `nonlocal` is R-TT's
+  - id: R-SZ
+    why: R-SZ is `nonlocal` over a binding made later; this case is `global`
   decided_by: owner
   source: session 2026-12-12
   owner_words:
   - 'yes'
   door: one-way
-  breaks_running: false
+  breaks_running: true
   undo_breaks: true
-  amends: [R-RK, R-QS, R-TV]
-  note: The program is in today's spelling (a keywordless declaration is the `var` of R-UA); `after` is what this ruling
-    decides for it with the other rulings set aside.
+  exception_to: N6
+  supersedes: [R-MJ]
+  amends: [R-RK, R-QS, R-TV, R-KD]
+  note: 'The program is in today''s spelling (a keywordless declaration is the `var` of R-UA); `after` is what this ruling
+    decides for it with the other rulings set aside. The third case is the removal R-TQ gives this ruling: `global x`
+    goes in the change that lands the bare write. R-SN (an `out` or `ref` argument over an outer binding needs the declaration)
+    and R-SY (no function hosts the store, so none can declare `global`) are worded on the declarations that go; neither
+    is re-ruled here, and the model does not cover `ref` or `out` arguments.'
   cases:
   - family: outer-store
     coords:
@@ -13612,6 +13678,40 @@ rulings:
         runs:10
       after: |
         runs:11
+  - family: n6-declaration
+    coords:
+      declaration: global
+      names: module-variable
+      host: function
+    verdict: refuse
+    evidence:
+      program: |
+        x: int = 10
+
+        def bump() -> None:
+            global x
+            x = 11
+
+        def main() -> None:
+            bump()
+            print(x)
+      twin: |
+        x: int = 10
+
+        def bump() -> None:
+            global x
+            x = 11
+
+        def main() -> None:
+            bump()
+            print(x)
+
+        main()
+      sharpy: |
+        runs:11
+      python: |
+        runs:11
+      after: refused:code_not_ruled
 - id: R-UA
   date: '2026-12-12'
   issue: '#1974'
@@ -13632,6 +13732,10 @@ rulings:
     why: R-TU decides what `const` and a module `let` take as an initializer; this is the declaration with no keyword
   - id: R-TW
     why: R-TW is the class-body `let`; a keywordless class field is retired with the rest by this rule
+  - id: R-TR
+    why: R-TR is a store to a parameter; this family case is a loop target spelled `var`
+  - id: R-TS
+    why: R-TS is a block declaration over a visible local; it does not decide what `var` is
   decided_by: owner
   source: session 2026-12-12
   owner_words:
@@ -13663,6 +13767,29 @@ rulings:
       python: |
         runs:1
       after: refused:code_not_ruled
+  - family: declaring-position
+    coords:
+      position: for-target
+      question: named-var
+    verdict: refuse
+    evidence:
+      program: |
+        def main() -> None:
+            for var in [1, 2]:
+                print(var)
+      twin: |
+        def main() -> None:
+            for var in [1, 2]:
+                print(var)
+
+        main()
+      sharpy: |
+        runs:1
+        2
+      python: |
+        runs:1
+        2
+      after: refused:code_not_ruled
 - id: R-UB
   date: '2026-12-13'
   issue: '#1974'
@@ -13672,9 +13799,12 @@ rulings:
     any visible name; a store position (`=`, an augmented store, a bare walrus) always writes the nearest visible binding
     and, with Stage 2, is a compile error on a name nothing visible binds. A binder target is var-like and ends with
     its construct; a loop''s target is fresh per pass; no keyword goes in a binder slot. B has no exception: a walrus
-    onto a comprehension''s `for` target writes it. It restates R-QS rows 1 and 5. Superseded by it, none with a record
-    of its own: binders write (2026-12-12), the no-reuse rule and `for var x` (2026-12-11), the accepted silent-walrus
-    hazard (2026-12-12) and the comprehension target kept a compile error (2026-12-12).'
+    onto a comprehension''s `for` target writes it. It restates R-QS rows 1 and 5; reverses R-BK''s declare-if-new for
+    a bare walrus and B4 and B5 of R-GV where they make a construct''s binding a `let` and let a walrus declare; ends
+    the half of R-KZ that refuses a read of an outer name after a capture shadows it; and supersedes R-LA, the same refusal
+    for a builtin''s name used as a loop target. N5''s S2 sentence goes. Superseded by it, none with a record of its
+    own: binders write (2026-12-12), the no-reuse rule and `for var x` (2026-12-11), the accepted silent-walrus hazard
+    (2026-12-12) and the comprehension target kept a compile error (2026-12-12).'
   options:
   - text: (B) declaring positions always declare; store positions always write
     chosen: true
@@ -13688,10 +13818,6 @@ rulings:
   - id: N5
     why: N5's case is a walrus onto an existing local, a store that writes it under B too; this case is a name nothing
       binds
-  - id: R-BK
-    why: R-BK is a walrus onto an existing local, which B keeps a write
-  - id: R-GV
-    why: R-GV's case is a walrus onto a `let`, refused under B as before
   - id: R-MH
     why: R-MH is the comprehension position over an existing local, a write under B too
   - id: R-TR
@@ -13700,6 +13826,9 @@ rulings:
     why: 'R-TS is a block declaration, which B restates: a declaring position shadows and ends with its block'
   - id: R-TZ
     why: R-TZ's walrus writes a module variable that exists; this case is a walrus on a name nothing visible binds
+  - id: R-UA
+    why: R-UA's case is `var` used as a loop target's name, refused because `var` is a keyword; B decides what a loop
+      target binds, not how it may be spelled
   decided_by: owner
   source: session 2026-12-13
   owner_words:
@@ -13710,7 +13839,9 @@ rulings:
   door: one-way
   breaks_running: true
   undo_breaks: true
-  amends: [R-QS, R-TV]
+  exception_to: N5
+  supersedes: [R-LA]
+  amends: [R-QS, R-TV, R-BK, R-GV, R-KZ]
   note: The program is in today's spelling (a keywordless declaration is the `var` of R-UA); `after` is what this ruling
     decides for it with the other rulings set aside.
   cases:
@@ -13821,8 +13952,8 @@ rulings:
     its `elif` and `else` arms, a `while` with its `else`, a comprehension, a lambda body): it is read only where it
     is definitely assigned, and a read after the construct is refused. An `elif` test''s name runs from its own test
     downward; a `while` test''s is fresh per pass; in a plain statement, with no construct header around it, the name
-    lives in the enclosing block. It supersedes R-QS row 1''s lifetime (the block of the statement) for a walrus-made
-    name.'
+    lives in the enclosing block. The bare walrus is no longer the only form that introduces a name in an expression
+    (R-BK). It supersedes R-QS row 1''s lifetime (the block of the statement) for a walrus-made name.'
   options:
   - text: (2) the construct, with both `(let x := e)` and `(var x := e)`
     chosen: true
@@ -13843,9 +13974,12 @@ rulings:
   - i agree to all
   - yes enclosing block
   door: one-way
-  breaks_running: false
+  breaks_running: true
   undo_breaks: true
-  amends: [R-QS]
+  amends: [R-QS, R-BK]
+  note: 'The fifth case is today''s spelling of the fourth: a bare walrus on a new name, read after its `if`. It runs
+    today; as ruled the bare form is refused (R-UB) and, respelled with `let`, the read after the construct is refused
+    by this ruling.'
   cases:
   - family: keyword-walrus
     coords:
@@ -13918,6 +14052,36 @@ rulings:
       python: no-twin
       after: |
         runs:6
+  - family: keyword-walrus
+    coords:
+      keyword: bare
+      host: if-test
+      read: after-construct
+    verdict: refuse
+    evidence:
+      program: |
+        def f() -> int:
+            return 5
+
+        def main() -> None:
+            if (m := f()) > 0:
+                pass
+            print(m)
+      twin: |
+        def f() -> int:
+            return 5
+
+        def main() -> None:
+            if (m := f()) > 0:
+                pass
+            print(m)
+
+        main()
+      sharpy: |
+        runs:5
+      python: |
+        runs:5
+      after: refused:code_not_ruled
 - id: R-UD
   date: '2026-12-22'
   issue: '#1974'
@@ -13933,12 +14097,83 @@ rulings:
     recommendation; the flag sits on the chosen option
   basis: follows
   laws: [R-TQ]
-  considered: []
+  considered:
+  - id: R-TU
+    why: R-TU decides `const` and the module `let`; `auto` is neither
+  - id: R-TW
+    why: R-TW is the class-body `let` and the removal of `@final` on a field
+  - id: R-UA
+    why: 'R-UA retires the keywordless declaration; `x: auto = e` is the Stage 1 spelling of `let x = e`, removed here'
   decided_by: owner
   source: session 2026-12-22
   owner_words:
   - should be removed
   door: two-way
-  breaks_running: false
+  breaks_running: true
   undo_breaks: false
   amends: [R-TQ]
+  cases:
+  - family: declaration-keyword
+    coords:
+      keyword: auto
+      host: function
+      initializer: constant
+    verdict: refuse
+    evidence:
+      program: |
+        def main() -> None:
+            x: auto = 5
+            print(x + 1)
+      sharpy: |
+        runs:6
+      python: no-twin
+      after: refused:code_not_ruled
+- id: R-UE
+  date: '2026-12-09'
+  issue: '#2486'
+  kind: process
+  rule: The language specification's present tense states the compiler's current behaviour; where a change is planned,
+    or the behaviour is a bug or a gap, the spec states the aim alongside. So the semantic model's `today` stage is what
+    the spec's present tense must match, and its `pending` claims are aims. The date is that of the commit that recorded
+    the ruling (d70a23f61); the document gives none.
+  options:
+  - text: the present tense is today's behaviour, with the aim stated alongside
+    chosen: true
+    recommended: true
+  - text: the present tense is the ruled language, whether or not the compiler does it yet
+  recommended_note: docs/design/semantic-model.md records the options as put and the owner's answer, not which one was
+    recommended first; the flag sits on the chosen option
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-09
+  owner_words:
+  - The specification states the compiler's current behaviour; where a change is planned, or the behaviour is a bug or
+    gap, the spec states the aim alongside. So the model's `today` stage is what the spec's present tense must match,
+    and `pending` claims are aims.
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-UF
+  date: '2026-12-12'
+  issue: '#2486'
+  kind: test-instrument
+  rule: 'The semantic model''s gate joins the commit gate: it runs in the Python job without a compiler, and where a
+    compiler is built a test re-measures a live sample of the cache. The date is that of the commit that recorded the
+    answer (6b80e1fbf); the document gives none.'
+  options:
+  - text: the model's gate joins the commit gate
+    chosen: true
+    recommended: true
+  - text: the model's gate stays a separate run
+  recommended_note: docs/design/semantic-model.md records the options as put and the owner's answer, not which one was
+    recommended first; the flag sits on the chosen option
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-12
+  owner_words:
+  - yes they should
+  door: two-way
+  breaks_running: false
+  undo_breaks: false

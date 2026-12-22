@@ -55,3 +55,33 @@ findings:
     ref: docs/audits/ruling-audit-2026-11-21.md section 6.5
     note: >-
       An earlier ruling was narrowed by a later one and its charter row does not say so. Cure: name the later ruling on the earlier row.
+  - check: exception-in-law
+    subjects: [R-TT, N6]
+    ref: docs/design/semantic-model.md (Where the rulings leave the language, the work outside the model)
+    note: >-
+      The owner's ruling departs from the law as written: N6's rule that writing an outer binding needs `nonlocal` is reversed with Stage 2. Cure: bring the text of N6 in
+      docs/design/name-resolution.md into line when the ruling lands (the law text and the spec are not edited by the lettering).
+  - check: exception-in-law
+    subjects: [R-TV, N5]
+    ref: docs/design/semantic-model.md (Where the rulings leave the language, the work outside the model)
+    note: >-
+      The owner's ruling departs from the law as written: N5's S2 sentence (a program that would print other than Python is refused) is removed. Cure: bring the text of N5 in
+      docs/design/name-resolution.md into line when the ruling lands (the law text and the spec are not edited by the lettering).
+  - check: exception-in-law
+    subjects: [R-TV, N6]
+    ref: docs/design/semantic-model.md (Where the rulings leave the language, the work outside the model)
+    note: >-
+      The owner's ruling departs from the law as written: across a function boundary a walrus writes the nearest visible binding with no declaration. Cure: bring the text of N6 in
+      docs/design/name-resolution.md into line when the ruling lands (the law text and the spec are not edited by the lettering).
+  - check: exception-in-law
+    subjects: [R-TZ, N6]
+    ref: docs/design/semantic-model.md (Where the rulings leave the language, the work outside the model)
+    note: >-
+      The owner's ruling departs from the law as written: N6's `global` half is reversed with Stage 2 (no-global). Cure: bring the text of N6 in
+      docs/design/name-resolution.md into line when the ruling lands (the law text and the spec are not edited by the lettering).
+  - check: exception-in-law
+    subjects: [R-UB, N5]
+    ref: docs/design/semantic-model.md (Where the rulings leave the language, the work outside the model)
+    note: >-
+      The owner's ruling departs from the law as written: N5's S2 is replaced: a binder target is fresh and a read after it sees the outer binding. Cure: bring the text of N5 in
+      docs/design/name-resolution.md into line when the ruling lands (the law text and the spec are not edited by the lettering).
