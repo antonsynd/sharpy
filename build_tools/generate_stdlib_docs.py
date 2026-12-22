@@ -840,24 +840,24 @@ def _parse_xml_doc(lines: list[str]) -> dict:
             parts.append(ElementTree.tostring(child, encoding="unicode"))
         return "".join(parts)
 
-    # Summary
-    summary_el = root.find("summary")
-    if summary_el is not None:
-        result["summary"] = _strip_xml_tags(_inner_xml(summary_el)).strip()
+    def text_of(tag: str) -> None:
+        """Store the tag's text under its name when the element exists, even if empty."""
+        el = root.find(tag)
+        if el is not None:
+            result[tag] = _strip_xml_tags(_inner_xml(el)).strip()
 
-    # Parameters
-    params = []
-    for param_el in root.findall("param"):
-        name = param_el.get("name", "")
-        desc = _strip_xml_tags(_inner_xml(param_el)).strip()
-        params.append((name, desc))
-    if params:
-        result["params"] = params
+    def pairs_of(tag: str, attr: str, key: str) -> None:
+        """Store ``(attribute, text)`` for every such element under *key*, when there is one."""
+        pairs = [
+            (el.get(attr, ""), _strip_xml_tags(_inner_xml(el)).strip())
+            for el in root.findall(tag)
+        ]
+        if pairs:
+            result[key] = pairs
 
-    # Returns
-    returns_el = root.find("returns")
-    if returns_el is not None:
-        result["returns"] = _strip_xml_tags(_inner_xml(returns_el)).strip()
+    text_of("summary")
+    pairs_of("param", "name", "params")
+    text_of("returns")
 
     # Example
     example_el = root.find("example")
@@ -868,28 +868,9 @@ def _parse_xml_doc(lines: list[str]) -> dict:
             if code_text:
                 result["example"] = code_text
 
-    # Remarks
-    remarks_el = root.find("remarks")
-    if remarks_el is not None:
-        result["remarks"] = _strip_xml_tags(_inner_xml(remarks_el)).strip()
-
-    # Exceptions
-    exceptions = []
-    for exc_el in root.findall("exception"):
-        cref = exc_el.get("cref", "")
-        desc = _strip_xml_tags(_inner_xml(exc_el)).strip()
-        exceptions.append((cref, desc))
-    if exceptions:
-        result["exceptions"] = exceptions
-
-    # Typeparam
-    typeparams = []
-    for tp_el in root.findall("typeparam"):
-        name = tp_el.get("name", "")
-        desc = _strip_xml_tags(_inner_xml(tp_el)).strip()
-        typeparams.append((name, desc))
-    if typeparams:
-        result["typeparams"] = typeparams
+    text_of("remarks")
+    pairs_of("exception", "cref", "exceptions")
+    pairs_of("typeparam", "name", "typeparams")
 
     return result
 
