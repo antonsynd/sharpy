@@ -3437,7 +3437,7 @@ rulings:
     law_cited: false
     confidence: medium
   amends: [R-CN, R-BK, R-BL]
-  amended_by: [R-RM, R-RR]
+  amended_by: [R-RM, R-RR, R-TR]
   cases:
   - family: walrus-target
     coords:
@@ -7804,6 +7804,7 @@ rulings:
   undo_breaks: false
   supersedes: [R-LR]
   amends: [R-BK, R-MH, R-MJ]
+  amended_by: [R-TV, R-TZ, R-UB, R-UC]
   cases:
   - family: walrus-target
     coords:
@@ -9217,6 +9218,7 @@ rulings:
   door: two-way
   breaks_running: false
   undo_breaks: false
+  amended_by: [R-TT, R-TZ]
   cases:
   - family: outer-name-use
     coords:
@@ -12945,3 +12947,998 @@ rulings:
   door: two-way
   breaks_running: false
   undo_breaks: false
+  amended_by: [R-UD]
+- id: R-TR
+  date: '2026-12-11'
+  issue: '#1974'
+  kind: language
+  rule: A parameter may be reassigned at every stage, as in C# and Python, and a store that reaches an enclosing function's
+    parameter is treated as one to an enclosing variable. It supersedes B3 of R-GV (parameters `let`-like) and the 2026-12-09
+    reading of B3 (a store to a parameter is SPY0225, like a `let`), which has no record of its own.
+  options:
+  - text: parameters stay reassignable
+    chosen: true
+    recommended: true
+  - text: 'parameters are `let`-like: a store to one is SPY0225 (R-GV''s B3, as read on 2026-12-09)'
+  recommended_note: docs/design/semantic-model.md records the options as put and the owner's answer, not which one was
+    recommended first; the flag sits on the chosen option
+  basis: choice
+  considered:
+  - id: R-TS
+    why: R-TS is a declaration in a block; this is a store to a parameter
+  decided_by: owner
+  source: session 2026-12-11
+  owner_words:
+  - keep params reassignable
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+  amends: [R-GV]
+  cases:
+  - family: declaring-position
+    coords:
+      position: parameter
+      question: store-in-body
+    verdict: run
+    evidence:
+      program: |
+        def bump(x: int) -> int:
+            x = x + 1
+            return x
+
+        def main() -> None:
+            print(bump(1))
+      twin: |
+        def bump(x: int) -> int:
+            x = x + 1
+            return x
+
+        def main() -> None:
+            print(bump(1))
+
+        main()
+      sharpy: |
+        runs:2
+      python: |
+        runs:2
+      after: |
+        runs:2
+- id: R-TS
+  date: '2026-12-11'
+  issue: '#1974'
+  kind: language
+  rule: 'A declaration in a block shadows any visible name and ends with its block: a read after the block sees the outer
+    binding. It is today''s behaviour and the spec''s (statements.md, variable_scoping.md), and stays a stated deviation
+    from Python (`block-scoping-*` in docs/deviations.yaml).'
+  options:
+  - text: the block declaration shadows and ends with its block
+    chosen: true
+    recommended: true
+  - text: one binding for the whole function, as Python (the program prints 20)
+  - text: refuse a declaration that reuses a visible local's name, as C#'s CS0136
+  recommended_note: docs/design/semantic-model.md records the options as put and the owner's answer, not which one was
+    recommended first; the flag sits on the chosen option
+  basis: choice
+  considered:
+  - id: R-TR
+    why: R-TR is a store to a parameter; this is a declaration in a block over a visible local
+  decided_by: owner
+  source: session 2026-12-11
+  owner_words:
+  - yes this should run, and it prints 10, because the x inside the block scope is declared and shadows and then dies
+    at the end of the scope, like Rust
+  door: one-way
+  breaks_running: false
+  undo_breaks: true
+  cases:
+  - family: declaring-position
+    coords:
+      position: block-declaration
+      question: shadows-visible-local
+    verdict: run
+    evidence:
+      program: |
+        def main() -> None:
+            x: int = 10
+            if True:
+                x: int = 20
+                print(x)
+            print(x)
+      twin: |
+        def main() -> None:
+            x: int = 10
+            if True:
+                x: int = 20
+                print(x)
+            print(x)
+
+        main()
+      sharpy: |
+        runs:20
+        10
+      python: |
+        runs:20
+        20
+      after: |
+        runs:20
+        10
+- id: R-TT
+  date: '2026-12-11'
+  issue: '#1974'
+  kind: language
+  rule: '`nonlocal` is retired with Stage 2 (#1974): once a new name needs `let` or `var`, a bare store never declares,
+    and in a nested def, a lambda (a walrus) or a comprehension it writes the nearest visible binding of an enclosing
+    function with no marker; a bare store to a name no visible binding holds is refused. Write-through lands with Stage
+    2, not before it (2026-12-12). The record of 2026-12-11 says `nonlocal` is deprecated like `auto`; by R-TQ it is
+    removed in the change that lands write-through, with an error that names the replacement. Ruling B of the same message
+    (a def nested in one that declares `global x` writes the module variable with a bare store) has no record: R-TZ subsumes
+    it.'
+  options:
+  - text: 'retire `nonlocal`: a bare store writes the nearest visible binding, landing with Stage 2'
+    chosen: true
+    recommended: true
+  - text: keep `nonlocal` as the way to write an enclosing binding (N6)
+  - text: land write-through before Stage 2
+  recommended_note: docs/design/semantic-model.md records the options as put and the owner's answer, not which one was
+    recommended first; the flag sits on the chosen option
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-11
+  owner_words:
+  - 1) retire. 2) bare store writes. it's consistent. 3) const
+  door: one-way
+  breaks_running: false
+  undo_breaks: true
+  amends: [R-RK]
+  note: The program is in today's spelling (a keywordless declaration is the `var` of R-UA); `after` is what this ruling
+    decides for it with the other rulings set aside.
+  cases:
+  - family: outer-store
+    coords:
+      target: enclosing-variable
+    verdict: run
+    evidence:
+      program: |
+        def main() -> None:
+            x: int = 10
+            def bump() -> None:
+                x = 11
+            bump()
+            print(x)
+      twin: |
+        def main() -> None:
+            x: int = 10
+            def bump() -> None:
+                x = 11
+            bump()
+            print(x)
+
+        main()
+      sharpy: refused:SPY0621
+      python: |
+        runs:10
+      after: |
+        runs:11
+- id: R-TU
+  date: '2026-12-11'
+  issue: '#1974'
+  kind: language
+  rule: '`const` is a compile-time constant; `let` is an assign-once binding at any level, the module''s included, whose
+    object may be mutable. A `const` with a computed initializer becomes `let`, and a non-constant `const` initializer
+    is refused with a steer to `let` once the corpus is migrated. A module-level `let` is read by bare name from a function,
+    like a `const`. It refines ruling C of the same day (the stdlib''s never-written module variables become `const`):
+    of the stdlib''s 112, the 78 with a compile-time-constant initializer become `const` and the 34 others `let`.'
+  options:
+  - text: '`const` a compile-time constant; a computed initializer takes `let`, read bare at module level'
+    chosen: true
+    recommended: true
+  - text: '`const` as it is, with any initializer: all 112 become `const`'
+  - text: '`const` constant-only, the 34 computed ones left as variables'
+  recommended_note: docs/design/semantic-model.md records the options as put and the owner's answer, not which one was
+    recommended first; the flag sits on the chosen option
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-11
+  owner_words:
+  - const
+  - give const its usual meaning
+  door: one-way
+  breaks_running: true
+  undo_breaks: true
+  cases:
+  - family: declaration-keyword
+    coords:
+      keyword: const
+      host: module
+      initializer: computed
+    verdict: refuse
+    evidence:
+      program: |
+        def compute() -> int:
+            return 7
+
+        const ANSWER: int = compute()
+
+        def main() -> None:
+            print(ANSWER)
+      sharpy: |
+        runs:7
+      python: no-twin
+      after: refused:code_not_ruled
+  - family: declaration-keyword
+    coords:
+      keyword: let
+      host: module
+      initializer: computed
+    verdict: run
+    evidence:
+      program: |
+        def compute() -> int:
+            return 7
+
+        let answer: int = compute()
+
+        def main() -> None:
+            print(answer)
+      sharpy: refused:SPY0340
+      python: no-twin
+      after: |
+        runs:7
+- id: R-TV
+  date: '2026-12-11'
+  issue: '#1974'
+  kind: language
+  rule: 'R-QS is amended row by row. Row 3: a walrus onto a parameter writes it (R-TR); onto a `let` it stays a compile
+    error. Row 4: across a function boundary a walrus writes the nearest visible binding, as a plain store does once
+    Stage 2 lands (R-TT). Row 6, the sentence that a program which would print something other than Python does is a
+    compile error, is removed. Row 2 is unchanged. Rows 1 and 5 as amended that day (a header name var-like, a bare one
+    not reusing a visible local, `var` in a binder slot) were restated by R-UB and R-UC, and row 4''s module half by
+    R-TZ.'
+  options:
+  - text: amend R-QS with the values proposed in the examples
+    chosen: true
+    recommended: true
+  - text: 'R-QS as written: a walrus onto a parameter refused, and a compile error wherever the output would differ from
+      Python'
+  recommended_note: docs/design/semantic-model.md records the options as put and the owner's answer, not which one was
+    recommended first; the flag sits on the chosen option
+  basis: follows
+  laws: [R-TR, R-TT]
+  considered:
+  - id: N5
+    why: N5's case is a walrus in a comprehension's element onto an existing local; rows 3 and 4 are a parameter and
+      an enclosing function's variable
+  - id: R-BK
+    why: R-BK is a walrus onto the function's own local, which row 2 leaves unchanged
+  - id: R-GV
+    why: R-GV's case is a walrus onto a `let`, which stays a compile error under row 3
+  - id: R-MH
+    why: R-MH is the comprehension position over the function's own local
+  decided_by: owner
+  source: session 2026-12-11
+  owner_words:
+  - yeah the proposed values in the examples make sense, so that amounts to amending R-QS as your last message
+  door: one-way
+  breaks_running: false
+  undo_breaks: true
+  amends: [R-QS]
+  amended_by: [R-TZ, R-UB]
+  note: The program is in today's spelling (a keywordless declaration is the `var` of R-UA); `after` is what this ruling
+    decides for it with the other rulings set aside.
+  cases:
+  - family: walrus-target
+    coords:
+      position: statement
+      target: parameter
+    verdict: run
+    evidence:
+      program: |
+        def f(x: int) -> None:
+            if (x := x + 1) > 0:
+                print(x)
+
+        def main() -> None:
+            f(1)
+      twin: |
+        def f(x: int) -> None:
+            if (x := x + 1) > 0:
+                print(x)
+
+        def main() -> None:
+            f(1)
+
+        main()
+      sharpy: |
+        runs:2
+      python: |
+        runs:2
+      after: |
+        runs:2
+  - family: walrus-target
+    coords:
+      position: statement
+      target: enclosing
+    verdict: run
+    evidence:
+      program: |
+        def main() -> None:
+            x: int = 10
+            def bump() -> None:
+                if (x := 11) > 0:
+                    pass
+            bump()
+            print(x)
+      twin: |
+        def main() -> None:
+            x: int = 10
+            def bump() -> None:
+                if (x := 11) > 0:
+                    pass
+            bump()
+            print(x)
+
+        main()
+      sharpy: refused:SPY0621
+      python: |
+        runs:10
+      after: |
+        runs:11
+- id: R-TW
+  date: '2026-12-12'
+  issue: '#1974'
+  kind: language
+  rule: 'A class-body `let` is an assign-once instance member (C# `readonly`), and it is the one spelling: `@final` on
+    a field goes, while `@final` on a class or a method is untouched. A class-body `const` stays static, and a computed
+    class constant is `@static let`. The 8 computed interface `const`s stay computed `const`s until #2383 is fixed, and
+    the non-constant-`const` refusal waits on that fix for an interface. The record of 2026-12-12 says `@final` on a
+    field is deprecated; by R-TQ it is removed in the change that lands the class-body `let`, with an error that names
+    it.'
+  options:
+  - text: (b) an assign-once instance member; `let` only; a computed class constant is `@static let`
+    chosen: true
+    recommended: true
+  - text: (a) a static member, as at module level
+  - text: '(c) another spelling: a `@static` field, or a read-only static property'
+  - text: (d) the class-body `const` keeps any initializer
+  recommended_note: docs/design/semantic-model.md records the options as put and the owner's answer, not which one was
+    recommended first; the flag sits on the chosen option
+  basis: choice
+  considered:
+  - id: R-TU
+    why: R-TU is the module level, where a `let` is static like the module's other members; this is the class body, where
+      it is an instance member
+  - id: R-UA
+    why: R-UA retires the keywordless spelling; it does not say what a class-body `let` is
+  decided_by: owner
+  source: session 2026-12-12
+  owner_words:
+  - class-body should be instance, because we have `@static` and that would mean `let` is implicitly static in class
+    bodies. at module level it makes sense because the way we model modules is a class with only static readonly or const
+    members or nested def/classes.
+  - keep let only
+  - '`@static let` yep'
+  - sure. make sure it's tracked
+  door: one-way
+  breaks_running: false
+  undo_breaks: true
+  cases:
+  - family: declaration-keyword
+    coords:
+      keyword: let
+      host: class-body
+      initializer: constant
+    verdict: run
+    evidence:
+      program: |
+        class Point:
+            let x: int = 3
+
+        def main() -> None:
+            print(Point().x)
+      sharpy: refused:SPY0203
+      python: no-twin
+      after: |
+        runs:3
+  - family: declaration-keyword
+    coords:
+      keyword: static-let
+      host: class-body
+      initializer: computed
+    verdict: run
+    evidence:
+      program: |
+        def seven() -> int:
+            return 7
+
+        class Box:
+            @static
+            let K: int = seven()
+
+        def main() -> None:
+            print(Box.K)
+      sharpy: refused:SPY0105
+      python: no-twin
+      after: |
+        runs:7
+- id: R-TX
+  date: '2026-12-12'
+  issue: '#1974'
+  kind: language
+  rule: 'An instance `let` is assigned exactly once: on every path through `__init__` the member is assigned exactly
+    once, by a plain `self.x = …` written directly in `__init__`''s own body, and it is not read before that; an initializer
+    at the declaration counts as the one assignment; structs follow the same rule. The analysis is conservative: where
+    it cannot prove exactly once it refuses. The 18 verdicts of the table in docs/design/semantic-model.md (`const` its
+    usual meaning, (iii)) are ruled as proposed, 3 accepted and 15 refused, the `try` that assigns in its body and in
+    its handler among the refused. A stated departure from the CLR default, where a `readonly` field may be set any number
+    of times in a constructor: a member declared assign-once that a constructor sets twice is not what its declaration
+    says.'
+  options:
+  - text: 'strict: exactly once on every path through `__init__`, the 18 verdicts as proposed'
+    chosen: true
+    recommended: true
+  - text: 'as C# `readonly` and today''s `@final`: any number of assignments in `__init__`'
+  recommended_note: docs/design/semantic-model.md records the options as put and the owner's answer, not which one was
+    recommended first; the flag sits on the chosen option
+  basis: follows
+  laws: [R-TW]
+  considered:
+  - id: R-RM
+    why: R-RM asks that every field is given a value on every path; this adds, for a `let`, that it is given one at most
+      once, and its on-one-branch case agrees with R-RM's
+  - id: R-RQ
+    why: R-RQ lets a `var` field rest on its type's default and refuses a `let` no `__init__` assigns; this rule's cases
+      are a `let` that an `__init__` does assign
+  decided_by: owner
+  source: session 2026-12-12
+  owner_words:
+  - i would do strict once-only
+  - accept
+  door: one-way
+  breaks_running: false
+  undo_breaks: true
+  cases:
+  - family: field-assignment
+    coords:
+      type: value-type
+      binding: let
+      assigned: in-every-init
+    verdict: run
+    evidence:
+      program: |
+        class P:
+            let x: int
+
+            def __init__(self, a: int):
+                self.x = a
+
+        def main() -> None:
+            print(P(2).x)
+      sharpy: refused:SPY0104
+      python: no-twin
+      after: |
+        runs:2
+  - family: field-assignment
+    coords:
+      type: value-type
+      binding: let
+      assigned: on-one-branch
+    verdict: refuse
+    evidence:
+      program: |
+        class P:
+            let x: int
+
+            def __init__(self, a: int):
+                if a > 0:
+                    self.x = a
+
+        def main() -> None:
+            print(P(2).x)
+      sharpy: refused:SPY0104
+      python: no-twin
+      after: refused:SPY0252
+  - family: field-assignment
+    coords:
+      type: value-type
+      binding: let
+      assigned: twice-in-one-init
+    verdict: refuse
+    evidence:
+      program: |
+        class P:
+            let x: int
+
+            def __init__(self, a: int):
+                self.x = a
+                self.x = a + 1
+
+        def main() -> None:
+            print(P(2).x)
+      sharpy: refused:SPY0104
+      python: no-twin
+      after: refused:code_not_ruled
+  - family: field-assignment
+    coords:
+      type: value-type
+      binding: let
+      assigned: in-a-method
+    verdict: refuse
+    evidence:
+      program: |
+        class P:
+            let x: int
+
+            def __init__(self, a: int):
+                self.fill(a)
+
+            def fill(self, a: int) -> None:
+                self.x = a
+
+        def main() -> None:
+            print(P(2).x)
+      sharpy: refused:SPY0104
+      python: no-twin
+      after: refused:SPY0440
+- id: R-TY
+  date: '2026-12-12'
+  issue: '#1974'
+  kind: diagnostic
+  rule: 'The diagnostics of an instance `let` (R-TX): SPY0440 stays for an assignment outside `__init__`; SPY0252 is
+    reused for a member not assigned on every path, and for a read in `__init__` before the assignment; one new code
+    in the semantic range, its number allocated by the implementation, reports a member assigned more than once. The
+    record leaves the deprecation warnings (for `@final` on a field and for `nonlocal`) to the implementation plan; by
+    R-TQ there are none: both are removed with an error that names the replacement.'
+  options:
+  - text: SPY0440 kept, SPY0252 reused with the read before the assignment folded in, one new code
+    chosen: true
+    recommended: true
+  - text: a code of its own for the read before the assignment
+  recommended_note: docs/design/semantic-model.md records the options as put and the owner's answer, not which one was
+    recommended first; the flag sits on the chosen option
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-12
+  owner_words:
+  - sure
+  - fold it into SPY0252, and leave deprecation to the implementation plan
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-TZ
+  date: '2026-12-12'
+  issue: '#1974'
+  kind: language
+  rule: 'No-global: a module variable is the outermost scope. A function reads it by bare name and, with Stage 2, a bare
+    store, an augmented store or a walrus writes it with no `global x`; a store past a later enclosing binding stays
+    refused (SPY0621). It supersedes ruling 2 of 2026-12-11 (`global x` for reads as well as writes) and subsumes ruling
+    B of 2026-12-11, neither of which has a record; it reverses N6''s `global` half (#2424) and restates #1974 B9 as
+    amended on 2026-10-13. The record of 2026-12-12 says `global` is deprecated; by R-TQ it is removed in the change
+    that lands write-through, and until then `global x` is how a function writes a module variable. Two answers of the
+    same day were superseded by R-UB and have no record: the accepted hazard of a new-name walrus that turns silently
+    into a write, and a compile error for a bare binder over a module variable.'
+  options:
+  - text: 'no-global: read bare, and written bare with Stage 2'
+    chosen: true
+    recommended: true
+  - text: 'ruling 2: `global x` marks a function''s reads as well as its writes'
+  - text: 'N6 kept through Stage 2: reads bare, a write needs `global x`'
+  recommended_note: docs/design/semantic-model.md records the options as put and the owner's answer, not which one was
+    recommended first; the flag sits on the chosen option
+  basis: precedent
+  laws: [R-TT]
+  considered:
+  - id: N5
+    why: N5's case is a walrus onto the function's own local in a comprehension; this target is a module variable
+  - id: R-BK
+    why: R-BK is a walrus onto the function's own local
+  - id: R-GV
+    why: R-GV's case is a walrus onto a `let`; a module `let` is not written (R-TU)
+  - id: R-MH
+    why: R-MH is the comprehension position over the function's own local
+  decided_by: owner
+  source: session 2026-12-12
+  owner_words:
+  - 'yes'
+  door: one-way
+  breaks_running: false
+  undo_breaks: true
+  amends: [R-RK, R-QS, R-TV]
+  note: The program is in today's spelling (a keywordless declaration is the `var` of R-UA); `after` is what this ruling
+    decides for it with the other rulings set aside.
+  cases:
+  - family: outer-store
+    coords:
+      target: module-variable
+    verdict: run
+    evidence:
+      program: |
+        x: int = 10
+
+        def bump() -> None:
+            x = 11
+
+        def main() -> None:
+            bump()
+            print(x)
+      twin: |
+        x: int = 10
+
+        def bump() -> None:
+            x = 11
+
+        def main() -> None:
+            bump()
+            print(x)
+
+        main()
+      sharpy: refused:SPY0621
+      python: |
+        runs:10
+      after: |
+        runs:11
+  - family: walrus-target
+    coords:
+      position: statement
+      target: module
+    verdict: run
+    evidence:
+      program: |
+        x: int = 10
+
+        def bump() -> None:
+            if (x := 11) > 0:
+                pass
+
+        def main() -> None:
+            bump()
+            print(x)
+      twin: |
+        x: int = 10
+
+        def bump() -> None:
+            if (x := 11) > 0:
+                pass
+
+        def main() -> None:
+            bump()
+            print(x)
+
+        main()
+      sharpy: refused:SPY0621
+      python: |
+        runs:10
+      after: |
+        runs:11
+- id: R-UA
+  date: '2026-12-12'
+  issue: '#1974'
+  kind: language
+  rule: 'The keywordless declaration `x: int = 1` does not survive Stage 2: it is retired everywhere, a compile error
+    with a fix-it to `let` or `var`. `var` is a hard keyword (#1974 B11 stands) and backticks escape it.'
+  options:
+  - text: retire the keywordless declaration; `var` a hard keyword
+    chosen: true
+    recommended: true
+  - text: keep the keywordless form after Stage 2, read as a typed store
+  - text: '`var` a contextual keyword, read as one only before an identifier'
+  recommended_note: docs/design/semantic-model.md records the options as put and the owner's answer, not which one was
+    recommended first; the flag sits on the chosen option
+  basis: choice
+  considered:
+  - id: R-TU
+    why: R-TU decides what `const` and a module `let` take as an initializer; this is the declaration with no keyword
+  - id: R-TW
+    why: R-TW is the class-body `let`; a keywordless class field is retired with the rest by this rule
+  decided_by: owner
+  source: session 2026-12-12
+  owner_words:
+  - 'no'
+  - 'yes'
+  door: two-way
+  breaks_running: true
+  undo_breaks: false
+  cases:
+  - family: declaration-keyword
+    coords:
+      keyword: keywordless
+      host: function
+      initializer: constant
+    verdict: refuse
+    evidence:
+      program: |
+        def main() -> None:
+            x: int = 1
+            print(x)
+      twin: |
+        def main() -> None:
+            x: int = 1
+            print(x)
+
+        main()
+      sharpy: |
+        runs:1
+      python: |
+        runs:1
+      after: refused:code_not_ruled
+- id: R-UB
+  date: '2026-12-13'
+  issue: '#1974'
+  kind: language
+  rule: 'Design B: declaring positions make new names; stores write existing ones. A declaring position (`let`, `var`,
+    `const`, a parameter, every binder target, a comprehension''s included) always makes a fresh binding that shadows
+    any visible name; a store position (`=`, an augmented store, a bare walrus) always writes the nearest visible binding
+    and, with Stage 2, is a compile error on a name nothing visible binds. A binder target is var-like and ends with
+    its construct; a loop''s target is fresh per pass; no keyword goes in a binder slot. B has no exception: a walrus
+    onto a comprehension''s `for` target writes it. It restates R-QS rows 1 and 5. Superseded by it, none with a record
+    of its own: binders write (2026-12-12), the no-reuse rule and `for var x` (2026-12-11), the accepted silent-walrus
+    hazard (2026-12-12) and the comprehension target kept a compile error (2026-12-12).'
+  options:
+  - text: (B) declaring positions always declare; store positions always write
+    chosen: true
+    recommended: true
+  - text: '(C) binders write: a bare walrus or binder target declares on a new name and writes a visible `var`'
+  - text: '(A) keyword-only: a binder declares only with a keyword (`for var x in`)'
+  recommended_note: docs/design/semantic-model.md records the options as put and the owner's answer, not which one was
+    recommended first; the flag sits on the chosen option
+  basis: choice
+  considered:
+  - id: N5
+    why: N5's case is a walrus onto an existing local, a store that writes it under B too; this case is a name nothing
+      binds
+  - id: R-BK
+    why: R-BK is a walrus onto an existing local, which B keeps a write
+  - id: R-GV
+    why: R-GV's case is a walrus onto a `let`, refused under B as before
+  - id: R-MH
+    why: R-MH is the comprehension position over an existing local, a write under B too
+  - id: R-TR
+    why: R-TR makes a parameter reassignable; B counts a parameter among the declaring positions and agrees
+  - id: R-TS
+    why: 'R-TS is a block declaration, which B restates: a declaring position shadows and ends with its block'
+  - id: R-TZ
+    why: R-TZ's walrus writes a module variable that exists; this case is a walrus on a name nothing visible binds
+  decided_by: owner
+  source: session 2026-12-13
+  owner_words:
+  - B
+  - that means `for var` is gone because there's no need, it always declares a fresh binding
+  - fresh per pass yes
+  - i agree to all
+  door: one-way
+  breaks_running: true
+  undo_breaks: true
+  amends: [R-QS, R-TV]
+  note: The program is in today's spelling (a keywordless declaration is the `var` of R-UA); `after` is what this ruling
+    decides for it with the other rulings set aside.
+  cases:
+  - family: walrus-target
+    coords:
+      position: statement
+      target: new-name
+    verdict: refuse
+    evidence:
+      program: |
+        def main() -> None:
+            if (n := 5) > 0:
+                print(n)
+      twin: |
+        def main() -> None:
+            if (n := 5) > 0:
+                print(n)
+
+        main()
+      sharpy: |
+        runs:5
+      python: |
+        runs:5
+      after: refused:code_not_ruled
+  - family: declaring-position
+    coords:
+      position: for-target
+      question: shadows-visible-local
+    verdict: run
+    evidence:
+      program: |
+        def main() -> None:
+            x: int = 10
+            for x in [1, 2, 3]:
+                pass
+            print(x)
+      twin: |
+        def main() -> None:
+            x: int = 10
+            for x in [1, 2, 3]:
+                pass
+            print(x)
+
+        main()
+      sharpy: |
+        runs:10
+      python: |
+        runs:3
+      after: |
+        runs:10
+  - family: declaring-position
+    coords:
+      position: for-target
+      question: fresh-per-pass
+    verdict: run
+    evidence:
+      program: |
+        def main() -> None:
+            fs: list[() -> int] = []
+            for i in [0, 1, 2]:
+                fs.append(lambda: i)
+            for f in fs:
+                print(f())
+      twin: |
+        def main() -> None:
+            fs: list = []
+            for i in [0, 1, 2]:
+                fs.append(lambda: i)
+            for f in fs:
+                print(f())
+        main()
+      sharpy: |
+        runs:0
+        1
+        2
+      python: |
+        runs:2
+        2
+        2
+      after: |
+        runs:0
+        1
+        2
+  - family: declaring-position
+    coords:
+      position: comprehension-target
+      question: store-in-body
+    verdict: run
+    evidence:
+      program: |
+        def main() -> None:
+            print([(x := x + 1) for x in [1, 2]])
+      twin: |
+        def main() -> None:
+            print([(x := x + 1) for x in [1, 2]])
+
+        main()
+      sharpy: refused:SPY0704
+      python: refused:SyntaxError
+      after: |
+        runs:[2, 3]
+- id: R-UC
+  date: '2026-12-13'
+  issue: '#1974'
+  kind: language
+  rule: '`(let x := e)` and `(var x := e)` make a fresh binding in an expression; each shadows any visible name, and
+    a later store may write the `var` one. The name lives in the construct whose header or test it sits in (an `if` with
+    its `elif` and `else` arms, a `while` with its `else`, a comprehension, a lambda body): it is read only where it
+    is definitely assigned, and a read after the construct is refused. An `elif` test''s name runs from its own test
+    downward; a `while` test''s is fresh per pass; in a plain statement, with no construct header around it, the name
+    lives in the enclosing block. It supersedes R-QS row 1''s lifetime (the block of the statement) for a walrus-made
+    name.'
+  options:
+  - text: (2) the construct, with both `(let x := e)` and `(var x := e)`
+    chosen: true
+    recommended: true
+  - text: (1) the enclosing block, as R-QS row 1 and today's bare walrus
+  - text: '`(let x := e)` alone, with no `var` form'
+  - text: a plain statement's name ends with that statement
+  recommended_note: docs/design/semantic-model.md records the options as put and the owner's answer, not which one was
+    recommended first; the flag sits on the chosen option
+  basis: follows
+  laws: [R-UB]
+  considered: []
+  decided_by: owner
+  source: session 2026-12-13
+  owner_words:
+  - var x := e yes
+  - i feel the construct block is better and safer/analogous to rust and swift
+  - i agree to all
+  - yes enclosing block
+  door: one-way
+  breaks_running: false
+  undo_breaks: true
+  amends: [R-QS]
+  cases:
+  - family: keyword-walrus
+    coords:
+      keyword: let
+      host: if-test
+      read: inside-construct
+    verdict: run
+    evidence:
+      program: |
+        def f() -> int:
+            return 5
+
+        def main() -> None:
+            if (let m := f()) > 0:
+                print(m)
+      sharpy: refused:SPY0100
+      python: no-twin
+      after: |
+        runs:5
+  - family: keyword-walrus
+    coords:
+      keyword: let
+      host: if-test
+      read: after-construct
+    verdict: refuse
+    evidence:
+      program: |
+        def f() -> int:
+            return 5
+
+        def main() -> None:
+            if (let m := f()) > 0:
+                pass
+            print(m)
+      sharpy: refused:SPY0100
+      python: no-twin
+      after: refused:code_not_ruled
+  - family: keyword-walrus
+    coords:
+      keyword: let
+      host: plain-statement
+      read: later-statement
+    verdict: run
+    evidence:
+      program: |
+        def main() -> None:
+            print((let x := 5) + 1)
+            print(x)
+      sharpy: refused:SPY0100
+      python: no-twin
+      after: |
+        runs:6
+        5
+  - family: keyword-walrus
+    coords:
+      keyword: var
+      host: if-test
+      read: inside-construct
+    verdict: run
+    evidence:
+      program: |
+        def f() -> int:
+            return 5
+
+        def main() -> None:
+            if (var m := f()) > 0:
+                m = m + 1
+                print(m)
+      sharpy: refused:SPY0104
+      python: no-twin
+      after: |
+        runs:6
+- id: R-UD
+  date: '2026-12-22'
+  issue: '#1974'
+  kind: process
+  rule: '`auto` is in the scope of R-TQ: it is removed, not deprecated, with an error that names the replacement (#1974
+    carries its retirement). It amends R-TQ, whose row left `auto` outside the ruled scope.'
+  options:
+  - text: '`auto` is removed under R-TQ'
+    chosen: true
+    recommended: true
+  - text: '`auto` stays outside R-TQ''s scope and keeps its deprecation path'
+  recommended_note: the question was put as a statement of the charter (`auto` is outside R-TQ's ruled scope) with no
+    recommendation; the flag sits on the chosen option
+  basis: follows
+  laws: [R-TQ]
+  considered: []
+  decided_by: owner
+  source: session 2026-12-22
+  owner_words:
+  - should be removed
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+  amends: [R-TQ]

@@ -4,7 +4,8 @@
 #
 # The first five families are the ones the 2026-11-21 audit's verified conflicts needed; the rest were
 # added for the owner's rulings of 2026-11-24 (R-QS to R-RN), of 2026-11-25 (R-RO to R-RU) and of 2026-11-26
-# (R-RV), at call 47, 2026-12-02 (R-RX to R-SM), and at call 48, 2026-12-04 (R-SN to R-TH). All are listed by hand.
+# (R-RV), at call 47, 2026-12-02 (R-RX to R-SM), at call 48, 2026-12-04 (R-SN to R-TH), and for
+# the owner's model rulings of 2026-12-11 to 2026-12-13 (R-TR to R-UC; the last four families). All are listed by hand.
 # Contract section 11 wants each axis to be the image of a compiler enumeration; #2486, #2487 and #2733
 # are where that is built, and these lists should be replaced by theirs as they land.
 families:
@@ -91,7 +92,7 @@ families:
       type: [value-type, reference-type, nullable]
       binding: [keywordless, let, var]
       assigned: [in-every-init, by-chained-init, by-synthesized-init, in-no-init, on-one-branch, in-one-of-two-inits,
-        class-has-no-init]
+        class-has-no-init, twice-in-one-init, in-a-method]
   self-before-fields:
     doc: A use of `self` inside `__init__` before every field of the class has been assigned. A base `__init__`
       that calls a method a derived class overrides is the `super-call-order` family's.
@@ -196,3 +197,27 @@ families:
       declaration.
     axes:
       declaration: [global, nonlocal]
+  outer-store:
+    doc: A bare `name = value` inside a function, with no `global` or `nonlocal`, over a variable an outer scope
+      binds above it, by where the variable lives. The walrus form is the `walrus-target` family's.
+    axes:
+      target: [enclosing-variable, module-variable]
+  declaring-position:
+    doc: A position that declares a name without a keyword of its own, or a declaration over a visible name, by
+      the position and by the question asked of its binding.
+    axes:
+      position: [parameter, block-declaration, for-target, comprehension-target]
+      question: [store-in-body, shadows-visible-local, fresh-per-pass]
+  declaration-keyword:
+    doc: 'A declaration with an initializer, by its keyword (`keywordless` is today''s `x: T = e`; `static-let`
+      is `@static let`), by where it stands and by whether the initializer is a compile-time constant.'
+    axes:
+      keyword: [keywordless, let, const, static-let]
+      host: [module, class-body, function]
+      initializer: [constant, computed]
+  keyword-walrus:
+    doc: '`(let x := e)` or `(var x := e)`, by its keyword, by where it is written and by where its name is read.'
+    axes:
+      keyword: [let, var]
+      host: [if-test, plain-statement]
+      read: [inside-construct, after-construct, later-statement]

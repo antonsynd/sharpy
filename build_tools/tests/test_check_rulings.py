@@ -1235,6 +1235,19 @@ STRICT_RULINGS = {
     "R-TO": ("2026-12-21", "c0cafcf0e2d6a236"),
     "R-TP": ("2026-12-21", "c0cafcf0e2d6a236"),
     "R-TQ": ("2026-12-21", "0375e87dd7fc8d65"),
+    "R-TR": ("2026-12-11", "e05964132611af2c"),
+    "R-TS": ("2026-12-11", "54048ddd8eda2336"),
+    "R-TT": ("2026-12-11", "2dd242054a07191b"),
+    "R-TU": ("2026-12-11", "b0f983d4c81edc31"),
+    "R-TV": ("2026-12-11", "edbebf52f23f864c"),
+    "R-TW": ("2026-12-12", "286f87715967a972"),
+    "R-TX": ("2026-12-12", "8a3c53fa68c91150"),
+    "R-TY": ("2026-12-12", "5734380b9fc7f6f4"),
+    "R-TZ": ("2026-12-12", "8a798890fe938171"),
+    "R-UA": ("2026-12-12", "8daa3c979ada0d18"),
+    "R-UB": ("2026-12-13", "21c6084d2c4c1ad1"),
+    "R-UC": ("2026-12-13", "3ca00e66287d5054"),
+    "R-UD": ("2026-12-22", "d00e81a17346c5b9"),
 }
 
 
@@ -1276,6 +1289,7 @@ def test_the_families_are_pinned(real):
         "alias-position",
         "outer-binding-argument", "n6-declaration", "declared-name-binder", "module-level-store",
         "non-variable-store", "type-body-store", "declared-binding-narrowing",
+        "outer-store", "declaring-position", "declaration-keyword", "keyword-walrus",
     ]
 
 
@@ -1312,7 +1326,8 @@ def test_the_field_rulings_on_b7_say_which_unassigned_field_runs(real):
     # is the reference-type field: it runs only where some constructor assigns it (every __init__,
     # the one an __init__ chains to, or the constructor the compiler writes for a dataclass).
     records = {r["id"]: r for r in real.rulings}
-    assert records["R-GV"]["amended_by"] == ["R-RM", "R-RR"] and "R-GV" in records["R-RM"]["amends"]
+    # R-TR (2026-12-11) amends B3, not B7, and comes after them.
+    assert records["R-GV"]["amended_by"] == ["R-RM", "R-RR", "R-TR"] and "R-GV" in records["R-RM"]["amends"]
     found = keys(mod.run_checks(real))
     assert ("charter-mark", ("R-GV", "R-RM")) not in found and ("charter-mark", ("R-RM", "R-RQ")) not in found
     verdicts = {(c["coords"]["type"], c["coords"]["assigned"]): c["verdict"] for c in records["R-RM"]["cases"]}
@@ -1431,10 +1446,15 @@ def test_the_readme_template_passes_the_checks_it_documents(real):
     (template,) = yaml.safe_load(block)
     assert "seed" not in template
     rulings_ = copy.deepcopy(real.rulings)
-    next(r for r in rulings_ if r["id"] == "R-QS")["amended_by"] = [template["id"]]
+    next(r for r in rulings_ if r["id"] == "R-QS")["amended_by"].append(template["id"])
     # Its own charter row quotes the owner's words it carries.
     row = " #1 (owner: " + "; ".join(f'"{w}"' for w in template["owner_words"]) + ") | ruled |"
     charter = dict(real.charter, **{template["id"]: (False, row)})
     new, _, _ = mod.judge(real._replace(rulings=rulings_ + [template], charter=charter))
-    # The one thing the template cannot have is a charter row naming it on R-QS.
-    assert [f.key[:2] for f in new] == [("charter-mark", ("R-QS", template["id"]))]
+    # The one thing the template cannot have is a charter row naming it on R-QS. The real rulings
+    # made after the template's date with a case in its family (R-TV, R-TZ, R-UB) could not have
+    # considered a record that is not there, so their `considered` findings about it are set aside.
+    late = {("considered", tuple(sorted((rid, template["id"])))) for rid in ("R-TV", "R-TZ", "R-UB")}
+    keys_ = [f.key[:2] for f in new]
+    assert late <= set(keys_)
+    assert [k for k in keys_ if k not in late] == [("charter-mark", ("R-QS", template["id"]))]
