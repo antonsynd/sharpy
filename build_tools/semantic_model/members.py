@@ -510,7 +510,7 @@ CLAIMS: List[Claim] = [
     Claim("absent-member-unknown", "B6",
           f"{MEASURED}: the checker does not record a class-body `let` as a member, so a use of its name "
           "is SPY0203 beside SPY0340 (a read through the type's name is SPY0340 alone)",
-          ALL, lambda s, f: not f.kind("exists") and (f.receiver("instance") or f.writes),
+          ALL, lambda s, f: not f.kind("exists") and not f.kind("shared") and (f.receiver("instance") or f.writes),
           lambda s, f: refuse("SPY0203"),
           stage="now", issue="#1974", unwritten=True),
     Claim("let-needs-initializer", "B6",
@@ -575,13 +575,13 @@ CLAIMS: List[Claim] = [
                     "class cannot reassign a base `@final` field",
                     f"{SM}: the rule's \"by a plain `self.x = …` written directly in `__init__`'s own body\"; "
                     "SPY0440 stays for \"assigned outside `__init__`\" (owner, 2026-12-12: \"sure\")"),
-           WRITES, lambda s, f: f.kind("once") and not f.kind("shared") and not _assigning(f),
+           WRITES, lambda s, f: f.kind("once") and not f.kind("shared") and _suits(f) and not _assigning(f),
            lambda s, f: refuse("SPY0440")),
     _claim("static-once-not-stored", "B6",
            f"derived (UNWRITTEN): {FR}'s `@final` rule \"applies to instance fields only\", and the 2026-12-12 "
            "answers keep SPY0440 for \"assigned outside `__init__`\"; a static member is never assigned in an "
            "`__init__`, so every store to an assign-once one is outside one. No sentence names the code for it",
-           WRITES, lambda s, f: f.kind("once") and f.kind("shared") and not f.kind("constant"),
+           WRITES, lambda s, f: f.kind("once") and f.kind("shared") and not f.kind("constant") and _suits(f),
            lambda s, f: refuse("SPY0440"), unwritten=True),
     _claim("once-in-init-any-number", "B6",
            f"{FR}: `@final` mirrors C# `readonly`, which a constructor may set any number of times "
@@ -701,20 +701,17 @@ def output(s: Shape, model: Optional[Model] = None) -> str:
     return "".join(f"{v}\n" for v in out)
 
 
-def _phase(code: str) -> int:
-    """The stage of the pipeline that reports a code (CLAUDE.md, Diagnostics: Parser 0100-0199,
-    Semantic 0200-0399, Validation 0400-0499)."""
-    number = int(code[3:])
-    return 0 if number < 200 else 1 if number < 400 else 2
+def _parser(code: str) -> bool:
+    """A parser code (CLAUDE.md, Diagnostics: Parser 0100-0199)."""
+    return code != NEW_CODE and int(code[3:]) < 200
 
 
 def reported(codes) -> Tuple[str, ...]:
-    """The codes of a refusal that one compile reports: a stage that refuses ends the compile, so only
-    the codes of the earliest refusing stage are seen (Lexer -> Parser -> Semantic -> ValidationPipeline;
-    measured on every refused shape, test_today_the_model_is_the_compiler_but_for_its_defects)."""
-    named = [c for c in codes if c != NEW_CODE]
-    first = min((_phase(c) for c in named), default=0)
-    return tuple(sorted(c for c in codes if c == NEW_CODE or _phase(c) == first))
+    """The codes of a refusal that one compile reports. A parse error ends the compile, so beside one no
+    later code is seen; the semantic analysis and the validators report together (measured: SPY0203 with
+    SPY0340, SPY0252 with SPY0290; test_today_the_model_is_the_compiler_but_for_its_defects)."""
+    parser = [c for c in codes if _parser(c)]
+    return tuple(sorted(parser or codes))
 
 
 def predict(j: Judgement, model: Optional[Model] = None) -> str:
@@ -750,6 +747,8 @@ class Divergence:
     what: str
     cs: Tuple[str, ...]  # the C# compiler's errors behind SPY0908, each measured on a shape of the class
     guard: object  # (Shape, Facts at today) -> bool
+    # the code the compiler leaves out where another rule refuses the shape first, so nothing crashes
+    unreported: str = ""
 
 
 def _init_refused(f: Facts) -> bool:
@@ -784,10 +783,11 @@ DIVERGENCES: Tuple[Divergence, ...] = (
                "SPY0908, not SPY0440",
                ("CS0117", "CS0176", "CS0191"),
                lambda s, f: bool(f.kind("exists")) and f.kind("once") and not f.kind("constant") and f.writes
-               and _suits(f) and not _assigning(f) and not _init_refused(f)
+               and _suits(f) and not _assigning(f)
                and (bool(f.kind("shared")) and not (f.receiver("this") and f.site("direct")
                                                     and not (f.site("constructor") and f.site("declaring")))
-                    or not f.kind("shared") and not (f.receiver("this") and f.site("direct")))),
+                    or not f.kind("shared") and not (f.receiver("this") and f.site("direct"))),
+               unreported="SPY0440"),
     Divergence("static-store-through-self-in-init", "#2435",
                "a plain store through `self` to an `@static` field directly in an `__init__`: CS0176 behind "
                "SPY0908 (the augmented store and the store in a method run)",

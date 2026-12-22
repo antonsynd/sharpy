@@ -243,11 +243,17 @@ def test_today_the_model_is_the_compiler_but_for_its_defects():
     defect, and a crash from another defect is not absorbed. A shape two classes hold shows the first's
     error."""
     held, both, errors = Counter(), Counter(), {d.id: set() for d in DIVERGENCES}
+    unreported = Counter()
     for s in ALL:
         predicted, seen = predict(judge(s, "today")), SEEN[s.key()]
         classes = [d for d in DIVERGENCES if d.guard(s, facts(s, "today"))]
         assert bool(classes) == (not agrees(predicted, seen)), (s.key(), predicted, seen)
-        if classes:
+        if classes and seen["sharpy"].startswith("refused:"):
+            # another rule refuses the shape, and the compiler leaves the class's own code out
+            (d,) = classes
+            assert set(predicted.split(":", 1)[1].split("|")) - set(seen["codes"].split(",")) == {d.unreported}
+            unreported[d.id] += 1
+        elif classes:
             first = classes[0]
             assert seen["sharpy"] == "crashes:SPY0908", (s.key(), seen)
             (cs,) = set(seen["codes"].split(",")) - {"SPY0908"}
@@ -269,6 +275,7 @@ def test_today_the_model_is_the_compiler_but_for_its_defects():
         ("struct-self-in-nested-def", "constant-store"): 2,
         ("struct-self-in-nested-def", "once-store-not-checked"): 4,
     }
+    assert unreported == {"once-store-not-checked": 2}
     assert errors == {d.id: set(d.cs) for d in DIVERGENCES}  # every error a class names is measured
     # a refusal reports the model's codes and no other: 70 refusals report two codes
     assert Counter(o["codes"] for o in SEEN.values() if o["sharpy"].startswith("refused:")) == {

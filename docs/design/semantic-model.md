@@ -1220,9 +1220,8 @@ states them); 4 resolutions, each needed (without it a shape clashes).
 
 What a run prints is not a claim: `output()` follows the one slot statement by statement (10 from the
 initializer or `__init__`, 0 where nothing assigns it, a store writes 1, an augmented store adds 5).
-A refusal predicts every code the compile reports: a stage that refuses ends the compile, so only
-the earliest refusing stage's codes are seen (`members.reported`; parser, then semantic, then
-validation).
+A refusal predicts every code the compile reports: a parse error ends the compile, and the semantic
+analysis and the validators report together (`members.reported`).
 
 ### Results
 
@@ -1232,10 +1231,10 @@ validation).
 | clash, gap | 0 | 0 |
 | the model runs | 296 | 228 |
 | the model refuses | 502 | 570 |
-| the compiler agrees | 677 | — |
+| the compiler agrees | 675 | — |
 
-**Today the model is the compiler on 677 of 798**: where it runs, the same output; where it refuses,
-exactly the codes the compiler reports (70 refusals report two). The other 121 are crashes of the
+**Today the model is the compiler on 675 of 798**: where it runs, the same output; where it refuses,
+exactly the codes the compiler reports (70 refusals report two). 121 of the other 123 are crashes of the
 compiler (SPY0908: the generated C# does not compile), in five classes, each a guard over the facts,
 each naming the C# errors behind it and each under an open tracker (`DIVERGENCES`). Every shape a
 class holds crashes with an error the class names. The C# compiler reports one error, so a shape two
@@ -1249,10 +1248,14 @@ classes hold shows the first's:
 | a store to a `@final` field that is not `self.x` in a method or subclass (another instance, a def nested in `__init__`, any store to a `@static @final`) | 58 | CS0117, CS0176, CS0191 | SPY0440 | #2435 |
 | a plain store through `self` to a `@static` field directly in an `__init__` | 3 | CS0176 | runs (refused as ruled, R-KU) | #2435 |
 
+2 more shapes of the `@final` class do not crash: a store from a def nested in a struct's `__init__`
+that leaves the field unassigned is refused SPY0252, and the SPY0440 the model also gives is not
+reported (the same unchecked store).
+
 7 of #2434's 15 hold another class's defect too (1 a `const` read, 2 a `const` store, 4 a `@final`
 store): fixing #2147 or #2435 leaves them crashing until #2434 is fixed, and the reverse. No shape
 runs where the model refuses, and none is refused where the model runs: every disagreement is a
-crash. The slice found no defect without a tracker.
+crash or that missing code. The slice found no defect without a tracker.
 
 **What the rulings change** (`test_what_the_rulings_change`), today to ruled, in the model's verdicts
 (of the model's runs today the compiler crashes on 2 of the `@final` field's 74 and 3 of the `@static`
