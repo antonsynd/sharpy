@@ -14284,7 +14284,9 @@ rulings:
     on the `@static var count: int` spelling of the same program, where the access through the type''s name (`Counter.count`)
     is the positive control that still runs. Today the compiler warns on each program, SPY0459 ("Accessing static field
     ''count'' via instance. Prefer ''Counter.count''.", measured); the ruling turns the warned program into an error,
-    and whether that error reuses SPY0459 is the implementation''s allocation.'
+    and whether that error reuses SPY0459 is the implementation''s allocation. The conformance gate already expects this
+    refusal (src/Sharpy.Compiler.Tests/Conformance/NameResolutionDifferentialTests.Axes.cs:1418, `Refuse(python, "R-KU")`
+    for every receiver but the type''s name): no expectation flips.'
   options:
   - text: through any instance or a derived type
     chosen: true
@@ -14369,7 +14371,14 @@ rulings:
     is the positive control that still runs. Today the compiler warns on each program, SPY0459 ("Accessing static field
     ''count'' via instance. Prefer ''Counter.count''.", measured); the ruling turns the warned program into an error,
     and whether that error reuses SPY0459 is the implementation''s allocation. The `const` program (third case) needs
-    no respelling and is an internal error today, with no warning.'
+    no respelling and is an internal error today, with no warning. Expectations to flip in the implementation (not in
+    this record''s change): the name-resolution conformance gate expects a class-level member read through `self` to
+    run (src/Sharpy.Compiler.Tests/Conformance/NameResolutionDifferentialTests.Read.cs:80, `Run(python, member, "N7")`
+    for the `self.` spelling; :927 for a base''s member), and its allowlist src/Sharpy.Compiler.Tests/Conformance/name-resolution-differential-allowlist.txt
+    holds 96 `Ice # #2147` rows for that spelling, 24 each for ClassLiteralConst, ClassComputedConst, StaticMethod and
+    StaticProperty; the scope-meaning gate holds 14 more (src/Sharpy.Compiler.Tests/Conformance/scope-meaning-differential-allowlist.txt;
+    ScopeMeaningDifferentialTests.cs:1479). This ruling makes the const rows'' expected result a refusal; a `@static`
+    field through `self` runs today, so it has no allowlist row and its must-run expectation flips too.'
   options:
   - text: 'B. refused, as in C#: the type''s name is the one spelling'
     chosen: true
@@ -14489,19 +14498,28 @@ rulings:
     it extends R-UJ, and every member kind of #2147''s matrix (const, static field, static method, static property) is
     now a refusal. A deviation from Python, where `self.helper()` on a `@staticmethod` is a common habit. No code is
     named.'
-  note: Today each of the four programs is an internal error (CS0176 behind SPY0908), so the refusal breaks no running
-    program; the same call or read through the type's name runs (`Temp.from_f(32.0)` prints 0.0, `App.build` prints 42;
-    measured). The static property is spelled as properties_function_style.md has it, `@static` over `property get build()
-    -> int:`; Python has no static property, so those two cases have no twin.
+  note: 'Today each of the four programs is an internal error (CS0176 behind SPY0908), so the refusal breaks no running
+    program; the same call or read through the type''s name runs (`Temp.from_f(32.0)` prints 0.0, `App.build` prints
+    42; measured). The static property is spelled as properties_function_style.md has it, `@static` over `property get
+    build() -> int:`; Python has no static property, so those two cases have no twin. Expectations to flip in the implementation
+    (not in this record''s change): the name-resolution conformance gate expects a class-level member read through `self`
+    to run (src/Sharpy.Compiler.Tests/Conformance/NameResolutionDifferentialTests.Read.cs:80, `Run(python, member, "N7")`
+    for the `self.` spelling; :927 for a base''s member), and its allowlist src/Sharpy.Compiler.Tests/Conformance/name-resolution-differential-allowlist.txt
+    holds 96 `Ice # #2147` rows for that spelling, 24 each for ClassLiteralConst, ClassComputedConst, StaticMethod and
+    StaticProperty; the scope-meaning gate holds 14 more (src/Sharpy.Compiler.Tests/Conformance/scope-meaning-differential-allowlist.txt;
+    ScopeMeaningDifferentialTests.cs:1479). This ruling makes the StaticMethod and StaticProperty rows'' expected result
+    a refusal.'
   options:
   - text: 'refused: one rule for every static member, always through the type''s name'
     chosen: true
     recommended: true
   - text: 'allowed: the receiver is still evaluated, and a subclass''s redeclaration gives Python''s answer from the
       object''s class but a static lowering''s from the variable''s type'
-  basis: follows
-  laws: [R-UJ]
+  basis: choice
   considered:
+  - id: R-UJ
+    why: R-UJ refuses a `const` and a `@static` field read through an instance and says its words do not cover a static
+      method or property; this is the owner's separate choice for those
   - id: R-UI
     why: R-UI refuses the store to a static field through an instance; this is the call and the read of the other static
       member kinds
@@ -14633,17 +14651,26 @@ rulings:
     a compile error that steers to `C.N()`, the one spelling. It supersedes R-LQ, which admitted `self.N()` lowered to
     `C.N()` as the same rule as other class attributes read through self: R-UJ and R-UK removed that rule, and R-LQ''s
     record holds nothing else. A deviation from Python, which runs `self.N()`. No code is named.'
-  note: Today `self.Node()` is refused, SPY0203 (Type 'Tree' has no member 'Node'), so nothing that runs breaks; `Tree.Node()`
-    in the same method runs and prints 7 (measured). R-LQ's charter row also notes that two `isinstance` cells follow
-    R-MG with no ruling; that note is not a ruling and stands.
+  note: 'Today `self.Node()` is refused, SPY0203 (Type ''Tree'' has no member ''Node''), so nothing that runs breaks;
+    `Tree.Node()` in the same method runs and prints 7 (measured). R-LQ''s charter row also notes that two `isinstance`
+    cells follow R-MG with no ruling; that note is not a ruling and stands. Expectations to flip in the implementation
+    (not in this record''s change): src/Sharpy.Compiler.Tests/Conformance/NameResolutionDifferentialTests.cs:772 routes
+    the SPY0203 on a nested type read under N7 to #2397 as a missing admission (its comment says R-LQ admits it), and
+    src/Sharpy.Compiler.Tests/Conformance/name-resolution-differential-allowlist.txt holds 22 `read/NestedType/.../SelfDot/...
+    FalseRefusal # #2397` rows: under this ruling those 22 are correct refusals. The 10 Alias rows (`A.N()`, through
+    a name of the type) and the 10 Bare rows citing #2397 are not this ruling''s.'
   options:
   - text: 'refused: `Tree.Node()` is the one spelling'
     chosen: true
     recommended: true
   - text: 'stays allowed: the only class-level thing reachable through `self`, with the subclass-nesting problem'
-  basis: follows
-  laws: [R-UJ, R-UK]
+  basis: choice
   considered:
+  - id: R-UJ
+    why: R-UJ removes the rule R-LQ leaned on for a `const` and a `@static` field and leaves the nested type unruled;
+      this is the owner's separate choice for it
+  - id: R-UK
+    why: R-UK is the same choice for a static method and a static property; a nested type is neither
   - id: R-UI
     why: R-UI is the store to a static field through an instance; a nested type is not stored to
   decided_by: owner
