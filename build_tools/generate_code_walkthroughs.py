@@ -33,7 +33,6 @@ Migration Notes (2026-01-13):
 import argparse
 import asyncio
 import re
-import subprocess
 import sys
 import time
 from datetime import datetime
@@ -46,9 +45,6 @@ from datetime import timedelta
 try:
     # Try relative imports first (when used as module)
     from .shared.backends import (
-        BackendConfig,
-        BackendType,
-        ToolPermission,
         ClaudeCodeBackend,
         CopilotBackend,
     )
@@ -57,14 +53,10 @@ try:
         extract_rate_limit_wait_time,
         RateLimitState,
     )
-    from .shared.logging import ExecutionLogger, LogEventType
-    from .shared.model_selector import TaskType, TaskComplexity
+    from .shared.logging import ExecutionLogger
 except ImportError:
     # Fall back to absolute imports (when run as script)
     from shared.backends import (
-        BackendConfig,
-        BackendType,
-        ToolPermission,
         ClaudeCodeBackend,
         CopilotBackend,
     )
@@ -73,8 +65,7 @@ except ImportError:
         extract_rate_limit_wait_time,
         RateLimitState,
     )
-    from shared.logging import ExecutionLogger, LogEventType
-    from shared.model_selector import TaskType, TaskComplexity
+    from shared.logging import ExecutionLogger
 
 
 # Default heartbeat interval for long-running CLI operations
@@ -747,7 +738,6 @@ async def analyze_file_with_cli(
     cli_provider: str,
     config: Config,
     is_stale: bool = False,
-    backend_manager: Optional[BackendManager] = None,
 ) -> Tuple[bool, Optional[str]]:
     """
     Analyze a single C# file using the specified AI CLI tool.
@@ -760,7 +750,6 @@ async def analyze_file_with_cli(
         cli_provider: Either "copilot", "claude", or "auto"
         config: Configuration object with spec_dir and log path
         is_stale: Whether this is a stale doc regeneration
-        backend_manager: Optional backend manager for failover support
 
     Returns:
         Tuple of (success: bool, used_backend: Optional[str])
@@ -1083,7 +1072,6 @@ async def analyze_file_with_failover(
                 cli_provider=backend_name,
                 config=config,
                 is_stale=is_stale,
-                backend_manager=backend_manager,
             )
 
             if success:
@@ -1161,7 +1149,6 @@ async def process_batch(
                 cli_provider=config.cli_provider,
                 config=config,
                 is_stale=is_stale,
-                backend_manager=backend_manager,
             )
             for cs_file, output_path, is_stale in files_batch
         ]
@@ -1176,13 +1163,7 @@ async def process_batch(
 
     # Count successful results
     # Results are tuples (success, backend) or exceptions
-    success_count = 0
-    for r in results:
-        if isinstance(r, tuple) and r[0] is True:
-            success_count += 1
-        elif isinstance(r, BackendUnavailable):
-            # Single backend failed but we're in specific mode
-            pass
+    success_count = sum(1 for r in results if isinstance(r, tuple) and r[0] is True)
 
     return success_count
 
@@ -1192,10 +1173,6 @@ async def main_async(config: Config):
     # Find the repository root (where sharpy.sln is located)
     script_dir = Path(__file__).parent.parent
     base_dir = script_dir
-
-    # Ensure source_dirs is set
-    if config.source_dirs is None:
-        config.source_dirs = ["src/Sharpy.Cli", "src/Sharpy.Compiler"]
 
     # Initialize backend manager
     print("Checking backend availability...")
