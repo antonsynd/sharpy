@@ -1964,23 +1964,10 @@ def discover_modules(core_dir: Path) -> list[DocModule]:
                 all_members.extend(parse_cs_file(cs_file))
                 continue
 
-            # Check if this file contains SharpyModuleType-annotated classes.
-            # Supports both 1-arg form `[SharpyModuleType("mod")]` and 2-arg
-            # form `[SharpyModuleType("mod", "DisplayName")]` where the second
-            # argument overrides the rendered type name (e.g. Python-lowercase
-            # names like `date`, `timedelta`). Trailing named arguments
-            # (`MessageName = "datetime.date"`, #2035) are accepted and ignored.
-            # The compiler emits the `global::Sharpy.`-qualified spelling on the
-            # namespace-sibling types of a generated spy module (#2039); a
-            # hand-written file spells it bare.
+            # SharpyModuleType-annotated classes (spellings: _MODULE_TYPE_ANNOTATION_RE); a second
+            # argument overrides the rendered type name (e.g. Python-lowercase `date`, `timedelta`).
             file_text = cs_file.read_text(encoding="utf-8")
-            type_annotations = list(
-                re.finditer(
-                    r'\[(?:global::Sharpy\.)?SharpyModuleType\("([^"]+)"(?:\s*,\s*"([^"]+)")?'
-                    r'(?:\s*,\s*\w+\s*=\s*"[^"]*")*\)\]',
-                    file_text,
-                )
-            )
+            type_annotations = list(_MODULE_TYPE_ANNOTATION_RE.finditer(file_text))
             owned: list[tuple[int, int]] = []
             if type_annotations:
                 # Find all annotated class names and their line positions
@@ -1989,11 +1976,7 @@ def discover_modules(core_dir: Path) -> list[DocModule]:
                 for ta in type_annotations:
                     display_name_override = ta.group(2)
                     after = file_text[ta.end() :]
-                    cm = re.search(
-                        r"public\s+(?:sealed\s+|abstract\s+|static\s+|partial\s+)*"
-                        r"class\s+(\w+)",
-                        after,
-                    )
+                    cm = _ANNOTATED_CLASS_RE.search(after)
                     if cm:
                         class_name = cm.group(1)
                         display_name = display_name_override or class_name
