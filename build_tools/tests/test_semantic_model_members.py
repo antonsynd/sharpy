@@ -18,7 +18,7 @@ import pytest
 from build_tools.semantic_model import members, review
 from build_tools.semantic_model.binding import STAGES
 from build_tools.semantic_model.measure import host_failure, load
-from build_tools.semantic_model.measure_members import DEFAULT_OUT
+from build_tools.semantic_model.measure_members import DEFAULT_OUT, codes_of
 from build_tools.semantic_model.members import (
     BASE,
     CLAIMS,
@@ -122,7 +122,7 @@ def test_every_claim_decides_a_shape():
     decided = Counter(
         c.id for stage in STAGES for s in ALL for c, _ in judge(s, stage).fired
     )
-    assert set(decided) == {c.id for c in CLAIMS} and len(CLAIMS) == 19
+    assert set(decided) == {c.id for c in CLAIMS} and len(CLAIMS) == 21
     # a `now` claim decides nothing as ruled, a `pending` one nothing today
     for c in CLAIMS:
         for stage, live in STAGES.items():
@@ -138,6 +138,18 @@ def _strings(code: types.CodeType) -> set:
     for c in code.co_consts:
         if isinstance(c, types.CodeType):
             found |= _strings(c)
+        elif isinstance(c, (tuple, frozenset)):
+            found |= {x for x in c if isinstance(x, str)}
+    return found
+
+
+def _names(fn) -> set:
+    """Every string a function can compare a row's name with: its code's constants, and its defaults
+    (a guard written `lambda s, f, hosts=("class",): s.host in hosts` names a row too)."""
+    found = _strings(fn.__code__)
+    for default in (fn.__defaults__ or ()) + tuple((fn.__kwdefaults__ or {}).values()):
+        found |= {x for x in (default if isinstance(default, (tuple, list, set, frozenset)) else (default,))
+                  if isinstance(x, str)}  # fmt: skip
     return found
 
 
@@ -152,10 +164,10 @@ def test_no_claim_names_a_row():
         | set(members.HOSTS)
     )
     rows |= set(members.PATHS) - {""}
-    codes = [(c.id, fn.__code__) for c in CLAIMS for fn in (c.guard, c.verdict)]
-    codes += [(d.id, d.guard.__code__) for d in DIVERGENCES]
+    codes = [(c.id, fn) for c in CLAIMS for fn in (c.guard, c.verdict)]
+    codes += [(d.id, d.guard) for d in DIVERGENCES]
     codes += [
-        (n, getattr(members, n).__code__)
+        (n, getattr(members, n))
         for n in (
             "_suits",
             "_assigning",
@@ -164,7 +176,7 @@ def test_no_claim_names_a_row():
         )
     ]
     codes += [
-        (n, getattr(members.Facts, n).fget.__code__)
+        (n, getattr(members.Facts, n).fget)
         for n in (
             "constructing",
             "before",
@@ -177,12 +189,15 @@ def test_no_claim_names_a_row():
             "writes",
         )
     ]
-    named = {(who, s) for who, code in codes for s in _strings(code) if s in rows}
+    named = {(who, s) for who, fn in codes for s in _names(fn) if s in rows}
     # `_claim`'s wrapper reads `exists`; a claim's own lambda is the closure it wraps
     wrapped = {(c.id, s) for c in CLAIMS if c.guard.__closure__ for cell in c.guard.__closure__
-               if isinstance(cell.cell_contents, types.FunctionType) for s in _strings(cell.cell_contents.__code__) if s in rows}  # fmt: skip
+               if isinstance(cell.cell_contents, types.FunctionType) for s in _names(cell.cell_contents) if s in rows}  # fmt: skip
     assert named | wrapped == set()
-    # the control: a guard that named a kind would be found
+    # the controls: a guard that named a row in its body, in a tuple or in a default would be found
+    assert "const" in _names(lambda s, f: s.kind != "const")
+    assert "struct" in _names(lambda s, f: s.host in ("class", "struct"))
+    assert "struct" in _names(lambda s, f, hosts=("class", "struct"): s.host in hosts)
     assert "let" in _strings((lambda s, f: s.kind == "let").__code__) and "let" in rows
 
 
@@ -190,6 +205,8 @@ def test_no_claim_names_a_row():
 # five tables moves one: the tables hold nothing the claims do not read.
 MASKED = "`constructing` and `has_init` need the row's other cells too, and one of them is already false"
 INERT = {
+    ("receivers", "other", "this", ""): "a store to an `@static` field runs today through `self` and through another "
+    "instance alike, and as ruled is refused through either (R-KU as the conformance gate reads it)",
     **{("kinds", k, "strict", ""): "a static member's one assignment is its initializer: no claim counts the "
        "assignments an `__init__` makes to it" for k in ("static", "const", "static_let", "static_final")},
     **{("sites", site, prop, ""): MASKED for site, prop in (
@@ -220,30 +237,44 @@ def test_every_cell_moves_a_shape_or_says_why():
 
 # ---- the model against the compiler --------------------------------------------------------------
 def test_today_the_model_is_the_compiler_but_for_its_defects():
-    """Every divergence is a crash of the compiler (SPY0908) in exactly one class of DIVERGENCES, and
-    every shape a class holds diverges: a class cannot grow past its defect, and no divergence is
-    unexplained."""
-    held = Counter()
+    """Where the model refuses, the compiler reports exactly the model's codes; where it runs, the same
+    output. Every other shape is a crash of the compiler (SPY0908) in a class of DIVERGENCES, and every
+    shape a class holds crashes with one of the C# errors the class names: a class cannot grow past its
+    defect, and a crash from another defect is not absorbed. A shape two classes hold shows the first's
+    error."""
+    held, both, errors = Counter(), Counter(), {d.id: set() for d in DIVERGENCES}
     for s in ALL:
-        predicted, seen = predict(judge(s, "today")), SEEN[s.key()]["sharpy"]
-        classes = [d.id for d in DIVERGENCES if d.guard(s, facts(s, "today"))]
-        assert len(classes) <= 1, (s.key(), classes)
-        assert bool(classes) == (not agrees(predicted, seen)), (
-            s.key(),
-            classes,
-            predicted,
-            seen,
-        )
+        predicted, seen = predict(judge(s, "today")), SEEN[s.key()]
+        classes = [d for d in DIVERGENCES if d.guard(s, facts(s, "today"))]
+        assert bool(classes) == (not agrees(predicted, seen)), (s.key(), predicted, seen)
         if classes:
-            assert seen == "crashes:SPY0908", (s.key(), seen)
-            held[classes[0]] += 1
+            first = classes[0]
+            assert seen["sharpy"] == "crashes:SPY0908", (s.key(), seen)
+            (cs,) = set(seen["codes"].split(",")) - {"SPY0908"}
+            assert cs in first.cs, (s.key(), first.id, cs)
+            errors[first.id].add(cs)
+            held[first.id] += 1
+            for later in classes[1:]:
+                both[(first.id, later.id)] += 1
     assert held == {
-        "struct-self-in-nested-def": 8,
-        "constant-read-through-instance": 12,
-        "constant-store": 36,
-        "once-store-not-checked": 62,
+        "struct-self-in-nested-def": 15,
+        "constant-read-through-instance": 11,
+        "constant-store": 34,
+        "once-store-not-checked": 58,
         "static-store-through-self-in-init": 3,
     }
+    # 7 of #2434's 15 hold another tracker's defect too: fixing that tracker leaves them crashing
+    assert both == {
+        ("struct-self-in-nested-def", "constant-read-through-instance"): 1,
+        ("struct-self-in-nested-def", "constant-store"): 2,
+        ("struct-self-in-nested-def", "once-store-not-checked"): 4,
+    }
+    assert errors == {d.id: set(d.cs) for d in DIVERGENCES}  # every error a class names is measured
+    # a refusal reports the model's codes and no other: 70 refusals report two codes
+    assert Counter(o["codes"] for o in SEEN.values() if o["sharpy"].startswith("refused:")) == {
+        "SPY0104": 124, "SPY0290": 102, "SPY0203,SPY0340": 64, "SPY0105": 54, "SPY0440": 32, "SPY0252": 16,
+        "SPY0340": 6, "SPY0252,SPY0290": 6,
+    }  # fmt: skip
     assert {d.issue for d in DIVERGENCES} == {"#2434", "#2147", "#2435"}
     # nothing the model says runs is refused by the compiler, and nothing it refuses runs
     assert Counter(_kind_of(o["sharpy"]).split(":")[0] for o in SEEN.values()) == {
@@ -257,7 +288,7 @@ def test_a_refusal_code_is_never_the_wildcard_today():
     """`*` agrees with any code, so a `today` verdict that rested on it would be checked by nothing. Today
     every refusal names its codes; as ruled the codes no sentence names are counted."""
     assert not [s.key() for s in ALL if "*" in predict(judge(s, "today"))]
-    assert sum("*" in predict(judge(s, "ruled")) for s in ALL) == 294
+    assert sum("*" in predict(judge(s, "ruled")) for s in ALL) == 302
 
 
 def test_python_differs_only_where_a_deviation_is_recorded():
@@ -279,6 +310,30 @@ def test_python_differs_only_where_a_deviation_is_recorded():
         assert f"  - id: {row}\n" in deviations
 
 
+def test_a_twin_the_compiler_refuses_is_a_struct_init_that_leaves_the_field():
+    """The other way a twin differs: python runs and Sharpy refuses at compile time. That is one rule,
+    a struct's `__init__` must assign every field (SPY0252), which python's class does not have."""
+    refused = [s for s in ALL if SEEN[s.key()]["python"].startswith("runs:")
+               and SEEN[s.key()]["sharpy"].startswith("refused:")]  # fmt: skip
+    assert len(refused) == 3
+    for s in refused:
+        assert SEEN[s.key()]["codes"] == "SPY0252" and s.host == "struct", s.key()
+        assert "struct-init-assigns-every-field" in {c.id for c, _ in judge(s, "today").fired}
+
+
+def test_a_ruled_verdict_is_about_the_var_spelling():
+    """As ruled the keywordless declaration is retired, so the program a `ruled` verdict of a field is
+    about spells it `var x: int`; every other kind already has its keyword or its decorator's."""
+    assert members.SPELLING == {"today": "keywordless", "ruled": "var"}
+    field = Shape("class", "field", "decl", "read", "self", "method")
+    assert "    x: int = 10\n" in render(field) and "    var x: int = 10\n" in render(field, spelling="var")
+    static = render(Shape("class", "static", "decl", "read", "type", "outside"), spelling="var")
+    assert "    @static\n    var x: int = 10\n" in static
+    changed = Counter(s.kind for s in ALL if render(s, spelling="var") != render(s))
+    assert set(changed) == {"field", "static", "final", "static_final"}  # the last two are removed as ruled
+    assert all(render(s, py=True, spelling="var") == render(s, py=True) for s in ALL)
+
+
 # ---- the rulings ---------------------------------------------------------------------------------
 def test_what_the_rulings_change():
     """today -> ruled, by member kind: (runs or the refusal's codes today, as ruled) -> shapes."""
@@ -295,7 +350,7 @@ def test_what_the_rulings_change():
         ("static_let", False, False): 36, ("static_let", False, True): 18,  # `@static let`
         ("final", False, False): 120, ("final", True, False): 74,  # `@final` on a field removed (R-TQ)
         ("static_final", False, False): 36, ("static_final", True, False): 18,
-        ("static", True, False): 16,  # R-KU: a store through `self` to an `@static` field
+        ("static", True, False): 24,  # R-KU: a store through an instance to an `@static` field
     }  # fmt: skip
     # a plain field and a `const` are decided by no pending ruling
     assert not {k for k in moved if k[0] in ("field", "const")}
@@ -337,6 +392,15 @@ ONCE_SHAPES = (
 )
 
 
+# Two rows' programs are not shapes, and the nearest shape stands in for the verdict only:
+NEAREST = {
+    15: "the row's `try` stores `int(s)`, which raises, so the handler's store is the one that runs; a "
+    "shape's stores are literals, so the `try`'s own store runs",
+    16: "the row stores to another instance from `__init__`; the `init` site has `self` only (LEFT_OUT), so "
+    "the shape stores from a method",
+}
+
+
 def test_the_exactly_once_table_is_derived():
     """Each row the owner accepted is what the claims give for a class-body `let` as ruled, and what the
     row measured for today's `@final` is what the cache holds for the same shape of a `@final` field."""
@@ -349,10 +413,16 @@ def test_the_exactly_once_table_is_derived():
         ruled = predict(judge(Shape(host, "let", *axes), "ruled"))
         assert ruled.startswith("runs:") == (verdict == "accept"), (case, ruled)
         accepted += verdict == "accept"
+        if i in NEAREST:
+            continue  # the row's own program is not a shape: its verdict is derived, its measurement is not
         assert _kind_of(SEEN[Shape(host, "final", *axes).key()]["sharpy"]) == _kind_of(
             today
         ), case
     assert accepted == 3
+    assert [review.CLASS_ONCE[i][0] for i in sorted(NEAREST)] == [
+        "<code>try</code> assigns, its handler assigns",
+        "<code>__init__</code> assigns another instance's member",
+    ]
 
 
 def test_a_class_body_let_is_a_strict_final():
@@ -411,9 +481,8 @@ def test_the_member_cache_is_what_this_compiler_does():
         raise
     with ThreadPoolExecutor(4) as pool:
         live = list(pool.map(lambda s: measure_sharpy_stable(render(s)), sample))
-    stale = [
-        (s.key(), SEEN[s.key()]["sharpy"], now)
-        for s, now in zip(sample, live)
-        if SEEN[s.key()]["sharpy"] != now
-    ]
+        not_running = [s for s in sample if "codes" in SEEN[s.key()]]
+        codes = list(pool.map(lambda s: codes_of(render(s)), not_running))
+    assert [(s.key(), c) for s, c in zip(not_running, codes) if c != SEEN[s.key()]["codes"]] == []
+    stale = [(s.key(), SEEN[s.key()]["sharpy"], now) for s, now in zip(sample, live) if SEEN[s.key()]["sharpy"] != now]
     assert stale == [], f"measured at {CACHE.get('compiler_sha')}; stale: {stale[:5]}"

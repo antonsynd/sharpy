@@ -264,9 +264,17 @@ def _indent(lines: List[str], by: int = 1) -> List[str]:
     return ["    " * by + line for line in lines]
 
 
-def render(s: Shape, py: bool = False) -> str:
+# The declaration's spelling at each stage. As ruled the keywordless declaration is retired (owner,
+# 2026-12-12; semantic-model.md counts 748 class-body fields among its lines), so a `ruled` verdict of
+# a field or an `@static` field is about `var x: int`; the keywordless program is refused as ruled
+# before any claim here applies (binding.KEYWORDLESS_AS_RULED).
+SPELLING = {"today": "keywordless", "ruled": "var"}
+
+
+def render(s: Shape, py: bool = False, spelling: str = "keywordless") -> str:
     """The Sharpy program, or with `py` the python program that means the same (python_twin says
-    whether one exists)."""
+    whether one exists). With `spelling="var"` a keywordless declaration is written `var x: int`: the
+    program a `ruled` verdict is about (SPELLING)."""
     row, site = MEMBER_KINDS[s.kind], SITES[s.site]
     flag = bool(PATHS[s.path]["params"]) and s.site == "init"
     receiver = {"self": "self", "type": TYPE, "other": "o"}[s.receiver]
@@ -274,6 +282,8 @@ def render(s: Shape, py: bool = False) -> str:
     decl = list(row["decl"])
     if py:
         decl = [d for d in decl if not d.startswith("@")]
+    if spelling == "var" and not py and decl[-1].startswith("x:"):
+        decl[-1] = "var " + decl[-1]
     if s.first == "decl":
         decl[-1] += f" = {FIRST_VALUE}"
     out = [] if not py else ["from __future__ import annotations"]
@@ -499,8 +509,9 @@ CLAIMS: List[Claim] = [
           ALL, lambda s, f: not f.kind("exists"), lambda s, f: refuse(str(f.kind("absent_code")))),
     Claim("absent-member-unknown", "B6",
           f"{MEASURED}: the checker does not record a class-body `let` as a member, so a use of its name "
-          "is SPY0203 before the validator's SPY0340",
-          ALL, lambda s, f: not f.kind("exists") and not f.kind("shared"), lambda s, f: refuse("SPY0203"),
+          "is SPY0203 beside SPY0340 (a read through the type's name is SPY0340 alone)",
+          ALL, lambda s, f: not f.kind("exists") and (f.receiver("instance") or f.writes),
+          lambda s, f: refuse("SPY0203"),
           stage="now", issue="#1974", unwritten=True),
     Claim("let-needs-initializer", "B6",
           "docs/language_specification/variable_declaration.md: a `let` has an initializer (SPY0104); the "
@@ -518,9 +529,13 @@ CLAIMS: List[Claim] = [
            f"{CL}: a field is reached through `self.name`",
            READ, lambda s, f: not f.kind("shared") and f.receiver("instance"), lambda s, f: run("member")),
     _claim("read-static-member", "N7",
-           _sources(f"{CL}: a `const` or `@static` member [is reached] through `ClassName.name`",
-                    f"{ST}: `print(m.PI)` works but discouraged; prefer `Math.PI`"),
-           READ, lambda s, f: bool(f.kind("shared")), lambda s, f: run("member")),
+           f"{CL}: a `const` or `@static` member [is reached] through `ClassName.name`",
+           READ, lambda s, f: f.kind("shared") and not f.receiver("instance"), lambda s, f: run("member")),
+    _claim("read-static-through-instance", "N7",
+           _sources(f"{ST}: `print(m.PI)` works but discouraged; prefer `Math.PI` (its example is a `const`)",
+                    f"for an `@static` field: {MEASURED} (UNWRITTEN)"),
+           READ, lambda s, f: f.kind("shared") and f.receiver("instance"), lambda s, f: run("member"),
+           unwritten=True),
 
     # ---- stores ----------------------------------------------------------------------------
     _claim("store-instance-member", "N7",
@@ -535,17 +550,20 @@ CLAIMS: List[Claim] = [
            f"{MEASURED}: a store through `self` to an `@static` field writes the type's one slot",
            WRITES, lambda s, f: f.kind("shared") and not f.kind("once") and f.receiver("this"),
            lambda s, f: run("member"), stage="now", issue="#2435", unwritten=True),
-    _claim("static-store-through-self-refused", "R-KU",
-           f"{RY} R-KU: storing to a static field or property through self or a derived type is a compile "
-           "error steering to write through the declaring type",
-           WRITES, lambda s, f: f.kind("shared") and not f.kind("once") and f.receiver("this"),
+    _claim("static-store-through-instance-refused", "R-KU",
+           _sources(f"{RY} R-KU: storing to a static field or property through self or a derived type is a "
+                    "compile error steering to write through the declaring type",
+                    "src/Sharpy.Compiler.Tests/Conformance/NameResolutionDifferentialTests.Axes.cs reads it for "
+                    "every receiver that is not the type's name (`Refuse(python, \"R-KU\")`; the instance-local "
+                    "row of its allowlist is `SilentWrong # #2435 missing-refusal`), which N7 gives: spelling "
+                    "never changes the verdict. R-KU's own words name `self` and a derived type"),
+           WRITES, lambda s, f: f.kind("shared") and not f.kind("once") and f.receiver("instance"),
            lambda s, f: refuse(NEW_CODE), stage="pending", issue="#2435"),
     _claim("store-static-through-another-instance", "R-KU",
-           f"{MEASURED}: a store through another instance to an `@static` field writes the type's one slot; "
-           "R-KU names `self` and a derived type, not this receiver",
+           f"{MEASURED}: a store through another instance to an `@static` field writes the type's one slot",
            WRITES, lambda s, f: f.kind("shared") and not f.kind("once") and f.receiver("instance")
            and not f.receiver("this"),
-           lambda s, f: run("member"), unwritten=True),
+           lambda s, f: run("member"), stage="now", issue="#2435", unwritten=True),
     _claim("constant-not-stored", "N7",
            _sources(f"{VS}: a constant cannot be assigned through any spelling",
                     f"{ST}: constants cannot be reassigned (SPY0225)"),
@@ -557,8 +575,14 @@ CLAIMS: List[Claim] = [
                     "class cannot reassign a base `@final` field",
                     f"{SM}: the rule's \"by a plain `self.x = …` written directly in `__init__`'s own body\"; "
                     "SPY0440 stays for \"assigned outside `__init__`\" (owner, 2026-12-12: \"sure\")"),
-           WRITES, lambda s, f: f.kind("once") and not f.kind("constant") and _suits(f) and not _assigning(f),
+           WRITES, lambda s, f: f.kind("once") and not f.kind("shared") and not _assigning(f),
            lambda s, f: refuse("SPY0440")),
+    _claim("static-once-not-stored", "B6",
+           f"derived (UNWRITTEN): {FR}'s `@final` rule \"applies to instance fields only\", and the 2026-12-12 "
+           "answers keep SPY0440 for \"assigned outside `__init__`\"; a static member is never assigned in an "
+           "`__init__`, so every store to an assign-once one is outside one. No sentence names the code for it",
+           WRITES, lambda s, f: f.kind("once") and f.kind("shared") and not f.kind("constant"),
+           lambda s, f: refuse("SPY0440"), unwritten=True),
     _claim("once-in-init-any-number", "B6",
            f"{FR}: `@final` mirrors C# `readonly`, which a constructor may set any number of times "
            "(the CLR default the strict rule departs from)",
@@ -591,7 +615,8 @@ CLAIMS: List[Claim] = [
 
     # ---- a struct's `__init__` -------------------------------------------------------------
     _claim("struct-init-assigns-every-field", "R-RR",
-           f"{SU}: when a constructor is defined, it must initialize all fields (SPY0252)",
+           _sources(f"{SU}: when a constructor is defined, it must initialize all fields",
+                    f"the code, SPY0252: {MEASURED}"),
            ALL, lambda s, f: f.host("checks_init") and not f.kind("shared") and f.has_init and not f.init_assigns,
            lambda s, f: refuse("SPY0252")),
 ]
@@ -676,34 +701,54 @@ def output(s: Shape, model: Optional[Model] = None) -> str:
     return "".join(f"{v}\n" for v in out)
 
 
+def _phase(code: str) -> int:
+    """The stage of the pipeline that reports a code (CLAUDE.md, Diagnostics: Parser 0100-0199,
+    Semantic 0200-0399, Validation 0400-0499)."""
+    number = int(code[3:])
+    return 0 if number < 200 else 1 if number < 400 else 2
+
+
+def reported(codes) -> Tuple[str, ...]:
+    """The codes of a refusal that one compile reports: a stage that refuses ends the compile, so only
+    the codes of the earliest refusing stage are seen (Lexer -> Parser -> Semantic -> ValidationPipeline;
+    measured on every refused shape, test_today_the_model_is_the_compiler_but_for_its_defects)."""
+    named = [c for c in codes if c != NEW_CODE]
+    first = min((_phase(c) for c in named), default=0)
+    return tuple(sorted(c for c in codes if c == NEW_CODE or _phase(c) == first))
+
+
 def predict(j: Judgement, model: Optional[Model] = None) -> str:
     """The observation a derived judgement predicts (ruling_evidence's spelling); a refusal names every
-    code a claim gave, `|`-separated, and `*` agrees with any code."""
+    code the compile reports (`reported`), `|`-separated, and `*` is a code no sentence names."""
     (v,) = j.verdicts
     if v[0] == "refuse":
-        return "refused:" + "|".join(v[1])
+        return "refused:" + "|".join(reported(v[1]))
     return "runs:" + output(j.shape, model)
 
 
-def agrees(predicted: str, seen: str) -> bool:
-    if predicted.startswith("refused:") and seen.startswith("refused:"):
+def agrees(predicted: str, seen: Dict[str, str]) -> bool:
+    """`seen` is a cache entry: its observation, and for a refusal every code the compile reported. A
+    predicted refusal agrees when the compiler reports exactly its codes; `*` agrees with any."""
+    if predicted.startswith("refused:") and seen["sharpy"].startswith("refused:"):
         codes = predicted.split(":", 1)[1].split("|")
-        return "*" in codes or seen.split(":", 1)[1] in codes
-    return predicted == seen
+        return "*" in codes or sorted(codes) == sorted(seen["codes"].split(","))
+    return predicted == seen["sharpy"]
 
 
 # --------------------------------------------------------------------------------------------
 # Where today's compiler is not the model. Each class is a defect with its tracker: the model's
 # `today` verdict is what the sentences give, and the compiler crashes instead (an internal error,
 # SPY0908: the generated C# does not compile). A class is a guard over the facts, like a claim's;
-# every shape it holds diverges, and every divergence is in exactly one class
-# (test_today_the_model_is_the_compiler_but_for_its_defects).
+# every shape it holds diverges, and every divergence is in a class. The C# compiler reports one
+# error, so a shape two classes hold shows the first's (the order below): fixing the later class's
+# tracker leaves it crashing (test_today_the_model_is_the_compiler_but_for_its_defects).
 # --------------------------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Divergence:
     id: str
     issue: str
     what: str
+    cs: Tuple[str, ...]  # the C# compiler's errors behind SPY0908, each measured on a shape of the class
     guard: object  # (Shape, Facts at today) -> bool
 
 
@@ -721,19 +766,23 @@ def _captures_self_in_value_type(s: Shape, f: Facts) -> bool:
 # fmt: off
 DIVERGENCES: Tuple[Divergence, ...] = (
     Divergence("struct-self-in-nested-def", "#2434",
-               "a `self` read or store in a def nested in a struct's method: CS1673 behind SPY0908",
-               lambda s, f: _captures_self_in_value_type(s, f) and not f.kind("shared") and not f.kind("constant")
-               and not (f.writes and f.kind("once"))),
+               "a `self` read or store in a def nested in a struct's method: CS1673 behind SPY0908 (a `@static` "
+               "field through `self` is lowered to the type's name and captures nothing)",
+               ("CS1673",),
+               lambda s, f: _captures_self_in_value_type(s, f) and (not f.kind("shared") or bool(f.kind("constant")))),
     Divergence("constant-read-through-instance", "#2147",
                "a `const` read through an instance: CS0176 behind SPY0908, where statements.md says it works",
+               ("CS0176",),
                lambda s, f: bool(f.kind("constant")) and not f.writes and f.receiver("instance")),
     Divergence("constant-store", "#2435",
                "a store to a `const` through any spelling: CS0131 / CS0176 behind SPY0908, not SPY0225",
+               ("CS0131", "CS0176"),
                lambda s, f: bool(f.kind("constant")) and f.writes),
     Divergence("once-store-not-checked", "#2435",
                "a store to a `@final` field that is not `self.x` in a method or a subclass (another instance, a "
-               "def nested in `__init__`, any store to a `@static @final`): CS0191 / CS0117 behind SPY0908, "
-               "not SPY0440",
+               "def nested in `__init__`, any store to a `@static @final`): CS0191 / CS0117 / CS0176 behind "
+               "SPY0908, not SPY0440",
+               ("CS0117", "CS0176", "CS0191"),
                lambda s, f: bool(f.kind("exists")) and f.kind("once") and not f.kind("constant") and f.writes
                and _suits(f) and not _assigning(f) and not _init_refused(f)
                and (bool(f.kind("shared")) and not (f.receiver("this") and f.site("direct")
@@ -742,6 +791,7 @@ DIVERGENCES: Tuple[Divergence, ...] = (
     Divergence("static-store-through-self-in-init", "#2435",
                "a plain store through `self` to an `@static` field directly in an `__init__`: CS0176 behind "
                "SPY0908 (the augmented store and the store in a method run)",
+               ("CS0176",),
                lambda s, f: bool(f.kind("exists")) and f.kind("shared") and not f.kind("once") and s.use == "store"
                and f.receiver("this") and f.site("constructor") and f.site("direct")),
 )
@@ -789,8 +839,8 @@ def main(argv=None) -> int:
         status = Counter(judge(s, stage).status for s in every)
         verdicts = Counter(predict(judge(s, stage)).split(":")[0] for s in every if judge(s, stage).status == "derived")
         print(f"{stage}: {dict(status)}; {dict(verdicts)}")
-    held = Counter(d.id for s in every for d in DIVERGENCES if d.guard(s, facts(s, "today")))
-    differs = sum(not agrees(predict(judge(s, "today")), seen[s.key()]["sharpy"]) for s in every if s.key() in seen)
+    held = Counter(next((d.id for d in DIVERGENCES if d.guard(s, facts(s, "today"))), None) for s in every)
+    differs = sum(not agrees(predict(judge(s, "today")), seen[s.key()]) for s in every if s.key() in seen)
     print(f"today the compiler differs on {differs} of {len(every)}:")
     for d in DIVERGENCES:
         print(f"  {held[d.id]:4}  {d.issue}  {d.id}: {d.what}")
