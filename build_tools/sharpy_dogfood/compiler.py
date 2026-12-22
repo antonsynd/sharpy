@@ -4,6 +4,7 @@ Sharpy compiler interface for compiling and running generated code.
 
 import asyncio
 import tempfile
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
@@ -65,137 +66,50 @@ class SharpyCompiler:
         self.cli_project = cli_project
         self._dotnet_path = "dotnet"
 
-    async def run_file(
-        self,
-        source_path: Path,
-        timeout: float = 30.0,
-    ) -> ExecutionResult:
-        """Compile and run a Sharpy source file using 'sharpyc run'."""
-        import time
+    async def _invoke(
+        self, cli_args: list[str], cwd: Path, timeout: float
+    ) -> Optional[tuple[int, str, str]]:
+        """Run `dotnet run --project <cli> -- <cli_args>` in cwd.
 
-        start_time = time.time()
-
-        cmd = [
-            self._dotnet_path,
-            "run",
-            "--project",
-            str(self.cli_project),
-            "--",
-            "run",
-            str(source_path),
-        ]
-
-        try:
-            process = await asyncio.create_subprocess_exec(
-                *cmd,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-                cwd=self.project_root,
-            )
-
-            try:
-                stdout, stderr = await asyncio.wait_for(
-                    process.communicate(), timeout=timeout
-                )
-            except asyncio.TimeoutError:
-                try:
-                    process.kill()
-                    await process.wait()
-                except Exception:
-                    pass
-                return ExecutionResult(
-                    success=False,
-                    output="",
-                    error=f"Execution timed out after {timeout}s",
-                    duration_seconds=time.time() - start_time,
-                    timed_out=True,
-                )
-
-            duration = time.time() - start_time
-            stdout_text = stdout.decode()
-            stderr_text = stderr.decode()
-
-            if process.returncode == 0:
-                return ExecutionResult(
-                    success=True,
-                    output=_strip_compilation_header(stdout_text),
-                    exit_code=process.returncode,
-                    duration_seconds=duration,
-                )
-            else:
-                return ExecutionResult(
-                    success=False,
-                    output=_strip_compilation_header(stdout_text),
-                    error=stderr_text or stdout_text,
-                    exit_code=process.returncode,
-                    duration_seconds=duration,
-                )
-
-        except Exception as e:
-            return ExecutionResult(
-                success=False,
-                output="",
-                error=f"Execution failed: {e}",
-                duration_seconds=time.time() - start_time,
-            )
-
-    async def run_project(
-        self,
-        project_dir: Path,
-        entry_point: str = "main.spy",
-        timeout: float = 30.0,
-    ) -> ExecutionResult:
-        """Compile and run a multi-file Sharpy project using 'sharpyc run'.
-
-        Args:
-            project_dir: Directory containing the .spy source files.
-            entry_point: The entry point file (e.g., "main.spy").
-            timeout: Execution timeout in seconds.
-
-        Returns:
-            ExecutionResult with success/failure and output.
+        Returns (returncode, stdout, stderr), or None if it timed out (the
+        process is then killed). Other exceptions propagate to the caller.
         """
-        import time
-
-        start_time = time.time()
-        entry_point_path = project_dir / entry_point
-
-        if not entry_point_path.exists():
-            return ExecutionResult(
-                success=False,
-                output="",
-                error=f"Entry point file not found: {entry_point_path}",
-                duration_seconds=time.time() - start_time,
-            )
-
         cmd = [
             self._dotnet_path,
             "run",
             "--project",
             str(self.cli_project),
             "--",
-            "run",
-            str(entry_point_path),
+            *cli_args,
         ]
+        process = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            cwd=cwd,
+        )
 
         try:
-            process = await asyncio.create_subprocess_exec(
-                *cmd,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-                cwd=project_dir,  # Run from project dir so imports resolve
+            stdout, stderr = await asyncio.wait_for(
+                process.communicate(), timeout=timeout
             )
-
+        except asyncio.TimeoutError:
             try:
-                stdout, stderr = await asyncio.wait_for(
-                    process.communicate(), timeout=timeout
-                )
-            except asyncio.TimeoutError:
-                try:
-                    process.kill()
-                    await process.wait()
-                except Exception:
-                    pass
+                process.kill()
+                await process.wait()
+            except Exception:
+                pass
+            return None
+
+        return process.returncode, stdout.decode(), stderr.decode()
+
+    async def _run_spy(
+        self, source_path: Path, cwd: Path, timeout: float, start_time: float
+    ) -> ExecutionResult:
+        """Compile and run source_path with 'sharpyc run' from cwd."""
+        try:
+            result = await self._invoke(["run", str(source_path)], cwd, timeout)
+            if result is None:
                 return ExecutionResult(
                     success=False,
                     output="",
@@ -204,15 +118,14 @@ class SharpyCompiler:
                     timed_out=True,
                 )
 
+            returncode, stdout_text, stderr_text = result
             duration = time.time() - start_time
-            stdout_text = stdout.decode()
-            stderr_text = stderr.decode()
 
-            if process.returncode == 0:
+            if returncode == 0:
                 return ExecutionResult(
                     success=True,
                     output=_strip_compilation_header(stdout_text),
-                    exit_code=process.returncode,
+                    exit_code=returncode,
                     duration_seconds=duration,
                 )
             else:
@@ -220,7 +133,7 @@ class SharpyCompiler:
                     success=False,
                     output=_strip_compilation_header(stdout_text),
                     error=stderr_text or stdout_text,
-                    exit_code=process.returncode,
+                    exit_code=returncode,
                     duration_seconds=duration,
                 )
 
@@ -232,57 +145,34 @@ class SharpyCompiler:
                 duration_seconds=time.time() - start_time,
             )
 
-    async def emit_cs(
+    async def _emit_csharp(
         self,
         source_path: Path,
-        timeout: float = 60.0,
+        cwd: Path,
+        timeout: float,
+        label: str,
+        start_time: float,
     ) -> CompilationResult:
-        """Emit generated C# code for a Sharpy source file."""
-        import time
+        """Run 'sharpyc emit csharp' on source_path from cwd.
 
-        start_time = time.time()
-
-        cmd = [
-            self._dotnet_path,
-            "run",
-            "--project",
-            str(self.cli_project),
-            "--",
-            "emit",
-            "csharp",
-            str(source_path),
-        ]
-
+        label names the step in the timeout and failure messages.
+        """
         try:
-            process = await asyncio.create_subprocess_exec(
-                *cmd,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-                cwd=self.project_root,
+            result = await self._invoke(
+                ["emit", "csharp", str(source_path)], cwd, timeout
             )
-
-            try:
-                stdout, stderr = await asyncio.wait_for(
-                    process.communicate(), timeout=timeout
-                )
-            except asyncio.TimeoutError:
-                try:
-                    process.kill()
-                    await process.wait()
-                except Exception:
-                    pass
+            if result is None:
                 return CompilationResult(
                     success=False,
                     output="",
-                    error=f"Emit timed out after {timeout}s",
+                    error=f"{label} timed out after {timeout}s",
                     duration_seconds=time.time() - start_time,
                 )
 
+            returncode, stdout_text, stderr_text = result
             duration = time.time() - start_time
-            stdout_text = stdout.decode()
-            stderr_text = stderr.decode()
 
-            if process.returncode == 0:
+            if returncode == 0:
                 return CompilationResult(
                     success=True,
                     output=stdout_text,
@@ -301,9 +191,59 @@ class SharpyCompiler:
             return CompilationResult(
                 success=False,
                 output="",
-                error=f"Emit failed: {e}",
+                error=f"{label} failed: {e}",
                 duration_seconds=time.time() - start_time,
             )
+
+    async def run_file(
+        self,
+        source_path: Path,
+        timeout: float = 30.0,
+    ) -> ExecutionResult:
+        """Compile and run a Sharpy source file using 'sharpyc run'."""
+        start_time = time.time()
+        return await self._run_spy(source_path, self.project_root, timeout, start_time)
+
+    async def run_project(
+        self,
+        project_dir: Path,
+        entry_point: str = "main.spy",
+        timeout: float = 30.0,
+    ) -> ExecutionResult:
+        """Compile and run a multi-file Sharpy project using 'sharpyc run'.
+
+        Args:
+            project_dir: Directory containing the .spy source files.
+            entry_point: The entry point file (e.g., "main.spy").
+            timeout: Execution timeout in seconds.
+
+        Returns:
+            ExecutionResult with success/failure and output.
+        """
+        start_time = time.time()
+        entry_point_path = project_dir / entry_point
+
+        if not entry_point_path.exists():
+            return ExecutionResult(
+                success=False,
+                output="",
+                error=f"Entry point file not found: {entry_point_path}",
+                duration_seconds=time.time() - start_time,
+            )
+
+        # Run from project dir so imports resolve
+        return await self._run_spy(entry_point_path, project_dir, timeout, start_time)
+
+    async def emit_cs(
+        self,
+        source_path: Path,
+        timeout: float = 60.0,
+    ) -> CompilationResult:
+        """Emit generated C# code for a Sharpy source file."""
+        start_time = time.time()
+        return await self._emit_csharp(
+            source_path, self.project_root, timeout, "Emit", start_time
+        )
 
     async def check_file(
         self,
@@ -339,8 +279,6 @@ class SharpyCompiler:
         Returns:
             CompilationResult with success/failure and any error output.
         """
-        import time
-
         start_time = time.time()
         entry_point_path = project_dir / entry_point
 
@@ -352,68 +290,9 @@ class SharpyCompiler:
                 duration_seconds=time.time() - start_time,
             )
 
-        cmd = [
-            self._dotnet_path,
-            "run",
-            "--project",
-            str(self.cli_project),
-            "--",
-            "emit",
-            "csharp",
-            str(entry_point_path),
-        ]
-
-        try:
-            process = await asyncio.create_subprocess_exec(
-                *cmd,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-                cwd=project_dir,
-            )
-
-            try:
-                stdout, stderr = await asyncio.wait_for(
-                    process.communicate(), timeout=timeout
-                )
-            except asyncio.TimeoutError:
-                try:
-                    process.kill()
-                    await process.wait()
-                except Exception:
-                    pass
-                return CompilationResult(
-                    success=False,
-                    output="",
-                    error=f"Project validation timed out after {timeout}s",
-                    duration_seconds=time.time() - start_time,
-                )
-
-            duration = time.time() - start_time
-            stdout_text = stdout.decode()
-            stderr_text = stderr.decode()
-
-            if process.returncode == 0:
-                return CompilationResult(
-                    success=True,
-                    output=stdout_text,
-                    generated_cs=stdout_text,
-                    duration_seconds=duration,
-                )
-            else:
-                return CompilationResult(
-                    success=False,
-                    output=stdout_text,
-                    error=stderr_text or stdout_text,
-                    duration_seconds=duration,
-                )
-
-        except Exception as e:
-            return CompilationResult(
-                success=False,
-                output="",
-                error=f"Project validation failed: {e}",
-                duration_seconds=time.time() - start_time,
-            )
+        return await self._emit_csharp(
+            entry_point_path, project_dir, timeout, "Project validation", start_time
+        )
 
 
 class TempSourceFile:
