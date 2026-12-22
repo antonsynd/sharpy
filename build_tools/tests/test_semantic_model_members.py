@@ -300,6 +300,24 @@ def test_a_refusal_code_is_never_the_wildcard_today():
     assert sum("*" in predict(judge(s, "ruled")) for s in ALL) == 338
 
 
+def test_every_removed_spelling_shares_one_code_and_nothing_else_has_it():
+    """R-UH: one shared code for every removed spelling, its number the implementation's. The model
+    spells it `*removed`: a member kind that exists today and not as ruled is refused with exactly
+    that, whichever spelling it is, and no other refusal carries it. Both symbols are unallocated, so
+    either agrees with any code the compiler reports (`agrees`)."""
+    removed = [s for s in ALL if facts(s, "today").kind("exists") and not facts(s, "ruled").kind("exists")]
+    assert Counter(s.kind for s in removed) == {"final": 194, "static_final": 54}
+    assert {predict(judge(s, "ruled")) for s in removed} == {"refused:" + members.REMOVED_CODE}
+    carried = {s.key() for stage in STAGES for s in ALL if members.REMOVED_CODE in predict(judge(s, stage))}
+    assert carried == {s.key() for s in removed}
+    assert not [s.key() for s in removed if members.REMOVED_CODE in predict(judge(s, "today"))]
+    other = Counter(predict(judge(s, "ruled")) for s in ALL if "*" in predict(judge(s, "ruled")) and s not in removed)
+    assert other == {"refused:*": 88, "refused:*|SPY0252": 2}
+    for code in ("SPY0200", "SPY0225"):
+        seen = {"sharpy": "refused:" + code, "codes": code}
+        assert members.agrees("refused:*", seen) and members.agrees("refused:" + members.REMOVED_CODE, seen)
+
+
 def test_python_differs_only_where_a_deviation_is_recorded():
     deviations = (REPO / "docs" / "deviations.yaml").read_text(encoding="utf-8")
     held = Counter()
@@ -462,7 +480,7 @@ def test_a_class_body_let_is_a_strict_final():
     # and `@static let` is today's `@static @final` with the checker's gap closed: every store refused,
     # with the code a store to a `const` gets (R-UG) where the `@final` one has SPY0440, and a read through
     # an instance refused (R-UJ) where the `@final` one runs
-    through_instance = 0
+    through_instance = stores = 0
     for s in ALL:
         if s.kind == "static_let":
             final = predict(judge(replace(s, kind="static_final"), "today"))
@@ -470,8 +488,12 @@ def test_a_class_body_let_is_a_strict_final():
                 assert (predict(judge(s, "ruled")), final) == ("refused:*", "runs:10\n"), s.key()
                 through_instance += 1
                 continue
-            assert predict(judge(s, "ruled")) == final.replace("refused:SPY0440", "refused:SPY0225"), s.key()
-    assert through_instance == 12
+            if s.use == "read":
+                assert (predict(judge(s, "ruled")), final) == ("runs:10\n", "runs:10\n"), s.key()
+            else:
+                assert (predict(judge(s, "ruled")), final) == ("refused:SPY0225", "refused:SPY0440"), s.key()
+                stores += 1
+    assert (through_instance, stores) == (12, 36)
 
 
 # ---- the cache against the compiler under test ---------------------------------------------------
