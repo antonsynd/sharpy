@@ -172,7 +172,7 @@ families:
     axes:
       declaration: [global, nonlocal]
       names: [module-variable, imported-variable, enclosing-let, enclosing-by-ref-parameter, later-enclosing-local,
-        nearer-later-local]
+        nearer-later-local, enclosing-variable]
       host: [function, nested-def, class-body]
   declared-name-binder:
     doc: A construct that binds a fresh name, where the function declares that name `global` or `nonlocal`.
@@ -198,11 +198,10 @@ families:
     axes:
       declaration: [global, nonlocal]
   outer-store:
-    doc: A bare `name = value` inside a function, with no `global` or `nonlocal`, by what the name is outside the
-      function (a variable an outer scope binds above it, or nothing, `new-name`). The walrus form is the
-      `walrus-target` family's.
+    doc: A bare `name = value` inside a function, with no `global` or `nonlocal`, over a variable an outer scope
+      binds above it, by where the variable lives. The walrus form is the `walrus-target` family's.
     axes:
-      target: [enclosing-variable, module-variable, new-name]
+      target: [enclosing-variable, module-variable]
   declaring-position:
     doc: A position that declares a name without a keyword of its own, or a declaration over a visible name, by
       the position and by the question asked of its binding.

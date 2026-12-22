@@ -85,3 +85,9 @@ findings:
     note: >-
       The owner's ruling departs from the law as written: N5's S2 is replaced: a binder target is fresh and a read after it sees the outer binding. Cure: bring the text of N5 in
       docs/design/name-resolution.md into line when the ruling lands (the law text and the spec are not edited by the lettering).
+  - check: exception-in-law
+    subjects: [R-UC, N5]
+    ref: docs/design/semantic-model.md (Where the rulings leave the language, the work outside the model)
+    note: >-
+      The owner's ruling departs from the law as written: N5's walrus bullet makes a walrus-made name visible after its `if`, and a keyword walrus's name ends with its construct. Cure: bring the text of N5 in
+      docs/design/name-resolution.md into line when the ruling lands (the law text and the spec are not edited by the lettering).

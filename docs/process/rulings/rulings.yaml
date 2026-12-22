@@ -4884,7 +4884,6 @@ rulings:
     law_cited: true
     confidence: high
   amends: [R-JJ, R-JT]
-  amended_by: [R-TZ]
 - id: R-KE
   seed: audit-2026-11-21
   round: '2026-09-20'
@@ -13076,11 +13075,11 @@ rulings:
   kind: language
   rule: '`nonlocal` is retired with Stage 2 (#1974): once a new name needs `let` or `var`, a bare store never declares,
     and in a nested def, a lambda (a walrus) or a comprehension it writes the nearest visible binding of an enclosing
-    function with no marker; a bare store to a name no visible binding holds is refused. Write-through lands with Stage
-    2, not before it (2026-12-12). The record of 2026-12-11 says `nonlocal` is deprecated like `auto`; by R-TQ it is
-    removed in the change that lands write-through, with an error that names the replacement. Ruling B of the same message
-    (a def nested in one that declares `global x` writes the module variable with a bare store) has no record: R-TZ subsumes
-    it.'
+    function with no marker; a bare store to a name no visible binding holds is refused, which is #1974''s own Stage
+    2 (R-BL; B1 of R-GV) and not new here. Write-through lands with Stage 2, not before it (2026-12-12). The record of
+    2026-12-11 says `nonlocal` is deprecated like `auto`; by R-TQ it is removed in the change that lands write-through,
+    with an error that names the replacement. Ruling B of the same message (a def nested in one that declares `global
+    x` writes the module variable with a bare store) has no record: R-TZ subsumes it.'
   options:
   - text: 'retire `nonlocal`: a bare store writes the nearest visible binding, landing with Stage 2'
     chosen: true
@@ -13090,7 +13089,16 @@ rulings:
   recommended_note: docs/design/semantic-model.md records the options as put and the owner's answer, not which one was
     recommended first; the flag sits on the chosen option
   basis: choice
-  considered: []
+  considered:
+  - id: R-SO
+    why: R-SO is `global` over an imported variable; this case is `nonlocal`
+  - id: R-ST
+    why: R-ST refuses `global` in a class body
+  - id: R-SU
+    why: R-SU is what kind of binding `nonlocal` may name while it exists; this case is its removal over a plain enclosing
+      variable
+  - id: R-SZ
+    why: R-SZ is `nonlocal` over a binding made later, refused today and after
   decided_by: owner
   source: session 2026-12-11
   owner_words:
@@ -13100,10 +13108,12 @@ rulings:
   undo_breaks: true
   exception_to: N6
   amends: [R-RK]
-  note: The program is in today's spelling (a keywordless declaration is the `var` of R-UA); `after` is what this ruling
-    decides for it with the other rulings set aside. The record is dated by the owner's words of 2026-12-11; that write-through
+  note: 'The program is in today''s spelling (a keywordless declaration is the `var` of R-UA); `after` is what this ruling
+    decides for it with the other rulings set aside. The record is dated by the owner''s words of 2026-12-11; that write-through
     lands with Stage 2 and not before it was decided on 2026-12-12 (docs/design/semantic-model.md, Open for the owner,
-    item 7), for which the document holds no verbatim words, so it is folded in here.
+    item 7), for which the document holds no verbatim words, so it is folded in here. The second case is the removal
+    R-TQ gives this ruling: `nonlocal x` goes in the change that lands the bare write. R-SU and R-SZ (what `nonlocal`
+    may name, and when) are worded on the declaration that goes; neither is re-ruled here.'
   cases:
   - family: outer-store
     coords:
@@ -13131,25 +13141,35 @@ rulings:
         runs:10
       after: |
         runs:11
-  - family: outer-store
+  - family: n6-declaration
     coords:
-      target: new-name
+      declaration: nonlocal
+      names: enclosing-variable
+      host: nested-def
     verdict: refuse
     evidence:
       program: |
         def main() -> None:
-            x = 1
+            x: int = 10
+            def bump() -> None:
+                nonlocal x
+                x = 11
+            bump()
             print(x)
       twin: |
         def main() -> None:
-            x = 1
+            x: int = 10
+            def bump() -> None:
+                nonlocal x
+                x = 11
+            bump()
             print(x)
 
         main()
       sharpy: |
-        runs:1
+        runs:11
       python: |
-        runs:1
+        runs:11
       after: refused:code_not_ruled
 - id: R-TU
   date: '2026-12-11'
@@ -13260,8 +13280,9 @@ rulings:
   exception_to: N5
   amends: [R-QS, R-MJ]
   amended_by: [R-TZ, R-UB]
-  note: The program is in today's spelling (a keywordless declaration is the `var` of R-UA); `after` is what this ruling
-    decides for it with the other rulings set aside.
+  note: 'The program is in today''s spelling (a keywordless declaration is the `var` of R-UA); `after` is what this ruling
+    decides for it with the other rulings set aside. Row 3 also departs from N5''s walrus bullet (docs/design/name-resolution.md),
+    which makes a walrus onto a parameter an error; `exception_to: N5` covers that bullet as well as S2.'
   cases:
   - family: walrus-target
     coords:
@@ -13569,8 +13590,8 @@ rulings:
     that lands write-through, and until then `global x` is how a function writes a module variable. Two answers of the
     same day have no record: a compile error for a bare binder over a module variable, which gave way that day to binders
     write and that, on 2026-12-13, to design B (R-UB); and the accepted hazard of a new-name walrus that turns silently
-    into a write, which design B ended. It reverses what P79 landed for N6''s `global` half (R-KD''s fourth plan) and,
-    after R-TV, leaves nothing of R-MJ''s refusal of a comprehension''s walrus over an outer name, which it supersedes.'
+    into a write, which design B ended. After R-TV, it leaves nothing of R-MJ''s refusal of a comprehension''s walrus
+    over an outer name, which it supersedes.'
   options:
   - text: 'no-global: read bare, and written bare with Stage 2'
     chosen: true
@@ -13608,12 +13629,15 @@ rulings:
   undo_breaks: true
   exception_to: N6
   supersedes: [R-MJ]
-  amends: [R-RK, R-QS, R-TV, R-KD]
+  amends: [R-RK, R-QS, R-TV]
   note: 'The program is in today''s spelling (a keywordless declaration is the `var` of R-UA); `after` is what this ruling
     decides for it with the other rulings set aside. The third case is the removal R-TQ gives this ruling: `global x`
-    goes in the change that lands the bare write. R-SN (an `out` or `ref` argument over an outer binding needs the declaration)
-    and R-SY (no function hosts the store, so none can declare `global`) are worded on the declarations that go; neither
-    is re-ruled here, and the model does not cover `ref` or `out` arguments.'
+    goes in the change that lands the bare write. R-SN (an `out` or `ref` argument over an outer binding needs the declaration),
+    R-SY (no function hosts the store, so none can declare `global`) and R-MI (a binder target named by `global x` is
+    refused; under R-UB the target is fresh) are worded on the declarations that go; none is re-ruled here, and the model
+    does not cover `ref` or `out` arguments. The model''s work list names R-KD for the reversal of N6''s `global` half;
+    R-KD rules the grouping and order of the five plans, which stand, so it is not amended: R-RK, which carries N6 as
+    ruled, is.'
   cases:
   - family: outer-store
     coords:
@@ -13842,8 +13866,9 @@ rulings:
   exception_to: N5
   supersedes: [R-LA]
   amends: [R-QS, R-TV, R-BK, R-GV, R-KZ]
-  note: The program is in today's spelling (a keywordless declaration is the `var` of R-UA); `after` is what this ruling
-    decides for it with the other rulings set aside.
+  note: 'The program is in today''s spelling (a keywordless declaration is the `var` of R-UA); `after` is what this ruling
+    decides for it with the other rulings set aside. `exception_to: N5` covers S2 and N5''s walrus bullet, where a walrus
+    on a new name declares a `let`.'
   cases:
   - family: walrus-target
     coords:
@@ -13976,10 +14001,12 @@ rulings:
   door: one-way
   breaks_running: true
   undo_breaks: true
+  exception_to: N5
   amends: [R-QS, R-BK]
   note: 'The fifth case is today''s spelling of the fourth: a bare walrus on a new name, read after its `if`. It runs
     today; as ruled the bare form is refused (R-UB) and, respelled with `let`, the read after the construct is refused
-    by this ruling.'
+    by this ruling. `exception_to: N5`: N5''s walrus bullet makes a walrus-made name visible after its `if`; here a keyword
+    walrus''s name ends with its construct.'
   cases:
   - family: keyword-walrus
     coords:
