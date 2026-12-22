@@ -8,7 +8,7 @@ import json
 from dataclasses import dataclass, asdict
 from datetime import datetime
 from pathlib import Path
-from typing import Optional, Literal
+from typing import Optional
 from enum import Enum
 
 
