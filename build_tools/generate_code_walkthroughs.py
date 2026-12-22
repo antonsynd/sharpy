@@ -212,29 +212,19 @@ class BackendManager:
 
     def _check_backend_availability(self) -> None:
         """Check which backends are installed and available."""
-        # Check Claude Code CLI using shared backend
-        claude_backend = ClaudeCodeBackend(
-            rate_limit_state=self.backends["claude"].rate_limit_state
-        )
-        self.backends["claude"].available = claude_backend.is_available()
-        if self.backends["claude"].available:
-            print("✓ Claude Code CLI available")
-            self._shared_backends["claude"] = claude_backend
-        else:
-            self.backends["claude"].last_error = "CLI not found"
-            print("✗ Claude Code CLI not available")
-
-        # Check GitHub Copilot CLI using shared backend
-        copilot_backend = CopilotBackend(
-            rate_limit_state=self.backends["copilot"].rate_limit_state
-        )
-        self.backends["copilot"].available = copilot_backend.is_available()
-        if self.backends["copilot"].available:
-            print("✓ GitHub Copilot CLI available")
-            self._shared_backends["copilot"] = copilot_backend
-        else:
-            self.backends["copilot"].last_error = "CLI not found"
-            print("✗ GitHub Copilot CLI not available")
+        for key, backend_cls, label in (
+            ("claude", ClaudeCodeBackend, "Claude Code CLI"),
+            ("copilot", CopilotBackend, "GitHub Copilot CLI"),
+        ):
+            state = self.backends[key]
+            backend = backend_cls(rate_limit_state=state.rate_limit_state)
+            state.available = backend.is_available()
+            if state.available:
+                print(f"✓ {label} available")
+                self._shared_backends[key] = backend
+            else:
+                state.last_error = "CLI not found"
+                print(f"✗ {label} not available")
 
     def get_available_backend(self) -> Optional[str]:
         """Get the best available backend based on priority."""
@@ -730,6 +720,15 @@ def _build_cli_command(
         raise ValueError(f"Unknown CLI provider: {cli_provider}")
 
 
+def _format_wait(seconds: float) -> str:
+    """Format a wait time as hours, minutes or seconds."""
+    if seconds >= 3600:
+        return f"{seconds / 3600:.1f} hours"
+    if seconds >= 60:
+        return f"{seconds / 60:.0f} minutes"
+    return f"{seconds:.0f} seconds"
+
+
 async def analyze_file_with_cli(
     cs_file: Path,
     output_path: Path,
@@ -909,12 +908,7 @@ Focus on providing intuition and understanding, not just restating what the code
 
                     # Format wait time message
                     if wait_time:
-                        if wait_time >= 3600:
-                            wait_str = f"{wait_time / 3600:.1f} hours"
-                        elif wait_time >= 60:
-                            wait_str = f"{wait_time / 60:.0f} minutes"
-                        else:
-                            wait_str = f"{wait_time:.0f} seconds"
+                        wait_str = _format_wait(wait_time)
                         print(
                             f"⚠ {cli_provider} rate limited (wait ~{wait_str})",
                             file=sys.stderr,
@@ -1090,12 +1084,7 @@ async def analyze_file_with_failover(
     exhausted, min_wait = backend_manager.all_exhausted()
     if exhausted:
         if min_wait:
-            if min_wait >= 3600:
-                wait_str = f"{min_wait / 3600:.1f} hours"
-            elif min_wait >= 60:
-                wait_str = f"{min_wait / 60:.0f} minutes"
-            else:
-                wait_str = f"{min_wait:.0f} seconds"
+            wait_str = _format_wait(min_wait)
             raise RateLimitExceeded(
                 f"All backends rate limited. Try again in ~{wait_str}",
                 wait_time=min_wait,
@@ -1327,12 +1316,7 @@ async def main_async(config: Config):
         )
 
         if e.wait_time:
-            if e.wait_time >= 3600:
-                wait_str = f"{e.wait_time / 3600:.1f} hours"
-            elif e.wait_time >= 60:
-                wait_str = f"{e.wait_time / 60:.0f} minutes"
-            else:
-                wait_str = f"{e.wait_time:.0f} seconds"
+            wait_str = _format_wait(e.wait_time)
             print(
                 f"\n⏰ Estimated wait time: {wait_str}",
                 file=sys.stderr,
