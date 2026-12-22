@@ -6,15 +6,11 @@ Uses shared rate limiting utilities from build_tools.shared.
 """
 
 import asyncio
-import os
-import subprocess
-import json
 import time
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional, Any, AsyncIterator
+from typing import Optional, Any
 from collections import deque
 
 from .config import Config, BackendConfig, RateLimitConfig, BackendType
@@ -28,7 +24,6 @@ from shared.rate_limiting import (
     extract_rate_limit_wait_time,
     RateLimitState as SharedRateLimitState,
 )
-from shared.model_selector import TaskType, TaskComplexity
 
 
 @dataclass
@@ -348,87 +343,8 @@ class ClaudeCodeBackend(Backend):
             await process.stdin.drain()
             process.stdin.close()
 
-        # Read stdout and stderr concurrently with heartbeat logging
-        async def read_with_heartbeat():
-            last_heartbeat = time.time()
-            stdout_chunks = []
-            stderr_chunks = []
-
-            while True:
-                # Check if process has finished
-                if process.returncode is not None:
-                    break
-
-                # Try to read available output (non-blocking check)
-                done, pending = await asyncio.wait(
-                    [
-                        asyncio.create_task(
-                            process.stdout.read(4096)
-                            if process.stdout
-                            else asyncio.sleep(0)
-                        ),
-                        asyncio.create_task(
-                            process.stderr.read(4096)
-                            if process.stderr
-                            else asyncio.sleep(0)
-                        ),
-                    ],
-                    timeout=self.heartbeat_interval,
-                    return_when=asyncio.FIRST_COMPLETED,
-                )
-
-                # Collect any completed reads
-                for task in done:
-                    try:
-                        data = task.result()
-                        if data:
-                            # Determine which stream this came from based on task
-                            # This is a simplified approach - we append to both and dedupe later
-                            if isinstance(data, bytes):
-                                stdout_chunks.append(data)
-                    except Exception:
-                        pass
-
-                # Cancel pending tasks
-                for task in pending:
-                    task.cancel()
-                    try:
-                        await task
-                    except asyncio.CancelledError:
-                        pass
-
-                # Log heartbeat if enough time has passed
-                now = time.time()
-                if now - last_heartbeat >= self.heartbeat_interval:
-                    elapsed = now - start_time
-                    print(
-                        f"[heartbeat] Agent still running... ({elapsed:.0f}s elapsed)",
-                        file=sys.stderr,
-                    )
-                    last_heartbeat = now
-
-                # Check if process finished
-                try:
-                    await asyncio.wait_for(process.wait(), timeout=0.1)
-                    break
-                except asyncio.TimeoutError:
-                    continue
-
-            # Read any remaining output
-            if process.stdout:
-                remaining = await process.stdout.read()
-                if remaining:
-                    stdout_chunks.append(remaining)
-            if process.stderr:
-                remaining = await process.stderr.read()
-                if remaining:
-                    stderr_chunks.append(remaining)
-
-            return b"".join(stdout_chunks), b"".join(stderr_chunks)
-
         # Simpler approach: just use communicate with periodic heartbeat in parallel
         async def heartbeat_logger():
-            last_log = time.time()
             while True:
                 await asyncio.sleep(self.heartbeat_interval)
                 elapsed = time.time() - start_time
