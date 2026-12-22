@@ -16,15 +16,13 @@ For new code, use the interrupt-based system in orchestrator.py and interrupt_ha
 See: docs/implementation_planning/implementation_plan_2_native_interrupts.md
 """
 
-import asyncio
 import json
 import subprocess
-import time
 import warnings
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Optional, Callable, Any
+from typing import Optional
 from enum import Enum
 import hashlib
 import platform
@@ -218,7 +216,6 @@ class HumanLoopManager:
 
         self._questions: dict[str, HumanQuestion] = {}
         self._reviews: dict[str, HumanReviewRequest] = {}
-        self._callbacks: dict[str, Callable] = {}
 
     def _generate_id(self, prefix: str, content: str) -> str:
         """Generate a unique ID."""
@@ -464,80 +461,6 @@ class HumanLoopManager:
 
         return "\n".join(lines)
 
-    def check_for_answer(self, question_id: str) -> Optional[str]:
-        """Check if an answer exists for a question."""
-        answer_file = self.answers_dir / f"{question_id}.json"
-
-        if answer_file.exists():
-            try:
-                with open(answer_file) as f:
-                    data = json.load(f)
-                return data.get("answer")
-            except Exception:
-                pass
-
-        return None
-
-    def check_for_review_response(self, review_id: str) -> Optional[dict]:
-        """Check if a response exists for a review request."""
-        response_file = self.review_dir / f"{review_id}_response.json"
-
-        if response_file.exists():
-            try:
-                with open(response_file) as f:
-                    return json.load(f)
-            except Exception:
-                pass
-
-        return None
-
-    async def wait_for_answer(
-        self,
-        question: HumanQuestion,
-        timeout: Optional[float] = None,
-    ) -> Optional[str]:
-        """Wait for a human answer to a question."""
-        start_time = time.time()
-
-        while True:
-            answer = self.check_for_answer(question.id)
-            if answer is not None:
-                question.answer = answer
-                question.status = QuestionStatus.ANSWERED
-                question.answered_at = datetime.now().isoformat()
-                question.answer_source = "file"
-                self._save_question(question)
-                return answer
-
-            if timeout and (time.time() - start_time) > timeout:
-                question.status = QuestionStatus.EXPIRED
-                self._save_question(question)
-                return None
-
-            await asyncio.sleep(self.check_interval)
-
-    async def wait_for_review(
-        self,
-        review: HumanReviewRequest,
-        timeout: Optional[float] = None,
-    ) -> Optional[dict]:
-        """Wait for a human review response."""
-        start_time = time.time()
-
-        while True:
-            response = self.check_for_review_response(review.id)
-            if response is not None:
-                review.status = response.get("status", "unknown")
-                review.reviewer_notes = response.get("notes")
-                review.reviewed_at = datetime.now().isoformat()
-                self._save_review(review)
-                return response
-
-            if timeout and (time.time() - start_time) > timeout:
-                return None
-
-            await asyncio.sleep(self.check_interval)
-
     def get_pending_questions(self) -> list[HumanQuestion]:
         """Get all pending questions."""
         pending = []
@@ -573,41 +496,3 @@ class HumanLoopManager:
             except Exception:
                 continue
         return sorted(pending, key=lambda r: r.created_at, reverse=True)
-
-    def generate_status_report(self) -> str:
-        """Generate a status report of all human interactions."""
-        pending_questions = self.get_pending_questions()
-        pending_reviews = self.get_pending_reviews()
-
-        lines = [
-            "# Human Interaction Status",
-            "",
-            f"**Generated:** {datetime.now().isoformat()}",
-            "",
-            f"## Pending Questions ({len(pending_questions)})",
-            "",
-        ]
-
-        if pending_questions:
-            for q in pending_questions:
-                lines.append(
-                    f"- [{q.priority.value.upper()}] {q.id}: {q.question[:80]}..."
-                )
-        else:
-            lines.append("*No pending questions*")
-
-        lines.extend(
-            [
-                "",
-                f"## Pending Reviews ({len(pending_reviews)})",
-                "",
-            ]
-        )
-
-        if pending_reviews:
-            for r in pending_reviews:
-                lines.append(f"- {r.id}: {r.title}")
-        else:
-            lines.append("*No pending reviews*")
-
-        return "\n".join(lines)
