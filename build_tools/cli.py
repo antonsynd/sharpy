@@ -25,6 +25,7 @@ Examples:
     python -m build_tools status
 """
 
+import argparse
 import sys
 import asyncio
 from pathlib import Path
@@ -45,7 +46,6 @@ except ImportError:
     )
 
 # Import heavier tool-specific CLI functions (optional deps like langgraph)
-_heavy_imports_available = True
 try:
     try:
         from build_tools.generate_code_walkthroughs import (
@@ -90,7 +90,6 @@ try:
         )
         from .sharpy_auto_builder.config import Config as BuilderConfig
 except ImportError as e:
-    _heavy_imports_available = False
     print(f"Warning: some build tools unavailable ({e})", file=sys.stderr)
     print("The 'stdlib' command is still available.", file=sys.stderr)
 
@@ -301,8 +300,6 @@ def dogfood_run(
     click.echo("=" * 40, err=True)
 
     # Create a mock args object for compatibility with existing code
-    import argparse
-
     args = argparse.Namespace()
     args.iterations = iterations
     args.output_dir = output_dir
@@ -359,8 +356,6 @@ def build_init(task_list: Path, project_root: Path | None, config: Path | None):
     """Initialize the auto builder with a task list."""
 
     # Create args namespace for compatibility
-    import argparse
-
     args = argparse.Namespace()
     args.task_list = task_list
     args.project_root = project_root
@@ -383,8 +378,6 @@ def build_init(task_list: Path, project_root: Path | None, config: Path | None):
 )
 def build_status(project_root: Path | None):
     """Show current auto builder status."""
-
-    import argparse
 
     args = argparse.Namespace()
     args.project_root = project_root
@@ -481,8 +474,6 @@ def build_run(
 ):
     """Run auto builder to process tasks."""
 
-    import argparse
-
     args = argparse.Namespace()
     args.project_root = project_root
     args.max_tasks = max_tasks
@@ -522,8 +513,6 @@ def build_run(
 def build_report(project_root: Path | None, output: Path | None):
     """Generate a detailed report of progress and results."""
 
-    import argparse
-
     args = argparse.Namespace()
     args.project_root = project_root
     args.output = output
@@ -547,8 +536,6 @@ def build_report(project_root: Path | None, output: Path | None):
 )
 def build_answer(question_id: str, answer: str, project_root: Path | None):
     """Answer a pending question from the auto builder."""
-
-    import argparse
 
     args = argparse.Namespace()
     args.question_id = question_id
@@ -582,8 +569,6 @@ def build_review(
 ):
     """Review and approve/reject a task implementation."""
 
-    import argparse
-
     args = argparse.Namespace()
     args.task_id = task_id
     args.decision = decision
@@ -613,8 +598,6 @@ def build_review(
 def build_reset(project_root: Path | None, confirm: bool):
     """Reset the auto builder state."""
 
-    import argparse
-
     args = argparse.Namespace()
     args.project_root = project_root
     args.confirm = confirm
@@ -642,8 +625,6 @@ def build_reset(project_root: Path | None, confirm: bool):
 )
 def build_skip(task_id: str, project_root: Path | None, reason: str | None):
     """Skip a task in the auto builder."""
-
-    import argparse
 
     args = argparse.Namespace()
     args.task_id = task_id
@@ -698,8 +679,6 @@ def build_logs(
     truncate: int | None,
 ):
     """View execution logs from the auto builder."""
-
-    import argparse
 
     args = argparse.Namespace()
     args.project_root = project_root
