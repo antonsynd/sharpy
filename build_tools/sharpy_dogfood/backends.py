@@ -7,7 +7,6 @@ This module has been refactored to use shared backends from build_tools.shared.b
 - ClaudeCodeBackend: Claude Code CLI with heartbeat logging
 - CopilotBackend: GitHub Copilot CLI with heartbeat logging
 - BackendManager (defined in this module): Automatic failover and rate limiting
-- ExecutionLogger: JSONL-based execution logging
 
 The shared backends provide:
 - Rate limit detection and automatic backoff
@@ -33,7 +32,6 @@ from build_tools.shared.backends import (
     ToolPermission,
 )
 from build_tools.shared.rate_limiting import RateLimitState
-from build_tools.shared.logging import ExecutionLogger, LogEventType
 
 from .config import Config, BackendConfig, RateLimitConfig, BackendType
 
@@ -280,18 +278,6 @@ class ClaudeBackend:
         )
         return wait_time
 
-    async def wait_for_availability(self) -> None:
-        """Wait until this backend is available."""
-        should_wait, wait_time = self.rate_limit_state.should_wait_with_config(
-            self.config.rate_limit
-        )
-        if should_wait and wait_time > 0:
-            print(
-                f"[{self.name}] Waiting {wait_time:.1f}s for rate limit...",
-                file=sys.stderr,
-            )
-            await asyncio.sleep(wait_time)
-
     async def execute(
         self, prompt: str, timeout: Optional[float] = None
     ) -> ExecutionResult:
@@ -334,8 +320,6 @@ class ClaudeBackend:
                 backend=self.name,
                 timed_out=True,
             )
-        except Exception:
-            raise
 
         if self._verbose:
             print(
@@ -404,18 +388,6 @@ class CopilotBackend:
         )
         return wait_time
 
-    async def wait_for_availability(self) -> None:
-        """Wait until this backend is available."""
-        should_wait, wait_time = self.rate_limit_state.should_wait_with_config(
-            self.config.rate_limit
-        )
-        if should_wait and wait_time > 0:
-            print(
-                f"[{self.name}] Waiting {wait_time:.1f}s for rate limit...",
-                file=sys.stderr,
-            )
-            await asyncio.sleep(wait_time)
-
     async def execute(
         self, prompt: str, timeout: Optional[float] = None
     ) -> ExecutionResult:
@@ -451,8 +423,6 @@ class CopilotBackend:
                 backend=self.name,
                 timed_out=True,
             )
-        except Exception:
-            raise
 
         # Update our rate limit state based on response
         if response.rate_limited:
@@ -524,13 +494,6 @@ class BackendManager:
                         f"[backend-mgr:verbose] Backend '{name}' not configured",
                         file=sys.stderr,
                     )
-
-    def get_available_backend(self) -> Optional[DogfoodBackend]:
-        """Get the best available backend."""
-        for name in self.BACKEND_PRIORITY:
-            if name in self.backends and self.backends[name].is_available:
-                return self.backends[name]
-        return None
 
     async def execute(
         self, prompt: str, timeout: Optional[float] = None, max_retries: int = 3
