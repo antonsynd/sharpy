@@ -602,7 +602,17 @@ public partial class Lexer
             if (field.InFormatSpec)
                 return NextFStringSpecToken(context, field, atSpecStart: false);
 
+            // Tokenize the expression normally (but skip indentation handling). Whitespace,
+            // newlines, continuations and comments are insignificant inside a hole (PEP 701, #2022).
+            SkipHoleTrivia(field);
+
+            if (_position >= _source.Length)
+                throw ReportUnclosedField(context);
+
             var current = _source[_position];
+            startLine = _line;
+            startColumn = _column;
+            startPosition = _position;
 
             // Handle closing brace
             if (current == '}')
@@ -628,48 +638,6 @@ public partial class Lexer
             }
 
             // Handle opening brace (nested dict/set within expression)
-            if (current == '{')
-            {
-                field.InnerBraceDepth++;
-                field.Openers.Push(('{', startLine, startColumn, startPosition));
-                _position++;
-                _column++;
-                return CreateToken(TokenType.LeftBrace, "{", startLine, startColumn, startPosition);
-            }
-
-            // For everything else, tokenize normally (but skip indentation handling). Whitespace,
-            // newlines, continuations and comments are insignificant inside a hole (PEP 701, #2022).
-            SkipHoleTrivia(field);
-
-            if (_position >= _source.Length)
-                throw ReportUnclosedField(context);
-
-            current = _source[_position];
-            startLine = _line;
-            startColumn = _column;
-            startPosition = _position;
-
-            // Check for braces again after skipping whitespace
-            if (current == '}')
-            {
-                _position++;
-                _column++;
-
-                if (field.InnerBraceDepth == 0)
-                {
-                    context.Fields.Pop();
-                    return CreateToken(TokenType.FStringExprEnd, "}", startLine, startColumn, startPosition,
-                        fstringExpressionText: HoleExpressionText(field, startPosition),
-                        fstringRawText: HoleRawText(field, startPosition));
-                }
-                else
-                {
-                    field.InnerBraceDepth--;
-                    field.Openers.TryPop(out _);
-                    return CreateToken(TokenType.RightBrace, "}", startLine, startColumn, startPosition);
-                }
-            }
-
             if (current == '{')
             {
                 field.InnerBraceDepth++;
