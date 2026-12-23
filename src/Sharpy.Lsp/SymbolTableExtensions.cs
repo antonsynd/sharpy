@@ -3,7 +3,7 @@ using Sharpy.Compiler.Semantic;
 namespace Sharpy.Lsp;
 
 /// <summary>
-/// Lookups that see the global scope first and then every module scope.
+/// Lookups that fall back from the global (or current) scope to every module scope.
 /// </summary>
 internal static class SymbolTableExtensions
 {
