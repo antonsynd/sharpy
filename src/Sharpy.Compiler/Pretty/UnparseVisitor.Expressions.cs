@@ -233,21 +233,9 @@ internal sealed partial class UnparseVisitor
 
         VisitExprInContext(node.Left, prec, isRightChild: false, parentIsRightAssoc: isRightAssoc);
 
-        bool isWord = node.Operator is BinaryOperator.And or BinaryOperator.Or
-            or BinaryOperator.In or BinaryOperator.NotIn
-            or BinaryOperator.Is or BinaryOperator.IsNot;
-        if (isWord)
-        {
-            _w.Write(" ");
-            _w.Write(opText);
-            _w.Write(" ");
-        }
-        else
-        {
-            _w.Write(" ");
-            _w.Write(opText);
-            _w.Write(" ");
-        }
+        _w.Write(" ");
+        _w.Write(opText);
+        _w.Write(" ");
 
         // The right operand of `**` is a unary expression in the grammar (`2 ** -1`, `a ** await b`,
         // as in Python): a prefix operator there needs no parentheses even though it binds looser.
