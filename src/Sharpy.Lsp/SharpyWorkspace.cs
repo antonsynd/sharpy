@@ -69,23 +69,10 @@ internal sealed class DocumentState : IDisposable
     public DocumentState(string uri, string text, int version, int optionsGeneration)
     {
         Uri = uri;
-        LocalPath = UriToLocalPath(uri);
+        LocalPath = LanguageService.UriToFilePath(uri);
         SourceText = new SourceText(text, uri);
         Version = version;
         _optionsGeneration = optionsGeneration;
-    }
-
-    /// <summary>
-    /// The file-system path behind a document URI, or null when the URI names no file (an
-    /// <c>untitled:</c> buffer). Mirrors <c>LanguageService.UriToFilePath</c>.
-    /// </summary>
-    private static string? UriToLocalPath(string uri)
-    {
-        if (System.Uri.TryCreate(uri, UriKind.Absolute, out var parsed) && parsed.IsFile)
-            return parsed.LocalPath;
-
-        // Already a file path (some clients send one).
-        return Path.IsPathRooted(uri) ? uri : null;
     }
 
     public void Update(string text, int version)

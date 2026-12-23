@@ -89,7 +89,7 @@ internal sealed class SharpyReferencesHandler : ReferencesHandlerBase
             {
                 var otherUri = otherUris[i];
                 progress.Report(
-                    $"Searching {System.IO.Path.GetFileName(UriToFilePath(otherUri) ?? otherUri)}",
+                    $"Searching {System.IO.Path.GetFileName(LanguageService.UriToFilePath(otherUri) ?? otherUri)}",
                     (i + 1) * 100 / otherUris.Count);
 
                 try
@@ -143,14 +143,6 @@ internal sealed class SharpyReferencesHandler : ReferencesHandlerBase
                 locations.Add(new Location { Uri = refUri, Range = refRange });
             }
         }
-    }
-
-    private static string? UriToFilePath(string uri)
-    {
-        if (Uri.TryCreate(uri, UriKind.Absolute, out var parsed) && parsed.IsFile)
-            return parsed.LocalPath;
-
-        return System.IO.Path.IsPathRooted(uri) ? uri : null;
     }
 
     protected override ReferenceRegistrationOptions CreateRegistrationOptions(

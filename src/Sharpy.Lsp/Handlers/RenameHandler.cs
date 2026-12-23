@@ -105,7 +105,7 @@ internal sealed class SharpyRenameHandler : RenameHandlerBase
             {
                 var otherUri = otherUris[i];
                 progress.Report(
-                    $"Renaming in {System.IO.Path.GetFileName(UriToFilePath(otherUri) ?? otherUri)}",
+                    $"Renaming in {System.IO.Path.GetFileName(LanguageService.UriToFilePath(otherUri) ?? otherUri)}",
                     (i + 1) * 100 / otherUris.Count);
 
                 try
@@ -221,14 +221,6 @@ internal sealed class SharpyRenameHandler : RenameHandlerBase
             Range = range,
             NewText = newName
         });
-    }
-
-    private static string? UriToFilePath(string uri)
-    {
-        if (Uri.TryCreate(uri, UriKind.Absolute, out var parsed) && parsed.IsFile)
-            return parsed.LocalPath;
-
-        return System.IO.Path.IsPathRooted(uri) ? uri : null;
     }
 
     /// <summary>
