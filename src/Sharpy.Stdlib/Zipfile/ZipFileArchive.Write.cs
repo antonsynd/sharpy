@@ -15,9 +15,7 @@ namespace Sharpy
             EnsureOpen();
             EnsureWritable();
             string entryName = arcname ?? System.IO.Path.GetFileName(filename);
-            CompressionLevel level = compressType.HasValue
-                ? (compressType.Value == 0 ? CompressionLevel.NoCompression : CompressionLevel.Optimal)
-                : GetCompressionLevel();
+            CompressionLevel level = GetCompressionLevel(compressType);
 
             // python stats the file first (`ZipInfo.from_file`): a directory becomes a directory
             // entry, a file is opened for reading; every refusal is the classifier's (plan-638e8b D1).
@@ -42,9 +40,7 @@ namespace Sharpy
         {
             EnsureOpen();
             EnsureWritable();
-            CompressionLevel level = compressType.HasValue
-                ? (compressType.Value == 0 ? CompressionLevel.NoCompression : CompressionLevel.Optimal)
-                : GetCompressionLevel();
+            CompressionLevel level = GetCompressionLevel(compressType);
 
             var entry = _archive!.CreateEntry(zinfo.Filename, level);
             using (var entryStream = entry.Open())
@@ -70,11 +66,7 @@ namespace Sharpy
         public string Extract(string member, string? path = null)
         {
             EnsureOpen();
-            var entry = _archive!.GetEntry(member);
-            if (entry == null)
-            {
-                throw new KeyError("There is no item named " + Builtins.Repr(member) + " in the archive");
-            }
+            var entry = RequireEntry(member);
 
             string destDir = path ?? Directory.GetCurrentDirectory();
             return ExtractEntry(entry, destDir);
@@ -90,12 +82,7 @@ namespace Sharpy
             {
                 foreach (string name in members)
                 {
-                    var entry = _archive!.GetEntry(name);
-                    if (entry == null)
-                    {
-                        throw new KeyError("There is no item named " + Builtins.Repr(name) + " in the archive");
-                    }
-                    ExtractEntry(entry, destDir);
+                    ExtractEntry(RequireEntry(name), destDir);
                 }
             }
             else

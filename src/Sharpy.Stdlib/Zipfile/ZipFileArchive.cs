@@ -81,12 +81,7 @@ namespace Sharpy
         public ZipInfo Getinfo(string name)
         {
             EnsureOpen();
-            var entry = _archive!.GetEntry(name);
-            if (entry == null)
-            {
-                throw new KeyError("There is no item named " + Builtins.Repr(name) + " in the archive");
-            }
-            return ZipInfo.FromEntry(entry);
+            return ZipInfo.FromEntry(RequireEntry(name));
         }
 
         /// <summary>Reads an archive member and returns its bytes.</summary>
@@ -98,13 +93,7 @@ namespace Sharpy
                 throw new OSError("Cannot read from a ZipFile opened for writing");
             }
 
-            var entry = _archive!.GetEntry(name);
-            if (entry == null)
-            {
-                throw new KeyError("There is no item named " + Builtins.Repr(name) + " in the archive");
-            }
-
-            using (var stream = entry.Open())
+            using (var stream = RequireEntry(name).Open())
             using (var ms = new MemoryStream())
             {
                 stream.CopyTo(ms);
@@ -116,12 +105,7 @@ namespace Sharpy
         public Stream Open(string name, string mode = "r")
         {
             EnsureOpen();
-            var entry = _archive!.GetEntry(name);
-            if (entry == null)
-            {
-                throw new KeyError("There is no item named " + Builtins.Repr(name) + " in the archive");
-            }
-            return entry.Open();
+            return RequireEntry(name).Open();
         }
 
         /// <summary>Closes the archive and releases its underlying resources.</summary>
@@ -162,9 +146,19 @@ namespace Sharpy
             }
         }
 
-        private CompressionLevel GetCompressionLevel()
+        private ZipArchiveEntry RequireEntry(string name)
         {
-            return _compression == 0
+            var entry = _archive!.GetEntry(name);
+            if (entry == null)
+            {
+                throw new KeyError("There is no item named " + Builtins.Repr(name) + " in the archive");
+            }
+            return entry;
+        }
+
+        private CompressionLevel GetCompressionLevel(int? compressType)
+        {
+            return (compressType ?? _compression) == 0
                 ? CompressionLevel.NoCompression
                 : CompressionLevel.Optimal;
         }
