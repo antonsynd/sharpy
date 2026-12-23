@@ -148,36 +148,7 @@ namespace Sharpy
                 return (long)System.Math.Pow(x, y);
             }
 
-            try
-            {
-                checked
-                {
-                    long result = 1;
-                    long baseValue = x;
-                    long exponent = y;
-
-                    while (exponent > 0)
-                    {
-                        if ((exponent & 1) == 1)
-                        {
-                            result *= baseValue;
-                        }
-
-                        exponent >>= 1;
-
-                        if (exponent > 0)
-                        {
-                            baseValue *= baseValue;
-                        }
-                    }
-
-                    return result;
-                }
-            }
-            catch (System.OverflowException ex)
-            {
-                throw new OverflowError("integer exponentiation result too large for long", ex);
-            }
+            return CheckedIntPow(x, (ulong)y);
         }
 
         /// <summary>
