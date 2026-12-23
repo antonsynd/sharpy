@@ -598,18 +598,7 @@ public class ReplSession
 
             // Pull the entry file's generated C# out of the project model. Absent on any
             // analysis/codegen failure, in which case the diagnostics carry the reason.
-            string? generatedCSharp = null;
-            if (result.ProjectModel != null)
-            {
-                foreach (var unit in result.ProjectModel.Units.Values)
-                {
-                    if (SyntheticProject.PathsEqual(unit.FilePath, ReplFileName))
-                    {
-                        generatedCSharp = unit.GeneratedCSharp;
-                        break;
-                    }
-                }
-            }
+            var generatedCSharp = result.ProjectModel?.GetUnit(ReplFileName)?.GeneratedCSharp;
 
             if (!result.Success || generatedCSharp == null)
                 return CompilationOutcome.Failure(diagnostics);
