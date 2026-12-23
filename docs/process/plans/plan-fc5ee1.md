@@ -132,9 +132,9 @@ One serial lane, `claude/simplify-codegen`, cut from `origin/dev`. Every build w
 
 Lane `claude/simplify-codegen`, cut from the plan branch's tip def71304d while its pull request is open. Base 36edef5c3; baseline 89623/0/10 @ 36edef5c3 (measured, run 51317672198). T3b's scratch build is a local stack with one commit per candidate; the lane replays it, each commit gated as D2 says.
 
-- [ ] T1 recorder, M1 to M8, A/A — test agent
-- [ ] T2 ledger seeds filed or commented — lead
-- [ ] T3 base record, probes, coverage per configuration, reach list — lead; blocked by T1
+- [x] T1 recorder, M1 to M8, A/A — test agent: 9e1b231f0, hardened 9b3de7863
+- [x] T2 ledger seeds filed or commented — lead: #2936 to #2952 and 51 tracker comments
+- [ ] T3 base record, probes, coverage per configuration, reach list — lead; blocked by T1. Base record 8673 inputs, 6862 units, 201 probes; A/A 0/0/0; M1 run by the lead: 92 differing, restored 0. Left: coverage of the 14 later probes
 - [ ] T3b scratch stack, tip compared with the base — implementers; blocked by T1, T3
 - [ ] T4 Phase 2, 11 candidates and the comment commit — blocked by T3b
 - [ ] T5 regeneration checks: after T4's first commit, and at each phase close
