@@ -780,7 +780,7 @@ namespace Sharpy
                 case 'n':
                     // Locale-aware in CPython; we use the invariant locale, so 'n' == 'd'/'g'.
                     result = isFloat
-                        ? FormatGeneral(value, precision, hasPrecision, false, altForm)
+                        ? FormatSignificant(value, hasPrecision ? precision : 6, 'e', noType: false, altForm)
                         : FormatInteger(value);
                     break;
                 case 'f':
@@ -788,20 +788,15 @@ namespace Sharpy
                     result = FormatFloat(value, hasPrecision ? precision : 6);
                     break;
                 case 'e':
-                    result = NormalizeScientific(ToDouble(value).ToString(
-                        "e" + (hasPrecision ? precision : 6).ToString(CultureInfo.InvariantCulture),
-                        CultureInfo.InvariantCulture));
-                    break;
                 case 'E':
                     result = NormalizeScientific(ToDouble(value).ToString(
-                        "E" + (hasPrecision ? precision : 6).ToString(CultureInfo.InvariantCulture),
+                        type + (hasPrecision ? precision : 6).ToString(CultureInfo.InvariantCulture),
                         CultureInfo.InvariantCulture));
                     break;
                 case 'g':
-                    result = FormatGeneral(value, precision, hasPrecision, false, altForm);
-                    break;
                 case 'G':
-                    result = FormatGeneral(value, precision, hasPrecision, true, altForm);
+                    result = FormatSignificant(
+                        value, hasPrecision ? precision : 6, type == 'G' ? 'E' : 'e', noType: false, altForm);
                     break;
                 case 'x':
                     result = FormatRadix(value, 16, false, altForm ? "0x" : null);
@@ -844,7 +839,7 @@ namespace Sharpy
                         // #1883: str(value) is Builtins.Str — the one float authority — not .NET's
                         // ToString(), which drops the trailing ".0" and spells inf/nan its own way.
                         result = hasPrecision
-                            ? FormatFloatSignificant(value, precision, altForm)
+                            ? FormatSignificant(value, precision, 'e', noType: true, altForm)
                             : Builtins.Str(value);
                     }
                     else if (type == '\0' && isIntegral)
@@ -869,7 +864,7 @@ namespace Sharpy
 
             // #1958: '#' is ONE rule for the whole float presentation family — the result always
             // carries a decimal point (format(42, '#.0f') is '42.', format(3.5, '#.0') is '4.e+00').
-            // The trailing-zero half of the rule lives in FormatGeneral/FormatFloatSignificant.
+            // The trailing-zero half of the rule lives in FormatSignificant.
             // Integral presentations ('d', int 'n'/absent type, radix, 'c') are untouched, and this
             // runs BEFORE GroupAndZeroFill so grouping stops at the forced point ('1_234.').
             if (altForm && IsFloatPresentation(type, isFloat))
@@ -914,11 +909,7 @@ namespace Sharpy
             {
                 return s;
             }
-            int at = s.IndexOf('e');
-            if (at < 0)
-            {
-                at = s.IndexOf('E');
-            }
+            int at = ExponentIndex(s);
             if (at < 0 && s.EndsWith("%", StringComparison.Ordinal))
             {
                 at = s.Length - 1;
@@ -1056,71 +1047,44 @@ namespace Sharpy
 
         /// <summary>
         /// CPython's <c>g</c>/<c>G</c> presentation: <paramref name="precision"/> significant digits
-        /// (default 6, minimum 1), fixed when the decimal exponent is in <c>[-4, precision)</c> and
-        /// scientific otherwise, with trailing zeros stripped — unless <paramref name="altForm"/>
-        /// (<c>#</c>) is set, which keeps them (<c>format(3.5, '#g')</c> is <c>3.50000</c>).
+        /// (minimum 1), fixed when the decimal exponent is in <c>[-4, precision)</c> and scientific
+        /// otherwise, with trailing zeros stripped — unless <paramref name="altForm"/> (<c>#</c>) is
+        /// set, which keeps them (<c>format(3.5, '#g')</c> is <c>3.50000</c>). With
+        /// <paramref name="noType"/> it is CPython's float format with NO type character but a
+        /// precision: the switch to scientific happens one exponent earlier
+        /// (<c>exp &gt;= precision - 1</c>) and a fixed result always keeps at least one fractional
+        /// digit. <paramref name="eForm"/> is the exponent letter, <c>e</c> or <c>E</c>.
         /// </summary>
-        private static string FormatGeneral(object value, int precision, bool hasPrecision, bool upper,
+        private static string FormatSignificant(object value, int precision, char eForm, bool noType,
             bool altForm)
         {
             double d = ToDouble(value);
-            int p = hasPrecision ? (precision == 0 ? 1 : precision) : 6;
-            string eForm = upper ? "E" : "e";
-            string precStr = (p - 1).ToString(CultureInfo.InvariantCulture);
-            int exp = ParseExponent(d.ToString(eForm + precStr, CultureInfo.InvariantCulture));
+            int p = precision == 0 ? 1 : precision;
+            string sci = d.ToString(
+                eForm + (p - 1).ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+            int exp = ParseExponent(sci);
 
-            if (exp >= -4 && exp < p)
+            if (exp >= -4 && exp < (noType ? p - 1 : p))
             {
-                int frac = p - 1 - exp;
-                if (frac < 0)
-                {
-                    frac = 0;
-                }
                 string fixedText = d.ToString(
-                    "F" + frac.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
-                return altForm ? fixedText : StripFixedZeros(fixedText, false);
+                    "F" + (p - 1 - exp).ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+                return altForm ? fixedText : StripFixedZeros(fixedText, noType);
             }
 
-            string sci = NormalizeScientific(d.ToString(eForm + precStr, CultureInfo.InvariantCulture));
+            sci = NormalizeScientific(sci);
             return altForm ? sci : StripSciZeros(sci);
         }
 
-        /// <summary>
-        /// CPython's float format with NO type character but a precision: like <c>g</c> but the
-        /// switch to scientific happens one exponent earlier (<c>exp &gt;= precision - 1</c>) and a
-        /// fixed result always keeps at least one fractional digit. <paramref name="altForm"/>
-        /// (<c>#</c>) keeps every trailing zero, as it does for <c>g</c>.
-        /// </summary>
-        private static string FormatFloatSignificant(object value, int precision, bool altForm)
+        /// <summary>The index of the exponent marker <c>e</c> or <c>E</c>, or -1.</summary>
+        private static int ExponentIndex(string s)
         {
-            double d = ToDouble(value);
-            int p = precision == 0 ? 1 : precision;
-            string precStr = (p - 1).ToString(CultureInfo.InvariantCulture);
-            int exp = ParseExponent(d.ToString("e" + precStr, CultureInfo.InvariantCulture));
-
-            if (exp >= -4 && exp < p - 1)
-            {
-                int frac = p - 1 - exp;
-                if (frac < 0)
-                {
-                    frac = 0;
-                }
-                string fixedText = d.ToString(
-                    "F" + frac.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
-                return altForm ? fixedText : StripFixedZeros(fixedText, true);
-            }
-
-            string sci = NormalizeScientific(d.ToString("e" + precStr, CultureInfo.InvariantCulture));
-            return altForm ? sci : StripSciZeros(sci);
+            int at = s.IndexOf('e');
+            return at >= 0 ? at : s.IndexOf('E');
         }
 
         private static int ParseExponent(string sci)
         {
-            int ePos = sci.IndexOf('e');
-            if (ePos < 0)
-            {
-                ePos = sci.IndexOf('E');
-            }
+            int ePos = ExponentIndex(sci);
             if (ePos < 0)
             {
                 return 0;
@@ -1144,11 +1108,7 @@ namespace Sharpy
 
         private static string StripSciZeros(string s)
         {
-            int ePos = s.IndexOf('e');
-            if (ePos < 0)
-            {
-                ePos = s.IndexOf('E');
-            }
+            int ePos = ExponentIndex(s);
             if (ePos < 0)
             {
                 return StripFixedZeros(s, false);
@@ -1160,9 +1120,7 @@ namespace Sharpy
         private static string NormalizeScientific(string s)
         {
             // .NET may produce 3-digit exponents (e+000), Python uses 2-digit minimum (e+00)
-            int ePos = s.IndexOf('e');
-            if (ePos < 0)
-                ePos = s.IndexOf('E');
+            int ePos = ExponentIndex(s);
             if (ePos < 0)
                 return s;
 
