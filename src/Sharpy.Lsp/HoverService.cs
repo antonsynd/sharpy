@@ -805,32 +805,17 @@ public sealed class HoverService
         return null;
     }
 
+    private TypeSymbol? EnclosingTypeSymbol(SemanticResult analysis, int line, int col)
+        => FindEnclosingTypeName(analysis, line, col) is { } typeName ? analysis.SymbolTable?.LookupType(typeName) : null;
+
     private FunctionSymbol? LookupMethodOnType(SemanticResult analysis, int line, int col, string methodName)
-    {
-        var typeName = FindEnclosingTypeName(analysis, line, col);
-        if (typeName == null)
-            return null;
-        var typeSymbol = analysis.SymbolTable?.LookupType(typeName);
-        return typeSymbol?.Methods.FirstOrDefault(m => m.Name == methodName);
-    }
+        => EnclosingTypeSymbol(analysis, line, col)?.Methods.FirstOrDefault(m => m.Name == methodName);
 
     private VariableSymbol? LookupFieldOnType(SemanticResult analysis, int line, int col, string fieldName)
-    {
-        var typeName = FindEnclosingTypeName(analysis, line, col);
-        if (typeName == null)
-            return null;
-        var typeSymbol = analysis.SymbolTable?.LookupType(typeName);
-        return typeSymbol?.Fields.FirstOrDefault(f => f.Name == fieldName);
-    }
+        => EnclosingTypeSymbol(analysis, line, col)?.Fields.FirstOrDefault(f => f.Name == fieldName);
 
     private EventSymbol? LookupEventOnType(SemanticResult analysis, int line, int col, string eventName)
-    {
-        var typeName = FindEnclosingTypeName(analysis, line, col);
-        if (typeName == null)
-            return null;
-        var typeSymbol = analysis.SymbolTable?.LookupType(typeName);
-        return typeSymbol?.Events.FirstOrDefault(e => e.Name == eventName);
-    }
+        => EnclosingTypeSymbol(analysis, line, col)?.Events.FirstOrDefault(e => e.Name == eventName);
 
     private static string FormatTypeAliasFromAst(TypeAlias typeAlias)
     {
