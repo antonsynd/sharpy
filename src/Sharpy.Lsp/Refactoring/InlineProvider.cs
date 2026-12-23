@@ -69,7 +69,7 @@ internal sealed class InlineProvider : ICodeActionProvider
         int col)
     {
         // Find if cursor is on a VariableDeclaration
-        var varDecl = FindVariableDeclarationAtPosition(ast, line, col);
+        var varDecl = PositionService.FindNodeOfType<VariableDeclaration>(ast, line, col);
         if (varDecl is null)
             return null;
 
@@ -338,14 +338,6 @@ internal sealed class InlineProvider : ICodeActionProvider
     }
 
     /// <summary>
-    /// Finds a VariableDeclaration at the given 1-based position.
-    /// </summary>
-    private static VariableDeclaration? FindVariableDeclarationAtPosition(Module ast, int line, int col)
-    {
-        return PositionService.FindNodeOfType<VariableDeclaration>(ast, line, col);
-    }
-
-    /// <summary>
     /// Finds the Symbol for a variable declaration by locating an Identifier node
     /// that matches the variable name at or near the declaration, or by searching
     /// references in the AST.
@@ -368,18 +360,7 @@ internal sealed class InlineProvider : ICodeActionProvider
 
         // Walk the AST to find any Identifier that references this variable
         // and has been resolved by the semantic analysis.
-        return FindSymbolByWalkingAst(ast, semanticQuery, varDecl.Name);
-    }
-
-    /// <summary>
-    /// Walks the AST to find the first Identifier with the given name that has a resolved symbol.
-    /// </summary>
-    private static Symbol? FindSymbolByWalkingAst(
-        Module ast,
-        ISemanticQuery semanticQuery,
-        string name)
-    {
-        return WalkForIdentifierSymbol(ast, semanticQuery, name);
+        return WalkForIdentifierSymbol(ast, semanticQuery, varDecl.Name);
     }
 
     /// <summary>
