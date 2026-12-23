@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Linq;
 using Sharpy.Compiler.Parser.Ast;
+using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Compiler.Analysis.ControlFlow;
 
@@ -1154,7 +1155,9 @@ internal static class DefiniteAssignmentAnalysis
         }
 
         // Default: every child is evaluated, left to right. A `?` early-returns from the enclosing
-        // function, so nothing after one is definitely evaluated — stop crediting at that point.
+        // function, so nothing after one is definitely evaluated — stop crediting at that point. A `?`
+        // in a lambda body does not count: it runs when the lambda is called (and the checker refuses
+        // `?` there outright, SPY0462).
         var all = new HashSet<string>();
         foreach (var child in expr.GetChildNodes())
         {
@@ -1167,29 +1170,10 @@ internal static class DefiniteAssignmentAnalysis
             }
 
             all.UnionWith(ComputeDefinitelyAssignedWalruses(childExpr));
-            if (ContainsQuestionMark(childExpr))
+            if (AstHelper.ContainsDescendant(childExpr, static n => n is QuestionMarkExpression, static n => n is LambdaExpression))
                 break;
         }
 
         return (all, new HashSet<string>(all));
-    }
-
-    /// <summary>
-    /// True when <paramref name="expr"/> evaluates a <c>?</c> operator, which returns early from the
-    /// enclosing function. Does not descend into a lambda body (its <c>?</c>, if any, runs when the
-    /// lambda is called) — and the checker refuses <c>?</c> there outright (SPY0462).
-    /// </summary>
-    private static bool ContainsQuestionMark(Node node)
-    {
-        if (node is LambdaExpression)
-            return false;
-        if (node is QuestionMarkExpression)
-            return true;
-        foreach (var child in node.GetChildNodes())
-        {
-            if (ContainsQuestionMark(child))
-                return true;
-        }
-        return false;
     }
 }

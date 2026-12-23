@@ -254,7 +254,7 @@ internal class ControlFlowGraphBuilder
     {
         _currentBlock.AddStatement(stmt);
 
-        if (!_currentBlock.ContainsAwait && ContainsAwaitExpression(stmt))
+        if (!_currentBlock.ContainsAwait && AstHelper.ContainsDescendant(stmt, static n => n is AwaitExpression))
         {
             _currentBlock.ContainsAwait = true;
         }
@@ -282,23 +282,6 @@ internal class ControlFlowGraphBuilder
 
         foreach (var child in node.GetChildNodes())
             CollectMatchExpressionSubjects(child, into);
-    }
-
-    /// <summary>
-    /// Recursively scans an AST node tree for AwaitExpression nodes.
-    /// </summary>
-    private static bool ContainsAwaitExpression(Node node)
-    {
-        if (node is AwaitExpression)
-            return true;
-
-        foreach (var child in node.GetChildNodes())
-        {
-            if (ContainsAwaitExpression(child))
-                return true;
-        }
-
-        return false;
     }
 
     private void BuildReturn(ReturnStatement stmt)
