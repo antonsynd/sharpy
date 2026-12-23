@@ -58,15 +58,7 @@ namespace Sharpy
         {
             RequireNonEmpty(a, nameof(Median));
 
-            var copy = new double[a.Size];
-            var iter = new BroadcastedIterator<double>(a, a.Shape);
-            for (int i = 0; i < a.Size; i++)
-            {
-                copy[i] = iter.Current;
-                iter.MoveNext();
-            }
-
-            return MedianInPlace(copy);
+            return MedianInPlace(a.ToArray());
         }
 
         // -- Along-axis reductions (produce an array with one less dimension) -------

@@ -70,13 +70,7 @@ namespace Sharpy
             }
 
             int n = a.Size;
-            var buffer = new BclComplex[n];
-            int offset = a._offset;
-            int stride = n == 0 ? 0 : a._strides[0];
-            for (int i = 0; i < n; i++)
-            {
-                buffer[i] = a._data[offset + i * stride];
-            }
+            var buffer = a.ToArray();
 
             Fourier.Forward(buffer, FourierOptions.AsymmetricScaling);
             return new NdArray<BclComplex>(buffer, new[] { n });
@@ -102,13 +96,7 @@ namespace Sharpy
             }
 
             int n = a.Size;
-            var buffer = new BclComplex[n];
-            int offset = a._offset;
-            int stride = n == 0 ? 0 : a._strides[0];
-            for (int i = 0; i < n; i++)
-            {
-                buffer[i] = a._data[offset + i * stride];
-            }
+            var buffer = a.ToArray();
 
             Fourier.Inverse(buffer, FourierOptions.AsymmetricScaling);
             return new NdArray<BclComplex>(buffer, new[] { n });

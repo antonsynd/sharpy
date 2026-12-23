@@ -217,13 +217,7 @@ namespace Sharpy
             }
 
             var data = new T[size];
-
-            // Materialize source values via flat stride-aware indexing so views work correctly.
-            var source = new T[n];
-            for (int i = 0; i < n; i++)
-            {
-                source[i] = a._data[a._offset + i * a._strides[0]];
-            }
+            var source = a.ToArray();
 
             lock (RngLock)
             {

@@ -99,10 +99,11 @@ namespace Sharpy
         public T[] ToArray()
         {
             var result = new T[Size];
-            int i = 0;
-            foreach (var item in this)
+            var iter = new BroadcastedIterator<T>(this, _shape);
+            for (int i = 0; i < result.Length; i++)
             {
-                result[i++] = item;
+                result[i] = iter.Current;
+                iter.MoveNext();
             }
 
             return result;

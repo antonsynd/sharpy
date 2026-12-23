@@ -19,8 +19,7 @@ namespace Sharpy
                 throw new ArgumentNullException(nameof(a));
             }
 
-            var flat = new double[a.Size];
-            a.CopyToFlat(flat);
+            var flat = a.ToArray();
             System.Array.Sort(flat);
             return new NdArray<double>(flat, new[] { a.Size });
         }
@@ -36,8 +35,7 @@ namespace Sharpy
                 throw new ArgumentNullException(nameof(a));
             }
 
-            var flat = new double[a.Size];
-            a.CopyToFlat(flat);
+            var flat = a.ToArray();
 
             var indices = new int[a.Size];
             for (int i = 0; i < indices.Length; i++)
@@ -66,8 +64,7 @@ namespace Sharpy
                 throw new ArgumentNullException(nameof(a));
             }
 
-            var flat = new double[a.Size];
-            a.CopyToFlat(flat);
+            var flat = a.ToArray();
             System.Array.Sort(flat);
 
             // Compact in-place using strict-greater since sorted; NaN sorts to the end.
@@ -107,11 +104,8 @@ namespace Sharpy
                 throw new ValueError("object too deep for desired array");
             }
 
-            var aFlat = new double[a.Size];
-            a.CopyToFlat(aFlat);
-
-            var vFlat = new double[values.Size];
-            values.CopyToFlat(vFlat);
+            var aFlat = a.ToArray();
+            var vFlat = values.ToArray();
 
             var result = new long[values.Size];
             for (int i = 0; i < vFlat.Length; i++)
