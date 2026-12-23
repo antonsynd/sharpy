@@ -167,18 +167,29 @@ internal class CachedModuleDiscovery
     }
 
     /// <summary>
+    /// The entry for <paramref name="moduleName"/> in each loaded index that has one. Lazy: an index
+    /// is not loaded until the caller reaches it.
+    /// </summary>
+    private IEnumerable<ModuleOverloads> ModulesNamed(string moduleName)
+    {
+        foreach (var lazy in _loadedIndices.Values)
+        {
+            if (lazy.Value.Modules.TryGetValue(moduleName, out var moduleOverloads))
+            {
+                yield return moduleOverloads;
+            }
+        }
+    }
+
+    /// <summary>
     /// Get all function symbols from a specific module.
     /// </summary>
     public List<FunctionSymbol> GetModuleFunctions(string moduleName)
     {
         var functions = new List<FunctionSymbol>();
 
-        foreach (var lazy in _loadedIndices.Values)
+        foreach (var moduleOverloads in ModulesNamed(moduleName))
         {
-            var index = lazy.Value;
-            if (!index.Modules.TryGetValue(moduleName, out var moduleOverloads))
-                continue;
-
             foreach (var (functionName, signatures) in moduleOverloads.Functions)
             {
                 foreach (var signature in signatures)
@@ -198,12 +209,8 @@ internal class CachedModuleDiscovery
     {
         var types = new List<TypeSymbol>();
 
-        foreach (var lazy in _loadedIndices.Values)
+        foreach (var moduleOverloads in ModulesNamed(moduleName))
         {
-            var index = lazy.Value;
-            if (!index.Modules.TryGetValue(moduleName, out var moduleOverloads))
-                continue;
-
             foreach (var typeInfo in moduleOverloads.Types)
             {
                 // Reuse pre-computed TypeSymbol if available (for reference identity).
@@ -500,12 +507,8 @@ internal class CachedModuleDiscovery
     {
         var fields = new List<(string Name, SemanticType Type, bool IsConst, string? ClrName, string? RecordedPythonName)>();
 
-        foreach (var lazy in _loadedIndices.Values)
+        foreach (var moduleOverloads in ModulesNamed(moduleName))
         {
-            var index = lazy.Value;
-            if (!index.Modules.TryGetValue(moduleName, out var moduleOverloads))
-                continue;
-
             foreach (var (fieldName, fieldSignature) in moduleOverloads.Fields)
             {
                 var semanticType = ConvertTypeSignature(fieldSignature.FieldType);
@@ -522,11 +525,9 @@ internal class CachedModuleDiscovery
     /// </summary>
     public string? GetModuleCSharpNamespace(string moduleName)
     {
-        foreach (var lazy in _loadedIndices.Values)
+        foreach (var moduleOverloads in ModulesNamed(moduleName))
         {
-            var index = lazy.Value;
-            if (index.Modules.TryGetValue(moduleName, out var moduleOverloads)
-                && moduleOverloads.CSharpNamespace != null)
+            if (moduleOverloads.CSharpNamespace != null)
             {
                 return moduleOverloads.CSharpNamespace;
             }
@@ -541,11 +542,9 @@ internal class CachedModuleDiscovery
     /// </summary>
     public string? GetModuleCSharpClassName(string moduleName)
     {
-        foreach (var lazy in _loadedIndices.Values)
+        foreach (var moduleOverloads in ModulesNamed(moduleName))
         {
-            var index = lazy.Value;
-            if (index.Modules.TryGetValue(moduleName, out var moduleOverloads)
-                && moduleOverloads.CSharpClassName != null)
+            if (moduleOverloads.CSharpClassName != null)
             {
                 return moduleOverloads.CSharpClassName;
             }
@@ -563,10 +562,9 @@ internal class CachedModuleDiscovery
     /// </summary>
     public ModuleLoadEntry? GetModuleLoadEntry(string moduleName)
     {
-        foreach (var lazy in _loadedIndices.Values)
+        foreach (var moduleOverloads in ModulesNamed(moduleName))
         {
-            if (lazy.Value.Modules.TryGetValue(moduleName, out var moduleOverloads)
-                && moduleOverloads.LoadEntry is { } entry)
+            if (moduleOverloads.LoadEntry is { } entry)
             {
                 return new ModuleLoadEntry(entry.MembersClassFullName, entry.HasSweep);
             }
@@ -583,10 +581,9 @@ internal class CachedModuleDiscovery
     /// </summary>
     internal bool? IsModuleFieldGuarded(string moduleName, string fieldName)
     {
-        foreach (var lazy in _loadedIndices.Values)
+        foreach (var moduleOverloads in ModulesNamed(moduleName))
         {
-            if (lazy.Value.Modules.TryGetValue(moduleName, out var moduleOverloads)
-                && moduleOverloads.Fields.TryGetValue(fieldName, out var field))
+            if (moduleOverloads.Fields.TryGetValue(fieldName, out var field))
             {
                 return field.IsGuarded;
             }
@@ -603,11 +600,10 @@ internal class CachedModuleDiscovery
     /// </summary>
     public bool IsAttributeDeclaredModule(string moduleName)
     {
-        foreach (var lazy in _loadedIndices.Values)
+        foreach (var moduleOverloads in ModulesNamed(moduleName))
         {
-            if (lazy.Value.Modules.TryGetValue(moduleName, out var moduleOverloads)
-                && (moduleOverloads.CSharpClassName != null
-                    || moduleOverloads.Types.Any(t => t.IsModuleType)))
+            if (moduleOverloads.CSharpClassName != null
+                || moduleOverloads.Types.Any(t => t.IsModuleType))
             {
                 return true;
             }
@@ -621,11 +617,9 @@ internal class CachedModuleDiscovery
     /// </summary>
     public string? GetModuleDocumentation(string moduleName)
     {
-        foreach (var lazy in _loadedIndices.Values)
+        foreach (var moduleOverloads in ModulesNamed(moduleName))
         {
-            var index = lazy.Value;
-            if (index.Modules.TryGetValue(moduleName, out var moduleOverloads)
-                && moduleOverloads.Documentation != null)
+            if (moduleOverloads.Documentation != null)
             {
                 return moduleOverloads.Documentation;
             }
