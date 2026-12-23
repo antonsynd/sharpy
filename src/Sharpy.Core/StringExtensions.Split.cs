@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 
 namespace Sharpy
 {
@@ -180,54 +179,38 @@ namespace Sharpy
                 return result;
             }
 
-            var currentLine = new StringBuilder();
+            // AsSpan(..).ToString(), not Substring: a string without breaks yields a copy, not s itself.
+            int start = 0;
             for (int i = 0; i < s.Length; i++)
             {
                 char c = s[i];
+                if (!IsLineBreak(c))
+                {
+                    continue;
+                }
 
-                if (c == '\r')
+                int end = i;
+                if (c == '\r' && i + 1 < s.Length && s[i + 1] == '\n')
                 {
-                    if (i + 1 < s.Length && s[i + 1] == '\n')
-                    {
-                        if (keepends)
-                        {
-                            currentLine.Append("\r\n");
-                        }
-                        i++;
-                    }
-                    else
-                    {
-                        if (keepends)
-                        {
-                            currentLine.Append(c);
-                        }
-                    }
-                    result.Add(currentLine.ToString());
-                    currentLine.Clear();
+                    i++;
                 }
-                else if (c == '\n' || c == '\x0B' || c == '\x0C'
-                    || c == '\x1C' || c == '\x1D' || c == '\x1E'
-                    || c == '\x85' || c == '\u2028' || c == '\u2029')
-                {
-                    if (keepends)
-                    {
-                        currentLine.Append(c);
-                    }
-                    result.Add(currentLine.ToString());
-                    currentLine.Clear();
-                }
-                else
-                {
-                    currentLine.Append(c);
-                }
+                result.Add(s.AsSpan(start, (keepends ? i + 1 : end) - start).ToString());
+                start = i + 1;
             }
 
-            if (currentLine.Length > 0)
+            if (start < s.Length)
             {
-                result.Add(currentLine.ToString());
+                result.Add(s.AsSpan(start).ToString());
             }
 
             return result;
+        }
+
+        private static bool IsLineBreak(char c)
+        {
+            return c == '\r' || c == '\n' || c == '\x0B' || c == '\x0C'
+                || c == '\x1C' || c == '\x1D' || c == '\x1E'
+                || c == '\x85' || c == '\u2028' || c == '\u2029';
         }
 
         /// <summary>
