@@ -219,7 +219,7 @@ namespace Sharpy
             return acc;
         }
 
-        private static int NormalizeAxis(int axis, int ndim)
+        internal static int NormalizeAxis(int axis, int ndim)
         {
             int a = axis < 0 ? axis + ndim : axis;
             if (a < 0 || a >= ndim)

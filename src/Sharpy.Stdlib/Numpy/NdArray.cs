@@ -33,21 +33,7 @@ namespace Sharpy
                 throw new ArgumentNullException(nameof(data));
             }
 
-            if (shape == null)
-            {
-                throw new ArgumentNullException(nameof(shape));
-            }
-
-            int size = 1;
-            for (int i = 0; i < shape.Length; i++)
-            {
-                if (shape[i] < 0)
-                {
-                    throw new ValueError("negative dimensions are not allowed");
-                }
-
-                size = checked(size * shape[i]);
-            }
+            int size = Numpy.ProductOfShape(shape);
 
             if (data.Length != size)
             {

@@ -28,7 +28,7 @@ namespace Sharpy
             }
 
             int ndim = arrays[0].Ndim;
-            int normalizedAxis = NormalizeAxisForRank(axis, ndim);
+            int normalizedAxis = NormalizeAxis(axis, ndim);
 
             // Validate every input has the same rank, and the same shape on every non-axis dim.
             int axisTotal = 0;
@@ -66,12 +66,7 @@ namespace Sharpy
 
             int[] outShape = arrays[0].Shape;
             outShape[normalizedAxis] = axisTotal;
-            int outSize = 1;
-            for (int i = 0; i < outShape.Length; i++)
-            {
-                outSize = checked(outSize * outShape[i]);
-            }
-
+            int outSize = ProductOfShapeChecked(outShape);
             var outData = new double[outSize];
 
             // Copy each input along the concatenation axis into the destination buffer.
@@ -105,7 +100,7 @@ namespace Sharpy
 
             int innerNdim = arrays[0].Ndim;
             int outRank = innerNdim + 1;
-            int normalizedAxis = NormalizeAxisForRank(axis, outRank);
+            int normalizedAxis = NormalizeAxis(axis, outRank);
 
             // Every input must share the same shape.
             for (int i = 1; i < arrays.Length; i++)
@@ -228,7 +223,7 @@ namespace Sharpy
                 throw new ArgumentNullException(nameof(indices));
             }
 
-            int normalizedAxis = NormalizeAxisForRank(axis, a.Ndim);
+            int normalizedAxis = NormalizeAxis(axis, a.Ndim);
             int axisLen = a.Shape[normalizedAxis];
 
             // Build slice boundaries: 0, indices..., axisLen.
@@ -308,7 +303,7 @@ namespace Sharpy
                 throw new ValueError("number sections must be larger than 0.");
             }
 
-            int normalizedAxis = NormalizeAxisForRank(axis, a.Ndim);
+            int normalizedAxis = NormalizeAxis(axis, a.Ndim);
             int axisLen = a.Shape[normalizedAxis];
 
             if (axisLen % sections != 0)
@@ -354,12 +349,7 @@ namespace Sharpy
             int[] shape = Broadcasting.BroadcastShapes(condition.Shape, x.Shape);
             shape = Broadcasting.BroadcastShapes(shape, y.Shape);
 
-            int total = 1;
-            for (int i = 0; i < shape.Length; i++)
-            {
-                total = checked(total * shape[i]);
-            }
-
+            int total = ProductOfShapeChecked(shape);
             var data = new double[total];
             var itc = new BroadcastedIterator<bool>(condition, shape);
             var itx = new BroadcastedIterator<double>(x, shape);
@@ -411,18 +401,6 @@ namespace Sharpy
         }
 
         // -- Internal helpers -------------------------------------------------------
-
-        private static int NormalizeAxisForRank(int axis, int rank)
-        {
-            int a = axis < 0 ? axis + rank : axis;
-            if (a < 0 || a >= rank)
-            {
-                // numpy raises AxisError, a ValueError (and IndexError) subclass (#2461).
-                throw new ValueError($"axis {axis} is out of bounds for array of dimension {rank}");
-            }
-
-            return a;
-        }
 
         // Copy elements from `src` into `dest` at position `writeOffsetAlongAxis` along `axis`,
         // where `dest` has shape `destShape` in row-major order.

@@ -184,13 +184,7 @@ namespace Sharpy
             _flatOffset = source._offset;
             _position = 0;
 
-            int total = 1;
-            for (int i = 0; i < targetShape.Length; i++)
-            {
-                total = checked(total * targetShape[i]);
-            }
-
-            _total = total;
+            _total = Numpy.ProductOfShapeChecked(targetShape);
         }
 
         /// <summary>Total number of elements that will be produced.</summary>

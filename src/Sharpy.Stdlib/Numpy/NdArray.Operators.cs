@@ -86,12 +86,7 @@ namespace Sharpy
             }
 
             int[] shape = Broadcasting.BroadcastShapes(a._shape, b._shape);
-            int total = 1;
-            for (int i = 0; i < shape.Length; i++)
-            {
-                total = checked(total * shape[i]);
-            }
-
+            int total = Numpy.ProductOfShapeChecked(shape);
             var data = new T[total];
             var ita = new BroadcastedIterator<T>(a, shape);
             var itb = new BroadcastedIterator<T>(b, shape);

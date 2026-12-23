@@ -144,11 +144,6 @@ namespace Sharpy
         /// <param name="value">Fill value.</param>
         public static NdArray<T> Full<T>(int[] shape, T value) where T : struct, IEquatable<T>
         {
-            if (shape == null)
-            {
-                throw new ArgumentNullException(nameof(shape));
-            }
-
             int size = ProductOfShape(shape);
             var data = new T[size];
             for (int i = 0; i < size; i++)
@@ -298,7 +293,7 @@ namespace Sharpy
         /// <param name="b">Right operand.</param>
         public static NdArray<double> Matmul(NdArray<double> a, NdArray<double> b) => NumpyLinalg.Matmul(a, b);
 
-        private static int ProductOfShape(int[] shape)
+        internal static int ProductOfShape(int[] shape)
         {
             if (shape == null)
             {

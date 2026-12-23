@@ -64,12 +64,7 @@ namespace Sharpy
             }
 
             int[] shape = Broadcasting.BroadcastShapes(a.Shape, b.Shape);
-            int total = 1;
-            for (int i = 0; i < shape.Length; i++)
-            {
-                total = checked(total * shape[i]);
-            }
-
+            int total = ProductOfShapeChecked(shape);
             var data = new bool[total];
             var ita = new BroadcastedIterator<T>(a, shape);
             var itb = new BroadcastedIterator<T>(b, shape);

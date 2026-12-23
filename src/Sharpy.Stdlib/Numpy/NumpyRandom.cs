@@ -42,12 +42,7 @@ namespace Sharpy
         /// <param name="shape">Shape of the result. May be empty (returns a 0-D scalar array).</param>
         public static NdArray<double> Rand(params int[] shape)
         {
-            if (shape == null)
-            {
-                throw new ArgumentNullException(nameof(shape));
-            }
-
-            int size = ProductOfShape(shape);
+            int size = Numpy.ProductOfShape(shape);
             var data = new double[size];
             lock (RngLock)
             {
@@ -67,12 +62,7 @@ namespace Sharpy
         /// <param name="shape">Shape of the result.</param>
         public static NdArray<double> Randn(params int[] shape)
         {
-            if (shape == null)
-            {
-                throw new ArgumentNullException(nameof(shape));
-            }
-
-            int size = ProductOfShape(shape);
+            int size = Numpy.ProductOfShape(shape);
             var data = new double[size];
             lock (RngLock)
             {
@@ -105,7 +95,7 @@ namespace Sharpy
                 throw new ValueError($"high ({high}) must be greater than low ({low})");
             }
 
-            int size = ProductOfShape(shape);
+            int size = Numpy.ProductOfShape(shape);
             var data = new int[size];
             lock (RngLock)
             {
@@ -138,7 +128,7 @@ namespace Sharpy
                 throw new ValueError($"scale must be non-negative, got {scale}");
             }
 
-            int size = ProductOfShape(shape);
+            int size = Numpy.ProductOfShape(shape);
             var data = new double[size];
             lock (RngLock)
             {
@@ -171,7 +161,7 @@ namespace Sharpy
                 throw new ValueError($"high ({high}) must be greater than or equal to low ({low})");
             }
 
-            int size = ProductOfShape(shape);
+            int size = Numpy.ProductOfShape(shape);
             var data = new double[size];
             lock (RngLock)
             {
@@ -365,22 +355,6 @@ namespace Sharpy
                     idx[d] = 0;
                 }
             }
-        }
-
-        private static int ProductOfShape(int[] shape)
-        {
-            int size = 1;
-            for (int i = 0; i < shape.Length; i++)
-            {
-                if (shape[i] < 0)
-                {
-                    throw new ValueError("negative dimensions are not allowed");
-                }
-
-                size = checked(size * shape[i]);
-            }
-
-            return size;
         }
     }
 }
