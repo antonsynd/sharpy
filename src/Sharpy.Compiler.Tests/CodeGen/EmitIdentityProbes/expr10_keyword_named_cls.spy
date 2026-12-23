@@ -1,0 +1,17 @@
+# A keyword-only parameter named cls is left out of the parameter list the reordering path matches, so its
+# keyword argument is appended by the second keyword tail: late-bound (the suffixed name) and with a constant default.
+def seen(n: int) -> int:
+    print("seen", n)
+    return n
+
+def late(a: int, *rest: int, cls: int => a + 1) -> int:
+    return a + cls
+
+def early(a: int, *rest: int, cls: int = 3) -> int:
+    return a + cls
+
+def main():
+    print(late(1, cls=seen(5)))
+    print(late(1, 2, cls=seen(6)))
+    print(late(1), early(1))
+    print(early(1, cls=seen(7)))

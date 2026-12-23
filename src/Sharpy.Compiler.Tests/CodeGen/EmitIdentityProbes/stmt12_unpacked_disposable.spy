@@ -1,0 +1,25 @@
+# A tuple target on a disposable. The checker skips the target of an item whose call is named
+# `assert_raises`, so a method of that name gives a disposable with a tuple target, alone (no argument)
+# or among several items. The value is read by index, so the type has __getitem__.
+from system import IDisposable
+from system.io import StringReader
+
+class Pair(IDisposable):
+    def __getitem__(self, index: int) -> int:
+        return index + 10
+
+    def dispose(self) -> None:
+        print("disposed")
+
+class Doors:
+    @static
+    def assert_raises() -> Pair:
+        return Pair()
+
+def main():
+    with Doors.assert_raises() as (a, b):
+        print("alone")
+    with StringReader("x") as reader, Doors.assert_raises() as (c, d):
+        print(reader.read_to_end())
+    with Doors.assert_raises() as (e, f), StringReader("y") as reader:
+        print(reader.read_to_end())

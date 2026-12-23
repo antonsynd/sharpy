@@ -1,0 +1,19 @@
+# `Self` in the constraint of a type parameter: a constraint has no recorded type, so the mapper works
+# from the written name and prints it as it stands. The C# does not compile; compare the emission only.
+interface IPeer[K]:
+    def meet(self, other: K) -> int: ...
+
+class Node[T: IPeer[Self]]:
+    size: int = 1
+
+    def pick[U: IPeer[Self]](self, other: U) -> int:
+        return self.size
+
+struct Mark[T: IPeer[Self?]]:
+    size: int = 1
+
+interface IGroup[T: Self]:
+    def count(self) -> int: ...
+
+def main():
+    print("peers")
