@@ -29,12 +29,6 @@ internal static class SymbolFormatter
     /// </summary>
     public static string FormatSymbolWithDocs(Symbol symbol)
     {
-        var signature = FormatSymbol(symbol);
-        var sb = new StringBuilder();
-        sb.Append("```sharpy\n");
-        sb.Append(signature);
-        sb.Append("\n```");
-
         var documentation = symbol.Documentation;
         // Fall back to dunder documentation if no explicit docs
         if (string.IsNullOrEmpty(documentation) && symbol is FunctionSymbol fs
@@ -48,13 +42,14 @@ internal static class SymbolFormatter
             documentation = ModuleDocumentation.GetSummary(ms.Name);
         }
 
-        if (!string.IsNullOrEmpty(documentation))
-        {
-            sb.Append("\n\n");
-            sb.Append(documentation);
-        }
+        return WithDocs(FormatSymbol(symbol), documentation);
+    }
 
-        return sb.ToString();
+    /// <summary>The signature as a markdown code block, with the documentation (if any) as a paragraph below it.</summary>
+    private static string WithDocs(string signature, string? documentation)
+    {
+        var block = $"```sharpy\n{signature}\n```";
+        return string.IsNullOrEmpty(documentation) ? block : $"{block}\n\n{documentation}";
     }
 
     public static string FormatTypeInfo(SemanticType type)
@@ -146,23 +141,8 @@ internal static class SymbolFormatter
         return sb.ToString();
     }
 
-    public static string FormatPropertyWithDocs(PropertySymbol prop)
-    {
-        var typeStr = prop.Type?.GetDisplayName() ?? "unknown";
-        var sb = new StringBuilder();
-        sb.Append("```sharpy\n");
-        sb.Append("(property) ");
-        sb.Append(prop.Name);
-        sb.Append(": ");
-        sb.Append(typeStr);
-        sb.Append("\n```");
-        if (!string.IsNullOrEmpty(prop.Documentation))
-        {
-            sb.Append("\n\n");
-            sb.Append(prop.Documentation);
-        }
-        return sb.ToString();
-    }
+    public static string FormatPropertyWithDocs(PropertySymbol prop) =>
+        WithDocs($"(property) {prop.Name}: {prop.Type?.GetDisplayName() ?? "unknown"}", prop.Documentation);
 
     private static string FormatType(TypeSymbol t)
     {
