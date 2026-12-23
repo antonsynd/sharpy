@@ -98,21 +98,6 @@ internal partial class RoslynEmitter
             .Select(GenerateParameter)
             .ToArray();
 
-        // Track parameters as declared variables
-        foreach (var param in func.Parameters)
-        {
-            var paramName = ParameterCSharpName(param);
-            if (param.IsLateBound)
-            {
-                // The C# parameter is named `y__lb`; the preamble local is named `y`
-            }
-            else
-            {
-            }
-            // Also track in version map so assignments to parameters work correctly
-            var baseName = ParameterCSharpName(param);
-        }
-
         // Generate method body, prepending late-bound default locals
         var preamble = GenerateLateBoundPreamble(func.Parameters);
         var body = Block(preamble.Concat(GenerateSuite(func.Body)));

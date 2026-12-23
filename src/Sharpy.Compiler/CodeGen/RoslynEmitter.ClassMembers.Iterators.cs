@@ -73,15 +73,6 @@ internal partial class RoslynEmitter
         {
             ResetMethodScope();
 
-            // Track parameters (skip self)
-            foreach (var param in funcDef.Parameters)
-            {
-                if (string.Equals(param.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
-                    continue;
-                var paramName = ParameterCSharpName(param);
-                var baseName = ParameterCSharpName(param);
-            }
-
             var body = GenerateSuiteBlock(funcDef.Body);
 
             var nextImpl = MethodDeclaration(elementType, "NextImpl")
@@ -173,15 +164,6 @@ internal partial class RoslynEmitter
         // Set up method scope — same pattern as GenerateClassMethod
         ResetMethodScope();
 
-        // Track parameters (skip self) — same as GenerateClassMethod
-        foreach (var param in funcDef.Parameters)
-        {
-            if (string.Equals(param.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
-                continue;
-            var paramName = ParameterCSharpName(param);
-            var baseName = ParameterCSharpName(param);
-        }
-
         // Generate body from user's __reversed__ implementation
         var body = GenerateSuiteBlock(funcDef.Body);
 
@@ -241,15 +223,6 @@ internal partial class RoslynEmitter
 
         // Set up method scope
         ResetMethodScope();
-
-        // Track parameters (skip self)
-        foreach (var param in funcDef.Parameters)
-        {
-            if (string.Equals(param.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
-                continue;
-            var paramName = ParameterCSharpName(param);
-            var baseName = ParameterCSharpName(param);
-        }
 
         BlockSyntax body;
         if (isGenerator)

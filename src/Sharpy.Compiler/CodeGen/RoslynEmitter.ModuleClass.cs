@@ -231,12 +231,6 @@ internal partial class RoslynEmitter
                     ExpressionStatement(InvocationExpression(IdentifierName(ModuleLoadName))))));
             }
 
-            // After generating class/struct/function declarations, clear local scope tracking
-            // so that parameter names from their methods don't leak into module-level code
-            if (stmt is ClassDef or StructDef or FunctionDef or InterfaceDef or EnumDef or UnionDef or DelegateDef or EventDef)
-            {
-            }
-
             if (member is MemberDeclarationSyntax memberDecl)
             {
                 // Declarations are collected in source order; the types among them are partitioned
@@ -823,24 +817,6 @@ internal partial class RoslynEmitter
                 .ToArray();
             var orderedParams = ReorderParametersForCSharp(paramsExcludingFixtures);
             var parameters = orderedParams.Select(GenerateParameter).ToArray();
-
-            foreach (var param in paramsExcludingFixtures)
-            {
-                var paramName = ParameterCSharpName(param);
-                if (param.IsLateBound)
-                {
-                }
-                else
-                {
-                }
-                var baseName = ParameterCSharpName(param);
-            }
-
-            // Track fixture-injected names as declared variables to avoid versioning collisions.
-            foreach (var (parameter, _) in consumedForFunc)
-            {
-                var localName = ParameterCSharpName(parameter);
-            }
 
             var preamble = GenerateLateBoundPreamble(paramsExcludingFixtures);
             var fixturePrelude = GenerateFixturePrelude(consumedForFunc);

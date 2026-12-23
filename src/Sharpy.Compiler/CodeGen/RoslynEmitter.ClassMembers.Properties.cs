@@ -179,13 +179,6 @@ internal partial class RoslynEmitter
         {
             ResetMethodScope();
 
-            // Track the index parameter as a declared variable
-            if (indexParam != null)
-            {
-                var paramName = ParameterCSharpName(indexParam);
-                var baseName = ParameterCSharpName(indexParam);
-            }
-
             if (isAbstract)
             {
                 accessors.Add(AccessorDeclaration(SyntaxKind.GetAccessorDeclaration)
@@ -209,18 +202,8 @@ internal partial class RoslynEmitter
             // the mapping the body referenced the Sharpy spelling, which no C# declaration
             // introduces: `def __setitem__(self, i: int, v: int)` emitted `v` and came back as
             // CS0103 behind SPY0908, while the same method spelled `value` compiled by accident
-            // (#1529). The INDEX parameter is a real declared parameter and is registered normally.
+            // (#1529).
             var valueParamName = IndexerValueParamName(setItemFunc.Parameters);
-
-            foreach (var param in setItemFunc.Parameters)
-            {
-                if (string.Equals(param.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(param.Name, PythonNames.Cls, StringComparison.OrdinalIgnoreCase))
-                    continue;
-                var paramName = ParameterCSharpName(param);
-                var baseName = ParameterCSharpName(param);
-            }
-
 
             if (isAbstract)
             {
@@ -467,14 +450,6 @@ internal partial class RoslynEmitter
         {
             ResetMethodScope();
 
-            foreach (var param in customGetter.Parameters)
-            {
-                if (string.Equals(param.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
-                    continue;
-                var paramName = ParameterCSharpName(param);
-                var baseName = ParameterCSharpName(param);
-            }
-
             var bodyStatements = GenerateSuite(customGetter.Body);
             accessors.Add(WithAccessorAccess(
                 AccessorDeclaration(SyntaxKind.GetAccessorDeclaration).WithBody(Block(bodyStatements)),
@@ -591,21 +566,6 @@ internal partial class RoslynEmitter
                     accessorKind = SyntaxKind.GetAccessorDeclaration;
                     writesValue = false;
                     break;
-            }
-
-            if (writesValue)
-            {
-            }
-            else
-            {
-                // A getter has no incoming value and so no C# name to map its parameters onto. They
-                // are registered here only to keep today's behavior; a non-`self` parameter on a
-                // getter is a shape C# cannot express and is refused in #1406, not mapped here.
-                foreach (var param in prop.Parameters)
-                {
-                    if (string.Equals(param.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
-                        continue;
-                }
             }
 
             var accessor = AccessorDeclaration(accessorKind);
@@ -1012,16 +972,6 @@ internal partial class RoslynEmitter
 
         bool writesValue = propDef.Accessor is PropertyAccessor.Set or PropertyAccessor.Init;
 
-        // A getter's parameters have no C# name to map onto; see GenerateCombinedFunctionStyleProperty.
-        if (!writesValue)
-        {
-            foreach (var param in propDef.Parameters)
-            {
-                if (string.Equals(param.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
-                    continue;
-            }
-        }
-
         var funcStylePropSymbol = _currentTypeSymbol?.FindProperty(propDef.Name, propDef.ExplicitInterface);
         bool isAbstract = funcStylePropSymbol?.IsAbstract
             ?? propDef.Decorators.Any(d => !d.IsBracketAttribute && d.Name == DecoratorNames.Abstract);
@@ -1070,11 +1020,6 @@ internal partial class RoslynEmitter
         }
         else
         {
-            // For setter, track the 'value' parameter
-            if (writesValue)
-            {
-            }
-
             // The setter's declared parameter maps onto that implicit `value` (#1405).
             using var valueRewrite = AccessorParamRewrite(
                 writesValue ? AccessorValueParamName(propDef.Parameters) : null, "value");

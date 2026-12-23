@@ -26,10 +26,6 @@ internal partial class RoslynEmitter
         // Clear declared variables and version tracking for new method scope
         ResetMethodScope();
 
-        // Pre-scan the constructor body to collect all variable names that will be declared.
-        // This enables us to avoid generating versioned names (x_1, x_2) that collide
-        // with user-declared variables.
-
         // Process decorators to determine modifiers
         var modifiers = GenerateMethodModifiers(MemberAccessKeyword(func), func.Decorators);
 
@@ -48,16 +44,6 @@ internal partial class RoslynEmitter
             .ToDictionary(
                 p => p.Name,
                 p => ParameterCSharpName(p));
-
-        // Track parameters as declared variables
-        foreach (var param in func.Parameters)
-        {
-            if (string.Equals(param.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
-                continue;
-            var paramName = ParameterCSharpName(param);
-            // Also track in version map so assignments to parameters work correctly
-            var baseName = ParameterCSharpName(param);
-        }
 
         // Find the first top-level super().__init__() / self.__init__() statement and convert it to
         // the constructor initializer (: base(...) / : this(...)). The classification is the shared

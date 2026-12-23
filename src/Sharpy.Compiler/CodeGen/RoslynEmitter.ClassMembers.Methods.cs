@@ -40,10 +40,6 @@ internal partial class RoslynEmitter
             _isInTestFunction = true;
         }
 
-        // Pre-scan the method body to collect all variable names that will be declared.
-        // This enables us to avoid generating versioned names (x_1, x_2) that collide
-        // with user-declared variables.
-
         // For class methods, use DunderMapping for dunders, NameCasing for regular names
         var mangledName = DunderMapping.ResolveCSharpName(func.Name)
             ?? NameCasing.ResolveMethod(func.Name, func.IsNameBacktickEscaped);
@@ -217,24 +213,6 @@ internal partial class RoslynEmitter
         var parameters = orderedMethodParams
             .Select(GenerateParameter)
             .ToArray();
-
-        // Track parameters as declared variables
-        foreach (var param in func.Parameters)
-        {
-            if (string.Equals(param.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(param.Name, PythonNames.Cls, StringComparison.OrdinalIgnoreCase))
-                continue;
-            var paramName = ParameterCSharpName(param);
-            if (param.IsLateBound)
-            {
-                // The C# parameter is named `y__lb`; the preamble local is named `y`
-            }
-            else
-            {
-            }
-            // Also track in version map so assignments to parameters work correctly
-            var baseName = ParameterCSharpName(param);
-        }
 
         var methodSymbolByName = methodSymbol
             ?? _currentTypeSymbol?.Methods.FirstOrDefault(m => m.Name == func.Name);
@@ -623,15 +601,6 @@ internal partial class RoslynEmitter
         {
             // Default interface method: emit the full body
             ResetMethodScope();
-
-            // Track parameters as declared variables (skip self)
-            foreach (var param in func.Parameters)
-            {
-                if (string.Equals(param.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
-                    continue;
-                var paramName = ParameterCSharpName(param);
-                var baseName = ParameterCSharpName(param);
-            }
 
             var bodyStatements = GenerateSuite(func.Body);
             method = method.WithBody(AttachLineDirectiveToBlock(
