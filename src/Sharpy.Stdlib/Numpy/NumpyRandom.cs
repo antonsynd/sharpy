@@ -60,21 +60,7 @@ namespace Sharpy
         /// Random samples from the standard normal distribution (mean 0, stddev 1).
         /// </summary>
         /// <param name="shape">Shape of the result.</param>
-        public static NdArray<double> Randn(params int[] shape)
-        {
-            int size = Numpy.ProductOfShape(shape);
-            var data = new double[size];
-            lock (RngLock)
-            {
-                var rng = _rng;
-                for (int i = 0; i < size; i++)
-                {
-                    data[i] = MathNet.Numerics.Distributions.Normal.Sample(rng, 0.0, 1.0);
-                }
-            }
-
-            return new NdArray<double>(data, shape);
-        }
+        public static NdArray<double> Randn(params int[] shape) => Normal(0.0, 1.0, shape);
 
         /// <summary>
         /// Random integers from the half-open interval <c>[low, high)</c>.
