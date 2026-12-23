@@ -6,6 +6,29 @@ namespace Sharpy.Compiler.Lexer;
 
 public partial class Lexer
 {
+    /// <summary>
+    /// Advances past a string literal's prefix (<paramref name="prefixLength"/> characters) and its opening
+    /// quote or triple quote.
+    /// </summary>
+    private (char Quote, bool IsTriple) ReadOpeningQuote(int prefixLength)
+    {
+        var quote = _source[_position + prefixLength];
+        _position += prefixLength + 1;
+        _column += prefixLength + 1;
+
+        var isTriple = _position + 1 < _source.Length &&
+                       _source[_position] == quote &&
+                       _source[_position + 1] == quote;
+
+        if (isTriple)
+        {
+            _position += 2;
+            _column += 2;
+        }
+
+        return (quote, isTriple);
+    }
+
     // String/raw-string tokens set SourceLength so Token.Length reflects the full source
     // extent (including quotes and r prefix) for accurate diagnostic spans and LSP features.
     // FString tokens (Lexer.FStrings.cs) don't need this because their Value already
@@ -15,25 +38,22 @@ public partial class Lexer
         var startLine = _line;
         var startColumn = _column;
         var startPosition = _position;
-        var quote = _source[_position];
-        var sb = new StringBuilder();
-
-        _position++;
-        _column++;
-
-        // Check for triple-quoted string
-        var isTriple = _position + 1 < _source.Length &&
-                       _source[_position] == quote &&
-                       _source[_position + 1] == quote;
+        var (quote, isTriple) = ReadOpeningQuote(0);
 
         if (isTriple)
         {
-            _position += 2;
-            _column += 2;
             return ReadTripleQuotedString(quote, startLine, startColumn, startPosition);
         }
 
-        // Single-line string
+        return ReadShortString(quote, startLine, startColumn, startPosition);
+    }
+
+    /// <summary>
+    /// The rest of a single-quoted string (plain or <c>d</c>), from just past its opening quote.
+    /// </summary>
+    private Token ReadShortString(char quote, int startLine, int startColumn, int startPosition)
+    {
+        var sb = new StringBuilder();
         while (_position < _source.Length)
         {
             var c = _source[_position];
@@ -128,24 +148,10 @@ public partial class Lexer
         var startLine = _line;
         var startColumn = _column;
         var startPosition = _position;
-
-        // Skip 'd'
-        _position++;
-        _column++;
-
-        var quote = _source[_position];
-        _position++;
-        _column++;
-
-        // Check for triple-quoted
-        var isTriple = _position + 1 < _source.Length &&
-                       _source[_position] == quote &&
-                       _source[_position + 1] == quote;
+        var (quote, isTriple) = ReadOpeningQuote(1);
 
         if (isTriple)
         {
-            _position += 2;
-            _column += 2;
             // Reuse the normal triple-quote reader to collect raw content (with escape processing)
             var innerToken = ReadTripleQuotedString(quote, startLine, startColumn, startPosition);
             var dedented = ApplyDedentation(innerToken.Value, startLine, startColumn);
@@ -153,41 +159,7 @@ public partial class Lexer
         }
 
         // Single-line d"..." — read as a normal string (pass-through, no dedent)
-        var sb = new StringBuilder();
-        while (_position < _source.Length)
-        {
-            var c = _source[_position];
-
-            if (c == quote)
-            {
-                _position++;
-                _column++;
-                var sourceLength = _position - startPosition;
-                return CreateToken(TokenType.String, sb.ToString(), startLine, startColumn, startPosition, sourceLength);
-            }
-
-            if (c == '\\')
-            {
-                _position++;
-                _column++;
-                if (_position >= _source.Length)
-                    throw ReportError("Unterminated string literal", _line, _column, DiagnosticCodes.Lexer.UnterminatedString);
-
-                sb.Append(ProcessEscapeSequence());
-            }
-            else if (c == '\n' || c == '\r')
-            {
-                throw ReportError("Unterminated string literal", _line, _column, DiagnosticCodes.Lexer.UnterminatedString);
-            }
-            else
-            {
-                sb.Append(c);
-                _position++;
-                _column++;
-            }
-        }
-
-        throw ReportError("Unterminated string literal", _line, _column, DiagnosticCodes.Lexer.UnterminatedString);
+        return ReadShortString(quote, startLine, startColumn, startPosition);
     }
 
     /// <summary>
@@ -199,84 +171,18 @@ public partial class Lexer
         var startLine = _line;
         var startColumn = _column;
         var startPosition = _position;
-
-        // Skip 'd'
-        _position++;
-        _column++;
-        // Skip 'r'
-        _position++;
-        _column++;
-
-        var quote = _source[_position];
-        _position++;
-        _column++;
-
-        // Check for triple-quoted raw string
-        var isTriple = _position + 1 < _source.Length &&
-                       _source[_position] == quote &&
-                       _source[_position + 1] == quote;
+        var (quote, isTriple) = ReadOpeningQuote(2);
 
         if (isTriple)
         {
-            _position += 2;
-            _column += 2;
-
-            using var multiLine = new MultiLineLiteralRead(this);
-            var sb = new StringBuilder();
-            while (_position < _source.Length)
-            {
-                if (_source[_position] == quote &&
-                    _position + 2 < _source.Length &&
-                    _source[_position + 1] == quote &&
-                    _source[_position + 2] == quote)
-                {
-                    _position += 3;
-                    _column += 3;
-                    NoteMultiLineLiteralClosed(startLine);
-                    var sourceLength = _position - startPosition;
-                    var dedented = ApplyDedentation(sb.ToString(), startLine, startColumn);
-                    return CreateToken(TokenType.RawString, dedented, startLine, startColumn, startPosition, sourceLength);
-                }
-
-                var c = _source[_position];
-                if (c == '\n' || c == '\r')
-                {
-                    ConsumeLineBreak();
-                    sb.Append('\n');
-                }
-                else
-                {
-                    sb.Append(c);
-                    _position++;
-                    _column++;
-                }
-            }
-            throw ReportError("Unterminated raw string", _line, _column, DiagnosticCodes.Lexer.UnterminatedRawString);
+            var content = ReadTripleRawContent(quote, startLine);
+            var sourceLength = _position - startPosition;
+            var dedented = ApplyDedentation(content, startLine, startColumn);
+            return CreateToken(TokenType.RawString, dedented, startLine, startColumn, startPosition, sourceLength);
         }
 
         // Single-line dr"..." — pass-through (no dedent, no escapes)
-        var sb2 = new StringBuilder();
-        while (_position < _source.Length)
-        {
-            var c = _source[_position];
-
-            if (c == quote)
-            {
-                _position++;
-                _column++;
-                var sourceLength = _position - startPosition;
-                return CreateToken(TokenType.RawString, sb2.ToString(), startLine, startColumn, startPosition, sourceLength);
-            }
-
-            if (c == '\n' || c == '\r')
-                throw ReportError("Unterminated raw string", _line, _column, DiagnosticCodes.Lexer.UnterminatedRawString);
-
-            sb2.Append(c);
-            _position++;
-            _column++;
-        }
-
-        throw ReportError("Unterminated raw string", _line, _column, DiagnosticCodes.Lexer.UnterminatedRawString);
+        return ReadShortRawString(quote, startLine, startColumn, startPosition);
     }
 
     /// <summary>
@@ -324,15 +230,8 @@ public partial class Lexer
             {
                 // Blank or whitespace-only line: strip up to stripAmount leading whitespace
                 // (matches textwrap.dedent-style behaviour for blank lines, no error).
-                if (line.Length <= stripAmount)
-                {
-                    // Drop entirely (was only indentation, becomes empty line)
-                    sb.Append(string.Empty);
-                }
-                else
-                {
-                    sb.Append(line.Substring(stripAmount));
-                }
+                if (line.Length > stripAmount)
+                    sb.Append(line, stripAmount, line.Length - stripAmount);
             }
             else if (!LineStartsWithNWhitespace(line, stripAmount))
             {
@@ -384,59 +283,61 @@ public partial class Lexer
         var startLine = _line;
         var startColumn = _column;
         var startPosition = _position;
-
-        // Skip 'r'
-        _position++;
-        _column++;
-
-        var quote = _source[_position];
-        _position++;
-        _column++;
-
-        // Check for triple-quoted raw string
-        var isTriple = _position + 1 < _source.Length &&
-                       _source[_position] == quote &&
-                       _source[_position + 1] == quote;
+        var (quote, isTriple) = ReadOpeningQuote(1);
 
         if (isTriple)
         {
-            _position += 2;
-            _column += 2;
-
-            using var multiLine = new MultiLineLiteralRead(this);
-            var sb = new StringBuilder();
-            while (_position < _source.Length)
-            {
-                if (_source[_position] == quote &&
-                    _position + 2 < _source.Length &&
-                    _source[_position + 1] == quote &&
-                    _source[_position + 2] == quote)
-                {
-                    _position += 3;
-                    _column += 3;
-                    NoteMultiLineLiteralClosed(startLine);
-                    var sourceLength = _position - startPosition;
-                    return CreateToken(TokenType.RawString, sb.ToString(), startLine, startColumn, startPosition, sourceLength);
-                }
-
-                var c = _source[_position];
-                if (c == '\n' || c == '\r')
-                {
-                    ConsumeLineBreak();
-                    sb.Append('\n');
-                }
-                else
-                {
-                    sb.Append(c);
-                    _position++;
-                    _column++;
-                }
-            }
-            throw ReportError("Unterminated raw string", _line, _column, DiagnosticCodes.Lexer.UnterminatedRawString);
+            var content = ReadTripleRawContent(quote, startLine);
+            var sourceLength = _position - startPosition;
+            return CreateToken(TokenType.RawString, content, startLine, startColumn, startPosition, sourceLength);
         }
 
-        // Single-line raw string
-        var sb2 = new StringBuilder();
+        return ReadShortRawString(quote, startLine, startColumn, startPosition);
+    }
+
+    /// <summary>
+    /// The content of a triple-quoted raw string (<c>r</c> or <c>dr</c>), from just past its opening quotes
+    /// to just past its closing ones.
+    /// </summary>
+    private string ReadTripleRawContent(char quote, int startLine)
+    {
+        using var multiLine = new MultiLineLiteralRead(this);
+        var sb = new StringBuilder();
+        while (_position < _source.Length)
+        {
+            if (_source[_position] == quote &&
+                _position + 2 < _source.Length &&
+                _source[_position + 1] == quote &&
+                _source[_position + 2] == quote)
+            {
+                _position += 3;
+                _column += 3;
+                NoteMultiLineLiteralClosed(startLine);
+                return sb.ToString();
+            }
+
+            var c = _source[_position];
+            if (c == '\n' || c == '\r')
+            {
+                ConsumeLineBreak();
+                sb.Append('\n');
+            }
+            else
+            {
+                sb.Append(c);
+                _position++;
+                _column++;
+            }
+        }
+        throw ReportError("Unterminated raw string", _line, _column, DiagnosticCodes.Lexer.UnterminatedRawString);
+    }
+
+    /// <summary>
+    /// The rest of a single-quoted raw string (<c>r</c> or <c>dr</c>), from just past its opening quote.
+    /// </summary>
+    private Token ReadShortRawString(char quote, int startLine, int startColumn, int startPosition)
+    {
+        var sb = new StringBuilder();
         while (_position < _source.Length)
         {
             var c = _source[_position];
@@ -446,13 +347,13 @@ public partial class Lexer
                 _position++;
                 _column++;
                 var sourceLength = _position - startPosition;
-                return CreateToken(TokenType.RawString, sb2.ToString(), startLine, startColumn, startPosition, sourceLength);
+                return CreateToken(TokenType.RawString, sb.ToString(), startLine, startColumn, startPosition, sourceLength);
             }
 
             if (c == '\n' || c == '\r')
                 throw ReportError("Unterminated raw string", _line, _column, DiagnosticCodes.Lexer.UnterminatedRawString);
 
-            sb2.Append(c);
+            sb.Append(c);
             _position++;
             _column++;
         }
@@ -465,24 +366,10 @@ public partial class Lexer
         var startLine = _line;
         var startColumn = _column;
         var startPosition = _position;
-
-        // Skip 'b'
-        _position++;
-        _column++;
-
-        var quote = _source[_position];
-        _position++;
-        _column++;
-
-        // Check for triple-quoted byte string
-        var isTriple = _position + 1 < _source.Length &&
-                       _source[_position] == quote &&
-                       _source[_position + 1] == quote;
+        var (quote, isTriple) = ReadOpeningQuote(1);
 
         if (isTriple)
         {
-            _position += 2;
-            _column += 2;
             return ReadTripleQuotedByteString(quote, startLine, startColumn, startPosition);
         }
 

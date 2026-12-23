@@ -62,25 +62,7 @@ public partial class Lexer
         var startLine = _line;
         var startColumn = _column;
         var startPosition = _position;
-
-        // Skip 'f'
-        _position++;
-        _column++;
-
-        var quote = _source[_position];
-        _position++;
-        _column++;
-
-        // Check for triple-quoted f-string
-        var isTriple = _position + 1 < _source.Length &&
-                       _source[_position] == quote &&
-                       _source[_position + 1] == quote;
-
-        if (isTriple)
-        {
-            _position += 2;
-            _column += 2;
-        }
+        var (quote, isTriple) = ReadOpeningQuote(1);
 
         // Push f-string context onto stack
         _fstringStack.Push(new FStringContext
@@ -101,23 +83,7 @@ public partial class Lexer
         var startLine = _line;
         var startColumn = _column;
         var startPosition = _position;
-
-        _position++; // skip 't'
-        _column++;
-
-        var quote = _source[_position];
-        _position++;
-        _column++;
-
-        var isTriple = _position + 1 < _source.Length &&
-                       _source[_position] == quote &&
-                       _source[_position + 1] == quote;
-
-        if (isTriple)
-        {
-            _position += 2;
-            _column += 2;
-        }
+        var (quote, isTriple) = ReadOpeningQuote(1);
 
         _fstringStack.Push(new FStringContext
         {
@@ -142,29 +108,11 @@ public partial class Lexer
         var startLine = _line;
         var startColumn = _column;
         var startPosition = _position;
-
-        // Skip 'd'
-        _position++;
-        _column++;
-        // Skip 'f'
-        _position++;
-        _column++;
-
-        var quote = _source[_position];
-        _position++;
-        _column++;
-
-        // Check for triple-quoted df-string
-        var isTriple = _position + 1 < _source.Length &&
-                       _source[_position] == quote &&
-                       _source[_position + 1] == quote;
+        var (quote, isTriple) = ReadOpeningQuote(2);
 
         int dedentAmount = 0;
         if (isTriple)
         {
-            _position += 2;
-            _column += 2;
-
             dedentAmount = PrescanDedentedTripleFString(quote);
 
             // Skip a leading newline immediately after the opening """ (and the
