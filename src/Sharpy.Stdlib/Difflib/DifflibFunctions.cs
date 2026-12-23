@@ -30,18 +30,13 @@ namespace Sharpy
             if (groups.Count == 0)
                 yield break;
 
-            bool started = false;
+            string fromDate = fromFileDate.Length > 0 ? "\t" + fromFileDate : "";
+            string toDate = toFileDate.Length > 0 ? "\t" + toFileDate : "";
+            yield return "--- " + fromFile + fromDate + lineterm;
+            yield return "+++ " + toFile + toDate + lineterm;
+
             foreach (var group in groups)
             {
-                if (!started)
-                {
-                    started = true;
-                    string fromDate = fromFileDate.Length > 0 ? "\t" + fromFileDate : "";
-                    string toDate = toFileDate.Length > 0 ? "\t" + toFileDate : "";
-                    yield return "--- " + fromFile + fromDate + lineterm;
-                    yield return "+++ " + toFile + toDate + lineterm;
-                }
-
                 var first = group[0];
                 var last = group[group.Count - 1];
                 int i1 = first.i1, i2 = last.i2;
@@ -88,18 +83,13 @@ namespace Sharpy
             if (groups.Count == 0)
                 yield break;
 
-            bool started = false;
+            string fromDate = fromFileDate.Length > 0 ? "\t" + fromFileDate : "";
+            string toDate = toFileDate.Length > 0 ? "\t" + toFileDate : "";
+            yield return "*** " + fromFile + fromDate + lineterm;
+            yield return "--- " + toFile + toDate + lineterm;
+
             foreach (var group in groups)
             {
-                if (!started)
-                {
-                    started = true;
-                    string fromDate = fromFileDate.Length > 0 ? "\t" + fromFileDate : "";
-                    string toDate = toFileDate.Length > 0 ? "\t" + toFileDate : "";
-                    yield return "*** " + fromFile + fromDate + lineterm;
-                    yield return "--- " + toFile + toDate + lineterm;
-                }
-
                 var first = group[0];
                 var last = group[group.Count - 1];
 
