@@ -10,9 +10,9 @@ namespace Sharpy.Compiler.Analysis.ControlFlow;
 /// <remarks>
 /// The analysis uses intersection-based forward dataflow. A field is
 /// "definitely assigned" only if it is assigned on ALL paths from the
-/// entry block to the exit block. Exception edges are treated conservatively
-/// (contribute empty set) because an exception can interrupt a block mid-way
-/// through its statements.
+/// entry block to the exit block. An exception edge contributes the state its
+/// source block was entered with, because an exception can interrupt a block
+/// mid-way through its statements (the rule is in <see cref="MustAssignDataflow"/>, #1664).
 /// </remarks>
 internal static class DefiniteFieldAssignmentAnalysis
 {

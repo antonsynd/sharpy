@@ -77,7 +77,7 @@ by a syntactic/dataflow check that needs no new type system:
 
 The refusal analysis leans on the existing control-flow graph. `ControlFlowGraphBuilder` already builds
 a per-function CFG and, notably, is **await-aware** — `AddStatement` sets `BasicBlock.ContainsAwait` when
-a statement contains an `AwaitExpression` (`ControlFlowGraphBuilder.cs:239-255` via
+a statement contains an `AwaitExpression` (`ControlFlowGraphBuilder.AddStatement` via
 `AstHelper.ContainsDescendant`). A parallel-loop analysis adds a small dataflow over that CFG for the loop body
 `B` with loop variable `i`:
 

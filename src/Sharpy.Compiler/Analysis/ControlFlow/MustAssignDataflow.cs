@@ -89,7 +89,7 @@ internal static class MustAssignDataflow
         IReadOnlyDictionary<BasicBlock, HashSet<string>> inSets,
         IReadOnlyDictionary<BasicBlock, HashSet<string>> outSets,
         IReadOnlyDictionary<BasicBlock, (HashSet<string> WhenTrue, HashSet<string> WhenFalse)>? edgeWalrus,
-        bool honourSuppression = true)
+        bool honourSuppression)
     {
         // A suppression edge is followed only when honoured (#1839). Ignoring it can make the block
         // reachable-only-via-suppression look unreachable, but the with-exit always has the body's

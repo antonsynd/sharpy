@@ -49,7 +49,7 @@ public class CompileSideCorpusBoundaryTests : IDisposable
     /// real source. The first version of this test re-implemented the filter inline over
     /// <c>Directory.GetFiles</c> and asserted on its own call, so deleting the predicate from
     /// <c>ResolveGlob</c> left it green (found by the 2026-08-28 verification); the
-    /// mutation the plan names ("remove the predicate from ResolveGlob → CS0017") can
+    /// mutation the plan names (removing the predicate, now in ResolveGlob → CS0017) can
     /// only turn THIS shape red.
     /// </summary>
     [Theory]

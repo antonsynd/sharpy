@@ -783,8 +783,9 @@ public partial class Lexer
         if (lastChar == '_')
             throw ReportError("Invalid number: cannot end with underscore", startLine, startColumn, code);
 
-        // A hex digit is never a suffix: `0xFFf` is 0xFFF and `0x1D` is 29. The digit loop above
-        // has already consumed every a-f/A-F, so what follows can only be an integer suffix.
+        // A hex digit is never a suffix: `0xFFf` is 0xFFF and `0x1D` is 29, because the digit loop above
+        // consumes every a-f/A-F of a hex literal. Binary and octal leave those letters to
+        // ReadNumericSuffix, which refuses the float suffixes (`0b1f`).
         ReadNumericSuffix(sb, spelling, startLine, startColumn);
 
         return CreateToken(TokenType.Integer, sb.ToString(), startLine, startColumn, startPosition);

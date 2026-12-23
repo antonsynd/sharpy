@@ -760,9 +760,9 @@ internal class ClrTypeBridge
     private static HashSet<Type>? _interfaceListInProgress;
 
     /// <summary>
-    /// Builds the interface list for a CLR type with resolved type arguments (#827).
-    /// All public CLR interfaces are enumerated; generic interfaces carry
-    /// ResolvedTypeArguments. Non-generic duplicates of generic forms (IEnumerable vs
+    /// True for a concrete CLR delegate type: one derived from <see cref="MulticastDelegate"/>,
+    /// not <see cref="Delegate"/> or <see cref="MulticastDelegate"/> themselves.
+    /// </summary>
     internal static bool IsClrDelegateType(Type clrType)
         => typeof(MulticastDelegate).IsAssignableFrom(clrType)
            && clrType != typeof(Delegate)
@@ -804,6 +804,10 @@ internal class ClrTypeBridge
         };
     }
 
+    /// <summary>
+    /// Builds the interface list for a CLR type with resolved type arguments (#827).
+    /// All public CLR interfaces are enumerated; generic interfaces carry
+    /// ResolvedTypeArguments. Non-generic duplicates of generic forms (IEnumerable vs
     /// IEnumerable&lt;T&gt;) are filtered out.
     /// </summary>
     private List<InterfaceReference> BuildInterfaceList(Type clrType)
