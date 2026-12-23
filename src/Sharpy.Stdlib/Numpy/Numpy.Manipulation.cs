@@ -411,14 +411,17 @@ namespace Sharpy
             int axis,
             int writeOffsetAlongAxis)
         {
-            // Nothing to write. Lengths of zero-size inputs can sum past int.MaxValue, and the view
-            // constructor below rejects the negative offset that gives.
+            // Computed before the early return: for a zero-size result whose axis lengths sum past
+            // int.MaxValue this is where the overflow is raised.
+            var destStrides = NdArray<double>.ComputeStrides(destShape);
+
+            // Nothing to write, and the view constructor below rejects the negative offset that a
+            // wrapped length gives.
             if (src.Size == 0)
             {
                 return;
             }
 
-            var destStrides = NdArray<double>.ComputeStrides(destShape);
             var window = new NdArray<double>(
                 dest, src._shape, destStrides, writeOffsetAlongAxis * destStrides[axis]);
             var srcIter = new BroadcastedIterator<double>(src, src._shape);
