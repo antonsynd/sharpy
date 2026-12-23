@@ -887,8 +887,14 @@ namespace Sharpy
             {
                 return (big.Sign < 0 ? "-" : "") + (prefix ?? "") + BigRadixDigits(BigInteger.Abs(big), radix, upper);
             }
-            string text = RadixText(v, radix, prefix ?? "");
-            return upper ? text.ToUpperInvariant() : text;
+            if (upper)
+            {
+                // Only 'X' asks for upper case. The format string cases the digits, so the finished
+                // text is not copied again; the unchecked negation is long.MinValue's own magnitude.
+                ulong magnitude = v < 0 ? unchecked((ulong)(-v)) : (ulong)v;
+                return (v < 0 ? "-" : "") + (prefix ?? "") + magnitude.ToString("X", CultureInfo.InvariantCulture);
+            }
+            return RadixText(v, radix, prefix ?? "");
         }
 
         /// <summary>
