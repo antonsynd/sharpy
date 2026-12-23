@@ -49,7 +49,7 @@ namespace Sharpy
         {
             if (Isrecursive(obj))
                 return false;
-            return IsReadableValue(obj, new HashSet<int>(), 0);
+            return IsReadableValue(obj);
         }
 
         public bool Isrecursive(object? obj)
@@ -590,7 +590,7 @@ namespace Sharpy
                             return true;
                     }
                 }
-                else if (obj is IEnumerable enumerable && !(obj is string))
+                else if (obj is IEnumerable enumerable)
                 {
                     foreach (var item in enumerable)
                     {
@@ -606,7 +606,7 @@ namespace Sharpy
             return false;
         }
 
-        private bool IsReadableValue(object? obj, HashSet<int> seen, int depth)
+        private bool IsReadableValue(object? obj)
         {
             if (obj == null || obj is string || obj is bool ||
                 obj is int || obj is long || obj is float || obj is double)
@@ -616,7 +616,7 @@ namespace Sharpy
             {
                 foreach (DictionaryEntry entry in dict)
                 {
-                    if (!IsReadableValue(entry.Key, seen, depth + 1) || !IsReadableValue(entry.Value, seen, depth + 1))
+                    if (!IsReadableValue(entry.Key) || !IsReadableValue(entry.Value))
                         return false;
                 }
                 return true;
@@ -629,7 +629,7 @@ namespace Sharpy
                     var entryType = entry.GetType();
                     var key = entryType.GetProperty("Key")!.GetValue(entry);
                     var value = entryType.GetProperty("Value")!.GetValue(entry);
-                    if (!IsReadableValue(key, seen, depth + 1) || !IsReadableValue(value, seen, depth + 1))
+                    if (!IsReadableValue(key) || !IsReadableValue(value))
                         return false;
                 }
                 return true;
@@ -639,43 +639,24 @@ namespace Sharpy
             {
                 for (int i = 0; i < list.Count; i++)
                 {
-                    if (!IsReadableValue(list[i], seen, depth + 1))
+                    if (!IsReadableValue(list[i]))
                         return false;
                 }
                 return true;
             }
 
-            if (IsGenericList(obj) || IsGenericSet(obj))
+            IEnumerable? items = IsValueTuple(obj) ? GetValueTupleItems(obj)
+                : obj is ICollection || IsGenericList(obj) || IsGenericSet(obj) ? (IEnumerable)obj
+                : null;
+            if (items == null)
+                return false;
+
+            foreach (var item in items)
             {
-                foreach (var item in (IEnumerable)obj)
-                {
-                    if (!IsReadableValue(item, seen, depth + 1))
-                        return false;
-                }
-                return true;
+                if (!IsReadableValue(item))
+                    return false;
             }
-
-            if (IsValueTuple(obj))
-            {
-                foreach (var item in GetValueTupleItems(obj))
-                {
-                    if (!IsReadableValue(item, seen, depth + 1))
-                        return false;
-                }
-                return true;
-            }
-
-            if (obj is ICollection)
-            {
-                foreach (var item in (IEnumerable)obj)
-                {
-                    if (!IsReadableValue(item, seen, depth + 1))
-                        return false;
-                }
-                return true;
-            }
-
-            return false;
+            return true;
         }
     }
 }
