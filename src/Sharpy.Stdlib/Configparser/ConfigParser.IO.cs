@@ -60,37 +60,31 @@ namespace Sharpy
 
             if (_defaults.Count > 0)
             {
-                writer.WriteLine("[" + DefaultSectionName + "]");
-                foreach (var kvp in _defaults)
-                {
-                    if (kvp.Value != null)
-                    {
-                        writer.WriteLine(kvp.Key + delimiter + kvp.Value);
-                    }
-                    else
-                    {
-                        writer.WriteLine(kvp.Key);
-                    }
-                }
-                writer.WriteLine();
+                WriteSection(writer, DefaultSectionName, _defaults, delimiter);
             }
 
             foreach (var section in _sections)
             {
-                writer.WriteLine("[" + section.Key + "]");
-                foreach (var kvp in section.Value)
-                {
-                    if (kvp.Value != null)
-                    {
-                        writer.WriteLine(kvp.Key + delimiter + kvp.Value);
-                    }
-                    else
-                    {
-                        writer.WriteLine(kvp.Key);
-                    }
-                }
-                writer.WriteLine();
+                WriteSection(writer, section.Key, section.Value, delimiter);
             }
+        }
+
+        private static void WriteSection(
+            TextWriter writer, string name, System.Collections.Generic.Dictionary<string, string?> options, string delimiter)
+        {
+            writer.WriteLine("[" + name + "]");
+            foreach (var kvp in options)
+            {
+                if (kvp.Value != null)
+                {
+                    writer.WriteLine(kvp.Key + delimiter + kvp.Value);
+                }
+                else
+                {
+                    writer.WriteLine(kvp.Key);
+                }
+            }
+            writer.WriteLine();
         }
 
         /// <summary>Writes the current configuration to a file.</summary>
@@ -131,7 +125,7 @@ namespace Sharpy
 
                 if (pendingKey != null)
                 {
-                    FlushPending(currentSection, pendingKey, pendingValue);
+                    FlushPending(currentSection!, pendingKey, pendingValue);
                     pendingKey = null;
                     pendingValue = null;
                 }
@@ -173,32 +167,20 @@ namespace Sharpy
 
                 int eqIdx = trimmed.IndexOf('=');
                 int colonIdx = trimmed.IndexOf(':');
-                int delimIdx;
+                int delimIdx = eqIdx < 0 ? colonIdx : colonIdx < 0 ? eqIdx : Math.Min(eqIdx, colonIdx);
 
-                if (eqIdx >= 0 && colonIdx >= 0)
+                if (delimIdx < 0)
                 {
-                    delimIdx = Math.Min(eqIdx, colonIdx);
-                }
-                else if (eqIdx >= 0)
-                {
-                    delimIdx = eqIdx;
-                }
-                else if (colonIdx >= 0)
-                {
-                    delimIdx = colonIdx;
-                }
-                else if (_allowNoValue)
-                {
-                    if (currentSection == null)
+                    if (_allowNoValue)
                     {
-                        throw new MissingSectionHeaderError(source ?? "<???>", lineNumber, line);
+                        if (currentSection == null)
+                        {
+                            throw new MissingSectionHeaderError(source ?? "<???>", lineNumber, line);
+                        }
+                        pendingKey = trimmed.Trim().ToLowerInvariant();
+                        pendingValue = null;
+                        continue;
                     }
-                    pendingKey = trimmed.Trim().ToLowerInvariant();
-                    pendingValue = null;
-                    continue;
-                }
-                else
-                {
                     throw new ParsingError(
                         "Source contains parsing errors: line " + lineNumber,
                         source, lineNumber);
@@ -218,25 +200,19 @@ namespace Sharpy
 
             if (pendingKey != null)
             {
-                FlushPending(currentSection, pendingKey, pendingValue);
+                FlushPending(currentSection!, pendingKey, pendingValue);
             }
         }
 
-        private void FlushPending(string? section, string key, string? value)
+        // A pending key is only recorded under a section header, which has created its section.
+        private void FlushPending(string section, string key, string? value)
         {
-            if (section == null)
-                return;
-
             if (string.Equals(section, DefaultSectionName, StringComparison.OrdinalIgnoreCase))
             {
                 _defaults[key] = value;
             }
             else
             {
-                if (!_sections.ContainsKey(section))
-                {
-                    _sections[section] = new System.Collections.Generic.Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-                }
                 _sections[section][key] = value;
             }
         }
