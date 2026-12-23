@@ -15,18 +15,23 @@ namespace Sharpy.HashlibModule
     /// </summary>
     public static partial class HashlibModuleModule
     {
-        /// <summary>
-        /// Return a new hash object for MD5, optionally initialized with data.
-        /// </summary>
-        public static global::Sharpy.HashlibModule.HashObject Md5(string data = "")
+        internal static global::Sharpy.HashlibModule.HashObject _NewHash(string name, int digestSize, global::System.Func<global::System.Security.Cryptography.HashAlgorithm> factory, string data)
         {
-            global::Sharpy.HashlibModule.HashObject obj = new global::Sharpy.HashlibModule.HashObject("md5", 16, () => global::System.Security.Cryptography.MD5.Create());
+            global::Sharpy.HashlibModule.HashObject obj = new global::Sharpy.HashlibModule.HashObject(name, digestSize, factory);
             if (data.Length > 0)
             {
                 obj.Update(data);
             }
 
             return obj;
+        }
+
+        /// <summary>
+        /// Return a new hash object for MD5, optionally initialized with data.
+        /// </summary>
+        public static global::Sharpy.HashlibModule.HashObject Md5(string data = "")
+        {
+            return global::Sharpy.HashlibModule.HashlibModuleModule._NewHash("md5", 16, () => global::System.Security.Cryptography.MD5.Create(), data);
         }
 
         /// <summary>
@@ -34,13 +39,7 @@ namespace Sharpy.HashlibModule
         /// </summary>
         public static global::Sharpy.HashlibModule.HashObject Sha1(string data = "")
         {
-            global::Sharpy.HashlibModule.HashObject obj = new global::Sharpy.HashlibModule.HashObject("sha1", 20, () => global::System.Security.Cryptography.SHA1.Create());
-            if (data.Length > 0)
-            {
-                obj.Update(data);
-            }
-
-            return obj;
+            return global::Sharpy.HashlibModule.HashlibModuleModule._NewHash("sha1", 20, () => global::System.Security.Cryptography.SHA1.Create(), data);
         }
 
         /// <summary>
@@ -48,13 +47,7 @@ namespace Sharpy.HashlibModule
         /// </summary>
         public static global::Sharpy.HashlibModule.HashObject Sha256(string data = "")
         {
-            global::Sharpy.HashlibModule.HashObject obj = new global::Sharpy.HashlibModule.HashObject("sha256", 32, () => global::System.Security.Cryptography.SHA256.Create());
-            if (data.Length > 0)
-            {
-                obj.Update(data);
-            }
-
-            return obj;
+            return global::Sharpy.HashlibModule.HashlibModuleModule._NewHash("sha256", 32, () => global::System.Security.Cryptography.SHA256.Create(), data);
         }
 
         /// <summary>
@@ -62,13 +55,7 @@ namespace Sharpy.HashlibModule
         /// </summary>
         public static global::Sharpy.HashlibModule.HashObject Sha384(string data = "")
         {
-            global::Sharpy.HashlibModule.HashObject obj = new global::Sharpy.HashlibModule.HashObject("sha384", 48, () => global::System.Security.Cryptography.SHA384.Create());
-            if (data.Length > 0)
-            {
-                obj.Update(data);
-            }
-
-            return obj;
+            return global::Sharpy.HashlibModule.HashlibModuleModule._NewHash("sha384", 48, () => global::System.Security.Cryptography.SHA384.Create(), data);
         }
 
         /// <summary>
@@ -76,13 +63,7 @@ namespace Sharpy.HashlibModule
         /// </summary>
         public static global::Sharpy.HashlibModule.HashObject Sha512(string data = "")
         {
-            global::Sharpy.HashlibModule.HashObject obj = new global::Sharpy.HashlibModule.HashObject("sha512", 64, () => global::System.Security.Cryptography.SHA512.Create());
-            if (data.Length > 0)
-            {
-                obj.Update(data);
-            }
-
-            return obj;
+            return global::Sharpy.HashlibModule.HashlibModuleModule._NewHash("sha512", 64, () => global::System.Security.Cryptography.SHA512.Create(), data);
         }
 
         /// <summary>
