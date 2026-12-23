@@ -720,150 +720,51 @@ public partial class Lexer
         var sb = new StringBuilder();
         var isFloat = false;
 
-        // Leading-decimal float literal (.5, .123)
+        // Leading-decimal float literal (.5, .123): `.5` is `0.5` (float_literals.md)
         if (_source[_position] == '.')
         {
             isFloat = true;
             sb.Append("0.");
             _position++;
             _column++;
-
-            // Read fractional part
-            char? lastCharFrac = '.';
-            while (_position < _source.Length && (char.IsDigit(_source[_position]) || _source[_position] == '_'))
+            ReadDecimalDigits(sb, startLine, startColumn);
+        }
+        else
+        {
+            // Check for hex, binary, or octal prefix
+            if (_source[_position] == '0' && _position + 1 < _source.Length)
             {
-                var c = _source[_position];
-
-                if (c == '_' && lastCharFrac == '_')
-                    throw ReportError("Invalid number: consecutive underscores not allowed", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
-
-                if (c != '_')
-                    sb.Append(c);
-
-                lastCharFrac = c;
-                _position++;
-                _column++;
-            }
-
-            if (lastCharFrac == '_')
-                throw ReportError("Invalid number: cannot end with underscore", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
-
-            // Check for scientific notation
-            if (_position < _source.Length && (_source[_position] == 'e' || _source[_position] == 'E'))
-            {
-                sb.Append(_source[_position]);
-                _position++;
-                _column++;
-
-                if (_position < _source.Length && (_source[_position] == '+' || _source[_position] == '-'))
+                var nextChar = _source[_position + 1];
+                if (nextChar == 'x' || nextChar == 'X')
                 {
-                    sb.Append(_source[_position]);
-                    _position++;
-                    _column++;
+                    // Hexadecimal
+                    return ReadHexNumber(startLine, startColumn, startPosition);
                 }
-
-                if (_position >= _source.Length || !char.IsDigit(_source[_position]))
-                    throw ReportError("Invalid scientific notation: expected exponent digits", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
-
-                char? lastCharExp = null;
-                while (_position < _source.Length && (char.IsDigit(_source[_position]) || _source[_position] == '_'))
+                else if (nextChar == 'b' || nextChar == 'B')
                 {
-                    var c = _source[_position];
-
-                    if (c == '_' && lastCharExp == '_')
-                        throw ReportError("Invalid number: consecutive underscores not allowed", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
-
-                    if (c != '_')
-                        sb.Append(c);
-
-                    lastCharExp = c;
-                    _position++;
-                    _column++;
+                    // Binary
+                    return ReadBinaryNumber(startLine, startColumn, startPosition);
                 }
-
-                if (lastCharExp == '_')
-                    throw ReportError("Invalid number: cannot end with underscore", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
+                else if (nextChar == 'o' || nextChar == 'O')
+                {
+                    // Octal
+                    return ReadOctalNumber(startLine, startColumn, startPosition);
+                }
             }
 
-            // `.5f` is `0.5f` (float_literals.md: ".5 — Same as 0.5"): the same suffix table as every
-            // other path, never an early return that leaves the suffix to lex as an Identifier (#2339).
-            ReadNumericSuffix(sb, NumberSpelling.DecimalFloat, startLine, startColumn);
-            return CreateToken(TokenType.Float, sb.ToString(), startLine, startColumn, startPosition);
-        }
+            // Read integer part
+            ReadDecimalDigits(sb, startLine, startColumn);
 
-        // Check for hex, binary, or octal prefix
-        if (_source[_position] == '0' && _position + 1 < _source.Length)
-        {
-            var nextChar = _source[_position + 1];
-            if (nextChar == 'x' || nextChar == 'X')
+            // Check for decimal point
+            if (_position < _source.Length && _source[_position] == '.' &&
+                _position + 1 < _source.Length && char.IsDigit(_source[_position + 1]))
             {
-                // Hexadecimal
-                return ReadHexNumber(startLine, startColumn, startPosition);
-            }
-            else if (nextChar == 'b' || nextChar == 'B')
-            {
-                // Binary
-                return ReadBinaryNumber(startLine, startColumn, startPosition);
-            }
-            else if (nextChar == 'o' || nextChar == 'O')
-            {
-                // Octal
-                return ReadOctalNumber(startLine, startColumn, startPosition);
-            }
-        }
-
-        // Read integer part
-        char? lastChar = null;
-        while (_position < _source.Length && (char.IsDigit(_source[_position]) || _source[_position] == '_'))
-        {
-            var c = _source[_position];
-
-            // Check for consecutive underscores
-            if (c == '_' && lastChar == '_')
-                throw ReportError("Invalid number: consecutive underscores not allowed", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
-
-            if (c != '_')
-                sb.Append(c);
-
-            lastChar = c;
-            _position++;
-            _column++;
-        }
-
-        // Check if number ends with underscore
-        if (lastChar == '_')
-            throw ReportError("Invalid number: cannot end with underscore", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
-
-        // Check for decimal point
-        if (_position < _source.Length && _source[_position] == '.' &&
-            _position + 1 < _source.Length && char.IsDigit(_source[_position + 1]))
-        {
-            isFloat = true;
-            sb.Append('.');
-            _position++;
-            _column++;
-
-            // Read fractional part
-            lastChar = '.';  // Reset for fractional part
-            while (_position < _source.Length && (char.IsDigit(_source[_position]) || _source[_position] == '_'))
-            {
-                var c = _source[_position];
-
-                // Check for consecutive underscores
-                if (c == '_' && lastChar == '_')
-                    throw ReportError("Invalid number: consecutive underscores not allowed", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
-
-                if (c != '_')
-                    sb.Append(c);
-
-                lastChar = c;
+                isFloat = true;
+                sb.Append('.');
                 _position++;
                 _column++;
+                ReadDecimalDigits(sb, startLine, startColumn);
             }
-
-            // Check if fractional part ends with underscore
-            if (lastChar == '_')
-                throw ReportError("Invalid number: cannot end with underscore", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
         }
 
         // Check for scientific notation (e or E)
@@ -886,26 +787,7 @@ public partial class Lexer
             if (_position >= _source.Length || !char.IsDigit(_source[_position]))
                 throw ReportError("Invalid scientific notation: expected exponent digits", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
 
-            lastChar = null;
-            while (_position < _source.Length && (char.IsDigit(_source[_position]) || _source[_position] == '_'))
-            {
-                var c = _source[_position];
-
-                // Check for consecutive underscores
-                if (c == '_' && lastChar == '_')
-                    throw ReportError("Invalid number: consecutive underscores not allowed", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
-
-                if (c != '_')
-                    sb.Append(c);
-
-                lastChar = c;
-                _position++;
-                _column++;
-            }
-
-            // Check if exponent ends with underscore
-            if (lastChar == '_')
-                throw ReportError("Invalid number: cannot end with underscore", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
+            ReadDecimalDigits(sb, startLine, startColumn);
         }
 
         // A float suffix on integer digits makes the literal a float (`42f`); an integer suffix on a
@@ -916,6 +798,34 @@ public partial class Lexer
 
         var tokenType = isFloat ? TokenType.Float : TokenType.Integer;
         return CreateToken(tokenType, sb.ToString(), startLine, startColumn, startPosition);
+    }
+
+    /// <summary>
+    /// Appends a run of decimal digits to <paramref name="sb"/>, dropping the <c>_</c> separators and
+    /// refusing two in a row or one at the end. Reads the integer, fraction and exponent digits.
+    /// </summary>
+    private void ReadDecimalDigits(StringBuilder sb, int startLine, int startColumn)
+    {
+        char? lastChar = null;
+        while (_position < _source.Length && (char.IsDigit(_source[_position]) || _source[_position] == '_'))
+        {
+            var c = _source[_position];
+
+            // Check for consecutive underscores
+            if (c == '_' && lastChar == '_')
+                throw ReportError("Invalid number: consecutive underscores not allowed", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
+
+            if (c != '_')
+                sb.Append(c);
+
+            lastChar = c;
+            _position++;
+            _column++;
+        }
+
+        // Check if the run ends with underscore
+        if (lastChar == '_')
+            throw ReportError("Invalid number: cannot end with underscore", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
     }
 
     private Token ReadHexNumber(int startLine, int startColumn, int startPosition)
