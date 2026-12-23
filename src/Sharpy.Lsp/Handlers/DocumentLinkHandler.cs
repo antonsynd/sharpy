@@ -78,9 +78,8 @@ internal sealed class SharpyDocumentLinkHandler : DocumentLinkHandlerBase
             if (filePath == null)
                 continue;
 
-            var range = new LspRange(
-                PositionConverter.ToLsp(alias.LineStart, alias.ColumnStart),
-                PositionConverter.ToLsp(alias.LineEnd, alias.ColumnEnd));
+            var range = PositionConverter.ToLspRange(
+                alias.LineStart, alias.ColumnStart, alias.LineEnd, alias.ColumnEnd);
 
             links.Add(CreateLink(range, filePath));
         }
@@ -98,9 +97,7 @@ internal sealed class SharpyDocumentLinkHandler : DocumentLinkHandlerBase
         var startColumn = fromImport.ModuleColumnStart;
         var endColumn = fromImport.ModuleColumnEnd;
 
-        var range = new LspRange(
-            PositionConverter.ToLsp(fromImport.LineStart, startColumn),
-            PositionConverter.ToLsp(fromImport.LineStart, endColumn));
+        var range = PositionConverter.ToLspRange(fromImport.LineStart, startColumn, fromImport.LineStart, endColumn);
 
         links.Add(CreateLink(range, filePath));
     }

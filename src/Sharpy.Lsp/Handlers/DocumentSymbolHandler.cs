@@ -206,12 +206,10 @@ internal sealed class SharpyDocumentSymbolHandler : DocumentSymbolHandlerBase
         var children = new System.Collections.Generic.List<DocumentSymbol>();
         foreach (var unionCase in u.Cases)
         {
-            var caseRange = new LspRange(
-                PositionConverter.ToLsp(unionCase.LineStart, unionCase.ColumnStart),
-                PositionConverter.ToLsp(unionCase.LineEnd, unionCase.ColumnEnd));
-            var nameRange = new LspRange(
-                PositionConverter.ToLsp(unionCase.NameLineStart, unionCase.NameColumnStart),
-                PositionConverter.ToLsp(unionCase.NameLineStart, unionCase.NameColumnEnd));
+            var caseRange = PositionConverter.ToLspRange(
+                unionCase.LineStart, unionCase.ColumnStart, unionCase.LineEnd, unionCase.ColumnEnd);
+            var nameRange = PositionConverter.ToLspRange(
+                unionCase.NameLineStart, unionCase.NameColumnStart, unionCase.NameLineStart, unionCase.NameColumnEnd);
             children.Add(new DocumentSymbol
             {
                 Name = unionCase.Name,
@@ -252,14 +250,10 @@ internal sealed class SharpyDocumentSymbolHandler : DocumentSymbolHandlerBase
         var children = new System.Collections.Generic.List<DocumentSymbol>();
         foreach (var member in e.Members)
         {
-            var memberRange = new LspRange(
-                PositionConverter.ToLsp(member.LineStart, member.ColumnStart),
-                PositionConverter.ToLsp(member.LineEnd, member.ColumnEnd)
-            );
-            var nameRange = new LspRange(
-                PositionConverter.ToLsp(member.LineStart, member.NameColumnStart),
-                PositionConverter.ToLsp(member.LineStart, member.NameColumnEnd)
-            );
+            var memberRange = PositionConverter.ToLspRange(
+                member.LineStart, member.ColumnStart, member.LineEnd, member.ColumnEnd);
+            var nameRange = PositionConverter.ToLspRange(
+                member.LineStart, member.NameColumnStart, member.LineStart, member.NameColumnEnd);
             children.Add(new DocumentSymbol
             {
                 Name = member.Name,
@@ -309,10 +303,7 @@ internal sealed class SharpyDocumentSymbolHandler : DocumentSymbolHandlerBase
 
     private static LspRange NodeToRange(Node node)
     {
-        return new LspRange(
-            PositionConverter.ToLsp(node.LineStart, node.ColumnStart),
-            PositionConverter.ToLsp(node.LineEnd, node.ColumnEnd)
-        );
+        return PositionConverter.ToLspRange(node.LineStart, node.ColumnStart, node.LineEnd, node.ColumnEnd);
     }
 
     /// <summary>
