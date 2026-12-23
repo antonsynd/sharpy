@@ -64,7 +64,10 @@ namespace Sharpy
         /// <summary>Create a frozendict from an iterable of key-value pairs.</summary>
         /// <remarks>
         /// Later duplicate keys overwrite earlier ones, matching Python semantics — and the repeated
-        /// key keeps its FIRST position in iteration order, which is also Python's rule (#1392).
+        /// key KEEPS ITS ORIGINAL POSITION in iteration order (#1392), which is CPython's rule and
+        /// was verified rather than assumed: <c>dict([('a',1),('b',2),('a',3)])</c> is
+        /// <c>{'a': 3, 'b': 2}</c>, not <c>{'b': 2, 'a': 3}</c>. Appending on every write instead
+        /// would put <c>a</c> last and duplicate it in the array.
         /// </remarks>
         public FrozenDict(IEnumerable<KeyValuePair<TKey, TValue>> items)
         {
@@ -73,60 +76,18 @@ namespace Sharpy
                 throw TypeError.IsNotInterface("NoneType", "iterable");
             }
 
-            Build(items, out _dict, out _order, out _hasNullKey, out _nullValue);
-        }
-
-        /// <summary>Create a frozendict from an existing <see cref="Dict{K, V}"/>.</summary>
-        public FrozenDict(Dict<TKey, TValue> dict)
-        {
-            if (dict is null)
-            {
-                throw TypeError.IsNotInterface("NoneType", "iterable");
-            }
-
-            Build((IEnumerable<KeyValuePair<TKey, TValue>>)dict, out _dict, out _order, out _hasNullKey, out _nullValue);
-        }
-
-        // Private constructor for internal operations (e.g. union).
-        private FrozenDict(ImmutableDictionary<TKey, TValue> dict, ImmutableArray<TKey> order,
-            bool hasNullKey = false, TValue nullValue = default!)
-        {
-            _dict = dict;
-            _order = order;
-            _hasNullKey = hasNullKey;
-            _nullValue = nullValue;
-        }
-
-        /// <summary>
-        /// Builds the lookup map and the insertion-ordered key array from one pass over
-        /// <paramref name="items"/>. Both outputs come from here so they cannot disagree.
-        /// </summary>
-        /// <remarks>
-        /// A repeated key overwrites the value but KEEPS ITS ORIGINAL POSITION, which is CPython's
-        /// rule and was verified rather than assumed: <c>dict([('a',1),('b',2),('a',3)])</c> is
-        /// <c>{'a': 3, 'b': 2}</c>, not <c>{'b': 2, 'a': 3}</c>. Appending on every write instead
-        /// would put <c>a</c> last and duplicate it in the array.
-        /// </remarks>
-        private static void Build(
-            IEnumerable<KeyValuePair<TKey, TValue>> items,
-            out ImmutableDictionary<TKey, TValue> dict,
-            out ImmutableArray<TKey> order,
-            out bool hasNullKey,
-            out TValue nullValue)
-        {
+            // The lookup map and the key array come from one pass, so they cannot disagree.
             var mapBuilder = ImmutableDictionary.CreateBuilder<TKey, TValue>();
             var orderBuilder = ImmutableArray.CreateBuilder<TKey>();
-            hasNullKey = false;
-            nullValue = default!;
 
             foreach (var kv in items)
             {
                 if (kv.Key is null)
                 {
-                    if (!hasNullKey)
+                    if (!_hasNullKey)
                         orderBuilder.Add(default!);
-                    hasNullKey = true;
-                    nullValue = kv.Value;
+                    _hasNullKey = true;
+                    _nullValue = kv.Value;
                 }
                 else
                 {
@@ -139,8 +100,14 @@ namespace Sharpy
                 }
             }
 
-            dict = mapBuilder.ToImmutable();
-            order = orderBuilder.ToImmutable();
+            _dict = mapBuilder.ToImmutable();
+            _order = orderBuilder.ToImmutable();
+        }
+
+        /// <summary>Create a frozendict from an existing <see cref="Dict{K, V}"/>.</summary>
+        public FrozenDict(Dict<TKey, TValue> dict)
+            : this((IEnumerable<KeyValuePair<TKey, TValue>>)dict)
+        {
         }
 
         /// <summary>Gets the number of key/value pairs in the frozendict.</summary>
@@ -358,7 +325,7 @@ namespace Sharpy
         /// <c>{'a':1,'b':2} | {'b':9,'c':3}</c> is <c>{'a': 1, 'b': 9, 'c': 3}</c> — a key present on
         /// both sides keeps its LEFT position and takes the RIGHT value, and keys new on the right
         /// append in their own order. Rebuilding from left-then-right pairs gets exactly that,
-        /// because <see cref="Build"/> already keeps a repeated key's first position.
+        /// because <see cref="FrozenDict(IEnumerable{KeyValuePair{TKey, TValue}})"/> already keeps a repeated key's first position.
         /// </remarks>
         private static FrozenDict<TKey, TValue> Merge(
             FrozenDict<TKey, TValue> left,
@@ -376,8 +343,7 @@ namespace Sharpy
                 pairs.Add(new KeyValuePair<TKey, TValue>(key, value));
             }
 
-            Build(pairs, out var dict, out var order, out var hasNull, out var nullVal);
-            return new FrozenDict<TKey, TValue>(dict, order, hasNull, nullVal);
+            return new FrozenDict<TKey, TValue>(pairs);
         }
 
         /// <summary>
