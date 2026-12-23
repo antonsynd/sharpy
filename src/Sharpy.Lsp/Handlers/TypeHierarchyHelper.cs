@@ -54,7 +54,7 @@ internal static class TypeHierarchyHelper
         return symbolTable.LookupAnyScope(name) as TypeSymbol;
     }
 
-    private static LspSymbolKind MapTypeKind(TypeKind kind) => kind switch
+    public static LspSymbolKind MapTypeKind(TypeKind kind) => kind switch
     {
         TypeKind.Class => LspSymbolKind.Class,
         TypeKind.Struct => LspSymbolKind.Struct,

@@ -79,14 +79,7 @@ internal sealed class SharpyWorkspaceSymbolHandler : WorkspaceSymbolsHandlerBase
     {
         return symbol switch
         {
-            TypeSymbol ts => ts.TypeKind switch
-            {
-                TypeKind.Class => LspSymbolKind.Class,
-                TypeKind.Struct => LspSymbolKind.Struct,
-                TypeKind.Interface => LspSymbolKind.Interface,
-                TypeKind.Enum => LspSymbolKind.Enum,
-                _ => LspSymbolKind.Class
-            },
+            TypeSymbol ts => TypeHierarchyHelper.MapTypeKind(ts.TypeKind),
             FunctionSymbol => LspSymbolKind.Function,
             VariableSymbol v => v.IsConstant ? LspSymbolKind.Constant : LspSymbolKind.Variable,
             ModuleSymbol => LspSymbolKind.Module,
