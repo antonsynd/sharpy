@@ -197,31 +197,6 @@ namespace Sharpy
             _prefixLength = prefixLength;
         }
 
-        internal IPv6Network(IPAddress address, int prefixLength, bool strict)
-        {
-            if (prefixLength < 0 || prefixLength > 128)
-            {
-                throw new ValueError("'" + prefixLength + "' is not a valid prefix length");
-            }
-
-            byte[] bytes = address.GetAddressBytes();
-            byte[] masked = ApplyMask(bytes, prefixLength);
-
-            if (strict)
-            {
-                for (int i = 0; i < 16; i++)
-                {
-                    if (bytes[i] != masked[i])
-                    {
-                        throw new ValueError("'" + address + "/" + prefixLength + "' has host bits set");
-                    }
-                }
-            }
-
-            _networkAddress = masked;
-            _prefixLength = prefixLength;
-        }
-
         /// <summary>
         /// Determines whether the network contains the specified address.
         /// </summary>

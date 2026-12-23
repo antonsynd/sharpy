@@ -27,15 +27,6 @@ namespace Sharpy
         private bool _disposed;
 
         /// <summary>
-        /// Create a Response wrapping the given <see cref="HttpResponseMessage"/>.
-        /// Internal — callers obtain Response objects via the requests module functions.
-        /// </summary>
-        internal Response(HttpResponseMessage httpResponse)
-            : this(httpResponse, isStreaming: false, ownedClient: null, ownedHandler: null)
-        {
-        }
-
-        /// <summary>
         /// Create a Response wrapping the given <see cref="HttpResponseMessage"/>, optionally
         /// taking ownership of a per-request <see cref="HttpClient"/>/<see cref="HttpClientHandler"/>
         /// pair (used when the request needs configuration that the shared default client cannot
