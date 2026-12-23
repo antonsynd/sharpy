@@ -55,63 +55,22 @@ public partial class Lexer
     }
 
     /// <summary>
-    /// Read the start of an f-string and enter f-string mode
-    /// </summary>
-    private Token ReadFStringStart()
-    {
-        var startLine = _line;
-        var startColumn = _column;
-        var startPosition = _position;
-        var (quote, isTriple) = ReadOpeningQuote(1);
-
-        // Push f-string context onto stack
-        _fstringStack.Push(new FStringContext
-        {
-            QuoteChar = quote,
-            IsTriple = isTriple,
-            StartLine = startLine,
-        });
-
-        return CreateToken(TokenType.FStringStart, isTriple ? $"f{quote}{quote}{quote}" : $"f{quote}", startLine, startColumn, startPosition);
-    }
-
-    /// <summary>
-    /// Read the start of a t-string (PEP 750) and enter f-string mode with IsTString flag.
-    /// </summary>
-    private Token ReadTStringStart()
-    {
-        var startLine = _line;
-        var startColumn = _column;
-        var startPosition = _position;
-        var (quote, isTriple) = ReadOpeningQuote(1);
-
-        _fstringStack.Push(new FStringContext
-        {
-            QuoteChar = quote,
-            IsTriple = isTriple,
-            StartLine = startLine,
-            IsTString = true
-        });
-
-        return CreateToken(TokenType.FStringStart, isTriple ? $"t{quote}{quote}{quote}" : $"t{quote}", startLine, startColumn, startPosition);
-    }
-
-    /// <summary>
-    /// Read the start of a dedented f-string (df"..."), per PEP 822.
-    /// For triple-quoted df-strings, determines the dedent amount from the closing """ line
+    /// Read the start of a formatted string (<c>f</c>, <c>df</c>, or a PEP 750 <c>t</c>-string) and enter
+    /// f-string mode.
+    /// For triple-quoted df-strings (PEP 822), determines the dedent amount from the closing """ line
     /// via a pre-scan, and stores it on the f-string context so NextFStringToken strips
     /// matching whitespace from each subsequent line's FStringText.
     /// For single-quoted df"...", this is equivalent to a regular f-string (no dedent).
     /// </summary>
-    private Token ReadDedentedFStringStart()
+    private Token ReadFormattedStringStart(string prefix)
     {
         var startLine = _line;
         var startColumn = _column;
         var startPosition = _position;
-        var (quote, isTriple) = ReadOpeningQuote(2);
+        var (quote, isTriple) = ReadOpeningQuote(prefix.Length);
 
         int dedentAmount = 0;
-        if (isTriple)
+        if (isTriple && prefix == "df")
         {
             dedentAmount = PrescanDedentedTripleFString(quote);
 
@@ -132,10 +91,11 @@ public partial class Lexer
             QuoteChar = quote,
             IsTriple = isTriple,
             StartLine = startLine,
+            IsTString = prefix == "t",
             DedentAmount = dedentAmount
         });
 
-        return CreateToken(TokenType.FStringStart, isTriple ? $"df{quote}{quote}{quote}" : $"df{quote}", startLine, startColumn, startPosition);
+        return CreateToken(TokenType.FStringStart, isTriple ? $"{prefix}{quote}{quote}{quote}" : $"{prefix}{quote}", startLine, startColumn, startPosition);
     }
 
     /// <summary>

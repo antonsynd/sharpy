@@ -776,9 +776,9 @@ public partial class Lexer
     private static readonly ImmutableArray<(string Prefix, Func<Lexer, Token> Read)> StringLiteralStarts =
         ImmutableArray.Create<(string, Func<Lexer, Token>)>(
             ("dr", lexer => lexer.ReadDedentedRawString()),
-            ("df", lexer => lexer.ReadDedentedFStringStart()),
-            ("f", lexer => lexer.ReadFStringStart()),
-            ("t", lexer => lexer.ReadTStringStart()),
+            ("df", lexer => lexer.ReadFormattedStringStart("df")),
+            ("f", lexer => lexer.ReadFormattedStringStart("f")),
+            ("t", lexer => lexer.ReadFormattedStringStart("t")),
             ("r", lexer => lexer.ReadRawString()),
             ("b", lexer => lexer.ReadByteString()),
             ("d", lexer => lexer.ReadDedentedString()),
