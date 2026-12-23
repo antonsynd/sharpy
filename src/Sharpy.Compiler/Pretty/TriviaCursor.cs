@@ -146,9 +146,9 @@ internal sealed class TriviaCursor
             previous = token;
         }
 
-        // Stable: a blank-line run and the comment line that ends it share a position, and the run
-        // comes first (an unstable sort could write the comment above the blank line).
-        var items = collected.Select((t, i) => (t, i)).OrderBy(p => p.t.Position).ThenBy(p => p.i).Select(p => p.t).ToList();
+        // OrderBy is stable: a blank-line run and the comment line that ends it share a position, and
+        // the run comes first (an unstable sort could write the comment above the blank line).
+        var items = collected.OrderBy(t => t.Position).ToList();
         boundaries.AddRange(items.Where(t => t.Kind == TriviaKind.Comment).Select(t => t.Position));
         boundaries.Sort();
         codeTokens.Sort((a, b) => a.Position.CompareTo(b.Position));
@@ -196,8 +196,8 @@ internal sealed class TriviaCursor
         var items = new List<Trivia>();
         var seen = new HashSet<Trivia>(ReferenceEqualityComparer.Instance);
         Collect(root);
-        // Stable: synthetic trivia without positions keeps its tree order.
-        var ordered = items.Select((t, i) => (t, i)).OrderBy(p => p.t.Position).ThenBy(p => p.i).Select(p => p.t).ToList();
+        // OrderBy is stable: synthetic trivia without positions keeps its tree order.
+        var ordered = items.OrderBy(t => t.Position).ToList();
         return new TriviaCursor(ordered, null, null, null, null, null);
 
         void Collect(Node node)
@@ -322,9 +322,6 @@ internal sealed class TriviaCursor
             taken.Add(_items[_head++]);
         return taken;
     }
-
-    /// <summary>True when an item is still pending.</summary>
-    public bool HasPending => _head < _items.Count;
 
     /// <summary>The column of the first code token after line <paramref name="afterLine"/>; 0 at the end of the source (every open body closes).</summary>
     public int NextCodeColumn(int afterLine)
