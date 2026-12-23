@@ -71,4 +71,21 @@ internal sealed class CancellableAnalysisScope : IDisposable
 
         _cts.Dispose();
     }
+
+    /// <summary>Cancels then disposes <paramref name="cts"/>; an already-disposed or null source is fine.</summary>
+    internal static void CancelAndDispose(CancellationTokenSource? cts)
+    {
+        try
+        { cts?.Cancel(); }
+        catch (ObjectDisposedException) { }
+        cts?.Dispose();
+    }
+
+    /// <summary>Cancels and disposes every source in <paramref name="registry"/>, then empties it.</summary>
+    internal static void CancelAll(ConcurrentDictionary<string, CancellationTokenSource> registry)
+    {
+        foreach (var kvp in registry)
+            CancelAndDispose(kvp.Value);
+        registry.Clear();
+    }
 }

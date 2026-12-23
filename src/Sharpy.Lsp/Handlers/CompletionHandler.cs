@@ -377,64 +377,22 @@ internal sealed class SharpyCompletionHandler : CompletionHandlerBase
             if (method.Name.StartsWith("__") && method.Name.EndsWith("__"))
                 continue; // Skip dunder methods in completion
 
-            var item = new CompletionItem
-            {
-                Label = method.Name,
-                Kind = CompletionItemKind.Method,
-                Detail = SymbolFormatter.FormatSymbol(method),
-                Documentation = string.IsNullOrEmpty(method.Documentation) ? null : new MarkupContent
-                {
-                    Kind = MarkupKind.Markdown,
-                    Value = method.Documentation
-                },
-            };
-            items.Add(item);
+            items.Add(MakeItem(method.Name, CompletionItemKind.Method, SymbolFormatter.FormatSymbol(method), method.Documentation));
         }
 
         foreach (var field in typeSymbol.Fields)
         {
-            var item = new CompletionItem
-            {
-                Label = field.Name,
-                Kind = CompletionItemKind.Field,
-                Detail = SymbolFormatter.FormatSymbol(field),
-                Documentation = string.IsNullOrEmpty(field.Documentation) ? null : new MarkupContent
-                {
-                    Kind = MarkupKind.Markdown,
-                    Value = field.Documentation
-                },
-            };
-            items.Add(item);
+            items.Add(MakeItem(field.Name, CompletionItemKind.Field, SymbolFormatter.FormatSymbol(field), field.Documentation));
         }
 
         foreach (var prop in typeSymbol.Properties)
         {
-            var item = new CompletionItem
-            {
-                Label = prop.Name,
-                Kind = CompletionItemKind.Property,
-                Documentation = string.IsNullOrEmpty(prop.Documentation) ? null : new MarkupContent
-                {
-                    Kind = MarkupKind.Markdown,
-                    Value = prop.Documentation
-                },
-            };
-            items.Add(item);
+            items.Add(MakeItem(prop.Name, CompletionItemKind.Property, detail: null, prop.Documentation));
         }
 
         foreach (var evt in typeSymbol.Events)
         {
-            var item = new CompletionItem
-            {
-                Label = evt.Name,
-                Kind = CompletionItemKind.Event,
-                Documentation = string.IsNullOrEmpty(evt.Documentation) ? null : new MarkupContent
-                {
-                    Kind = MarkupKind.Markdown,
-                    Value = evt.Documentation
-                },
-            };
-            items.Add(item);
+            items.Add(MakeItem(evt.Name, CompletionItemKind.Event, detail: null, evt.Documentation));
         }
     }
 
@@ -450,19 +408,16 @@ internal sealed class SharpyCompletionHandler : CompletionHandlerBase
             _ => (CompletionItemKind.Text, symbol.Name)
         };
 
-        var item = new CompletionItem
-        {
-            Label = symbol.Name,
-            Kind = kind,
-            Detail = detail,
-            Documentation = string.IsNullOrEmpty(symbol.Documentation) ? null : new MarkupContent
-            {
-                Kind = MarkupKind.Markdown,
-                Value = symbol.Documentation
-            },
-        };
-        return item;
+        return MakeItem(symbol.Name, kind, detail, symbol.Documentation);
     }
+
+    private static CompletionItem MakeItem(string name, CompletionItemKind kind, string? detail, string? documentation) => new()
+    {
+        Label = name,
+        Kind = kind,
+        Detail = detail,
+        Documentation = SymbolFormatter.DocumentationMarkup(documentation),
+    };
 
     private static CompletionItemKind TypeKindToCompletionKind(TypeKind typeKind)
     {

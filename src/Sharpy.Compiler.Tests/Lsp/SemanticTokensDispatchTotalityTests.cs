@@ -123,16 +123,6 @@ public class SemanticTokensDispatchTotalityTests
         nameof(GeneratorExpression),
     };
 
-    /// <summary>
-    /// The BinaryOp arm's positional fallback switches on <c>BinaryOperator</c>; the scanner
-    /// reads those constant labels as names. They are operator sub-arms, not Expression kinds,
-    /// and stay out of the kind universe explicitly.
-    /// </summary>
-    private static readonly HashSet<string> CollectExpressionTokensOperatorSubArms = new()
-    {
-        "And", "Or", "In", "NotIn", "Is", "IsNot",
-    };
-
     private static readonly Dictionary<string, string> CollectExpressionTokensDefault = new()
     {
         [nameof(BooleanLiteral)] = "CONTRACTUAL: literal colored by the client grammar; TNumber is registered in the legend but the handler pushes no numeric/keyword-literal token",
@@ -152,8 +142,7 @@ public class SemanticTokensDispatchTotalityTests
             "CollectExpressionTokens",
             typeof(Expression),
             CollectExpressionTokensArms,
-            CollectExpressionTokensDefault,
-            CollectExpressionTokensOperatorSubArms);
+            CollectExpressionTokensDefault);
     }
 
     // ── CollectComprehensionClauseTokens: ComprehensionClause universe ──

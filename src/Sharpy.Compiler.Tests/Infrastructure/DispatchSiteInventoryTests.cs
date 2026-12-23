@@ -525,7 +525,6 @@ public class DispatchSiteInventoryTests
         ["Sharpy.Lsp/Refactoring/ImplementInterfaceProvider.cs::ImplementInterfaceProvider.GetCodeActionsAsync"] = "documented-by-design:Sharpy.Lsp/Refactoring/ImplementInterfaceProvider.cs:GetCodeActionsAsync",
         // P47 (#2232): blocks under a statement, for "a declaration alone in its block is not inlined"; not found → refused.
         ["Sharpy.Lsp/Refactoring/InlineProvider.cs::InlineProvider.BodiesOf"] = "documented-by-design:Sharpy.Lsp/Refactoring/InlineProvider.cs:BodiesOf",
-        ["Sharpy.Lsp/Refactoring/InlineProvider.cs::InlineProvider.CheckReassignmentInStatement"] = "walker-default-contract",
         ["Sharpy.Lsp/Refactoring/InlineProvider.cs::InlineProvider.IsSideEffectFree"] = "walker-default-contract",
         // P47 (#2232): Organize Imports moves import units verbatim; the module-name key is rendering-only.
         ["Sharpy.Lsp/Refactoring/OrganizeImportsProvider.cs::OrganizeImportsProvider.SortKey"] = "documented-by-design:Sharpy.Lsp/Refactoring/OrganizeImportsProvider.cs:SortKey",

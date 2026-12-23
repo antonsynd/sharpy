@@ -46,10 +46,7 @@ internal sealed class SharpyHoverHandler : HoverHandlerBase
                     Value = result.Markdown
                 }
             ),
-            Range = new OmniSharp.Extensions.LanguageServer.Protocol.Models.Range(
-                PositionConverter.ToLsp(startLine, startCol),
-                PositionConverter.ToLsp(endLine, endCol)
-            )
+            Range = PositionConverter.ToLspRange(startLine, startCol, endLine, endCol)
         };
     }
 

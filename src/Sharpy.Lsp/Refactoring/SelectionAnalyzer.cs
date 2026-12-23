@@ -501,7 +501,7 @@ internal static class SelectionAnalyzer
     /// <summary>
     /// Checks if a node's span contains the given 1-based position.
     /// </summary>
-    private static bool ContainsPosition(Node node, int line, int column)
+    internal static bool ContainsPosition(Node node, int line, int column)
     {
         if (node.LineStart == 0 && node.LineEnd == 0)
             return false;

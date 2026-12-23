@@ -78,12 +78,7 @@ internal sealed class SharpyRangeFormattingHandler : DocumentRangeFormattingHand
     /// </summary>
     internal static List<TextEdit> ComputeIndentOnlyRangeEdits(string text, int startLine, int endLine)
     {
-        var indentStr = new string(' ', Compiler.Lexer.Lexer.IndentWidth);
-
         var map = IndentationService.BuildIndentMap(text);
-        var lineIndentLevels = map.LineIndent;
-        var multiLineStringLines = map.LiteralLines;
-
         var lines = LineDiff.Split(text).Lines;
         endLine = System.Math.Min(endLine, lines.Count - 1);
 
@@ -92,37 +87,7 @@ internal sealed class SharpyRangeFormattingHandler : DocumentRangeFormattingHand
         for (var i = startLine; i <= endLine; i++)
         {
             var line = lines[i];
-            var trimmed = line.TrimStart(' ', '\t');
-
-            // A line that starts inside a string literal is its data — never re-indented or blanked,
-            // whitespace-only lines included (#2062).
-            if (multiLineStringLines.Contains(i + 1))
-                continue;
-
-            // A line below a bracket the lexer never saw closed is the bracket's to the lexer (R-FU, #2279).
-            if (map.IsFrozenByOpenBracket(i + 1))
-                continue;
-
-            // A comment-only line is trivia to the lexer: left as the user wrote it (R-GD, #2290).
-            if (map.CommentLines.Contains(i + 1))
-                continue;
-
-            if (trimmed.Length == 0)
-            {
-                if (line.Length > 0)
-                {
-                    edits.Add(new TextEdit
-                    {
-                        Range = new LspRange(new Position(i, 0), new Position(i, line.Length)),
-                        NewText = ""
-                    });
-                }
-                continue;
-            }
-
-            var level = lineIndentLevels.TryGetValue(i + 1, out var l) ? l : 0;
-            var formattedLine = string.Concat(Enumerable.Repeat(indentStr, level)) + trimmed;
-
+            var formattedLine = FormattingFallback.ReindentLine(map, line, i + 1);
             if (formattedLine != line)
             {
                 edits.Add(new TextEdit

@@ -45,18 +45,16 @@ internal sealed class SharpySelectionRangeHandler : SelectionRangeHandlerBase
             // Build chain: outermost first (no parent), each inner node points to outer as Parent
             var chain = new SelectionRange
             {
-                Range = new LspRange(
-                    PositionConverter.ToLsp(nodes[0].LineStart, nodes[0].ColumnStart),
-                    PositionConverter.ToLsp(nodes[0].LineEnd, nodes[0].ColumnEnd))
+                Range = PositionConverter.ToLspRange(
+                    nodes[0].LineStart, nodes[0].ColumnStart, nodes[0].LineEnd, nodes[0].ColumnEnd)
             };
             for (var i = 1; i < nodes.Count; i++)
             {
                 var node = nodes[i];
                 chain = new SelectionRange
                 {
-                    Range = new LspRange(
-                        PositionConverter.ToLsp(node.LineStart, node.ColumnStart),
-                        PositionConverter.ToLsp(node.LineEnd, node.ColumnEnd)),
+                    Range = PositionConverter.ToLspRange(
+                        node.LineStart, node.ColumnStart, node.LineEnd, node.ColumnEnd),
                     Parent = chain
                 };
             }

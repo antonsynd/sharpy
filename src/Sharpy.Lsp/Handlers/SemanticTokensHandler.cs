@@ -165,21 +165,6 @@ internal sealed class SharpySemanticTokensHandler : SemanticTokensHandlerBase
 
     private static void CollectStatementTokens(
         Statement stmt,
-        System.Collections.Generic.List<RawToken> tokens)
-    {
-        CollectStatementTokens(stmt, tokens, parameterNames: null, semanticQuery: null);
-    }
-
-    private static void CollectStatementTokens(
-        Statement stmt,
-        System.Collections.Generic.List<RawToken> tokens,
-        HashSet<string>? parameterNames)
-    {
-        CollectStatementTokens(stmt, tokens, parameterNames, semanticQuery: null);
-    }
-
-    private static void CollectStatementTokens(
-        Statement stmt,
         System.Collections.Generic.List<RawToken> tokens,
         HashSet<string>? parameterNames,
         ISemanticQuery? semanticQuery)
@@ -499,13 +484,6 @@ internal sealed class SharpySemanticTokensHandler : SemanticTokensHandlerBase
 
     private static void CollectFunctionTokens(
         FunctionDef f,
-        System.Collections.Generic.List<RawToken> tokens)
-    {
-        CollectFunctionTokens(f, tokens, extraMods: 0, semanticQuery: null);
-    }
-
-    private static void CollectFunctionTokens(
-        FunctionDef f,
         System.Collections.Generic.List<RawToken> tokens,
         int extraMods,
         ISemanticQuery? semanticQuery)
@@ -565,35 +543,7 @@ internal sealed class SharpySemanticTokensHandler : SemanticTokensHandlerBase
             case BinaryOp binary:
                 CollectExpressionTokens(binary.Left, tokens, parameterNames, semanticQuery);
                 // Emit keyword tokens for logical/membership operators
-                if (binary.OperatorLine > 0)
-                {
-                    EmitOperatorKeywordFromPosition(tokens, binary.Operator, binary.OperatorLine, binary.OperatorColumn);
-                }
-                else
-                {
-                    // Fallback: infer position from right operand (same-line assumption)
-                    switch (binary.Operator)
-                    {
-                        case BinaryOperator.And:
-                            EmitInferredKeyword(tokens, binary.Right, 3);
-                            break;
-                        case BinaryOperator.Or:
-                            EmitInferredKeyword(tokens, binary.Right, 2);
-                            break;
-                        case BinaryOperator.In:
-                            EmitInferredKeyword(tokens, binary.Right, 2);
-                            break;
-                        case BinaryOperator.NotIn:
-                            EmitNotInKeywords(tokens, binary.Right);
-                            break;
-                        case BinaryOperator.Is:
-                            EmitInferredKeyword(tokens, binary.Right, 2);
-                            break;
-                        case BinaryOperator.IsNot:
-                            EmitIsNotKeywords(tokens, binary.Right);
-                            break;
-                    }
-                }
+                EmitOperatorKeywordFromPosition(tokens, binary.Operator, binary.OperatorLine, binary.OperatorColumn);
                 CollectExpressionTokens(binary.Right, tokens, parameterNames, semanticQuery);
                 break;
 
@@ -605,31 +555,8 @@ internal sealed class SharpySemanticTokensHandler : SemanticTokensHandlerBase
                 // Emit keyword tokens for comparison operators that are keywords
                 for (int i = 0; i < chain.Operators.Length; i++)
                 {
-                    if (!chain.OperatorPositions.IsEmpty)
-                    {
-                        var pos = chain.OperatorPositions[i];
-                        EmitComparisonKeywordFromPosition(tokens, chain.Operators[i], pos.Line, pos.Column);
-                    }
-                    else
-                    {
-                        // Fallback: infer position from right operand
-                        var rightOperand = chain.Operands[i + 1];
-                        switch (chain.Operators[i])
-                        {
-                            case ComparisonOperator.In:
-                                EmitInferredKeyword(tokens, rightOperand, 2);
-                                break;
-                            case ComparisonOperator.NotIn:
-                                EmitNotInKeywords(tokens, rightOperand);
-                                break;
-                            case ComparisonOperator.Is:
-                                EmitInferredKeyword(tokens, rightOperand, 2);
-                                break;
-                            case ComparisonOperator.IsNot:
-                                EmitIsNotKeywords(tokens, rightOperand);
-                                break;
-                        }
-                    }
+                    var pos = chain.OperatorPositions[i];
+                    EmitComparisonKeywordFromPosition(tokens, chain.Operators[i], pos.Line, pos.Column);
                 }
                 break;
 
@@ -958,65 +885,6 @@ internal sealed class SharpySemanticTokensHandler : SemanticTokensHandlerBase
                 PushNameToken(tokens, line, column, 2, TKeyword, 0);     // "is"
                 PushNameToken(tokens, line, column + 3, 3, TKeyword, 0); // "not"
                 break;
-        }
-    }
-
-    /// <summary>
-    /// Emits a keyword token at the inferred position before the right operand.
-    /// The keyword is assumed to be at (rightOperand.LineStart, rightOperand.ColumnStart - length - 1).
-    /// Fallback for AST nodes without stored operator positions.
-    /// </summary>
-    private static void EmitInferredKeyword(
-        System.Collections.Generic.List<RawToken> tokens,
-        Expression rightOperand,
-        int keywordLength)
-    {
-        var col = rightOperand.ColumnStart - keywordLength - 1;
-        if (col >= 1) // 1-based compiler coordinates
-        {
-            PushNameToken(tokens, rightOperand.LineStart, col, keywordLength, TKeyword, 0);
-        }
-    }
-
-    /// <summary>
-    /// Emits "not" and "in" as separate keyword tokens for a "not in" operator.
-    /// </summary>
-    private static void EmitNotInKeywords(
-        System.Collections.Generic.List<RawToken> tokens,
-        Expression rightOperand)
-    {
-        // "in" is right before the right operand
-        var inCol = rightOperand.ColumnStart - 3; // "in "
-        if (inCol >= 1)
-        {
-            PushNameToken(tokens, rightOperand.LineStart, inCol, 2, TKeyword, 0);
-        }
-        // "not" is before "in"
-        var notCol = inCol - 4; // "not "
-        if (notCol >= 1)
-        {
-            PushNameToken(tokens, rightOperand.LineStart, notCol, 3, TKeyword, 0);
-        }
-    }
-
-    /// <summary>
-    /// Emits "is" and "not" as separate keyword tokens for an "is not" operator.
-    /// </summary>
-    private static void EmitIsNotKeywords(
-        System.Collections.Generic.List<RawToken> tokens,
-        Expression rightOperand)
-    {
-        // "not" is right before the right operand
-        var notCol = rightOperand.ColumnStart - 4; // "not "
-        if (notCol >= 1)
-        {
-            PushNameToken(tokens, rightOperand.LineStart, notCol, 3, TKeyword, 0);
-        }
-        // "is" is before "not"
-        var isCol = notCol - 3; // "is "
-        if (isCol >= 1)
-        {
-            PushNameToken(tokens, rightOperand.LineStart, isCol, 2, TKeyword, 0);
         }
     }
 

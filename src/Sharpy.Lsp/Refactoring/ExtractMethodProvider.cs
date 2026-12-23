@@ -65,10 +65,10 @@ internal sealed class ExtractMethodProvider : ICodeActionProvider
         }
 
         // Build parameter list from variables read from outer scope.
-        var parameters = BuildParameters(scopeInfo.ReadsFromOuterScope, containingFunction, semanticQuery);
+        var parameters = ResolveTypes(scopeInfo.ReadsFromOuterScope, containingFunction, semanticQuery);
 
         // Build return values from variables written to outer scope.
-        var returnValues = BuildReturnValues(scopeInfo.WritesToOuterScope, containingFunction, semanticQuery);
+        var returnValues = ResolveTypes(scopeInfo.WritesToOuterScope, containingFunction, semanticQuery);
 
         // Determine return type.
         var returnType = DetermineReturnType(returnValues);
@@ -99,7 +99,6 @@ internal sealed class ExtractMethodProvider : ICodeActionProvider
 
         // Build the two text edits.
         var edits = BuildTextEdits(
-            context.DocumentUri,
             source,
             ast.Body,
             selectedStatements,
@@ -110,64 +109,24 @@ internal sealed class ExtractMethodProvider : ICodeActionProvider
         {
             Title = "Extract method",
             Kind = CodeActionKind.RefactorExtract,
-            Edit = new WorkspaceEdit
-            {
-                Changes = new Dictionary<OmniSharp.Extensions.LanguageServer.Protocol.DocumentUri, IEnumerable<TextEdit>>
-                {
-                    [context.DocumentUri] = edits
-                }
-            }
+            Edit = SingleDocumentEdit.Create(context, edits)
         };
 
         return Task.FromResult<IReadOnlyList<CodeAction>>(new[] { action });
     }
 
     /// <summary>
-    /// Builds the parameter list for the extracted function.
-    /// Attempts to resolve types from the semantic query or containing function parameters.
+    /// Pairs each variable name with its type, sorted by name for deterministic output.
     /// </summary>
-    private static IReadOnlyList<(string Name, SemanticType Type)> BuildParameters(
-        IReadOnlySet<string> readsFromOuterScope,
+    private static IReadOnlyList<(string Name, SemanticType Type)> ResolveTypes(
+        IReadOnlySet<string> names,
         FunctionDef? containingFunction,
         ISemanticQuery? query)
     {
-        if (readsFromOuterScope.Count == 0)
-            return Array.Empty<(string Name, SemanticType Type)>();
-
-        // Sort parameter names for deterministic output.
-        var sortedNames = readsFromOuterScope.OrderBy(n => n, StringComparer.Ordinal).ToList();
-        var parameters = new SCG.List<(string Name, SemanticType Type)>();
-
-        foreach (var name in sortedNames)
-        {
-            var type = TryResolveVariableType(name, containingFunction, query);
-            parameters.Add((name, type));
-        }
-
-        return parameters;
-    }
-
-    /// <summary>
-    /// Builds the list of return values for the extracted function.
-    /// </summary>
-    private static IReadOnlyList<(string Name, SemanticType Type)> BuildReturnValues(
-        IReadOnlySet<string> writesToOuterScope,
-        FunctionDef? containingFunction,
-        ISemanticQuery? query)
-    {
-        if (writesToOuterScope.Count == 0)
-            return Array.Empty<(string Name, SemanticType Type)>();
-
-        var sortedNames = writesToOuterScope.OrderBy(n => n, StringComparer.Ordinal).ToList();
-        var returnValues = new SCG.List<(string Name, SemanticType Type)>();
-
-        foreach (var name in sortedNames)
-        {
-            var type = TryResolveVariableType(name, containingFunction, query);
-            returnValues.Add((name, type));
-        }
-
-        return returnValues;
+        return names
+            .OrderBy(n => n, StringComparer.Ordinal)
+            .Select(n => (n, TryResolveVariableType(n, containingFunction, query)))
+            .ToList();
     }
 
     /// <summary>
@@ -301,14 +260,7 @@ internal sealed class ExtractMethodProvider : ICodeActionProvider
             sb.Append(lineBreak);
             sb.Append(bodyIndent);
             sb.Append("return ");
-            if (returnValues.Count == 1)
-            {
-                sb.Append(SharpySourceGenerator.SpellName(returnValues[0].Name));
-            }
-            else
-            {
-                sb.Append(string.Join(", ", returnValues.Select(rv => SharpySourceGenerator.SpellName(rv.Name))));
-            }
+            sb.Append(SpellNames(returnValues));
         }
 
         return sb.ToString();
@@ -323,45 +275,14 @@ internal sealed class ExtractMethodProvider : ICodeActionProvider
         IReadOnlyList<(string Name, SemanticType Type)> returnValues,
         string indent)
     {
-        var sb = new StringBuilder();
-
-        // Build the function call expression.
-        var callExpr = new StringBuilder();
-        callExpr.Append(functionName);
-        callExpr.Append('(');
-        for (var i = 0; i < parameters.Count; i++)
-        {
-            if (i > 0)
-                callExpr.Append(", ");
-            callExpr.Append(SharpySourceGenerator.SpellName(parameters[i].Name));
-        }
-        callExpr.Append(')');
-
-        if (returnValues.Count == 0)
-        {
-            // Simple call, no return value unpacking.
-            sb.Append(indent);
-            sb.Append(callExpr);
-        }
-        else if (returnValues.Count == 1)
-        {
-            // Single return value: x = extracted_method(...)
-            sb.Append(indent);
-            sb.Append(SharpySourceGenerator.SpellName(returnValues[0].Name));
-            sb.Append(" = ");
-            sb.Append(callExpr);
-        }
-        else
-        {
-            // Multiple return values: x, y = extracted_method(...)
-            sb.Append(indent);
-            sb.Append(string.Join(", ", returnValues.Select(rv => SharpySourceGenerator.SpellName(rv.Name))));
-            sb.Append(" = ");
-            sb.Append(callExpr);
-        }
-
-        return sb.ToString();
+        var call = $"{functionName}({SpellNames(parameters)})";
+        return returnValues.Count == 0
+            ? indent + call
+            : $"{indent}{SpellNames(returnValues)} = {call}";
     }
+
+    private static string SpellNames(IReadOnlyList<(string Name, SemanticType Type)> variables) =>
+        string.Join(", ", variables.Select(v => SharpySourceGenerator.SpellName(v.Name)));
 
     /// <summary>
     /// The decorators attached to a top-level statement — a def's, a type's, or a <see cref="DecoratedStatement"/>'s —
@@ -385,7 +306,6 @@ internal sealed class ExtractMethodProvider : ICodeActionProvider
     /// 2. Replace the selected statements with the call site.
     /// </summary>
     private static IEnumerable<TextEdit> BuildTextEdits(
-        OmniSharp.Extensions.LanguageServer.Protocol.DocumentUri uri,
         SourceLines source,
         IReadOnlyList<Statement> topLevel,
         IReadOnlyList<Statement> selectedStatements,

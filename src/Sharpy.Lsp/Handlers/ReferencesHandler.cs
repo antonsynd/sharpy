@@ -1,9 +1,7 @@
-using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Client.Capabilities;
 using OmniSharp.Extensions.LanguageServer.Protocol.Document;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using Sharpy.Compiler;
-using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
 namespace Sharpy.Lsp.Handlers;
 
@@ -27,18 +25,12 @@ internal sealed class SharpyReferencesHandler : ReferencesHandlerBase
     public override async Task<LocationContainer?> Handle(ReferenceParams request, CancellationToken ct)
     {
         var uri = request.TextDocument.Uri.ToString();
-        var analysis = await _languageService.GetAnalysisAsync(uri, ct).ConfigureAwait(false);
-
-        if (analysis?.Ast == null || analysis.SemanticQuery == null)
+        if (await CursorTarget.ResolveAsync(_languageService, _api, uri, request.Position, ct).ConfigureAwait(false)
+            is not var (analysis, node, line, col))
             return null;
 
-        var (line, col) = PositionConverter.ToCompiler(request.Position);
-        var node = _api.FindNodeAtPosition(analysis.Ast, line, col);
-
-        if (node == null)
-            return null;
-
-        var symbol = DeclarationCursorResolver.Resolve(node, analysis.SemanticQuery, line, col, logger: null);
+        var query = analysis.SemanticQuery!;
+        var symbol = DeclarationCursorResolver.Resolve(node, query, line, col, logger: null);
 
         if (symbol == null)
             return null;
@@ -51,18 +43,8 @@ internal sealed class SharpyReferencesHandler : ReferencesHandlerBase
         {
             if (request.Context.IncludeDeclaration && binding.EffectiveNameLine != null)
             {
-                var declLine = System.Math.Max(0, (binding.EffectiveNameLine ?? 1) - 1);
-                var declCol = System.Math.Max(0, (binding.EffectiveNameColumn ?? 1) - 1);
-                var declEnd = declCol + SymbolExtents.NameExtentLength(binding);
-
-                var declFilePath = binding.DeclaringFilePath ?? uri;
-                var declUri = declFilePath.StartsWith("file://", StringComparison.Ordinal)
-                    ? DocumentUri.From(declFilePath)
-                    : DocumentUri.FromFileSystemPath(declFilePath);
-
-                var declRange = new LspRange(
-                    new Position(declLine, declCol),
-                    new Position(declLine, declEnd));
+                var declUri = SymbolLocationHelper.ToDocumentUri(binding.DeclaringFilePath ?? uri);
+                var declRange = SymbolLocationHelper.NameRange(binding);
 
                 if (seen.IsFirst(declUri, declRange))
                 {
@@ -70,37 +52,61 @@ internal sealed class SharpyReferencesHandler : ReferencesHandlerBase
                 }
             }
 
-            var references = analysis.SemanticQuery.GetReferences(binding);
+            var references = query.GetReferences(binding);
             AddReferenceLocations(locations, seen, references, binding.Name, uri);
         }
 
         // Collect references from other workspace files
-        var allUris = _workspace.GetAllDocumentUris();
+        await VisitOtherFilesAsync(
+            _workspace, _languageService, uri, symbol, "Finding references", "Searching",
+            (references, otherUri) => AddReferenceLocations(locations, seen, references, symbol.Name, otherUri),
+            ct).ConfigureAwait(false);
+
+        return new LocationContainer(locations);
+    }
+
+    /// <summary>
+    /// Finds <paramref name="symbol"/>'s references in every open document except
+    /// <paramref name="uri"/> and hands each document's references to <paramref name="visit"/>,
+    /// reporting progress under <paramref name="title"/> as "<paramref name="verb"/> file".
+    /// A document that fails to analyze, or whose visit throws, is skipped.
+    /// </summary>
+    internal static async Task VisitOtherFilesAsync(
+        SharpyWorkspace workspace,
+        LanguageService languageService,
+        string uri,
+        Compiler.Semantic.Symbol symbol,
+        string title,
+        string verb,
+        Action<IReadOnlyList<Compiler.Semantic.SymbolReference>, string> visit,
+        CancellationToken ct)
+    {
+        var allUris = workspace.GetAllDocumentUris();
         var otherUris = allUris.Where(u => !string.Equals(u, uri, StringComparison.Ordinal)).ToList();
 
         if (otherUris.Count > 0)
         {
-            var reporter = _languageService.ProgressReporter;
+            var reporter = languageService.ProgressReporter;
             using var progress = reporter != null
-                ? await reporter.BeginAsync("Finding references", ct).ConfigureAwait(false)
+                ? await reporter.BeginAsync(title, ct).ConfigureAwait(false)
                 : ProgressScope.NoOp;
 
             for (var i = 0; i < otherUris.Count; i++)
             {
                 var otherUri = otherUris[i];
                 progress.Report(
-                    $"Searching {System.IO.Path.GetFileName(UriToFilePath(otherUri) ?? otherUri)}",
+                    $"{verb} {System.IO.Path.GetFileName(LanguageService.UriToFilePath(otherUri) ?? otherUri)}",
                     (i + 1) * 100 / otherUris.Count);
 
                 try
                 {
-                    var otherAnalysis = await _languageService.GetAnalysisAsync(otherUri, ct).ConfigureAwait(false);
+                    var otherAnalysis = await languageService.GetAnalysisAsync(otherUri, ct).ConfigureAwait(false);
                     if (otherAnalysis?.SemanticQuery == null)
                         continue;
 
                     var crossRefs = otherAnalysis.SemanticQuery.FindReferencesBySymbolIdentity(
                         symbol.Name, symbol.DeclaringFilePath);
-                    AddReferenceLocations(locations, seen, crossRefs, symbol.Name, otherUri);
+                    visit(crossRefs, otherUri);
                 }
                 catch (OperationCanceledException)
                 {
@@ -112,8 +118,6 @@ internal sealed class SharpyReferencesHandler : ReferencesHandlerBase
                 }
             }
         }
-
-        return new LocationContainer(locations);
     }
 
     private static void AddReferenceLocations(
@@ -125,32 +129,14 @@ internal sealed class SharpyReferencesHandler : ReferencesHandlerBase
     {
         foreach (var refLoc in references)
         {
-            var refLine = System.Math.Max(0, refLoc.Line - 1);
-            var refCol = System.Math.Max(0, refLoc.Column - 1);
-            var refEnd = refCol + SymbolExtents.ReferenceExtentLength(refLoc, symbolName);
-
-            var refFilePath = refLoc.FilePath ?? fallbackUri;
-            var refUri = refFilePath.StartsWith("file://", StringComparison.Ordinal)
-                ? DocumentUri.From(refFilePath)
-                : DocumentUri.FromFileSystemPath(refFilePath);
-
-            var refRange = new LspRange(
-                new Position(refLine, refCol),
-                new Position(refLine, refEnd));
+            var refUri = SymbolLocationHelper.ToDocumentUri(refLoc.FilePath ?? fallbackUri);
+            var refRange = SymbolLocationHelper.ReferenceRange(refLoc, symbolName);
 
             if (seen.IsFirst(refUri, refRange))
             {
                 locations.Add(new Location { Uri = refUri, Range = refRange });
             }
         }
-    }
-
-    private static string? UriToFilePath(string uri)
-    {
-        if (Uri.TryCreate(uri, UriKind.Absolute, out var parsed) && parsed.IsFile)
-            return parsed.LocalPath;
-
-        return System.IO.Path.IsPathRooted(uri) ? uri : null;
     }
 
     protected override ReferenceRegistrationOptions CreateRegistrationOptions(

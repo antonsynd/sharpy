@@ -69,16 +69,15 @@ internal sealed class ConvertFormsProvider : ICodeActionProvider
             return;
 
         // All conditions must be equality comparisons against the same variable
-        var scrutinee = TryExtractCommonScrutinee(ifStmt);
-        if (scrutinee is null)
+        if (EqualityOperands(ifStmt.Test) is not { } head)
             return;
 
+        var scrutinee = head.Name;
         var source = SourceLines.Of(sourceText);
         var clauses = new SCG.List<Clause>();
 
         // Extract the literal from the if-condition
-        var ifLiteral = ExtractLiteralFromEqualityCheck(ifStmt.Test, scrutinee);
-        if (ifLiteral is null || FormatLiteral(ifLiteral, source) is not { } ifLiteralText)
+        if (FormatLiteral(head.Literal, source) is not { } ifLiteralText)
             return;
         clauses.Add(new Clause(ifStmt.LineStart, HeaderEnd(ifStmt.LineStart, ifStmt.HeaderLineEnd),
             $"case {ifLiteralText}:", ifStmt.ThenBody));
@@ -86,8 +85,8 @@ internal sealed class ConvertFormsProvider : ICodeActionProvider
         // Extract literals from elif clauses
         foreach (var elif in ifStmt.ElifClauses)
         {
-            var elifLiteral = ExtractLiteralFromEqualityCheck(elif.Test, scrutinee);
-            if (elifLiteral is null || FormatLiteral(elifLiteral, source) is not { } elifLiteralText)
+            if (EqualityOperands(elif.Test) is not { } arm || arm.Name != scrutinee
+                || FormatLiteral(arm.Literal, source) is not { } elifLiteralText)
                 return;
             clauses.Add(new Clause(elif.LineStart, HeaderEnd(elif.LineStart, elif.HeaderLineEnd),
                 $"case {elifLiteralText}:", elif.Body));
@@ -117,7 +116,7 @@ internal sealed class ConvertFormsProvider : ICodeActionProvider
         }
 
         var textEdit = source.WholeLineEdit(first, last, newLines);
-        var edit = CreateWorkspaceEdit(context.DocumentUri, textEdit.Range, textEdit.NewText);
+        var edit = SingleDocumentEdit.Create(context, [textEdit]);
 
         actions.Add(new CodeAction
         {
@@ -128,57 +127,18 @@ internal sealed class ConvertFormsProvider : ICodeActionProvider
     }
 
     /// <summary>
-    /// Checks that every condition in the if/elif chain is an equality check
-    /// against the same identifier, and returns that identifier name.
-    /// </summary>
-    private static string? TryExtractCommonScrutinee(IfStatement ifStmt)
-    {
-        var name = ExtractScrutineeFromEquality(ifStmt.Test);
-        if (name is null)
-            return null;
-
-        foreach (var elif in ifStmt.ElifClauses)
-        {
-            var elifName = ExtractScrutineeFromEquality(elif.Test);
-            if (elifName != name)
-                return null;
-        }
-
-        return name;
-    }
-
-    /// <summary>
     /// If the expression is <c>identifier == literal</c> or <c>literal == identifier</c>,
-    /// returns the identifier name.
+    /// returns the identifier name and the literal.
     /// </summary>
-    private static string? ExtractScrutineeFromEquality(Expression expr)
+    private static (string Name, Expression Literal)? EqualityOperands(Expression expr)
     {
         if (expr is not BinaryOp { Operator: BinaryOperator.Equal } binOp)
             return null;
 
         if (binOp.Left is Identifier leftId && IsLiteralExpression(binOp.Right))
-            return leftId.Name;
+            return (leftId.Name, binOp.Right);
         if (binOp.Right is Identifier rightId && IsLiteralExpression(binOp.Left))
-            return rightId.Name;
-
-        return null;
-    }
-
-    /// <summary>
-    /// Given an equality check and the scrutinee name, returns the literal side.
-    /// </summary>
-    private static Expression? ExtractLiteralFromEqualityCheck(Expression expr, string scrutineeName)
-    {
-        if (expr is not BinaryOp { Operator: BinaryOperator.Equal } binOp)
-            return null;
-
-        if (binOp.Left is Identifier { Name: var leftName } && leftName == scrutineeName
-            && IsLiteralExpression(binOp.Right))
-            return binOp.Right;
-
-        if (binOp.Right is Identifier { Name: var rightName } && rightName == scrutineeName
-            && IsLiteralExpression(binOp.Left))
-            return binOp.Left;
+            return (rightId.Name, binOp.Left);
 
         return null;
     }
@@ -309,7 +269,7 @@ internal sealed class ConvertFormsProvider : ICodeActionProvider
         }
 
         var textEdit = source.WholeLineEdit(first, last, newLines);
-        var edit = CreateWorkspaceEdit(context.DocumentUri, textEdit.Range, textEdit.NewText);
+        var edit = SingleDocumentEdit.Create(context, [textEdit]);
 
         actions.Add(new CodeAction
         {
@@ -380,7 +340,7 @@ internal sealed class ConvertFormsProvider : ICodeActionProvider
         var nameEndLsp = PositionConverter.ToLsp(varDecl.NameLineStart, varDecl.NameColumnEnd);
         var insertRange = new LspRange(nameEndLsp, nameEndLsp);
 
-        var edit = CreateWorkspaceEdit(context.DocumentUri, insertRange, $": {typeAnnotation}");
+        var edit = SingleDocumentEdit.Create(context, [new TextEdit { Range = insertRange, NewText = $": {typeAnnotation}" }]);
 
         actions.Add(new CodeAction
         {
@@ -450,7 +410,7 @@ internal sealed class ConvertFormsProvider : ICodeActionProvider
         var removeEndPos = PositionConverter.ToLsp(varDecl.LineStart, removeEnd + 1);
         var removeRange = new LspRange(removeStart, removeEndPos);
 
-        var edit = CreateWorkspaceEdit(context.DocumentUri, removeRange, "");
+        var edit = SingleDocumentEdit.Create(context, [new TextEdit { Range = removeRange, NewText = "" }]);
 
         actions.Add(new CodeAction
         {
@@ -510,7 +470,7 @@ internal sealed class ConvertFormsProvider : ICodeActionProvider
         newLines.Add(bodyIndent + "raise");
 
         var textEdit = source.WholeLineEdit(first, last, newLines);
-        var edit = CreateWorkspaceEdit(context.DocumentUri, textEdit.Range, textEdit.NewText);
+        var edit = SingleDocumentEdit.Create(context, [textEdit]);
 
         actions.Add(new CodeAction
         {
@@ -573,23 +533,6 @@ internal sealed class ConvertFormsProvider : ICodeActionProvider
 
         if (regionStart <= bodyEnd)
             into.AddRange(Region.Reindent(source.Slice(regionStart, bodyEnd), delta, source.LiteralLines, fill));
-    }
-
-    /// <summary>
-    /// Creates a WorkspaceEdit with a single text edit.
-    /// </summary>
-    private static WorkspaceEdit CreateWorkspaceEdit(
-        OmniSharp.Extensions.LanguageServer.Protocol.DocumentUri uri,
-        LspRange range,
-        string newText)
-    {
-        return new WorkspaceEdit
-        {
-            Changes = new Dictionary<OmniSharp.Extensions.LanguageServer.Protocol.DocumentUri, IEnumerable<TextEdit>>
-            {
-                [uri] = new[] { new TextEdit { Range = range, NewText = newText } }
-            }
-        };
     }
 
     #endregion

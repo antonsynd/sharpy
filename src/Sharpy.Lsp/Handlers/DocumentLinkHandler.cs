@@ -78,9 +78,8 @@ internal sealed class SharpyDocumentLinkHandler : DocumentLinkHandlerBase
             if (filePath == null)
                 continue;
 
-            var range = new LspRange(
-                PositionConverter.ToLsp(alias.LineStart, alias.ColumnStart),
-                PositionConverter.ToLsp(alias.LineEnd, alias.ColumnEnd));
+            var range = PositionConverter.ToLspRange(
+                alias.LineStart, alias.ColumnStart, alias.LineEnd, alias.ColumnEnd);
 
             links.Add(CreateLink(range, filePath));
         }
@@ -98,9 +97,7 @@ internal sealed class SharpyDocumentLinkHandler : DocumentLinkHandlerBase
         var startColumn = fromImport.ModuleColumnStart;
         var endColumn = fromImport.ModuleColumnEnd;
 
-        var range = new LspRange(
-            PositionConverter.ToLsp(fromImport.LineStart, startColumn),
-            PositionConverter.ToLsp(fromImport.LineStart, endColumn));
+        var range = PositionConverter.ToLspRange(fromImport.LineStart, startColumn, fromImport.LineStart, endColumn);
 
         links.Add(CreateLink(range, filePath));
     }
@@ -156,8 +153,7 @@ internal sealed class SharpyDocumentLinkHandler : DocumentLinkHandlerBase
         // Fall back to checking the declaring file of imported symbols
         foreach (var alias in fromImport.Names)
         {
-            var symbol = symbolTable.Lookup(alias.AsName ?? alias.Name)
-                ?? symbolTable.LookupInModuleScopes(alias.AsName ?? alias.Name);
+            var symbol = symbolTable.LookupAnyScope(alias.AsName ?? alias.Name);
             var path = symbol?.DeclaringFilePath;
             var navigable = ToNavigableSpyPath(path, isNetModule: false);
             if (navigable != null)

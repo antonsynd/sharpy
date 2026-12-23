@@ -22,7 +22,7 @@ namespace Sharpy.Compiler.Tests.Lexer;
 ///
 /// <para><b>Why <c>self</c> is a row.</b> Its consumers read <c>KeywordNames</c>, not a token type:
 /// <c>Parser.IsReservedWordToken</c> (<c>Parser.cs:410</c>) skips it because it lexes as an
-/// Identifier, and the LSP rename handler (<c>RenameHandler.cs:259</c>) backtick-escapes a new name
+/// Identifier, and the LSP rename handler (<c>SharpyRenameHandler.ResolveNewNameText</c>) backtick-escapes a new name
 /// that is in <c>KeywordNames</c> — dropping <c>self</c> from the set would let a rename write a bare
 /// <c>self</c>.</para>
 ///

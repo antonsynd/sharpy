@@ -25,15 +25,8 @@ internal sealed class SharpyTypeDefinitionHandler : TypeDefinitionHandlerBase
         CancellationToken ct)
     {
         var uri = request.TextDocument.Uri.ToString();
-        var analysis = await _languageService.GetAnalysisAsync(uri, ct).ConfigureAwait(false);
-
-        if (analysis?.Ast == null || analysis.SemanticQuery == null)
-            return null;
-
-        var (line, col) = PositionConverter.ToCompiler(request.Position);
-        var node = _api.FindNodeAtPosition(analysis.Ast, line, col);
-
-        if (node == null)
+        if (await CursorTarget.ResolveAsync(_languageService, _api, uri, request.Position, ct).ConfigureAwait(false)
+            is not var (analysis, node, line, col))
             return null;
 
         var type = ResolveType(node, analysis, line, col);
@@ -90,22 +83,10 @@ internal sealed class SharpyTypeDefinitionHandler : TypeDefinitionHandlerBase
                 return query.GetEffectiveType(ma);
 
             case ClassDef cd:
-                {
-                    var sym = analysis.SymbolTable?.Lookup(cd.Name)
-                        ?? analysis.SymbolTable?.LookupInModuleScopes(cd.Name);
-                    if (sym is TypeSymbol ts)
-                        return new UserDefinedType { Name = ts.Name, Symbol = ts };
-                    return null;
-                }
+                return DeclaredType(cd.Name, analysis);
 
             case InterfaceDef ifd:
-                {
-                    var sym = analysis.SymbolTable?.Lookup(ifd.Name)
-                        ?? analysis.SymbolTable?.LookupInModuleScopes(ifd.Name);
-                    if (sym is TypeSymbol ts)
-                        return new UserDefinedType { Name = ts.Name, Symbol = ts };
-                    return null;
-                }
+                return DeclaredType(ifd.Name, analysis);
 
             default:
                 return ResolveDeclarationType(node, query, line, col)
@@ -113,6 +94,11 @@ internal sealed class SharpyTypeDefinitionHandler : TypeDefinitionHandlerBase
                     ?? (node is Expression expr ? query.GetEffectiveType(expr) : null);
         }
     }
+
+    private static UserDefinedType? DeclaredType(string name, SemanticResult analysis)
+        => analysis.SymbolTable?.LookupAnyScope(name) is TypeSymbol ts
+            ? new UserDefinedType { Name = ts.Name, Symbol = ts }
+            : null;
 
     /// <summary>
     /// The declaration route: the cursor sits on a declared NAME, so the shared resolver answers

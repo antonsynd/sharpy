@@ -12,9 +12,9 @@ namespace Sharpy.Lsp.Handlers;
 /// <c>ReferencesHandler</c> and <c>DocumentHighlightHandler</c> share the same resolution (#1539).
 /// </summary>
 /// <remarks>
-/// <c>DefinitionHandler.cs:56-62</c>, <c>ImplementationHandler.cs:83-87</c>, and
-/// <c>CallHierarchyPrepareHandler.cs:60-66</c> carry the same two-arm <c>Identifier</c>/<c>FunctionCall</c>
-/// switch — future consumers, out of #1539's stated scope.
+/// <c>SharpyDefinitionHandler.ResolveSymbol</c>, <c>SharpyImplementationHandler.ResolveSymbol</c>, and
+/// <c>SharpyCallHierarchyPrepareHandler.ResolveSymbol</c> carry the same two-arm
+/// <c>Identifier</c>/<c>FunctionCall</c> switch — future consumers, out of #1539's stated scope.
 /// </remarks>
 internal static class DeclarationCursorResolver
 {
@@ -169,21 +169,8 @@ internal static class DeclarationCursorResolver
         if (node is WithStatement withStmt)
             return ResolveWithItemSymbol(withStmt, query, line, col, logger);
 
-        if (node is TypeAlias typeAlias
-            && IsOnNameExtent(line, col, typeAlias.NameLineStart, typeAlias.NameColumnStart,
-                typeAlias.NameColumnEnd))
-        {
-            return query.FindSymbolByDeclaration(typeAlias.Name, typeAlias.LineStart, typeAlias.ColumnStart);
-        }
-
-        if (node is PropertyDef propDef
-            && IsOnNameExtent(line, col, propDef.NameLineStart, propDef.NameColumnStart,
-                propDef.NameColumnEnd))
-        {
-            return query.FindSymbolByDeclaration(propDef.Name, propDef.LineStart, propDef.ColumnStart);
-        }
-
-        // ClassDef-family: FindSymbolByDeclaration uses STATEMENT START (LineStart, ColumnStart),
+        // ClassDef-family, TypeAlias and PropertyDef:
+        // FindSymbolByDeclaration uses STATEMENT START (LineStart, ColumnStart),
         // not name start — the symbol table records the declaration at the statement position.
         (string name, int nameLine, int nameCol)? decl = node switch
         {
@@ -195,6 +182,10 @@ internal static class DeclarationCursorResolver
                 => (i.Name, i.LineStart, i.ColumnStart),
             EnumDef e when IsOnNameExtent(line, col, e.NameLineStart, e.NameColumnStart, e.NameColumnEnd)
                 => (e.Name, e.LineStart, e.ColumnStart),
+            TypeAlias a when IsOnNameExtent(line, col, a.NameLineStart, a.NameColumnStart, a.NameColumnEnd)
+                => (a.Name, a.LineStart, a.ColumnStart),
+            PropertyDef p when IsOnNameExtent(line, col, p.NameLineStart, p.NameColumnStart, p.NameColumnEnd)
+                => (p.Name, p.LineStart, p.ColumnStart),
             _ => null
         };
 

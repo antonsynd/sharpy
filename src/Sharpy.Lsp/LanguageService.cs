@@ -214,31 +214,21 @@ internal sealed class LanguageService : IDisposable
     /// Cancels any previously running background indexing.
     /// </summary>
     /// <param name="workspaceRoot">The workspace root directory path.</param>
-    /// <param name="onComplete">Optional callback invoked after successful indexing.</param>
     /// <param name="ct">Cancellation token linked to the server lifetime.</param>
-    public void StartBackgroundIndexing(string workspaceRoot, Func<Task>? onComplete = null, CancellationToken ct = default)
+    public void StartBackgroundIndexing(string workspaceRoot, CancellationToken ct = default)
     {
         // Cancel any previous indexing (atomically swap to avoid races)
         Interlocked.Exchange(ref _state, StateIndexing);
 
         var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var oldCts = Interlocked.Exchange(ref _indexingCts, cts);
-        try
-        {
-            oldCts?.Cancel();
-        }
-        catch (ObjectDisposedException) { }
-        oldCts?.Dispose();
+        CancellableAnalysisScope.CancelAndDispose(oldCts);
 
         _ = Task.Run(async () =>
         {
             try
             {
-                var success = await InitializeProjectAsync(workspaceRoot, cts.Token).ConfigureAwait(false);
-                if (success && onComplete != null)
-                {
-                    await onComplete().ConfigureAwait(false);
-                }
+                await InitializeProjectAsync(workspaceRoot, cts.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -914,26 +904,9 @@ internal sealed class LanguageService : IDisposable
 
     public void Dispose()
     {
-        try
-        { _lifetimeCts.Cancel(); }
-        catch (ObjectDisposedException) { }
-        _lifetimeCts.Dispose();
-
-        var cts = Interlocked.Exchange(ref _indexingCts, null);
-        try
-        { cts?.Cancel(); }
-        catch (ObjectDisposedException) { }
-        cts?.Dispose();
-
-        foreach (var kvp in _documentCts)
-        {
-            try
-            { kvp.Value.Cancel(); }
-            catch (ObjectDisposedException) { }
-            kvp.Value.Dispose();
-        }
-        _documentCts.Clear();
-
+        CancellableAnalysisScope.CancelAndDispose(_lifetimeCts);
+        CancellableAnalysisScope.CancelAndDispose(Interlocked.Exchange(ref _indexingCts, null));
+        CancellableAnalysisScope.CancelAll(_documentCts);
         _analysisLock.Dispose();
     }
 }
