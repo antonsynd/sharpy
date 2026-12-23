@@ -1036,57 +1036,24 @@ namespace Sharpy
             {
                 if (pythonFormat[i] == '%' && i + 1 < pythonFormat.Length)
                 {
-                    char code = pythonFormat[i + 1];
-                    i++;
-                    switch (code)
+                    result.Append(pythonFormat[++i] switch
                     {
-                        case 'Y':
-                            result.Append("yyyy");
-                            break;
-                        case 'm':
-                            result.Append("MM");
-                            break;
-                        case 'd':
-                            result.Append("dd");
-                            break;
-                        case 'H':
-                            result.Append("HH");
-                            break;
-                        case 'I':
-                            result.Append("hh");
-                            break;
-                        case 'M':
-                            result.Append("mm");
-                            break;
-                        case 'S':
-                            result.Append("ss");
-                            break;
-                        case 'f':
-                            result.Append("ffffff");
-                            break;
-                        case 'A':
-                            result.Append("dddd");
-                            break;
-                        case 'a':
-                            result.Append("ddd");
-                            break;
-                        case 'B':
-                            result.Append("MMMM");
-                            break;
-                        case 'b':
-                            result.Append("MMM");
-                            break;
-                        case 'p':
-                            result.Append("tt");
-                            break;
-                        case '%':
-                            result.Append("'%'");
-                            break;
-                        default:
-                            result.Append('%');
-                            result.Append(code);
-                            break;
-                    }
+                        'Y' => "yyyy",
+                        'm' => "MM",
+                        'd' => "dd",
+                        'H' => "HH",
+                        'I' => "hh",
+                        'M' => "mm",
+                        'S' => "ss",
+                        'f' => "ffffff",
+                        'A' => "dddd",
+                        'a' => "ddd",
+                        'B' => "MMMM",
+                        'b' => "MMM",
+                        'p' => "tt",
+                        '%' => "'%'",
+                        char other => "%" + other,
+                    });
                 }
                 else
                 {
