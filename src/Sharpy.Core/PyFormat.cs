@@ -938,33 +938,19 @@ namespace Sharpy
             {
                 return (big.Sign < 0 ? "-" : "") + (prefix ?? "") + BigRadixDigits(BigInteger.Abs(big), radix, upper);
             }
-            bool negative = v < 0;
-            // long.MinValue has no positive counterpart; render its magnitude unsigned.
-            ulong magnitude = negative
-                ? (v == long.MinValue ? (ulong)long.MaxValue + 1 : (ulong)(-v))
-                : (ulong)v;
+            string text = RadixText(v, radix, prefix ?? "");
+            return upper ? text.ToUpperInvariant() : text;
+        }
 
-            string digits;
-            if (radix == 16)
-            {
-                digits = magnitude.ToString(upper ? "X" : "x", CultureInfo.InvariantCulture);
-            }
-            else
-            {
-                var sb = new System.Text.StringBuilder();
-                if (magnitude == 0)
-                {
-                    sb.Append('0');
-                }
-                while (magnitude > 0)
-                {
-                    sb.Insert(0, (char)('0' + (int)(magnitude % (ulong)radix)));
-                    magnitude /= (ulong)radix;
-                }
-                digits = sb.ToString();
-            }
-
-            return (negative ? "-" : "") + (prefix ?? "") + digits;
+        /// <summary>
+        /// The sign, <paramref name="prefix"/> and the lowercase base-<paramref name="radix"/> (2, 8 or
+        /// 16) digits of the magnitude of <paramref name="value"/>.
+        /// </summary>
+        internal static string RadixText(long value, int radix, string prefix)
+        {
+            // long.MinValue has no positive counterpart: the unchecked negation leaves it unchanged, and
+            // Convert.ToString reads the bits as unsigned, which is exactly its magnitude.
+            return (value < 0 ? "-" : "") + prefix + Convert.ToString(value < 0 ? unchecked(-value) : value, radix);
         }
 
         /// <summary>
