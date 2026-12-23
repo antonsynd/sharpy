@@ -269,30 +269,22 @@ namespace Sharpy
                 return;
             }
 
-            string indent = "\n" + RepeatString(space, level + 1);
-            string childTail = "\n" + RepeatString(space, level);
+            string indent = "\n" + StringHelpers.Repeat(space, level + 1);
+            string childTail = "\n" + StringHelpers.Repeat(space, level);
 
             // Set text before first child
             XNode? firstNode = element.FirstNode;
-            bool hasTextBefore = false;
             if (firstNode is XText existingText)
             {
-                string trimmed = existingText.Value.Trim();
-                if (trimmed.Length == 0)
+                if (existingText.Value.Trim().Length == 0)
                 {
                     existingText.Value = indent;
-                    hasTextBefore = true;
                 }
             }
-
-            if (!hasTextBefore)
+            else if (firstNode is XElement)
             {
                 // Only add indentation if there's no meaningful text before first child
-                XNode? node = element.FirstNode;
-                if (node is XElement)
-                {
-                    node.AddBeforeSelf(new XText(indent));
-                }
+                firstNode.AddBeforeSelf(new XText(indent));
             }
 
             // Set tail of each child
@@ -319,22 +311,6 @@ namespace Sharpy
                 // Recursively indent children
                 IndentElement(child, space, level + 1);
             }
-        }
-
-        private static string RepeatString(string s, int count)
-        {
-            if (count <= 0)
-            {
-                return string.Empty;
-            }
-
-            StringBuilder sb = new StringBuilder(s.Length * count);
-            for (int i = 0; i < count; i++)
-            {
-                sb.Append(s);
-            }
-
-            return sb.ToString();
         }
     }
 }
