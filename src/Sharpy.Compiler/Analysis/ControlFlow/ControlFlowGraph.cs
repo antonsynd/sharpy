@@ -37,11 +37,6 @@ internal sealed class ControlFlowGraph
     /// </summary>
     public FunctionDef? SourceFunction { get; }
 
-    /// <summary>
-    /// The source file path (for diagnostics).
-    /// </summary>
-    public string? SourceFile { get; init; }
-
     internal ControlFlowGraph(BasicBlock entry, BasicBlock exit, List<BasicBlock> blocks, FunctionDef? sourceFunction = null)
     {
         Entry = entry;

@@ -27,9 +27,6 @@ internal class ControlFlowGraphBuilder
     // Loop tracking for break/continue
     private readonly Stack<LoopContext> _loopStack = new();
 
-    // Exception handler tracking for re-raise
-    private readonly Stack<BasicBlock> _handlerStack = new();
-
     // Defer bodies collected during body build, inserted at scope exit (LIFO)
     private readonly List<DeferStatement> _deferBodies = new();
 
@@ -47,8 +44,7 @@ internal class ControlFlowGraphBuilder
     /// </summary>
     private record LoopContext(
         BasicBlock Header,        // Where continue jumps to
-        BasicBlock Exit,          // Where break jumps to
-        BasicBlock? ElseBlock     // Optional else block (runs if loop completes without break)
+        BasicBlock Exit           // Where break jumps to
     );
 
     /// <summary>
@@ -113,7 +109,6 @@ internal class ControlFlowGraphBuilder
     {
         _blocks.Clear();
         _loopStack.Clear();
-        _handlerStack.Clear();
         _deferBodies.Clear();
         _currentBlock = null!;
     }
@@ -541,7 +536,7 @@ internal class ControlFlowGraphBuilder
 
         // Push loop context for break/continue
         // break always goes to exitBlock (bypassing else), continue goes to header
-        _loopStack.Push(new LoopContext(headerBlock, exitBlock, elseBlock));
+        _loopStack.Push(new LoopContext(headerBlock, exitBlock));
 
         // Build body
         _currentBlock = bodyBlock;
@@ -616,7 +611,7 @@ internal class ControlFlowGraphBuilder
         headerBlock.Terminator = new ConditionalBranchTerminator(stmt.Iterator, bodyBlock, loopExitTarget);
 
         // Push loop context for break/continue
-        _loopStack.Push(new LoopContext(headerBlock, exitBlock, elseBlock));
+        _loopStack.Push(new LoopContext(headerBlock, exitBlock));
 
         // Build body
         _currentBlock = bodyBlock;
@@ -696,14 +691,9 @@ internal class ControlFlowGraphBuilder
                 handlerBinderBlocks.Add(handlerBlock);
             }
 
-            // Push handler context for bare raise
-            _handlerStack.Push(handlerBlock);
-
             _currentBlock = handlerBlock;
             BuildStatements(handler.Body);
             handlerExitBlocks.Add(_currentBlock);
-
-            _handlerStack.Pop();
         }
 
         // Build else body (runs if try completes without exception)
