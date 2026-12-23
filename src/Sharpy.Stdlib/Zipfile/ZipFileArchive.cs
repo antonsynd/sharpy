@@ -28,39 +28,15 @@ namespace Sharpy
             {
                 case "r":
                     archiveMode = ZipArchiveMode.Read;
-                    PathErrors.CheckNeedsFileToRead(file);
-                    try
-                    {
-                        _stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
-                    }
-                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-                    {
-                        throw PathErrors.TranslateNeedsFileToRead(ex, file);
-                    }
+                    _stream = ArchiveFiles.OpenForRead(file);
                     break;
                 case "w":
                     archiveMode = ZipArchiveMode.Create;
-                    PathErrors.CheckNeedsFileToWrite(file);
-                    try
-                    {
-                        _stream = new FileStream(file, FileMode.Create, FileAccess.Write, FileShare.None);
-                    }
-                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-                    {
-                        throw PathErrors.TranslateNeedsFileToWrite(ex, file);
-                    }
+                    _stream = ArchiveFiles.OpenForWrite(file, FileMode.Create);
                     break;
                 case "a":
                     archiveMode = ZipArchiveMode.Update;
-                    PathErrors.CheckNeedsFileToWrite(file);
-                    try
-                    {
-                        _stream = new FileStream(file, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-                    }
-                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-                    {
-                        throw PathErrors.TranslateNeedsFileToWrite(ex, file);
-                    }
+                    _stream = ArchiveFiles.OpenForWrite(file, FileMode.OpenOrCreate, FileAccess.ReadWrite);
                     break;
                 default:
                     throw new ValueError("Bad mode: '" + mode + "'");

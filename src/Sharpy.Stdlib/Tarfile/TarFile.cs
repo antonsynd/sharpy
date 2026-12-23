@@ -40,15 +40,7 @@ namespace Sharpy
             }
             else if (baseMode == "w")
             {
-                PathErrors.CheckNeedsFileToWrite(name);
-                try
-                {
-                    _baseStream = new FileStream(name, FileMode.Create, FileAccess.Write, FileShare.None);
-                }
-                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-                {
-                    throw PathErrors.TranslateNeedsFileToWrite(ex, name);
-                }
+                _baseStream = ArchiveFiles.OpenForWrite(name, FileMode.Create);
                 Stream writeStream = WrapCompressionStream(_baseStream, _compression);
                 _writer = new TarWriter(writeStream, leaveOpen: false);
             }
@@ -306,23 +298,12 @@ namespace Sharpy
             // python's _extract_member: the upper directories are made only when missing, then the
             // member is created; every refusal is the classifier's (plan-638e8b D1).
             fullPath = fullPath.TrimEnd(SysPath.DirectorySeparatorChar, SysPath.AltDirectorySeparatorChar);
-            MakeUpperDirs(SysPath.GetDirectoryName(fullPath));
+            ArchiveFiles.MakeUpperDirs(SysPath.GetDirectoryName(fullPath));
 
             if (entry.EntryType == TarEntryType.Directory)
             {
                 // python's makedir: os.mkdir, an existing directory accepted.
-                if (!Directory.Exists(fullPath))
-                {
-                    PathErrors.CheckCreatesDir(fullPath);
-                    try
-                    {
-                        Directory.CreateDirectory(fullPath);
-                    }
-                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-                    {
-                        throw PathErrors.TranslateCreatesDir(ex, fullPath);
-                    }
-                }
+                ArchiveFiles.MakeDir(fullPath);
             }
             else if (entry.EntryType == TarEntryType.RegularFile || entry.EntryType == TarEntryType.V7RegularFile)
             {
@@ -347,23 +328,6 @@ namespace Sharpy
                 {
                     throw PathErrors.TranslateCreatesExclusively(ex, fullPath);
                 }
-            }
-        }
-
-        /// <summary>python's <c>if upperdirs and not os.path.exists(upperdirs): os.makedirs(upperdirs)</c>.</summary>
-        private static void MakeUpperDirs(string? upperDirs)
-        {
-            if (string.IsNullOrEmpty(upperDirs) || Directory.Exists(upperDirs) || File.Exists(upperDirs))
-            {
-                return;
-            }
-            try
-            {
-                Directory.CreateDirectory(upperDirs!);
-            }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-            {
-                throw PathErrors.TranslateCreatesDir(ex, upperDirs!);
             }
         }
 

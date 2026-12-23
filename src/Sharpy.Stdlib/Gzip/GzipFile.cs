@@ -176,28 +176,11 @@ namespace Sharpy
             switch (mode)
             {
                 case "rb":
-                    PathErrors.CheckNeedsFileToRead(filename);
-                    try
-                    {
-                        return new FileStream(filename, FileMode.Open, FileAccess.Read, FileShare.Read);
-                    }
-                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-                    {
-                        throw PathErrors.TranslateNeedsFileToRead(ex, filename);
-                    }
+                    return ArchiveFiles.OpenForRead(filename);
                 case "wb":
+                    return ArchiveFiles.OpenForWrite(filename, FileMode.Create);
                 case "ab":
-                    PathErrors.CheckNeedsFileToWrite(filename);
-                    try
-                    {
-                        return mode == "wb"
-                            ? new FileStream(filename, FileMode.Create, FileAccess.Write, FileShare.None)
-                            : new FileStream(filename, FileMode.Append, FileAccess.Write, FileShare.None);
-                    }
-                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-                    {
-                        throw PathErrors.TranslateNeedsFileToWrite(ex, filename);
-                    }
+                    return ArchiveFiles.OpenForWrite(filename, FileMode.Append);
                 default:
                     throw new ValueError("Invalid mode: '" + mode + "'");
             }
