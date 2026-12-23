@@ -53,7 +53,8 @@ Classes (#2300 rows C1–C7) are assigned to every mutant left UNDETECTED after 
     C2  a non-block mutant whose original text names ``_column`` or ``SourceLength``/``sourceLength``
     C6  an equality mutant whose original text compares against a ``Length`` bound (``< _source.Length``)
     C1  enclosing member in ReadNumber / ReadDecimalDigits / ReadPrefixedInteger /
-        ReadPrefixedIntegerSuffix
+        ReadPrefixedIntegerSuffix, or one of the three readers ReadPrefixedInteger replaced
+        (ReadHexNumber / ReadBinaryNumber / ReadOctalNumber), which archived reports still name
     C3  enclosing member is NextToken / ConsumeLineBreak / IsPreCloseNewline or a ``*HoleTrivia*`` method
     C5  file ``Lexer.LiteralLoss.cs``
     C4  file ``Lexer.FStrings.cs`` (the rest of it)
@@ -846,6 +847,10 @@ _C1 = frozenset(
         "ReadDecimalDigits",
         "ReadPrefixedInteger",
         "ReadPrefixedIntegerSuffix",
+        # Merged into ReadPrefixedInteger; kept so a report made before the merge classifies as it did.
+        "ReadHexNumber",
+        "ReadBinaryNumber",
+        "ReadOctalNumber",
     }
 )
 _C3 = frozenset({"NextToken", "ConsumeLineBreak", "IsPreCloseNewline"})

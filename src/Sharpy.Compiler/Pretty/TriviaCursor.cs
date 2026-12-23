@@ -363,7 +363,8 @@ internal sealed class TriviaCursor
     private int NextCodeLine(int afterLine)
     {
         var lines = _codeLines!;
-        var next = CountBelow(lines, afterLine + 1);
+        // "at most afterLine" is "below afterLine + 1", except at int.MaxValue, where the sum would wrap.
+        var next = afterLine == int.MaxValue ? lines.Length : CountBelow(lines, afterLine + 1);
         return next < lines.Length ? lines[next] : int.MaxValue;
     }
 
