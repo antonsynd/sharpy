@@ -21,24 +21,8 @@ internal static class IntegerLiteralClassifier
     /// </summary>
     public static Result Classify(string value, string? suffix)
     {
-        var cleaned = value.Replace("_", "", StringComparison.Ordinal);
-
-        BigInteger magnitude;
-        try
-        {
-            if (cleaned.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
-                magnitude = BigInteger.Parse("0" + cleaned[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-            else if (cleaned.StartsWith("0o", StringComparison.OrdinalIgnoreCase))
-                magnitude = ParseOctal(cleaned[2..]);
-            else if (cleaned.StartsWith("0b", StringComparison.OrdinalIgnoreCase))
-                magnitude = ParseBinary(cleaned[2..]);
-            else
-                magnitude = BigInteger.Parse(cleaned, CultureInfo.InvariantCulture);
-        }
-        catch (FormatException)
-        {
+        if (!TryParseMagnitude(value, out var magnitude))
             return new Result(SemanticType.Int, true, $"Invalid integer literal '{value}'");
-        }
 
         var upper = suffix?.ToUpperInvariant();
         return upper switch
@@ -77,24 +61,8 @@ internal static class IntegerLiteralClassifier
     /// </summary>
     public static Result ClassifyNegated(string value, string? suffix)
     {
-        var cleaned = value.Replace("_", "", StringComparison.Ordinal);
-
-        BigInteger magnitude;
-        try
-        {
-            if (cleaned.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
-                magnitude = BigInteger.Parse("0" + cleaned[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-            else if (cleaned.StartsWith("0o", StringComparison.OrdinalIgnoreCase))
-                magnitude = ParseOctal(cleaned[2..]);
-            else if (cleaned.StartsWith("0b", StringComparison.OrdinalIgnoreCase))
-                magnitude = ParseBinary(cleaned[2..]);
-            else
-                magnitude = BigInteger.Parse(cleaned, CultureInfo.InvariantCulture);
-        }
-        catch (FormatException)
-        {
+        if (!TryParseMagnitude(value, out var magnitude))
             return new Result(SemanticType.Int, true, $"Invalid integer literal '{value}'");
-        }
 
         var negated = -magnitude;
 
@@ -139,22 +107,36 @@ internal static class IntegerLiteralClassifier
     private static bool FitsUInt(BigInteger v) => v >= 0 && v <= uint.MaxValue;
     private static bool FitsULong(BigInteger v) => v >= 0 && v <= ulong.MaxValue;
 
-    private static BigInteger ParseOctal(string digits)
+    /// <summary>Parses literal text; false when <see cref="BigInteger"/> rejects its digits.</summary>
+    private static bool TryParseMagnitude(string value, out BigInteger magnitude)
     {
-        BigInteger result = 0;
-        foreach (char c in digits)
+        var cleaned = value.Replace("_", "", StringComparison.Ordinal);
+
+        try
         {
-            result = result * 8 + (c - '0');
+            if (cleaned.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+                magnitude = BigInteger.Parse("0" + cleaned[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            else if (cleaned.StartsWith("0o", StringComparison.OrdinalIgnoreCase))
+                magnitude = ParseRadix(cleaned[2..], 8);
+            else if (cleaned.StartsWith("0b", StringComparison.OrdinalIgnoreCase))
+                magnitude = ParseRadix(cleaned[2..], 2);
+            else
+                magnitude = BigInteger.Parse(cleaned, CultureInfo.InvariantCulture);
+            return true;
         }
-        return result;
+        catch (FormatException)
+        {
+            magnitude = default;
+            return false;
+        }
     }
 
-    private static BigInteger ParseBinary(string digits)
+    private static BigInteger ParseRadix(string digits, int radix)
     {
         BigInteger result = 0;
         foreach (char c in digits)
         {
-            result = result * 2 + (c - '0');
+            result = result * radix + (c - '0');
         }
         return result;
     }
