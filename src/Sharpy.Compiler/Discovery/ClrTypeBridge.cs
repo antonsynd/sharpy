@@ -886,12 +886,7 @@ internal class ClrTypeBridge
     {
         return _interfaceSymbolCache.GetOrAdd(clrDef, def =>
         {
-            var clrArgs = def.IsGenericTypeDefinition
-                ? def.GetGenericArguments()
-                : Type.EmptyTypes;
-            var typeParams = clrArgs
-                .Select((arg, i) => new TypeParameterDef { Name = $"T{i}", Variance = GetClrVariance(arg) })
-                .ToList();
+            var typeParams = ClrTypeParameterDefs(def);
 
             var isDelegate = IsClrDelegateType(def);
             var sym = new TypeSymbol
@@ -933,6 +928,22 @@ internal class ClrTypeBridge
     {
         var def = iface.IsGenericType ? iface.GetGenericTypeDefinition() : iface;
         return def.IsVisible;
+    }
+
+    /// <summary>
+    /// The type parameters of a generic CLR type definition under the discovery naming convention
+    /// (T0, T1, ...) with CLR variance preserved; empty for any other type and for null.
+    /// </summary>
+    internal static List<TypeParameterDef> ClrTypeParameterDefs(Type? definition)
+    {
+        var typeParams = new List<TypeParameterDef>();
+        if (definition is { IsGenericTypeDefinition: true })
+        {
+            foreach (var arg in definition.GetGenericArguments())
+                typeParams.Add(new TypeParameterDef { Name = $"T{typeParams.Count}", Variance = GetClrVariance(arg) });
+        }
+
+        return typeParams;
     }
 
     /// <summary>

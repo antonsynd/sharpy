@@ -285,28 +285,13 @@ internal class CachedModuleDiscovery
             _ => TypeKind.Class
         };
 
-        // Extract generic type parameters from the CLR type definition
-        var typeParams = new List<Parser.Ast.TypeParameterDef>();
-        if (clrType is { IsGenericTypeDefinition: true })
-        {
-            var clrArgs = clrType.GetGenericArguments();
-            for (int i = 0; i < clrArgs.Length; i++)
-            {
-                typeParams.Add(new Parser.Ast.TypeParameterDef
-                {
-                    Name = $"T{i}",
-                    Variance = ClrTypeBridge.GetClrVariance(clrArgs[i])
-                });
-            }
-        }
-
         var sym = new TypeSymbol
         {
             Name = typeInfo.Name,
             Kind = SymbolKind.Type,
             TypeKind = typeKind,
             ClrType = clrType,
-            TypeParameters = typeParams,
+            TypeParameters = ClrTypeBridge.ClrTypeParameterDefs(clrType),
             AccessLevel = AccessLevel.Public,
             IsAbstract = clrType?.IsAbstract == true && !clrType.IsInterface,
             Documentation = typeInfo.Documentation,
