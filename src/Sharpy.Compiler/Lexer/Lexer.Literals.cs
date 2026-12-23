@@ -738,17 +738,17 @@ public partial class Lexer
                 if (nextChar == 'x' || nextChar == 'X')
                 {
                     // Hexadecimal
-                    return ReadHexNumber(startLine, startColumn, startPosition);
+                    return ReadPrefixedInteger(NumberSpelling.Hexadecimal, startLine, startColumn, startPosition);
                 }
                 else if (nextChar == 'b' || nextChar == 'B')
                 {
                     // Binary
-                    return ReadBinaryNumber(startLine, startColumn, startPosition);
+                    return ReadPrefixedInteger(NumberSpelling.Binary, startLine, startColumn, startPosition);
                 }
                 else if (nextChar == 'o' || nextChar == 'O')
                 {
                     // Octal
-                    return ReadOctalNumber(startLine, startColumn, startPosition);
+                    return ReadPrefixedInteger(NumberSpelling.Octal, startLine, startColumn, startPosition);
                 }
             }
 
@@ -828,10 +828,21 @@ public partial class Lexer
             throw ReportError("Invalid number: cannot end with underscore", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
     }
 
-    private Token ReadHexNumber(int startLine, int startColumn, int startPosition)
+    /// <summary>
+    /// Reads a hex, binary or octal literal from its prefix on. The three differ only in the digits
+    /// they take, their diagnostic code and the words that name them.
+    /// </summary>
+    private Token ReadPrefixedInteger(NumberSpelling spelling, int startLine, int startColumn, int startPosition)
     {
+        var (prefix, name, code) = spelling switch
+        {
+            NumberSpelling.Hexadecimal => ("0x", "hexadecimal", DiagnosticCodes.Lexer.InvalidHexLiteral),
+            NumberSpelling.Binary => ("0b", "binary", DiagnosticCodes.Lexer.InvalidBinaryLiteral),
+            _ => ("0o", "octal", DiagnosticCodes.Lexer.InvalidOctalLiteral),
+        };
+
         var sb = new StringBuilder();
-        sb.Append("0x");
+        sb.Append(prefix);
         _position += 2;
         _column += 2;
 
@@ -841,40 +852,53 @@ public partial class Lexer
         while (_position < _source.Length)
         {
             var c = _source[_position];
-            if (char.IsDigit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))
+            var isDigit = spelling switch
+            {
+                NumberSpelling.Hexadecimal => char.IsDigit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'),
+                NumberSpelling.Binary => c == '0' || c == '1',
+                _ => c >= '0' && c <= '7',
+            };
+
+            if (isDigit)
             {
                 sb.Append(c);
                 hasDigits = true;
-                lastChar = c;
-                _position++;
-                _column++;
             }
             else if (c == '_')
             {
                 // Check for consecutive underscores
                 if (lastChar == '_')
-                    throw ReportError("Invalid number: consecutive underscores not allowed", startLine, startColumn, DiagnosticCodes.Lexer.InvalidHexLiteral);
-
-                lastChar = '_';
-                _position++;
-                _column++;
+                    throw ReportError("Invalid number: consecutive underscores not allowed", startLine, startColumn, code);
+            }
+            else if (char.IsDigit(c))
+            {
+                // A decimal digit outside the base (never hex, which takes every digit)
+                throw ReportError(
+                    spelling == NumberSpelling.Binary
+                        ? $"Invalid binary digit: '{c}' (only 0 and 1 allowed)"
+                        : $"Invalid octal digit: '{c}' (only 0-7 allowed)",
+                    startLine, startColumn, code);
             }
             else
             {
                 break;
             }
+
+            lastChar = c;
+            _position++;
+            _column++;
         }
 
         if (!hasDigits)
-            throw ReportError("Invalid hexadecimal literal: no digits after 0x", startLine, startColumn, DiagnosticCodes.Lexer.InvalidHexLiteral);
+            throw ReportError($"Invalid {name} literal: no digits after {prefix}", startLine, startColumn, code);
 
         // Check if number ends with underscore
         if (lastChar == '_')
-            throw ReportError("Invalid number: cannot end with underscore", startLine, startColumn, DiagnosticCodes.Lexer.InvalidHexLiteral);
+            throw ReportError("Invalid number: cannot end with underscore", startLine, startColumn, code);
 
         // A hex digit is never a suffix: `0xFFf` is 0xFFF and `0x1D` is 29. The digit loop above
         // has already consumed every a-f/A-F, so what follows can only be an integer suffix.
-        ReadNumericSuffix(sb, NumberSpelling.Hexadecimal, startLine, startColumn);
+        ReadNumericSuffix(sb, spelling, startLine, startColumn);
 
         return CreateToken(TokenType.Integer, sb.ToString(), startLine, startColumn, startPosition);
     }
@@ -981,113 +1005,5 @@ public partial class Lexer
 
         sb.Append(suffix);
         return kind;
-    }
-
-    private Token ReadBinaryNumber(int startLine, int startColumn, int startPosition)
-    {
-        var sb = new StringBuilder();
-        sb.Append("0b");
-        _position += 2;
-        _column += 2;
-
-        var hasDigits = false;
-        char? lastChar = null;
-
-        while (_position < _source.Length)
-        {
-            var c = _source[_position];
-            if (c == '0' || c == '1')
-            {
-                sb.Append(c);
-                hasDigits = true;
-                lastChar = c;
-                _position++;
-                _column++;
-            }
-            else if (c == '_')
-            {
-                // Check for consecutive underscores
-                if (lastChar == '_')
-                    throw ReportError("Invalid number: consecutive underscores not allowed", startLine, startColumn, DiagnosticCodes.Lexer.InvalidBinaryLiteral);
-
-                lastChar = '_';
-                _position++;
-                _column++;
-            }
-            else if (char.IsDigit(c))
-            {
-                // Invalid binary digit (2-9)
-                throw ReportError($"Invalid binary digit: '{c}' (only 0 and 1 allowed)", startLine, startColumn, DiagnosticCodes.Lexer.InvalidBinaryLiteral);
-            }
-            else
-            {
-                break;
-            }
-        }
-
-        if (!hasDigits)
-            throw ReportError("Invalid binary literal: no digits after 0b", startLine, startColumn, DiagnosticCodes.Lexer.InvalidBinaryLiteral);
-
-        // Check if number ends with underscore
-        if (lastChar == '_')
-            throw ReportError("Invalid number: cannot end with underscore", startLine, startColumn, DiagnosticCodes.Lexer.InvalidBinaryLiteral);
-
-        ReadNumericSuffix(sb, NumberSpelling.Binary, startLine, startColumn);
-
-        return CreateToken(TokenType.Integer, sb.ToString(), startLine, startColumn, startPosition);
-    }
-
-    private Token ReadOctalNumber(int startLine, int startColumn, int startPosition)
-    {
-        var sb = new StringBuilder();
-        sb.Append("0o");
-        _position += 2;
-        _column += 2;
-
-        var hasDigits = false;
-        char? lastChar = null;
-
-        while (_position < _source.Length)
-        {
-            var c = _source[_position];
-            if (c >= '0' && c <= '7')
-            {
-                sb.Append(c);
-                hasDigits = true;
-                lastChar = c;
-                _position++;
-                _column++;
-            }
-            else if (c == '_')
-            {
-                // Check for consecutive underscores
-                if (lastChar == '_')
-                    throw ReportError("Invalid number: consecutive underscores not allowed", startLine, startColumn, DiagnosticCodes.Lexer.InvalidOctalLiteral);
-
-                lastChar = '_';
-                _position++;
-                _column++;
-            }
-            else if (char.IsDigit(c))
-            {
-                // Invalid octal digit (8-9)
-                throw ReportError($"Invalid octal digit: '{c}' (only 0-7 allowed)", startLine, startColumn, DiagnosticCodes.Lexer.InvalidOctalLiteral);
-            }
-            else
-            {
-                break;
-            }
-        }
-
-        if (!hasDigits)
-            throw ReportError("Invalid octal literal: no digits after 0o", startLine, startColumn, DiagnosticCodes.Lexer.InvalidOctalLiteral);
-
-        // Check if number ends with underscore
-        if (lastChar == '_')
-            throw ReportError("Invalid number: cannot end with underscore", startLine, startColumn, DiagnosticCodes.Lexer.InvalidOctalLiteral);
-
-        ReadNumericSuffix(sb, NumberSpelling.Octal, startLine, startColumn);
-
-        return CreateToken(TokenType.Integer, sb.ToString(), startLine, startColumn, startPosition);
     }
 }
