@@ -257,7 +257,7 @@ namespace Sharpy
                 throw new ValueError("cannot shuffle a 0-dimensional array");
             }
 
-            int n = a.Shape[0];
+            int n = a._shape[0];
             if (n <= 1)
             {
                 return;
@@ -267,7 +267,7 @@ namespace Sharpy
             int blockSize = 1;
             for (int d = 1; d < a.Ndim; d++)
             {
-                blockSize *= a.Shape[d];
+                blockSize *= a._shape[d];
             }
 
             int stride0 = a._strides[0];
@@ -327,7 +327,7 @@ namespace Sharpy
                 for (int d = rank - 2; d >= 0; d--)
                 {
                     idx[d]++;
-                    if (idx[d] < a.Shape[d + 1])
+                    if (idx[d] < a._shape[d + 1])
                     {
                         break;
                     }

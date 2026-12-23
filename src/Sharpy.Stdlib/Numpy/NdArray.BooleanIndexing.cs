@@ -142,10 +142,10 @@ namespace Sharpy
 
             for (int d = 0; d < _shape.Length; d++)
             {
-                if (mask.Shape[d] != _shape[d])
+                if (mask._shape[d] != _shape[d])
                 {
                     throw new IndexError(
-                        $"boolean index did not match indexed array along axis {d}; size of axis is {_shape[d]} but size of corresponding boolean axis is {mask.Shape[d]}");
+                        $"boolean index did not match indexed array along axis {d}; size of axis is {_shape[d]} but size of corresponding boolean axis is {mask._shape[d]}");
                 }
             }
         }

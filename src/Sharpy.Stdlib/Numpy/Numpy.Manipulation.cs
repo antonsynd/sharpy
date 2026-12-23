@@ -46,7 +46,7 @@ namespace Sharpy
                         $"all the input arrays must have same number of dimensions, but the array at index 0 has {ndim} dimension(s) and the array at index {i} has {arr.Ndim} dimension(s)");
                 }
 
-                var shape = arr.Shape;
+                var shape = arr._shape;
                 for (int d = 0; d < ndim; d++)
                 {
                     if (d == normalizedAxis)
@@ -54,10 +54,10 @@ namespace Sharpy
                         continue;
                     }
 
-                    if (shape[d] != arrays[0].Shape[d])
+                    if (shape[d] != arrays[0]._shape[d])
                     {
                         throw new ValueError(
-                            $"all the input array dimensions except for the concatenation axis must match exactly, but along dimension {d}, the array at index 0 has size {arrays[0].Shape[d]} and the array at index {i} has size {shape[d]}");
+                            $"all the input array dimensions except for the concatenation axis must match exactly, but along dimension {d}, the array at index 0 has size {arrays[0]._shape[d]} and the array at index {i} has size {shape[d]}");
                     }
                 }
 
@@ -74,7 +74,7 @@ namespace Sharpy
             foreach (var arr in arrays)
             {
                 CopyArrayIntoDest(arr, outData, outShape, normalizedAxis, writeOffsetAlongAxis);
-                writeOffsetAlongAxis += arr.Shape[normalizedAxis];
+                writeOffsetAlongAxis += arr._shape[normalizedAxis];
             }
 
             return new NdArray<double>(outData, outShape);
@@ -112,7 +112,7 @@ namespace Sharpy
 
                 for (int d = 0; d < innerNdim; d++)
                 {
-                    if (arrays[i].Shape[d] != arrays[0].Shape[d])
+                    if (arrays[i]._shape[d] != arrays[0]._shape[d])
                     {
                         throw new ValueError("all input arrays must have the same shape");
                     }
@@ -130,7 +130,7 @@ namespace Sharpy
                 }
                 else
                 {
-                    expandedShape[d] = arrays[0].Shape[srcShapeIdx++];
+                    expandedShape[d] = arrays[0]._shape[srcShapeIdx++];
                 }
             }
 
