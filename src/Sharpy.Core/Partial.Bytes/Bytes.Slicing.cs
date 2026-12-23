@@ -38,9 +38,7 @@ namespace Sharpy
 
             if (s.step == 1)
             {
-                var result = new byte[nEnd - nStart];
-                Array.Copy(_data, nStart, result, 0, result.Length);
-                return Bytes.Wrap(result);
+                return CopyRange(nStart, nEnd);
             }
 
             int count = 0;
