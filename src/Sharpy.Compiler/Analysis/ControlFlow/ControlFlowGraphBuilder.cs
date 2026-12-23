@@ -65,8 +65,7 @@ internal class ControlFlowGraphBuilder
         _exit = CreateBlock("exit");
 
         var bodyStart = CreateBlock("body_start");
-        Connect(_entry, bodyStart);
-        _entry.Terminator = new BranchTerminator(bodyStart);
+        BranchTo(_entry, bodyStart);
         _currentBlock = bodyStart;
 
         BuildStatements(statements);
@@ -75,11 +74,7 @@ internal class ControlFlowGraphBuilder
         InsertDeferChain();
 
         // If we didn't explicitly return, connect to exit
-        if (_currentBlock.Terminator == null)
-        {
-            Connect(_currentBlock, _exit);
-            _currentBlock.Terminator = new BranchTerminator(_exit);
-        }
+        BranchIfOpen(_currentBlock, _exit);
 
         return new ControlFlowGraph(_entry, _exit, _blocks, function);
     }
@@ -103,6 +98,25 @@ internal class ControlFlowGraphBuilder
     {
         from.AddSuccessor(to);
         to.AddPredecessor(from);
+    }
+
+    /// <summary>
+    /// Ends <paramref name="from"/> with an unconditional branch to <paramref name="to"/>.
+    /// </summary>
+    private void BranchTo(BasicBlock from, BasicBlock to)
+    {
+        Connect(from, to);
+        from.Terminator = new BranchTerminator(to);
+    }
+
+    /// <summary>
+    /// Branches to <paramref name="to"/> on fall-through: does nothing when a return, raise, break
+    /// or continue already ended <paramref name="from"/>.
+    /// </summary>
+    private void BranchIfOpen(BasicBlock from, BasicBlock to)
+    {
+        if (from.Terminator == null)
+            BranchTo(from, to);
     }
 
     /// <summary>
@@ -313,8 +327,7 @@ internal class ControlFlowGraphBuilder
                 break;
 
             var deferBlock = CreateBlock("defer_body");
-            Connect(_currentBlock, deferBlock);
-            _currentBlock.Terminator = new BranchTerminator(deferBlock);
+            BranchTo(_currentBlock, deferBlock);
             _currentBlock = deferBlock;
             BuildStatements(_deferBodies[i].Body);
         }
@@ -427,11 +440,7 @@ internal class ControlFlowGraphBuilder
                 _currentBlock = currentCondBlock;
                 BuildStatements(body);
 
-                if (_currentBlock.Terminator == null)
-                {
-                    Connect(_currentBlock, mergeBlock);
-                    _currentBlock.Terminator = new BranchTerminator(mergeBlock);
-                }
+                BranchIfOpen(_currentBlock, mergeBlock);
             }
             else
             {
@@ -465,11 +474,7 @@ internal class ControlFlowGraphBuilder
                 _currentBlock = bodyBlock;
                 BuildStatements(body);
 
-                if (_currentBlock.Terminator == null)
-                {
-                    Connect(_currentBlock, mergeBlock);
-                    _currentBlock.Terminator = new BranchTerminator(mergeBlock);
-                }
+                BranchIfOpen(_currentBlock, mergeBlock);
 
                 // Move to next condition block if there are more branches
                 currentCondBlock = falseTarget;
@@ -489,8 +494,7 @@ internal class ControlFlowGraphBuilder
         var exitBlock = CreateBlock("while_exit");
 
         // Connect current block to header
-        Connect(_currentBlock, headerBlock);
-        _currentBlock.Terminator = new BranchTerminator(headerBlock);
+        BranchTo(_currentBlock, headerBlock);
 
         BasicBlock loopExitTarget;
         BasicBlock? elseBlock = null;
@@ -522,11 +526,7 @@ internal class ControlFlowGraphBuilder
         BuildStatements(stmt.Body);
 
         // Connect body back to header (if not terminated by break/return/etc.)
-        if (_currentBlock.Terminator == null)
-        {
-            Connect(_currentBlock, headerBlock);
-            _currentBlock.Terminator = new BranchTerminator(headerBlock);
-        }
+        BranchIfOpen(_currentBlock, headerBlock);
 
         _loopStack.Pop();
 
@@ -536,11 +536,7 @@ internal class ControlFlowGraphBuilder
             _currentBlock = elseBlock;
             BuildStatements(stmt.ElseBody);
 
-            if (_currentBlock.Terminator == null)
-            {
-                Connect(_currentBlock, exitBlock);
-                _currentBlock.Terminator = new BranchTerminator(exitBlock);
-            }
+            BranchIfOpen(_currentBlock, exitBlock);
         }
 
         _currentBlock = exitBlock;
@@ -563,8 +559,7 @@ internal class ControlFlowGraphBuilder
         exitBlock.RebindScopeEntries = new[] { bodyBlock };
 
         // Connect current block to header
-        Connect(_currentBlock, headerBlock);
-        _currentBlock.Terminator = new BranchTerminator(headerBlock);
+        BranchTo(_currentBlock, headerBlock);
 
         BasicBlock loopExitTarget;
         BasicBlock? elseBlock = null;
@@ -597,11 +592,7 @@ internal class ControlFlowGraphBuilder
         BuildStatements(stmt.Body);
 
         // Connect body back to header
-        if (_currentBlock.Terminator == null)
-        {
-            Connect(_currentBlock, headerBlock);
-            _currentBlock.Terminator = new BranchTerminator(headerBlock);
-        }
+        BranchIfOpen(_currentBlock, headerBlock);
 
         _loopStack.Pop();
 
@@ -611,11 +602,7 @@ internal class ControlFlowGraphBuilder
             _currentBlock = elseBlock;
             BuildStatements(stmt.ElseBody);
 
-            if (_currentBlock.Terminator == null)
-            {
-                Connect(_currentBlock, exitBlock);
-                _currentBlock.Terminator = new BranchTerminator(exitBlock);
-            }
+            BranchIfOpen(_currentBlock, exitBlock);
         }
 
         _currentBlock = exitBlock;
@@ -633,8 +620,7 @@ internal class ControlFlowGraphBuilder
         var mergeBlock = CreateBlock("try_merge");
 
         // Connect to try block
-        Connect(_currentBlock, tryBlock);
-        _currentBlock.Terminator = new BranchTerminator(tryBlock);
+        BranchTo(_currentBlock, tryBlock);
 
         // Build try body
         _currentBlock = tryBlock;
@@ -682,75 +668,32 @@ internal class ControlFlowGraphBuilder
             var elseBlock = CreateBlock("try_else");
 
             // else runs only if try completed normally (no exception)
-            if (tryExitBlock.Terminator == null)
-            {
-                Connect(tryExitBlock, elseBlock);
-                tryExitBlock.Terminator = new BranchTerminator(elseBlock);
-            }
+            BranchIfOpen(tryExitBlock, elseBlock);
 
             _currentBlock = elseBlock;
             BuildStatements(stmt.ElseBody);
             elseExitBlock = _currentBlock;
         }
 
-        // Build finally body (always runs)
-        if (stmt.FinallyBody.Length > 0)
+        // Handler scope ends before `finally` runs (the handler names are not visible there), or at
+        // the merge block when there is no `finally`.
+        var hasFinally = stmt.FinallyBody.Length > 0;
+        var scopeEndBlock = hasFinally ? CreateBlock("finally") : mergeBlock;
+        scopeEndBlock.RebindScopeEntries = handlerBinderBlocks;
+
+        // Normal path: try (or else) → finally/merge
+        BranchIfOpen(elseExitBlock ?? tryExitBlock, scopeEndBlock);
+
+        // Handler paths: each handler → finally/merge
+        foreach (var handlerExit in handlerExitBlocks)
+            BranchIfOpen(handlerExit, scopeEndBlock);
+
+        // Build finally body (always runs), then finally → merge
+        if (hasFinally)
         {
-            var finallyBlock = CreateBlock("finally");
-
-            // Handler scope ends before `finally` runs: the handler names are not visible there.
-            finallyBlock.RebindScopeEntries = handlerBinderBlocks;
-
-            // Normal path: try (or else) → finally
-            var normalExit = elseExitBlock ?? tryExitBlock;
-            if (normalExit.Terminator == null)
-            {
-                Connect(normalExit, finallyBlock);
-                normalExit.Terminator = new BranchTerminator(finallyBlock);
-            }
-
-            // Handler paths: each handler → finally
-            foreach (var handlerExit in handlerExitBlocks)
-            {
-                if (handlerExit.Terminator == null)
-                {
-                    Connect(handlerExit, finallyBlock);
-                    handlerExit.Terminator = new BranchTerminator(finallyBlock);
-                }
-            }
-
-            _currentBlock = finallyBlock;
+            _currentBlock = scopeEndBlock;
             BuildStatements(stmt.FinallyBody);
-
-            // finally → merge
-            if (_currentBlock.Terminator == null)
-            {
-                Connect(_currentBlock, mergeBlock);
-                _currentBlock.Terminator = new BranchTerminator(mergeBlock);
-            }
-        }
-        else
-        {
-            // No finally: handler scope ends at the merge block.
-            mergeBlock.RebindScopeEntries = handlerBinderBlocks;
-
-            // No finally: connect normal path to merge
-            var normalExit = elseExitBlock ?? tryExitBlock;
-            if (normalExit.Terminator == null)
-            {
-                Connect(normalExit, mergeBlock);
-                normalExit.Terminator = new BranchTerminator(mergeBlock);
-            }
-
-            // Connect handler paths to merge
-            foreach (var handlerExit in handlerExitBlocks)
-            {
-                if (handlerExit.Terminator == null)
-                {
-                    Connect(handlerExit, mergeBlock);
-                    handlerExit.Terminator = new BranchTerminator(mergeBlock);
-                }
-            }
+            BranchIfOpen(_currentBlock, mergeBlock);
         }
 
         _currentBlock = mergeBlock;
@@ -802,8 +745,7 @@ internal class ControlFlowGraphBuilder
         if (IsAssertRaisesWith(stmt))
         {
             var bodyBlock = CreateBlock("assert_raises_body");
-            Connect(_currentBlock, bodyBlock);
-            _currentBlock.Terminator = new BranchTerminator(bodyBlock);
+            BranchTo(_currentBlock, bodyBlock);
 
             _currentBlock = bodyBlock;
             BuildStatements(stmt.Body);
@@ -817,11 +759,7 @@ internal class ControlFlowGraphBuilder
             // Normal exit path (body may also complete without raising —
             // Assert.Throws then fails the test at runtime, but for CFG
             // purposes control still flows to the continuation).
-            if (_currentBlock.Terminator == null)
-            {
-                Connect(_currentBlock, mergeBlock);
-                _currentBlock.Terminator = new BranchTerminator(mergeBlock);
-            }
+            BranchIfOpen(_currentBlock, mergeBlock);
 
             _currentBlock = mergeBlock;
             return;
@@ -860,8 +798,7 @@ internal class ControlFlowGraphBuilder
         var withBodyBlock = CreateBlock("with_body");
         if (withBindings.Count > 0)
             withBodyBlock.EntryRebinds = withBindings;
-        Connect(_currentBlock, withBodyBlock);
-        _currentBlock.Terminator = new BranchTerminator(withBodyBlock);
+        BranchTo(_currentBlock, withBodyBlock);
         _currentBlock = withBodyBlock;
 
         BuildStatements(stmt.Body);
@@ -881,11 +818,7 @@ internal class ControlFlowGraphBuilder
         if (hasSuppressionCapableItem)
             ConnectSuppression(withBodyBlock, withExitBlock);
 
-        if (_currentBlock.Terminator == null)
-        {
-            Connect(_currentBlock, withExitBlock);
-            _currentBlock.Terminator = new BranchTerminator(withExitBlock);
-        }
+        BranchIfOpen(_currentBlock, withExitBlock);
 
         _currentBlock = withExitBlock;
     }
@@ -1032,11 +965,7 @@ internal class ControlFlowGraphBuilder
 
             BuildStatements(matchCase.Body);
 
-            if (_currentBlock.Terminator == null)
-            {
-                Connect(_currentBlock, mergeBlock);
-                _currentBlock.Terminator = new BranchTerminator(mergeBlock);
-            }
+            BranchIfOpen(_currentBlock, mergeBlock);
         }
 
         // Only connect the condition block to merge if the match is not exhaustive.
