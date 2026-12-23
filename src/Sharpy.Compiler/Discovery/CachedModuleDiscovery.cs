@@ -194,7 +194,7 @@ internal class CachedModuleDiscovery
             {
                 foreach (var signature in signatures)
                 {
-                    functions.Add(ConvertToFunctionSymbol(signature, moduleName));
+                    functions.Add(ConvertToFunctionSymbol(signature, moduleName, sharedTypeParams: null));
                 }
             }
         }
@@ -223,7 +223,8 @@ internal class CachedModuleDiscovery
                 }
                 else
                 {
-                    var typeSymbol = ConvertToTypeSymbol(typeInfo, definingModule: DefiningModuleFor(moduleName));
+                    var typeSymbol = ConvertToTypeSymbol(
+                        typeInfo, sharedTypeParams: null, definingModule: DefiningModuleFor(moduleName));
                     if (typeSymbol != null)
                         types.Add(typeSymbol);
                 }
@@ -231,14 +232,6 @@ internal class CachedModuleDiscovery
         }
 
         return types;
-    }
-
-    /// <summary>
-    /// Convert a cached DiscoveredTypeInfo to a TypeSymbol.
-    /// </summary>
-    private TypeSymbol? ConvertToTypeSymbol(Caching.DiscoveredTypeInfo typeInfo, string? definingModule = null)
-    {
-        return ConvertToTypeSymbol(typeInfo, sharedTypeParams: null, definingModule);
     }
 
     /// <summary>
@@ -709,14 +702,6 @@ internal class CachedModuleDiscovery
     }
 
     /// <summary>
-    /// Convert a cached FunctionSignature back to a FunctionSymbol.
-    /// </summary>
-    private FunctionSymbol ConvertToFunctionSymbol(FunctionSignature signature, string moduleName)
-    {
-        return ConvertToFunctionSymbol(signature, moduleName, sharedTypeParams: null);
-    }
-
-    /// <summary>
     /// Convert a cached FunctionSignature back to a FunctionSymbol, remapping generic type
     /// parameters to shared <see cref="TypeParameterType"/> instances when provided.
     /// This ensures all methods on a generic type share the same TypeParameterType objects,
@@ -909,17 +894,10 @@ internal class CachedModuleDiscovery
                 };
             }
 
-            // Handle reference-type declared nullable (string?) -> NullableType (#1705)
-            if (signature.Name == Caching.TypeSignature.NullableReferenceSentinel && signature.TypeArguments.Count == 1)
-            {
-                return new NullableType
-                {
-                    UnderlyingType = ConvertTypeSignature(signature.TypeArguments[0], sharedTypeParams)
-                };
-            }
-
-            // Handle value-type Nullable<T> (C# T?) -> NullableType (#890)
-            if (signature.Name == Caching.TypeSignature.NullableSentinel && signature.TypeArguments.Count == 1)
+            // Handle a reference type declared nullable (string?, #1705) and value-type Nullable<T>
+            // (C# T?, #890) -> NullableType
+            if (signature.Name is Caching.TypeSignature.NullableReferenceSentinel or Caching.TypeSignature.NullableSentinel
+                && signature.TypeArguments.Count == 1)
             {
                 return new NullableType
                 {
