@@ -101,14 +101,15 @@ namespace Sharpy
         /// <summary>
         /// Apply <paramref name="fn"/> elementwise, producing a fresh C-contiguous result.
         /// </summary>
-        private static NdArray<double> Map(NdArray<double> a, Func<double, double> fn)
+        private static NdArray<TResult> Map<TResult>(NdArray<double> a, Func<double, TResult> fn)
+            where TResult : struct, IEquatable<TResult>
         {
             if (a == null)
             {
                 throw new ArgumentNullException(nameof(a));
             }
 
-            var data = new double[a.Size];
+            var data = new TResult[a.Size];
             var iter = new BroadcastedIterator<double>(a, a.Shape);
             for (int i = 0; i < a.Size; i++)
             {
@@ -116,7 +117,7 @@ namespace Sharpy
                 iter.MoveNext();
             }
 
-            return new NdArray<double>(data, a.Shape);
+            return new NdArray<TResult>(data, a.Shape);
         }
     }
 }
