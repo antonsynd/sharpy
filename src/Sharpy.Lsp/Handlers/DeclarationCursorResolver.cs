@@ -12,9 +12,9 @@ namespace Sharpy.Lsp.Handlers;
 /// <c>ReferencesHandler</c> and <c>DocumentHighlightHandler</c> share the same resolution (#1539).
 /// </summary>
 /// <remarks>
-/// <c>DefinitionHandler.cs:56-62</c>, <c>ImplementationHandler.cs:83-87</c>, and
-/// <c>CallHierarchyPrepareHandler.cs:60-66</c> carry the same two-arm <c>Identifier</c>/<c>FunctionCall</c>
-/// switch — future consumers, out of #1539's stated scope.
+/// <c>SharpyDefinitionHandler.ResolveSymbol</c>, <c>SharpyImplementationHandler.ResolveSymbol</c>, and
+/// <c>SharpyCallHierarchyPrepareHandler.ResolveSymbol</c> carry the same two-arm
+/// <c>Identifier</c>/<c>FunctionCall</c> switch — future consumers, out of #1539's stated scope.
 /// </remarks>
 internal static class DeclarationCursorResolver
 {
