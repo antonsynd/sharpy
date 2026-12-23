@@ -51,11 +51,7 @@ internal sealed class SharpySignatureHelpHandler : SignatureHelpHandlerBase
             var paramInfo = new ParameterInformation
             {
                 Label = new ParameterInformationLabel(label),
-                Documentation = string.IsNullOrEmpty(param.Documentation) ? null : new MarkupContent
-                {
-                    Kind = MarkupKind.Markdown,
-                    Value = param.Documentation
-                },
+                Documentation = SymbolFormatter.DocumentationMarkup(param.Documentation),
             };
             parameters.Add(paramInfo);
         }
@@ -65,11 +61,7 @@ internal sealed class SharpySignatureHelpHandler : SignatureHelpHandlerBase
         {
             Label = signatureLabel,
             Parameters = new Container<ParameterInformation>(parameters),
-            Documentation = string.IsNullOrEmpty(funcSymbol.Documentation) ? null : new MarkupContent
-            {
-                Kind = MarkupKind.Markdown,
-                Value = funcSymbol.Documentation
-            },
+            Documentation = SymbolFormatter.DocumentationMarkup(funcSymbol.Documentation),
         };
 
         // Estimate active parameter from argument count before cursor

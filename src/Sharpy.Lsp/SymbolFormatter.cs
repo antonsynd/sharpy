@@ -1,4 +1,5 @@
 using System.Text;
+using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using Sharpy.Compiler.Semantic;
 using Sharpy.Compiler.Shared;
 
@@ -51,6 +52,10 @@ internal static class SymbolFormatter
         var block = $"```sharpy\n{signature}\n```";
         return string.IsNullOrEmpty(documentation) ? block : $"{block}\n\n{documentation}";
     }
+
+    /// <summary>A symbol's documentation as markdown content, or null when it has none.</summary>
+    internal static MarkupContent? DocumentationMarkup(string? documentation) =>
+        string.IsNullOrEmpty(documentation) ? null : new MarkupContent { Kind = MarkupKind.Markdown, Value = documentation };
 
     public static string FormatTypeInfo(SemanticType type)
     {
