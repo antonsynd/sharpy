@@ -105,12 +105,7 @@ namespace Sharpy
             bool? allow_redirects = null,
             bool verify = true)
         {
-#if NET10_0_OR_GREATER
-            var patchMethod = HttpMethod.Patch;
-#else
-            var patchMethod = new HttpMethod("PATCH");
-#endif
-            return Send(patchMethod, url, headers, params_, json, data, timeout, null, auth, files, stream, allow_redirects, verify);
+            return Send(HttpMethod.Patch, url, headers, params_, json, data, timeout, null, auth, files, stream, allow_redirects, verify);
         }
 
         /// <summary>Send a HEAD request.</summary>
