@@ -109,6 +109,15 @@ namespace Sharpy
         // Index / Rindex
         // ----------------------------------------------------------------
 
+        private static int FoundOrThrow(int index)
+        {
+            if (index < 0)
+            {
+                throw new ValueError("substring not found");
+            }
+            return index;
+        }
+
         /// <summary>
         /// Like <see cref="Find(string, string)"/> but raises <see cref="ValueError"/>
         /// when the substring is not found.
@@ -116,12 +125,7 @@ namespace Sharpy
         /// </summary>
         public static int Index(this string s, string sub)
         {
-            int result = Find(s, sub);
-            if (result < 0)
-            {
-                throw new ValueError("substring not found");
-            }
-            return result;
+            return FoundOrThrow(Find(s, sub));
         }
 
         /// <summary>
@@ -130,12 +134,7 @@ namespace Sharpy
         /// </summary>
         public static int Index(this string s, string sub, int start)
         {
-            int result = Find(s, sub, start);
-            if (result < 0)
-            {
-                throw new ValueError("substring not found");
-            }
-            return result;
+            return FoundOrThrow(Find(s, sub, start));
         }
 
         /// <summary>
@@ -144,12 +143,7 @@ namespace Sharpy
         /// </summary>
         public static int Index(this string s, string sub, int start, int end)
         {
-            int result = Find(s, sub, start, end);
-            if (result < 0)
-            {
-                throw new ValueError("substring not found");
-            }
-            return result;
+            return FoundOrThrow(Find(s, sub, start, end));
         }
 
         /// <summary>
@@ -158,12 +152,7 @@ namespace Sharpy
         /// </summary>
         public static int Rindex(this string s, string sub)
         {
-            int result = Rfind(s, sub);
-            if (result < 0)
-            {
-                throw new ValueError("substring not found");
-            }
-            return result;
+            return FoundOrThrow(Rfind(s, sub));
         }
 
         /// <summary>
@@ -172,12 +161,7 @@ namespace Sharpy
         /// </summary>
         public static int Rindex(this string s, string sub, int start)
         {
-            int result = Rfind(s, sub, start);
-            if (result < 0)
-            {
-                throw new ValueError("substring not found");
-            }
-            return result;
+            return FoundOrThrow(Rfind(s, sub, start));
         }
 
         /// <summary>
@@ -186,12 +170,7 @@ namespace Sharpy
         /// </summary>
         public static int Rindex(this string s, string sub, int start, int end)
         {
-            int result = Rfind(s, sub, start, end);
-            if (result < 0)
-            {
-                throw new ValueError("substring not found");
-            }
-            return result;
+            return FoundOrThrow(Rfind(s, sub, start, end));
         }
 
         // ----------------------------------------------------------------
