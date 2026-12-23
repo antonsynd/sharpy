@@ -190,8 +190,8 @@ internal sealed class SharpyDocumentSymbolHandler : DocumentSymbolHandlerBase
             StructDef s => ConvertTypeWithBody(s.Name, SymbolKind.Struct, s.Body, s),
             InterfaceDef i => ConvertTypeWithBody(i.Name, SymbolKind.Interface, i.Body, i),
             EnumDef e => ConvertEnum(e),
-            VariableDeclaration v => ConvertVariable(v),
-            TypeAlias t => ConvertTypeAlias(t),
+            VariableDeclaration v => MakeSymbol(v.Name, SymbolKind.Variable, v),
+            TypeAlias t => MakeSymbol(t.Name, SymbolKind.TypeParameter, t),
             // Plan-950124 Phase 2 remediation: the two remaining named type declarations. LSP
             // SymbolKind has neither Union nor Delegate; both lower to classes, so Class it is —
             // a union's cases are its constructors, its methods children like a class's.
@@ -223,15 +223,7 @@ internal sealed class SharpyDocumentSymbolHandler : DocumentSymbolHandlerBase
 
         CollectOutlineSymbols(u.Body, new BindingScope(), SymbolKind.Field, children);
 
-        var range = NodeToRange(u);
-        return new DocumentSymbol
-        {
-            Name = u.Name,
-            Kind = SymbolKind.Class,
-            Range = range,
-            SelectionRange = NameSelectionRange(u, range),
-            Children = new Container<DocumentSymbol>(children),
-        };
+        return MakeSymbol(u.Name, SymbolKind.Class, u, children: children);
     }
 
     private static DocumentSymbol ConvertFunction(FunctionDef f)
@@ -240,15 +232,7 @@ internal sealed class SharpyDocumentSymbolHandler : DocumentSymbolHandlerBase
         if (f.ReturnType != null)
             returnDetail = $" -> {f.ReturnType}";
 
-        var range = NodeToRange(f);
-        return new DocumentSymbol
-        {
-            Name = f.Name,
-            Kind = SymbolKind.Function,
-            Detail = returnDetail,
-            Range = range,
-            SelectionRange = NameSelectionRange(f, range),
-        };
+        return MakeSymbol(f.Name, SymbolKind.Function, f, returnDetail);
     }
 
     private static DocumentSymbol ConvertTypeWithBody(
@@ -260,15 +244,7 @@ internal sealed class SharpyDocumentSymbolHandler : DocumentSymbolHandlerBase
         var children = new System.Collections.Generic.List<DocumentSymbol>();
         CollectOutlineSymbols(body, new BindingScope(), SymbolKind.Field, children);
 
-        var range = NodeToRange(node);
-        return new DocumentSymbol
-        {
-            Name = name,
-            Kind = kind,
-            Range = range,
-            SelectionRange = NameSelectionRange(node, range),
-            Children = new Container<DocumentSymbol>(children),
-        };
+        return MakeSymbol(name, kind, node, children: children);
     }
 
     private static DocumentSymbol ConvertEnum(EnumDef e)
@@ -293,15 +269,7 @@ internal sealed class SharpyDocumentSymbolHandler : DocumentSymbolHandlerBase
             });
         }
 
-        var range = NodeToRange(e);
-        return new DocumentSymbol
-        {
-            Name = e.Name,
-            Kind = SymbolKind.Enum,
-            Range = range,
-            SelectionRange = NameSelectionRange(e, range),
-            Children = new Container<DocumentSymbol>(children),
-        };
+        return MakeSymbol(e.Name, SymbolKind.Enum, e, children: children);
     }
 
     private static DocumentSymbol? ConvertClassMember(Statement stmt)
@@ -320,39 +288,22 @@ internal sealed class SharpyDocumentSymbolHandler : DocumentSymbolHandlerBase
         };
     }
 
-    private static DocumentSymbol ConvertVariable(VariableDeclaration v)
-    {
-        var range = NodeToRange(v);
-        return new DocumentSymbol
-        {
-            Name = v.Name,
-            Kind = SymbolKind.Variable,
-            Range = range,
-            SelectionRange = NameSelectionRange(v, range),
-        };
-    }
-
-    private static DocumentSymbol ConvertTypeAlias(TypeAlias t)
-    {
-        var range = NodeToRange(t);
-        return new DocumentSymbol
-        {
-            Name = t.Name,
-            Kind = SymbolKind.TypeParameter,
-            Range = range,
-            SelectionRange = NameSelectionRange(t, range),
-        };
-    }
-
-    private static DocumentSymbol MakeSymbol(string name, SymbolKind kind, Node node)
+    private static DocumentSymbol MakeSymbol(
+        string name,
+        SymbolKind kind,
+        Node node,
+        string? detail = null,
+        List<DocumentSymbol>? children = null)
     {
         var range = NodeToRange(node);
         return new DocumentSymbol
         {
             Name = name,
             Kind = kind,
+            Detail = detail,
             Range = range,
             SelectionRange = NameSelectionRange(node, range),
+            Children = children == null ? null : new Container<DocumentSymbol>(children),
         };
     }
 
