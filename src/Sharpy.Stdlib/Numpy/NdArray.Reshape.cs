@@ -140,29 +140,11 @@ namespace Sharpy
                 return;
             }
 
-            int ndim = _shape.Length;
-            var idx = new int[ndim];
-            for (int flat = 0; flat < Size; flat++)
+            var iter = new BroadcastedIterator<T>(this, _shape);
+            for (int i = 0; i < Size; i++)
             {
-                int srcOffset = _offset;
-                for (int axis = 0; axis < ndim; axis++)
-                {
-                    srcOffset += idx[axis] * _strides[axis];
-                }
-
-                dest[flat] = _data[srcOffset];
-
-                // Increment N-D index in row-major order.
-                for (int axis = ndim - 1; axis >= 0; axis--)
-                {
-                    idx[axis]++;
-                    if (idx[axis] < _shape[axis])
-                    {
-                        break;
-                    }
-
-                    idx[axis] = 0;
-                }
+                dest[i] = iter.Current;
+                iter.MoveNext();
             }
         }
 
