@@ -2338,6 +2338,44 @@ deviations:
         except ValueError as e:
             print(e)                          # 9 not in list
 
+  - id: str-format-field-error-texts
+    code: null
+    category: stdlib
+    audience: python
+    severity: none
+    python_behavior: "`str.format` raises `ValueError` for a malformed replacement field, with a text per mistake (CPython 3.15.3): `Unknown conversion specifier x` for `{!x}`; `expected ':' after conversion specifier` for `{!rr}`; `unmatched '{' in format spec` for `{!}`, `{0:`, `{0!r` and `{:{}`; `expected '}' before end of string` for `{0`, `{0[a` and `{0[a}`; `Only '.' or '[' may follow ']' in format field specifier` for `{0[a]b}`; `Single '{' encountered in format string` for a lone `{`."
+    sharpy_behavior: "The exception TYPE is python's (COMPARED); the message text beyond the type name is a deviation by default (R-CI, D1 of python-fidelity-scope.md). Sharpy quotes the conversion and reports every bad one the same way: `Unknown conversion specifier 'x'`, `Unknown conversion specifier 'rr'`, `Unknown conversion specifier ''`. Every field left open at the end of the string (`{0`, `{0[a`, `{0:`, `{0!r`, `{:{}`) is `Single '{' encountered in format string`, the text python keeps for a lone `{`. `{0[a}` is `Missing ']' in format field expression` and `{0[a]b}` is `Unexpected character 'b' in format field expression`. Found by the simplify pass (round 2)."
+    spec_ref: docs/design/python-fidelity-scope.md
+    existing_diagnostic: null
+    planned_diagnostic: null
+    example:
+      python: |
+        try: "{!rr}".format(1)
+        except ValueError as e: print(e)      # expected ':' after conversion specifier
+        try: "{0".format(1)
+        except ValueError as e: print(e)      # expected '}' before end of string
+        try: "{0:".format(1)
+        except ValueError as e: print(e)      # unmatched '{' in format spec
+        try: "{0[a]b}".format({"a": 1})
+        except ValueError as e: print(e)      # Only '.' or '[' may follow ']' in format field specifier
+      sharpy: |
+        try:
+            print("{!rr}".format(1))
+        except ValueError as e:
+            print(e)                          # Unknown conversion specifier 'rr'
+        try:
+            print("{0".format(1))
+        except ValueError as e:
+            print(e)                          # Single '{' encountered in format string
+        try:
+            print("{0:".format(1))
+        except ValueError as e:
+            print(e)                          # Single '{' encountered in format string
+        try:
+            print("{0[a]b}".format({"a": 1}))
+        except ValueError as e:
+            print(e)                          # Unexpected character 'b' in format field expression
+
   - id: fraction-zero-division-texts
     code: null
     category: stdlib
