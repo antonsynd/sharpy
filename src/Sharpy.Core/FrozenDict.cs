@@ -154,12 +154,7 @@ namespace Sharpy
         // dict.get returns None (#2054).
         public Optional<TValue> Get(TKey key)
         {
-            if (key is null)
-            {
-                return _hasNullKey ? Optional<TValue>.Some(_nullValue) : Optional<TValue>.None;
-            }
-
-            return _dict.TryGetValue(key, out TValue? value) ? Optional<TValue>.Some(value!) : Optional<TValue>.None;
+            return TryGetValue(key, out TValue value) ? Optional<TValue>.Some(value) : Optional<TValue>.None;
         }
 
         /// <summary>
@@ -168,17 +163,7 @@ namespace Sharpy
         /// </summary>
         public TValue Get(TKey key, TValue @default)
         {
-            if (key is null)
-            {
-                return _hasNullKey ? _nullValue : @default;
-            }
-
-            if (_dict.TryGetValue(key, out TValue? value))
-            {
-                return value;
-            }
-
-            return @default;
+            return TryGetValue(key, out TValue value) ? value : @default;
         }
 
         // Explicit interface implementations satisfy IReadOnlyDictionary<TKey, TValue>
@@ -189,19 +174,15 @@ namespace Sharpy
         /// <summary>Returns an iterable of the frozendict's keys. Python: <c>d.keys()</c>.</summary>
         public IEnumerable<TKey> Keys() => _order;
 
+        /// <summary>The value stored under <paramref name="key"/>, a key from <see cref="_order"/>.</summary>
+        private TValue StoredValue(TKey key) => key is null ? _nullValue : _dict[key];
+
         /// <summary>Returns an iterable of the frozendict's values. Python: <c>d.values()</c>.</summary>
         public IEnumerable<TValue> Values()
         {
             foreach (var key in _order)
             {
-                if (key is null)
-                {
-                    yield return _nullValue;
-                }
-                else
-                {
-                    yield return _dict[key];
-                }
+                yield return StoredValue(key);
             }
         }
 
@@ -210,14 +191,7 @@ namespace Sharpy
         {
             foreach (var key in _order)
             {
-                if (key is null)
-                {
-                    yield return (key, _nullValue);
-                }
-                else
-                {
-                    yield return (key, _dict[key]);
-                }
+                yield return (key, StoredValue(key));
             }
         }
 
@@ -253,14 +227,7 @@ namespace Sharpy
         {
             foreach (var key in _order)
             {
-                if (key is null)
-                {
-                    yield return new KeyValuePair<TKey, TValue>(key, _nullValue);
-                }
-                else
-                {
-                    yield return new KeyValuePair<TKey, TValue>(key, _dict[key]);
-                }
+                yield return new KeyValuePair<TKey, TValue>(key, StoredValue(key));
             }
         }
 
