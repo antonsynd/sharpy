@@ -275,7 +275,7 @@ namespace Sharpy
         /// </summary>
         private static int GroupSizeFor(char type)
         {
-            return type == 'b' || type == 'o' || type == 'x' || type == 'X' ? 4 : 3;
+            return PyFormatSpec.IsRadixCode(type) ? 4 : 3;
         }
 
         /// <summary>
@@ -879,25 +879,8 @@ namespace Sharpy
         /// Whether <paramref name="type"/> renders a float: <c>e E f F g G %</c> for any numeric
         /// operand, and <c>n</c> or the absent type when the operand itself is a float.
         /// </summary>
-        private static bool IsFloatPresentation(char type, bool isFloat)
-        {
-            switch (type)
-            {
-                case 'e':
-                case 'E':
-                case 'f':
-                case 'F':
-                case 'g':
-                case 'G':
-                case '%':
-                    return true;
-                case 'n':
-                case '\0':
-                    return isFloat;
-                default:
-                    return false;
-            }
-        }
+        private static bool IsFloatPresentation(char type, bool isFloat) =>
+            type == '%' || PyFormatSpec.IsFloatCode(type) || (isFloat && (type == 'n' || type == '\0'));
 
         /// <summary>
         /// CPython's alternate-form decimal point (<c>Py_DTSF_ALT</c>): a finite float rendering with
@@ -1261,7 +1244,7 @@ namespace Sharpy
         {
             int signLen = formatted.Length > 0
                 && (formatted[0] == '-' || formatted[0] == '+' || formatted[0] == ' ') ? 1 : 0;
-            int prefixLen = altForm && (type == 'x' || type == 'X' || type == 'o' || type == 'b') ? 2 : 0;
+            int prefixLen = altForm && PyFormatSpec.IsRadixCode(type) ? 2 : 0;
             return signLen + prefixLen;
         }
 
@@ -1293,7 +1276,7 @@ namespace Sharpy
             // (a-f are digits in base 16); otherwise the run is the ASCII digits before the '.',
             // the exponent or the '%'.
             int digitsEnd;
-            if (type == 'x' || type == 'X' || type == 'o' || type == 'b')
+            if (PyFormatSpec.IsRadixCode(type))
             {
                 digitsEnd = formatted.Length;
             }
