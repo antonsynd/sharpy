@@ -51,7 +51,8 @@ namespace Sharpy
 
         /// <summary>
         /// Internal constructor for views — shares <paramref name="data"/> with explicit
-        /// strides and offset. Used by slicing, reshape, and transpose.
+        /// strides and offset. Used by slicing, reshape, and transpose, and inside numpy by the
+        /// along-axis reductions and the block copy of concatenate.
         /// </summary>
         internal NdArray(T[] data, int[] shape, int[] strides, int offset)
         {

@@ -350,7 +350,15 @@ namespace Sharpy
                 _index.Remove(key);
             }
 
+            // A None item can be in the list while the slot is empty: it was moved through a stale
+            // index entry (a key whose hash changed while stored), or a hash raised part-way through
+            // MoveToEnd. Renumbering does not bring it back into lookup, and never did.
+            bool hasNullKey = _nullIndex >= 0;
             ReindexFrom(idx);
+            if (!hasNullKey)
+            {
+                _nullIndex = -1;
+            }
         }
 
         private void ReindexFrom(int start)

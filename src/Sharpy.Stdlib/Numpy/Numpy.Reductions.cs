@@ -71,14 +71,14 @@ namespace Sharpy
         public static NdArray<double> Min(NdArray<double> a, int axis)
         {
             RequireNonEmptyAxis(a, axis, nameof(Min));
-            return ReduceAlongAxis(a, axis, slice => Fold(slice, double.PositiveInfinity, System.Math.Min));
+            return ReduceAlongAxis(a, axis, slice => Fold(slice, double.PositiveInfinity, (acc, x) => System.Math.Min(acc, x)));
         }
 
         /// <summary>Maximum along <paramref name="axis"/>, removing that dimension.</summary>
         public static NdArray<double> Max(NdArray<double> a, int axis)
         {
             RequireNonEmptyAxis(a, axis, nameof(Max));
-            return ReduceAlongAxis(a, axis, slice => Fold(slice, double.NegativeInfinity, System.Math.Max));
+            return ReduceAlongAxis(a, axis, slice => Fold(slice, double.NegativeInfinity, (acc, x) => System.Math.Max(acc, x)));
         }
 
         /// <summary>Mean along <paramref name="axis"/>, removing that dimension.</summary>
