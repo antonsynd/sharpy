@@ -28,139 +28,16 @@ namespace Sharpy
         public string Fragment { get; }
 
         /// <summary>Lowercase hostname extracted from <see cref="Netloc"/>, or null.</summary>
-        public string? Hostname
-        {
-            get
-            {
-                if (string.IsNullOrEmpty(Netloc))
-                {
-                    return null;
-                }
-
-                string host = Netloc;
-
-                // Strip userinfo
-                int atIdx = host.LastIndexOf('@');
-                if (atIdx >= 0)
-                {
-                    host = host.Substring(atIdx + 1);
-                }
-
-                // Handle IPv6 brackets before port stripping
-                if (host.StartsWith("["))
-                {
-                    int closeBracket = host.IndexOf(']');
-                    if (closeBracket >= 0)
-                    {
-                        host = host.Substring(1, closeBracket - 1);
-                    }
-                }
-                else
-                {
-                    // Strip port (only for non-IPv6)
-                    int colonIdx = host.LastIndexOf(':');
-                    if (colonIdx >= 0)
-                    {
-                        host = host.Substring(0, colonIdx);
-                    }
-                }
-
-                return host.Length > 0 ? host.ToLowerInvariant() : null;
-            }
-        }
+        public string? Hostname => NetlocParts.Hostname(Netloc);
 
         /// <summary>Port number extracted from <see cref="Netloc"/>, or null.</summary>
-        public int? Port
-        {
-            get
-            {
-                if (string.IsNullOrEmpty(Netloc))
-                {
-                    return null;
-                }
-
-                string host = Netloc;
-
-                // Strip userinfo
-                int atIdx = host.LastIndexOf('@');
-                if (atIdx >= 0)
-                {
-                    host = host.Substring(atIdx + 1);
-                }
-
-                // For IPv6, port is after the closing bracket
-                if (host.StartsWith("["))
-                {
-                    int closeBracket = host.IndexOf(']');
-                    if (closeBracket >= 0 && closeBracket + 1 < host.Length && host[closeBracket + 1] == ':')
-                    {
-                        string portStr = host.Substring(closeBracket + 2);
-                        if (int.TryParse(portStr, out int port) && port >= 0 && port <= 65535)
-                        {
-                            return port;
-                        }
-                    }
-
-                    return null;
-                }
-
-                int colonIdx = host.LastIndexOf(':');
-                if (colonIdx >= 0)
-                {
-                    string portStr = host.Substring(colonIdx + 1);
-                    if (int.TryParse(portStr, out int port) && port >= 0 && port <= 65535)
-                    {
-                        return port;
-                    }
-                }
-
-                return null;
-            }
-        }
+        public int? Port => NetlocParts.Port(Netloc);
 
         /// <summary>Username extracted from <see cref="Netloc"/>, or null.</summary>
-        public string? Username
-        {
-            get
-            {
-                if (string.IsNullOrEmpty(Netloc))
-                {
-                    return null;
-                }
-
-                int atIdx = Netloc.LastIndexOf('@');
-                if (atIdx < 0)
-                {
-                    return null;
-                }
-
-                string userinfo = Netloc.Substring(0, atIdx);
-                int colonIdx = userinfo.IndexOf(':');
-                return colonIdx >= 0 ? userinfo.Substring(0, colonIdx) : userinfo;
-            }
-        }
+        public string? Username => NetlocParts.Username(Netloc);
 
         /// <summary>Password extracted from <see cref="Netloc"/>, or null.</summary>
-        public string? Password
-        {
-            get
-            {
-                if (string.IsNullOrEmpty(Netloc))
-                {
-                    return null;
-                }
-
-                int atIdx = Netloc.LastIndexOf('@');
-                if (atIdx < 0)
-                {
-                    return null;
-                }
-
-                string userinfo = Netloc.Substring(0, atIdx);
-                int colonIdx = userinfo.IndexOf(':');
-                return colonIdx >= 0 ? userinfo.Substring(colonIdx + 1) : null;
-            }
-        }
+        public string? Password => NetlocParts.Password(Netloc);
 
         /// <summary>Create a ParseResult from the six URL components.</summary>
         public ParseResult(string scheme, string netloc, string path, string @params, string query, string fragment)
