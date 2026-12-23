@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
-using System.Text;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Text;
@@ -981,17 +980,15 @@ public partial class Lexer
         var startLine = _line;
         var startColumn = _column;
         var startPosition = _position;
-        var sb = new StringBuilder();
 
         while (_position < _source.Length &&
                (char.IsLetterOrDigit(_source[_position]) || _source[_position] == '_'))
         {
-            sb.Append(_source[_position]);
             _position++;
             _column++;
         }
 
-        var value = sb.ToString();
+        var value = _source.Substring(startPosition, _position - startPosition);
 
         // Check if it's a keyword
         if (Keywords.TryGetValue(value, out var tokenType))
@@ -1005,7 +1002,6 @@ public partial class Lexer
         var startLine = _line;
         var startColumn = _column;
         var startPosition = _position;
-        var sb = new StringBuilder();
 
         // Skip opening backtick
         _position++;
@@ -1020,9 +1016,10 @@ public partial class Lexer
                 // Found closing backtick. The token's source extent must include both
                 // backticks (value stays bare) — LSP ranges and rename edit lengths are
                 // computed from the span, and Name.Length is 2 short for `name` (#1281).
+                var value = _source.Substring(startPosition + 1, _position - startPosition - 1);
                 _position++;
                 _column++;
-                return CreateToken(TokenType.Identifier, sb.ToString(), startLine, startColumn, startPosition,
+                return CreateToken(TokenType.Identifier, value, startLine, startColumn, startPosition,
                     sourceLength: _position - startPosition)
                     with
                 { IsBacktickEscaped = true };
@@ -1036,7 +1033,6 @@ public partial class Lexer
             // Dots are allowed inside backtick-delimited identifiers (#713), enabling
             // natural .NET interop like `System.Collections.Generic`.
 
-            sb.Append(c);
             _position++;
             _column++;
         }
