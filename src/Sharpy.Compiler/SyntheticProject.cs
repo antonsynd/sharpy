@@ -323,6 +323,25 @@ internal static class SyntheticProject
     }
 
     /// <summary>
+    /// The generated C# of every unit that has some, keyed by the unit's source path. Empty for a
+    /// null model.
+    /// </summary>
+    public static Dictionary<string, string> GeneratedCSharpBySource(ProjectModel? model)
+    {
+        var bySource = new Dictionary<string, string>();
+        if (model != null)
+        {
+            foreach (var unit in model.Units.Values)
+            {
+                if (unit.GeneratedCSharp != null)
+                    bySource[unit.FilePath] = unit.GeneratedCSharp;
+            }
+        }
+
+        return bySource;
+    }
+
+    /// <summary>
     /// True if two file paths refer to the same file (case-insensitive full-path compare).
     /// </summary>
     public static bool PathsEqual(string a, string b)

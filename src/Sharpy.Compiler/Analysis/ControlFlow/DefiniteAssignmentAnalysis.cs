@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Linq;
 using Sharpy.Compiler.Parser.Ast;
+using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Compiler.Analysis.ControlFlow;
 
@@ -180,8 +181,8 @@ internal static class DefiniteAssignmentAnalysis
         // HONOURS them (a body exception can be swallowed before a body assignment ran). A read
         // unassigned even strict is a genuine violation; a read assigned strict but not lenient is
         // runtime-checked (#1839).
-        var (inStrict, outStrict) = RunFixpoint(cfg, bareNames, assignedInBlock, edgeWalrusArg, honourSuppression: false);
-        var (inLenient, outLenient) = RunFixpoint(cfg, bareNames, assignedInBlock, edgeWalrusArg, honourSuppression: true);
+        var (inStrict, outStrict) = MustAssignDataflow.RunFixpoint(cfg, bareNames, assignedInBlock, edgeWalrusArg, honourSuppression: false);
+        var (inLenient, outLenient) = MustAssignDataflow.RunFixpoint(cfg, bareNames, assignedInBlock, edgeWalrusArg, honourSuppression: true);
 
         var strictViolations = CollectFlowViolations(cfg, bareNames, bareDecls, readsInBlock, inStrict, outStrict, edgeWalrusArg, honourSuppression: false);
         var lenientViolations = CollectFlowViolations(cfg, bareNames, bareDecls, readsInBlock, inLenient, outLenient, edgeWalrusArg, honourSuppression: true);
@@ -244,54 +245,6 @@ internal static class DefiniteAssignmentAnalysis
         return new Result(genuine, runtimeChecked, flagged);
     }
 
-    /// <summary>Runs the must-assign fixpoint to convergence, honouring or ignoring suppression edges.</summary>
-    private static (Dictionary<BasicBlock, HashSet<string>> InSets, Dictionary<BasicBlock, HashSet<string>> OutSets) RunFixpoint(
-        ControlFlowGraph cfg,
-        HashSet<string> bareNames,
-        Dictionary<BasicBlock, HashSet<string>> assignedInBlock,
-        IReadOnlyDictionary<BasicBlock, (HashSet<string> WhenTrue, HashSet<string> WhenFalse)>? edgeWalrus,
-        bool honourSuppression)
-    {
-        var inSets = MustAssignDataflow.InitializeSets(cfg, bareNames);
-        var outSets = MustAssignDataflow.InitializeSets(cfg, bareNames);
-
-        var rpo = cfg.GetReversePostOrder();
-        bool changed = true;
-        while (changed)
-        {
-            changed = false;
-            foreach (var block in rpo)
-            {
-                if (block == cfg.Entry)
-                    continue;
-
-                var inSet = MustAssignDataflow.ComputeInSet(block, bareNames, inSets, outSets,
-                    edgeWalrus, honourSuppression);
-                if (inSet == null)
-                    continue;
-
-                // An exception/suppression successor reads THIS block's in-set, so a change here
-                // must re-run the fixpoint even when the out-set is unchanged.
-                if (!inSet.SetEquals(inSets[block]))
-                {
-                    inSets[block] = inSet;
-                    changed = true;
-                }
-
-                var newOut = new HashSet<string>(inSet);
-                newOut.UnionWith(assignedInBlock[block]);
-
-                if (!newOut.SetEquals(outSets[block]))
-                {
-                    outSets[block] = newOut;
-                    changed = true;
-                }
-            }
-        }
-
-        return (inSets, outSets);
-    }
-
     /// <summary>
     /// Walks each block in program order, computing the definitely-assigned set incrementally, and
     /// returns every bare-local read that is not definitely assigned when it runs — for the pass
@@ -331,13 +284,7 @@ internal static class DefiniteAssignmentAnalysis
 
             // An entry expression's reads are judged before it assigns anything (Python evaluates
             // the guard left to right), then its walruses are credited for the statements below.
-            foreach (var (name, node, stmtIdx) in readsInBlock[block])
-            {
-                if (stmtIdx == -1 && bareDecls.ContainsKey(name) && !localAssigned.Contains(name))
-                {
-                    violations.Add(new Violation(bareDecls[name], node));
-                }
-            }
+            JudgeReads(-1);
 
             foreach (var entryExpr in block.EntryExpressions)
                 CollectWalrusTargets(entryExpr, localAssigned);
@@ -351,13 +298,7 @@ internal static class DefiniteAssignmentAnalysis
                 // textually before the walrus in the same statement is not caught here).
                 CollectWalrusTargets(stmt, localAssigned);
 
-                foreach (var (name, node, stmtIdx) in readsInBlock[block])
-                {
-                    if (stmtIdx == i && bareDecls.ContainsKey(name) && !localAssigned.Contains(name))
-                    {
-                        violations.Add(new Violation(bareDecls[name], node));
-                    }
-                }
+                JudgeReads(i);
 
                 if (stmt is Assignment { Operator: AssignmentOperator.Assign } assignment)
                 {
@@ -370,11 +311,17 @@ internal static class DefiniteAssignmentAnalysis
             if (block.Terminator is ConditionalBranchTerminator terminatorCondition)
                 CollectWalrusTargets(terminatorCondition.Condition, localAssigned);
 
-            foreach (var (name, node, stmtIdx) in readsInBlock[block])
+            JudgeReads(block.Statements.Count);
+
+            // Records the reads at one statement index that nothing has assigned by this point.
+            void JudgeReads(int index)
             {
-                if (stmtIdx == block.Statements.Count && bareDecls.ContainsKey(name) && !localAssigned.Contains(name))
+                foreach (var (name, node, stmtIdx) in readsInBlock[block])
                 {
-                    violations.Add(new Violation(bareDecls[name], node));
+                    if (stmtIdx == index && bareDecls.ContainsKey(name) && !localAssigned.Contains(name))
+                    {
+                        violations.Add(new Violation(bareDecls[name], node));
+                    }
                 }
             }
         }
@@ -1202,7 +1149,9 @@ internal static class DefiniteAssignmentAnalysis
         }
 
         // Default: every child is evaluated, left to right. A `?` early-returns from the enclosing
-        // function, so nothing after one is definitely evaluated — stop crediting at that point.
+        // function, so nothing after one is definitely evaluated — stop crediting at that point. A `?`
+        // in a lambda body does not count: it runs when the lambda is called (and the checker refuses
+        // `?` there outright, SPY0462).
         var all = new HashSet<string>();
         foreach (var child in expr.GetChildNodes())
         {
@@ -1215,29 +1164,10 @@ internal static class DefiniteAssignmentAnalysis
             }
 
             all.UnionWith(ComputeDefinitelyAssignedWalruses(childExpr));
-            if (ContainsQuestionMark(childExpr))
+            if (AstHelper.ContainsDescendant(childExpr, static n => n is QuestionMarkExpression, static n => n is LambdaExpression))
                 break;
         }
 
         return (all, new HashSet<string>(all));
-    }
-
-    /// <summary>
-    /// True when <paramref name="expr"/> evaluates a <c>?</c> operator, which returns early from the
-    /// enclosing function. Does not descend into a lambda body (its <c>?</c>, if any, runs when the
-    /// lambda is called) — and the checker refuses <c>?</c> there outright (SPY0462).
-    /// </summary>
-    private static bool ContainsQuestionMark(Node node)
-    {
-        if (node is LambdaExpression)
-            return false;
-        if (node is QuestionMarkExpression)
-            return true;
-        foreach (var child in node.GetChildNodes())
-        {
-            if (ContainsQuestionMark(child))
-                return true;
-        }
-        return false;
     }
 }

@@ -109,25 +109,39 @@ internal static class ClrTypeHelper
         if (_clrMethodNameCache.TryGetValue((clrType, memberName), out var cached))
             return cached;
 
-        string? resolved = null;
         const BindingFlags flags = BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance;
-        foreach (var method in clrType.GetMethods(flags))
+        var resolved = UniqueReverseMangledName(clrType.GetMethods(flags), memberName, ReverseNameContext.Method);
+
+        AssemblyVisibility.SetIfProcessStable(_clrMethodNameCache, (clrType, memberName), clrType, resolved);
+        return resolved;
+    }
+
+    /// <summary>
+    /// The CLR name among <paramref name="members"/> whose reverse-mangled Sharpy form equals
+    /// <paramref name="memberName"/>, or <c>null</c> when none matches or two distinct names do.
+    /// </summary>
+    private static string? UniqueReverseMangledName(
+        MemberInfo[] members, string memberName, ReverseNameContext context)
+    {
+        string? resolved = null;
+        foreach (var member in members)
         {
+            // Indexers carry index parameters and are never accessed by member name.
+            if (member is PropertyInfo prop && prop.GetIndexParameters().Length > 0)
+                continue;
+
             // A CLR name already written verbatim (PascalCase) should be left untouched;
             // only match when the Sharpy (reverse-mangled) form equals the written name.
-            if (NameMangler.ToSharpyName(method.Name, ReverseNameContext.Method) == memberName)
+            if (NameMangler.ToSharpyName(member.Name, context) == memberName)
             {
-                if (resolved != null && resolved != method.Name)
-                {
-                    // Ambiguous (multiple distinct CLR names map to this Sharpy name) — bail out.
-                    resolved = null;
-                    break;
-                }
-                resolved = method.Name;
+                // Ambiguous (multiple distinct CLR names map to this Sharpy name) — bail out.
+                if (resolved != null && resolved != member.Name)
+                    return null;
+
+                resolved = member.Name;
             }
         }
 
-        AssemblyVisibility.SetIfProcessStable(_clrMethodNameCache, (clrType, memberName), clrType, resolved);
         return resolved;
     }
 
@@ -359,27 +373,8 @@ internal static class ClrTypeHelper
         if (_clrPropertyNameCache.TryGetValue((clrType, memberName), out var cached))
             return cached;
 
-        string? resolved = null;
         const BindingFlags flags = BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance;
-        foreach (var prop in clrType.GetProperties(flags))
-        {
-            // Indexers carry index parameters and are never accessed by member name.
-            if (prop.GetIndexParameters().Length > 0)
-                continue;
-
-            // A CLR name already written verbatim should be left untouched; only match when the
-            // Sharpy (reverse-mangled) form equals the written name.
-            if (NameMangler.ToSharpyName(prop.Name, ReverseNameContext.Property) == memberName)
-            {
-                if (resolved != null && resolved != prop.Name)
-                {
-                    // Ambiguous (multiple distinct CLR names map to this Sharpy name) — bail out.
-                    resolved = null;
-                    break;
-                }
-                resolved = prop.Name;
-            }
-        }
+        var resolved = UniqueReverseMangledName(clrType.GetProperties(flags), memberName, ReverseNameContext.Property);
 
         AssemblyVisibility.SetIfProcessStable(_clrPropertyNameCache, (clrType, memberName), clrType, resolved);
         return resolved;

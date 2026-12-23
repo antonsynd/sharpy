@@ -25,12 +25,6 @@ internal sealed class CompilerServicesConfiguration
     public bool VerboseLogging { get; init; } = false;
 
     /// <summary>
-    /// Current file path for error reporting.
-    /// Can be updated as files are processed.
-    /// </summary>
-    public string? InitialFilePath { get; init; }
-
-    /// <summary>
     /// Default configuration with sensible defaults.
     /// </summary>
     public static CompilerServicesConfiguration Default { get; } = new();

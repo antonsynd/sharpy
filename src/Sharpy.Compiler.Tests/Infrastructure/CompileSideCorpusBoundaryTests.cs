@@ -45,11 +45,11 @@ public class CompileSideCorpusBoundaryTests : IDisposable
     /// <summary>
     /// Cell (b) of the plan's compile-side twin: a REAL <c>.spyproj</c> with
     /// <c>&lt;SourceFile Include="**/*.spy" /&gt;</c> goes through
-    /// <c>ProjectFileParser.ResolveGlobPattern</c> — the production glob — and must select only the
+    /// <c>SourceGlob.ResolveGlob</c> — the production glob — and must select only the
     /// real source. The first version of this test re-implemented the filter inline over
     /// <c>Directory.GetFiles</c> and asserted on its own call, so deleting the predicate from
-    /// <c>ResolveGlobPattern</c> left it green (found by the 2026-08-28 verification); the
-    /// mutation the plan names ("remove the predicate from ResolveGlobPattern → CS0017") can
+    /// <c>ResolveGlob</c> left it green (found by the 2026-08-28 verification); the
+    /// mutation the plan names (removing the predicate, now in ResolveGlob → CS0017) can
     /// only turn THIS shape red.
     /// </summary>
     [Theory]

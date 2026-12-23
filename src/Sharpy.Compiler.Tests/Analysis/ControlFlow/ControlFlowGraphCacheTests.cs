@@ -97,7 +97,7 @@ public class ControlFlowGraphCacheTests
     [Fact]
     public void GetOrBuildPruned_FindsExhaustiveMatchNestedInControlFlow()
     {
-        // ContainsExhaustiveMatch walks the whole subtree; a match nested under an if must
+        // The exhaustive-match search walks the whole subtree; a match nested under an if must
         // still trigger the pruned build.
         var cache = new ControlFlowGraphCache();
         var match = CreateMatch();

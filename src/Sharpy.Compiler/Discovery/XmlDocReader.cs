@@ -16,11 +16,20 @@ internal sealed record XmlMemberDoc(
 /// </summary>
 internal sealed class XmlDocReader
 {
-    private readonly XDocument _document;
+    private readonly Dictionary<string, XElement> _members = new();
 
     private XmlDocReader(XDocument document)
     {
-        _document = document;
+        var members = document.Root?.Element("members");
+        if (members is null)
+            return;
+
+        foreach (var member in members.Elements("member"))
+        {
+            // The first element wins when a name repeats
+            if (member.Attribute("name")?.Value is { } name)
+                _members.TryAdd(name, member);
+        }
     }
 
     /// <summary>
@@ -53,15 +62,7 @@ internal sealed class XmlDocReader
     /// </summary>
     public XmlMemberDoc? GetMemberDoc(string memberName)
     {
-        var members = _document.Root?.Element("members");
-        if (members is null)
-            return null;
-
-        var memberElement = members
-            .Elements("member")
-            .FirstOrDefault(e => e.Attribute("name")?.Value == memberName);
-
-        if (memberElement is null)
+        if (!_members.TryGetValue(memberName, out var memberElement))
             return null;
 
         var summary = GetInnerText(memberElement.Element("summary"));

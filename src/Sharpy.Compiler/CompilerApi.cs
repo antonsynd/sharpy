@@ -161,35 +161,19 @@ public sealed class CompilerApi
 
         // Re-key the generated C# by source path (the CompileResult contract) and pick out the
         // entry file's C# from the project model.
-        var generatedBySource = new Dictionary<string, string>();
-        string? entryCSharp = null;
-        Parser.Ast.Module? entryAst = null;
-        CompilationMetrics? entryMetrics = null;
         var model = result.ProjectModel;
-        if (model != null)
-        {
-            foreach (var unit in model.Units.Values)
-            {
-                if (unit.GeneratedCSharp != null)
-                    generatedBySource[unit.FilePath] = unit.GeneratedCSharp;
-                if (SyntheticProject.PathsEqual(unit.FilePath, entryFilePath))
-                {
-                    entryCSharp = unit.GeneratedCSharp;
-                    entryAst = unit.Ast;
-                    entryMetrics = unit.Metrics;
-                }
-            }
-        }
+        var generatedBySource = SyntheticProject.GeneratedCSharpBySource(model);
+        var entryUnit = model?.GetUnit(entryFilePath);
 
         return new CompileResult
         {
             Success = result.Success,
             Diagnostics = result.Diagnostics.GetAll(),
-            GeneratedCSharp = entryCSharp,
+            GeneratedCSharp = entryUnit?.GeneratedCSharp,
             GeneratedCSharpFiles = generatedBySource,
-            Ast = entryAst,
+            Ast = entryUnit?.Ast,
             SemanticInfo = model?.SemanticInfo,
-            Metrics = entryMetrics,
+            Metrics = entryUnit?.Metrics,
             UsedAssemblyPaths = result.UsedAssemblyPaths,
             ProjectConfig = config,
             OutputAssemblyPath = result.OutputAssemblyPath,

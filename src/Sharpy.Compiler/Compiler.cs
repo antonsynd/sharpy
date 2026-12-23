@@ -347,14 +347,12 @@ public class Compiler
         string sourceCode, bool registryHasErrors)
     {
         var model = projectResult.ProjectModel;
+        var generatedFiles = SyntheticProject.GeneratedCSharpBySource(model);
         Model.CompilationUnit? entryUnit = null;
-        var generatedFiles = new Dictionary<string, string>();
         if (model != null)
         {
             foreach (var unit in model.Units.Values)
             {
-                if (unit.GeneratedCSharp != null)
-                    generatedFiles[unit.FilePath] = unit.GeneratedCSharp;
                 if (SyntheticProject.PathsEqual(unit.FilePath, entryFilePath))
                     entryUnit = unit;
             }

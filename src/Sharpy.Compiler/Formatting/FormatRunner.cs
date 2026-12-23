@@ -149,12 +149,12 @@ public static class FormatRunner
             : null;
 
         var wrote = false;
-        if (changed && options.Mode == FormatMode.Write)
+        // Even when unchanged, --output should produce a file.
+        if (options.Mode == FormatMode.Write && (changed || options.OutputPath != null))
         {
-            var destination = options.OutputPath ?? filePath;
             try
             {
-                File.WriteAllText(destination, result.FormattedText);
+                File.WriteAllText(options.OutputPath ?? filePath, result.FormattedText);
                 wrote = true;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -165,28 +165,6 @@ public static class FormatRunner
                     OriginalText = source,
                     FormattedText = result.FormattedText,
                     Changed = changed,
-                    Diagnostics = result.Diagnostics,
-                    HasError = true,
-                    ErrorMessage = ex.Message,
-                };
-            }
-        }
-        else if (options.Mode == FormatMode.Write && options.OutputPath != null && !changed)
-        {
-            // Even when unchanged, --output should produce a file.
-            try
-            {
-                File.WriteAllText(options.OutputPath, result.FormattedText);
-                wrote = true;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                return new FormatFileOutcome
-                {
-                    FilePath = filePath,
-                    OriginalText = source,
-                    FormattedText = result.FormattedText,
-                    Changed = false,
                     Diagnostics = result.Diagnostics,
                     HasError = true,
                     ErrorMessage = ex.Message,

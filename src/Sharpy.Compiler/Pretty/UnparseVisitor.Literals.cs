@@ -60,31 +60,16 @@ internal sealed partial class UnparseVisitor
         _w.Write("\"");
     }
 
-    public override void VisitFStringLiteral(FStringLiteral node)
-    {
-        char delim = ChooseFStringDelimiter(node.Parts);
-        string delimStr = delim.ToString();
-        _w.Write("f" + delimStr);
-        foreach (var part in node.Parts)
-        {
-            if (part.Text != null)
-            {
-                _w.Write(EscapeFStringText(part.Text, delim));
-            }
-            else if (part.Expression != null)
-            {
-                WriteFStringReplacementField(part);
-            }
-        }
-        _w.Write(delimStr);
-    }
+    public override void VisitFStringLiteral(FStringLiteral node) => WriteInterpolatedString("f", node.Parts);
 
-    public override void VisitTStringLiteral(TStringLiteral node)
+    public override void VisitTStringLiteral(TStringLiteral node) => WriteInterpolatedString("t", node.Parts);
+
+    private void WriteInterpolatedString(string prefix, ImmutableArray<FStringPart> parts)
     {
-        char delim = ChooseFStringDelimiter(node.Parts);
+        char delim = ChooseFStringDelimiter(parts);
         string delimStr = delim.ToString();
-        _w.Write("t" + delimStr);
-        foreach (var part in node.Parts)
+        _w.Write(prefix + delimStr);
+        foreach (var part in parts)
         {
             if (part.Text != null)
             {
@@ -177,12 +162,7 @@ internal sealed partial class UnparseVisitor
     public override void VisitListLiteral(ListLiteral node)
     {
         _w.Write("[");
-        for (int i = 0; i < node.Elements.Length; i++)
-        {
-            if (i > 0)
-                _w.Write(", ");
-            Visit(node.Elements[i]);
-        }
+        WriteSeparated(node.Elements, Visit);
         _w.Write("]");
     }
 
@@ -212,12 +192,7 @@ internal sealed partial class UnparseVisitor
     public override void VisitSetLiteral(SetLiteral node)
     {
         _w.Write("{");
-        for (int i = 0; i < node.Elements.Length; i++)
-        {
-            if (i > 0)
-                _w.Write(", ");
-            Visit(node.Elements[i]);
-        }
+        WriteSeparated(node.Elements, Visit);
         _w.Write("}");
     }
 

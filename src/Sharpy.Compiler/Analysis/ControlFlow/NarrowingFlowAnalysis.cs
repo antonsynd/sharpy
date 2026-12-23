@@ -644,15 +644,15 @@ internal static class NarrowingFlowAnalysis
     private static void KillStore(
         HashSet<NarrowingFact> facts, Expression target, Expression value, bool augmented)
     {
-        var unwrappedTarget = Unparenthesize(target);
-        var unwrappedValue = Unparenthesize(value);
+        var unwrappedTarget = AstHelper.UnwrapParenthesized(target);
+        var unwrappedValue = AstHelper.UnwrapParenthesized(value);
 
         if (unwrappedTarget is TupleLiteral targetTuple)
         {
             bool pairable = unwrappedValue is TupleLiteral valueTuple
                 && valueTuple.Elements.Length == targetTuple.Elements.Length
-                && !targetTuple.Elements.Any(e => Unparenthesize(e) is StarExpression)
-                && !valueTuple.Elements.Any(e => Unparenthesize(e) is StarExpression);
+                && !targetTuple.Elements.Any(e => AstHelper.UnwrapParenthesized(e) is StarExpression)
+                && !valueTuple.Elements.Any(e => AstHelper.UnwrapParenthesized(e) is StarExpression);
 
             if (pairable)
             {
@@ -671,10 +671,6 @@ internal static class NarrowingFlowAnalysis
         foreach (var assignedKey in CollectAssignedKeys(unwrappedTarget))
             KillKey(facts, assignedKey, keepRemoveNone: keepRemoveNone);
     }
-
-    /// <summary>Strips redundant parentheses from a store's target or value.</summary>
-    private static Expression Unparenthesize(Expression expression)
-        => expression is Parenthesized paren ? Unparenthesize(paren.Expression) : expression;
 
     /// <summary>
     /// Kills every fact <paramref name="assignedKey"/> invalidates. When the stored value is

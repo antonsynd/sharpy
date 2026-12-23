@@ -50,7 +50,7 @@ internal class AssemblyCompiler
     /// reusing the process-lifetime cache (keyed by path + last-write time) so the metadata is read
     /// and parsed from disk at most once per (path, mtime) per process (#1049).
     /// </summary>
-    private static MetadataReference GetOrCreateReference(string assemblyPath)
+    internal static MetadataReference GetOrCreateReference(string assemblyPath)
     {
         var mtime = File.GetLastWriteTimeUtc(assemblyPath);
         return s_referenceCache.GetOrAdd(
@@ -313,9 +313,6 @@ internal class AssemblyCompiler
 
         return references;
     }
-
-    private List<MetadataReference> GetMetadataReferences(ProjectConfig projectConfig)
-        => GetMetadataReferences(projectConfig, out _, out _);
 
     /// <param name="tpaCensus">
     /// What the trusted-platform-assembly walk saw: entry count, skip count, and the first few skip
@@ -827,27 +824,33 @@ internal class AssemblyCompiler
 
             var runtimeVersion = Environment.Version;
 
-            var dependencyEntries = new List<string> { $@"""Sharpy.Core"": ""{sharpyCoreVersion}""" };
+            var dependencyEntries = new List<string>();
             var targetEntries = new List<string>();
             var libraryEntries = new List<string>();
 
-            targetEntries.Add($$"""
-      "Sharpy.Core/{{sharpyCoreVersion}}": {
+            void AddLibrary(string name, string version, string fileName)
+            {
+                dependencyEntries.Add($@"""{name}"": ""{version}""");
+                targetEntries.Add($$"""
+      "{{name}}/{{version}}": {
         "runtime": {
-          "{{Path.GetFileName(sharpyCoreLocation)}}": {
-            "assemblyVersion": "{{sharpyCoreVersion}}",
-            "fileVersion": "{{sharpyCoreVersion}}"
+          "{{fileName}}": {
+            "assemblyVersion": "{{version}}",
+            "fileVersion": "{{version}}"
           }
         }
       }
 """);
-            libraryEntries.Add($$"""
-    "Sharpy.Core/{{sharpyCoreVersion}}": {
+                libraryEntries.Add($$"""
+    "{{name}}/{{version}}": {
       "type": "reference",
       "serviceable": false,
       "sha512": ""
     }
 """);
+            }
+
+            AddLibrary("Sharpy.Core", sharpyCoreVersion, Path.GetFileName(sharpyCoreLocation));
 
             // Emit the full transitive managed runtime closure, not just the direct references:
             // a program that imports numpy pulls MathNet.Numerics (and sqlite3 pulls
@@ -872,24 +875,7 @@ internal class AssemblyCompiler
                     var refVersion = refName.Version?.ToString() ?? "1.0.0";
                     var refSimpleName = refName.Name ?? Path.GetFileNameWithoutExtension(refPath);
 
-                    dependencyEntries.Add($@"""{refSimpleName}"": ""{refVersion}""");
-                    targetEntries.Add($$"""
-      "{{refSimpleName}}/{{refVersion}}": {
-        "runtime": {
-          "{{fileName}}": {
-            "assemblyVersion": "{{refVersion}}",
-            "fileVersion": "{{refVersion}}"
-          }
-        }
-      }
-""");
-                    libraryEntries.Add($$"""
-    "{{refSimpleName}}/{{refVersion}}": {
-      "type": "reference",
-      "serviceable": false,
-      "sha512": ""
-    }
-""");
+                    AddLibrary(refSimpleName, refVersion, fileName);
                 }
                 catch
                 {

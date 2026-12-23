@@ -33,12 +33,7 @@ internal sealed partial class UnparseVisitor
     public override void VisitTuplePattern(TuplePattern node)
     {
         _w.Write("(");
-        for (int i = 0; i < node.Elements.Length; i++)
-        {
-            if (i > 0)
-                _w.Write(", ");
-            Visit(node.Elements[i]);
-        }
+        WriteSeparated(node.Elements, Visit);
         if (node.Elements.Length == 1)
             _w.Write(",");
         _w.Write(")");
@@ -47,12 +42,7 @@ internal sealed partial class UnparseVisitor
     public override void VisitListPattern(ListPattern node)
     {
         _w.Write("[");
-        for (int i = 0; i < node.Elements.Length; i++)
-        {
-            if (i > 0)
-                _w.Write(", ");
-            Visit(node.Elements[i]);
-        }
+        WriteSeparated(node.Elements, Visit);
         _w.Write("]");
     }
 
@@ -65,15 +55,10 @@ internal sealed partial class UnparseVisitor
 
     public override void VisitOrPattern(OrPattern node)
     {
-        for (int i = 0; i < node.Alternatives.Length; i++)
-        {
-            if (i > 0)
-                _w.Write(" | ");
-            // `as` is the outermost combinator (PEP 634, #1663): an as-pattern that is an
-            // ALTERNATIVE only got there through parentheses, and must leave with them —
-            // `float() as f | list() as f` re-parses as a syntax error.
-            VisitPatternOperand(node.Alternatives[i], parenthesize: node.Alternatives[i] is AsPattern);
-        }
+        // `as` is the outermost combinator (PEP 634, #1663): an as-pattern that is an
+        // ALTERNATIVE only got there through parentheses, and must leave with them —
+        // `float() as f | list() as f` re-parses as a syntax error.
+        WriteSeparated(node.Alternatives, p => VisitPatternOperand(p, parenthesize: p is AsPattern), " | ");
     }
 
     public override void VisitAndPattern(AndPattern node)
@@ -136,12 +121,7 @@ internal sealed partial class UnparseVisitor
             WriteTypeAnnotation(node.Type);
         }
         _w.Write("(");
-        for (int i = 0; i < node.Fields.Length; i++)
-        {
-            if (i > 0)
-                _w.Write(", ");
-            Visit(node.Fields[i]);
-        }
+        WriteSeparated(node.Fields, Visit);
         _w.Write(")");
     }
 
@@ -152,12 +132,7 @@ internal sealed partial class UnparseVisitor
             WriteTypeAnnotation(node.Type);
         }
         _w.Write("(");
-        for (int i = 0; i < node.Elements.Length; i++)
-        {
-            if (i > 0)
-                _w.Write(", ");
-            Visit(node.Elements[i]);
-        }
+        WriteSeparated(node.Elements, Visit);
         _w.Write(")");
     }
 }
