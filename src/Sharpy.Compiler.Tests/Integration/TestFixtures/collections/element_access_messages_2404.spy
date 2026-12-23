@@ -171,7 +171,7 @@ def cell_10() -> None:
         print(fd["zz"])
     except KeyError as e:
         print("KeyError", e)
-    # the None-key branch (FrozenDict.cs:157-161): present and absent
+    # the None-key branch of FrozenDict's indexer: present and absent
     src: dict[str | None, int] = {}
     src["x"] = 2
     src[None] = 1

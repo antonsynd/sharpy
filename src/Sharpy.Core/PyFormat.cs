@@ -725,7 +725,7 @@ namespace Sharpy
 
         /// <summary>
         /// PEP 682's <c>z</c> (a formatted negative zero becomes positive zero), then the <c>+</c> or
-        /// space <paramref name="sign"/> on a text with no <c>-</c>.
+        /// space <paramref name="sign"/> on a text with no leading <c>-</c>.
         /// </summary>
         private static string ApplyZeroCoercionAndSign(string text, bool negativeZeroCoercion, char sign)
         {
