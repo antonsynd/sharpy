@@ -175,7 +175,7 @@ public partial class Lexer
                 }
                 if (c == '`')
                 {
-                    i = SkipLiteralNameInPrescan(i);
+                    SkipBacktickName(_source, ref i);
                     continue;
                 }
                 if (c == '{')
@@ -213,7 +213,7 @@ public partial class Lexer
     private int SkipStringLiteralInPrescan(int start, out bool terminated)
     {
         var quote = _source[start];
-        var triple = IsTripleQuoteAt(start);
+        var triple = IsTripleAt(_source, start);
         var i = start + (triple ? 3 : 1);
         terminated = true;
         while (i < _source.Length)
@@ -240,22 +240,6 @@ public partial class Lexer
         }
         terminated = false;
         return Math.Min(i, _source.Length);
-    }
-
-    private bool IsTripleQuoteAt(int position) =>
-        position + 2 < _source.Length && _source[position + 1] == _source[position] && _source[position + 2] == _source[position];
-
-    /// <summary>
-    /// Returns the position just past the backtick-delimited literal name whose opening backtick is at
-    /// <paramref name="start"/> — opaque like a string (<c>{`a{b`}</c> opens nothing), and like
-    /// <see cref="ReadLiteralName"/> it ends at a newline or the end of the source.
-    /// </summary>
-    private int SkipLiteralNameInPrescan(int start)
-    {
-        var i = start + 1;
-        while (i < _source.Length && _source[i] != '`' && _source[i] != '\n' && _source[i] != '\r')
-            i++;
-        return i < _source.Length && _source[i] == '`' ? i + 1 : i;
     }
 
     /// <summary>
@@ -639,7 +623,7 @@ public partial class Lexer
             // A literal opening with the enclosing string's own quote that never closes is the field's
             // missing '}' (CPython: f"{x" → "f-string: expecting '}'"), not an unterminated literal.
             var quoteAt = StringLiteralQuoteAt();
-            if (quoteAt >= 0 && _source[quoteAt] == context.QuoteChar && IsTripleQuoteAt(quoteAt) == context.IsTriple)
+            if (quoteAt >= 0 && _source[quoteAt] == context.QuoteChar && IsTripleAt(_source, quoteAt) == context.IsTriple)
             {
                 SkipStringLiteralInPrescan(quoteAt, out var terminated);
                 if (!terminated)
@@ -894,7 +878,7 @@ public partial class Lexer
                 _column += 2;
                 continue;
             }
-            if (fsc == context.QuoteChar && (!context.IsTriple || IsTripleQuoteAt(_position)))
+            if (fsc == context.QuoteChar && (!context.IsTriple || IsTripleAt(_source, _position)))
                 throw ReportFieldEndedByQuote(context, $"{context.Kind}: expecting '}}', or format specs");
 
             if (fsc == '\n' || fsc == '\r')
