@@ -673,11 +673,7 @@ namespace Sharpy
             string result;
             if (double.IsNaN(part) || double.IsInfinity(part))
             {
-                result = Builtins.Str(part);
-                if (type == 'E' || type == 'F' || type == 'G')
-                {
-                    result = result.ToUpperInvariant();
-                }
+                result = NonFiniteText(part, type);
             }
             else if (type == 'r')
             {
@@ -693,14 +689,7 @@ namespace Sharpy
                     isFloat: true, isIntegral: false);
             }
 
-            if (spec.NegativeZeroCoercion && IsNegativeZeroText(result))
-            {
-                result = result.Substring(1);
-            }
-            if (result.Length > 0 && result[0] != '-' && (sign == '+' || sign == ' '))
-            {
-                result = sign + result;
-            }
+            result = ApplyZeroCoercionAndSign(result, spec.NegativeZeroCoercion, sign);
             if (spec.Grouping != '\0')
             {
                 result = GroupAndZeroFill(result, type, false, spec.Grouping, minWidthTotal: 0);
@@ -713,21 +702,12 @@ namespace Sharpy
             bool isFloat = kind == FormatOperandKind.Float;
             bool isIntegral = kind == FormatOperandKind.Integral || kind == FormatOperandKind.Bool;
             char type = spec.Type;
-            char sign = spec.Sign;
 
             string result;
 
-            // A non-finite float is spelled inf/-inf/nan under EVERY float presentation type —
-            // uppercased for the uppercase codes, with '%' still appended, and with the precision
-            // ignored. .NET's ToString("F6")/("E6") says "Infinity"/"NaN" instead, which is a second
-            // spelling of the same value; Builtins.Str is the authority for the first one.
             if (isFloat && IsNonFinite(value))
             {
-                string nonFinite = Builtins.Str(ToDouble(value));
-                if (type == 'F' || type == 'E' || type == 'G')
-                {
-                    nonFinite = nonFinite.ToUpperInvariant();
-                }
+                string nonFinite = NonFiniteText(ToDouble(value), type);
                 result = type == '%' ? nonFinite + "%" : nonFinite;
             }
             else
@@ -735,30 +715,35 @@ namespace Sharpy
                 result = FormatFinite(value, type, spec.Precision, spec.HasPrecision, spec.AlternateForm, isFloat, isIntegral);
             }
 
-            // PEP 682: coerce a formatted negative zero to positive zero.
-            if (spec.NegativeZeroCoercion && IsNegativeZeroText(result))
-            {
-                result = result.Substring(1);
-            }
+            // No operand or type check: PyFormatSpec.Validate refuses z and a sign with str, z with the
+            // integer presentations and a sign with 'c' (#1944).
+            return ApplyZeroCoercionAndSign(result, spec.NegativeZeroCoercion, spec.Sign);
+        }
 
-            // Apply sign — to every numeric presentation type including '%'. The validator refuses a
-            // sign with 'c' (#1944), so a 'c' rendering never carries one.
-            if (sign != '\0' && (isIntegral || isFloat) && type != 'c')
-            {
-                if (result.Length > 0 && result[0] != '-')
-                {
-                    if (sign == '+')
-                    {
-                        result = "+" + result;
-                    }
-                    else if (sign == ' ')
-                    {
-                        result = " " + result;
-                    }
-                }
-            }
+        /// <summary>
+        /// A non-finite float is spelled <c>inf</c>/<c>-inf</c>/<c>nan</c> under EVERY float
+        /// presentation type — uppercased for the uppercase codes, and with the precision ignored.
+        /// .NET's <c>ToString("F6")</c>/<c>("E6")</c> says "Infinity"/"NaN" instead, which is a second
+        /// spelling of the same value; <see cref="Builtins.Str(double)"/> is the authority for the
+        /// first one. The caller appends the <c>%</c> of the percent type.
+        /// </summary>
+        private static string NonFiniteText(double d, char type)
+        {
+            string text = Builtins.Str(d);
+            return type == 'E' || type == 'F' || type == 'G' ? text.ToUpperInvariant() : text;
+        }
 
-            return result;
+        /// <summary>
+        /// PEP 682's <c>z</c> (a formatted negative zero becomes positive zero), then the <c>+</c> or
+        /// space <paramref name="sign"/> on a text with no <c>-</c>.
+        /// </summary>
+        private static string ApplyZeroCoercionAndSign(string text, bool negativeZeroCoercion, char sign)
+        {
+            if (negativeZeroCoercion && IsNegativeZeroText(text))
+            {
+                text = text.Substring(1);
+            }
+            return (sign == '+' || sign == ' ') && text.Length > 0 && text[0] != '-' ? sign + text : text;
         }
 
         /// <summary>
