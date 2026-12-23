@@ -209,18 +209,9 @@ internal class ClrTypeBridge
     {
         if (clrType.IsGenericType
             && !clrType.IsGenericTypeDefinition
-            && IsGenericTypeDefinition(clrType.GetGenericTypeDefinition(), typeof(IEnumerable<>)))
+            && clrType.GetGenericTypeDefinition() == typeof(IEnumerable<>))
         {
-            var genericDef = clrType.GetGenericTypeDefinition();
-            return new GenericType
-            {
-                Name = ClrNameHelper.StripArity(genericDef.Name),
-                TypeArguments = new List<SemanticType>
-                {
-                    MapClrTypeToSemanticType(clrType.GetGenericArguments()[0])
-                },
-                GenericDefinition = GetOrCreateClrDefinitionSymbol(genericDef)
-            };
+            return ClrGeneric(clrType.GetGenericTypeDefinition(), clrType.GetGenericArguments());
         }
 
         return MapClrTypeToSemanticType(clrType);
@@ -473,163 +464,82 @@ internal class ClrTypeBridge
         // Sharpy.List<T> — the Sharpy wrapper IS list.
         if (genericDef.FullName == SpecialCases.SharpyListFullName)
         {
-            return new GenericType
-            {
-                Name = BuiltinNames.List,
-                TypeArguments = new List<SemanticType> { MapClrTypeToSemanticType(typeArgs[0]) }
-            };
+            return NamedGeneric(BuiltinNames.List, typeArgs);
         }
 
         // Concrete SCG List<T> — honest identity (#1517).
-        if (IsGenericTypeDefinition(genericDef, typeof(List<>)))
+        if (genericDef == typeof(List<>))
         {
-            return new GenericType
-            {
-                Name = ClrNameHelper.StripArity(genericDef.Name),
-                TypeArguments = new List<SemanticType> { MapClrTypeToSemanticType(typeArgs[0]) },
-                GenericDefinition = GetOrCreateClrDefinitionSymbol(genericDef)
-            };
+            return ClrGeneric(genericDef, typeArgs);
         }
 
         // IList<T>, ICollection<T> — interfaces stay assimilated (Design Decision 1, #1517).
-        if (IsGenericTypeDefinition(genericDef, typeof(IList<>)) ||
-            IsGenericTypeDefinition(genericDef, typeof(ICollection<>)))
+        if (genericDef == typeof(IList<>) ||
+            genericDef == typeof(ICollection<>))
         {
-            return new GenericType
-            {
-                Name = BuiltinNames.List,
-                TypeArguments = new List<SemanticType> { MapClrTypeToSemanticType(typeArgs[0]) }
-            };
+            return NamedGeneric(BuiltinNames.List, typeArgs);
         }
 
         // Sharpy.Dict<K, V> — the Sharpy wrapper IS dict.
         if (genericDef.FullName == SpecialCases.SharpyDictFullName)
         {
-            return new GenericType
-            {
-                Name = BuiltinNames.Dict,
-                TypeArguments = new List<SemanticType>
-                {
-                    MapClrTypeToSemanticType(typeArgs[0]),
-                    MapClrTypeToSemanticType(typeArgs[1])
-                }
-            };
+            return NamedGeneric(BuiltinNames.Dict, typeArgs);
         }
 
         // Concrete Dictionary<K,V> — honest identity (#1517).
-        if (IsGenericTypeDefinition(genericDef, typeof(Dictionary<,>)))
+        if (genericDef == typeof(Dictionary<,>))
         {
-            return new GenericType
-            {
-                Name = ClrNameHelper.StripArity(genericDef.Name),
-                TypeArguments = new List<SemanticType>
-                {
-                    MapClrTypeToSemanticType(typeArgs[0]),
-                    MapClrTypeToSemanticType(typeArgs[1])
-                },
-                GenericDefinition = GetOrCreateClrDefinitionSymbol(genericDef)
-            };
+            return ClrGeneric(genericDef, typeArgs);
         }
 
         // IDictionary<K,V> — interface stays assimilated.
-        if (IsGenericTypeDefinition(genericDef, typeof(IDictionary<,>)))
+        if (genericDef == typeof(IDictionary<,>))
         {
-            return new GenericType
-            {
-                Name = BuiltinNames.Dict,
-                TypeArguments = new List<SemanticType>
-                {
-                    MapClrTypeToSemanticType(typeArgs[0]),
-                    MapClrTypeToSemanticType(typeArgs[1])
-                }
-            };
+            return NamedGeneric(BuiltinNames.Dict, typeArgs);
         }
 
         // Sharpy.Set<T> — the Sharpy wrapper IS set.
         if (genericDef.FullName == SpecialCases.SharpySetFullName)
         {
-            return new GenericType
-            {
-                Name = BuiltinNames.Set,
-                TypeArguments = new List<SemanticType> { MapClrTypeToSemanticType(typeArgs[0]) }
-            };
+            return NamedGeneric(BuiltinNames.Set, typeArgs);
         }
 
         // Concrete HashSet<T> — honest identity (#1517).
-        if (IsGenericTypeDefinition(genericDef, typeof(HashSet<>)))
+        if (genericDef == typeof(HashSet<>))
         {
-            return new GenericType
-            {
-                Name = ClrNameHelper.StripArity(genericDef.Name),
-                TypeArguments = new List<SemanticType> { MapClrTypeToSemanticType(typeArgs[0]) },
-                GenericDefinition = GetOrCreateClrDefinitionSymbol(genericDef)
-            };
+            return ClrGeneric(genericDef, typeArgs);
         }
 
         // ISet<T> — interface stays assimilated.
-        if (IsGenericTypeDefinition(genericDef, typeof(ISet<>)))
+        if (genericDef == typeof(ISet<>))
         {
-            return new GenericType
-            {
-                Name = BuiltinNames.Set,
-                TypeArguments = new List<SemanticType> { MapClrTypeToSemanticType(typeArgs[0]) }
-            };
+            return NamedGeneric(BuiltinNames.Set, typeArgs);
         }
 
         // Sharpy.FrozenSet<T>
         if (genericDef.FullName == SpecialCases.SharpyFrozenSetFullName)
         {
-            return new GenericType
-            {
-                Name = BuiltinNames.FrozenSet,
-                TypeArguments = new List<SemanticType>
-                {
-                    MapClrTypeToSemanticType(typeArgs[0])
-                }
-            };
+            return NamedGeneric(BuiltinNames.FrozenSet, typeArgs);
         }
 
         // Sharpy.FrozenDict<K, V> (#1310)
         if (genericDef.FullName == SpecialCases.SharpyFrozenDictFullName)
         {
-            return new GenericType
-            {
-                Name = BuiltinNames.FrozenDict,
-                TypeArguments = new List<SemanticType>
-                {
-                    MapClrTypeToSemanticType(typeArgs[0]),
-                    MapClrTypeToSemanticType(typeArgs[1])
-                }
-            };
+            return NamedGeneric(BuiltinNames.FrozenDict, typeArgs);
         }
 
         // IReadOnlyList<T>, IReadOnlyCollection<T>, or ReadOnlyCollection<T>
-        if (IsGenericTypeDefinition(genericDef, typeof(IReadOnlyList<>)) ||
-            IsGenericTypeDefinition(genericDef, typeof(IReadOnlyCollection<>)) ||
-            IsGenericTypeDefinition(genericDef, typeof(System.Collections.ObjectModel.ReadOnlyCollection<>)))
+        if (genericDef == typeof(IReadOnlyList<>) ||
+            genericDef == typeof(IReadOnlyCollection<>) ||
+            genericDef == typeof(System.Collections.ObjectModel.ReadOnlyCollection<>))
         {
-            return new GenericType
-            {
-                Name = BuiltinNames.List,
-                TypeArguments = new List<SemanticType>
-                {
-                    MapClrTypeToSemanticType(typeArgs[0])
-                }
-            };
+            return NamedGeneric(BuiltinNames.List, typeArgs);
         }
 
         // IReadOnlyDictionary<K, V>
-        if (IsGenericTypeDefinition(genericDef, typeof(IReadOnlyDictionary<,>)))
+        if (genericDef == typeof(IReadOnlyDictionary<,>))
         {
-            return new GenericType
-            {
-                Name = BuiltinNames.Dict,
-                TypeArguments = new List<SemanticType>
-                {
-                    MapClrTypeToSemanticType(typeArgs[0]),
-                    MapClrTypeToSemanticType(typeArgs[1])
-                }
-            };
+            return NamedGeneric(BuiltinNames.Dict, typeArgs);
         }
 
         // IOrderedEnumerable<T> — kept as ITSELF, not collapsed onto list[T] (#1390).
@@ -647,36 +557,21 @@ internal class ClrTypeBridge
         // below and above) keeps the identity: TryGetClrType reconstructs IOrderedEnumerable<T> from
         // GenericDefinition, so `then_by` binds on a slotted receiver exactly as it does mid-chain, and
         // the materialization ring leaves the value alone because its name is not a collection's.
-        if (IsGenericTypeDefinition(genericDef, typeof(IOrderedEnumerable<>)))
+        if (genericDef == typeof(IOrderedEnumerable<>))
         {
-            return new GenericType
-            {
-                Name = ClrNameHelper.StripArity(genericDef.Name),
-                TypeArguments = new List<SemanticType>
-                {
-                    MapClrTypeToSemanticType(typeArgs[0])
-                },
-                GenericDefinition = GetOrCreateClrDefinitionSymbol(genericDef)
-            };
+            return ClrGeneric(genericDef, typeArgs);
         }
 
         // IEnumerable<T>
-        if (IsGenericTypeDefinition(genericDef, typeof(IEnumerable<>)))
+        if (genericDef == typeof(IEnumerable<>))
         {
-            return new GenericType
-            {
-                // Note: IEnumerable<T> is mapped to list for simplicity, losing lazy evaluation semantics.
-                // This is a known limitation - iterables are treated as eager lists in the type system.
-                Name = BuiltinNames.List,
-                TypeArguments = new List<SemanticType>
-                {
-                    MapClrTypeToSemanticType(typeArgs[0])
-                }
-            };
+            // Note: IEnumerable<T> is mapped to list for simplicity, losing lazy evaluation semantics.
+            // This is a known limitation - iterables are treated as eager lists in the type system.
+            return NamedGeneric(BuiltinNames.List, typeArgs);
         }
 
         // Task<T>
-        if (IsGenericTypeDefinition(genericDef, typeof(System.Threading.Tasks.Task<>)))
+        if (genericDef == typeof(System.Threading.Tasks.Task<>))
         {
             return new TaskType
             {
@@ -724,16 +619,7 @@ internal class ClrTypeBridge
         };
         if (viewName != null)
         {
-            return new GenericType
-            {
-                Name = viewName,
-                TypeArguments = new List<SemanticType>
-                {
-                    MapClrTypeToSemanticType(typeArgs[0]),
-                    MapClrTypeToSemanticType(typeArgs[1])
-                },
-                GenericDefinition = GetOrCreateClrDefinitionSymbol(genericDef)
-            };
+            return ClrGeneric(genericDef, typeArgs, viewName);
         }
 
         // KeyValuePair<K, V> -> tuple[K, V]
@@ -750,29 +636,15 @@ internal class ClrTypeBridge
         }
 
         // IComparer<T> — preserve as CLR interface type
-        if (IsGenericTypeDefinition(genericDef, typeof(IComparer<>)))
+        if (genericDef == typeof(IComparer<>))
         {
-            return new GenericType
-            {
-                Name = "IComparer",
-                TypeArguments = new List<SemanticType>
-                {
-                    MapClrTypeToSemanticType(typeArgs[0])
-                }
-            };
+            return NamedGeneric("IComparer", typeArgs);
         }
 
         // IEqualityComparer<T> — preserve as CLR interface type
-        if (IsGenericTypeDefinition(genericDef, typeof(IEqualityComparer<>)))
+        if (genericDef == typeof(IEqualityComparer<>))
         {
-            return new GenericType
-            {
-                Name = "IEqualityComparer",
-                TypeArguments = new List<SemanticType>
-                {
-                    MapClrTypeToSemanticType(typeArgs[0])
-                }
-            };
+            return NamedGeneric("IEqualityComparer", typeArgs);
         }
 
         // Tuple types
@@ -847,18 +719,30 @@ internal class ClrTypeBridge
         // (BclMemberTypeOnBuiltinReceiver) and the absence proof (IsConstructedClrGenericReceiver)
         // can fire. GenericDefinition carries the CLR definition, so TryGetClrType can construct
         // the closed type for operator and overload resolution.
-        return new GenericType
-        {
-            Name = ClrNameHelper.StripArity(genericDef.Name),
-            TypeArguments = typeArgs.Select(MapClrTypeToSemanticType).ToList(),
-            GenericDefinition = GetOrCreateClrDefinitionSymbol(genericDef)
-        };
+        return ClrGeneric(genericDef, typeArgs);
     }
 
-    private bool IsGenericTypeDefinition(Type type, Type genericTypeDef)
+    /// <summary>
+    /// A <see cref="GenericType"/> that carries only <paramref name="name"/>, with every type
+    /// argument mapped in order.
+    /// </summary>
+    private GenericType NamedGeneric(string name, Type[] typeArgs) => new()
     {
-        return type == genericTypeDef;
-    }
+        Name = name,
+        TypeArguments = typeArgs.Select(MapClrTypeToSemanticType).ToList()
+    };
+
+    /// <summary>
+    /// A <see cref="GenericType"/> that keeps the CLR identity of <paramref name="genericDef"/>
+    /// through its <c>GenericDefinition</c>. Named after the definition unless
+    /// <paramref name="name"/> is given.
+    /// </summary>
+    private GenericType ClrGeneric(Type genericDef, Type[] typeArgs, string? name = null) => new()
+    {
+        Name = name ?? ClrNameHelper.StripArity(genericDef.Name),
+        TypeArguments = typeArgs.Select(MapClrTypeToSemanticType).ToList(),
+        GenericDefinition = GetOrCreateClrDefinitionSymbol(genericDef)
+    };
 
     /// <summary>
     /// Cache of minimal interface TypeSymbols keyed by the open-generic (or non-generic)
