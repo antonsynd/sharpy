@@ -75,7 +75,7 @@ public static class CrashBundleWriter
     /// <summary>
     /// Whether <paramref name="relativePath"/> lies under a build-output or scratch directory.
     /// The path must already be relative to the project/corpus root. Shared by the compiler
-    /// (<see cref="Project.ProjectConfig.ResolveGlobPattern"/>), the formatter, and the test
+    /// (<see cref="Project.SourceGlob.ResolveGlob"/>), the formatter, and the test
     /// infrastructure (<c>FixtureDiscoveryHelper</c>) so every source glob applies one predicate
     /// (#1660). <c>InternalsVisibleTo("Sharpy.TestInfrastructure")</c> makes this accessible.
     /// </summary>
