@@ -1,8 +1,8 @@
 # Members reached through a dotted module path: a function called and used as a value, a constant, a
 # variable and its field, an enum member and a class; through an alias and through a package that
 # re-exports them; a parameter that shadows a module.
-import lib.inner.deep
-import lib.inner.deep as deep
+import gears.inner.deep
+import gears.inner.deep as deep
 import tools
 
 def apply(action: (int) -> int, n: int) -> int:
@@ -12,10 +12,10 @@ def shadowed(tools: str) -> int:
     return len(tools.upper())
 
 def main():
-    print(lib.inner.deep.twice(2), lib.inner.deep.LIMIT, lib.inner.deep.current, lib.inner.deep.Gauge(3).level)
-    print(apply(lib.inner.deep.twice, 4), deep.twice(5), deep.LIMIT, apply(deep.twice, 6), deep.Gauge(7).level)
-    lib.inner.deep.current = 8
-    print(lib.inner.deep.gauge.level, deep.gauge.level, lib.inner.deep.Phase.FULL.value, deep.Phase.NEW.value)
+    print(gears.inner.deep.twice(2), gears.inner.deep.LIMIT, gears.inner.deep.current, gears.inner.deep.Gauge(3).level)
+    print(apply(gears.inner.deep.twice, 4), deep.twice(5), deep.LIMIT, apply(deep.twice, 6), deep.Gauge(7).level)
+    gears.inner.deep.current = 8
+    print(gears.inner.deep.gauge.level, deep.gauge.level, gears.inner.deep.Phase.FULL.value, deep.Phase.NEW.value)
     print(deep.current)
     print(tools.triple(2), tools.MOST, apply(tools.triple, 3))
     print(shadowed("abc"))
