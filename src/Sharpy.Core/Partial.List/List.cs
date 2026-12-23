@@ -261,7 +261,7 @@ namespace Sharpy
                 return;
             }
 
-            var comp = KeyComparerFactory<T, TKey>.Create(key);
+            var comp = new KeyComparer<T, TKey>(key);
             StableSort(comp, reverse);
         }
 

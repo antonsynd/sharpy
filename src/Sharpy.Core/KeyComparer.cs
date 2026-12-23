@@ -26,16 +26,4 @@ namespace Sharpy
         }
 
     }
-
-    /// <summary>
-    /// Simplifies creation of a key comparer if the key is null, by returning
-    /// the comparer for T rather than for TKey.
-    /// </summary>
-    internal class KeyComparerFactory<T, TKey>
-    {
-        public static IComparer<T> Create(Func<T, TKey> key)
-        {
-            return new KeyComparer<T, TKey>(key);
-        }
-    }
 }
