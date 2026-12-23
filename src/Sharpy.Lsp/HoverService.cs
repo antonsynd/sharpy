@@ -336,47 +336,21 @@ public sealed class HoverService
                             return baseHover;
                     }
 
-                    if (!IsOnHeaderName(line, col, classDef.NameLineStart, classDef.NameColumnStart, classDef.NameColumnEnd))
-                        break;
-
-                    var typeSymbol = analysis.SymbolTable?.LookupType(classDef.Name);
-                    if (typeSymbol != null)
-                        return SymbolFormatter.FormatSymbolWithDocs(typeSymbol);
-                    break;
+                    return TypeHeadHover(analysis, classDef.Name, line, col,
+                        classDef.NameLineStart, classDef.NameColumnStart, classDef.NameColumnEnd);
                 }
 
             case StructDef structDef:
-                {
-                    if (!IsOnHeaderName(line, col, structDef.NameLineStart, structDef.NameColumnStart, structDef.NameColumnEnd))
-                        break;
-
-                    var typeSymbol = analysis.SymbolTable?.LookupType(structDef.Name);
-                    if (typeSymbol != null)
-                        return SymbolFormatter.FormatSymbolWithDocs(typeSymbol);
-                    break;
-                }
+                return TypeHeadHover(analysis, structDef.Name, line, col,
+                    structDef.NameLineStart, structDef.NameColumnStart, structDef.NameColumnEnd);
 
             case InterfaceDef interfaceDef:
-                {
-                    if (!IsOnHeaderName(line, col, interfaceDef.NameLineStart, interfaceDef.NameColumnStart, interfaceDef.NameColumnEnd))
-                        break;
-
-                    var typeSymbol = analysis.SymbolTable?.LookupType(interfaceDef.Name);
-                    if (typeSymbol != null)
-                        return SymbolFormatter.FormatSymbolWithDocs(typeSymbol);
-                    break;
-                }
+                return TypeHeadHover(analysis, interfaceDef.Name, line, col,
+                    interfaceDef.NameLineStart, interfaceDef.NameColumnStart, interfaceDef.NameColumnEnd);
 
             case EnumDef enumDef:
-                {
-                    if (!IsOnHeaderName(line, col, enumDef.NameLineStart, enumDef.NameColumnStart, enumDef.NameColumnEnd))
-                        break;
-
-                    var typeSymbol = analysis.SymbolTable?.LookupType(enumDef.Name);
-                    if (typeSymbol != null)
-                        return SymbolFormatter.FormatSymbolWithDocs(typeSymbol);
-                    break;
-                }
+                return TypeHeadHover(analysis, enumDef.Name, line, col,
+                    enumDef.NameLineStart, enumDef.NameColumnStart, enumDef.NameColumnEnd);
 
             case WithStatement withStmt:
                 {
@@ -597,15 +571,8 @@ public sealed class HoverService
             // Declaration heads that were silent (plan-950124 Phase 2 remediation): the union /
             // delegate / event kinds resolve exactly like the class-like arms above.
             case UnionDef unionDef:
-                {
-                    if (!IsOnHeaderName(line, col, unionDef.NameLineStart, unionDef.NameColumnStart, unionDef.NameColumnEnd))
-                        break;
-
-                    var typeSymbol = analysis.SymbolTable?.LookupType(unionDef.Name);
-                    if (typeSymbol != null)
-                        return SymbolFormatter.FormatSymbolWithDocs(typeSymbol);
-                    break;
-                }
+                return TypeHeadHover(analysis, unionDef.Name, line, col,
+                    unionDef.NameLineStart, unionDef.NameColumnStart, unionDef.NameColumnEnd);
 
             case DelegateDef delegateDef:
                 {
@@ -617,13 +584,8 @@ public sealed class HoverService
                         return SymbolFormatter.FormatParameterWithDocs(param.Name, param.Type != null
                             ? query.GetTypeAnnotation(param.Type) : null);
 
-                    if (!IsOnHeaderName(line, col, delegateDef.NameLineStart, delegateDef.NameColumnStart, delegateDef.NameColumnEnd))
-                        break;
-
-                    var typeSymbol = analysis.SymbolTable?.LookupType(delegateDef.Name);
-                    if (typeSymbol != null)
-                        return SymbolFormatter.FormatSymbolWithDocs(typeSymbol);
-                    break;
+                    return TypeHeadHover(analysis, delegateDef.Name, line, col,
+                        delegateDef.NameLineStart, delegateDef.NameColumnStart, delegateDef.NameColumnEnd);
                 }
 
             case EventDef eventDef:
@@ -708,6 +670,20 @@ public sealed class HoverService
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Hover for a type declaration's head: the declared type when the cursor is on its name, else null.
+    /// </summary>
+    private static string? TypeHeadHover(
+        SemanticResult analysis, string name, int line, int col, int nameLine, int nameColStart, int nameColEnd)
+    {
+        if (!IsOnHeaderName(line, col, nameLine, nameColStart, nameColEnd))
+            return null;
+
+        return analysis.SymbolTable?.LookupType(name) is { } typeSymbol
+            ? SymbolFormatter.FormatSymbolWithDocs(typeSymbol)
+            : null;
     }
 
     private static string? TryResolveTypeAnnotationHover(
