@@ -29,24 +29,23 @@ namespace Sharpy
                         char next = json[i + 1];
                         if (next == 'u' || next == 'U')
                         {
-                            int escapeStart = i;
-                            if (i + 5 < json.Length && TryParseHex4(json, i + 2, out int codeUnit))
+                            if (i + 5 < json.Length && TryParseHex4(json, i + 2, out char codeUnit))
                             {
-                                if (IsHighSurrogate(codeUnit))
+                                if (char.IsHighSurrogate(codeUnit))
                                 {
-                                    if (HasFollowingLowSurrogateEscape(json, i + 6, out int lowUnit))
+                                    if (HasFollowingLowSurrogateEscape(json, i + 6))
                                     {
                                         // Valid pair — skip both escapes
                                         i += 11; // past \uXXXX\uXXXX (minus the loop increment)
                                         continue;
                                     }
 
-                                    return (json.Substring(escapeStart, 6), escapeStart);
+                                    return (json.Substring(i, 6), i);
                                 }
 
-                                if (IsLowSurrogate(codeUnit))
+                                if (char.IsLowSurrogate(codeUnit))
                                 {
-                                    return (json.Substring(escapeStart, 6), escapeStart);
+                                    return (json.Substring(i, 6), i);
                                 }
 
                                 // Non-surrogate \uXXXX — skip it
@@ -98,14 +97,15 @@ namespace Sharpy
             return null;
         }
 
-        private static bool TryParseHex4(string s, int offset, out int value)
+        private static bool TryParseHex4(string s, int offset, out char value)
         {
-            value = 0;
+            value = '\0';
             if (offset + 4 > s.Length)
             {
                 return false;
             }
 
+            int codeUnit = 0;
             for (int i = 0; i < 4; i++)
             {
                 int digit = HexDigit(s[offset + i]);
@@ -113,9 +113,10 @@ namespace Sharpy
                 {
                     return false;
                 }
-                value = (value << 4) | digit;
+                codeUnit = (codeUnit << 4) | digit;
             }
 
+            value = (char)codeUnit;
             return true;
         }
 
@@ -133,41 +134,13 @@ namespace Sharpy
         private static string FormatRawSurrogate(char c)
             => "\\u" + ((int)c).ToString("x4");
 
-        private static bool IsHighSurrogate(int codeUnit)
+        private static bool HasFollowingLowSurrogateEscape(string json, int offset)
         {
-            return codeUnit >= 0xD800 && codeUnit <= 0xDBFF;
-        }
-
-        private static bool IsLowSurrogate(int codeUnit)
-        {
-            return codeUnit >= 0xDC00 && codeUnit <= 0xDFFF;
-        }
-
-        private static bool HasFollowingLowSurrogateEscape(string json, int offset, out int lowUnit)
-        {
-            lowUnit = 0;
-            if (offset + 6 > json.Length)
-            {
-                return false;
-            }
-
-            if (json[offset] != '\\')
-            {
-                return false;
-            }
-
-            char u = json[offset + 1];
-            if (u != 'u' && u != 'U')
-            {
-                return false;
-            }
-
-            if (!TryParseHex4(json, offset + 2, out lowUnit))
-            {
-                return false;
-            }
-
-            return IsLowSurrogate(lowUnit);
+            return offset + 6 <= json.Length
+                && json[offset] == '\\'
+                && (json[offset + 1] == 'u' || json[offset + 1] == 'U')
+                && TryParseHex4(json, offset + 2, out char low)
+                && char.IsLowSurrogate(low);
         }
     }
 }
