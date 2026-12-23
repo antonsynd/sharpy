@@ -690,11 +690,7 @@ namespace Sharpy
             }
 
             result = ApplyZeroCoercionAndSign(result, spec.NegativeZeroCoercion, sign);
-            if (spec.Grouping != '\0')
-            {
-                result = GroupAndZeroFill(result, type, false, spec.Grouping, minWidthTotal: 0);
-            }
-            return result;
+            return GroupAndZeroFill(result, type, false, spec.Grouping, minWidthTotal: 0);
         }
 
         private static string FormatValue(object value, FormatOperandKind kind, PyFormatSpec spec)
@@ -1251,6 +1247,11 @@ namespace Sharpy
         private static string GroupAndZeroFill(
             string formatted, char type, bool altForm, char grouping, int minWidthTotal)
         {
+            if (grouping == '\0' && minWidthTotal <= 0)
+            {
+                return formatted;
+            }
+
             int digitsStart = NumericPrefixLength(formatted, type, altForm);
             if (digitsStart > formatted.Length)
             {
@@ -1285,11 +1286,6 @@ namespace Sharpy
 
             string digits = formatted.Substring(digitsStart, digitsEnd - digitsStart);
             string tail = formatted.Substring(digitsEnd);
-
-            if (separator == '\0' && minWidthTotal <= 0)
-            {
-                return formatted;
-            }
 
             int minWidth = minWidthTotal <= 0 ? 0 : minWidthTotal - digitsStart - tail.Length;
             string grouped = InsertThousandsGrouping(digits, minWidth, GroupSizeFor(type), separator);
