@@ -411,53 +411,23 @@ namespace Sharpy
             int axis,
             int writeOffsetAlongAxis)
         {
-            int ndim = destShape.Length;
-
-            // Compute row-major strides for the destination.
-            var destStrides = new int[ndim];
-            int stride = 1;
-            for (int i = ndim - 1; i >= 0; i--)
+            // Nothing to write. Lengths of zero-size inputs can sum past int.MaxValue, and the view
+            // constructor below rejects the negative offset that gives.
+            if (src.Size == 0)
             {
-                destStrides[i] = stride;
-                stride = checked(stride * destShape[i]);
+                return;
             }
 
-            // Walk src in row-major order, mapping each element to its destination offset.
-            var srcShape = src.Shape;
-            var index = new int[ndim];
-            int srcSize = src.Size;
-
-            for (int flat = 0; flat < srcSize; flat++)
+            var destStrides = NdArray<double>.ComputeStrides(destShape);
+            var window = new NdArray<double>(
+                dest, src._shape, destStrides, writeOffsetAlongAxis * destStrides[axis]);
+            var srcIter = new BroadcastedIterator<double>(src, src._shape);
+            var windowIter = new BroadcastedIterator<double>(window, src._shape);
+            for (int i = 0; i < src.Size; i++)
             {
-                // Compute the source offset using src's actual strides (which may include views).
-                int srcOffset = src._offset;
-                for (int d = 0; d < ndim; d++)
-                {
-                    srcOffset += index[d] * src._strides[d];
-                }
-
-                // Compute the destination offset: same index but with `writeOffsetAlongAxis`
-                // shifting the position along the concat axis.
-                int destOffset = 0;
-                for (int d = 0; d < ndim; d++)
-                {
-                    int destIdx = d == axis ? index[d] + writeOffsetAlongAxis : index[d];
-                    destOffset += destIdx * destStrides[d];
-                }
-
-                dest[destOffset] = src._data[srcOffset];
-
-                // Increment N-D index in row-major order based on src shape.
-                for (int d = ndim - 1; d >= 0; d--)
-                {
-                    index[d]++;
-                    if (index[d] < srcShape[d])
-                    {
-                        break;
-                    }
-
-                    index[d] = 0;
-                }
+                dest[windowIter.Offset] = srcIter.Current;
+                srcIter.MoveNext();
+                windowIter.MoveNext();
             }
         }
     }
