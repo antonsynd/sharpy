@@ -14,7 +14,7 @@ namespace Sharpy
     [SharpyModuleType("tarfile", "TarFile")]
     public sealed class TarFile : IDisposable
     {
-        private readonly string _mode;
+        private readonly bool _reading;
         private readonly string _name;
         private readonly string _compression;
         private Stream? _baseStream;
@@ -25,15 +25,15 @@ namespace Sharpy
         internal TarFile(string name, string mode)
         {
             _name = name;
-            _mode = mode;
 
             int colonIndex = mode.IndexOf(':');
             string baseMode = colonIndex >= 0 ? mode.Substring(0, colonIndex) : mode;
+            _reading = baseMode == "r";
             _compression = colonIndex >= 0 ? mode.Substring(colonIndex + 1) : "";
 
             ValidateCompression(_compression);
 
-            if (baseMode == "r")
+            if (_reading)
             {
                 // python opens the archive here (`open(name, "rb")`); its refusal is the classifier's.
                 PathErrors.CheckNeedsFileToRead(name);
@@ -333,38 +333,16 @@ namespace Sharpy
 
         private static Stream WrapDecompressionStream(Stream baseStream, string compression)
         {
-            switch (compression)
-            {
-                case "gz":
-                    return new GZipStream(baseStream, CompressionMode.Decompress);
-                case "bz2":
-                case "xz":
-                    baseStream.Dispose();
-                    throw new CompressionError(compression + " compression not yet supported");
-                case "":
-                    return baseStream;
-                default:
-                    baseStream.Dispose();
-                    throw new CompressionError("unsupported compression: '" + compression + "'");
-            }
+            return compression == "gz"
+                ? new GZipStream(baseStream, CompressionMode.Decompress)
+                : baseStream;
         }
 
         private static Stream WrapCompressionStream(Stream baseStream, string compression)
         {
-            switch (compression)
-            {
-                case "gz":
-                    return new GZipStream(baseStream, CompressionMode.Compress, leaveOpen: true);
-                case "bz2":
-                case "xz":
-                    baseStream.Dispose();
-                    throw new CompressionError(compression + " compression not yet supported");
-                case "":
-                    return baseStream;
-                default:
-                    baseStream.Dispose();
-                    throw new CompressionError("unsupported compression: '" + compression + "'");
-            }
+            return compression == "gz"
+                ? new GZipStream(baseStream, CompressionMode.Compress, leaveOpen: true)
+                : baseStream;
         }
 
         private static void ValidateCompression(string compression)
@@ -390,9 +368,7 @@ namespace Sharpy
 
         private void EnsureReadMode()
         {
-            int colonIndex = _mode.IndexOf(':');
-            string baseMode = colonIndex >= 0 ? _mode.Substring(0, colonIndex) : _mode;
-            if (baseMode != "r")
+            if (!_reading)
             {
                 throw new ValueError("Cannot read from a tar archive opened for writing");
             }
@@ -400,9 +376,7 @@ namespace Sharpy
 
         private void EnsureWriteMode()
         {
-            int colonIndex = _mode.IndexOf(':');
-            string baseMode = colonIndex >= 0 ? _mode.Substring(0, colonIndex) : _mode;
-            if (baseMode != "w")
+            if (_reading)
             {
                 throw new ValueError("Cannot write to a tar archive opened for reading");
             }
