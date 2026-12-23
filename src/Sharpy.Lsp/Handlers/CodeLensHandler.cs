@@ -77,32 +77,14 @@ internal sealed class SharpyCodeLensHandler : CodeLensHandlerBase
         Compiler.SemanticResult analysis,
         List<CodeLens> lenses)
     {
-        var range = DefinitionRange(funcDef);
-
-        // Reference count lens
-        var symbol = analysis.SymbolTable!.Lookup(funcDef.Name);
-        if (symbol != null)
-        {
-            var refCount = analysis.SemanticQuery!.GetReferences(symbol).Count;
-            var refText = refCount == 1 ? "1 reference" : $"{refCount} references";
-
-            lenses.Add(new CodeLens
-            {
-                Range = range,
-                Command = new Command
-                {
-                    Title = refText,
-                    Name = "sharpy.showReferences"
-                }
-            });
-        }
+        AddDefinitionLens(funcDef.Name, funcDef, analysis, lenses);
 
         // "Run" lens for entry points (functions named "main")
         if (string.Equals(funcDef.Name, "main", StringComparison.Ordinal))
         {
             lenses.Add(new CodeLens
             {
-                Range = range,
+                Range = DefinitionRange(funcDef),
                 Command = new Command
                 {
                     Title = "Run",
@@ -140,11 +122,8 @@ internal sealed class SharpyCodeLensHandler : CodeLensHandlerBase
 
     private static LspRange DefinitionRange(Node node)
     {
-        var line = System.Math.Max(0, node.LineStart - 1);
-        var col = System.Math.Max(0, node.ColumnStart - 1);
-        return new LspRange(
-            new Position(line, col),
-            new Position(line, col));
+        var start = PositionConverter.ToLsp(node.LineStart, node.ColumnStart);
+        return new LspRange(start, start);
     }
 
     protected override CodeLensRegistrationOptions CreateRegistrationOptions(
