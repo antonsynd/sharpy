@@ -107,31 +107,7 @@ namespace Sharpy
                 throw new ZlibError("Bad compression level");
             }
 
-            if (level == -1 || level == 6)
-            {
-                return CompressionLevel.Optimal;
-            }
-
-            if (level == 0)
-            {
-                return CompressionLevel.NoCompression;
-            }
-
-            if (level <= 3)
-            {
-                return CompressionLevel.Fastest;
-            }
-
-#if NET10_0_OR_GREATER
-            if (level <= 6)
-            {
-                return CompressionLevel.Optimal;
-            }
-
-            return CompressionLevel.SmallestSize;
-#else
-            return CompressionLevel.Optimal;
-#endif
+            return CompressionLevels.FromPython(level);
         }
 
 #if !NET10_0_OR_GREATER

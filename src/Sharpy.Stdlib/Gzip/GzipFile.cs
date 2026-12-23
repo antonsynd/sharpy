@@ -43,14 +43,10 @@ namespace Sharpy
                     _gzipStream = new GZipStream(baseStream, CompressionMode.Decompress, leaveOpen: fileobj != null);
                     break;
                 case "wb":
-                    _mode = 2;
-                    CompressionLevel level = GzipModule.MapGzipLevel(compresslevel);
-                    _gzipStream = new GZipStream(baseStream, level, leaveOpen: fileobj != null);
-                    break;
                 case "ab":
                     _mode = 2;
-                    CompressionLevel appendLevel = GzipModule.MapGzipLevel(compresslevel);
-                    _gzipStream = new GZipStream(baseStream, appendLevel, leaveOpen: fileobj != null);
+                    CompressionLevel level = CompressionLevels.FromPython(compresslevel);
+                    _gzipStream = new GZipStream(baseStream, level, leaveOpen: fileobj != null);
                     break;
                 default:
                     throw new ValueError("Invalid mode: '" + mode + "'. Use 'rb', 'wb', or 'ab'.");
