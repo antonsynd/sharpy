@@ -51,11 +51,13 @@ internal sealed class ImplementInterfaceProvider : ICodeActionProvider
             return Task.FromResult<IReadOnlyList<CodeAction>>(Array.Empty<CodeAction>());
 
         // Collect already-implemented method and property names from the class body
-        var implementedMethods = CollectImplementedMethods(classBody);
+        var implementedMethods = classBody.OfType<FunctionDef>().Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
         var implementedProperties = CollectImplementedProperties(classBody);
 
         // Check each interface for missing members
         var actions = new SCG.List<CodeAction>();
+        var allMissingMethods = new SCG.List<FunctionSymbol>();
+        var allMissingProperties = new SCG.List<PropertySymbol>();
 
         foreach (var ifaceRef in typeSymbol.Interfaces)
         {
@@ -63,8 +65,12 @@ internal sealed class ImplementInterfaceProvider : ICodeActionProvider
             if (ifaceDef is null)
                 continue;
 
-            var missingMethods = GetMissingMethods(ifaceDef, implementedMethods);
-            var missingProperties = GetMissingProperties(ifaceDef, implementedProperties);
+            var missingMethods = ifaceDef.Methods
+                .Where(m => !m.IsStatic && !implementedMethods.Contains(m.Name)).ToList();
+            var missingProperties = ifaceDef.Properties
+                .Where(p => !p.IsStatic && !implementedProperties.Contains(p.Name)).ToList();
+            allMissingMethods.AddRange(missingMethods);
+            allMissingProperties.AddRange(missingProperties);
 
             if (missingMethods.Count == 0 && missingProperties.Count == 0)
                 continue;
@@ -84,53 +90,20 @@ internal sealed class ImplementInterfaceProvider : ICodeActionProvider
         // Also offer a single "Implement all interfaces" action when multiple interfaces have missing members
         if (actions.Count > 1)
         {
-            var allMissingMethods = new SCG.List<FunctionSymbol>();
-            var allMissingProperties = new SCG.List<PropertySymbol>();
+            // Deduplicate by name (in case multiple interfaces share a member)
+            var allAction = CreateImplementInterfaceAction(
+                context,
+                null, // null signals "all interfaces"
+                allMissingMethods.DistinctBy(m => m.Name, StringComparer.Ordinal).ToList(),
+                allMissingProperties.DistinctBy(p => p.Name, StringComparer.Ordinal).ToList(),
+                classLineEnd,
+                classBody);
 
-            foreach (var ifaceRef in typeSymbol.Interfaces)
-            {
-                var ifaceDef = ifaceRef.Definition;
-                if (ifaceDef is null)
-                    continue;
-
-                allMissingMethods.AddRange(GetMissingMethods(ifaceDef, implementedMethods));
-                allMissingProperties.AddRange(GetMissingProperties(ifaceDef, implementedProperties));
-            }
-
-            if (allMissingMethods.Count > 0 || allMissingProperties.Count > 0)
-            {
-                // Deduplicate by name (in case multiple interfaces share a member)
-                var deduplicatedMethods = DeduplicateMethods(allMissingMethods);
-                var deduplicatedProperties = DeduplicateProperties(allMissingProperties);
-
-                var allAction = CreateImplementInterfaceAction(
-                    context,
-                    null, // null signals "all interfaces"
-                    deduplicatedMethods,
-                    deduplicatedProperties,
-                    classLineEnd,
-                    classBody);
-
-                if (allAction is not null)
-                    actions.Insert(0, allAction);
-            }
+            if (allAction is not null)
+                actions.Insert(0, allAction);
         }
 
         return Task.FromResult<IReadOnlyList<CodeAction>>(actions);
-    }
-
-    /// <summary>
-    /// Collects the names of methods already defined in the class body.
-    /// </summary>
-    private static HashSet<string> CollectImplementedMethods(ImmutableArray<Statement> body)
-    {
-        var names = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var stmt in body)
-        {
-            if (stmt is FunctionDef fd)
-                names.Add(fd.Name);
-        }
-        return names;
     }
 
     /// <summary>
@@ -145,81 +118,6 @@ internal sealed class ImplementInterfaceProvider : ICodeActionProvider
                 names.Add(pd.Name);
         }
         return names;
-    }
-
-    /// <summary>
-    /// Returns interface methods not yet implemented by the class.
-    /// Excludes static methods and constructors.
-    /// </summary>
-    private static SCG.List<FunctionSymbol> GetMissingMethods(
-        TypeSymbol interfaceDef,
-        HashSet<string> implementedMethods)
-    {
-        var missing = new SCG.List<FunctionSymbol>();
-        foreach (var method in interfaceDef.Methods)
-        {
-            if (method.IsStatic)
-                continue;
-
-            // Skip "self" parameter-only methods that are just markers
-            if (implementedMethods.Contains(method.Name))
-                continue;
-
-            missing.Add(method);
-        }
-        return missing;
-    }
-
-    /// <summary>
-    /// Returns interface properties not yet implemented by the class.
-    /// </summary>
-    private static SCG.List<PropertySymbol> GetMissingProperties(
-        TypeSymbol interfaceDef,
-        HashSet<string> implementedProperties)
-    {
-        var missing = new SCG.List<PropertySymbol>();
-        foreach (var prop in interfaceDef.Properties)
-        {
-            if (prop.IsStatic)
-                continue;
-
-            if (implementedProperties.Contains(prop.Name))
-                continue;
-
-            missing.Add(prop);
-        }
-        return missing;
-    }
-
-    /// <summary>
-    /// Deduplicates methods by name, keeping the first occurrence.
-    /// This handles the case where multiple interfaces declare the same method.
-    /// </summary>
-    private static SCG.List<FunctionSymbol> DeduplicateMethods(SCG.List<FunctionSymbol> methods)
-    {
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        var result = new SCG.List<FunctionSymbol>();
-        foreach (var method in methods)
-        {
-            if (seen.Add(method.Name))
-                result.Add(method);
-        }
-        return result;
-    }
-
-    /// <summary>
-    /// Deduplicates properties by name, keeping the first occurrence.
-    /// </summary>
-    private static SCG.List<PropertySymbol> DeduplicateProperties(SCG.List<PropertySymbol> properties)
-    {
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        var result = new SCG.List<PropertySymbol>();
-        foreach (var prop in properties)
-        {
-            if (seen.Add(prop.Name))
-                result.Add(prop);
-        }
-        return result;
     }
 
     /// <summary>
