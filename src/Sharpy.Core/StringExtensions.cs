@@ -367,14 +367,8 @@ namespace Sharpy
         {
             if (old.Length == 0)
             {
-                var sb = new StringBuilder(new_.Length * (s.Length + 1) + s.Length);
-                sb.Append(new_);
-                foreach (char c in s)
-                {
-                    sb.Append(c);
-                    sb.Append(new_);
-                }
-                return sb.ToString();
+                // One insertion per slot. The count is positive, so this never comes back here.
+                return Replace(s, old, new_, s.Length + 1);
             }
 #pragma warning disable CA1307
             return s.Replace(old, new_);
@@ -401,12 +395,8 @@ namespace Sharpy
             {
                 int insertions = count < s.Length + 1 ? count : s.Length + 1;
                 var sb = new StringBuilder(new_.Length * insertions + s.Length);
-                int replacements = 0;
-                if (replacements < count)
-                {
-                    sb.Append(new_);
-                    replacements++;
-                }
+                sb.Append(new_);
+                int replacements = 1;
                 foreach (char c in s)
                 {
                     sb.Append(c);
