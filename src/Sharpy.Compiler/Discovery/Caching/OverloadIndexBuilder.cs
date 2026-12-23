@@ -802,71 +802,43 @@ internal class OverloadIndexBuilder
             var clrTypeArgs = clrType.GetGenericArguments();
             var genericDefName = clrType.GetGenericTypeDefinition().FullName;
 
-            // Func<T1,...,TResult> / Action<T1,...> -> encode as __func__/__action__
-            // so ConvertTypeSignature reconstructs as FunctionType. This enables
-            // generic inference for all callback parameters (e.g., filter<T>, sorted key=,
-            // and Result<T,E>.Map<U>).
-            if (semanticType is FunctionType)
+            var encodedName = semanticType switch
             {
-                signature.Name = genericDefName?.StartsWith("System.Action`") == true
-                    ? TypeSignature.ActionSentinel : TypeSignature.FuncSentinel;
-                signature.IsGeneric = true;
-                signature.TypeArguments = clrTypeArgs
-                    .Select(CreateTypeSignature)
-                    .ToList();
-            }
-            else if (semanticType is OptionalType)
-            {
+                // Func<T1,...,TResult> / Action<T1,...> -> encode as __func__/__action__
+                // so ConvertTypeSignature reconstructs as FunctionType. This enables
+                // generic inference for all callback parameters (e.g., filter<T>, sorted key=,
+                // and Result<T,E>.Map<U>).
+                FunctionType => genericDefName?.StartsWith("System.Action`") == true
+                    ? TypeSignature.ActionSentinel : TypeSignature.FuncSentinel,
                 // Emit Optional as a generic TypeSignature so ConvertTypeSignature
                 // can reconstruct it as OptionalType via its "Optional" handling.
-                signature.Name = "Optional";
-                signature.IsGeneric = true;
-                signature.TypeArguments = clrTypeArgs
-                    .Select(CreateTypeSignature)
-                    .ToList();
-            }
-            else if (semanticType is NullableType)
-            {
+                OptionalType => "Optional",
                 // Emit value-type Nullable<T> (C# T?) under a sentinel so ConvertTypeSignature
                 // can reconstruct it as NullableType. Without this, Nullable<Bytes> fell through
                 // to the non-generic ClrTypeName branch and resolved to the OPEN Nullable<>
                 // type, breaking overload matching for e.g. hmac.new(bytes, bytes?, str) (#890).
-                signature.Name = TypeSignature.NullableSentinel;
-                signature.IsGeneric = true;
-                signature.TypeArguments = clrTypeArgs
-                    .Select(CreateTypeSignature)
-                    .ToList();
-            }
-            else if (semanticType is ResultType)
-            {
+                NullableType => TypeSignature.NullableSentinel,
                 // Emit Result as a generic TypeSignature so ConvertTypeSignature
                 // can reconstruct it as ResultType via its "Result" handling.
-                signature.Name = "Result";
-                signature.IsGeneric = true;
-                signature.TypeArguments = clrTypeArgs
-                    .Select(CreateTypeSignature)
-                    .ToList();
-            }
-            else if (semanticType is TupleType)
+                ResultType => "Result",
+                TupleType => "tuple",
+                GenericType => signature.Name,
+                _ => null
+            };
+
+            if (encodedName != null)
             {
-                signature.Name = "tuple";
+                signature.Name = encodedName;
                 signature.IsGeneric = true;
                 signature.TypeArguments = clrTypeArgs
                     .Select(CreateTypeSignature)
                     .ToList();
             }
-            else if (semanticType is GenericType)
-            {
-                signature.IsGeneric = true;
-                signature.TypeArguments = clrTypeArgs
-                    .Select(CreateTypeSignature)
-                    .ToList();
-            }
-            else if (semanticType is BuiltinType && ClrTypeHelper.GetIteratorElementType(clrType) != null)
+            else if (semanticType is BuiltinType
+                     && ClrTypeHelper.GetIteratorElementType(clrType) is { } elementClrType)
             {
                 // Generic Iterator<T> subtypes (e.g., CombinationsIterator<T> : Iterator<T[]>)
                 // Emit as Iterator[elementType] so the round-trip preserves iterability.
-                var elementClrType = ClrTypeHelper.GetIteratorElementType(clrType)!;
                 signature.Name = BuiltinNames.Iterator;
                 signature.IsGeneric = true;
                 signature.TypeArguments = new List<TypeSignature> { CreateTypeSignature(elementClrType) };
