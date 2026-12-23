@@ -1,0 +1,17 @@
+# Reaches the two shapes of as? that build an Optional: a widening cast of a plain or a compound operand, and the
+# type pattern with its numbered temporary; two in one expression number their temporaries in order.
+class Animal:
+    pass
+
+class Dog(Animal):
+    pass
+
+def main():
+    n = 7
+    f: float32 = 1.5f
+    print(n as? long, (n + 1) as? float, f as? float, n as? int)
+    thing: object = "text"
+    animal: Animal = Dog()
+    print(thing as? str, thing as? int, (animal as? Dog).is_some)
+    items: list[object] = [1, "b"]
+    print([(item as? str, item as? int) for item in items])

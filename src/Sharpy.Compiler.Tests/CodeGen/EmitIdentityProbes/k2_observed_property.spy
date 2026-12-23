@@ -1,0 +1,13 @@
+# probe: features=property_observers
+# An after_set observer: the setter saves the old value in `__old` first.
+class Player:
+    property health: int = 100
+        before_set(incoming):
+            print("before", incoming)
+        after_set(previous):
+            print("after", previous, self.health)
+
+def main():
+    player = Player()
+    player.health = 75
+    print(player.health)

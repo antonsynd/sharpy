@@ -1,0 +1,6 @@
+# probe: host=on; output=library
+# Reaches the receiver test of the built-in tmp_path fixture, with a data column named cls beside it.
+@test.parametrize([(1,)])
+def test_path(cls: int, tmp_path: str):
+    assert cls == 1
+    assert len(tmp_path) > 0

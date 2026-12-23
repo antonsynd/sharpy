@@ -1,0 +1,20 @@
+# Reaches the operator return type rules: a missing return annotation falls back to the class for a
+# binary and a unary dunder, and an ordering operator is bool even when its dunder has none.
+class Loose:
+    v: int
+
+    def __init__(self, v: int):
+        self.v = v
+
+    def __add__(self, other: Loose):
+        raise NotImplementedError("add")
+
+    def __lt__(self, other: Loose):
+        raise NotImplementedError("less")
+
+    def __neg__(self):
+        raise NotImplementedError("negate")
+
+
+def main():
+    print(Loose(1).v)

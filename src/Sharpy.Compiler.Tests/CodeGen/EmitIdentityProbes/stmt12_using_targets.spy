@@ -1,0 +1,62 @@
+# `with` on a disposable with no target and with a name, a member, an index and a tuple target,
+# alone, in a list of items, and nested with a dunder context manager in both orders.
+import system.io
+
+class Holder:
+    reader: system.io.StringReader
+
+    def __init__(self):
+        self.reader = system.io.StringReader("none")
+
+class Gate:
+    def __enter__(self) -> int:
+        print("open")
+        return 1
+
+    def __exit__(self) -> None:
+        print("closed")
+
+def text(n: int) -> str:
+    return "text" + str(n)
+
+def single_items() -> None:
+    holder = Holder()
+    readers = [system.io.StringReader("first")]
+    with system.io.StringReader("a"):
+        print("no target")
+    with system.io.StringReader("b") as reader:
+        print(reader.read_to_end())
+    with system.io.StringReader("c") as `event`:
+        print(`event`.read_to_end())
+    with system.io.StringReader("d") as holder.reader:
+        print(holder.reader.read_to_end())
+    with system.io.StringReader("e") as readers[0]:
+        print(readers[0].read_to_end())
+    with system.io.StringReader(",".join([str(k) for k in range(2)])) as hoisted:
+        print(hoisted.read_to_end())
+
+def several_items() -> None:
+    holder = Holder()
+    with system.io.StringReader("a") as first, system.io.StringReader("b") as second:
+        print(first.read_to_end(), second.read_to_end())
+    with system.io.StringReader("c"), system.io.StringReader("d") as holder.reader:
+        print(holder.reader.read_to_end())
+    with system.io.StringReader("e") as holder.reader, system.io.StringReader("f"):
+        print(holder.reader.read_to_end())
+    with system.io.StringReader("g") as outer, system.io.StringReader(text(len([k for k in range(3)]))) as inner:
+        print(outer.read_to_end(), inner.read_to_end())
+
+def mixed_kinds() -> None:
+    with Gate() as level, system.io.StringReader("a") as reader:
+        print(level, reader.read_to_end())
+    with system.io.StringReader("b") as reader2, Gate() as level2:
+        print(reader2.read_to_end(), level2)
+    with system.io.StringReader("c"), Gate():
+        print("no targets")
+    with Gate(), system.io.StringReader("d"):
+        print("no targets")
+
+def main():
+    single_items()
+    several_items()
+    mixed_kinds()

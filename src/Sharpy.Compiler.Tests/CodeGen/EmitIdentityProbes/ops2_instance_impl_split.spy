@@ -1,0 +1,59 @@
+# Reaches the private _...Impl split of the binary, comparison and unary operator builders: a super()
+# call to a dunder that is no operator needs an instance method the static operator can call.
+class Base:
+    v: int
+
+    def __init__(self, v: int):
+        self.v = v
+
+    def __eq__(self, other: object) -> bool:
+        return False
+
+    def __hash__(self) -> int:
+        return self.v
+
+
+class Derived(Base):
+    def __init__(self, v: int):
+        super().__init__(v)
+
+    def __add__(self, `class`: Derived) -> Derived:
+        return Derived(super().__hash__() + `class`.v)
+
+    def __lt__(self, other: Derived) -> bool:
+        return super().__hash__() < other.v
+
+    def __ge__(self, `class`: Derived) -> bool:
+        return super().__hash__() >= `class`.v
+
+    def __neg__(self) -> Derived:
+        return Derived(-super().__hash__())
+
+    def __invert__(self) -> int:
+        return super().__hash__()
+
+
+class Named[T](Base):
+    name: T
+
+    def __init__(self, name: T, v: int):
+        super().__init__(v)
+        self.name = name
+
+    def __sub__(self, other: Named[T]) -> Named[T]:
+        return Named[T](self.name, super().__hash__() - other.v)
+
+    def __gt__(self, other: Named[T]) -> bool:
+        return super().__hash__() > other.v
+
+    def __pos__(self) -> Named[T]:
+        return Named[T](self.name, super().__hash__())
+
+
+def main():
+    a = Derived(1)
+    b = Derived(2)
+    print((a + b).v, a < b, a >= b, (-a).v, ~b)
+    x = Named("x", 5)
+    y = Named("y", 3)
+    print((x - y).v, x > y, (+x).v)

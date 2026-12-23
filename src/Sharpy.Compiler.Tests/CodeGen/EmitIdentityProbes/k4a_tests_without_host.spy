@@ -1,0 +1,22 @@
+# Reaches the docstring step of a test function and a test method compiled without the test host: the function after
+# each asserts in the plain form again.
+@test
+def test_module_level():
+    """Test function doc."""
+    assert 1 + 1 == 2
+
+def helper(n: int) -> None:
+    assert n == 1
+
+class Suite:
+    @test
+    def test_member(self):
+        """Test method doc."""
+        assert 1 + 1 == 2
+
+    def member_helper(self, n: int) -> None:
+        assert n == 1
+
+def main():
+    helper(1)
+    print("ok")

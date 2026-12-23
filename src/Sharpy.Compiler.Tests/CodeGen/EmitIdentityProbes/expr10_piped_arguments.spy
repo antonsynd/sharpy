@@ -1,0 +1,47 @@
+# The pipe operator prepends an argument: to calls in order, with an operand that hoists, with a spread
+# argument, to reordered signatures, to a variadic parameter and to a method.
+def seen(n: int) -> int:
+    print("seen", n)
+    return n
+
+def plain(value: int, base: int = 3) -> int:
+    print(value, base)
+    return value
+
+def scaled(value: int, *, base: int = 1) -> int:
+    print(value, base)
+    return value
+
+def show(*values: int) -> int:
+    print(values)
+    return len(values)
+
+def collect(first: int, second: int = 2, *rest: int, low: int = 5) -> int:
+    print(first, second, rest, low)
+    return first
+
+def loose(first: int, second: object, *rest: int) -> int:
+    print(first, second, rest)
+    return first
+
+class Meter:
+    level: int
+
+    def __init__(self, level: int) -> None:
+        self.level = level
+
+    def read(self, offset: int, *, sign: int = 1) -> int:
+        return (self.level + offset) * sign
+
+def main():
+    meter = Meter(10)
+    seen(1) |> plain
+    seen(1) |> plain(seen(2))
+    seen(1) |> plain(base=seen(2))
+    seen(1) |> plain(sum([n for n in range(3)]))
+    seen(1) |> loose(*[2, 3])
+    seen(1) |> scaled(base=seen(2))
+    seen(1) |> collect(seen(2), seen(3), low=seen(4))
+    seen(1) |> show
+    seen(1) |> show(seen(2))
+    print(seen(1) |> meter.read(sign=seen(2)))

@@ -1,0 +1,6 @@
+# .NET members whose characters read as strings: a char array and a sequence of chars.
+def main():
+    text = "abcdef"
+    letters = text.to_char_array()
+    print(letters[0].upper(), len(letters))
+    print(list(text.take(3)))

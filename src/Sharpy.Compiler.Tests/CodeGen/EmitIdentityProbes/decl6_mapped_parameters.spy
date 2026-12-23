@@ -1,0 +1,43 @@
+# Parameters built from symbols: a Self bridge, an abstract stub and a constructor forwarder, each with
+# a variadic, a default, a keyword-only and a backtick-named parameter.
+interface Combinable:
+    def combine(self, other: Self, `class`: int, *rest: int) -> Self: ...
+    def blend(self, other: Self, ratio: int = 2, *, `event`: str = "x") -> Self: ...
+
+class Vec(Combinable):
+    x: int
+
+    def __init__(self, x: int):
+        self.x = x
+
+    def combine(self, other: Self, `class`: int, *rest: int) -> Self:
+        return Vec(self.x + other.x + `class` + len(rest))
+
+    def blend(self, other: Self, ratio: int = 2, *, `event`: str = "x") -> Self:
+        return Vec(self.x + other.x * ratio)
+
+interface Reporter:
+    def report(self, `base`: str, level: int = 1, *codes: int) -> int: ...
+    def flush(self, *, `lock`: bool, retries: int = 3) -> None: ...
+
+@abstract
+class PartialReporter(Reporter):
+    def name(self) -> str:
+        return "partial"
+
+class BatchError(Exception):
+    total: int
+
+    def __init__(self, `params`: str, *codes: int, severity: int = 1, note: str? = None()):
+        super().__init__(`params`)
+        self.total = len(codes) + severity
+
+class DiskBatchError(BatchError):
+    pass
+
+def main():
+    print(Vec(1).combine(Vec(2), 3, 4, 5).x, Vec(1).blend(Vec(2)).x)
+    try:
+        raise DiskBatchError("disk", severity=2)
+    except BatchError as e:
+        print(e.total, e)

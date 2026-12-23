@@ -1,0 +1,7 @@
+# `??=` on an array element whose value hoists: the array branch is taken before the `??=` branch.
+# The emitted C# does not compile (the hoisted loop is dropped).
+def fill(notes: array[int?]) -> None:
+    notes[0] ??= len([k for k in range(3)])
+
+def main():
+    print("ok")

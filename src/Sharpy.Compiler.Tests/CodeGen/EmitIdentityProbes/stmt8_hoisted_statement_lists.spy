@@ -1,0 +1,33 @@
+# Statement lists whose last statement is returned and the others hoisted: a comprehension with
+# a tuple target (GenerateStore) and a void call with an `out` operand on a guarded module value.
+def start() -> int:
+    return 1
+
+total: int = start()
+other: int = start()
+
+def fill(n: out int) -> None:
+    n = 5
+
+def fill_both(n: out int, m: out int) -> None:
+    n = 6
+    m = 7
+
+def fill_now() -> None:
+    global total, other
+    fill(out total)
+    print(total)
+    fill_both(out total, out other)
+    print(total, other)
+
+async def fill_later() -> None:
+    global total
+    fill(out total)
+
+async def main():
+    print([a + c for a, *b, c in [[1, 2, 3], [4, 5, 6]]])
+    print([a + b + c for (a, b), c in [((1, 2), 3)]])
+    print({c: b for (a, b), c in [((1, 2), 3)]})
+    fill_now()
+    await fill_later()
+    print(total)

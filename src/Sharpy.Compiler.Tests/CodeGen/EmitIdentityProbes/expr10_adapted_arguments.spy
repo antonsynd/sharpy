@@ -1,0 +1,58 @@
+# Arguments adapted to their parameter: method groups for a nullable delegate, lists and bytes for an
+# array. Positional and by keyword, for signatures C# keeps in order and signatures it reorders.
+
+def twice(n: int) -> int:
+    return n * 2
+
+def apply_plain(n: int, action: ((int) -> int) | None = None) -> int:
+    if action is not None:
+        return action(n)
+    return n
+
+def apply_reordered(n: int, action: ((int) -> int) | None = None, *rest: int, bonus: int = 0) -> int:
+    if action is not None:
+        return action(n) + bonus + len(rest)
+    return n
+
+def apply_keyword_only(n: int, *, action: ((int) -> int) | None = None) -> int:
+    if action is not None:
+        return action(n)
+    return n
+
+def count_plain(values: array[int], scale: int = 1) -> int:
+    return len(values) * scale
+
+def count_reordered(values: array[int], *rest: int, scale: int = 1) -> int:
+    return len(values) * scale + len(rest)
+
+def size(data: array[uint8], *, scale: int = 1) -> int:
+    return len(data) * scale
+
+class Runner:
+    base: int
+
+    def __init__(self, base: int, action: ((int) -> int) | None = None, *rest: int) -> None:
+        self.base = base
+        if action is not None:
+            self.base = action(base)
+
+    def add(self, n: int) -> int:
+        return n + self.base
+
+    def run(self, n: int, action: ((int) -> int) | None = None) -> int:
+        if action is not None:
+            return action(n) + self.base
+        return self.base
+
+def main():
+    runner = Runner(3, twice)
+    print(runner.base, Runner(3, action=twice).base, Runner(3, lambda n: n, 4, 5).base)
+    print(apply_plain(1, twice), apply_plain(1, runner.add), apply_plain(1, lambda n: n))
+    print(apply_plain(1, action=twice), apply_plain(1, action=runner.add), apply_plain(1, action=(lambda n: n + 3)))
+    print(apply_reordered(1, twice), apply_reordered(1, twice, 5, 6), apply_reordered(1, action=twice, bonus=4))
+    print(apply_reordered(1, runner.add), apply_reordered(1, lambda n: n + 1, bonus=2))
+    print(apply_keyword_only(1, action=twice), apply_keyword_only(1, action=(lambda n: n + 3)))
+    print(runner.run(1, twice), runner.run(1, action=twice), runner.run(action=twice, n=2))
+    print(count_plain([1, 2, 3]), count_plain(values=[1, 2], scale=2))
+    print(count_reordered([1, 2, 3], 4), count_reordered(values=[1, 2], scale=2))
+    print(size(b"abc"), size(data=b"ab", scale=3))

@@ -1,0 +1,19 @@
+# Augmented stores that evaluate their receiver and their index once, through `__aug` temps.
+class Counter:
+    total: int = 0
+
+def make(counter: Counter) -> Counter:
+    print("make")
+    return counter
+
+def at() -> int:
+    print("at")
+    return 1
+
+def main():
+    counter = Counter()
+    make(counter).total += 4
+    make(counter).total //= 3
+    cells = [1, 2, 3]
+    cells[at()] += 10
+    print(counter.total, cells)

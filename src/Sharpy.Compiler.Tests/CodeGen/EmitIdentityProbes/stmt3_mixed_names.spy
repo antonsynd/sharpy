@@ -1,0 +1,44 @@
+# Tuple assignments that both declare a name and store into an existing one.
+union Shape:
+    case Circle(radius: int)
+    case Square(side: int)
+
+def pair() -> tuple[int, int]:
+    return (1, 2)
+
+class Suppressing:
+    def __enter__(self) -> int:
+        return 1
+
+    def __exit__(self, kind: object?, error: Exception?, trace: object?) -> bool:
+        return True
+
+def assigned_under_suppression() -> int:
+    # Not called: a tuple store does not set the assigned flag, so the read below raises.
+    n: int
+    with Suppressing():
+        n, extra = pair()
+        n += extra
+    return n
+
+def main():
+    a = 0
+    a, b = pair()
+    c, a = (3, a + 1)
+    a, b, d = (b, a, len([n for n in range(3)]))
+    print(a, b, c, d)
+
+    shape: Shape = Shape.Square(2)
+    shape, sides = (Shape.Circle(1), 0)
+    drawn, sides = (Shape.Square(3), 4)
+    print(shape, sides, drawn)
+
+    found: int? = None()
+    found, count = (Some(4), 1)
+    label: str | None = None
+    label, count2 = ("x", 2)
+    print(found, count, label, count2)
+
+    `event` = 1
+    `event`, `lock` = pair()
+    print(`event`, `lock`)

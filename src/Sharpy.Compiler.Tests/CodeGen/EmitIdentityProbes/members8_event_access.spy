@@ -1,0 +1,45 @@
+# Function-style events whose add and remove accessors differ in access, by decorator and by underscore
+# name, a static pair included. C# allows no modifier on an event accessor (CS1609), so it does not compile.
+delegate Handler(text: str) -> None
+
+class Publisher:
+    _handlers: list[Handler] = []
+
+    event add opened(self, h: Handler):
+        self._handlers.append(h)
+    event remove opened(self, h: Handler):
+        self._handlers.remove(h)
+
+    event add closed(self, h: Handler):
+        self._handlers.append(h)
+    @private
+    event remove closed(self, h: Handler):
+        self._handlers.remove(h)
+
+    @protected
+    event add moved(self, h: Handler):
+        self._handlers.append(h)
+    @internal
+    event remove moved(self, h: Handler):
+        self._handlers.remove(h)
+
+    @private
+    event add renamed(self, h: Handler):
+        self._handlers.append(h)
+    event remove renamed(self, h: Handler):
+        self._handlers.remove(h)
+
+    event add _shared(self, h: Handler):
+        self._handlers.append(h)
+    @private
+    event remove _shared(self, h: Handler):
+        self._handlers.remove(h)
+
+    event add started(h: Handler):
+        print("add")
+    @internal
+    event remove started(h: Handler):
+        print("remove")
+
+def main():
+    print("ok")

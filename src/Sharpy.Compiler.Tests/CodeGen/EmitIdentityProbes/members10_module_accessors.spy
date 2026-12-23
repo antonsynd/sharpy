@@ -1,0 +1,17 @@
+# Init accessors of module-level properties, the one place outside an interface that takes a function-style
+# one: alone, beside a getter, and beside an auto half, where it is dropped. The C# does not compile: a
+# static member cannot have an init accessor (CS8856).
+property init seed(start: int):
+    print("seed", start)
+
+property get limit() -> int:
+    return 10
+property init limit(top: int):
+    print("limit", top)
+
+property get depth: int = 2
+property init depth(metres: int):
+    print("depth", metres)
+
+def main():
+    print(limit)

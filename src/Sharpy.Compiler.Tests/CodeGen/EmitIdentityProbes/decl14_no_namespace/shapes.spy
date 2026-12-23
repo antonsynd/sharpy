@@ -1,0 +1,4 @@
+const SIDES: int = 4
+
+def area(width: int, height: int) -> int:
+    return width * height

@@ -1,0 +1,11 @@
+@[system.component_model.description("imported base")]
+class Cell[T: struct]:
+    """Imported class doc."""
+    first: T
+
+    def __init__(self, first: T):
+        self.first = first
+
+def measure[T: struct](cell: Cell[T]) -> int:
+    """Imported function doc."""
+    return 1

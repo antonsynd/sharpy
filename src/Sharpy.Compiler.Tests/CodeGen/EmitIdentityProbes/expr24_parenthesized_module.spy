@@ -1,0 +1,5 @@
+# A module name in parentheses is no module path. Its C# does not compile: the alias names a type.
+import math as m
+
+def main():
+    print((m).pi > 3.0, (m.pi) > 3.0)

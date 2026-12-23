@@ -1,0 +1,27 @@
+# Interface properties with one half: auto (all, get, set, init), function-style stubs and defaults, and a
+# property whose two halves combine.
+interface Everything:
+    property area: float
+    property get name: str
+    property set secret: int
+    property init code: int
+    property get count(self) -> int: ...
+    property set scale(self, factor: int): ...
+    property init seed(self, start: int): ...
+    property get twice(self) -> int:
+        return self.count * 2
+    property set shifted(self, offset: int):
+        print("shifted", [offset + n for n in range(2)])
+    property init first(self, start: int):
+        print("first", start)
+    property `Raw`: list[int?]
+
+interface Combined:
+    property get size: int
+    property set size(self, amount: int): ...
+
+class Plain(Combined):
+    property size: int = 1
+
+def main():
+    print(Plain().size)

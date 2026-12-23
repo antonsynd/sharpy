@@ -1,0 +1,75 @@
+# The null guard ahead of an __eq__ body: own type, base, generic, Optional, value and object operands, on a
+# class and a struct, and bodies with a comprehension after a late-bound default, one of which
+# draws a temporary of its own.
+class Money:
+    cents: int
+
+    def __init__(self, cents: int):
+        self.cents = cents
+
+    def __eq__(self, `object`: Money) -> bool:
+        digits = [n for n in range(self.cents)]
+        return self.cents == `object`.cents and len(digits) == self.cents
+
+class Name:
+    text: str = "n"
+
+    def __eq__(self, other: object) -> bool:
+        return True
+
+    def __hash__(self) -> int:
+        return 1
+
+class Code:
+    n: int = 1
+
+    def __eq__(self, other: int) -> bool:
+        return self.n == other
+
+class Maybe:
+    n: int = 1
+
+    def __eq__(self, other: Maybe?) -> bool:
+        return True
+
+class Crate[T]:
+    item: T
+
+    def __init__(self, item: T):
+        self.item = item
+
+    def __eq__(self, other: Crate[T]) -> bool:
+        return True
+
+class Holder[T]:
+    item: T
+
+    def __init__(self, item: T):
+        self.item = item
+
+    def __eq__(self, other: T) -> bool:
+        return False
+
+struct Cell:
+    n: int
+
+    def __eq__(self, other: Cell) -> bool:
+        return self.n == other.n
+
+class Table:
+    width: int = 2
+
+    def fill(self, rows: int, cells: int => rows * 2) -> int:
+        made = [r + c for r in range(rows) for c in range(cells)]
+        return len([m for m in made if m > self.width])
+
+    def fold(self, rows: list[int], wide: bool => 1 < self.next_width() < 9) -> int:
+        return sum([r for r in rows]) if wide else 0
+
+    def next_width(self) -> int:
+        self.width += 1
+        return self.width
+
+def main():
+    print(Money(2) == Money(2), Name() == Name(), Code() == 1, Cell(1) == Cell(1))
+    print(Crate[int](1) == Crate[int](2), Table().fill(2), Table().fold([1, 2]))

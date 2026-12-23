@@ -1,0 +1,68 @@
+# __eq__ and __ne__ alone and together, on classes and structs; overloaded and `object` forms; a keyword-named
+# parameter; and bodies that hoist, whose temps are numbered before the operator is built.
+class EqOnly:
+    v: int = 1
+
+    def __eq__(self, `class`: EqOnly) -> bool:
+        return len([n for n in range(self.v)]) == `class`.v
+
+class NeOnly:
+    v: int = 1
+
+    def __ne__(self, other: NeOnly) -> bool:
+        return self.v != other.v
+
+class Both:
+    v: int
+
+    def __init__(self, v: int):
+        self.v = v
+
+    def __eq__(self, other: Both) -> bool:
+        return self.v == other.v
+
+    def __ne__(self, other: Both) -> bool:
+        return len([n for n in range(self.v)]) != other.v
+
+class Overloaded:
+    v: int = 2
+
+    def __eq__(self, other: int) -> bool:
+        return self.v == other
+
+    def __eq__(self, other: Overloaded) -> bool:
+        return self.v == other.v
+
+    def __eq__(self, other: object) -> bool:
+        return False
+
+    def __hash__(self) -> int:
+        return self.v
+
+struct EqStruct:
+    v: int
+
+    def __eq__(self, other: EqStruct) -> bool:
+        return self.v == other.v
+
+struct NeStruct:
+    v: int
+
+    def __ne__(self, other: NeStruct) -> bool:
+        return self.v != other.v
+
+struct BothStruct:
+    v: int
+
+    def __eq__(self, other: BothStruct) -> bool:
+        return self.v == other.v
+
+    def __ne__(self, other: BothStruct) -> bool:
+        return self.v != other.v
+
+def main():
+    print(EqOnly() == EqOnly(), EqOnly() != EqOnly())
+    print(NeOnly() == NeOnly(), NeOnly() != NeOnly())
+    print(Both(1) == Both(1), Both(1) != Both(2))
+    print(Overloaded() == Overloaded(), Overloaded() == 2)
+    print(EqStruct(1) == EqStruct(1), NeStruct(1) != NeStruct(2), BothStruct(1) != BothStruct(1))

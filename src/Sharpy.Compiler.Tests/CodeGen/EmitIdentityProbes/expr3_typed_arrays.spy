@@ -1,0 +1,33 @@
+# Every program form that emits `new T[] { ... }`: positional runs around spreads into a variadic
+# parameter, a tuple passed as an iterable, a t-string's strings and interpolations, a bytes literal,
+# and the member table of a string enum.
+enum Suit:
+    HEARTS = "h"
+    SPADES = "s"
+
+def total(first: int, *rest: int) -> int:
+    print(first, rest)
+    return first
+
+def labels(*names: str) -> None:
+    print(names)
+
+def make_pair() -> tuple[int, int]:
+    return (5, 4)
+
+def main():
+    xs = [1, 2, 3]
+    total(1, *xs, 9)
+    total(1, 2, *xs, 9, 8, *xs, 4)
+    labels("a", *["b", "c"], "d")
+    pair = (3, 1, 2)
+    print(sorted(pair), sum(make_pair()), max((1.5, 2.5)))
+    name = "x"
+    none_filled = t""
+    text_only = t"plain"
+    one_filled = t"a{name}"
+    many_filled = t"{name}a{name!r}b{name:>4}c"
+    print(len(none_filled.strings), len(text_only.strings), len(one_filled.strings), len(many_filled.interpolations))
+    print(b"abc", b"")
+    for suit in Suit:
+        print(suit.value)

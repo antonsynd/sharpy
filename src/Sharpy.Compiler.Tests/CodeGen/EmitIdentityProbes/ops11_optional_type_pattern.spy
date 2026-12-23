@@ -1,0 +1,11 @@
+# Reaches the payload type test over a T?: the case is written as its payload type, bare and with as.
+def payload(x: int?) -> int:
+    match x:
+        case Some(int() as n):
+            return n
+        case _:
+            return 0
+
+
+def main():
+    print(payload(Some(2)), payload(None()))

@@ -1,0 +1,92 @@
+# Unittest helpers as statements of a @test function become xUnit asserts, on and off the test host:
+# bare, module-qualified, with keyword arguments, and as a parenthesised call. A parenthesised
+# callee and a call outside @test stay plain calls. The emitted C# needs xUnit to compile.
+import unittest
+from unittest import (
+    assert_true, assert_false, assert_is_none, assert_is_not_none, assert_greater, assert_less,
+    assert_in, assert_not_in, assert_almost_equal, assert_count_equal, assert_regex
+)
+
+def effect() -> int:
+    print("effect")
+    return 3
+
+def numbers() -> list[int]:
+    return [1, 2, 3]
+
+@test
+def bare_helpers():
+    name: str | None = None
+    assert_true(1 == 1)
+    assert_false(1 == 2)
+    assert_is_none(name)
+    assert_is_not_none("x")
+    assert_greater(2, 1)
+    assert_less(1, 2)
+    assert_in(1, numbers())
+    assert_not_in(9, numbers())
+    assert_almost_equal(1.0, 1.0)
+    assert_count_equal([1, 2], [2, 1])
+    assert_regex("abc", "b")
+
+@test
+def qualified_helpers():
+    name: str | None = None
+    unittest.assert_true(1 == 1)
+    unittest.assert_false(1 == 2)
+    unittest.assert_is_none(name)
+    unittest.assert_is_not_none("x")
+    unittest.assert_greater(2, 1)
+    unittest.assert_less(1, 2)
+    unittest.assert_in(1, numbers())
+    unittest.assert_not_in(9, numbers())
+    unittest.assert_almost_equal(1.0, 1.0)
+    unittest.assert_count_equal([1, 2], [2, 1])
+    unittest.assert_regex("abc", "b")
+
+@test
+def almost_equal_forms():
+    assert_almost_equal(1.0, 1.0, 5)
+    assert_almost_equal(1.0, 1.0, places=3)
+    assert_almost_equal(1.0, 1.1, delta=0.5)
+    assert_almost_equal(float(effect()), float(len([k for k in numbers()])), delta=0.5)
+    assert_almost_equal(float(effect()), float(len([k for k in numbers()])), places=effect())
+
+@test
+def hoisting_arguments():
+    assert_greater(effect(), len([k for k in range(2)]))
+    assert_less(len([k for k in range(2)]), effect())
+    assert_in(effect(), [k for k in numbers()])
+    assert_count_equal([k for k in numbers()], numbers())
+    assert_regex(str(effect()), ",".join([str(k) for k in range(3, 4)]))
+    assert_true(any([k > 1 for k in numbers()]))
+
+@test
+def parenthesised():
+    (assert_true)(True)
+    (assert_true(True))
+    (assert_almost_equal(1.0, 1.0))
+    (assert_count_equal([1], [1]))
+    ((unittest.assert_regex("abc", "c")))
+    (assert_greater)(2, 1)
+    (assert_almost_equal)(1.0, 1.0)
+
+@test
+def other_call_statements():
+    if effect() > 1:
+        assert_true(True)
+    print(len(numbers()))
+    numbers().append(4)
+
+def outside_a_test():
+    assert_true(1 == 1)
+    unittest.assert_false(False)
+    assert_almost_equal(1.0, 1.0)
+    assert_almost_equal(1.0, 1.1, delta=0.5)
+    assert_count_equal([1, 2], [2, 1])
+    assert_regex("abc", "b")
+    assert_greater(2, 1)
+
+def main():
+    outside_a_test()
+    print("ok")

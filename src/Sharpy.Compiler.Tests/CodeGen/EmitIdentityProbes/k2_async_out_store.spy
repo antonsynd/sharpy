@@ -1,0 +1,16 @@
+# An `out` argument that names a guarded module variable inside `async def`: the store is picked into
+# a `__spill` local before the call.
+def start() -> int:
+    print("start")
+    return 1
+
+count: int = start()
+
+def fill(target: out int) -> bool:
+    target = 40
+    return True
+
+async def main():
+    global count
+    done = fill(out count)
+    print(done, count)

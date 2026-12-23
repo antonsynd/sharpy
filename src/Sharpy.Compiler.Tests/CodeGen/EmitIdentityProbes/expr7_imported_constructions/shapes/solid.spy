@@ -1,0 +1,11 @@
+class Box[T]:
+    item: T
+
+    def __init__(self, item: T) -> None:
+        self.item = item
+
+class Counter:
+    count: int
+
+    def __init__(self, count: int = 0) -> None:
+        self.count = count

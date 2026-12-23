@@ -1,0 +1,32 @@
+# The synthesized dataclass constructor: required, literal, None, Optional and per-instance defaults, a
+# keyword-named field, class-level storage, inherited fields and __post_init__.
+def side(n: int) -> int:
+    print("side", n)
+    return n
+
+@dataclass
+class Record:
+    id: int
+    `class`: str
+    label: str = "none"
+    parent: str | None = None
+    rank: int? = None()
+    tags: list[int] = [side(1), side(2)]
+    squares: list[int] = [n * n for n in range(3)]
+    `params`: list[str] = ["p"]
+    const LIMIT: int = 9
+    @static
+    made: int = 0
+
+    def __post_init__(self) -> None:
+        print("made", self.id, len(self.tags))
+
+@dataclass
+class Note(Record):
+    body: str = "empty"
+    `event`: int = 5
+
+def main():
+    print(Record(1, "a"))
+    print(Record(2, "b", tags=[7]).squares)
+    print(Note(3, "c", "l", None, Some(4), body="text"))

@@ -1,0 +1,109 @@
+# Names bound by `with`, `except` and `for` headers: a first use, a reuse that gets a version suffix,
+# and a backticked C# keyword, for every form that looks the name up on its symbol.
+import system.io
+from unittest import assert_raises
+
+class Gate:
+    def __enter__(self) -> int:
+        return 1
+
+    def __exit__(self) -> None:
+        pass
+
+def fail(kind: int) -> None:
+    if kind == 0:
+        raise ValueError("value")
+    elif kind == 1:
+        raise KeyError("key")
+    raise TypeError("type")
+
+def with_disposable() -> None:
+    with system.io.StringReader("a") as handle:
+        print(handle.read_to_end())
+    with system.io.StringReader("b") as handle:
+        print(handle.read_to_end())
+    with system.io.StringReader("c") as `lock`:
+        print(`lock`.read_to_end())
+
+def with_dunder() -> None:
+    entered = 5
+    with Gate() as entered:
+        print(entered)
+    with Gate() as entered:
+        print(entered)
+    with Gate() as `lock`:
+        print(`lock`)
+
+def with_assert_raises() -> None:
+    with assert_raises(ValueError) as error:
+        fail(0)
+    print(str(error))
+    with assert_raises(KeyError) as other_error:
+        fail(1)
+    print(other_error is not None)
+    with assert_raises(ValueError, "val") as `event`:
+        fail(0)
+    print(str(`event`))
+
+def except_one_type() -> None:
+    try:
+        fail(0)
+    except ValueError as error:
+        print("one", error)
+    try:
+        fail(2)
+    except TypeError as error:
+        print("one", error)
+    try:
+        fail(0)
+    except ValueError as `event`:
+        print("one", `event`)
+
+def except_alternation() -> None:
+    try:
+        fail(1)
+    except (ValueError, KeyError) as error:
+        print("either", isinstance(error, KeyError))
+    try:
+        fail(0)
+    except (ValueError, KeyError) as error:
+        print("either", error)
+    try:
+        fail(2)
+    except (TypeError, KeyError) as `event`:
+        print("either", `event`)
+
+def except_star() -> None:
+    errors: list[Exception] = [ValueError("v"), TypeError("t"), KeyError("k")]
+    try:
+        raise ExceptionGroup("group", errors)
+    except* ValueError as error:
+        print("star", len(error.exceptions))
+    except* TypeError as error:
+        print("star", len(error.exceptions))
+    except* KeyError as `event`:
+        print("star", len(`event`.exceptions))
+
+def loops() -> None:
+    x = 0
+    for x in [1, 2]:
+        print(x)
+    for x in [3]:
+        print(x)
+    for x, y in [(4, 5)]:
+        print(x, y)
+    for x, y in [(6, 7)]:
+        print(x, y)
+    for `event` in [8]:
+        print(`event`)
+    for `lock`, `base` in [(9, 10)]:
+        print(`lock`, `base`)
+
+def main():
+    with_disposable()
+    with_dunder()
+    with_assert_raises()
+    except_one_type()
+    except_alternation()
+    except_star()
+    loops()

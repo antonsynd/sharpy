@@ -1,0 +1,33 @@
+# Reaches the field spelling of a union case whose fields hold enum members, where the patterns of
+# the fields are generated twice and the temporaries are numbered from the second pass.
+# The emitted C# does not compile when a guard names a temporary of the first pass.
+enum Color:
+    RED = 1
+    GREEN = 2
+
+
+union Shape:
+    case Circle(radius: Color, z: int)
+    case Square(side: Color)
+
+
+def wildcard(s: Shape) -> int:
+    match s:
+        case Shape.Circle(radius=Color.RED | _, z=q):
+            return q
+        case _:
+            return -1
+
+
+def member(s: Shape) -> int:
+    match s:
+        case Shape.Square(side=Color.RED):
+            return 1
+        case Shape.Circle(radius=Color.RED | Color.GREEN, z=2):
+            return 2
+        case _:
+            return -1
+
+
+def main():
+    print(wildcard(Shape.Circle(Color.RED, 4)), member(Shape.Square(Color.RED)))

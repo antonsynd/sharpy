@@ -1,0 +1,41 @@
+# probe: features=defer
+# Suites with and without `defer`, in a function, a `with`, `assert_raises` and both forms of an `except*`
+# handler; and local constants, compile-time and not.
+from unittest import assert_raises
+
+class Manager:
+    def __enter__(self) -> int:
+        return 1
+
+    def __exit__(self) -> None:
+        print("exit")
+
+def suite() -> None:
+    const LIMIT: int = 3
+    const NAMES: list[str] = ["a"]
+    count: int = 2
+    defer:
+        print("last", LIMIT)
+    if count < LIMIT:
+        defer:
+            print("inner")
+        print("body", NAMES)
+
+def main():
+    suite()
+    with Manager() as entered:
+        defer:
+            print("deferred in with")
+        print(entered)
+    with assert_raises(ValueError):
+        print("raising")
+        raise ValueError("x")
+    try:
+        errors: list[Exception] = [ValueError("v"), TypeError("t")]
+        raise ExceptionGroup("group", errors)
+    except* ValueError as group:
+        defer:
+            print("deferred in handler")
+        print("value", len([n for n in range(2)]))
+    except* TypeError:
+        print("type")
