@@ -182,17 +182,13 @@ def _literal_sig(node: ast.AST) -> Optional[str]:
         return "const"
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
         return _literal_sig(node.operand)
-    if isinstance(node, ast.Tuple):
+    if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
         maybe_parts = [_literal_sig(e) for e in node.elts]
         parts = [p for p in maybe_parts if p is not None]
         if len(parts) != len(maybe_parts):
             return None
-        return "(" + ",".join(parts) + ")"
-    if isinstance(node, (ast.List, ast.Set)):
-        maybe_parts = [_literal_sig(e) for e in node.elts]
-        parts = [p for p in maybe_parts if p is not None]
-        if len(parts) != len(maybe_parts):
-            return None
+        if isinstance(node, ast.Tuple):
+            return "(" + ",".join(parts) + ")"
         uniq = set(parts)
         inner = next(iter(uniq)) if len(uniq) == 1 else "?"
         return "[" + inner + "]"
@@ -301,6 +297,13 @@ def _mentions_test_name(node: ast.AST) -> bool:
     return False
 
 
+def _callee_name(func: ast.AST) -> Optional[str]:
+    """The called name of ``f(...)`` or ``x.f(...)``; ``None`` for any other callee."""
+    if isinstance(func, ast.Name):
+        return func.id
+    return func.attr if isinstance(func, ast.Attribute) else None
+
+
 def _detect_dynamic_test_generation(tree: ast.Module) -> list[str]:
     """Flag module/class scopes that synthesise ``test_*`` methods dynamically
     (setattr / locals mutation / FunctionType) — those never survive porting."""
@@ -308,12 +311,7 @@ def _detect_dynamic_test_generation(tree: ast.Module) -> list[str]:
 
     class Visitor(ast.NodeVisitor):
         def visit_Call(self, node: ast.Call) -> None:
-            func = node.func
-            name = (
-                func.id
-                if isinstance(func, ast.Name)
-                else (func.attr if isinstance(func, ast.Attribute) else None)
-            )
+            name = _callee_name(node.func)
             if name == "setattr" and len(node.args) >= 2:
                 if _mentions_test_name(node.args[1]):
                     notes.append(
@@ -334,13 +332,11 @@ class _MethodVisitor(ast.NodeVisitor):
         self,
         fixture_classes: dict[str, str],
         support_names: set[str],
-        depth: int = 0,
     ) -> None:
         self.fixtures = fixture_classes
         self.support_names = support_names
         self.reasons: list[Reason] = []
         self.notes: list[Reason] = []
-        self._depth = depth  # nesting depth relative to the method body
 
     def _add(self, reason: Reason) -> None:
         self.reasons.append(reason)
@@ -590,12 +586,7 @@ def _method_decorator_reasons(
         elif isinstance(dec, ast.Attribute):
             name = dec.attr
         elif isinstance(dec, ast.Call):
-            f = dec.func
-            name = (
-                f.id
-                if isinstance(f, ast.Name)
-                else (f.attr if isinstance(f, ast.Attribute) else None)
-            )
+            name = _callee_name(dec.func)
         if name is None:
             continue
         if name in SUPPORT_IMPL_DETAIL:

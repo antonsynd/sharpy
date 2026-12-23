@@ -910,6 +910,16 @@ def format_fixtures_for_prompt(
     return "\n".join(parts)
 
 
+def _examples_section(example_snippets: Optional[list[str]], limit: int) -> str:
+    """Format up to limit example snippets as a prompt section ('' when none)."""
+    if not example_snippets:
+        return ""
+    section = "\n\n## Example Sharpy Code\n\n"
+    for i, snippet in enumerate(example_snippets[:limit], 1):
+        section += f"### Example {i}\n```python\n{snippet}\n```\n\n"
+    return section
+
+
 def get_code_generation_prompt(
     feature_focus: str = "general",
     complexity: str = "simple",
@@ -925,11 +935,7 @@ def get_code_generation_prompt(
         existing_fixtures_section: Formatted section showing existing test fixtures.
     """
 
-    examples_section = ""
-    if example_snippets:
-        examples_section = "\n\n## Example Sharpy Code\n\n"
-        for i, snippet in enumerate(example_snippets[:3], 1):
-            examples_section += f"### Example {i}\n```python\n{snippet}\n```\n\n"
+    examples_section = _examples_section(example_snippets, 3)
 
     complexity_guide = {
         "simple": """
@@ -1284,11 +1290,7 @@ def get_multifile_generation_prompt(
         existing_fixtures_section: Formatted section showing existing test fixtures.
     """
 
-    examples_section = ""
-    if example_snippets:
-        examples_section = "\n\n## Example Sharpy Code\n\n"
-        for i, snippet in enumerate(example_snippets[:3], 1):
-            examples_section += f"### Example {i}\n```python\n{snippet}\n```\n\n"
+    examples_section = _examples_section(example_snippets, 3)
 
     complexity_guide = {
         "simple": """
@@ -1480,11 +1482,7 @@ def get_regeneration_prompt(
     Returns:
         Prompt string for regenerating code with feedback.
     """
-    examples_section = ""
-    if example_snippets:
-        examples_section = "\n\n## Example Sharpy Code\n\n"
-        for i, snippet in enumerate(example_snippets[:2], 1):
-            examples_section += f"### Example {i}\n```python\n{snippet}\n```\n\n"
+    examples_section = _examples_section(example_snippets, 2)
 
     remediation_hint = _get_remediation_hint(validation_error)
 
@@ -1577,11 +1575,7 @@ def get_multifile_regeneration_prompt(
     Returns:
         Prompt string for regenerating multi-file code with feedback.
     """
-    examples_section = ""
-    if example_snippets:
-        examples_section = "\n\n## Example Sharpy Code\n\n"
-        for i, snippet in enumerate(example_snippets[:2], 1):
-            examples_section += f"### Example {i}\n```python\n{snippet}\n```\n\n"
+    examples_section = _examples_section(example_snippets, 2)
 
     # Format previous files with XML-like tags (same format as generation output)
     files_section = ""
@@ -1882,17 +1876,24 @@ def _strip_markdown_lines(code: str) -> str:
     return code
 
 
+_FENCED_BLOCK_RE = re.compile(r"```(?:python|sharpy)?\s*\n(.*?)```", re.DOTALL)
+
+
+def _valid_multifile(files: dict[str, str]) -> Optional[dict[str, str]]:
+    """Return files when it has at least 2 files including main.spy, else None."""
+    if len(files) < 2 or "main.spy" not in files:
+        return None
+    return files
+
+
 def _extract_raw_code_block(response: str) -> Optional[str]:
     """Extract raw code from a response without stripping markdown-like comments.
 
     This preserves all comment lines (including # EXPECTED OUTPUT blocks)
     exactly as they appear in the code.
     """
-    import re
-
     # Try to find code block with python/sharpy markers
-    pattern = r"```(?:python|sharpy)?\s*\n(.*?)```"
-    matches = re.findall(pattern, response, re.DOTALL)
+    matches = _FENCED_BLOCK_RE.findall(response)
 
     if matches:
         return max(matches, key=len).strip()
@@ -1975,13 +1976,7 @@ def extract_multifile_from_xml(response: str) -> Optional[dict[str, str]]:
         if code:
             files[filename] = code
 
-    # Validate: must have at least 2 files and one must be main.spy
-    if len(files) < 2:
-        return None
-    if "main.spy" not in files:
-        return None
-
-    return files
+    return _valid_multifile(files)
 
 
 def has_unclosed_code_tags(response: str) -> bool:
@@ -2049,8 +2044,7 @@ def extract_multifile_code(response: str) -> Optional[dict[str, str]]:
 def _extract_multifile_from_markers(response: str) -> Optional[dict[str, str]]:
     """Extract files using === FILE: name.spy === markers."""
     # First, try to extract from code blocks
-    code_block_pattern = r"```(?:python|sharpy)?\s*\n(.*?)```"
-    code_blocks = re.findall(code_block_pattern, response, re.DOTALL)
+    code_blocks = _FENCED_BLOCK_RE.findall(response)
 
     # Use the code blocks if found, otherwise use the whole response
     content = "\n".join(code_blocks) if code_blocks else response
@@ -2088,14 +2082,7 @@ def _extract_multifile_from_markers(response: str) -> Optional[dict[str, str]]:
         if code:
             files[filename] = code
 
-    # Validate: must have at least 2 files and one must be main.spy
-    if len(files) < 2:
-        return None
-
-    if "main.spy" not in files:
-        return None
-
-    return files
+    return _valid_multifile(files)
 
 
 def _extract_multifile_from_fenced_blocks(response: str) -> Optional[dict[str, str]]:
@@ -2109,8 +2096,7 @@ def _extract_multifile_from_fenced_blocks(response: str) -> Optional[dict[str, s
         ```
     """
     # Match fenced code blocks
-    block_pattern = r"```(?:python|sharpy)?\s*\n(.*?)```"
-    blocks = re.findall(block_pattern, response, re.DOTALL)
+    blocks = _FENCED_BLOCK_RE.findall(response)
 
     if not blocks:
         return None
@@ -2129,13 +2115,7 @@ def _extract_multifile_from_fenced_blocks(response: str) -> Optional[dict[str, s
             if code:
                 files[filename] = code
 
-    # Validate: must have at least 2 files and one must be main.spy
-    if len(files) < 2:
-        return None
-    if "main.spy" not in files:
-        return None
-
-    return files
+    return _valid_multifile(files)
 
 
 def extract_expected_output_from_multifile(files: dict[str, str]) -> Optional[str]:

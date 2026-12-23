@@ -381,10 +381,10 @@ class TestInterruptHandler:
 
 
 class TestAskHumanQuestion:
-    """Tests for _ask_human_question helper method."""
+    """Tests for the shape of the human question interrupt payload."""
 
     def test_ask_human_question_creates_payload(self, temp_config):
-        """Test that _ask_human_question creates proper payload structure."""
+        """Test that a question payload has the expected structure."""
         with Orchestrator(temp_config) as orch:
             # We can't actually call interrupt() in tests, so we'll test payload creation
             task_id = "test-1"

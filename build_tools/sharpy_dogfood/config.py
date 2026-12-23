@@ -7,8 +7,7 @@ Extends the shared BaseConfig for common path handling and serialization.
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal, Optional, Any
-import json
+from typing import Literal, Optional
 
 # Import shared configuration base
 from build_tools.shared.config import BaseConfig
@@ -96,53 +95,6 @@ class Config(BaseConfig):
         }
     )
 
-    # Feature coverage phases (0.1.0 to 0.2.6)
-    supported_phases: list[str] = field(
-        default_factory=lambda: [
-            "0.1.0",  # Lexer Foundation
-            "0.1.1",  # Parser Foundation
-            "0.1.2",  # Code Generation Bootstrap
-            "0.1.3",  # Variables & Expressions
-            "0.1.4",  # Control Flow
-            "0.1.5",  # Functions
-            "0.1.6",  # Classes
-            "0.1.7",  # Inheritance & Interfaces
-            "0.1.8",  # Structs & Enums
-            "0.1.9",  # Type System Enhancements
-            "0.1.10",  # Module System
-            "0.1.11",  # F-Strings & Collections
-            "0.1.12",  # .NET Interop
-            "0.1.13",  # Exception Handling
-            "0.1.14",  # Lambda Expressions
-            "0.1.15",  # Optional Types
-            "0.1.16",  # Result Types
-            "0.1.17",  # Maybe Expression
-            "0.1.18",  # Try Expression
-            "0.2.0",  # Constructor Chaining, Enum Polish, Generic Type Aliases, Method Overloading
-            "0.2.1",  # Destructuring & Spread (complex unpacking, rest, spread literals/calls)
-            "0.2.2",  # Pattern Matching & Tagged Unions (match expr, or/type/relational/property/positional, unions, exhaustiveness)
-            "0.2.3",  # Generators & Iterators (yield, yield from, generator inference)
-            "0.2.4",  # Async/Await (async def, await, async for/with, async generators, asyncio.gather)
-            "0.2.5",  # Advanced Functions (positional-only, keyword-only, partial application)
-            "0.2.6",  # Type System Advances (delegates, generic variance)
-        ]
-    )
-
-    @property
-    def spec_dir(self) -> Path:
-        return self.project_root / "docs/language_specification"
-
-    @property
-    def phases_file(self) -> Path:
-        return self.project_root / "docs/implementation_planning/phases.md"
-
-    @property
-    def task_list_file(self) -> Path:
-        return (
-            self.project_root
-            / "docs/implementation_planning/task_list_0.1.0_to_0.1.10.md"
-        )
-
     @property
     def sharpy_cli_project(self) -> Path:
         return self.project_root / "src/Sharpy.Cli"
@@ -176,12 +128,3 @@ class Config(BaseConfig):
         self.issues_dir.mkdir(parents=True, exist_ok=True)
         self.successes_dir.mkdir(parents=True, exist_ok=True)
         self.skips_dir.mkdir(parents=True, exist_ok=True)
-
-    @classmethod
-    def from_file(cls, path: Path) -> "Config":
-        """Load configuration from a JSON file.
-
-        This method is kept for backward compatibility with existing code
-        that calls Config.from_file(). Internally uses BaseConfig.load().
-        """
-        return cls.load(path)

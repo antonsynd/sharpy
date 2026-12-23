@@ -58,22 +58,17 @@ def scan_allowlist(path: str) -> list[Row]:
 
     paragraph_cites: list[int] = []
     paragraph_has_deviations = False
-    in_paragraph = False
 
     for i, raw in enumerate(lines, 1):
         line = raw.rstrip("\n")
         stripped = line.strip()
 
         if not stripped:
-            if in_paragraph:
-                pass
-            in_paragraph = False
             paragraph_cites = []
             paragraph_has_deviations = False
             continue
 
         if _is_comment(stripped):
-            in_paragraph = True
             paragraph_cites.extend(_extract_issues(stripped))
             if DEVIATIONS_YAML in stripped or DRAIN_EXEMPT in stripped:
                 paragraph_has_deviations = True
@@ -118,28 +113,8 @@ def scan_cs_file(path: str) -> list[Row]:
         skip_text = m.group(1)
         offset = content[: m.start()].count("\n") + 1
         cites = _extract_issues(skip_text)
-        exempt = NO_ISSUE_EXEMPT in skip_text
-
-        if cites:
-            rows.append(
-                Row(
-                    file=path,
-                    line=offset,
-                    text=skip_text,
-                    cites=cites,
-                    exempt=False,
-                )
-            )
-        elif not exempt:
-            rows.append(
-                Row(
-                    file=path,
-                    line=offset,
-                    text=skip_text,
-                    cites=[],
-                    exempt=False,
-                )
-            )
+        if cites or NO_ISSUE_EXEMPT not in skip_text:
+            rows.append(Row(file=path, line=offset, text=skip_text, cites=cites))
 
     return rows
 
@@ -297,7 +272,7 @@ def main() -> None:
         if row.cites:
             all_cites.extend(row.cites)
             cited_rows.append(row)
-        elif row.file.endswith((".cs", ".txt")):
+        else:
             # #1939 (DD14): an uncited .txt allowlist row is an offence too, not silently skipped —
             # without this the widened glob (Task 6) is vacuous over the spec allowlist. Every .txt row
             # must cite an issue, exactly like a .cs Skip.
@@ -306,10 +281,7 @@ def main() -> None:
     if not all_cites and not uncited_rows:
         sys.exit(0)
 
-    if all_cites:
-        states = query_states(all_cites)
-    else:
-        states = {}
+    states = query_states(all_cites) if all_cites else {}
 
     offences: list[str] = []
 
@@ -328,12 +300,9 @@ def main() -> None:
             f"→ missing #NNNN"
         )
 
-    if offences:
-        for o in offences:
-            print(o)
-        sys.exit(1)
-    else:
-        sys.exit(0)
+    for o in offences:
+        print(o)
+    sys.exit(1 if offences else 0)
 
 
 if __name__ == "__main__":

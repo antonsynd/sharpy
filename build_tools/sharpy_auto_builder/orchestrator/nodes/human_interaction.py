@@ -11,11 +11,9 @@ from langgraph.types import interrupt
 
 from ..types import (
     OrchestratorState,
-    HumanQuestionPayload,
     HumanReviewPayload,
     HumanResponse,
 )
-from ...human_loop import QuestionPriority
 
 if TYPE_CHECKING:
     from ..core import Orchestrator
@@ -164,70 +162,6 @@ class HumanInteractionNodes:
             "messages": messages,
         }
 
-    def _ask_human_question(
-        self: "Orchestrator",
-        task_id: str,
-        question: str,
-        priority: str = "medium",
-        context: str = "",
-        options: Optional[list[str]] = None,
-    ) -> dict:
-        """
-        Ask human a question using native LangGraph interrupt.
-
-        Args:
-            task_id: ID of the task this question is about
-            question: The question to ask
-            priority: Priority level ("high", "medium", "low")
-            context: Additional context for the question
-            options: Optional list of predefined answer options
-
-        Returns:
-            Dictionary containing the human's response
-        """
-        # Get task description for context
-        task_description = ""
-        current_task = self.ground_truth.get_task_by_id(task_id)
-        if current_task:
-            task_description = current_task.description or current_task.title
-
-        # Build the question payload (idempotent)
-        question_payload: HumanQuestionPayload = {
-            "type": "question",
-            "task_id": task_id,
-            "task_description": task_description,
-            "question": question,
-            "priority": priority,
-            "context": context,
-            "options": options,
-        }
-
-        # Log that we're asking a question
-        self._log_execution(
-            event_type="human_question_asked",
-            task_id=task_id,
-            extra={
-                "question": question[:100],
-                "priority": priority,
-                "has_options": options is not None,
-            },
-        )
-
-        # Call interrupt - this will pause execution and wait for human response
-        human_response: dict = interrupt(question_payload)
-
-        # After resume: Log the response
-        self._log_execution(
-            event_type="human_question_answered",
-            task_id=task_id,
-            extra={
-                "answer": str(human_response.get("value", ""))[:100],
-                "has_feedback": bool(human_response.get("additional_feedback")),
-            },
-        )
-
-        return human_response
-
     @staticmethod
     def _validate_review_response(response: dict) -> tuple[bool, Optional[str]]:
         """
@@ -302,56 +236,3 @@ class HumanInteractionNodes:
                 return False, "'additional_feedback' must be a string if provided"
 
         return True, None
-
-    def _interrupt_with_validation(
-        self: "Orchestrator",
-        payload: dict,
-        validator: callable,
-        max_attempts: int = 3,
-    ) -> dict:
-        """
-        Call interrupt with validation loop, re-prompting on invalid input.
-
-        Args:
-            payload: The interrupt payload to send
-            validator: Function that validates response
-            max_attempts: Maximum number of attempts before giving up
-
-        Returns:
-            Valid response dictionary
-
-        Raises:
-            RuntimeError: If max attempts exceeded without valid response
-        """
-        attempt = 0
-
-        while attempt < max_attempts:
-            attempt += 1
-
-            response = interrupt(payload)
-
-            is_valid, error_message = validator(response)
-
-            if is_valid:
-                return response
-
-            self._log_execution(
-                event_type="invalid_interrupt_response",
-                task_id=payload.get("task_id", "unknown"),
-                extra={
-                    "attempt": attempt,
-                    "error": error_message,
-                    "max_attempts": max_attempts,
-                },
-            )
-
-            payload["validation_error"] = error_message
-            payload["attempt"] = attempt
-
-        error_msg = f"Failed to get valid response after {max_attempts} attempts"
-        self._log_execution(
-            event_type="interrupt_validation_failed",
-            task_id=payload.get("task_id", "unknown"),
-            error=error_msg,
-        )
-        raise RuntimeError(error_msg)

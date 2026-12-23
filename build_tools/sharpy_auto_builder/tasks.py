@@ -168,6 +168,28 @@ class TaskExecutionResult:
         return cls(**filtered_data)
 
 
+def _failed_result(
+    error: str,
+    backend: str,
+    duration: float,
+    input_hash: str,
+    metadata: Dict[str, Any],
+    model: Optional[str] = None,
+) -> TaskExecutionResult:
+    """Build the result of a task that failed before producing output."""
+    return TaskExecutionResult(
+        success=False,
+        output="",
+        error=error,
+        backend=backend,
+        model=model,
+        duration_seconds=duration,
+        exit_code=-1,
+        input_hash=input_hash,
+        metadata=metadata,
+    )
+
+
 # ============================================================================
 # Task-Wrapped CLI Execution Functions
 # ============================================================================
@@ -254,20 +276,13 @@ async def execute_claude_cli(
                 pass  # Process may have already exited
 
             duration = time.time() - start_time
-            return TaskExecutionResult(
-                success=False,
-                output="",
-                error=f"CLI execution timed out after {duration:.1f}s (limit: {timeout:.0f}s)",
-                backend="claude-code",
+            return _failed_result(
+                f"CLI execution timed out after {duration:.1f}s (limit: {timeout:.0f}s)",
+                "claude-code",
+                duration,
+                input_hash,
+                {"task_id": task_id, "attempt": attempt, "timed_out": True},
                 model=model or "default",
-                duration_seconds=duration,
-                exit_code=-1,
-                input_hash=input_hash,
-                metadata={
-                    "task_id": task_id,
-                    "attempt": attempt,
-                    "timed_out": True,
-                },
             )
 
         duration = time.time() - start_time
@@ -297,34 +312,22 @@ async def execute_claude_cli(
         )
 
     except FileNotFoundError:
-        return TaskExecutionResult(
-            success=False,
-            output="",
-            error="Claude Code CLI not found. Ensure 'claude' is installed and in PATH.",
-            backend="claude-code",
+        return _failed_result(
+            "Claude Code CLI not found. Ensure 'claude' is installed and in PATH.",
+            "claude-code",
+            time.time() - start_time,
+            input_hash,
+            {"task_id": task_id, "attempt": attempt},
             model=model or "default",
-            duration_seconds=time.time() - start_time,
-            exit_code=-1,
-            input_hash=input_hash,
-            metadata={
-                "task_id": task_id,
-                "attempt": attempt,
-            },
         )
     except Exception as e:
-        return TaskExecutionResult(
-            success=False,
-            output="",
-            error=str(e),
-            backend="claude-code",
+        return _failed_result(
+            str(e),
+            "claude-code",
+            time.time() - start_time,
+            input_hash,
+            {"task_id": task_id, "attempt": attempt},
             model=model or "default",
-            duration_seconds=time.time() - start_time,
-            exit_code=-1,
-            input_hash=input_hash,
-            metadata={
-                "task_id": task_id,
-                "attempt": attempt,
-            },
         )
 
 
@@ -405,20 +408,13 @@ async def execute_copilot_cli(
                 pass  # Process may have already exited
 
             duration = time.time() - start_time
-            return TaskExecutionResult(
-                success=False,
-                output="",
-                error=f"CLI execution timed out after {duration:.1f}s (limit: {timeout:.0f}s)",
-                backend="copilot",
+            return _failed_result(
+                f"CLI execution timed out after {duration:.1f}s (limit: {timeout:.0f}s)",
+                "copilot",
+                duration,
+                input_hash,
+                {"task_id": task_id, "attempt": attempt, "timed_out": True},
                 model="default",
-                duration_seconds=duration,
-                exit_code=-1,
-                input_hash=input_hash,
-                metadata={
-                    "task_id": task_id,
-                    "attempt": attempt,
-                    "timed_out": True,
-                },
             )
 
         duration = time.time() - start_time
@@ -454,34 +450,22 @@ async def execute_copilot_cli(
         )
 
     except FileNotFoundError:
-        return TaskExecutionResult(
-            success=False,
-            output="",
-            error="Copilot CLI not found. Ensure 'copilot' is installed and in PATH.",
-            backend="copilot",
+        return _failed_result(
+            "Copilot CLI not found. Ensure 'copilot' is installed and in PATH.",
+            "copilot",
+            time.time() - start_time,
+            input_hash,
+            {"task_id": task_id, "attempt": attempt},
             model="default",
-            duration_seconds=time.time() - start_time,
-            exit_code=-1,
-            input_hash=input_hash,
-            metadata={
-                "task_id": task_id,
-                "attempt": attempt,
-            },
         )
     except Exception as e:
-        return TaskExecutionResult(
-            success=False,
-            output="",
-            error=str(e),
-            backend="copilot",
+        return _failed_result(
+            str(e),
+            "copilot",
+            time.time() - start_time,
+            input_hash,
+            {"task_id": task_id, "attempt": attempt},
             model="default",
-            duration_seconds=time.time() - start_time,
-            exit_code=-1,
-            input_hash=input_hash,
-            metadata={
-                "task_id": task_id,
-                "attempt": attempt,
-            },
         )
 
 
@@ -521,19 +505,12 @@ async def run_tests(
     try:
         cmd_parts = shlex.split(test_command)
     except ValueError as e:
-        return TaskExecutionResult(
-            success=False,
-            output="",
-            error=f"Failed to parse test command: {e}",
-            backend="test-runner",
-            duration_seconds=time.time() - start_time,
-            exit_code=-1,
-            input_hash=input_hash,
-            metadata={
-                "task_id": task_id,
-                "attempt": attempt,
-                "command": test_command,
-            },
+        return _failed_result(
+            f"Failed to parse test command: {e}",
+            "test-runner",
+            time.time() - start_time,
+            input_hash,
+            {"task_id": task_id, "attempt": attempt, "command": test_command},
         )
 
     try:
@@ -565,15 +542,12 @@ async def run_tests(
                 pass  # Process may have already exited
 
             duration = time.time() - start_time
-            return TaskExecutionResult(
-                success=False,
-                output="",
-                error=f"Test execution timed out after {duration:.1f}s (limit: {timeout:.0f}s)",
-                backend="test-runner",
-                duration_seconds=duration,
-                exit_code=-1,
-                input_hash=input_hash,
-                metadata={
+            return _failed_result(
+                f"Test execution timed out after {duration:.1f}s (limit: {timeout:.0f}s)",
+                "test-runner",
+                duration,
+                input_hash,
+                {
                     "task_id": task_id,
                     "attempt": attempt,
                     "timed_out": True,
@@ -608,34 +582,20 @@ async def run_tests(
     except FileNotFoundError:
         # Command not found (e.g., pytest not installed)
         cmd_name = cmd_parts[0] if cmd_parts else test_command
-        return TaskExecutionResult(
-            success=False,
-            output="",
-            error=f"Test command not found: {cmd_name}. Ensure it is installed and in PATH.",
-            backend="test-runner",
-            duration_seconds=time.time() - start_time,
-            exit_code=-1,
-            input_hash=input_hash,
-            metadata={
-                "task_id": task_id,
-                "attempt": attempt,
-                "command": test_command,
-            },
+        return _failed_result(
+            f"Test command not found: {cmd_name}. Ensure it is installed and in PATH.",
+            "test-runner",
+            time.time() - start_time,
+            input_hash,
+            {"task_id": task_id, "attempt": attempt, "command": test_command},
         )
     except Exception as e:
-        return TaskExecutionResult(
-            success=False,
-            output="",
-            error=str(e),
-            backend="test-runner",
-            duration_seconds=time.time() - start_time,
-            exit_code=-1,
-            input_hash=input_hash,
-            metadata={
-                "task_id": task_id,
-                "attempt": attempt,
-                "command": test_command,
-            },
+        return _failed_result(
+            str(e),
+            "test-runner",
+            time.time() - start_time,
+            input_hash,
+            {"task_id": task_id, "attempt": attempt, "command": test_command},
         )
 
 

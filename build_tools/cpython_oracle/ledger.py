@@ -118,10 +118,6 @@ class LedgerEntry:
     origin: Optional[str] = None
     source: Optional[str] = None
 
-    def key(self) -> Tuple[str, str]:
-        """The (module, test) identity the dual-run matches outcomes against."""
-        return (self.module, self.test)
-
     def to_dict(self) -> Dict[str, object]:
         data: Dict[str, object] = {
             "kind": self.kind,
@@ -418,10 +414,6 @@ def render_ledger(data: Dict[str, object]) -> str:
         width=100,
     )
     return buffer.getvalue()
-
-
-def write_ledger(data: Dict[str, object], path: Path = DEFAULT_LEDGER_PATH) -> None:
-    path.write_text(render_ledger(data), encoding="utf-8")
 
 
 def load_ledger(path: Path = DEFAULT_LEDGER_PATH) -> Dict[str, object]:
