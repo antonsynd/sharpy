@@ -2,6 +2,7 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Semantic;
 using Sharpy.Compiler.Services;
+using Sharpy.Compiler.Shared;
 using Sharpy.Lsp.Handlers;
 using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 using SCG = System.Collections.Generic;
@@ -442,20 +443,18 @@ internal sealed class InlineProvider : ICodeActionProvider
 
     /// <summary>
     /// Checks whether the variable with the given name is reassigned anywhere in the AST.
-    /// Looks for Assignment statements where the target is an Identifier with the matching name.
     /// </summary>
     private static bool HasReassignment(Module ast, string variableName)
     {
-        if (CheckReassignmentInBody(ast.Body, variableName))
-            return true;
-
         // Every binding target anywhere — a tuple or starred target (`let pair, other = …`, `first, *tail = …`),
         // a `for` target — not only a bare-name assignment: substituting a value for a name that is BOUND there
         // does not parse (P47, #2232).
-        var finder = new BindingTargetFinder(variableName);
-        foreach (var statement in ast.Body)
-            finder.Visit(statement);
-        return finder.Found;
+        return AstHelper.ContainsDescendant(
+            ast,
+            node => (node is Assignment assign && Names(assign.Target)) || (node is ForStatement loop && Names(loop.Target)));
+
+        bool Names(Expression target) =>
+            AstHelper.ContainsDescendant(target, node => node is Identifier id && id.Name == variableName);
     }
 
     /// <summary>
@@ -543,134 +542,6 @@ internal sealed class InlineProvider : ICodeActionProvider
             Found.Add(node);
             base.VisitIdentifier(node);
         }
-    }
-
-    /// <summary>Finds <c>name</c> among the identifiers of any assignment or <c>for</c> target.</summary>
-    private sealed class BindingTargetFinder(string name) : AstVisitor
-    {
-        public bool Found { get; private set; }
-
-        public override void VisitAssignment(Assignment node)
-        {
-            Found |= Names(node.Target);
-            base.VisitAssignment(node);
-        }
-
-        public override void VisitForStatement(ForStatement node)
-        {
-            Found |= Names(node.Target);
-            base.VisitForStatement(node);
-        }
-
-        private bool Names(Expression target)
-        {
-            var collector = new NameCollector(name);
-            collector.Visit(target);
-            return collector.Found;
-        }
-    }
-
-    private sealed class NameCollector(string name) : AstVisitor
-    {
-        public bool Found { get; private set; }
-
-        public override void VisitIdentifier(Identifier node)
-        {
-            if (node.Name == name)
-                Found = true;
-            base.VisitIdentifier(node);
-        }
-    }
-
-    /// <summary>
-    /// Recursively checks a list of statements for reassignment of the given variable.
-    /// </summary>
-    private static bool CheckReassignmentInBody(
-        System.Collections.Immutable.ImmutableArray<Statement> body,
-        string variableName)
-    {
-        foreach (var stmt in body)
-        {
-            if (CheckReassignmentInStatement(stmt, variableName))
-                return true;
-        }
-        return false;
-    }
-
-    /// <summary>
-    /// Checks a single statement (and its nested bodies) for reassignment.
-    /// </summary>
-    private static bool CheckReassignmentInStatement(Statement stmt, string variableName)
-    {
-        switch (stmt)
-        {
-            case Assignment assign:
-                if (assign.Target is Identifier id && id.Name == variableName)
-                    return true;
-                break;
-
-            case IfStatement ifStmt:
-                if (CheckReassignmentInBody(ifStmt.ThenBody, variableName))
-                    return true;
-                foreach (var elif in ifStmt.ElifClauses)
-                {
-                    if (CheckReassignmentInBody(elif.Body, variableName))
-                        return true;
-                }
-                if (CheckReassignmentInBody(ifStmt.ElseBody, variableName))
-                    return true;
-                break;
-
-            case ForStatement forStmt:
-                if (CheckReassignmentInBody(forStmt.Body, variableName))
-                    return true;
-                if (CheckReassignmentInBody(forStmt.ElseBody, variableName))
-                    return true;
-                break;
-
-            case WhileStatement whileStmt:
-                if (CheckReassignmentInBody(whileStmt.Body, variableName))
-                    return true;
-                if (CheckReassignmentInBody(whileStmt.ElseBody, variableName))
-                    return true;
-                break;
-
-            case TryStatement tryStmt:
-                if (CheckReassignmentInBody(tryStmt.Body, variableName))
-                    return true;
-                foreach (var handler in tryStmt.Handlers)
-                {
-                    if (CheckReassignmentInBody(handler.Body, variableName))
-                        return true;
-                }
-                if (CheckReassignmentInBody(tryStmt.ElseBody, variableName))
-                    return true;
-                if (CheckReassignmentInBody(tryStmt.FinallyBody, variableName))
-                    return true;
-                break;
-
-            case WithStatement withStmt:
-                if (CheckReassignmentInBody(withStmt.Body, variableName))
-                    return true;
-                break;
-
-            case FunctionDef funcDef:
-                // Check inside nested function bodies as well
-                if (CheckReassignmentInBody(funcDef.Body, variableName))
-                    return true;
-                break;
-
-            case ClassDef classDef:
-                if (CheckReassignmentInBody(classDef.Body, variableName))
-                    return true;
-                break;
-            default:
-                // walker-default-contract: any kind not listed above is deliberately ignored by
-                // this walker (rostered in DispatchSiteInventoryTests).
-                break;
-        }
-
-        return false;
     }
 
     /// <summary>
