@@ -53,6 +53,7 @@ internal sealed class TriviaCursor
     // Facts of the token stream (null when built from the AST).
     private readonly string? _source;
     private readonly List<Token>? _codeTokens;
+    private readonly int[]? _codePositions;
     private readonly List<int>? _boundaries;
     private readonly int[]? _codeLines;
     private readonly HashSet<int>? _linesStartingInsideLiteral;
@@ -66,6 +67,7 @@ internal sealed class TriviaCursor
         _placements = placements;
         _source = source;
         _codeTokens = codeTokens;
+        _codePositions = codeTokens?.Select(t => t.Position).ToArray();
         _boundaries = boundaries;
         _codeLines = codeLines;
         _linesStartingInsideLiteral = linesStartingInsideLiteral;
@@ -338,8 +340,8 @@ internal sealed class TriviaCursor
         if (_codeTokens == null)
             return false;
         var end = SourceEnd(parserEnd);
-        var next = _codeTokens.FirstOrDefault(t => t.Position >= end);
-        return next != null && next.Line == EndLineOf(parserEnd);
+        var next = CountBelow(_codePositions!, end);
+        return next < _codeTokens.Count && _codeTokens[next].Line == EndLineOf(parserEnd);
     }
 
     /// <summary>True when only whitespace precedes <paramref name="offset"/> on its source line.</summary>
@@ -361,16 +363,23 @@ internal sealed class TriviaCursor
     private int NextCodeLine(int afterLine)
     {
         var lines = _codeLines!;
-        int lo = 0, hi = lines.Length;
+        var next = CountBelow(lines, afterLine + 1);
+        return next < lines.Length ? lines[next] : int.MaxValue;
+    }
+
+    /// <summary>How many items of the ascending list <paramref name="sorted"/> are less than <paramref name="limit"/>: the index of the first that is not.</summary>
+    private static int CountBelow(IReadOnlyList<int> sorted, int limit)
+    {
+        int lo = 0, hi = sorted.Count;
         while (lo < hi)
         {
             var mid = (lo + hi) / 2;
-            if (lines[mid] <= afterLine)
+            if (sorted[mid] < limit)
                 lo = mid + 1;
             else
                 hi = mid;
         }
-        return lo < lines.Length ? lines[lo] : int.MaxValue;
+        return lo;
     }
 
     /// <summary>
@@ -424,27 +433,13 @@ internal sealed class TriviaCursor
     {
         if (_codeTokens == null || _boundaries == null || _source == null)
             return parserEnd;
-        Token? last = null;
-        foreach (var t in _codeTokens)
-        {
-            if (t.Position >= parserEnd)
-                break;
-            last = t;
-        }
-        if (last == null)
+        var tokensBefore = CountBelow(_codePositions!, parserEnd);
+        if (tokensBefore == 0)
             return parserEnd;
 
-        var next = _source.Length;
-        foreach (var b in _boundaries)
-        {
-            if (b > last.Position)
-            {
-                next = Math.Min(next, b);
-                break;
-            }
-        }
-
-        var end = next;
+        var last = _codeTokens[tokensBefore - 1];
+        var next = CountBelow(_boundaries, last.Position + 1);
+        var end = next < _boundaries.Count ? Math.Min(_source.Length, _boundaries[next]) : _source.Length;
         while (end > last.Position + 1 && char.IsWhiteSpace(_source[end - 1]))
             end--;
         return end;
@@ -461,16 +456,7 @@ internal sealed class TriviaCursor
         if (_lineStarts == null || parserEnd <= 0)
             return 0;
         var last = Math.Max(0, SourceEnd(parserEnd) - 1);
-        int lo = 0, hi = _lineStarts.Count;
-        while (lo < hi)
-        {
-            var mid = (lo + hi) / 2;
-            if (_lineStarts[mid] <= last)
-                lo = mid + 1;
-            else
-                hi = mid;
-        }
-        return lo;
+        return CountBelow(_lineStarts, last + 1);
     }
 
     /// <summary>The 0-based column of <paramref name="offset"/> in its source line.</summary>
