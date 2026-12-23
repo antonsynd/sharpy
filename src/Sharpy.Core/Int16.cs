@@ -49,10 +49,6 @@ namespace Sharpy
             {
                 throw new ValueError("cannot convert float NaN to int");
             }
-            if (float.IsPositiveInfinity(f) || float.IsNegativeInfinity(f))
-            {
-                throw new OverflowError($"Value {f} is out of range for int16");
-            }
             if (f < short.MinValue || f > short.MaxValue)
             {
                 throw new OverflowError($"Value {f} is out of range for int16");
@@ -69,7 +65,7 @@ namespace Sharpy
             {
                 throw new ValueError("cannot convert float NaN to int");
             }
-            if (double.IsInfinity(d) || d < short.MinValue || d > short.MaxValue)
+            if (d < short.MinValue || d > short.MaxValue)
             {
                 throw new OverflowError($"Value {d} is out of range for int16");
             }
