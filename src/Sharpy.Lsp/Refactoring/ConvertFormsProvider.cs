@@ -69,16 +69,15 @@ internal sealed class ConvertFormsProvider : ICodeActionProvider
             return;
 
         // All conditions must be equality comparisons against the same variable
-        var scrutinee = TryExtractCommonScrutinee(ifStmt);
-        if (scrutinee is null)
+        if (EqualityOperands(ifStmt.Test) is not { } head)
             return;
 
+        var scrutinee = head.Name;
         var source = SourceLines.Of(sourceText);
         var clauses = new SCG.List<Clause>();
 
         // Extract the literal from the if-condition
-        var ifLiteral = ExtractLiteralFromEqualityCheck(ifStmt.Test, scrutinee);
-        if (ifLiteral is null || FormatLiteral(ifLiteral, source) is not { } ifLiteralText)
+        if (FormatLiteral(head.Literal, source) is not { } ifLiteralText)
             return;
         clauses.Add(new Clause(ifStmt.LineStart, HeaderEnd(ifStmt.LineStart, ifStmt.HeaderLineEnd),
             $"case {ifLiteralText}:", ifStmt.ThenBody));
@@ -86,8 +85,8 @@ internal sealed class ConvertFormsProvider : ICodeActionProvider
         // Extract literals from elif clauses
         foreach (var elif in ifStmt.ElifClauses)
         {
-            var elifLiteral = ExtractLiteralFromEqualityCheck(elif.Test, scrutinee);
-            if (elifLiteral is null || FormatLiteral(elifLiteral, source) is not { } elifLiteralText)
+            if (EqualityOperands(elif.Test) is not { } arm || arm.Name != scrutinee
+                || FormatLiteral(arm.Literal, source) is not { } elifLiteralText)
                 return;
             clauses.Add(new Clause(elif.LineStart, HeaderEnd(elif.LineStart, elif.HeaderLineEnd),
                 $"case {elifLiteralText}:", elif.Body));
@@ -128,57 +127,18 @@ internal sealed class ConvertFormsProvider : ICodeActionProvider
     }
 
     /// <summary>
-    /// Checks that every condition in the if/elif chain is an equality check
-    /// against the same identifier, and returns that identifier name.
-    /// </summary>
-    private static string? TryExtractCommonScrutinee(IfStatement ifStmt)
-    {
-        var name = ExtractScrutineeFromEquality(ifStmt.Test);
-        if (name is null)
-            return null;
-
-        foreach (var elif in ifStmt.ElifClauses)
-        {
-            var elifName = ExtractScrutineeFromEquality(elif.Test);
-            if (elifName != name)
-                return null;
-        }
-
-        return name;
-    }
-
-    /// <summary>
     /// If the expression is <c>identifier == literal</c> or <c>literal == identifier</c>,
-    /// returns the identifier name.
+    /// returns the identifier name and the literal.
     /// </summary>
-    private static string? ExtractScrutineeFromEquality(Expression expr)
+    private static (string Name, Expression Literal)? EqualityOperands(Expression expr)
     {
         if (expr is not BinaryOp { Operator: BinaryOperator.Equal } binOp)
             return null;
 
         if (binOp.Left is Identifier leftId && IsLiteralExpression(binOp.Right))
-            return leftId.Name;
+            return (leftId.Name, binOp.Right);
         if (binOp.Right is Identifier rightId && IsLiteralExpression(binOp.Left))
-            return rightId.Name;
-
-        return null;
-    }
-
-    /// <summary>
-    /// Given an equality check and the scrutinee name, returns the literal side.
-    /// </summary>
-    private static Expression? ExtractLiteralFromEqualityCheck(Expression expr, string scrutineeName)
-    {
-        if (expr is not BinaryOp { Operator: BinaryOperator.Equal } binOp)
-            return null;
-
-        if (binOp.Left is Identifier { Name: var leftName } && leftName == scrutineeName
-            && IsLiteralExpression(binOp.Right))
-            return binOp.Right;
-
-        if (binOp.Right is Identifier { Name: var rightName } && rightName == scrutineeName
-            && IsLiteralExpression(binOp.Left))
-            return binOp.Left;
+            return (rightId.Name, binOp.Left);
 
         return null;
     }
