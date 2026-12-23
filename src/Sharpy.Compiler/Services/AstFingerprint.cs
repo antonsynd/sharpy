@@ -127,32 +127,28 @@ public static class AstFingerprint
         return true;
     }
 
-    private static bool ParametersEqual(ImmutableArray<Parameter> a, ImmutableArray<Parameter> b)
+    /// <summary>
+    /// Whether two arrays have the same length and pairwise equal elements, in order.
+    /// Callers pass a method group or a <c>static</c> lambda, so a comparison allocates nothing.
+    /// </summary>
+    private static bool AllEqual<T>(ImmutableArray<T> a, ImmutableArray<T> b, Func<T, T, bool> elementEquals)
     {
         if (a.Length != b.Length)
             return false;
         for (int i = 0; i < a.Length; i++)
         {
-            if (a[i].Name != b[i].Name)
+            if (!elementEquals(a[i], b[i]))
                 return false;
-            if (!TypeAnnotationEquals(a[i].Type, b[i].Type))
-                return false;
-            // Default values are part of the signature for re-analysis purposes
         }
         return true;
     }
 
-    private static bool TypeParamsEqual(ImmutableArray<TypeParameterDef> a, ImmutableArray<TypeParameterDef> b)
-    {
-        if (a.Length != b.Length)
-            return false;
-        for (int i = 0; i < a.Length; i++)
-        {
-            if (a[i].Name != b[i].Name)
-                return false;
-        }
-        return true;
-    }
+    // Default values are part of the signature for re-analysis purposes
+    private static bool ParametersEqual(ImmutableArray<Parameter> a, ImmutableArray<Parameter> b) =>
+        AllEqual(a, b, static (x, y) => x.Name == y.Name && TypeAnnotationEquals(x.Type, y.Type));
+
+    private static bool TypeParamsEqual(ImmutableArray<TypeParameterDef> a, ImmutableArray<TypeParameterDef> b) =>
+        AllEqual(a, b, static (x, y) => x.Name == y.Name);
 
     private static bool TypeAnnotationEquals(TypeAnnotation? a, TypeAnnotation? b)
     {
@@ -170,107 +166,43 @@ public static class AstFingerprint
             && TypeAnnotationsEqual(a.TypeArguments, b.TypeArguments);
     }
 
-    private static bool TupleNamesEqual(ImmutableArray<string?> a, ImmutableArray<string?> b)
-    {
-        if (a.Length != b.Length)
-            return false;
-        for (int i = 0; i < a.Length; i++)
-        {
-            if (a[i] != b[i])
-                return false;
-        }
-        return true;
-    }
+    private static bool TupleNamesEqual(ImmutableArray<string?> a, ImmutableArray<string?> b) =>
+        AllEqual(a, b, static (x, y) => x == y);
 
-    private static bool TypeAnnotationsEqual(ImmutableArray<TypeAnnotation> a, ImmutableArray<TypeAnnotation> b)
-    {
-        if (a.Length != b.Length)
-            return false;
-        for (int i = 0; i < a.Length; i++)
-        {
-            if (!TypeAnnotationEquals(a[i], b[i]))
-                return false;
-        }
-        return true;
-    }
+    private static bool TypeAnnotationsEqual(ImmutableArray<TypeAnnotation> a, ImmutableArray<TypeAnnotation> b) =>
+        AllEqual(a, b, TypeAnnotationEquals);
 
-    private static bool DecoratorsEqual(ImmutableArray<Decorator> a, ImmutableArray<Decorator> b)
-    {
-        if (a.Length != b.Length)
-            return false;
-        for (int i = 0; i < a.Length; i++)
-        {
-            if (a[i].Name != b[i].Name)
-                return false;
-            // Decorator arguments affect semantics (e.g., @[dll_import("old.dll")] vs @[dll_import("new.dll")]).
-            // Conservatively treat any decorator with arguments as structural if arguments differ.
-            if (!ExpressionsEqual(a[i].Arguments, b[i].Arguments))
-                return false;
-            if (!KeywordArgumentsEqual(a[i].KeywordArguments, b[i].KeywordArguments))
-                return false;
-        }
-        return true;
-    }
+    // Decorator arguments affect semantics (e.g., @[dll_import("old.dll")] vs @[dll_import("new.dll")]).
+    // Conservatively treat any decorator with arguments as structural if arguments differ.
+    private static bool DecoratorsEqual(ImmutableArray<Decorator> a, ImmutableArray<Decorator> b) =>
+        AllEqual(a, b, static (x, y) => x.Name == y.Name
+            && ExpressionsEqual(x.Arguments, y.Arguments)
+            && KeywordArgumentsEqual(x.KeywordArguments, y.KeywordArguments));
 
-    private static bool ExpressionsEqual(ImmutableArray<Expression> a, ImmutableArray<Expression> b)
-    {
-        if (a.Length != b.Length)
-            return false;
-        for (int i = 0; i < a.Length; i++)
-        {
-            if (!ExpressionEquals(a[i], b[i]))
-                return false;
-        }
-        return true;
-    }
+    private static bool ExpressionsEqual(ImmutableArray<Expression> a, ImmutableArray<Expression> b) =>
+        AllEqual(a, b, ExpressionEquals);
 
     private static bool KeywordArgumentsEqual(
-        ImmutableArray<KeywordArgument> a, ImmutableArray<KeywordArgument> b)
-    {
-        if (a.Length != b.Length)
-            return false;
-        for (int i = 0; i < a.Length; i++)
-        {
-            if (a[i].Name != b[i].Name)
-                return false;
-            if (!ExpressionEquals(a[i].Value, b[i].Value))
-                return false;
-        }
-        return true;
-    }
+        ImmutableArray<KeywordArgument> a, ImmutableArray<KeywordArgument> b) =>
+        AllEqual(a, b, static (x, y) => x.Name == y.Name && ExpressionEquals(x.Value, y.Value));
 
-    private static bool ImportAliasesEqual(ImmutableArray<ImportAlias> a, ImmutableArray<ImportAlias> b)
-    {
-        if (a.Length != b.Length)
-            return false;
-        for (int i = 0; i < a.Length; i++)
-        {
-            if (a[i].Name != b[i].Name || a[i].AsName != b[i].AsName)
-                return false;
-        }
-        return true;
-    }
+    private static bool ImportAliasesEqual(ImmutableArray<ImportAlias> a, ImmutableArray<ImportAlias> b) =>
+        AllEqual(a, b, static (x, y) => x.Name == y.Name && x.AsName == y.AsName);
+
+    private static bool DeclaredNamesEqual(ImmutableArray<DeclaredName> a, ImmutableArray<DeclaredName> b) =>
+        AllEqual(a, b, static (x, y) => x.Name == y.Name);
 
     /// <summary>
     /// Compares two statement bodies for structural equality, ignoring position info.
     /// Uses ToString() on statements as a pragmatic heuristic — if the textual
     /// representation (minus positions) differs, the body has changed.
     /// </summary>
-    private static bool BodyEquals(ImmutableArray<Statement> a, ImmutableArray<Statement> b)
-    {
-        if (a.Length != b.Length)
-            return false;
-        for (int i = 0; i < a.Length; i++)
-        {
-            // Use record ToString which includes all fields including positions.
-            // We need a position-independent comparison, so compare the debug representation.
-            // Since we can't easily strip positions from records, compare field-by-field
-            // for simple cases, and fall back to assuming changed for complex bodies.
-            if (!StatementStructuralEquals(a[i], b[i]))
-                return false;
-        }
-        return true;
-    }
+    private static bool BodyEquals(ImmutableArray<Statement> a, ImmutableArray<Statement> b) =>
+        // Use record ToString which includes all fields including positions.
+        // We need a position-independent comparison, so compare the debug representation.
+        // Since we can't easily strip positions from records, compare field-by-field
+        // for simple cases, and fall back to assuming changed for complex bodies.
+        AllEqual(a, b, StatementStructuralEquals);
 
     /// <summary>
     /// Checks if two statements are structurally equal ignoring position info.
@@ -304,9 +236,9 @@ public static class AstFingerprint
             (PassStatement, PassStatement) => true,
             // `global x` / `nonlocal x` decide which binding the body's stores write (N6).
             (GlobalStatement ga, GlobalStatement gb) =>
-                ga.Names.Select(n => n.Name).SequenceEqual(gb.Names.Select(n => n.Name)),
+                DeclaredNamesEqual(ga.Names, gb.Names),
             (NonlocalStatement na, NonlocalStatement nb) =>
-                na.Names.Select(n => n.Name).SequenceEqual(nb.Names.Select(n => n.Name)),
+                DeclaredNamesEqual(na.Names, nb.Names),
             (BreakStatement, BreakStatement) => true,
             (ContinueStatement, ContinueStatement) => true,
             (IfStatement ia, IfStatement ib) =>
@@ -341,66 +273,23 @@ public static class AstFingerprint
         };
     }
 
-    private static bool ElifClausesEqual(ImmutableArray<ElifClause> a, ImmutableArray<ElifClause> b)
-    {
-        if (a.Length != b.Length)
-            return false;
-        for (int i = 0; i < a.Length; i++)
-        {
-            if (!ExpressionEquals(a[i].Test, b[i].Test))
-                return false;
-            if (!BodyEquals(a[i].Body, b[i].Body))
-                return false;
-        }
-        return true;
-    }
+    private static bool ElifClausesEqual(ImmutableArray<ElifClause> a, ImmutableArray<ElifClause> b) =>
+        AllEqual(a, b, static (x, y) => ExpressionEquals(x.Test, y.Test) && BodyEquals(x.Body, y.Body));
 
-    private static bool ExceptHandlersEqual(ImmutableArray<ExceptHandler> a, ImmutableArray<ExceptHandler> b)
-    {
-        if (a.Length != b.Length)
-            return false;
-        for (int i = 0; i < a.Length; i++)
-        {
-            if (a[i].Name != b[i].Name)
-                return false;
-            if (!TypeAnnotationEquals(a[i].ExceptionType, b[i].ExceptionType))
-                return false;
-            if (!BodyEquals(a[i].Body, b[i].Body))
-                return false;
-        }
-        return true;
-    }
+    private static bool ExceptHandlersEqual(ImmutableArray<ExceptHandler> a, ImmutableArray<ExceptHandler> b) =>
+        AllEqual(a, b, static (x, y) => x.Name == y.Name
+            && TypeAnnotationEquals(x.ExceptionType, y.ExceptionType)
+            && BodyEquals(x.Body, y.Body));
 
-    private static bool WithItemsEqual(ImmutableArray<WithItem> a, ImmutableArray<WithItem> b)
-    {
-        if (a.Length != b.Length)
-            return false;
-        for (int i = 0; i < a.Length; i++)
-        {
-            if (!ExpressionEquals(a[i].Target, b[i].Target))
-                return false;
-            if (!ExpressionEquals(a[i].ContextExpression, b[i].ContextExpression))
-                return false;
-        }
-        return true;
-    }
+    private static bool WithItemsEqual(ImmutableArray<WithItem> a, ImmutableArray<WithItem> b) =>
+        AllEqual(a, b, static (x, y) => ExpressionEquals(x.Target, y.Target)
+            && ExpressionEquals(x.ContextExpression, y.ContextExpression));
 
-    private static bool MatchCasesEqual(ImmutableArray<MatchCase> a, ImmutableArray<MatchCase> b)
-    {
-        if (a.Length != b.Length)
-            return false;
-        for (int i = 0; i < a.Length; i++)
-        {
-            if (!ExpressionEquals(a[i].Guard, b[i].Guard))
-                return false;
-            if (!BodyEquals(a[i].Body, b[i].Body))
-                return false;
-            // Pattern comparison: conservative — different pattern types means changed
-            if (a[i].Pattern.GetType() != b[i].Pattern.GetType())
-                return false;
-        }
-        return true;
-    }
+    // Pattern comparison: conservative — different pattern types means changed
+    private static bool MatchCasesEqual(ImmutableArray<MatchCase> a, ImmutableArray<MatchCase> b) =>
+        AllEqual(a, b, static (x, y) => ExpressionEquals(x.Guard, y.Guard)
+            && BodyEquals(x.Body, y.Body)
+            && x.Pattern.GetType() == y.Pattern.GetType());
 
     /// <summary>
     /// Compares two expressions for structural equality ignoring positions.
@@ -433,8 +322,7 @@ public static class AstFingerprint
                 && ExpressionEquals(ua.Operand, ub.Operand),
             (FunctionCall fca, FunctionCall fcb) =>
                 ExpressionEquals(fca.Function, fcb.Function)
-                && fca.Arguments.Length == fcb.Arguments.Length
-                && fca.Arguments.Zip(fcb.Arguments).All(p => ExpressionEquals(p.First, p.Second)),
+                && ExpressionsEqual(fca.Arguments, fcb.Arguments),
             (MemberAccess aa, MemberAccess ab) =>
                 aa.Member == ab.Member
                 && ExpressionEquals(aa.Object, ab.Object),
