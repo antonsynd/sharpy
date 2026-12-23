@@ -223,12 +223,7 @@ internal sealed class LanguageService : IDisposable
 
         var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var oldCts = Interlocked.Exchange(ref _indexingCts, cts);
-        try
-        {
-            oldCts?.Cancel();
-        }
-        catch (ObjectDisposedException) { }
-        oldCts?.Dispose();
+        CancellableAnalysisScope.CancelAndDispose(oldCts);
 
         _ = Task.Run(async () =>
         {
@@ -914,26 +909,9 @@ internal sealed class LanguageService : IDisposable
 
     public void Dispose()
     {
-        try
-        { _lifetimeCts.Cancel(); }
-        catch (ObjectDisposedException) { }
-        _lifetimeCts.Dispose();
-
-        var cts = Interlocked.Exchange(ref _indexingCts, null);
-        try
-        { cts?.Cancel(); }
-        catch (ObjectDisposedException) { }
-        cts?.Dispose();
-
-        foreach (var kvp in _documentCts)
-        {
-            try
-            { kvp.Value.Cancel(); }
-            catch (ObjectDisposedException) { }
-            kvp.Value.Dispose();
-        }
-        _documentCts.Clear();
-
+        CancellableAnalysisScope.CancelAndDispose(_lifetimeCts);
+        CancellableAnalysisScope.CancelAndDispose(Interlocked.Exchange(ref _indexingCts, null));
+        CancellableAnalysisScope.CancelAll(_documentCts);
         _analysisLock.Dispose();
     }
 }

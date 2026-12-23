@@ -446,14 +446,7 @@ internal sealed class DocumentState : IDisposable
 
     public void Dispose()
     {
-        foreach (var kvp in _pendingCtsRegistry)
-        {
-            try
-            { kvp.Value.Cancel(); }
-            catch (ObjectDisposedException) { }
-            kvp.Value.Dispose();
-        }
-        _pendingCtsRegistry.Clear();
+        CancellableAnalysisScope.CancelAll(_pendingCtsRegistry);
         _analysisSemaphore.Dispose();
         _parseSemaphore.Dispose();
     }
