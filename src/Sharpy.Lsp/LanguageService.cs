@@ -214,9 +214,8 @@ internal sealed class LanguageService : IDisposable
     /// Cancels any previously running background indexing.
     /// </summary>
     /// <param name="workspaceRoot">The workspace root directory path.</param>
-    /// <param name="onComplete">Optional callback invoked after successful indexing.</param>
     /// <param name="ct">Cancellation token linked to the server lifetime.</param>
-    public void StartBackgroundIndexing(string workspaceRoot, Func<Task>? onComplete = null, CancellationToken ct = default)
+    public void StartBackgroundIndexing(string workspaceRoot, CancellationToken ct = default)
     {
         // Cancel any previous indexing (atomically swap to avoid races)
         Interlocked.Exchange(ref _state, StateIndexing);
@@ -229,11 +228,7 @@ internal sealed class LanguageService : IDisposable
         {
             try
             {
-                var success = await InitializeProjectAsync(workspaceRoot, cts.Token).ConfigureAwait(false);
-                if (success && onComplete != null)
-                {
-                    await onComplete().ConfigureAwait(false);
-                }
+                await InitializeProjectAsync(workspaceRoot, cts.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {

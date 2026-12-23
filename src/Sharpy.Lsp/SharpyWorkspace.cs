@@ -36,6 +36,8 @@ internal sealed class DocumentState : IDisposable
     private readonly SemaphoreSlim _parseSemaphore = new(1, 1);
     private readonly object _stateLock = new();
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _pendingCtsRegistry = new();
+    // Monotonically increasing version counter. Incremented on every edit.
+    // Used to detect and discard stale analysis results.
     private int _analysisVersion;
     private SemanticResult? _previousAnalysis;
     private ParseResult? _previousParseResult;
@@ -56,15 +58,6 @@ internal sealed class DocumentState : IDisposable
     // SharpyCompletionHandler's drift check.
     private SemanticResult? _lastGoodAnalysis;
     private SourceText? _lastGoodSourceText;
-
-    /// <summary>
-    /// Monotonically increasing version counter. Incremented on every edit.
-    /// Used to detect and discard stale analysis results.
-    /// </summary>
-    public int AnalysisVersion
-    {
-        get { lock (_stateLock) { return _analysisVersion; } }
-    }
 
     public DocumentState(string uri, string text, int version, int optionsGeneration)
     {
