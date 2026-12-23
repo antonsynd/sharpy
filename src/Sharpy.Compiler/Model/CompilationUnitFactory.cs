@@ -40,19 +40,6 @@ internal static class CompilationUnitFactory
     }
 
     /// <summary>
-    /// Creates a CompilationUnit from a source file.
-    /// </summary>
-    /// <param name="filePath">Full path to the source file.</param>
-    /// <param name="projectRoot">Path to the project root directory.</param>
-    /// <returns>A new CompilationUnit with source text loaded.</returns>
-    public static CompilationUnit CreateFromFile(string filePath, string projectRoot)
-    {
-        var sourceText = File.ReadAllText(filePath);
-        var modulePath = ComputeModulePath(filePath, projectRoot);
-        return new CompilationUnit(filePath, modulePath, sourceText);
-    }
-
-    /// <summary>
     /// Performs lexical analysis on a CompilationUnit.
     /// </summary>
     /// <param name="unit">The CompilationUnit to tokenize.</param>

@@ -26,7 +26,6 @@ Represents a complete Sharpy project being compiled:
 ### CompilationUnitFactory
 
 Factory methods for creating and processing CompilationUnits:
-- `CreateFromFile()` - Load source from file
 - `Lex()` / `Parse()` / `LexAndParse()` - Process compilation phases
 
 ## Usage
