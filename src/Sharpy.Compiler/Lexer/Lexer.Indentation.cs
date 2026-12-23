@@ -1,4 +1,3 @@
-using System.Text;
 using Sharpy.Compiler.Diagnostics;
 
 namespace Sharpy.Compiler.Lexer;
@@ -97,39 +96,8 @@ public partial class Lexer
             if (_position < _source.Length && _source[_position] == '#')
             {
                 if (_preserveTrivia)
-                {
                     FlushPendingBlankLines();
-                    var commentStartLine = _line;
-                    var commentStartCol = _column;
-                    var commentStartPos = _position;
-                    var csb = new StringBuilder();
-                    csb.Append('#');
-                    _position++;
-                    _column++;
-                    while (_position < _source.Length && _source[_position] != '\n' && _source[_position] != '\r')
-                    {
-                        csb.Append(_source[_position]);
-                        _position++;
-                        _column++;
-                    }
-                    _pendingTrivia!.Add(new Trivia
-                    {
-                        Kind = TriviaKind.Comment,
-                        Text = csb.ToString(),
-                        Line = commentStartLine,
-                        Column = commentStartCol,
-                        Position = commentStartPos
-                    });
-                }
-                else
-                {
-                    // Skip the comment
-                    while (_position < _source.Length && _source[_position] != '\n' && _source[_position] != '\r')
-                    {
-                        _position++;
-                        _column++;
-                    }
-                }
+                SkipComment();
             }
             else if (_preserveTrivia && _position < _source.Length)
             {
@@ -137,20 +105,9 @@ public partial class Lexer
             }
 
             // Skip the newline if present
-            if (_position < _source.Length && (_source[_position] == '\n' || _source[_position] == '\r'))
+            if (_position < _source.Length && IsLineBreak(_source[_position]))
             {
-                if (_source[_position] == '\r')
-                {
-                    _position++;
-                    if (_position < _source.Length && _source[_position] == '\n')
-                        _position++;
-                }
-                else
-                {
-                    _position++;
-                }
-                _line++;
-                _column = 1;
+                ConsumeLineBreak();
                 _atLineStart = true;
             }
 

@@ -562,23 +562,7 @@ public partial class Lexer
 
         // Advance past the newline if present (handle \n, \r\n, and bare \r)
         if (_position < _source.Length)
-        {
-            if (_source[_position] == '\r')
-            {
-                _position++;
-                // Handle \r\n sequence
-                if (_position < _source.Length && _source[_position] == '\n')
-                {
-                    _position++;
-                }
-            }
-            else if (_source[_position] == '\n')
-            {
-                _position++;
-            }
-            _line++;
-            _column = 1;
-        }
+            ConsumeLineBreak();
 
         // Reset line-start state so indentation processing restarts cleanly
         _atLineStart = true;
@@ -745,13 +729,7 @@ public partial class Lexer
 
                         // Valid line continuation - skip the backslash and newline
                         _position = tempPos;
-                        if (_source[_position] == '\r' && _position + 1 < _source.Length && _source[_position + 1] == '\n')
-                            _position += 2;
-                        else
-                            _position++;
-
-                        _line++;
-                        _column = 1;
+                        ConsumeLineBreak();
                         continue;  // Loop to get next token
                     }
                     else if (tempPos >= _source.Length && tempPos != nextPos)
@@ -766,47 +744,14 @@ public partial class Lexer
             // Newlines
             if (current == '\n' || current == '\r')
             {
+                ConsumeLineBreak();
+                _atLineStart = true;
+
+                // Inside brackets, skip newlines
                 if (_bracketDepth > 0)
-                {
-                    // Inside brackets, skip newlines
-                    if (current == '\r')
-                    {
-                        _position++;
-                        _column++;
-                        // Check for \r\n sequence
-                        if (_position < _source.Length && _source[_position] == '\n')
-                        {
-                            _position++;
-                        }
-                    }
-                    else
-                    {
-                        _position++;
-                    }
-                    _line++;
-                    _column = 1;
-                    _atLineStart = true;
                     continue;  // Loop to get next token
-                }
 
                 // Normal newline token
-                if (current == '\r')
-                {
-                    _position++;
-                    _column++;
-                    // Check for \r\n sequence
-                    if (_position < _source.Length && _source[_position] == '\n')
-                    {
-                        _position++;
-                    }
-                }
-                else
-                {
-                    _position++;
-                }
-                _line++;
-                _column = 1;
-                _atLineStart = true;
                 return LogAndReturn(CreateToken(TokenType.Newline, "\n", startLine, startColumn, startPosition));
             }
 
@@ -1011,15 +956,9 @@ public partial class Lexer
         var startLine = _line;
         var startColumn = _column;
         var startPosition = _position;
-        var sb = new StringBuilder();
-
-        // Skip the '#'
-        _position++;
-        _column++;
 
         while (_position < _source.Length && _source[_position] != '\n' && _source[_position] != '\r')
         {
-            sb.Append(_source[_position]);
             _position++;
             _column++;
         }
@@ -1029,7 +968,7 @@ public partial class Lexer
             _pendingTrivia!.Add(new Trivia
             {
                 Kind = TriviaKind.Comment,
-                Text = "#" + sb.ToString(),
+                Text = _source.Substring(startPosition, _position - startPosition),
                 Line = startLine,
                 Column = startColumn,
                 Position = startPosition
