@@ -40,30 +40,27 @@ namespace Sharpy
             int i = 0;
             int replacements = 0;
 
-            while (i < _data.Length)
+            while (count < 0 || replacements < count)
             {
-                if (count >= 0 && replacements >= count)
+                int matchPos = FindSubsequence(_data, old_._data, i, _data.Length);
+                if (matchPos < 0)
                 {
-                    result.Add(_data[i]);
-                    i++;
-                    continue;
+                    break;
                 }
 
-                int matchPos = FindSubsequence(_data, old_._data, i, _data.Length);
-                if (matchPos < 0 || matchPos != i)
+                for (; i < matchPos; i++)
                 {
                     result.Add(_data[i]);
-                    i++;
                 }
-                else
-                {
-                    for (int j = 0; j < new_._data.Length; j++)
-                    {
-                        result.Add(new_._data[j]);
-                    }
-                    i += old_._data.Length;
-                    replacements++;
-                }
+
+                result.AddRange(new_._data);
+                i += old_._data.Length;
+                replacements++;
+            }
+
+            for (; i < _data.Length; i++)
+            {
+                result.Add(_data[i]);
             }
 
             return Bytes.Wrap(result.ToArray());
