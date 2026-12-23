@@ -1,10 +1,10 @@
 # Notes for plan-fc5ee1 — CodeGen simplification: the work list
 
-NOT a plan. This is the work list `docs/process/plans/plan-fc5ee1.md` decides over: 98 candidates, each proposed by a read-only reviewer, attacked by a skeptic, and re-read against the plan's decisions D1 to D9 and the sources @ 36edef5c3 on 2026-12-23. The class forms K2 to K7, and STMT-2, STMT-6 and STMT-7, were applied to scratch copies and compared with the base; for every other candidate "no difference" rests on reading.
+NOT a plan. This is the work list `docs/process/plans/plan-fc5ee1.md` decides over: 98 candidates, each proposed by a read-only reviewer, attacked by a skeptic, and re-read against the plan's decisions D1 to D9 and the sources @ 36edef5c3 on 2026-12-23. The sections "The recorder (T1)" and "Reach (D2)" are rules of the plan, kept here for length. Every scheduled candidate was applied to a scratch copy, in groups, and compared with the base: 0 differing inputs (K3 and K6 as text only). The groups were never built together (T3b). The forms of EXPR-4, MEMBERS-16 and MEMBERS-22 written here are later than those copies: they were read and measured for allocation, not built in the compiler.
 
 Status: `LAND` 49, `NARROW` 19 (do the form as written here), `IN` 22 (lands in the class or candidate named), `DROP` 8. Line figures are estimates, except the classes' (measured on those copies).
 
-Fields. **Form**: what to implement. **Sites**: line ranges @ 36edef5c3; paths are relative to `src/Sharpy.Compiler/CodeGen/`, and "Assignments", "ControlFlow", "Unpacking", "Statements" are the `RoslynEmitter.Statements*.cs` partials. **Differs**: what the copies do differently and the commit body answers (D4). **Trap**: the input for which a careless form changes output. **Census**: each edit with its letter in D3. **Probe**: what the probe programs must reach, with the configuration: [exe], [host] test host, [library], [project], [stdlib] imports a stdlib module, [synthetic] trees only. **After**: what must land first.
+Fields. **Form**: what to implement. **Sites**: line ranges @ 36edef5c3; paths are relative to `src/Sharpy.Compiler/CodeGen/`, and "Assignments", "ControlFlow", "Unpacking", "Statements" are the `RoslynEmitter.Statements*.cs` partials. **Differs**: what the copies do differently and the commit body answers (D4); where the copies are not the same text (EXPR-6, EXPR-7, EXPR-24, MEMBERS-7, MEMBERS-11, MEMBERS-20) it argues from the source (D9). **Trap**: the input for which a careless form changes output. **Census**: each edit with its letter in D3. **Probe**: what the probe programs must reach, with the configuration: [exe], [host] test host, [library], [project], [stdlib] imports a stdlib module, [synthetic] trees only. **After**: what must land first.
 
 ## Order
 
@@ -91,29 +91,286 @@ git grep -lE '\*\.cs"|^[^/]*"[^"]*(CodeGen/|RoslynEmitter[A-Za-z.]*\.cs|TypeSynt
 
 ## Commands
 
-**Per-commit filter** (72 classes; 1,395 passed, 0 failed, 0 skipped @ 36edef5c3, 2 min 54 s). Build `src/Sharpy.Compiler.Tests` first: the emitter tests run the DLL that was last built. T1's class joins the list when it lands.
+**Per-commit filter** (74 classes; 1,401 passed, 0 failed, 0 skipped, 3 min 34 s @ 36edef5c3). Build `src/Sharpy.Compiler.Tests` first: the emitter tests run the DLL that was last built. T1's class joins the list when it lands. MEMBERS-16 and MEMBERS-18 also run `FullyQualifiedName~.TypeSyntaxMapperTests.` with their commit.
 
 ```
-(FullyQualifiedName~.EmitterAnnotationRederivationScanTests.|FullyQualifiedName~.EmitterBannedTokenScanTests.|FullyQualifiedName~.EmitterCarrierOnlyConformanceTests.|FullyQualifiedName~.EmitterConstEmissionSeamConformanceTests.|FullyQualifiedName~.EmitterLocalStateScanTests.|FullyQualifiedName~.EmitterParameterDefaultSeamConformanceTests.|FullyQualifiedName~.EmitterTypeAnnotationConsumptionTests.|FullyQualifiedName~.GlobalQualifiedNameConformanceTests.|FullyQualifiedName~.IrWrappedElementLookThroughTests.|FullyQualifiedName~.LayoutFactConsumerScanTests.|FullyQualifiedName~.ModuleCalleeQualificationMatrixTests.|FullyQualifiedName~.StructHostMemberMatrixTests.|FullyQualifiedName~.CompilerOptionsSeamConformanceTests.|FullyQualifiedName~.DeclarationStatementDispatchTests.|FullyQualifiedName~.EmitterDiagnosticLocationRosterTests.|FullyQualifiedName~.InitializerDependencyDifferentialTests.|FullyQualifiedName~.NameResolutionDifferentialTests.|FullyQualifiedName~.OperandOrderEntryPointTotalityTests.|FullyQualifiedName~.ProcessWideResolutionScanTests.|FullyQualifiedName~.QualifiedBareSpellingConformanceTests.|FullyQualifiedName~.ScopeMeaningDifferentialTests.|FullyQualifiedName~.SinkPushingTotalityTests.|FullyQualifiedName~.WithItemReaderConformanceTests.|FullyQualifiedName~.DiagnosticCodeEmissionSiteTests.|FullyQualifiedName~.AstConstructionCensusTests.|FullyQualifiedName~.DispatchSiteInventoryTests.|FullyQualifiedName~.DispatchSiteScanTests.|FullyQualifiedName~.SourceGlobConformanceTests.|FullyQualifiedName~.EllipsisStubAuthorityConformanceTests.|FullyQualifiedName~.WrapperNodeUnwrapConformanceTests.|FullyQualifiedName~.DotnetLaunchSiteTotalityTests.|FullyQualifiedName~.MasterRegistryImmutabilityTests.|FullyQualifiedName~.ModulePathAuthorityTests.|FullyQualifiedName~.BestCommonTypeMatrixTests.|FullyQualifiedName~.BuiltinTypeNameComparisonScanTests.|FullyQualifiedName~.CallTargetSeamConformanceTests.|FullyQualifiedName~.ComprehensionClauseDispatchTotalityTests.|FullyQualifiedName~.ExplicitInterfaceKeyCensusTests.|FullyQualifiedName~.ImportBindingSeamCensusTests.|FullyQualifiedName~.ModuleExportsMirrorConformanceTests.|FullyQualifiedName~.N6StoreSeamInventoryTests.|FullyQualifiedName~.SemanticDisplayKeyScanTests.|FullyQualifiedName~.LiteralValueClassifierTests.|FullyQualifiedName~.EmitterTestPipelineConformanceTests.|FullyQualifiedName~.RoslynEmitterDefinitionTests.|FullyQualifiedName~.RoslynEmitterExpressionTests.|FullyQualifiedName~.RoslynEmitterFactSwitchTests.|FullyQualifiedName~.RoslynEmitterFactoryTests.|FullyQualifiedName~.RoslynEmitterIntegrationTests.|FullyQualifiedName~.RoslynEmitterInterfaceTests.|FullyQualifiedName~.RoslynEmitterModuleTests.|FullyQualifiedName~.RoslynEmitterNamespaceTests.|FullyQualifiedName~.RoslynEmitterOperatorLoweringTests.|FullyQualifiedName~.RoslynEmitterOperatorTests.|FullyQualifiedName~.RoslynEmitterStatementTests.|FullyQualifiedName~.UnrecognizedStatementDiagnosticTests.|FullyQualifiedName~.EmittedTreePrecedenceTests.|FullyQualifiedName~.EmittedTreePrecedenceSeamTests.|FullyQualifiedName~.CodeEmitterFactoryTests.|FullyQualifiedName~.ProjectCompilerCodeGenTests.|FullyQualifiedName~.EmitterMigrationTests.|FullyQualifiedName~.EventStubEmissionTests.|FullyQualifiedName~.LineDirectiveTests.|FullyQualifiedName~.MethodGroupArgumentTests.|FullyQualifiedName~.NamespaceLevelTypesTests.|FullyQualifiedName~.OptionalResultCodeGenTests.|FullyQualifiedName~.RequiredIrNodeReadTests.|FullyQualifiedName~.RoslynEmitterAbstractTests.|FullyQualifiedName~.RoslynEmitterPropertyTests.|FullyQualifiedName~.SharpyNameStampTests.|FullyQualifiedName~.TupleBoolEmitTests.|FullyQualifiedName~.AttributeDocTriviaTests.)&FullyQualifiedName!~_Sweep&Category!=Benchmark
+(FullyQualifiedName~.EmitterAnnotationRederivationScanTests.|FullyQualifiedName~.EmitterBannedTokenScanTests.|FullyQualifiedName~.EmitterCarrierOnlyConformanceTests.|FullyQualifiedName~.EmitterConstEmissionSeamConformanceTests.|FullyQualifiedName~.EmitterLocalStateScanTests.|FullyQualifiedName~.EmitterParameterDefaultSeamConformanceTests.|FullyQualifiedName~.EmitterTypeAnnotationConsumptionTests.|FullyQualifiedName~.GlobalQualifiedNameConformanceTests.|FullyQualifiedName~.IrWrappedElementLookThroughTests.|FullyQualifiedName~.LayoutFactConsumerScanTests.|FullyQualifiedName~.ModuleCalleeQualificationMatrixTests.|FullyQualifiedName~.StructHostMemberMatrixTests.|FullyQualifiedName~.CompilerOptionsSeamConformanceTests.|FullyQualifiedName~.DeclarationStatementDispatchTests.|FullyQualifiedName~.EmitterDiagnosticLocationRosterTests.|FullyQualifiedName~.InitializerDependencyDifferentialTests.|FullyQualifiedName~.NameResolutionDifferentialTests.|FullyQualifiedName~.OperandOrderEntryPointTotalityTests.|FullyQualifiedName~.ProcessWideResolutionScanTests.|FullyQualifiedName~.QualifiedBareSpellingConformanceTests.|FullyQualifiedName~.ScopeMeaningDifferentialTests.|FullyQualifiedName~.SinkPushingTotalityTests.|FullyQualifiedName~.WithItemReaderConformanceTests.|FullyQualifiedName~.DiagnosticCodeEmissionSiteTests.|FullyQualifiedName~.AstConstructionCensusTests.|FullyQualifiedName~.DispatchSiteInventoryTests.|FullyQualifiedName~.DispatchSiteScanTests.|FullyQualifiedName~.SourceGlobConformanceTests.|FullyQualifiedName~.EllipsisStubAuthorityConformanceTests.|FullyQualifiedName~.WrapperNodeUnwrapConformanceTests.|FullyQualifiedName~.DotnetLaunchSiteTotalityTests.|FullyQualifiedName~.MasterRegistryImmutabilityTests.|FullyQualifiedName~.ModulePathAuthorityTests.|FullyQualifiedName~.BestCommonTypeMatrixTests.|FullyQualifiedName~.BuiltinTypeNameComparisonScanTests.|FullyQualifiedName~.CallTargetSeamConformanceTests.|FullyQualifiedName~.ComprehensionClauseDispatchTotalityTests.|FullyQualifiedName~.ExplicitInterfaceKeyCensusTests.|FullyQualifiedName~.ImportBindingSeamCensusTests.|FullyQualifiedName~.ModuleExportsMirrorConformanceTests.|FullyQualifiedName~.N6StoreSeamInventoryTests.|FullyQualifiedName~.SemanticDisplayKeyScanTests.|FullyQualifiedName~.LiteralValueClassifierTests.|FullyQualifiedName~.EmitterTestPipelineConformanceTests.|FullyQualifiedName~.RoslynEmitterDefinitionTests.|FullyQualifiedName~.RoslynEmitterExpressionTests.|FullyQualifiedName~.RoslynEmitterFactSwitchTests.|FullyQualifiedName~.RoslynEmitterFactoryTests.|FullyQualifiedName~.RoslynEmitterIntegrationTests.|FullyQualifiedName~.RoslynEmitterInterfaceTests.|FullyQualifiedName~.RoslynEmitterModuleTests.|FullyQualifiedName~.RoslynEmitterNamespaceTests.|FullyQualifiedName~.RoslynEmitterOperatorLoweringTests.|FullyQualifiedName~.RoslynEmitterOperatorTests.|FullyQualifiedName~.RoslynEmitterStatementTests.|FullyQualifiedName~.UnrecognizedStatementDiagnosticTests.|FullyQualifiedName~.EmittedTreePrecedenceTests.|FullyQualifiedName~.EmittedTreePrecedenceSeamTests.|FullyQualifiedName~.CodeEmitterFactoryTests.|FullyQualifiedName~.ProjectCompilerCodeGenTests.|FullyQualifiedName~.EmitterMigrationTests.|FullyQualifiedName~.EventStubEmissionTests.|FullyQualifiedName~.LineDirectiveTests.|FullyQualifiedName~.MethodGroupArgumentTests.|FullyQualifiedName~.NamespaceLevelTypesTests.|FullyQualifiedName~.OptionalResultCodeGenTests.|FullyQualifiedName~.RequiredIrNodeReadTests.|FullyQualifiedName~.RoslynEmitterAbstractTests.|FullyQualifiedName~.RoslynEmitterPropertyTests.|FullyQualifiedName~.SharpyNameStampTests.|FullyQualifiedName~.TupleBoolEmitTests.|FullyQualifiedName~.AttributeDocTriviaTests.|FullyQualifiedName~.EmittedOptionalConstructionConformanceTests.|FullyQualifiedName~.StaticInitializerCensusTests.)&FullyQualifiedName!~_Sweep&Category!=Benchmark
 ```
 
-**Phase filter** (75 classes; 1,425 passed, 0 failed, 0 skipped @ 36edef5c3, 5 min 32 s): the same with `FullyQualifiedName~.CorpusPinInventoryTests.|FullyQualifiedName~.GenerateExpressionReentryTests.|FullyQualifiedName~.ReparseEquivalenceConformanceTests.` added inside the parentheses. The three excluded sweeps run at the gate.
+**Phase filter** (77 classes; 1,431 passed, 0 failed, 0 skipped, 5 min 10 s @ 36edef5c3): the same with `FullyQualifiedName~.CorpusPinInventoryTests.|FullyQualifiedName~.GenerateExpressionReentryTests.|FullyQualifiedName~.ReparseEquivalenceConformanceTests.` added inside the parentheses. The three excluded sweeps run at the gate.
 
-**D3's lane predicate.** `BASE` is the merge base with `origin/dev`.
+**Regeneration checks** (T5): `SHARPYC` names a freshly built `sharpyc`; unset, both scripts start an unserialised `dotnet run`.
+
+**D3's predicate.** `BASE` is the merge base with `origin/dev`.
 
 ```bash
-git diff --name-status --no-renames "$BASE"...HEAD -- src build_tools .github .claude docs/language_specification ':!src/Sharpy.Compiler/CodeGen/*.cs'
+git diff --name-status --no-renames "$BASE"...HEAD -- . ':!src/Sharpy.Compiler/CodeGen/*.cs' ':!docs/process/plans'
 ```
 
-Allowed lines: `M` on a file of a census class, on the two allowlist files or on `corpus-pin-inventory.txt`; `M` on `CodeGen/TypeSyntaxMapperTests.cs` (one deletion-only hunk); `M` on `CodeGen/EmittedTreePrecedenceTests.cs` (added cases only); `A` for T1's class and its probe directory. No `D` or `R` under a test project.
+prints only: `M` on a file of a census class, on the two allowlist files or on `corpus-pin-inventory.txt`; `M` on `CodeGen/TypeSyntaxMapperTests.cs` (one deletion-only hunk) and on `CodeGen/EmittedTreePrecedenceTests.cs` (added cases only); `A` for T1's class and its probe directory. Any other line is a failure: a `D`, a fixture, a root build file.
 
 ```bash
-git diff --numstat "$BASE"...HEAD -- '*.expected' '*.expected.cs' '*.error' '*.warning' '*.features' '*.skip' '*.spy' ':!<probe directory>'
+git diff --name-status --no-renames --diff-filter=AD "$BASE"...HEAD -- src/Sharpy.Compiler/CodeGen
 ```
 
-prints nothing.
+prints nothing. Then, for each commit, the merge of `origin/dev` included:
 
-**D3's commit predicate:** `git show --format= -U0 <sha> -- <census files>`: every `+` line has its letter in the body, and every `+` row of the inspection allowlist has a `-` row with the same key and a higher count. It is read per commit, because the lane's diff hides a rise that a later commit undoes.
+```bash
+git show --format= -U0 --remerge-diff <sha> -- 'src/*Tests*' src/Sharpy.TestInfrastructure src/Sharpy.Compiler/CodeGen/emitter-annotation-consumption-allowlist.txt
+```
+
+Every non-blank `+` and `-` line has its letter in the body; only the added lines of T1's class, its probes and OPS-12's new cases need none. Every `+` row of the inspection allowlist has a `-` row with the same key and a higher count. In the merge commit, a conflicted count is `origin/dev`'s value less what the lane removed. It is read per commit, because the lane's diff hides a rise that a later commit undoes.
+
+## The recorder (T1)
+
+These rules bind T1; the plan's T1 is their summary.
+
+**Configurations.**
+
+- (a) The suites' own, each input compiled the way its suite does: `FixtureRoots.All` through `FixtureDiscoveryHelper` (its entry rule, skips and features), the stdlib and spy-test projects, the probes.
+- (b) The CLI's: every single-file fixture with the test host off, `#line` on, output type exe and no namespace; and every directory fixture compiled by its entry file with the test host off (root namespace `SharpyApp`).
+- (c) The REPL's: every single-file fixture whose source contains `@test`, and every single-file probe, with the test host and `#line` both off.
+- (d) Two programs committed with T1, because no corpus input has their configuration: one single file compiled as a library, and one project with a source generator, whose generator tree is captured through `ICodeEmitterFactory`.
+
+Fixtures keep their suite's references. Each probe states its configuration as data (host, lines, output type, root namespace, features); the default is (b)'s single-file form with Sharpy.Core and Sharpy.Stdlib referenced. The recorder fails when a captured context differs from the configuration asked for: the probe's own, or in (c) the same with both switches off.
+
+**Totality.** Always on: every settable property of `CodeGenContext`, read by reflection, is mapped to values or to a reason why not; `Features` is mapped to every CodeGen-scoped name in `FeatureFlags.KnownFeatures`. While recording, and again in compare on both sides, every mapped value is seen, and so is each of these, written (host, lines, entry, namespace): (off, on, yes, none), (off, on, no, none), (off, on, yes, simple), (off, on, no, simple), (off, on, yes, dotted), (off, on, no, dotted), (on, on, yes, none), (on, on, no, dotted), (off, off, yes, none); a package `__init__` with a simple and with a dotted namespace; and one call from `CompileGeneratorAssembly`. Not recorded: test host on together with an entry point and a namespace, because no emitter branch reads these together. The seen-values rule applies to a full record, (a) to (d) together; a run of one configuration or of one new probe for coverage is not a record that compare accepts, and only the property map is asserted in it.
+
+**Record per input.** Every unit's text with `#line`; a digest of token kinds, texts and value texts, the CLR type of the value included; a digest of node kinds; the diagnostics grouped by file and in order within one (their order between files varies from run to run); the emitter's own log lines (`CodeGenContext.Logger`), through a capturing logger; paths normalised. The raw tree is captured through `ICodeEmitterFactory`, before any route prints and parses it again.
+
+**Record once.** The hash of the compiler assembly; the checksums of the `CodeGen/` sources it was compiled from, read from its PDB, which must equal the files on disk (two builds of one source in two worktrees hash differently, and an unrebuilt lane would otherwise pass); and the public surface: the exported types of namespace `Sharpy.Compiler.CodeGen` with their base types, and their declared public and protected members with signatures and enum values.
+
+**Compare** fails, naming each input:
+
+- a differing input, or one missing on either side;
+- two records of one assembly hash or of one set of source checksums, unless an A/A run is asked for;
+- on either side: the driver throws; a diagnostic is SPY0900 to SPY0999, SPY0524, SPY0550 or SPY0599 (the base has none in (a), (b) or (c)); or an input that must emit does not. Every project must emit, and every fixture without a `.error`, a `.runtime-error` fixture and one with no `.expected` included (0 exceptions at the base in (a), (b) and (c));
+- two different surface lists.
+
+An environment variable turns recording on. Always on: the property map, compare's own cases (M3 to M6 and M8), and every probe emits at least one unit. The class holds no integer pin, and no line of it matches a hit pattern of `CorpusPinInventoryTests` (use collection expressions for the map, `ContainSingle` and `BeEmpty` for counts), so `corpus-pin-inventory.txt` needs no row: that test runs at T1's commit.
+
+**Mutations.** Each goes red; the unchanged pair and the A/A pair stay green.
+
+- **M1** (text): qualify `WrapInIEnumerable` with `global::`; the prototype showed 39 inputs.
+- **M2** (tree): `EscapedIdentifier` to `Identifier` at the loop variable's declarator (`RoslynEmitter.Statements.ControlFlow.cs:735`); 1 input, equal text. The corpus reaches no escaped name at that file's four other user-named declarators.
+- **M3:** one `#line` moved, one diagnostic's column changed, or one of a file's diagnostics reordered.
+- **M4:** an input missing on one side; a flag that the source needs (`defer`) and one that only an emitter branch reads (`opt_const_fold`), each not passed on both sides alike.
+- **M5:** a throw, SPY0909, or a project that emits nothing, on both sides alike.
+- **M6:** one hash on both sides; an emitter file edited and not rebuilt.
+- **M7** (`#line` on the CLI's route): in `AttachLineDirective`, move the start and the end line by one when `_isInTestFunction` and the test host is off. Red on 46 inputs in (b), 0 in (a); a pass with both switches off also shows 0.
+- **M8:** one member removed from the surface list on one side.
+
+**Cost, measured on the prototype** (4 jobs, 4 cores): (a) 41.2 s, (b) 27.5 s and 1.1 s, (c) 0.4 s without the probes, the generator program 0.7 s.
+
+## Reach (D2)
+
+These rules bind with D2. Where a Sites line gives one line, the whole statement or `if` that starts there counts. A line the collector marks partly covered (one arm of `? :`, `??`, `&&` or a switch expression) is settled by the emitted text of a named probe. A unit test that serves as an account runs the statement, asserts its result, and is green on the base and with the commit; a new one goes in T1's class. Code deleted because another path builds the same output counts as replaced (STMT-2, EXPR-8). Code deleted as unreachable is unreached in T3's list, and a whole member also meets D7. Reach does not show that the copies agree: every input on the candidate's **Trap** line that the compiler accepts is one of its probes. A moved statement keeps its account at T7's record.
+
+**Commands.** The collector comes with `Microsoft.NET.Test.Sdk`. Each new probe is recorded on the base the same way, under coverage, before its candidate's commit. Record one configuration at a time:
+
+```bash
+.claude/scripts/dotnet-serialized test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~<T1's class>" --settings cov.runsettings --collect "Code Coverage" --results-directory <dir>
+```
+
+`cov.runsettings` (used as written @ 36edef5c3; it changed no record and added about 15 s):
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <DataCollectionRunSettings><DataCollectors>
+    <DataCollector friendlyName="Code Coverage" uri="datacollector://Microsoft/CodeCoverage/2.0" assemblyQualifiedName="Microsoft.VisualStudio.Coverage.DynamicCoverageDataCollector, Microsoft.VisualStudio.TraceCollector">
+      <Configuration>
+        <Format>Xml</Format>
+        <CodeCoverage>
+          <ModulePaths><Include><ModulePath>.*Sharpy\.Compiler\.dll$</ModulePath></Include></ModulePaths>
+          <UseVerifiableInstrumentation>True</UseVerifiableInstrumentation>
+          <AllowLowIntegrityProcesses>True</AllowLowIntegrityProcesses>
+          <CollectFromChildProcesses>False</CollectFromChildProcesses>
+          <CollectAspDotNet>False</CollectAspDotNet>
+          <EnableStaticManagedInstrumentation>False</EnableStaticManagedInstrumentation>
+          <EnableDynamicManagedInstrumentation>True</EnableDynamicManagedInstrumentation>
+        </CodeCoverage>
+      </Configuration>
+    </DataCollector>
+  </DataCollectors></DataCollectionRunSettings>
+</RunSettings>
+```
+
+The result is one XML file. This prints a source file's ranges that nothing ran (`no`) or that ran in part (`partial`); several files given together are merged, the best value of each range kept:
+
+```python
+import collections, sys, xml.etree.ElementTree as ET
+want, files = sys.argv[1], sys.argv[2:]          # RoslynEmitter.Statements.Assignments.cs a.xml b.xml
+rank, best = {"no": 0, "partial": 1, "yes": 2}, collections.defaultdict(int)
+for f in files:
+    for m in ET.parse(f).getroot().iter("module"):
+        path = {s.get("id"): s.get("path") for s in m.iter("source_file")}
+        for g in m.iter("range"):
+            if path[g.get("source_id")].endswith("/CodeGen/" + want):
+                k = tuple(int(g.get(a)) for a in ("start_line", "end_line", "start_column", "end_column"))
+                best[k] = max(best[k], rank[g.get("covered")])
+for k, v in sorted(best.items()):
+    if v < 2:
+        print(f"{want}:{k[0]}-{k[1]}", ("no", "partial")[v])
+```
+
+Control, from the corpus without probes: `RoslynEmitter.Statements.Assignments.cs:531` is reached and `:569` is not.
+
+**What the base shows** (667 site ranges; the fixture inputs in the suites' configuration and with the test host off). In the suites' configuration nothing runs in 40 ranges. 14 are deleted code (K6 Operators 386-388, DECL-2, MEMBERS-18, EXPR-10 Calls 723-730, OPS-1, STMT-15). Of the 26 merged ones, 1 runs with the test host off (K5 ControlFlow 1035-1040), 11 by programs this file already writes out (K2 at Assignments 569, Calls 1524-1530 and five ExprOperators sites; STMT-3; STMT-11), and 14 need what follows (each program was run on the base under coverage and reaches its site):
+
+| Candidate | Site | Runs with, or its account |
+|---|---|---|
+| K2 | ControlFlow 552 | P1, a `while ... else` whose condition hoists |
+| K4 | TypeDeclarations 1772-1775, 1842-1845 | P2 [host], `@test.skip` alone and with `@test.parametrize` |
+| K5 | Comprehensions 325-329 | P3 |
+| K5 | Assignments 1450-1457 | P4 (prints `8 7`) |
+| K6 | LruCache 97 | P5 |
+| DECL-13 | TypeDeclarations 662-677 | P6 for the same-module arm; 670-676 needs imported interfaces [project] |
+| EXPR-10 | Calls 947-955 | P7 |
+| EXPR-20 | Comprehensions 433 | P8 |
+| OPS-11 | Patterns 1241-1247 | P9 |
+| OPS-13 | Operators 587-588 | P10; one arm of a conditional, settled by the text `right is not null` |
+| DECL-19 | Statements 232-236 | account: `UnrecognizedStatementDiagnosticTests` runs it (in the per-commit filter) |
+| MEMBERS-16 | TypeSyntaxMapper 880-908 | account: `TypeSyntaxMapperTests` runs it, and 407-443 |
+| OPS-11 | Patterns 718-729 | no program reached it: three on .NET types were refused with SPY0369 or SPY0346. Without a full account the site stays out |
+
+P1:
+
+```python
+def main():
+    n = 3
+    while len([k for k in range(n)]) > 0:
+        n -= 1
+    else:
+        print(n)
+```
+
+P2:
+
+```python
+@test.skip("why")
+def test_a():
+    assert 1 == 1
+
+@test.skip("why")
+@test.parametrize([(1,), (2,)])
+def test_b(x: int):
+    assert x > 0
+
+def main():
+    print(1)
+```
+
+P3:
+
+```python
+def main():
+    n = 1
+    print({c: n for c in "ab"})
+    print([c for c in "ab" if len([k for k in [n]]) > 0])
+    ds = {"a": 1}
+    print({**{c: 1} for c in "ab"})
+```
+
+P4:
+
+```python
+import system
+
+def main():
+    xs: array[int] = array[int](3)
+    a = 0
+    a, xs[1] = 7, 8
+    print(xs[1], a)
+```
+
+P5:
+
+```python
+from functools import lru_cache
+
+class C:
+    @lru_cache
+    def f(self, n: int) -> int:
+        return n + 1
+
+def main():
+    print(C().f(1))
+```
+
+P6:
+
+```python
+interface A:
+    def f(self) -> int
+interface B(A):
+    def g(self) -> int
+@abstract
+class C(B):
+    pass
+@abstract
+class D(C, A):
+    pass
+def main():
+    print(1)
+```
+
+P7:
+
+```python
+def eff(n: int) -> int:
+    print("e", n)
+    return n
+
+def two() -> tuple[int, int]:
+    return (1, 2)
+
+def h(a: int, b: int, *, k: int, m: int => a + 1) -> int:
+    return a + b + k + m
+
+def main():
+    print(h(*two(), m=eff(4), k=eff(3)))
+```
+
+P8:
+
+```python
+def main():
+    ds = [{"a": 1}, {"b": 2}]
+    print({**d for d in ds if len(d) > 0})
+```
+
+P9:
+
+```python
+def s(x: int?) -> int:
+    match x:
+        case Some():
+            return 1
+        case None:
+            return 0
+
+def main():
+    print(s(Some(1)), s(None()))
+```
+
+P10:
+
+```python
+class C:
+    v: int
+    def __init__(self, v: int):
+        self.v = v
+    def __eq__(self, o: C) -> bool:
+        return self.v == o.v
+    def __ne__(self, o: C) -> bool:
+        return self.v != o.v
+
+def main():
+    print(C(1) != C(2))
+```
+
+Inside ranges that are reached, 101 statements were still run by no program tried. T3's list names them; most need a better probe (attributes and `init` accessors on properties, variadic constructors, a multi-file project) or are throws. One needs a new unit test: the named-tuple arm at TypeSyntaxMapper 387-403 (MEMBERS-16's Probe line).
 
 ## Class forms K2 to K7
 
@@ -336,7 +593,7 @@ private static TypeSyntax WrapAsyncOrGeneratorReturnType(
 
   `bool isAsync = func.IsAsync;` stays at each site: the `async` modifier reads it later.
 - **Out:**
-  - The mapping of `func.ReturnType` before each site, and the protocol return type at Methods 57-82: decisions (D9), made before the call.
+  - The mapping of `func.ReturnType` before each site, and the protocol return type at Methods 57-82: each is made before the call, and no form that moves them has been attacked (D2).
   - Methods 598-600 (`GenerateInterfaceMethod`), LruCache 112-114, TypeDeclarations 2200 (`GenerateDelegateDeclaration`): they map and never wrap.
   - Iterators 171, 240: `IEnumerator<T>` from a recorded element type. Iterators 300-305: DECL-4.
   - TestFixtures 415, 431, 439, 463: always bare `Task`.
@@ -754,7 +1011,7 @@ private static SyntaxTokenList NormalizeStaticForSelf(SyntaxTokenList modifiers,
 - **Out:**
   - Exact case: Methods 605, TypeDeclarations 881; Calls 662, 701, 890 and 1181 (EXPR-10).
   - The dead loops that MEMBERS-1 deletes: Constructors 55; Iterators 79, 179, 248; Methods 224, 630; Properties 217, 472, 606, 1020. Never convert one.
-  - Operators 160, 471, 822: a lookup by member name decides whose facts are read (D9).
+  - Operators 160, 471, 822: a lookup by member name decides whose facts are read, and no form for it has been attacked (D2).
   - Methods 205-208 adds `static` and never strips it. LruCache 260-263 works on a token list with another flag.
 - **Differs:** each site keeps its LINQ verb and its null handling after the call (a throw at Operators 205, 273, 386 and 441, `?.` elsewhere). `System.StringComparison` in LruCache and TestFixtures is the same enum.
 - **Trap:** three rules look alike: self, self or cls, and exact case. Use the one the site has today. An interface method keeps a parameter named `` `Self` `` that a class method drops, and an `@lru_cache` wrapper keeps a parameter named `cls` that the method body drops.
@@ -1054,7 +1311,7 @@ The merged local function would hold the act of defining enum and union symbols 
 - **Sites:** RoslynEmitter.CompilationUnit.cs:364-368, 389-399; RoslynEmitter.ModuleClass.cs:640-644.
 - **Differs:** none. Both callers skip a null or empty root and split on `.`, as `NamespaceParts` does. Keep the missing-layout exception (CompilationUnit.cs:401-404) unchanged.
 - **Census:** none. The call of `GetModuleLayout` stays in `FromImportMembersClassPath`, so `ReaderCount` stays 17.
-- **Probe:** a project with no root namespace, a simple one and a dotted one, each with a from-import of a module, of a package, and a package `__init__` re-export [project]; a directory fixture under root `Sharpy.Test` [host].
+- **Probe:** a project with no root namespace, a simple one and a dotted one, each with a from-import of a module, of a package, and a package `__init__` re-export [project]; a directory fixture under root `Sharpy.Test` [project], because that route runs with the test host off. The project with no root namespace is built in process with `ProjectConfig`.
 
 ### DECL-15 — Extract the module field name rule
 
@@ -1250,12 +1507,12 @@ The form adds a closure and an `Action` per constructor statement where the repl
 
 - **Form:** Two private static helpers in TypeSyntaxMapper.cs, over finished syntax only.
   - `TypeSyntax DelegateTypeName(TypeSyntax[] parameters, TypeSyntax? returnType)`, where null means void. It returns `System.Action` without type arguments, `System.Action<...>` or `System.Func<...>`.
-  - `TypeSyntax NamedTupleType(TypeSyntax[] types, ImmutableArray<string?> names)`, with `RoslynEmitter.EscapedIdentifier(name)` for each non-null name.
+  - `private static TupleElementSyntax NamedTupleElement(TypeSyntax type, string? name) => name == null ? TupleElement(type) : TupleElement(type).WithIdentifier(RoslynEmitter.EscapedIdentifier(name));`. Each caller keeps its own `Select` and its own `SyntaxFactory.TupleType(SeparatedList(..))`, so no array is added (D8): `elementTypes.Select((t, i) => NamedTupleElement(t, tupleType.ElementNames!.Value[i]))` and `type.TypeArguments.Select((ta, i) => NamedTupleElement(MapType(ta), type.TupleElementNames[i]))`.
 - **Sites:** TypeSyntaxMapper.cs:206-234,407-443,880-908 (delegates); 255-269,387-403 (named tuples)
 - **Differs:** The void test reads `VoidType` at 215 and `IsVoidType(annotation)` at 416 and 889; it stays in each caller. The annotation forms wrap the result in `WrapOptionalOrNullable`; that also stays.
 - **Trap:** Each caller maps the parameters first and then the return type, void included, as today. The one-element tuple test at 249-252 stays ahead of the named arm. Keep the spelling `SyntaxFactory.TupleType(`: an unqualified `TupleType(` raises a pinned row.
 - **Census:** none
-- **Probe:** Function types with 0, 1 and 3 parameters, void and valued return, and a nested function type, as a parameter, a field, an alias and an inferred local; named tuples (all names; some names is SPY0118), as an annotation and as an inferred type [exe]
+- **Probe:** Function types with 0, 1 and 3 parameters, void and valued return, and a nested function type, as a parameter, a field, an alias and an inferred local; named tuples (all names; some names is SPY0118), as an annotation and as an inferred type [exe]. TypeSyntaxMapper.cs:387-403 runs only for an annotation with no recorded type (the return at 325-330 comes first), and no program is known to reach it. Its account is a new unit test in T1's class that calls `MapType` on a named-tuple annotation without `SemanticInfo` and asserts the text; without that test the arm stays as it is.
 
 ### MEMBERS-17 — Name the 'defined in another file' test in TypeSyntaxMapper
 
@@ -1279,7 +1536,7 @@ The form adds a closure and an `Action` per constructor statement where the repl
   - DunderCodeGenRegistry: the `Body` field of `DunderCodeGenContext`, its doc line, and its argument at the constructor call.
 - **Sites:** TypeSyntaxMapper.cs:373-379,953-969,979-985; CodeGenContext.cs:174-177; CollectionTypeRegistry.cs:10,11,14,24-43,46-49; DunderCodeGenRegistry.cs:36,40; RoslynEmitter.ClassMembers.cs:194-195; src/Sharpy.Compiler.Tests/CodeGen/TypeSyntaxMapperTests.cs:452-490
 - **Differs:** nothing is merged; every edit is a deletion.
-- **Trap:** These are live and stay: `IsVoidType` (974), `MakeArrayType` (990) and its test, `AddMethodName`, `SpreadMethodName`, `ClassName`, `DundersPresent`, and the generic-alias arm at 349-354, which still returns for a recorded `UnknownType`.
+- **Trap:** These are live and stay: `IsVoidType` (974), `MakeArrayType` (990) and its test, `AddMethodName`, `SpreadMethodName`, `ClassName`, `DundersPresent`, and the generic-alias arm at 349-354, which still returns for a recorded `UnknownType`. `IsCollection` and `SharpyName` have living namesakes (`TypeUtils.IsCollection`, the `[SharpyName]` attribute and its string literal): those do not name the deleted members, so D7 holds.
 - **Census:**
   - emitter-inspection-allowlist.txt, `TypeSyntaxMapper.cs | type-read | GetTypeAnnotation` 3 -> 2 (a)
   - same file, `TypeSyntaxMapper.cs | type-name | SelfType` 3 -> 2 (a)
@@ -1326,7 +1583,7 @@ The form adds a closure and an `Action` per constructor statement where the repl
 
 - **Form:** Two edits.
   1. `private static MethodDeclarationSyntax LruCacheAccessor(TypeSyntax returnType, string publicName, string cacheFieldName, string cacheMember, SyntaxTokenList modifiers)` in the static helper block of RoslynEmitter.cs. It names the method `publicName + cacheMember` and calls `cacheMember` on the cache field.
-  2. In `GenerateClassMethod`, build the body once: compute an optional null guard, concatenate `preamble`, the guard if any, and `userStatements`, then make one `AttachLineDirectiveToBlock(Block(...), func.LineStart)` call.
+  2. In `GenerateClassMethod`, build the body once: compute an optional null guard, use `preamble.Concat(userStatements)` when there is none and `preamble.Append(nullGuard).Concat(userStatements)` when there is, then make one `AttachLineDirectiveToBlock(Block(...), func.LineStart)` call.
 
   Out: the Eq and Ne handlers (OPS-1 owns them), the property and event group-by loops, the LRU refusals, and the `_ => returnType` arm.
 - **Sites:** RoslynEmitter.ClassMembers.LruCache.cs:402-424; RoslynEmitter.ClassMembers.Methods.cs:289-323
@@ -1369,9 +1626,9 @@ The form adds a closure and an `Action` per constructor statement where the repl
 
 `LAND` · about −25 lines
 
-- **Form:** two static helpers in RoslynEmitter.cs: `private static ExpressionSyntax ValueTupleCreate(IReadOnlyList<ArgumentSyntax> args)`, which invokes `Create` on `ValueTupleTypeAccess()`, and `private static ExpressionSyntax TupleOf(IReadOnlyList<ArgumentSyntax> args)`, which returns `ValueTupleCreate(args)` for fewer than two arguments and `TupleExpression(SeparatedList(args))` otherwise. Both tuple-literal paths call `TupleOf`; the tuple slice calls `ValueTupleCreate`. Do not use K5's `StaticCall`: `ValueTupleTypeAccess()` is a member access, not a `TypeSyntax`.
+- **Form:** two static helpers in RoslynEmitter.cs: `private static ExpressionSyntax ValueTupleCreate(SeparatedSyntaxList<ArgumentSyntax> args)`, which invokes `Create` on `ValueTupleTypeAccess()`, and `private static ExpressionSyntax TupleOf(SeparatedSyntaxList<ArgumentSyntax> args) => args.Count < 2 ? ValueTupleCreate(args) : TupleExpression(args);`. The spread path calls `TupleOf(SeparatedList(expandedArgs))`. The plain path calls `TupleOf(elements.Length == 1 ? SingletonSeparatedList(Argument(elements[0])) : SeparatedList(elements.Select(e => Argument(e))))`, so a tuple literal allocates no array it does not allocate today (D8). The slice calls `ValueTupleCreate(SeparatedList(..))` over its existing `Select`, without `.ToArray()`. Do not use K5's `StaticCall`: `ValueTupleTypeAccess()` is a member access, not a `TypeSyntax`.
 - **Sites:** RoslynEmitter.Expressions.Literals.cs:213-239 (spread path), 270-295 (plain path); RoslynEmitter.Expressions.Access.cs:2472-2476 (slice).
-- **Differs:** the spread path holds a `List<ArgumentSyntax>`, the plain path an `ExpressionSyntax[]` that the caller turns into arguments. The named-tuple branch (Literals.cs:253-268) stays first.
+- **Differs:** the spread path holds a `List<ArgumentSyntax>`, the plain path an `ExpressionSyntax[]`; each caller builds its own separated list. The named-tuple branch (Literals.cs:253-268) stays first.
 - **Trap:** a tuple slice of two or more elements stays `System.ValueTuple.Create(a, b)`. `TupleOf` would print `(a, b)`.
 - **Census:** none. `GenerateTupleLiteral` keeps its name and its `GenerateExpressionsInOrder` call.
 - **Probe:** tuple literals of arity 0, 1, 2 and 8, a named tuple, `(*t,)` and `(*t, 5)`, and tuple slices of length 0, 1 and 2 [exe]. Compare trees as well as text.
@@ -1396,7 +1653,7 @@ The form adds a closure and an `Action` per constructor statement where the repl
 `NARROW` · about −18 lines
 
 - **Form:** in `GenerateTypeInstantiation` only: delete the inline expression-type block, because the call to `ResolvedConstructionTypeArguments(call)` below it makes the same test and the same mapping first. Replace the non-generic tail with `ObjectCreationExpression(BuildTypeNameFromFqn(baseCSharpName))` and the same argument list. Move the #1067/#1209 comment to the block that remains, and reword that block's "Fallback" comment.
-- **Sites:** RoslynEmitter.Expressions.Access.cs:1257-1277 (deleted), 1279-1281 (comment), 1290-1296 (tail). Not sites: 374-377 and the union case 531-550. Sharing those needs a new member that holds the type test (D9).
+- **Sites:** RoslynEmitter.Expressions.Access.cs:1257-1277 (deleted), 1279-1281 (comment), 1290-1296 (tail). Not sites: 374-377 and the union case 531-550. Sharing those needs a new member, and no form for one has been attacked (D2).
 - **Differs:** nothing between the deleted block and `ResolvedConstructionTypeArguments` (1305-1318). `genericBaseName ?? baseCSharpName` stays in the generic branch; the non-generic tail uses `baseCSharpName` alone.
 - **Census:** `emitter-inspection-allowlist.txt`, `RoslynEmitter.Expressions.Access.cs`: `type-name | GenericType` 9 -> 8, `type-name | UnknownType` 8 -> 7, `type-read | GetExpressionType` 6 -> 5 (all a).
 - **Probe:** explicit and inferred type arguments on a generic class and a builtin collection, `list("abc")`, and a non-generic class [exe]; the same with imported types and a root namespace [project].
@@ -1447,7 +1704,7 @@ The form adds a closure and an `Action` per constructor statement where the repl
 - **Sites:** RoslynEmitter.Expressions.Access.Calls.cs:450-463.
 - **Differs:** the lambda arm only.
 - **Trap:** `(lambda x: x)`: remove the parentheses before the lambda test.
-- **Census:** `DispatchSiteInventoryTests.cs:247`, row `CodeGen/RoslynEmitter.Expressions.Access.Calls.cs::RoslynEmitter.IsMethodGroupOrLambda` removed; its switch is merged into the one of row 246 (a). `emitter-inspection-allowlist.txt`, `RoslynEmitter.Expressions.Access.Calls.cs | type-name | FunctionSymbol` 13 -> 12 (a).
+- **Census:** `DispatchSiteInventoryTests.cs:247`, row `CodeGen/RoslynEmitter.Expressions.Access.Calls.cs::RoslynEmitter.IsMethodGroupOrLambda` removed: `IsMethodGroupOrLambda` stays, its switch is merged into the one row 246 lists (c). `emitter-inspection-allowlist.txt`, `RoslynEmitter.Expressions.Access.Calls.cs | type-name | FunctionSymbol` 13 -> 12 (a).
 - **Probe:** a function, a nested function, a bound method and a lambda, each with and without parentheses [exe]. A direct store to an Optional delegate slot is refused (SPY0604). What reaches the true arms is a store under a narrowing guard, one guard per store, to a local that shadows a module variable of the same type: module `f: ((int) -> int)? = Some(dbl)`, then in `main` the same declaration and `if f is not None: f = dbl` (or `(dbl)`, `lambda x: x + 1`, `(lambda x: x + 7)`, a nested function).
 
 ### EXPR-12 — Optional/Result factory construction in one place
@@ -1664,7 +1921,7 @@ Facts the class form needs: `AssignTemp` replaces only the assignment statement 
 - **Sites:** RoslynEmitter.Patterns.cs:184-223 (`GenerateMatchAsIsChain`), 1182-1225 (`GenerateMatchExpressionAsIsChain`).
 - **Differs:** Temp order is subject, taken for the statement and subject, value, taken for the expression. The expression form declares the value temp with `= default!` between the two others. The trailing throw is unconditional for expressions and conditional for statements. A raising arm of the expression form ends in `ThrowStatement`, the others in the store to the value temp. The mark-taken node is shared in one copy and rebuilt per arm in the other; both print the same.
 - **Trap:** a raising arm stored as `value = throw …` is CS8115. The appended statement must come after the result's own hoists.
-- **Census:** `Conformance/SinkPushingTotalityTests.cs:96-99`: the four rows `GenerateMatchAsIsChain/…` and `GenerateMatchExpressionAsIsChain/…` (`IfStatement` and `BinaryExpression:LogicalAndExpression` each) -> two rows `BuildIsChainArms/IfStatement` and `BuildIsChainArms/BinaryExpression:LogicalAndExpression`, class (d). Both callers must lose their last `IfStatement`, so the trailing throw is built in the helper.
+- **Census:** `Conformance/SinkPushingTotalityTests.cs:96-99`: the four rows `GenerateMatchAsIsChain/…` and `GenerateMatchExpressionAsIsChain/…` (`IfStatement` and `BinaryExpression:LogicalAndExpression` each) -> two rows `BuildIsChainArms/IfStatement` and `BuildIsChainArms/BinaryExpression:LogicalAndExpression`, class (d), each reason joined from the rows it replaces. Both callers must lose their last `IfStatement`, so the trailing throw is built in the helper.
 - **Probe:** [exe] a match statement and a match expression with a hoisting guard, a hoisting arm body, a binding arm with a guard, a raising arm, and a wildcard arm present and absent; a loop `break` inside a match statement arm.
 - **After:** K2 (`HoistEvaluations`, `AssignTemp`; lines 171-189, 1157-1210).
 
@@ -1695,7 +1952,7 @@ Facts the class form needs: `AssignTemp` replaces only the assignment statement 
   - Fold the or-alternatives with one loop inside the `OrPattern` case.
   - The eight `Some`/`Ok`/`Err`/`None` tests (lines 342, 774, 795, 817, 965, 973, 981, 1235) and their `if` structure stay where they are. No shape table.
 - **Sites:** RoslynEmitter.Patterns.cs:
-  - `PositionalOf`: 346-352, 386-388, 718-729, 777-792, 798-814, 820-836, 859-869, 960-986 (the local `Positional` goes), 1241-1247.
+  - `PositionalOf`: 346-352, 386-388, 718-729 (only with an account, see "Reach (D2)"; else it stays as it is), 777-792, 798-814, 820-836, 859-869, 960-986 (the local `Positional` goes), 1241-1247.
   - `PropertiesOf` and `FieldSubpattern`: 615-628, 691-706.
   - `PayloadOrDiscard`: 781-789, 802-810, 825-833.
   - `BuildUnionCaseTypeSyntax`: 882 (declaration), 328-330, 568-570, 609-611, 854-856, 1259-1261 (callers).
@@ -1711,7 +1968,7 @@ Facts the class form needs: `AssignTemp` replaces only the assignment statement 
   - A user union with a case named `Ok`: call `PayloadOrDiscard` only inside the matched arm, or guards and the counter move.
   - A pattern that reaches the Deconstruct fallback: its warning (713-717) must stay ahead of its sub-patterns.
 - **Census:** `CodeGen/emitter-inspection-allowlist.txt`: line 169 `RoslynEmitter.Patterns.cs | type-read | GetPatternUnionCaseTypeArguments` 5 -> 1, class (a); line 161 `RoslynEmitter.Patterns.cs | type-name | SemanticType` 11 -> 9, class (a) (lines 850 and 882 go). `TypeSymbol` 6, `OptionalType` 4, `ResultType` 4 and `union-case-compare` 8 stay. The `switch (pattern)` and the symbol-table lookup stay in `GenerateMatchPattern`, which rosters name by file and member.
-- **Probe:** [exe] `Some`/`Ok`/`Err` in positional, zero-argument and property spelling with binding, literal, enum-member and or sub-patterns; `None` and a `Some` type pattern; a user union with cases named `Ok` and `Err`; the `Shape.Circle` input above; generic and nested union cases; class patterns, positional and keyword; tuples; or-patterns with and without `as` and with member values; a pattern that triggers the fallback warning.
+- **Probe:** [exe] `Some`/`Ok`/`Err` in positional, zero-argument and property spelling with binding, literal, enum-member and or sub-patterns; `None` and a `Some` type pattern; a user union with cases named `Ok` and `Err`; the `Shape.Circle` input above; generic and nested union cases; class patterns, positional and keyword; tuples; or-patterns with and without `as` and with member values. No program is known that triggers the fallback warning.
 
 ### OPS-12 — Replace the fourteen Check* walkers in EmittedTreePrecedence with one switch
 
@@ -1817,7 +2074,7 @@ Facts the class form needs: `FirstNonSelfParameter` has twelve sites: RoslynEmit
 - **Sites:** ControlFlow 516-524, 537-582, 585-615, 647-682.
 - **Differs:** the loop node: `while (cond) body`; `while (true) { evals; if (!cond) break; body }`; the foreach. The hoisting form copies the body statements after the evals into one block; the plain form uses the body block itself.
 - **Trap:** the order is test or iterator, flag name, body, Remove, else body. A flag allocated before a hoisting test renumbers its temps.
-- **Census:** (d) `src/Sharpy.Compiler.Tests/Conformance/SinkPushingTotalityTests.cs`: rows `GenerateWhileWithElse/WhileStatement` (105), `GenerateWhileWithElse/IfStatement` (106), `GenerateFor/IfStatement` (158) out; row `CloseLoopElse/IfStatement` in.
+- **Census:** `src/Sharpy.Compiler.Tests/Conformance/SinkPushingTotalityTests.cs`: (c) row `GenerateWhileWithElse/WhileStatement` (105) out; (d) rows `GenerateWhileWithElse/IfStatement` (106) and `GenerateFor/IfStatement` (158) out, row `CloseLoopElse/IfStatement` in.
 - **Probe:** [exe] `for` and `while` with else, with a plain and a hoisting test or iterator; `break` inside nested `if`, `try`, `with` and `match`; nested loops that both have else; `async for` with else.
 - **After:** K2.
 
@@ -1829,7 +2086,7 @@ Facts the class form needs: `FirstNonSelfParameter` has twelve sites: RoslynEmit
 - **Sites:** ControlFlow 620, 650, 670, 685-699, 701 (signature), 743-750, 832-839, 850-857; Statements 860-872.
 - **Differs:** the identifier arm and the member or index arm generate the body first, then the store; the tuple arm unpacks first, then generates the body. `GenerateYield` awaits on `_isCurrentMethodAsync && IsAsyncEnumerableType(yieldStmt.Value)`. The in-place deconstruction arm (783-816) uses `ForEachVariableStatement` and stays.
 - **Trap:** swapping body and store generation renumbers temps for nested targets. The identifier arm uses the `TargetBinding` directly, so do not replace its store with `GenerateStore`.
-- **Census:** (a) allowlist ControlFlow `SemanticType` 4 -> 2; (a) allowlist ControlFlow `GetExpressionSemanticType` 2 -> 1 (line 620); (d) `SinkPushingTotalityTests.cs`: rows `GenerateForEachCoreInner/ForEachStatement` (159), `GenerateYield/ForEachStatement` (160) out; row `ForEachVar/ForEachStatement` in.
+- **Census:** (a) allowlist ControlFlow `SemanticType` 4 -> 2; (a) allowlist ControlFlow `GetExpressionSemanticType` 2 -> 1 (line 620); (d) `SinkPushingTotalityTests.cs`: rows `GenerateForEachCoreInner/ForEachStatement` (159), `GenerateYield/ForEachStatement` (160) out; row `ForEachVar/ForEachStatement` in, its reason joined from the two.
 - **Probe:** [exe] `for` over a new, an existing and a guarded identifier; member and index targets; nested and star tuples; enum iteration; `async for`; `yield from` in sync and async functions.
 - **After:** EXPR-6 (line 620 is dead only then), STMT-2 (its allowlist count), STMT-6 (lines 650, 670).
 
