@@ -399,57 +399,20 @@ internal sealed class ImplementInterfaceProvider : ICodeActionProvider
     /// </summary>
     internal static string FormatMethodStub(FunctionSymbol method, int indentLevel, string lineBreak)
     {
-        var indent = new string(' ', indentLevel * SharpySourceGenerator.DefaultIndentWidth);
-        var bodyIndent = new string(' ', (indentLevel + 1) * SharpySourceGenerator.DefaultIndentWidth);
-        var sb = new StringBuilder();
-
-        sb.Append(indent);
-        sb.Append("def ");
-        sb.Append(method.Name);
-        sb.Append('(');
-
         var hasSelf = method.Parameters.Count > 0 &&
                       string.Equals(method.Parameters[0].Name, "self", StringComparison.Ordinal);
 
-        if (!hasSelf)
-        {
-            // Instance methods always need self as the first parameter
-            sb.Append("self");
-        }
+        // Instance methods always need self as the first parameter; an unknown type is written without an annotation
+        var parameters = new SCG.List<(string Name, SemanticType Type)> { ("self", SemanticType.Unknown) };
+        for (var i = hasSelf ? 1 : 0; i < method.Parameters.Count; i++)
+            parameters.Add((method.Parameters[i].Name, method.Parameters[i].Type));
 
-        for (var i = 0; i < method.Parameters.Count; i++)
-        {
-            var param = method.Parameters[i];
-
-            if (i == 0 && hasSelf)
-            {
-                // "self" is written without a type annotation
-                sb.Append("self");
-            }
-            else
-            {
-                // Add comma separator: always needed except before the very first token
-                if (i > 0 || !hasSelf)
-                    sb.Append(", ");
-
-                sb.Append(SharpySourceGenerator.FormatParameter(param.Name, param.Type));
-            }
-        }
-
-        sb.Append(')');
-
-        var returnType = method.ReturnType;
-        if (returnType is not null and not VoidType and not UnknownType)
-        {
-            sb.Append(" -> ");
-            sb.Append(SharpySourceGenerator.FormatTypeAnnotation(returnType));
-        }
-
-        sb.Append(':');
-        sb.Append(lineBreak);
-        sb.Append(bodyIndent);
-        sb.Append("raise NotImplementedError()");
-
-        return sb.ToString();
+        return SharpySourceGenerator.FormatFunctionDef(
+            method.Name,
+            parameters,
+            method.ReturnType,
+            indentLevel,
+            lineBreak,
+            "raise NotImplementedError()");
     }
 }
