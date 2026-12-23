@@ -654,6 +654,16 @@ internal sealed partial class UnparseVisitor : AstVisitor
         _w.WriteLine();
     }
 
+    private void WriteSeparated<T>(ImmutableArray<T> items, Action<T> write, string separator = ", ")
+    {
+        for (int i = 0; i < items.Length; i++)
+        {
+            if (i > 0)
+                _w.Write(separator);
+            write(items[i]);
+        }
+    }
+
     private void WriteArgList(ImmutableArray<Expression> args, ImmutableArray<KeywordArgument> kwargs)
     {
         bool first = true;

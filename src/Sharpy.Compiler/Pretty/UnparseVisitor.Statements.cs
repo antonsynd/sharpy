@@ -86,12 +86,7 @@ internal sealed partial class UnparseVisitor
 
     private void WriteDeclaredNames(System.Collections.Immutable.ImmutableArray<DeclaredName> names)
     {
-        for (int i = 0; i < names.Length; i++)
-        {
-            if (i > 0)
-                _w.Write(", ");
-            WriteName(names[i].Name, names[i].IsNameBacktickEscaped);
-        }
+        WriteSeparated(names, n => WriteName(n.Name, n.IsNameBacktickEscaped));
     }
 
     public override void VisitBreakStatement(BreakStatement node)
@@ -237,12 +232,7 @@ internal sealed partial class UnparseVisitor
             && type.NameParts.Length <= 1 && type.TypeArguments.Length >= 2)
         {
             _w.Write("(");
-            for (int i = 0; i < type.TypeArguments.Length; i++)
-            {
-                if (i > 0)
-                    _w.Write(", ");
-                WriteTypeAnnotation(type.TypeArguments[i]);
-            }
+            WriteSeparated(type.TypeArguments, WriteTypeAnnotation);
             _w.Write(")");
             return;
         }
@@ -382,12 +372,7 @@ internal sealed partial class UnparseVisitor
         if (!bases.IsEmpty)
         {
             _w.Write("(");
-            for (int i = 0; i < bases.Length; i++)
-            {
-                if (i > 0)
-                    _w.Write(", ");
-                WriteTypeAnnotation(bases[i]);
-            }
+            WriteSeparated(bases, WriteTypeAnnotation);
             _w.Write(")");
         }
         _w.Write(":");
@@ -442,12 +427,7 @@ internal sealed partial class UnparseVisitor
         if (node.FunctionType != null)
         {
             _w.Write(" = (");
-            for (int i = 0; i < node.FunctionType.ParameterTypes.Length; i++)
-            {
-                if (i > 0)
-                    _w.Write(", ");
-                WriteTypeAnnotation(node.FunctionType.ParameterTypes[i]);
-            }
+            WriteSeparated(node.FunctionType.ParameterTypes, WriteTypeAnnotation);
             _w.Write(") -> ");
             WriteTypeAnnotation(node.FunctionType.ReturnType);
         }
@@ -558,12 +538,7 @@ internal sealed partial class UnparseVisitor
     public override void VisitImportStatement(ImportStatement node)
     {
         _w.Write("import ");
-        for (int i = 0; i < node.Names.Length; i++)
-        {
-            if (i > 0)
-                _w.Write(", ");
-            WriteImportAlias(node.Names[i]);
-        }
+        WriteSeparated(node.Names, WriteImportAlias);
         _w.WriteLine();
     }
 
@@ -608,12 +583,7 @@ internal sealed partial class UnparseVisitor
             // inside the parentheses makes the statement verbatim (WriteAnchored), keeping its layout.
             if (node.IsParenthesized)
                 _w.Write("(");
-            for (int i = 0; i < node.Names.Length; i++)
-            {
-                if (i > 0)
-                    _w.Write(", ");
-                WriteImportAlias(node.Names[i]);
-            }
+            WriteSeparated(node.Names, WriteImportAlias);
             if (node.IsParenthesized)
                 _w.Write(")");
         }

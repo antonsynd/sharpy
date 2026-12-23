@@ -177,12 +177,7 @@ internal sealed partial class UnparseVisitor
     public override void VisitListLiteral(ListLiteral node)
     {
         _w.Write("[");
-        for (int i = 0; i < node.Elements.Length; i++)
-        {
-            if (i > 0)
-                _w.Write(", ");
-            Visit(node.Elements[i]);
-        }
+        WriteSeparated(node.Elements, Visit);
         _w.Write("]");
     }
 
@@ -212,12 +207,7 @@ internal sealed partial class UnparseVisitor
     public override void VisitSetLiteral(SetLiteral node)
     {
         _w.Write("{");
-        for (int i = 0; i < node.Elements.Length; i++)
-        {
-            if (i > 0)
-                _w.Write(", ");
-            Visit(node.Elements[i]);
-        }
+        WriteSeparated(node.Elements, Visit);
         _w.Write("}");
     }
 

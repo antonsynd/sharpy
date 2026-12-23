@@ -133,12 +133,7 @@ internal sealed partial class UnparseVisitor
             && !t.Elements.Any(e => e is StarExpression)
             && (t.ElementNames.IsEmpty || t.ElementNames.All(n => n == null)))
         {
-            for (int i = 0; i < t.Elements.Length; i++)
-            {
-                if (i > 0)
-                    _w.Write(", ");
-                Visit(t.Elements[i]);
-            }
+            WriteSeparated(t.Elements, Visit);
             // Preserve the 1-tuple subscript x[a,] — distinct from x[a].
             if (t.Elements.Length == 1)
                 _w.Write(",");
@@ -316,12 +311,7 @@ internal sealed partial class UnparseVisitor
         else
         {
             _w.Write("lambda ");
-            for (int i = 0; i < node.Parameters.Length; i++)
-            {
-                if (i > 0)
-                    _w.Write(", ");
-                WriteParameter(node.Parameters[i]);
-            }
+            WriteSeparated(node.Parameters, WriteParameter);
             _w.Write(": ");
             Visit(node.Body);
         }
@@ -368,14 +358,7 @@ internal sealed partial class UnparseVisitor
         if (!node.ExceptionTypes.IsDefaultOrEmpty)
         {
             _w.Write("[");
-            for (int i = 0; i < node.ExceptionTypes.Length; i++)
-            {
-                if (i > 0)
-                {
-                    _w.Write(" | ");
-                }
-                WriteTypeAnnotation(node.ExceptionTypes[i]);
-            }
+            WriteSeparated(node.ExceptionTypes, WriteTypeAnnotation, " | ");
             _w.Write("]");
         }
         _w.Write(" ");
