@@ -35,11 +35,8 @@ namespace Sharpy
 
         /// <summary>Initialize an HMAC object from a string key.</summary>
         public HmacObject(string key, string algorithmName, int digestSize)
+            : this(Encoding.UTF8.GetBytes(key), algorithmName, digestSize)
         {
-            _key = Encoding.UTF8.GetBytes(key);
-            _algorithmName = algorithmName;
-            DigestSize = digestSize;
-            _data = new System.Collections.Generic.List<byte>();
         }
 
         internal HmacObject(byte[] key, string algorithmName, int digestSize)
@@ -51,11 +48,9 @@ namespace Sharpy
         }
 
         private HmacObject(byte[] key, string algorithmName, int digestSize, System.Collections.Generic.List<byte> existingData)
+            : this(key, algorithmName, digestSize)
         {
-            _key = key;
-            _algorithmName = algorithmName;
-            DigestSize = digestSize;
-            _data = new System.Collections.Generic.List<byte>(existingData);
+            _data.AddRange(existingData);
         }
 
         /// <summary>Update the HMAC with string data.</summary>
@@ -74,14 +69,7 @@ namespace Sharpy
         /// <summary>Return the current digest as lowercase hexadecimal text.</summary>
         public string Hexdigest()
         {
-            byte[] hash = ComputeHmac();
-            var sb = new StringBuilder(hash.Length * 2);
-            foreach (byte b in hash)
-            {
-                sb.Append(b.ToString("x2"));
-            }
-
-            return sb.ToString();
+            return new Bytes(ComputeHmac()).Hex();
         }
 
         /// <summary>Return the current digest as a list of byte values.</summary>

@@ -16,71 +16,20 @@ namespace Sharpy
             }
 
             var buf = new byte[nbytes];
-#if NET10_0_OR_GREATER
             RandomNumberGenerator.Fill(buf);
-#else
-            using (var rng = RandomNumberGenerator.Create())
-            {
-                rng.GetBytes(buf);
-            }
-#endif
             return new Bytes(buf);
         }
 
         /// <summary>Return a random text string with nbytes random bytes encoded as hex.</summary>
         public static string TokenHex(int nbytes = 32)
         {
-            if (nbytes < 0)
-            {
-                throw new ValueError("nbytes must be non-negative");
-            }
-
-            if (nbytes == 0)
-            {
-                return "";
-            }
-
-            var buf = new byte[nbytes];
-#if NET10_0_OR_GREATER
-            RandomNumberGenerator.Fill(buf);
-#else
-            using (var rng = RandomNumberGenerator.Create())
-            {
-                rng.GetBytes(buf);
-            }
-#endif
-            var sb = new StringBuilder(nbytes * 2);
-            foreach (byte b in buf)
-            {
-                sb.Append(b.ToString("x2"));
-            }
-
-            return sb.ToString();
+            return TokenBytes(nbytes).Hex();
         }
 
         /// <summary>Return a random URL-safe text string containing nbytes random bytes.</summary>
         public static string TokenUrlsafe(int nbytes = 32)
         {
-            if (nbytes < 0)
-            {
-                throw new ValueError("nbytes must be non-negative");
-            }
-
-            if (nbytes == 0)
-            {
-                return "";
-            }
-
-            var buf = new byte[nbytes];
-#if NET10_0_OR_GREATER
-            RandomNumberGenerator.Fill(buf);
-#else
-            using (var rng = RandomNumberGenerator.Create())
-            {
-                rng.GetBytes(buf);
-            }
-#endif
-            return Convert.ToBase64String(buf)
+            return Convert.ToBase64String(TokenBytes(nbytes).ToArray())
                 .Replace('+', '-')
                 .Replace('/', '_')
                 .TrimEnd('=');
