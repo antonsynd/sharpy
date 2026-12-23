@@ -41,10 +41,7 @@ namespace Sharpy
         /// <summary>Create a set from an iterable.</summary>
         public Set(IEnumerable<T> enumerable) : this()
         {
-            if (enumerable is null)
-            {
-                throw TypeError.IsNotInterface("NoneType", "iterable");
-            }
+            TypeError.RequireIterable(enumerable);
 
             foreach (var x in enumerable)
             {
@@ -100,10 +97,7 @@ namespace Sharpy
         /// <returns><c>true</c> if this set is a proper subset of <paramref name="other"/></returns>
         public bool IsProperSubset(Set<T> other)
         {
-            if (other is null)
-            {
-                throw TypeError.IsNotInterface("NoneType", "iterable");
-            }
+            TypeError.RequireIterable(other);
 
             return _set.IsProperSubsetOf(other._set);
         }
@@ -122,10 +116,7 @@ namespace Sharpy
         /// </example>
         public bool IsSubset(Set<T> other)
         {
-            if (other is null)
-            {
-                throw TypeError.IsNotInterface("NoneType", "iterable");
-            }
+            TypeError.RequireIterable(other);
 
             return _set.IsSubsetOf(other._set);
         }
@@ -133,8 +124,7 @@ namespace Sharpy
         /// <summary>Returns whether this set is a subset of the given iterable.</summary>
         public bool IsSubset(IEnumerable<T> other)
         {
-            if (other is null)
-                throw TypeError.IsNotInterface("NoneType", "iterable");
+            TypeError.RequireIterable(other);
             return _set.IsSubsetOf(other);
         }
 
@@ -145,10 +135,7 @@ namespace Sharpy
         /// <returns><c>true</c> if this set is a proper superset of <paramref name="other"/></returns>
         public bool IsProperSuperset(Set<T> other)
         {
-            if (other is null)
-            {
-                throw TypeError.IsNotInterface("NoneType", "iterable");
-            }
+            TypeError.RequireIterable(other);
 
             return _set.IsProperSupersetOf(other._set);
         }
@@ -167,10 +154,7 @@ namespace Sharpy
         /// </example>
         public bool IsSuperset(Set<T> other)
         {
-            if (other is null)
-            {
-                throw TypeError.IsNotInterface("NoneType", "iterable");
-            }
+            TypeError.RequireIterable(other);
 
             return _set.IsSupersetOf(other._set);
         }
@@ -178,8 +162,7 @@ namespace Sharpy
         /// <summary>Returns whether this set is a superset of the given iterable.</summary>
         public bool IsSuperset(IEnumerable<T> other)
         {
-            if (other is null)
-                throw TypeError.IsNotInterface("NoneType", "iterable");
+            TypeError.RequireIterable(other);
             return _set.IsSupersetOf(other);
         }
 
@@ -197,10 +180,7 @@ namespace Sharpy
         /// </example>
         public Set<T> Union(Set<T> other)
         {
-            if (other is null)
-            {
-                throw TypeError.IsNotInterface("NoneType", "iterable");
-            }
+            TypeError.RequireIterable(other);
 
             var result = new Set<T>(_set);
 
@@ -215,8 +195,7 @@ namespace Sharpy
         /// <summary>Return a new set with elements from this set and the iterable.</summary>
         public Set<T> Union(IEnumerable<T> other)
         {
-            if (other is null)
-                throw TypeError.IsNotInterface("NoneType", "iterable");
+            TypeError.RequireIterable(other);
             var result = new Set<T>(_set);
             foreach (var item in other)
                 result._set.Add(item);
@@ -229,8 +208,7 @@ namespace Sharpy
             var result = new Set<T>(_set);
             foreach (var other in others)
             {
-                if (other is null)
-                    throw TypeError.IsNotInterface("NoneType", "iterable");
+                TypeError.RequireIterable(other);
                 foreach (var item in other)
                     result._set.Add(item);
             }
@@ -251,10 +229,7 @@ namespace Sharpy
         /// </example>
         public Set<T> Intersection(Set<T> other)
         {
-            if (other is null)
-            {
-                throw TypeError.IsNotInterface("NoneType", "iterable");
-            }
+            TypeError.RequireIterable(other);
 
             var result = new Set<T>();
 
@@ -272,8 +247,7 @@ namespace Sharpy
         /// <summary>Return a new set with elements common to this set and the iterable.</summary>
         public Set<T> Intersection(IEnumerable<T> other)
         {
-            if (other is null)
-                throw TypeError.IsNotInterface("NoneType", "iterable");
+            TypeError.RequireIterable(other);
             var otherSet = new HashSet<T>(other);
             var result = new Set<T>();
             foreach (var item in _set)
@@ -290,8 +264,7 @@ namespace Sharpy
             var result = new Set<T>(_set);
             foreach (var other in others)
             {
-                if (other is null)
-                    throw TypeError.IsNotInterface("NoneType", "iterable");
+                TypeError.RequireIterable(other);
                 result._set.IntersectWith(other);
             }
             return result;
@@ -311,10 +284,7 @@ namespace Sharpy
         /// </example>
         public Set<T> Difference(Set<T> other)
         {
-            if (other is null)
-            {
-                throw TypeError.IsNotInterface("NoneType", "iterable");
-            }
+            TypeError.RequireIterable(other);
 
             var result = new Set<T>();
 
@@ -332,8 +302,7 @@ namespace Sharpy
         /// <summary>Return a new set with elements in this set but not in the iterable.</summary>
         public Set<T> Difference(IEnumerable<T> other)
         {
-            if (other is null)
-                throw TypeError.IsNotInterface("NoneType", "iterable");
+            TypeError.RequireIterable(other);
             var otherSet = new HashSet<T>(other);
             var result = new Set<T>();
             foreach (var item in _set)
@@ -350,8 +319,7 @@ namespace Sharpy
             var result = new Set<T>(_set);
             foreach (var other in others)
             {
-                if (other is null)
-                    throw TypeError.IsNotInterface("NoneType", "iterable");
+                TypeError.RequireIterable(other);
                 result._set.ExceptWith(other);
             }
             return result;
@@ -371,10 +339,7 @@ namespace Sharpy
         /// </example>
         public Set<T> SymmetricDifference(Set<T> other)
         {
-            if (other is null)
-            {
-                throw TypeError.IsNotInterface("NoneType", "iterable");
-            }
+            TypeError.RequireIterable(other);
 
             var result = new Set<T>();
 
@@ -400,8 +365,7 @@ namespace Sharpy
         /// <summary>Return a new set with elements in either this set or the iterable but not both.</summary>
         public Set<T> SymmetricDifference(IEnumerable<T> other)
         {
-            if (other is null)
-                throw TypeError.IsNotInterface("NoneType", "iterable");
+            TypeError.RequireIterable(other);
             var result = new Set<T>(_set);
             result._set.SymmetricExceptWith(other);
             return result;

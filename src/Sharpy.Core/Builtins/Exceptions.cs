@@ -45,6 +45,15 @@ namespace Sharpy
             return new TypeError($"'{type}' object is not {@interface}");
         }
 
+        /// <summary>Refuse a null iterable the way CPython refuses <c>None</c>.</summary>
+        internal static void RequireIterable(object? value)
+        {
+            if (value is null)
+            {
+                throw IsNotInterface("NoneType", "iterable");
+            }
+        }
+
         internal static TypeError ArgNone(string method, string arg)
         {
             return new TypeError($"{method}() {arg} argument cannot be None");
