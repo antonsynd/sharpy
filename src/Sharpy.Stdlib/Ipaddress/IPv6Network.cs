@@ -44,10 +44,18 @@ namespace Sharpy
         {
             get
             {
-                byte[] last = HostMaskBytes();
-                for (int i = 0; i < 16; i++)
+                byte[] last = (byte[])_networkAddress.Clone();
+                int fullBytes = _prefixLength / 8;
+                int remainBits = _prefixLength % 8;
+
+                if (fullBytes < 16 && remainBits > 0)
                 {
-                    last[i] |= _networkAddress[i];
+                    last[fullBytes] |= (byte)(0xFF >> remainBits);
+                    fullBytes++;
+                }
+                for (int i = fullBytes; i < 16; i++)
+                {
+                    last[i] = 0xFF;
                 }
                 return new IPv6Address(new IPAddress(last));
             }

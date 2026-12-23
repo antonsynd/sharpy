@@ -391,7 +391,8 @@ namespace Sharpy
                 padded[i] = pad;
             }
 
-            var result = new byte[padded.Length * 4 / 5];
+            // Divide first: padded.Length is a multiple of 5, and the product would wrap past 536,870,911 digits.
+            var result = new byte[padded.Length / 5 * 4];
             int outIdx = 0;
 
             for (int i = 0; i < padded.Length; i += 5)

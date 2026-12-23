@@ -160,7 +160,10 @@ namespace Sharpy
             {
                 _items.Insert(0, kvp);
                 // Clear first: a key whose hash changed after insertion leaves a stale entry behind.
+                // The None slot is reset with it, because a key's hash can raise part-way through
+                // the renumbering and the slot must not keep a position that now holds another item.
                 _index.Clear();
+                _nullIndex = -1;
                 ReindexFrom(0);
             }
         }
