@@ -547,20 +547,9 @@ internal class OverloadIndexBuilder
             {
                 try
                 {
-                    var signature = CreateFunctionSignature(method);
-                    signatures.Add(signature);
+                    signatures.Add(CreateFunctionSignature(method));
                 }
-                catch (ArgumentException ex)
-                {
-                    // Skip methods that can't be mapped
-                    _logger.LogDebug($"Skipping {exportType.Name}.{method.Name}: {ex.Message}");
-                }
-                catch (InvalidOperationException ex)
-                {
-                    // Skip methods that can't be mapped
-                    _logger.LogDebug($"Skipping {exportType.Name}.{method.Name}: {ex.Message}");
-                }
-                catch (NotSupportedException ex)
+                catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException)
                 {
                     // Skip methods that can't be mapped
                     _logger.LogDebug($"Skipping {exportType.Name}.{method.Name}: {ex.Message}");
