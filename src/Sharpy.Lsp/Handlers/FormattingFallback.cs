@@ -25,46 +25,47 @@ internal static class FormattingFallback
     /// </summary>
     internal static string ReindentDocument(string text)
     {
-        var indentStr = new string(' ', Compiler.Lexer.Lexer.IndentWidth);
-
         var map = IndentationService.BuildIndentMap(text);
-        var lineIndentLevels = map.LineIndent;
-        var multiLineStringLines = map.LiteralLines;
-
         var (lines, breaks) = LineDiff.Split(text);
         var formatted = new StringBuilder(text.Length);
 
         for (var i = 0; i < lines.Count; i++)
         {
-            formatted.Append(Reindent(lines[i], i + 1)); // tokens use 1-based lines
+            formatted.Append(ReindentLine(map, lines[i], i + 1)); // tokens use 1-based lines
             if (i < breaks.Count)
                 formatted.Append(breaks[i]);
         }
 
         return formatted.ToString();
+    }
 
-        string Reindent(string line, int number)
-        {
-            // A line that starts inside a string literal is its data — kept verbatim, whitespace-only
-            // lines included (#2062).
-            if (multiLineStringLines.Contains(number))
-                return line;
+    /// <summary>
+    /// The one per-line rule of both indent-only builders (<see cref="ReindentDocument"/> and
+    /// <see cref="SharpyRangeFormattingHandler.ComputeIndentOnlyRangeEdits"/>): 1-based line
+    /// <paramref name="number"/> at its level in <paramref name="map"/>, or verbatim where the map says the
+    /// line is not the fallback's to move.
+    /// </summary>
+    internal static string ReindentLine(IndentMap map, string line, int number)
+    {
+        // A line that starts inside a string literal is its data — kept verbatim, whitespace-only
+        // lines included (#2062).
+        if (map.LiteralLines.Contains(number))
+            return line;
 
-            // A line below a bracket the lexer never saw closed is the bracket's to the lexer (R-FU, #2279).
-            if (map.IsFrozenByOpenBracket(number))
-                return line;
+        // A line below a bracket the lexer never saw closed is the bracket's to the lexer (R-FU, #2279).
+        if (map.IsFrozenByOpenBracket(number))
+            return line;
 
-            // A comment-only line is trivia to the lexer: written as the user wrote it (R-GD, #2290).
-            if (map.CommentLines.Contains(number))
-                return line;
+        // A comment-only line is trivia to the lexer: written as the user wrote it (R-GD, #2290).
+        if (map.CommentLines.Contains(number))
+            return line;
 
-            var trimmed = line.TrimStart(' ', '\t');
-            if (trimmed.Length == 0)
-                return "";
+        var trimmed = line.TrimStart(' ', '\t');
+        if (trimmed.Length == 0)
+            return "";
 
-            var level = lineIndentLevels.TryGetValue(number, out var l) ? l : 0;
-            return string.Concat(Enumerable.Repeat(indentStr, level)) + trimmed;
-        }
+        var level = map.LineIndent.TryGetValue(number, out var l) ? l : 0;
+        return new string(' ', level * Compiler.Lexer.Lexer.IndentWidth) + trimmed;
     }
 
     /// <summary>
