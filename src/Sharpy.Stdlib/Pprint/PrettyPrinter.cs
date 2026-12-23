@@ -57,35 +57,21 @@ namespace Sharpy
             return HasCircularReference(obj, new HashSet<int>());
         }
 
-        private static bool IsGenericDict(object obj)
+        private static Type? FindGenericInterface(object obj, Type definition)
         {
             foreach (var iface in obj.GetType().GetInterfaces())
             {
-                if (iface.IsGenericType && iface.GetGenericTypeDefinition() == typeof(IDictionary<,>))
-                    return true;
+                if (iface.IsGenericType && iface.GetGenericTypeDefinition() == definition)
+                    return iface;
             }
-            return false;
+            return null;
         }
 
-        private static bool IsGenericList(object obj)
-        {
-            foreach (var iface in obj.GetType().GetInterfaces())
-            {
-                if (iface.IsGenericType && iface.GetGenericTypeDefinition() == typeof(IList<>))
-                    return true;
-            }
-            return false;
-        }
+        private static bool IsGenericDict(object obj) => FindGenericInterface(obj, typeof(IDictionary<,>)) != null;
 
-        private static bool IsGenericSet(object obj)
-        {
-            foreach (var iface in obj.GetType().GetInterfaces())
-            {
-                if (iface.IsGenericType && iface.GetGenericTypeDefinition() == typeof(ISet<>))
-                    return true;
-            }
-            return false;
-        }
+        private static bool IsGenericList(object obj) => FindGenericInterface(obj, typeof(IList<>)) != null;
+
+        private static bool IsGenericSet(object obj) => FindGenericInterface(obj, typeof(ISet<>)) != null;
 
         private static bool IsAnyCollection(object obj)
         {
@@ -115,12 +101,7 @@ namespace Sharpy
             if (obj is System.Collections.IList list)
                 return list[index];
 
-            foreach (var iface in obj.GetType().GetInterfaces())
-            {
-                if (iface.IsGenericType && iface.GetGenericTypeDefinition() == typeof(IList<>))
-                    return iface.GetProperty("Item")!.GetValue(obj, new object[] { index });
-            }
-            return null;
+            return FindGenericInterface(obj, typeof(IList<>))?.GetProperty("Item")!.GetValue(obj, new object[] { index });
         }
 
         private static System.Collections.Generic.List<object?> GetDictKeys(object obj)
@@ -133,14 +114,11 @@ namespace Sharpy
                 return keys;
             }
 
-            foreach (var iface in obj.GetType().GetInterfaces())
+            var iface = FindGenericInterface(obj, typeof(IDictionary<,>));
+            if (iface != null)
             {
-                if (iface.IsGenericType && iface.GetGenericTypeDefinition() == typeof(IDictionary<,>))
-                {
-                    foreach (var key in (IEnumerable)iface.GetProperty("Keys")!.GetValue(obj)!)
-                        keys.Add(key);
-                    return keys;
-                }
+                foreach (var key in (IEnumerable)iface.GetProperty("Keys")!.GetValue(obj)!)
+                    keys.Add(key);
             }
             return keys;
         }
@@ -150,12 +128,7 @@ namespace Sharpy
             if (obj is IDictionary dict)
                 return dict[key!];
 
-            foreach (var iface in obj.GetType().GetInterfaces())
-            {
-                if (iface.IsGenericType && iface.GetGenericTypeDefinition() == typeof(IDictionary<,>))
-                    return iface.GetProperty("Item")!.GetValue(obj, new[] { key });
-            }
-            return null;
+            return FindGenericInterface(obj, typeof(IDictionary<,>))?.GetProperty("Item")!.GetValue(obj, new[] { key });
         }
 
         private void FormatObject(StringBuilder sb, object? obj, int currentIndent, int currentDepth, HashSet<int> seen)
@@ -211,8 +184,9 @@ namespace Sharpy
             }
 
             int id = RuntimeHelpers.GetHashCode(obj);
+            bool isCollection = IsAnyCollection(obj);
 
-            if (IsAnyCollection(obj))
+            if (isCollection)
             {
                 if (seen.Contains(id))
                 {
@@ -246,7 +220,7 @@ namespace Sharpy
             }
             finally
             {
-                if (IsAnyCollection(obj))
+                if (isCollection)
                     seen.Remove(id);
             }
         }
