@@ -50,7 +50,7 @@ internal class AssemblyCompiler
     /// reusing the process-lifetime cache (keyed by path + last-write time) so the metadata is read
     /// and parsed from disk at most once per (path, mtime) per process (#1049).
     /// </summary>
-    private static MetadataReference GetOrCreateReference(string assemblyPath)
+    internal static MetadataReference GetOrCreateReference(string assemblyPath)
     {
         var mtime = File.GetLastWriteTimeUtc(assemblyPath);
         return s_referenceCache.GetOrAdd(
