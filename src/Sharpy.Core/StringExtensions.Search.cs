@@ -28,22 +28,7 @@ namespace Sharpy
         /// </summary>
         public static int Find(this string s, string sub, int start)
         {
-            if (start < 0)
-            {
-                start = System.Math.Max(0, s.Length + start);
-            }
-
-            if (start > s.Length)
-            {
-                return -1;
-            }
-
-            if (start == s.Length)
-            {
-                return string.IsNullOrEmpty(sub) ? s.Length : -1;
-            }
-
-            return s.IndexOf(sub, start, StringComparison.Ordinal);
+            return Find(s, sub, start, s.Length);
         }
 
         /// <summary>
@@ -85,24 +70,7 @@ namespace Sharpy
         /// </summary>
         public static int Rfind(this string s, string sub, int start)
         {
-            if (start < 0)
-            {
-                start = System.Math.Max(0, s.Length + start);
-            }
-
-            if (start > s.Length)
-            {
-                return -1;
-            }
-
-            if (start == s.Length)
-            {
-                return string.IsNullOrEmpty(sub) ? s.Length : -1;
-            }
-
-            var substring = s.Substring(start);
-            var index = substring.LastIndexOf(sub, StringComparison.Ordinal);
-            return index >= 0 ? start + index : -1;
+            return Rfind(s, sub, start, s.Length);
         }
 
         /// <summary>
@@ -263,19 +231,7 @@ namespace Sharpy
         /// </summary>
         public static bool Startswith(this string s, string prefix, int start)
         {
-            if (start < 0)
-            {
-                start = System.Math.Max(0, s.Length + start);
-            }
-            if (start > s.Length)
-            {
-                return false;
-            }
-            if (start + prefix.Length > s.Length)
-            {
-                return false;
-            }
-            return string.Compare(s, start, prefix, 0, prefix.Length, StringComparison.Ordinal) == 0;
+            return Startswith(s, prefix, start, s.Length);
         }
 
         /// <summary>
