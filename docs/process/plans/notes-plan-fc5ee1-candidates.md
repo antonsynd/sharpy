@@ -45,7 +45,7 @@ git grep -lE '\*\.cs"|^[^/]*"[^"]*(CodeGen/|RoslynEmitter[A-Za-z.]*\.cs|TypeSynt
 | 7 | CodeGen/EmitterTypeAnnotationConsumption | `MapType` calls in Expression/Pattern-returning methods of `RoslynEmitter.Expressions*`/`.Patterns*` per file | `src/Sharpy.Compiler/CodeGen/emitter-annotation-consumption-allowlist.txt` | both |
 | 8 | CodeGen/GlobalQualifiedNameConformance | no raw `ParseName(`/`ParseTypeName(`/`"global::` outside the marked lines of the file named `RoslynEmitter.cs` | marker | up |
 | 9 | CodeGen/IrWrappedElementLookThrough | the set of IR kinds read by `IrNodeFor<T>` | in class | both |
-| 10 | CodeGen/LayoutFactConsumerScan | 17 layout-fact readers and 6 routes keyed (file, member, fact) | constants + roster | both |
+| 10 | CodeGen/LayoutFactConsumerScan | 17 layout-fact readers and 7 routes keyed (file, member, fact) | constants + roster | both |
 | 11 | CodeGen/ModuleCalleeQualificationMatrix | every `NameCasing.ResolveMethod` and `QualifyModuleMember` family site keyed file::member | rosters | both |
 | 12 | CodeGen/StructHostMemberMatrix | one `AccessLevelConventions.FromName(`, in RoslynEmitter.cs, inside a `private static SyntaxKind` helper | in class | both |
 | 13 | Conformance/CompilerOptionsSeamConformance | whole compiler: options construction sites | rosters | both |
@@ -117,7 +117,7 @@ prints nothing.
 
 ## Class forms K2 to K7
 
-Each form was applied to a scratch copy @ 36edef5c3 and compared with the base: the copy builds, and no probe or corpus input that was compared gave another tree, text or diagnostic. **Lines** are net and were measured on that copy (`wc -l` over `CodeGen/`, doc comments included), against the base for K2 to K6 and on top of K5 for K7.
+Each form was applied to a scratch copy @ 36edef5c3 and compared with the base: the copy builds, and no probe or corpus input that was compared gave another text or diagnostic, or, for K2, K4, K5 and K7, another tree (K3 and K6 were compared as text only). The comparisons ran in the suites' configuration, and K2 to K7 were not built together. **Lines** are net and were measured on that copy (`wc -l` over `CodeGen/`, doc comments included), against the base for K2 to K6 and on top of K5 for K7.
 
 Names here drop `RoslynEmitter.`, the group prefix and `.cs`: `Emitter` is RoslynEmitter.cs itself, `Calls` is Expressions.Access.Calls, `ExprOperators` is Expressions.Operators, `Operators` is Operators, and `ClassMembers` is that file while `Methods`, `Properties` and the like are its partials. Lines are @ 36edef5c3; Phase 2 moves some and deletes a few sites, so find a site by its shape. No helper name below is in use today. "Corpus" means an input T1 records already.
 
@@ -236,6 +236,8 @@ def main():
     e = 0
     e, `lock` = pair()
     print(e, `lock`)
+    e, `params` = ((1, 2))
+    print(e, `params`)
     for `base` in nums():
         print(`base`)
     with Ctx() as `namespace`:
@@ -422,7 +424,7 @@ async def test_agen_t() -> int:
 
 ### K4 — Declaration epilogue
 
-- **Members:** DECL-5, MEMBERS-4 (commit a), MEMBERS-3 (commit b), DECL-8 (commit c). **Commits:** three. **Lines:** a −224, b −39, c −36, together −299.
+- **Members:** DECL-5, MEMBERS-4 (commit a), MEMBERS-3 (commit b), DECL-8 (commit c). **Commits:** three. **Lines:** a −208, b −55, c −36, together −299.
 - **Helpers:**
 
 ```csharp
@@ -541,7 +543,7 @@ private static AttributeArgumentSyntax NamedStringArgument(string name, string v
   - Raw string literals that DECL-8 does not list; leave them: Dataclass 522, Methods 468, Literals 132, Expressions 397 and 985, Operators 874, Patterns 242 and 360, ControlFlow 1245, 1276, 1279, 1734 and 2010, Statements 781.
 - **Differs:** variance is the caller's choice of builder. A union calls no `WithConstraintClauses`. The steps of each host keep their order; ModuleClass sets type parameters, then attributes, the others attributes first. The four explicit-interface copies differ only in the source of the interface and of the decorators. Each caller passes the attribute name it spells today (D5).
 - **Trap:** `WithAttributeLists(empty)`, `WithTypeParameterList(null)` and `WithConstraintClauses(default)` erase what the node already carries. At every site above the node carries none yet; the generator stamp is appended after the attribute step. Do not move a step. In commit b, attribute lists stay generated before the property's initializer (Properties 388, 819).
-- **Census:** none in any of the three. The pinned `RoslynEmitter.ModuleClass.cs:135` does not move: the first edit in that file is at 365.
+- **Census:** none in any of the three. The pinned line of `RoslynEmitter.ModuleClass.cs` (:135 at the base, :128 after DECL-2) does not move: the first edit in that file is below it.
 - **Probe:** [exe], [library] and [project] a docstring, a bracket attribute and a constrained generic on each declaration kind (class, struct, interface with variance, function, method, local function, interface method, constructor, indexer, `__len__`, `__bool__`, `__iter__`, `__reversed__`, enums, union, delegate, `@lru_cache` method), each beside a bare twin, with quotes, a backslash and non-ASCII text; the four property forms of commit b with and without `IFace.`, attribute on the first and on the second half; an auto event, an abstract event pair and an accessor pair; `property_observers` for 938. [host] `@test` with a display name, a skip, both and neither; a skipped parametrized test; `@test.mark`, `@test.collection`; sync and async fixtures with docstrings. A generic `@lru_cache` module function emits but does not compile at the base. No corpus input puts an attribute on the auto half of a mixed property [exe]:
 
 ```python
@@ -575,7 +577,7 @@ def main():
     print(1)
 ```
 
-- **After:** b after a (the blocks agree only then). a and c need nothing.
+- **After:** b after a. a and c need nothing.
 
 ### K5 — Static helper calls
 
@@ -674,13 +676,13 @@ private static InvocationExpressionSyntax StaticCall(
   - The arguments are a list that carries labels or `ref`: Access 325-328, 1096-1098, 1668-1670; ModuleClass 694-699.
   - The receiver is a member access: Operators 1034-1042 (`maybe`); ExprOperators 894-902; Literals 218-234 and 274-290 and Access 2472-2476 (`ValueTuple.Create`, EXPR-4).
   - Owned elsewhere: Expressions 190-207 and 210-229 (EXPR-15); every `Xunit.Assert` call, Statements 589-807 and ControlFlow 196-439 (STMT-4, which calls `StaticCall`).
-  - A plain or parsed type name that no candidate lists: Dataclass 391-396 (`HashCode.Combine`), Literals 346-352 (`FormattableString.Invariant`), ExprOperators 910-914 and 930-942 (`object.Equals`, `string.Compare`), ModuleClass 605-615 (LINQ `Select`), TypeDeclarations 1163-1169 and StaticValues 286-289 (no arguments). Every call on a local, a field or another expression is an instance call.
+  - A plain or parsed type name that no candidate lists: Dataclass 391-396 (`HashCode.Combine`), Literals 346-352 (`FormattableString.Invariant`), ExprOperators 910-914 and 930-942 (`object.Equals`, `string.Compare`), ModuleClass 605-615 (LINQ `Select`), TypeDeclarations 1163-1169 and StaticValues 286-289 (no arguments). Four static calls whose type name is held in a local: Calls 592-632 (`asyncio.gather`, two in `asyncio.sleep`) and Access 810-820 (static extension; its list can carry labels). Every other call on a local, a field or another expression is an instance call.
   - Reversed operands: the call at Assignments 903 is not edited.
   - Names. Access 2063 uses plain `IdentifierName(ns)`, and the helper escapes. In Access 1922 and 2755, TypeSyntaxMapper.cs:1107 and Emitter 826 the segment is or may be a `GenericName`. Calls 1379-1381 and TypeSyntaxMapper.cs:1112-1114 would give the same tree, but each is one arm of a conditional whose other arm stays: the call buys only uniformity.
 - **Differs:** `AddArgumentListArguments`, `WithArgumentList(Singleton..)` and the fixed arities give equal trees, trivia included. No fixed-arity site has a label or `ref`: each wraps a bare expression, and `allArgs[0].Expression` drops a label today already. For every literal used, `EscapedIdentifierName` equals `IdentifierName`.
 - **Trap:** the operand order of the two `Repeat` helpers; the casts of `CheckedIntPow`; `maybe`, which keeps its member access. A `string[]` argument must still bind to `params`.
 - **Census:** none. The moved construction holds no token that `EmitterBannedTokenScanTests` walks for.
-- **Probe:** [exe] string and array indexing, stores and `+=`, slices, `for` and comprehension over a string, `iter` and `reversed` of a string, `reversed` of a class with `__reversed__`, enum `.name`, a generator expression, `in` over `__iter__`, repeat in both orders, every arithmetic operator on int, float and decimal, `as?` and `as!`, `try` in its three forms, `maybe`, a t-string with a hole, a dataclass repr, a string enum, a `with` whose `__exit__` takes three arguments. [stdlib] multi-axis indexing. [host] a `yield` fixture that is async, `assert_almost_equal(delta=)`, `assert_count_equal`, `assert_raises(match=)`; the `unittest` fixtures of `src/Sharpy.Stdlib.Tests/Integration/TestFixtures` hold the last three. `Math.Round` is in no corpus input with the test host on. This program needs it off [exe]:
+- **Probe:** [exe] string and array indexing, stores and `+=`, slices, `for` and comprehension over a string, `iter` and `reversed` of a string, `reversed` of a class with `__reversed__`, enum `.name`, a generator expression, `in` over `__iter__`, repeat in both orders, every arithmetic operator on int, float and decimal, `as?` and `as!`, `try` in its three forms, `maybe`, a t-string with a hole, a dataclass repr, a string enum, a `with` whose `__exit__` takes three arguments. [stdlib] multi-axis indexing. [host] a `yield` fixture that is async, `assert_almost_equal(delta=)`, `assert_count_equal`, `assert_raises(match=)`; the `unittest` fixtures of `src/Sharpy.Stdlib.Tests/Integration/TestFixtures` hold the last three. `Math.Round` is in no corpus input with the test host on. An `approx` assert outside a `@test` function reaches it, with the host on or off [exe]:
 
 ```python
 from unittest import approx
@@ -973,7 +975,7 @@ Facts the class form needs: besides MEMBERS-1's ranges, delete RoslynEmitter.Mod
 - **Differs:** only the forwarder has a default. It keeps its own `.WithDefault(GenerateParameterDefault(...))` at Constructors.cs:646-651, after the call. The bridge and the stub stay without a default. The re-export method (ModuleClass.cs:670-718) has other rules and is not a site.
 - **Trap:** a backtick or keyword parameter name: use `EscapedIdentifier`, not `Identifier`.
 - **Census:** none. `SeamSiteCount` stays 5 and `NullSentinelCount` stays 4 in this commit, because the `WithDefault` call does not move.
-- **Probe:** a `Self` bridge, an abstract stub and an exception-subclass constructor forwarder, each with a variadic, a default, a keyword-only, a backtick-named and an unresolved-type parameter [exe]; an abstract class with an interface from another module [project].
+- **Probe:** a `Self` bridge, an abstract stub and an exception-subclass constructor forwarder, each with a variadic, a default, a keyword-only and a backtick-named parameter [exe] (an unresolved type is refused, SPY0202); an abstract class with an interface from another module [project].
 
 ### DECL-7 — Share the common parts of the sync and async fixture classes
 
@@ -1003,7 +1005,7 @@ Facts the class form needs: besides MEMBERS-1's ranges, delete RoslynEmitter.Mod
 - **Trap:** a nested type with the name of a top-level type. Call it before `_currentTypeSymbol` is replaced, as now. TypeDeclarations.cs:535, 736 and 1184 use the global lookup alone and stay out.
 - **Census:** all (a), except the because-string (f). Each row states its count against the commit's own base.
   - `emitter-inspection-allowlist.txt`: `RoslynEmitter.TypeDeclarations.cs | type-name | TypeSymbol` 17 -> 14; `RoslynEmitter.TypeDeclarations.cs | name-lookup | predicate` 10 -> 7; `RoslynEmitter.ClassMembers.cs | type-name | TypeSymbol` 1 -> row deleted; `RoslynEmitter.ClassMembers.cs | name-lookup | predicate` 3 -> 2 (2 -> 1 after MEMBERS-20).
-  - `NameResolutionDifferentialTests.N6LookupCensus.cs`: `RoslynEmitter.TypeDeclarations.cs` 11 -> 8; `RoslynEmitter.ClassMembers.cs` 1 -> row deleted; the total 309 -> 305 in both literals (:447 and :456), with the step added to the because-string.
+  - `NameResolutionDifferentialTests.N6LookupCensus.cs`: `RoslynEmitter.TypeDeclarations.cs` 11 -> 8; `RoslynEmitter.ClassMembers.cs` 1 -> row deleted; the total falls by 4 in both literals (:447 and :456), 308 -> 304 in this Order, after EXPR-24, with the step added to the because-string.
 - **Probe:** a nested type that shares its name with a top-level type, for class, struct, interface, enum, string enum and union [exe].
 
 ### DECL-10 — Remove unreachable fallbacks in CodeGenInfo name resolution
@@ -1041,7 +1043,7 @@ The merged local function would hold the act of defining enum and union symbols 
 - **Sites:** RoslynEmitter.TypeDeclarations.cs:662-677, 683-700.
 - **Differs:** where the name comes from. Each caller keeps its own null-or-empty test.
 - **Trap:** the order of the stubs is the traversal order; keep both loops and the AST walk before the symbol walk. Keep the `AddError` tripwire in `CollectFromInterfaceAst`.
-- **Census:** `NameResolutionDifferentialTests.N6LookupCensus.cs`: `RoslynEmitter.TypeDeclarations.cs` 11 -> 10 (8 -> 7 after DECL-9) (a); the total falls by 1 in both literals, 309 -> 308 (305 -> 304 after DECL-9) (a), with the step added to the because-string (f). `ReportingSiteCount` does not move.
+- **Census:** `NameResolutionDifferentialTests.N6LookupCensus.cs`: `RoslynEmitter.TypeDeclarations.cs` 11 -> 10 (8 -> 7 after DECL-9) (a); the total falls by 1 in both literals, 304 -> 303 in this Order (a), with the step added to the because-string (f). `ReportingSiteCount` does not move.
 - **Probe:** an abstract class over same-module interfaces that have base interfaces [exe]; the same with imported interfaces, checking the stub order [project].
 
 ### DECL-14 — Use ModuleLayout.NamespaceParts for the from-import container path
@@ -1073,7 +1075,7 @@ The merged local function would hold the act of defining enum and union symbols 
 - **Differs:** what each site does with the path. The two alias arms build `NameEquals` in different ways, and the other two sites cut `global::` and split on `.`; all of that stays at the site.
 - **Trap:** a module with a class name and no recorded namespace. It must still give `global::Sharpy.<class>`; return null only for a null class name. An empty class name still takes the PascalCase fallback.
 - **Census:** none.
-- **Probe:** `import math`, `import math as m`, `import os.path`, `import fractions`, `from math import sqrt`, with a member used through each [exe]; the Stdlib sources [stdlib]. The Expressions.Access.cs site runs only for a stdlib module whose `ModuleSymbol` has no C# class name; if no probe reaches it, leave that site as it is.
+- **Probe:** `import math`, `import math as m`, `import os.path`, `import fractions`, `from math import sqrt`, with a member used through each, and the Stdlib sources [stdlib]. The Expressions.Access.cs site runs only for a stdlib module whose `ModuleSymbol` has no C# class name; if no probe reaches it, leave that site as it is.
 
 ### DECL-17 — Use VariadicArrayType for one-dimensional T[]
 
@@ -1219,7 +1221,7 @@ The form adds a closure and an `Action` per constructor statement where the repl
 - **Differs:** Only the auto form (821-835) adds `static`.
 - **Trap:** Each caller generates the initializer at its present point and passes the finished expression. In the auto form that is line 819, after the property and its attributes; moving it can renumber fresh names.
 - **Census:** none
-- **Probe:** Mixed auto and custom property, and a lone `property set`, with literal, None, Optional and hoisting initializers, instance and `@static`, on a class and a struct [exe]. An observer property with an initializer, feature `property_observers` enabled [exe].
+- **Probe:** Mixed auto and custom property, and a lone `property set`, with literal, None, Optional and hoisting initializers, instance and `@static`, on a class and a struct [exe]. For the hoisting initializer use a chained comparison (`f() < 3 < 5`): a comprehension or a walrus there is SPY0909 at the base (#2817) and a list spread is SPY0908 after emission. An observer property with an initializer, feature `property_observers` enabled [exe].
 
 ### MEMBERS-13 — Drop 'annotation == null ? object' tests that MapType already performs
 
@@ -1230,7 +1232,7 @@ The form adds a closure and an `Action` per constructor statement where the repl
 - **Differs:** Nothing: all 18 fall back to `object`.
 - **Trap:** Sites that fall back to `void` or to the class type, or that have a const arm (`ClassFieldType`), are not in the list and must stay.
 - **Census:** none
-- **Probe:** Unannotated property setter on a class and an interface; unannotated parameter of a method, constructor, indexer, event accessor and `lru_cache` function; a late-bound unannotated parameter [exe]. A fixture with no return annotation [host].
+- **Probe:** Unannotated property setter on a class and an interface; unannotated event accessor [exe]. An unannotated parameter anywhere else is refused (SPY0226), so those sites rest on `MapType(null)`. A fixture with no return annotation [host].
 
 ### MEMBERS-14 — Name the self/cls receiver test
 
@@ -1253,7 +1255,7 @@ The form adds a closure and an `Action` per constructor statement where the repl
 - **Differs:** The void test reads `VoidType` at 215 and `IsVoidType(annotation)` at 416 and 889; it stays in each caller. The annotation forms wrap the result in `WrapOptionalOrNullable`; that also stays.
 - **Trap:** Each caller maps the parameters first and then the return type, void included, as today. The one-element tuple test at 249-252 stays ahead of the named arm. Keep the spelling `SyntaxFactory.TupleType(`: an unqualified `TupleType(` raises a pinned row.
 - **Census:** none
-- **Probe:** Function types with 0, 1 and 3 parameters, void and valued return, and a nested function type, as a parameter, a field, an alias and an inferred local; named tuples with all and with some names, as an annotation and as an inferred type [exe]
+- **Probe:** Function types with 0, 1 and 3 parameters, void and valued return, and a nested function type, as a parameter, a field, an alias and an inferred local; named tuples (all names; some names is SPY0118), as an annotation and as an inferred type [exe]
 
 ### MEMBERS-17 — Name the 'defined in another file' test in TypeSyntaxMapper
 
@@ -1276,6 +1278,7 @@ The form adds a closure and an `Action` per constructor statement where the repl
   - CollectionTypeRegistry: `IsCollection`, and the record fields `SharpyName`, `CSharpTypeName` and `ExpectedTypeArgCount` with their arguments in the three entries.
   - DunderCodeGenRegistry: the `Body` field of `DunderCodeGenContext`, its doc line, and its argument at the constructor call.
 - **Sites:** TypeSyntaxMapper.cs:373-379,953-969,979-985; CodeGenContext.cs:174-177; CollectionTypeRegistry.cs:10,11,14,24-43,46-49; DunderCodeGenRegistry.cs:36,40; RoslynEmitter.ClassMembers.cs:194-195; src/Sharpy.Compiler.Tests/CodeGen/TypeSyntaxMapperTests.cs:452-490
+- **Differs:** nothing is merged; every edit is a deletion.
 - **Trap:** These are live and stay: `IsVoidType` (974), `MakeArrayType` (990) and its test, `AddMethodName`, `SpreadMethodName`, `ClassName`, `DundersPresent`, and the generic-alias arm at 349-354, which still returns for a recorded `UnknownType`.
 - **Census:**
   - emitter-inspection-allowlist.txt, `TypeSyntaxMapper.cs | type-read | GetTypeAnnotation` 3 -> 2 (a)
@@ -1344,7 +1347,7 @@ The form adds a closure and an `Action` per constructor statement where the repl
 - **Differs:** an untyped lambda with exactly one parameter is a `SimpleLambdaExpression`; a typed one is always parenthesized. The caller passes this as `simpleWhenSingle`. With no parameters, no parameter list is attached.
 - **Trap:** `lambda x: x + 1` must stay `x => x + 1`, and `lambda x: int: x + 1` must stay `(int x) => x + 1`. Do not split the body generation from the node building: a helper that builds a lambda and pushes no sink needs new `SinkPushingTotalityTests` rows.
 - **Census:** `OperandOrderEntryPointTotalityTests.cs:94-95`, rows `GenerateLambdaExpression` and `GenerateTypedLambdaExpression` -> one row `GenerateUserLambda` with the same reason (d). `SinkPushingTotalityTests`: none.
-- **Probe:** untyped, typed and arrow lambdas with 0, 1 and 2 parameters, each with an expression body, a hoisting body (a nested comprehension) and a None body; the same inside a property setter whose value parameter is shadowed; `functools.partial` with 0, 1 and 2 remaining parameters [exe].
+- **Probe:** untyped, typed and arrow lambdas with 0, 1 and 2 parameters, each with an expression body, a hoisting body (a nested comprehension) and a None body; the same inside a property setter whose value parameter is shadowed; `functools.partial` with 0, 1 and 2 remaining parameters [stdlib].
 
 ### EXPR-2 — One `var name = value;` builder and a hoist-to-temp helper
 
@@ -1434,7 +1437,7 @@ The form adds a closure and an `Action` per constructor statement where the repl
 - **Differs:** `ApplyIterableProjection` runs only before the fourth triple (1328) and stays outside the helper. The keyword lambda at 850-877 also looks a parameter up by its C# name and has the null-callee `!` arm (867-874); both stay there. At 1180 the parameter list can be null. Line 701 is a `continue` in a loop and stays: a filtered list would be a new allocation.
 - **Trap:** keep every `GenerateExpression` call where it is. The keyword tail must be a local function: a method with a `GenerateExpression` in a loop needs an ordering row. Do not take a `SemanticType` parameter in `AdaptArgument` (count 3 -> 4 is barred). Do not split items 1 and 2: item 2 removes the `FunctionSymbol` mention that item 1 adds. Do not use K6's `self` / `cls` test, which ignores case.
 - **Census:** `emitter-inspection-allowlist.txt`, `RoslynEmitter.Expressions.Access.Calls.cs | name-lookup | predicate` 6 -> 5 (a). `type-name | FunctionSymbol` does not change.
-- **Probe:** positional, keyword, out-of-order keyword, default, variadic, spread, keyword-only, `ref` and `out` arguments on a function, a method, a constructor, a delegate and a pipe, with operands that have side effects [exe].
+- **Probe:** positional, keyword, out-of-order keyword, default, variadic, spread, keyword-only, `ref` and `out` arguments on a function, a method, a constructor, a delegate and a pipe, with operands that have side effects [exe]. The two keyword tails are reached by no corpus input: `h(*two(), m=eff(4), k=eff(3))` with a late-bound `m`, and `g(1, rest=3)` with `*rest: int`.
 
 ### EXPR-11 — IsMethodGroupOrLambda is IsMethodGroup plus one arm
 
@@ -1445,7 +1448,7 @@ The form adds a closure and an `Action` per constructor statement where the repl
 - **Differs:** the lambda arm only.
 - **Trap:** `(lambda x: x)`: remove the parentheses before the lambda test.
 - **Census:** `DispatchSiteInventoryTests.cs:247`, row `CodeGen/RoslynEmitter.Expressions.Access.Calls.cs::RoslynEmitter.IsMethodGroupOrLambda` removed; its switch is merged into the one of row 246 (a). `emitter-inspection-allowlist.txt`, `RoslynEmitter.Expressions.Access.Calls.cs | type-name | FunctionSymbol` 13 -> 12 (a).
-- **Probe:** a function, a nested function, a bound method and a lambda, each with and without parentheses, passed as an argument and assigned to a delegate slot and to an Optional delegate slot [exe].
+- **Probe:** a function, a nested function, a bound method and a lambda, each with and without parentheses [exe]. A direct store to an Optional delegate slot is refused (SPY0604). What reaches the true arms is a store under a narrowing guard, one guard per store, to a local that shadows a module variable of the same type: module `f: ((int) -> int)? = Some(dbl)`, then in `main` the same declaration and `if f is not None: f = dbl` (or `(dbl)`, `lambda x: x + 1`, `(lambda x: x + 7)`, a nested function).
 
 ### EXPR-12 — Optional/Result factory construction in one place
 
@@ -1558,7 +1561,7 @@ Clause (1) is K5's (OPS-14), clause (3) would add a member that chooses a call; 
 - **Differs:** nothing. Both look the base name up once.
 - **Trap:** test the last segment with `ContainsKey`, not as a module: `lib.math.add` ends in a function. Write the pattern as `{ }`, not as a type name, or the count below ends at 11.
 - **Census:** `NameResolutionDifferentialTests.N6LookupCensus.cs:273`, row `RoslynEmitter.Expressions.Access.cs:TryExtractModulePath` (1 site) removed with its site (a). Row 270, `ResolveModuleFromExpression`, stays 1. The total at lines 447 and 456, 309 -> 308 or one less than its value at that point (a), with a new term in the because-string (f). `emitter-inspection-allowlist.txt`, `RoslynEmitter.Expressions.Access.cs | type-name | ModuleSymbol` 13 -> 10 (a).
-- **Probe:** `import os.path` and `import math as m` with a call, a constant and a function used as a value [exe]; `import a.b.c` with `a.b.c.f()`, `a.b.c.X()` and `a.b.c.CONST`, an alias, a local that shadows the module name, and a package `__init__` re-export [project].
+- **Probe:** `import os.path` and `import math as m` with a call, a constant and a function used as a value [stdlib]; `import a.b.c` with `a.b.c.f()`, `a.b.c.X()` and `a.b.c.CONST`, an alias, a local that shadows the module name, and a package `__init__` re-export of a function and a constant [project] (a class is SPY0909 at the base).
 
 ### EXPR-25 — Synthesized callee Identifier built twice
 
@@ -1613,7 +1616,7 @@ Clause (1) is K5's (OPS-14), clause (3) would add a member that chooses a call; 
   - The Impl member is added before the operator in all three.
 - **Trap:** an ordering dunder with a missing or non-`bool` return annotation changes output if the merged method maps the annotation.
 - **Census:** `CodeGen/ModuleCalleeQualificationMatrixTests.cs:437-439`: the three `RoslynEmitter.Operators.cs::GenerateInlined{Binary,Comparison,Unary}Operator` rows -> one row `["RoslynEmitter.Operators.cs::BuildInlinedOperatorBody"] = new[] { SpellingRole.Declaration }`, class (d). The key carries the file, so the builder stays in Operators.cs. `ControlSiteCount` stays 3 only if each `MapType(funcDef.ReturnType)` text stays as it is, receiver name `funcDef` included.
-- **Probe:** [exe] binary, ordering and unary dunders on a generic and a non-generic class; the Impl split (a `super()` call to a regular method) for each of the three; an escaped operand name; a body with temps; a missing return annotation.
+- **Probe:** [exe] binary, ordering and unary dunders on a generic and a non-generic class; the Impl split (a `super()` call to a non-operator dunder, such as `super().__hash__()`; a regular method is SPY0287) for each of the three, which no corpus input reaches; an escaped operand name; a body with temps; a missing return annotation.
 - **After:** OPS-1 (lines 244, 305, 359), K6 (lines 205-206, 273-274).
 
 ### OPS-3 — The two special-case null-safe Equals builders are cases of GenerateNullLeftSafeEqualityExpression
@@ -1719,7 +1722,7 @@ Facts the class form needs: `AssignTemp` replaces only the assignment statement 
 - **Differs:** Member access is checked only for `SimpleMemberAccessExpression`. An invocation is skipped when its callee is a member access. The right side of `??` uses slot `NullCoalescingRight`, every other binary right side `Right`. Prefix, postfix, assignment and binary nodes pass `node.Kind()`, the others a fixed kind. The interpolation check stays last, so the violation order is kept.
 - **Trap:** emitted programs yield no violation, so a dropped case changes no program output and no corpus test.
 - **Census:** none.
-- **Probe:** [synthetic] First add nine flagged rows to `CrossCheckCases` in `CodeGen/EmittedTreePrecedenceTests.cs` (a conditional expression as the child fits each slot): conditional condition, invocation callee, element access, conditional access, prefix operand, await operand, is-pattern subject, assignment left, interpolation hole. They must be green on the old walkers. Then rewrite, and record one mutation per case (case dropped -> red, restored -> green); Binary, MemberAccess, Cast, Postfix and Switch already have flagged tests. Two guard mutants survive and are recorded as such: the `SimpleMemberAccessExpression` test (nothing emits a pointer member access) and the skipped member-access callee (equivalent: a member access is primary). Also run old and new `Violations` over one tree per parent and child kind pair and compare the lists in order.
+- **Probe:** [synthetic] First add nine flagged trees to `CodeGen/EmittedTreePrecedenceTests.cs` (a conditional expression as the child fits each slot). Eight are rows of `CrossCheckCases`: conditional condition, invocation callee, element access, conditional access, prefix operand, await operand, is-pattern subject, assignment left. The ninth, the interpolation hole, keeps its kind-shape through a reparse, so that theory is red on it with any walker: it is a `[Fact]` beside `InterpolationWithParenthesizedConditional_Sanctioned`. They must be green on the old walkers. Then rewrite, and record one mutation per case (case dropped -> red, restored -> green); Binary, MemberAccess, Cast, Postfix and Switch already have flagged tests. The `SimpleMemberAccessExpression` guard needs a tree of its own, a `PointerMemberAccessExpression` over a conditional receiver, with no violation expected. One guard mutant survives and is recorded as such: the skipped member-access callee (equivalent: a member access is primary). Also run old and new `Violations` over one tree per parent and child kind pair and compare the lists in order.
 
 ### OPS-13 — Null-pattern and None-check emission through one helper
 
@@ -1774,7 +1777,7 @@ Facts the class form needs: `FirstNonSelfParameter` has twelve sites: RoslynEmit
 - **Differs:** the prologue is `T __tN = value;` for a tuple right side and `var (__dA, __dB) = value;` for any other. One `__t` name or one `__d` name per element is allocated before the loop. The read is a member access or an identifier.
 - **Trap:** do not route the loop through `GenerateStore`. It wraps the value in `Builtins.Assigned` for runtime-checked locals; this path does not.
 - **Census:** none. The reads at 499 and 500 stay, and the store calls stay in `GenerateAssignment`.
-- **Probe:** [exe] mixed new and existing names with a tuple literal, a tuple-typed call and a list on the right; a guarded module value in the group; an element whose declared slot is a union or an optional.
+- **Probe:** [exe] mixed new and existing names with a tuple literal, a tuple-typed call and a doubly parenthesised tuple literal on the right (`e, g = ((4, 5))`, the only form found that reaches the `__dN` arm; a list is SPY0239); a guarded module value in the group; an element whose declared slot is a union or an optional.
 - **After:** K2.
 
 ### STMT-4 — One builder for `Xunit.Assert.M(args)` and the repeated assert arms
@@ -1870,7 +1873,7 @@ Facts the class form needs: `FirstNonSelfParameter` has twelve sites: RoslynEmit
 - **Differs:** not a merge of copies. `StringRepeatStrRight` passes the operands reversed.
 - **Trap:** keep the `NullCoalesceAssign` arm and `GenerateNullCoalesceValue`: `arr[i] ??= v` reaches them from line 300.
 - **Census:** none. Keep both method names (`EmitterBannedTokenScanTests.cs:235-236`, `docs/design/spy0908-policy.md:46`). The reporting site at 891-894 passes `assign.Target.LineStart, assign.Target.ColumnStart` in the same positions, so `ReportingSiteCount` does not move.
-- **Probe:** [exe] every augmented operator on identifier, member, list index and array index, with string repeat on both sides, shifts, `int8` and `int16` narrowing, a user `__iadd__`, and `??=` on an array element.
+- **Probe:** [exe] every augmented operator on identifier, member, list index and array index, with string repeat on both sides, shifts, `int8` and `int16` narrowing, `+=` on a class with a user `__add__`, and `??=` on an array element.
 - **After:** K5 (lines 277-306), STMT-9 (lines 300, 319).
 
 ### STMT-11 — `evals; statement` wrapped in a block
@@ -1965,7 +1968,7 @@ No candidate fixes any of these: a fix changes output. Kinds: `defect, shown` (a
 | defect, shown | RoslynEmitter.ClassMembers.Methods.cs:271 | Found on the way, beside the row above: `async` is added to every async method, an abstract one included. C# refuses `async` on a method with no body. | Yes, with `run`: `@abstract class IFetch: @abstract async def fetch(self) -> int: ...` with an `@override` implementer -> SPY0908 CS1994. Control: the same program without `async` on the two methods prints 4. (04d_absclass, 04e_abs_ctl) |
 | defect, shown | RoslynEmitter.ClassMembers.Methods.cs:86 | A generator body in a dunder other than `__iter__`/`__reversed__` is accepted by the checker, but its return type is left unwrapped, so C# gets an iterator block that returns `int` or `bool`. | Yes, with `run`: `def __call__(self) -> int: yield 1` -> SPY0908 CS1624; `def __contains__(self, item: int) -> bool: yield True` -> CS1624; `__len__` -> CS1624. Controls: the same body in a method `run` or in `__iter__` prints 1 2; `return True` in `__contains__` prints True. Iterating `C()()` is refused earlier with SPY0320. python3.15 (3.15.3) prints `[1, 2] True`. (05e_call, 05d_contains, 05e_eq, 05c_call, 05c_iter, 05c_contains) |
 | defect, shown | SignatureValidator.cs:548 | `async def` on a protocol dunder is not refused; the emitter wraps the fixed return type in Task (ClassMembers.Methods.cs:90). The missing annotation is not the cause. | Yes, with `run`: `async def __str__(self): print("x")` -> SPY0908 CS0508, and `-> str: return "x"` gives CS0508 as well. Silent: `async def __contains__(self, item: int) -> bool: return False`, `print(1 in C())` prints the type name of a `Task` of Boolean instead of False. Controls: sync `__str__(self) -> str` prints ok; sync `__contains__` prints False; an async method `show` prints ok. A sync un-annotated `__str__` with no return also passes the validator and is CS0161. (06d, 06d_annot, 06e_c_async, 06c_sync, 06e_c_sync, 06c_name, 06c_sync_noannot) |
-| defect, shown | TypeChecker.Definitions.cs:2340 | A property default is checked under the class scope, not an `initializer:` scope, so a local it declares never enters the ledger and gets no name. The emitter then throws (RoslynEmitter.cs:1021). | Yes, with `run`: `property n: int = len([y + 1 for y in [1, 2]])` in a class -> SPY0909 "No CodeGenInfo for local 'y'"; a struct, a `@static` property and a walrus `(z := 4) + z` fail the same way. Controls: the plain field `n: int = ...` prints 2; the property with `len([1, 2])` prints 2. (07d, 07e_struct, 07e_static, 07e_walrus, 07c, 07c2) |
+| defect, shown | TypeChecker.Definitions.cs:2340 | A property default is checked under the class scope, not an `initializer:` scope, so a local it declares never enters the ledger and gets no name. The emitter then throws (RoslynEmitter.cs:1021). | Yes, with `run`: `property n: int = len([y + 1 for y in [1, 2]])` in a class -> SPY0909 "No CodeGenInfo for local 'y'"; a struct, a `@static` property and a walrus `(z := 4) + z` fail the same way. Controls: the plain field `n: int = ...` prints 2; the property with `len([1, 2])` prints 2. Open issue #2817; new cells: walrus, `@static`, a list spread (`property k: list[int] = [*[1], 2]` -> SPY0908 CS0103). (07d, 07e_struct, 07e_static, 07e_walrus, 07c, 07c2) |
 | defect, shown | RoslynEmitter.ClassMembers.LruCache.cs:139 | `@lru_cache` on a generic function or method puts the type parameter into the type of the cache field, which is declared outside the method. The case is not refused, unlike async and generator functions. | Yes, with `run`: `@lru_cache def g[T](n: T) -> T: return n`, `print(g(1))` -> SPY0908 CS0246 'T' and CS1503; a generic method in a class fails the same way. Controls: `g(n: int)` with the decorator prints 1; `g[T]` without it prints 1. #2165 (lru_cache residue) is open but does not list this cell. (08d, 08m, 08c, 08c2) |
 | defect, shown | RoslynEmitter.ClassMembers.Properties.cs:762 | An auto property that explicitly implements a get-only interface property is emitted with a setter the interface lacks. No check refuses it. | Yes, with `run`: `interface IA: property get name(self) -> str: ...`, `class C(IA): property IA.name: str = "x"` -> SPY0908 CS0550. Controls: `property name: str = "x"` prints x; `property get IA.name: str = "x"` prints x. open issue #2383 (its table has this cell) |
 | defect, shown | RoslynEmitter.Expressions.cs:266 | Any identifier spelled `self` in any letter case is emitted as `this`, whatever it is bound to. With a value of the class type the wrong object is read silently. | Yes, with `run`: `` `Self` = A(2); return `Self`.n `` in a method of `A(1)` prints 1 (control name: 2, python3.15.3: 2). `SELF = 4; print(SELF)` in main and `def f(SELF: int): return SELF` -> SPY0908 CS0026 (controls 4 and 3; python 4 and 3). Bare `SELF` in a method that has `self` is refused with SPY0522; bare `Self` is SPY0101. open issue #2153 (a ledger comment has the backticked `Self` read; the silent cell and bare `SELF` are not listed) (10s_local_Self, 10_local_SELF, 10_func_SELF) |
@@ -1979,7 +1982,13 @@ No candidate fixes any of these: a fix changes output. Kinds: `defect, shown` (a
 | defect, open | RoslynEmitter.ModuleClass.cs:670-718 | GenerateReExportMethod handles no params, defaults or parameter reordering, passes arguments by unescaped IdentifierName, and ignores backtick escapes. | No. |
 | defect, open | RoslynEmitter.ClassMembers.cs (IndexerKeySignature) | Indexers are keyed by the annotation's Name only, so overloads on list[int] and list[str] may be treated as one. | Not verified. |
 | defect, open | RoslynEmitter.Expressions.Access.cs:581-588 | Construction of a cross-module nested generic type appears to drop its type arguments (both arms use the mapped name). Possible CS0305. | Not verified; read only. |
-| defect, open | RoslynEmitter.Expressions.Access.Calls.cs:939-956 | A spread met after earlier positional arguments on the reordering path appears to regenerate all arguments through GeneratePositionalArguments, so earlier ones could be generated twice. | Not reproduced: a probe `two(len([x for x in xs]), 5, *xs)` with fixed parameters before *args emitted the comprehension once. Other shapes were not tried. |
+| defect, shown | RoslynEmitter.Expressions.Access.Calls.cs:939-956 | A spread met after earlier positional arguments on the reordering path regenerates all arguments through GeneratePositionalArguments, so an earlier one that hoists is evaluated twice. | Yes, with `run`: with `def h(a: int, b: int, *, k: int)`, `h(sum([eff(i) for i in range(2)]), *(5,), k=eff(3))` prints e 0, e 1, e 0, e 1, e 3; Python prints e 0, e 1, e 3. Control: with `def h(a: int, *xs: int, k: int = 1)` it prints e 0, e 1, e 3. The same call on `def h(a: int, b: int = 0, *xs: int, k: int)` is SPY0908 (CS1744). |
+| defect, shown | RoslynEmitter.Statements.Assignments.cs:275-306 | `arr[-1] += [3]` on `array[list[int]]` emits the raw index. | Yes, with `run`: System.IndexOutOfRangeException. Control: `a[-1] += 3` on `array[int]` prints 8. |
+| defect, shown | RoslynEmitter.Statements.Assignments.cs (tuple targets) | A nested tuple target over a doubly parenthesised tuple literal indexes a C# tuple. | Yes, with `run`: `(a, b), c = (((1, 2), 3))` -> SPY0908 (CS0021). Control: `(a, b), c = (1, 2), 3` prints 1 2 3. |
+| defect, shown | RoslynEmitter.ClassMembers.Constructors.cs:457-464, 529-536 | The synthesized struct constructor writes a keyword-named field through plain `IdentifierName`. MEMBERS-6 keeps this. | Yes, with `run`: a struct with `x: int` and `` `base`: int `` -> SPY0599, 2 syntax errors. Controls: with an explicit `__init__`, or as a `@dataclass` class, it runs. |
+| defect, shown | RoslynEmitter.Expressions.Access.Calls.cs (`GenerateReorderedCallArgumentsCore`) | A value piped into a function whose first parameter is variadic is dropped without a diagnostic: it is filed under that parameter, which the second phase skips. | Yes, with `run`: `def show(*xs: int) -> int` returning `len(xs)`, `eff(1) \|> show(eff(2))` evaluates only `eff(2)` and gives 1. |
+| defect, shown | RoslynEmitter.Expressions.Access.Calls.cs (nullability adaptation of a method group) | A parenthesised method group passed to a `\| None` delegate parameter is not valid C#. | Yes, with `run`: `take(1, (dbl))` -> SPY0599. Control: `take(1, dbl)` prints 1. |
+| defect, shown | TypeSyntaxMapper.cs (layout fact) | Construction of a class through a package `__init__` re-export finds no recorded namespace. | Yes, with `run`: `import pkg`, `pkg.PC(3)` -> SPY0909 "no namespace recorded for type 'PC'". Control: a re-exported function runs. A cell of open issue #2402. |
 | defect, open | RoslynEmitter.Expressions.Access.Calls.cs:958 versus 1328 | Named positional arguments on the reordering path skip ApplyIterableProjection, which the plain positional path applies. | Read only. |
 | defect, open | RoslynEmitter.Expressions.Operators.cs:966 | Stale comment: it shows the capture as 'a < (f() is var __cmp_0 ? ...) && ...' correctly, but the GeneratePipeForward partial-application arm at 681-694 generates its operands independently, outside the ordering helper, so a hoisting later argument may run before an effectful earlier one. | Not verified; from reading only. The comment itself is fine, the point is the pipe arm. |
 | rule 2 | RoslynEmitter.Statements.Assignments.cs:708-754 | MemberReadIsPlainField and CanRetargetAugmentedWrite decide from semantic types and builtin type names in the emitter (rule 2). Likewise ExplicitLocalDeclarationType (LocalDeclarations.cs:58-104), the `is GenericType { Name: Array }` tests at 275 and 1447, and the `receiverType == SemanticType.Str` gate in GenerateTestAssert (ControlFlow.cs:386-387). | Read only. |
@@ -1993,4 +2002,4 @@ No candidate fixes any of these: a fix changes output. Kinds: `defect, shown` (a
 
 ### Stale comments (T4's comment commit)
 
-Correct or delete, in one commit that changes no code line: Assignments 82-86; ControlFlow 1105-1118, 1292-1294; `RoslynEmitter.TypeDeclarations.cs` 37-39, 780-784, 1137-1142, 1553-1565; `RoslynEmitter.ClassMembers.Methods.cs` 422-425; `RoslynEmitter.ModuleClass.cs` 96, 660-661, 1020; `RoslynEmitter.ClassMembers.cs` 426-432; `RoslynEmitter.Expressions.Literals.cs` 74; `RoslynEmitter.Patterns.cs` 1086-1088. EXPR-26 owns the misplaced ones in `Expressions.Comprehensions`, MEMBERS-8 the orphan at `ClassMembers.Properties.cs` 685-687, MEMBERS-1 the one at `ClassMembers.Methods.cs` 43-45. Keep the line count above `RoslynEmitter.ModuleClass.cs:135`, or re-point the exemption (D3 (b)).
+Correct or delete, in one commit that changes no code line: Assignments 82-86; ControlFlow 1105-1118, 1292-1294; `RoslynEmitter.TypeDeclarations.cs` 37-39, 780-784, 1137-1142, 1553-1565; `RoslynEmitter.ModuleClass.cs` 96, 660-661, 1020; `RoslynEmitter.ClassMembers.cs` 426-432; `RoslynEmitter.Expressions.Literals.cs` 74; `RoslynEmitter.Patterns.cs` 1086-1088. EXPR-26 owns the misplaced ones in `Expressions.Comprehensions`, MEMBERS-8 the orphan at `ClassMembers.Properties.cs` 685-687, MEMBERS-2 the orphan at `ClassMembers.Methods.cs` 422-425, MEMBERS-1 the one at `ClassMembers.Methods.cs` 43-45. Keep the line count above `RoslynEmitter.ModuleClass.cs:135`, or re-point the exemption (D3 (b)).
