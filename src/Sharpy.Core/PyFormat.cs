@@ -309,7 +309,7 @@ namespace Sharpy
 
         private static string PyTypeNameCore(Type type, bool message)
         {
-            if (TryBuiltinTypeName(type, out string builtinName))
+            if (BuiltinTypeName(type) is { } builtinName)
             {
                 return builtinName;
             }
@@ -349,10 +349,9 @@ namespace Sharpy
                 return "<enum '" + PyDunderName(type) + "'>";
             }
 
-            string name = TryBuiltinTypeName(type, out string builtinName)
-                ? builtinName
-                : IsBuiltinsModuleType(type) ? PyDunderName(type)
-                : IsSharpyDeclared(type) ? PyQualifiedName(type) : type.ToString();
+            string name = BuiltinTypeName(type)
+                ?? (IsBuiltinsModuleType(type) ? PyDunderName(type)
+                : IsSharpyDeclared(type) ? PyQualifiedName(type) : type.ToString());
             return "<class '" + name + "'>";
         }
 
@@ -379,15 +378,10 @@ namespace Sharpy
 
         /// <summary>
         /// The python builtin a CLR type IS (<c>int</c>, <c>str</c>, <c>list</c>, …): the part of
-        /// <see cref="PyTypeName(Type)"/> that never depends on how the type was declared.
+        /// <see cref="PyTypeName(Type)"/> that never depends on how the type was declared. Null when
+        /// the type is not a builtin.
         /// </summary>
-        private static bool TryBuiltinTypeName(Type type, out string name)
-        {
-            name = TryBuiltinTypeNameCore(type) ?? string.Empty;
-            return name.Length > 0;
-        }
-
-        private static string? TryBuiltinTypeNameCore(Type type)
+        private static string? BuiltinTypeName(Type type)
         {
             if (type == typeof(object))
             {
