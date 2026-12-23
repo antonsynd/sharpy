@@ -284,13 +284,7 @@ internal static class DefiniteAssignmentAnalysis
 
             // An entry expression's reads are judged before it assigns anything (Python evaluates
             // the guard left to right), then its walruses are credited for the statements below.
-            foreach (var (name, node, stmtIdx) in readsInBlock[block])
-            {
-                if (stmtIdx == -1 && bareDecls.ContainsKey(name) && !localAssigned.Contains(name))
-                {
-                    violations.Add(new Violation(bareDecls[name], node));
-                }
-            }
+            JudgeReads(-1);
 
             foreach (var entryExpr in block.EntryExpressions)
                 CollectWalrusTargets(entryExpr, localAssigned);
@@ -304,13 +298,7 @@ internal static class DefiniteAssignmentAnalysis
                 // textually before the walrus in the same statement is not caught here).
                 CollectWalrusTargets(stmt, localAssigned);
 
-                foreach (var (name, node, stmtIdx) in readsInBlock[block])
-                {
-                    if (stmtIdx == i && bareDecls.ContainsKey(name) && !localAssigned.Contains(name))
-                    {
-                        violations.Add(new Violation(bareDecls[name], node));
-                    }
-                }
+                JudgeReads(i);
 
                 if (stmt is Assignment { Operator: AssignmentOperator.Assign } assignment)
                 {
@@ -323,11 +311,17 @@ internal static class DefiniteAssignmentAnalysis
             if (block.Terminator is ConditionalBranchTerminator terminatorCondition)
                 CollectWalrusTargets(terminatorCondition.Condition, localAssigned);
 
-            foreach (var (name, node, stmtIdx) in readsInBlock[block])
+            JudgeReads(block.Statements.Count);
+
+            // Records the reads at one statement index that nothing has assigned by this point.
+            void JudgeReads(int index)
             {
-                if (stmtIdx == block.Statements.Count && bareDecls.ContainsKey(name) && !localAssigned.Contains(name))
+                foreach (var (name, node, stmtIdx) in readsInBlock[block])
                 {
-                    violations.Add(new Violation(bareDecls[name], node));
+                    if (stmtIdx == index && bareDecls.ContainsKey(name) && !localAssigned.Contains(name))
+                    {
+                        violations.Add(new Violation(bareDecls[name], node));
+                    }
                 }
             }
         }
