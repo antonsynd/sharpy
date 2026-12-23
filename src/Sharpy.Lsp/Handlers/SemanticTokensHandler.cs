@@ -165,21 +165,6 @@ internal sealed class SharpySemanticTokensHandler : SemanticTokensHandlerBase
 
     private static void CollectStatementTokens(
         Statement stmt,
-        System.Collections.Generic.List<RawToken> tokens)
-    {
-        CollectStatementTokens(stmt, tokens, parameterNames: null, semanticQuery: null);
-    }
-
-    private static void CollectStatementTokens(
-        Statement stmt,
-        System.Collections.Generic.List<RawToken> tokens,
-        HashSet<string>? parameterNames)
-    {
-        CollectStatementTokens(stmt, tokens, parameterNames, semanticQuery: null);
-    }
-
-    private static void CollectStatementTokens(
-        Statement stmt,
         System.Collections.Generic.List<RawToken> tokens,
         HashSet<string>? parameterNames,
         ISemanticQuery? semanticQuery)
@@ -495,13 +480,6 @@ internal sealed class SharpySemanticTokensHandler : SemanticTokensHandlerBase
         {
             CollectStatementTokens(stmt, tokens, parameterNames, semanticQuery);
         }
-    }
-
-    private static void CollectFunctionTokens(
-        FunctionDef f,
-        System.Collections.Generic.List<RawToken> tokens)
-    {
-        CollectFunctionTokens(f, tokens, extraMods: 0, semanticQuery: null);
     }
 
     private static void CollectFunctionTokens(
