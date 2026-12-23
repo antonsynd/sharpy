@@ -321,16 +321,7 @@ namespace Sharpy
         /// Removes the item with the specified key from the dictionary.
         /// </summary>
         /// <exception cref="KeyError">Thrown if the key does not exist.</exception>
-        public void Remove(K key)
-        {
-            int slot = FindSlot(key);
-            if (slot < 0)
-            {
-                throw new KeyError(key);
-            }
-
-            RemoveSlot(slot);
-        }
+        public void Remove(K key) => Pop(key);
 
         /// <summary>Convert to a standard .NET Dictionary.</summary>
         public Dictionary<K, V> ToDictionary()

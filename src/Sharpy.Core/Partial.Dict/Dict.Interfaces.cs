@@ -68,7 +68,7 @@ namespace Sharpy
         /// <summary>
         /// Gets a collection containing the values in the dictionary.
         /// </summary>
-        System.Collections.Generic.ICollection<V> System.Collections.Generic.IDictionary<K, V>.Values => new System.Collections.Generic.List<V>(EnumerateValues());
+        System.Collections.Generic.ICollection<V> System.Collections.Generic.IDictionary<K, V>.Values => new System.Collections.Generic.List<V>(EnumerateValuesInOrder());
 
         /// <summary>
         /// Gets an enumerable containing the keys in the dictionary.
@@ -78,7 +78,7 @@ namespace Sharpy
         /// <summary>
         /// Gets an enumerable containing the values in the dictionary.
         /// </summary>
-        IEnumerable<V> System.Collections.Generic.IReadOnlyDictionary<K, V>.Values => EnumerateValues();
+        IEnumerable<V> System.Collections.Generic.IReadOnlyDictionary<K, V>.Values => EnumerateValuesInOrder();
 
         private IEnumerable<K> EnumerateKeys()
         {
@@ -88,8 +88,6 @@ namespace Sharpy
                 yield return cursor.Key;
             }
         }
-
-        private IEnumerable<V> EnumerateValues() => EnumerateValuesInOrder();
 
         /// <summary>
         /// Determines whether the dictionary contains the specified key.
@@ -254,7 +252,7 @@ namespace Sharpy
         ICollection IDictionary.Keys => new System.Collections.Generic.List<K>(EnumerateKeys());
 
         /// <summary>Gets a collection containing the values (non-generic).</summary>
-        ICollection IDictionary.Values => new System.Collections.Generic.List<V>(EnumerateValues());
+        ICollection IDictionary.Values => new System.Collections.Generic.List<V>(EnumerateValuesInOrder());
 
         /// <summary>Gets or sets the value associated with the specified key (non-generic).</summary>
         object? IDictionary.this[object key]
