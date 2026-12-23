@@ -88,43 +88,10 @@ internal sealed class SharpyRenameHandler : RenameHandlerBase
         }
 
         // Edit references in other workspace files
-        var allUris = _workspace.GetAllDocumentUris();
-        var otherUris = allUris.Where(u => !string.Equals(u, uri, StringComparison.Ordinal)).ToList();
-
-        if (otherUris.Count > 0)
-        {
-            var reporter = _languageService.ProgressReporter;
-            using var progress = reporter != null
-                ? await reporter.BeginAsync("Renaming across files", ct).ConfigureAwait(false)
-                : ProgressScope.NoOp;
-
-            for (var i = 0; i < otherUris.Count; i++)
-            {
-                var otherUri = otherUris[i];
-                progress.Report(
-                    $"Renaming in {System.IO.Path.GetFileName(LanguageService.UriToFilePath(otherUri) ?? otherUri)}",
-                    (i + 1) * 100 / otherUris.Count);
-
-                try
-                {
-                    var otherAnalysis = await _languageService.GetAnalysisAsync(otherUri, ct).ConfigureAwait(false);
-                    if (otherAnalysis?.SemanticQuery == null)
-                        continue;
-
-                    var crossRefs = otherAnalysis.SemanticQuery.FindReferencesBySymbolIdentity(
-                        symbol.Name, symbol.DeclaringFilePath);
-                    AddReferenceEdits(edits, seen, crossRefs, symbol.Name, otherUri, newText);
-                }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch
-                {
-                    // Skip files that fail to analyze
-                }
-            }
-        }
+        await SharpyReferencesHandler.VisitOtherFilesAsync(
+            _workspace, _languageService, uri, symbol, "Renaming across files", "Renaming in",
+            (references, otherUri) => AddReferenceEdits(edits, seen, references, symbol.Name, otherUri, newText),
+            ct).ConfigureAwait(false);
 
         return new WorkspaceEdit
         {

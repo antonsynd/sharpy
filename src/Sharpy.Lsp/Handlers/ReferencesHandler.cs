@@ -57,32 +57,56 @@ internal sealed class SharpyReferencesHandler : ReferencesHandlerBase
         }
 
         // Collect references from other workspace files
-        var allUris = _workspace.GetAllDocumentUris();
+        await VisitOtherFilesAsync(
+            _workspace, _languageService, uri, symbol, "Finding references", "Searching",
+            (references, otherUri) => AddReferenceLocations(locations, seen, references, symbol.Name, otherUri),
+            ct).ConfigureAwait(false);
+
+        return new LocationContainer(locations);
+    }
+
+    /// <summary>
+    /// Finds <paramref name="symbol"/>'s references in every open document except
+    /// <paramref name="uri"/> and hands each document's references to <paramref name="visit"/>,
+    /// reporting progress under <paramref name="title"/> as "<paramref name="verb"/> file".
+    /// A document that fails to analyze, or whose visit throws, is skipped.
+    /// </summary>
+    internal static async Task VisitOtherFilesAsync(
+        SharpyWorkspace workspace,
+        LanguageService languageService,
+        string uri,
+        Compiler.Semantic.Symbol symbol,
+        string title,
+        string verb,
+        Action<IReadOnlyList<Compiler.Semantic.SymbolReference>, string> visit,
+        CancellationToken ct)
+    {
+        var allUris = workspace.GetAllDocumentUris();
         var otherUris = allUris.Where(u => !string.Equals(u, uri, StringComparison.Ordinal)).ToList();
 
         if (otherUris.Count > 0)
         {
-            var reporter = _languageService.ProgressReporter;
+            var reporter = languageService.ProgressReporter;
             using var progress = reporter != null
-                ? await reporter.BeginAsync("Finding references", ct).ConfigureAwait(false)
+                ? await reporter.BeginAsync(title, ct).ConfigureAwait(false)
                 : ProgressScope.NoOp;
 
             for (var i = 0; i < otherUris.Count; i++)
             {
                 var otherUri = otherUris[i];
                 progress.Report(
-                    $"Searching {System.IO.Path.GetFileName(LanguageService.UriToFilePath(otherUri) ?? otherUri)}",
+                    $"{verb} {System.IO.Path.GetFileName(LanguageService.UriToFilePath(otherUri) ?? otherUri)}",
                     (i + 1) * 100 / otherUris.Count);
 
                 try
                 {
-                    var otherAnalysis = await _languageService.GetAnalysisAsync(otherUri, ct).ConfigureAwait(false);
+                    var otherAnalysis = await languageService.GetAnalysisAsync(otherUri, ct).ConfigureAwait(false);
                     if (otherAnalysis?.SemanticQuery == null)
                         continue;
 
                     var crossRefs = otherAnalysis.SemanticQuery.FindReferencesBySymbolIdentity(
                         symbol.Name, symbol.DeclaringFilePath);
-                    AddReferenceLocations(locations, seen, crossRefs, symbol.Name, otherUri);
+                    visit(crossRefs, otherUri);
                 }
                 catch (OperationCanceledException)
                 {
@@ -94,8 +118,6 @@ internal sealed class SharpyReferencesHandler : ReferencesHandlerBase
                 }
             }
         }
-
-        return new LocationContainer(locations);
     }
 
     private static void AddReferenceLocations(
