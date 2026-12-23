@@ -84,16 +84,11 @@ namespace Sharpy
                 return;
             }
 
-            // Handle Dict<string, object?> and Dict<string, object>
+            // Handle Dict<string, object?> and Dict<string, object>: one runtime type, since
+            // nullable annotations are erased.
             if (value is IDictionary<string, object?> dictNullable)
             {
                 SerializeDict(sb, dictNullable, indent, sortKeys, ensureAscii, currentIndent, itemSeparator, keySeparator, defaultFunc, allowNan);
-                return;
-            }
-
-            if (value is IDictionary<string, object> dictNonNull)
-            {
-                SerializeDictNonNull(sb, dictNonNull, indent, sortKeys, ensureAscii, currentIndent, itemSeparator, keySeparator, defaultFunc, allowNan);
                 return;
             }
 
@@ -288,74 +283,6 @@ namespace Sharpy
         private static void SerializeDict(
             StringBuilder sb,
             IDictionary<string, object?> dict,
-            int indent,
-            bool sortKeys,
-            bool ensureAscii,
-            int currentIndent,
-            string? itemSeparator,
-            string? keySeparator,
-            Func<object, object?>? defaultFunc,
-            bool allowNan)
-        {
-            var keys = new System.Collections.Generic.List<string>(dict.Keys);
-
-            if (sortKeys)
-            {
-                keys.Sort(StringComparer.Ordinal);
-            }
-
-            if (keys.Count == 0)
-            {
-                sb.Append("{}");
-                return;
-            }
-
-            bool pretty = indent >= 0;
-            int nextIndent = currentIndent + (pretty ? indent : 0);
-
-            sb.Append('{');
-
-            bool first = true;
-            foreach (string key in keys)
-            {
-                if (!first)
-                {
-                    if (pretty)
-                    {
-                        sb.Append(',');
-                    }
-                    else
-                    {
-                        sb.Append(itemSeparator ?? ", ");
-                    }
-                }
-
-                first = false;
-
-                if (pretty)
-                {
-                    sb.Append('\n');
-                    sb.Append(' ', nextIndent);
-                }
-
-                SerializeString(sb, key, ensureAscii);
-                sb.Append(keySeparator ?? ": ");
-
-                SerializeValue(sb, dict[key], indent, sortKeys, ensureAscii, nextIndent, itemSeparator, keySeparator, defaultFunc, allowNan);
-            }
-
-            if (pretty)
-            {
-                sb.Append('\n');
-                sb.Append(' ', currentIndent);
-            }
-
-            sb.Append('}');
-        }
-
-        private static void SerializeDictNonNull(
-            StringBuilder sb,
-            IDictionary<string, object> dict,
             int indent,
             bool sortKeys,
             bool ensureAscii,
