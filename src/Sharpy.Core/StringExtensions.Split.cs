@@ -179,7 +179,6 @@ namespace Sharpy
                 return result;
             }
 
-            // AsSpan(..).ToString(), not Substring: a string without breaks yields a copy, not s itself.
             int start = 0;
             for (int i = 0; i < s.Length; i++)
             {
@@ -194,13 +193,13 @@ namespace Sharpy
                 {
                     i++;
                 }
-                result.Add(s.AsSpan(start, (keepends ? i + 1 : end) - start).ToString());
+                result.Add(s.Substring(start, (keepends ? i + 1 : end) - start));
                 start = i + 1;
             }
 
             if (start < s.Length)
             {
-                result.Add(s.AsSpan(start).ToString());
+                result.Add(s.Substring(start));
             }
 
             return result;
