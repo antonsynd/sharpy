@@ -1052,132 +1052,58 @@ public partial class Lexer
         var c = _source[_position];
 
         // Two-character and three-character operators
+        (TokenType Type, string Text)? op = null;
         if (_position + 2 < _source.Length)
         {
-            var threeChar = _source.Substring(_position, 3);
-            switch (threeChar)
+            ReadOnlySpan<char> threeChar = _source.AsSpan(_position, 3);
+            op = threeChar switch
             {
-                case "...":
-                    _position += 3;
-                    _column += 3;
-                    return CreateToken(TokenType.Ellipsis, threeChar, startLine, startColumn, startPosition);
-                case "<<=":
-                    _position += 3;
-                    _column += 3;
-                    return CreateToken(TokenType.LeftShiftAssign, threeChar, startLine, startColumn, startPosition);
-                case ">>=":
-                    _position += 3;
-                    _column += 3;
-                    return CreateToken(TokenType.RightShiftAssign, threeChar, startLine, startColumn, startPosition);
-                case "**=":
-                    _position += 3;
-                    _column += 3;
-                    return CreateToken(TokenType.DoubleStarAssign, threeChar, startLine, startColumn, startPosition);
-                case "//=":
-                    _position += 3;
-                    _column += 3;
-                    return CreateToken(TokenType.DoubleSlashAssign, threeChar, startLine, startColumn, startPosition);
-                case "??=":
-                    _position += 3;
-                    _column += 3;
-                    return CreateToken(TokenType.NullCoalesceAssign, threeChar, startLine, startColumn, startPosition);
-            }
+                "..." => (TokenType.Ellipsis, "..."),
+                "<<=" => (TokenType.LeftShiftAssign, "<<="),
+                ">>=" => (TokenType.RightShiftAssign, ">>="),
+                "**=" => (TokenType.DoubleStarAssign, "**="),
+                "//=" => (TokenType.DoubleSlashAssign, "//="),
+                "??=" => (TokenType.NullCoalesceAssign, "??="),
+                _ => null
+            };
         }
 
-        if (_position + 1 < _source.Length)
+        if (op is null && _position + 1 < _source.Length)
         {
-            var twoChar = _source.Substring(_position, 2);
-            switch (twoChar)
+            ReadOnlySpan<char> twoChar = _source.AsSpan(_position, 2);
+            op = twoChar switch
             {
-                case "==":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.Equal, twoChar, startLine, startColumn, startPosition);
-                case "!=":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.NotEqual, twoChar, startLine, startColumn, startPosition);
-                case "<=":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.LessEqual, twoChar, startLine, startColumn, startPosition);
-                case ">=":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.GreaterEqual, twoChar, startLine, startColumn, startPosition);
-                case "<<":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.LeftShift, twoChar, startLine, startColumn, startPosition);
-                case ">>":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.RightShift, twoChar, startLine, startColumn, startPosition);
-                case "**":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.DoubleStar, twoChar, startLine, startColumn, startPosition);
-                case "//":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.DoubleSlash, twoChar, startLine, startColumn, startPosition);
-                case "->":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.Arrow, twoChar, startLine, startColumn, startPosition);
-                case "=>":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.FatArrow, twoChar, startLine, startColumn, startPosition);
-                case "?.":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.NullConditional, twoChar, startLine, startColumn, startPosition);
-                case "+=":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.PlusAssign, twoChar, startLine, startColumn, startPosition);
-                case "-=":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.MinusAssign, twoChar, startLine, startColumn, startPosition);
-                case "*=":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.StarAssign, twoChar, startLine, startColumn, startPosition);
-                case "/=":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.SlashAssign, twoChar, startLine, startColumn, startPosition);
-                case "%=":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.PercentAssign, twoChar, startLine, startColumn, startPosition);
-                case "&=":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.AmpersandAssign, twoChar, startLine, startColumn, startPosition);
-                case "|=":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.PipeAssign, twoChar, startLine, startColumn, startPosition);
-                case "|>":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.PipeForward, twoChar, startLine, startColumn, startPosition);
-                case "^=":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.CaretAssign, twoChar, startLine, startColumn, startPosition);
-                case "@=":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.AtAssign, twoChar, startLine, startColumn, startPosition);
-                case ":=":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.ColonAssign, twoChar, startLine, startColumn, startPosition);
-            }
+                "==" => (TokenType.Equal, "=="),
+                "!=" => (TokenType.NotEqual, "!="),
+                "<=" => (TokenType.LessEqual, "<="),
+                ">=" => (TokenType.GreaterEqual, ">="),
+                "<<" => (TokenType.LeftShift, "<<"),
+                ">>" => (TokenType.RightShift, ">>"),
+                "**" => (TokenType.DoubleStar, "**"),
+                "//" => (TokenType.DoubleSlash, "//"),
+                "->" => (TokenType.Arrow, "->"),
+                "=>" => (TokenType.FatArrow, "=>"),
+                "?." => (TokenType.NullConditional, "?."),
+                "+=" => (TokenType.PlusAssign, "+="),
+                "-=" => (TokenType.MinusAssign, "-="),
+                "*=" => (TokenType.StarAssign, "*="),
+                "/=" => (TokenType.SlashAssign, "/="),
+                "%=" => (TokenType.PercentAssign, "%="),
+                "&=" => (TokenType.AmpersandAssign, "&="),
+                "|=" => (TokenType.PipeAssign, "|="),
+                "|>" => (TokenType.PipeForward, "|>"),
+                "^=" => (TokenType.CaretAssign, "^="),
+                "@=" => (TokenType.AtAssign, "@="),
+                ":=" => (TokenType.ColonAssign, ":="),
+                _ => null
+            };
+        }
+
+        if (op is var (type, text))
+        {
+            _position += text.Length;
+            _column += text.Length;
+            return CreateToken(type, text, startLine, startColumn, startPosition);
         }
 
         // Float starting with decimal point (.5, .123)
