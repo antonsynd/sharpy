@@ -23,19 +23,15 @@ internal static class NameCasing
     /// </summary>
     private static string Verbatim(string name) => CSharpKeywords.EscapeIfNeeded(name);
 
+    /// <summary>An escaped name verbatim, else the CLR name when there is one, else PascalCase.</summary>
+    private static string PascalOrVerbatim(string name, bool isBacktickEscaped, string? clrName = null)
+        => isBacktickEscaped ? Verbatim(name) : clrName ?? NameMangler.ToPascalCase(name);
+
     public static string ResolveType(string name, bool isBacktickEscaped)
-    {
-        if (isBacktickEscaped)
-            return Verbatim(name);
-        return NameMangler.ToPascalCase(name);
-    }
+        => PascalOrVerbatim(name, isBacktickEscaped);
 
     public static string ResolveMethod(string name, bool isBacktickEscaped)
-    {
-        if (isBacktickEscaped)
-            return Verbatim(name);
-        return NameMangler.ToPascalCase(name);
-    }
+        => PascalOrVerbatim(name, isBacktickEscaped);
 
     /// <summary>
     /// Resolves a method name, preferring the original CLR method name when available.
@@ -44,20 +40,10 @@ internal static class NameCasing
     /// escaping still takes precedence.
     /// </summary>
     public static string ResolveMethod(string name, bool isBacktickEscaped, string? clrMethodName)
-    {
-        if (isBacktickEscaped)
-            return Verbatim(name);
-        if (clrMethodName is not null)
-            return clrMethodName;
-        return NameMangler.ToPascalCase(name);
-    }
+        => PascalOrVerbatim(name, isBacktickEscaped, clrMethodName);
 
     public static string ResolveField(string name, bool isBacktickEscaped)
-    {
-        if (isBacktickEscaped)
-            return Verbatim(name);
-        return NameMangler.ToPascalCase(name);
-    }
+        => PascalOrVerbatim(name, isBacktickEscaped);
 
     /// <summary>
     /// Resolves a field/property name, preferring the original CLR member name when available.
@@ -66,13 +52,7 @@ internal static class NameCasing
     /// still takes precedence.
     /// </summary>
     public static string ResolveField(string name, bool isBacktickEscaped, string? clrName)
-    {
-        if (isBacktickEscaped)
-            return Verbatim(name);
-        if (clrName is not null)
-            return clrName;
-        return NameMangler.ToPascalCase(name);
-    }
+        => PascalOrVerbatim(name, isBacktickEscaped, clrName);
 
     /// <summary>
     /// The C# spelling of a local or parameter — the base the <c>LocalNameAllocator</c> claims, the
