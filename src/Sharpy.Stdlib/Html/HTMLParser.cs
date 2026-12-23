@@ -249,11 +249,7 @@ namespace Sharpy
                     if (ampPos < 0)
                     {
                         // No more entities
-                        string remaining = text.Substring(pos);
-                        if (remaining.Length > 0)
-                        {
-                            FlushData(remaining);
-                        }
+                        FlushData(text.Substring(pos));
                         break;
                     }
 
@@ -424,11 +420,7 @@ namespace Sharpy
             var attrs = new List<(string, string?)>();
             while (pos < _buffer.Length)
             {
-                // Skip whitespace
-                while (pos < _buffer.Length && char.IsWhiteSpace(_buffer[pos]))
-                {
-                    pos++;
-                }
+                pos = SkipWhitespace(pos);
 
                 if (pos >= _buffer.Length)
                 {
@@ -439,27 +431,22 @@ namespace Sharpy
                 if (_buffer[pos] == '>')
                 {
                     // Check for self-closing: previous non-whitespace is '/'
-                    bool selfClosing = false;
                     int checkPos = pos - 1;
                     while (checkPos > start && char.IsWhiteSpace(_buffer[checkPos]))
                     {
                         checkPos--;
                     }
-                    if (checkPos > start && _buffer[checkPos] == '/')
-                    {
-                        selfClosing = true;
-                    }
+                    bool selfClosing = checkPos > start && _buffer[checkPos] == '/';
 
                     int totalLen = pos + 1 - start;
+                    _lastStarttagText = _buffer.Substring(start, totalLen);
 
                     if (selfClosing)
                     {
-                        _lastStarttagText = _buffer.Substring(start, totalLen);
                         HandleStartendtag(tagName, attrs);
                     }
                     else
                     {
-                        _lastStarttagText = _buffer.Substring(start, totalLen);
                         HandleStarttag(tagName, attrs);
                         // If CDATA element, consume raw content until matching end tag
                         if (CdataElements.Contains(tagName))
@@ -504,11 +491,7 @@ namespace Sharpy
 
                 string attrName = _buffer.Substring(attrNameStart, pos - attrNameStart).ToLowerInvariant();
 
-                // Skip whitespace
-                while (pos < _buffer.Length && char.IsWhiteSpace(_buffer[pos]))
-                {
-                    pos++;
-                }
+                pos = SkipWhitespace(pos);
                 if (pos >= _buffer.Length)
                 {
                     return 0; // Incomplete
@@ -524,11 +507,7 @@ namespace Sharpy
 
                 pos++; // Skip '='
 
-                // Skip whitespace
-                while (pos < _buffer.Length && char.IsWhiteSpace(_buffer[pos]))
-                {
-                    pos++;
-                }
+                pos = SkipWhitespace(pos);
                 if (pos >= _buffer.Length)
                 {
                     return 0; // Incomplete
@@ -536,28 +515,15 @@ namespace Sharpy
 
                 // Parse attribute value
                 string? attrValue;
-                if (_buffer[pos] == '"')
+                char quote = _buffer[pos];
+                if (quote == '"' || quote == '\'')
                 {
-                    pos++; // Skip opening quote
-                    int valueStart = pos;
-                    int endQuote = _buffer.IndexOf('"', pos);
+                    int endQuote = _buffer.IndexOf(quote, pos + 1);
                     if (endQuote < 0)
                     {
                         return 0; // Incomplete
                     }
-                    attrValue = _buffer.Substring(valueStart, endQuote - valueStart);
-                    pos = endQuote + 1;
-                }
-                else if (_buffer[pos] == '\'')
-                {
-                    pos++; // Skip opening quote
-                    int valueStart = pos;
-                    int endQuote = _buffer.IndexOf('\'', pos);
-                    if (endQuote < 0)
-                    {
-                        return 0; // Incomplete
-                    }
-                    attrValue = _buffer.Substring(valueStart, endQuote - valueStart);
+                    attrValue = _buffer.Substring(pos + 1, endQuote - pos - 1);
                     pos = endQuote + 1;
                 }
                 else
@@ -580,6 +546,15 @@ namespace Sharpy
             }
 
             return 0; // Incomplete
+        }
+
+        private int SkipWhitespace(int pos)
+        {
+            while (pos < _buffer.Length && char.IsWhiteSpace(_buffer[pos]))
+            {
+                pos++;
+            }
+            return pos;
         }
 
         private int TryCdataContent(string tagName, int start)
@@ -607,12 +582,7 @@ namespace Sharpy
                 if (string.Equals(candidate, tagName, StringComparison.OrdinalIgnoreCase))
                 {
                     // Check for '>' after tag name
-                    int afterName = afterSlash + tagName.Length;
-                    // Skip whitespace
-                    while (afterName < _buffer.Length && char.IsWhiteSpace(_buffer[afterName]))
-                    {
-                        afterName++;
-                    }
+                    int afterName = SkipWhitespace(afterSlash + tagName.Length);
                     if (afterName >= _buffer.Length)
                     {
                         return 0; // Incomplete
