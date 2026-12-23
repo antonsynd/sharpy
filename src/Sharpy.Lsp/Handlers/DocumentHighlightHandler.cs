@@ -25,18 +25,12 @@ internal sealed class SharpyDocumentHighlightHandler : DocumentHighlightHandlerB
         CancellationToken ct)
     {
         var uri = request.TextDocument.Uri.ToString();
-        var analysis = await _languageService.GetAnalysisAsync(uri, ct).ConfigureAwait(false);
-
-        if (analysis?.Ast == null || analysis.SemanticQuery == null)
+        if (await CursorTarget.ResolveAsync(_languageService, _api, uri, request.Position, ct).ConfigureAwait(false)
+            is not var (analysis, node, line, col))
             return null;
 
-        var (line, col) = PositionConverter.ToCompiler(request.Position);
-        var node = _api.FindNodeAtPosition(analysis.Ast, line, col);
-
-        if (node == null)
-            return null;
-
-        var symbol = DeclarationCursorResolver.Resolve(node, analysis.SemanticQuery, line, col, logger: null);
+        var query = analysis.SemanticQuery!;
+        var symbol = DeclarationCursorResolver.Resolve(node, query, line, col, logger: null);
 
         if (symbol == null)
             return null;
@@ -61,7 +55,7 @@ internal sealed class SharpyDocumentHighlightHandler : DocumentHighlightHandlerB
                 }
             }
 
-            var references = analysis.SemanticQuery.GetReferences(binding);
+            var references = query.GetReferences(binding);
             foreach (var refLoc in references)
             {
                 if (refLoc.FilePath != null && !refLoc.FilePath.Equals(uri, StringComparison.Ordinal)
