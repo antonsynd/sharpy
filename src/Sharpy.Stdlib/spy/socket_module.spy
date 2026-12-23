@@ -228,9 +228,7 @@ class socket(IDisposable):
         except SocketException as ex:
             raise _new_descriptor_error(ex)
         self._timeout = None
-        default: float | None = None
-        with _lock:
-            default = _default_timeout
+        default: float | None = getdefaulttimeout()
         if default is not None:
             self.settimeout(default)
 
@@ -244,9 +242,7 @@ class socket(IDisposable):
         """
         self._socket = existing
         self.settimeout(None)
-        default: float | None = None
-        with _lock:
-            default = _default_timeout
+        default: float | None = getdefaulttimeout()
         if default is not None:
             self.settimeout(default)
 
@@ -595,10 +591,7 @@ def create_connection(address: tuple[host: str, port: int]) -> socket:
 
     The socket takes the global default timeout (getdefaulttimeout()).
     """
-    default: float | None = None
-    with _lock:
-        default = _default_timeout
-    return create_connection(address, default)
+    return create_connection(address, getdefaulttimeout())
 
 def create_connection(address: tuple[host: str, port: int], timeout: float | None) -> socket:
     """Connect to a TCP (host, port) address with the given timeout and return the connected socket.
