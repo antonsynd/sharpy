@@ -46,32 +46,14 @@ internal sealed class SharpyTypeHierarchyPrepareHandler : TypeHierarchyPrepareHa
 
     private static TypeSymbol? ResolveTypeSymbol(Node node, SemanticResult analysis)
     {
-        var query = analysis.SemanticQuery!;
-
-        // Direct type definition nodes
-        if (node is ClassDef or StructDef or InterfaceDef)
+        return node switch
         {
-            var name = node switch
-            {
-                ClassDef c => c.Name,
-                StructDef s => s.Name,
-                InterfaceDef i => i.Name,
-                _ => null
-            };
-
-            if (name != null)
-                return analysis.SymbolTable?.Lookup(name) as TypeSymbol;
-        }
-
-        // Identifier that refers to a type
-        if (node is Identifier id)
-        {
-            var symbol = query.GetIdentifierSymbol(id);
-            if (symbol is TypeSymbol ts)
-                return ts;
-        }
-
-        return null;
+            ClassDef c => analysis.SymbolTable?.Lookup(c.Name) as TypeSymbol,
+            StructDef s => analysis.SymbolTable?.Lookup(s.Name) as TypeSymbol,
+            InterfaceDef i => analysis.SymbolTable?.Lookup(i.Name) as TypeSymbol,
+            Identifier id => analysis.SemanticQuery!.GetIdentifierSymbol(id) as TypeSymbol,
+            _ => null
+        };
     }
 
     protected override TypeHierarchyRegistrationOptions CreateRegistrationOptions(
