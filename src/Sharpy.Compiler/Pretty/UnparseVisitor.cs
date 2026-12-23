@@ -498,61 +498,33 @@ internal sealed partial class UnparseVisitor : AstVisitor
 
     private void VisitExprInContext(Expression child, int parentPrec, bool isRightChild, bool parentIsRightAssoc)
     {
-        if (child is Parenthesized)
-        {
-            Visit(child);
-            return;
-        }
-
+        // At equal precedence, only the operand on the side the operator does not associate to is grouped.
         int childPrec = GetExpressionPrecedence(child);
-        bool needsParens;
-        if (isRightChild)
-            needsParens = childPrec < parentPrec || (childPrec == parentPrec && !parentIsRightAssoc);
-        else
-            needsParens = childPrec < parentPrec || (childPrec == parentPrec && parentIsRightAssoc);
-
-        if (needsParens)
-            WriteParenthesized(child);
-        else
-            Visit(child);
+        VisitGrouped(child, childPrec < parentPrec
+            || (childPrec == parentPrec && isRightChild != parentIsRightAssoc));
     }
 
-    private void VisitUnaryOperand(Expression operand, int unaryPrec)
-    {
-        if (operand is Parenthesized)
-        {
-            Visit(operand);
-            return;
-        }
-
-        int childPrec = GetExpressionPrecedence(operand);
-        if (childPrec < unaryPrec)
-            WriteParenthesized(operand);
-        else
-            Visit(operand);
-    }
+    private void VisitUnaryOperand(Expression operand, int unaryPrec) =>
+        VisitGrouped(operand, GetExpressionPrecedence(operand) < unaryPrec);
 
     private void VisitPostfixObject(Expression obj)
     {
-        if (obj is Parenthesized)
-        {
-            Visit(obj);
-            return;
-        }
-
         // A literal receiver needs grouping only where its spelling would re-lex differently with a
         // `.` after it: an integer (`1.real` lexes `1.` as the start of a number). A float is written
         // with its `.` or exponent (`1.5.real`, `1e3.real` re-lex as float, dot, name), and a string,
         // bytes, f- or t-string literal ends at its closing quote.
-        int childPrec = GetExpressionPrecedence(obj);
-        bool needsParens = childPrec < PrecPostfix
+        VisitGrouped(obj, GetExpressionPrecedence(obj) < PrecPostfix
             || obj is IntegerLiteral
-            || obj is FloatLiteral { Suffix: null } f && f.Value.All(c => char.IsDigit(c) || c == '_');
+            || obj is FloatLiteral { Suffix: null } f && f.Value.All(c => char.IsDigit(c) || c == '_'));
+    }
 
-        if (needsParens)
-            WriteParenthesized(obj);
+    /// <summary>Writes an operand, in parentheses when it needs them and does not already have them.</summary>
+    private void VisitGrouped(Expression operand, bool needsParens)
+    {
+        if (needsParens && operand is not Parenthesized)
+            WriteParenthesized(operand);
         else
-            Visit(obj);
+            Visit(operand);
     }
 
     /// <summary>
