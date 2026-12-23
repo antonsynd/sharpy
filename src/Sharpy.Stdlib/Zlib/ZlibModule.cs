@@ -10,11 +10,6 @@ namespace Sharpy
         /// <summary>Compresses data using zlib format.</summary>
         public static Bytes Compress(Bytes data, int level = 6)
         {
-            if (level != -1 && (level < 0 || level > 9))
-            {
-                throw new ZlibError("Bad compression level");
-            }
-
             CompressionLevel compressionLevel = MapLevel(level);
             return CompressBytes(data.ToArray(), compressionLevel);
         }
@@ -22,29 +17,12 @@ namespace Sharpy
         /// <summary>Decompresses zlib, raw deflate, or gzip data depending on wbits.</summary>
         public static Bytes Decompress(Bytes data, int wbits = 15, int bufsize = 16384)
         {
-            byte[] input = data.ToArray();
-
-            if (wbits > 16)
-            {
-                return DecompressGzip(input);
-            }
-
-            if (wbits < 0)
-            {
-                return DecompressRaw(input);
-            }
-
-            return DecompressZlib(input);
+            return DecompressBytes(data.ToArray(), wbits);
         }
 
         /// <summary>Creates an incremental compressor object.</summary>
         public static CompressObj Compressobj(int level = 6, int method = 8, int wbits = 15, int memLevel = 8, int strategy = 0)
         {
-            if (level != -1 && (level < 0 || level > 9))
-            {
-                throw new ZlibError("Bad compression level");
-            }
-
             return new CompressObj(MapLevel(level), wbits);
         }
 
@@ -75,29 +53,15 @@ namespace Sharpy
             }
         }
 
-        internal static Bytes DecompressZlib(byte[] input)
+        internal static Bytes DecompressBytes(byte[] input, int wbits)
         {
             try
             {
                 using (var inputStream = new MemoryStream(input))
                 using (var output = new MemoryStream())
+                using (var inflater = OpenInflater(inputStream, wbits))
                 {
-#if NET10_0_OR_GREATER
-                    using (var zlib = new ZLibStream(inputStream, CompressionMode.Decompress))
-                    {
-                        zlib.CopyTo(output);
-                    }
-#else
-                    if (input.Length < 2)
-                    {
-                        throw new ZlibError("Error -5 while decompressing data: incomplete or truncated stream");
-                    }
-                    inputStream.Position = 2;
-                    using (var deflate = new DeflateStream(inputStream, CompressionMode.Decompress))
-                    {
-                        deflate.CopyTo(output);
-                    }
-#endif
+                    inflater.CopyTo(output);
                     return new Bytes(output.ToArray());
                 }
             }
@@ -111,44 +75,38 @@ namespace Sharpy
             }
         }
 
-        internal static Bytes DecompressRaw(byte[] input)
+        /// <summary>The decompressing stream wbits selects: gzip above 16, raw deflate below 0, zlib otherwise.</summary>
+        private static Stream OpenInflater(MemoryStream input, int wbits)
         {
-            try
+            if (wbits > 16)
             {
-                using (var inputStream = new MemoryStream(input))
-                using (var output = new MemoryStream())
-                using (var deflate = new DeflateStream(inputStream, CompressionMode.Decompress))
-                {
-                    deflate.CopyTo(output);
-                    return new Bytes(output.ToArray());
-                }
+                return new GZipStream(input, CompressionMode.Decompress);
             }
-            catch (Exception ex)
-            {
-                throw new ZlibError("Error -3 while decompressing data: " + ex.Message);
-            }
-        }
 
-        internal static Bytes DecompressGzip(byte[] input)
-        {
-            try
+            if (wbits < 0)
             {
-                using (var inputStream = new MemoryStream(input))
-                using (var output = new MemoryStream())
-                using (var gzip = new GZipStream(inputStream, CompressionMode.Decompress))
-                {
-                    gzip.CopyTo(output);
-                    return new Bytes(output.ToArray());
-                }
+                return new DeflateStream(input, CompressionMode.Decompress);
             }
-            catch (Exception ex)
+
+#if NET10_0_OR_GREATER
+            return new ZLibStream(input, CompressionMode.Decompress);
+#else
+            if (input.Length < 2)
             {
-                throw new ZlibError("Error -3 while decompressing data: " + ex.Message);
+                throw new ZlibError("Error -5 while decompressing data: incomplete or truncated stream");
             }
+            input.Position = 2;
+            return new DeflateStream(input, CompressionMode.Decompress);
+#endif
         }
 
         internal static CompressionLevel MapLevel(int level)
         {
+            if (level != -1 && (level < 0 || level > 9))
+            {
+                throw new ZlibError("Bad compression level");
+            }
+
             if (level == -1 || level == 6)
             {
                 return CompressionLevel.Optimal;
