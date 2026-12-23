@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Sharpy.Compiler.Parser.Ast;
 
 namespace Sharpy.Compiler.Pretty;
@@ -357,73 +358,42 @@ internal sealed partial class UnparseVisitor
         WriteBody(node.Body);
     }
 
-    public override void VisitClassDef(ClassDef node)
-    {
-        WriteDecorators(node.Decorators);
-        _w.Write("class ");
-        WriteName(node.Name, node.IsNameBacktickEscaped);
-        WriteTypeParameters(node.TypeParameters);
-        if (!node.BaseClasses.IsEmpty)
-        {
-            _w.Write("(");
-            for (int i = 0; i < node.BaseClasses.Length; i++)
-            {
-                if (i > 0)
-                    _w.Write(", ");
-                WriteTypeAnnotation(node.BaseClasses[i]);
-            }
-            _w.Write(")");
-        }
-        _w.Write(":");
-        _w.WriteLine();
-        WriteDocString(node.DocString, node);
-        WriteBody(node.Body);
-    }
+    public override void VisitClassDef(ClassDef node) =>
+        WriteTypeDef(keyword: "class", node, node.Decorators, name: node.Name, node.IsNameBacktickEscaped,
+            node.TypeParameters, node.BaseClasses, docString: node.DocString, body: node.Body);
 
-    public override void VisitStructDef(StructDef node)
-    {
-        WriteDecorators(node.Decorators);
-        _w.Write("struct ");
-        WriteName(node.Name, node.IsNameBacktickEscaped);
-        WriteTypeParameters(node.TypeParameters);
-        if (!node.BaseClasses.IsEmpty)
-        {
-            _w.Write("(");
-            for (int i = 0; i < node.BaseClasses.Length; i++)
-            {
-                if (i > 0)
-                    _w.Write(", ");
-                WriteTypeAnnotation(node.BaseClasses[i]);
-            }
-            _w.Write(")");
-        }
-        _w.Write(":");
-        _w.WriteLine();
-        WriteDocString(node.DocString, node);
-        WriteBody(node.Body);
-    }
+    public override void VisitStructDef(StructDef node) =>
+        WriteTypeDef(keyword: "struct", node, node.Decorators, name: node.Name, node.IsNameBacktickEscaped,
+            node.TypeParameters, node.BaseClasses, docString: node.DocString, body: node.Body);
 
-    public override void VisitInterfaceDef(InterfaceDef node)
+    public override void VisitInterfaceDef(InterfaceDef node) =>
+        WriteTypeDef(keyword: "interface", node, node.Decorators, name: node.Name, node.IsNameBacktickEscaped,
+            node.TypeParameters, node.BaseInterfaces, docString: node.DocString, body: node.Body);
+
+    private void WriteTypeDef(string keyword, Statement node, ImmutableArray<Decorator> decorators,
+        string name, bool isNameBacktickEscaped, ImmutableArray<TypeParameterDef> typeParameters,
+        ImmutableArray<TypeAnnotation> bases, string? docString, ImmutableArray<Statement> body)
     {
-        WriteDecorators(node.Decorators);
-        _w.Write("interface ");
-        WriteName(node.Name, node.IsNameBacktickEscaped);
-        WriteTypeParameters(node.TypeParameters);
-        if (!node.BaseInterfaces.IsEmpty)
+        WriteDecorators(decorators);
+        _w.Write(keyword);
+        _w.Write(" ");
+        WriteName(name, isNameBacktickEscaped);
+        WriteTypeParameters(typeParameters);
+        if (!bases.IsEmpty)
         {
             _w.Write("(");
-            for (int i = 0; i < node.BaseInterfaces.Length; i++)
+            for (int i = 0; i < bases.Length; i++)
             {
                 if (i > 0)
                     _w.Write(", ");
-                WriteTypeAnnotation(node.BaseInterfaces[i]);
+                WriteTypeAnnotation(bases[i]);
             }
             _w.Write(")");
         }
         _w.Write(":");
         _w.WriteLine();
-        WriteDocString(node.DocString, node);
-        WriteBody(node.Body);
+        WriteDocString(docString, node);
+        WriteBody(body);
     }
 
     public override void VisitEnumDef(EnumDef node)
