@@ -50,37 +50,14 @@ internal class ControlFlowGraphBuilder
     /// <summary>
     /// Build a CFG from a function definition.
     /// </summary>
-    public ControlFlowGraph Build(FunctionDef function)
-    {
-        Reset();
-
-        _entry = CreateBlock("entry");
-        _exit = CreateBlock("exit");
-
-        var bodyStart = CreateBlock("body_start");
-        Connect(_entry, bodyStart);
-        _entry.Terminator = new BranchTerminator(bodyStart);
-        _currentBlock = bodyStart;
-
-        BuildStatements(function.Body);
-
-        // Insert deferred bodies (LIFO) on the fall-through exit path
-        InsertDeferChain();
-
-        // If we didn't explicitly return, connect to exit
-        if (_currentBlock.Terminator == null)
-        {
-            Connect(_currentBlock, _exit);
-            _currentBlock.Terminator = new BranchTerminator(_exit);
-        }
-
-        return new ControlFlowGraph(_entry, _exit, _blocks, function);
-    }
+    public ControlFlowGraph Build(FunctionDef function) => BuildCore(function.Body, function);
 
     /// <summary>
     /// Build a CFG from a list of top-level statements (module body).
     /// </summary>
-    public ControlFlowGraph Build(IReadOnlyList<Statement> statements)
+    public ControlFlowGraph Build(IReadOnlyList<Statement> statements) => BuildCore(statements, null);
+
+    private ControlFlowGraph BuildCore(IReadOnlyList<Statement> statements, FunctionDef? function)
     {
         Reset();
 
@@ -94,15 +71,17 @@ internal class ControlFlowGraphBuilder
 
         BuildStatements(statements);
 
+        // Insert deferred bodies (LIFO) on the fall-through exit path
         InsertDeferChain();
 
+        // If we didn't explicitly return, connect to exit
         if (_currentBlock.Terminator == null)
         {
             Connect(_currentBlock, _exit);
             _currentBlock.Terminator = new BranchTerminator(_exit);
         }
 
-        return new ControlFlowGraph(_entry, _exit, _blocks);
+        return new ControlFlowGraph(_entry, _exit, _blocks, function);
     }
 
     private void Reset()
