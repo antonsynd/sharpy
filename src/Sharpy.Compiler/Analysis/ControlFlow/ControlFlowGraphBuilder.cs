@@ -488,34 +488,63 @@ internal class ControlFlowGraphBuilder
     }
 
     private void BuildWhile(WhileStatement stmt)
+        => BuildLoop("while", stmt.Test, stmt.Body, stmt.ElseBody, bodyRebinds: null);
+
+    // For loops iterate over a collection: for x in items: body
+    // The CFG models this as: header (has next?) → body → back to header
+    // We use the Iterator expression as a placeholder for the "has next" condition; actual
+    // iteration semantics are handled at code gen.
+    private void BuildFor(ForStatement stmt)
+        => BuildLoop("for", stmt.Iterator, stmt.Body, stmt.ElseBody, CollectBindingKeys(stmt.Target));
+
+    /// <summary>
+    /// The CFG shape <c>while</c> and <c>for</c> share.
+    /// </summary>
+    /// <param name="labelPrefix">
+    /// <c>while</c> or <c>for</c>: <see cref="ControlFlowAnalysis"/> recognises loop blocks by the
+    /// resulting labels (<c>while_header</c>, <c>for_header</c>, <c>while_exit</c>, <c>for_exit</c>).
+    /// </param>
+    /// <param name="condition">The header's branch condition.</param>
+    /// <param name="body">The loop body.</param>
+    /// <param name="elseBody">The loop's <c>else</c> body, empty when it has none.</param>
+    /// <param name="bodyRebinds">
+    /// The names a <c>for</c> target binds; null for a loop that has no binder.
+    /// </param>
+    private void BuildLoop(
+        string labelPrefix,
+        Expression condition,
+        IReadOnlyList<Statement> body,
+        IReadOnlyList<Statement> elseBody,
+        IReadOnlyList<string>? bodyRebinds)
     {
-        var headerBlock = CreateBlock("while_header");
-        var bodyBlock = CreateBlock("while_body");
-        var exitBlock = CreateBlock("while_exit");
+        var headerBlock = CreateBlock($"{labelPrefix}_header");
+        var bodyBlock = CreateBlock($"{labelPrefix}_body");
+        var exitBlock = CreateBlock($"{labelPrefix}_exit");
 
         // Connect current block to header
         BranchTo(_currentBlock, headerBlock);
 
-        BasicBlock loopExitTarget;
-        BasicBlock? elseBlock = null;
+        // With an else clause, normal exit goes to the else block and break goes to exit;
+        // without one, normal exit goes directly to exit.
+        var elseBlock = elseBody.Count > 0 ? CreateBlock($"{labelPrefix}_else") : null;
+        var loopExitTarget = elseBlock ?? exitBlock;
 
-        if (stmt.ElseBody.Length > 0)
+        // The loop variable(s) are rebound on every entry to the body, so narrowing facts about them
+        // must not survive into the loop (#1042). The binder is block-scoped, so the exit and else
+        // blocks restore the pre-loop state for those names (#1635).
+        if (bodyRebinds != null)
         {
-            // With else clause: normal exit goes to else block, break goes to exit
-            elseBlock = CreateBlock("while_else");
-            loopExitTarget = elseBlock;
-        }
-        else
-        {
-            // No else clause: normal exit goes directly to exit
-            loopExitTarget = exitBlock;
+            bodyBlock.EntryRebinds = bodyRebinds;
+            exitBlock.RebindScopeEntries = new[] { bodyBlock };
+            if (elseBlock != null)
+                elseBlock.RebindScopeEntries = new[] { bodyBlock };
         }
 
         // Header: condition check
         // True → body, False → else (if present) or exit
         Connect(headerBlock, bodyBlock);
         Connect(headerBlock, loopExitTarget);
-        headerBlock.Terminator = new ConditionalBranchTerminator(stmt.Test, bodyBlock, loopExitTarget);
+        headerBlock.Terminator = new ConditionalBranchTerminator(condition, bodyBlock, loopExitTarget);
 
         // Push loop context for break/continue
         // break always goes to exitBlock (bypassing else), continue goes to header
@@ -523,7 +552,7 @@ internal class ControlFlowGraphBuilder
 
         // Build body
         _currentBlock = bodyBlock;
-        BuildStatements(stmt.Body);
+        BuildStatements(body);
 
         // Connect body back to header (if not terminated by break/return/etc.)
         BranchIfOpen(_currentBlock, headerBlock);
@@ -534,73 +563,7 @@ internal class ControlFlowGraphBuilder
         if (elseBlock != null)
         {
             _currentBlock = elseBlock;
-            BuildStatements(stmt.ElseBody);
-
-            BranchIfOpen(_currentBlock, exitBlock);
-        }
-
-        _currentBlock = exitBlock;
-    }
-
-    private void BuildFor(ForStatement stmt)
-    {
-        // For loops iterate over a collection: for x in items: body
-        // The CFG models this as: header (has next?) → body → back to header
-        // We use the Iterator expression as a placeholder for the "has next" condition
-
-        var headerBlock = CreateBlock("for_header");
-        var bodyBlock = CreateBlock("for_body");
-        var exitBlock = CreateBlock("for_exit");
-
-        // The loop variable(s) are rebound on every entry to the body, so narrowing facts about them
-        // must not survive into the loop (#1042). The binder is block-scoped, so the exit and else
-        // blocks restore the pre-loop state for those names (#1635).
-        bodyBlock.EntryRebinds = CollectBindingKeys(stmt.Target);
-        exitBlock.RebindScopeEntries = new[] { bodyBlock };
-
-        // Connect current block to header
-        BranchTo(_currentBlock, headerBlock);
-
-        BasicBlock loopExitTarget;
-        BasicBlock? elseBlock = null;
-
-        if (stmt.ElseBody.Length > 0)
-        {
-            // With else clause: normal exit goes to else block, break goes to exit
-            elseBlock = CreateBlock("for_else");
-            elseBlock.RebindScopeEntries = new[] { bodyBlock };
-            loopExitTarget = elseBlock;
-        }
-        else
-        {
-            // No else clause: normal exit goes directly to exit
-            loopExitTarget = exitBlock;
-        }
-
-        // Header: "iterator has more items?" check
-        // Note: We use stmt.Iterator as the condition expression.
-        // This is a simplification - actual iteration semantics are handled at code gen.
-        Connect(headerBlock, bodyBlock);
-        Connect(headerBlock, loopExitTarget);
-        headerBlock.Terminator = new ConditionalBranchTerminator(stmt.Iterator, bodyBlock, loopExitTarget);
-
-        // Push loop context for break/continue
-        _loopStack.Push(new LoopContext(headerBlock, exitBlock));
-
-        // Build body
-        _currentBlock = bodyBlock;
-        BuildStatements(stmt.Body);
-
-        // Connect body back to header
-        BranchIfOpen(_currentBlock, headerBlock);
-
-        _loopStack.Pop();
-
-        // Build else clause if present
-        if (elseBlock != null)
-        {
-            _currentBlock = elseBlock;
-            BuildStatements(stmt.ElseBody);
+            BuildStatements(elseBody);
 
             BranchIfOpen(_currentBlock, exitBlock);
         }
