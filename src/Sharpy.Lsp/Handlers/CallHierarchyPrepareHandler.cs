@@ -1,12 +1,10 @@
 using Newtonsoft.Json.Linq;
-using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Client.Capabilities;
 using OmniSharp.Extensions.LanguageServer.Protocol.Document;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using Sharpy.Compiler;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Semantic;
-using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 using LspSymbolKind = OmniSharp.Extensions.LanguageServer.Protocol.Models.SymbolKind;
 
 namespace Sharpy.Lsp.Handlers;
@@ -96,20 +94,8 @@ internal sealed class SharpyCallHierarchyPrepareHandler : CallHierarchyPrepareHa
         if (symbol.DeclarationLine == null || symbol.DeclarationColumn == null)
             return null;
 
-        var startLine = System.Math.Max(0, (symbol.EffectiveNameLine ?? symbol.DeclarationLine!.Value) - 1);
-        var startCol = System.Math.Max(0, (symbol.EffectiveNameColumn ?? symbol.DeclarationColumn!.Value) - 1);
-        var endCol = startCol + SymbolExtents.NameExtentLength(symbol);
-
         var filePath = symbol.DeclaringFilePath ?? fallbackUri;
-        var docUri = filePath.StartsWith("file://", StringComparison.Ordinal)
-            ? DocumentUri.From(filePath)
-            : DocumentUri.FromFileSystemPath(filePath);
-
-        var selectionRange = new LspRange(
-            new Position(startLine, startCol),
-            new Position(startLine, endCol));
-
-        var range = selectionRange;
+        var selectionRange = SymbolLocationHelper.NameRange(symbol);
 
         var data = new JObject
         {
@@ -123,8 +109,8 @@ internal sealed class SharpyCallHierarchyPrepareHandler : CallHierarchyPrepareHa
         {
             Name = symbol.Name,
             Kind = LspSymbolKind.Function,
-            Uri = docUri,
-            Range = range,
+            Uri = SymbolLocationHelper.ToDocumentUri(filePath),
+            Range = selectionRange,
             SelectionRange = selectionRange,
             Data = data
         };

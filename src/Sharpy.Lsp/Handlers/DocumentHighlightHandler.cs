@@ -2,7 +2,6 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Client.Capabilities;
 using OmniSharp.Extensions.LanguageServer.Protocol.Document;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using Sharpy.Compiler;
-using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
 namespace Sharpy.Lsp.Handlers;
 
@@ -50,13 +49,7 @@ internal sealed class SharpyDocumentHighlightHandler : DocumentHighlightHandlerB
         {
             if (binding.EffectiveNameLine != null)
             {
-                var declLine = System.Math.Max(0, (binding.EffectiveNameLine ?? 1) - 1);
-                var declCol = System.Math.Max(0, (binding.EffectiveNameColumn ?? 1) - 1);
-                var declEnd = declCol + SymbolExtents.NameExtentLength(binding);
-
-                var declRange = new LspRange(
-                    new Position(declLine, declCol),
-                    new Position(declLine, declEnd));
+                var declRange = SymbolLocationHelper.NameRange(binding);
 
                 if (seen.IsFirst(declRange))
                 {
@@ -75,13 +68,7 @@ internal sealed class SharpyDocumentHighlightHandler : DocumentHighlightHandlerB
                     && !uri.EndsWith(refLoc.FilePath, StringComparison.Ordinal))
                     continue;
 
-                var refLine = System.Math.Max(0, refLoc.Line - 1);
-                var refCol = System.Math.Max(0, refLoc.Column - 1);
-                var refEnd = refCol + SymbolExtents.ReferenceExtentLength(refLoc, binding.Name);
-
-                var refRange = new LspRange(
-                    new Position(refLine, refCol),
-                    new Position(refLine, refEnd));
+                var refRange = SymbolLocationHelper.ReferenceRange(refLoc, binding.Name);
 
                 if (!seen.IsFirst(refRange))
                     continue;

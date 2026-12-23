@@ -1,9 +1,7 @@
-using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Client.Capabilities;
 using OmniSharp.Extensions.LanguageServer.Protocol.Document;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using Sharpy.Compiler;
-using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
 namespace Sharpy.Lsp.Handlers;
 
@@ -51,18 +49,8 @@ internal sealed class SharpyReferencesHandler : ReferencesHandlerBase
         {
             if (request.Context.IncludeDeclaration && binding.EffectiveNameLine != null)
             {
-                var declLine = System.Math.Max(0, (binding.EffectiveNameLine ?? 1) - 1);
-                var declCol = System.Math.Max(0, (binding.EffectiveNameColumn ?? 1) - 1);
-                var declEnd = declCol + SymbolExtents.NameExtentLength(binding);
-
-                var declFilePath = binding.DeclaringFilePath ?? uri;
-                var declUri = declFilePath.StartsWith("file://", StringComparison.Ordinal)
-                    ? DocumentUri.From(declFilePath)
-                    : DocumentUri.FromFileSystemPath(declFilePath);
-
-                var declRange = new LspRange(
-                    new Position(declLine, declCol),
-                    new Position(declLine, declEnd));
+                var declUri = SymbolLocationHelper.ToDocumentUri(binding.DeclaringFilePath ?? uri);
+                var declRange = SymbolLocationHelper.NameRange(binding);
 
                 if (seen.IsFirst(declUri, declRange))
                 {
@@ -125,18 +113,8 @@ internal sealed class SharpyReferencesHandler : ReferencesHandlerBase
     {
         foreach (var refLoc in references)
         {
-            var refLine = System.Math.Max(0, refLoc.Line - 1);
-            var refCol = System.Math.Max(0, refLoc.Column - 1);
-            var refEnd = refCol + SymbolExtents.ReferenceExtentLength(refLoc, symbolName);
-
-            var refFilePath = refLoc.FilePath ?? fallbackUri;
-            var refUri = refFilePath.StartsWith("file://", StringComparison.Ordinal)
-                ? DocumentUri.From(refFilePath)
-                : DocumentUri.FromFileSystemPath(refFilePath);
-
-            var refRange = new LspRange(
-                new Position(refLine, refCol),
-                new Position(refLine, refEnd));
+            var refUri = SymbolLocationHelper.ToDocumentUri(refLoc.FilePath ?? fallbackUri);
+            var refRange = SymbolLocationHelper.ReferenceRange(refLoc, symbolName);
 
             if (seen.IsFirst(refUri, refRange))
             {
