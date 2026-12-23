@@ -302,9 +302,9 @@ namespace Sharpy
         private static readonly char[] B85Alphabet =
             "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$%&()*+-;<=>?@^_`{|}~".ToCharArray();
 
-        private static readonly int[] B85Lookup = BuildB85Lookup();
+        private static readonly int[] B85Lookup = BuildBase85Lookup(B85Alphabet);
 
-        private static int[] BuildB85Lookup()
+        private static int[] BuildBase85Lookup(char[] alphabet)
         {
             var lookup = new int[128];
             for (int i = 0; i < 128; i++)
@@ -312,18 +312,27 @@ namespace Sharpy
                 lookup[i] = -1;
             }
 
-            for (int i = 0; i < B85Alphabet.Length; i++)
+            for (int i = 0; i < alphabet.Length; i++)
             {
-                lookup[B85Alphabet[i]] = i;
+                lookup[alphabet[i]] = i;
             }
 
             return lookup;
         }
 
         /// <summary>Encode bytes using RFC 1924 Base85.</summary>
-        public static Bytes B85encode(Bytes s)
+        public static Bytes B85encode(Bytes s) => EncodeBase85(s.ToArray(), B85Alphabet, foldZeros: false);
+
+        /// <summary>Decode RFC 1924 Base85-encoded bytes.</summary>
+        public static Bytes B85decode(Bytes s) =>
+            DecodeBase85(s.ToArray(), B85Alphabet, B85Lookup, "Invalid base85 character");
+
+        /// <summary>
+        /// Encode each big-endian 4-byte group as 5 digits of <paramref name="alphabet"/>; with
+        /// <paramref name="foldZeros"/> a complete all-zero group becomes the single byte 'z'.
+        /// </summary>
+        private static Bytes EncodeBase85(byte[] data, char[] alphabet, bool foldZeros)
         {
-            byte[] data = s.ToArray();
             if (data.Length == 0)
             {
                 return new Bytes(System.Array.Empty<byte>());
@@ -340,35 +349,46 @@ namespace Sharpy
                 uint acc = ((uint)padded[i] << 24) | ((uint)padded[i + 1] << 16) |
                            ((uint)padded[i + 2] << 8) | padded[i + 3];
 
-                char[] chunk = new char[5];
-                for (int j = 4; j >= 0; j--)
+                if (foldZeros && acc == 0 && i + 4 <= data.Length)
                 {
-                    chunk[j] = B85Alphabet[(int)(acc % 85)];
-                    acc /= 85;
+                    sb.Append('z');
                 }
+                else
+                {
+                    char[] chunk = new char[5];
+                    for (int j = 4; j >= 0; j--)
+                    {
+                        chunk[j] = alphabet[(int)(acc % 85)];
+                        acc /= 85;
+                    }
 
-                sb.Append(chunk);
+                    sb.Append(chunk);
+                }
             }
 
             int resultLen = sb.Length - padding;
             return new Bytes(Encoding.ASCII.GetBytes(sb.ToString(0, resultLen)));
         }
 
-        /// <summary>Decode RFC 1924 Base85-encoded bytes.</summary>
-        public static Bytes B85decode(Bytes s)
+        /// <summary>
+        /// Decode the digits of <paramref name="alphabet"/> (<paramref name="lookup"/> is its reverse
+        /// table), raising <see cref="ValueError"/> with <paramref name="invalidMessage"/> for any other byte.
+        /// </summary>
+        private static Bytes DecodeBase85(byte[] data, char[] alphabet, int[] lookup, string invalidMessage)
         {
-            byte[] data = s.ToArray();
             if (data.Length == 0)
             {
                 return new Bytes(System.Array.Empty<byte>());
             }
 
+            // The last digit pads an incomplete final group.
+            byte pad = (byte)alphabet[alphabet.Length - 1];
             int padding = (5 - (data.Length % 5)) % 5;
             byte[] padded = new byte[data.Length + padding];
             System.Array.Copy(data, padded, data.Length);
             for (int i = data.Length; i < padded.Length; i++)
             {
-                padded[i] = (byte)'~';
+                padded[i] = pad;
             }
 
             var result = new byte[padded.Length * 4 / 5];
@@ -379,10 +399,11 @@ namespace Sharpy
                 uint acc = 0;
                 for (int j = 0; j < 5; j++)
                 {
-                    int val = B85CharToValue((char)padded[i + j]);
+                    byte digit = padded[i + j];
+                    int val = digit < lookup.Length ? lookup[digit] : -1;
                     if (val < 0)
                     {
-                        throw new ValueError("Invalid base85 character");
+                        throw new ValueError(invalidMessage);
                     }
 
                     acc = acc * 85 + (uint)val;
@@ -400,68 +421,20 @@ namespace Sharpy
             return new Bytes(final_);
         }
 
-        private static int B85CharToValue(char c)
-        {
-            if (c < 0 || c >= 128)
-            {
-                return -1;
-            }
-
-            return B85Lookup[c];
-        }
-
         // ─── Ascii85 (Adobe variant) ─────────────────────────────────────────
 
+        private static readonly char[] A85Alphabet =
+            "!\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstu".ToCharArray();
+
+        private static readonly int[] A85Lookup = BuildBase85Lookup(A85Alphabet);
+
         /// <summary>Encode bytes using Adobe-style Ascii85.</summary>
-        public static Bytes A85encode(Bytes s)
-        {
-            byte[] data = s.ToArray();
-            if (data.Length == 0)
-            {
-                return new Bytes(System.Array.Empty<byte>());
-            }
-
-            int padding = (4 - (data.Length % 4)) % 4;
-            byte[] padded = new byte[data.Length + padding];
-            System.Array.Copy(data, padded, data.Length);
-
-            var sb = new StringBuilder(padded.Length * 5 / 4);
-
-            for (int i = 0; i < padded.Length; i += 4)
-            {
-                uint acc = ((uint)padded[i] << 24) | ((uint)padded[i + 1] << 16) |
-                           ((uint)padded[i + 2] << 8) | padded[i + 3];
-
-                if (acc == 0 && i + 4 <= data.Length)
-                {
-                    sb.Append('z');
-                }
-                else
-                {
-                    char[] chunk = new char[5];
-                    for (int j = 4; j >= 0; j--)
-                    {
-                        chunk[j] = (char)(acc % 85 + 33);
-                        acc /= 85;
-                    }
-
-                    sb.Append(chunk);
-                }
-            }
-
-            int resultLen = sb.Length - padding;
-            return new Bytes(Encoding.ASCII.GetBytes(sb.ToString(0, resultLen)));
-        }
+        public static Bytes A85encode(Bytes s) => EncodeBase85(s.ToArray(), A85Alphabet, foldZeros: true);
 
         /// <summary>Decode Adobe-style Ascii85-encoded bytes.</summary>
         public static Bytes A85decode(Bytes s)
         {
             byte[] data = s.ToArray();
-            if (data.Length == 0)
-            {
-                return new Bytes(System.Array.Empty<byte>());
-            }
-
             var expanded = new System.Collections.Generic.List<byte>(data.Length * 2);
             for (int i = 0; i < data.Length; i++)
             {
@@ -479,45 +452,7 @@ namespace Sharpy
                 }
             }
 
-            byte[] chars = expanded.ToArray();
-            int a85padding = (5 - (chars.Length % 5)) % 5;
-            byte[] paddedChars = new byte[chars.Length + a85padding];
-            System.Array.Copy(chars, paddedChars, chars.Length);
-            for (int i = chars.Length; i < paddedChars.Length; i++)
-            {
-                paddedChars[i] = (byte)'u';
-            }
-
-            var result = new System.Collections.Generic.List<byte>(paddedChars.Length * 4 / 5);
-
-            for (int i = 0; i < paddedChars.Length; i += 5)
-            {
-                uint acc = 0;
-                for (int j = 0; j < 5; j++)
-                {
-                    int val = paddedChars[i + j] - 33;
-                    if (val < 0 || val > 84)
-                    {
-                        throw new ValueError("Invalid Ascii85 character");
-                    }
-
-                    acc = acc * 85 + (uint)val;
-                }
-
-                result.Add((byte)(acc >> 24));
-                result.Add((byte)(acc >> 16));
-                result.Add((byte)(acc >> 8));
-                result.Add((byte)(acc));
-            }
-
-            int finalLen = result.Count - a85padding;
-            var final_ = new byte[finalLen];
-            for (int i = 0; i < finalLen; i++)
-            {
-                final_[i] = result[i];
-            }
-
-            return new Bytes(final_);
+            return DecodeBase85(expanded.ToArray(), A85Alphabet, A85Lookup, "Invalid Ascii85 character");
         }
 
         // ─── Helpers ─────────────────────────────────────────────────────────
