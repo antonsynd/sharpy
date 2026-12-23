@@ -19,6 +19,11 @@ namespace Sharpy
 
         public Fraction(BigInteger numerator, BigInteger denominator)
         {
+            (Numerator, Denominator) = Normalize(numerator, denominator);
+        }
+
+        private static (BigInteger Numerator, BigInteger Denominator) Normalize(BigInteger numerator, BigInteger denominator)
+        {
             if (denominator == BigInteger.Zero)
             {
                 throw new ZeroDivisionError("Fraction(_, 0)");
@@ -31,8 +36,7 @@ namespace Sharpy
             }
 
             var gcd = BigInteger.GreatestCommonDivisor(BigInteger.Abs(numerator), denominator);
-            Numerator = numerator / gcd;
-            Denominator = denominator / gcd;
+            return (numerator / gcd, denominator / gcd);
         }
 
         public Fraction(BigInteger value) : this(value, BigInteger.One) { }
@@ -81,9 +85,7 @@ namespace Sharpy
                 den = BigInteger.One << (-exponent);
             }
 
-            var gcd = BigInteger.GreatestCommonDivisor(BigInteger.Abs(num), den);
-            Numerator = num / gcd;
-            Denominator = den / gcd;
+            (Numerator, Denominator) = Normalize(num, den);
         }
 
         public Fraction(string value)
@@ -179,18 +181,7 @@ namespace Sharpy
                 }
             }
 
-            if (denominator == BigInteger.Zero)
-                throw new ZeroDivisionError("Fraction(_, 0)");
-
-            if (denominator < BigInteger.Zero)
-            {
-                numerator = -numerator;
-                denominator = -denominator;
-            }
-
-            var gcd = BigInteger.GreatestCommonDivisor(BigInteger.Abs(numerator), denominator);
-            Numerator = numerator / gcd;
-            Denominator = denominator / gcd;
+            (Numerator, Denominator) = Normalize(numerator, denominator);
         }
 
         public Fraction LimitDenominator(long maxDenominator = 1000000)
