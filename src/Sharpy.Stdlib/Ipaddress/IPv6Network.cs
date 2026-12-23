@@ -13,6 +13,9 @@ namespace Sharpy
     [SharpyModuleType("ipaddress")]
     public sealed class IPv6Network : IEnumerable<IPv6Address>, IEquatable<IPv6Network>, IComparable<IPv6Network>
     {
+        private static readonly byte[] AllOnes =
+            { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
+
         private readonly byte[] _networkAddress;
         private readonly int _prefixLength;
 
@@ -41,18 +44,10 @@ namespace Sharpy
         {
             get
             {
-                byte[] last = (byte[])_networkAddress.Clone();
-                int fullBytes = _prefixLength / 8;
-                int remainBits = _prefixLength % 8;
-
-                if (fullBytes < 16 && remainBits > 0)
+                byte[] last = HostMaskBytes();
+                for (int i = 0; i < 16; i++)
                 {
-                    last[fullBytes] |= (byte)(0xFF >> remainBits);
-                    fullBytes++;
-                }
-                for (int i = fullBytes; i < 16; i++)
-                {
-                    last[i] = 0xFF;
+                    last[i] |= _networkAddress[i];
                 }
                 return new IPv6Address(new IPAddress(last));
             }
@@ -73,19 +68,7 @@ namespace Sharpy
         /// <summary>
         /// Gets the host mask.
         /// </summary>
-        public IPv6Address Hostmask
-        {
-            get
-            {
-                byte[] mask = ComputeMask(_prefixLength);
-                byte[] host = new byte[16];
-                for (int i = 0; i < 16; i++)
-                {
-                    host[i] = (byte)(~mask[i] & 0xFF);
-                }
-                return new IPv6Address(new IPAddress(host));
-            }
-        }
+        public IPv6Address Hostmask => new IPv6Address(new IPAddress(HostMaskBytes()));
 
         /// <summary>
         /// Gets the number of addresses in the network.
@@ -252,15 +235,7 @@ namespace Sharpy
                 throw new AttributeError("'NoneType' object has no attribute 'version'");
             }
 
-            byte[] addrBytes = address.Address.GetAddressBytes();
-            byte[] masked = ApplyMask(addrBytes, _prefixLength);
-
-            for (int i = 0; i < 16; i++)
-            {
-                if (masked[i] != _networkAddress[i])
-                    return false;
-            }
-            return true;
+            return IPv6Address.InRange(address.Address.GetAddressBytes(), _networkAddress, _prefixLength);
         }
 
         /// <summary>
@@ -489,23 +464,16 @@ namespace Sharpy
             return result;
         }
 
-        private static byte[] ComputeMask(int prefixLength)
+        private static byte[] ComputeMask(int prefixLength) => ApplyMask(AllOnes, prefixLength);
+
+        private byte[] HostMaskBytes()
         {
-            byte[] mask = new byte[16];
-            int fullBytes = prefixLength / 8;
-            int remainBits = prefixLength % 8;
-
-            for (int i = 0; i < fullBytes && i < 16; i++)
+            byte[] host = ComputeMask(_prefixLength);
+            for (int i = 0; i < 16; i++)
             {
-                mask[i] = 0xFF;
+                host[i] = (byte)(~host[i] & 0xFF);
             }
-
-            if (fullBytes < 16 && remainBits > 0)
-            {
-                mask[fullBytes] = (byte)(0xFF << (8 - remainBits));
-            }
-
-            return mask;
+            return host;
         }
     }
 }
