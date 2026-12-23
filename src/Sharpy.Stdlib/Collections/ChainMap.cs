@@ -52,15 +52,8 @@ namespace Sharpy
         {
             get
             {
-                if (_maps.Count <= 1)
-                {
-                    return new ChainMap<K, V>();
-                }
                 var parentMaps = new Dict<K, V>[_maps.Count - 1];
-                for (int i = 1; i < _maps.Count; i++)
-                {
-                    parentMaps[i - 1] = _maps[i];
-                }
+                _maps.CopyTo(1, parentMaps, 0, parentMaps.Length);
                 return new ChainMap<K, V>(parentMaps);
             }
         }
@@ -74,10 +67,7 @@ namespace Sharpy
             var child = m ?? new Dict<K, V>();
             var allMaps = new Dict<K, V>[_maps.Count + 1];
             allMaps[0] = child;
-            for (int i = 0; i < _maps.Count; i++)
-            {
-                allMaps[i + 1] = _maps[i];
-            }
+            _maps.CopyTo(allMaps, 1);
             return new ChainMap<K, V>(allMaps);
         }
 
@@ -88,14 +78,7 @@ namespace Sharpy
         {
             get
             {
-                foreach (var map in _maps)
-                {
-                    if (map.ContainsKey(key))
-                    {
-                        return map[key];
-                    }
-                }
-                throw new KeyError(key);
+                return TryFind(key, out V value) ? value : throw new KeyError(key);
             }
             set
             {
@@ -106,17 +89,7 @@ namespace Sharpy
         /// <summary>
         /// Check if any map contains the key.
         /// </summary>
-        public bool ContainsKey(K key)
-        {
-            foreach (var map in _maps)
-            {
-                if (map.ContainsKey(key))
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
+        public bool ContainsKey(K key) => TryFind(key, out _);
 
         /// <inheritdoc cref="ContainsKey"/>
         public bool Contains(K key) => ContainsKey(key);
@@ -128,30 +101,26 @@ namespace Sharpy
         // `V @default = default!` (or `V? @default = default`, the same parameter for a value-type V)
         // returned 0 for a missing key of a ChainMap[str, int] where python returns None (#2054).
         public Optional<V> Get(K key)
-        {
-            foreach (var map in _maps)
-            {
-                if (map.ContainsKey(key))
-                {
-                    return Optional<V>.Some(map[key]);
-                }
-            }
-            return Optional<V>.None;
-        }
+            => TryFind(key, out V value) ? Optional<V>.Some(value) : Optional<V>.None;
 
         /// <summary>
         /// Get a value, searching through all maps, or <paramref name="default"/> when no map has the key.
         /// </summary>
-        public V Get(K key, V @default)
+        public V Get(K key, V @default) => TryFind(key, out V value) ? value : @default;
+
+        /// <summary>The value of <paramref name="key"/> in the first map that has it.</summary>
+        private bool TryFind(K key, out V value)
         {
             foreach (var map in _maps)
             {
-                if (map.ContainsKey(key))
+                if (map.TryGetValue(key, out value))
                 {
-                    return map[key];
+                    return true;
                 }
             }
-            return @default;
+
+            value = default!;
+            return false;
         }
 
         /// <summary>
