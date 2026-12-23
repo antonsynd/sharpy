@@ -442,26 +442,28 @@ internal sealed partial class UnparseVisitor
     public override void VisitPropertyDef(PropertyDef node)
     {
         WriteDecorators(node.Decorators);
+        _w.Write("property ");
+        if (node.Accessor != PropertyAccessor.None)
+        {
+            _w.Write(node.Accessor switch
+            {
+                PropertyAccessor.Get => "get",
+                PropertyAccessor.Set => "set",
+                PropertyAccessor.Init => "init",
+                _ => ""
+            });
+            _w.Write(" ");
+        }
+        // Both forms need the qualifier: dropping it turns an explicit interface implementation
+        // into a public property.
+        if (node.ExplicitInterface != null)
+        {
+            WriteName(node.ExplicitInterface, node.IsExplicitInterfaceBacktickEscaped);
+            _w.Write(".");
+        }
+        WriteName(node.Name, node.IsNameBacktickEscaped);
         if (node.IsFunctionStyle)
         {
-            _w.Write("property ");
-            if (node.Accessor != PropertyAccessor.None)
-            {
-                _w.Write(node.Accessor switch
-                {
-                    PropertyAccessor.Get => "get",
-                    PropertyAccessor.Set => "set",
-                    PropertyAccessor.Init => "init",
-                    _ => ""
-                });
-                _w.Write(" ");
-            }
-            if (node.ExplicitInterface != null)
-            {
-                WriteName(node.ExplicitInterface, node.IsExplicitInterfaceBacktickEscaped);
-                _w.Write(".");
-            }
-            WriteName(node.Name, node.IsNameBacktickEscaped);
             WriteParameterList(node.Parameters);
             if (node.ReturnType != null)
             {
@@ -474,26 +476,6 @@ internal sealed partial class UnparseVisitor
         }
         else
         {
-            _w.Write("property ");
-            if (node.Accessor != PropertyAccessor.None)
-            {
-                _w.Write(node.Accessor switch
-                {
-                    PropertyAccessor.Get => "get",
-                    PropertyAccessor.Set => "set",
-                    PropertyAccessor.Init => "init",
-                    _ => ""
-                });
-                _w.Write(" ");
-            }
-            // The auto-property arm needs the qualifier as much as the function-style one: dropping
-            // it turns an explicit interface implementation into a public property.
-            if (node.ExplicitInterface != null)
-            {
-                WriteName(node.ExplicitInterface, node.IsExplicitInterfaceBacktickEscaped);
-                _w.Write(".");
-            }
-            WriteName(node.Name, node.IsNameBacktickEscaped);
             if (node.Type != null)
             {
                 _w.Write(": ");
