@@ -42,8 +42,7 @@ internal sealed class SharpyWorkspaceSymbolHandler : WorkspaceSymbolsHandlerBase
             if (analysis?.SymbolTable == null)
                 continue;
 
-            foreach (var symbol in analysis.SymbolTable.GlobalScope.GetAllSymbols()
-                .Concat(analysis.SymbolTable.GetAllModuleScopeSymbols()))
+            foreach (var symbol in analysis.SymbolTable.AllSymbols())
             {
                 // Skip builtins (no declaration location)
                 if (symbol.DeclarationLine == null)

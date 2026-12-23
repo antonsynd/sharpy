@@ -156,8 +156,7 @@ internal sealed class SharpyDocumentLinkHandler : DocumentLinkHandlerBase
         // Fall back to checking the declaring file of imported symbols
         foreach (var alias in fromImport.Names)
         {
-            var symbol = symbolTable.Lookup(alias.AsName ?? alias.Name)
-                ?? symbolTable.LookupInModuleScopes(alias.AsName ?? alias.Name);
+            var symbol = symbolTable.LookupAnyScope(alias.AsName ?? alias.Name);
             var path = symbol?.DeclaringFilePath;
             var navigable = ToNavigableSpyPath(path, isNetModule: false);
             if (navigable != null)

@@ -63,23 +63,12 @@ internal sealed class SharpyCallHierarchyPrepareHandler : CallHierarchyPrepareHa
             return null;
 
         // Try top-level function first (current scope, then module scopes).
-        var sym = analysis.SymbolTable.Lookup(fd.Name)
-            ?? analysis.SymbolTable.LookupInModuleScopes(fd.Name);
+        var sym = analysis.SymbolTable.LookupAnyScope(fd.Name);
         if (sym is FunctionSymbol)
             return sym;
 
         // Search class methods by name + line.
-        foreach (var ts in analysis.SymbolTable.GlobalScope.GetAllSymbols()
-            .Concat(analysis.SymbolTable.GetAllModuleScopeSymbols()).OfType<TypeSymbol>())
-        {
-            var method = ts.Methods.Find(m =>
-                string.Equals(m.Name, fd.Name, StringComparison.Ordinal)
-                && m.DeclarationLine == fd.LineStart);
-            if (method != null)
-                return method;
-        }
-
-        return null;
+        return analysis.SymbolTable.FindMethodAt(fd.Name, fd.LineStart)?.Method;
     }
 
     internal static CallHierarchyItem? CreateCallHierarchyItem(FunctionSymbol symbol, string fallbackUri)

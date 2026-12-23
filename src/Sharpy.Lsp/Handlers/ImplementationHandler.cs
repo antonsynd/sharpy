@@ -80,10 +80,8 @@ internal sealed class SharpyImplementationHandler : ImplementationHandlerBase
             FunctionCall call => query.GetCallTarget(call),
             MemberAccess ma => MemberAccessSymbolResolver.Resolve(query, ma,
                 _api.FindNodeOfType<FunctionCall>(analysis.Ast!, line, col)),
-            ClassDef cd => analysis.SymbolTable?.Lookup(cd.Name)
-                ?? analysis.SymbolTable?.LookupInModuleScopes(cd.Name),
-            InterfaceDef ifd => analysis.SymbolTable?.Lookup(ifd.Name)
-                ?? analysis.SymbolTable?.LookupInModuleScopes(ifd.Name),
+            ClassDef cd => analysis.SymbolTable?.LookupAnyScope(cd.Name),
+            InterfaceDef ifd => analysis.SymbolTable?.LookupAnyScope(ifd.Name),
             FunctionDef fd => ResolveFunction(fd, analysis),
             _ => null
         };
@@ -91,23 +89,13 @@ internal sealed class SharpyImplementationHandler : ImplementationHandlerBase
 
     private static Symbol? ResolveFunction(FunctionDef fd, SemanticResult analysis)
     {
-        // For methods inside a class, search all type symbols for a matching method.
         if (analysis.SymbolTable == null)
             return null;
 
-        foreach (var sym in analysis.SymbolTable.GlobalScope.GetAllSymbols()
-            .Concat(analysis.SymbolTable.GetAllModuleScopeSymbols()).OfType<TypeSymbol>())
-        {
-            var method = sym.Methods.Find(m =>
-                string.Equals(m.Name, fd.Name, StringComparison.Ordinal)
-                && m.DeclarationLine == fd.LineStart);
-            if (method != null)
-                return method;
-        }
-
-        // Fall back to top-level function lookup.
-        return analysis.SymbolTable.Lookup(fd.Name)
-            ?? analysis.SymbolTable.LookupInModuleScopes(fd.Name);
+        // For methods inside a class, search all type symbols for a matching method;
+        // fall back to top-level function lookup.
+        return analysis.SymbolTable.FindMethodAt(fd.Name, fd.LineStart)?.Method
+            ?? analysis.SymbolTable.LookupAnyScope(fd.Name);
     }
 
     /// <summary>
@@ -125,8 +113,7 @@ internal sealed class SharpyImplementationHandler : ImplementationHandlerBase
         if (symbol is FunctionSymbol funcSym)
         {
             // Methods aren't top-level — search the declaring types.
-            foreach (var ts in symbolTable.GlobalScope.GetAllSymbols()
-                .Concat(symbolTable.GetAllModuleScopeSymbols()).OfType<TypeSymbol>())
+            foreach (var ts in symbolTable.AllSymbols().OfType<TypeSymbol>())
             {
                 var method = ts.Methods.Find(m => IsSameDeclaration(m, funcSym));
                 if (method != null)
@@ -208,19 +195,7 @@ internal sealed class SharpyImplementationHandler : ImplementationHandlerBase
         string fallbackUri)
     {
         // Find the declaring type by matching method name and declaration line.
-        TypeSymbol? declaringType = null;
-        foreach (var sym in symbolTable.GlobalScope.GetAllSymbols()
-                .Concat(symbolTable.GetAllModuleScopeSymbols()).OfType<TypeSymbol>())
-        {
-            if (sym.Methods.Any(m =>
-                string.Equals(m.Name, funcSymbol.Name, StringComparison.Ordinal)
-                && m.DeclarationLine == funcSymbol.DeclarationLine))
-            {
-                declaringType = sym;
-                break;
-            }
-        }
-
+        var declaringType = symbolTable.FindMethodAt(funcSymbol.Name, funcSymbol.DeclarationLine)?.Owner;
         if (declaringType == null)
             return null;
 
