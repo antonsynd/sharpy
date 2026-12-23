@@ -92,29 +92,32 @@ namespace Sharpy
                 return FormatValueTuple(x, type);
             }
 
-            // An instance of a Sharpy class is never a plain CLR sequence: it prints python's
-            // `<mod.C object>`, and formatting it never iterates it (#2057, R-HO). Before the
-            // sequence arm, or a class with __iter__ prints its items and consumes itself.
-            if (TryFormatSharpyInstance(x, out var sharpyInstanceStr))
+            if (TryFormatInstanceOrSequence(x, out var formatted))
             {
-                return sharpyInstanceStr;
-            }
-
-            // A plain CLR sequence renders as the list its semantic type says it is, rather than
-            // leaking the name of whatever LINQ node produced it (#1453).
-            if (TryFormatPlainClrSequence(x, out var sequenceStr))
-            {
-                return sequenceStr;
-            }
-
-            // Python's default object.__str__ for a Sharpy type that does not render itself (#2006).
-            // Reached by what TryFormatSharpyInstance leaves alone: compiler-generated or unstamped types.
-            if (PyFormat.TryFormatInstanceFallback(x, out var instanceStr))
-            {
-                return instanceStr;
+                return formatted;
             }
 
             return x.ToString() ?? "";
+        }
+
+        /// <summary>
+        /// The last arms of <see cref="Str(object)"/> and <see cref="Repr(object)"/> before
+        /// <see cref="object.ToString"/>, shared so a value (or a container holding it) cannot
+        /// render one way through print() and another through repr().
+        /// </summary>
+        private static bool TryFormatInstanceOrSequence(object x, out string formatted)
+        {
+            // An instance of a Sharpy class is never a plain CLR sequence: it prints python's
+            // `<mod.C object>`, and formatting it never iterates it (#2057, R-HO). Before the
+            // sequence arm, or a class with __iter__ prints its items and consumes itself.
+            return TryFormatSharpyInstance(x, out formatted)
+                // A plain CLR sequence renders as the list its semantic type says it is, rather than
+                // leaking the name of whatever LINQ node produced it (#1453).
+                || TryFormatPlainClrSequence(x, out formatted)
+                // Python's default object.__str__/__repr__ for a Sharpy type that does not render itself
+                // (#2006). Reached by what TryFormatSharpyInstance leaves alone: compiler-generated or
+                // unstamped types.
+                || PyFormat.TryFormatInstanceFallback(x, out formatted);
         }
 
         /// <summary>

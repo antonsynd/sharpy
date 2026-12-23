@@ -47,11 +47,7 @@ namespace Sharpy
         /// </summary>
         public Set<(K, V)> Union(Set<(K, V)> other)
         {
-            var result = new Set<(K, V)>();
-            foreach (var item in this)
-            {
-                result.Add(item);
-            }
+            var result = new Set<(K, V)>(this);
             foreach (var item in other)
             {
                 result.Add(item);
@@ -64,11 +60,7 @@ namespace Sharpy
         /// </summary>
         public Set<(K, V)> Union(DictItemsView<K, V> other)
         {
-            var result = new Set<(K, V)>();
-            foreach (var item in this)
-            {
-                result.Add(item);
-            }
+            var result = new Set<(K, V)>(this);
             foreach (var item in other)
             {
                 result.Add(item);
@@ -161,14 +153,7 @@ namespace Sharpy
         /// </summary>
         public Set<(K, V)> SymmetricDifference(Set<(K, V)> other)
         {
-            var result = new Set<(K, V)>();
-            foreach (var item in this)
-            {
-                if (!other.Contains(item))
-                {
-                    result.Add(item);
-                }
-            }
+            var result = Difference(other);
             foreach (var item in other)
             {
                 if (!Contains(item))
@@ -184,14 +169,7 @@ namespace Sharpy
         /// </summary>
         public Set<(K, V)> SymmetricDifference(DictItemsView<K, V> other)
         {
-            var result = new Set<(K, V)>();
-            foreach (var item in this)
-            {
-                if (!other.Contains(item))
-                {
-                    result.Add(item);
-                }
-            }
+            var result = Difference(other);
             foreach (var item in other)
             {
                 if (!Contains(item))

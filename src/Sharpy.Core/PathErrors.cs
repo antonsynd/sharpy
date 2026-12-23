@@ -511,32 +511,21 @@ namespace Sharpy
         /// <summary>The one place a verdict becomes python's class (strerror text, no <c>[Errno N]</c>).</summary>
         private static OSError Create(Verdict verdict, string subject, Exception? inner)
         {
+            // A null inner gives the same exception as the message-only constructor.
             switch (verdict)
             {
                 case Verdict.NotFound:
-                    return inner == null
-                        ? new FileNotFoundError("No such file or directory: " + subject)
-                        : new FileNotFoundError("No such file or directory: " + subject, inner);
+                    return new FileNotFoundError("No such file or directory: " + subject, inner!);
                 case Verdict.NotADirectory:
-                    return inner == null
-                        ? new NotADirectoryError("Not a directory: " + subject)
-                        : new NotADirectoryError("Not a directory: " + subject, inner);
+                    return new NotADirectoryError("Not a directory: " + subject, inner!);
                 case Verdict.IsADirectory:
-                    return inner == null
-                        ? new IsADirectoryError("Is a directory: " + subject)
-                        : new IsADirectoryError("Is a directory: " + subject, inner);
+                    return new IsADirectoryError("Is a directory: " + subject, inner!);
                 case Verdict.Exists:
-                    return inner == null
-                        ? new FileExistsError("File exists: " + subject)
-                        : new FileExistsError("File exists: " + subject, inner);
+                    return new FileExistsError("File exists: " + subject, inner!);
                 case Verdict.InvalidArgument:
-                    return inner == null
-                        ? new OSError("Invalid argument: " + subject)
-                        : new OSError("Invalid argument: " + subject, inner);
+                    return new OSError("Invalid argument: " + subject, inner!);
                 case Verdict.NotEmpty:
-                    return inner == null
-                        ? new OSError("Directory not empty: " + subject)
-                        : new OSError("Directory not empty: " + subject, inner);
+                    return new OSError("Directory not empty: " + subject, inner!);
                 default:
                     throw new ArgumentOutOfRangeException(nameof(verdict), verdict, "Ok raises nothing");
             }

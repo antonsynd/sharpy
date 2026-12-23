@@ -29,22 +29,7 @@ namespace Sharpy
 
         private Bytes SlicePositiveStep(Slice s)
         {
-            int nStart = s.start;
-            int nEnd = s.end;
-
-            if (nStart < 0)
-                nStart = _data.Length + nStart;
-            if (nStart < 0)
-                nStart = 0;
-            if (nStart > _data.Length)
-                nStart = _data.Length;
-
-            if (nEnd < 0)
-                nEnd = _data.Length + nEnd;
-            if (nEnd < 0)
-                nEnd = 0;
-            if (nEnd > _data.Length)
-                nEnd = _data.Length;
+            var (nStart, nEnd) = Sharpy.Slice.Normalize(s.start, s.end, _data.Length);
 
             if (nStart >= nEnd)
             {
@@ -53,9 +38,7 @@ namespace Sharpy
 
             if (s.step == 1)
             {
-                var result = new byte[nEnd - nStart];
-                Array.Copy(_data, nStart, result, 0, result.Length);
-                return Bytes.Wrap(result);
+                return CopyRange(nStart, nEnd);
             }
 
             int count = 0;
@@ -76,22 +59,7 @@ namespace Sharpy
 
         private Bytes SliceNegativeStep(Slice s)
         {
-            int nStart = s.start;
-            int nEnd = s.end;
-
-            if (nStart < 0)
-                nStart = _data.Length + nStart;
-            if (nStart >= _data.Length)
-                nStart = _data.Length - 1;
-            if (nStart < -1)
-                nStart = -1;
-
-            if (nEnd < -_data.Length)
-                nEnd = -1;
-            else if (nEnd < 0)
-                nEnd = _data.Length + nEnd;
-            if (nEnd >= _data.Length)
-                nEnd = _data.Length - 1;
+            var (nStart, nEnd) = Sharpy.Slice.NormalizeForNegativeStep(s.start, s.end, _data.Length);
 
             if (nStart <= nEnd)
             {

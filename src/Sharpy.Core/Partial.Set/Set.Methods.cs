@@ -129,21 +129,13 @@ namespace Sharpy
         /// </example>
         public bool IsDisjoint(Set<T> other)
         {
-            if (other is null)
-            {
-                throw TypeError.IsNotInterface("NoneType", "iterable");
-            }
+            TypeError.RequireIterable(other);
 
             return !_set.Overlaps(other._set);
         }
 
         /// <summary>Returns whether this set has no elements in common with the given iterable.</summary>
-        public bool IsDisjoint(IEnumerable<T> other)
-        {
-            if (other is null)
-                throw TypeError.IsNotInterface("NoneType", "iterable");
-            return !_set.Overlaps(other);
-        }
+        public bool IsDisjoint(IEnumerable<T> other) => !Overlaps(other);
 
         /// <summary>
         /// Update the set, adding elements from the given iterables.
@@ -158,12 +150,10 @@ namespace Sharpy
         /// </example>
         public void Update(params IEnumerable<T>[] others)
         {
-            if (others is null)
-                throw TypeError.IsNotInterface("NoneType", "iterable");
+            TypeError.RequireIterable(others);
             foreach (var other in others)
             {
-                if (other is null)
-                    throw TypeError.IsNotInterface("NoneType", "iterable");
+                TypeError.RequireIterable(other);
                 _set.UnionWith(other);
             }
         }
@@ -181,12 +171,10 @@ namespace Sharpy
         /// </example>
         public void DifferenceUpdate(params IEnumerable<T>[] others)
         {
-            if (others is null)
-                throw TypeError.IsNotInterface("NoneType", "iterable");
+            TypeError.RequireIterable(others);
             foreach (var other in others)
             {
-                if (other is null)
-                    throw TypeError.IsNotInterface("NoneType", "iterable");
+                TypeError.RequireIterable(other);
                 _set.ExceptWith(other);
             }
         }
@@ -204,12 +192,10 @@ namespace Sharpy
         /// </example>
         public void IntersectionUpdate(params IEnumerable<T>[] others)
         {
-            if (others is null)
-                throw TypeError.IsNotInterface("NoneType", "iterable");
+            TypeError.RequireIterable(others);
             foreach (var other in others)
             {
-                if (other is null)
-                    throw TypeError.IsNotInterface("NoneType", "iterable");
+                TypeError.RequireIterable(other);
                 _set.IntersectWith(other);
             }
         }
@@ -226,10 +212,7 @@ namespace Sharpy
         /// </example>
         public void SymmetricDifferenceUpdate(Set<T> other)
         {
-            if (other is null)
-            {
-                throw TypeError.IsNotInterface("NoneType", "iterable");
-            }
+            TypeError.RequireIterable(other);
 
             _set.SymmetricExceptWith(other._set);
         }
@@ -238,15 +221,7 @@ namespace Sharpy
         /// Update the set, keeping only elements found in either set or the iterable but not both.
         /// </summary>
         /// <param name="other">The iterable to compute symmetric difference with.</param>
-        public void SymmetricDifferenceUpdate(IEnumerable<T> other)
-        {
-            if (other is null)
-            {
-                throw TypeError.IsNotInterface("NoneType", "iterable");
-            }
-
-            _set.SymmetricExceptWith(other);
-        }
+        public void SymmetricDifferenceUpdate(IEnumerable<T> other) => SymmetricExceptWith(other);
 
         #endregion
 

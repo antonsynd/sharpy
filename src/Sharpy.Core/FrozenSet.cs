@@ -23,8 +23,7 @@ namespace Sharpy
         /// <summary>Create a frozenset from the given iterable.</summary>
         public FrozenSet(IEnumerable<T> items)
         {
-            if (items is null)
-                throw TypeError.IsNotInterface("NoneType", "iterable");
+            TypeError.RequireIterable(items);
             _set = items.ToImmutableHashSet();
         }
 
@@ -166,8 +165,7 @@ namespace Sharpy
             var builder = _set.ToBuilder();
             foreach (var other in others)
             {
-                if (other is null)
-                    throw TypeError.IsNotInterface("NoneType", "iterable");
+                TypeError.RequireIterable(other);
                 foreach (var item in other)
                     builder.Add(item);
             }
@@ -180,8 +178,7 @@ namespace Sharpy
             var result = new HashSet<T>(_set);
             foreach (var other in others)
             {
-                if (other is null)
-                    throw TypeError.IsNotInterface("NoneType", "iterable");
+                TypeError.RequireIterable(other);
                 result.IntersectWith(other);
             }
             return new FrozenSet<T>(result);
@@ -193,8 +190,7 @@ namespace Sharpy
             var result = new HashSet<T>(_set);
             foreach (var other in others)
             {
-                if (other is null)
-                    throw TypeError.IsNotInterface("NoneType", "iterable");
+                TypeError.RequireIterable(other);
                 result.ExceptWith(other);
             }
             return new FrozenSet<T>(result);

@@ -36,7 +36,7 @@ namespace Sharpy
             {
                 throw TypeError.ArgNone("sorted", "key");
             }
-            return SortedImpl(iterable, KeyComparerFactory<T, TKey>.Create(key), reverse: false);
+            return SortedImpl(iterable, new KeyComparer<T, TKey>(key), reverse: false);
         }
 
         /// <summary>
@@ -66,7 +66,7 @@ namespace Sharpy
             {
                 throw TypeError.ArgNone("sorted", "key");
             }
-            return SortedImpl(iterable, KeyComparerFactory<T, TKey>.Create(key), reverse);
+            return SortedImpl(iterable, new KeyComparer<T, TKey>(key), reverse);
         }
 
         private static List<T> SortedImpl<T>(IEnumerable<T> iterable, IComparer<T> comparer, bool reverse)

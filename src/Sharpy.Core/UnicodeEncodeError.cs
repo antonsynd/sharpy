@@ -66,7 +66,11 @@ namespace Sharpy
                 encoding, start, end - 1, reason);
         }
 
-        private static string EscapeCodePoint(int cp)
+        /// <summary>
+        /// Python's backslash escape of one code point: <c>\xNN</c>, <c>\uNNNN</c> or <c>\UNNNNNNNN</c>,
+        /// the narrowest that holds it. Shared with ascii() and the backslashreplace handler.
+        /// </summary>
+        internal static string EscapeCodePoint(int cp)
         {
             if (cp < 0x100)
             {

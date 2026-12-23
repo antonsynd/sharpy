@@ -40,30 +40,27 @@ namespace Sharpy
             int i = 0;
             int replacements = 0;
 
-            while (i < _data.Length)
+            while (count < 0 || replacements < count)
             {
-                if (count >= 0 && replacements >= count)
+                int matchPos = FindSubsequence(_data, old_._data, i, _data.Length);
+                if (matchPos < 0)
                 {
-                    result.Add(_data[i]);
-                    i++;
-                    continue;
+                    break;
                 }
 
-                int matchPos = FindSubsequence(_data, old_._data, i, _data.Length);
-                if (matchPos < 0 || matchPos != i)
+                for (; i < matchPos; i++)
                 {
                     result.Add(_data[i]);
-                    i++;
                 }
-                else
-                {
-                    for (int j = 0; j < new_._data.Length; j++)
-                    {
-                        result.Add(new_._data[j]);
-                    }
-                    i += old_._data.Length;
-                    replacements++;
-                }
+
+                result.AddRange(new_._data);
+                i += old_._data.Length;
+                replacements++;
+            }
+
+            for (; i < _data.Length; i++)
+            {
+                result.Add(_data[i]);
             }
 
             return Bytes.Wrap(result.ToArray());
@@ -154,14 +151,10 @@ namespace Sharpy
                 int found = FindSubsequence(_data, sep._data, start, _data.Length);
                 if (found < 0)
                 {
-                    var remaining = new byte[_data.Length - start];
-                    Array.Copy(_data, start, remaining, 0, remaining.Length);
-                    result.Add(Bytes.Wrap(remaining));
+                    result.Add(CopyRange(start, _data.Length));
                     break;
                 }
-                var segment = new byte[found - start];
-                Array.Copy(_data, start, segment, 0, segment.Length);
-                result.Add(Bytes.Wrap(segment));
+                result.Add(CopyRange(start, found));
                 start = found + sep._data.Length;
             }
             return result;
@@ -179,9 +172,7 @@ namespace Sharpy
                 int start = i;
                 while (i < _data.Length && !IsWhitespace(_data[i]))
                     i++;
-                var segment = new byte[i - start];
-                Array.Copy(_data, start, segment, 0, segment.Length);
-                result.Add(Bytes.Wrap(segment));
+                result.Add(CopyRange(start, i));
             }
         }
 
@@ -207,46 +198,13 @@ namespace Sharpy
         }
 
         /// <summary>Return bytes with leading and trailing whitespace removed.</summary>
-        public Bytes Strip()
-        {
-            int start = 0;
-            while (start < _data.Length && IsWhitespace(_data[start]))
-                start++;
-            int end = _data.Length;
-            while (end > start && IsWhitespace(_data[end - 1]))
-                end--;
-            if (start == 0 && end == _data.Length)
-                return this;
-            var result = new byte[end - start];
-            Array.Copy(_data, start, result, 0, result.Length);
-            return Bytes.Wrap(result);
-        }
+        public Bytes Strip() => Trim(leading: true, trailing: true);
 
         /// <summary>Return bytes with leading whitespace removed.</summary>
-        public Bytes Lstrip()
-        {
-            int start = 0;
-            while (start < _data.Length && IsWhitespace(_data[start]))
-                start++;
-            if (start == 0)
-                return this;
-            var result = new byte[_data.Length - start];
-            Array.Copy(_data, start, result, 0, result.Length);
-            return Bytes.Wrap(result);
-        }
+        public Bytes Lstrip() => Trim(leading: true, trailing: false);
 
         /// <summary>Return bytes with trailing whitespace removed.</summary>
-        public Bytes Rstrip()
-        {
-            int end = _data.Length;
-            while (end > 0 && IsWhitespace(_data[end - 1]))
-                end--;
-            if (end == _data.Length)
-                return this;
-            var result = new byte[end];
-            Array.Copy(_data, 0, result, 0, end);
-            return Bytes.Wrap(result);
-        }
+        public Bytes Rstrip() => Trim(leading: false, trailing: true);
 
         /// <summary>Return a copy with ASCII lowercase converted to uppercase.</summary>
         public Bytes Upper()
@@ -273,6 +231,24 @@ namespace Sharpy
         }
 
         #region Private Helpers
+
+        private Bytes CopyRange(int start, int end)
+        {
+            var result = new byte[end - start];
+            Array.Copy(_data, start, result, 0, result.Length);
+            return Bytes.Wrap(result);
+        }
+
+        private Bytes Trim(bool leading, bool trailing)
+        {
+            int start = 0;
+            int end = _data.Length;
+            while (leading && start < end && IsWhitespace(_data[start]))
+                start++;
+            while (trailing && end > start && IsWhitespace(_data[end - 1]))
+                end--;
+            return start == 0 && end == _data.Length ? this : CopyRange(start, end);
+        }
 
         private static bool IsWhitespace(byte b)
         {

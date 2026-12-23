@@ -101,11 +101,6 @@ namespace Sharpy
         /// <exception cref="ValueError">Thrown if slice step is zero.</exception>
         public List<T> GetSlice(Slice slice)
         {
-            if (slice.step == 0)
-            {
-                throw new ValueError("slice step cannot be zero");
-            }
-
             return Slice.GetSlice(this, slice.start, slice.end, slice.step);
         }
 
@@ -184,22 +179,6 @@ namespace Sharpy
             var numOldElems = end - start;
             var numNewElems = other._list.Count;
 
-            if (numOldElems != numNewElems)
-            {
-                _SetSliceSingleStepReplacement(other, start, numOldElems, numNewElems);
-            }
-            else
-            {
-                // Trivial case, replace 1-to-1
-                for (int i = start; i < end; ++i)
-                {
-                    _list[i] = other._list[i - start];
-                }
-            }
-        }
-
-        private void _SetSliceSingleStepReplacement(List<T> other, int start, int numOldElems, int numNewElems)
-        {
             // Overwrite the overlapping portion in-place
             int overlapCount = System.Math.Min(numOldElems, numNewElems);
             for (int i = 0; i < overlapCount; i++)
@@ -230,16 +209,9 @@ namespace Sharpy
                     + $"{numElemsToChange}");
             }
 
-            int elemsChanged = 0;
-
-            for (int i = start; i < end && elemsChanged < numElemsToChange; ++i)
+            for (int k = 0; k < numElemsToChange; ++k)
             {
-                if ((i - start) % step == 0)
-                {
-                    _list[i] = other[elemsChanged];
-
-                    ++elemsChanged;
-                }
+                _list[start + k * step] = other[k];
             }
         }
 
@@ -283,7 +255,7 @@ namespace Sharpy
                 }
 
                 // Replace entire given range
-                _DeleteSliceSingleStep(start, end);
+                _list.RemoveRange(start, end - start);
             }
             else
             {
@@ -291,25 +263,14 @@ namespace Sharpy
             }
         }
 
-        private void _DeleteSliceSingleStep(int start, int end)
-        {
-            _list.RemoveRange(start, end - start);
-        }
-
         private void _DeleteSliceMultiStep(int start, int end, int step)
         {
             var numElemsToChange = Slice.Len(start, end, step);
 
-            int elemsChanged = 0;
-
-            for (int i = start; i < end && elemsChanged < numElemsToChange; ++i)
+            for (int k = 0; k < numElemsToChange; ++k)
             {
-                if ((i - start) % step == 0)
-                {
-                    _list.RemoveAt(i - elemsChanged);
-
-                    ++elemsChanged;
-                }
+                // The k elements already removed shifted the rest down by k.
+                _list.RemoveAt(start + k * step - k);
             }
         }
 

@@ -7,6 +7,25 @@ namespace Sharpy
     /// </summary>
     public static partial class StringExtensions
     {
+        // Resolves negative bounds and caps end at length. start is not capped: past the end it
+        // must stay "not found", even for an empty needle. The arithmetic is written out because
+        // ElementAccessInlinabilityConformanceTests rosters every caller of Sharpy.Index.
+        private static void NormalizeRange(int length, ref int start, ref int end)
+        {
+            if (start < 0)
+            {
+                start = System.Math.Max(0, length + start);
+            }
+            if (end < 0)
+            {
+                end = System.Math.Max(0, length + end);
+            }
+            if (end > length)
+            {
+                end = length;
+            }
+        }
+
         // ----------------------------------------------------------------
         // Find / Rfind
         // ----------------------------------------------------------------
@@ -28,22 +47,7 @@ namespace Sharpy
         /// </summary>
         public static int Find(this string s, string sub, int start)
         {
-            if (start < 0)
-            {
-                start = System.Math.Max(0, s.Length + start);
-            }
-
-            if (start > s.Length)
-            {
-                return -1;
-            }
-
-            if (start == s.Length)
-            {
-                return string.IsNullOrEmpty(sub) ? s.Length : -1;
-            }
-
-            return s.IndexOf(sub, start, StringComparison.Ordinal);
+            return Find(s, sub, start, s.Length);
         }
 
         /// <summary>
@@ -53,13 +57,8 @@ namespace Sharpy
         /// </summary>
         public static int Find(this string s, string sub, int start, int end)
         {
-            if (start < 0)
-                start = System.Math.Max(0, s.Length + start);
-            if (end < 0)
-                end = System.Math.Max(0, s.Length + end);
-            if (end > s.Length)
-                end = s.Length;
-            if (start > end || start > s.Length)
+            NormalizeRange(s.Length, ref start, ref end);
+            if (start > end)
                 return -1;
             if (start == end)
                 return string.IsNullOrEmpty(sub) ? start : -1;
@@ -85,24 +84,7 @@ namespace Sharpy
         /// </summary>
         public static int Rfind(this string s, string sub, int start)
         {
-            if (start < 0)
-            {
-                start = System.Math.Max(0, s.Length + start);
-            }
-
-            if (start > s.Length)
-            {
-                return -1;
-            }
-
-            if (start == s.Length)
-            {
-                return string.IsNullOrEmpty(sub) ? s.Length : -1;
-            }
-
-            var substring = s.Substring(start);
-            var index = substring.LastIndexOf(sub, StringComparison.Ordinal);
-            return index >= 0 ? start + index : -1;
+            return Rfind(s, sub, start, s.Length);
         }
 
         /// <summary>
@@ -112,13 +94,8 @@ namespace Sharpy
         /// </summary>
         public static int Rfind(this string s, string sub, int start, int end)
         {
-            if (start < 0)
-                start = System.Math.Max(0, s.Length + start);
-            if (end < 0)
-                end = System.Math.Max(0, s.Length + end);
-            if (end > s.Length)
-                end = s.Length;
-            if (start > end || start > s.Length)
+            NormalizeRange(s.Length, ref start, ref end);
+            if (start > end)
                 return -1;
             if (start == end)
                 return string.IsNullOrEmpty(sub) ? start : -1;
@@ -132,6 +109,15 @@ namespace Sharpy
         // Index / Rindex
         // ----------------------------------------------------------------
 
+        private static int FoundOrThrow(int index)
+        {
+            if (index < 0)
+            {
+                throw new ValueError("substring not found");
+            }
+            return index;
+        }
+
         /// <summary>
         /// Like <see cref="Find(string, string)"/> but raises <see cref="ValueError"/>
         /// when the substring is not found.
@@ -139,12 +125,7 @@ namespace Sharpy
         /// </summary>
         public static int Index(this string s, string sub)
         {
-            int result = Find(s, sub);
-            if (result < 0)
-            {
-                throw new ValueError("substring not found");
-            }
-            return result;
+            return FoundOrThrow(Find(s, sub));
         }
 
         /// <summary>
@@ -153,12 +134,7 @@ namespace Sharpy
         /// </summary>
         public static int Index(this string s, string sub, int start)
         {
-            int result = Find(s, sub, start);
-            if (result < 0)
-            {
-                throw new ValueError("substring not found");
-            }
-            return result;
+            return FoundOrThrow(Find(s, sub, start));
         }
 
         /// <summary>
@@ -167,12 +143,7 @@ namespace Sharpy
         /// </summary>
         public static int Index(this string s, string sub, int start, int end)
         {
-            int result = Find(s, sub, start, end);
-            if (result < 0)
-            {
-                throw new ValueError("substring not found");
-            }
-            return result;
+            return FoundOrThrow(Find(s, sub, start, end));
         }
 
         /// <summary>
@@ -181,12 +152,7 @@ namespace Sharpy
         /// </summary>
         public static int Rindex(this string s, string sub)
         {
-            int result = Rfind(s, sub);
-            if (result < 0)
-            {
-                throw new ValueError("substring not found");
-            }
-            return result;
+            return FoundOrThrow(Rfind(s, sub));
         }
 
         /// <summary>
@@ -195,12 +161,7 @@ namespace Sharpy
         /// </summary>
         public static int Rindex(this string s, string sub, int start)
         {
-            int result = Rfind(s, sub, start);
-            if (result < 0)
-            {
-                throw new ValueError("substring not found");
-            }
-            return result;
+            return FoundOrThrow(Rfind(s, sub, start));
         }
 
         /// <summary>
@@ -209,12 +170,7 @@ namespace Sharpy
         /// </summary>
         public static int Rindex(this string s, string sub, int start, int end)
         {
-            int result = Rfind(s, sub, start, end);
-            if (result < 0)
-            {
-                throw new ValueError("substring not found");
-            }
-            return result;
+            return FoundOrThrow(Rfind(s, sub, start, end));
         }
 
         // ----------------------------------------------------------------
@@ -263,19 +219,7 @@ namespace Sharpy
         /// </summary>
         public static bool Startswith(this string s, string prefix, int start)
         {
-            if (start < 0)
-            {
-                start = System.Math.Max(0, s.Length + start);
-            }
-            if (start > s.Length)
-            {
-                return false;
-            }
-            if (start + prefix.Length > s.Length)
-            {
-                return false;
-            }
-            return string.Compare(s, start, prefix, 0, prefix.Length, StringComparison.Ordinal) == 0;
+            return Startswith(s, prefix, start, s.Length);
         }
 
         /// <summary>
@@ -284,18 +228,7 @@ namespace Sharpy
         /// </summary>
         public static bool Startswith(this string s, string prefix, int start, int end)
         {
-            if (start < 0)
-            {
-                start = System.Math.Max(0, s.Length + start);
-            }
-            if (end < 0)
-            {
-                end = System.Math.Max(0, s.Length + end);
-            }
-            if (end > s.Length)
-            {
-                end = s.Length;
-            }
+            NormalizeRange(s.Length, ref start, ref end);
             if (start > end)
             {
                 return false;
@@ -332,18 +265,7 @@ namespace Sharpy
         /// </summary>
         public static bool Endswith(this string s, string suffix, int start, int end)
         {
-            if (start < 0)
-            {
-                start = System.Math.Max(0, s.Length + start);
-            }
-            if (end < 0)
-            {
-                end = System.Math.Max(0, s.Length + end);
-            }
-            if (end > s.Length)
-            {
-                end = s.Length;
-            }
+            NormalizeRange(s.Length, ref start, ref end);
             if (start > end)
             {
                 return false;

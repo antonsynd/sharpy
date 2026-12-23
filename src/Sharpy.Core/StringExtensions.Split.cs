@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 
 namespace Sharpy
 {
@@ -9,6 +8,18 @@ namespace Sharpy
     /// </summary>
     public static partial class StringExtensions
     {
+        private static void CheckSeparator(string sep, string method)
+        {
+            if (sep == null)
+            {
+                throw TypeError.ArgNone(method, "sep");
+            }
+            if (sep.Length == 0)
+            {
+                throw new ValueError("empty separator");
+            }
+        }
+
         /// <summary>
         /// Return a string which is the concatenation of the strings in
         /// <paramref name="iterable"/>. The separator between elements is this
@@ -70,14 +81,7 @@ namespace Sharpy
         /// </summary>
         public static List<string> Split(this string s, string sep, int maxsplit)
         {
-            if (sep == null)
-            {
-                throw TypeError.ArgNone("split", "sep");
-            }
-            if (sep.Length == 0)
-            {
-                throw new ValueError("empty separator");
-            }
+            CheckSeparator(sep, "split");
 
             var result = new List<string>();
             int start = 0;
@@ -127,14 +131,7 @@ namespace Sharpy
         /// </summary>
         public static List<string> Rsplit(this string s, string sep, int maxsplit)
         {
-            if (sep == null)
-            {
-                throw TypeError.ArgNone("rsplit", "sep");
-            }
-            if (sep.Length == 0)
-            {
-                throw new ValueError("empty separator");
-            }
+            CheckSeparator(sep, "rsplit");
 
             if (maxsplit < 0)
             {
@@ -182,54 +179,37 @@ namespace Sharpy
                 return result;
             }
 
-            var currentLine = new StringBuilder();
+            int start = 0;
             for (int i = 0; i < s.Length; i++)
             {
                 char c = s[i];
+                if (!IsLineBreak(c))
+                {
+                    continue;
+                }
 
-                if (c == '\r')
+                int end = i;
+                if (c == '\r' && i + 1 < s.Length && s[i + 1] == '\n')
                 {
-                    if (i + 1 < s.Length && s[i + 1] == '\n')
-                    {
-                        if (keepends)
-                        {
-                            currentLine.Append("\r\n");
-                        }
-                        i++;
-                    }
-                    else
-                    {
-                        if (keepends)
-                        {
-                            currentLine.Append(c);
-                        }
-                    }
-                    result.Add(currentLine.ToString());
-                    currentLine.Clear();
+                    i++;
                 }
-                else if (c == '\n' || c == '\x0B' || c == '\x0C'
-                    || c == '\x1C' || c == '\x1D' || c == '\x1E'
-                    || c == '\x85' || c == '\u2028' || c == '\u2029')
-                {
-                    if (keepends)
-                    {
-                        currentLine.Append(c);
-                    }
-                    result.Add(currentLine.ToString());
-                    currentLine.Clear();
-                }
-                else
-                {
-                    currentLine.Append(c);
-                }
+                result.Add(s.Substring(start, (keepends ? i + 1 : end) - start));
+                start = i + 1;
             }
 
-            if (currentLine.Length > 0)
+            if (start < s.Length)
             {
-                result.Add(currentLine.ToString());
+                result.Add(s.Substring(start));
             }
 
             return result;
+        }
+
+        private static bool IsLineBreak(char c)
+        {
+            return c == '\r' || c == '\n' || c == '\x0B' || c == '\x0C'
+                || c == '\x1C' || c == '\x1D' || c == '\x1E'
+                || c == '\x85' || c == '\u2028' || c == '\u2029';
         }
 
         /// <summary>
@@ -239,14 +219,7 @@ namespace Sharpy
         /// </summary>
         public static (string, string, string) Partition(this string s, string sep)
         {
-            if (sep == null)
-            {
-                throw TypeError.ArgNone("partition", "sep");
-            }
-            if (sep.Length == 0)
-            {
-                throw new ValueError("empty separator");
-            }
+            CheckSeparator(sep, "partition");
             int index = s.IndexOf(sep, StringComparison.Ordinal);
             if (index < 0)
             {
@@ -266,14 +239,7 @@ namespace Sharpy
         /// </summary>
         public static (string, string, string) Rpartition(this string s, string sep)
         {
-            if (sep == null)
-            {
-                throw TypeError.ArgNone("rpartition", "sep");
-            }
-            if (sep.Length == 0)
-            {
-                throw new ValueError("empty separator");
-            }
+            CheckSeparator(sep, "rpartition");
             int index = s.LastIndexOf(sep, StringComparison.Ordinal);
             if (index < 0)
             {
