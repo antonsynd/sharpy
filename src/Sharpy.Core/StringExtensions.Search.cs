@@ -7,6 +7,25 @@ namespace Sharpy
     /// </summary>
     public static partial class StringExtensions
     {
+        // Resolves negative bounds and caps end at length. start is not capped: past the end it
+        // must stay "not found", even for an empty needle. The arithmetic is written out because
+        // ElementAccessInlinabilityConformanceTests rosters every caller of Sharpy.Index.
+        private static void NormalizeRange(int length, ref int start, ref int end)
+        {
+            if (start < 0)
+            {
+                start = System.Math.Max(0, length + start);
+            }
+            if (end < 0)
+            {
+                end = System.Math.Max(0, length + end);
+            }
+            if (end > length)
+            {
+                end = length;
+            }
+        }
+
         // ----------------------------------------------------------------
         // Find / Rfind
         // ----------------------------------------------------------------
@@ -38,13 +57,8 @@ namespace Sharpy
         /// </summary>
         public static int Find(this string s, string sub, int start, int end)
         {
-            if (start < 0)
-                start = System.Math.Max(0, s.Length + start);
-            if (end < 0)
-                end = System.Math.Max(0, s.Length + end);
-            if (end > s.Length)
-                end = s.Length;
-            if (start > end || start > s.Length)
+            NormalizeRange(s.Length, ref start, ref end);
+            if (start > end)
                 return -1;
             if (start == end)
                 return string.IsNullOrEmpty(sub) ? start : -1;
@@ -80,13 +94,8 @@ namespace Sharpy
         /// </summary>
         public static int Rfind(this string s, string sub, int start, int end)
         {
-            if (start < 0)
-                start = System.Math.Max(0, s.Length + start);
-            if (end < 0)
-                end = System.Math.Max(0, s.Length + end);
-            if (end > s.Length)
-                end = s.Length;
-            if (start > end || start > s.Length)
+            NormalizeRange(s.Length, ref start, ref end);
+            if (start > end)
                 return -1;
             if (start == end)
                 return string.IsNullOrEmpty(sub) ? start : -1;
@@ -240,18 +249,7 @@ namespace Sharpy
         /// </summary>
         public static bool Startswith(this string s, string prefix, int start, int end)
         {
-            if (start < 0)
-            {
-                start = System.Math.Max(0, s.Length + start);
-            }
-            if (end < 0)
-            {
-                end = System.Math.Max(0, s.Length + end);
-            }
-            if (end > s.Length)
-            {
-                end = s.Length;
-            }
+            NormalizeRange(s.Length, ref start, ref end);
             if (start > end)
             {
                 return false;
@@ -288,18 +286,7 @@ namespace Sharpy
         /// </summary>
         public static bool Endswith(this string s, string suffix, int start, int end)
         {
-            if (start < 0)
-            {
-                start = System.Math.Max(0, s.Length + start);
-            }
-            if (end < 0)
-            {
-                end = System.Math.Max(0, s.Length + end);
-            }
-            if (end > s.Length)
-            {
-                end = s.Length;
-            }
+            NormalizeRange(s.Length, ref start, ref end);
             if (start > end)
             {
                 return false;
