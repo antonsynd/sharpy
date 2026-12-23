@@ -177,20 +177,7 @@ internal sealed class ImplementInterfaceProvider : ICodeActionProvider
 
         var insertRange = new LspRange(insertPosition, insertPosition);
 
-        var edit = new WorkspaceEdit
-        {
-            Changes = new Dictionary<OmniSharp.Extensions.LanguageServer.Protocol.DocumentUri, IEnumerable<TextEdit>>
-            {
-                [context.DocumentUri] = new[]
-                {
-                    new TextEdit
-                    {
-                        Range = insertRange,
-                        NewText = textToInsert
-                    }
-                }
-            }
-        };
+        var edit = SingleDocumentEdit.Create(context, [new TextEdit { Range = insertRange, NewText = textToInsert }]);
 
         var title = interfaceName is not null
             ? $"Implement interface '{interfaceName}'"

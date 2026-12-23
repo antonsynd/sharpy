@@ -116,7 +116,7 @@ internal sealed class ConvertFormsProvider : ICodeActionProvider
         }
 
         var textEdit = source.WholeLineEdit(first, last, newLines);
-        var edit = CreateWorkspaceEdit(context.DocumentUri, textEdit.Range, textEdit.NewText);
+        var edit = SingleDocumentEdit.Create(context, [textEdit]);
 
         actions.Add(new CodeAction
         {
@@ -269,7 +269,7 @@ internal sealed class ConvertFormsProvider : ICodeActionProvider
         }
 
         var textEdit = source.WholeLineEdit(first, last, newLines);
-        var edit = CreateWorkspaceEdit(context.DocumentUri, textEdit.Range, textEdit.NewText);
+        var edit = SingleDocumentEdit.Create(context, [textEdit]);
 
         actions.Add(new CodeAction
         {
@@ -340,7 +340,7 @@ internal sealed class ConvertFormsProvider : ICodeActionProvider
         var nameEndLsp = PositionConverter.ToLsp(varDecl.NameLineStart, varDecl.NameColumnEnd);
         var insertRange = new LspRange(nameEndLsp, nameEndLsp);
 
-        var edit = CreateWorkspaceEdit(context.DocumentUri, insertRange, $": {typeAnnotation}");
+        var edit = SingleDocumentEdit.Create(context, [new TextEdit { Range = insertRange, NewText = $": {typeAnnotation}" }]);
 
         actions.Add(new CodeAction
         {
@@ -410,7 +410,7 @@ internal sealed class ConvertFormsProvider : ICodeActionProvider
         var removeEndPos = PositionConverter.ToLsp(varDecl.LineStart, removeEnd + 1);
         var removeRange = new LspRange(removeStart, removeEndPos);
 
-        var edit = CreateWorkspaceEdit(context.DocumentUri, removeRange, "");
+        var edit = SingleDocumentEdit.Create(context, [new TextEdit { Range = removeRange, NewText = "" }]);
 
         actions.Add(new CodeAction
         {
@@ -470,7 +470,7 @@ internal sealed class ConvertFormsProvider : ICodeActionProvider
         newLines.Add(bodyIndent + "raise");
 
         var textEdit = source.WholeLineEdit(first, last, newLines);
-        var edit = CreateWorkspaceEdit(context.DocumentUri, textEdit.Range, textEdit.NewText);
+        var edit = SingleDocumentEdit.Create(context, [textEdit]);
 
         actions.Add(new CodeAction
         {
@@ -533,23 +533,6 @@ internal sealed class ConvertFormsProvider : ICodeActionProvider
 
         if (regionStart <= bodyEnd)
             into.AddRange(Region.Reindent(source.Slice(regionStart, bodyEnd), delta, source.LiteralLines, fill));
-    }
-
-    /// <summary>
-    /// Creates a WorkspaceEdit with a single text edit.
-    /// </summary>
-    private static WorkspaceEdit CreateWorkspaceEdit(
-        OmniSharp.Extensions.LanguageServer.Protocol.DocumentUri uri,
-        LspRange range,
-        string newText)
-    {
-        return new WorkspaceEdit
-        {
-            Changes = new Dictionary<OmniSharp.Extensions.LanguageServer.Protocol.DocumentUri, IEnumerable<TextEdit>>
-            {
-                [uri] = new[] { new TextEdit { Range = range, NewText = newText } }
-            }
-        };
     }
 
     #endregion

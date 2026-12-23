@@ -152,13 +152,7 @@ internal sealed class InlineProvider : ICodeActionProvider
             return null; // a reference inside the declaration's own lines: no legal deletion exists
         edits.Add(source.WholeLineEdit(varDecl.LineStart, declEnd, Array.Empty<string>()));
 
-        var workspaceEdit = new WorkspaceEdit
-        {
-            Changes = new Dictionary<OmniSharp.Extensions.LanguageServer.Protocol.DocumentUri, IEnumerable<TextEdit>>
-            {
-                [context.DocumentUri] = edits
-            }
-        };
+        var workspaceEdit = SingleDocumentEdit.Create(context, edits);
 
         return new CodeAction
         {
@@ -321,13 +315,7 @@ internal sealed class InlineProvider : ICodeActionProvider
             }
         };
 
-        var workspaceEdit = new WorkspaceEdit
-        {
-            Changes = new Dictionary<OmniSharp.Extensions.LanguageServer.Protocol.DocumentUri, IEnumerable<TextEdit>>
-            {
-                [context.DocumentUri] = edits
-            }
-        };
+        var workspaceEdit = SingleDocumentEdit.Create(context, edits);
 
         return new CodeAction
         {

@@ -99,7 +99,6 @@ internal sealed class ExtractMethodProvider : ICodeActionProvider
 
         // Build the two text edits.
         var edits = BuildTextEdits(
-            context.DocumentUri,
             source,
             ast.Body,
             selectedStatements,
@@ -110,13 +109,7 @@ internal sealed class ExtractMethodProvider : ICodeActionProvider
         {
             Title = "Extract method",
             Kind = CodeActionKind.RefactorExtract,
-            Edit = new WorkspaceEdit
-            {
-                Changes = new Dictionary<OmniSharp.Extensions.LanguageServer.Protocol.DocumentUri, IEnumerable<TextEdit>>
-                {
-                    [context.DocumentUri] = edits
-                }
-            }
+            Edit = SingleDocumentEdit.Create(context, edits)
         };
 
         return Task.FromResult<IReadOnlyList<CodeAction>>(new[] { action });
@@ -313,7 +306,6 @@ internal sealed class ExtractMethodProvider : ICodeActionProvider
     /// 2. Replace the selected statements with the call site.
     /// </summary>
     private static IEnumerable<TextEdit> BuildTextEdits(
-        OmniSharp.Extensions.LanguageServer.Protocol.DocumentUri uri,
         SourceLines source,
         IReadOnlyList<Statement> topLevel,
         IReadOnlyList<Statement> selectedStatements,

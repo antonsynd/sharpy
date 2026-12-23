@@ -106,13 +106,7 @@ internal sealed class ExtractVariableProvider : ICodeActionProvider
             NewText = DefaultVariableName
         });
 
-        var workspaceEdit = new WorkspaceEdit
-        {
-            Changes = new Dictionary<OmniSharp.Extensions.LanguageServer.Protocol.DocumentUri, IEnumerable<TextEdit>>
-            {
-                [context.DocumentUri] = edits
-            }
-        };
+        var workspaceEdit = SingleDocumentEdit.Create(context, edits);
 
         var title = typeAnnotation is not null
             ? $"Extract variable '{DefaultVariableName}: {typeAnnotation}'"
