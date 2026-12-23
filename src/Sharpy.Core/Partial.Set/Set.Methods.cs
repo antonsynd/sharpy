@@ -135,11 +135,7 @@ namespace Sharpy
         }
 
         /// <summary>Returns whether this set has no elements in common with the given iterable.</summary>
-        public bool IsDisjoint(IEnumerable<T> other)
-        {
-            TypeError.RequireIterable(other);
-            return !_set.Overlaps(other);
-        }
+        public bool IsDisjoint(IEnumerable<T> other) => !Overlaps(other);
 
         /// <summary>
         /// Update the set, adding elements from the given iterables.
@@ -225,12 +221,7 @@ namespace Sharpy
         /// Update the set, keeping only elements found in either set or the iterable but not both.
         /// </summary>
         /// <param name="other">The iterable to compute symmetric difference with.</param>
-        public void SymmetricDifferenceUpdate(IEnumerable<T> other)
-        {
-            TypeError.RequireIterable(other);
-
-            _set.SymmetricExceptWith(other);
-        }
+        public void SymmetricDifferenceUpdate(IEnumerable<T> other) => SymmetricExceptWith(other);
 
         #endregion
 

@@ -59,13 +59,7 @@ namespace Sharpy
         /// t = s.copy()    # {1, 2, 3}
         /// </code>
         /// </example>
-        public Set<T> Copy()
-        {
-            var newSet = new Set<T>();
-            newSet._set.UnionWith(_set);
-
-            return newSet;
-        }
+        public Set<T> Copy() => new Set<T>(this);
 
         /// <inheritdoc/>
         object IShallowCopyable.ShallowCopy()
@@ -122,11 +116,7 @@ namespace Sharpy
         }
 
         /// <summary>Returns whether this set is a subset of the given iterable.</summary>
-        public bool IsSubset(IEnumerable<T> other)
-        {
-            TypeError.RequireIterable(other);
-            return _set.IsSubsetOf(other);
-        }
+        public bool IsSubset(IEnumerable<T> other) => IsSubsetOf(other);
 
         /// <summary>
         /// Returns whether this set is a proper superset of other (superset but not equal).
@@ -160,11 +150,7 @@ namespace Sharpy
         }
 
         /// <summary>Returns whether this set is a superset of the given iterable.</summary>
-        public bool IsSuperset(IEnumerable<T> other)
-        {
-            TypeError.RequireIterable(other);
-            return _set.IsSupersetOf(other);
-        }
+        public bool IsSuperset(IEnumerable<T> other) => IsSupersetOf(other);
 
         /// <summary>
         /// Returns a new set with elements from both sets.
@@ -341,15 +327,7 @@ namespace Sharpy
         {
             TypeError.RequireIterable(other);
 
-            var result = new Set<T>();
-
-            foreach (var item in _set)
-            {
-                if (!other._set.Contains(item))
-                {
-                    result._set.Add(item);
-                }
-            }
+            var result = Difference(other);
 
             foreach (var item in other._set)
             {
