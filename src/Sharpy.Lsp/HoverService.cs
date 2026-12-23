@@ -372,30 +372,19 @@ public sealed class HoverService
 
             case VariableDeclaration varDecl:
                 {
-                    // Check if cursor is on the variable name
-                    if (line == varDecl.NameLineStart &&
-                        col >= varDecl.NameColumnStart &&
-                        col < varDecl.NameColumnEnd)
-                    {
-                        var nameSymbol = analysis.SymbolTable?.LookupVariable(varDecl.Name);
-                        if (nameSymbol != null)
-                            return SymbolFormatter.FormatSymbolWithDocs(nameSymbol);
-                        nameSymbol = LookupFieldOnType(analysis, line, col, varDecl.Name);
-                        if (nameSymbol != null)
-                            return SymbolFormatter.FormatSymbolWithDocs(nameSymbol);
-                    }
+                    var onName = IsOnHeaderName(line, col, varDecl.NameLineStart, varDecl.NameColumnStart, varDecl.NameColumnEnd);
 
-                    // Check if cursor is on the type annotation
-                    if (varDecl.Type != null)
+                    // Check if cursor is on the type annotation (the name wins)
+                    if (!onName && varDecl.Type != null)
                     {
                         var typeHover = TryFormatTypeAnnotation(analysis, query, varDecl.Type, line, col);
                         if (typeHover != null)
                             return typeHover;
                     }
 
-                    // Fallback: cursor is on the declaration but not on the name or type annotation
-                    // (e.g., on '=' or whitespace within the node span). Show variable info as a
-                    // reasonable default rather than returning nothing.
+                    // Cursor is on the name, or elsewhere on the declaration (e.g., on '=' or whitespace
+                    // within the node span), where variable info is a reasonable default rather than
+                    // returning nothing.
                     var varSymbol = analysis.SymbolTable?.LookupVariable(varDecl.Name);
                     if (varSymbol != null)
                         return SymbolFormatter.FormatSymbolWithDocs(varSymbol);
