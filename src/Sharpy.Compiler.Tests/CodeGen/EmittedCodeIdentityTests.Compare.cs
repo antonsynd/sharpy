@@ -13,16 +13,18 @@ public partial class EmittedCodeIdentityTests
         public string Summary => EmittedCodeIdentityTests.Summary(
             New, Differing.Count.ToString(), Missing.Count.ToString(), Problems.Count.ToString());
 
+        public IReadOnlyList<string> Sides => [Base.Identity("base"), New.Identity("new ")];
+
         public string FullReport() => string.Join('\n',
             [
-                Summary, $"base {Base.Directory} {Base.Assembly}", $"new  {New.Directory} {New.Assembly}",
+                Summary, .. Sides,
                 .. Problems.Select(p => $"problem {p}"), .. Missing.Select(m => $"missing {m}"), .. Differing.Select(d => $"differs {d}"), "",
             ]);
 
         /// <summary>What a person needs first: the names, and where the first few inputs part.</summary>
         public string ShortReport(string fullReportPath)
         {
-            var report = new StringBuilder().AppendLine(Summary);
+            var report = new StringBuilder().AppendLine(Summary).AppendJoin('\n', Sides).AppendLine();
             foreach (var line in Problems.Take(20).Concat(Missing.Take(20).Select(m => $"missing {m}")).Concat(Differing.Take(40).Select(d => $"differs {d}")))
                 report.AppendLine(line);
             foreach (var id in Differing.Take(4))

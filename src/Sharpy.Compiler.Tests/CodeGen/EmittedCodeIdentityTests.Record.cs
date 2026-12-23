@@ -2,7 +2,6 @@ using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using Sharpy.Compiler.CodeGen;
 using Sharpy.Compiler.Project;
@@ -38,6 +37,32 @@ public partial class EmittedCodeIdentityTests
 
         [System.Text.Json.Serialization.JsonIgnore]
         public int ProbeCount => Inputs.Values.Select(i => i.Probe).OfType<string>().Distinct(StringComparer.Ordinal).Count();
+
+        /// <summary>Which record this is: where it lies, and digests of its compiler and of that one's <c>CodeGen/</c> sources.</summary>
+        public string Identity(string side) =>
+            $"{side} {Directory} assembly={HashPrefix(Assembly)} sources={HashPrefix(HashOf(string.Join('\n', Sources)))}";
+
+        private static string HashPrefix(string hash) => hash.Length > 16 ? hash[..16] : hash;
+
+        /// <summary>Makes a record that is about to be replaced, or whose replacement is refused, useless as one.</summary>
+        public static void MarkUnfinished(string directory)
+        {
+            if (!File.Exists(Path.Combine(directory, ManifestFile)))
+                return;
+            DeleteReports(directory);
+            new EmitRecord(UnfinishedScope, "", [], [], [], []) { Directory = directory }.WriteManifest();
+        }
+
+        public static void DeleteReports(string directory)
+        {
+            if (!File.Exists(Path.Combine(directory, ManifestFile)))
+                return;
+            File.Delete(Path.Combine(directory, CompareFile));
+            File.Delete(Path.Combine(directory, SummaryFile));
+        }
+
+        public void WriteManifest() =>
+            File.WriteAllText(Path.Combine(Directory, ManifestFile), JsonSerializer.Serialize(this, ManifestFormat) + "\n");
 
         public string TextOf(string id) => File.ReadAllText(PathOf(Directory, id));
 
@@ -111,9 +136,8 @@ public partial class EmittedCodeIdentityTests
             }
 
             Directory.CreateDirectory(inputs);
-            File.Delete(Path.Combine(directory, CompareFile));
-            File.Delete(Path.Combine(directory, SummaryFile));
-            WriteManifest(Snapshot(UnfinishedScope, "", [], []));
+            Snapshot(UnfinishedScope, "", [], []).WriteManifest();
+            EmitRecord.DeleteReports(directory);
         }
 
         public void Add(string id, Result result)
@@ -135,15 +159,12 @@ public partial class EmittedCodeIdentityTests
             var sources = CompilerSourcesInPdb().Where(s => s.Key.StartsWith(CodeGenPrefix, StringComparison.Ordinal));
             var record = Snapshot(scope, assembly, new SortedDictionary<string, string>(sources.ToDictionary(), StringComparer.Ordinal),
                 PublicSurface(CompilerAssembly));
-            WriteManifest(record);
+            record.WriteManifest();
             return EmitRecord.Load(_directory);
         }
 
         private EmitRecord Snapshot(string scope, string assembly, SortedDictionary<string, string> sources, IReadOnlyList<string> surface) =>
             new(scope, assembly, sources, surface, _seen.ToList(), _inputs) { Directory = _directory };
-
-        private void WriteManifest(EmitRecord record) =>
-            File.WriteAllText(Path.Combine(_directory, ManifestFile), JsonSerializer.Serialize(record, ManifestFormat) + "\n");
     }
 
     private static Assembly CompilerAssembly => typeof(RoslynEmitter).Assembly;
@@ -197,59 +218,4 @@ public partial class EmittedCodeIdentityTests
         built.Keys.Union(onDisk.Keys, StringComparer.Ordinal)
             .Where(name => built.GetValueOrDefault(name) != onDisk.GetValueOrDefault(name))
             .OrderBy(name => name, StringComparer.Ordinal).ToList();
-
-    /// <summary>Members the surface is known to hold: a list without them was not read from the compiler.</summary>
-    private static IEnumerable<string> MissingSurfaceControls(IReadOnlyList<string> surface) =>
-        new[] { ("ICodeEmitter", "GenerateCompilationUnit"), ("EmittedTreePrecedence", "Violations") }
-            .Where(c => !surface.Any(l => l.StartsWith($"Sharpy.Compiler.CodeGen.{c.Item1}: public", StringComparison.Ordinal)
-                && l.Contains($" {c.Item2}(", StringComparison.Ordinal)))
-            .Select(c => $"{c.Item1}.{c.Item2}");
-
-    /// <summary>
-    /// The exported types of the emitter's namespace with their base types, and the public and protected members each
-    /// declares, with signatures and constant values.
-    /// </summary>
-    private static List<string> PublicSurface(Assembly assembly) =>
-        assembly.GetExportedTypes().Where(t => (t.Namespace + ".").StartsWith("Sharpy.Compiler.CodeGen.", StringComparison.Ordinal))
-            .SelectMany(t => MembersOf(t).Prepend(Describe(t))).OrderBy(l => l, StringComparer.Ordinal).ToList();
-
-    private static string Describe(Type type)
-    {
-        var kind = type.IsInterface ? "interface" : type.IsEnum ? "enum" : type.IsValueType ? "struct" : "class";
-        var modifiers = (kind, type.IsAbstract, type.IsSealed) switch
-        {
-            ("class", true, true) => "static ",
-            ("class", true, false) => "abstract ",
-            ("class", false, true) => "sealed ",
-            _ => "",
-        };
-        var bases = type.GetInterfaces().Select(i => i.ToString()).OrderBy(i => i, StringComparer.Ordinal).ToList();
-        if (type.BaseType is { } baseType)
-            bases.Insert(0, baseType.ToString());
-        return $"{modifiers}{kind} {type}" + (bases.Count == 0 ? "" : " : " + string.Join(", ", bases));
-    }
-
-    private static IEnumerable<string> MembersOf(Type type)
-    {
-        const BindingFlags declared = BindingFlags.DeclaredOnly | BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
-        static bool IsVisible(MethodBase m) => m.IsPublic || m.IsFamily || m.IsFamilyOrAssembly;
-        static string Access(bool isPublic, bool isStatic) => (isPublic ? "public" : "protected") + (isStatic ? " static" : "");
-        static string Parameters(MethodBase m) => string.Join(", ", m.GetParameters().Select(p =>
-            $"{(p.IsOut ? "out " : "")}{p.ParameterType} {p.Name}{(p.HasDefaultValue ? $" = {p.RawDefaultValue ?? "null"}" : "")}"));
-
-        foreach (var method in type.GetMethods(declared).Where(IsVisible))
-        {
-            var dispatch = method.IsAbstract ? " abstract" : method.IsVirtual && !method.IsFinal ? " virtual" : "";
-            var generics = method.IsGenericMethodDefinition ? $"<{string.Join(", ", method.GetGenericArguments().Select(a => a.Name))}>" : "";
-            yield return $"{type}: {Access(method.IsPublic, method.IsStatic)}{dispatch} {method.ReturnType} {method.Name}{generics}({Parameters(method)})";
-        }
-
-        foreach (var constructor in type.GetConstructors(declared).Where(c => IsVisible(c) && !c.IsStatic))
-            yield return $"{type}: {Access(constructor.IsPublic, false)} .ctor({Parameters(constructor)})";
-        foreach (var field in type.GetFields(declared).Where(f => f.IsPublic || f.IsFamily || f.IsFamilyOrAssembly))
-        {
-            yield return $"{type}: {Access(field.IsPublic, field.IsStatic)}{(field.IsInitOnly ? " readonly" : "")} {field.FieldType} {field.Name}"
-                + (field.IsLiteral ? $" = {field.GetRawConstantValue() ?? "null"}" : "");
-        }
-    }
 }

@@ -8,14 +8,18 @@ using Xunit.Abstractions;
 namespace Sharpy.Compiler.Tests.CodeGen;
 
 /// <summary>
-/// The recorder for behaviour-preserving changes to <c>CodeGen/</c>: it writes down what the emitter produced for
-/// every input the suites have, and compares two such records input by input.
+/// The recorder for behaviour-preserving changes to <c>CodeGen/</c>: it writes down what the emitter produced for the
+/// inputs below, and compares two such records input by input. It does not read
+/// <c>Sharpy.Cli.Tests/E2E/TestFrameworkFeatures/tests.spyproj</c> nor the <c>NameResolutionSeed</c> programs.
 ///
 /// <para><b>Inputs and configurations (legs).</b> <c>a</c>: every fixture and the two <c>.spyproj</c> corpora, each
-/// compiled the way its suite does; <c>b</c>: every fixture as the CLI compiles it (no test host, <c>#line</c> on);
+/// compiled the way its suite does; <c>b</c>: every fixture as the CLI compiles it (no test host, <c>#line</c> on, and
+/// a logger that answers "not enabled");
 /// <c>c</c>: the <c>@test</c> fixtures and the single-file probes as the REPL does (no test host, no <c>#line</c>);
 /// <c>d</c>: the <c>t1_</c> probes, whose configurations no fixture has; <c>probes</c>: every other program under
-/// <c>EmitIdentityProbes/</c> in the configuration it states. Every compilation stops after emission.</para>
+/// <c>EmitIdentityProbes/</c> in the configuration it states. Every compilation stops after emission. An input whose
+/// package <c>__init__</c> imports its own submodule while the importer does not import the package has no stable text
+/// (#2752) and must not be a probe.</para>
 ///
 /// <para><b>Totality.</b> Every settable property of <see cref="CodeGenContext"/> is mapped to values or to a reason
 /// why not (always on), and a full record must have seen every mapped value.</para>
@@ -35,19 +39,16 @@ public partial class EmittedCodeIdentityTests
     [Fact]
     public void Record_WhenAskedTo_AndCompareWithTheBase()
     {
-        var settings = Settings.FromEnvironment();
-        if (settings.Out is not { } directory)
+        var settings = BeginRecording(Settings.Environment(), () => StaleSources(CompilerSourcesInPdb(), CompilerSourcesOnDisk()));
+        if (settings?.Out is not { } directory)
             return;
-
-        var stale = StaleSources(CompilerSourcesInPdb(), CompilerSourcesOnDisk());
-        stale.Should().BeEmpty("the compiler under test must be built from the sources on disk: build, then record");
 
         var record = RecordTo(directory, settings);
         var problems = record.Problems("record", requireFull: false);
         if (settings.Base is { } baseline)
             Report(Compare(EmitRecord.Load(baseline), record, settings.SameCompiler), directory);
         else
-            Summarize(Summary(record, "n/a", "n/a", problems.Count.ToString()), directory);
+            Summarize(Summary(record, "n/a", "n/a", problems.Count.ToString()), [record.Identity("new ")], directory);
 
         problems.Should().BeEmpty("no input of a record may crash the compiler, go silent or miss its configuration");
     }
@@ -55,11 +56,28 @@ public partial class EmittedCodeIdentityTests
     [Fact]
     public void Compare_TwoExistingRecords_WhenAskedTo()
     {
-        var settings = Settings.FromEnvironment();
+        var settings = Settings.Parse(Settings.Environment());
         if (settings.Compare is not { } pair)
             return;
 
+        EmitRecord.DeleteReports(pair.New);
         Report(Compare(EmitRecord.Load(pair.Base), EmitRecord.Load(pair.New), settings.SameCompiler), pair.New);
+    }
+
+    /// <summary>
+    /// The settings of a recording, or null when none is asked for. Whatever refuses the run, the record that OUT held
+    /// before is marked unfinished first: an old green one must not be there to read afterwards.
+    /// </summary>
+    private static Settings? BeginRecording(IReadOnlyDictionary<string, string> variables, Func<List<string>> staleSources)
+    {
+        if (Settings.DirectoryToInvalidate(variables) is { } old)
+            EmitRecord.MarkUnfinished(old);
+
+        var settings = Settings.Parse(variables);
+        if (settings.Out is null)
+            return null;
+        staleSources().Should().BeEmpty("the compiler under test must be built from the sources on disk: build, then record");
+        return settings;
     }
 
     private EmitRecord RecordTo(string directory, Settings settings)
@@ -84,17 +102,21 @@ public partial class EmittedCodeIdentityTests
     private void Report(Comparison comparison, string directory)
     {
         File.WriteAllText(Path.Combine(directory, CompareFile), comparison.FullReport());
-        Summarize(comparison.Summary, directory);
+        Summarize(comparison.Summary, comparison.Sides, directory);
         if (!comparison.IsIdentical)
             Assert.Fail(comparison.ShortReport(Path.Combine(directory, CompareFile)));
     }
 
-    /// <summary>The summary goes where a script finds it: the run's console, the test's output and the record.</summary>
-    private void Summarize(string summary, string directory)
+    /// <summary>
+    /// The summary and the records it speaks of go where a script finds them: the run's console, the test's output and
+    /// the record.
+    /// </summary>
+    private void Summarize(string summary, IEnumerable<string> sides, string directory)
     {
-        File.WriteAllText(Path.Combine(directory, SummaryFile), summary + "\n");
-        _output.WriteLine(summary);
-        Console.WriteLine(summary);
+        var text = string.Join('\n', sides.Prepend(summary));
+        File.WriteAllText(Path.Combine(directory, SummaryFile), text + "\n");
+        _output.WriteLine(text);
+        Console.WriteLine(text);
     }
 
     private static string Summary(EmitRecord record, string differing, string missing, string problems) =>
@@ -119,10 +141,22 @@ public partial class EmittedCodeIdentityTests
             ? $"partial legs={string.Join(',', Legs ?? [])} probes={string.Join(',', Probes ?? [])}"
             : FullScope;
 
-        public static Settings FromEnvironment() => Parse(
-            Environment.GetEnvironmentVariables().Cast<System.Collections.DictionaryEntry>()
+        public static IReadOnlyDictionary<string, string> Environment() =>
+            System.Environment.GetEnvironmentVariables().Cast<System.Collections.DictionaryEntry>()
                 .Where(e => ((string)e.Key).StartsWith(Prefix, StringComparison.Ordinal))
-                .ToDictionary(e => ((string)e.Key)[Prefix.Length..], e => (string?)e.Value ?? "", StringComparer.Ordinal));
+                .ToDictionary(e => ((string)e.Key)[Prefix.Length..], e => (string?)e.Value ?? "", StringComparer.Ordinal);
+
+        /// <summary>OUT as stated, before anything is checked; null if the same variables name it as a record to read.</summary>
+        public static string? DirectoryToInvalidate(IReadOnlyDictionary<string, string> variables)
+        {
+            string Stated(string name) => variables.GetValueOrDefault(name, "").Trim();
+            var read = Stated("COMPARE").Split('|', StringSplitOptions.TrimEntries).Append(Stated("BASE")).Where(d => d.Length > 0);
+            return Path.IsPathRooted(Stated("OUT")) && !read.Any(d => IsSameDirectory(d, Stated("OUT"))) ? Stated("OUT") : null;
+        }
+
+        private static bool IsSameDirectory(string one, string other) => FullPath(one) == FullPath(other);
+
+        private static string FullPath(string directory) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
 
         public static Settings Parse(IReadOnlyDictionary<string, string> variables)
         {
@@ -146,19 +180,21 @@ public partial class EmittedCodeIdentityTests
             Refuse(Value("AA") is not (null or "0" or "1"), "AA is 1 or unset");
             Refuse(Value("AA") == "1" && baseline is null && compare is null, "AA has nothing to compare: set _BASE or _COMPARE");
             Refuse(output is not null && !Path.IsPathRooted(output), "OUT must be an absolute path");
-            Refuse(output is not null && baseline is not null && Path.GetFullPath(output) == Path.GetFullPath(baseline),
+            Refuse(output is not null && baseline is not null && IsSameDirectory(output, baseline),
                 "OUT and _BASE are the same directory");
             Refuse(baseline is not null && IsPartial(legs, probes), "BASE needs a full record: drop _LEGS and _PROBES");
             var unknownLegs = (legs ?? []).Except(AllLegs, StringComparer.Ordinal).ToList();
             Refuse(unknownLegs.Count > 0, $"LEGS names no leg {string.Join(", ", unknownLegs)}: the legs are {string.Join(",", AllLegs)}");
             var pair = compare?.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
             Refuse(pair is not null && pair is not [_, _], "COMPARE is <base>|<new>");
-            var jobs = Environment.ProcessorCount;
+            Refuse(pair is [var one, var other] && IsSameDirectory(one, other) && Value("AA") != "1",
+                "COMPARE names one record twice: only _AA=1 can mean that");
+            var jobs = System.Environment.ProcessorCount;
             Refuse(Value("JOBS") is { } j && !(int.TryParse(j, out jobs) && jobs > 0), "JOBS is a positive number");
 
             return new Settings
             {
-                Out = output is null ? null : Path.GetFullPath(output),
+                Out = output is null ? null : FullPath(output),
                 Base = baseline,
                 Compare = pair is [var b, var n] ? (b, n) : null,
                 SameCompiler = Value("AA") == "1",

@@ -4,6 +4,11 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Sharpy.Compiler.CodeGen;
 using Sharpy.Compiler.Diagnostics;
+using Sharpy.Compiler.Logging;
+using Sharpy.Compiler.Lowering;
+using Sharpy.Compiler.Parser.Ast;
+using Sharpy.Compiler.Semantic;
+using Sharpy.Compiler.Semantic.Registry;
 using Xunit;
 
 namespace Sharpy.Compiler.Tests.CodeGen;
@@ -65,6 +70,8 @@ public partial class EmittedCodeIdentityTests
     [InlineData("t1_notes.txt", "x")]
     [InlineData("t1_late.spy", "x: int = 1\n# probe: host=on\n")]
     [InlineData("t1_typo.spy", "# probe: hots=on\nx: int = 1\n")]
+    [InlineData("t1_case.spy", "# Probe: host=on\nx: int = 1\n")]
+    [InlineData("t1_plural.spy", " #probes host=on\nx: int = 1\n")]
     [InlineData("t1_no_config/main.spy", "x: int = 1\n")]
     [InlineData("t1_no_entry/probe.cfg", "")]
     public void AnEntryThatIsNoProbe_IsAnError(string path, string text)
@@ -100,7 +107,10 @@ public partial class EmittedCodeIdentityTests
     [InlineData("OUT=/r JOBS=0", "JOBS")]
     [InlineData("OUT=/r BASE=/b LEGS=a", "full record")]
     [InlineData("OUT=/r BASE=/b PROBES=t1_library", "full record")]
+    [InlineData("OUT=/r/ BASE=/r", "same directory")]
     [InlineData("COMPARE=/b", "COMPARE")]
+    [InlineData("COMPARE=/b|/b/", "twice")]
+    [InlineData("COMPARE=/b|/b AA=1")]
     [InlineData("OUT=/r COMPARE=/b|/n", "COMPARE")]
     public void ASettingThatWouldBeIgnored_IsRefused(string variables, string? refusal = null)
     {
@@ -120,16 +130,28 @@ public partial class EmittedCodeIdentityTests
                 .NormalizeWhitespace();
         static CompilationUnitSyntax Value(SyntaxToken literal) => Field(SyntaxFactory.IdentifierName("T"), SyntaxFactory.VariableDeclarator("f")
             .WithInitializer(SyntaxFactory.EqualsValueClause(SyntaxFactory.LiteralExpression(SyntaxKind.NumericLiteralExpression, literal))));
+        static SyntaxNode Led(StructuredTriviaSyntax directive) =>
+            SyntaxFactory.IdentifierName("x").WithLeadingTrivia(SyntaxFactory.Trivia(directive));
+        static SyntaxNode Nullable(SyntaxToken setting, bool isActive) => Led(SyntaxFactory.NullableDirectiveTrivia(setting, isActive));
+        static SyntaxNode Pragma(SyntaxToken code) => Led(SyntaxFactory.PragmaWarningDirectiveTrivia(
+            SyntaxFactory.Token(SyntaxKind.DisableKeyword),
+            SyntaxFactory.SingletonSeparatedList<ExpressionSyntax>(SyntaxFactory.LiteralExpression(SyntaxKind.NumericLiteralExpression, code)), isActive: true));
         var name = SyntaxFactory.VariableDeclarator("f");
+
+        // Built tokens carry empty elastic trivia and parsed ones do not, so no pair may rest on that.
         (SyntaxNode, SyntaxNode)[] pairs =
         [
             (Field(SyntaxFactory.IdentifierName("T"), SyntaxFactory.VariableDeclarator(SyntaxFactory.Identifier("@x"))),
                 Field(SyntaxFactory.IdentifierName("T"), SyntaxFactory.VariableDeclarator(RoslynEmitter.EscapedIdentifier("@x")))),
             (Field(SyntaxFactory.IdentifierName("A.B"), name), Field(SyntaxFactory.ParseTypeName("A.B"), name)),
             (Value(SyntaxFactory.Literal("1", 1)), Value(SyntaxFactory.Literal("1", 1L))),
-            (SyntaxFactory.QualifiedName(SyntaxFactory.IdentifierName("A"), SyntaxFactory.IdentifierName("B")), SyntaxFactory.ParseExpression("A.B")),
+            (SyntaxFactory.ParseTypeName("A.B"), SyntaxFactory.ParseExpression("A.B")),
             (SyntaxFactory.IdentifierName("x").WithTrailingTrivia(SyntaxFactory.Comment("/* y */")),
                 SyntaxFactory.IdentifierName("x").WithTrailingTrivia(SyntaxFactory.DisabledText("/* y */"))),
+            (Nullable(SyntaxFactory.Token(SyntaxKind.EnableKeyword), isActive: true), Nullable(SyntaxFactory.Token(SyntaxKind.EnableKeyword), isActive: false)),
+            (Pragma(SyntaxFactory.Literal("1", 1)), Pragma(SyntaxFactory.Literal("1", 1L))),
+            (SyntaxFactory.IdentifierName(SyntaxFactory.Identifier("")), SyntaxFactory.IdentifierName(SyntaxFactory.MissingToken(SyntaxKind.IdentifierToken))),
+            (SyntaxFactory.ParseExpression("0b"), SyntaxFactory.LiteralExpression(SyntaxKind.NumericLiteralExpression, SyntaxFactory.Literal(default, "0b", 0, default))),
         ];
 
         foreach (var (one, other) in pairs)
@@ -156,6 +178,39 @@ public partial class EmittedCodeIdentityTests
         Text(At("b", 1), At("a", 1), At("a", 2)).Should().Be(text);
         Text(At("a", 2), At("b", 1), At("a", 1)).Should().NotBe(text);
         Text(At("a", 1), At("b", 1), At("a", 3)).Should().NotBe(text);
+        Text(At("a", 1) with { Message = "\n" }).Should().NotBe(Text(At("a", 1) with { Message = "\\n" }));
+    }
+
+    /// <summary>An emitter that visits its one node twice, with the same warning and a structured event each time.</summary>
+    private sealed class TwiceEmitter(CodeGenContext context) : ICodeEmitter
+    {
+        public CompilationUnitSyntax GenerateCompilationUnit(Module module)
+        {
+            for (var visit = 0; visit < 2; visit++)
+            {
+                context.AddWarning("again", "SPY0453", 1, 1);
+                context.Logger.LogEvent(new PhaseStartEvent("visit"));
+            }
+
+            return SyntaxFactory.CompilationUnit();
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AnEmitterCall_IsRecordedAsReported_WhetherLoggingIsEnabledOrNot(bool quiet)
+    {
+        using var workspace = new Workspace();
+        var logger = new CapturingLogger(quiet);
+        var context = new CodeGenContext(new SymbolTable(new BuiltinRegistry()), new BuiltinRegistry()) { Logger = logger, Ir = IrCompilation.Empty };
+        var calls = new List<EmitterCall>();
+        new CapturingEmitter(new TwiceEmitter(context), context, "test", logger, workspace, calls).GenerateCompilationUnit(null!);
+
+        var call = calls.Should().ContainSingle().Which;
+        call.Diagnostics.Select(d => d.Message).Should().Equal("again", "again");
+        call.Log.Should().OnlyContain(l => l.StartsWith("event PhaseStartEvent", StringComparison.Ordinal)).And.HaveSameCount(call.Diagnostics);
+        call.Seen.Should().Contain("Logger=" + OnOff(!quiet));
     }
 
     /// <summary>M4 and M5 where they arise: an input is red by itself, so both sides failing alike cannot hide it.</summary>
@@ -182,6 +237,7 @@ public partial class EmittedCodeIdentityTests
         Failures("defers_unflagged", defers, ["defer"], c => c with { Features = [] }).Should().Contain(f => f.Contains("must emit"));
         Failures("lines", folds, [], c => c with { Lines = false }).Should().ContainSingle().Which.Should().Contain("#line off, asked for on");
         Failures("host", folds, [], c => c with { Host = true }).Should().ContainSingle().Which.Should().Contain("test host on, asked for off");
+        Failures("quiet", folds, [], c => c with { Quiet = true }).Should().ContainSingle().Which.Should().Contain("logging off, asked for on");
         Failures("output", folds, [], c => c with { Output = "library" }).Should().ContainSingle().Which.Should().Contain("entry point off, asked for on");
         Failures("namespace", folds, [], c => c with { Namespace = "N" }).Should().ContainSingle().Which.Should().Contain("namespace N, asked for");
         Failures("refused", "def main():\n    x: int = \"a\"\n", [], c => c, mustEmit: false).Should().BeEmpty();
@@ -204,6 +260,41 @@ public partial class EmittedCodeIdentityTests
         surface.Should().Contain(l => l.StartsWith("enum Sharpy.Compiler.CodeGen.OperandSlot", StringComparison.Ordinal))
             .And.Contain(l => l.StartsWith("Sharpy.Compiler.CodeGen.OperandSlot: public static", StringComparison.Ordinal) && l.EndsWith(" = 1", StringComparison.Ordinal))
             .And.NotContain(l => l.Contains("CodeGen.RoslynEmitter", StringComparison.Ordinal));
+    }
+
+    private abstract class SurfaceOne<T> where T : class
+    {
+        public int Accessor { get; set; }
+        public string Marked => "";
+        public string? Nullness = "";
+        public abstract void Reference(in int x);
+        public abstract void Rest(params int[] x);
+        public abstract void Constrained<U>() where U : struct;
+    }
+
+    private abstract class SurfaceTwo<T> where T : notnull, new()
+    {
+        public int Accessor { get; init; }
+        [System.ComponentModel.Browsable(false)] public string Marked => "";
+        public string Nullness = "";
+        public abstract void Reference(ref int x);
+        public abstract void Rest(int[] x);
+        public abstract void Constrained<U>();
+    }
+
+    [Theory]
+    [InlineData("set_Accessor")]
+    [InlineData("property System.String Marked")]
+    [InlineData("Nullness")]
+    [InlineData(" Reference(")]
+    [InlineData("Rest")]
+    [InlineData("Constrained")]
+    [InlineData("class ")]
+    public void PublicSurface_TellsApart(string member)
+    {
+        string Line(Type type) => MembersOf(type).Prepend(Describe(type)).Single(l => l.Contains(member, StringComparison.Ordinal))
+            .Replace(type.ToString(), "TYPE", StringComparison.Ordinal);
+        Line(typeof(SurfaceOne<>)).Should().NotBe(Line(typeof(SurfaceTwo<>)));
     }
 
     /// <summary>M6, a stale build: the checksums come from the running compiler's PDB, and each way to drift is seen.</summary>
@@ -277,6 +368,44 @@ public partial class EmittedCodeIdentityTests
         Compare(larger, baseline, sameCompiler: false).Missing.Should().Equal("in new: x/extra");
     }
 
+    /// <summary>A refused run must not leave the record of the run before it, nor may it touch a record it was to read.</summary>
+    [Theory]
+    [InlineData("JOBS=0", false)]
+    [InlineData("OOT=1", false)]
+    [InlineData("AA=1", false)]
+    [InlineData("LEGS=a", true)]
+    [InlineData("BASE=OUT", false, true)]
+    [InlineData("COMPARE=OUT/|/b", false, true)]
+    public void ARefusedRecording_LeavesNoGreenRecord(string setting, bool isStale, bool isRead = false)
+    {
+        using var workspace = new Workspace();
+        var record = Synthetic(workspace, "old", "1");
+        string[] reports = [Path.Combine(record.Directory, SummaryFile), Path.Combine(record.Directory, CompareFile)];
+        foreach (var report in reports)
+            File.WriteAllText(report, "differing=0");
+        var stated = setting.Replace("OUT", record.Directory, StringComparison.Ordinal).Split('=', 2);
+        var variables = new Dictionary<string, string> { ["OUT"] = record.Directory, [stated[0]] = stated[1] };
+
+        var begin = () => BeginRecording(variables, () => isStale ? ["CodeGen/RoslynEmitter.cs"] : []);
+
+        begin.Should().Throw<Exception>();
+        reports.Where(File.Exists).Should().BeEquivalentTo(isRead ? reports : []);
+        EmitRecord.Load(record.Directory).Problems("old", requireFull: true).Any(p => p.Contains("the record is unfinished")).Should().Be(!isRead);
+        BeginRecording(new Dictionary<string, string>(), () => throw new NotSupportedException()).Should().BeNull();
+    }
+
+    [Fact]
+    public void AReport_NamesBothSidesAndTheirSources()
+    {
+        using var workspace = new Workspace();
+        var (one, two) = (Synthetic(workspace, "one", "1"), Synthetic(workspace, "two", "2"));
+        var sides = Compare(one, two, sameCompiler: false).Sides;
+        Compare(one, two, sameCompiler: false).FullReport().Should().ContainAll(sides);
+        sides[0].Should().StartWith($"base {one.Directory} ");
+        sides[1].Should().StartWith($"new  {two.Directory} ");
+        sides.Select(s => s[s.IndexOf("sources=", StringComparison.Ordinal)..]).Should().OnlyHaveUniqueItems();
+    }
+
     /// <summary>M4 to M6 and M8: what disqualifies a record or a pair although every input compares equal.</summary>
     [Fact]
     public void Compare_RefusesRecordsThatProveNothing()
@@ -306,6 +435,8 @@ public partial class EmittedCodeIdentityTests
             .Should().OnlyContain(p => p.Contains("no input of 'a: tests.spyproj' emitted a unit")).And.HaveSameCount(new[] { "base", "new" });
         Problems("unseen", r => r with { Seen = r.Seen.Where(s => !s.Contains("opt_const_fold", StringComparison.Ordinal)).ToList() }, bothSides: true)
             .Should().OnlyContain(p => p.Contains("no input was emitted with Features=opt_const_fold")).And.HaveSameCount(new[] { "base", "new" });
+        Problems("unquiet", r => r with { Seen = r.Seen.Where(s => s != "Logger=off").ToList() }, bothSides: true)
+            .Should().OnlyContain(p => p.Contains("no input was emitted with Logger=off")).And.HaveSameCount(new[] { "base", "new" });
         Problems("partial", r => r with { Scope = "partial legs=a probes=" }).Should().ContainSingle().Which.Should().Contain("only a full one");
         Problems("unfinished", r => r with { Scope = UnfinishedScope }).Should().ContainSingle().Which.Should().Contain("only a full one");
         Problems("edited", r =>

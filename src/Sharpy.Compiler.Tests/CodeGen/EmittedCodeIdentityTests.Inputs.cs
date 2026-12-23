@@ -32,6 +32,9 @@ public partial class EmittedCodeIdentityTests
     private sealed record Configuration(
         bool Host, bool Lines, string Output, string Namespace, IReadOnlyList<string> Features, string? NamespaceWhenAlone = null)
     {
+        /// <summary>The emitter's logger answers that no level is enabled.</summary>
+        public bool Quiet { get; init; }
+
         public static readonly Configuration Default = new(Host: false, Lines: true, "exe", "", []);
 
         public bool IsExecutable => Output == "exe";
@@ -41,7 +44,7 @@ public partial class EmittedCodeIdentityTests
         public Configuration WithBothSwitchesOff() => this with { Host = false, Lines = false };
 
         public override string ToString() =>
-            $"host={OnOff(Host)} lines={OnOff(Lines)} output={Output} namespace={Namespace} features={string.Join(',', Features)}";
+            $"host={OnOff(Host)} lines={OnOff(Lines)} output={Output} namespace={Namespace} features={string.Join(',', Features)}{(Quiet ? " quiet" : "")}";
     }
 
     /// <summary>
@@ -96,7 +99,7 @@ public partial class EmittedCodeIdentityTests
     /// <summary><c>sharpyc run</c> and <c>emit csharp</c> on the fixture's entry file.</summary>
     private static Input CliInput(TestFixtureInfo fixture)
     {
-        var asked = Configuration.Default with { Features = fixture.Features };
+        var asked = Configuration.Default with { Features = fixture.Features, Quiet = true };
         return fixture.IsMultiFile
             ? FixtureInput("b", fixture, asked with { Namespace = SyntheticProject.DefaultMultiFileRootNamespace, NamespaceWhenAlone = "" },
                 (passed, ws) => CompileEntryFile(Path.Combine(fixture.SpyFilePath, EntryOf(fixture)), passed, ReferencesOf(fixture), ws))
@@ -140,6 +143,7 @@ public partial class EmittedCodeIdentityTests
 
     private static readonly Regex ProbeName = new("^[a-z]+[0-9]+[a-z]?_[a-z0-9]+(_[a-z0-9]+)*$", RegexOptions.Compiled);
     private const string ProbeLine = "# probe:";
+    private static readonly Regex NearProbeLine = new(@"^\s*#\s*probes?\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private const string ProbeConfigFile = "probe.cfg";
     private const string ProbeEntryFile = "main.spy";
 
@@ -184,6 +188,8 @@ public partial class EmittedCodeIdentityTests
         var firstPlaceToLook = isProject ? 0 : 1;
         if (sources.Any(s => File.ReadLines(s).Skip(firstPlaceToLook).Any(l => l.TrimStart().StartsWith(ProbeLine, StringComparison.Ordinal))))
             throw Malformed($"'{ProbeLine}' configures nothing except as the first line of a single-file probe");
+        if (sources.Select(s => File.ReadLines(s).FirstOrDefault() ?? "").FirstOrDefault(IsNearMiss) is { } miss)
+            throw Malformed($"'{miss}' configures nothing: a single-file probe states its configuration as '{ProbeLine} <settings>'");
 
         Configuration asked;
         try
@@ -199,6 +205,8 @@ public partial class EmittedCodeIdentityTests
             throw Malformed($"an executable project probe needs {ProbeEntryFile}");
         return new Probe(name, path, isProject, asked);
     }
+
+    private static bool IsNearMiss(string line) => NearProbeLine.IsMatch(line) && !line.StartsWith(ProbeLine, StringComparison.Ordinal);
 
     private static Configuration ParseProbeConfiguration(string stated)
     {

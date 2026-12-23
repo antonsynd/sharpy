@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Sharpy.Compiler.Diagnostics;
 
 namespace Sharpy.Compiler.Tests.CodeGen;
@@ -68,6 +69,7 @@ public partial class EmittedCodeIdentityTests
         var features = asked.Features.Concat(FutureImports(call.SourceFile)).Distinct(StringComparer.Ordinal).OrderBy(f => f, StringComparer.Ordinal);
         return new[]
         {
+            Mismatch("logging", OnOff(call.Logs), OnOff(!asked.Quiet)),
             Mismatch("test host", OnOff(call.Host), OnOff(asked.Host)),
             // The generator route has no #line switch: its context keeps the default.
             Mismatch("#line", OnOff(call.Lines), OnOff(asked.Lines || call.IsGenerator)),
@@ -84,7 +86,7 @@ public partial class EmittedCodeIdentityTests
     private static string Render(Input input, Outcome outcome, Func<string?, string> normalize)
     {
         var text = new StringBuilder();
-        void Line(string line) => text.Append(line.Replace("\r", "\\r").Replace("\n", "\\n")).Append('\n');
+        void Line(string line) => text.Append(line.Replace("\\", "\\\\").Replace("\r", "\\r").Replace("\n", "\\n")).Append('\n');
         void DiagnosticLines(IEnumerable<CompilerDiagnostic> diagnostics, string indent)
         {
             // The order of the files is not the compiler's promise and varies from run to run; the order within one is.
@@ -138,14 +140,17 @@ public partial class EmittedCodeIdentityTests
 
     /// <summary>
     /// The emitter's own tree in three digests, because equal text can hide a different tree: every token's kind, text,
-    /// value text and value with its CLR type; every node's kind and child count, in pre-order; and all trivia.
+    /// value text and value with its CLR type; every node's kind and child count, in pre-order; and all trivia, whose
+    /// structure (a directive's tokens and nodes) counts with the rest. A missing token, a syntax error and an inactive
+    /// directive print like their opposites, so each is a number of its own.
     /// </summary>
     private static string TreeDigest(SyntaxNode root, Func<string?, string> normalize)
     {
         using Digest tokens = new(), nodes = new(), trivia = new();
-        foreach (var token in root.DescendantTokens())
+        foreach (var token in root.DescendantTokens(descendIntoTrivia: true))
         {
             tokens.Add(token.RawKind);
+            tokens.Add(Flags(token.IsMissing, token.ContainsDiagnostics));
             tokens.Add(normalize(token.Text));
             tokens.Add(normalize(token.ValueText));
             tokens.Add(token.Value?.GetType().FullName ?? "");
@@ -154,14 +159,17 @@ public partial class EmittedCodeIdentityTests
             AddTrivia(trivia, token.TrailingTrivia, normalize);
         }
 
-        foreach (var node in root.DescendantNodesAndSelf())
+        foreach (var node in root.DescendantNodesAndSelf(descendIntoTrivia: true))
         {
             nodes.Add(node.RawKind);
+            nodes.Add(Flags(node.IsMissing, node.ContainsDiagnostics, node is DirectiveTriviaSyntax { IsActive: true }));
             nodes.Add(node.ChildNodesAndTokens().Count);
         }
 
         return $"tokens={tokens.Finish()} nodes={nodes.Finish()} trivia={trivia.Finish()}";
     }
+
+    private static int Flags(params bool[] flags) => flags.Aggregate(0, (bits, flag) => bits * 2 + (flag ? 1 : 0));
 
     private static void AddTrivia(Digest digest, SyntaxTriviaList list, Func<string?, string> normalize)
     {

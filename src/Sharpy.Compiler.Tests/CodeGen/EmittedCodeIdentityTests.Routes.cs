@@ -34,7 +34,7 @@ public partial class EmittedCodeIdentityTests
 
     /// <summary>One call of the emitter: the context it was given and what it made of it.</summary>
     private sealed record EmitterCall(
-        string? SourceFile, string Route, bool Host, bool Lines, bool IsEntryPoint, bool IsPackageInit, string Namespace, string? RootPath,
+        string? SourceFile, string Route, bool Logs, bool Host, bool Lines, bool IsEntryPoint, bool IsPackageInit, string Namespace, string? RootPath,
         IReadOnlyList<string> Features, IReadOnlyList<string> Seen, IReadOnlyList<string> Log,
         IReadOnlyList<CompilerDiagnostic> Diagnostics, string Digest, string? Exception)
     {
@@ -119,7 +119,7 @@ public partial class EmittedCodeIdentityTests
     /// <summary>The entry file and the local imports the compiler finds from it.</summary>
     private static Outcome CompileEntryFile(string path, Configuration passed, string[] references, Workspace workspace)
     {
-        var factory = new CapturingFactory(workspace);
+        var factory = new CapturingFactory(workspace, passed.Quiet);
         var rootNamespace = passed.Namespace is "" or SyntheticProject.DefaultMultiFileRootNamespace ? null : passed.Namespace;
         var options = passed.Host
             ? new CompilerOptions { OutputType = passed.Output, TargetsTestHost = true, Namespace = rootNamespace, Features = passed.FeatureFlags }
@@ -143,11 +143,12 @@ public partial class EmittedCodeIdentityTests
     }
 
     private static Outcome CompileProject(ProjectConfig config, Configuration passed, string[] references, Workspace workspace) =>
-        CompileProject(config, ProjectCompilerOptions.Default with { Features = passed.FeatureFlags }, references, workspace);
+        CompileProject(config, ProjectCompilerOptions.Default with { Features = passed.FeatureFlags }, references, workspace, passed.Quiet);
 
-    private static Outcome CompileProject(ProjectConfig config, ProjectCompilerOptions options, string[] references, Workspace workspace)
+    private static Outcome CompileProject(
+        ProjectConfig config, ProjectCompilerOptions options, string[] references, Workspace workspace, bool quiet = false)
     {
-        var factory = new CapturingFactory(workspace);
+        var factory = new CapturingFactory(workspace, quiet);
         var compiler = new ProjectCompiler(NullLogger.Instance, workspace.NewRegistry(references), options, factory);
         var result = compiler.Compile(config, CancellationToken.None, emitAssembly: false);
         var entry = config.OutputType == "exe" && config.EntryPoint is { } e ? Path.Combine(config.ProjectDirectory, e) : null;
@@ -167,7 +168,7 @@ public partial class EmittedCodeIdentityTests
         CrashRoot = workspace.Crashes,
     };
 
-    private sealed class CapturingFactory(Workspace workspace) : ICodeEmitterFactory
+    private sealed class CapturingFactory(Workspace workspace, bool quiet) : ICodeEmitterFactory
     {
         private readonly RoslynEmitterFactory _inner = new();
         private readonly List<EmitterCall> _calls = [];
@@ -176,7 +177,7 @@ public partial class EmittedCodeIdentityTests
 
         public ICodeEmitter Create(CodeGenContext context, CancellationToken cancellationToken = default)
         {
-            var log = new CapturingLogger();
+            var log = new CapturingLogger(quiet);
             context.Logger = log;
             return new CapturingEmitter(_inner.Create(context, cancellationToken), context, CallingRoute(), log, workspace, _calls);
         }
@@ -204,19 +205,25 @@ public partial class EmittedCodeIdentityTests
             }
         }
 
+        /// <summary>The diagnostics are taken as reported: the bag's own list drops a repeated one, which a node visited twice makes.</summary>
         private void Capture(string digest, string? exception) => calls.Add(new EmitterCall(
-            context.SourceFilePath, route, context.TargetsTestHost, context.EmitLineDirectives, context.IsEntryPoint, context.IsPackageInit,
+            context.SourceFilePath, route, IsLogging(context), context.TargetsTestHost, context.EmitLineDirectives, context.IsEntryPoint, context.IsPackageInit,
             context.ProjectNamespace ?? "", context.ProjectRootPath, context.Features.EnabledFeatures.ToList(), SeenIn(context, route),
-            log.Lines, context.Diagnostics.GetAll().ToList(), digest, exception));
+            log.Lines, context.Diagnostics.Reported, digest, exception));
     }
 
-    private sealed class CapturingLogger : ICompilerLogger
+    private static bool IsLogging(CodeGenContext context) => context.Logger.IsEnabled(CompilerLogLevel.Trace);
+
+    /// <summary>Stores every line it is given. A quiet one says that nothing is enabled, as an ordinary compilation's does.</summary>
+    private sealed class CapturingLogger(bool quiet) : ICompilerLogger
     {
         private readonly List<string> _lines = [];
 
         public IReadOnlyList<string> Lines => _lines;
 
-        public bool IsEnabled(CompilerLogLevel level) => true;
+        public bool IsEnabled(CompilerLogLevel level) => !quiet;
+        public bool SupportsStructuredLogging => !quiet;
+        public void LogEvent(CompilerEvent evt) => _lines.Add($"event {evt with { Timestamp = default }}");
         public void LogError(string message, int line, int column) => _lines.Add($"error {line}:{column} {message}");
         public void LogWarning(string message, int line, int column) => _lines.Add($"warning {line}:{column} {message}");
         public void LogInfo(string message) => _lines.Add($"info {message}");

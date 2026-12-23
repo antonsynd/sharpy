@@ -33,7 +33,7 @@ public partial class EmittedCodeIdentityTests
             c => c.Features.EnabledFeatures.Where(f => FeatureFlags.KnownFeatures[f].Scope == FeatureScope.CodeGen)),
         [nameof(CodeGenContext.SourceFilePath)] = Axis.Fixed("names the input"),
         [nameof(CodeGenContext.ModuleShape)] = Axis.Fixed("the emitter computes it from the module"),
-        [nameof(CodeGenContext.Logger)] = Axis.Fixed("a sink: the recorder puts its own there and records the lines"),
+        [nameof(CodeGenContext.Logger)] = Axis.Flag(IsLogging),
         [nameof(CodeGenContext.SemanticBinding)] = Axis.Fixed("the front end computes it from the source and the features"),
         [nameof(CodeGenContext.SemanticInfo)] = Axis.Fixed("the front end computes it from the source and the features"),
         [nameof(CodeGenContext.Ir)] = Axis.Fixed("lowering computes it from the front end's facts and the features"),
