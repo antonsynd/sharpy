@@ -314,9 +314,6 @@ internal class AssemblyCompiler
         return references;
     }
 
-    private List<MetadataReference> GetMetadataReferences(ProjectConfig projectConfig)
-        => GetMetadataReferences(projectConfig, out _, out _);
-
     /// <param name="tpaCensus">
     /// What the trusted-platform-assembly walk saw: entry count, skip count, and the first few skip
     /// reasons. Carried out so <see cref="ValidateReferenceSet"/> can report it if the resulting set

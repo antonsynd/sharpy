@@ -79,12 +79,6 @@ public class CompilerServices
         SymbolLookup = symbolLookup ?? throw new ArgumentNullException(nameof(symbolLookup));
         ClrMemberCache = clrMemberCache ?? throw new ArgumentNullException(nameof(clrMemberCache));
         DiagnosticReporter = diagnosticReporter ?? throw new ArgumentNullException(nameof(diagnosticReporter));
-
-        // Apply initial configuration
-        if (config.InitialFilePath != null)
-        {
-            CurrentFilePath = config.InitialFilePath;
-        }
     }
 
     // =========================================================================
