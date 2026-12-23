@@ -23,12 +23,14 @@ namespace Sharpy
                 "script", "style", "textarea", "title"
             };
 
+        // \G matches only at the start position given to Match(text, start), so a bare '&' does not
+        // search the rest of the text.
         private static readonly Regex EntityRefRegex = new Regex(
-            @"&([a-zA-Z][a-zA-Z0-9]*);",
+            @"\G&([a-zA-Z][a-zA-Z0-9]*);",
             RegexOptions.Compiled);
 
         private static readonly Regex CharRefRegex = new Regex(
-            @"&#([xX]?[0-9a-fA-F]+);",
+            @"\G&#([xX]?[0-9a-fA-F]+);",
             RegexOptions.Compiled);
 
         /// <summary>
@@ -261,7 +263,7 @@ namespace Sharpy
 
                     // Try entity ref
                     var entityMatch = EntityRefRegex.Match(text, ampPos);
-                    if (entityMatch.Success && entityMatch.Index == ampPos)
+                    if (entityMatch.Success)
                     {
                         HandleEntityref(entityMatch.Groups[1].Value);
                         pos = ampPos + entityMatch.Length;
@@ -270,7 +272,7 @@ namespace Sharpy
 
                     // Try char ref
                     var charMatch = CharRefRegex.Match(text, ampPos);
-                    if (charMatch.Success && charMatch.Index == ampPos)
+                    if (charMatch.Success)
                     {
                         HandleCharref(charMatch.Groups[1].Value);
                         pos = ampPos + charMatch.Length;
