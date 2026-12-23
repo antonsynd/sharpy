@@ -173,7 +173,7 @@ namespace Sharpy
         {
             var ns = new Namespace();
             int positionalIndex = 0;
-            var positionalArgs = GetPositionalArgs();
+            var positionalArgs = GetArgs(optional: false);
             var seen = new HashSet<string>();
 
             // Set defaults
@@ -278,16 +278,8 @@ namespace Sharpy
 
                 if (argDef.Required && !seen.Contains(argDef.Dest))
                 {
-                    if (!argDef.IsOptional)
-                    {
-                        throw new ArgumentError(
-                            "the following arguments are required: " + argDef.Dest);
-                    }
-                    else
-                    {
-                        throw new ArgumentError(
-                            "the following arguments are required: " + argDef.LongName);
-                    }
+                    throw new ArgumentError(
+                        "the following arguments are required: " + (argDef.IsOptional ? argDef.LongName : argDef.Dest));
                 }
             }
 
@@ -354,32 +346,23 @@ namespace Sharpy
             }
 
             // Positional arguments
-            var positionals = GetPositionalArgs();
+            var positionals = GetArgs(optional: false);
             if (positionals.Count > 0)
             {
                 sb.Append("\npositional arguments:\n");
                 foreach (var arg in positionals)
                 {
-                    sb.Append("  ");
-                    sb.Append(arg.Dest);
-                    if (!string.IsNullOrEmpty(arg.Help))
-                    {
-                        sb.Append(new string(' ', System.Math.Max(1, 22 - arg.Dest.Length - 2)));
-                        sb.Append(arg.Help);
-                    }
-
-                    sb.Append('\n');
+                    AppendHelpRow(sb, arg.Dest, arg.Help);
                 }
             }
 
             // Optional arguments
-            var optionals = GetOptionalArgs();
+            var optionals = GetArgs(optional: true);
             if (optionals.Count > 0)
             {
                 sb.Append("\noptions:\n");
                 foreach (var arg in optionals)
                 {
-                    sb.Append("  ");
                     string names;
                     if (!string.IsNullOrEmpty(arg.ShortName))
                     {
@@ -390,18 +373,24 @@ namespace Sharpy
                         names = arg.LongName;
                     }
 
-                    sb.Append(names);
-                    if (!string.IsNullOrEmpty(arg.Help))
-                    {
-                        sb.Append(new string(' ', System.Math.Max(1, 22 - names.Length - 2)));
-                        sb.Append(arg.Help);
-                    }
-
-                    sb.Append('\n');
+                    AppendHelpRow(sb, names, arg.Help);
                 }
             }
 
             return sb.ToString();
+        }
+
+        private static void AppendHelpRow(System.Text.StringBuilder sb, string label, string help)
+        {
+            sb.Append("  ");
+            sb.Append(label);
+            if (!string.IsNullOrEmpty(help))
+            {
+                sb.Append(new string(' ', System.Math.Max(1, 22 - label.Length - 2)));
+                sb.Append(help);
+            }
+
+            sb.Append('\n');
         }
 
         /// <summary>
@@ -417,26 +406,12 @@ namespace Sharpy
             _output.Write(FormatHelp());
         }
 
-        private System.Collections.Generic.List<ArgumentDef> GetPositionalArgs()
+        private System.Collections.Generic.List<ArgumentDef> GetArgs(bool optional)
         {
             var result = new System.Collections.Generic.List<ArgumentDef>();
             foreach (var arg in _arguments)
             {
-                if (!arg.IsOptional)
-                {
-                    result.Add(arg);
-                }
-            }
-
-            return result;
-        }
-
-        private System.Collections.Generic.List<ArgumentDef> GetOptionalArgs()
-        {
-            var result = new System.Collections.Generic.List<ArgumentDef>();
-            foreach (var arg in _arguments)
-            {
-                if (arg.IsOptional)
+                if (arg.IsOptional == optional)
                 {
                     result.Add(arg);
                 }
@@ -471,16 +446,7 @@ namespace Sharpy
                     return i + 1;
 
                 case "count":
-                    object? current = null;
-                    try
-                    {
-                        current = ns[argDef.Dest];
-                    }
-                    catch (AttributeError)
-                    {
-                        // Ignore
-                    }
-
+                    object? current = ns[argDef.Dest];
                     int count = current is int c ? c : 0;
                     ns.Set(argDef.Dest, count + 1);
                     return i + 1;
@@ -494,17 +460,7 @@ namespace Sharpy
                     }
 
                     ValidateChoice(argDef, args[i]);
-                    object? existing = null;
-                    try
-                    {
-                        existing = ns[argDef.Dest];
-                    }
-                    catch (AttributeError)
-                    {
-                        // Ignore
-                    }
-
-                    var appendList = existing as List<object?> ?? new List<object?>();
+                    var appendList = ns[argDef.Dest] as List<object?> ?? new List<object?>();
                     appendList.Append(ConvertValue(args[i], argDef.Type));
                     ns.Set(argDef.Dest, appendList);
                     return i + 1;
@@ -583,27 +539,14 @@ namespace Sharpy
 
         private static void ValidateChoice(ArgumentDef argDef, string value)
         {
-            if (argDef.Choices != null)
+            if (argDef.Choices != null && !argDef.Choices.Contains(value))
             {
-                bool found = false;
-                foreach (string choice in argDef.Choices)
-                {
-                    if (choice == value)
-                    {
-                        found = true;
-                        break;
-                    }
-                }
-
-                if (!found)
-                {
-                    throw new ArgumentError(
-                        "argument " + argDef.Dest + ": invalid choice: '" + value + "'");
-                }
+                throw new ArgumentError(
+                    "argument " + argDef.Dest + ": invalid choice: '" + value + "'");
             }
         }
 
-        private static string NormalizeDest(string name)
+        internal static string NormalizeDest(string name)
         {
             // --my-flag → my_flag
             string dest = name;
@@ -636,8 +579,6 @@ namespace Sharpy
                     return true;
                 case "count":
                     return 0;
-                case "append":
-                    return null;
                 default:
                     return null;
             }
