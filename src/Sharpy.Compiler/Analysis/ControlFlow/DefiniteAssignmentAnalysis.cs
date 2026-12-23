@@ -180,8 +180,8 @@ internal static class DefiniteAssignmentAnalysis
         // HONOURS them (a body exception can be swallowed before a body assignment ran). A read
         // unassigned even strict is a genuine violation; a read assigned strict but not lenient is
         // runtime-checked (#1839).
-        var (inStrict, outStrict) = RunFixpoint(cfg, bareNames, assignedInBlock, edgeWalrusArg, honourSuppression: false);
-        var (inLenient, outLenient) = RunFixpoint(cfg, bareNames, assignedInBlock, edgeWalrusArg, honourSuppression: true);
+        var (inStrict, outStrict) = MustAssignDataflow.RunFixpoint(cfg, bareNames, assignedInBlock, edgeWalrusArg, honourSuppression: false);
+        var (inLenient, outLenient) = MustAssignDataflow.RunFixpoint(cfg, bareNames, assignedInBlock, edgeWalrusArg, honourSuppression: true);
 
         var strictViolations = CollectFlowViolations(cfg, bareNames, bareDecls, readsInBlock, inStrict, outStrict, edgeWalrusArg, honourSuppression: false);
         var lenientViolations = CollectFlowViolations(cfg, bareNames, bareDecls, readsInBlock, inLenient, outLenient, edgeWalrusArg, honourSuppression: true);
@@ -242,54 +242,6 @@ internal static class DefiniteAssignmentAnalysis
         }
 
         return new Result(genuine, runtimeChecked, flagged);
-    }
-
-    /// <summary>Runs the must-assign fixpoint to convergence, honouring or ignoring suppression edges.</summary>
-    private static (Dictionary<BasicBlock, HashSet<string>> InSets, Dictionary<BasicBlock, HashSet<string>> OutSets) RunFixpoint(
-        ControlFlowGraph cfg,
-        HashSet<string> bareNames,
-        Dictionary<BasicBlock, HashSet<string>> assignedInBlock,
-        IReadOnlyDictionary<BasicBlock, (HashSet<string> WhenTrue, HashSet<string> WhenFalse)>? edgeWalrus,
-        bool honourSuppression)
-    {
-        var inSets = MustAssignDataflow.InitializeSets(cfg, bareNames);
-        var outSets = MustAssignDataflow.InitializeSets(cfg, bareNames);
-
-        var rpo = cfg.GetReversePostOrder();
-        bool changed = true;
-        while (changed)
-        {
-            changed = false;
-            foreach (var block in rpo)
-            {
-                if (block == cfg.Entry)
-                    continue;
-
-                var inSet = MustAssignDataflow.ComputeInSet(block, bareNames, inSets, outSets,
-                    edgeWalrus, honourSuppression);
-                if (inSet == null)
-                    continue;
-
-                // An exception/suppression successor reads THIS block's in-set, so a change here
-                // must re-run the fixpoint even when the out-set is unchanged.
-                if (!inSet.SetEquals(inSets[block]))
-                {
-                    inSets[block] = inSet;
-                    changed = true;
-                }
-
-                var newOut = new HashSet<string>(inSet);
-                newOut.UnionWith(assignedInBlock[block]);
-
-                if (!newOut.SetEquals(outSets[block]))
-                {
-                    outSets[block] = newOut;
-                    changed = true;
-                }
-            }
-        }
-
-        return (inSets, outSets);
     }
 
     /// <summary>

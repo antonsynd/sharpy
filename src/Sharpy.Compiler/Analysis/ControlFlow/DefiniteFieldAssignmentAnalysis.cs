@@ -46,54 +46,11 @@ internal static class DefiniteFieldAssignmentAnalysis
             return new HashSet<string>();
         }
 
-        // Step 2: Initialize dataflow state
-        // out[entry] = empty set
-        // out[all other blocks] = allFields (optimistic initialization)
-        var inSets = MustAssignDataflow.InitializeSets(cfg, allFields);
-        var outSets = MustAssignDataflow.InitializeSets(cfg, allFields);
+        // Step 2: Run the must-assign fixpoint shared with DefiniteAssignmentAnalysis.
+        var (_, outSets) = MustAssignDataflow.RunFixpoint(
+            cfg, allFields, assignedInBlock, edgeWalrus: null, honourSuppression: true);
 
-        // Step 3: Fixed-point iteration in reverse post-order
-        var rpo = cfg.GetReversePostOrder();
-        bool changed = true;
-
-        while (changed)
-        {
-            changed = false;
-
-            foreach (var block in rpo)
-            {
-                if (block == cfg.Entry)
-                    continue;
-
-                // Compute in[B] from predecessors — the rule is shared with
-                // DefiniteAssignmentAnalysis (MustAssignDataflow): normal predecessors
-                // contribute their out-sets, exception predecessors their in-sets (#1664).
-                var inSet = MustAssignDataflow.ComputeInSet(block, allFields, inSets, outSets);
-                if (inSet == null)
-                {
-                    // No predecessors at all (unreachable block) — skip
-                    continue;
-                }
-
-                if (!inSet.SetEquals(inSets[block]))
-                {
-                    inSets[block] = inSet;
-                    changed = true;
-                }
-
-                // out[B] = in[B] ∪ assignedInBlock[B]
-                var newOut = new HashSet<string>(inSet);
-                newOut.UnionWith(assignedInBlock[block]);
-
-                if (!newOut.SetEquals(outSets[block]))
-                {
-                    outSets[block] = newOut;
-                    changed = true;
-                }
-            }
-        }
-
-        // Step 4: Result — find the exit block's normal predecessors and
+        // Step 3: Result — find the exit block's normal predecessors and
         // intersect their out-sets.
         var exitNormalPreds = cfg.Exit.Predecessors;
         if (exitNormalPreds.Count == 0)

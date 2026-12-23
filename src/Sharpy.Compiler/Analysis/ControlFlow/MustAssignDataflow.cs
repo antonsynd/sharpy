@@ -1,7 +1,7 @@
 namespace Sharpy.Compiler.Analysis.ControlFlow;
 
 /// <summary>
-/// The one in-set rule shared by the must-assign (intersection) analyses —
+/// The one in-set rule and fixpoint shared by the must-assign (intersection) analyses —
 /// <see cref="DefiniteAssignmentAnalysis"/> and <see cref="DefiniteFieldAssignmentAnalysis"/>.
 /// </summary>
 /// <remarks>
@@ -25,26 +25,64 @@ namespace Sharpy.Compiler.Analysis.ControlFlow;
 /// </remarks>
 internal static class MustAssignDataflow
 {
-    /// <summary>
-    /// Computes in[<paramref name="block"/>] from its predecessors, or returns <c>null</c> when
-    /// the block has no predecessors of either kind (unreachable — the caller skips it).
-    /// </summary>
-    /// <param name="universe">The full name set (the lattice top for intersection).</param>
-    /// <param name="inSets">Current in-sets; read for exception predecessors.</param>
-    /// <param name="outSets">Current out-sets; read for normal predecessors.</param>
-    public static HashSet<string>? ComputeInSet(
-        BasicBlock block,
+    /// <summary>Runs the must-assign fixpoint to convergence, honouring or ignoring suppression edges.</summary>
+    internal static (Dictionary<BasicBlock, HashSet<string>> InSets, Dictionary<BasicBlock, HashSet<string>> OutSets) RunFixpoint(
+        ControlFlowGraph cfg,
         HashSet<string> universe,
-        IReadOnlyDictionary<BasicBlock, HashSet<string>> inSets,
-        IReadOnlyDictionary<BasicBlock, HashSet<string>> outSets)
-        => ComputeInSet(block, universe, inSets, outSets, edgeWalrus: null);
+        Dictionary<BasicBlock, HashSet<string>> assignedInBlock,
+        IReadOnlyDictionary<BasicBlock, (HashSet<string> WhenTrue, HashSet<string> WhenFalse)>? edgeWalrus,
+        bool honourSuppression)
+    {
+        var inSets = InitializeSets(cfg, universe);
+        var outSets = InitializeSets(cfg, universe);
+
+        var rpo = cfg.GetReversePostOrder();
+        bool changed = true;
+        while (changed)
+        {
+            changed = false;
+            foreach (var block in rpo)
+            {
+                if (block == cfg.Entry)
+                    continue;
+
+                var inSet = ComputeInSet(block, universe, inSets, outSets,
+                    edgeWalrus, honourSuppression);
+                if (inSet == null)
+                    continue;
+
+                // An exception/suppression successor reads THIS block's in-set, so a change here
+                // must re-run the fixpoint even when the out-set is unchanged.
+                if (!inSet.SetEquals(inSets[block]))
+                {
+                    inSets[block] = inSet;
+                    changed = true;
+                }
+
+                var newOut = new HashSet<string>(inSet);
+                newOut.UnionWith(assignedInBlock[block]);
+
+                if (!newOut.SetEquals(outSets[block]))
+                {
+                    outSets[block] = newOut;
+                    changed = true;
+                }
+            }
+        }
+
+        return (inSets, outSets);
+    }
 
     /// <summary>
-    /// Overload with per-edge walrus assignment sets for conditional branch terminators.
+    /// Computes in[<paramref name="block"/>] from its predecessors, or returns <c>null</c> when
+    /// the block has no predecessors of any honoured kind (unreachable — the caller skips it).
     /// When a predecessor has a <see cref="ConditionalBranchTerminator"/> and an entry in
     /// <paramref name="edgeWalrus"/>, its contribution to the in-set is augmented with the
     /// when-true or when-false walrus set depending on which successor this block is.
     /// </summary>
+    /// <param name="universe">The full name set (the lattice top for intersection).</param>
+    /// <param name="inSets">Current in-sets; read for exception and suppression predecessors.</param>
+    /// <param name="outSets">Current out-sets; read for normal predecessors.</param>
     public static HashSet<string>? ComputeInSet(
         BasicBlock block,
         HashSet<string> universe,
@@ -141,7 +179,7 @@ internal static class MustAssignDataflow
     /// The optimistic starting state for a must-assign fixpoint: the entry block holds nothing;
     /// every other block starts at the lattice top and only ever shrinks.
     /// </summary>
-    public static Dictionary<BasicBlock, HashSet<string>> InitializeSets(
+    private static Dictionary<BasicBlock, HashSet<string>> InitializeSets(
         ControlFlowGraph cfg, HashSet<string> universe)
     {
         var sets = new Dictionary<BasicBlock, HashSet<string>>(cfg.Blocks.Count);
