@@ -127,3 +127,19 @@ One serial lane, `claude/simplify-codegen`, cut from `origin/dev`. Every build w
 - @ f8cefb520 — revised before the first pass: D3's owner door replaced by the owner's ruling.
 - @ d1d8c8769 — revised after the 1st pass (NEEDS REVISION, Dimension 4, Dimension 7; also 3, 5, 8, 9): T1 in process, comparing trees; D3 extended; D6 to D9 reworded; one serial lane; K2 to K7 in one form each; 8 candidates dropped.
 - @ cd292e50d — revised after the 2nd pass (NEEDS REVISION, Dimension 4; also 5, 7), no third pass (`## Scope`): T1's routes and stale-build rule (R1); D9's merge clause, D4 (R2); D1's surface by reflection (R3); D3 by construct, removed lines checked (R4); D2's reach rule, T3 and T7 coverage (R5); D8 per node, OPS-8 excepted (R6); D5 to D7 (R7); T3b and a gate per phase.
+
+## Implementation Checklist
+
+Lane `claude/simplify-codegen`, cut from the plan branch's tip def71304d while its pull request is open. Base 36edef5c3; baseline 89623/0/10 @ 36edef5c3 (measured, run 51317672198). T3b's scratch build is a local stack with one commit per candidate; the lane replays it, each commit gated as D2 says.
+
+- [ ] T1 recorder, M1 to M8, A/A — test agent
+- [ ] T2 ledger seeds filed or commented — lead
+- [ ] T3 base record, probes, coverage per configuration, reach list — lead; blocked by T1
+- [ ] T3b scratch stack, tip compared with the base — implementers; blocked by T1, T3
+- [ ] T4 Phase 2, 11 candidates and the comment commit — blocked by T3b
+- [ ] T5 regeneration checks: after T4's first commit, and at each phase close
+- [ ] T6 Phase 3, K2 to K7 — blocked by T4
+- [ ] T7 reviews: Phase 2, Phase 3, each block of Phase 4
+- [ ] T8 Phase 4: operators, patterns, statements, expressions, modules and types, class members, mapper, precedence — blocked by T6
+- [ ] T9 merge `origin/dev`, second base, M1 again, gate — blocked by T8
+- [ ] T10 independent review, Codex review, pull request — blocked by T9
