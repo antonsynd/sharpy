@@ -763,7 +763,7 @@ internal class ClrTypeBridge
     /// Builds the interface list for a CLR type with resolved type arguments (#827).
     /// All public CLR interfaces are enumerated; generic interfaces carry
     /// ResolvedTypeArguments. Non-generic duplicates of generic forms (IEnumerable vs
-    private static bool IsClrDelegateType(Type clrType)
+    internal static bool IsClrDelegateType(Type clrType)
         => typeof(MulticastDelegate).IsAssignableFrom(clrType)
            && clrType != typeof(Delegate)
            && clrType != typeof(MulticastDelegate);

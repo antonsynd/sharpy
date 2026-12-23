@@ -124,55 +124,12 @@ internal class OverloadIndexBuilder
                 index.Modules[moduleName] = moduleOverloads;
             }
 
-            var typeKind = "Class";
-            if (type.IsEnum)
-                typeKind = "Enum";
-            else if (type.IsValueType)
-                typeKind = "Struct";
-            else if (type.IsInterface)
-                typeKind = "Interface";
-            else if (typeof(MulticastDelegate).IsAssignableFrom(type)
-                     && type != typeof(Delegate) && type != typeof(MulticastDelegate))
-                typeKind = "Delegate";
-
             // Skip static classes and [SharpyModule]-decorated classes (they are module containers, not constructible types)
             if ((type.IsAbstract && type.IsSealed && !type.IsInterface) ||
                 type.CustomAttributes.Any(a => a.AttributeType.FullName == "Sharpy.SharpyModuleAttribute"))
                 continue;
 
-            var isException = typeof(Exception).IsAssignableFrom(type);
-            var moduleTypeAttr = type.CustomAttributes.FirstOrDefault(
-                a => a.AttributeType.FullName == "Sharpy.SharpyModuleTypeAttribute");
-            var isModuleType = moduleTypeAttr != null;
-            var pythonName = GetPythonNameFromModuleTypeAttr(moduleTypeAttr);
-
-            // Look up XML documentation for this type
-            string? typeDoc = null;
-            if (_xmlDocReader != null)
-            {
-                var typeMemberId = "T:" + (type.FullName ?? type.Name).Replace('+', '.');
-                var doc = _xmlDocReader.GetMemberDoc(typeMemberId);
-                typeDoc = doc?.Summary;
-            }
-
-            var typeInfo = new DiscoveredTypeInfo
-            {
-                Name = pythonName ?? type.Name,
-                Namespace = type.Namespace ?? string.Empty,
-                ClrTypeName = type.AssemblyQualifiedName ?? type.FullName ?? type.Name,
-                IsException = isException,
-                IsModuleType = isModuleType,
-                BaseTypeName = type.BaseType?.Name,
-                TypeKind = typeKind,
-                Documentation = typeDoc
-            };
-
-            DiscoverTypeMethods(type, typeInfo);
-            DiscoverTypeOperators(type, typeInfo);
-            DiscoverTypeProtocols(type, typeInfo);
-            DiscoverTypeProperties(type, typeInfo);
-
-            moduleOverloads.Types.Add(typeInfo);
+            moduleOverloads.Types.Add(DescribeType(type, type.Namespace));
         }
     }
 
@@ -202,54 +159,62 @@ internal class OverloadIndexBuilder
                 if (nestedType.Name.StartsWith("<"))
                     continue;
 
-                var typeKind = "Class";
-                if (nestedType.IsEnum)
-                    typeKind = "Enum";
-                else if (nestedType.IsValueType)
-                    typeKind = "Struct";
-                else if (nestedType.IsInterface)
-                    typeKind = "Interface";
-                else if (typeof(MulticastDelegate).IsAssignableFrom(nestedType)
-                         && nestedType != typeof(Delegate) && nestedType != typeof(MulticastDelegate))
-                    typeKind = "Delegate";
-
                 if (nestedType.IsAbstract && nestedType.IsSealed && !nestedType.IsInterface)
                     continue;
 
-                var isException = typeof(Exception).IsAssignableFrom(nestedType);
-
-                var moduleTypeAttr = nestedType.CustomAttributes.FirstOrDefault(
-                    a => a.AttributeType.FullName == "Sharpy.SharpyModuleTypeAttribute");
-                var pythonName = GetPythonNameFromModuleTypeAttr(moduleTypeAttr);
-
-                string? typeDoc = null;
-                if (_xmlDocReader != null)
-                {
-                    var typeMemberId = "T:" + (nestedType.FullName ?? nestedType.Name).Replace('+', '.');
-                    var doc = _xmlDocReader.GetMemberDoc(typeMemberId);
-                    typeDoc = doc?.Summary;
-                }
-
-                var typeInfo = new DiscoveredTypeInfo
-                {
-                    Name = pythonName ?? nestedType.Name,
-                    Namespace = moduleClass.Namespace ?? string.Empty,
-                    ClrTypeName = nestedType.AssemblyQualifiedName ?? nestedType.FullName ?? nestedType.Name,
-                    IsException = isException,
-                    IsModuleType = true,
-                    BaseTypeName = nestedType.BaseType?.Name,
-                    TypeKind = typeKind,
-                    Documentation = typeDoc
-                };
-
-                DiscoverTypeMethods(nestedType, typeInfo);
-                DiscoverTypeOperators(nestedType, typeInfo);
-                DiscoverTypeProtocols(nestedType, typeInfo);
-                DiscoverTypeProperties(nestedType, typeInfo);
-
+                // A nested type is always its module's own, with or without the attribute.
+                var typeInfo = DescribeType(nestedType, moduleClass.Namespace);
+                typeInfo.IsModuleType = true;
                 moduleOverloads.Types.Add(typeInfo);
             }
         }
+    }
+
+    /// <summary>
+    /// Describes one public type and its members. The caller adds the result to its module.
+    /// </summary>
+    private DiscoveredTypeInfo DescribeType(Type type, string? namespaceName)
+    {
+        var typeKind = "Class";
+        if (type.IsEnum)
+            typeKind = "Enum";
+        else if (type.IsValueType)
+            typeKind = "Struct";
+        else if (type.IsInterface)
+            typeKind = "Interface";
+        else if (ClrTypeBridge.IsClrDelegateType(type))
+            typeKind = "Delegate";
+
+        var moduleTypeAttr = type.CustomAttributes.FirstOrDefault(
+            a => a.AttributeType.FullName == "Sharpy.SharpyModuleTypeAttribute");
+
+        // Look up XML documentation for this type
+        string? typeDoc = null;
+        if (_xmlDocReader != null)
+        {
+            var typeMemberId = "T:" + (type.FullName ?? type.Name).Replace('+', '.');
+            var doc = _xmlDocReader.GetMemberDoc(typeMemberId);
+            typeDoc = doc?.Summary;
+        }
+
+        var typeInfo = new DiscoveredTypeInfo
+        {
+            Name = GetPythonNameFromModuleTypeAttr(moduleTypeAttr) ?? type.Name,
+            Namespace = namespaceName ?? string.Empty,
+            ClrTypeName = type.AssemblyQualifiedName ?? type.FullName ?? type.Name,
+            IsException = typeof(Exception).IsAssignableFrom(type),
+            IsModuleType = moduleTypeAttr != null,
+            BaseTypeName = type.BaseType?.Name,
+            TypeKind = typeKind,
+            Documentation = typeDoc
+        };
+
+        DiscoverTypeMethods(type, typeInfo);
+        DiscoverTypeOperators(type, typeInfo);
+        DiscoverTypeProtocols(type, typeInfo);
+        DiscoverTypeProperties(type, typeInfo);
+
+        return typeInfo;
     }
 
     /// <summary>
