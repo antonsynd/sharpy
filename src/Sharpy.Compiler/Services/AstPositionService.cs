@@ -35,15 +35,7 @@ public sealed class AstPositionService
     /// <returns>The innermost node, or null if position is outside all nodes</returns>
     public Node? FindInnermostNode(Module module, int line, int column)
     {
-        if (module is null)
-            throw new ArgumentNullException(nameof(module));
-        if (line < 1)
-            throw new ArgumentOutOfRangeException(nameof(line), "Line number must be at least 1.");
-        if (column < 1)
-            throw new ArgumentOutOfRangeException(nameof(column), "Column number must be at least 1.");
-
-        var path = new List<Node>();
-        FindNodesAtPosition(module, line, column, path);
+        var path = FindAllContainingNodes(module, line, column);
         return path.Count > 0 ? path[^1] : null;
     }
 
@@ -102,7 +94,7 @@ public sealed class AstPositionService
         path.Add(node);
 
         // Check children and recurse into the one that contains the position
-        foreach (var child in GetChildren(node))
+        foreach (var child in node.GetChildNodes())
         {
             if (ContainsPosition(child, line, column))
             {
@@ -134,14 +126,5 @@ public sealed class AstPositionService
             return false;
 
         return true;
-    }
-
-    /// <summary>
-    /// Gets all child nodes of a given node.
-    /// Delegates to each node's own <see cref="Node.GetChildNodes"/> implementation.
-    /// </summary>
-    private static IEnumerable<Node> GetChildren(Node node)
-    {
-        return node.GetChildNodes();
     }
 }
