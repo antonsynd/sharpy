@@ -207,13 +207,18 @@ internal sealed class DocumentState : IDisposable
         => result.Ast != null && result.SymbolTable != null && result.SemanticQuery != null;
 
     /// <summary>
-    /// Records <paramref name="result"/> as the last-good snapshot when it is queryable. Caller
-    /// holds <see cref="_stateLock"/>. Called from every cache-write site so a result that reaches
-    /// the cache by ANY path — full analysis, unchanged-AST reuse, or scoped body re-check — is a
-    /// candidate; missing one would make the fallback silently depend on which path ran.
+    /// Caches <paramref name="result"/> with its parse, and records it as the last-good snapshot
+    /// when it is queryable. Caller holds <see cref="_stateLock"/> and has checked
+    /// <see cref="CanCache"/>. The one write for every analysis path — full analysis,
+    /// unchanged-AST reuse, or scoped body re-check — so each result is a last-good candidate;
+    /// missing one would make the fallback silently depend on which path ran.
     /// </summary>
-    private void RecordLastGood(SemanticResult result, SourceText sourceText)
+    private void CommitToCache(SemanticResult result, ParseResult? parse, SourceText sourceText)
     {
+        _previousAnalysis = result;
+        _previousParseResult = parse;
+        CachedAnalysis = result;
+        CachedParseResult = parse;
         if (IsQueryable(result))
         {
             _lastGoodAnalysis = result;
@@ -291,10 +296,7 @@ internal sealed class DocumentState : IDisposable
                     {
                         if (CanCache(versionAtStart, optionsGeneration))
                         {
-                            _previousParseResult = newParse;
-                            CachedAnalysis = previousAnalysis;
-                            CachedParseResult = newParse;
-                            RecordLastGood(previousAnalysis, sourceTextAtStart);
+                            CommitToCache(previousAnalysis, newParse, sourceTextAtStart);
                         }
                     }
                     return previousAnalysis;
@@ -313,11 +315,7 @@ internal sealed class DocumentState : IDisposable
                         {
                             if (CanCache(versionAtStart, optionsGeneration))
                             {
-                                _previousAnalysis = partialResult;
-                                _previousParseResult = newParse;
-                                CachedAnalysis = partialResult;
-                                CachedParseResult = newParse;
-                                RecordLastGood(partialResult, sourceTextAtStart);
+                                CommitToCache(partialResult, newParse, sourceTextAtStart);
                             }
                             // Note: If version changed, we still return the result (best-effort).
                             // The next analysis cycle will produce a fresh result for the new version.
@@ -353,11 +351,7 @@ internal sealed class DocumentState : IDisposable
                 // would poison the cache — the next caller must retry.
                 if (CanCache(versionAtStart, optionsGeneration) && !IsCancelledResult(result))
                 {
-                    _previousAnalysis = result;
-                    _previousParseResult = parseForCache;
-                    CachedAnalysis = result;
-                    CachedParseResult = parseForCache;
-                    RecordLastGood(result, sourceTextAtStart);
+                    CommitToCache(result, parseForCache, sourceTextAtStart);
                 }
             }
             return result;
