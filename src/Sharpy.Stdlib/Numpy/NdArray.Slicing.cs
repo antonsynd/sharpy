@@ -63,8 +63,8 @@ namespace Sharpy
             int defaultStart = step > 0 ? 0 : axisLength - 1;
             int defaultStop = step > 0 ? axisLength : -1;
 
-            int start = NormalizeStart(Start, axisLength, step, defaultStart);
-            int stop = NormalizeStop(Stop, axisLength, step, defaultStop);
+            int start = NormalizeBound(Start, axisLength, step, defaultStart);
+            int stop = NormalizeBound(Stop, axisLength, step, defaultStop);
 
             int length;
             if (step > 0)
@@ -79,48 +79,7 @@ namespace Sharpy
             return (start, stop, step, length);
         }
 
-        private static int NormalizeStart(int? value, int axisLength, int step, int @default)
-        {
-            if (!value.HasValue)
-            {
-                return @default;
-            }
-
-            int v = value.Value;
-            if (v < 0)
-            {
-                v += axisLength;
-            }
-
-            if (step > 0)
-            {
-                if (v < 0)
-                {
-                    v = 0;
-                }
-
-                if (v > axisLength)
-                {
-                    v = axisLength;
-                }
-            }
-            else
-            {
-                if (v < 0)
-                {
-                    v = -1;
-                }
-
-                if (v > axisLength - 1)
-                {
-                    v = axisLength - 1;
-                }
-            }
-
-            return v;
-        }
-
-        private static int NormalizeStop(int? value, int axisLength, int step, int @default)
+        private static int NormalizeBound(int? value, int axisLength, int step, int @default)
         {
             if (!value.HasValue)
             {

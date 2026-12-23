@@ -1733,15 +1733,15 @@ namespace Sharpy.SocketModule
         public static double? Getdefaulttimeout()
         {
             {
-                var __ctx_2 = global::Sharpy.SocketModule.SocketModuleModule._Lock;
-                __ctx_2.Enter();
+                var __ctx_0 = global::Sharpy.SocketModule.SocketModuleModule._Lock;
+                __ctx_0.Enter();
                 try
                 {
                     return global::Sharpy.SocketModule.SocketModuleModule._DefaultTimeout;
                 }
                 finally
                 {
-                    __ctx_2.Exit();
+                    __ctx_0.Exit();
                 }
             }
         }
@@ -1753,15 +1753,15 @@ namespace Sharpy.SocketModule
         {
             global::Sharpy.SocketModule.SocketModuleModule._CheckTimeout(timeout);
             {
-                var __ctx_3 = global::Sharpy.SocketModule.SocketModuleModule._Lock;
-                __ctx_3.Enter();
+                var __ctx_1 = global::Sharpy.SocketModule.SocketModuleModule._Lock;
+                __ctx_1.Enter();
                 try
                 {
                     global::Sharpy.SocketModule.SocketModuleModule._DefaultTimeout__set(timeout);
                 }
                 finally
                 {
-                    __ctx_3.Exit();
+                    __ctx_1.Exit();
                 }
             }
         }
@@ -1772,21 +1772,7 @@ namespace Sharpy.SocketModule
         /// </summary>
         public static global::Sharpy.SocketModule.Socket CreateConnection((string host, int port) address)
         {
-            double? @default = null;
-            {
-                var __ctx_4 = global::Sharpy.SocketModule.SocketModuleModule._Lock;
-                __ctx_4.Enter();
-                try
-                {
-                    @default = global::Sharpy.SocketModule.SocketModuleModule._DefaultTimeout;
-                }
-                finally
-                {
-                    __ctx_4.Exit();
-                }
-            }
-
-            return global::Sharpy.SocketModule.SocketModuleModule.CreateConnection(address, @default);
+            return global::Sharpy.SocketModule.SocketModuleModule.CreateConnection(address, global::Sharpy.SocketModule.SocketModuleModule.Getdefaulttimeout());
         }
 
         /// <summary>
@@ -2643,20 +2629,7 @@ namespace Sharpy.SocketModule
             }
 
             this._Timeout = null;
-            double? @default = null;
-            {
-                var __ctx_0 = global::Sharpy.SocketModule.SocketModuleModule._Lock;
-                __ctx_0.Enter();
-                try
-                {
-                    @default = global::Sharpy.SocketModule.SocketModuleModule._DefaultTimeout;
-                }
-                finally
-                {
-                    __ctx_0.Exit();
-                }
-            }
-
+            double? @default = global::Sharpy.SocketModule.SocketModuleModule.Getdefaulttimeout();
             if (@default is not null)
             {
                 this.Settimeout(@default.Value);
@@ -2674,20 +2647,7 @@ namespace Sharpy.SocketModule
         {
             this._Socket = existing;
             this.Settimeout(null);
-            double? @default = null;
-            {
-                var __ctx_1 = global::Sharpy.SocketModule.SocketModuleModule._Lock;
-                __ctx_1.Enter();
-                try
-                {
-                    @default = global::Sharpy.SocketModule.SocketModuleModule._DefaultTimeout;
-                }
-                finally
-                {
-                    __ctx_1.Exit();
-                }
-            }
-
+            double? @default = global::Sharpy.SocketModule.SocketModuleModule.Getdefaulttimeout();
             if (@default is not null)
             {
                 this.Settimeout(@default.Value);

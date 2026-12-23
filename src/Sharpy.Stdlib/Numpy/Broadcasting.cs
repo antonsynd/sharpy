@@ -184,13 +184,7 @@ namespace Sharpy
             _flatOffset = source._offset;
             _position = 0;
 
-            int total = 1;
-            for (int i = 0; i < targetShape.Length; i++)
-            {
-                total = checked(total * targetShape[i]);
-            }
-
-            _total = total;
+            _total = Numpy.ProductOfShapeChecked(targetShape);
         }
 
         /// <summary>Total number of elements that will be produced.</summary>
@@ -198,6 +192,9 @@ namespace Sharpy
 
         /// <summary>True once <see cref="Total"/> elements have been visited.</summary>
         public bool IsDone => _position >= _total;
+
+        /// <summary>Flat offset of the current element in the source's data buffer.</summary>
+        public int Offset => _flatOffset;
 
         /// <summary>Current element value at the current logical position.</summary>
         public T Current => _source._data[_flatOffset];

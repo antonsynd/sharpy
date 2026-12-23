@@ -1,8 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
-using System.Runtime.InteropServices;
-using System.Threading.Tasks;
 
 namespace Sharpy
 {
@@ -64,12 +61,9 @@ namespace Sharpy
                     new List<string>(args),
                     exitCode, stdoutStr, stderrStr);
 
-                if (check && exitCode != 0)
+                if (check)
                 {
-                    throw new CalledProcessError(
-                        exitCode,
-                        new List<string>(args),
-                        stdoutStr, stderrStr);
+                    result.CheckReturncode();
                 }
 
                 return result;

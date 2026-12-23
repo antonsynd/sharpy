@@ -333,30 +333,23 @@ namespace Sharpy
 
             string numStr = json.Substring(start, index - start);
 
-            if (isFloat)
+            // Try int first, then long, then fall back to double
+            if (!isFloat)
             {
-                if (double.TryParse(numStr, NumberStyles.Float, CultureInfo.InvariantCulture, out double d))
+                if (int.TryParse(numStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out int i))
                 {
-                    return d;
+                    return i;
                 }
 
-                throw new JSONDecodeError("Invalid number: " + numStr, json, start);
+                if (long.TryParse(numStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out long l))
+                {
+                    return l;
+                }
             }
 
-            // Try int first, then long, then fall back to double
-            if (int.TryParse(numStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out int i))
+            if (double.TryParse(numStr, NumberStyles.Float, CultureInfo.InvariantCulture, out double d))
             {
-                return i;
-            }
-
-            if (long.TryParse(numStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out long l))
-            {
-                return l;
-            }
-
-            if (double.TryParse(numStr, NumberStyles.Float, CultureInfo.InvariantCulture, out double dbl))
-            {
-                return dbl;
+                return d;
             }
 
             throw new JSONDecodeError("Invalid number: " + numStr, json, start);
@@ -400,28 +393,19 @@ namespace Sharpy
                 }
 
                 index++; // skip colon
-                SkipWhitespace(json, ref index);
 
                 object? value = ParseValue(json, ref index, objectHook, depth);
                 dict[key] = value;
 
                 SkipWhitespace(json, ref index);
 
-                if (index >= json.Length)
-                {
-                    throw new JSONDecodeError(
-                        "Expecting ',' delimiter or '}'",
-                        json,
-                        index);
-                }
-
-                if (json[index] == '}')
+                if (index < json.Length && json[index] == '}')
                 {
                     index++;
                     return objectHook != null ? objectHook(dict) : dict;
                 }
 
-                if (json[index] != ',')
+                if (index >= json.Length || json[index] != ',')
                 {
                     throw new JSONDecodeError(
                         "Expecting ',' delimiter or '}'",
@@ -449,27 +433,18 @@ namespace Sharpy
 
             while (true)
             {
-                SkipWhitespace(json, ref index);
                 object? value = ParseValue(json, ref index, objectHook, depth);
                 list.Append(value);
 
                 SkipWhitespace(json, ref index);
 
-                if (index >= json.Length)
-                {
-                    throw new JSONDecodeError(
-                        "Expecting ',' delimiter or ']'",
-                        json,
-                        index);
-                }
-
-                if (json[index] == ']')
+                if (index < json.Length && json[index] == ']')
                 {
                     index++;
                     return list;
                 }
 
-                if (json[index] != ',')
+                if (index >= json.Length || json[index] != ',')
                 {
                     throw new JSONDecodeError(
                         "Expecting ',' delimiter or ']'",
@@ -483,8 +458,7 @@ namespace Sharpy
 
         private static object? ParseLiteral(string json, ref int index, string literal, object? value)
         {
-            if (index + literal.Length > json.Length ||
-                json.Substring(index, literal.Length) != literal)
+            if (string.CompareOrdinal(json, index, literal, 0, literal.Length) != 0)
             {
                 throw new JSONDecodeError(
                     "Expecting value",

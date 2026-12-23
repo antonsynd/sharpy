@@ -28,7 +28,7 @@ namespace Sharpy
             }
 
             int ndim = arrays[0].Ndim;
-            int normalizedAxis = NormalizeAxisForRank(axis, ndim);
+            int normalizedAxis = NormalizeAxis(axis, ndim);
 
             // Validate every input has the same rank, and the same shape on every non-axis dim.
             int axisTotal = 0;
@@ -46,7 +46,7 @@ namespace Sharpy
                         $"all the input arrays must have same number of dimensions, but the array at index 0 has {ndim} dimension(s) and the array at index {i} has {arr.Ndim} dimension(s)");
                 }
 
-                var shape = arr.Shape;
+                var shape = arr._shape;
                 for (int d = 0; d < ndim; d++)
                 {
                     if (d == normalizedAxis)
@@ -54,10 +54,10 @@ namespace Sharpy
                         continue;
                     }
 
-                    if (shape[d] != arrays[0].Shape[d])
+                    if (shape[d] != arrays[0]._shape[d])
                     {
                         throw new ValueError(
-                            $"all the input array dimensions except for the concatenation axis must match exactly, but along dimension {d}, the array at index 0 has size {arrays[0].Shape[d]} and the array at index {i} has size {shape[d]}");
+                            $"all the input array dimensions except for the concatenation axis must match exactly, but along dimension {d}, the array at index 0 has size {arrays[0]._shape[d]} and the array at index {i} has size {shape[d]}");
                     }
                 }
 
@@ -66,12 +66,7 @@ namespace Sharpy
 
             int[] outShape = arrays[0].Shape;
             outShape[normalizedAxis] = axisTotal;
-            int outSize = 1;
-            for (int i = 0; i < outShape.Length; i++)
-            {
-                outSize = checked(outSize * outShape[i]);
-            }
-
+            int outSize = ProductOfShapeChecked(outShape);
             var outData = new double[outSize];
 
             // Copy each input along the concatenation axis into the destination buffer.
@@ -79,7 +74,7 @@ namespace Sharpy
             foreach (var arr in arrays)
             {
                 CopyArrayIntoDest(arr, outData, outShape, normalizedAxis, writeOffsetAlongAxis);
-                writeOffsetAlongAxis += arr.Shape[normalizedAxis];
+                writeOffsetAlongAxis += arr._shape[normalizedAxis];
             }
 
             return new NdArray<double>(outData, outShape);
@@ -105,7 +100,7 @@ namespace Sharpy
 
             int innerNdim = arrays[0].Ndim;
             int outRank = innerNdim + 1;
-            int normalizedAxis = NormalizeAxisForRank(axis, outRank);
+            int normalizedAxis = NormalizeAxis(axis, outRank);
 
             // Every input must share the same shape.
             for (int i = 1; i < arrays.Length; i++)
@@ -117,7 +112,7 @@ namespace Sharpy
 
                 for (int d = 0; d < innerNdim; d++)
                 {
-                    if (arrays[i].Shape[d] != arrays[0].Shape[d])
+                    if (arrays[i]._shape[d] != arrays[0]._shape[d])
                     {
                         throw new ValueError("all input arrays must have the same shape");
                     }
@@ -135,7 +130,7 @@ namespace Sharpy
                 }
                 else
                 {
-                    expandedShape[d] = arrays[0].Shape[srcShapeIdx++];
+                    expandedShape[d] = arrays[0]._shape[srcShapeIdx++];
                 }
             }
 
@@ -228,7 +223,7 @@ namespace Sharpy
                 throw new ArgumentNullException(nameof(indices));
             }
 
-            int normalizedAxis = NormalizeAxisForRank(axis, a.Ndim);
+            int normalizedAxis = NormalizeAxis(axis, a.Ndim);
             int axisLen = a.Shape[normalizedAxis];
 
             // Build slice boundaries: 0, indices..., axisLen.
@@ -308,7 +303,7 @@ namespace Sharpy
                 throw new ValueError("number sections must be larger than 0.");
             }
 
-            int normalizedAxis = NormalizeAxisForRank(axis, a.Ndim);
+            int normalizedAxis = NormalizeAxis(axis, a.Ndim);
             int axisLen = a.Shape[normalizedAxis];
 
             if (axisLen % sections != 0)
@@ -354,12 +349,7 @@ namespace Sharpy
             int[] shape = Broadcasting.BroadcastShapes(condition.Shape, x.Shape);
             shape = Broadcasting.BroadcastShapes(shape, y.Shape);
 
-            int total = 1;
-            for (int i = 0; i < shape.Length; i++)
-            {
-                total = checked(total * shape[i]);
-            }
-
+            int total = ProductOfShapeChecked(shape);
             var data = new double[total];
             var itc = new BroadcastedIterator<bool>(condition, shape);
             var itx = new BroadcastedIterator<double>(x, shape);
@@ -412,18 +402,6 @@ namespace Sharpy
 
         // -- Internal helpers -------------------------------------------------------
 
-        private static int NormalizeAxisForRank(int axis, int rank)
-        {
-            int a = axis < 0 ? axis + rank : axis;
-            if (a < 0 || a >= rank)
-            {
-                // numpy raises AxisError, a ValueError (and IndexError) subclass (#2461).
-                throw new ValueError($"axis {axis} is out of bounds for array of dimension {rank}");
-            }
-
-            return a;
-        }
-
         // Copy elements from `src` into `dest` at position `writeOffsetAlongAxis` along `axis`,
         // where `dest` has shape `destShape` in row-major order.
         private static void CopyArrayIntoDest(
@@ -433,53 +411,26 @@ namespace Sharpy
             int axis,
             int writeOffsetAlongAxis)
         {
-            int ndim = destShape.Length;
+            // Computed before the early return: for a zero-size result whose axis lengths sum past
+            // int.MaxValue this is where the overflow is raised.
+            var destStrides = NdArray<double>.ComputeStrides(destShape);
 
-            // Compute row-major strides for the destination.
-            var destStrides = new int[ndim];
-            int stride = 1;
-            for (int i = ndim - 1; i >= 0; i--)
+            // Nothing to write, and the view constructor below rejects the negative offset that a
+            // wrapped length gives.
+            if (src.Size == 0)
             {
-                destStrides[i] = stride;
-                stride = checked(stride * destShape[i]);
+                return;
             }
 
-            // Walk src in row-major order, mapping each element to its destination offset.
-            var srcShape = src.Shape;
-            var index = new int[ndim];
-            int srcSize = src.Size;
-
-            for (int flat = 0; flat < srcSize; flat++)
+            var window = new NdArray<double>(
+                dest, src._shape, destStrides, writeOffsetAlongAxis * destStrides[axis]);
+            var srcIter = new BroadcastedIterator<double>(src, src._shape);
+            var windowIter = new BroadcastedIterator<double>(window, src._shape);
+            for (int i = 0; i < src.Size; i++)
             {
-                // Compute the source offset using src's actual strides (which may include views).
-                int srcOffset = src._offset;
-                for (int d = 0; d < ndim; d++)
-                {
-                    srcOffset += index[d] * src._strides[d];
-                }
-
-                // Compute the destination offset: same index but with `writeOffsetAlongAxis`
-                // shifting the position along the concat axis.
-                int destOffset = 0;
-                for (int d = 0; d < ndim; d++)
-                {
-                    int destIdx = d == axis ? index[d] + writeOffsetAlongAxis : index[d];
-                    destOffset += destIdx * destStrides[d];
-                }
-
-                dest[destOffset] = src._data[srcOffset];
-
-                // Increment N-D index in row-major order based on src shape.
-                for (int d = ndim - 1; d >= 0; d--)
-                {
-                    index[d]++;
-                    if (index[d] < srcShape[d])
-                    {
-                        break;
-                    }
-
-                    index[d] = 0;
-                }
+                dest[windowIter.Offset] = srcIter.Current;
+                srcIter.MoveNext();
+                windowIter.MoveNext();
             }
         }
     }

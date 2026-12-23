@@ -333,14 +333,13 @@ namespace Sharpy
 
         public double QuickRatio()
         {
-            var fullBCount = new Dictionary<T, int>();
+            var avail = new Dictionary<T, int>();
             foreach (var elt in _b)
             {
-                fullBCount.TryGetValue(elt, out int count);
-                fullBCount[elt] = count + 1;
+                avail.TryGetValue(elt, out int count);
+                avail[elt] = count + 1;
             }
 
-            var avail = new Dictionary<T, int>(fullBCount);
             int matches = 0;
             foreach (var elt in _a)
             {

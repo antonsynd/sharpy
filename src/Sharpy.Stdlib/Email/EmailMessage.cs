@@ -25,27 +25,21 @@ namespace Sharpy
 
         public string? GetItem(string name)
         {
-            for (int i = 0; i < _headers.Count; i++)
-            {
-                if (string.Equals(_headers[i].name, name, StringComparison.OrdinalIgnoreCase))
-                {
-                    return _headers[i].value;
-                }
-            }
-            return null;
+            int i = IndexOfHeader(name);
+            return i >= 0 ? _headers[i].value : null;
         }
 
         public void SetItem(string name, string value)
         {
-            for (int i = 0; i < _headers.Count; i++)
+            int i = IndexOfHeader(name);
+            if (i >= 0)
             {
-                if (string.Equals(_headers[i].name, name, StringComparison.OrdinalIgnoreCase))
-                {
-                    _headers[i] = (name, value);
-                    return;
-                }
+                _headers[i] = (name, value);
             }
-            _headers.Add((name, value));
+            else
+            {
+                _headers.Add((name, value));
+            }
         }
 
         public void DelItem(string name)
@@ -63,14 +57,7 @@ namespace Sharpy
                 throw new AttributeError("'NoneType' object has no attribute 'lower'");
             }
 
-            for (int i = 0; i < _headers.Count; i++)
-            {
-                if (string.Equals(_headers[i].name, name, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-            return false;
+            return IndexOfHeader(name) >= 0;
         }
 
         public List<string> Keys()
@@ -121,17 +108,19 @@ namespace Sharpy
             _headers.Add((name, value));
         }
 
-        public void ReplaceHeader(string name, string value)
+        public void ReplaceHeader(string name, string value) => SetItem(name, value);
+
+        // First header with the given name (case-insensitive), or -1.
+        private int IndexOfHeader(string name)
         {
             for (int i = 0; i < _headers.Count; i++)
             {
                 if (string.Equals(_headers[i].name, name, StringComparison.OrdinalIgnoreCase))
                 {
-                    _headers[i] = (name, value);
-                    return;
+                    return i;
                 }
             }
-            _headers.Add((name, value));
+            return -1;
         }
     }
 

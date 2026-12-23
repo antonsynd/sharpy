@@ -20,7 +20,6 @@ namespace Sharpy
     {
         private readonly System.Collections.Generic.List<KeyValuePair<K, V>> _items;
         private readonly System.Collections.Generic.Dictionary<K, int> _index;
-        private bool _hasNullKey;
         private int _nullIndex;
 
         private static bool IsNullKey(K key) => key is null;
@@ -58,14 +57,7 @@ namespace Sharpy
         {
             get
             {
-                if (IsNullKey(key))
-                {
-                    if (!_hasNullKey)
-                        throw new KeyError(null);
-                    return _items[_nullIndex].Value;
-                }
-
-                if (!_index.TryGetValue(key, out int idx))
+                if (!TryFindIndex(key, out int idx))
                 {
                     throw new KeyError(key);
                 }
@@ -73,28 +65,13 @@ namespace Sharpy
             }
             set
             {
-                if (IsNullKey(key))
-                {
-                    if (_hasNullKey)
-                    {
-                        _items[_nullIndex] = new KeyValuePair<K, V>(key, value);
-                    }
-                    else
-                    {
-                        _nullIndex = _items.Count;
-                        _hasNullKey = true;
-                        _items.Add(new KeyValuePair<K, V>(key, value));
-                    }
-                    return;
-                }
-
-                if (_index.TryGetValue(key, out int idx))
+                if (TryFindIndex(key, out int idx))
                 {
                     _items[idx] = new KeyValuePair<K, V>(key, value);
                 }
                 else
                 {
-                    _index[key] = _items.Count;
+                    SetIndex(key, _items.Count);
                     _items.Add(new KeyValuePair<K, V>(key, value));
                 }
             }
@@ -108,12 +85,7 @@ namespace Sharpy
         /// <summary>
         /// Check if the dictionary contains the given key.
         /// </summary>
-        public bool ContainsKey(K key)
-        {
-            if (IsNullKey(key))
-                return _hasNullKey;
-            return _index.ContainsKey(key);
-        }
+        public bool ContainsKey(K key) => TryFindIndex(key, out _);
 
         /// <inheritdoc cref="ContainsKey"/>
         public bool Contains(K key) => ContainsKey(key);
@@ -123,16 +95,7 @@ namespace Sharpy
         /// </summary>
         public V Pop(K key)
         {
-            if (IsNullKey(key))
-            {
-                if (!_hasNullKey)
-                    throw new KeyError(null);
-                V val = _items[_nullIndex].Value;
-                RemoveAtIndex(_nullIndex);
-                return val;
-            }
-
-            if (!_index.TryGetValue(key, out int idx))
+            if (!TryFindIndex(key, out int idx))
             {
                 throw new KeyError(key);
             }
@@ -147,16 +110,7 @@ namespace Sharpy
         /// </summary>
         public V Pop(K key, V @default)
         {
-            if (IsNullKey(key))
-            {
-                if (!_hasNullKey)
-                    return @default;
-                V val = _items[_nullIndex].Value;
-                RemoveAtIndex(_nullIndex);
-                return val;
-            }
-
-            if (!_index.TryGetValue(key, out int idx))
+            if (!TryFindIndex(key, out int idx))
             {
                 return @default;
             }
@@ -189,19 +143,9 @@ namespace Sharpy
         /// </summary>
         public void MoveToEnd(K key, bool last = true)
         {
-            int idx;
-            if (IsNullKey(key))
+            if (!TryFindIndex(key, out int idx))
             {
-                if (!_hasNullKey)
-                    throw new KeyError(null);
-                idx = _nullIndex;
-            }
-            else
-            {
-                if (!_index.TryGetValue(key, out idx))
-                {
-                    throw new KeyError(key);
-                }
+                throw new KeyError(key);
             }
 
             var kvp = _items[idx];
@@ -209,21 +153,18 @@ namespace Sharpy
 
             if (last)
             {
-                if (IsNullKey(key))
-                {
-                    _nullIndex = _items.Count;
-                    _hasNullKey = true;
-                }
-                else
-                {
-                    _index[key] = _items.Count;
-                }
+                SetIndex(key, _items.Count);
                 _items.Add(kvp);
             }
             else
             {
                 _items.Insert(0, kvp);
-                RebuildIndex();
+                // Clear first: a key whose hash changed after insertion leaves a stale entry behind.
+                // The None slot is reset with it, because a key's hash can raise part-way through
+                // the renumbering and the slot must not keep a position that now holds another item.
+                _index.Clear();
+                _nullIndex = -1;
+                ReindexFrom(0);
             }
         }
 
@@ -234,7 +175,6 @@ namespace Sharpy
         {
             _items.Clear();
             _index.Clear();
-            _hasNullKey = false;
             _nullIndex = -1;
         }
 
@@ -298,12 +238,7 @@ namespace Sharpy
         // returned 0 for a missing key of an OrderedDict[str, int] where python returns None (#2054).
         public Optional<V> Get(K key)
         {
-            if (IsNullKey(key))
-            {
-                return _hasNullKey ? Optional<V>.Some(_items[_nullIndex].Value) : Optional<V>.None;
-            }
-
-            if (_index.TryGetValue(key, out int idx))
+            if (TryFindIndex(key, out int idx))
             {
                 return Optional<V>.Some(_items[idx].Value);
             }
@@ -315,12 +250,7 @@ namespace Sharpy
         /// </summary>
         public V Get(K key, V @default)
         {
-            if (IsNullKey(key))
-            {
-                return _hasNullKey ? _items[_nullIndex].Value : @default;
-            }
-
-            if (_index.TryGetValue(key, out int idx))
+            if (TryFindIndex(key, out int idx))
             {
                 return _items[idx].Value;
             }
@@ -383,6 +313,29 @@ namespace Sharpy
         /// <summary>OrderedDict != ChainMap.</summary>
         public static bool operator !=(OrderedDict<K, V>? left, ChainMap<K, V>? right) => !(left == right);
 
+        private bool TryFindIndex(K key, out int idx)
+        {
+            if (IsNullKey(key))
+            {
+                idx = _nullIndex;
+                return idx >= 0;
+            }
+
+            return _index.TryGetValue(key, out idx);
+        }
+
+        private void SetIndex(K key, int idx)
+        {
+            if (IsNullKey(key))
+            {
+                _nullIndex = idx;
+            }
+            else
+            {
+                _index[key] = idx;
+            }
+        }
+
         private void RemoveAtIndex(int idx)
         {
             K key = _items[idx].Key;
@@ -390,7 +343,6 @@ namespace Sharpy
 
             if (IsNullKey(key))
             {
-                _hasNullKey = false;
                 _nullIndex = -1;
             }
             else
@@ -398,39 +350,22 @@ namespace Sharpy
                 _index.Remove(key);
             }
 
-            // Rebuild indices for items after the removed one
-            for (int i = idx; i < _items.Count; i++)
+            // A None item can be in the list while the slot is empty: it was moved through a stale
+            // index entry (a key whose hash changed while stored), or a hash raised part-way through
+            // MoveToEnd. Renumbering does not bring it back into lookup, and never did.
+            bool hasNullKey = _nullIndex >= 0;
+            ReindexFrom(idx);
+            if (!hasNullKey)
             {
-                K k = _items[i].Key;
-                if (IsNullKey(k))
-                {
-                    _nullIndex = i;
-                }
-                else
-                {
-                    _index[k] = i;
-                }
+                _nullIndex = -1;
             }
         }
 
-        private void RebuildIndex()
+        private void ReindexFrom(int start)
         {
-            _index.Clear();
-            _hasNullKey = false;
-            _nullIndex = -1;
-
-            for (int i = 0; i < _items.Count; i++)
+            for (int i = start; i < _items.Count; i++)
             {
-                K k = _items[i].Key;
-                if (IsNullKey(k))
-                {
-                    _hasNullKey = true;
-                    _nullIndex = i;
-                }
-                else
-                {
-                    _index[k] = i;
-                }
+                SetIndex(_items[i].Key, i);
             }
         }
     }

@@ -48,14 +48,7 @@ namespace Sharpy
         /// <summary>
         /// Gets the network mask.
         /// </summary>
-        public IPv4Address Netmask
-        {
-            get
-            {
-                uint mask = _prefixLength == 0 ? 0 : 0xFFFFFFFFU << (32 - _prefixLength);
-                return new IPv4Address(mask);
-            }
-        }
+        public IPv4Address Netmask => new IPv4Address(PrefixMask(_prefixLength));
 
         /// <summary>
         /// Gets the host mask.
@@ -73,16 +66,11 @@ namespace Sharpy
         /// </summary>
         public long NumAddresses => 1L << (32 - _prefixLength);
 
-        // Host-mask bits with explicit /0 and /32 guards. C# masks uint shift counts
+        // Network-mask bits with an explicit /0 guard. C# masks uint shift counts
         // mod 32, so `0xFFFFFFFFU << 32` would wrongly evaluate to 0xFFFFFFFF (<< 0).
-        private uint HostMaskBits()
-        {
-            if (_prefixLength == 0)
-                return 0xFFFFFFFFU;
-            if (_prefixLength == 32)
-                return 0;
-            return ~(0xFFFFFFFFU << (32 - _prefixLength));
-        }
+        private static uint PrefixMask(int prefix) => prefix == 0 ? 0 : 0xFFFFFFFFU << (32 - prefix);
+
+        private uint HostMaskBits() => ~PrefixMask(_prefixLength);
 
         /// <summary>
         /// Gets whether the network is in a private-use range.
@@ -152,15 +140,15 @@ namespace Sharpy
         /// <summary>
         /// Gets the network in address/prefix notation.
         /// </summary>
-        public string WithPrefixlen => _toIpString(_networkAddress) + "/" + _prefixLength;
+        public string WithPrefixlen => NetworkAddress + "/" + _prefixLength;
         /// <summary>
         /// Gets the network in address/netmask notation.
         /// </summary>
-        public string WithNetmask => _toIpString(_networkAddress) + "/" + Netmask;
+        public string WithNetmask => NetworkAddress + "/" + Netmask;
         /// <summary>
         /// Gets the network in address/hostmask notation.
         /// </summary>
-        public string WithHostmask => _toIpString(_networkAddress) + "/" + Hostmask;
+        public string WithHostmask => NetworkAddress + "/" + Hostmask;
 
         /// <summary>
         /// Initializes an IPv4 network from its CIDR notation.
@@ -197,8 +185,7 @@ namespace Sharpy
             }
 
             uint addr = IPv4Address.BytesToUint(parsed.GetAddressBytes());
-            uint mask = prefix == 0 ? 0 : 0xFFFFFFFFU << (32 - prefix);
-            uint networkBits = addr & mask;
+            uint networkBits = addr & PrefixMask(prefix);
 
             if (strict && networkBits != addr)
             {
@@ -267,8 +254,7 @@ namespace Sharpy
                 throw new AttributeError("'NoneType' object has no attribute 'version'");
             }
 
-            uint mask = _prefixLength == 0 ? 0 : 0xFFFFFFFFU << (32 - _prefixLength);
-            return (address.Value & mask) == _networkAddress;
+            return (address.Value & PrefixMask(_prefixLength)) == _networkAddress;
         }
 
         /// <summary>
@@ -335,8 +321,7 @@ namespace Sharpy
                 throw new ValueError("prefix length is too small");
             }
 
-            uint mask = targetPrefix == 0 ? 0 : 0xFFFFFFFFU << (32 - targetPrefix);
-            return new IPv4Network(_networkAddress & mask, targetPrefix);
+            return new IPv4Network(_networkAddress & PrefixMask(targetPrefix), targetPrefix);
         }
 
         /// <summary>
@@ -359,7 +344,7 @@ namespace Sharpy
         /// <summary>
         /// Returns the CIDR string form of the network.
         /// </summary>
-        public override string ToString() => _toIpString(_networkAddress) + "/" + _prefixLength;
+        public override string ToString() => NetworkAddress + "/" + _prefixLength;
 
         /// <summary>
         /// Returns a hash code for the network.
@@ -423,13 +408,5 @@ namespace Sharpy
         /// Determines whether two IPv4 networks are not equal.
         /// </summary>
         public static bool operator !=(IPv4Network? left, IPv4Network? right) => !(left == right);
-
-        private static string _toIpString(uint value)
-        {
-            return ((value >> 24) & 0xFF) + "." +
-                   ((value >> 16) & 0xFF) + "." +
-                   ((value >> 8) & 0xFF) + "." +
-                   (value & 0xFF);
-        }
     }
 }

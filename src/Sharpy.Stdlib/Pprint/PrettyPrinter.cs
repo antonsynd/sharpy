@@ -49,7 +49,7 @@ namespace Sharpy
         {
             if (Isrecursive(obj))
                 return false;
-            return IsReadableValue(obj, new HashSet<int>(), 0);
+            return IsReadableValue(obj);
         }
 
         public bool Isrecursive(object? obj)
@@ -57,35 +57,21 @@ namespace Sharpy
             return HasCircularReference(obj, new HashSet<int>());
         }
 
-        private static bool IsGenericDict(object obj)
+        private static Type? FindGenericInterface(object obj, Type definition)
         {
             foreach (var iface in obj.GetType().GetInterfaces())
             {
-                if (iface.IsGenericType && iface.GetGenericTypeDefinition() == typeof(IDictionary<,>))
-                    return true;
+                if (iface.IsGenericType && iface.GetGenericTypeDefinition() == definition)
+                    return iface;
             }
-            return false;
+            return null;
         }
 
-        private static bool IsGenericList(object obj)
-        {
-            foreach (var iface in obj.GetType().GetInterfaces())
-            {
-                if (iface.IsGenericType && iface.GetGenericTypeDefinition() == typeof(IList<>))
-                    return true;
-            }
-            return false;
-        }
+        private static bool IsGenericDict(object obj) => FindGenericInterface(obj, typeof(IDictionary<,>)) != null;
 
-        private static bool IsGenericSet(object obj)
-        {
-            foreach (var iface in obj.GetType().GetInterfaces())
-            {
-                if (iface.IsGenericType && iface.GetGenericTypeDefinition() == typeof(ISet<>))
-                    return true;
-            }
-            return false;
-        }
+        private static bool IsGenericList(object obj) => FindGenericInterface(obj, typeof(IList<>)) != null;
+
+        private static bool IsGenericSet(object obj) => FindGenericInterface(obj, typeof(ISet<>)) != null;
 
         private static bool IsAnyCollection(object obj)
         {
@@ -115,12 +101,7 @@ namespace Sharpy
             if (obj is System.Collections.IList list)
                 return list[index];
 
-            foreach (var iface in obj.GetType().GetInterfaces())
-            {
-                if (iface.IsGenericType && iface.GetGenericTypeDefinition() == typeof(IList<>))
-                    return iface.GetProperty("Item")!.GetValue(obj, new object[] { index });
-            }
-            return null;
+            return FindGenericInterface(obj, typeof(IList<>))?.GetProperty("Item")!.GetValue(obj, new object[] { index });
         }
 
         private static System.Collections.Generic.List<object?> GetDictKeys(object obj)
@@ -133,14 +114,11 @@ namespace Sharpy
                 return keys;
             }
 
-            foreach (var iface in obj.GetType().GetInterfaces())
+            var iface = FindGenericInterface(obj, typeof(IDictionary<,>));
+            if (iface != null)
             {
-                if (iface.IsGenericType && iface.GetGenericTypeDefinition() == typeof(IDictionary<,>))
-                {
-                    foreach (var key in (IEnumerable)iface.GetProperty("Keys")!.GetValue(obj)!)
-                        keys.Add(key);
-                    return keys;
-                }
+                foreach (var key in (IEnumerable)iface.GetProperty("Keys")!.GetValue(obj)!)
+                    keys.Add(key);
             }
             return keys;
         }
@@ -150,12 +128,7 @@ namespace Sharpy
             if (obj is IDictionary dict)
                 return dict[key!];
 
-            foreach (var iface in obj.GetType().GetInterfaces())
-            {
-                if (iface.IsGenericType && iface.GetGenericTypeDefinition() == typeof(IDictionary<,>))
-                    return iface.GetProperty("Item")!.GetValue(obj, new[] { key });
-            }
-            return null;
+            return FindGenericInterface(obj, typeof(IDictionary<,>))?.GetProperty("Item")!.GetValue(obj, new[] { key });
         }
 
         private void FormatObject(StringBuilder sb, object? obj, int currentIndent, int currentDepth, HashSet<int> seen)
@@ -206,13 +179,14 @@ namespace Sharpy
                     sb.Append("...");
                     return;
                 }
-                FormatTuple(sb, obj, currentIndent, currentDepth, seen);
+                FormatSequence(sb, GetValueTupleItems(obj), currentIndent, currentDepth, seen, '(', ')', compact: false, trailingComma: true);
                 return;
             }
 
             int id = RuntimeHelpers.GetHashCode(obj);
+            bool isCollection = IsAnyCollection(obj);
 
-            if (IsAnyCollection(obj))
+            if (isCollection)
             {
                 if (seen.Contains(id))
                 {
@@ -238,7 +212,7 @@ namespace Sharpy
                 if (obj is IDictionary || IsGenericDict(obj))
                     FormatDict(sb, obj, currentIndent, currentDepth, seen);
                 else if (obj is System.Collections.IList || IsGenericList(obj))
-                    FormatList(sb, obj, currentIndent, currentDepth, seen);
+                    FormatSequence(sb, obj, currentIndent, currentDepth, seen, '[', ']', _compact, trailingComma: false);
                 else if (obj is ICollection || IsGenericSet(obj))
                     FormatSet(sb, obj, currentIndent, currentDepth, seen);
                 else
@@ -246,7 +220,7 @@ namespace Sharpy
             }
             finally
             {
-                if (IsAnyCollection(obj))
+                if (isCollection)
                     seen.Remove(id);
             }
         }
@@ -291,48 +265,6 @@ namespace Sharpy
             sb.Append('}');
         }
 
-        private void FormatList(StringBuilder sb, object obj, int currentIndent, int currentDepth, HashSet<int> seen)
-        {
-            FormatSequence(sb, obj, currentIndent, currentDepth, seen, '[', ']');
-        }
-
-        private void FormatTuple(StringBuilder sb, object tuple, int currentIndent, int currentDepth, HashSet<int> seen)
-        {
-            var items = GetValueTupleItems(tuple);
-            if (items.Length == 0)
-            {
-                sb.Append("()");
-                return;
-            }
-
-            string singleLine = FormatTupleSingleLine(items, currentDepth, new HashSet<int>(seen));
-            if (singleLine.Length + currentIndent <= _width)
-            {
-                sb.Append(singleLine);
-                return;
-            }
-
-            int childIndent = currentIndent + _indent;
-            string indentStr = new string(' ', childIndent);
-
-            sb.Append('(');
-            for (int i = 0; i < items.Length; i++)
-            {
-                // First element shares the line with '(' (#1297).
-                if (i > 0)
-                {
-                    sb.Append(',');
-                    sb.Append('\n');
-                    sb.Append(indentStr);
-                }
-                FormatObject(sb, items[i], childIndent, currentDepth + 1, seen);
-            }
-
-            if (items.Length == 1)
-                sb.Append(',');
-            sb.Append(')');
-        }
-
         private void FormatSet(StringBuilder sb, object obj, int currentIndent, int currentDepth, HashSet<int> seen)
         {
             if (GetCollectionCount(obj) == 0)
@@ -369,7 +301,8 @@ namespace Sharpy
             sb.Append('}');
         }
 
-        private void FormatSequence(StringBuilder sb, object obj, int currentIndent, int currentDepth, HashSet<int> seen, char open, char close)
+        // `trailingComma` is the tuple rule: a one-element tuple is spelled `(x,)`.
+        private void FormatSequence(StringBuilder sb, object obj, int currentIndent, int currentDepth, HashSet<int> seen, char open, char close, bool compact, bool trailingComma)
         {
             int count = GetCollectionCount(obj);
             if (count == 0)
@@ -379,7 +312,7 @@ namespace Sharpy
                 return;
             }
 
-            string singleLine = FormatSequenceSingleLine(obj, count, currentDepth, new HashSet<int>(seen), open, close);
+            string singleLine = FormatSequenceSingleLine(obj, count, currentDepth, new HashSet<int>(seen), open, close, trailingComma);
             if (singleLine.Length + currentIndent <= _width)
             {
                 sb.Append(singleLine);
@@ -391,7 +324,7 @@ namespace Sharpy
 
             sb.Append(open);
 
-            if (_compact)
+            if (compact)
             {
                 FormatCompactSequence(sb, obj, count, childIndent, currentDepth, seen, indentStr);
             }
@@ -414,6 +347,8 @@ namespace Sharpy
                 }
             }
 
+            if (trailingComma && count == 1)
+                sb.Append(',');
             sb.Append(close);
         }
 
@@ -473,7 +408,7 @@ namespace Sharpy
             return sb.ToString();
         }
 
-        private string FormatSequenceSingleLine(object obj, int count, int currentDepth, HashSet<int> seen, char open, char close)
+        private string FormatSequenceSingleLine(object obj, int count, int currentDepth, HashSet<int> seen, char open, char close, bool trailingComma)
         {
             var sb = new StringBuilder();
             sb.Append(open);
@@ -483,23 +418,9 @@ namespace Sharpy
                     sb.Append(", ");
                 FormatObject(sb, GetListItem(obj, i), 0, currentDepth + 1, seen);
             }
-            sb.Append(close);
-            return sb.ToString();
-        }
-
-        private string FormatTupleSingleLine(object?[] items, int currentDepth, HashSet<int> seen)
-        {
-            var sb = new StringBuilder();
-            sb.Append('(');
-            for (int i = 0; i < items.Length; i++)
-            {
-                if (i > 0)
-                    sb.Append(", ");
-                FormatObject(sb, items[i], 0, currentDepth + 1, seen);
-            }
-            if (items.Length == 1)
+            if (trailingComma && count == 1)
                 sb.Append(',');
-            sb.Append(')');
+            sb.Append(close);
             return sb.ToString();
         }
 
@@ -643,7 +564,7 @@ namespace Sharpy
                             return true;
                     }
                 }
-                else if (obj is IEnumerable enumerable && !(obj is string))
+                else if (obj is IEnumerable enumerable)
                 {
                     foreach (var item in enumerable)
                     {
@@ -659,7 +580,7 @@ namespace Sharpy
             return false;
         }
 
-        private bool IsReadableValue(object? obj, HashSet<int> seen, int depth)
+        private bool IsReadableValue(object? obj)
         {
             if (obj == null || obj is string || obj is bool ||
                 obj is int || obj is long || obj is float || obj is double)
@@ -669,7 +590,7 @@ namespace Sharpy
             {
                 foreach (DictionaryEntry entry in dict)
                 {
-                    if (!IsReadableValue(entry.Key, seen, depth + 1) || !IsReadableValue(entry.Value, seen, depth + 1))
+                    if (!IsReadableValue(entry.Key) || !IsReadableValue(entry.Value))
                         return false;
                 }
                 return true;
@@ -682,7 +603,7 @@ namespace Sharpy
                     var entryType = entry.GetType();
                     var key = entryType.GetProperty("Key")!.GetValue(entry);
                     var value = entryType.GetProperty("Value")!.GetValue(entry);
-                    if (!IsReadableValue(key, seen, depth + 1) || !IsReadableValue(value, seen, depth + 1))
+                    if (!IsReadableValue(key) || !IsReadableValue(value))
                         return false;
                 }
                 return true;
@@ -692,43 +613,24 @@ namespace Sharpy
             {
                 for (int i = 0; i < list.Count; i++)
                 {
-                    if (!IsReadableValue(list[i], seen, depth + 1))
+                    if (!IsReadableValue(list[i]))
                         return false;
                 }
                 return true;
             }
 
-            if (IsGenericList(obj) || IsGenericSet(obj))
+            IEnumerable? items = IsValueTuple(obj) ? GetValueTupleItems(obj)
+                : obj is ICollection || IsGenericList(obj) || IsGenericSet(obj) ? (IEnumerable)obj
+                : null;
+            if (items == null)
+                return false;
+
+            foreach (var item in items)
             {
-                foreach (var item in (IEnumerable)obj)
-                {
-                    if (!IsReadableValue(item, seen, depth + 1))
-                        return false;
-                }
-                return true;
+                if (!IsReadableValue(item))
+                    return false;
             }
-
-            if (IsValueTuple(obj))
-            {
-                foreach (var item in GetValueTupleItems(obj))
-                {
-                    if (!IsReadableValue(item, seen, depth + 1))
-                        return false;
-                }
-                return true;
-            }
-
-            if (obj is ICollection)
-            {
-                foreach (var item in (IEnumerable)obj)
-                {
-                    if (!IsReadableValue(item, seen, depth + 1))
-                        return false;
-                }
-                return true;
-            }
-
-            return false;
+            return true;
         }
     }
 }

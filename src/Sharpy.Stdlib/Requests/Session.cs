@@ -285,12 +285,7 @@ namespace Sharpy
             Dict<string, string>? files = null,
             bool stream = false)
         {
-#if NET10_0_OR_GREATER
-            var patchMethod = HttpMethod.Patch;
-#else
-            var patchMethod = new HttpMethod("PATCH");
-#endif
-            return Dispatch(patchMethod, url, headers, params_, json, data, timeout, auth, files, stream);
+            return Dispatch(HttpMethod.Patch, url, headers, params_, json, data, timeout, auth, files, stream);
         }
 
         /// <summary>Send a HEAD request using this session.</summary>

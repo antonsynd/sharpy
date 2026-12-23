@@ -14,7 +14,7 @@ namespace Sharpy
     [SharpyModuleType("tarfile", "TarFile")]
     public sealed class TarFile : IDisposable
     {
-        private readonly string _mode;
+        private readonly bool _reading;
         private readonly string _name;
         private readonly string _compression;
         private Stream? _baseStream;
@@ -25,30 +25,22 @@ namespace Sharpy
         internal TarFile(string name, string mode)
         {
             _name = name;
-            _mode = mode;
 
             int colonIndex = mode.IndexOf(':');
             string baseMode = colonIndex >= 0 ? mode.Substring(0, colonIndex) : mode;
+            _reading = baseMode == "r";
             _compression = colonIndex >= 0 ? mode.Substring(colonIndex + 1) : "";
 
             ValidateCompression(_compression);
 
-            if (baseMode == "r")
+            if (_reading)
             {
                 // python opens the archive here (`open(name, "rb")`); its refusal is the classifier's.
                 PathErrors.CheckNeedsFileToRead(name);
             }
             else if (baseMode == "w")
             {
-                PathErrors.CheckNeedsFileToWrite(name);
-                try
-                {
-                    _baseStream = new FileStream(name, FileMode.Create, FileAccess.Write, FileShare.None);
-                }
-                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-                {
-                    throw PathErrors.TranslateNeedsFileToWrite(ex, name);
-                }
+                _baseStream = ArchiveFiles.OpenForWrite(name, FileMode.Create);
                 Stream writeStream = WrapCompressionStream(_baseStream, _compression);
                 _writer = new TarWriter(writeStream, leaveOpen: false);
             }
@@ -306,23 +298,12 @@ namespace Sharpy
             // python's _extract_member: the upper directories are made only when missing, then the
             // member is created; every refusal is the classifier's (plan-638e8b D1).
             fullPath = fullPath.TrimEnd(SysPath.DirectorySeparatorChar, SysPath.AltDirectorySeparatorChar);
-            MakeUpperDirs(SysPath.GetDirectoryName(fullPath));
+            ArchiveFiles.MakeUpperDirs(SysPath.GetDirectoryName(fullPath));
 
             if (entry.EntryType == TarEntryType.Directory)
             {
                 // python's makedir: os.mkdir, an existing directory accepted.
-                if (!Directory.Exists(fullPath))
-                {
-                    PathErrors.CheckCreatesDir(fullPath);
-                    try
-                    {
-                        Directory.CreateDirectory(fullPath);
-                    }
-                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-                    {
-                        throw PathErrors.TranslateCreatesDir(ex, fullPath);
-                    }
-                }
+                ArchiveFiles.MakeDir(fullPath);
             }
             else if (entry.EntryType == TarEntryType.RegularFile || entry.EntryType == TarEntryType.V7RegularFile)
             {
@@ -350,57 +331,18 @@ namespace Sharpy
             }
         }
 
-        /// <summary>python's <c>if upperdirs and not os.path.exists(upperdirs): os.makedirs(upperdirs)</c>.</summary>
-        private static void MakeUpperDirs(string? upperDirs)
-        {
-            if (string.IsNullOrEmpty(upperDirs) || Directory.Exists(upperDirs) || File.Exists(upperDirs))
-            {
-                return;
-            }
-            try
-            {
-                Directory.CreateDirectory(upperDirs!);
-            }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-            {
-                throw PathErrors.TranslateCreatesDir(ex, upperDirs!);
-            }
-        }
-
         private static Stream WrapDecompressionStream(Stream baseStream, string compression)
         {
-            switch (compression)
-            {
-                case "gz":
-                    return new GZipStream(baseStream, CompressionMode.Decompress);
-                case "bz2":
-                case "xz":
-                    baseStream.Dispose();
-                    throw new CompressionError(compression + " compression not yet supported");
-                case "":
-                    return baseStream;
-                default:
-                    baseStream.Dispose();
-                    throw new CompressionError("unsupported compression: '" + compression + "'");
-            }
+            return compression == "gz"
+                ? new GZipStream(baseStream, CompressionMode.Decompress)
+                : baseStream;
         }
 
         private static Stream WrapCompressionStream(Stream baseStream, string compression)
         {
-            switch (compression)
-            {
-                case "gz":
-                    return new GZipStream(baseStream, CompressionMode.Compress, leaveOpen: true);
-                case "bz2":
-                case "xz":
-                    baseStream.Dispose();
-                    throw new CompressionError(compression + " compression not yet supported");
-                case "":
-                    return baseStream;
-                default:
-                    baseStream.Dispose();
-                    throw new CompressionError("unsupported compression: '" + compression + "'");
-            }
+            return compression == "gz"
+                ? new GZipStream(baseStream, CompressionMode.Compress, leaveOpen: true)
+                : baseStream;
         }
 
         private static void ValidateCompression(string compression)
@@ -426,9 +368,7 @@ namespace Sharpy
 
         private void EnsureReadMode()
         {
-            int colonIndex = _mode.IndexOf(':');
-            string baseMode = colonIndex >= 0 ? _mode.Substring(0, colonIndex) : _mode;
-            if (baseMode != "r")
+            if (!_reading)
             {
                 throw new ValueError("Cannot read from a tar archive opened for writing");
             }
@@ -436,9 +376,7 @@ namespace Sharpy
 
         private void EnsureWriteMode()
         {
-            int colonIndex = _mode.IndexOf(':');
-            string baseMode = colonIndex >= 0 ? _mode.Substring(0, colonIndex) : _mode;
-            if (baseMode != "w")
+            if (_reading)
             {
                 throw new ValueError("Cannot write to a tar archive opened for reading");
             }

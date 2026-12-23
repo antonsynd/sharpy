@@ -18,12 +18,14 @@ namespace Sharpy
     public sealed class Differ
     {
         private readonly Func<string, bool>? _lineJunk;
-        private readonly Func<string, bool>? _charJunk;
+        private readonly Func<char, bool>? _charJunkChar;
 
         public Differ(Func<string, bool>? lineJunk = null, Func<string, bool>? charJunk = null)
         {
             _lineJunk = lineJunk;
-            _charJunk = charJunk;
+            _charJunkChar = charJunk != null
+                ? (Func<char, bool>)(c => charJunk(c.ToString()))
+                : null;
         }
 
         public IEnumerable<string> Compare(IList<string> a, IList<string> b)
@@ -65,11 +67,7 @@ namespace Sharpy
             int bestI = -1, bestJ = -1;
             double cutoff = 0.75;
 
-            Func<char, bool>? charJunkChar = _charJunk != null
-                ? (Func<char, bool>)(c => _charJunk(c.ToString()))
-                : null;
-
-            var sm = new SequenceMatcher<char>(charJunkChar, Array.Empty<char>(), Array.Empty<char>());
+            var sm = new SequenceMatcher<char>(_charJunkChar, Array.Empty<char>(), Array.Empty<char>());
 
             int eqi = -1, eqj = -1;
 
@@ -157,11 +155,7 @@ namespace Sharpy
 
         private (string atags, string btags) GetIntraLineChanges(string aLine, string bLine)
         {
-            Func<char, bool>? charJunkChar = _charJunk != null
-                ? (Func<char, bool>)(c => _charJunk(c.ToString()))
-                : null;
-
-            var sm = new SequenceMatcher<char>(charJunkChar, aLine.ToCharArray(), bLine.ToCharArray());
+            var sm = new SequenceMatcher<char>(_charJunkChar, aLine.ToCharArray(), bLine.ToCharArray());
             var aBuilder = new StringBuilder();
             var bBuilder = new StringBuilder();
 

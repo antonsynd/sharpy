@@ -13,24 +13,6 @@ namespace Sharpy
         /// </summary>
         public static string System()
         {
-#if NET10_0_OR_GREATER
-            if (OperatingSystem.IsWindows())
-            {
-                return "Windows";
-            }
-
-            if (OperatingSystem.IsLinux())
-            {
-                return "Linux";
-            }
-
-            if (OperatingSystem.IsMacOS())
-            {
-                return "Darwin";
-            }
-
-            return "Unknown";
-#else
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             {
                 return "Windows";
@@ -47,7 +29,6 @@ namespace Sharpy
             }
 
             return "Unknown";
-#endif
         }
 
         /// <summary>
@@ -178,12 +159,7 @@ namespace Sharpy
             var arch = RuntimeInformation.OSArchitecture;
             switch (arch)
             {
-                case global::System.Runtime.InteropServices.Architecture.X64:
-                    return ("64bit", "");
-                case global::System.Runtime.InteropServices.Architecture.Arm64:
-                    return ("64bit", "");
                 case global::System.Runtime.InteropServices.Architecture.Arm:
-                    return ("32bit", "");
                 case global::System.Runtime.InteropServices.Architecture.X86:
                     return ("32bit", "");
                 default:

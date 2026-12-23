@@ -85,18 +85,23 @@ namespace Sharpy
             if (fields.Count == 0 || !node.IsMapping)
                 return null;
 
-            var presentNormalized = new HashSet<string>(StringComparer.Ordinal);
+            // Normalized key -> the document's own spelling; the first spelling wins.
+            var keysByNormalized = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var key in node.Keys)
             {
-                if (key != null)
-                    presentNormalized.Add(Normalize(key));
+                if (key == null)
+                    continue;
+
+                string normalized = Normalize(key);
+                if (!keysByNormalized.ContainsKey(normalized))
+                    keysByNormalized[normalized] = key;
             }
 
             foreach (var field in fields)
             {
                 string path = prefix.Length == 0 ? field.ReportedName : prefix + "." + field.ReportedName;
 
-                if (!presentNormalized.Contains(field.NormalizedKey))
+                if (!keysByNormalized.TryGetValue(field.NormalizedKey, out var documentKey))
                 {
                     if (field.IsRequired)
                         return path;
@@ -106,11 +111,7 @@ namespace Sharpy
                 if (!CouldRecurse(field.FieldType))
                     continue;
 
-                var child = FindChild(node, field.NormalizedKey);
-                if (child == null)
-                    continue;
-
-                var nested = WalkValue(field.FieldType, child, path);
+                var nested = WalkValue(field.FieldType, node.GetChild(documentKey), path);
                 if (nested != null)
                     return nested;
             }
@@ -185,17 +186,6 @@ namespace Sharpy
                 return CouldRecurse(elementType);
 
             return type != typeof(string) && !type.IsPrimitive && FieldDescriptorsOf(type).Count > 0;
-        }
-
-        private static IDocumentNode? FindChild(IDocumentNode node, string normalizedKey)
-        {
-            foreach (var key in node.Keys)
-            {
-                if (key != null && Normalize(key) == normalizedKey)
-                    return node.GetChild(key);
-            }
-
-            return null;
         }
 
         /// <summary>

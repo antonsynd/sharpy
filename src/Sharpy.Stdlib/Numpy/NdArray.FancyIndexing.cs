@@ -22,7 +22,7 @@ namespace Sharpy
                 throw new ArgumentNullException(nameof(indices));
             }
 
-            int normalizedAxis = NormalizeAxis(axis, _shape.Length);
+            int normalizedAxis = Numpy.NormalizeAxis(axis, _shape.Length);
             int axisLen = _shape[normalizedAxis];
 
             // Build the output shape: same as input, with axis dim replaced by indices.Length.
@@ -30,11 +30,7 @@ namespace Sharpy
             System.Array.Copy(_shape, outShape, _shape.Length);
             outShape[normalizedAxis] = indices.Length;
 
-            int outSize = 1;
-            for (int i = 0; i < outShape.Length; i++)
-            {
-                outSize = checked(outSize * outShape[i]);
-            }
+            int outSize = Numpy.ProductOfShapeChecked(outShape);
 
             // Pre-resolve negative indices and validate.
             var resolved = new int[indices.Length];
@@ -105,7 +101,7 @@ namespace Sharpy
                 throw new ArgumentNullException(nameof(values));
             }
 
-            int normalizedAxis = NormalizeAxis(axis, _shape.Length);
+            int normalizedAxis = Numpy.NormalizeAxis(axis, _shape.Length);
             int axisLen = _shape[normalizedAxis];
 
             // Resolve and validate indices.
@@ -136,12 +132,7 @@ namespace Sharpy
             // values array and have it spread across higher-rank slots.
             int ndim = _shape.Length;
             var outIndex = new int[ndim];
-            int total = 1;
-            for (int i = 0; i < ndim; i++)
-            {
-                total = checked(total * targetShape[i]);
-            }
-
+            int total = Numpy.ProductOfShapeChecked(targetShape);
             var valuesIter = new BroadcastedIterator<T>(values, targetShape);
             for (int flat = 0; flat < total; flat++)
             {
@@ -166,18 +157,6 @@ namespace Sharpy
                     outIndex[d] = 0;
                 }
             }
-        }
-
-        private static int NormalizeAxis(int axis, int ndim)
-        {
-            int a = axis < 0 ? axis + ndim : axis;
-            if (a < 0 || a >= ndim)
-            {
-                // numpy raises AxisError, a ValueError (and IndexError) subclass (#2461).
-                throw new ValueError($"axis {axis} is out of bounds for array of dimension {ndim}");
-            }
-
-            return a;
         }
     }
 }

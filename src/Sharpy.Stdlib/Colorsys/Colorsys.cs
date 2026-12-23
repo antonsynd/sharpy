@@ -23,9 +23,14 @@ namespace Sharpy
                 return (0.0, 0.0, v);
             }
             double s = (maxc - minc) / maxc;
-            double rc = (maxc - r) / (maxc - minc);
-            double gc = (maxc - g) / (maxc - minc);
-            double bc = (maxc - b) / (maxc - minc);
+            return (Hue(r, g, b, maxc, maxc - minc), s, v);
+        }
+
+        private static double Hue(double r, double g, double b, double maxc, double rangec)
+        {
+            double rc = (maxc - r) / rangec;
+            double gc = (maxc - g) / rangec;
+            double bc = (maxc - b) / rangec;
             double h;
             if (r == maxc)
             {
@@ -44,7 +49,7 @@ namespace Sharpy
             {
                 h = h + 1.0;
             }
-            return (h, s, v);
+            return h;
         }
 
         public static (double r, double g, double b) HsvToRgb(double h, double s, double v)
@@ -95,28 +100,7 @@ namespace Sharpy
                 // rounds to exactly 2.0 don't divide by zero.
                 s = rangec / (2.0 - maxc - minc);
             }
-            double rc = (maxc - r) / rangec;
-            double gc = (maxc - g) / rangec;
-            double bc = (maxc - b) / rangec;
-            double h;
-            if (r == maxc)
-            {
-                h = bc - gc;
-            }
-            else if (g == maxc)
-            {
-                h = 2.0 + rc - bc;
-            }
-            else
-            {
-                h = 4.0 + gc - rc;
-            }
-            h = (h / 6.0) % 1.0;
-            if (h < 0.0)
-            {
-                h = h + 1.0;
-            }
-            return (h, l, s);
+            return (Hue(r, g, b, maxc, rangec), l, s);
         }
 
         public static (double r, double g, double b) HlsToRgb(double h, double l, double s)

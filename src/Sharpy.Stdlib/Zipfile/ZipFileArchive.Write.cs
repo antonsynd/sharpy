@@ -15,9 +15,7 @@ namespace Sharpy
             EnsureOpen();
             EnsureWritable();
             string entryName = arcname ?? System.IO.Path.GetFileName(filename);
-            CompressionLevel level = compressType.HasValue
-                ? (compressType.Value == 0 ? CompressionLevel.NoCompression : CompressionLevel.Optimal)
-                : GetCompressionLevel();
+            CompressionLevel level = GetCompressionLevel(compressType);
 
             // python stats the file first (`ZipInfo.from_file`): a directory becomes a directory
             // entry, a file is opened for reading; every refusal is the classifier's (plan-638e8b D1).
@@ -27,16 +25,7 @@ namespace Sharpy
                 _archive!.CreateEntry(entryName.EndsWith("/") ? entryName : entryName + "/");
                 return;
             }
-            FileStream fileStream;
-            try
-            {
-                fileStream = System.IO.File.OpenRead(filename);
-            }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-            {
-                throw PathErrors.TranslateNeedsFileToRead(ex, filename);
-            }
-            using (fileStream)
+            using (var fileStream = ArchiveFiles.OpenForRead(filename))
             {
                 var entry = _archive!.CreateEntry(entryName, level);
                 using (var entryStream = entry.Open())
@@ -51,9 +40,7 @@ namespace Sharpy
         {
             EnsureOpen();
             EnsureWritable();
-            CompressionLevel level = compressType.HasValue
-                ? (compressType.Value == 0 ? CompressionLevel.NoCompression : CompressionLevel.Optimal)
-                : GetCompressionLevel();
+            CompressionLevel level = GetCompressionLevel(compressType);
 
             var entry = _archive!.CreateEntry(zinfo.Filename, level);
             using (var entryStream = entry.Open())
@@ -79,11 +66,7 @@ namespace Sharpy
         public string Extract(string member, string? path = null)
         {
             EnsureOpen();
-            var entry = _archive!.GetEntry(member);
-            if (entry == null)
-            {
-                throw new KeyError("There is no item named " + Builtins.Repr(member) + " in the archive");
-            }
+            var entry = RequireEntry(member);
 
             string destDir = path ?? Directory.GetCurrentDirectory();
             return ExtractEntry(entry, destDir);
@@ -99,12 +82,7 @@ namespace Sharpy
             {
                 foreach (string name in members)
                 {
-                    var entry = _archive!.GetEntry(name);
-                    if (entry == null)
-                    {
-                        throw new KeyError("There is no item named " + Builtins.Repr(name) + " in the archive");
-                    }
-                    ExtractEntry(entry, destDir);
+                    ExtractEntry(RequireEntry(name), destDir);
                 }
             }
             else
@@ -141,48 +119,17 @@ namespace Sharpy
             // python's _extract_member: the upper directories are made only when missing, then the
             // member is created; every refusal is the classifier's (plan-638e8b D1).
             string targetPath = destPath.TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar);
-            string? upperDirs = System.IO.Path.GetDirectoryName(targetPath);
-            if (!string.IsNullOrEmpty(upperDirs) && !Directory.Exists(upperDirs) && !File.Exists(upperDirs))
-            {
-                try
-                {
-                    Directory.CreateDirectory(upperDirs!);
-                }
-                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-                {
-                    throw PathErrors.TranslateCreatesDir(ex, upperDirs!);
-                }
-            }
+            ArchiveFiles.MakeUpperDirs(System.IO.Path.GetDirectoryName(targetPath));
 
             if (string.IsNullOrEmpty(entry.Name))
             {
                 // A directory member: python's os.mkdir, an existing directory accepted.
-                if (!Directory.Exists(targetPath))
-                {
-                    PathErrors.CheckCreatesDir(targetPath);
-                    try
-                    {
-                        Directory.CreateDirectory(targetPath);
-                    }
-                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-                    {
-                        throw PathErrors.TranslateCreatesDir(ex, targetPath);
-                    }
-                }
+                ArchiveFiles.MakeDir(targetPath);
                 return destPath;
             }
 
             // python: open(targetpath, "wb").
-            PathErrors.CheckNeedsFileToWrite(destPath);
-            FileStream fileStream;
-            try
-            {
-                fileStream = new FileStream(destPath, FileMode.Create, FileAccess.Write, FileShare.None);
-            }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-            {
-                throw PathErrors.TranslateNeedsFileToWrite(ex, destPath);
-            }
+            FileStream fileStream = ArchiveFiles.OpenForWrite(destPath, FileMode.Create);
             using (var entryStream = entry.Open())
             using (fileStream)
             {

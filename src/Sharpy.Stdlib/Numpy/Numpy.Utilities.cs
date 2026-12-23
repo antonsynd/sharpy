@@ -19,8 +19,7 @@ namespace Sharpy
                 throw new ArgumentNullException(nameof(a));
             }
 
-            var flat = new double[a.Size];
-            a.CopyToFlat(flat);
+            var flat = a.ToArray();
             System.Array.Sort(flat);
             return new NdArray<double>(flat, new[] { a.Size });
         }
@@ -36,8 +35,7 @@ namespace Sharpy
                 throw new ArgumentNullException(nameof(a));
             }
 
-            var flat = new double[a.Size];
-            a.CopyToFlat(flat);
+            var flat = a.ToArray();
 
             var indices = new int[a.Size];
             for (int i = 0; i < indices.Length; i++)
@@ -66,8 +64,7 @@ namespace Sharpy
                 throw new ArgumentNullException(nameof(a));
             }
 
-            var flat = new double[a.Size];
-            a.CopyToFlat(flat);
+            var flat = a.ToArray();
             System.Array.Sort(flat);
 
             // Compact in-place using strict-greater since sorted; NaN sorts to the end.
@@ -107,11 +104,8 @@ namespace Sharpy
                 throw new ValueError("object too deep for desired array");
             }
 
-            var aFlat = new double[a.Size];
-            a.CopyToFlat(aFlat);
-
-            var vFlat = new double[values.Size];
-            values.CopyToFlat(vFlat);
+            var aFlat = a.ToArray();
+            var vFlat = values.ToArray();
 
             var result = new long[values.Size];
             for (int i = 0; i < vFlat.Length; i++)
@@ -140,12 +134,7 @@ namespace Sharpy
             }
 
             int[] shape = Broadcasting.BroadcastShapes(a.Shape, b.Shape);
-            int total = 1;
-            for (int i = 0; i < shape.Length; i++)
-            {
-                total = checked(total * shape[i]);
-            }
-
+            int total = ProductOfShapeChecked(shape);
             var ita = new BroadcastedIterator<double>(a, shape);
             var itb = new BroadcastedIterator<double>(b, shape);
 
@@ -166,33 +155,15 @@ namespace Sharpy
         }
 
         /// <summary>Elementwise <c>double.IsNaN</c>.</summary>
-        public static NdArray<bool> Isnan(NdArray<double> a) => MapBool(a, double.IsNaN);
+        public static NdArray<bool> Isnan(NdArray<double> a) => Map(a, double.IsNaN);
 
         /// <summary>Elementwise <c>double.IsInfinity</c>.</summary>
-        public static NdArray<bool> Isinf(NdArray<double> a) => MapBool(a, double.IsInfinity);
+        public static NdArray<bool> Isinf(NdArray<double> a) => Map(a, double.IsInfinity);
 
         /// <summary>Elementwise <c>double.IsFinite</c> (neither infinite nor NaN).</summary>
-        public static NdArray<bool> Isfinite(NdArray<double> a) => MapBool(a, x => !double.IsNaN(x) && !double.IsInfinity(x));
+        public static NdArray<bool> Isfinite(NdArray<double> a) => Map(a, x => !double.IsNaN(x) && !double.IsInfinity(x));
 
         // -- Internal helpers -------------------------------------------------------
-
-        private static NdArray<bool> MapBool(NdArray<double> a, Func<double, bool> fn)
-        {
-            if (a == null)
-            {
-                throw new ArgumentNullException(nameof(a));
-            }
-
-            var data = new bool[a.Size];
-            var iter = new BroadcastedIterator<double>(a, a.Shape);
-            for (int i = 0; i < a.Size; i++)
-            {
-                data[i] = fn(iter.Current);
-                iter.MoveNext();
-            }
-
-            return new NdArray<bool>(data, a.Shape);
-        }
 
         private static bool EqualOrBothNaN(double x, double y)
         {

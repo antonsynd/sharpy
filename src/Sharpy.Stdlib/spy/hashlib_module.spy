@@ -55,40 +55,31 @@ class HashObject:
             new_obj._data.append(b)
         return new_obj
 
-def md5(data: str = "") -> HashObject:
-    """Return a new hash object for MD5, optionally initialized with data."""
-    obj: HashObject = HashObject("md5", 16, lambda: MD5.create())
+def _new_hash(name: str, digest_size: int, factory: () -> HashAlgorithm, data: str) -> HashObject:
+    obj: HashObject = HashObject(name, digest_size, factory)
     if len(data) > 0:
         obj.update(data)
     return obj
+
+def md5(data: str = "") -> HashObject:
+    """Return a new hash object for MD5, optionally initialized with data."""
+    return _new_hash("md5", 16, lambda: MD5.create(), data)
 
 def sha1(data: str = "") -> HashObject:
     """Return a new hash object for SHA-1, optionally initialized with data."""
-    obj: HashObject = HashObject("sha1", 20, lambda: SHA1.create())
-    if len(data) > 0:
-        obj.update(data)
-    return obj
+    return _new_hash("sha1", 20, lambda: SHA1.create(), data)
 
 def sha256(data: str = "") -> HashObject:
     """Return a new hash object for SHA-256, optionally initialized with data."""
-    obj: HashObject = HashObject("sha256", 32, lambda: SHA256.create())
-    if len(data) > 0:
-        obj.update(data)
-    return obj
+    return _new_hash("sha256", 32, lambda: SHA256.create(), data)
 
 def sha384(data: str = "") -> HashObject:
     """Return a new hash object for SHA-384, optionally initialized with data."""
-    obj: HashObject = HashObject("sha384", 48, lambda: SHA384.create())
-    if len(data) > 0:
-        obj.update(data)
-    return obj
+    return _new_hash("sha384", 48, lambda: SHA384.create(), data)
 
 def sha512(data: str = "") -> HashObject:
     """Return a new hash object for SHA-512, optionally initialized with data."""
-    obj: HashObject = HashObject("sha512", 64, lambda: SHA512.create())
-    if len(data) > 0:
-        obj.update(data)
-    return obj
+    return _new_hash("sha512", 64, lambda: SHA512.create(), data)
 
 def sha224(data: str = "") -> HashObject:
     """Return a new hash object for SHA-224, optionally initialized with data."""

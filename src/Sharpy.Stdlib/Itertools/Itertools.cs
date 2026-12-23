@@ -558,6 +558,21 @@ namespace Sharpy.Itertools
             return global::Sharpy.Builtins.Iter<global::System.ValueTuple<T1, T2, T3>>(global::Sharpy.Itertools.ItertoolsModule._ProductCore<T1, T2, T3>(first, second, third));
         }
 
+        internal static Sharpy.List<T> _Pick<T>(Sharpy.List<T> pool, Sharpy.List<int> indices, int size)
+        {
+            Sharpy.List<T> picked = new Sharpy.List<T>()
+            {
+            };
+            int i = 0;
+            while (i < size)
+            {
+                picked.Append(pool[indices[i]]);
+                i = i + 1;
+            }
+
+            return picked;
+        }
+
         [global::Sharpy.SharpyGenerator("_combinations_core")]
         internal static System.Collections.Generic.IEnumerable<Sharpy.List<T>> _CombinationsCore<T>(Sharpy.List<T> iterable, int r)
         {
@@ -586,17 +601,7 @@ namespace Sharpy.Itertools
             Sharpy.List<Sharpy.List<T>> results = new Sharpy.List<Sharpy.List<T>>()
             {
             };
-            Sharpy.List<T> first = new Sharpy.List<T>()
-            {
-            };
-            int j = 0;
-            while (j < r)
-            {
-                first.Append(pool[indices[j]]);
-                j = j + 1;
-            }
-
-            results.Append(first);
+            results.Append(global::Sharpy.Itertools.ItertoolsModule._Pick<T>(pool, indices, r));
             while (true)
             {
                 i = r - 1;
@@ -618,17 +623,7 @@ namespace Sharpy.Itertools
                     k = k + 1;
                 }
 
-                Sharpy.List<T> combo = new Sharpy.List<T>()
-                {
-                };
-                int m = 0;
-                while (m < r)
-                {
-                    combo.Append(pool[indices[m]]);
-                    m = m + 1;
-                }
-
-                results.Append(combo);
+                results.Append(global::Sharpy.Itertools.ItertoolsModule._Pick<T>(pool, indices, r));
             }
 
             foreach (var __loopVar_19 in results)
@@ -680,17 +675,7 @@ namespace Sharpy.Itertools
             Sharpy.List<Sharpy.List<T>> results = new Sharpy.List<Sharpy.List<T>>()
             {
             };
-            Sharpy.List<T> first = new Sharpy.List<T>()
-            {
-            };
-            int j = 0;
-            while (j < size)
-            {
-                first.Append(pool[indices[j]]);
-                j = j + 1;
-            }
-
-            results.Append(first);
+            results.Append(global::Sharpy.Itertools.ItertoolsModule._Pick<T>(pool, indices, size));
             bool done = n == 0;
             while (!done)
             {
@@ -718,17 +703,7 @@ namespace Sharpy.Itertools
                         int temp = indices[i];
                         indices[i] = indices[swapIdx];
                         indices[swapIdx] = temp;
-                        Sharpy.List<T> perm = new Sharpy.List<T>()
-                        {
-                        };
-                        int m = 0;
-                        while (m < size)
-                        {
-                            perm.Append(pool[indices[m]]);
-                            m = m + 1;
-                        }
-
-                        results.Append(perm);
+                        results.Append(global::Sharpy.Itertools.ItertoolsModule._Pick<T>(pool, indices, size));
                         advanced = true;
                         break;
                     }
@@ -785,17 +760,7 @@ namespace Sharpy.Itertools
             Sharpy.List<Sharpy.List<T>> results = new Sharpy.List<Sharpy.List<T>>()
             {
             };
-            Sharpy.List<T> first = new Sharpy.List<T>()
-            {
-            };
-            int j = 0;
-            while (j < r)
-            {
-                first.Append(pool[indices[j]]);
-                j = j + 1;
-            }
-
-            results.Append(first);
+            results.Append(global::Sharpy.Itertools.ItertoolsModule._Pick<T>(pool, indices, r));
             while (true)
             {
                 i = r - 1;
@@ -817,17 +782,7 @@ namespace Sharpy.Itertools
                     k = k + 1;
                 }
 
-                Sharpy.List<T> combo = new Sharpy.List<T>()
-                {
-                };
-                int m = 0;
-                while (m < r)
-                {
-                    combo.Append(pool[indices[m]]);
-                    m = m + 1;
-                }
-
-                results.Append(combo);
+                results.Append(global::Sharpy.Itertools.ItertoolsModule._Pick<T>(pool, indices, r));
             }
 
             foreach (var __loopVar_21 in results)

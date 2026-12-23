@@ -43,14 +43,10 @@ namespace Sharpy
                     _gzipStream = new GZipStream(baseStream, CompressionMode.Decompress, leaveOpen: fileobj != null);
                     break;
                 case "wb":
-                    _mode = 2;
-                    CompressionLevel level = GzipModule.MapGzipLevel(compresslevel);
-                    _gzipStream = new GZipStream(baseStream, level, leaveOpen: fileobj != null);
-                    break;
                 case "ab":
                     _mode = 2;
-                    CompressionLevel appendLevel = GzipModule.MapGzipLevel(compresslevel);
-                    _gzipStream = new GZipStream(baseStream, appendLevel, leaveOpen: fileobj != null);
+                    CompressionLevel level = CompressionLevels.FromPython(compresslevel);
+                    _gzipStream = new GZipStream(baseStream, level, leaveOpen: fileobj != null);
                     break;
                 default:
                     throw new ValueError("Invalid mode: '" + mode + "'. Use 'rb', 'wb', or 'ab'.");
@@ -176,28 +172,11 @@ namespace Sharpy
             switch (mode)
             {
                 case "rb":
-                    PathErrors.CheckNeedsFileToRead(filename);
-                    try
-                    {
-                        return new FileStream(filename, FileMode.Open, FileAccess.Read, FileShare.Read);
-                    }
-                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-                    {
-                        throw PathErrors.TranslateNeedsFileToRead(ex, filename);
-                    }
+                    return ArchiveFiles.OpenForRead(filename);
                 case "wb":
+                    return ArchiveFiles.OpenForWrite(filename, FileMode.Create);
                 case "ab":
-                    PathErrors.CheckNeedsFileToWrite(filename);
-                    try
-                    {
-                        return mode == "wb"
-                            ? new FileStream(filename, FileMode.Create, FileAccess.Write, FileShare.None)
-                            : new FileStream(filename, FileMode.Append, FileAccess.Write, FileShare.None);
-                    }
-                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-                    {
-                        throw PathErrors.TranslateNeedsFileToWrite(ex, filename);
-                    }
+                    return ArchiveFiles.OpenForWrite(filename, FileMode.Append);
                 default:
                     throw new ValueError("Invalid mode: '" + mode + "'");
             }

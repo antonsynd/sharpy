@@ -84,16 +84,11 @@ namespace Sharpy
                 return;
             }
 
-            // Handle Dict<string, object?> and Dict<string, object>
+            // Handle Dict<string, object?> and Dict<string, object>: one runtime type, since
+            // nullable annotations are erased.
             if (value is IDictionary<string, object?> dictNullable)
             {
                 SerializeDict(sb, dictNullable, indent, sortKeys, ensureAscii, currentIndent, itemSeparator, keySeparator, defaultFunc, allowNan);
-                return;
-            }
-
-            if (value is IDictionary<string, object> dictNonNull)
-            {
-                SerializeDictNonNull(sb, dictNonNull, indent, sortKeys, ensureAscii, currentIndent, itemSeparator, keySeparator, defaultFunc, allowNan);
                 return;
             }
 
@@ -105,19 +100,13 @@ namespace Sharpy
                 return;
             }
 
-            // Handle List<object?> and other IEnumerable<object?>
-            if (value is IEnumerable<object?> enumerable && !(value is string))
+            // Handle every other collection. The non-generic interface also covers value-type
+            // elements (e.g. List<int>, Set<int>), which C# covariance keeps out of
+            // IEnumerable<object?>.
+            // Must come after IDictionary checks to avoid serializing dicts as arrays.
+            if (value is IEnumerable enumerable)
             {
                 SerializeEnumerable(sb, enumerable, indent, sortKeys, ensureAscii, currentIndent, itemSeparator, keySeparator, defaultFunc, allowNan);
-                return;
-            }
-
-            // Handle generic collections with value-type elements (e.g. List<int>, Set<int>)
-            // which don't implement IEnumerable<object?> due to C# covariance limitations.
-            // Must come after IDictionary checks to avoid serializing dicts as arrays.
-            if (value is IEnumerable nonGenericEnumerable && !(value is string))
-            {
-                SerializeNonGenericEnumerable(sb, nonGenericEnumerable, indent, sortKeys, ensureAscii, currentIndent, itemSeparator, keySeparator, defaultFunc, allowNan);
                 return;
             }
 
@@ -129,19 +118,16 @@ namespace Sharpy
 
                 // Guard against infinite recursion: if the callback returns the same
                 // object, raise the same TypeError Python raises in this situation.
-                if (ReferenceEquals(replacement, value))
+                if (!ReferenceEquals(replacement, value))
                 {
-                    throw new TypeError(
-                        "Object of type " + PyFormat.PyDunderName(value.GetType()) + " is not JSON serializable");
+                    // Pass null as defaultFunc to prevent unbounded recursion on
+                    // values the callback returns that are themselves non-serializable.
+                    SerializeValue(sb, replacement, indent, sortKeys, ensureAscii, currentIndent, itemSeparator, keySeparator, null, allowNan);
+                    return;
                 }
-
-                // Pass null as defaultFunc to prevent unbounded recursion on
-                // values the callback returns that are themselves non-serializable.
-                SerializeValue(sb, replacement, indent, sortKeys, ensureAscii, currentIndent, itemSeparator, keySeparator, null, allowNan);
-                return;
             }
 
-            // Fallback: not serializable and no callback provided. Python's json module spells
+            // Fallback: not serializable, and no callback converted it. Python's json module spells
             // `o.__class__.__name__` (`timedelta`, not the tp_name `datetime.timedelta`, #2035).
             throw new TypeError(
                 "Object of type " + PyFormat.PyDunderName(value.GetType()) + " is not JSON serializable");
@@ -179,12 +165,7 @@ namespace Sharpy
                         sb.Append("\\t");
                         break;
                     default:
-                        if (c < ' ')
-                        {
-                            sb.Append("\\u");
-                            sb.Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
-                        }
-                        else if (ensureAscii && c > 127)
+                        if (c < ' ' || (ensureAscii && c > 127))
                         {
                             sb.Append("\\u");
                             sb.Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
@@ -285,6 +266,52 @@ namespace Sharpy
             return double.IsPositiveInfinity(value) ? "Infinity" : "-Infinity";
         }
 
+        /// <summary>
+        /// Writes what precedes a container item: the separator after any earlier item, then the
+        /// new line and indentation of the pretty form.
+        /// </summary>
+        private static void BeginItem(
+            StringBuilder sb,
+            ref bool first,
+            bool pretty,
+            int nextIndent,
+            string? itemSeparator)
+        {
+            if (!first)
+            {
+                if (pretty)
+                {
+                    sb.Append(',');
+                }
+                else
+                {
+                    sb.Append(itemSeparator ?? ", ");
+                }
+            }
+
+            first = false;
+
+            if (pretty)
+            {
+                sb.Append('\n');
+                sb.Append(' ', nextIndent);
+            }
+        }
+
+        /// <summary>
+        /// Closes a non-empty container, on its own line in the pretty form.
+        /// </summary>
+        private static void EndContainer(StringBuilder sb, bool pretty, int currentIndent, char close)
+        {
+            if (pretty)
+            {
+                sb.Append('\n');
+                sb.Append(' ', currentIndent);
+            }
+
+            sb.Append(close);
+        }
+
         private static void SerializeDict(
             StringBuilder sb,
             IDictionary<string, object?> dict,
@@ -318,25 +345,7 @@ namespace Sharpy
             bool first = true;
             foreach (string key in keys)
             {
-                if (!first)
-                {
-                    if (pretty)
-                    {
-                        sb.Append(',');
-                    }
-                    else
-                    {
-                        sb.Append(itemSeparator ?? ", ");
-                    }
-                }
-
-                first = false;
-
-                if (pretty)
-                {
-                    sb.Append('\n');
-                    sb.Append(' ', nextIndent);
-                }
+                BeginItem(sb, ref first, pretty, nextIndent, itemSeparator);
 
                 SerializeString(sb, key, ensureAscii);
                 sb.Append(keySeparator ?? ": ");
@@ -344,84 +353,10 @@ namespace Sharpy
                 SerializeValue(sb, dict[key], indent, sortKeys, ensureAscii, nextIndent, itemSeparator, keySeparator, defaultFunc, allowNan);
             }
 
-            if (pretty)
-            {
-                sb.Append('\n');
-                sb.Append(' ', currentIndent);
-            }
-
-            sb.Append('}');
+            EndContainer(sb, pretty, currentIndent, '}');
         }
 
-        private static void SerializeDictNonNull(
-            StringBuilder sb,
-            IDictionary<string, object> dict,
-            int indent,
-            bool sortKeys,
-            bool ensureAscii,
-            int currentIndent,
-            string? itemSeparator,
-            string? keySeparator,
-            Func<object, object?>? defaultFunc,
-            bool allowNan)
-        {
-            var keys = new System.Collections.Generic.List<string>(dict.Keys);
-
-            if (sortKeys)
-            {
-                keys.Sort(StringComparer.Ordinal);
-            }
-
-            if (keys.Count == 0)
-            {
-                sb.Append("{}");
-                return;
-            }
-
-            bool pretty = indent >= 0;
-            int nextIndent = currentIndent + (pretty ? indent : 0);
-
-            sb.Append('{');
-
-            bool first = true;
-            foreach (string key in keys)
-            {
-                if (!first)
-                {
-                    if (pretty)
-                    {
-                        sb.Append(',');
-                    }
-                    else
-                    {
-                        sb.Append(itemSeparator ?? ", ");
-                    }
-                }
-
-                first = false;
-
-                if (pretty)
-                {
-                    sb.Append('\n');
-                    sb.Append(' ', nextIndent);
-                }
-
-                SerializeString(sb, key, ensureAscii);
-                sb.Append(keySeparator ?? ": ");
-
-                SerializeValue(sb, dict[key], indent, sortKeys, ensureAscii, nextIndent, itemSeparator, keySeparator, defaultFunc, allowNan);
-            }
-
-            if (pretty)
-            {
-                sb.Append('\n');
-                sb.Append(' ', currentIndent);
-            }
-
-            sb.Append('}');
-        }
-
-        private static void SerializeNonGenericEnumerable(
+        private static void SerializeEnumerable(
             StringBuilder sb,
             IEnumerable enumerable,
             int indent,
@@ -441,25 +376,7 @@ namespace Sharpy
             bool first = true;
             foreach (object? item in enumerable)
             {
-                if (!first)
-                {
-                    if (pretty)
-                    {
-                        sb.Append(',');
-                    }
-                    else
-                    {
-                        sb.Append(itemSeparator ?? ", ");
-                    }
-                }
-
-                first = false;
-
-                if (pretty)
-                {
-                    sb.Append('\n');
-                    sb.Append(' ', nextIndent);
-                }
+                BeginItem(sb, ref first, pretty, nextIndent, itemSeparator);
 
                 SerializeValue(sb, item, indent, sortKeys, ensureAscii, nextIndent, itemSeparator, keySeparator, defaultFunc, allowNan);
             }
@@ -471,72 +388,7 @@ namespace Sharpy
                 return;
             }
 
-            if (pretty)
-            {
-                sb.Append('\n');
-                sb.Append(' ', currentIndent);
-            }
-
-            sb.Append(']');
-        }
-
-        private static void SerializeEnumerable(
-            StringBuilder sb,
-            IEnumerable<object?> enumerable,
-            int indent,
-            bool sortKeys,
-            bool ensureAscii,
-            int currentIndent,
-            string? itemSeparator,
-            string? keySeparator,
-            Func<object, object?>? defaultFunc,
-            bool allowNan)
-        {
-            bool pretty = indent >= 0;
-            int nextIndent = currentIndent + (pretty ? indent : 0);
-
-            sb.Append('[');
-
-            bool first = true;
-            foreach (object? item in enumerable)
-            {
-                if (!first)
-                {
-                    if (pretty)
-                    {
-                        sb.Append(',');
-                    }
-                    else
-                    {
-                        sb.Append(itemSeparator ?? ", ");
-                    }
-                }
-
-                first = false;
-
-                if (pretty)
-                {
-                    sb.Append('\n');
-                    sb.Append(' ', nextIndent);
-                }
-
-                SerializeValue(sb, item, indent, sortKeys, ensureAscii, nextIndent, itemSeparator, keySeparator, defaultFunc, allowNan);
-            }
-
-            if (first)
-            {
-                // empty
-                sb.Append(']');
-                return;
-            }
-
-            if (pretty)
-            {
-                sb.Append('\n');
-                sb.Append(' ', currentIndent);
-            }
-
-            sb.Append(']');
+            EndContainer(sb, pretty, currentIndent, ']');
         }
 
         private static void SerializeStrKeyDict(
@@ -573,25 +425,7 @@ namespace Sharpy
             bool first = true;
             foreach (var entry in entries)
             {
-                if (!first)
-                {
-                    if (pretty)
-                    {
-                        sb.Append(',');
-                    }
-                    else
-                    {
-                        sb.Append(itemSeparator ?? ", ");
-                    }
-                }
-
-                first = false;
-
-                if (pretty)
-                {
-                    sb.Append('\n');
-                    sb.Append(' ', nextIndent);
-                }
+                BeginItem(sb, ref first, pretty, nextIndent, itemSeparator);
 
                 SerializeString(sb, entry.Key, ensureAscii);
                 sb.Append(keySeparator ?? ": ");
@@ -599,13 +433,7 @@ namespace Sharpy
                 SerializeValue(sb, entry.Value, indent, sortKeys, ensureAscii, nextIndent, itemSeparator, keySeparator, defaultFunc, allowNan);
             }
 
-            if (pretty)
-            {
-                sb.Append('\n');
-                sb.Append(' ', currentIndent);
-            }
-
-            sb.Append('}');
+            EndContainer(sb, pretty, currentIndent, '}');
         }
     }
 }

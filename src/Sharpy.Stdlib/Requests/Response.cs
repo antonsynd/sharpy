@@ -27,15 +27,6 @@ namespace Sharpy
         private bool _disposed;
 
         /// <summary>
-        /// Create a Response wrapping the given <see cref="HttpResponseMessage"/>.
-        /// Internal — callers obtain Response objects via the requests module functions.
-        /// </summary>
-        internal Response(HttpResponseMessage httpResponse)
-            : this(httpResponse, isStreaming: false, ownedClient: null, ownedHandler: null)
-        {
-        }
-
-        /// <summary>
         /// Create a Response wrapping the given <see cref="HttpResponseMessage"/>, optionally
         /// taking ownership of a per-request <see cref="HttpClient"/>/<see cref="HttpClientHandler"/>
         /// pair (used when the request needs configuration that the shared default client cannot
@@ -95,17 +86,7 @@ namespace Sharpy
                 if (_text == null)
                 {
                     var bytes = Content;
-                    var encodingName = Encoding;
-                    System.Text.Encoding encoder;
-                    try
-                    {
-                        encoder = System.Text.Encoding.GetEncoding(encodingName);
-                    }
-                    catch (ArgumentException)
-                    {
-                        encoder = System.Text.Encoding.UTF8;
-                    }
-                    _text = encoder.GetString(bytes, 0, bytes.Length);
+                    _text = ResolveEncoder().GetString(bytes, 0, bytes.Length);
                 }
                 return _text;
             }
@@ -234,16 +215,7 @@ namespace Sharpy
         {
             EnsureStreamable();
             var stream = AcquireStream();
-            System.Text.Encoding encoder;
-            try
-            {
-                encoder = System.Text.Encoding.GetEncoding(Encoding);
-            }
-            catch (ArgumentException)
-            {
-                encoder = System.Text.Encoding.UTF8;
-            }
-            using var reader = new StreamReader(stream, encoder, detectEncodingFromByteOrderMarks: false, bufferSize: 1024, leaveOpen: true);
+            using var reader = new StreamReader(stream, ResolveEncoder(), detectEncodingFromByteOrderMarks: false, bufferSize: 1024, leaveOpen: true);
             string? line;
             while ((line = reader.ReadLine()) != null)
             {
@@ -300,6 +272,19 @@ namespace Sharpy
             _httpResponse.Dispose();
             _ownedClient?.Dispose();
             _ownedHandler?.Dispose();
+        }
+
+        // The encoder for Encoding, or UTF-8 when .NET does not know that name.
+        private System.Text.Encoding ResolveEncoder()
+        {
+            try
+            {
+                return System.Text.Encoding.GetEncoding(Encoding);
+            }
+            catch (ArgumentException)
+            {
+                return System.Text.Encoding.UTF8;
+            }
         }
 
         private string ExtractEncoding()

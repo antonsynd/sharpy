@@ -85,22 +85,7 @@ namespace Sharpy
         public void Commit()
         {
             EnsureOpen();
-            if (_transaction != null)
-            {
-                try
-                {
-                    _transaction.Commit();
-                }
-                catch (SqliteException ex)
-                {
-                    throw WrapException(ex);
-                }
-                finally
-                {
-                    _transaction.Dispose();
-                    _transaction = null;
-                }
-            }
+            CommitPendingTransaction();
         }
 
         /// <summary>Roll back the current transaction.</summary>
@@ -192,10 +177,7 @@ namespace Sharpy
 
         private void EnsureOpen()
         {
-            if (_connection == null)
-            {
-                throw new Sqlite3ProgrammingError("Cannot operate on a closed database.");
-            }
+            GetRawConnection();
         }
 
         internal static Exception WrapException(SqliteException ex)

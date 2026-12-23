@@ -42,23 +42,9 @@ namespace Sharpy
         /// <returns>A JSON string representation of the object.</returns>
         public string Encode(object? obj)
         {
-            string? itemSep = null;
-            string? keySep = null;
-
-            if (_separators.HasValue)
-            {
-                itemSep = _separators.Value.Item1;
-                keySep = _separators.Value.Item2;
-            }
-
             return JsonSerializer.Serialize(
-                obj, _indent, _sortKeys, _ensureAscii, itemSep, keySep,
-                defaultFunc: DefaultCallback);
-        }
-
-        private object? DefaultCallback(object value)
-        {
-            return Default(value);
+                obj, _indent, _sortKeys, _ensureAscii, _separators?.Item1, _separators?.Item2,
+                defaultFunc: Default);
         }
     }
 }

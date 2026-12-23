@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.IO;
 using YamlDotNet.Core;
 using YamlDotNet.Core.Events;
@@ -42,7 +41,7 @@ namespace Sharpy
             }
             catch (YamlException ex)
             {
-                throw new YAMLParseError(ex.Message, null, ex.Start.Line, ex.Start.Column, ex);
+                throw Yaml.ToParseError(ex);
             }
 
             var reader = new EventReader(events);
@@ -232,14 +231,8 @@ namespace Sharpy
                 return scalar.Value;
             }
 
-            return ResolvePlainScalar(scalar.Value);
+            return YamlScalarResolver.Resolve(scalar.Value);
         }
-
-        /// <summary>
-        /// Delegates to <see cref="YamlScalarResolver"/>, which is where these rules now live so
-        /// that <c>safe_load</c> resolves scalars exactly as the roundtrip loader does (#1339).
-        /// </summary>
-        private static object? ResolvePlainScalar(string value) => YamlScalarResolver.Resolve(value);
 
         // ---------------------------------------------------------------------
         // Dumping
@@ -313,7 +306,7 @@ namespace Sharpy
             {
                 CommentInfo? info = map.GetComment(key);
                 EmitComment(emitter, info?.BeforeComment, isInline: false);
-                EmitScalar(emitter, key);
+                EmitScalarValue(emitter, key);
                 EmitNode(emitter, map[key]);
                 EmitComment(emitter, info?.InlineComment, isInline: true);
                 EmitComment(emitter, info?.AfterComment, isInline: false);
@@ -342,7 +335,7 @@ namespace Sharpy
                 emitter.Emit(new MappingStart(AnchorName.Empty, TagName.Empty, true, MappingStyle.Block));
                 foreach (System.Collections.DictionaryEntry entry in dictionary)
                 {
-                    EmitScalar(emitter, ScalarText(entry.Key));
+                    EmitScalarValue(emitter, YamlConverter.ScalarToString(entry.Key));
                     EmitNode(emitter, entry.Value);
                 }
                 emitter.Emit(new MappingEnd());
@@ -389,10 +382,6 @@ namespace Sharpy
             }
         }
 
-        /// <summary>Emits a string scalar as a YAML key, quoting when necessary.</summary>
-        private static void EmitScalar(IEmitter emitter, string text) =>
-            EmitScalarValue(emitter, text);
-
         /// <summary>Emits an arbitrary value as a YAML scalar, preserving its type on reload.</summary>
         private static void EmitScalarValue(IEmitter emitter, object? value)
         {
@@ -410,7 +399,7 @@ namespace Sharpy
 
             if (value is string text)
             {
-                bool wouldResolve = !(ResolvePlainScalar(text) is string);
+                bool wouldResolve = !(YamlScalarResolver.Resolve(text) is string);
                 var decided = YamlScalarStyleAuthority.Choose(text, wouldResolve);
                 switch (decided)
                 {
@@ -429,48 +418,18 @@ namespace Sharpy
 
             if (value is double doubleValue)
             {
-                emitter.Emit(PlainScalar(FormatDouble(doubleValue)));
+                emitter.Emit(PlainScalar(YamlFloatFormat.Format(doubleValue)));
                 return;
             }
 
             if (value is float floatValue)
             {
-                emitter.Emit(PlainScalar(FormatSingle(floatValue)));
+                emitter.Emit(PlainScalar(YamlFloatFormat.Format(floatValue)));
                 return;
             }
 
             // int, long, and any other primitive: invariant string form, emitted plain.
-            emitter.Emit(PlainScalar(ScalarText(value)));
-        }
-
-        /// <summary>
-        /// YAML text for a float, delegated to <see cref="YamlFloatFormat"/> — the one place the
-        /// spelling is decided, shared with <c>safe_dump</c>'s serializer (#1229).
-        /// </summary>
-        /// <remarks>
-        /// Replaces <c>ToString("R")</c> plus a <c>.0</c> append, which spelled the exponent
-        /// <c>1E+20</c> where PyYAML spells it <c>1.0e+20</c> — wrong in both the case and the
-        /// mantissa. The special-value spellings are unchanged and now also live in the helper.
-        /// </remarks>
-        private static string FormatDouble(double value) => YamlFloatFormat.Format(value);
-
-        /// <summary>
-        /// YAML text for a single-precision float at its own precision (#1229). Previously these
-        /// widened to double at the call site, changing the shortest-round-trip digits (#1204).
-        /// </summary>
-        private static string FormatSingle(float value) => YamlFloatFormat.Format(value);
-
-        private static string ScalarText(object? value)
-        {
-            if (value is null)
-            {
-                return "null";
-            }
-            if (value is string s)
-            {
-                return s;
-            }
-            return System.Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
+            emitter.Emit(PlainScalar(YamlConverter.ScalarToString(value)));
         }
 
         private static Scalar PlainScalar(string value) =>

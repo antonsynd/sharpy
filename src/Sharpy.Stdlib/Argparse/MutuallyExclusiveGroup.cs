@@ -32,7 +32,7 @@ namespace Sharpy
         {
             _parser.AddOptionalArgument(longName, shortName: shortName, type: type, help: help,
                 defaultValue: defaultValue, action: action, dest: dest);
-            string destName = dest ?? NormalizeDest(longName);
+            string destName = dest ?? ArgumentParser.NormalizeDest(longName);
             _destNames.Add(destName);
             _longNames.Add(longName);
         }
@@ -60,16 +60,6 @@ namespace Sharpy
                 throw new ArgumentError("one of the arguments " +
                     string.Join(", ", _longNames) + " is required");
             }
-        }
-
-        private static string NormalizeDest(string name)
-        {
-            string dest = name;
-            while (dest.StartsWith("-"))
-            {
-                dest = dest.Substring(1);
-            }
-            return dest.Replace('-', '_');
         }
     }
 }

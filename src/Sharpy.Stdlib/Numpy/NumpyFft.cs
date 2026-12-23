@@ -30,15 +30,7 @@ namespace Sharpy
         /// <exception cref="ValueError">Thrown when <paramref name="a"/> is not 1-dimensional.</exception>
         public static NdArray<BclComplex> Fft(NdArray<double> a)
         {
-            if (a == null)
-            {
-                throw new ArgumentNullException(nameof(a));
-            }
-
-            if (a.Ndim != 1)
-            {
-                throw new ValueError($"fft input must be 1-dimensional, got ndim={a.Ndim}");
-            }
+            Require1D(a, "fft");
 
             int n = a.Size;
             var buffer = new BclComplex[n];
@@ -59,24 +51,10 @@ namespace Sharpy
         /// </summary>
         public static NdArray<BclComplex> Fft(NdArray<BclComplex> a)
         {
-            if (a == null)
-            {
-                throw new ArgumentNullException(nameof(a));
-            }
-
-            if (a.Ndim != 1)
-            {
-                throw new ValueError($"fft input must be 1-dimensional, got ndim={a.Ndim}");
-            }
+            Require1D(a, "fft");
 
             int n = a.Size;
-            var buffer = new BclComplex[n];
-            int offset = a._offset;
-            int stride = n == 0 ? 0 : a._strides[0];
-            for (int i = 0; i < n; i++)
-            {
-                buffer[i] = a._data[offset + i * stride];
-            }
+            var buffer = a.ToArray();
 
             Fourier.Forward(buffer, FourierOptions.AsymmetricScaling);
             return new NdArray<BclComplex>(buffer, new[] { n });
@@ -91,24 +69,10 @@ namespace Sharpy
         /// <exception cref="ValueError">Thrown when <paramref name="a"/> is not 1-dimensional.</exception>
         public static NdArray<BclComplex> Ifft(NdArray<BclComplex> a)
         {
-            if (a == null)
-            {
-                throw new ArgumentNullException(nameof(a));
-            }
-
-            if (a.Ndim != 1)
-            {
-                throw new ValueError($"ifft input must be 1-dimensional, got ndim={a.Ndim}");
-            }
+            Require1D(a, "ifft");
 
             int n = a.Size;
-            var buffer = new BclComplex[n];
-            int offset = a._offset;
-            int stride = n == 0 ? 0 : a._strides[0];
-            for (int i = 0; i < n; i++)
-            {
-                buffer[i] = a._data[offset + i * stride];
-            }
+            var buffer = a.ToArray();
 
             Fourier.Inverse(buffer, FourierOptions.AsymmetricScaling);
             return new NdArray<BclComplex>(buffer, new[] { n });
@@ -151,6 +115,20 @@ namespace Sharpy
             }
 
             return new NdArray<double>(data, new[] { n });
+        }
+
+        private static void Require1D<T>(NdArray<T> a, string name)
+            where T : struct, IEquatable<T>
+        {
+            if (a == null)
+            {
+                throw new ArgumentNullException(nameof(a));
+            }
+
+            if (a.Ndim != 1)
+            {
+                throw new ValueError($"{name} input must be 1-dimensional, got ndim={a.Ndim}");
+            }
         }
     }
 }

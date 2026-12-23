@@ -283,14 +283,7 @@ namespace Sharpy
 
         private void BuildDescription()
         {
-            if (_reader == null)
-            {
-                Description = null;
-                ColumnNames = null;
-                return;
-            }
-
-            int fieldCount = _reader.FieldCount;
+            int fieldCount = _reader!.FieldCount;
             var descList = new System.Collections.Generic.List<object?[]>(fieldCount);
             ColumnNames = new string[fieldCount];
             for (int i = 0; i < fieldCount; i++)

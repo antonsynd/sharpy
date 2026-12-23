@@ -236,6 +236,25 @@ namespace Sharpy.RandomModule
         }
 
         /// <summary>
+        /// Return a random index in range(n).
+        /// </summary>
+        internal static int _NextIndex(int n)
+        {
+            {
+                var __ctx_4 = global::Sharpy.RandomModule.RandomModuleModule._Lock;
+                __ctx_4.Enter();
+                try
+                {
+                    return global::Sharpy.RandomModule.RandomModuleModule._Random.Next(n);
+                }
+                finally
+                {
+                    __ctx_4.Exit();
+                }
+            }
+        }
+
+        /// <summary>
         /// Return a random element from the non-empty sequence seq.
         /// </summary>
         public static T Choice<T>(Sharpy.List<T> seq)
@@ -245,21 +264,7 @@ namespace Sharpy.RandomModule
                 throw new global::Sharpy.IndexError("Cannot choose from an empty sequence");
             }
 
-            int index = 0;
-            {
-                var __ctx_4 = global::Sharpy.RandomModule.RandomModuleModule._Lock;
-                __ctx_4.Enter();
-                try
-                {
-                    index = global::Sharpy.RandomModule.RandomModuleModule._Random.Next(global::Sharpy.Builtins.Len(seq));
-                }
-                finally
-                {
-                    __ctx_4.Exit();
-                }
-            }
-
-            return seq[index];
+            return seq[global::Sharpy.RandomModule.RandomModuleModule._NextIndex(global::Sharpy.Builtins.Len(seq))];
         }
 
         /// <summary>
@@ -276,20 +281,7 @@ namespace Sharpy.RandomModule
             int i = n - 1;
             while (i > 0)
             {
-                int j = 0;
-                {
-                    var __ctx_5 = global::Sharpy.RandomModule.RandomModuleModule._Lock;
-                    __ctx_5.Enter();
-                    try
-                    {
-                        j = global::Sharpy.RandomModule.RandomModuleModule._Random.Next(i + 1);
-                    }
-                    finally
-                    {
-                        __ctx_5.Exit();
-                    }
-                }
-
+                int j = global::Sharpy.RandomModule.RandomModuleModule._NextIndex(i + 1);
                 T temp = x[i];
                 x[i] = x[j];
                 x[j] = temp;
@@ -308,15 +300,15 @@ namespace Sharpy.RandomModule
             }
 
             {
-                var __ctx_6 = global::Sharpy.RandomModule.RandomModuleModule._Lock;
-                __ctx_6.Enter();
+                var __ctx_5 = global::Sharpy.RandomModule.RandomModuleModule._Lock;
+                __ctx_5.Enter();
                 try
                 {
                     return global::Sharpy.RandomModule.RandomModuleModule._Random.Next(stop);
                 }
                 finally
                 {
-                    __ctx_6.Exit();
+                    __ctx_5.Exit();
                 }
             }
         }
@@ -340,15 +332,15 @@ namespace Sharpy.RandomModule
                 }
 
                 {
-                    var __ctx_7 = global::Sharpy.RandomModule.RandomModuleModule._Lock;
-                    __ctx_7.Enter();
+                    var __ctx_6 = global::Sharpy.RandomModule.RandomModuleModule._Lock;
+                    __ctx_6.Enter();
                     try
                     {
                         return start + global::Sharpy.RandomModule.RandomModuleModule._Random.Next(width);
                     }
                     finally
                     {
-                        __ctx_7.Exit();
+                        __ctx_6.Exit();
                     }
                 }
             }
@@ -369,15 +361,15 @@ namespace Sharpy.RandomModule
             }
 
             {
-                var __ctx_8 = global::Sharpy.RandomModule.RandomModuleModule._Lock;
-                __ctx_8.Enter();
+                var __ctx_7 = global::Sharpy.RandomModule.RandomModuleModule._Lock;
+                __ctx_7.Enter();
                 try
                 {
                     return start + step * global::Sharpy.RandomModule.RandomModuleModule._Random.Next(n);
                 }
                 finally
                 {
-                    __ctx_8.Exit();
+                    __ctx_7.Exit();
                 }
             }
         }
@@ -390,8 +382,8 @@ namespace Sharpy.RandomModule
             double u1 = 0.0d;
             double u2 = 0.0d;
             {
-                var __ctx_9 = global::Sharpy.RandomModule.RandomModuleModule._Lock;
-                __ctx_9.Enter();
+                var __ctx_8 = global::Sharpy.RandomModule.RandomModuleModule._Lock;
+                __ctx_8.Enter();
                 try
                 {
                     u1 = global::Sharpy.RandomModule.RandomModuleModule._Random.NextDouble();
@@ -399,7 +391,7 @@ namespace Sharpy.RandomModule
                 }
                 finally
                 {
-                    __ctx_9.Exit();
+                    __ctx_8.Exit();
                 }
             }
 
@@ -428,15 +420,15 @@ namespace Sharpy.RandomModule
             }
 
             {
-                var __ctx_10 = global::Sharpy.RandomModule.RandomModuleModule._Lock;
-                __ctx_10.Enter();
+                var __ctx_9 = global::Sharpy.RandomModule.RandomModuleModule._Lock;
+                __ctx_9.Enter();
                 try
                 {
                     return global::Sharpy.RandomModule.RandomModuleModule._Random.Next(1 << k);
                 }
                 finally
                 {
-                    __ctx_10.Exit();
+                    __ctx_9.Exit();
                 }
             }
         }
@@ -458,21 +450,7 @@ namespace Sharpy.RandomModule
             int i = 0;
             while (i < k)
             {
-                int index = 0;
-                {
-                    var __ctx_11 = global::Sharpy.RandomModule.RandomModuleModule._Lock;
-                    __ctx_11.Enter();
-                    try
-                    {
-                        index = global::Sharpy.RandomModule.RandomModuleModule._Random.Next(n);
-                    }
-                    finally
-                    {
-                        __ctx_11.Exit();
-                    }
-                }
-
-                result.Append(population[index]);
+                result.Append(population[global::Sharpy.RandomModule.RandomModuleModule._NextIndex(n)]);
                 i = i + 1;
             }
 
@@ -485,12 +463,7 @@ namespace Sharpy.RandomModule
         public static Sharpy.List<T> Sample<T>(Sharpy.List<T> population, int k)
         {
             int n = global::Sharpy.Builtins.Len(population);
-            if (k < 0)
-            {
-                throw new global::Sharpy.ValueError("Sample larger than population or is negative");
-            }
-
-            if (k > n)
+            if (k < 0 || k > n)
             {
                 throw new global::Sharpy.ValueError("Sample larger than population or is negative");
             }
@@ -501,15 +474,15 @@ namespace Sharpy.RandomModule
             {
                 int j = 0;
                 {
-                    var __ctx_12 = global::Sharpy.RandomModule.RandomModuleModule._Lock;
-                    __ctx_12.Enter();
+                    var __ctx_10 = global::Sharpy.RandomModule.RandomModuleModule._Lock;
+                    __ctx_10.Enter();
                     try
                     {
                         j = global::Sharpy.RandomModule.RandomModuleModule._Random.Next(i, n);
                     }
                     finally
                     {
-                        __ctx_12.Exit();
+                        __ctx_10.Exit();
                     }
                 }
 
@@ -519,17 +492,7 @@ namespace Sharpy.RandomModule
                 i = i + 1;
             }
 
-            Sharpy.List<T> result = new Sharpy.List<T>()
-            {
-            };
-            i = 0;
-            while (i < k)
-            {
-                result.Append(pool[i]);
-                i = i + 1;
-            }
-
-            return result;
+            return global::Sharpy.Slice.GetSlice(pool, null, k, null);
         }
 
         [global::System.Runtime.CompilerServices.CompilerGenerated]
