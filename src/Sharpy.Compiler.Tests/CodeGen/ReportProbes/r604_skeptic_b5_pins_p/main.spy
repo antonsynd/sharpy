@@ -1,8 +1,0 @@
-from shapes import Box, Color
-
-def main() -> None:
-    b = Box(Color.RED)
-    d = Box(Color.BLUE)
-    print(b.c < d.c)
-    print(b.c == d.c)
-    print(b.c < Color.BLUE)

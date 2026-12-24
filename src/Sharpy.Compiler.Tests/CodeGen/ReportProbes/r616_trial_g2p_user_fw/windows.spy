@@ -1,2 +1,0 @@
-def w() -> int:
-    return 1

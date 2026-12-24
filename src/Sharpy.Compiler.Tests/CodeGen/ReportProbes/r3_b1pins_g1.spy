@@ -1,7 +1,0 @@
-class A:
-    def gen(self):
-        yield 1
-
-def main():
-    for x in A().gen():
-        print(x)

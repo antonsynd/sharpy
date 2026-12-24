@@ -1,7 +1,0 @@
-type Seq[A] = list[A]
-
-interface IA[out R]:
-    def d(self) -> Seq[R]: ...
-
-def main() -> None:
-    print("ran")

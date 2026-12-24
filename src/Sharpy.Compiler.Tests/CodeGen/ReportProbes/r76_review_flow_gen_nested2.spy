@@ -1,9 +1,0 @@
-def outer():
-    def inner() -> int:
-        yield 1
-        return 5
-    for i in inner():
-        print(i)
-
-def main():
-    outer()

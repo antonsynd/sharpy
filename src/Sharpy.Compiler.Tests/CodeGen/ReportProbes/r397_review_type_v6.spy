@@ -1,6 +1,0 @@
-union U[out T]:
-    case A(x: T)
-    case B()
-
-def main() -> None:
-    print("ok")

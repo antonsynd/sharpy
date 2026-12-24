@@ -1,6 +1,0 @@
-import system
-@[system.obsolete("m")]
-def f() -> int:
-    return 1
-def main():
-    print(1)
