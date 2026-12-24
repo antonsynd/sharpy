@@ -8,6 +8,7 @@ using Sharpy.Compiler.Lowering;
 using Sharpy.Compiler.Model;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Semantic;
+using Sharpy.Compiler.Semantic.Registry;
 using static Sharpy.Compiler.Tests.CodeGen.SemanticFactShapes;
 
 namespace Sharpy.Compiler.Tests.CodeGen;
@@ -63,7 +64,25 @@ internal sealed class SemanticFacts
         return facts.Finish();
     }
 
-    /// <summary>One object outside a compilation, such as the registry of the builtins, with its symbols in full.</summary>
+    /// <summary>The builtins every compilation starts with, each in full; a program's own facts only name them.</summary>
+    public static (string Text, IReadOnlyDictionary<string, string> ClrSymbols) OfBuiltins(BuiltinRegistry builtins, Func<string, string> normalize)
+    {
+        var facts = new SemanticFacts(normalize, null);
+        facts._text.Append("== BuiltinRegistry\n");
+        Write("types", builtins.GetAllTypes().Select(t => (t.Name, (Symbol)t.Type)));
+        Write("functions", builtins.GetAllFunctions().Select(f => (f.Name, (Symbol)f.Function)));
+        facts.Drain();
+        return facts.Finish();
+
+        void Write(string what, IEnumerable<(string Name, Symbol Symbol)> symbols)
+        {
+            facts._text.Append("# BuiltinRegistry.").Append(what).Append('\n');
+            foreach (var (name, symbol) in symbols)
+                facts._text.Append(name).Append(" = ").Append(facts.SymbolReference(symbol)).Append(' ').Append(facts.Fields(symbol)).Append('\n');
+        }
+    }
+
+    /// <summary>One object outside a compilation, with its symbols in full.</summary>
     public static (string Text, IReadOnlyDictionary<string, string> ClrSymbols) OfObject(object root, Func<string, string> normalize)
     {
         var facts = new SemanticFacts(normalize, null);
