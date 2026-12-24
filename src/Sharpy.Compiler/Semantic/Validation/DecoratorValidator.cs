@@ -108,7 +108,6 @@ internal partial class DecoratorValidator : ValidatingAstWalker
     {
         ValidateDecorators(node.Decorators, node.Name);
         ValidateDataclassOnNonClass(node.Decorators, node.Name, "struct");
-        ValidateLruCacheNotOnNonFunction(node.Decorators, node.Name, "struct");
         ValidateTestDecoratorNotOnType(node.Decorators, node.Name, "struct");
         ValidateTestCollectionDecorator(node.Decorators, node.Name, "struct", allowOnThisKind: false);
 
