@@ -1,5 +1,7 @@
+using System.Collections.Immutable;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
+using Sharpy.Compiler.Shared;
 using Sharpy.Compiler.Text;
 
 namespace Sharpy.Compiler.Semantic.Validation;
@@ -63,14 +65,30 @@ internal abstract class SemanticValidatorBase : ISemanticValidator
         context.Diagnostics.AddWarning(message, span, line, column, context.CurrentFilePath, code: code, phase: CompilerPhase.Validation);
     }
 
+    /// <summary>Reports at <paramref name="at"/>: its start position and its span.</summary>
+    protected void AddError(SemanticContext context, string message, Node at, string code)
+        => AddError(context, message, at.LineStart, at.ColumnStart, code, at.Span);
+
+    /// <inheritdoc cref="AddError(SemanticContext, string, Node, string)"/>
+    protected void AddWarning(SemanticContext context, string message, Node at, string code)
+        => AddWarning(context, message, at.LineStart, at.ColumnStart, code, at.Span);
+
     /// <summary>
-    /// Convenience method to add a hint-severity diagnostic to the context's diagnostics.
-    /// Hints are advisory notes about behavioral differences from Python/C#.
-    /// They share suppression with warnings but are not promoted to errors under WarningsAsErrors.
+    /// SPY0410 for a property or an event: @final cannot be combined with @abstract or @virtual.
+    /// <paramref name="kind"/> is the word that starts the message.
     /// </summary>
-    protected void AddHint(SemanticContext context, string message, int? line = null, int? column = null,
-        string? code = null, TextSpan? span = null)
+    protected void ValidateFinalNotWithAbstractOrVirtual(SemanticContext context, string kind, string name,
+        string typeName, Statement declaration, ImmutableArray<Decorator> decorators)
     {
-        context.Diagnostics.AddHint(message, span, line, column, context.CurrentFilePath, code: code, phase: CompilerPhase.Validation);
+        if (!decorators.Any(d => d.Name == DecoratorNames.Final))
+            return;
+
+        if (MemberClassification.HasAbstractDecorator(decorators))
+            AddError(context, $"{kind} '{name}' in '{typeName}' cannot be both @final and @abstract",
+                declaration, DiagnosticCodes.Validation.FinalWithAbstractOrVirtual);
+
+        if (decorators.Any(d => d.Name == DecoratorNames.Virtual))
+            AddError(context, $"{kind} '{name}' in '{typeName}' cannot be both @final and @virtual",
+                declaration, DiagnosticCodes.Validation.FinalWithAbstractOrVirtual);
     }
 }
