@@ -450,49 +450,25 @@ internal partial class RoslynEmitter
                 }
                 else
                 {
-                    // Mixed — some new, some existing: use temp + individual assignments.
-                    // .ItemN access is only valid on ValueTuple types. When the RHS is
-                    // a non-tuple type (e.g., list), fall back to deconstruction into
-                    // fresh temp variables, then assign each to the correct target.
+                    // Mixed — some new, some existing: evaluate the right side into temps, then store
+                    // each element on its own. A ValueTuple goes into one temp, read as .ItemN; a right
+                    // side whose recorded type is no tuple is deconstructed into one temp per element.
                     var rhsType = GetExpressionSemanticType(assign.Value);
                     var isTupleRhs = rhsType is Semantic.TupleType;
 
                     var stmts = new List<StatementSyntax>();
+                    string mixedTempName = null!;
+                    List<string>? tempNames = null;
 
                     if (isTupleRhs)
                     {
-                        // ValueTuple RHS — use .ItemN access (common case: a, b = b, a + b)
-                        var mixedTempName = $"__t{_tempVarCounter++}";
+                        mixedTempName = $"__t{_tempVarCounter++}";
                         stmts.Add(DeclareLocal(
                             LocalDeclarationType(target: null, rhsType), EscapedIdentifier(mixedTempName), value));
-
-                        for (int i = 0; i < identifiers.Count; i++)
-                        {
-                            var id = identifiers[i];
-                            var itemAccess = MemberAccessExpression(
-                                SyntaxKind.SimpleMemberAccessExpression,
-                                IdentifierName(mixedTempName),
-                                IdentifierName($"Item{i + 1}"));
-
-                            if (existenceFlags[i])
-                            {
-                                var currentName = GetMangledVariableName(id, isNewDeclaration: false);
-                                stmts.Add(ExpressionStatement(
-                                    PlainStore(id, StoreTargetName(id, currentName), itemAccess)));
-                            }
-                            else
-                            {
-                                var varName = GetMangledVariableName(id, isNewDeclaration: true);
-                                stmts.Add(DeclareLocal(
-                                    LocalDeclarationType(DeclaredTargetSymbol(id), valueType: null),
-                                    EscapedIdentifier(varName), itemAccess));
-                            }
-                        }
                     }
                     else
                     {
-                        // Non-tuple RHS — deconstruct into fresh temps, then assign
-                        var tempNames = identifiers.Select(_ => $"__d{_tempVarCounter++}").ToList();
+                        tempNames = identifiers.Select(_ => $"__d{_tempVarCounter++}").ToList();
                         var tempDesignations = tempNames
                             .Select(n => (VariableDesignationSyntax)SingleVariableDesignation(EscapedIdentifier(n)))
                             .ToList();
@@ -504,25 +480,30 @@ internal partial class RoslynEmitter
                                 SyntaxKind.SimpleAssignmentExpression,
                                 DeclarationExpression(IdentifierName("var"), deconstructPattern),
                                 value)));
+                    }
 
-                        for (int i = 0; i < identifiers.Count; i++)
+                    for (int i = 0; i < identifiers.Count; i++)
+                    {
+                        var id = identifiers[i];
+                        ExpressionSyntax element = tempNames != null
+                            ? IdentifierName(tempNames[i])
+                            : MemberAccessExpression(
+                                SyntaxKind.SimpleMemberAccessExpression,
+                                IdentifierName(mixedTempName),
+                                IdentifierName($"Item{i + 1}"));
+
+                        if (existenceFlags[i])
                         {
-                            var id = identifiers[i];
-                            var tempRef = IdentifierName(tempNames[i]);
-
-                            if (existenceFlags[i])
-                            {
-                                var currentName = GetMangledVariableName(id, isNewDeclaration: false);
-                                stmts.Add(ExpressionStatement(
-                                    PlainStore(id, StoreTargetName(id, currentName), tempRef)));
-                            }
-                            else
-                            {
-                                var varName = GetMangledVariableName(id, isNewDeclaration: true);
-                                stmts.Add(DeclareLocal(
-                                    LocalDeclarationType(DeclaredTargetSymbol(id), valueType: null),
-                                    EscapedIdentifier(varName), tempRef));
-                            }
+                            var currentName = GetMangledVariableName(id, isNewDeclaration: false);
+                            stmts.Add(ExpressionStatement(
+                                PlainStore(id, StoreTargetName(id, currentName), element)));
+                        }
+                        else
+                        {
+                            var varName = GetMangledVariableName(id, isNewDeclaration: true);
+                            stmts.Add(DeclareLocal(
+                                LocalDeclarationType(DeclaredTargetSymbol(id), valueType: null),
+                                EscapedIdentifier(varName), element));
                         }
                     }
 
