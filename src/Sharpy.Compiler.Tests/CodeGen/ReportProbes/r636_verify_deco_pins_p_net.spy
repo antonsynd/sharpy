@@ -1,9 +1,0 @@
-import System.Text
-import systemx
-from system.io import File
-import math
-@[Obsolete("x")]
-def f() -> None:
-    pass
-def main() -> None:
-    print(math.sqrt(4.0))

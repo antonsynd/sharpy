@@ -1,7 +1,0 @@
-interface IP[out T]:
-    property x: T
-    property get y(self) -> T
-    property z: list[T]
-
-def main() -> None:
-    print("ok")

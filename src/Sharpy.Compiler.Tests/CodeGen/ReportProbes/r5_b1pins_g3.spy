@@ -1,6 +1,0 @@
-class A:
-    def gen(self):
-        yield 1
-
-def main():
-    print("ok")

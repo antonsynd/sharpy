@@ -1,5 +1,0 @@
-xs: list[int] = [i for ys[0] in [1] for i in [1]]
-ys: list[int] = xs
-
-def main() -> None:
-    print(1)

@@ -1,5 +1,0 @@
-interface IA[in T]:
-    def d(self) -> (T) -> None: ...
-
-def main() -> None:
-    print("ran")

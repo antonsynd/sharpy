@@ -1,5 +1,0 @@
-from lib import Shape
-type F = (Shape) -> int
-
-def main():
-    print(1)

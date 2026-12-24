@@ -1,7 +1,0 @@
-type Cb[A] = (A) -> None
-
-interface IA[in T]:
-    def d(self) -> Cb[T]: ...
-
-def main() -> None:
-    print("ran")

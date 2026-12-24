@@ -1,7 +1,0 @@
-delegate H() -> None
-class C:
-    event a(self, h: H):
-        print("x")
-    event e1: H
-def main():
-    print(1)

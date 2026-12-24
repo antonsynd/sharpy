@@ -1,4 +1,0 @@
-@test
-@[no_such]
-def a(x):
-    pass
