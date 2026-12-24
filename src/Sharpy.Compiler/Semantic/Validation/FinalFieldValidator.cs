@@ -210,7 +210,11 @@ internal class FinalFieldValidator : SemanticValidatorBase
         return combined;
     }
 
-    private static IEnumerable<IReadOnlyList<Statement>> GetChildStatements(Statement stmt)
+    /// <summary>
+    /// The statement bodies directly inside <paramref name="stmt"/>, in the order the walks report them.
+    /// Shared with <see cref="FrozenDataclassValidator"/>.
+    /// </summary>
+    internal static IEnumerable<IReadOnlyList<Statement>> GetChildStatements(Statement stmt)
     {
         switch (stmt)
         {
@@ -243,7 +247,7 @@ internal class FinalFieldValidator : SemanticValidatorBase
                 yield return nestedFunc.Body;
                 break;
             case DecoratedStatement decorated:
-                // @suppress wrapper (#1024): suppression is warning-only metadata; the final-field
+                // @suppress wrapper (#1024): suppression is warning-only metadata; the field
                 // assignment *error* inside must still be found (errors are never suppressible).
                 yield return new[] { decorated.Statement };
                 break;
