@@ -25,7 +25,7 @@ internal partial class RoslynEmitter
         // The node is required; the AST fallback serves only a unit context over
         // IrCompilation.Empty, exactly as GetIrLoweredLoop's callers do.
         var clauses = GetIrLoweredGenerator(genExpr)?.Clauses ?? genExpr.Clauses;
-        var chain = GenerateGeneratorLinqChain(clauses, genExpr.Element, 0);
+        var chain = GenerateGeneratorLinqChain(clauses, genExpr.Element);
         var elementType = MapComprehensionTypeArgument(
             GetExpressionSemanticType(genExpr), 0);
         return StaticCall(
@@ -36,12 +36,12 @@ internal partial class RoslynEmitter
     }
 
     private ExpressionSyntax GenerateGeneratorLinqChain(
-        ImmutableArray<ComprehensionClause> clauses, Expression element, int clauseIndex)
+        ImmutableArray<ComprehensionClause> clauses, Expression element)
     {
         var forClauses = new List<(ForClause For, List<IfClause> Ifs)>();
         ForClause? currentFor = null;
         List<IfClause>? currentIfs = null;
-        for (int i = clauseIndex; i < clauses.Length; i++)
+        for (int i = 0; i < clauses.Length; i++)
         {
             if (clauses[i] is ForClause fc)
             {
@@ -95,10 +95,7 @@ internal partial class RoslynEmitter
             ExpressionSyntax condExpr = null!;
             var condHoisted = WithScopeSink(() => condExpr = GenerateComprehensionFilter(ifClause));
             var condLambda = SimpleLambdaExpression(loopParam, GeneratorClauseBody(targetBinding, condHoisted, condExpr));
-            chain = InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                    chain, IdentifierName("Where")))
-                .AddArgumentListArguments(Argument(condLambda));
+            chain = LinqCall(chain, "Where", condLambda);
         }
 
         ExpressionSyntax body = null!;
@@ -106,19 +103,13 @@ internal partial class RoslynEmitter
         {
             var innerHoisted = WithScopeSink(() => body = GenerateNestedLinqChain(forClauses, element, depth + 1));
             var innerLambda = SimpleLambdaExpression(loopParam, GeneratorClauseBody(targetBinding, innerHoisted, body));
-            chain = InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                    chain, IdentifierName("SelectMany")))
-                .AddArgumentListArguments(Argument(innerLambda));
+            chain = LinqCall(chain, "SelectMany", innerLambda);
         }
         else
         {
             var elementHoisted = WithScopeSink(() => body = GenerateExpression(element));
             var selectLambda = SimpleLambdaExpression(loopParam, GeneratorClauseBody(targetBinding, elementHoisted, body));
-            chain = InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                    chain, IdentifierName("Select")))
-                .AddArgumentListArguments(Argument(selectLambda));
+            chain = LinqCall(chain, "Select", selectLambda);
         }
 
         return chain;

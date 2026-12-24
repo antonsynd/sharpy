@@ -846,6 +846,16 @@ internal partial class RoslynEmitter : ICodeEmitter
         StaticCall(type, method, SeparatedList(new[] { Argument(first), Argument(second), Argument(third) }));
 
     /// <summary>
+    /// <c>chain.method(lambda)</c> over finished syntax: one step of a generator expression's LINQ chain.
+    /// <paramref name="chain"/> is spliced as it is, not as an <see cref="EmittedTreePrecedence"/> operand.
+    /// </summary>
+    private static InvocationExpressionSyntax LinqCall(
+        ExpressionSyntax chain, string method, LambdaExpressionSyntax lambda) =>
+        InvocationExpression(
+            MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, chain, IdentifierName(method)),
+            ArgumentList(SingletonSeparatedList(Argument(lambda))));
+
+    /// <summary>
     /// Parses a C# name that may carry a <c>global::</c> alias prefix into proper Roslyn syntax. A
     /// plain (non-<c>global::</c>) name goes through <see cref="ParseName"/> unchanged — it tokenizes
     /// reparse-equivalently. A <c>global::</c>-prefixed name is rebuilt with a real
