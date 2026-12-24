@@ -157,7 +157,6 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// instead (<see cref="BodySteer"/>).
     /// </summary>
     private sealed record DefaultSlot(
-        string Name,
         TypeAnnotation? Type,
         Expression DefaultValue,
         int LineStart,
@@ -171,7 +170,6 @@ internal class ConstantPositionValidator : ValidatingAstWalker
         string Lead = "Default value for");
 
     private static DefaultSlot ParameterSlot(Parameter param, string functionName) => new(
-        param.Name,
         param.Type,
         param.DefaultValue!,
         param.LineStart,
@@ -195,7 +193,6 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// constructor-body assignment, where any expression is legal).
     /// </summary>
     private static DefaultSlot FieldSlot(VariableDeclaration field, string host, string bodySteer) => new(
-        field.Name,
         field.Type,
         field.InitialValue!,
         field.LineStart,
@@ -224,7 +221,6 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// default to steer to, judged by <see cref="AdmissionTable.EnumMemberValue"/>.
     /// </summary>
     private static DefaultSlot EnumMemberSlot(EnumMember member, string enumName) => new(
-        member.Name,
         Type: null,
         member.Value!,
         member.LineStart,
@@ -308,8 +304,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// marked error recovery. The mark is <c>CheckExpression</c>'s propagation: a refused operator is Unknown after a
     /// reported error, which marks the BinaryOp (P78 review F5).</summary>
     private static bool AppliesRefusedOperator(Node node, SemanticInfo semanticInfo)
-        => (node is BinaryOp binOp && semanticInfo.IsErrorRecoveryType(binOp))
-            || node.GetChildNodes().Any(child => AppliesRefusedOperator(child, semanticInfo));
+        => AstHelper.ContainsDescendant(node, n => n is BinaryOp binOp && semanticInfo.IsErrorRecoveryType(binOp));
 
     /// <summary>Whether <paramref name="expression"/> holds a name the checker refused, marked error recovery. A type-name
     /// qualifier (<c>T</c> of <c>T.v</c>) is left Unknown on purpose for its member access to resolve (#1676), and is no
@@ -584,8 +579,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// <summary>Whether <paramref name="node"/> is, or holds at any depth, an identifier <paramref name="matches"/>
     /// accepts: the one walk the error-recovery and refusal skips read an expression with.</summary>
     private static bool ContainsIdentifier(Node node, Func<Identifier, bool> matches)
-        => (node is Identifier id && matches(id))
-            || node.GetChildNodes().Any(child => ContainsIdentifier(child, matches));
+        => AstHelper.ContainsDescendant(node, n => n is Identifier id && matches(id));
 
     /// <summary>
     /// The constResolver, for every constant position: an <see cref="Identifier"/> resolves iff the
@@ -649,14 +643,14 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// the fact, so the refusal and the analysis cannot tell different stories.</para>
     /// </summary>
     private string? DescribeRefusalReason(
-        EmittableConstantKind kind, Expression defaultValue, SemanticInfo semanticInfo, string? noun = null)
+        EmittableConstantKind kind, Expression defaultValue, SemanticInfo semanticInfo, string noun)
     {
         if (kind != EmittableConstantKind.Other)
             return null;
 
         if (defaultValue is BinaryOp binary)
         {
-            var operatorName = binary.Operator switch
+            return binary.Operator switch
             {
                 BinaryOperator.FloorDivide =>
                     "'//' lowers to FloorDiv which is not a C# constant operator",
@@ -664,7 +658,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
                     "'%' lowers to FloorMod which is not a C# constant operator",
                 BinaryOperator.Power =>
                     "'**' lowers to Math.Pow which is not a C# constant operator",
-                BinaryOperator.Multiply when IsStringTimesInt(binary, semanticInfo) =>
+                BinaryOperator.Multiply when IsStringOperand(binary, semanticInfo) =>
                     "'*' on str lowers to string.Repeat which is not a C# constant operator",
                 BinaryOperator.LessThan or BinaryOperator.LessThanOrEqual
                     or BinaryOperator.GreaterThan or BinaryOperator.GreaterThanOrEqual
@@ -676,8 +670,6 @@ internal class ConstantPositionValidator : ValidatingAstWalker
                     "'@' lowers to a call which is not a C# constant operator",
                 _ => null,
             };
-            if (operatorName != null)
-                return operatorName;
         }
 
         if (defaultValue is Identifier refId)
@@ -708,7 +700,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// Why the const <paramref name="symbol"/> is not compile-time, in the reader's words. Reads the
     /// cause <see cref="ConstEligibility"/> recorded with the fact — no second analysis.
     /// </summary>
-    private string? DescribeConstReason(VariableSymbol symbol, string? noun = null)
+    private string DescribeConstReason(VariableSymbol symbol, string? noun = null)
     {
         var name = symbol.Name;
         var cause = Context.SemanticBinding.GetConstIneligibilityCause(symbol);
@@ -742,12 +734,6 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     }
 
     private static bool IsStringOperand(BinaryOp binary, SemanticInfo semanticInfo)
-    {
-        var leftType = semanticInfo.GetExpressionType(AstHelper.UnwrapParenthesized(binary.Left));
-        return leftType != null && TypeUtils.IsString(leftType);
-    }
-
-    private static bool IsStringTimesInt(BinaryOp binary, SemanticInfo semanticInfo)
     {
         var leftType = semanticInfo.GetExpressionType(AstHelper.UnwrapParenthesized(binary.Left));
         return leftType != null && TypeUtils.IsString(leftType);
@@ -859,7 +845,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
             var sym = ResolveConstSymbol(id, semanticInfo);
             return sym == null
                 ? $"Variable reference '{id.Name}' is not a compile-time constant; use a literal or enum member access"
-                : DescribeConstReason(sym, "argument")!;
+                : DescribeConstReason(sym, "argument");
         }
 
         var reason = DescribeRefusalReason(kind, arg, semanticInfo, "argument");
@@ -886,18 +872,13 @@ internal class ConstantPositionValidator : ValidatingAstWalker
         if (ConstEligibility.IsCompileTimeConstant(Context.SemanticBinding, constSym))
             return;
 
-        var reason = DescribeConstReason(constSym);
-        var because = reason == null ? "" : $" ({reason})";
-
-        {
-            AddError(
-                $"Constant pattern '{node.Name.Name}' is not a compile-time constant{because}; " +
-                $"compare in a guard: 'case _ if v == {node.Name.Name}:'",
-                node.LineStart,
-                node.ColumnStart,
-                code: DiagnosticCodes.SemanticOverflow.ConstantPatternNotCompileTime,
-                span: node.Span);
-        }
+        AddError(
+            $"Constant pattern '{node.Name.Name}' is not a compile-time constant ({DescribeConstReason(constSym)}); " +
+            $"compare in a guard: 'case _ if v == {node.Name.Name}:'",
+            node.LineStart,
+            node.ColumnStart,
+            code: DiagnosticCodes.SemanticOverflow.ConstantPatternNotCompileTime,
+            span: node.Span);
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────
