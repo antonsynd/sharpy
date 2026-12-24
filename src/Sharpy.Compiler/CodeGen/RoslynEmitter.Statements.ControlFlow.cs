@@ -577,10 +577,7 @@ internal partial class RoslynEmitter
     {
         if (target is Identifier varName)
         {
-            var loopVarSymbol = _context.SemanticInfo?.GetIdentifierSymbol(varName);
-            var loopVar = loopVarSymbol != null
-                ? GetCSharpNameForSymbol(loopVarSymbol)
-                : LocalBaseName(varName.Name, varName.IsNameBacktickEscaped);
+            var loopVar = LoopTargetName(varName);
             var tempLoopVar = GenerateTempVarName("loopVar");
 
             // Use TargetBinding to decide whether this is a new declaration or a rebinding
@@ -631,14 +628,7 @@ internal partial class RoslynEmitter
 
                 // Generate: foreach (var (x, y) in items)
                 var variables = identifiers
-                    .Select(id =>
-                    {
-                        var sym = _context.SemanticInfo?.GetIdentifierSymbol(id);
-                        var name = sym != null
-                            ? GetCSharpNameForSymbol(sym)
-                            : LocalBaseName(id.Name, id.IsNameBacktickEscaped);
-                        return SingleVariableDesignation(EscapedIdentifier(name));
-                    })
+                    .Select(id => SingleVariableDesignation(EscapedIdentifier(LoopTargetName(id))))
                     .ToList();
 
                 var tuplePattern = ParenthesizedVariableDesignation(
@@ -684,6 +674,43 @@ internal partial class RoslynEmitter
 
             return ForEachVar(tempLoopVar, iterator, Block(newBodyStatements), isAsync);
         }
+    }
+
+    /// <summary>
+    /// The C# name of an identifier target of a <c>for</c>: its recorded symbol's, or the spelling of the
+    /// written name when none is recorded.
+    /// </summary>
+    private string LoopTargetName(Identifier id)
+    {
+        var symbol = _context.SemanticInfo?.GetIdentifierSymbol(id);
+        return symbol != null
+            ? GetCSharpNameForSymbol(symbol)
+            : LocalBaseName(id.Name, id.IsNameBacktickEscaped);
+    }
+
+    /// <summary>
+    /// The C# name of a with item's identifier target <paramref name="id"/>. The checker records no symbol
+    /// for an item that calls <c>assert_raises</c> beside other items; the name is then resolved by its
+    /// spelling.
+    /// </summary>
+    private string WithTargetName(WithItem item, Identifier id)
+    {
+        var symbol = _context.SemanticInfo?.GetWithItemSymbol(item);
+        return symbol != null
+            ? GetCSharpNameForSymbol(symbol)
+            : GetMangledVariableName(id.Name, isNewDeclaration: true, isBacktickEscaped: id.IsNameBacktickEscaped);
+    }
+
+    /// <summary>
+    /// The C# name of the variable an except handler binds with <c>as</c>. The handler has one
+    /// (<see cref="ExceptHandler.Name"/> is not null).
+    /// </summary>
+    private string ExceptHandlerVariableName(ExceptHandler handler)
+    {
+        var symbol = _context.SemanticInfo?.GetExceptHandlerSymbol(handler);
+        return symbol != null
+            ? GetCSharpNameForSymbol(symbol)
+            : GetMangledVariableName(handler.Name!, isNewDeclaration: false, isBacktickEscaped: handler.IsNameBacktickEscaped);
     }
 
     /// <summary>
@@ -887,10 +914,7 @@ internal partial class RoslynEmitter
         string? resolvedCaptureName = null;
         if (captureItem.Target is Identifier capId)
         {
-            var capSymbol = _context.SemanticInfo?.GetWithItemSymbol(captureItem);
-            resolvedCaptureName = capSymbol != null
-                ? GetCSharpNameForSymbol(capSymbol)
-                : GetMangledVariableName(capId.Name, isNewDeclaration: true, isBacktickEscaped: capId.IsNameBacktickEscaped);
+            resolvedCaptureName = WithTargetName(captureItem, capId);
         }
         statements = GenerateAssertThrowsStatements(
             call.Arguments[0],
@@ -1134,11 +1158,7 @@ internal partial class RoslynEmitter
         if (item.Target is Identifier withId)
         {
             // with expr as name: -> using (var name = expr) { ... }
-            var withSymbol = _context.SemanticInfo?.GetWithItemSymbol(item);
-            var varName = withSymbol != null
-                ? GetCSharpNameForSymbol(withSymbol)
-                : GetMangledVariableName(withId.Name, isNewDeclaration: true, isBacktickEscaped: withId.IsNameBacktickEscaped);
-            declaration = DeclareVar(EscapedIdentifier(varName), contextExpr).Declaration;
+            declaration = DeclareVar(EscapedIdentifier(WithTargetName(item, withId)), contextExpr).Declaration;
         }
         else if (item.Target != null)
         {
@@ -1211,11 +1231,7 @@ internal partial class RoslynEmitter
         if (item.Target is Identifier dunId)
         {
             // var asVar = __ctx_N.Enter();  (or await __ctx_N.AenterAsync())
-            var withDunderSymbol = _context.SemanticInfo?.GetWithItemSymbol(item);
-            var varName = withDunderSymbol != null
-                ? GetCSharpNameForSymbol(withDunderSymbol)
-                : GetMangledVariableName(dunId.Name, isNewDeclaration: true, isBacktickEscaped: dunId.IsNameBacktickEscaped);
-            statements.Add(DeclareVar(EscapedIdentifier(varName), enterCall));
+            statements.Add(DeclareVar(EscapedIdentifier(WithTargetName(item, dunId)), enterCall));
         }
         else if (item.Target != null)
         {
@@ -1557,11 +1573,7 @@ internal partial class RoslynEmitter
 
                 if (handler.Name != null)
                 {
-                    var handlerSymbol = _context.SemanticInfo?.GetExceptHandlerSymbol(handler);
-                    var exceptionVar = handlerSymbol != null
-                        ? GetCSharpNameForSymbol(handlerSymbol)
-                        : GetMangledVariableName(handler.Name, isNewDeclaration: false, isBacktickEscaped: handler.IsNameBacktickEscaped);
-
+                    var exceptionVar = ExceptHandlerVariableName(handler);
                     var catchBlock = GenerateSuiteBlock(handler.Body);
                     var declaration = CatchDeclaration(exceptionType, Identifier(exceptionVar));
 
@@ -1614,10 +1626,7 @@ internal partial class RoslynEmitter
         IrAlternationCatch alternation,
         CatchFilterClauseSyntax? userFilter)
     {
-        var handlerSymbol = _context.SemanticInfo?.GetExceptHandlerSymbol(handler);
-        var exceptionVar = handlerSymbol != null
-            ? GetCSharpNameForSymbol(handlerSymbol)
-            : GetMangledVariableName(handler.Name!, isNewDeclaration: false, isBacktickEscaped: handler.IsNameBacktickEscaped);
+        var exceptionVar = ExceptHandlerVariableName(handler);
 
         var catchBlock = GenerateSuiteBlock(handler.Body);
 
@@ -1733,10 +1742,7 @@ internal partial class RoslynEmitter
             // If there's an 'as' variable, create the ExceptionGroup wrapper
             if (handler.Name != null)
             {
-                var asHandlerSymbol = _context.SemanticInfo?.GetExceptHandlerSymbol(handler);
-                var asVar = asHandlerSymbol != null
-                    ? GetCSharpNameForSymbol(asHandlerSymbol)
-                    : GetMangledVariableName(handler.Name, isNewDeclaration: false, isBacktickEscaped: handler.IsNameBacktickEscaped);
+                var asVar = ExceptHandlerVariableName(handler);
 
                 // var eg = new Sharpy.ExceptionGroup("", __matched_N.Cast<System.Exception>().ToList());
                 var castCall = InvocationExpression(
