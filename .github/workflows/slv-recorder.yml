@@ -1,0 +1,126 @@
+# Throwaway: records single commits with EmittedCodeIdentityTests side by side. Lives only on claude/slv-ci-* branches.
+name: SLV recorder
+on:
+  push:
+    branches: [ "claude/slv-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  base:
+    name: base record
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "3b6c92cd32061fe1dd1e7cba330b52a21fd06652", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - run: dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - name: Record
+      env:
+        SHARPY_EMIT_IDENTITY_OUT: ${{ runner.temp }}/base
+      run: |
+        dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_"  --logger "console;verbosity=normal" > "$RUNNER_TEMP/test.log" 2>&1 || { tail -60 "$RUNNER_TEMP/test.log"; exit 1; }
+        grep -a "^recorded" "$RUNNER_TEMP/test.log"; cat "$RUNNER_TEMP/base/summary.txt"; du -sh "$RUNNER_TEMP/base"
+        grep -q 'problems=0' "$RUNNER_TEMP/base/summary.txt"
+        tar -C "$RUNNER_TEMP" -cf - base | zstd -T0 -3 -q -c > "$RUNNER_TEMP/base.tar.zst"; ls -l "$RUNNER_TEMP/base.tar.zst"
+    - uses: actions/upload-artifact@v7
+      with: { name: base-record, path: "${{ runner.temp }}/base.tar.zst", retention-days: 3, compression-level: 0, if-no-files-found: error }
+  step:
+    name: ${{ matrix.key }} ${{ matrix.sha }}
+    needs: base
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 17
+      matrix:
+        include:
+        - { key: "g1-3@8118256ab", sha: "c63973e5e1f5690242d3c3d43fcab436a4719a26" }
+        - { key: "g1-4@11dc53165", sha: "1758fdb3872c7d8699531f6500a419aaad3f077a" }
+        - { key: "g1-5@73cd95bac", sha: "aa22911a47b8d3517c2e739946966033629eeb74" }
+        - { key: "g1-6@6c2caf2a2", sha: "8357f0cafe218be6402adfffe3031d64bbe75e66" }
+        - { key: "g1-7@9d6ef3d36", sha: "0bc19a572087a1416528d145b162f141ad8a32de" }
+        - { key: "g1-8@16685f952", sha: "49eabce43c13d22a8d32d73e07f6516d3c0fca99" }
+        - { key: "g1-9@5800cc709", sha: "409c273a2723b7d2d5a7608b15ddb00d7688c34f" }
+        - { key: "g5-7@74d6cbf68", sha: "7128abf1674049722a64834f3d22fb6792aed710" }
+        - { key: "g6-4@bd022c7e6", sha: "ca6c225d891a4c61d1ba3516eeb839f24ab7e225" }
+        - { key: "g6-5@d1f191a4b", sha: "85bf33df7b527343cfba4c4e71ac92d1cfea4fa4" }
+        - { key: "g6-6@ae6488a02", sha: "2ee30ace38f32ee0318839446b90e73d59dd3047" }
+        - { key: "g6-8@02b044fc1", sha: "b3293a208d1c4a0a71e0761e350480250001803b" }
+        - { key: "g6-9@e7bb8b312", sha: "c06387e81a3530353f59e641b2f8c6b8c979e8a7" }
+        - { key: "g6-10@255bcf345", sha: "697b830bb7f46a0de94e9ee303c76b90ff88e37d" }
+        - { key: "g7-2@fa93a87af", sha: "f1bb69dade62b5a9dca12ac902ffe923071f8b10" }
+        - { key: "g7-3@1d522c4b8", sha: "a5bf435bdcd2e532a0323a2e34af1caadba4aa6d" }
+        - { key: "g7-4@ed143b2a8", sha: "3722c1a56a437cf0af836e73cc23c03fc9841a68" }
+        - { key: "g7-5@ac4b6a5dc", sha: "123eb4617085b3193ba3d972cd28e5867b89160b" }
+        - { key: "g7-6@aa9050732", sha: "45bce1cfd2f671cc7fb15bfa075fb83ef10376a6" }
+        - { key: "g8-2@ab8855d58", sha: "3ba18161c91b5c9ed6b97eb72f9906199dcd7171" }
+        - { key: "g8-3@51fd59f4f", sha: "1b0bbff46141f6ef5bc45e0261c936be73e0c6e4" }
+        - { key: "g8-4@97964906b", sha: "da89860f552c02188170ce82916484501044bc58" }
+        - { key: "g8-5@92ac03856", sha: "a5839f2978a8100ac3fe6605f2140e0a76322802" }
+        - { key: "g8-6@3ea26253d", sha: "79c7eebde2764ff60cea16909e613f2875e78638" }
+        - { key: "g8-7@3cf403c38", sha: "d701609ea8d443a6f664c3b74d4dccd3436f1bf7" }
+        - { key: "g8-8@797059219", sha: "315a37b34c580b31ce86f19d49faab2c5259da08" }
+        - { key: "g8-9@0c1826d4a", sha: "6419f4b8e6d1155aaa6881994bc7b46e24a5a33f" }
+        - { key: "g9-2@2f0297129", sha: "c0bbfd7a72f3b520feb87f568fb688185c0e0699" }
+        - { key: "g9-3@c485bec9c", sha: "b2fa42e26db2623139fe25edd2154e1585811d45" }
+        - { key: "g9-4@7b45265e5", sha: "e6598cd784d93ded49a41420978a1333054c65ec" }
+        - { key: "g9-5@cde241bf2", sha: "20c6d82a4b3fe2a0ca38f7539e834ab9b072e321" }
+        - { key: "g9-6@75ba61efa", sha: "935040daa918a4a176bed593dbcfd87a963eaa85" }
+        - { key: "g9-7@e62cc191a", sha: "a8fcb4de344df2bbfa1ac83a44aee43a3813b62f" }
+        - { key: "g9-8@6745e826c", sha: "35b92567ebe6d8dc478a399ee1985f26053141f6" }
+        - { key: "g9-9@7d7fcfcbd", sha: "b99eeb620cd405b53c28989ccbb3e74805e1d10d" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "${{ matrix.sha }}", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - run: dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - uses: actions/download-artifact@v8
+      with: { name: base-record, path: "${{ runner.temp }}" }
+    - name: Record and compare
+      env:
+        SHARPY_EMIT_IDENTITY_OUT: ${{ runner.temp }}/new
+        SHARPY_EMIT_IDENTITY_BASE: ${{ runner.temp }}/base
+      run: |
+        zstd -dc "$RUNNER_TEMP/base.tar.zst" | tar -C "$RUNNER_TEMP" -xf -
+        rc=0
+        [ "${{ matrix.sha }}" != "3b6c92cd32061fe1dd1e7cba330b52a21fd06652" ] || export SHARPY_EMIT_IDENTITY_AA=1
+        dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_" --logger "console;verbosity=normal" > "$RUNNER_TEMP/test.log" 2>&1 || rc=$?
+        id="$(cat "$RUNNER_TEMP/new/summary.txt" 2>/dev/null | head -1)"
+        grep -a "^recorded" "$RUNNER_TEMP/test.log" || tail -60 "$RUNNER_TEMP/test.log"
+        echo "::notice title=SLV-GATE ${{ matrix.key }}::rc=$rc $id"
+        [ $rc = 0 ] || echo "::error title=SLV-DIFF ${{ matrix.key }}::$(head -c 6000 "$RUNNER_TEMP/new/compare.txt" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+        echo "SLV-GATE key=${{ matrix.key }} sha=${{ matrix.sha }} rc=$rc $id"
+        head -c 60000 "$RUNNER_TEMP/new/compare.txt" || true
+        [ $rc = 0 ] && echo "$id" | grep -q 'differing=0 missing=0 problems=0'
+    - name: Source-scanning tests
+      if: always()
+      run: |
+        rc=0
+        dotnet test src/Sharpy.Compiler.Tests --no-build --filter "(FullyQualifiedName~.AstConstructionCensusTests|FullyQualifiedName~.BestCommonTypeMatrixTests|FullyQualifiedName~.BuiltinTypeNameComparisonScanTests|FullyQualifiedName~.CallTargetSeamConformanceTests|FullyQualifiedName~.ClrMemberFidelityMatrixTests|FullyQualifiedName~.ClrNullabilityConsumerTotalityTests|FullyQualifiedName~.CompilerOptionsSeamConformanceTests|FullyQualifiedName~.ComprehensionClauseDispatchTotalityTests|FullyQualifiedName~.DeclarationKindDispatchTotalityTests|FullyQualifiedName~.DeclarationStatementDispatchTests|FullyQualifiedName~.DecoratorCoverageTests|FullyQualifiedName~.DeliberatelyPermissiveRatchetTests|FullyQualifiedName~.DiagnosticCodeEmissionSiteTests|FullyQualifiedName~.DiagnosticInterpolationScanTests|FullyQualifiedName~.DispatchSiteInventoryTests|FullyQualifiedName~.DispatchSiteScanTests|FullyQualifiedName~.DotnetLaunchSiteTotalityTests|FullyQualifiedName~.EllipsisStubAuthorityConformanceTests|FullyQualifiedName~.EmittedCodeIdentityTests|FullyQualifiedName~.EmitterCarrierOnlyConformanceTests|FullyQualifiedName~.ExceptHandlerReachabilityTests|FullyQualifiedName~.ExplicitInterfaceKeyCensusTests|FullyQualifiedName~.FreshBindingSeamMatrixTests|FullyQualifiedName~.GlobalQualifiedNameConformanceTests|FullyQualifiedName~.ImportBindingSeamCensusTests|FullyQualifiedName~.InitializerDependencyDifferentialTests|FullyQualifiedName~.IrTotalityTests|FullyQualifiedName~.IrWrappedElementLookThroughTests|FullyQualifiedName~.LetPositionRefusalTests|FullyQualifiedName~.LiteralValueClassifierTests|FullyQualifiedName~.MasterRegistryImmutabilityTests|FullyQualifiedName~.MemberKindValidatorTotalityTests|FullyQualifiedName~.ModuleExportsMirrorConformanceTests|FullyQualifiedName~.N6StoreSeamInventoryTests|FullyQualifiedName~.NameResolutionDifferentialTests|FullyQualifiedName~.OperatorLoweringCorpusCensusTests|FullyQualifiedName~.ParameterDefaultConstantMatrixTests|FullyQualifiedName~.ProcessWideResolutionScanTests|FullyQualifiedName~.QualifiedBareSpellingConformanceTests|FullyQualifiedName~.ScopeKindRosterTests|FullyQualifiedName~.ScopeMeaningDifferentialTests|FullyQualifiedName~.SemanticDisplayKeyScanTests|FullyQualifiedName~.SourceGlobConformanceTests|FullyQualifiedName~.StaticInitializerOrderMatrixTests|FullyQualifiedName~.StoreSeamConformanceTests|FullyQualifiedName~.TypeDefinitionOwnSymbolMatrixTests|FullyQualifiedName~.ValidationPipelineTests|FullyQualifiedName~.ValidatorOrderUniquenessTests|FullyQualifiedName~.ValidatorOrderingPropertyTests|FullyQualifiedName~.WithItemReaderConformanceTests|FullyQualifiedName~.WrapperNodeUnwrapConformanceTests|FullyQualifiedName~.Compiler.Tests.Lowering.|FullyQualifiedName~.Tests.Semantic.Validation.|FullyQualifiedName~.EmittedCodeIdentityTests|FullyQualifiedName~.CorpusPinInventoryTests|FullyQualifiedName~.SourceGlobConformanceTests)&FullyQualifiedName!~.ScopeMeaningDifferentialTests&FullyQualifiedName!~.InitializerDependencyDifferentialTests" --logger "console;verbosity=normal" > "$RUNNER_TEMP/scans.log" 2>&1 || rc=$?
+        sum="$(grep -aE '^ *(Total tests|Passed|Failed|Skipped):' "$RUNNER_TEMP/scans.log" | tr -s ' \n' ' ')"
+        echo "::notice title=SLV-SCANS ${{ matrix.key }}::rc=$rc $sum"
+        if [ $rc != 0 ]; then
+          grep -a -A12 '\[FAIL\]\|^  Failed ' "$RUNNER_TEMP/scans.log" | head -c 20000
+          echo "::error title=SLV-SCANS ${{ matrix.key }}::$(grep -a '^  Failed ' "$RUNNER_TEMP/scans.log" | head -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+        fi
+        exit $rc
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with: { name: "compare-${{ matrix.key }}", path: "${{ runner.temp }}/new/compare.txt", retention-days: 3 }
