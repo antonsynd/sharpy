@@ -201,12 +201,11 @@ internal partial class RoslynEmitter
                 // becomes a double evaluation.
                 var readExpr = ApplyNarrowedReadLowering(name, StoreTargetName(name, varName));
 
-                var augmentedValue = GenerateAugmentedValue(assign.Operator, readExpr, value, assign.Target, assign.Value, assign);
+                var augmentedValue = GenerateAugmentedValue(assign, readExpr, value);
 
-                // R-T: a narrowed Optional augmented result re-wraps.
-                // ??= handles its own wrapping via OptionalCoalesceBothOptional.
-                if (assign.Operator != AssignmentOperator.NullCoalesceAssign
-                    && IrNodeFor<IrOptionalStoreWrap>(assign)?.WrapAs is { } augWrapOpt)
+                // R-T: a narrowed Optional augmented result re-wraps (`??=`, which wraps its own
+                // value, has returned above).
+                if (IrNodeFor<IrOptionalStoreWrap>(assign)?.WrapAs is { } augWrapOpt)
                     augmentedValue = WrapInOptionalSome(augmentedValue, augWrapOpt);
 
                 // `x op= e` on a Guarded value is N__set(x op e) (plan-775c50 D4).
@@ -255,7 +254,7 @@ internal partial class RoslynEmitter
                 var arrayHelpers = MakeGlobalQualifiedName("Sharpy", "ArrayHelpers");
                 var getItem = StaticCall(arrayHelpers, IdentifierName("GetItem"), obj, index);
 
-                var augmented = GenerateAugmentedValue(assign.Operator, getItem, value, assign.Target, assign.Value, assign);
+                var augmented = GenerateAugmentedValue(assign, getItem, value);
 
                 return ExpressionStatement(StaticCall(arrayHelpers, IdentifierName("SetItem"), obj, index, augmented));
             }
@@ -272,7 +271,7 @@ internal partial class RoslynEmitter
                 AssignmentExpression(
                     SyntaxKind.SimpleAssignmentExpression,
                     elementAccess,
-                    GenerateAugmentedValue(assign.Operator, elementAccess, value, assign.Target, assign.Value, assign)));
+                    GenerateAugmentedValue(assign, elementAccess, value)));
         }
 
         // Handle member assignment: obj.field = value
@@ -332,7 +331,7 @@ internal partial class RoslynEmitter
             var assignmentValue = assign.Operator == AssignmentOperator.Assign
                 ? ApplyOptionalDelegateConversion(
                     assign.Value, value, GetExpressionSemanticType(assign.Target))
-                : GenerateAugmentedValue(assign.Operator, target, value, assign.Target, assign.Value, assign);
+                : GenerateAugmentedValue(assign, target, value);
 
             // A Guarded `@static` field's (or `m.x`'s) plain store is N__set(value) (plan-775c50 D4).
             return ExpressionStatement(PlainStore(memberAccess, target, assignmentValue));
@@ -505,11 +504,8 @@ internal partial class RoslynEmitter
             AssignmentOperator.XorAssign => SyntaxKind.ExclusiveOrExpression,
             AssignmentOperator.LeftShiftAssign => SyntaxKind.LeftShiftExpression,
             AssignmentOperator.RightShiftAssign => SyntaxKind.RightShiftExpression,
-            // Special cases handled by GenerateAugmentedValue (require casts or method calls)
-            AssignmentOperator.SlashAssign => SyntaxKind.None,  // True division needs cast to double
-            AssignmentOperator.DoubleSlashAssign => SyntaxKind.None,
-            AssignmentOperator.PowerAssign => SyntaxKind.None,
-            AssignmentOperator.NullCoalesceAssign => SyntaxKind.None,
+            // Not reached: `=` is not augmented, and GenerateAugmentedValue lowers `/=`, `//=`, `**=`,
+            // `??=` and `@=` itself.
             _ => SyntaxKind.None
         };
     }
@@ -691,14 +687,12 @@ internal partial class RoslynEmitter
     /// Handles special cases like //= (floor divide) and **= (power) that require
     /// method calls or casts instead of simple binary expressions.
     /// </summary>
-    /// <param name="op">The assignment operator</param>
+    /// <param name="assign">The assignment: its operator, and the key of the recorded lowerings.</param>
     /// <param name="left">Generated C# expression for the target</param>
     /// <param name="right">Generated C# expression for the value</param>
-    /// <param name="targetAst">Original AST target expression (for type inference)</param>
-    /// <param name="valueAst">Original AST value expression (for type inference)</param>
-    private ExpressionSyntax GenerateAugmentedValue(AssignmentOperator op, ExpressionSyntax left, ExpressionSyntax right, Expression? targetAst = null, Expression? valueAst = null, Assignment? assignNode = null)
+    private ExpressionSyntax GenerateAugmentedValue(Assignment assign, ExpressionSyntax left, ExpressionSyntax right)
     {
-        var result = op switch
+        var result = assign.Operator switch
         {
             // x **= y → checked integer power for integral operands, Math.Pow otherwise —
             // decided by the binary `**` routing wrapper this site shares, so it cannot miss an
@@ -708,16 +702,12 @@ internal partial class RoslynEmitter
             // n **= 4` both failed with SPY0908 / CS0266 ("cannot implicitly convert 'double' to
             // 'int'/'long'"). The target's own type selects the integer width.
             AssignmentOperator.PowerAssign =>
-                GeneratePowerValue(left, right,
-                    assignNode ?? throw new InvalidOperationException(
-                        "Augmented '**=' needs its Assignment node to read the recorded power lowering (#1623)")),
+                GeneratePowerValue(left, right, assign),
 
             // x /= y → the binary `/` routing wrapper (#2517): Builtins.TrueDiv for numeric
             // operands (left cast to double when both are integers), native `/` otherwise.
             AssignmentOperator.SlashAssign =>
-                GenerateTrueDivideValue(left, right,
-                    assignNode ?? throw new InvalidOperationException(
-                        "Augmented '/=' needs its Assignment node to read the recorded division lowering (#2517)")),
+                GenerateTrueDivideValue(left, right, assign),
 
             // x //= y → floor division with Python semantics (toward negative infinity):
             // Builtins.FloorDiv (int/long/float/double overloads) or the native truncating
@@ -725,9 +715,7 @@ internal partial class RoslynEmitter
             // (#1658) inside the binary `//` routing wrapper this site shares, so it cannot miss
             // an operand class the binary site handles.
             AssignmentOperator.DoubleSlashAssign =>
-                GenerateFloorDivideValue(left, right,
-                    assignNode ?? throw new InvalidOperationException(
-                        "Augmented '//=' needs its Assignment node to read the recorded floor-division lowering (#1658)")),
+                GenerateFloorDivideValue(left, right, assign),
 
             // x %= y → Python floored modulo (sign of divisor) for int/long/float operands, and
             // the zero-guarded native remainder for decimal — selected by the OperatorLowering tag
@@ -736,26 +724,22 @@ internal partial class RoslynEmitter
             // types (operator %) and other CLR op_Modulus types have no record, get null back,
             // and fall through to the native `%=` (PercentAssign → ModuloExpression).
             AssignmentOperator.PercentAssign
-                when GenerateModuloValue(left, right,
-                    assignNode ?? throw new InvalidOperationException(
-                        "Augmented '%=' needs its Assignment node to read the recorded modulo lowering (#1658)"))
-                    is { } moduloValue =>
+                when GenerateModuloValue(left, right, assign) is { } moduloValue =>
                 moduloValue,
 
             // x ??= y → lowered null coalescing (Optional-aware)
             AssignmentOperator.NullCoalesceAssign =>
-                GenerateNullCoalesceValue(left, right, assignNode),
+                GenerateNullCoalesceValue(left, right, assign),
 
             // x @= y → x = x.MatMul(y) (matrix multiplication, PEP 465; no native C# operator)
             AssignmentOperator.MatMulAssign =>
                 GenerateMatMulCall(left, right),
 
             // All other operators use simple binary expressions
-            _ => GenerateAugmentedBinaryExpression(op, left, right, targetAst, assignNode)
+            _ => GenerateAugmentedBinaryExpression(assign, left, right)
         };
 
-        if (assignNode != null
-            && OperatorLoweringOf(assignNode).NarrowTo is { } narrowTo)
+        if (OperatorLoweringOf(assign).NarrowTo is { } narrowTo)
         {
             result = CastExpression(
                 _typeMapper.MapSemanticType(narrowTo),
@@ -765,29 +749,25 @@ internal partial class RoslynEmitter
         return result;
     }
 
-    private ExpressionSyntax GenerateAugmentedBinaryExpression(AssignmentOperator op, ExpressionSyntax left, ExpressionSyntax right, Expression? sourceAst = null, Assignment? assignNode = null)
+    private ExpressionSyntax GenerateAugmentedBinaryExpression(Assignment assign, ExpressionSyntax left, ExpressionSyntax right)
     {
-        var kind = GetAugmentedAssignmentOperator(op);
+        var kind = GetAugmentedAssignmentOperator(assign.Operator);
         if (kind == SyntaxKind.None)
         {
             return EmitNotImplementedExpression(
-                $"Unsupported operator in code generation: augmented assignment operator '{op}'",
+                $"Unsupported operator in code generation: augmented assignment operator '{assign.Operator}'",
                 DiagnosticCodes.CodeGen.UnsupportedOperator,
-                sourceAst?.LineStart, sourceAst?.ColumnStart);
+                assign.Target.LineStart, assign.Target.ColumnStart);
         }
 
-        if (assignNode != null)
-        {
-            var augLowering = OperatorLoweringOf(assignNode).Kind;
-            if (augLowering == OperatorLoweringKind.StringRepeatStrLeft)
-                return GenerateStringRepeat(left, right);
-            if (augLowering == OperatorLoweringKind.StringRepeatStrRight)
-                return GenerateStringRepeat(right, left);
-        }
+        var lowering = OperatorLoweringOf(assign).Kind;
+        if (lowering == OperatorLoweringKind.StringRepeatStrLeft)
+            return GenerateStringRepeat(left, right);
+        // The string is the right operand here, and GenerateStringRepeat takes it first.
+        if (lowering == OperatorLoweringKind.StringRepeatStrRight)
+            return GenerateStringRepeat(right, left);
 
-        if (assignNode != null
-            && OperatorLoweringOf(assignNode).Kind
-                == OperatorLoweringKind.ShiftCountCastToInt)
+        if (lowering == OperatorLoweringKind.ShiftCountCastToInt)
         {
             right = CastExpression(
                 PredefinedType(Token(SyntaxKind.IntKeyword)),
@@ -813,14 +793,13 @@ internal partial class RoslynEmitter
     /// declaration and records no read narrowing on it, so a narrowed <c>x</c> is not spliced as
     /// <c>x.Unwrap()</c> (which has no <c>IsSome</c> — CS1061 before this fix).</para>
     /// </summary>
-    private ExpressionSyntax GenerateNullCoalesceValue(ExpressionSyntax left, ExpressionSyntax right, Assignment? assignNode)
+    private ExpressionSyntax GenerateNullCoalesceValue(ExpressionSyntax left, ExpressionSyntax right, Assignment assign)
     {
-        if (assignNode != null
-            && OperatorLoweringOf(assignNode).Kind
-                == OperatorLoweringKind.OptionalCoalesceBothOptional)
+        if (OperatorLoweringOf(assign).Kind
+            == OperatorLoweringKind.OptionalCoalesceBothOptional)
         {
             // A payload RHS into an Optional slot wraps: x ??= 42 → x.IsSome ? x : Optional<int>.Some(42).
-            if (IrNodeFor<IrOptionalStoreWrap>(assignNode)?.WrapAs is { } coalWrapOpt)
+            if (IrNodeFor<IrOptionalStoreWrap>(assign)?.WrapAs is { } coalWrapOpt)
                 right = WrapInOptionalSome(right, coalWrapOpt);
 
             return Conditional(
