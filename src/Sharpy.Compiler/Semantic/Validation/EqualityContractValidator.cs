@@ -110,39 +110,28 @@ internal class EqualityContractValidator : SemanticValidatorBase
     /// Check if a dunder method (e.g., __hash__) is defined in any ancestor class.
     /// </summary>
     private static bool HasInheritedDunder(TypeSymbol typeSymbol, string dunderName)
-    {
-        var baseType = typeSymbol.BaseType;
-        var visited = new HashSet<TypeSymbol>(ReferenceEqualityComparer.Instance);
-        while (baseType != null && visited.Add(baseType))
-        {
-            if (baseType.ProtocolMethods.ContainsKey(dunderName)
-                || baseType.OperatorMethods.ContainsKey(dunderName)
-                || baseType.Methods.Any(m => m.Name == dunderName))
-            {
-                return true;
-            }
-            baseType = baseType.BaseType;
-        }
-        return false;
-    }
+        => BaseChain(typeSymbol).Any(baseType =>
+            baseType.ProtocolMethods.ContainsKey(dunderName)
+            || baseType.OperatorMethods.ContainsKey(dunderName)
+            || baseType.Methods.Any(m => m.Name == dunderName));
 
     /// <summary>
     /// Check if __eq__(self, other: object) is defined in any ancestor class.
     /// </summary>
     private static bool HasInheritedEqObject(TypeSymbol typeSymbol)
+        => BaseChain(typeSymbol).Any(baseType =>
+            baseType.OperatorMethods.TryGetValue(DunderNames.Eq, out var overloads)
+            && overloads.Any(HasObjectParameter));
+
+    /// <summary>
+    /// The ancestors, nearest first. Unlike <see cref="TypeHierarchyService.GetAllBaseTypes"/> it yields
+    /// the type itself when an imported module closes the chain on it.
+    /// </summary>
+    private static IEnumerable<TypeSymbol> BaseChain(TypeSymbol typeSymbol)
     {
-        var baseType = typeSymbol.BaseType;
         var visited = new HashSet<TypeSymbol>(ReferenceEqualityComparer.Instance);
-        while (baseType != null && visited.Add(baseType))
-        {
-            if (baseType.OperatorMethods.TryGetValue(DunderNames.Eq, out var overloads))
-            {
-                if (overloads.Any(HasObjectParameter))
-                    return true;
-            }
-            baseType = baseType.BaseType;
-        }
-        return false;
+        for (var baseType = typeSymbol.BaseType; baseType != null && visited.Add(baseType); baseType = baseType.BaseType)
+            yield return baseType;
     }
 
     private static bool HasObjectParameter(FunctionSymbol func)
