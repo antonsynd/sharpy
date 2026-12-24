@@ -260,11 +260,8 @@ internal partial class RoslynEmitter
                 }
                 else if (IsStdlibModule(alias.Name))
                 {
-                    var ns = _context.SemanticBinding.GetNetModuleCSharpNamespace(alias.Name);
-                    var className = _context.SemanticBinding.GetNetModuleCSharpClassName(alias.Name);
-                    if (className == null)
+                    if (NetModuleClassPath(alias.Name) is not { } fullModuleClass)
                         continue;
-                    var fullModuleClass = ConvertNetModuleToFullyQualified(alias.Name, ns, className);
                     yield return UsingDirective(
                         NameEquals(escapedAlias),
                         ParseQualifiedName(fullModuleClass));
@@ -285,16 +282,13 @@ internal partial class RoslynEmitter
                 {
                     // import math -> using math = global::Sharpy.Math;
                     var sanitizedAlias = NameResolutionService.EscapeCSharpKeyword(alias.Name.Replace(".", "_", StringComparison.Ordinal));
-                    var ns = _context.SemanticBinding.GetNetModuleCSharpNamespace(alias.Name);
-                    var className = _context.SemanticBinding.GetNetModuleCSharpClassName(alias.Name);
                     // Modules whose [SharpyModule] class exports no functions or fields
                     // (e.g. fractions) are not recorded in the overload index, so no class
                     // name is discovered; their types are referenced by fully-qualified name.
                     // Emitting the PascalCase fallback would target a non-existent class
                     // (CS0234), so skip the alias. (#898)
-                    if (className == null)
+                    if (NetModuleClassPath(alias.Name) is not { } fullModuleClass)
                         continue;
-                    var fullModuleClass = ConvertNetModuleToFullyQualified(alias.Name, ns, className);
                     yield return UsingDirective(
                         NameEquals(EscapedIdentifierName(sanitizedAlias)),
                         ParseQualifiedName(fullModuleClass));
@@ -348,11 +342,8 @@ internal partial class RoslynEmitter
             {
                 // Stdlib from-imports (`from math import sqrt`) lost their `using static global::
                 // Sharpy.Math`, so their members are qualified through the same map.
-                var ns = _context.SemanticBinding.GetNetModuleCSharpNamespace(fromImport.Module);
-                var className = _context.SemanticBinding.GetNetModuleCSharpClassName(fromImport.Module);
-                if (className == null)
+                if (NetModuleClassPath(fromImport.Module) is not { } full)
                     continue;
-                var full = ConvertNetModuleToFullyQualified(fromImport.Module, ns, className);
                 containerSegments = full["global::".Length..].Split('.');
             }
             else
@@ -537,6 +528,16 @@ internal partial class RoslynEmitter
     /// </summary>
     private bool IsStdlibModule(string moduleName)
         => _context.SemanticBinding.IsNetModule(moduleName);
+
+    /// <summary>
+    /// The <c>global::</c>-rooted C# class of a stdlib module, or null when discovery recorded no
+    /// class name for it. A module with a class name and no recorded namespace is in <c>Sharpy</c>.
+    /// </summary>
+    private string? NetModuleClassPath(string moduleName)
+        => _context.SemanticBinding.GetNetModuleCSharpClassName(moduleName) is { } className
+            ? ConvertNetModuleToFullyQualified(
+                moduleName, _context.SemanticBinding.GetNetModuleCSharpNamespace(moduleName), className)
+            : null;
 
     /// <summary>
     /// Convert a Sharpy stdlib module name to a fully qualified C# class name.

@@ -2047,18 +2047,13 @@ internal partial class RoslynEmitter
             else
             {
                 var resolvedModuleName = currentModule.CanonicalModuleName ?? string.Join(".", moduleParts);
-                string? stdlibClassName = IsStdlibModule(resolvedModuleName)
-                    ? _context.SemanticBinding.GetNetModuleCSharpClassName(resolvedModuleName)
-                    : null;
-                if (stdlibClassName != null)
+                if (IsStdlibModule(resolvedModuleName) && NetModuleClassPath(resolvedModuleName) is { } full)
                 {
                     // A stdlib module whose resolved ModuleSymbol did not carry CSharpClassName (only
                     // the SemanticBinding mapping did) — qualify to its REAL emitted class,
                     // global::Sharpy.<ModuleClass>, identical to the `using x = global::Sharpy.XModule;`
                     // alias RHS. Deriving the namespace from the module name instead produced
                     // global::Re / global::Os.Path (CS0400), the #1683 P2.2b stdlib regression.
-                    var ns = _context.SemanticBinding.GetNetModuleCSharpNamespace(resolvedModuleName);
-                    var full = ConvertNetModuleToFullyQualified(resolvedModuleName, ns, stdlibClassName);
                     moduleExpr = MakeGlobalQualifiedName(full["global::".Length..].Split('.'));
                 }
                 else
