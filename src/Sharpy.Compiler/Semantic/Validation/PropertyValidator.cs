@@ -1,7 +1,6 @@
 using Sharpy.Compiler.Analysis.ControlFlow;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Compiler.Semantic.Validation;
@@ -30,14 +29,12 @@ internal class PropertyValidator : SemanticValidatorBase
     public override string Name => "PropertyValidator";
     public override int Order => 410; // After control flow (400), before unused variables (420)
 
-    private ICompilerLogger _logger = NullLogger.Instance;
     private SemanticContext _context = null!;
 
     public override void Validate(Module module, SemanticContext context)
     {
         _context = context;
-        _logger = context.Logger;
-        _logger.LogDebug("Starting property validation");
+        context.Logger.LogDebug("Starting property validation");
 
         foreach (var stmt in module.Body)
         {
@@ -264,7 +261,7 @@ internal class PropertyValidator : SemanticValidatorBase
         {
             ValidateInitOnlyFunctionStyle(typeName, propDef);
             ValidateAbstractPropertyBody(typeName, propDef);
-            ValidateFinalNotWithAbstractOrVirtual(typeName, propDef);
+            ValidateFinalNotWithAbstractOrVirtual(_context, "Property", propDef.Name, typeName, propDef, propDef.Decorators);
             ValidatePropertyOverride(declaration, typeName, propDef, typeSymbol);
             ValidatePropertyObservers(typeName, propDef, isInterface: false);
         }
@@ -541,37 +538,6 @@ internal class PropertyValidator : SemanticValidatorBase
                 $"@abstract property '{propDef.Name}' in '{typeName}' must have '...' (ellipsis) body",
                 propDef.LineStart, propDef.ColumnStart,
                 code: DiagnosticCodes.Validation.AbstractPropertyMustHaveEllipsisBody,
-                span: propDef.Span);
-        }
-    }
-
-    /// <summary>
-    /// Rule 6: @final cannot be combined with @abstract or @virtual.
-    /// </summary>
-    private void ValidateFinalNotWithAbstractOrVirtual(string typeName, PropertyDef propDef)
-    {
-        bool isFinal = propDef.Decorators.Any(d => d.Name == DecoratorNames.Final);
-        if (!isFinal)
-            return;
-
-        bool isAbstract = Shared.MemberClassification.HasAbstractDecorator(propDef.Decorators);
-        bool isVirtual = propDef.Decorators.Any(d => d.Name == DecoratorNames.Virtual);
-
-        if (isAbstract)
-        {
-            AddError(_context,
-                $"Property '{propDef.Name}' in '{typeName}' cannot be both @final and @abstract",
-                propDef.LineStart, propDef.ColumnStart,
-                code: DiagnosticCodes.Validation.FinalWithAbstractOrVirtual,
-                span: propDef.Span);
-        }
-
-        if (isVirtual)
-        {
-            AddError(_context,
-                $"Property '{propDef.Name}' in '{typeName}' cannot be both @final and @virtual",
-                propDef.LineStart, propDef.ColumnStart,
-                code: DiagnosticCodes.Validation.FinalWithAbstractOrVirtual,
                 span: propDef.Span);
         }
     }
