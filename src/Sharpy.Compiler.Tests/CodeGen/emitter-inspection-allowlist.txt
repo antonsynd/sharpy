@@ -38,7 +38,7 @@
 # counts @ fd876b842.
 CodeGenContext.cs | type-name | Symbol | 1 | cite=#2443 | names a Symbol-hierarchy type; read the recorded CodeGenInfo/SemanticInfo fact
 NameResolutionService.cs | type-name | ModuleSymbol | 1 | cite=#2443 | names a Symbol-hierarchy type; read the recorded CodeGenInfo/SemanticInfo fact
-NameResolutionService.cs | type-name | Symbol | 4 | cite=#2443 | names a Symbol-hierarchy type; read the recorded CodeGenInfo/SemanticInfo fact
+NameResolutionService.cs | type-name | Symbol | 3 | cite=#2443 | names a Symbol-hierarchy type; read the recorded CodeGenInfo/SemanticInfo fact
 NameResolutionService.cs | type-name | VariableSymbol | 1 | cite=#2443 | names a Symbol-hierarchy type; read the recorded CodeGenInfo/SemanticInfo fact
 RoslynEmitter.ClassMembers.Access.cs | name-lookup | predicate | 2 | cite=#2443 | finds a member Symbol or declaration by Name instead of a recorded binding
 RoslynEmitter.ClassMembers.Access.cs | declaration-line | DeclarationLine | 1 | cite=#2443 | disambiguates an overload Symbol by source line

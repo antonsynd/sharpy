@@ -941,8 +941,7 @@ internal partial class RoslynEmitter : ICodeEmitter
         if (info == null)
             return null;
         var resolved = _nameResolutionService.TryResolveFromCodeGenInfo(
-            symbol, info, isNewDeclaration, _forceModuleLevelFields)
-            ?? info.GetVersionedCSharpName();
+            symbol, info, isNewDeclaration, _forceModuleLevelFields);
         if (!isNewDeclaration && _parameterNameOverrides != null
             && _parameterNameOverrides.TryGetValue(resolved, out var overrideName))
             return overrideName;
@@ -1116,11 +1115,8 @@ internal partial class RoslynEmitter : ICodeEmitter
         {
             // Route through TryResolveFromCodeGenInfo to honour _forceModuleLevelFields
             // (module-level vars with execution-order issues use PascalCase when forced).
-            var resolved = _nameResolutionService.TryResolveFromCodeGenInfo(
+            return _nameResolutionService.TryResolveFromCodeGenInfo(
                 symbol, info, isNewDeclaration, _forceModuleLevelFields);
-            if (resolved != null)
-                return resolved;
-            return info.GetVersionedCSharpName();
         }
 
         // For non-variable symbols, delegate to NameResolutionService

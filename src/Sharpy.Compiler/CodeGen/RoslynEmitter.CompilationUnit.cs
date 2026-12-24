@@ -288,7 +288,7 @@ internal partial class RoslynEmitter
                 else if (IsStdlibModule(alias.Name))
                 {
                     // import math -> using math = global::Sharpy.Math;
-                    var sanitizedAlias = EscapeCSharpKeyword(alias.Name.Replace(".", "_", StringComparison.Ordinal));
+                    var sanitizedAlias = NameResolutionService.EscapeCSharpKeyword(alias.Name.Replace(".", "_", StringComparison.Ordinal));
                     var ns = _context.SemanticBinding.GetNetModuleCSharpNamespace(alias.Name);
                     var className = _context.SemanticBinding.GetNetModuleCSharpClassName(alias.Name);
                     // Modules whose [SharpyModule] class exports no functions or fields
@@ -566,12 +566,6 @@ internal partial class RoslynEmitter
         var parts = moduleName.Split('.', StringSplitOptions.RemoveEmptyEntries);
         var className = string.Concat(parts.Select(p => NameMangler.ToModuleIdentifier(p, AcronymPolicy.FirstCharOnly)));
         return $"global::{ns}.{className}";
-    }
-
-
-    private static string EscapeCSharpKeyword(string name)
-    {
-        return Shared.CSharpKeywords.EscapeIfNeeded(name);
     }
 
     /// <summary>
