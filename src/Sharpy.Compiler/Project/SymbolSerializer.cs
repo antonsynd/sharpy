@@ -700,7 +700,7 @@ internal static class SymbolSerializer
             DeprecationMessage = cached.DeprecationMessage,
             ExplicitAccessLevel = ParseAccessLevel(cached.ExplicitAccessLevel),
             IsStatic = GetBoolProperty(props, "IsStatic"),
-            IsFinal = GetBoolProperty(props, "IsFinal"),
+            IsFinal = false,
             ClrFieldName = GetStringProperty(props, "ClrFieldName"),
             FloatConstantValue = double.TryParse(GetStringProperty(props, "FloatConstantValue"),
                 System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var floatConstant)
