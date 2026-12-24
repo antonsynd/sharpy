@@ -965,8 +965,7 @@ internal partial class RoslynEmitter
             // member routes hoisted their receiver and index to temps before this call).
             // The null PATTERN, never `== null` (#2224): absence must not run a user operator ==.
             return IfStatement(
-                IsPattern(target,
-                    ConstantPattern(LiteralExpression(SyntaxKind.NullLiteralExpression))),
+                IsPattern(target, NullPattern()),
                 GuardedCoalesceAssignBody(valueEvals, PlainStore(assign.Target, target, value)));
         }
 

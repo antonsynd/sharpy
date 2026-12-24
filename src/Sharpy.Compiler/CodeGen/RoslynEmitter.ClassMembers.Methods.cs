@@ -255,9 +255,7 @@ internal partial class RoslynEmitter
                 {
                     var paramName = ParameterCSharpName(otherParam);
                     var nullGuard = IfStatement(
-                        IsPatternExpression(
-                            IdentifierName(paramName),
-                            ConstantPattern(LiteralExpression(SyntaxKind.NullLiteralExpression))),
+                        IsPatternExpression(IdentifierName(paramName), NullPattern()),
                         ReturnStatement(LiteralExpression(SyntaxKind.FalseLiteralExpression)));
 
                     var body = AttachLineDirectiveToBlock(

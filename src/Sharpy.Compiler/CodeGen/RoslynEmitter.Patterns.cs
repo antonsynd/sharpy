@@ -353,7 +353,7 @@ internal partial class RoslynEmitter
                     // `null` so the C# constant pattern is valid (avoids CS8505 from `default`).
                     if (literal.Literal is NoneLiteral)
                     {
-                        return ConstantPattern(LiteralExpression(SyntaxKind.NullLiteralExpression));
+                        return NullPattern();
                     }
 
                     var literalExpr = GenerateExpression(literal.Literal);

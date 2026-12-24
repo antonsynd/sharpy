@@ -55,20 +55,14 @@ internal partial class RoslynEmitter
     /// </summary>
     private static ExpressionSyntax GenerateNoneTest(OperatorLoweringKind kind, ExpressionSyntax subject, bool negated)
     {
-        PatternSyntax NullPattern()
-        {
-            PatternSyntax pattern = ConstantPattern(LiteralExpression(SyntaxKind.NullLiteralExpression));
-            return negated ? UnaryPattern(Token(SyntaxKind.NotKeyword), pattern) : pattern;
-        }
-
         switch (kind)
         {
             case OperatorLoweringKind.OptionalNoneTest:
                 return Member(subject, negated ? "IsSome" : "IsNone");
             case OperatorLoweringKind.ReferenceNoneTest:
-                return IsPattern(subject, NullPattern());
+                return IsPattern(subject, NullPattern(negated));
             case OperatorLoweringKind.BoxedNoneTest:
-                return IsPattern(Cast(PredefinedType(Token(SyntaxKind.ObjectKeyword)), subject), NullPattern());
+                return IsPattern(Cast(PredefinedType(Token(SyntaxKind.ObjectKeyword)), subject), NullPattern(negated));
             default:
                 return Binary(negated ? SyntaxKind.NotEqualsExpression : SyntaxKind.EqualsExpression,
                     subject,
@@ -846,11 +840,7 @@ internal partial class RoslynEmitter
                 && (leftAst is NoneLiteral) != (rightAst is NoneLiteral))
             {
                 var operand = leftAst is NoneLiteral ? right : left;
-                PatternSyntax nullPattern = ConstantPattern(
-                    LiteralExpression(SyntaxKind.NullLiteralExpression));
-                if (kind == SyntaxKind.NotEqualsExpression)
-                    nullPattern = UnaryPattern(Token(SyntaxKind.NotKeyword), nullPattern);
-                return IsPattern(operand, nullPattern);
+                return IsPattern(operand, NullPattern(negated: kind == SyntaxKind.NotEqualsExpression));
             }
 
             if (equalityLowering is BinaryOpLowering.NativeOperator or BinaryOpLowering.NoneCheck)
@@ -1301,8 +1291,7 @@ internal partial class RoslynEmitter
             // The null PATTERN, never `== null` (#2224): a `T | None` left whose T carries an
             // `operator ==` (synthesized from `__eq__`, or a CLR overload) must not run user code to
             // decide absence — C#'s native `??` does not either.
-            absentTest = IsPatternExpression(leftRef,
-                ConstantPattern(LiteralExpression(SyntaxKind.NullLiteralExpression)));
+            absentTest = IsPatternExpression(leftRef, NullPattern());
             presentValue = leftRef;
         }
 

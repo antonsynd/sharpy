@@ -274,9 +274,7 @@ internal partial class RoslynEmitter
                     value));
 
         return IfStatement(
-            IsPatternExpression(
-                EscapedIdentifierName(paramName),
-                ConstantPattern(LiteralExpression(SyntaxKind.NullLiteralExpression))),
+            IsPatternExpression(EscapedIdentifierName(paramName), NullPattern()),
             Block(hoisted.Append(AssignProperty(defaultExpr))),
             ElseClause(Block(AssignProperty(EscapedIdentifierName(paramName)))));
     }

@@ -336,9 +336,7 @@ internal partial class RoslynEmitter
             InvocationExpression(MemberBindingExpression(IdentifierName(methodName)))
                 .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(IdentifierName("right"))))));
 
-        var rightIsNull = IsPatternExpression(
-            IdentifierName("right"),
-            ConstantPattern(LiteralExpression(SyntaxKind.NullLiteralExpression)));
+        var rightIsNull = IsPatternExpression(IdentifierName("right"), NullPattern());
 
         ExpressionSyntax noneLeftAnswer;
         if (rightIsValue)
@@ -362,9 +360,7 @@ internal partial class RoslynEmitter
         else
         {
             noneLeftAnswer = negated
-                ? IsPatternExpression(IdentifierName("right"),
-                    UnaryPattern(Token(SyntaxKind.NotKeyword),
-                        ConstantPattern(LiteralExpression(SyntaxKind.NullLiteralExpression))))
+                ? IsPatternExpression(IdentifierName("right"), NullPattern(negated: true))
                 : rightIsNull;
         }
 

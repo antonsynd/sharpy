@@ -943,6 +943,16 @@ internal partial class RoslynEmitter : ICodeEmitter
             SyntaxKind.SimpleAssignmentExpression, EscapedIdentifierName(name), value));
 
     /// <summary>
+    /// The null constant pattern: <c>null</c>, or <c>not null</c> when <paramref name="negated"/>. A test
+    /// through it never binds a user <c>operator ==</c> (#2224), as <c>== null</c> would.
+    /// </summary>
+    private static PatternSyntax NullPattern(bool negated = false)
+    {
+        PatternSyntax pattern = ConstantPattern(LiteralExpression(SyntaxKind.NullLiteralExpression));
+        return negated ? UnaryPattern(Token(SyntaxKind.NotKeyword), pattern) : pattern;
+    }
+
+    /// <summary>
     /// Identifier token for a type-parameter name, which — unlike every other name reaching the
     /// emitter — arrives WITHOUT the <c>@</c> already applied (#1327).
     /// </summary>
