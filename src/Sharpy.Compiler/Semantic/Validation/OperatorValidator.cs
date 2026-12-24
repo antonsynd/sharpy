@@ -153,7 +153,7 @@ internal class OperatorValidator : ValidatingAstWalker
                 return;
 
             // Enum types support comparison operators natively (backed by integers in C#)
-            if (IsEnumType(leftType) && TypeInferenceService.IsComparisonOperator(site.Operator))
+            if (TypeInferenceService.IsEnumType(leftType, Context.SymbolTable) && TypeInferenceService.IsComparisonOperator(site.Operator))
                 return;
 
             // A reflected user comparison (#1719): the dunder is on the RIGHT operand's type and
@@ -361,31 +361,5 @@ internal class OperatorValidator : ValidatingAstWalker
     private bool IsPrimitiveType(SemanticType type)
     {
         return type is BuiltinType || TypeChecker.OperandView(type) == SemanticType.Str;
-    }
-
-    /// <summary>
-    /// Checks whether a SemanticType represents an enum type.
-    /// Handles both fully-resolved types (Symbol.TypeKind == Enum) and partially-resolved
-    /// types from cross-module imports where Symbol may be null.
-    /// </summary>
-    private bool IsEnumType(SemanticType type)
-    {
-        if (type is not UserDefinedType udt)
-            return false;
-
-        // Fast path: Symbol is already resolved with TypeKind
-        if (udt.Symbol is { TypeKind: TypeKind.Enum })
-            return true;
-
-        // Cross-module fallback: ModuleLoader creates UserDefinedType without Symbol
-        // for field types in imported classes. Look up the type name in the SymbolTable.
-        if (udt.Symbol == null && udt.Name != null)
-        {
-            var symbol = Context.SymbolTable.Lookup(udt.Name);
-            if (symbol is TypeSymbol { TypeKind: TypeKind.Enum })
-                return true;
-        }
-
-        return false;
     }
 }
