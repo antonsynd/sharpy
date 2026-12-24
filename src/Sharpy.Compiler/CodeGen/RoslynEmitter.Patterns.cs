@@ -328,9 +328,7 @@ internal partial class RoslynEmitter
                     var bindingUnionCase = _context.SemanticInfo?.GetPatternUnionCase(binding);
                     if (bindingUnionCase != null)
                     {
-                        var caseTypeSyntax = BuildUnionCaseTypeSyntax(
-                            bindingUnionCase,
-                            _context.SemanticInfo?.GetPatternUnionCaseTypeArguments(binding));
+                        var caseTypeSyntax = BuildUnionCaseTypeSyntax(bindingUnionCase, binding);
                         return DeclarationPattern(caseTypeSyntax, DiscardDesignation());
                     }
 
@@ -346,13 +344,9 @@ internal partial class RoslynEmitter
                     {
                         // Optional<T>.Deconstruct(out bool hasValue, out T value)
                         // None → (false, _)
-                        return RecursivePattern()
-                            .WithPositionalPatternClause(
-                                PositionalPatternClause(SeparatedList(new[]
-                                {
-                                    Subpattern(ConstantPattern(LiteralExpression(SyntaxKind.FalseLiteralExpression))),
-                                    Subpattern(VarPattern(DiscardDesignation()))
-                                })));
+                        return PositionalOf(null,
+                            Subpattern(ConstantPattern(LiteralExpression(SyntaxKind.FalseLiteralExpression))),
+                            Subpattern(VarPattern(DiscardDesignation())));
                     }
 
                     // For Str scrutinees (cast to string), emit raw string literals
@@ -386,9 +380,7 @@ internal partial class RoslynEmitter
                             tuplePattern.Elements[i], memberGuards, ref matchVarCounter,
                             TupleElementScrutinee(scrutineeType, i)));
                     }
-                    return RecursivePattern()
-                        .WithPositionalPatternClause(
-                            PositionalPatternClause(SeparatedList(subPatterns)));
+                    return PositionalOf(null, subPatterns);
                 }
 
             case ListPattern listPattern:
@@ -502,35 +494,30 @@ internal partial class RoslynEmitter
 
                     // Or-pattern where every alternative is `as name`: strip the `as` wrappers,
                     // build the or from the inner patterns, and bind once with `and var name`.
-                    // C# does not allow variable designations inside `or` patterns.
+                    // C# does not allow variable designations inside `or` patterns. Any other
+                    // or-pattern here (union cases included) is the plain C# `or` of its alternatives.
+                    string? asVarName = null;
                     if (orPattern.Alternatives.All(a => a is AsPattern))
                     {
-                        var firstAs = (AsPattern)orPattern.Alternatives[0];
-                        var asVarName = GetMangledVariableName(firstAs.Name, isNewDeclaration: true);
-                        PatternSyntax orResult = GenerateMatchPattern(
-                            firstAs.Inner, memberGuards, ref matchVarCounter, scrutineeType);
-                        for (int i = 1; i < orPattern.Alternatives.Length; i++)
-                        {
-                            var innerAlt = ((AsPattern)orPattern.Alternatives[i]).Inner;
-                            var rightInner = GenerateMatchPattern(
-                                innerAlt, memberGuards, ref matchVarCounter, scrutineeType);
-                            orResult = BinaryPattern(SyntaxKind.OrPattern, orResult, rightInner);
-                        }
-                        return BinaryPattern(SyntaxKind.AndPattern,
-                            ParenthesizedPattern(orResult),
-                            VarPattern(SingleVariableDesignation(Identifier(asVarName))));
+                        asVarName = GetMangledVariableName(
+                            ((AsPattern)orPattern.Alternatives[0]).Name, isNewDeclaration: true);
                     }
 
-                    // Simple or-pattern (including union case or-patterns): use C# `or` pattern syntax
-                    PatternSyntax result = GenerateMatchPattern(
-                        orPattern.Alternatives[0], memberGuards, ref matchVarCounter, scrutineeType);
-                    for (int i = 1; i < orPattern.Alternatives.Length; i++)
+                    PatternSyntax? result = null;
+                    foreach (var alternative in orPattern.Alternatives)
                     {
                         var right = GenerateMatchPattern(
-                            orPattern.Alternatives[i], memberGuards, ref matchVarCounter, scrutineeType);
-                        result = BinaryPattern(SyntaxKind.OrPattern, result, right);
+                            asVarName != null ? ((AsPattern)alternative).Inner : alternative,
+                            memberGuards, ref matchVarCounter, scrutineeType);
+                        result = result == null ? right : BinaryPattern(SyntaxKind.OrPattern, result, right);
                     }
-                    return result;
+
+                    if (asVarName == null)
+                        return result!;
+
+                    return BinaryPattern(SyntaxKind.AndPattern,
+                        ParenthesizedPattern(result!),
+                        VarPattern(SingleVariableDesignation(Identifier(asVarName))));
                 }
 
             case AsPattern asPattern:
@@ -568,9 +555,7 @@ internal partial class RoslynEmitter
                     var unionCase = _context.SemanticInfo?.GetPatternUnionCase(memberAccess);
                     if (unionCase != null)
                     {
-                        var caseTypeSyntax = BuildUnionCaseTypeSyntax(
-                            unionCase,
-                            _context.SemanticInfo?.GetPatternUnionCaseTypeArguments(memberAccess));
+                        var caseTypeSyntax = BuildUnionCaseTypeSyntax(unionCase, memberAccess);
                         return DeclarationPattern(caseTypeSyntax, DiscardDesignation());
                     }
 
@@ -609,26 +594,17 @@ internal partial class RoslynEmitter
                     }
 
                     var typeSyntax = propertyUnionCase != null
-                        ? BuildUnionCaseTypeSyntax(
-                            propertyUnionCase,
-                            _context.SemanticInfo?.GetPatternUnionCaseTypeArguments(propertyPattern))
+                        ? BuildUnionCaseTypeSyntax(propertyUnionCase, propertyPattern)
                         : propertyPattern.Type != null
                             ? PatternTestTypeSyntax(propertyPattern, propertyPattern.Type)
                             : null;
                     var subPatterns = new List<SubpatternSyntax>();
                     foreach (var field in propertyPattern.Fields)
                     {
-                        var fieldName = NameMangler.Transform(field.Name, NameContext.Field);
-                        var subPattern = GenerateMatchPattern(field.Pattern, memberGuards, ref matchVarCounter);
-                        subPatterns.Add(Subpattern(subPattern)
-                            .WithNameColon(NameColon(EscapedIdentifierName(fieldName))));
+                        subPatterns.Add(FieldSubpattern(field.Name,
+                            GenerateMatchPattern(field.Pattern, memberGuards, ref matchVarCounter)));
                     }
-                    var recursivePattern = RecursivePattern()
-                        .WithPropertyPatternClause(
-                            PropertyPatternClause(SeparatedList(subPatterns)));
-                    if (typeSyntax != null)
-                        recursivePattern = recursivePattern.WithType(typeSyntax);
-                    return recursivePattern;
+                    return PropertiesOf(typeSyntax, subPatterns);
                 }
 
             case PositionalPattern positionalPattern:
@@ -671,7 +647,7 @@ internal partial class RoslynEmitter
                             return optResultPattern;
 
                         return GenerateUnionCasePositionalPattern(
-                            positionalPattern, unionCase, scrutineeType, memberGuards, ref matchVarCounter);
+                            positionalPattern, unionCase, memberGuards, ref matchVarCounter);
                     }
 
                     // Same read as the type-pattern arm (#1670) — see the property-pattern case above.
@@ -694,19 +670,11 @@ internal partial class RoslynEmitter
                         var subPatterns = new List<SubpatternSyntax>();
                         for (int i = 0; i < positionalPattern.Elements.Length; i++)
                         {
-                            var fieldName = NameMangler.Transform(
-                                typeSymbol.Fields[i].Name, NameContext.Field);
-                            var subPattern = GenerateMatchPattern(
-                                positionalPattern.Elements[i], memberGuards, ref matchVarCounter);
-                            subPatterns.Add(Subpattern(subPattern)
-                                .WithNameColon(NameColon(EscapedIdentifierName(fieldName))));
+                            subPatterns.Add(FieldSubpattern(typeSymbol.Fields[i].Name,
+                                GenerateMatchPattern(
+                                    positionalPattern.Elements[i], memberGuards, ref matchVarCounter)));
                         }
-                        var recursivePattern = RecursivePattern()
-                            .WithPropertyPatternClause(
-                                PropertyPatternClause(SeparatedList(subPatterns)));
-                        if (typeSyntax != null)
-                            recursivePattern = recursivePattern.WithType(typeSyntax);
-                        return recursivePattern;
+                        return PropertiesOf(typeSyntax, subPatterns);
                     }
                     else
                     {
@@ -724,12 +692,7 @@ internal partial class RoslynEmitter
                             subPatterns[i] = Subpattern(GenerateMatchPattern(
                                 positionalPattern.Elements[i], memberGuards, ref matchVarCounter));
                         }
-                        var recursivePattern = RecursivePattern()
-                            .WithPositionalPatternClause(
-                                PositionalPatternClause(SeparatedList(subPatterns)));
-                        if (typeSyntax != null)
-                            recursivePattern = recursivePattern.WithType(typeSyntax);
-                        return recursivePattern;
+                        return PositionalOf(typeSyntax, subPatterns);
                     }
                 }
 
@@ -777,70 +740,41 @@ internal partial class RoslynEmitter
         if (scrutineeType is OptionalType && unionCaseSymbol.Name == "Some")
         {
             // Some(v) → (true, var v)
-            var subPatterns = new List<SubpatternSyntax>
-            {
-                Subpattern(ConstantPattern(LiteralExpression(SyntaxKind.TrueLiteralExpression)))
-            };
-            if (positionalPattern.Elements.Length == 1)
-            {
-                subPatterns.Add(Subpattern(GenerateMatchPattern(
-                    positionalPattern.Elements[0], memberGuards, ref matchVarCounter)));
-            }
-            else
-            {
-                subPatterns.Add(Subpattern(VarPattern(DiscardDesignation())));
-            }
-            return RecursivePattern()
-                .WithPositionalPatternClause(
-                    PositionalPatternClause(SeparatedList(subPatterns)));
+            return PositionalOf(null,
+                Subpattern(ConstantPattern(LiteralExpression(SyntaxKind.TrueLiteralExpression))),
+                Subpattern(PayloadOrDiscard(positionalPattern, memberGuards, ref matchVarCounter)));
         }
 
         if (scrutineeType is ResultType && unionCaseSymbol.Name == "Ok")
         {
             // Ok(v) → (true, var v, _)
-            var subPatterns = new List<SubpatternSyntax>
-            {
-                Subpattern(ConstantPattern(LiteralExpression(SyntaxKind.TrueLiteralExpression)))
-            };
-            if (positionalPattern.Elements.Length == 1)
-            {
-                subPatterns.Add(Subpattern(GenerateMatchPattern(
-                    positionalPattern.Elements[0], memberGuards, ref matchVarCounter)));
-            }
-            else
-            {
-                subPatterns.Add(Subpattern(VarPattern(DiscardDesignation())));
-            }
-            subPatterns.Add(Subpattern(VarPattern(DiscardDesignation())));
-            return RecursivePattern()
-                .WithPositionalPatternClause(
-                    PositionalPatternClause(SeparatedList(subPatterns)));
+            return PositionalOf(null,
+                Subpattern(ConstantPattern(LiteralExpression(SyntaxKind.TrueLiteralExpression))),
+                Subpattern(PayloadOrDiscard(positionalPattern, memberGuards, ref matchVarCounter)),
+                Subpattern(VarPattern(DiscardDesignation())));
         }
 
         if (scrutineeType is ResultType && unionCaseSymbol.Name == "Err")
         {
             // Err(e) → (false, _, var e)
-            var subPatterns = new List<SubpatternSyntax>
-            {
+            return PositionalOf(null,
                 Subpattern(ConstantPattern(LiteralExpression(SyntaxKind.FalseLiteralExpression))),
-                Subpattern(VarPattern(DiscardDesignation()))
-            };
-            if (positionalPattern.Elements.Length == 1)
-            {
-                subPatterns.Add(Subpattern(GenerateMatchPattern(
-                    positionalPattern.Elements[0], memberGuards, ref matchVarCounter)));
-            }
-            else
-            {
-                subPatterns.Add(Subpattern(VarPattern(DiscardDesignation())));
-            }
-            return RecursivePattern()
-                .WithPositionalPatternClause(
-                    PositionalPatternClause(SeparatedList(subPatterns)));
+                Subpattern(VarPattern(DiscardDesignation())),
+                Subpattern(PayloadOrDiscard(positionalPattern, memberGuards, ref matchVarCounter)));
         }
 
         return null;
     }
+
+    /// <summary>
+    /// The pattern of a synthetic case's payload: the case's single element, or a discard when the
+    /// element count is not one.
+    /// </summary>
+    private PatternSyntax PayloadOrDiscard(
+        PositionalPattern positionalPattern, List<ExpressionSyntax> memberGuards, ref int matchVarCounter) =>
+        positionalPattern.Elements.Length == 1
+            ? GenerateMatchPattern(positionalPattern.Elements[0], memberGuards, ref matchVarCounter)
+            : VarPattern(DiscardDesignation());
 
     /// <summary>
     /// Generates a C# positional pattern for a union case with fields.
@@ -850,13 +784,10 @@ internal partial class RoslynEmitter
     private PatternSyntax GenerateUnionCasePositionalPattern(
         PositionalPattern positionalPattern,
         TypeSymbol unionCaseSymbol,
-        SemanticType? scrutineeType,
         List<ExpressionSyntax> memberGuards,
         ref int matchVarCounter)
     {
-        var caseTypeSyntax = BuildUnionCaseTypeSyntax(
-            unionCaseSymbol,
-            _context.SemanticInfo?.GetPatternUnionCaseTypeArguments(positionalPattern));
+        var caseTypeSyntax = BuildUnionCaseTypeSyntax(unionCaseSymbol, positionalPattern);
 
         // Generate positional subpatterns using Deconstruct
         var subPatterns = new SubpatternSyntax[positionalPattern.Elements.Length];
@@ -866,24 +797,23 @@ internal partial class RoslynEmitter
                 positionalPattern.Elements[i], memberGuards, ref matchVarCounter));
         }
 
-        return RecursivePattern()
-            .WithType(caseTypeSyntax)
-            .WithPositionalPatternClause(
-                PositionalPatternClause(SeparatedList(subPatterns)));
+        return PositionalOf(caseTypeSyntax, subPatterns);
     }
 
     /// <summary>
     /// Builds the C# type syntax for a union case nested class.
     /// For non-generic unions: UnionName.CaseName
     /// For generic unions: UnionName{T1, T2}.CaseName
-    /// The type-argument vector is the substituted vector recorded by semantic analysis
-    /// (<see cref="SemanticInfo.GetPatternUnionCaseTypeArguments"/>) — the scrutinee's closed
+    /// The type-argument vector is the substituted vector semantic analysis recorded on
+    /// <paramref name="pattern"/> (<see cref="SemanticInfo.GetPatternUnionCaseTypeArguments"/>)
+    /// — the scrutinee's closed
     /// arguments, or the declaration's own type parameters when the scrutinee is the open union
     /// inside its own method. The emitter maps it verbatim and never inspects the scrutinee (#1703,
     /// Critical Rule 2).
     /// </summary>
-    private TypeSyntax BuildUnionCaseTypeSyntax(TypeSymbol unionCaseSymbol, IReadOnlyList<SemanticType>? parentTypeArgs)
+    private TypeSyntax BuildUnionCaseTypeSyntax(TypeSymbol unionCaseSymbol, Pattern pattern)
     {
+        var parentTypeArgs = _context.SemanticInfo?.GetPatternUnionCaseTypeArguments(pattern);
         var caseCSharpName = NameMangler.Transform(unionCaseSymbol.Name, NameContext.Type);
         var unionParent = unionCaseSymbol.BaseType;
 
@@ -960,33 +890,29 @@ internal partial class RoslynEmitter
                 ? p
                 : VarPattern(DiscardDesignation());
 
-        static RecursivePatternSyntax Positional(params PatternSyntax[] subs) =>
-            RecursivePattern().WithPositionalPatternClause(
-                PositionalPatternClause(SeparatedList(subs.Select(Subpattern))));
-
         // Optional[T].Deconstruct(out bool hasValue, out T value): Some → (true, value)
         if (scrutineeType is OptionalType && unionCase?.Name == WellKnownCaseNames.Some)
         {
-            return Positional(
-                ConstantPattern(LiteralExpression(SyntaxKind.TrueLiteralExpression)),
-                FieldOrDiscard("value"));
+            return PositionalOf(null,
+                Subpattern(ConstantPattern(LiteralExpression(SyntaxKind.TrueLiteralExpression))),
+                Subpattern(FieldOrDiscard("value")));
         }
 
         // Result[T, E].Deconstruct(out bool isOk, out T value, out E error)
         if (scrutineeType is ResultType && unionCase?.Name == WellKnownCaseNames.Ok)
         {
-            return Positional(
-                ConstantPattern(LiteralExpression(SyntaxKind.TrueLiteralExpression)),
-                FieldOrDiscard("value"),
-                VarPattern(DiscardDesignation()));
+            return PositionalOf(null,
+                Subpattern(ConstantPattern(LiteralExpression(SyntaxKind.TrueLiteralExpression))),
+                Subpattern(FieldOrDiscard("value")),
+                Subpattern(VarPattern(DiscardDesignation())));
         }
 
         if (scrutineeType is ResultType && unionCase?.Name == WellKnownCaseNames.Err)
         {
-            return Positional(
-                ConstantPattern(LiteralExpression(SyntaxKind.FalseLiteralExpression)),
-                VarPattern(DiscardDesignation()),
-                FieldOrDiscard("error"));
+            return PositionalOf(null,
+                Subpattern(ConstantPattern(LiteralExpression(SyntaxKind.FalseLiteralExpression))),
+                Subpattern(VarPattern(DiscardDesignation())),
+                Subpattern(FieldOrDiscard("error")));
         }
 
         return null;
@@ -1196,13 +1122,9 @@ internal partial class RoslynEmitter
 
             var payloadPattern = DeclarationPattern(payloadTypeSyntax, designation);
 
-            return RecursivePattern()
-                .WithPositionalPatternClause(
-                    PositionalPatternClause(SeparatedList(new[]
-                    {
-                        Subpattern(ConstantPattern(LiteralExpression(SyntaxKind.TrueLiteralExpression))),
-                        Subpattern(payloadPattern)
-                    })));
+            return PositionalOf(null,
+                Subpattern(ConstantPattern(LiteralExpression(SyntaxKind.TrueLiteralExpression))),
+                Subpattern(payloadPattern));
         }
 
         // A zero-argument synthetic Optional/Result case (`case Ok():`, `case Err():`) parses as a
@@ -1214,9 +1136,7 @@ internal partial class RoslynEmitter
 
         if (unionCase != null)
         {
-            var caseTypeSyntax = BuildUnionCaseTypeSyntax(
-                unionCase,
-                _context.SemanticInfo?.GetPatternUnionCaseTypeArguments(typePattern));
+            var caseTypeSyntax = BuildUnionCaseTypeSyntax(unionCase, typePattern);
             return DeclarationPattern(caseTypeSyntax, designation);
         }
 

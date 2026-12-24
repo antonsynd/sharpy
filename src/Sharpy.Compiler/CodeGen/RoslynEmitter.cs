@@ -953,6 +953,30 @@ internal partial class RoslynEmitter : ICodeEmitter
     }
 
     /// <summary>
+    /// <c>type (sub, ...)</c>, or <c>(sub, ...)</c> when <paramref name="type"/> is null: a pattern over
+    /// the elements of a tuple or the outputs of a <c>Deconstruct</c>.
+    /// </summary>
+    private static RecursivePatternSyntax PositionalOf(TypeSyntax? type, params SubpatternSyntax[] subs)
+    {
+        var pattern = RecursivePattern().WithPositionalPatternClause(PositionalPatternClause(SeparatedList(subs)));
+        return type != null ? pattern.WithType(type) : pattern;
+    }
+
+    /// <summary>
+    /// <c>type { Field: sub, ... }</c>, or <c>{ Field: sub, ... }</c> when <paramref name="type"/> is null.
+    /// </summary>
+    private static RecursivePatternSyntax PropertiesOf(TypeSyntax? type, List<SubpatternSyntax> subs)
+    {
+        var pattern = RecursivePattern().WithPropertyPatternClause(PropertyPatternClause(SeparatedList(subs)));
+        return type != null ? pattern.WithType(type) : pattern;
+    }
+
+    /// <summary><c>Field: sub</c> for a field given by its Sharpy name.</summary>
+    private static SubpatternSyntax FieldSubpattern(string fieldName, PatternSyntax sub) =>
+        Subpattern(sub).WithNameColon(NameColon(EscapedIdentifierName(
+            NameMangler.Transform(fieldName, NameContext.Field))));
+
+    /// <summary>
     /// Identifier token for a type-parameter name, which — unlike every other name reaching the
     /// emitter — arrives WITHOUT the <c>@</c> already applied (#1327).
     /// </summary>
