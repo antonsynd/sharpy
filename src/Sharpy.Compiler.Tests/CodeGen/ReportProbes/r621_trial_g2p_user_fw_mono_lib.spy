@@ -1,2 +1,0 @@
-def h() -> int:
-    return 2

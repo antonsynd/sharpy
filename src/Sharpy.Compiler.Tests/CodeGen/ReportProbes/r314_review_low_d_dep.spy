@@ -1,3 +1,0 @@
-def main() -> None:
-    xss: list[list[int]] = [[1, 2], [3]]
-    print([y for x in xss for y in x])

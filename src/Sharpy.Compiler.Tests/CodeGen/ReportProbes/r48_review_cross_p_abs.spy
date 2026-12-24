@@ -1,9 +1,0 @@
-struct S:
-    v: int
-
-    class In:
-        @abstract
-        def f(self) -> int: ...
-
-def main():
-    print(1)

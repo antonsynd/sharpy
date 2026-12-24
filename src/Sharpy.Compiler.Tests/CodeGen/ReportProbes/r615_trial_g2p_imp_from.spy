@@ -1,9 +1,0 @@
-from system.runtime.interop_services import *
-from system.component_model import DescriptionAttribute
-
-@[description("q")]
-class K:
-    pass
-
-def main():
-    print(1)

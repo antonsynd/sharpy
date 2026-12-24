@@ -1,6 +1,0 @@
-@suppress("SPY0451")
-interface IP[out T]:
-    def f(self, x: T) -> None: ...
-
-def main() -> None:
-    print("ok")

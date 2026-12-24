@@ -1,9 +1,0 @@
-from __future__ import opt_const_fold, opt_comprehension_fusion
-
-def prod(xs: list[int], ys: list[int]) -> list[int]:
-    return [x * y + (1 + 1) for x in xs for y in ys]
-
-def folded() -> bool:
-    for q in [1 + 1]:
-        print(q)
-    return 9007199254740993 < 9007199254740992 or 3 * 4 > 11
