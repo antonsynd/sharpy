@@ -88,7 +88,8 @@ internal partial class RoslynEmitter
         }
 
         // Process decorators to determine modifiers
-        var modifiers = GenerateModifiersFromDecorators(func.Decorators, func.Name, func.IsNameBacktickEscaped);
+        var modifiers = GenerateModifiersFromDecorators(
+            func.Decorators, ModifierContext.Member, func.Name, func.IsNameBacktickEscaped);
 
         // Reorder parameters for C# compliance (required before optional, params last)
         var orderedParams = ReorderParametersForCSharp(func.Parameters);
@@ -262,20 +263,10 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Convenience overload for member-level modifier generation (functions/methods).
-    /// When <paramref name="memberName"/> is provided, underscore-prefixed names get
-    /// reduced visibility (internal for _name, private for __name) instead of public.
-    /// </summary>
-    private SyntaxTokenList GenerateModifiersFromDecorators(
-        IReadOnlyList<Decorator> decorators, string? memberName, bool memberNameIsBacktickEscaped)
-    {
-        return GenerateModifiersFromDecorators(
-            decorators, ModifierContext.Member, memberName, memberNameIsBacktickEscaped);
-    }
-
-    /// <summary>
     /// Generates C# modifier tokens from Sharpy decorators. The <paramref name="context"/> parameter
     /// controls which non-access modifiers are recognized and whether a mandatory static default is added.
+    /// When <paramref name="memberName"/> is provided, underscore-prefixed names get reduced
+    /// visibility (internal for _name, private for __name) instead of public.
     /// </summary>
     private SyntaxTokenList GenerateModifiersFromDecorators(
         IReadOnlyList<Decorator> decorators, ModifierContext context, string? memberName = null,
@@ -463,7 +454,7 @@ internal partial class RoslynEmitter
                 .ToList();
 
             // Synthesize protocol interfaces from dunder methods
-            var synthesizedInterfaces = CollectSynthesizedInterfaces(classDef.Body, classDef.BaseClasses, className, classDef.Name);
+            var synthesizedInterfaces = CollectSynthesizedInterfaces(classDef.Name);
             baseTypes.AddRange(synthesizedInterfaces);
 
             // If TestCase subclass has teardown(), add System.IDisposable so the
@@ -710,11 +701,7 @@ internal partial class RoslynEmitter
     /// Reads synthesized interfaces from CodeGenInfo (computed in semantic analysis) and converts
     /// them to Roslyn BaseTypeSyntax entries for class/struct declarations (#1521).
     /// </summary>
-    private List<BaseTypeSyntax> CollectSynthesizedInterfaces(
-        IReadOnlyList<Statement> body,
-        IReadOnlyList<TypeAnnotation> explicitBaseClasses,
-        string className,
-        string originalTypeName)
+    private List<BaseTypeSyntax> CollectSynthesizedInterfaces(string originalTypeName)
     {
         var result = new List<BaseTypeSyntax>();
 
@@ -939,7 +926,7 @@ internal partial class RoslynEmitter
                 .ToList();
 
             // Synthesize protocol interfaces from dunder methods
-            var synthesizedInterfaces = CollectSynthesizedInterfaces(structDef.Body, structDef.BaseClasses, structName, structDef.Name);
+            var synthesizedInterfaces = CollectSynthesizedInterfaces(structDef.Name);
             baseTypes.AddRange(synthesizedInterfaces);
 
             if (baseTypes.Count > 0)
