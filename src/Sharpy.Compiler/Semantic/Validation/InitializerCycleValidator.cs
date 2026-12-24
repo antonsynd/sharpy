@@ -446,6 +446,7 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
                 : $"Circular value reference: '{node.DisplayName}' reads a value whose initializer reads it back on every run, "
                     + "so no value on the cycle can ever be given one. Break the cycle, or read one of the values in a "
                     + "function called after both are initialized";
+            Sharpy.Compiler.Diagnostics.DiagnosticBag.Site = "InitializerCycleValidator.cs:449";
             context.Diagnostics.AddError(message, node.Anchor.Span, node.Anchor.LineStart, node.Anchor.ColumnStart,
                 context.CurrentFilePath, code: DiagnosticCodes.Semantic.CircularConstantReference, phase: CompilerPhase.Validation);
         }

@@ -99,6 +99,9 @@ public record CompilerDiagnostic(
 /// </summary>
 public class DiagnosticBag
 {
+    [ThreadStatic]
+    internal static string? Site;
+
     private readonly List<CompilerDiagnostic> _diagnostics = new();
 
     // Every diagnostic Add received, provenance-stamped, before suppression, promotion, the error cap
@@ -380,6 +383,13 @@ public class DiagnosticBag
         // Stamp phase/producer provenance from the active scope (if any) before anything else,
         // so the value ultimately stored — and used for dedup — reflects the producing context.
         diagnostic = ApplyProvenanceStamp(diagnostic);
+        if (Site is { } site)
+        {
+            var data = diagnostic.Data == null ? new Dictionary<string, string>() : new Dictionary<string, string>(diagnostic.Data);
+            data["site"] = site;
+            diagnostic = diagnostic with { Data = data };
+            Site = null;
+        }
 
         lock (_lock)
         {
