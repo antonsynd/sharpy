@@ -1,6 +1,5 @@
-using System.Collections;
 using System.Collections.Immutable;
-using System.Diagnostics.CodeAnalysis;
+using System.Collections.ObjectModel;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Semantic;
@@ -62,10 +61,8 @@ internal sealed partial class LoweringPass
 
         AssertMarksConsumed(state);
 
-        return new IrCompilation(irModules.ToImmutable(), new IrIndex(state.Index), state.WithItems, state.GeneratorFunctions)
-        {
-            GeneratorQualifiedNames = state.GeneratorQualifiedNames,
-        };
+        return new IrCompilation(
+            irModules.ToImmutable(), new IrIndex(state.Index), state.WithItems, state.GeneratorQualifiedNames);
     }
 
     /// <summary>
@@ -93,7 +90,6 @@ internal sealed partial class LoweringPass
         // this captures them all. yield emission stays in the emitter (Roslyn builds the machine).
         if (statement is FunctionDef functionDef && semanticInfo.IsGenerator(functionDef))
         {
-            state.GeneratorFunctions.Add(functionDef);
             // Python's __qualname__ (#2057, R-IF): the runtime prints `<generator object K.items>`.
             state.GeneratorQualifiedNames[functionDef] = string.Concat(state.QualifiedNamePrefix) + functionDef.Name;
         }
@@ -285,10 +281,8 @@ internal sealed partial class LoweringPass
             var lowering = semanticInfo.GetContextManagerLoweringForIr(item.ContextExpression);
             if (lowering != null)
             {
-                // _withItemSymbols is an ISemanticQuery/LSP fact, not a codegen consumer, so the
-                // as-variable (AsVar) is not folded here — deferred (see report).
                 state.WithItems[item] = new IrWithItem(contextExpr, lowering.Kind, lowering.ExitShape,
-                    lowering.ExitMethod, null, item.Span ?? TextSpan.Empty);
+                    lowering.ExitMethod, item.Span ?? TextSpan.Empty);
             }
         }
 
@@ -742,7 +736,6 @@ internal sealed partial class LoweringPass
         /// </summary>
         public Dictionary<Expression, OptionalType> WrappedElements { get; } = new(ReferenceEqualityComparer.Instance);
         public Dictionary<WithItem, IrWithItem> WithItems { get; } = new(ReferenceEqualityComparer.Instance);
-        public HashSet<FunctionDef> GeneratorFunctions { get; } = new(ReferenceEqualityComparer.Instance);
         public Dictionary<FunctionDef, string> GeneratorQualifiedNames { get; } = new(ReferenceEqualityComparer.Instance);
 
         /// <summary>The enclosing class/function segments of the statement being lowered (<c>C.</c>, <c>f.&lt;locals&gt;.</c>).</summary>
@@ -759,23 +752,24 @@ internal sealed partial class LoweringPass
 /// <param name="Index">The AST-to-IR index (transitional scaffolding, Design Decision 1a).</param>
 /// <param name="WithItems">Reference-keyed lookup from a <c>with</c>-item to its lowered
 /// <see cref="IrWithItem"/> (E2 #1056, migrates _contextManagerKinds).</param>
-/// <param name="GeneratorFunctions">Reference-keyed set of the <c>FunctionDef</c>s that are
-/// generators (E2 #1056, migrates _generatorFunctions's codegen consumers). Both this and
+/// <param name="GeneratorQualifiedNames">Reference-keyed lookup from each generator function to its
+/// Python <c>__qualname__</c> (<c>gen</c>, <c>K.items</c>, <c>main.&lt;locals&gt;.inner</c>), computed from
+/// the source nesting by the lowering walk; its keys are the generators (E2 #1056, migrates
+/// _generatorFunctions's codegen consumers). Code generation stamps the name on the emitted iterator
+/// method so the runtime prints a generator object as python does,
+/// <c>&lt;generator object K.items&gt;</c>, without running it (#2057, R-IF). Both this and
 /// <see cref="WithItems"/> are IR side-lookups pending typed function/with nodes.</param>
 internal sealed record IrCompilation(
     ImmutableArray<IrModule> Modules,
     IrIndex Index,
     IReadOnlyDictionary<WithItem, IrWithItem> WithItems,
-    IReadOnlySet<FunctionDef> GeneratorFunctions)
+    IReadOnlyDictionary<FunctionDef, string> GeneratorQualifiedNames)
 {
     private static readonly IReadOnlyDictionary<Expression, IrConstant> EmptyFolds =
         new Dictionary<Expression, IrConstant>(ReferenceEqualityComparer.Instance);
 
     private static readonly IReadOnlyDictionary<Expression, IrLoweredLoop> EmptyLoops =
         new Dictionary<Expression, IrLoweredLoop>(ReferenceEqualityComparer.Instance);
-
-    private static readonly IReadOnlyDictionary<FunctionDef, string> EmptyQualifiedNames =
-        new Dictionary<FunctionDef, string>(ReferenceEqualityComparer.Instance);
 
     private static readonly IReadOnlySet<ListLiteral> EmptyStackLiterals =
         new HashSet<ListLiteral>(ReferenceEqualityComparer.Instance);
@@ -784,7 +778,7 @@ internal sealed record IrCompilation(
         ImmutableArray<IrModule>.Empty,
         new IrIndex(new Dictionary<Node, IrNode>(ReferenceEqualityComparer.Instance)),
         new Dictionary<WithItem, IrWithItem>(ReferenceEqualityComparer.Instance),
-        new HashSet<FunctionDef>(ReferenceEqualityComparer.Instance));
+        new Dictionary<FunctionDef, string>(ReferenceEqualityComparer.Instance));
 
     /// <summary>
     /// AST expressions the E3 const-folding pass (<c>opt_const_fold</c>, #640) reduced to a compile-time
@@ -817,15 +811,7 @@ internal sealed record IrCompilation(
     /// by code generation to route iterator/method emission. Replaces the emitter's former
     /// <c>SemanticInfo.IsGenerator</c> read (E2 #1056).
     /// </summary>
-    public bool IsGenerator(FunctionDef functionDef) => GeneratorFunctions.Contains(functionDef);
-
-    /// <summary>
-    /// Python's <c>__qualname__</c> of each generator function (<c>gen</c>, <c>K.items</c>,
-    /// <c>main.&lt;locals&gt;.inner</c>), computed from the source nesting by the lowering walk.
-    /// Code generation stamps it on the emitted iterator method so the runtime prints a generator
-    /// object as python does, <c>&lt;generator object K.items&gt;</c>, without running it (#2057, R-IF).
-    /// </summary>
-    public IReadOnlyDictionary<FunctionDef, string> GeneratorQualifiedNames { get; init; } = EmptyQualifiedNames;
+    public bool IsGenerator(FunctionDef functionDef) => GeneratorQualifiedNames.ContainsKey(functionDef);
 
     /// <summary>The <see cref="GeneratorQualifiedNames"/> entry of a generator function, or null.</summary>
     public string? GeneratorQualifiedName(FunctionDef functionDef)
@@ -845,32 +831,4 @@ internal sealed record IrModule(string FilePath, ImmutableArray<IrStatement> Bod
 /// the AST node up here and reading the IR node's field (Design Decision 1a). It is owned by the
 /// <c>Lowering</c> component, built once post-merge, and never itself merged.
 /// </summary>
-internal sealed class IrIndex : IReadOnlyDictionary<Node, IrNode>
-{
-    private readonly IReadOnlyDictionary<Node, IrNode> _map;
-
-    public IrIndex(IReadOnlyDictionary<Node, IrNode> map) => _map = map;
-
-    /// <inheritdoc/>
-    public IrNode this[Node key] => _map[key];
-
-    /// <inheritdoc/>
-    public IEnumerable<Node> Keys => _map.Keys;
-
-    /// <inheritdoc/>
-    public IEnumerable<IrNode> Values => _map.Values;
-
-    /// <inheritdoc/>
-    public int Count => _map.Count;
-
-    /// <inheritdoc/>
-    public bool ContainsKey(Node key) => _map.ContainsKey(key);
-
-    /// <inheritdoc/>
-    public bool TryGetValue(Node key, [MaybeNullWhen(false)] out IrNode value) => _map.TryGetValue(key, out value);
-
-    /// <inheritdoc/>
-    public IEnumerator<KeyValuePair<Node, IrNode>> GetEnumerator() => _map.GetEnumerator();
-
-    IEnumerator IEnumerable.GetEnumerator() => _map.GetEnumerator();
-}
+internal sealed class IrIndex(IDictionary<Node, IrNode> map) : ReadOnlyDictionary<Node, IrNode>(map);
