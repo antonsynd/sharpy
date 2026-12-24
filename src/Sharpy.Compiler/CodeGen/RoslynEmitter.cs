@@ -952,6 +952,22 @@ internal partial class RoslynEmitter : ICodeEmitter
     private static LocalDeclarationStatementSyntax DeclareVar(SyntaxToken name, ExpressionSyntax initializer) =>
         DeclareLocal(IdentifierName("var"), name, initializer);
 
+    /// <summary>
+    /// Builds a delegating accessor of an <c>lru_cache</c> function,
+    /// <c>T NameMember() =&gt; cacheField.Member();</c>.
+    /// </summary>
+    private static MethodDeclarationSyntax LruCacheAccessor(
+        TypeSyntax returnType, string publicName, string cacheFieldName, string cacheMember, SyntaxTokenList modifiers) =>
+        MethodDeclaration(returnType, publicName + cacheMember)
+            .WithModifiers(modifiers)
+            .WithParameterList(ParameterList())
+            .WithExpressionBody(ArrowExpressionClause(InvocationExpression(
+                MemberAccessExpression(
+                    SyntaxKind.SimpleMemberAccessExpression,
+                    IdentifierName(cacheFieldName),
+                    IdentifierName(cacheMember)))))
+            .WithSemicolonToken(Token(SyntaxKind.SemicolonToken));
+
     /// <summary>Builds a property's storage, <c>private [static] T name [= initializer];</c>.</summary>
     private static FieldDeclarationSyntax BackingField(
         TypeSyntax type, string name, bool isStatic, ExpressionSyntax? initializer)

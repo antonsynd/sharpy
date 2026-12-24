@@ -239,6 +239,8 @@ internal partial class RoslynEmitter
             var preamble = GenerateLateBoundPreamble(func.Parameters);
             var userStatements = GenerateSuite(func.Body);
 
+            StatementSyntax? nullGuard = null;
+
             // For __eq__ implementing IEquatable<T> on classes, prepend null guard:
             //   if (other is null) return false;
             // This satisfies the IEquatable<T> contract (Equals(null) must return false, not throw).
@@ -254,27 +256,17 @@ internal partial class RoslynEmitter
                 if (otherParam != null && paramShape != Semantic.EqualityParameterShape.ValueOrOptional)
                 {
                     var paramName = ParameterCSharpName(otherParam);
-                    var nullGuard = IfStatement(
+                    nullGuard = IfStatement(
                         IsPatternExpression(IdentifierName(paramName), NullPattern()),
                         ReturnStatement(LiteralExpression(SyntaxKind.FalseLiteralExpression)));
+                }
+            }
 
-                    var body = AttachLineDirectiveToBlock(
-                        Block(preamble.Concat(new StatementSyntax[] { nullGuard }).Concat(userStatements)), func.LineStart);
-                    method = method.WithBody(body);
-                }
-                else
-                {
-                    var body = AttachLineDirectiveToBlock(
-                        Block(preamble.Concat(userStatements)), func.LineStart);
-                    method = method.WithBody(body);
-                }
-            }
-            else
-            {
-                var body = AttachLineDirectiveToBlock(
-                    Block(preamble.Concat(userStatements)), func.LineStart);
-                method = method.WithBody(body);
-            }
+            // The preamble is lazy: enumerated here, once, after the body it precedes was generated
+            var statements = nullGuard != null
+                ? preamble.Append(nullGuard).Concat(userStatements)
+                : preamble.Concat(userStatements);
+            method = method.WithBody(AttachLineDirectiveToBlock(Block(statements), func.LineStart));
         }
 
         // Generic methods: emit the <T...> type-parameter list and any constraint clauses.

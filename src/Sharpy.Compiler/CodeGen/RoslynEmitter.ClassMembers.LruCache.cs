@@ -380,35 +380,12 @@ internal partial class RoslynEmitter
             MakeGlobalQualifiedName("Sharpy"),
             IdentifierName("CacheInfo"));
 
-        var modifiers = new List<SyntaxToken> { Token(SyntaxKind.PublicKeyword) };
-        if (isStatic)
-            modifiers.Add(Token(SyntaxKind.StaticKeyword));
+        var modifiers = isStatic
+            ? TokenList(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword))
+            : TokenList(Token(SyntaxKind.PublicKeyword));
 
-        // public (static)? CacheInfo NameCacheInfo() => __NameCache.CacheInfo();
-        var cacheInfoMethod = MethodDeclaration(cacheInfoType, publicName + "CacheInfo")
-            .WithModifiers(TokenList(modifiers))
-            .WithParameterList(ParameterList())
-            .WithExpressionBody(ArrowExpressionClause(InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    IdentifierName(cacheFieldName),
-                    IdentifierName("CacheInfo")))))
-            .WithSemicolonToken(Token(SyntaxKind.SemicolonToken));
-
-        // public (static)? void NameCacheClear() => __NameCache.CacheClear();
-        var cacheClearMethod = MethodDeclaration(
-                PredefinedType(Token(SyntaxKind.VoidKeyword)),
-                publicName + "CacheClear")
-            .WithModifiers(TokenList(modifiers))
-            .WithParameterList(ParameterList())
-            .WithExpressionBody(ArrowExpressionClause(InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    IdentifierName(cacheFieldName),
-                    IdentifierName("CacheClear")))))
-            .WithSemicolonToken(Token(SyntaxKind.SemicolonToken));
-
-        yield return cacheInfoMethod;
-        yield return cacheClearMethod;
+        yield return LruCacheAccessor(cacheInfoType, publicName, cacheFieldName, "CacheInfo", modifiers);
+        yield return LruCacheAccessor(
+            PredefinedType(Token(SyntaxKind.VoidKeyword)), publicName, cacheFieldName, "CacheClear", modifiers);
     }
 }
