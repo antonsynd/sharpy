@@ -1,6 +1,0 @@
-async def greet() -> str:
-    return "hello"
-
-async def main():
-    result: str = await greet()
-    print(result)
