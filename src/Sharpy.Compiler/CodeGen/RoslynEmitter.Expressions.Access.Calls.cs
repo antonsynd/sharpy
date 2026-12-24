@@ -409,20 +409,8 @@ internal partial class RoslynEmitter
     /// These require an explicit delegate cast before user-defined implicit conversions
     /// (e.g., to Optional&lt;T&gt;) can apply.
     /// </summary>
-    private bool IsMethodGroupOrLambda(Expression expr)
-    {
-        while (expr is Parenthesized paren)
-            expr = paren.Expression;
-
-        return expr switch
-        {
-            LambdaExpression => true,
-            Identifier id => IsFunctionReference(id),
-            MemberAccess ma =>
-                _context.SemanticInfo?.GetMemberAccessResolution(ma)?.Member is FunctionSymbol,
-            _ => false,
-        };
-    }
+    private bool IsMethodGroupOrLambda(Expression expr) =>
+        Shared.AstHelper.UnwrapParenthesized(expr) is LambdaExpression || IsMethodGroup(expr);
 
     /// <summary>
     /// Returns true if the expression is a method group (an identifier or member access
