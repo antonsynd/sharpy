@@ -299,10 +299,7 @@ public class DispatchSiteInventoryTests
         ["CodeGen/RoslynEmitter.Statements.Assignments.cs::RoslynEmitter.GenerateStore"] = "refusal-net:FileBasedIntegrationTests",
         ["CodeGen/RoslynEmitter.Statements.ControlFlow.cs::RoslynEmitter.GenerateAssertThrowsStatements"] = "refusal-net:FileBasedIntegrationTests",
         ["CodeGen/RoslynEmitter.Statements.ControlFlow.cs::RoslynEmitter.GenerateTestAssert"] = "refusal-net:FileBasedIntegrationTests",
-        ["CodeGen/RoslynEmitter.Statements.cs::RoslynEmitter.TryGetUnittestAssertionName"] = "refusal-net:FileBasedIntegrationTests",
-        ["CodeGen/RoslynEmitter.Statements.cs::RoslynEmitter.IsAssertAlmostEqualCall"] = "refusal-net:FileBasedIntegrationTests",
-        ["CodeGen/RoslynEmitter.Statements.cs::RoslynEmitter.IsAssertCountEqualCall"] = "refusal-net:FileBasedIntegrationTests",
-        ["CodeGen/RoslynEmitter.Statements.cs::RoslynEmitter.IsAssertRegexCall"] = "refusal-net:FileBasedIntegrationTests",
+        ["CodeGen/RoslynEmitter.Statements.cs::RoslynEmitter.UnittestCalleeName"] = "refusal-net:FileBasedIntegrationTests",
         ["CodeGen/RoslynEmitter.TypeDeclarations.cs::RoslynEmitter.GenerateParametrizeAttributes"] = "refusal-net:FileBasedIntegrationTests",
         // Callee-shape resolvers — refusal via metamorphic ParensWrapCalleeTransform
         ["Semantic/TypeChecker.Expressions.Access.Calls.cs::TypeChecker.CalleeDenotesOverloadSet"] = "refusal-net:MetamorphicCorpusSweepTests",

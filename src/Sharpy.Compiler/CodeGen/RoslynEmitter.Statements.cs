@@ -389,42 +389,12 @@ internal partial class RoslynEmitter
         // rewrites, `None`, `...`) with their unparenthesized spellings.
         var expr = AstHelper.UnwrapParenthesized(exprStmt.Expression);
 
-        // Special case for @test functions: rewrite unittest.assert_almost_equal(...)
-        // to Xunit.Assert.Equal(expected, actual, precision).
-        if (_isInTestFunction && expr is FunctionCall almostCall
-            && IsAssertAlmostEqualCall(almostCall))
+        // In a @test function a call to a unittest helper is rewritten to the matching Xunit.Assert.*
+        // call; see TryGenerateUnittestAssertion.
+        if (_isInTestFunction && expr is FunctionCall helperCall
+            && TryGenerateUnittestAssertion(helperCall) is { } rewritten)
         {
-            return GenerateAssertAlmostEqual(almostCall);
-        }
-
-        // assert_count_equal(a, b) → Xunit.Assert.Equal(Sorted(b), Sorted(a)) — an
-        // order-insensitive, multiplicity-respecting comparison (matching Python's
-        // assertCountEqual). Elements must be comparable (Sorted throws at runtime otherwise).
-        if (_isInTestFunction && expr is FunctionCall countEqualCall
-            && IsAssertCountEqualCall(countEqualCall)
-            && countEqualCall.Arguments.Length == 2)
-        {
-            return GenerateAssertCountEqual(countEqualCall);
-        }
-
-        // assert_regex(text, pattern) → Xunit.Assert.Matches(pattern, text). Note the
-        // argument swap: Sharpy follows Python's (text, pattern) order; xUnit takes pattern first.
-        if (_isInTestFunction && expr is FunctionCall regexCall
-            && IsAssertRegexCall(regexCall)
-            && regexCall.Arguments.Length == 2)
-        {
-            return GenerateAssertRegex(regexCall);
-        }
-
-        // Custom unittest assertion helpers: assert_true, assert_false, assert_is_none,
-        // assert_is_not_none, assert_greater, assert_less, assert_in, assert_not_in.
-        // Each is rewritten to the matching Xunit.Assert.* call.
-        if (_isInTestFunction && expr is FunctionCall customAssertCall
-            && TryGetUnittestAssertionName(customAssertCall, out var assertionName))
-        {
-            var rewritten = TryGenerateUnittestAssertion(customAssertCall, assertionName);
-            if (rewritten != null)
-                return rewritten;
+            return rewritten;
         }
 
         // Ellipsis as a statement in a concrete method body generates a throw statement.
@@ -492,19 +462,6 @@ internal partial class RoslynEmitter
         IdentifierName(Identifier(TriviaList(), SyntaxKind.UnderscoreToken, "_", "_", TriviaList()));
 
     /// <summary>
-    /// Returns true if the given call targets unittest.assert_almost_equal (bare or qualified).
-    /// </summary>
-    private static bool IsAssertAlmostEqualCall(FunctionCall call)
-    {
-        return call.Function switch
-        {
-            Identifier { Name: "assert_almost_equal" } => true,
-            MemberAccess { Member: "assert_almost_equal" } => true,
-            _ => false
-        };
-    }
-
-    /// <summary>
     /// Rewrites assert_almost_equal(actual, expected, places=N) to
     /// Xunit.Assert.Equal(expected, actual, N). Default precision is 7 decimal places,
     /// matching Python's unittest.TestCase.assertAlmostEqual. When a `delta=D` keyword
@@ -570,19 +527,6 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Returns true if the given call targets unittest.assert_count_equal (bare or qualified).
-    /// </summary>
-    private static bool IsAssertCountEqualCall(FunctionCall call)
-    {
-        return call.Function switch
-        {
-            Identifier { Name: "assert_count_equal" } => true,
-            MemberAccess { Member: "assert_count_equal" } => true,
-            _ => false
-        };
-    }
-
-    /// <summary>
     /// Rewrites assert_count_equal(a, b) to an order-insensitive, multiplicity-respecting
     /// comparison: Xunit.Assert.Equal(Sorted(b), Sorted(a)). Sorting both operands yields a
     /// rich positional sequence diff on failure. Elements must be comparable —
@@ -613,19 +557,6 @@ internal partial class RoslynEmitter
         => StaticCall(MakeGlobalQualifiedName("Sharpy", "Builtins"), IdentifierName("Sorted"), GenerateExpression(arg));
 
     /// <summary>
-    /// Returns true if the given call targets unittest.assert_regex (bare or qualified).
-    /// </summary>
-    private static bool IsAssertRegexCall(FunctionCall call)
-    {
-        return call.Function switch
-        {
-            Identifier { Name: "assert_regex" } => true,
-            MemberAccess { Member: "assert_regex" } => true,
-            _ => false
-        };
-    }
-
-    /// <summary>
     /// Rewrites assert_regex(text, pattern) to Xunit.Assert.Matches(pattern, text). Note the
     /// argument swap: Sharpy follows Python's assertRegex(text, pattern) order, while
     /// Xunit.Assert.Matches takes the pattern first.
@@ -648,45 +579,31 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Recognizes a call to a unittest assertion helper (bare or qualified).
-    /// Sets <paramref name="name"/> to the snake_case function name (e.g., "assert_true").
+    /// The name a call is written with, bare or as the member of a qualified callee; null for any other
+    /// callee. Parentheses are not looked through: <c>(assert_true)(x)</c> has no name here.
     /// </summary>
-    private static bool TryGetUnittestAssertionName(FunctionCall call, out string name)
+    private static string? UnittestCalleeName(FunctionCall call) => call.Function switch
     {
-        switch (call.Function)
-        {
-            case Identifier id when IsUnittestAssertionName(id.Name):
-                name = id.Name;
-                return true;
-            case MemberAccess ma when IsUnittestAssertionName(ma.Member):
-                name = ma.Member;
-                return true;
-            default:
-                name = string.Empty;
-                return false;
-        }
-    }
-
-    private static bool IsUnittestAssertionName(string name)
-    {
-        return name is "assert_true"
-            or "assert_false"
-            or "assert_is_none"
-            or "assert_is_not_none"
-            or "assert_greater"
-            or "assert_less"
-            or "assert_in"
-            or "assert_not_in";
-    }
+        Identifier id => id.Name,
+        MemberAccess ma => ma.Member,
+        _ => null
+    };
 
     /// <summary>
-    /// Rewrites a unittest assertion helper call to the matching Xunit.Assert.* call.
-    /// Returns null if the call signature is malformed; callers fall back to the raw call.
+    /// Rewrites a call to a unittest assertion helper (bare or qualified) to the matching
+    /// Xunit.Assert.* call. Returns null for a call to anything else, and for one whose argument count the
+    /// rewrite does not take, so the caller emits the raw call; assert_almost_equal emits that call itself.
     /// </summary>
-    private StatementSyntax? TryGenerateUnittestAssertion(FunctionCall call, string assertionName)
+    private StatementSyntax? TryGenerateUnittestAssertion(FunctionCall call)
     {
-        switch (assertionName)
+        switch (UnittestCalleeName(call))
         {
+            case "assert_almost_equal":
+                return GenerateAssertAlmostEqual(call);
+            case "assert_count_equal":
+                return call.Arguments.Length == 2 ? GenerateAssertCountEqual(call) : null;
+            case "assert_regex":
+                return call.Arguments.Length == 2 ? GenerateAssertRegex(call) : null;
             case "assert_true":
                 return GenerateUnaryAssert(call, "True");
             case "assert_false":

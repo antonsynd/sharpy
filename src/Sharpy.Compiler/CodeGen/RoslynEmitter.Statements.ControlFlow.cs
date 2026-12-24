@@ -889,12 +889,6 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Returns true if the given call targets unittest.assert_raises (bare or qualified).
-    /// </summary>
-    private static bool IsAssertRaisesCall(FunctionCall call)
-        => AssertRaisesForm.IsCall(call);
-
-    /// <summary>
     /// If the statement is <c>with assert_raises(E[, match=...]) [as exc]:</c>, emits the flat
     /// statements it lowers to and returns true. Both forms come here: the lowering is several
     /// statements either way, and emitting them flat is what keeps an `as` capture visible to the
@@ -905,7 +899,7 @@ internal partial class RoslynEmitter
         statements = null!;
         if (withStmt.Items.Length != 1)
             return false;
-        if (withStmt.Items[0].ContextExpression is not FunctionCall call || !IsAssertRaisesCall(call))
+        if (withStmt.Items[0].ContextExpression is not FunctionCall call || !AssertRaisesForm.IsCall(call))
             return false;
         if (call.Arguments.Length == 0)
             return false;
