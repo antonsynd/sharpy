@@ -93,7 +93,7 @@ internal partial class RoslynEmitter
             }
         }
 
-        // Every top-level declaration, in source order; its types move to _siblingTypes below (#2039).
+        // The members to emit, in source order; the types among them move to _siblingTypes below (#2039).
         var moduleDeclarations = new List<MemberDeclarationSyntax>();
 
         // The module is a host (plan-775c50 D5): its Guarded values' sweep steps collect here.

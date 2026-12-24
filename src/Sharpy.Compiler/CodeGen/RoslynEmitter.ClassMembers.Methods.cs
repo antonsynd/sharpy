@@ -23,7 +23,6 @@ internal partial class RoslynEmitter
     /// </param>
     private MethodDeclarationSyntax GenerateClassMethod(FunctionDef func, SyntaxKind? access = null)
     {
-        // Clear declared variables and version tracking for new method scope
         ResetMethodScope(func);
 
         // Check if this method is a generator and/or async
@@ -452,9 +451,7 @@ internal partial class RoslynEmitter
 
     private PropertyDeclarationSyntax GenerateLenProperty(FunctionDef func)
     {
-        // Clear declared variables for new scope
         ResetMethodScope();
-
 
         var returnType = PredefinedType(Token(SyntaxKind.IntKeyword));
 

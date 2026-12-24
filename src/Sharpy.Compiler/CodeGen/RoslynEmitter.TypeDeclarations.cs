@@ -31,7 +31,6 @@ internal partial class RoslynEmitter
     {
         _cancellationToken.ThrowIfCancellationRequested();
 
-        // Clear declared variables and version tracking for new function scope
         ResetMethodScope(func);
 
         // The declaration reads the one materialized name every reference reads (#2065): a

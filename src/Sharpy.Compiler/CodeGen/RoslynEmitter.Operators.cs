@@ -312,7 +312,7 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Generate a comparison operator overload (==, !=, &lt;, &gt;, &lt;=, &gt;=).
+    /// Generates the operator overload of __eq__ or __ne__ (== or !=).
     /// For __eq__ on class types, routes through Equals(T) with null-safety:
     ///   left?.Equals(right) ?? right is null
     /// This enables proper polymorphic dispatch through IEquatable&lt;T&gt;.
@@ -381,7 +381,7 @@ internal partial class RoslynEmitter
         }
         else
         {
-            // For all other comparison operators (and struct __eq__): call dunder directly
+            // __eq__ / __ne__ on a struct or a union: call the dunder's method directly
             returnExpr = InvocationExpression(
                 MemberAccessExpression(
                     SyntaxKind.SimpleMemberAccessExpression,

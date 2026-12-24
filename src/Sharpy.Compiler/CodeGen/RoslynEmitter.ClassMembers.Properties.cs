@@ -467,8 +467,6 @@ internal partial class RoslynEmitter
         {
             ResetMethodScope();
 
-            // C# setter uses implicit 'value' parameter, so track it
-
             // The setter's declared parameter is MAPPED onto that implicit `value`, never declared
             // (#1405). Registering it as a local was the defect: it made the slot lookup answer the
             // Sharpy spelling with a name no C# declaration introduces.
@@ -547,7 +545,6 @@ internal partial class RoslynEmitter
 
         foreach (var prop in propGroup)
         {
-            // Clear method scope tracking for each accessor
             ResetMethodScope();
 
             SyntaxKind accessorKind;
@@ -967,7 +964,6 @@ internal partial class RoslynEmitter
 
         var propertyType = FunctionStylePropertyType(propDef);
 
-        // Clear method scope tracking
         ResetMethodScope();
 
         bool writesValue = propDef.Accessor is PropertyAccessor.Set or PropertyAccessor.Init;

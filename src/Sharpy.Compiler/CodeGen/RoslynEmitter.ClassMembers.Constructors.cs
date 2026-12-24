@@ -22,7 +22,6 @@ internal partial class RoslynEmitter
         string className,
         Dictionary<string, string> fieldMapping)
     {
-        // Clear declared variables and version tracking for new method scope
         ResetMethodScope();
 
         // Process decorators to determine modifiers

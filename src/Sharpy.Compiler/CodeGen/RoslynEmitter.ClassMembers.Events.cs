@@ -172,7 +172,6 @@ internal partial class RoslynEmitter
 
         foreach (var eventDef in eventGroup)
         {
-            // Clear method scope tracking for each accessor
             ResetMethodScope();
 
             // Identify the handler parameter name (to rewrite to 'value')

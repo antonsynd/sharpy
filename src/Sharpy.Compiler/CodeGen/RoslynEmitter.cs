@@ -890,7 +890,7 @@ internal partial class RoslynEmitter : ICodeEmitter
     /// Resolve the C# name for a variable using CodeGenInfo. Returns null only when the symbol
     /// has no CodeGenInfo at all (unresolved references). Since #1560, all locals have CodeGenInfo.
     /// </summary>
-    private string? TryGetCSharpNameFromCodeGenInfo(string sharpyName, bool isNewDeclaration)
+    private string? TryGetCSharpNameFromCodeGenInfo(string sharpyName)
     {
         var symbol = _context.LookupSymbol(sharpyName);
         if (symbol == null)
@@ -904,7 +904,7 @@ internal partial class RoslynEmitter : ICodeEmitter
         return _nameResolutionService.TryResolveFromCodeGenInfo(
             symbol,
             info,
-            isNewDeclaration,
+            isNewDeclaration: false,
             _forceModuleLevelFields);
     }
 
@@ -982,7 +982,7 @@ internal partial class RoslynEmitter : ICodeEmitter
         }
 
         // Try CodeGenInfo-based resolution (handles all locals, module-level vars, imports)
-        var codeGenName = TryGetCSharpNameFromCodeGenInfo(name, isNewDeclaration);
+        var codeGenName = TryGetCSharpNameFromCodeGenInfo(name);
         if (codeGenName != null)
             return codeGenName;
 
