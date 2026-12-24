@@ -1,5 +1,0 @@
-from a import f
-from b import H
-
-def main() -> None:
-    f(H(), H())

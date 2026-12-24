@@ -1,6 +1,0 @@
-class Outer:
-    interface IProd[out T]:
-        def take(self, x: T) -> None: ...
-
-def main():
-    print(1)

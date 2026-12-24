@@ -1,7 +1,0 @@
-import lib
-
-interface INest[out R]:
-    def c(self) -> lib.IConsumer[R]: ...
-
-def main() -> None:
-    print("ran")

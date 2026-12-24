@@ -1,7 +1,0 @@
-from lib import Shape
-union U:
-    case A(s: Shape)
-    case B()
-
-def main():
-    print(1)

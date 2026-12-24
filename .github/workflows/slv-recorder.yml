@@ -1,0 +1,37 @@
+# Throwaway: records single commits with EmittedCodeIdentityTests side by side. Lives only on claude/slv-ci-* branches.
+name: SLV recorder
+on:
+  push:
+    branches: [ "claude/slv-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  base:
+    name: base record
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "9b414b900d2a2d1c5c9b26a281612692c305c58f", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - run: dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - name: Record
+      env:
+        SHARPY_EMIT_IDENTITY_OUT: ${{ runner.temp }}/base
+        SHARPY_EMIT_IDENTITY_LEGS: "wrong"
+      run: |
+        dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_"  --logger "console;verbosity=normal" > "$RUNNER_TEMP/test.log" 2>&1 || { tail -60 "$RUNNER_TEMP/test.log"; exit 1; }
+        grep -a "^recorded" "$RUNNER_TEMP/test.log"; cat "$RUNNER_TEMP/base/summary.txt"; du -sh "$RUNNER_TEMP/base"
+        grep -q 'problems=0' "$RUNNER_TEMP/base/summary.txt"
+        echo 'IiIicmVhY2gucHkgPHJlY29yZCBkaXI+IDxzb3VyY2Ugcm9vdCBvZiB0aGUgcmVjb3JkZWQgY29tbWl0PjogcmVwb3J0IHNpdGVzIG9mIFNlbWFudGljL1ZhbGlkYXRpb24gYW5kIHRoZSBpbnB1dHMgdGhhdCByZWFjaCBlYWNoLiIiIgppbXBvcnQgc3lzLG9zLHJlLGpzb24sY29sbGVjdGlvbnMKcm9vdCxzcmM9c3lzLmFyZ3ZbMV0sc3lzLmFyZ3ZbMl0KVj1zcmMrJy9zcmMvU2hhcnB5LkNvbXBpbGVyL1NlbWFudGljL1ZhbGlkYXRpb24vJwp1bmk9e30KZm9yIGQsXyxmcyBpbiBvcy53YWxrKFYpOgogICAgZm9yIGYgaW4gZnM6CiAgICAgICAgaWYgbm90IGYuZW5kc3dpdGgoJy5jcycpIG9yIGYgaW4oJ1ZhbGlkYXRpbmdBc3RXYWxrZXIuY3MnLCdJU2VtYW50aWNWYWxpZGF0b3IuY3MnKTogY29udGludWUKICAgICAgICBwcmV2PScnCiAgICAgICAgZm9yIG4sbCBpbiBlbnVtZXJhdGUob3Blbihvcy5wYXRoLmpvaW4oZCxmKSxlbmNvZGluZz0ndXRmLTgtc2lnJyksMSk6CiAgICAgICAgICAgIGRpcmVjdD0nRGlhZ25vc3RpY0JhZy5TaXRlID0nIGluIHByZXY7IHByZXY9bAogICAgICAgICAgICBpZiBub3QgZGlyZWN0IGFuZCByZS5zZWFyY2gocidcYkFkZChFcnJvcnxXYXJuaW5nfEhpbnQpXCgnLGwpIGFuZCBub3QgcmUuc2VhcmNoKHInKHByb3RlY3RlZHxwcml2YXRlfHB1YmxpY3xpbnRlcm5hbCkgLipcKCcsbCkgYW5kIG5vdCBsLnN0cmlwKCkuc3RhcnRzd2l0aCgnLy8nKToKICAgICAgICAgICAgICAgIHVuaVtmJ3tmfTp7bn0nXT1sLnN0cmlwKClbOjYwXQogICAgICAgICAgICBtPXJlLnNlYXJjaChyJ0RpYWdub3N0aWNCYWdcLlNpdGUgPSAiKFteIl0rKSInLGwpCiAgICAgICAgICAgIGlmIG06IHVuaVttWzFdXT0nZGlyZWN0JwpzaXRlcz1jb2xsZWN0aW9ucy5kZWZhdWx0ZGljdChsaXN0KTsgbXNncz1jb2xsZWN0aW9ucy5kZWZhdWx0ZGljdChzZXQpCmNlbGxzPWNvbGxlY3Rpb25zLmRlZmF1bHRkaWN0KGxhbWJkYTpbMCwwLHNldCgpXSkKdG90YWw9Y29sbGVjdGlvbnMuQ291bnRlcigpCmZvciBkLF8sZnMgaW4gb3Mud2Fsayhyb290KycvaW5wdXRzJyk6CiAgICBmb3IgZiBpbiBmczoKICAgICAgICBwPW9zLnBhdGguam9pbihkLGYpOyBpZD1vcy5wYXRoLnJlbHBhdGgocCxyb290KycvaW5wdXRzJylbOi00XTsgbGVnPWlkLnNwbGl0KCcvJylbMF07IHRvdGFsW2xlZ10rPTEKICAgICAgICB0PW9wZW4ocCkucmVhZCgpCiAgICAgICAgaGl0PXNldChyZS5maW5kYWxsKHInc2l0ZT0oW1x3Ll0rOlxkKyknLHQpKQogICAgICAgIGZvciBzIGluIGhpdDogc2l0ZXNbc10uYXBwZW5kKGlkKQogICAgICAgIGZvciBzLG0gaW4gcmUuZmluZGFsbChyJycsdCkgaWYgRmFsc2UgZWxzZSBbXTogcGFzcwogICAgICAgIGZvciBsIGluIHQuc3BsaXQoJ1xuJyk6CiAgICAgICAgICAgIG09cmUuc2VhcmNoKHInKFNQWVxkKykgKFxTKykgc3Bhbj0oXFMqKSBcdys6ICguKj8pIFx8LipzaXRlPShbXHcuXSs6XGQrKScsbCkKICAgICAgICAgICAgaWYgbTogbXNnc1ttWzVdXS5hZGQoKG1bMV0sYm9vbChtWzNdKSxyZS5zdWIociInLio/J3xcZCsiLCdfJyxtWzRdKSkpCiAgICAgICAgaWYgbGVnPT0ndmFyaWFudHMnOgogICAgICAgICAgICBub3RlPXJlLnNlYXJjaChyJ152YXJpYW50IFxbKC4qPylcXSBvZiAnLHQscmUuTSk7IGM9Y2VsbHNbbm90ZVsxXSBpZiBub3RlIGVsc2UgJz8nXQogICAgICAgICAgICBjWzBdKz0xCiAgICAgICAgICAgIGhlYWQ9dC5zcGxpdCgnXG49PT0gJylbMF0KICAgICAgICAgICAgcGg9cmUuZmluZGFsbChyJ14gIEVycm9yIFNQWShcZFxkKScsaGVhZCxyZS5NKQogICAgICAgICAgICBpZiBwaCBhbmQgYWxsKHggaW4oJzAwJywnMDEnKSBmb3IgeCBpbiBwaCk6IGNbMV0rPTEKICAgICAgICAgICAgY1syXXw9aGl0CnByaW50KCdJTlBVVFMnLGRpY3QodG90YWwpKQpleHRyYT1zZXQoc2l0ZXMpLXNldCh1bmkpCnByaW50KCdTSVRFUycsbGVuKHVuaSksJ3JlYWNoZWQnLGxlbihzZXQodW5pKSZzZXQoc2l0ZXMpKSwnb3V0c2lkZSB0aGUgbGlzdCcsc29ydGVkKGV4dHJhKVs6MjBdKQpwcmludCgnLS0tIHNpdGUgfCBpbnB1dHM6IGFsbCBmaXh0dXJlcytwcm9iZXMgbGltaXRzIHZhcmlhbnRzIHwgZGlzdGluY3QgKGNvZGUsIHRleHQpIHwgYW4gaW5wdXQnKQpmb3IgcyBpbiBzb3J0ZWQodW5pLGtleT1sYW1iZGEgeDooeC5zcGxpdCgnOicpWzBdLGludCh4LnNwbGl0KCc6JylbMV0pKSk6CiAgICBpPXNpdGVzLmdldChzLFtdKTsgYnk9Y29sbGVjdGlvbnMuQ291bnRlcih4LnNwbGl0KCcvJylbMF0gZm9yIHggaW4gaSkKICAgIHZhcj1ieS5wb3AoJ3ZhcmlhbnRzJywwKTsgbGltPWJ5LnBvcCgnbGltaXRzJywwKTsgCiAgICBleD1uZXh0KCh4IGZvciB4IGluIGkgaWYgbm90IHguc3RhcnRzd2l0aCgoJ3ZhcmlhbnRzJywnbGltaXRzJykpKSxpWzBdIGlmIGkgZWxzZSAnLScpCiAgICBwcmludChmIlIge3N9IHwge2xlbihpKX06IHtzdW0oYnkudmFsdWVzKCkpfSB7bGltfSB7dmFyfSB8IHtsZW4obXNnc1tzXSl9IHwge2V4fSIpCmZvciBkLF8sZnMgaW4gb3Mud2Fsayhyb290KycvaW5wdXRzL3dyb25nJyk6CiAgICBmb3IgZiBpbiBzb3J0ZWQoZnMpOgogICAgICAgIHQ9b3Blbihvcy5wYXRoLmpvaW4oZCxmKSkucmVhZCgpOyBwcmludCgnSCcsZls6LTRdLCcgJy5qb2luKHNvcnRlZChzZXQocmUuZmluZGFsbChyJ3NpdGU9KFtcdy5dKzpcZCspJyx0KSkpKSwgJ3wgVEhSRVcnIGlmICc9PT0gZmFpbHVyZXMnIGluIHQgZWxzZSAnJykKcHJpbnQoJy0tLSBvcHRpb25zJykKdnM9W2kgZm9yIGkgaW4ge3ggZm9yIHYgaW4gc2l0ZXMudmFsdWVzKCkgZm9yIHggaW4gdn0gaWYgaS5zdGFydHN3aXRoKCd2YXJpYW50cycpXQpkZWYgb3B0KG5hbWUsa2VlcCk6CiAgICBuPXN1bSgxIGZvciBkLF8sZnMgaW4gb3Mud2Fsayhyb290KycvaW5wdXRzL3ZhcmlhbnRzJykgZm9yIGYgaW4gZnMgaWYga2VlcChmWzotNF0pKTsgYz17cyBmb3Igcyx2IGluIHNpdGVzLml0ZW1zKCkgaWYgYW55KHguc3RhcnRzd2l0aCgndmFyaWFudHMnKSBhbmQga2VlcCh4LnNwbGl0KCcvJylbLTFdKSBmb3IgeCBpbiB2KX0KICAgIHByaW50KG5hbWUsbiwnc2l0ZXMnLGxlbihjKSkKZm9yIGsgaW4gcmFuZ2UoMyk6IG9wdChmJ2ZpcnN0IHtrKzF9IHBlciBjZWxsJyxsYW1iZGEgZixrPWs6aW50KGYuc3BsaXQoJy0nKVsxXSk8PWspCmRlYWQ9WyhjWzBdLGspIGZvciBrLGMgaW4gY2VsbHMuaXRlbXMoKSBpZiBjWzBdPT1jWzFdXQpwcmludCgnY2VsbHMnLGxlbihjZWxscyksJ25ldmVyIHBhcnNlJyxsZW4oZGVhZCksJ2lucHV0cycsc3VtKHhbMF0gZm9yIHggaW4gZGVhZCkpCmVkaXQ9Y29sbGVjdGlvbnMuZGVmYXVsdGRpY3QobGFtYmRhOlswLDBdKQpmb3IgayxjIGluIGNlbGxzLml0ZW1zKCk6CiAgICBlPXJlLnN1YihyJyAoaW58b2Z8b258YXR8YmVmb3JlfGFmdGVyKSAuKicsJycsayk7IGVkaXRbZV1bMF0rPWNbMF07IGVkaXRbZV1bMV0rPWNbMV0KZm9yIGUsKGEsYikgaW4gc29ydGVkKGVkaXQuaXRlbXMoKSxrZXk9bGFtYmRhIHg6LXhbMV1bMV0pWzo2MF06IHByaW50KCdFJyxlLCd8JyxhLCduZXZlciBwYXN0IHRoZSBwYXJzZXInLGIpCg==' | base64 -d > "$RUNNER_TEMP/a.py"; echo ANALYSIS; python3 -I "$RUNNER_TEMP/a.py" "$RUNNER_TEMP/base" . || true
+        tar -C "$RUNNER_TEMP" -cf - base | zstd -T0 -3 -q -c > "$RUNNER_TEMP/base.tar.zst"; ls -l "$RUNNER_TEMP/base.tar.zst"
+    - uses: actions/upload-artifact@v7
+      with: { name: base-record, path: "${{ runner.temp }}/base.tar.zst", retention-days: 3, compression-level: 0, if-no-files-found: error }

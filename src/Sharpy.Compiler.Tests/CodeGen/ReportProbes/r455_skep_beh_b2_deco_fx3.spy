@@ -1,7 +1,0 @@
-@test.fixture
-def res() -> int:
-    yield 1
-    print("down")
-
-def main():
-    print("ran")

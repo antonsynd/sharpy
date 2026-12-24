@@ -1,5 +1,0 @@
-defer:
-    print(1)
-return 3
-def main() -> None:
-    pass

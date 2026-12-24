@@ -1,8 +1,0 @@
-import system.text.json.serialization
-
-class C:
-    @[system.text.json.serialization.json_property_name("x")]
-    property y: int = 1
-
-def main() -> None:
-    print(1)

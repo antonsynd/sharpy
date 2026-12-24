@@ -1,4 +1,0 @@
-import SYSTEM.io
-
-def main():
-    print("ran")

@@ -1,5 +1,0 @@
-from lib import Shape
-delegate MakeIt(s: Shape) -> int
-
-def main():
-    print(1)

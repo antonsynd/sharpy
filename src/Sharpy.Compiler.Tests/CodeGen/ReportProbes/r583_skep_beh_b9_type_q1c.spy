@@ -1,5 +1,0 @@
-interface IA[out R]:
-    def d(self) -> list[R]: ...
-
-def main() -> None:
-    print("ran")
