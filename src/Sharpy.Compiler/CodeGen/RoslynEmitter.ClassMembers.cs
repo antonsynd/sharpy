@@ -666,13 +666,13 @@ internal partial class RoslynEmitter
 
         // __len__ → Count property (ISized protocol)
         registry.Register(DunderNames.Len, (funcDef, _) =>
-            new[] { GenerateLenProperty(funcDef) });
+            new[] { GenerateProtocolProperty(funcDef, SyntaxKind.IntKeyword, ProtocolConstants.Count) });
 
         // __bool__ → IsTrue property + operator true (operator false added in complementary pass)
         registry.Register(DunderNames.Bool, (funcDef, ctx) =>
             new MemberDeclarationSyntax[]
             {
-                GenerateBoolProperty(funcDef),
+                GenerateProtocolProperty(funcDef, SyntaxKind.BoolKeyword, ProtocolConstants.IsTrue),
                 GenerateBoolOperator(ctx.ClassName, whenTrue: true)
             });
 

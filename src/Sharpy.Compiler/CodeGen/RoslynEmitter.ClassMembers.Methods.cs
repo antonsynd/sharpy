@@ -312,17 +312,19 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Generates a read-only IsTrue property for __bool__ to satisfy IBoolConvertible.
-    /// The user's __bool__ body becomes the getter body.
+    /// Generates the read-only property a protocol dunder stands for: IsTrue for __bool__, to satisfy
+    /// IBoolConvertible, and Count for __len__, to satisfy ISized. The user's body becomes the getter
+    /// body.
     /// </summary>
-    private PropertyDeclarationSyntax GenerateBoolProperty(FunctionDef func)
+    private PropertyDeclarationSyntax GenerateProtocolProperty(
+        FunctionDef func, SyntaxKind returnKeyword, string propertyName)
     {
         ResetMethodScope();
 
-        var returnType = PredefinedType(Token(SyntaxKind.BoolKeyword));
+        var returnType = PredefinedType(Token(returnKeyword));
 
-        var boolPropSymbol = _currentTypeSymbol?.Methods.FirstOrDefault(m => m.Name == func.Name);
-        bool isAbstract = boolPropSymbol?.IsAbstract ?? false;
+        var methodSymbol = _currentTypeSymbol?.Methods.FirstOrDefault(m => m.Name == func.Name);
+        bool isAbstract = methodSymbol?.IsAbstract ?? false;
 
         // Apply modifiers from decorators (handles public/virtual/override/abstract)
         var modifiers = GenerateMethodModifiers(MemberAccessKeyword(func), func.Decorators);
@@ -349,17 +351,13 @@ internal partial class RoslynEmitter
                 .WithBody(Block(bodyStatements));
         }
 
-        var property = PropertyDeclaration(returnType, ProtocolConstants.IsTrue)
+        var property = PropertyDeclaration(returnType, propertyName)
             .WithModifiers(modifiers)
             .WithAccessorList(AccessorList(SingletonList(getter)));
 
         return WithDocComment(property, func.DocString);
     }
 
-    /// <summary>
-    /// Generates a read-only Count property for __len__ to satisfy ISized.
-    /// The user's __len__ body becomes the getter body.
-    /// </summary>
     /// <summary>
     /// <c>def __format__(self, spec: str) -> str</c> → the <c>System.IFormattable</c> member the
     /// synthesized base-list entry requires (#2009, R-CB), by MOVE like <c>__len__</c> →
@@ -407,48 +405,6 @@ internal partial class RoslynEmitter
         }
 
         return method;
-    }
-
-    private PropertyDeclarationSyntax GenerateLenProperty(FunctionDef func)
-    {
-        ResetMethodScope();
-
-        var returnType = PredefinedType(Token(SyntaxKind.IntKeyword));
-
-        var lenPropSymbol = _currentTypeSymbol?.Methods.FirstOrDefault(m => m.Name == func.Name);
-        bool isAbstract = lenPropSymbol?.IsAbstract ?? false;
-
-        // Apply modifiers from decorators (handles public/virtual/override/abstract)
-        var modifiers = GenerateMethodModifiers(MemberAccessKeyword(func), func.Decorators);
-
-        // Ensure abstract modifier is present for abstract properties
-        if (isAbstract && !modifiers.Any(m => m.IsKind(SyntaxKind.AbstractKeyword)))
-        {
-            modifiers = modifiers.Add(Token(SyntaxKind.AbstractKeyword));
-        }
-
-        modifiers = EnsureVirtualForProtocolProperty(modifiers, isAbstract, func);
-
-        // Build getter: abstract properties use semicolon, concrete use body
-        AccessorDeclarationSyntax getter;
-        if (isAbstract)
-        {
-            getter = AccessorDeclaration(SyntaxKind.GetAccessorDeclaration)
-                .WithSemicolonToken(Token(SyntaxKind.SemicolonToken));
-        }
-        else
-        {
-            // Generate getter body from __len__ body
-            var bodyStatements = GenerateSuite(func.Body);
-            getter = AccessorDeclaration(SyntaxKind.GetAccessorDeclaration)
-                .WithBody(Block(bodyStatements));
-        }
-
-        var property = PropertyDeclaration(returnType, ProtocolConstants.Count)
-            .WithModifiers(modifiers)
-            .WithAccessorList(AccessorList(SingletonList(getter)));
-
-        return WithDocComment(property, func.DocString);
     }
 
     /// <summary>
