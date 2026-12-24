@@ -51,92 +51,12 @@ internal abstract class IrTreeRewriter
     {
         switch (node)
         {
-            case IrOpaqueExpression opaque:
+            case IrOpaqueExpression or IrOpaqueStatement or IrOperatorExpression or IrOperatorAssignment
+                or IrCollectionMutation or IrOptionalStoreWrap or IrPlannedTry or IrOptionalWrappedElement
+                or IrOptionalWalrusStore:
                 {
-                    var children = RewriteChildren(opaque.Children, context, out var childrenChanged);
-                    return childrenChanged
-                        ? new IrOpaqueExpression(opaque.Ast, opaque.Type, opaque.Span, children)
-                        : opaque;
-                }
-
-            case IrOpaqueStatement opaqueStatement:
-                {
-                    var children = RewriteChildren(opaqueStatement.Children, context, out var childrenChanged);
-                    return childrenChanged
-                        ? new IrOpaqueStatement(opaqueStatement.Ast, opaqueStatement.Span, children)
-                        : opaqueStatement;
-                }
-
-            case IrOperatorExpression operatorExpression:
-                {
-                    // An operator expression with a recorded lowering (P82 tranche 3, #2443) holds its
-                    // operands as the opaque node it replaced did: `(2 + 3) // n` folds its left operand.
-                    var children = RewriteChildren(operatorExpression.Children, context, out var childrenChanged);
-                    return childrenChanged
-                        ? new IrOperatorExpression(operatorExpression.Ast, operatorExpression.Operator,
-                            operatorExpression.NarrowTo, operatorExpression.Type, operatorExpression.Span, children)
-                        : operatorExpression;
-                }
-
-            case IrOperatorAssignment operatorAssignment:
-                {
-                    // An assignment with a recorded operator lowering (P82 tranche 3, #2443): its target
-                    // and value are foldable operands, as the opaque assignment's were (`x //= 2 + 3`).
-                    var children = RewriteChildren(operatorAssignment.Children, context, out var childrenChanged);
-                    return childrenChanged
-                        ? new IrOperatorAssignment(operatorAssignment.Operator, operatorAssignment.NarrowTo,
-                            operatorAssignment.Span, children)
-                        : operatorAssignment;
-                }
-
-            case IrCollectionMutation mutation:
-                {
-                    // The target and value are foldable operands (P82 #2443): descend as the opaque
-                    // arms do, so an E3 pass reaches `xs += [2 + 3]`'s value.
-                    var children = RewriteChildren(mutation.Children, context, out var childrenChanged);
-                    return childrenChanged
-                        ? new IrCollectionMutation(mutation.ClrMethodName, mutation.Span, children)
-                        : mutation;
-                }
-
-            case IrOptionalStoreWrap storeWrap:
-                {
-                    // The target and value are foldable operands (P82 #2443): `d = 2 + 3` under a
-                    // narrowed Optional slot still folds its value.
-                    var children = RewriteChildren(storeWrap.Children, context, out var childrenChanged);
-                    return childrenChanged
-                        ? new IrOptionalStoreWrap(storeWrap.WrapAs, storeWrap.Operator, storeWrap.NarrowTo,
-                            storeWrap.Span, children)
-                        : storeWrap;
-                }
-
-            case IrPlannedTry plannedTry:
-                {
-                    // A try whose catches the pass planned (covered handlers left out, #2363; an
-                    // alternation caught at its base, plan-92249e D5) is still a try: its body and its
-                    // surviving handlers hold foldable operands, as the opaque try it replaced did.
-                    var children = RewriteChildren(plannedTry.Children, context, out var childrenChanged);
-                    return childrenChanged
-                        ? new IrPlannedTry(plannedTry.Handlers, plannedTry.Span, children)
-                        : plannedTry;
-                }
-
-            case IrOptionalWrappedElement wrappedElement:
-                {
-                    // The wrapped element is a foldable operand (P82 #2443): `p, q = 2 + 3, 4`.
-                    var children = RewriteChildren(wrappedElement.Children, context, out var childrenChanged);
-                    return childrenChanged
-                        ? new IrOptionalWrappedElement(wrappedElement.WrapAs, wrappedElement.Type, wrappedElement.Span, children)
-                        : wrappedElement;
-                }
-
-            case IrOptionalWalrusStore walrusStore:
-                {
-                    // The walrus's value is a foldable operand (P82 #2443): `(c := 2 + 3)`.
-                    var children = RewriteChildren(walrusStore.Children, context, out var childrenChanged);
-                    return childrenChanged
-                        ? new IrOptionalWalrusStore(walrusStore.WrapAs, walrusStore.Type, walrusStore.Span, children)
-                        : walrusStore;
+                    var children = RewriteChildren(node.Children, context, out var childrenChanged);
+                    return childrenChanged ? node with { Children = children } : node;
                 }
 
             default:
