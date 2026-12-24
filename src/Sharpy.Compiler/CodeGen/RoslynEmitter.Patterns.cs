@@ -217,11 +217,8 @@ internal partial class RoslynEmitter
 
             // The guard's hoists run inside the pattern-matched block, before the guard itself,
             // so they execute exactly once and only for an arm whose pattern matched.
-            var patternMatchedBody = new List<StatementSyntax>(arm.GuardEvaluations.Count + 1);
-            patternMatchedBody.AddRange(arm.GuardEvaluations);
-            patternMatchedBody.Add(IfStatement(arm.Guard, Block(takenBody)));
-
-            statements.Add(IfStatement(armTest, Block(patternMatchedBody)));
+            statements.Add(IfStatement(
+                armTest, BlockAfter(arm.GuardEvaluations, IfStatement(arm.Guard, Block(takenBody)))));
         }
 
         if (throwIfNotTaken)

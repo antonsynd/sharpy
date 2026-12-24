@@ -319,7 +319,7 @@ internal partial class RoslynEmitter
         // The property-level access is the widest half's; static/virtual/… come from the getter half
         // (or the first), as in the combined function-style arm.
         var modifierSource = propGroup.FirstOrDefault(p => p.Accessor == PropertyAccessor.Get) ?? first;
-        var propertyAccess = GetWidestAccessModifier(TokenList(propGroup.Select(p => Token(MemberAccessKeyword(p)))));
+        var propertyAccess = GetWidestAccessModifier(propGroup.Select(p => MemberAccessKeyword(p)).ToList());
         var modifiers = GenerateMethodModifiers(propertyAccess, modifierSource.Decorators);
 
         var accessors = propGroup
@@ -524,17 +524,17 @@ internal partial class RoslynEmitter
             : property.WithModifiers(modifiers);
 
     /// <summary>
-    /// The widest access keyword in a token list: public > protected > internal > private.
+    /// The widest of the access keywords: public > protected > internal > private.
     /// </summary>
-    private static SyntaxKind GetWidestAccessModifier(SyntaxTokenList modifiers)
+    private static SyntaxKind GetWidestAccessModifier(IReadOnlyCollection<SyntaxKind> keywords)
     {
-        if (modifiers.Any(m => m.IsKind(SyntaxKind.PublicKeyword)))
+        if (keywords.Contains(SyntaxKind.PublicKeyword))
             return SyntaxKind.PublicKeyword;
-        if (modifiers.Any(m => m.IsKind(SyntaxKind.ProtectedKeyword)))
+        if (keywords.Contains(SyntaxKind.ProtectedKeyword))
             return SyntaxKind.ProtectedKeyword;
-        if (modifiers.Any(m => m.IsKind(SyntaxKind.InternalKeyword)))
+        if (keywords.Contains(SyntaxKind.InternalKeyword))
             return SyntaxKind.InternalKeyword;
-        if (modifiers.Any(m => m.IsKind(SyntaxKind.PrivateKeyword)))
+        if (keywords.Contains(SyntaxKind.PrivateKeyword))
             return SyntaxKind.PrivateKeyword;
         return SyntaxKind.PublicKeyword; // Default
     }

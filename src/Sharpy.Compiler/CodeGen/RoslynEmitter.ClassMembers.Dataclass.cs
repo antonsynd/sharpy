@@ -150,7 +150,8 @@ internal partial class RoslynEmitter
         foreach (var field in allFields)
         {
             var paramName = DataclassConstructorParameterName(field);
-            var paramType = _typeMapper.MapSemanticType(GetVariableType(field));
+            var fieldType = GetVariableType(field);
+            var paramType = _typeMapper.MapSemanticType(fieldType);
             bool requiresPerInstanceDefault = GetCodeGenInfo(field)?.RequiresPerInstanceDefault == true;
 
             // Null for a field without a default, and for one whose declaration is in a base class
@@ -160,7 +161,7 @@ internal partial class RoslynEmitter
 
             parameters.Add(SynthesizedConstructorParameter(
                 paramName, paramType, defaultValue,
-                isOptional: GetVariableType(field) is Semantic.OptionalType,
+                isOptional: fieldType is Semantic.OptionalType,
                 perInstanceDefault: requiresPerInstanceDefault));
         }
 

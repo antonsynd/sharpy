@@ -147,7 +147,7 @@ public class SinkPushingTotalityTests
         ["GenerateTypeCoercion/ConditionalExpression"] = "coercion of one already-generated operand",
 
         // --- Statement and member scaffolding. ---
-        ["ForEachVar/ForEachStatement"] = "the loop the for statement IS, or yield-from delegation over a generated iterable; its body is generated statements",
+        ["ForEachVar/ForEachStatement"] = "the loop the for statement or a comprehension's for clause IS, or yield-from delegation over a generated iterable; its body is generated statements",
         ["GenerateClassMethod/IfStatement"] = "synthesized member body, no user sub-expression",
         ["GenerateDataclassEquals/IfStatement"] = "synthesized __eq__ body, no user sub-expression",
 

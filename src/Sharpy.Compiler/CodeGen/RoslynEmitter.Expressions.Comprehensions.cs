@@ -403,13 +403,8 @@ internal partial class RoslynEmitter
                     var foreachBody = new List<StatementSyntax>(loopTargetStatements[forClause]);
                     foreachBody.AddRange(currentBody);
 
-                    var foreachStmt = ForEachStatement(
-                        IdentifierName("var"),
-                        Identifier(tempLoopVar),
-                        iterExpr,
-                        Block(foreachBody));
-                    if (forClause.IsAsync)
-                        foreachStmt = foreachStmt.WithAwaitKeyword(Token(SyntaxKind.AwaitKeyword));
+                    var foreachStmt = ForEachVar(
+                        tempLoopVar, iterExpr, Block(foreachBody), forClause.IsAsync);
                     currentBody = new List<StatementSyntax>(iterHoisted) { foreachStmt };
                     break;
             }
@@ -637,13 +632,8 @@ internal partial class RoslynEmitter
                     var foreachBody = new List<StatementSyntax>(loopBindings[i]!);
                     foreachBody.AddRange(currentBody);
 
-                    var foreachStmt = ForEachStatement(
-                        IdentifierName("var"),
-                        Identifier(loopTempVars[i]!),
-                        iterExprs[i]!,
-                        Block(foreachBody));
-                    if (forClause.IsAsync)
-                        foreachStmt = foreachStmt.WithAwaitKeyword(Token(SyntaxKind.AwaitKeyword));
+                    var foreachStmt = ForEachVar(
+                        loopTempVars[i]!, iterExprs[i]!, Block(foreachBody), forClause.IsAsync);
                     currentBody = new List<StatementSyntax>(iterHoists[i]!) { foreachStmt };
                     break;
             }

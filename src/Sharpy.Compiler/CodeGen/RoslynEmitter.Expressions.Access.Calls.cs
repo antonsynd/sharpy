@@ -112,9 +112,8 @@ internal partial class RoslynEmitter
             return block != null ? simple.WithBlock(block) : simple.WithExpressionBody(body);
         }
 
-        var parenthesized = ParenthesizedLambdaExpression();
-        if (parameters.Count > 0)
-            parenthesized = parenthesized.WithParameterList(ParameterList(SeparatedList(parameters)));
+        var parenthesized = ParenthesizedLambdaExpression()
+            .WithParameterList(ParameterList(SeparatedList(parameters)));
         return block != null ? parenthesized.WithBlock(block) : parenthesized.WithExpressionBody(body);
     }
 
@@ -661,20 +660,13 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Generates call arguments in the correct order for a potentially-reordered C# signature.
-    /// Forwards to <see cref="GenerateReorderedCallArgumentsCore"/> with no prepended expression.
-    /// </summary>
-    private ArgumentSyntax[] GenerateReorderedCallArguments(FunctionCall call, FunctionSymbol? funcSymbol)
-        => GenerateReorderedCallArgumentsCore(call, funcSymbol);
-
-    /// <summary>
-    /// Generates call arguments with an un-generated expression prepended as the first argument (the
-    /// pipe forward's piped value). The piped value participates in the left-to-right operand ordering
-    /// with the call's own arguments, so a hoist producer in a later argument cannot run before the
-    /// piped value's side effect (#1853).
+    /// Generates call arguments in the correct order for a potentially-reordered C# signature. A
+    /// <paramref name="prependedExpression"/> (the pipe forward's piped value) participates in the
+    /// left-to-right operand ordering with the call's own arguments, so a hoist producer in a later
+    /// argument cannot run before the piped value's side effect (#1853).
     /// </summary>
     private ArgumentSyntax[] GenerateReorderedCallArguments(
-        FunctionCall call, FunctionSymbol? funcSymbol, Expression prependedExpression)
+        FunctionCall call, FunctionSymbol? funcSymbol, Expression? prependedExpression = null)
         => GenerateReorderedCallArgumentsCore(call, funcSymbol, prependedExpression);
 
     /// <summary>
@@ -757,7 +749,7 @@ internal partial class RoslynEmitter
     /// the fallback for a spread element places it first and unnamed.
     /// </summary>
     private ArgumentSyntax[] GenerateReorderedCallArgumentsCore(
-        FunctionCall call, FunctionSymbol? funcSymbol, Expression? prependedExpression = null)
+        FunctionCall call, FunctionSymbol? funcSymbol, Expression? prependedExpression)
     {
         if (!NeedsParameterReordering(funcSymbol))
         {
@@ -1385,10 +1377,6 @@ internal partial class RoslynEmitter
         var body = InvocationExpression(targetCSharp)
             .WithArgumentList(ArgumentList(SeparatedList(bodyArgs)));
 
-        if (lambdaParams.Count == 0)
-        {
-            return ParenthesizedLambdaExpression().WithExpressionBody(body);
-        }
         return ParenthesizedLambdaExpression()
             .WithParameterList(ParameterList(SeparatedList(lambdaParams)))
             .WithExpressionBody(body);

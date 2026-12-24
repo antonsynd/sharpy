@@ -951,8 +951,6 @@ internal partial class RoslynEmitter : ICodeEmitter
     }
 
     /// <summary>
-
-    /// <summary>
     /// Builds <c>new T[] { … }</c> over finished elements. <paramref name="elements"/> is enumerated
     /// during the call, so a caller may reuse its buffer afterwards.
     /// </summary>
@@ -1005,13 +1003,20 @@ internal partial class RoslynEmitter : ICodeEmitter
         InitializerExpression(
             SyntaxKind.ComplexElementInitializerExpression, SeparatedList(new[] { key, value }));
 
+    /// <summary>
+    /// Builds <c>receiver.method(argument);</c>. The receiver is taken as it is, with no parentheses
+    /// added.
+    /// </summary>
+    private static ExpressionStatementSyntax MethodCallStatement(
+        ExpressionSyntax receiver, string method, ArgumentSyntax argument) =>
+        ExpressionStatement(InvocationExpression(
+            MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, receiver, IdentifierName(method)),
+            ArgumentList(SingletonSeparatedList(argument))));
+
     /// <summary>Builds <c>target.method(argument);</c> over a generated temp.</summary>
     private static ExpressionStatementSyntax MethodCallStatement(
         string target, string method, ExpressionSyntax argument) =>
-        ExpressionStatement(InvocationExpression(
-            MemberAccessExpression(
-                SyntaxKind.SimpleMemberAccessExpression, IdentifierName(target), IdentifierName(method)),
-            ArgumentList(SingletonSeparatedList(Argument(argument)))));
+        MethodCallStatement(IdentifierName(target), method, Argument(argument));
 
     /// <summary>Builds <c>target[key] = value;</c> over a generated temp.</summary>
     private static ExpressionStatementSyntax IndexStoreStatement(
@@ -1129,18 +1134,6 @@ internal partial class RoslynEmitter : ICodeEmitter
     private static SubpatternSyntax FieldSubpattern(string fieldName, PatternSyntax sub) =>
         Subpattern(sub).WithNameColon(NameColon(EscapedIdentifierName(
             NameMangler.Transform(fieldName, NameContext.Field))));
-
-    /// <summary>
-
-    /// <summary>
-    /// Builds <c>receiver.method(argument);</c>, an in-place collection mutation (#1428). The receiver is
-    /// taken as it is, with no parentheses added.
-    /// </summary>
-    private static StatementSyntax CollectionMutationStatement(
-        ExpressionSyntax receiver, string method, ArgumentSyntax argument) =>
-        ExpressionStatement(InvocationExpression(
-            MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, receiver, IdentifierName(method)),
-            ArgumentList(SingletonSeparatedList(argument))));
 
     /// <summary>
     /// Builds <c>{ evals; last }</c>: hoisted statements and the statement they come before. It is a

@@ -735,9 +735,7 @@ internal partial class RoslynEmitter
             new List<MemberDeclarationSyntax>
             {
                 GenerateClassMethod(funcDef),
-                GenerateComparisonOperator(funcDef, ctx.ClassName, funcDef.Name == DunderNames.Eq
-                    ? SyntaxKind.EqualsEqualsToken
-                    : SyntaxKind.ExclamationEqualsToken),
+                GenerateComparisonOperator(funcDef, ctx.ClassName),
             };
 
         registry.Register(DunderNames.Eq, EqualityHandler);

@@ -173,7 +173,7 @@ internal partial class RoslynEmitter
                 var mutationMethod = IrNodeFor<IrCollectionMutation>(assign)?.ClrMethodName;
                 if (mutationMethod != null)
                 {
-                    return CollectionMutationStatement(
+                    return MethodCallStatement(
                         ApplyNarrowedReadLowering(name, StoreTargetName(name, varName)),
                         mutationMethod,
                         GenerateMutationArgument(assign, value));
@@ -231,7 +231,7 @@ internal partial class RoslynEmitter
             // A mutation splices the target once, as the receiver, so neither part needs an __aug temp.
             if (mutationMethod != null)
             {
-                return CollectionMutationStatement(
+                return MethodCallStatement(
                     ElementAccessExpression(obj)
                         .WithArgumentList(BracketedArgumentList(
                             SingletonSeparatedList(Argument(index)))),
@@ -280,7 +280,7 @@ internal partial class RoslynEmitter
             var mutationMethod = IrNodeFor<IrCollectionMutation>(assign)?.ClrMethodName;
             if (mutationMethod != null)
             {
-                return CollectionMutationStatement(
+                return MethodCallStatement(
                     GenerateMemberAccess(memberAccess), mutationMethod, GenerateMutationArgument(assign, value));
             }
 

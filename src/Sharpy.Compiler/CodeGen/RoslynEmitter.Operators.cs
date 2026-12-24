@@ -247,13 +247,14 @@ internal partial class RoslynEmitter
     ///   left?.Equals(right) ?? right is null
     /// which enables proper polymorphic dispatch through IEquatable&lt;T&gt;.
     /// </summary>
-    private OperatorDeclarationSyntax GenerateComparisonOperator(FunctionDef funcDef, string className, SyntaxKind operatorToken)
+    private OperatorDeclarationSyntax GenerateComparisonOperator(FunctionDef funcDef, string className)
     {
         if (FirstNonSelfParameter(funcDef.Parameters) == null)
         {
             throw new InvalidOperationException($"Comparison operator {funcDef.Name} must have at least 2 parameters");
         }
 
+        var negated = funcDef.Name == DunderNames.Ne;
         ExpressionSyntax returnExpr;
         var methodName = DunderMapping.ResolveCSharpName(funcDef.Name)
             ?? NameMangler.Transform(funcDef.Name, NameContext.Method);
@@ -262,15 +263,14 @@ internal partial class RoslynEmitter
         var methodSymbol = _currentTypeSymbol?.Methods.FirstOrDefault(m => m.Name == funcDef.Name);
         var paramShape = methodSymbol != null ? GetCodeGenInfo(methodSymbol)?.OperatorParameterShape : null;
 
-        if (funcDef.Name is DunderNames.Eq or DunderNames.Ne
-            && _currentTypeSymbol?.TypeKind == Semantic.TypeKind.Class)
+        if (_currentTypeSymbol?.TypeKind == Semantic.TypeKind.Class)
         {
             // A class's `__eq__` or explicit `__ne__` (#2224, ruling R-EJ part b): the operator must
             // not dereference a None LEFT operand — `left.Equals(right)` threw for `z == None` /
             // `None == z` on a `D | None` holding None.
             returnExpr = GenerateNullLeftSafeEqualityExpression(
                 methodName,
-                negated: funcDef.Name == DunderNames.Ne,
+                negated: negated,
                 rightAdmitsNone: IsEqualsObjectOverload(funcDef),
                 rightIsValue: paramShape == Semantic.EqualityParameterShape.ValueOrOptional);
         }
@@ -285,7 +285,11 @@ internal partial class RoslynEmitter
                 .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(IdentifierName("right")))));
         }
 
-        return BoolBinaryOperator(funcDef, className, operatorToken, ReturnStatement(returnExpr));
+        return BoolBinaryOperator(
+            funcDef,
+            className,
+            negated ? SyntaxKind.ExclamationEqualsToken : SyntaxKind.EqualsEqualsToken,
+            ReturnStatement(returnExpr));
     }
 
     /// <summary>
@@ -336,8 +340,6 @@ internal partial class RoslynEmitter
             InvocationExpression(MemberBindingExpression(IdentifierName(methodName)))
                 .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(IdentifierName("right"))))));
 
-        var rightIsNull = IsPatternExpression(IdentifierName("right"), NullPattern());
-
         ExpressionSyntax noneLeftAnswer;
         if (rightIsValue)
         {
@@ -348,7 +350,7 @@ internal partial class RoslynEmitter
         else if (rightAdmitsNone)
         {
             ExpressionSyntax reflected = ParenthesizedExpression(BinaryExpression(SyntaxKind.LogicalOrExpression,
-                rightIsNull,
+                IsPatternExpression(IdentifierName("right"), NullPattern()),
                 InvocationExpression(
                     MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
                         IdentifierName("right"), IdentifierName("Equals")))
@@ -359,9 +361,7 @@ internal partial class RoslynEmitter
         }
         else
         {
-            noneLeftAnswer = negated
-                ? IsPatternExpression(IdentifierName("right"), NullPattern(negated: true))
-                : rightIsNull;
+            noneLeftAnswer = IsPatternExpression(IdentifierName("right"), NullPattern(negated));
         }
 
         return BinaryExpression(SyntaxKind.CoalesceExpression, leftCall, noneLeftAnswer);
