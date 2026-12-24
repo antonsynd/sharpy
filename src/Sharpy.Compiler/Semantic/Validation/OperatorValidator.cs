@@ -1,6 +1,5 @@
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Compiler.Semantic.Validation;
@@ -20,12 +19,9 @@ internal class OperatorValidator : ValidatingAstWalker
     public override string Name => "OperatorValidator";
     public override int Order => 501; // After ProtocolValidator (500)
 
-    private ICompilerLogger _logger = NullLogger.Instance;
-
     public override void Validate(Module module, SemanticContext context)
     {
-        _logger = context.Logger;
-        _logger.LogDebug("Starting operator validation");
+        context.Logger.LogDebug("Starting operator validation");
         base.Validate(module, context);
     }
 
