@@ -1,0 +1,35 @@
+class G:
+    def __eq__(self, other: object) -> bool:
+        return True
+    def __hash__(self) -> int:
+        return 1
+class P(G):
+    pass
+class C1(P):
+    def __eq__(self, other: object) -> bool:
+        return False
+class C2(P):
+    def __hash__(self) -> int:
+        return 2
+class D1:
+    def __eq__(self, other: object) -> bool:
+        return False
+class D2:
+    def __hash__(self) -> int:
+        return 2
+class D3:
+    def __eq__(self, other: D3) -> bool:
+        return False
+struct S1:
+    x: int
+    def __eq__(self, other: object) -> bool:
+        return False
+struct S2:
+    x: int
+    def __hash__(self) -> int:
+        return 2
+class Q(D3):
+    def __hash__(self) -> int:
+        return 3
+def main():
+    print(C1() == C2())
