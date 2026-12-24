@@ -1,6 +1,5 @@
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Shared;
 using Sharpy.Compiler.Text;
 
@@ -21,57 +20,54 @@ internal class AccessValidator : ValidatingAstWalker
     public override string Name => "AccessValidator";
     public override int Order => 450; // After control flow (400)
 
-    private ICompilerLogger _logger = NullLogger.Instance;
+    // The type whose body is being walked; null at module level.
+    private TypeSymbol? _currentClass;
 
     public override void Validate(Module module, SemanticContext context)
     {
-        _logger = context.Logger;
-        _logger.LogDebug("Starting access validation");
+        _currentClass = null;
+        context.Logger.LogDebug("Starting access validation");
         base.Validate(module, context);
     }
 
     public override void VisitClassDef(ClassDef node)
     {
         // One resolution, shared with every other validator (#1461). The hand-rolled
-        // `Traversal.CurrentClass?.NestedTypes` fallback that used to sit here is deleted rather
+        // `_currentClass?.NestedTypes` fallback that used to sit here is deleted rather
         // than left beside it: this validator had independently arrived at the right answer for
         // nested classes while eleven others had not, and two spellings of one resolution is how
         // the answers drift apart.
-        var classSymbol = Context.LookupDeclaredType(node, node.Name);
-        using (Context.Traversal.EnterClass(classSymbol))
-        {
-            base.VisitClassDef(node);
-        }
+        var enclosing = _currentClass;
+        _currentClass = Context.LookupDeclaredType(node, node.Name);
+        base.VisitClassDef(node);
+        _currentClass = enclosing;
     }
 
     public override void VisitStructDef(StructDef node)
     {
-        var structSymbol = Context.LookupDeclaredType(node, node.Name);
-        using (Context.Traversal.EnterClass(structSymbol))
-        {
-            base.VisitStructDef(node);
-        }
+        var enclosing = _currentClass;
+        _currentClass = Context.LookupDeclaredType(node, node.Name);
+        base.VisitStructDef(node);
+        _currentClass = enclosing;
     }
 
     // A union's methods and an interface's default methods are inside their own hierarchy exactly
-    // like a class's (#2041): without these arms `Traversal.CurrentClass` inside the body is null
+    // like a class's (#2041): without these arms `_currentClass` inside the body is null
     // (or the ENCLOSING class, for a nested union), so `self._m()` was refused as an outside access.
     public override void VisitUnionDef(UnionDef node)
     {
-        var unionSymbol = Context.LookupDeclaredType(node, node.Name);
-        using (Context.Traversal.EnterClass(unionSymbol))
-        {
-            base.VisitUnionDef(node);
-        }
+        var enclosing = _currentClass;
+        _currentClass = Context.LookupDeclaredType(node, node.Name);
+        base.VisitUnionDef(node);
+        _currentClass = enclosing;
     }
 
     public override void VisitInterfaceDef(InterfaceDef node)
     {
-        var interfaceSymbol = Context.LookupDeclaredType(node, node.Name);
-        using (Context.Traversal.EnterClass(interfaceSymbol))
-        {
-            base.VisitInterfaceDef(node);
-        }
+        var enclosing = _currentClass;
+        _currentClass = Context.LookupDeclaredType(node, node.Name);
+        base.VisitInterfaceDef(node);
+        _currentClass = enclosing;
     }
 
     public override void VisitMemberAccess(MemberAccess node)
@@ -127,16 +123,18 @@ internal class AccessValidator : ValidatingAstWalker
     private void ValidateMemberAccess(string memberName, TypeSymbol owningType, int? lineStart, int? columnStart,
         TextSpan? span = null)
     {
-        // Try to find the member symbol for explicit access level override
+        // A decorator's explicit level wins over the name-based convention, which an escaped
+        // declaration does not carry (#2033).
         var memberSymbol = FindMemberSymbol(memberName, owningType);
-        var accessLevel = DetermineAccessLevel(
-            memberName, memberSymbol, IsMemberNameBacktickEscaped(memberName, owningType, memberSymbol));
+        var accessLevel = memberSymbol?.ExplicitAccessLevel
+            ?? AccessLevelConventions.FromName(
+                memberName, IsMemberNameBacktickEscaped(memberName, owningType, memberSymbol));
 
         switch (accessLevel)
         {
             case AccessLevel.Private:
-                if (Context.Traversal.CurrentClass != owningType &&
-                    !IsNestedWithin(Context.Traversal.CurrentClass, owningType))
+                if (_currentClass != owningType &&
+                    !IsNestedWithin(_currentClass, owningType))
                 {
                     AddError(
                         $"Cannot access private member '{memberName}' of '{owningType.Name}' from outside the class",
@@ -146,9 +144,9 @@ internal class AccessValidator : ValidatingAstWalker
                 break;
 
             case AccessLevel.Protected:
-                if (Context.Traversal.CurrentClass == null ||
-                    (!IsInHierarchy(Context.Traversal.CurrentClass, owningType) &&
-                     !IsNestedWithin(Context.Traversal.CurrentClass, owningType)))
+                if (_currentClass == null ||
+                    (!IsInHierarchy(_currentClass, owningType) &&
+                     !IsNestedWithin(_currentClass, owningType)))
                 {
                     AddError(
                         $"Cannot access protected member '{memberName}' of '{owningType.Name}' from outside the class hierarchy",
@@ -161,16 +159,6 @@ internal class AccessValidator : ValidatingAstWalker
                 // Public members accessible everywhere
                 break;
         }
-    }
-
-    private AccessLevel DetermineAccessLevel(string name, Symbol? symbol, bool isBacktickEscaped)
-    {
-        // If the symbol has an explicit access level from a decorator, use it
-        if (symbol?.ExplicitAccessLevel != null)
-            return symbol.ExplicitAccessLevel.Value;
-
-        // Fall back to name-based convention — which an escaped declaration does not carry (#2033)
-        return AccessLevelConventions.FromName(name, isBacktickEscaped);
     }
 
     /// <summary>
@@ -187,24 +175,9 @@ internal class AccessValidator : ValidatingAstWalker
     /// Finds the symbol for a member in the owning type (method, field, property, or event).
     /// </summary>
     private static Symbol? FindMemberSymbol(string memberName, TypeSymbol owningType)
-    {
-        // Check methods
-        var method = owningType.Methods.FirstOrDefault(m => m.Name == memberName);
-        if (method != null)
-            return method;
-
-        // Check fields
-        var field = owningType.Fields.FirstOrDefault(f => f.Name == memberName);
-        if (field != null)
-            return field;
-
-        // Check nested types
-        var nestedType = owningType.NestedTypes.FirstOrDefault(n => n.Name == memberName);
-        if (nestedType != null)
-            return nestedType;
-
-        return null;
-    }
+        => owningType.Methods.FirstOrDefault(m => m.Name == memberName)
+            ?? (Symbol?)owningType.Fields.FirstOrDefault(f => f.Name == memberName)
+            ?? owningType.NestedTypes.FirstOrDefault(n => n.Name == memberName);
 
     /// <summary>
     /// Check whether two types are in the same class hierarchy (one inherits from the other).
