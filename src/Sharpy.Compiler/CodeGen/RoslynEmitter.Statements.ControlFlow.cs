@@ -1126,51 +1126,37 @@ internal partial class RoslynEmitter
     private StatementSyntax GenerateWithDisposable(
         WithItem item, StatementSyntax innermost, bool isAsync, ExpressionSyntax contextExpr)
     {
+        // `async with` puts `await` before each of the three forms.
+        VariableDeclarationSyntax? declaration = null;
+        ExpressionSyntax? expression = null;
+        var body = AsBlock(innermost);
 
         if (item.Target is Identifier withId)
         {
             // with expr as name: -> using (var name = expr) { ... }
-            // async with expr as name: -> await using (var name = expr) { ... }
             var withSymbol = _context.SemanticInfo?.GetWithItemSymbol(item);
             var varName = withSymbol != null
                 ? GetCSharpNameForSymbol(withSymbol)
                 : GetMangledVariableName(withId.Name, isNewDeclaration: true, isBacktickEscaped: withId.IsNameBacktickEscaped);
-
-            var declaration = VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(varName))
-                        .WithInitializer(EqualsValueClause(contextExpr))));
-
-            var usingStmt = UsingStatement(declaration, null, innermost is BlockSyntax block ? block : Block(innermost));
-            return isAsync
-                ? usingStmt.WithAwaitKeyword(Token(SyntaxKind.AwaitKeyword))
-                : usingStmt;
+            declaration = DeclareVar(EscapedIdentifier(varName), contextExpr).Declaration;
         }
         else if (item.Target != null)
         {
             // with expr as obj.attr: -> using (var __w = expr) { obj.attr = __w; ... }
             var tempVar = GenerateTempVarName("withTarget");
-            var declaration = VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(Identifier(tempVar))
-                        .WithInitializer(EqualsValueClause(contextExpr))));
-            var storeStmts = GenerateWithTargetStore(item.Target, IdentifierName(tempVar));
-            var bodyBlock = innermost is BlockSyntax blk ? blk : Block(innermost);
-            var newBody = Block(storeStmts.Concat(bodyBlock.Statements));
-            var usingStmt = UsingStatement(declaration, null, newBody);
-            return isAsync
-                ? usingStmt.WithAwaitKeyword(Token(SyntaxKind.AwaitKeyword))
-                : usingStmt;
+            declaration = DeclareVar(Identifier(tempVar), contextExpr).Declaration;
+            body = Block(GenerateWithTargetStore(item.Target, IdentifierName(tempVar)).Concat(body.Statements));
         }
         else
         {
             // with expr: -> using (expr) { ... }
-            // async with expr: -> await using (expr) { ... }
-            var usingStmt = UsingStatement(null, contextExpr, innermost is BlockSyntax block ? block : Block(innermost));
-            return isAsync
-                ? usingStmt.WithAwaitKeyword(Token(SyntaxKind.AwaitKeyword))
-                : usingStmt;
+            expression = contextExpr;
         }
+
+        var usingStmt = UsingStatement(declaration, expression, body);
+        return isAsync
+            ? usingStmt.WithAwaitKeyword(Token(SyntaxKind.AwaitKeyword))
+            : usingStmt;
     }
 
     /// <summary>
@@ -1244,7 +1230,7 @@ internal partial class RoslynEmitter
             statements.Add(ExpressionStatement(enterCall));
         }
 
-        var bodyBlock = innermost is BlockSyntax blk ? blk : Block(innermost);
+        var bodyBlock = AsBlock(innermost);
 
         if (isSuppressionCapable)
         {

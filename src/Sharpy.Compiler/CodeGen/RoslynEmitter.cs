@@ -1021,6 +1021,10 @@ internal partial class RoslynEmitter : ICodeEmitter
     private static StatementSyntax AfterEvals(List<StatementSyntax> evals, StatementSyntax last) =>
         evals.Count == 0 ? last : BlockAfter(evals, last);
 
+    /// <summary>The statement itself when it is a block, else a block that holds it alone.</summary>
+    private static BlockSyntax AsBlock(StatementSyntax statement) =>
+        statement as BlockSyntax ?? Block(statement);
+
     /// <summary>
     /// Builds <c>[await] foreach (var temp in iterator) body</c> over a finished body. The name is a
     /// generated temp, so it is never <c>@</c>-escaped.
