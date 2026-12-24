@@ -357,11 +357,7 @@ internal partial class RoslynEmitter
             }
             else
             {
-                var segs = new List<string>();
-                if (!string.IsNullOrEmpty(_context.ProjectNamespace))
-                    segs.AddRange(_context.ProjectNamespace!.Split('.'));
-                segs.AddRange(FromImportMembersClassPath(fromImport));
-                containerSegments = segs.ToArray();
+                containerSegments = FromImportMembersClassPath(fromImport).ToArray();
             }
 
             void Register(Symbol? symbol)
@@ -383,16 +379,17 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// The C# path (relative to the project namespace) of the members class a user-module from-import
-    /// names — its module namespace followed by <c>&lt;X&gt;</c> (<c>from pkg.thing import f</c> →
-    /// <c>Pkg.Thing.ThingModule</c>; <c>from pkg import f</c> → <c>Pkg.PkgModule</c>, #1948, #2039) —
-    /// read from the source layout semantic analysis recorded on the import node (F6, Decision 28 (e)).
+    /// The C# path of the members class a user-module from-import names: the project namespace, if
+    /// there is one, then the module namespace, then <c>&lt;X&gt;</c> (under the project namespace
+    /// <c>App</c>, <c>from pkg.thing import f</c> → <c>App.Pkg.Thing.ThingModule</c> and
+    /// <c>from pkg import f</c> → <c>App.Pkg.PkgModule</c>, #1948, #2039). The module's part is read
+    /// from the source layout semantic analysis recorded on the import node (F6, Decision 28 (e)).
     /// An import with no recorded layout is an internal error: the emitter derives no layout (#2102).
     /// </summary>
     private IEnumerable<string> FromImportMembersClassPath(FromImportStatement fromImport)
     {
         if (_context.SemanticInfo?.GetModuleLayout(fromImport) is { } layout)
-            return layout.NamespaceSegments.Append(layout.MembersClassName);
+            return layout.NamespaceParts(_context.ProjectNamespace).Append(layout.MembersClassName);
 
         throw new Sharpy.Compiler.Diagnostics.InternalCompilerErrorException("RoslynEmitter",
             $"layout fact missing (#2102, Rule 2): no module layout recorded on 'from {fromImport.Module} import' "

@@ -610,11 +610,7 @@ internal partial class RoslynEmitter
         // The source module's members class, global::-rooted (#2039, F13): "mypackage.helpers" ->
         // "global::ProjectNamespace.Mypackage.Helpers.HelpersModule", a subpackage's __init__ ->
         // "global::ProjectNamespace.Mypackage.Sub.SubModule" (#1948).
-        var sourceSegments = new List<string>();
-        if (!string.IsNullOrEmpty(_context.ProjectNamespace))
-            sourceSegments.AddRange(_context.ProjectNamespace!.Split('.'));
-        sourceSegments.AddRange(FromImportMembersClassPath(fromImport));
-        var sourceClass = MakeGlobalQualifiedName(sourceSegments.ToArray());
+        var sourceClass = MakeGlobalQualifiedName(FromImportMembersClassPath(fromImport).ToArray());
 
         foreach (var (localName, symbol) in reExportedSymbols)
         {
