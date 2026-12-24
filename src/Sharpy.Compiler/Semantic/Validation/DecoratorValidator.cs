@@ -26,21 +26,6 @@ internal partial class DecoratorValidator : ValidatingAstWalker
     /// </summary>
     private ContainingTypeInfo? _containingType;
 
-    /// <summary>
-    /// Set of decorators that are explicitly unsupported with their error messages.
-    /// </summary>
-    private static readonly Dictionary<string, string> UnsupportedDecorators = new()
-    {
-        [DecoratorNames.StaticMethod] = "The '@staticmethod' decorator is not supported in Sharpy: " +
-                           "a method without a 'self' parameter is already static, so the decorator " +
-                           "has nothing to add. Remove it (and the 'self' parameter, if the method " +
-                           "has one). ('@static' may mark a method without 'self', but is optional.)",
-        [DecoratorNames.ClassMethod] = "The '@classmethod' decorator is not supported in Sharpy: " +
-                          "a method without a 'self' parameter is already static, so the decorator " +
-                          "has nothing to add. Remove it (and the 'self' parameter, if the method " +
-                          "has one). ('@static' may mark a method without 'self', but is optional.)",
-    };
-
     public override void Validate(Module module, SemanticContext context)
     {
         context.Logger.LogDebug("Starting decorator validation");
@@ -334,10 +319,17 @@ internal partial class DecoratorValidator : ValidatingAstWalker
                 continue;
             }
 
-            if (UnsupportedDecorators.TryGetValue(decorator.Name, out var errorMessage))
+            if (decorator.Name is DecoratorNames.StaticMethod or DecoratorNames.ClassMethod)
             {
                 Context.Logger.LogDebug($"Found unsupported decorator '@{decorator.Name}' on '{definitionName}'");
-                AddError(errorMessage, decorator.LineStart, decorator.ColumnStart, code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
+                AddError(
+                    $"The '@{decorator.Name}' decorator is not supported in Sharpy: " +
+                    "a method without a 'self' parameter is already static, so the decorator " +
+                    "has nothing to add. Remove it (and the 'self' parameter, if the method " +
+                    "has one). ('@static' may mark a method without 'self', but is optional.)",
+                    decorator.LineStart,
+                    decorator.ColumnStart,
+                    code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
                     span: decorator.Span);
                 continue;
             }
