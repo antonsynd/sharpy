@@ -463,7 +463,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
             {
                 AddError(
                     $"Decorator '@{decorator.Name}' is not valid on field '{varDecl.Name}' in '{typeName}'. " +
-                    "Only @static, @final, and access modifier decorators are allowed on field declarations.",
+                    "Only @static, @final, or access modifier decorators are allowed on field declarations.",
                     decorator.LineStart,
                     decorator.ColumnStart,
                     code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
