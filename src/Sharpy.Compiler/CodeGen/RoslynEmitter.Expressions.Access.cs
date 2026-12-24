@@ -2401,6 +2401,16 @@ internal partial class RoslynEmitter
         return result;
     }
 
+    /// <summary>A slice bound in the position that takes it uncast: the bound, or <c>null</c> when absent.</summary>
+    private static ExpressionSyntax OrNull(ExpressionSyntax? bound) =>
+        bound ?? LiteralExpression(SyntaxKind.NullLiteralExpression);
+
+    /// <summary>A slice bound for an <c>int?</c> parameter: <c>(int?)bound</c>, or <c>null</c> when absent.</summary>
+    private static ExpressionSyntax NullableIntOrNull(ExpressionSyntax? bound) =>
+        bound != null
+            ? Cast(NullableType(PredefinedType(Token(SyntaxKind.IntKeyword))), bound)
+            : LiteralExpression(SyntaxKind.NullLiteralExpression);
+
     private ExpressionSyntax GenerateGetSliceCall(ExpressionSyntax obj, SliceAccess sliceAccess)
     {
         // The three bounds are sibling operands of one subscript, so they go through the shared
@@ -2408,9 +2418,9 @@ internal partial class RoslynEmitter
         // before an earlier bound's side effect.
         var bounds = GenerateOptionalExpressionsInOrder(
             sliceAccess.Start, sliceAccess.Stop, sliceAccess.Step);
-        var start = bounds[0] ?? LiteralExpression(SyntaxKind.NullLiteralExpression);
-        var end = bounds[1] ?? LiteralExpression(SyntaxKind.NullLiteralExpression);
-        var step = bounds[2] ?? LiteralExpression(SyntaxKind.NullLiteralExpression);
+        var start = OrNull(bounds[0]);
+        var end = OrNull(bounds[1]);
+        var step = OrNull(bounds[2]);
 
         return StaticCall(MakeGlobalQualifiedName("Sharpy", "Slice"), IdentifierName("GetSlice"),
             SeparatedList(new[] { Argument(obj), Argument(start), Argument(end), Argument(step) }));
@@ -2434,18 +2444,11 @@ internal partial class RoslynEmitter
     /// </summary>
     private ExpressionSyntax GenerateNewSlice(Expression? startExpr, Expression? stopExpr, Expression? stepExpr)
     {
-        var nullableInt = NullableType(PredefinedType(Token(SyntaxKind.IntKeyword)));
         // Sibling operands of one subscript — see GenerateOptionalExpressionsInOrder (#1849).
         var bounds = GenerateOptionalExpressionsInOrder(startExpr, stopExpr, stepExpr);
-        var start = bounds[0] != null
-            ? (ExpressionSyntax)Cast(nullableInt, bounds[0]!)
-            : LiteralExpression(SyntaxKind.NullLiteralExpression);
-        var stop = bounds[1] != null
-            ? (ExpressionSyntax)Cast(nullableInt, bounds[1]!)
-            : LiteralExpression(SyntaxKind.NullLiteralExpression);
-        var step = bounds[2] != null
-            ? (ExpressionSyntax)Cast(nullableInt, bounds[2]!)
-            : LiteralExpression(SyntaxKind.NullLiteralExpression);
+        var start = NullableIntOrNull(bounds[0]);
+        var stop = NullableIntOrNull(bounds[1]);
+        var step = NullableIntOrNull(bounds[2]);
 
         return ObjectCreationExpression(MakeGlobalQualifiedName("Sharpy", "Slice"))
             .AddArgumentListArguments(Argument(start), Argument(stop), Argument(step));
@@ -2571,20 +2574,15 @@ internal partial class RoslynEmitter
                 IdentifierName("All"));
         }
 
-        var nullableInt = NullableType(PredefinedType(Token(SyntaxKind.IntKeyword)));
         var args = new List<ArgumentSyntax>();
 
-        args.Add(Argument(start != null
-            ? Cast(nullableInt, start)
-            : LiteralExpression(SyntaxKind.NullLiteralExpression)));
+        args.Add(Argument(NullableIntOrNull(start)));
 
-        args.Add(Argument(stop != null
-            ? Cast(nullableInt, stop)
-            : LiteralExpression(SyntaxKind.NullLiteralExpression)));
+        args.Add(Argument(NullableIntOrNull(stop)));
 
         if (step != null)
         {
-            args.Add(Argument(Cast(nullableInt, step)));
+            args.Add(Argument(NullableIntOrNull(step)));
         }
 
         return ObjectCreationExpression(
