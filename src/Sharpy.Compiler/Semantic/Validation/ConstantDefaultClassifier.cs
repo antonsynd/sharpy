@@ -106,25 +106,10 @@ internal static class ConstantDefaultClassifier
                 return EmittableConstantKind.NegatedLiteral;
 
             case UnaryOp unary:
-                {
-                    if (operatorLowersToConstant != null && !operatorLowersToConstant(unary))
-                        return EmittableConstantKind.Other;
-                    var operandKind = Classify(unary.Operand, constResolver, operatorLowersToConstant, memberConstResolver);
-                    return IsAdmittedForFolding(operandKind)
-                        ? EmittableConstantKind.FoldedOfAdmitted
-                        : EmittableConstantKind.Other;
-                }
+                return Fold(unary, EmittableConstantKind.FoldedOfAdmitted, unary.Operand);
 
             case BinaryOp binary:
-                {
-                    if (operatorLowersToConstant != null && !operatorLowersToConstant(binary))
-                        return EmittableConstantKind.Other;
-                    var leftKind = Classify(binary.Left, constResolver, operatorLowersToConstant, memberConstResolver);
-                    var rightKind = Classify(binary.Right, constResolver, operatorLowersToConstant, memberConstResolver);
-                    return IsAdmittedForFolding(leftKind) && IsAdmittedForFolding(rightKind)
-                        ? EmittableConstantKind.FoldedOfAdmitted
-                        : EmittableConstantKind.Other;
-                }
+                return Fold(binary, EmittableConstantKind.FoldedOfAdmitted, binary.Left, binary.Right);
 
             case Parenthesized paren:
                 return Classify(paren.Expression, constResolver, operatorLowersToConstant, memberConstResolver);
@@ -133,28 +118,10 @@ internal static class ConstantDefaultClassifier
             // (the operator hook, which reads the checker's recorded link lowerings) over operands that are
             // themselves admitted, so `1 < 2 < 3` is the constant `1 < 2 && 2 < 3` and `0 < 2 in [1, 2]` is not.
             case ComparisonChain chain:
-                {
-                    if (operatorLowersToConstant != null && !operatorLowersToConstant(chain))
-                        return EmittableConstantKind.Other;
-                    return chain.Operands.All(operand =>
-                            IsAdmittedForFolding(Classify(operand, constResolver, operatorLowersToConstant, memberConstResolver)))
-                        ? EmittableConstantKind.FoldedOfAdmitted
-                        : EmittableConstantKind.Other;
-                }
+                return Fold(chain, EmittableConstantKind.FoldedOfAdmitted, chain.Operands.AsSpan());
 
             case ConditionalExpression cond:
-                {
-                    if (operatorLowersToConstant != null && !operatorLowersToConstant(cond))
-                        return EmittableConstantKind.Other;
-                    var testKind = Classify(cond.Test, constResolver, operatorLowersToConstant, memberConstResolver);
-                    var thenKind = Classify(cond.ThenValue, constResolver, operatorLowersToConstant, memberConstResolver);
-                    var elseKind = Classify(cond.ElseValue, constResolver, operatorLowersToConstant, memberConstResolver);
-                    return IsAdmittedForFolding(testKind)
-                        && IsAdmittedForFolding(thenKind)
-                        && IsAdmittedForFolding(elseKind)
-                        ? EmittableConstantKind.ConditionalOfAdmitted
-                        : EmittableConstantKind.Other;
-                }
+                return Fold(cond, EmittableConstantKind.ConditionalOfAdmitted, cond.Test, cond.ThenValue, cond.ElseValue);
 
             case Identifier id:
                 {
@@ -220,6 +187,21 @@ internal static class ConstantDefaultClassifier
 
             default:
                 return EmittableConstantKind.Other;
+        }
+
+        // An operator is a constant when it lowers to a C# constant operator over operands that are themselves admitted.
+        EmittableConstantKind Fold(Expression node, EmittableConstantKind folded, params ReadOnlySpan<Expression> operands)
+        {
+            if (operatorLowersToConstant != null && !operatorLowersToConstant(node))
+                return EmittableConstantKind.Other;
+
+            foreach (var operand in operands)
+            {
+                if (!IsAdmittedForFolding(Classify(operand, constResolver, operatorLowersToConstant, memberConstResolver)))
+                    return EmittableConstantKind.Other;
+            }
+
+            return folded;
         }
     }
 
