@@ -448,7 +448,7 @@ internal partial class RoslynEmitter
     /// <summary>global::System.Func&lt;System.Threading.Tasks.Task&gt;</summary>
     private static NameSyntax FuncOfTaskType()
         => QualifiedName(
-            AliasQualifiedName(IdentifierName(Token(SyntaxKind.GlobalKeyword)), IdentifierName("System")),
+            MakeGlobalQualifiedName("System"),
             GenericName(Identifier("Func"))
                 .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList<TypeSyntax>(TaskType()))));
 

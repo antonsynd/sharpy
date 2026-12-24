@@ -651,12 +651,7 @@ internal partial class RoslynEmitter
                 if (conversion != null)
                     arguments.Add(Argument(MakeStringLiteral(conversion)));
 
-                var interpolationExpr = ObjectCreationExpression(
-                    QualifiedName(
-                        AliasQualifiedName(
-                            IdentifierName(Token(SyntaxKind.GlobalKeyword)),
-                            IdentifierName("Sharpy")),
-                        IdentifierName("Interpolation")))
+                var interpolationExpr = ObjectCreationExpression(MakeGlobalQualifiedName("Sharpy", "Interpolation"))
                     .WithArgumentList(ArgumentList(SeparatedList(arguments)));
 
                 interpolationElements.Add(interpolationExpr);
@@ -678,12 +673,7 @@ internal partial class RoslynEmitter
 
         // Build: new global::Sharpy.Interpolation[] { ... }
         var interpolationsArray = ArrayCreationExpression(
-            ArrayType(
-                QualifiedName(
-                    AliasQualifiedName(
-                        IdentifierName(Token(SyntaxKind.GlobalKeyword)),
-                        IdentifierName("Sharpy")),
-                    IdentifierName("Interpolation")))
+            ArrayType(MakeGlobalQualifiedName("Sharpy", "Interpolation"))
                 .WithRankSpecifiers(SingletonList(
                     ArrayRankSpecifier(SingletonSeparatedList<ExpressionSyntax>(
                         OmittedArraySizeExpression())))))
@@ -692,12 +682,7 @@ internal partial class RoslynEmitter
                 SeparatedList(interpolationElements)));
 
         // Build: new global::Sharpy.Template(stringsArray, interpolationsArray)
-        return ObjectCreationExpression(
-            QualifiedName(
-                AliasQualifiedName(
-                    IdentifierName(Token(SyntaxKind.GlobalKeyword)),
-                    IdentifierName("Sharpy")),
-                IdentifierName("Template")))
+        return ObjectCreationExpression(MakeGlobalQualifiedName("Sharpy", "Template"))
             .WithArgumentList(ArgumentList(SeparatedList(new[]
             {
                 Argument(stringsArray),

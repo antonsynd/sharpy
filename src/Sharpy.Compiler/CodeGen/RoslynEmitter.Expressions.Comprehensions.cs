@@ -43,13 +43,11 @@ internal partial class RoslynEmitter
         var chain = GenerateGeneratorLinqChain(clauses, genExpr.Element, 0);
         var elementType = MapComprehensionTypeArgument(
             GetExpressionSemanticType(genExpr), 0);
-        return InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                    MakeGlobalQualifiedName("Sharpy", "Builtins"),
-                    GenericName(Identifier("Iter"))
-                        .WithTypeArgumentList(TypeArgumentList(
-                            SingletonSeparatedList(elementType)))))
-            .AddArgumentListArguments(Argument(chain));
+        return StaticCall(
+            MakeGlobalQualifiedName("Sharpy", "Builtins"),
+            GenericName(Identifier("Iter"))
+                .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(elementType))),
+            chain);
     }
 
     private ExpressionSyntax GenerateGeneratorLinqChain(
@@ -322,11 +320,8 @@ internal partial class RoslynEmitter
         var iterLowering = _context.SemanticInfo?.GetIterationLowering(iterator);
         if (iterLowering?.Kind == IterationLoweringKind.StringChars)
         {
-            iterExpr = InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                    MakeGlobalQualifiedName("Sharpy", "StringHelpers"),
-                    IdentifierName("Iterate")))
-                .AddArgumentListArguments(Argument(iterExpr));
+            iterExpr = StaticCall(
+                MakeGlobalQualifiedName("Sharpy", "StringHelpers"), IdentifierName("Iterate"), iterExpr);
         }
         else if (iterLowering?.Kind is IterationLoweringKind.EnumValues or IterationLoweringKind.StringEnumValues)
         {

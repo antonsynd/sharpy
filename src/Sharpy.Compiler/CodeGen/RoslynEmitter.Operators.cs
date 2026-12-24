@@ -744,25 +744,17 @@ internal partial class RoslynEmitter
                 ? _typeMapper.MapSemanticType(resultType.ErrorType)
                 : (TypeSyntax)IdentifierName("Exception");
 
-            return InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    MakeGlobalQualifiedName("Sharpy", "Result"),
-                    GenericName("Try")
-                        .WithTypeArgumentList(TypeArgumentList(
-                            SeparatedList(new[] { okTypeSyntax, errTypeSyntax })))))
-                .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(lambdaExpr))));
+            return StaticCall(
+                MakeGlobalQualifiedName("Sharpy", "Result"),
+                GenericName("Try")
+                    .WithTypeArgumentList(TypeArgumentList(SeparatedList(new[] { okTypeSyntax, errTypeSyntax }))),
+                lambdaExpr);
         }
         else
         {
             // Default version: Result.Try<T>(() => operand) → Result<T, Exception>
             // C# infers T from the lambda when only one type parameter is provided
-            return InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    MakeGlobalQualifiedName("Sharpy", "Result"),
-                    IdentifierName("Try")))
-                .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(lambdaExpr))));
+            return StaticCall(MakeGlobalQualifiedName("Sharpy", "Result"), IdentifierName("Try"), lambdaExpr);
         }
     }
 
@@ -786,18 +778,12 @@ internal partial class RoslynEmitter
 
         // global::Sharpy.Result<TOk, TErr>
         TypeSyntax resultTypeSyntax = QualifiedName(
-            AliasQualifiedName(IdentifierName(Token(SyntaxKind.GlobalKeyword)), IdentifierName("Sharpy")),
+            MakeGlobalQualifiedName("Sharpy"),
             GenericName("Result")
                 .WithTypeArgumentList(TypeArgumentList(SeparatedList(new[] { okTypeSyntax, errTypeSyntax }))));
 
         // try { return global::Sharpy.Result<T, E>.Ok(operand); }
-        var okReturn = ReturnStatement(
-            InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    resultTypeSyntax,
-                    IdentifierName("Ok")))
-            .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(operandExpr)))));
+        var okReturn = ReturnStatement(StaticCall(resultTypeSyntax, IdentifierName("Ok"), operandExpr));
 
         var tryBlock = Block(okReturn);
 
@@ -809,13 +795,7 @@ internal partial class RoslynEmitter
             var catchType = _typeMapper.MapType(typeAnnotation);
 
             var errReturn = ReturnStatement(
-                InvocationExpression(
-                    MemberAccessExpression(
-                        SyntaxKind.SimpleMemberAccessExpression,
-                        resultTypeSyntax,
-                        IdentifierName("Err")))
-                .WithArgumentList(ArgumentList(SingletonSeparatedList(
-                    Argument(IdentifierName(CatchVarName))))));
+                StaticCall(resultTypeSyntax, IdentifierName("Err"), IdentifierName(CatchVarName)));
 
             catchClauses.Add(CatchClause()
                 .WithDeclaration(CatchDeclaration(catchType).WithIdentifier(Identifier(CatchVarName)))
@@ -856,7 +836,7 @@ internal partial class RoslynEmitter
                 SyntaxKind.SimpleMemberAccessExpression,
                 MemberAccessExpression(
                     SyntaxKind.SimpleMemberAccessExpression,
-                    AliasQualifiedName(IdentifierName(Token(SyntaxKind.GlobalKeyword)), IdentifierName("Sharpy")),
+                    MakeGlobalQualifiedName("Sharpy"),
                     IdentifierName("Optional")),
                 IdentifierName("From")))
             .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(operand))));
@@ -876,15 +856,7 @@ internal partial class RoslynEmitter
     /// no operand is spliced more than once (unlike an inline sign-adjust).
     /// </summary>
     private ExpressionSyntax GenerateFloorModulo(ExpressionSyntax left, ExpressionSyntax right)
-    {
-        return InvocationExpression(
-            MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                MakeGlobalQualifiedName("Sharpy", "Builtins"),
-                IdentifierName("FloorMod")))
-            .AddArgumentListArguments(
-                Argument(left),
-                Argument(right));
-    }
+        => StaticCall(MakeGlobalQualifiedName("Sharpy", "Builtins"), IdentifierName("FloorMod"), left, right);
 
     /// <summary>
     /// Single routing seam for <c>%</c> — used by both the binary-operator site and the
@@ -944,15 +916,7 @@ internal partial class RoslynEmitter
     /// </para>
     /// </summary>
     private ExpressionSyntax GenerateDecimalModulo(ExpressionSyntax left, ExpressionSyntax right)
-    {
-        return InvocationExpression(
-            MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                MakeGlobalQualifiedName("Sharpy", "Builtins"),
-                IdentifierName("DecimalMod")))
-            .AddArgumentListArguments(
-                Argument(left),
-                Argument(right));
-    }
+        => StaticCall(MakeGlobalQualifiedName("Sharpy", "Builtins"), IdentifierName("DecimalMod"), left, right);
 
     /// <summary>
     /// Single routing seam for <c>**</c> — used by both the binary-operator site and the
@@ -1042,15 +1006,7 @@ internal partial class RoslynEmitter
     /// exponentiation arm of <see cref="GeneratePowerValue"/>.
     /// </summary>
     private ExpressionSyntax GenerateDoublePow(ExpressionSyntax left, ExpressionSyntax right)
-    {
-        return InvocationExpression(
-            MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                MakeGlobalQualifiedName("System", "Math"),
-                IdentifierName("Pow")))
-            .AddArgumentListArguments(
-                Argument(left),
-                Argument(right));
-    }
+        => StaticCall(MakeGlobalQualifiedName("System", "Math"), IdentifierName("Pow"), left, right);
 
     /// <summary>
     /// Generates <c>global::Sharpy.Builtins.FloatPow(left, right)</c> — the float64/float32
@@ -1060,30 +1016,16 @@ internal partial class RoslynEmitter
     /// <c>Infinity</c>, not an error.
     /// </summary>
     private ExpressionSyntax GenerateGuardedFloatPow(ExpressionSyntax left, ExpressionSyntax right)
-    {
-        return InvocationExpression(
-            MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                MakeGlobalQualifiedName("Sharpy", "Builtins"),
-                IdentifierName("FloatPow")))
-            .AddArgumentListArguments(
-                Argument(left),
-                Argument(right));
-    }
+        => StaticCall(MakeGlobalQualifiedName("Sharpy", "Builtins"), IdentifierName("FloatPow"), left, right);
 
     private ExpressionSyntax GenerateCheckedIntPow(
         ExpressionSyntax left,
         ExpressionSyntax right,
         SyntaxKind leftCastKind,
         SyntaxKind rightCastKind)
-    {
-        return InvocationExpression(
-            MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                MakeGlobalQualifiedName("Sharpy", "Builtins"),
-                IdentifierName("CheckedIntPow")))
-            .AddArgumentListArguments(
-                Argument(CastExpression(PredefinedType(Token(leftCastKind)), ParenthesizedExpression(left))),
-                Argument(CastExpression(PredefinedType(Token(rightCastKind)), ParenthesizedExpression(right))));
-    }
+        => StaticCall(MakeGlobalQualifiedName("Sharpy", "Builtins"), IdentifierName("CheckedIntPow"),
+            CastExpression(PredefinedType(Token(leftCastKind)), ParenthesizedExpression(left)),
+            CastExpression(PredefinedType(Token(rightCastKind)), ParenthesizedExpression(right)));
 
     /// <summary>
     /// Single routing seam for <c>/</c> — used by both the binary-operator site and the augmented
@@ -1121,15 +1063,7 @@ internal partial class RoslynEmitter
         => CastExpression(PredefinedType(Token(SyntaxKind.DoubleKeyword)), ParenthesizedExpression(left));
 
     private ExpressionSyntax GenerateTrueDiv(ExpressionSyntax left, ExpressionSyntax right)
-    {
-        return InvocationExpression(
-            MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                MakeGlobalQualifiedName("Sharpy", "Builtins"),
-                IdentifierName("TrueDiv")))
-            .AddArgumentListArguments(
-                Argument(left),
-                Argument(right));
-    }
+        => StaticCall(MakeGlobalQualifiedName("Sharpy", "Builtins"), IdentifierName("TrueDiv"), left, right);
 
     /// <summary>
     /// Single routing seam for <c>//</c> — used by both the binary-operator site and the
@@ -1190,15 +1124,7 @@ internal partial class RoslynEmitter
     /// </para>
     /// </summary>
     private ExpressionSyntax GenerateDecimalFloorDivision(ExpressionSyntax left, ExpressionSyntax right)
-    {
-        return InvocationExpression(
-            MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                MakeGlobalQualifiedName("Sharpy", "Builtins"),
-                IdentifierName("DecimalFloorDiv")))
-            .AddArgumentListArguments(
-                Argument(left),
-                Argument(right));
-    }
+        => StaticCall(MakeGlobalQualifiedName("Sharpy", "Builtins"), IdentifierName("DecimalFloorDiv"), left, right);
 
     /// <summary>
     /// Generates floor division expression with correct Python semantics.
@@ -1230,13 +1156,5 @@ internal partial class RoslynEmitter
     /// </para>
     /// </summary>
     private ExpressionSyntax GenerateFloorDivision(ExpressionSyntax left, ExpressionSyntax right)
-    {
-        return InvocationExpression(
-            MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                MakeGlobalQualifiedName("Sharpy", "Builtins"),
-                IdentifierName("FloorDiv")))
-            .AddArgumentListArguments(
-                Argument(left),
-                Argument(right));
-    }
+        => StaticCall(MakeGlobalQualifiedName("Sharpy", "Builtins"), IdentifierName("FloorDiv"), left, right);
 }

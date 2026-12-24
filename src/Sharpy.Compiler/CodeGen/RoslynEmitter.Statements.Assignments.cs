@@ -269,36 +269,17 @@ internal partial class RoslynEmitter
             var objectType = GetExpressionSemanticType(indexAccess.Object);
             if (objectType is Semantic.GenericType { Name: BuiltinNames.Array })
             {
-                var arrayHelpersSetItem = InvocationExpression(
-                    MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                        MakeGlobalQualifiedName("Sharpy", "ArrayHelpers"),
-                        IdentifierName("SetItem")));
+                var arrayHelpers = MakeGlobalQualifiedName("Sharpy", "ArrayHelpers");
 
                 if (assign.Operator == AssignmentOperator.Assign)
-                {
-                    return ExpressionStatement(
-                        arrayHelpersSetItem.AddArgumentListArguments(
-                            Argument(obj),
-                            Argument(index),
-                            Argument(value)));
-                }
+                    return ExpressionStatement(StaticCall(arrayHelpers, IdentifierName("SetItem"), obj, index, value));
 
                 // Compound assignment (+=, -=, etc.): read via GetItem, compute, write via SetItem
-                var getItem = InvocationExpression(
-                    MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                        MakeGlobalQualifiedName("Sharpy", "ArrayHelpers"),
-                        IdentifierName("GetItem")))
-                    .AddArgumentListArguments(
-                        Argument(obj),
-                        Argument(index));
+                var getItem = StaticCall(arrayHelpers, IdentifierName("GetItem"), obj, index);
 
                 var augmented = GenerateAugmentedValue(assign.Operator, getItem, value, assign.Target, assign.Value, assign);
 
-                return ExpressionStatement(
-                    arrayHelpersSetItem.AddArgumentListArguments(
-                        Argument(obj),
-                        Argument(index),
-                        Argument(augmented)));
+                return ExpressionStatement(StaticCall(arrayHelpers, IdentifierName("SetItem"), obj, index, augmented));
             }
 
             var elementAccess = ElementAccessExpression(obj)
@@ -1403,15 +1384,8 @@ internal partial class RoslynEmitter
                     var objectType = GetExpressionSemanticType(indexAccess.Object);
                     if (objectType is Semantic.GenericType { Name: BuiltinNames.Array })
                     {
-                        return ExpressionStatement(
-                            InvocationExpression(
-                                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                                    MakeGlobalQualifiedName("Sharpy", "ArrayHelpers"),
-                                    IdentifierName("SetItem")))
-                                .AddArgumentListArguments(
-                                    Argument(obj),
-                                    Argument(index),
-                                    Argument(value)));
+                        return ExpressionStatement(StaticCall(
+                            MakeGlobalQualifiedName("Sharpy", "ArrayHelpers"), IdentifierName("SetItem"), obj, index, value));
                     }
 
                     return ExpressionStatement(

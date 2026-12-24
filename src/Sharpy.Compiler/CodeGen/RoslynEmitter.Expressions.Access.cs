@@ -286,11 +286,8 @@ internal partial class RoslynEmitter
                 if (funcName.Name == BuiltinNames.Iter && call.Arguments.Length == 1
                     && GetExpressionSemanticType(call.Arguments[0]) == SemanticType.Str)
                 {
-                    return InvocationExpression(
-                        MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                            MakeGlobalQualifiedName("Sharpy", "StringHelpers"),
-                            IdentifierName("Iterate")))
-                        .AddArgumentListArguments(Argument(allArgs[0].Expression));
+                    return StaticCall(
+                        MakeGlobalQualifiedName("Sharpy", "StringHelpers"), IdentifierName("Iterate"), allArgs[0].Expression);
                 }
 
                 // len(s) on strings → s.Length (string doesn't implement ISized)
@@ -1605,11 +1602,8 @@ internal partial class RoslynEmitter
         if (name == BuiltinNames.Reversed && call.Arguments.Length > 0
             && GetExpressionSemanticType(call.Arguments[0]) == SemanticType.Str)
         {
-            return InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                    MakeGlobalQualifiedName("Sharpy", "StringHelpers"),
-                    IdentifierName("Reversed")))
-                .AddArgumentListArguments(Argument(allArgs[0].Expression));
+            return StaticCall(
+                MakeGlobalQualifiedName("Sharpy", "StringHelpers"), IdentifierName("Reversed"), allArgs[0].Expression);
         }
 
         // For reversed(): if the argument type has __reversed__, cast to IReverseEnumerable<T>
@@ -1631,8 +1625,7 @@ internal partial class RoslynEmitter
             {
                 // Cast argument to IReverseEnumerable<T> to select the correct overload
                 var iReverseType = QualifiedName(
-                    AliasQualifiedName(IdentifierName(Token(SyntaxKind.GlobalKeyword)),
-                        IdentifierName("Sharpy")),
+                    MakeGlobalQualifiedName("Sharpy"),
                     GenericName("IReverseEnumerable")
                         .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(typeArg))));
                 var castExpr = Cast(iReverseType, allArgs[0].Expression);
@@ -1793,12 +1786,7 @@ internal partial class RoslynEmitter
                 // enum_instance.name -> global::Sharpy.Builtins.EnumName(enum_instance): the python
                 // name channel str()/repr() read too, not the CLR member name (#2069).
                 default:
-                    return InvocationExpression(
-                            MemberAccessExpression(
-                                SyntaxKind.SimpleMemberAccessExpression,
-                                MakeGlobalQualifiedName("Sharpy", "Builtins"),
-                                IdentifierName("EnumName")))
-                        .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(obj))));
+                    return StaticCall(MakeGlobalQualifiedName("Sharpy", "Builtins"), IdentifierName("EnumName"), obj);
             }
         }
 
@@ -2352,18 +2340,12 @@ internal partial class RoslynEmitter
         {
             // String indexing: s[i] -> StringHelpers.GetItem(s, i) to return string, not char,
             // and to support negative indexing.
-            IndexAccessLowering.String => InvocationExpression(
-                    MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                        MakeGlobalQualifiedName("Sharpy", "StringHelpers"),
-                        IdentifierName("GetItem")))
-                .AddArgumentListArguments(Argument(objExpr), Argument(index)),
+            IndexAccessLowering.String => StaticCall(
+                MakeGlobalQualifiedName("Sharpy", "StringHelpers"), IdentifierName("GetItem"), objExpr, index),
 
             // Array indexing: arr[i] -> ArrayHelpers.GetItem(arr, i) to support negative indexing.
-            IndexAccessLowering.Array => InvocationExpression(
-                    MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                        MakeGlobalQualifiedName("Sharpy", "ArrayHelpers"),
-                        IdentifierName("GetItem")))
-                .AddArgumentListArguments(Argument(objExpr), Argument(index)),
+            IndexAccessLowering.Array => StaticCall(
+                MakeGlobalQualifiedName("Sharpy", "ArrayHelpers"), IdentifierName("GetItem"), objExpr, index),
 
             // Provably non-negative list access: xs[i] -> xs.GetItemUnchecked(i), skipping the
             // negative-index Normalize the ordinary indexer runs (#1052). The TypeChecker proved
@@ -2435,15 +2417,8 @@ internal partial class RoslynEmitter
         var end = bounds[1] ?? LiteralExpression(SyntaxKind.NullLiteralExpression);
         var step = bounds[2] ?? LiteralExpression(SyntaxKind.NullLiteralExpression);
 
-        return InvocationExpression(
-            MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                MakeGlobalQualifiedName("Sharpy", "Slice"),
-                IdentifierName("GetSlice")))
-            .AddArgumentListArguments(
-                Argument(obj),
-                Argument(start),
-                Argument(end),
-                Argument(step));
+        return StaticCall(MakeGlobalQualifiedName("Sharpy", "Slice"), IdentifierName("GetSlice"),
+            SeparatedList(new[] { Argument(obj), Argument(start), Argument(end), Argument(step) }));
     }
 
     /// <summary>
@@ -2567,13 +2542,8 @@ internal partial class RoslynEmitter
             }
             else
             {
-                sliceArgs.Add(Argument(
-                    InvocationExpression(
-                        MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                            MakeGlobalQualifiedName("Sharpy", "SliceSpec"),
-                            IdentifierName("At")))
-                    .AddArgumentListArguments(
-                        Argument(generated[cursor++]))));
+                sliceArgs.Add(Argument(StaticCall(
+                    MakeGlobalQualifiedName("Sharpy", "SliceSpec"), IdentifierName("At"), generated[cursor++])));
             }
         }
 

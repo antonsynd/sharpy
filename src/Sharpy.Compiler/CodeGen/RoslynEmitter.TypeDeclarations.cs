@@ -1347,16 +1347,10 @@ internal partial class RoslynEmitter
                 Parameter(Identifier("formatProvider"))
                     .WithType(NullableType(MakeGlobalQualifiedName("System", "IFormatProvider")))
             })))
-            .WithExpressionBody(ArrowExpressionClause(InvocationExpression(
-                    MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                        MakeGlobalQualifiedName("Sharpy", "PyFormat"), IdentifierName("Apply")))
-                .WithArgumentList(ArgumentList(SeparatedList(new[]
-                {
-                    Argument(IdentifierName("Value")),
-                    Argument(BinaryExpression(SyntaxKind.CoalesceExpression,
-                        IdentifierName("format"),
-                        MakeStringLiteral("")))
-                })))))
+            .WithExpressionBody(ArrowExpressionClause(StaticCall(
+                MakeGlobalQualifiedName("Sharpy", "PyFormat"), IdentifierName("Apply"),
+                IdentifierName("Value"),
+                BinaryExpression(SyntaxKind.CoalesceExpression, IdentifierName("format"), MakeStringLiteral("")))))
             .WithSemicolonToken(Token(SyntaxKind.SemicolonToken)));
 
         // string global::Sharpy.IRepr.Repr() => "<" + global::Sharpy.PyFormat.PyTypeName(GetType())
@@ -1365,15 +1359,10 @@ internal partial class RoslynEmitter
         // member or an enum spelled `repr`/`Repr` cannot collide (CS0102/CS0542).
         ExpressionSyntax Concat(ExpressionSyntax left, ExpressionSyntax right)
             => BinaryExpression(SyntaxKind.AddExpression, left, right);
-        var pyTypeName = InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                    MakeGlobalQualifiedName("Sharpy", "PyFormat"), IdentifierName("PyTypeName")))
-            .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(
-                InvocationExpression(IdentifierName("GetType"))))));
-        var valueRepr = InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                    MakeGlobalQualifiedName("Sharpy", "Builtins"), IdentifierName("Repr")))
-            .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(IdentifierName(StringEnumShape.ValueProperty)))));
+        var pyTypeName = StaticCall(MakeGlobalQualifiedName("Sharpy", "PyFormat"), IdentifierName("PyTypeName"),
+            InvocationExpression(IdentifierName("GetType")));
+        var valueRepr = StaticCall(MakeGlobalQualifiedName("Sharpy", "Builtins"), IdentifierName("Repr"),
+            IdentifierName(StringEnumShape.ValueProperty));
         members.Add(MethodDeclaration(stringType, Identifier(StringEnumShape.ReprMethod))
             .WithExplicitInterfaceSpecifier(ExplicitInterfaceSpecifier(MakeGlobalQualifiedName("Sharpy", "IRepr")))
             .WithParameterList(ParameterList())

@@ -797,13 +797,44 @@ internal partial class RoslynEmitter : ICodeEmitter
     /// <param name="parts">The namespace/type segments after global:: (e.g., "Sharpy", "Builtins", "Len").</param>
     internal static NameSyntax MakeGlobalQualifiedName(params string[] parts)
     {
-        NameSyntax name = AliasQualifiedName(
-            IdentifierName(Token(SyntaxKind.GlobalKeyword)),
-            EscapedIdentifierName(parts[0]));
+        var name = MakeGlobalQualifiedName(parts[0]);
         for (int i = 1; i < parts.Length; i++)
             name = QualifiedName(name, EscapedIdentifierName(parts[i]));
         return name;
     }
+
+    /// <summary><c>global::first</c>, without the <c>params</c> array.</summary>
+    internal static NameSyntax MakeGlobalQualifiedName(string first) =>
+        AliasQualifiedName(IdentifierName(Token(SyntaxKind.GlobalKeyword)), EscapedIdentifierName(first));
+
+    /// <summary><c>global::first.second</c>, without the <c>params</c> array.</summary>
+    internal static NameSyntax MakeGlobalQualifiedName(string first, string second) =>
+        QualifiedName(MakeGlobalQualifiedName(first), EscapedIdentifierName(second));
+
+    /// <summary>
+    /// <c>type.method(arguments)</c> over a type name. The caller passes the spelling of
+    /// <paramref name="type"/> (<c>global::</c> or plain), so the receiver is always primary and needs no
+    /// <see cref="EmittedTreePrecedence"/> operand. An argument with a name or a <c>ref</c> kind goes
+    /// through this overload; the others take plain values.
+    /// </summary>
+    private static InvocationExpressionSyntax StaticCall(
+        TypeSyntax type, SimpleNameSyntax method, SeparatedSyntaxList<ArgumentSyntax> arguments) =>
+        InvocationExpression(
+            MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, type, method),
+            ArgumentList(arguments));
+
+    private static InvocationExpressionSyntax StaticCall(
+        TypeSyntax type, SimpleNameSyntax method, ExpressionSyntax argument) =>
+        StaticCall(type, method, SingletonSeparatedList(Argument(argument)));
+
+    private static InvocationExpressionSyntax StaticCall(
+        TypeSyntax type, SimpleNameSyntax method, ExpressionSyntax first, ExpressionSyntax second) =>
+        StaticCall(type, method, SeparatedList(new[] { Argument(first), Argument(second) }));
+
+    private static InvocationExpressionSyntax StaticCall(
+        TypeSyntax type, SimpleNameSyntax method,
+        ExpressionSyntax first, ExpressionSyntax second, ExpressionSyntax third) =>
+        StaticCall(type, method, SeparatedList(new[] { Argument(first), Argument(second), Argument(third) }));
 
     /// <summary>
     /// Parses a C# name that may carry a <c>global::</c> alias prefix into proper Roslyn syntax. A

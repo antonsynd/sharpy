@@ -546,10 +546,8 @@ internal partial class RoslynEmitter
                         TriviaList())));
 
                 // Parenthesized: the `::` of `global::` would otherwise open the hole's format spec.
-                parts.Add(Interpolation(ParenthesizedExpression(InvocationExpression(
-                        MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                            MakeGlobalQualifiedName("Sharpy", "Builtins"), IdentifierName("Repr")))
-                    .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(IdentifierName(propName))))))));
+                parts.Add(Interpolation(ParenthesizedExpression(StaticCall(
+                    MakeGlobalQualifiedName("Sharpy", "Builtins"), IdentifierName("Repr"), IdentifierName(propName)))));
             }
 
             parts.Add(InterpolatedStringText()

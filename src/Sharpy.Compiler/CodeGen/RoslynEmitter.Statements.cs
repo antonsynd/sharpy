@@ -547,13 +547,8 @@ internal partial class RoslynEmitter
         {
             var delta = ordered[2]!;
             // global::System.Math.Abs(actual - expected) <= delta
-            var absExpr = InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    MakeGlobalQualifiedName("System", "Math"),
-                    IdentifierName("Abs")))
-                .AddArgumentListArguments(Argument(
-                    Binary(SyntaxKind.SubtractExpression, actual, expected)));
+            var absExpr = StaticCall(MakeGlobalQualifiedName("System", "Math"), IdentifierName("Abs"),
+                Binary(SyntaxKind.SubtractExpression, actual, expected));
             var condition = Binary(SyntaxKind.LessThanOrEqualExpression, absExpr, delta);
             return ExpressionStatement(InvocationExpression(
                     MemberAccessExpression(
@@ -618,12 +613,7 @@ internal partial class RoslynEmitter
     /// inference), matching the lowering of the sorted() builtin.
     /// </summary>
     private ExpressionSyntax SortedCall(Expression arg)
-        => InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    MakeGlobalQualifiedName("Sharpy", "Builtins"),
-                    IdentifierName("Sorted")))
-            .AddArgumentListArguments(Argument(GenerateExpression(arg)));
+        => StaticCall(MakeGlobalQualifiedName("Sharpy", "Builtins"), IdentifierName("Sorted"), GenerateExpression(arg));
 
     /// <summary>
     /// Returns true if the given call targets unittest.assert_regex (bare or qualified).

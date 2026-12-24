@@ -561,13 +561,12 @@ internal partial class RoslynEmitter
         if (_context.SemanticInfo?.GetIterableProjection(containerNode) is
             { Kind: IterableProjectionKind.Direct } iterated)
         {
-            return InvocationExpression(
-                    MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                        MakeGlobalQualifiedName("System", "Linq", "Enumerable"),
-                        GenericName(Identifier("Contains"))
-                            .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(
-                                _typeMapper.MapSemanticType(iterated.ElementType))))))
-                .AddArgumentListArguments(Argument(container), Argument(needle));
+            return StaticCall(
+                MakeGlobalQualifiedName("System", "Linq", "Enumerable"),
+                GenericName(Identifier("Contains"))
+                    .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(
+                        _typeMapper.MapSemanticType(iterated.ElementType)))),
+                container, needle);
         }
 
         var projected = ApplyIterableProjection(containerNode, container);
@@ -581,15 +580,7 @@ internal partial class RoslynEmitter
     /// (<see cref="OperatorLoweringKind.StringRepeatStrLeft"/>, #1623).
     /// </summary>
     private ExpressionSyntax GenerateStringRepeat(ExpressionSyntax str, ExpressionSyntax count)
-    {
-        return InvocationExpression(
-            MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                MakeGlobalQualifiedName("Sharpy", "StringHelpers"),
-                IdentifierName("Repeat")))
-            .AddArgumentListArguments(
-                Argument(str),
-                Argument(count));
-    }
+        => StaticCall(MakeGlobalQualifiedName("Sharpy", "StringHelpers"), IdentifierName("Repeat"), str, count);
 
     /// <summary>
     /// <c>global::Sharpy.StringHelpers.Repeat(count, str)</c> — <c>n * s</c> with the string on the
@@ -597,15 +588,7 @@ internal partial class RoslynEmitter
     /// (<c>int</c> and <c>long</c>), so the left operand is evaluated first (P93 D2, #2645).
     /// </summary>
     private ExpressionSyntax GenerateCountFirstStringRepeat(ExpressionSyntax count, ExpressionSyntax str)
-    {
-        return InvocationExpression(
-            MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                MakeGlobalQualifiedName("Sharpy", "StringHelpers"),
-                IdentifierName("Repeat")))
-            .AddArgumentListArguments(
-                Argument(count),
-                Argument(str));
-    }
+        => StaticCall(MakeGlobalQualifiedName("Sharpy", "StringHelpers"), IdentifierName("Repeat"), count, str);
 
     /// <summary>
     /// Generate a matrix-multiplication call: <c>left @ right → left.MatMul(right)</c>.
@@ -1617,12 +1600,8 @@ internal partial class RoslynEmitter
                 PredefinedType(Token(HubTypeKeyword(lowering.SourceHubType))),
                 IsTrivialExpression_ForHub(value) ? value : ParenthesizedExpression(value));
 
-        return InvocationExpression(
-            MemberAccessExpression(
-                SyntaxKind.SimpleMemberAccessExpression,
-                MakeGlobalQualifiedName("Sharpy", helperClass),
-                IdentifierName(lowering.HelperMethod!)))
-            .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(argument))));
+        return StaticCall(
+            MakeGlobalQualifiedName("Sharpy", helperClass), IdentifierName(lowering.HelperMethod!), argument);
     }
 
     /// <summary>Maps a recorded hub name to its C# keyword token.</summary>

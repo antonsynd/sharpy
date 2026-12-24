@@ -619,11 +619,8 @@ internal partial class RoslynEmitter
         var iterLowering = _context.SemanticInfo?.GetIterationLowering(forStmt.Iterator);
         if (iterLowering?.Kind == IterationLoweringKind.StringChars)
         {
-            iterator = InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                    MakeGlobalQualifiedName("Sharpy", "StringHelpers"),
-                    IdentifierName("Iterate")))
-                .AddArgumentListArguments(Argument(iterator));
+            iterator = StaticCall(
+                MakeGlobalQualifiedName("Sharpy", "StringHelpers"), IdentifierName("Iterate"), iterator);
         }
         else if (iterLowering?.Kind is IterationLoweringKind.EnumValues or IterationLoweringKind.StringEnumValues)
         {
@@ -1007,22 +1004,15 @@ internal partial class RoslynEmitter
     private ExpressionSyntax BuildApproxSuccessCondition(ApproxParts parts)
     {
         var doubleType = PredefinedType(Token(SyntaxKind.DoubleKeyword));
-        var diff = InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                    MakeGlobalQualifiedName("System", "Math"), IdentifierName("Abs")))
-            .AddArgumentListArguments(Argument(
-                BinaryExpression(SyntaxKind.SubtractExpression,
-                    CastExpression(doubleType, ParenthesizedExpression(parts.Actual)),
-                    CastExpression(doubleType, ParenthesizedExpression(parts.Expected)))));
+        var diff = StaticCall(MakeGlobalQualifiedName("System", "Math"), IdentifierName("Abs"),
+            BinaryExpression(SyntaxKind.SubtractExpression,
+                CastExpression(doubleType, ParenthesizedExpression(parts.Actual)),
+                CastExpression(doubleType, ParenthesizedExpression(parts.Expected))));
 
         if (parts.IsPlaces)
         {
-            var rounded = InvocationExpression(
-                    MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                        MakeGlobalQualifiedName("System", "Math"), IdentifierName("Round")))
-                .AddArgumentListArguments(
-                    Argument(diff),
-                    Argument(CastExpression(PredefinedType(Token(SyntaxKind.IntKeyword)), ParenthesizedExpression(parts.Tolerance))));
+            var rounded = StaticCall(MakeGlobalQualifiedName("System", "Math"), IdentifierName("Round"), diff,
+                CastExpression(PredefinedType(Token(SyntaxKind.IntKeyword)), ParenthesizedExpression(parts.Tolerance)));
             return BinaryExpression(SyntaxKind.EqualsExpression, rounded,
                 LiteralExpression(SyntaxKind.NumericLiteralExpression, Literal(0.0)));
         }
@@ -1234,14 +1224,9 @@ internal partial class RoslynEmitter
                 EscapedIdentifierName(localName!),
                 IdentifierName("Message"));
 
-            var isMatchCall = InvocationExpression(
-                    MemberAccessExpression(
-                        SyntaxKind.SimpleMemberAccessExpression,
-                        MakeGlobalQualifiedName("System", "Text", "RegularExpressions", "Regex"),
-                        IdentifierName("IsMatch")))
-                .AddArgumentListArguments(
-                    Argument(messageAccess),
-                    Argument(GenerateExpression(matchExpr)));
+            var isMatchCall = StaticCall(
+                MakeGlobalQualifiedName("System", "Text", "RegularExpressions", "Regex"),
+                IdentifierName("IsMatch"), messageAccess, GenerateExpression(matchExpr));
 
             // "Expected the raised {E}'s message to match <pattern>, but it was: <message>"
             var failureMessage = BinaryExpression(
@@ -1465,10 +1450,7 @@ internal partial class RoslynEmitter
         var excTbOptInner = GetOptionalInnerSyntax(exitMethodSymbol.Parameters[3].Type);
 
         // Exception? __exc_N = null;
-        var excTypeSyntax = NullableType(
-            QualifiedName(
-                AliasQualifiedName(IdentifierName(Token(SyntaxKind.GlobalKeyword)), IdentifierName("System")),
-                IdentifierName("Exception")));
+        var excTypeSyntax = NullableType(MakeGlobalQualifiedName("System", "Exception"));
         var excDecl = DeclareLocal(excTypeSyntax, EscapedIdentifier(excVarName),
             LiteralExpression(SyntaxKind.NullLiteralExpression));
 
@@ -1512,10 +1494,7 @@ internal partial class RoslynEmitter
 
         // catch (Exception __e_N) { ... }
         var catchClause = CatchClause()
-            .WithDeclaration(CatchDeclaration(
-                QualifiedName(
-                    AliasQualifiedName(IdentifierName(Token(SyntaxKind.GlobalKeyword)), IdentifierName("System")),
-                    IdentifierName("Exception")))
+            .WithDeclaration(CatchDeclaration(MakeGlobalQualifiedName("System", "Exception"))
                 .WithIdentifier(Identifier(ePrime)))
             .WithBlock(catchBlock);
 
@@ -1582,19 +1561,14 @@ internal partial class RoslynEmitter
 
         // global::Sharpy.Optional<T>
         var optionalT = QualifiedName(
-            AliasQualifiedName(IdentifierName(Token(SyntaxKind.GlobalKeyword)), IdentifierName("Sharpy")),
+            MakeGlobalQualifiedName("Sharpy"),
             GenericName(Identifier("Optional"))
                 .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(innerType))));
 
         if (isSome && value != null)
         {
             // Optional<T>.Some(value)
-            return InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    optionalT,
-                    IdentifierName("Some")))
-                .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(value))));
+            return StaticCall(optionalT, IdentifierName("Some"), value);
         }
 
         // Optional<T>.None
