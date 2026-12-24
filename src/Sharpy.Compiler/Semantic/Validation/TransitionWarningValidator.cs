@@ -90,22 +90,12 @@ internal sealed class TransitionWarningValidator : ValidatingAstWalker
         base.VisitAssignment(node);
     }
 
-    /// <summary>
-    /// The function body currently being walked, which is the scope the alias query searches.
-    /// Null at module level; saved and restored so a nested def does not leak its body outward.
-    /// </summary>
-    private IReadOnlyList<Statement>? _enclosingBody;
-
     public override void VisitFunctionDef(FunctionDef node)
     {
         CheckUnnecessaryStaticDecorator(node);
         CheckHomogeneousVariadic(node);
         CheckNoClassmethod(node);
-
-        var enclosing = _enclosingBody;
-        _enclosingBody = node.Body;
         base.VisitFunctionDef(node);
-        _enclosingBody = enclosing;
     }
 
     public override void VisitIndexAccess(IndexAccess node)
@@ -131,11 +121,11 @@ internal sealed class TransitionWarningValidator : ValidatingAstWalker
         if (!IsBuiltinLenCall(node))
             return;
 
-        if (!ContainsNonBmpChar(strLit.Value))
+        if (!strLit.Value.Any(char.IsHighSurrogate))
             return;
 
         var utf16Length = strLit.Value.Length;
-        var codePointCount = CountCodePoints(strLit.Value);
+        var codePointCount = strLit.Value.EnumerateRunes().Count();
 
         AddHint(
             $"len() on this string returns the UTF-16 code-unit count ({utf16Length}), "
@@ -180,38 +170,6 @@ internal sealed class TransitionWarningValidator : ValidatingAstWalker
             return builtinOverloads.Contains(fs);
 
         return true;
-    }
-
-    private static bool ContainsNonBmpChar(string value)
-    {
-        for (int i = 0; i < value.Length; i++)
-        {
-            if (char.IsHighSurrogate(value[i]))
-                return true;
-        }
-        return false;
-    }
-
-    private static int CountCodePoints(string value)
-    {
-        int count = 0;
-        for (int i = 0; i < value.Length;)
-        {
-            // A well-formed surrogate pair encodes a single non-BMP code point.
-            if (i + 1 < value.Length
-                && char.IsHighSurrogate(value[i])
-                && char.IsLowSurrogate(value[i + 1]))
-            {
-                count++;
-                i += 2;
-            }
-            else
-            {
-                count++;
-                i++;
-            }
-        }
-        return count;
     }
 
     // ──────────────────────────────────────────────────────────────────────
