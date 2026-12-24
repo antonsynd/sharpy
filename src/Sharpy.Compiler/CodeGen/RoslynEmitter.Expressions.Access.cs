@@ -908,7 +908,7 @@ internal partial class RoslynEmitter
             case GenericReferenceKind.ModuleFunction:
                 return indexAccess.Object is MemberAccess moduleFuncAccess
                        && reference.TargetSymbol is FunctionSymbol moduleFuncSymbol
-                    ? GenerateModuleGenericFunctionCall(indexAccess, reference, moduleFuncAccess, moduleFuncSymbol, call)
+                    ? GenerateGenericMemberCall(indexAccess, reference, moduleFuncAccess, moduleFuncSymbol, call)
                     : null;
 
             case GenericReferenceKind.ModuleType:
@@ -921,7 +921,7 @@ internal partial class RoslynEmitter
             case GenericReferenceKind.BclInstanceMethod:
                 return indexAccess.Object is MemberAccess methodAccess
                        && reference.TargetSymbol is FunctionSymbol methodSymbol
-                    ? GenerateInstanceGenericMethodCall(indexAccess, reference, methodAccess, methodSymbol, call)
+                    ? GenerateGenericMemberCall(indexAccess, reference, methodAccess, methodSymbol, call)
                     : null;
 
             case GenericReferenceKind.BclExtensionMethod:
@@ -1121,49 +1121,38 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Generic function call on an imported module: <c>json.loads[int](text)</c> →
-    /// <c>Json.Loads&lt;int&gt;(text)</c>. <paramref name="funcSymbol"/> is the exported function the
-    /// resolver bound the member to, so no export table is re-scanned here (#1143).
+    /// Emits a call with explicit type arguments of a function on an imported module or a method of an
+    /// instance: <c>json.loads[int](text)</c> → <c>Json.Loads&lt;int&gt;(text)</c>;
+    /// <c>recv.convert[int](x)</c> → <c>recv.Convert&lt;int&gt;(x)</c> (#1133), including the raw-BCL
+    /// receivers the reflection path resolves (#1136). <paramref name="target"/> is the function or
+    /// method the resolver bound, so no export table is re-scanned here (#1143) and this is a pure
+    /// translator.
     /// </summary>
-    private ExpressionSyntax GenerateModuleGenericFunctionCall(
+    private ExpressionSyntax GenerateGenericMemberCall(
         IndexAccess indexAccess, GenericReference reference, MemberAccess memberAccess,
-        FunctionSymbol funcSymbol, FunctionCall call)
+        FunctionSymbol target, FunctionCall call)
     {
         var typeArgsSyntax = MapTypeReferenceTypeArguments(indexAccess, reference);
         var genericMethodName = GenericName(
-                NameCasing.ResolveMethod(memberAccess.Member, memberAccess.IsMemberBacktickEscaped, GetClrMethodName(funcSymbol)))
+                NameCasing.ResolveMethod(memberAccess.Member, memberAccess.IsMemberBacktickEscaped, GetClrMethodName(target)))
             .WithTypeArgumentList(TypeArgumentList(SeparatedList(typeArgsSyntax)));
 
-        var moduleExpr = GenerateExpression(memberAccess.Object);
-        var qualifiedCall = MemberAccessExpression(
-            SyntaxKind.SimpleMemberAccessExpression, moduleExpr, genericMethodName);
-
-        var allArgs = GenerateReorderedCallArguments(call, funcSymbol);
-        return InvocationExpression(qualifiedCall)
-            .WithArgumentList(ArgumentList(SeparatedList(allArgs)));
+        return InvokeGenericMember(memberAccess, genericMethodName, target, call);
     }
 
     /// <summary>
-    /// Emits an instance generic-method call with explicit type arguments:
-    /// <c>recv.convert[int](x)</c> → <c>recv.Convert&lt;int&gt;(x)</c> (#1133), including the raw-BCL
-    /// receivers the reflection path resolves (#1136). <paramref name="methodSymbol"/> is the method
-    /// the resolver bound, so this is a pure translator: it threads the receiver through a
-    /// <see cref="MemberAccessExpression"/> + <see cref="GenericName"/>.
+    /// <c>receiver.methodName(arguments)</c>: generates the receiver of <paramref name="memberAccess"/>,
+    /// then the call's arguments. With a null <paramref name="target"/> there is no parameter list to
+    /// reorder or adapt the arguments against.
     /// </summary>
-    private ExpressionSyntax GenerateInstanceGenericMethodCall(
-        IndexAccess indexAccess, GenericReference reference, MemberAccess memberAccess,
-        FunctionSymbol methodSymbol, FunctionCall call)
+    private ExpressionSyntax InvokeGenericMember(
+        MemberAccess memberAccess, GenericNameSyntax methodName, FunctionSymbol? target, FunctionCall call)
     {
-        var typeArgsSyntax = MapTypeReferenceTypeArguments(indexAccess, reference);
-        var genericMethodName = GenericName(
-                NameCasing.ResolveMethod(memberAccess.Member, memberAccess.IsMemberBacktickEscaped, GetClrMethodName(methodSymbol)))
-            .WithTypeArgumentList(TypeArgumentList(SeparatedList(typeArgsSyntax)));
-
         var receiverExpr = GenerateExpression(memberAccess.Object);
         var qualifiedCall = MemberAccessExpression(
-            SyntaxKind.SimpleMemberAccessExpression, receiverExpr, genericMethodName);
+            SyntaxKind.SimpleMemberAccessExpression, receiverExpr, methodName);
 
-        var allArgs = GenerateReorderedCallArguments(call, methodSymbol);
+        var allArgs = GenerateReorderedCallArguments(call, target);
         return InvocationExpression(qualifiedCall)
             .WithArgumentList(ArgumentList(SeparatedList(allArgs)));
     }
@@ -1185,15 +1174,9 @@ internal partial class RoslynEmitter
         var genericMethodName = GenericName(clrMethodName)
             .WithTypeArgumentList(TypeArgumentList(SeparatedList(typeArgsSyntax)));
 
-        var receiverExpr = GenerateExpression(memberAccess.Object);
-        var qualifiedCall = MemberAccessExpression(
-            SyntaxKind.SimpleMemberAccessExpression, receiverExpr, genericMethodName);
-
         // An extension method has no discovered FunctionSymbol, so there is no parameter list to
         // reorder against; the arguments are emitted in source order.
-        var allArgs = GenerateReorderedCallArguments(call, funcSymbol: null);
-        return InvocationExpression(qualifiedCall)
-            .WithArgumentList(ArgumentList(SeparatedList(allArgs)));
+        return InvokeGenericMember(memberAccess, genericMethodName, target: null, call);
     }
 
     /// <summary>
