@@ -952,6 +952,20 @@ internal partial class RoslynEmitter : ICodeEmitter
     private static LocalDeclarationStatementSyntax DeclareVar(SyntaxToken name, ExpressionSyntax initializer) =>
         DeclareLocal(IdentifierName("var"), name, initializer);
 
+    /// <summary>Builds a property's storage, <c>private [static] T name [= initializer];</c>.</summary>
+    private static FieldDeclarationSyntax BackingField(
+        TypeSyntax type, string name, bool isStatic, ExpressionSyntax? initializer)
+    {
+        var variable = VariableDeclarator(EscapedIdentifier(name));
+        if (initializer != null)
+            variable = variable.WithInitializer(EqualsValueClause(initializer));
+
+        return FieldDeclaration(VariableDeclaration(type).WithVariables(SingletonSeparatedList(variable)))
+            .WithModifiers(isStatic
+                ? TokenList(Token(SyntaxKind.PrivateKeyword), Token(SyntaxKind.StaticKeyword))
+                : TokenList(Token(SyntaxKind.PrivateKeyword)));
+    }
+
     /// <summary>
     /// Builds <c>this.name = value;</c>. The name is a plain <see cref="IdentifierName(string)"/>: an
     /// <c>@</c> in it stays in the token's ValueText, unlike <see cref="EscapedIdentifierName"/>'s.

@@ -381,20 +381,9 @@ internal partial class RoslynEmitter
             propertyType = PredefinedType(Token(SyntaxKind.ObjectKeyword));
         }
 
-        // Generate the backing field: private T _name;
-        var fieldVariable = VariableDeclarator(EscapedIdentifier(backingFieldName));
-        if (autoProp.DefaultValue != null)
-        {
-            var initExpr = GenerateExpression(autoProp.DefaultValue);
-            fieldVariable = fieldVariable.WithInitializer(EqualsValueClause(initExpr));
-        }
-
-        var fieldDeclaration = FieldDeclaration(
-            VariableDeclaration(propertyType)
-                .WithVariables(SingletonSeparatedList(fieldVariable)))
-            .WithModifiers(TokenList(Token(SyntaxKind.PrivateKeyword)));
-
-        yield return fieldDeclaration;
+        // Generate the backing field: private T _name [= default];
+        yield return BackingField(propertyType, backingFieldName, isStatic: false,
+            autoProp.DefaultValue != null ? GenerateExpression(autoProp.DefaultValue) : null);
 
         // Determine which custom accessors are provided
         var customGetter = customDefs.FirstOrDefault(p => p.Accessor == PropertyAccessor.Get);
@@ -668,18 +657,8 @@ internal partial class RoslynEmitter
         if (backingFieldName != null)
         {
             // private [static] T _Name [= default];
-            var fieldVariable = VariableDeclarator(EscapedIdentifier(backingFieldName));
-            if (defaultValue != null)
-            {
-                fieldVariable = fieldVariable.WithInitializer(EqualsValueClause(defaultValue));
-            }
-
-            var fieldModifiers = modifiers.Any(m => m.IsKind(SyntaxKind.StaticKeyword))
-                ? TokenList(Token(SyntaxKind.PrivateKeyword), Token(SyntaxKind.StaticKeyword))
-                : TokenList(Token(SyntaxKind.PrivateKeyword));
-            yield return FieldDeclaration(
-                    VariableDeclaration(propertyType).WithVariables(SingletonSeparatedList(fieldVariable)))
-                .WithModifiers(fieldModifiers);
+            yield return BackingField(propertyType, backingFieldName,
+                isStatic: modifiers.Any(m => m.IsKind(SyntaxKind.StaticKeyword)), defaultValue);
             yield return property;
             yield break;
         }
@@ -725,16 +704,8 @@ internal partial class RoslynEmitter
             : PredefinedType(Token(SyntaxKind.ObjectKeyword));
 
         // Backing field: private T _name [= default];
-        var fieldVariable = VariableDeclarator(EscapedIdentifier(backingFieldName));
-        if (propDef.DefaultValue != null)
-        {
-            var initExpr = GenerateExpression(propDef.DefaultValue);
-            fieldVariable = fieldVariable.WithInitializer(EqualsValueClause(initExpr));
-        }
-
-        yield return FieldDeclaration(
-                VariableDeclaration(propertyType).WithVariables(SingletonSeparatedList(fieldVariable)))
-            .WithModifiers(TokenList(Token(SyntaxKind.PrivateKeyword)));
+        yield return BackingField(propertyType, backingFieldName, isStatic: false,
+            propDef.DefaultValue != null ? GenerateExpression(propDef.DefaultValue) : null);
 
         var beforeSet = propDef.Observers.FirstOrDefault(o => o.Kind == ObserverKind.BeforeSet);
         var afterSet = propDef.Observers.FirstOrDefault(o => o.Kind == ObserverKind.AfterSet);
