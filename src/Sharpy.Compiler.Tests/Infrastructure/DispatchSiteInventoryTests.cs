@@ -452,7 +452,6 @@ public class DispatchSiteInventoryTests
         ["Semantic/Validation/EventValidator.cs::EventValidator.ValidateTypeBody"] = "guarded-by:MemberKindValidatorTotalityTests",
         ["Semantic/Validation/FinalFieldValidator.cs::FinalFieldValidator.ValidateTypeBody"] = "guarded-by:MemberKindValidatorTotalityTests",
         ["Semantic/Validation/MustUseValidator.cs::MustUseValidator.ElidedMethodGroupMessage"] = "documented-by-design:Semantic/Validation/MustUseValidator.cs:ElidedMethodGroupMessage",
-        ["Semantic/Validation/NestedTypeIndex.cs::NestedTypeIndex.TypeDeclarationOf"] = "guarded-by:DeclarationKindDispatchTotalityTests",
         ["Semantic/Validation/AbstractMemberValidator.cs::AbstractMemberValidator.ValidateClass"] = "guarded-by:DeclarationKindDispatchTotalityTests",
         ["Semantic/Validation/PropertyValidator.cs::PropertyValidator.EnumerateAllProperties"] = "guarded-by:MemberKindValidatorTotalityTests",
         ["Semantic/Validation/PropertyValidator.cs::PropertyValidator.ValidateTypeBody"] = "guarded-by:MemberKindValidatorTotalityTests",
