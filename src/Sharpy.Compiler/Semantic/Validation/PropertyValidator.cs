@@ -241,7 +241,7 @@ internal class PropertyValidator : SemanticValidatorBase
         // Resolve the type symbol for override validation. Through NestedTypes, not by bare name:
         // a nested class's symbol is defined inside its enclosing class's scope, so the bare
         // lookup returned null and every symbol-dependent rule below silently did nothing (#1461).
-        var typeSymbol = _context.LookupDeclaredType(declaration, typeName);
+        var typeSymbol = _context.SymbolTable.LookupType(typeName);
 
         // Group properties by member key to detect mixed styles — a bare `area` and an explicit
         // `IShape.area` are two properties (R-JH, #2390). Only the halves the member seam ADMITTED:
