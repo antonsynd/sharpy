@@ -143,10 +143,6 @@ public class SinkPushingTotalityTests
         ["WrapDefaultDictFactoryArgs/ParenthesizedLambdaExpression"] = "defaultdict factory over an already-generated default",
 
         // --- Null-safety and coercion lowerings over already-generated operands. ---
-        ["GenerateNullSafeEqualsExpression/BinaryExpression:CoalesceExpression"] = "null-equality fold over generated operands",
-        ["GenerateNullSafeEqualsExpression/ConditionalAccessExpression"] = "null-equality fold over generated operands",
-        ["GenerateValueSafeEqualsExpression/BinaryExpression:CoalesceExpression"] = "null-equality fold over generated operands",
-        ["GenerateValueSafeEqualsExpression/ConditionalAccessExpression"] = "null-equality fold over generated operands",
         ["GenerateNullLeftSafeEqualityExpression/BinaryExpression:CoalesceExpression"] = "null-equality fold over the synthesized operator's own left/right parameters (#2224)",
         ["GenerateNullLeftSafeEqualityExpression/BinaryExpression:LogicalOrExpression"] = "null-equality fold over the synthesized operator's own left/right parameters (#2224)",
         ["GenerateNullLeftSafeEqualityExpression/ConditionalAccessExpression"] = "null-equality fold over the synthesized operator's own left/right parameters (#2224)",

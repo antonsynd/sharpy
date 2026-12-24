@@ -311,9 +311,9 @@ internal partial class RoslynEmitter
 
     /// <summary>
     /// Generates the operator overload of __eq__ or __ne__ (== or !=).
-    /// For __eq__ on class types, routes through Equals(T) with null-safety:
+    /// On a class it calls the dunder's method null-safely on the left operand, for example
     ///   left?.Equals(right) ?? right is null
-    /// This enables proper polymorphic dispatch through IEquatable&lt;T&gt;.
+    /// which enables proper polymorphic dispatch through IEquatable&lt;T&gt;.
     /// </summary>
     private OperatorDeclarationSyntax GenerateComparisonOperator(FunctionDef funcDef, string className, SyntaxKind operatorToken)
     {
@@ -349,26 +349,12 @@ internal partial class RoslynEmitter
         var methodSymbol = _currentTypeSymbol?.Methods.FirstOrDefault(m => m.Name == funcDef.Name);
         var paramShape = methodSymbol != null ? GetCodeGenInfo(methodSymbol)?.OperatorParameterShape : null;
 
-        if (funcDef.Name == DunderNames.Eq && !IsEqualsObjectOverload(funcDef)
+        if (funcDef.Name is DunderNames.Eq or DunderNames.Ne
             && _currentTypeSymbol?.TypeKind == Semantic.TypeKind.Class)
         {
-            if (paramShape == Semantic.EqualityParameterShape.ValueOrOptional)
-            {
-                // Value-type parameter: left?.Equals(right) ?? false (#1719)
-                returnExpr = GenerateValueSafeEqualsExpression();
-            }
-            else
-            {
-                // Reference-type parameter: left?.Equals(right) ?? right is null
-                returnExpr = GenerateNullSafeEqualsExpression();
-            }
-        }
-        else if (funcDef.Name is DunderNames.Eq or DunderNames.Ne
-            && _currentTypeSymbol?.TypeKind == Semantic.TypeKind.Class)
-        {
-            // `__eq__(self, other: object)` and an explicit `__ne__` on a class (#2224, ruling R-EJ
-            // part b): the operator must not dereference a None LEFT operand — `left.Equals(right)`
-            // threw for `z == None` / `None == z` on a `D | None` holding None.
+            // A class's `__eq__` or explicit `__ne__` (#2224, ruling R-EJ part b): the operator must
+            // not dereference a None LEFT operand — `left.Equals(right)` threw for `z == None` /
+            // `None == z` on a `D | None` holding None.
             returnExpr = GenerateNullLeftSafeEqualityExpression(
                 methodName,
                 negated: funcDef.Name == DunderNames.Ne,
@@ -395,34 +381,16 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Generates: left?.Equals(right) ?? false
-    /// Used when the right parameter is a value type or Optional — <c>right is null</c> is
-    /// invalid C# for value types (#1719). A null left is never equal to a value-type right.
-    /// </summary>
-    private static ExpressionSyntax GenerateValueSafeEqualsExpression()
-    {
-        var nullConditionalEquals = ConditionalAccessExpression(
-            IdentifierName("left"),
-            InvocationExpression(
-                MemberBindingExpression(IdentifierName("Equals")))
-                .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(IdentifierName("right"))))));
-
-        return BinaryExpression(
-            SyntaxKind.CoalesceExpression,
-            nullConditionalEquals,
-            LiteralExpression(SyntaxKind.FalseLiteralExpression));
-    }
-
-    /// <summary>
     /// Generates <c>left?.M(right) ?? &lt;answer when left is None&gt;</c> for a class's <c>operator ==</c>
-    /// from <c>__eq__(self, other: object)</c> or <c>operator !=</c> from an explicit <c>__ne__</c>
-    /// (#2224, ruling R-EJ part b) — a None left operand is never dereferenced. The None-left answer
+    /// from <c>__eq__</c> or <c>operator !=</c> from an explicit <c>__ne__</c> (#2224, ruling R-EJ
+    /// part b), and the <c>==</c> form that the synthesized <c>operator !=</c> of a typed
+    /// <c>__eq__</c> negates — a None left operand is never dereferenced. The None-left answer
     /// for <c>==</c>:
     /// <list type="bullet">
     /// <item>parameter <c>object</c> (admits None): <c>right is null || right.Equals(left)</c> — python3
     /// asks the right operand's <c>__eq__</c> when the left is None (NoneType returns NotImplemented),
     /// and <c>Equals(object)</c> is the virtual an object <c>__eq__</c> overrides.</item>
-    /// <item>a value-type / Optional parameter: <c>false</c> (<c>right is null</c> is not valid C#).</item>
+    /// <item>a value-type / Optional parameter: <c>false</c> (<c>right is null</c> is not valid C#, #1719).</item>
     /// <item>any other reference parameter: <c>right is null</c> (None is not admissible in the slot).</item>
     /// </list>
     /// <c>!=</c> answers the negation of the same expression, so the pair can never disagree.
@@ -468,31 +436,6 @@ internal partial class RoslynEmitter
         }
 
         return BinaryExpression(SyntaxKind.CoalesceExpression, leftCall, noneLeftAnswer);
-    }
-
-    /// <summary>
-    /// Generates: left?.Equals(right) ?? right is null
-    /// Used for null-safe equality dispatch through IEquatable&lt;T&gt;.
-    /// </summary>
-    private static ExpressionSyntax GenerateNullSafeEqualsExpression()
-    {
-        // left?.Equals(right)
-        var nullConditionalEquals = ConditionalAccessExpression(
-            IdentifierName("left"),
-            InvocationExpression(
-                MemberBindingExpression(IdentifierName("Equals")))
-                .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(IdentifierName("right"))))));
-
-        // right is null
-        var rightIsNull = IsPatternExpression(
-            IdentifierName("right"),
-            ConstantPattern(LiteralExpression(SyntaxKind.NullLiteralExpression)));
-
-        // left?.Equals(right) ?? right is null
-        return BinaryExpression(
-            SyntaxKind.CoalesceExpression,
-            nullConditionalEquals,
-            rightIsNull);
     }
 
     /// <summary>
@@ -638,9 +581,11 @@ internal partial class RoslynEmitter
 
         if (!IsEqualsObjectOverload(eqMethod) && _currentTypeSymbol?.TypeKind == Semantic.TypeKind.Class)
         {
-            var equalsExpr = eqParamShape == Semantic.EqualityParameterShape.ValueOrOptional
-                ? GenerateValueSafeEqualsExpression()
-                : GenerateNullSafeEqualsExpression();
+            var equalsExpr = GenerateNullLeftSafeEqualityExpression(
+                "Equals",
+                negated: false,
+                rightAdmitsNone: false,
+                rightIsValue: eqParamShape == Semantic.EqualityParameterShape.ValueOrOptional);
             returnExpr = PrefixUnaryExpression(
                 SyntaxKind.LogicalNotExpression,
                 ParenthesizedExpression(equalsExpr));
