@@ -90,22 +90,12 @@ internal sealed class TransitionWarningValidator : ValidatingAstWalker
         base.VisitAssignment(node);
     }
 
-    /// <summary>
-    /// The function body currently being walked, which is the scope the alias query searches.
-    /// Null at module level; saved and restored so a nested def does not leak its body outward.
-    /// </summary>
-    private IReadOnlyList<Statement>? _enclosingBody;
-
     public override void VisitFunctionDef(FunctionDef node)
     {
         CheckUnnecessaryStaticDecorator(node);
         CheckHomogeneousVariadic(node);
         CheckNoClassmethod(node);
-
-        var enclosing = _enclosingBody;
-        _enclosingBody = node.Body;
         base.VisitFunctionDef(node);
-        _enclosingBody = enclosing;
     }
 
     public override void VisitIndexAccess(IndexAccess node)
