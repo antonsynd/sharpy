@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Compiler.Semantic.Validation;
@@ -21,33 +20,15 @@ internal partial class DecoratorValidator : ValidatingAstWalker
     public override string Name => "DecoratorValidator";
     public override int Order => 60; // After ModuleLevelValidator (50), before SignatureValidator (150)
 
-    private ICompilerLogger _logger = NullLogger.Instance;
-
     /// <summary>
     /// Tracks the containing type context during traversal.
     /// Null at module level; set to the type name/kind when inside a class, struct, or interface.
     /// </summary>
     private ContainingTypeInfo? _containingType;
 
-    /// <summary>
-    /// Set of decorators that are explicitly unsupported with their error messages.
-    /// </summary>
-    private static readonly Dictionary<string, string> UnsupportedDecorators = new()
-    {
-        [DecoratorNames.StaticMethod] = "The '@staticmethod' decorator is not supported in Sharpy: " +
-                           "a method without a 'self' parameter is already static, so the decorator " +
-                           "has nothing to add. Remove it (and the 'self' parameter, if the method " +
-                           "has one). ('@static' may mark a method without 'self', but is optional.)",
-        [DecoratorNames.ClassMethod] = "The '@classmethod' decorator is not supported in Sharpy: " +
-                          "a method without a 'self' parameter is already static, so the decorator " +
-                          "has nothing to add. Remove it (and the 'self' parameter, if the method " +
-                          "has one). ('@static' may mark a method without 'self', but is optional.)",
-    };
-
     public override void Validate(Module module, SemanticContext context)
     {
-        _logger = context.Logger;
-        _logger.LogDebug("Starting decorator validation");
+        context.Logger.LogDebug("Starting decorator validation");
         _containingType = null;
         _importedClrNamespaces = CollectImportedClrNamespaces(module);
         base.Validate(module, context);
@@ -55,9 +36,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
 
     public override void VisitFunctionDef(FunctionDef node)
     {
-        var definitionName = _containingType != null
-            ? $"{_containingType.Name}.{node.Name}"
-            : node.Name;
+        var definitionName = NestedDefinitionName(node.Name);
         ValidateDecorators(node.Decorators, definitionName);
         ValidateAccessModifierDecorators(node.Decorators, node.Name, definitionName);
         ValidateReadonlyNotOnNonProperty(node.Decorators, definitionName, "function");
@@ -66,13 +45,13 @@ internal partial class DecoratorValidator : ValidatingAstWalker
         ValidateTestParametrizeDecorator(node, definitionName);
         ValidateTestSkipDecorators(node.Decorators, definitionName);
         ValidateTestFixtureDecorator(node, definitionName, isInsideType: _containingType != null);
-        ValidateTestMarkDecorators(node.Decorators, definitionName, hasTestDecorator: HasAnyTestMarker(node.Decorators));
+        ValidateTestMarkDecorators(node.Decorators, definitionName);
         ValidateTestCollectionDecorator(node.Decorators, definitionName, "function", allowOnThisKind: false);
 
         if (_containingType != null)
         {
             ValidateStaticWithoutSelf(node.Decorators, node.Parameters);
-            ValidateFinalRequiresOverride(node, _containingType.Name);
+            ValidateFinalRequiresOverride(node.Decorators, "Method", node.Name, _containingType.Name);
 
             if (_containingType.Kind == ContainingTypeKind.Class)
             {
@@ -159,9 +138,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
 
     public override void VisitPropertyDef(PropertyDef node)
     {
-        var definitionName = _containingType != null
-            ? $"{_containingType.Name}.{node.Name}"
-            : node.Name;
+        var definitionName = NestedDefinitionName(node.Name);
         ValidateDecorators(node.Decorators, definitionName);
         ValidateAccessModifierDecorators(node.Decorators, node.Name, definitionName);
         ValidateReadonlyOnProperty(node, definitionName);
@@ -174,9 +151,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
 
     public override void VisitEventDef(EventDef node)
     {
-        var definitionName = _containingType != null
-            ? $"{_containingType.Name}.{node.Name}"
-            : node.Name;
+        var definitionName = NestedDefinitionName(node.Name);
         ValidateDecorators(node.Decorators, definitionName);
         ValidateAccessModifierDecorators(node.Decorators, node.Name, definitionName);
         ValidateTestDecoratorNotOnType(node.Decorators, definitionName, "event");
@@ -185,7 +160,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
         if (_containingType != null)
         {
             ValidateStaticWithoutSelf(node.Decorators, node.Parameters);
-            ValidateEventFinalRequiresOverride(node, _containingType.Name);
+            ValidateFinalRequiresOverride(node.Decorators, "Event", node.Name, _containingType.Name);
         }
 
         base.VisitEventDef(node);
@@ -338,16 +313,23 @@ internal partial class DecoratorValidator : ValidatingAstWalker
                 continue;
             }
 
-            if (UnsupportedDecorators.TryGetValue(decorator.Name, out var errorMessage))
+            if (decorator.Name is DecoratorNames.StaticMethod or DecoratorNames.ClassMethod)
             {
-                _logger.LogDebug($"Found unsupported decorator '@{decorator.Name}' on '{definitionName}'");
-                AddError(errorMessage, decorator.LineStart, decorator.ColumnStart, code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
+                Context.Logger.LogDebug($"Found unsupported decorator '@{decorator.Name}' on '{definitionName}'");
+                AddError(
+                    $"The '@{decorator.Name}' decorator is not supported in Sharpy: " +
+                    "a method without a 'self' parameter is already static, so the decorator " +
+                    "has nothing to add. Remove it (and the 'self' parameter, if the method " +
+                    "has one). ('@static' may mark a method without 'self', but is optional.)",
+                    decorator.LineStart,
+                    decorator.ColumnStart,
+                    code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
                     span: decorator.Span);
                 continue;
             }
 
-            // Known modifier decorators must not have arguments
-            if (DecoratorNames.KnownModifierDecorators.Contains(decorator.Name)
+            // Known modifier decorators and @must_use must not have arguments
+            if ((DecoratorNames.KnownModifierDecorators.Contains(decorator.Name) || decorator.Name == DecoratorNames.MustUse)
                 && (decorator.Arguments.Length > 0 || decorator.KeywordArguments.Length > 0))
             {
                 AddError(
@@ -372,39 +354,17 @@ internal partial class DecoratorValidator : ValidatingAstWalker
                 continue;
             }
 
-            // @must_use takes no arguments
-            if (decorator.Name == DecoratorNames.MustUse)
-            {
-                if (decorator.Arguments.Length > 0 || decorator.KeywordArguments.Length > 0)
-                {
-                    AddError(
-                        "Built-in decorator '@must_use' does not accept arguments",
-                        decorator.LineStart,
-                        decorator.ColumnStart,
-                        code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
-                        span: decorator.Span);
-                }
-                continue;
-            }
-
             // Reject unknown decorators — C# attributes must use @[...] syntax
             if (!AllKnownDecorators.Contains(decorator.Name))
             {
-                var suggestedName = SuggestBracketSyntax(decorator);
                 AddError(
-                    $"Unknown decorator '@{decorator.Name}'. To apply a .NET attribute, use {suggestedName} syntax.",
+                    $"Unknown decorator '@{decorator.Name}'. To apply a .NET attribute, use @[{decorator.Name}] syntax.",
                     decorator.LineStart,
                     decorator.ColumnStart,
                     code: DiagnosticCodes.Validation.UnknownDecorator,
                     span: decorator.Span);
-                continue;
             }
         }
-    }
-
-    private static string SuggestBracketSyntax(Decorator decorator)
-    {
-        return $"@[{decorator.Name}]";
     }
 
     /// <summary>

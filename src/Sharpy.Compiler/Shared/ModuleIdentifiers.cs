@@ -10,7 +10,7 @@ namespace Sharpy.Compiler.Shared;
 /// emitter family and the CLI's self-contained publish entry type read), by the emitter's AST-only
 /// and unrecorded-submodule fallbacks, and by the project's pre-emission checks
 /// (<c>ProjectCompiler.ReportPackageModuleNameCollisions</c>, SPY0526/SPY0523), so no two of them can
-/// disagree on a spelling (#2013).
+/// disagree on a spelling (#2013). Also which dotted import names are .NET framework namespaces.
 /// </summary>
 internal static class ModuleIdentifiers
 {
@@ -89,6 +89,17 @@ internal static class ModuleIdentifiers
         => string.Join(".", dottedModuleName
             .Split('.', StringSplitOptions.RemoveEmptyEntries)
             .Select(NameMangler.ToNamespacePart));
+
+    private static readonly string[] NetFrameworkModulePrefixes =
+        { "system", "microsoft", "windows", "xamarin", "mono", "netstandard" };
+
+    /// <summary>
+    /// Whether a dotted module name is a .NET framework namespace. Its import has no module class
+    /// behind it; it is the only kind that can become a plain <c>using Namespace;</c>, and so the
+    /// only kind that can make an unqualified bracket attribute resolve.
+    /// </summary>
+    public static bool IsNetFrameworkModule(string moduleName)
+        => NetFrameworkModulePrefixes.Contains(moduleName.Split('.')[0].ToLowerInvariant());
 
     /// <summary>
     /// The python dotted module name a source file declares (<c>pkg/lib.spy</c> → <c>pkg.lib</c>,

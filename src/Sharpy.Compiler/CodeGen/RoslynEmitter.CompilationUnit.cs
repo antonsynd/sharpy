@@ -247,7 +247,7 @@ internal partial class RoslynEmitter
             // A CLR namespace import names its namespace; a stdlib module names its discovered class;
             // a user module emits no directive at all (its members are global::-qualified from the
             // recorded layout, #2039), so no module path is derived here (#2102).
-            var isNetFramework = IsNetFrameworkNamespace(alias.Name);
+            var isNetFramework = ModuleIdentifiers.IsNetFrameworkModule(alias.Name);
 
             if (alias.AsName != null)
             {
@@ -332,7 +332,7 @@ internal partial class RoslynEmitter
             if (fromImport.Module == "__future__" || IsSyntheticModule(fromImport.Module))
                 continue;
             // CLR-namespace from-imports bind type aliases, not bare module members.
-            if (IsNetFrameworkNamespace(fromImport.Module))
+            if (ModuleIdentifiers.IsNetFrameworkModule(fromImport.Module))
                 continue;
             if (!fromImport.ImportAll && fromImport.Names.Length == 0)
                 continue;
@@ -419,7 +419,7 @@ internal partial class RoslynEmitter
         if (IsSyntheticModule(fromImport.Module))
             yield break;
 
-        var isNetFramework = IsNetFrameworkNamespace(fromImport.Module);
+        var isNetFramework = ModuleIdentifiers.IsNetFrameworkModule(fromImport.Module);
 
         if (isNetFramework)
         {
@@ -481,27 +481,6 @@ internal partial class RoslynEmitter
     private static bool IsSyntheticModule(string moduleName)
     {
         return moduleName == Shared.SyntheticModuleNames.Asyncio;
-    }
-
-    /// <summary>
-    /// Determines if a module name refers to a .NET framework namespace.
-    /// .NET framework namespaces use different import handling (no module class wrapper).
-    /// </summary>
-    private static bool IsNetFrameworkNamespace(string moduleName)
-    {
-        // Common .NET framework namespace prefixes
-        var netPrefixes = new[]
-        {
-            "system",
-            "microsoft",
-            "windows",
-            "xamarin",
-            "mono",
-            "netstandard"
-        };
-
-        var firstPart = moduleName.Split('.')[0].ToLowerInvariant();
-        return netPrefixes.Contains(firstPart);
     }
 
     private string ResolveClrNamespace(string moduleName)

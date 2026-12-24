@@ -10,11 +10,6 @@ namespace Sharpy.Compiler.Semantic.Validation;
 internal partial class DecoratorValidator
 {
     /// <summary>
-    /// Valid keyword argument names for @dataclass decorator.
-    /// </summary>
-    private static readonly IReadOnlySet<string> DataclassKnownOptions = DataclassOptionNames.KnownOptions;
-
-    /// <summary>
     /// Validates that @dataclass is not applied to a non-class type definition.
     /// </summary>
     private void ValidateDataclassOnNonClass(IEnumerable<Decorator> decorators, string typeName, string typeKind)
@@ -55,7 +50,7 @@ internal partial class DecoratorValidator
         // Validate keyword arguments
         foreach (var kwArg in dataclassDecorator.KeywordArguments)
         {
-            if (!DataclassKnownOptions.Contains(kwArg.Name))
+            if (!DataclassOptionNames.KnownOptions.Contains(kwArg.Name))
             {
                 AddError(
                     $"Unknown @dataclass option '{kwArg.Name}' on '{typeName}'. " +

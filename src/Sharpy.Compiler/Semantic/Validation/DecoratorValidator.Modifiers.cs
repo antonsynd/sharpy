@@ -106,7 +106,8 @@ internal partial class DecoratorValidator
     /// </summary>
     private void ValidateVirtualOnObjectOverride(FunctionDef method, string typeName)
     {
-        if (!method.Decorators.Any(d => d.Name == DecoratorNames.Virtual))
+        var virtualDecorator = method.Decorators.FirstOrDefault(d => d.Name == DecoratorNames.Virtual);
+        if (virtualDecorator == null)
             return;
 
         // These dunders always generate 'override' on Object methods
@@ -128,9 +129,6 @@ internal partial class DecoratorValidator
 
         if (csharpName != null)
         {
-            var virtualDecorator = method.Decorators.FirstOrDefault(d => d.Name == DecoratorNames.Virtual);
-            if (virtualDecorator == null)
-                return;
             AddWarning(
                 $"@virtual is redundant on '{method.Name}' in '{typeName}' — " +
                 $"it always overrides {csharpName}. The @virtual decorator will be ignored.",
@@ -142,46 +140,23 @@ internal partial class DecoratorValidator
     }
 
     /// <summary>
-    /// Validates that @final on an event is always accompanied by @override.
+    /// Validates that @final on a method or event is always accompanied by @override.
+    /// @final prevents further overriding, so it only makes sense on an override member.
     /// </summary>
-    private void ValidateEventFinalRequiresOverride(EventDef eventDef, string typeName)
+    private void ValidateFinalRequiresOverride(
+        IEnumerable<Decorator> decorators, string memberKind, string memberName, string typeName)
     {
-        bool hasFinal = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Final);
-        bool hasOverride = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Override);
+        var finalDecorator = decorators.FirstOrDefault(d => d.Name == DecoratorNames.Final);
+        if (finalDecorator == null || decorators.Any(d => d.Name == DecoratorNames.Override))
+            return;
 
-        if (hasFinal && !hasOverride)
-        {
-            var finalDecorator = eventDef.Decorators.First(d => d.Name == DecoratorNames.Final);
-            AddError(
-                $"Event '{eventDef.Name}' in '{typeName}' is marked @final but not @override. " +
-                "The @final decorator prevents further overriding and requires @override.",
-                finalDecorator.LineStart,
-                finalDecorator.ColumnStart,
-                code: DiagnosticCodes.Validation.FinalWithoutOverride,
-                span: finalDecorator.Span);
-        }
-    }
-
-    /// <summary>
-    /// Validates that @final on a method is always accompanied by @override.
-    /// @final prevents further overriding, so it only makes sense on an override method.
-    /// </summary>
-    private void ValidateFinalRequiresOverride(FunctionDef method, string typeName)
-    {
-        bool hasFinal = method.Decorators.Any(d => d.Name == DecoratorNames.Final);
-        bool hasOverride = method.Decorators.Any(d => d.Name == DecoratorNames.Override);
-
-        if (hasFinal && !hasOverride)
-        {
-            var finalDecorator = method.Decorators.First(d => d.Name == DecoratorNames.Final);
-            AddError(
-                $"Method '{method.Name}' in '{typeName}' is marked @final but not @override. " +
-                "The @final decorator prevents further overriding and requires @override.",
-                finalDecorator.LineStart,
-                finalDecorator.ColumnStart,
-                code: DiagnosticCodes.Validation.FinalWithoutOverride,
-                span: finalDecorator.Span);
-        }
+        AddError(
+            $"{memberKind} '{memberName}' in '{typeName}' is marked @final but not @override. " +
+            "The @final decorator prevents further overriding and requires @override.",
+            finalDecorator.LineStart,
+            finalDecorator.ColumnStart,
+            code: DiagnosticCodes.Validation.FinalWithoutOverride,
+            span: finalDecorator.Span);
     }
 
     private void ValidateReadonlyOnProperty(PropertyDef propDef, string definitionName)
