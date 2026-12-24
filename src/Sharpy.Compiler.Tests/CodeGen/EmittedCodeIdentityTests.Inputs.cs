@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Sharpy.Compiler.Project;
+using Sharpy.Compiler.Semantic.Registry;
 using Sharpy.Compiler.Shared;
 using Sharpy.TestInfrastructure;
 using Sharpy.TestInfrastructure.Integration;
@@ -9,19 +10,20 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 /// <summary>The input set: which program is compiled, in which configuration, by which route.</summary>
 public partial class EmittedCodeIdentityTests
 {
-    private static readonly string[] AllLegs = ["a", "b", "c", "d", "probes", "limits", "lsp", "variants"];
+    private static readonly string[] AllLegs = ["a", "b", "c", "d", "probes", "wrong", "limits", "warm", "edited", "lsp", "registry", "variants"];
 
     /// <summary>The groups a full record must hold at least one emitting input of.</summary>
     private static readonly string[] RequiredGroups =
     [
         "a: single-file fixtures", "a: directory fixtures", "a: stdlib-tests fixtures", "a: stdlib.spyproj", "a: tests.spyproj",
         "b: single-file fixtures", "b: directory fixtures", "b: stdlib-tests fixtures",
-        "c: @test fixtures", "c: probes", "d: t1 programs", "variants: of a single file", "variants: of a file of a project",
+        "c: @test fixtures", "c: probes", "d: t1 programs",
+        "warm: directory fixtures", "warm: single-file fixtures", "edited: directory fixtures", "variants: of a single file", "variants: of a file of a project",
     ];
 
     /// <summary>The groups that hold programs which are refused: a full record must hold an error in each.</summary>
     private static readonly string[] RefusedGroups =
-        ["a: single-file fixtures", "limits: single-file fixtures", "limits: directory fixtures",
+        ["a: single-file fixtures", "wrong: probes", "limits: single-file fixtures", "limits: directory fixtures",
             "lsp: single-file fixtures", "lsp: directory fixtures", "variants: of a single file", "variants: of a file of a project"];
 
     private static readonly string[] AllGroups = RequiredGroups.Union(RefusedGroups, StringComparer.Ordinal).ToArray();
@@ -78,6 +80,9 @@ public partial class EmittedCodeIdentityTests
         /// the base would otherwise never be green.
         /// </summary>
         public bool MayFail { get; init; }
+
+        /// <summary>Units may come from the cache of an earlier build, so the emitter may see fewer than come out.</summary>
+        public bool MayReuse { get; init; }
     }
 
     private static List<Input> SelectInputs(Settings settings)
@@ -105,8 +110,15 @@ public partial class EmittedCodeIdentityTests
         "c" => fixtures.Where(IsSingleFileWithTests).Select(ReplInput)
             .Concat(probes.Where(p => !p.IsProject).Select(p => ProbeInput(p, "c/probes", "c: probes", p.Asked.WithBothSwitchesOff()))),
         "d" => probes.Where(IsOwnProbe).Select(p => ProbeInput(p, "d", "d: t1 programs", p.Asked)),
+        "wrong" => ReadProbes(WrongProbeDirectory).Select(p => ProbeInput(p, "wrong", "wrong: probes", p.Asked) with { MustEmit = false, MayFail = true, Probe = null }),
         "limits" => fixtures.Where(f => f.ErrorFile is not null || f.WarningFile is not null).Select(LimitedInput),
+        "warm" or "edited" => WarmInputs(fixtures, leg == "edited"),
         "lsp" => LspInputs(fixtures),
+        "registry" => [new Input("registry/builtins", "registry: builtins", MustEmit: false, Configuration.Default, (_, ws) =>
+        {
+            var (text, symbols) = SemanticFacts.OfBuiltins(new BuiltinRegistry(), ws.Normalize);
+            return new Outcome([], new Dictionary<string, string>(), [], null) { Detail = new Detail(text, symbols, []) };
+        })],
         "variants" => VariantInputs(fixtures),
         "probes" => probes.Where(p => !IsOwnProbe(p)).Select(p => ProbeInput(p, "probes", "probes", p.Asked)),
         _ => throw new ArgumentOutOfRangeException(nameof(leg), leg, "not a leg"),
@@ -189,6 +201,12 @@ public partial class EmittedCodeIdentityTests
     private static readonly Regex NearProbeLine = new(@"^\s*#\s*probes?\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private const string ProbeConfigFile = "probe.cfg";
     private const string ProbeEntryFile = "main.spy";
+
+    /// <summary>
+    /// Programs with a diagnostic that no fixture has: they reach the report sites and branches of the validators that
+    /// nothing else does. Read like the probes, and named r&lt;number&gt;_&lt;what is reached&gt;.
+    /// </summary>
+    private static string WrongProbeDirectory => Path.Combine(Path.GetDirectoryName(ProbeDirectory)!, "ReportProbes");
 
     private static bool IsOwnProbe(Probe probe) => probe.Name.StartsWith("t1_", StringComparison.Ordinal);
 

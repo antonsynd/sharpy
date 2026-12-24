@@ -9,27 +9,46 @@ using Xunit.Abstractions;
 namespace Sharpy.Compiler.Tests.CodeGen;
 
 /// <summary>
-/// The recorder for behaviour-preserving changes to <c>CodeGen/</c>: it writes down what the emitter produced for the
-/// inputs below, and compares two such records input by input. It does not read
-/// <c>Sharpy.Cli.Tests/E2E/TestFrameworkFeatures/tests.spyproj</c> nor the <c>NameResolutionSeed</c> programs.
+/// The recorder for behaviour-preserving changes to <c>CodeGen/</c>, <c>Lowering/</c> and <c>Semantic/</c>: it writes down
+/// what the compiler produced and found out for the inputs below, and compares two such records input by input. It does
+/// not read <c>Sharpy.Cli.Tests/E2E/TestFrameworkFeatures/tests.spyproj</c> nor the <c>NameResolutionSeed</c> programs.
 ///
 /// <para><b>Inputs and configurations (legs).</b> <c>a</c>: every fixture and the two <c>.spyproj</c> corpora, each
 /// compiled the way its suite does; <c>b</c>: every fixture as the CLI compiles it (no test host, <c>#line</c> on, and
 /// a logger that answers "not enabled");
 /// <c>c</c>: the <c>@test</c> fixtures and the single-file probes as the REPL does (no test host, no <c>#line</c>);
 /// <c>d</c>: the <c>t1_</c> probes, whose configurations no fixture has; <c>probes</c>: every other program under
-/// <c>EmitIdentityProbes/</c> in the configuration it states. Every compilation stops after emission. An input whose
+/// <c>EmitIdentityProbes/</c> in the configuration it states; <c>wrong</c>: the programs under <c>ReportProbes/</c>,
+/// written for the reports of <c>Semantic/Validation/</c> that no fixture draws; <c>limits</c>: the refused fixtures and
+/// those with warnings, with an error limit of two and warnings as errors; <c>warm</c> and
+/// <c>edited</c>: a second <c>--incremental</c> build; <c>lsp</c>: the language server's answers, and the analysis
+/// entry points no other leg uses; <c>registry</c>: the builtins themselves; <c>variants</c>: valid fixtures broken by one edit (<see cref="ProgramVariants"/>).
+/// Every recorded compilation stops after emission. An input whose
 /// package <c>__init__</c> imports its own submodule while the importer does not import the package has no stable text
 /// (#2752) and must not be a probe.</para>
 ///
+/// <para><b>What is recorded.</b> The emitted C# and the emitter calls; every diagnostic, both as reported and as kept,
+/// with all its fields and in order; every field of <c>SemanticInfo</c>, <c>SemanticBinding</c> and <c>CodeGenInfo</c>,
+/// every symbol and the lowered IR, all found by reflection (<see cref="SemanticFacts"/>), also of a program that is
+/// refused; the lines the compiler logs at debug level, without their timings; the public surface of the namespaces. A
+/// comparison names each of these as a channel.</para>
+///
+/// <para><b>What is not recorded because the base is not stable.</b> Which of several valid orders sibling modules are
+/// built in: one is pinned (#2914). The order among neighbouring SPY0450, which follows a hash set of blocks; the order
+/// of the server's references, highlights, rename edits and incoming calls, and all of the answer where the server picks
+/// one of several symbols by its hash: a placeholder stands there. The names of crash bundles and the numbers of token
+/// answers.</para>
+///
 /// <para><b>Totality.</b> Every settable property of <see cref="CodeGenContext"/> is mapped to values or to a reason
-/// why not (always on), and a full record must have seen every mapped value.</para>
+/// why not (always on), and a full record must have seen every mapped value. A field of a store that the reader cannot
+/// read, and a request of the server that has neither a question nor a reason, fail a test.</para>
 ///
 /// <para><b>Running it.</b> The environment turns recording on; without it the recording tests do nothing and the rest
-/// of the class still runs. <c>SHARPY_EMIT_IDENTITY_OUT</c>: record there. <c>_LEGS</c>, <c>_PROBES</c>: a partial
-/// record, for coverage or a new probe. <c>_BASE</c>: compare the new record with that one. <c>_COMPARE</c>
-/// (<c>base|new</c>): compare two existing records. <c>_AA</c>: the two records come from one compiler on purpose.
-/// <c>_JOBS</c>: parallelism.</para>
+/// of the class still runs. <c>SHARPY_EMIT_IDENTITY_OUT</c>: record there. <c>_LEGS</c>, <c>_PROBES</c>, <c>_FILTER</c>
+/// (a regular expression over input names): a partial record, for coverage or a new probe. <c>_BASE</c>: compare the new
+/// record with that one. <c>_COMPARE</c> (<c>base|new</c>): compare two existing records. <c>_AA</c>: the two records
+/// come from one compiler on purpose. <c>_PARTIAL</c>: two partial records of one scope may be compared, which proves
+/// nothing. <c>_JOBS</c>: parallelism.</para>
 /// </summary>
 public partial class EmittedCodeIdentityTests
 {
