@@ -566,8 +566,8 @@ internal sealed partial class LoweringPass
 
     private static IrEqualityComparison LowerEqualityComparison(BinaryOp binOp, SemanticInfo semanticInfo, LoweringState state)
     {
-        var left = LowerExpression(binOp.Left, semanticInfo, state);
-        var right = LowerExpression(binOp.Right, semanticInfo, state);
+        var right = LowerExpression(binOp.Left, semanticInfo, state);
+        var left = LowerExpression(binOp.Right, semanticInfo, state);
         return new IrEqualityComparison(
             left,
             right,
