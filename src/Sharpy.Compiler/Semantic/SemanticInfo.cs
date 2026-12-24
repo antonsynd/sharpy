@@ -2660,8 +2660,6 @@ public class SemanticInfo : ISemanticQuery
         foreach (var kvp in other._importRequirements)
             MergeEntry(_importRequirements, kvp, other, SequenceValueComparer<ModuleLayout>.Instance);
 
-        foreach (var kvp in other._charMaterializations)
-            MergeEntry(_charMaterializations, kvp, other);
 
         foreach (var kvp in other._receiverUnwraps)
             MergeEntry(_receiverUnwraps, kvp, other);
