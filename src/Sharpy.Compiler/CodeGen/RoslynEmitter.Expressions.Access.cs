@@ -2425,14 +2425,8 @@ internal partial class RoslynEmitter
         var indices = lowering.TupleElementIndices
             ?? throw new InvalidOperationException("Tuple slice lowering has no element indices");
 
-        var args = indices.Select(i =>
-            Argument(Member(obj, $"Item{i + 1}"))).ToArray();
-
-        return InvocationExpression(
-            MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                ValueTupleTypeAccess(),
-                IdentifierName("Create")))
-            .AddArgumentListArguments(args);
+        // Not TupleOf: a slice of two or more elements keeps the ValueTuple.Create spelling.
+        return ValueTupleCreate(SeparatedList(indices.Select(i => Argument(Member(obj, $"Item{i + 1}")))));
     }
 
     /// <summary>

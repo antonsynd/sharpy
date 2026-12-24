@@ -200,33 +200,7 @@ internal partial class RoslynEmitter
                 }
             }
 
-            // A single-element tuple expression like `(x,)` is not representable as a C#
-            // TupleExpression; use ValueTuple.Create(x) instead. C# tuple literals require
-            // at least two arguments.
-            if (expandedArgs.Count == 1)
-            {
-                return InvocationExpression(
-                    MemberAccessExpression(
-                        SyntaxKind.SimpleMemberAccessExpression,
-                        ValueTupleTypeAccess(),
-                        IdentifierName("Create")))
-                    .WithArgumentList(ArgumentList(SeparatedList(expandedArgs)));
-            }
-
-            if (expandedArgs.Count == 0)
-            {
-                // Empty tuple — fall back to ValueTuple.Create()
-                return InvocationExpression(
-                    MemberAccessExpression(
-                        SyntaxKind.SimpleMemberAccessExpression,
-                        ValueTupleTypeAccess(),
-                        IdentifierName("Create")))
-                    .WithArgumentList(ArgumentList());
-            }
-
-            // C#'s tuple literal syntax handles >7 elements automatically by nesting
-            // ValueTuple<...,TRest>; no manual handling required.
-            return TupleExpression(SeparatedList(expandedArgs));
+            return TupleOf(SeparatedList(expandedArgs));
         }
 
         var elements = GenerateExpressionsInOrder(tuple.Elements, elem =>
@@ -257,32 +231,10 @@ internal partial class RoslynEmitter
             return TupleExpression(SeparatedList(namedArgs));
         }
 
-        // A single-element tuple like `(x,)` is not representable as a C# TupleExpression
-        // (tuple literals require at least two elements); use ValueTuple.Create(x).
-        if (elements.Length == 1)
-        {
-            return InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    ValueTupleTypeAccess(),
-                    IdentifierName("Create")))
-                .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(elements[0]))));
-        }
-
-        // Empty tuple: () → System.ValueTuple.Create()
-        if (elements.Length == 0)
-        {
-            return InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    ValueTupleTypeAccess(),
-                    IdentifierName("Create")))
-                .WithArgumentList(ArgumentList());
-        }
-
         // Unnamed tuple: (elem1, elem2, ...)
-        return TupleExpression(SeparatedList(
-            elements.Select(e => Argument(e))));
+        return TupleOf(elements.Length == 1
+            ? SingletonSeparatedList(Argument(elements[0]))
+            : SeparatedList(elements.Select(e => Argument(e))));
     }
 
     /// <summary>

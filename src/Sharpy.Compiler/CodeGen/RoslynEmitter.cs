@@ -942,6 +942,21 @@ internal partial class RoslynEmitter : ICodeEmitter
             .WithInitializer(InitializerExpression(
                 SyntaxKind.ArrayInitializerExpression, SeparatedList(elements)));
 
+    /// <summary><c>System.ValueTuple.Create(args)</c>. See <see cref="ValueTupleTypeAccess"/> for the receiver.</summary>
+    private static ExpressionSyntax ValueTupleCreate(SeparatedSyntaxList<ArgumentSyntax> args) =>
+        InvocationExpression(
+            MemberAccessExpression(
+                SyntaxKind.SimpleMemberAccessExpression, ValueTupleTypeAccess(), IdentifierName("Create")),
+            ArgumentList(args));
+
+    /// <summary>
+    /// An unnamed tuple of finished elements: <c>(a, b, …)</c>, or <c>System.ValueTuple.Create(…)</c> for fewer
+    /// than two, because a C# tuple literal requires at least two. C# nests more than seven elements
+    /// (<c>ValueTuple&lt;…, TRest&gt;</c>) by itself.
+    /// </summary>
+    private static ExpressionSyntax TupleOf(SeparatedSyntaxList<ArgumentSyntax> args) =>
+        args.Count < 2 ? ValueTupleCreate(args) : TupleExpression(args);
+
     /// <summary>
     /// Builds an <see cref="IdentifierNameSyntax"/> from a C# name that may be a verbatim
     /// (<c>@</c>-escaped) identifier. <c>SyntaxFactory.Identifier("@default")</c> gives the token
