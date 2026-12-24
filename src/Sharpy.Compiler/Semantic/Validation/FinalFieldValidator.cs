@@ -1,5 +1,4 @@
 using Sharpy.Compiler.Diagnostics;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Shared;
 
@@ -22,12 +21,9 @@ internal class FinalFieldValidator : SemanticValidatorBase
     public override string Name => "FinalFieldValidator";
     public override int Order => 411; // After PropertyValidator (410), before EventValidator (412)
 
-    private ICompilerLogger _logger = NullLogger.Instance;
-
     public override void Validate(Module module, SemanticContext context)
     {
-        _logger = context.Logger;
-        _logger.LogDebug("Starting @final field validation");
+        context.Logger.LogDebug("Starting @final field validation");
 
         // Validate module-level statements (and walk nested function bodies for @final on locals)
         foreach (var stmt in module.Body)
