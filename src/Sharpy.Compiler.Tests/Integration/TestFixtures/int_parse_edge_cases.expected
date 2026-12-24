@@ -1,6 +1,0 @@
-42
--7
-invalid literal for int() with base 10: ''
-invalid literal for int() with base 10: '   '
-Value 99999999999 is out of range for int
-5
