@@ -258,8 +258,7 @@ internal partial class RoslynEmitter
 
         foreach (var p in func.Parameters)
         {
-            if (string.Equals(p.Name, PythonNames.Self, System.StringComparison.OrdinalIgnoreCase)
-                || string.Equals(p.Name, PythonNames.Cls, System.StringComparison.OrdinalIgnoreCase))
+            if (IsReceiverName(p.Name))
             {
                 continue;
             }
@@ -286,8 +285,7 @@ internal partial class RoslynEmitter
         foreach (var p in func.Parameters)
         {
             // Skip self/cls — they're not fixture parameters.
-            if (string.Equals(p.Name, PythonNames.Self, System.StringComparison.OrdinalIgnoreCase)
-                || string.Equals(p.Name, PythonNames.Cls, System.StringComparison.OrdinalIgnoreCase))
+            if (IsReceiverName(p.Name))
             {
                 continue;
             }

@@ -263,7 +263,7 @@ internal partial class RoslynEmitter
             // Primary expressions
             // Handle 'self' -> 'this' conversion for instance methods
             // When _selfReplacementIdentifier is set (inlined operator body), map to that instead
-            Identifier name when string.Equals(name.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase) =>
+            Identifier name when IsSelfName(name.Name) =>
                 GenerateSelfReceiver(),
             // In an `async def` body a use other than a plain read or store names the backing field (plan-775c50 D6).
             Identifier name => GenerateWithAsyncEnsure(name, () => GenerateIdentifierExpression(name)),

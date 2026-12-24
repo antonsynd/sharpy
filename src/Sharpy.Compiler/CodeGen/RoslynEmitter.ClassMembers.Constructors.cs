@@ -30,7 +30,7 @@ internal partial class RoslynEmitter
         // Generate parameters with type annotations, skipping 'self' parameter
         // Reorder for C# compliance (required before optional, params last)
         var filteredParams = func.Parameters
-            .Where(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
+            .Where(p => !IsSelfName(p.Name));
         var orderedParams = ReorderParametersForCSharp(filteredParams);
         var parameters = orderedParams
             .Select(GenerateParameter)
@@ -38,7 +38,7 @@ internal partial class RoslynEmitter
 
         // Create a mapping of parameter names (original) to their mangled names
         var parameterMapping = func.Parameters
-            .Where(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
+            .Where(p => !IsSelfName(p.Name))
             .ToDictionary(
                 p => p.Name,
                 p => ParameterCSharpName(p));
@@ -132,7 +132,7 @@ internal partial class RoslynEmitter
                 assign.Operator == AssignmentOperator.Assign &&
                 assign.Target is MemberAccess memberAccess &&
                 memberAccess.Object is Identifier id &&
-                string.Equals(id.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
+                IsSelfName(id.Name))
             {
                 // A comprehension/generator/lambda/walrus on the right-hand side hoists under its
                 // own scope sink so it has somewhere to land — flushed as a prologue ahead of the
@@ -576,7 +576,7 @@ internal partial class RoslynEmitter
         // E('boom')` is fixed (#1367): the two are one decision, not two.
         var forwardable = inheritedConstructors
             .Select(m => (Method: m, NonSelf: m.Parameters
-                .Where(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
+                .Where(p => !IsSelfName(p.Name))
                 .ToList()))
             .ToList();
         var emitsParameterised = forwardable.Any(f => f.NonSelf.Count > 0);

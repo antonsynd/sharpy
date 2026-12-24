@@ -105,8 +105,7 @@ internal partial class RoslynEmitter
 
         // Determine the event type from the handler parameter of the first accessor
         TypeSyntax eventType = PredefinedType(Token(SyntaxKind.ObjectKeyword));
-        var handlerParam = first.Parameters
-            .FirstOrDefault(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
+        var handlerParam = FirstNonSelfParameter(first.Parameters);
         if (handlerParam?.Type != null)
         {
             eventType = _typeMapper.MapType(handlerParam.Type);
@@ -116,16 +115,8 @@ internal partial class RoslynEmitter
         var modifiers = GenerateMethodModifiers(MemberAccessKeyword(first, accessorLevel: false), first.Decorators);
 
         // Handle static: if any accessor has self, event is not static
-        bool hasSelfParameter = eventGroup.Any(e => e.Parameters.Any(p =>
-            string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase)));
-        if (hasSelfParameter && modifiers.Any(m => m.IsKind(SyntaxKind.StaticKeyword)))
-        {
-            modifiers = TokenList(modifiers.Where(m => !m.IsKind(SyntaxKind.StaticKeyword)));
-        }
-        if (!hasSelfParameter && !modifiers.Any(m => m.IsKind(SyntaxKind.StaticKeyword)))
-        {
-            modifiers = modifiers.Add(Token(SyntaxKind.StaticKeyword));
-        }
+        bool hasSelfParameter = eventGroup.Any(e => e.Parameters.Any(p => IsSelfName(p.Name)));
+        modifiers = NormalizeStaticForSelf(modifiers, hasSelfParameter);
 
         // Add C# attributes from unknown decorators
         var funcEventAttributes = GenerateAttributeListsFromDecorators(first.Decorators);
@@ -169,7 +160,7 @@ internal partial class RoslynEmitter
             string? handlerParamName = null;
             foreach (var param in eventDef.Parameters)
             {
-                if (string.Equals(param.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
+                if (IsSelfName(param.Name))
                     continue;
                 handlerParamName = param.Name;
                 // Don't register the handler param — it maps to C#'s implicit 'value'
@@ -233,8 +224,7 @@ internal partial class RoslynEmitter
         else
         {
             // Function-style interface event: get type from handler parameter
-            var handlerParam = eventDef.Parameters
-                .FirstOrDefault(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
+            var handlerParam = FirstNonSelfParameter(eventDef.Parameters);
             eventType = handlerParam?.Type != null
                 ? _typeMapper.MapType(handlerParam.Type)
                 : PredefinedType(Token(SyntaxKind.ObjectKeyword));

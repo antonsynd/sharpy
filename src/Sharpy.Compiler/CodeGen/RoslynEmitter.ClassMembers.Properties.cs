@@ -137,9 +137,7 @@ internal partial class RoslynEmitter
 
         // Get the indexer parameter (first non-self parameter of __getitem__ or __setitem__)
         var indexParam = primaryFunc.Parameters
-            .FirstOrDefault(p =>
-                !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(p.Name, PythonNames.Cls, StringComparison.OrdinalIgnoreCase));
+            .FirstOrDefault(p => !IsReceiverName(p.Name));
 
         var indexParamSyntax = indexParam != null
             ? GenerateParameter(indexParam)
@@ -156,9 +154,7 @@ internal partial class RoslynEmitter
         {
             // Use the type of the value parameter (last non-self parameter) from __setitem__
             var valueParam = setItemFunc.Parameters
-                .Where(p =>
-                    !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase) &&
-                    !string.Equals(p.Name, PythonNames.Cls, StringComparison.OrdinalIgnoreCase))
+                .Where(p => !IsReceiverName(p.Name))
                 .Skip(1) // Skip the key parameter
                 .FirstOrDefault();
             returnType = valueParam?.Type != null
@@ -501,16 +497,8 @@ internal partial class RoslynEmitter
         var modifiers = GenerateMethodModifiers(MemberAccessKeyword(modifierSource), modifierSource.Decorators);
 
         // Handle static: if any accessor has self, property is not static
-        bool hasSelfParameter = propGroup.Any(p => p.Parameters.Any(param =>
-            string.Equals(param.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase)));
-        if (hasSelfParameter && modifiers.Any(m => m.IsKind(SyntaxKind.StaticKeyword)))
-        {
-            modifiers = TokenList(modifiers.Where(m => !m.IsKind(SyntaxKind.StaticKeyword)));
-        }
-        if (!hasSelfParameter && !modifiers.Any(m => m.IsKind(SyntaxKind.StaticKeyword)))
-        {
-            modifiers = modifiers.Add(Token(SyntaxKind.StaticKeyword));
-        }
+        bool hasSelfParameter = propGroup.Any(p => p.Parameters.Any(param => IsSelfName(param.Name)));
+        modifiers = NormalizeStaticForSelf(modifiers, hasSelfParameter);
 
         // Determine the property-level access modifier (widest access)
         var propertyAccess = GetWidestAccessModifier(modifiers);
@@ -863,9 +851,8 @@ internal partial class RoslynEmitter
     /// declares none. C# hands that value to the accessor as the implicit <c>value</c>, so the
     /// Sharpy name is MAPPED onto it rather than declared; see <c>AccessorParamRewrite</c>.
     /// </summary>
-    private static string? AccessorValueParamName(IEnumerable<Parameter> parameters)
-        => parameters.FirstOrDefault(p =>
-            !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))?.Name;
+    private static string? AccessorValueParamName(ImmutableArray<Parameter> parameters)
+        => FirstNonSelfParameter(parameters)?.Name;
 
     /// <summary>
     /// An indexer set accessor's named incoming value: <c>__setitem__</c>'s LAST non-<c>self</c>
@@ -878,9 +865,7 @@ internal partial class RoslynEmitter
     /// the operands swapped (#1529).</para>
     /// </summary>
     private static string? IndexerValueParamName(IReadOnlyList<Parameter> parameters)
-        => parameters.LastOrDefault(p =>
-            !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(p.Name, PythonNames.Cls, StringComparison.OrdinalIgnoreCase))?.Name;
+        => parameters.LastOrDefault(p => !IsReceiverName(p.Name))?.Name;
 
     /// <summary>
     /// The C# type of a single-accessor function-style property, read from the annotation the user
@@ -922,16 +907,8 @@ internal partial class RoslynEmitter
         var modifiers = GenerateMethodModifiers(MemberAccessKeyword(propDef), propDef.Decorators);
 
         // Remove static if it has 'self' parameter (Pythonic convention)
-        bool hasSelfParameter = propDef.Parameters.Any(p =>
-            string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
-        if (hasSelfParameter && modifiers.Any(m => m.IsKind(SyntaxKind.StaticKeyword)))
-        {
-            modifiers = TokenList(modifiers.Where(m => !m.IsKind(SyntaxKind.StaticKeyword)));
-        }
-        if (!hasSelfParameter && !modifiers.Any(m => m.IsKind(SyntaxKind.StaticKeyword)))
-        {
-            modifiers = modifiers.Add(Token(SyntaxKind.StaticKeyword));
-        }
+        bool hasSelfParameter = propDef.Parameters.Any(p => IsSelfName(p.Name));
+        modifiers = NormalizeStaticForSelf(modifiers, hasSelfParameter);
 
         if (isAbstract && !modifiers.Any(m => m.IsKind(SyntaxKind.AbstractKeyword)))
         {

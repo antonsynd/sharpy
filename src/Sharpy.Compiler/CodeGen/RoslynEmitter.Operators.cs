@@ -137,8 +137,7 @@ internal partial class RoslynEmitter
     {
         var members = new List<MemberDeclarationSyntax>();
 
-        var otherParam = funcDef.Parameters
-            .FirstOrDefault(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
+        var otherParam = FirstNonSelfParameter(funcDef.Parameters);
 
         if (otherParam == null)
             throw new InvalidOperationException($"Binary operator {funcDef.Name} must have at least 2 parameters");
@@ -205,8 +204,7 @@ internal partial class RoslynEmitter
     {
         var members = new List<MemberDeclarationSyntax>();
 
-        var otherParam = funcDef.Parameters
-            .FirstOrDefault(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
+        var otherParam = FirstNonSelfParameter(funcDef.Parameters);
 
         if (otherParam == null)
             throw new InvalidOperationException($"Comparison operator {funcDef.Name} must have at least 2 parameters");
@@ -320,9 +318,7 @@ internal partial class RoslynEmitter
     private OperatorDeclarationSyntax GenerateComparisonOperator(FunctionDef funcDef, string className, SyntaxKind operatorToken)
     {
         // Similar to binary operators but always returns bool
-        var otherParam = funcDef.Parameters
-            .Where(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
-            .FirstOrDefault();
+        var otherParam = FirstNonSelfParameter(funcDef.Parameters);
 
         if (otherParam == null)
         {
@@ -586,8 +582,7 @@ internal partial class RoslynEmitter
     {
         var returnType = PredefinedType(Token(SyntaxKind.BoolKeyword));
 
-        var otherParam = neMethod.Parameters
-            .FirstOrDefault(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
+        var otherParam = FirstNonSelfParameter(neMethod.Parameters);
 
         var classTypeSyntax = GetCurrentClassTypeSyntax(className);
         var param2Type = otherParam?.Type != null
@@ -625,8 +620,7 @@ internal partial class RoslynEmitter
     {
         var returnType = PredefinedType(Token(SyntaxKind.BoolKeyword));
 
-        var otherParam = eqMethod.Parameters
-            .FirstOrDefault(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
+        var otherParam = FirstNonSelfParameter(eqMethod.Parameters);
 
         var classTypeSyntax = GetCurrentClassTypeSyntax(className);
         var param2Type = otherParam?.Type != null
@@ -681,8 +675,7 @@ internal partial class RoslynEmitter
         var returnType = PredefinedType(Token(SyntaxKind.BoolKeyword));
         var classTypeSyntax = GetCurrentClassTypeSyntax(className);
 
-        var otherParam = definedDunder.Parameters
-            .FirstOrDefault(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
+        var otherParam = FirstNonSelfParameter(definedDunder.Parameters);
 
         var param2Type = otherParam?.Type != null
             ? _typeMapper.MapType(otherParam.Type)

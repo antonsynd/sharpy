@@ -414,9 +414,7 @@ internal partial class RoslynEmitter
     private static string IndexerKeySignature(FunctionDef func)
     {
         var keyParam = func.Parameters
-            .FirstOrDefault(p =>
-                !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(p.Name, PythonNames.Cls, StringComparison.OrdinalIgnoreCase));
+            .FirstOrDefault(p => !IsReceiverName(p.Name));
         return keyParam?.Type?.Name ?? "object";
     }
 
@@ -631,13 +629,32 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
+    /// Whether <paramref name="name"/> spells the instance receiver, <c>self</c>, ignoring case. The
+    /// interface-method, protocol-stub and call-resolution readers compare the exact case and do not call this.
+    /// </summary>
+    private static bool IsSelfName(string name)
+        => string.Equals(name, PythonNames.Self, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether <paramref name="name"/> spells either receiver, <c>self</c> or <c>cls</c>, ignoring case.
+    /// </summary>
+    private static bool IsReceiverName(string name)
+        => IsSelfName(name) || string.Equals(name, PythonNames.Cls, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The first parameter that is not <c>self</c>: a binary dunder's other operand, an event accessor's
+    /// handler, a setter's value. Null when there is none.
+    /// </summary>
+    private static Parameter? FirstNonSelfParameter(ImmutableArray<Parameter> parameters)
+        => parameters.FirstOrDefault(p => !IsSelfName(p.Name));
+
+    /// <summary>
     /// Check if an __eq__ FunctionDef has parameter type 'object', meaning it
     /// should generate 'override bool Equals(object)' instead of a new overload.
     /// </summary>
     private static bool IsEqualsObjectOverload(FunctionDef func)
     {
-        var otherParam = func.Parameters
-            .FirstOrDefault(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
+        var otherParam = FirstNonSelfParameter(func.Parameters);
         return otherParam?.Type is TypeAnnotation { Name: "object" };
     }
 

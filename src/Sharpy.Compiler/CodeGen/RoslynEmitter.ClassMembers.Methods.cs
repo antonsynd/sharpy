@@ -181,8 +181,7 @@ internal partial class RoslynEmitter
 
         // Primary mechanism: Method is static if it doesn't have 'self' parameter (Pythonic)
         // @static decorator is valid but OPTIONAL/redundant
-        bool hasSelfParameter = func.Parameters.Any(p =>
-            string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
+        bool hasSelfParameter = func.Parameters.Any(p => IsSelfName(p.Name));
 
         if (!hasSelfParameter && !modifiers.Any(m => m.IsKind(SyntaxKind.StaticKeyword)))
         {
@@ -192,9 +191,7 @@ internal partial class RoslynEmitter
         // Generate parameters with type annotations, skipping 'self' and 'cls' parameters
         // Reorder for C# compliance (required before optional, params last)
         var filteredMethodParams = func.Parameters
-            .Where(p =>
-                !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(p.Name, PythonNames.Cls, StringComparison.OrdinalIgnoreCase));
+            .Where(p => !IsReceiverName(p.Name));
         var orderedMethodParams = ReorderParametersForCSharp(filteredMethodParams);
         var parameters = orderedMethodParams
             .Select(GenerateParameter)
@@ -252,8 +249,7 @@ internal partial class RoslynEmitter
                 var eqMethodSym = _currentTypeSymbol.Methods.FirstOrDefault(m => m.Name == func.Name);
                 var paramShape = eqMethodSym != null ? GetCodeGenInfo(eqMethodSym)?.OperatorParameterShape : null;
 
-                var otherParam = func.Parameters
-                    .FirstOrDefault(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
+                var otherParam = FirstNonSelfParameter(func.Parameters);
 
                 if (otherParam != null && paramShape != Semantic.EqualityParameterShape.ValueOrOptional)
                 {
@@ -492,6 +488,24 @@ internal partial class RoslynEmitter
         }
 
         return TokenList(tokens);
+    }
+
+    /// <summary>
+    /// The static rule of a member written with accessors: one that declares <c>self</c> is an
+    /// instance member, one that does not is static, whatever its decorators say.
+    /// </summary>
+    private static SyntaxTokenList NormalizeStaticForSelf(SyntaxTokenList modifiers, bool hasSelfParameter)
+    {
+        if (hasSelfParameter && modifiers.Any(m => m.IsKind(SyntaxKind.StaticKeyword)))
+        {
+            modifiers = TokenList(modifiers.Where(m => !m.IsKind(SyntaxKind.StaticKeyword)));
+        }
+        if (!hasSelfParameter && !modifiers.Any(m => m.IsKind(SyntaxKind.StaticKeyword)))
+        {
+            modifiers = modifiers.Add(Token(SyntaxKind.StaticKeyword));
+        }
+
+        return modifiers;
     }
 
     /// <summary>

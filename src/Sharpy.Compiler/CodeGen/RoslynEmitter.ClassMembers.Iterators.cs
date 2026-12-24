@@ -169,7 +169,7 @@ internal partial class RoslynEmitter
 
         // Build parameter list — skip self
         var parameters = funcDef.Parameters
-            .Where(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
+            .Where(p => !IsSelfName(p.Name))
             .Select(GenerateParameter)
             .ToArray();
 
@@ -232,7 +232,7 @@ internal partial class RoslynEmitter
         }
 
         var parameters = funcDef.Parameters
-            .Where(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
+            .Where(p => !IsSelfName(p.Name))
             .Select(GenerateParameter)
             .ToArray();
 

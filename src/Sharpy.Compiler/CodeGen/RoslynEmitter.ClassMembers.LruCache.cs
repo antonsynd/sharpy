@@ -93,14 +93,13 @@ internal partial class RoslynEmitter
         }
 
         // Decide static vs instance and figure out the cached parameters (excluding 'self').
-        bool hasSelf = !isModuleLevel && func.Parameters.Any(p =>
-            string.Equals(p.Name, PythonNames.Self, System.StringComparison.OrdinalIgnoreCase));
+        bool hasSelf = !isModuleLevel && func.Parameters.Any(p => IsSelfName(p.Name));
         bool isStatic = isModuleLevel || !hasSelf;
 
         // Skip 'self' from the cache key parameters; the cache is per-instance so 'self'
         // identity is implicit in the field.
         var cachedParams = func.Parameters
-            .Where(p => !string.Equals(p.Name, PythonNames.Self, System.StringComparison.OrdinalIgnoreCase))
+            .Where(p => !IsSelfName(p.Name))
             .ToList();
 
         // Compute names. The wrapper keeps the user-facing PascalCase name; the renamed
