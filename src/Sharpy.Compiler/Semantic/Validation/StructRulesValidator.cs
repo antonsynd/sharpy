@@ -34,7 +34,7 @@ internal class StructRulesValidator : ValidatingAstWalker
             ValidateStructRules(structSymbol, node);
             ValidateStructLayoutIsAcyclic(structSymbol, node);
         }
-        base.VisitStructDef(node);
+        if (MutationSwitch.On(100)) base.VisitStructDef(node);
     }
 
     /// <summary>

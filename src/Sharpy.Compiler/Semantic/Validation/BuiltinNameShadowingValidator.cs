@@ -56,22 +56,22 @@ internal sealed class BuiltinNameShadowingValidator : ValidatingAstWalker
     }
 
     public override void VisitClassDef(ClassDef node) => VisitTypeDeclaration(node, node.Name,
-        node.IsNameBacktickEscaped, () => base.VisitClassDef(node));
+        node.IsNameBacktickEscaped, () => { if (MutationSwitch.On(8)) base.VisitClassDef(node); });
 
     public override void VisitStructDef(StructDef node) => VisitTypeDeclaration(node, node.Name,
-        node.IsNameBacktickEscaped, () => base.VisitStructDef(node));
+        node.IsNameBacktickEscaped, () => { if (MutationSwitch.On(9)) base.VisitStructDef(node); });
 
     public override void VisitInterfaceDef(InterfaceDef node) => VisitTypeDeclaration(node, node.Name,
-        node.IsNameBacktickEscaped, () => base.VisitInterfaceDef(node));
+        node.IsNameBacktickEscaped, () => { if (MutationSwitch.On(10)) base.VisitInterfaceDef(node); });
 
     public override void VisitEnumDef(EnumDef node) => VisitTypeDeclaration(node, node.Name,
-        node.IsNameBacktickEscaped, () => base.VisitEnumDef(node));
+        node.IsNameBacktickEscaped, () => { if (MutationSwitch.On(11)) base.VisitEnumDef(node); });
 
     public override void VisitUnionDef(UnionDef node) => VisitTypeDeclaration(node, node.Name,
-        node.IsNameBacktickEscaped, () => base.VisitUnionDef(node));
+        node.IsNameBacktickEscaped, () => { if (MutationSwitch.On(12)) base.VisitUnionDef(node); });
 
     public override void VisitDelegateDef(DelegateDef node) => VisitTypeDeclaration(node, node.Name,
-        node.IsNameBacktickEscaped, () => base.VisitDelegateDef(node));
+        node.IsNameBacktickEscaped, () => { if (MutationSwitch.On(13)) base.VisitDelegateDef(node); });
 
     public override void VisitFunctionDef(FunctionDef node)
     {
@@ -93,7 +93,7 @@ internal sealed class BuiltinNameShadowingValidator : ValidatingAstWalker
         var outerAssignedNames = _assignedNamesWarned;
         _inTypeBody = false;
         _assignedNamesWarned = new HashSet<string>(StringComparer.Ordinal);
-        base.VisitFunctionDef(node);
+        if (MutationSwitch.On(14)) base.VisitFunctionDef(node);
         _assignedNamesWarned = outerAssignedNames;
         _inTypeBody = wasInTypeBody;
     }
@@ -107,7 +107,7 @@ internal sealed class BuiltinNameShadowingValidator : ValidatingAstWalker
                 node.Span, isTypeDeclaration: false);
         }
 
-        base.VisitVariableDeclaration(node);
+        if (MutationSwitch.On(15)) base.VisitVariableDeclaration(node);
     }
 
     /// <summary>
@@ -123,7 +123,7 @@ internal sealed class BuiltinNameShadowingValidator : ValidatingAstWalker
                 target.Span, isTypeDeclaration: false);
         }
 
-        base.VisitAssignment(node);
+        if (MutationSwitch.On(16)) base.VisitAssignment(node);
     }
 
     public override void VisitForStatement(ForStatement node)
@@ -134,7 +134,7 @@ internal sealed class BuiltinNameShadowingValidator : ValidatingAstWalker
                 target.Span, isTypeDeclaration: false);
         }
 
-        base.VisitForStatement(node);
+        if (MutationSwitch.On(17)) base.VisitForStatement(node);
     }
 
     public override void VisitWalrusExpression(WalrusExpression node)
@@ -142,7 +142,7 @@ internal sealed class BuiltinNameShadowingValidator : ValidatingAstWalker
         Warn(node.Target, node.IsNameBacktickEscaped, node.LineStart, node.ColumnStart,
             node.Span, isTypeDeclaration: false);
 
-        base.VisitWalrusExpression(node);
+        if (MutationSwitch.On(18)) base.VisitWalrusExpression(node);
     }
 
     public override void VisitForClause(ForClause node)
@@ -153,7 +153,7 @@ internal sealed class BuiltinNameShadowingValidator : ValidatingAstWalker
                 target.Span, isTypeDeclaration: false);
         }
 
-        base.VisitForClause(node);
+        if (MutationSwitch.On(19)) base.VisitForClause(node);
     }
 
     public override void VisitWithStatement(WithStatement node)
@@ -167,7 +167,7 @@ internal sealed class BuiltinNameShadowingValidator : ValidatingAstWalker
             }
         }
 
-        base.VisitWithStatement(node);
+        if (MutationSwitch.On(20)) base.VisitWithStatement(node);
     }
 
     /// <summary>
@@ -181,7 +181,7 @@ internal sealed class BuiltinNameShadowingValidator : ValidatingAstWalker
         Warn(node.Name, node.IsNameBacktickEscaped, node.NameLineStart, node.NameColumnStart,
             span: null, isTypeDeclaration: true);
 
-        base.VisitTypeAlias(node);
+        if (MutationSwitch.On(21)) base.VisitTypeAlias(node);
     }
 
     /// <summary>
@@ -199,7 +199,7 @@ internal sealed class BuiltinNameShadowingValidator : ValidatingAstWalker
                 node.Span, isTypeDeclaration: false);
         }
 
-        base.VisitPropertyDef(node);
+        if (MutationSwitch.On(22)) base.VisitPropertyDef(node);
     }
 
     public override void VisitTryStatement(TryStatement node)
@@ -213,7 +213,7 @@ internal sealed class BuiltinNameShadowingValidator : ValidatingAstWalker
             }
         }
 
-        base.VisitTryStatement(node);
+        if (MutationSwitch.On(23)) base.VisitTryStatement(node);
     }
 
     private void VisitTypeDeclaration(Statement node, string name, bool isNameBacktickEscaped,

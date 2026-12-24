@@ -35,7 +35,7 @@ internal sealed class MustUseValidator : ValidatingAstWalker
                 span: node.Expression.Span);
         }
 
-        base.VisitExpressionStatement(node);
+        if (MutationSwitch.On(75)) base.VisitExpressionStatement(node);
     }
 
     /// <summary>

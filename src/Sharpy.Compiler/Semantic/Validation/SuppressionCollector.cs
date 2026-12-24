@@ -105,55 +105,55 @@ internal sealed class SuppressionCollector : AstVisitor
     public override void VisitFunctionDef(FunctionDef node)
     {
         AddRegionsFrom(node.Decorators, node);
-        base.VisitFunctionDef(node);
+        if (MutationSwitch.On(101)) base.VisitFunctionDef(node);
     }
 
     public override void VisitClassDef(ClassDef node)
     {
         AddRegionsFrom(node.Decorators, node);
-        base.VisitClassDef(node);
+        if (MutationSwitch.On(102)) base.VisitClassDef(node);
     }
 
     public override void VisitStructDef(StructDef node)
     {
         AddRegionsFrom(node.Decorators, node);
-        base.VisitStructDef(node);
+        if (MutationSwitch.On(103)) base.VisitStructDef(node);
     }
 
     public override void VisitInterfaceDef(InterfaceDef node)
     {
         AddRegionsFrom(node.Decorators, node);
-        base.VisitInterfaceDef(node);
+        if (MutationSwitch.On(104)) base.VisitInterfaceDef(node);
     }
 
     public override void VisitEnumDef(EnumDef node)
     {
         AddRegionsFrom(node.Decorators, node);
-        base.VisitEnumDef(node);
+        if (MutationSwitch.On(105)) base.VisitEnumDef(node);
     }
 
     public override void VisitUnionDef(UnionDef node)
     {
         AddRegionsFrom(node.Decorators, node);
-        base.VisitUnionDef(node);
+        if (MutationSwitch.On(106)) base.VisitUnionDef(node);
     }
 
     public override void VisitPropertyDef(PropertyDef node)
     {
         AddRegionsFrom(node.Decorators, node);
-        base.VisitPropertyDef(node);
+        if (MutationSwitch.On(107)) base.VisitPropertyDef(node);
     }
 
     public override void VisitEventDef(EventDef node)
     {
         AddRegionsFrom(node.Decorators, node);
-        base.VisitEventDef(node);
+        if (MutationSwitch.On(108)) base.VisitEventDef(node);
     }
 
     public override void VisitVariableDeclaration(VariableDeclaration node)
     {
         AddRegionsFrom(node.Decorators, node);
-        base.VisitVariableDeclaration(node);
+        if (MutationSwitch.On(109)) base.VisitVariableDeclaration(node);
     }
 
     public override void VisitDecoratedStatement(DecoratedStatement node)
@@ -161,6 +161,6 @@ internal sealed class SuppressionCollector : AstVisitor
         // Statement-scoped @suppress (#1024): the wrapper's span covers the inner statement, so the
         // region silences diagnostics emitted anywhere within it.
         AddRegionsFrom(node.Decorators, node);
-        base.VisitDecoratedStatement(node);
+        if (MutationSwitch.On(110)) base.VisitDecoratedStatement(node);
     }
 }

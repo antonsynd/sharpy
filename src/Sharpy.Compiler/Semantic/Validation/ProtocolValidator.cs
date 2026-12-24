@@ -40,13 +40,13 @@ internal class ProtocolValidator : ValidatingAstWalker
     public override void VisitForStatement(ForStatement node)
     {
         ValidateIteration(node);
-        base.VisitForStatement(node);
+        if (MutationSwitch.On(93)) base.VisitForStatement(node);
     }
 
     public override void VisitForClause(ForClause node)
     {
         ValidateIteratorExpression(node.Iterator, node.IsAsync);
-        base.VisitForClause(node);
+        if (MutationSwitch.On(94)) base.VisitForClause(node);
     }
 
     public override void VisitIndexAccess(IndexAccess node)
@@ -58,13 +58,13 @@ internal class ProtocolValidator : ValidatingAstWalker
         {
             ValidateIndexAccess(node);
         }
-        base.VisitIndexAccess(node);
+        if (MutationSwitch.On(95)) base.VisitIndexAccess(node);
     }
 
     public override void VisitBinaryOp(BinaryOp node)
     {
         ValidateOperatorSite(OperatorSite.Of(node));
-        base.VisitBinaryOp(node);
+        if (MutationSwitch.On(96)) base.VisitBinaryOp(node);
     }
 
     /// <summary>
@@ -75,7 +75,7 @@ internal class ProtocolValidator : ValidatingAstWalker
     {
         foreach (var link in OperatorSite.LinksOf(node))
             ValidateOperatorSite(link);
-        base.VisitComparisonChain(node);
+        if (MutationSwitch.On(97)) base.VisitComparisonChain(node);
     }
 
     /// <summary>The protocol requirement of one operator site — a binary operator or a chain link.</summary>
@@ -88,7 +88,7 @@ internal class ProtocolValidator : ValidatingAstWalker
     public override void VisitFunctionCall(FunctionCall node)
     {
         ValidateFunctionCall(node);
-        base.VisitFunctionCall(node);
+        if (MutationSwitch.On(98)) base.VisitFunctionCall(node);
     }
 
     public override void VisitAssignment(Assignment node)
@@ -111,7 +111,7 @@ internal class ProtocolValidator : ValidatingAstWalker
                 ValidateIndexAssignment(element);
             }
         }
-        base.VisitAssignment(node);
+        if (MutationSwitch.On(99)) base.VisitAssignment(node);
     }
 
     /// <summary>

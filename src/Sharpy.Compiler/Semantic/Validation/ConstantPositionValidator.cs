@@ -69,13 +69,13 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     {
         ValidateFunctionDefaults(node);
         ValidateBracketAttributeArguments(node.Decorators);
-        base.VisitFunctionDef(node);
+        if (MutationSwitch.On(29)) base.VisitFunctionDef(node);
     }
 
     public override void VisitLambdaExpression(LambdaExpression node)
     {
         ValidateLambdaDefaults(node);
-        base.VisitLambdaExpression(node);
+        if (MutationSwitch.On(30)) base.VisitLambdaExpression(node);
     }
 
     public override void VisitClassDef(ClassDef node)
@@ -83,7 +83,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
         _enclosingTypes.Push(Context.DeclaredTypes?.SymbolFor(node, node.Name, Context.SymbolTable));
         ValidateDataclassFieldDefaults(node);
         ValidateBracketAttributeArguments(node.Decorators);
-        base.VisitClassDef(node);
+        if (MutationSwitch.On(31)) base.VisitClassDef(node);
         _enclosingTypes.Pop();
     }
 
@@ -92,7 +92,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
         _enclosingTypes.Push(Context.DeclaredTypes?.SymbolFor(node, node.Name, Context.SymbolTable));
         ValidateStructFieldDefaults(node);
         ValidateBracketAttributeArguments(node.Decorators);
-        base.VisitStructDef(node);
+        if (MutationSwitch.On(32)) base.VisitStructDef(node);
         _enclosingTypes.Pop();
     }
 
@@ -108,14 +108,14 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     {
         _enclosingTypes.Push(Context.DeclaredTypes?.SymbolFor(node, node.Name, Context.SymbolTable));
         ValidateBracketAttributeArguments(node.Decorators);
-        base.VisitInterfaceDef(node);
+        if (MutationSwitch.On(33)) base.VisitInterfaceDef(node);
         _enclosingTypes.Pop();
     }
 
     public override void VisitUnionDef(UnionDef node)
     {
         _enclosingTypes.Push(Context.DeclaredTypes?.SymbolFor(node, node.Name, Context.SymbolTable));
-        base.VisitUnionDef(node);
+        if (MutationSwitch.On(34)) base.VisitUnionDef(node);
         _enclosingTypes.Pop();
     }
 
@@ -123,25 +123,25 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     {
         ValidateBracketAttributeArguments(node.Decorators);
         ValidateEnumMemberValues(node);
-        base.VisitEnumDef(node);
+        if (MutationSwitch.On(35)) base.VisitEnumDef(node);
     }
 
     public override void VisitPropertyDef(PropertyDef node)
     {
         ValidateBracketAttributeArguments(node.Decorators);
-        base.VisitPropertyDef(node);
+        if (MutationSwitch.On(36)) base.VisitPropertyDef(node);
     }
 
     public override void VisitEventDef(EventDef node)
     {
         ValidateBracketAttributeArguments(node.Decorators);
-        base.VisitEventDef(node);
+        if (MutationSwitch.On(37)) base.VisitEventDef(node);
     }
 
     public override void VisitVariableDeclaration(VariableDeclaration node)
     {
         ValidateBracketAttributeArguments(node.Decorators);
-        base.VisitVariableDeclaration(node);
+        if (MutationSwitch.On(38)) base.VisitVariableDeclaration(node);
     }
 
     // ── Match-case constant patterns ────────────────────────────────────
@@ -149,7 +149,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     public override void VisitBindingPattern(BindingPattern node)
     {
         ValidateConstantPattern(node);
-        base.VisitBindingPattern(node);
+        if (MutationSwitch.On(39)) base.VisitBindingPattern(node);
     }
 
     // ── DefaultSlot machinery ───────────────────────────────────────────

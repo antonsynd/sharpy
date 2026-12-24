@@ -27,7 +27,7 @@ internal class EnumRulesValidator : ValidatingAstWalker
     public override void VisitEnumDef(EnumDef node)
     {
         ValidateEnumRules(node);
-        base.VisitEnumDef(node);
+        if (MutationSwitch.On(60)) base.VisitEnumDef(node);
     }
 
     private void ValidateEnumRules(EnumDef enumDef)

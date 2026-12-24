@@ -114,7 +114,7 @@ internal class UnusedImportValidator : ValidatingAstWalker
         if (node.ReturnType != null)
             CollectReferencesFromTypeAnnotation(node.ReturnType, _referencedNames);
         CollectReferencesFromTypeParameters(node.TypeParameters);
-        base.VisitFunctionDef(node);
+        if (MutationSwitch.On(119)) base.VisitFunctionDef(node);
     }
 
     public override void VisitClassDef(ClassDef node)
@@ -124,7 +124,7 @@ internal class UnusedImportValidator : ValidatingAstWalker
         foreach (var baseType in node.BaseClasses)
             CollectReferencesFromTypeAnnotation(baseType, _referencedNames);
         CollectReferencesFromTypeParameters(node.TypeParameters);
-        base.VisitClassDef(node);
+        if (MutationSwitch.On(120)) base.VisitClassDef(node);
     }
 
     public override void VisitStructDef(StructDef node)
@@ -134,7 +134,7 @@ internal class UnusedImportValidator : ValidatingAstWalker
         foreach (var baseType in node.BaseClasses)
             CollectReferencesFromTypeAnnotation(baseType, _referencedNames);
         CollectReferencesFromTypeParameters(node.TypeParameters);
-        base.VisitStructDef(node);
+        if (MutationSwitch.On(121)) base.VisitStructDef(node);
     }
 
     public override void VisitInterfaceDef(InterfaceDef node)
@@ -142,7 +142,7 @@ internal class UnusedImportValidator : ValidatingAstWalker
         foreach (var baseIface in node.BaseInterfaces)
             CollectReferencesFromTypeAnnotation(baseIface, _referencedNames);
         CollectReferencesFromTypeParameters(node.TypeParameters);
-        base.VisitInterfaceDef(node);
+        if (MutationSwitch.On(122)) base.VisitInterfaceDef(node);
     }
 
     /// <summary>
@@ -173,14 +173,14 @@ internal class UnusedImportValidator : ValidatingAstWalker
     {
         if (node.Type != null)
             CollectReferencesFromTypeAnnotation(node.Type, _referencedNames);
-        base.VisitVariableDeclaration(node);
+        if (MutationSwitch.On(123)) base.VisitVariableDeclaration(node);
     }
 
     public override void VisitTypeAlias(TypeAlias node)
     {
         if (node.Type != null)
             CollectReferencesFromTypeAnnotation(node.Type, _referencedNames);
-        base.VisitTypeAlias(node);
+        if (MutationSwitch.On(124)) base.VisitTypeAlias(node);
     }
 
     public override void VisitPropertyDef(PropertyDef node)
@@ -196,7 +196,7 @@ internal class UnusedImportValidator : ValidatingAstWalker
             if (param.Type != null)
                 CollectReferencesFromTypeAnnotation(param.Type, _referencedNames);
         }
-        base.VisitPropertyDef(node);
+        if (MutationSwitch.On(125)) base.VisitPropertyDef(node);
     }
 
     public override void VisitEventDef(EventDef node)
@@ -210,19 +210,19 @@ internal class UnusedImportValidator : ValidatingAstWalker
             if (param.Type != null)
                 CollectReferencesFromTypeAnnotation(param.Type, _referencedNames);
         }
-        base.VisitEventDef(node);
+        if (MutationSwitch.On(126)) base.VisitEventDef(node);
     }
 
     public override void VisitTypeCoercion(TypeCoercion node)
     {
         CollectReferencesFromTypeAnnotation(node.TargetType, _referencedNames);
-        base.VisitTypeCoercion(node);
+        if (MutationSwitch.On(127)) base.VisitTypeCoercion(node);
     }
 
     public override void VisitTypeCheck(TypeCheck node)
     {
         CollectReferencesFromTypeAnnotation(node.CheckType, _referencedNames);
-        base.VisitTypeCheck(node);
+        if (MutationSwitch.On(128)) base.VisitTypeCheck(node);
     }
 
     public override void VisitTryStatement(TryStatement node)
@@ -232,7 +232,7 @@ internal class UnusedImportValidator : ValidatingAstWalker
             if (handler.ExceptionType != null)
                 CollectReferencesFromTypeAnnotation(handler.ExceptionType, _referencedNames);
         }
-        base.VisitTryStatement(node);
+        if (MutationSwitch.On(129)) base.VisitTryStatement(node);
     }
 
     public override void VisitTryExpression(TryExpression node)
@@ -241,7 +241,7 @@ internal class UnusedImportValidator : ValidatingAstWalker
         {
             CollectReferencesFromTypeAnnotation(exceptionType, _referencedNames);
         }
-        base.VisitTryExpression(node);
+        if (MutationSwitch.On(130)) base.VisitTryExpression(node);
     }
 
     /// <summary>

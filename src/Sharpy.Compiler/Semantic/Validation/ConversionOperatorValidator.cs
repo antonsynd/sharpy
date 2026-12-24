@@ -13,13 +13,13 @@ internal class ConversionOperatorValidator : ValidatingAstWalker
     public override void VisitClassDef(ClassDef node)
     {
         ValidateConversionOperators(node.Name, node.Body);
-        base.VisitClassDef(node);
+        if (MutationSwitch.On(41)) base.VisitClassDef(node);
     }
 
     public override void VisitStructDef(StructDef node)
     {
         ValidateConversionOperators(node.Name, node.Body);
-        base.VisitStructDef(node);
+        if (MutationSwitch.On(42)) base.VisitStructDef(node);
     }
 
     private void ValidateConversionOperators(string typeName, IReadOnlyList<Statement> body)

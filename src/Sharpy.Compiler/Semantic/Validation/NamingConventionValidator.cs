@@ -48,28 +48,28 @@ internal sealed class NamingConventionValidator : ValidatingAstWalker
         CheckName(node.Name, node.LineStart, node.ColumnStart, node.Span, isBacktickEscaped: node.IsNameBacktickEscaped);
         CheckConvention(node.Name, node.LineStart, node.ColumnStart, node.Span, IdentifierCategory.Method, isBacktickEscaped: node.IsNameBacktickEscaped);
         ValidateParameters(node.Parameters);
-        base.VisitFunctionDef(node);
+        if (MutationSwitch.On(76)) base.VisitFunctionDef(node);
     }
 
     public override void VisitClassDef(ClassDef node)
     {
         CheckName(node.Name, node.LineStart, node.ColumnStart, node.Span, isBacktickEscaped: node.IsNameBacktickEscaped);
         CheckConvention(node.Name, node.LineStart, node.ColumnStart, node.Span, IdentifierCategory.Type, isBacktickEscaped: node.IsNameBacktickEscaped);
-        base.VisitClassDef(node);
+        if (MutationSwitch.On(77)) base.VisitClassDef(node);
     }
 
     public override void VisitStructDef(StructDef node)
     {
         CheckName(node.Name, node.LineStart, node.ColumnStart, node.Span, isBacktickEscaped: node.IsNameBacktickEscaped);
         CheckConvention(node.Name, node.LineStart, node.ColumnStart, node.Span, IdentifierCategory.Type, isBacktickEscaped: node.IsNameBacktickEscaped);
-        base.VisitStructDef(node);
+        if (MutationSwitch.On(78)) base.VisitStructDef(node);
     }
 
     public override void VisitInterfaceDef(InterfaceDef node)
     {
         CheckName(node.Name, node.LineStart, node.ColumnStart, node.Span, isBacktickEscaped: node.IsNameBacktickEscaped);
         CheckConvention(node.Name, node.LineStart, node.ColumnStart, node.Span, IdentifierCategory.Type, isBacktickEscaped: node.IsNameBacktickEscaped);
-        base.VisitInterfaceDef(node);
+        if (MutationSwitch.On(79)) base.VisitInterfaceDef(node);
     }
 
     public override void VisitEnumDef(EnumDef node)
@@ -83,7 +83,7 @@ internal sealed class NamingConventionValidator : ValidatingAstWalker
             CheckConvention(member.Name, member.LineStart, member.ColumnStart, member.Span, IdentifierCategory.EnumValue, isBacktickEscaped: member.IsNameBacktickEscaped);
         }
 
-        base.VisitEnumDef(node);
+        if (MutationSwitch.On(80)) base.VisitEnumDef(node);
     }
 
     public override void VisitUnionDef(UnionDef node)
@@ -106,7 +106,7 @@ internal sealed class NamingConventionValidator : ValidatingAstWalker
             }
         }
 
-        base.VisitUnionDef(node);
+        if (MutationSwitch.On(81)) base.VisitUnionDef(node);
     }
 
     public override void VisitDelegateDef(DelegateDef node)
@@ -114,7 +114,7 @@ internal sealed class NamingConventionValidator : ValidatingAstWalker
         CheckName(node.Name, node.LineStart, node.ColumnStart, node.Span, isBacktickEscaped: node.IsNameBacktickEscaped);
         CheckConvention(node.Name, node.LineStart, node.ColumnStart, node.Span, IdentifierCategory.Type, isBacktickEscaped: node.IsNameBacktickEscaped);
         ValidateParameters(node.Parameters);
-        base.VisitDelegateDef(node);
+        if (MutationSwitch.On(82)) base.VisitDelegateDef(node);
     }
 
     public override void VisitVariableDeclaration(VariableDeclaration node)
@@ -124,27 +124,27 @@ internal sealed class NamingConventionValidator : ValidatingAstWalker
         // (locals, module-level variables, class/struct fields) is snake_case.
         var category = node.IsConst ? IdentifierCategory.Constant : IdentifierCategory.Variable;
         CheckConvention(node.Name, node.LineStart, node.ColumnStart, node.Span, category, isBacktickEscaped: node.IsNameBacktickEscaped);
-        base.VisitVariableDeclaration(node);
+        if (MutationSwitch.On(83)) base.VisitVariableDeclaration(node);
     }
 
     public override void VisitPropertyDef(PropertyDef node)
     {
         CheckName(node.Name, node.LineStart, node.ColumnStart, node.Span, isBacktickEscaped: node.IsNameBacktickEscaped);
         CheckConvention(node.Name, node.LineStart, node.ColumnStart, node.Span, IdentifierCategory.Property, isBacktickEscaped: node.IsNameBacktickEscaped);
-        base.VisitPropertyDef(node);
+        if (MutationSwitch.On(84)) base.VisitPropertyDef(node);
     }
 
     public override void VisitEventDef(EventDef node)
     {
         CheckName(node.Name, node.LineStart, node.ColumnStart, node.Span, isBacktickEscaped: node.IsNameBacktickEscaped);
         CheckConvention(node.Name, node.LineStart, node.ColumnStart, node.Span, IdentifierCategory.Event, isBacktickEscaped: node.IsNameBacktickEscaped);
-        base.VisitEventDef(node);
+        if (MutationSwitch.On(85)) base.VisitEventDef(node);
     }
 
     public override void VisitForStatement(ForStatement node)
     {
         CheckForTarget(node.Target);
-        base.VisitForStatement(node);
+        if (MutationSwitch.On(86)) base.VisitForStatement(node);
     }
 
     public override void VisitTryStatement(TryStatement node)
@@ -158,7 +158,7 @@ internal sealed class NamingConventionValidator : ValidatingAstWalker
             }
         }
 
-        base.VisitTryStatement(node);
+        if (MutationSwitch.On(87)) base.VisitTryStatement(node);
     }
 
     public override void VisitWithStatement(WithStatement node)
@@ -172,7 +172,7 @@ internal sealed class NamingConventionValidator : ValidatingAstWalker
             }
         }
 
-        base.VisitWithStatement(node);
+        if (MutationSwitch.On(88)) base.VisitWithStatement(node);
     }
 
     private void ValidateParameters(System.Collections.Immutable.ImmutableArray<Parameter> parameters)

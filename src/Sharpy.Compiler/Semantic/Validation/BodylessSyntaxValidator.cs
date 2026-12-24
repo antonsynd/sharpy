@@ -35,7 +35,7 @@ internal class BodylessSyntaxValidator : ValidatingAstWalker
     {
         var previous = _insideTypeDefinition;
         _insideTypeDefinition = true;
-        base.VisitClassDef(node);
+        if (MutationSwitch.On(5)) base.VisitClassDef(node);
         _insideTypeDefinition = previous;
     }
 
@@ -43,7 +43,7 @@ internal class BodylessSyntaxValidator : ValidatingAstWalker
     {
         var previous = _insideTypeDefinition;
         _insideTypeDefinition = true;
-        base.VisitInterfaceDef(node);
+        if (MutationSwitch.On(6)) base.VisitInterfaceDef(node);
         _insideTypeDefinition = previous;
     }
 
@@ -59,7 +59,7 @@ internal class BodylessSyntaxValidator : ValidatingAstWalker
                 span: node.Span);
         }
 
-        base.VisitFunctionDef(node);
+        if (MutationSwitch.On(7)) base.VisitFunctionDef(node);
     }
 
     /// <summary>

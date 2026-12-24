@@ -30,7 +30,7 @@ internal class DunderInvocationValidator : ValidatingAstWalker
         var wasDunder = _inDunderMethod;
         _inDunderMethod = DunderDetector.IsDunderMethod(node.Name);
 
-        base.VisitFunctionDef(node);
+        if (MutationSwitch.On(55)) base.VisitFunctionDef(node);
 
         _inDunderMethod = wasDunder;
     }
@@ -79,7 +79,7 @@ internal class DunderInvocationValidator : ValidatingAstWalker
         else
         {
             // Not a dunder call — let the base traversal handle all children normally
-            base.VisitFunctionCall(node);
+            if (MutationSwitch.On(56)) base.VisitFunctionCall(node);
         }
     }
 
@@ -99,7 +99,7 @@ internal class DunderInvocationValidator : ValidatingAstWalker
                 span: node.Span);
         }
 
-        base.VisitMemberAccess(node);
+        if (MutationSwitch.On(57)) base.VisitMemberAccess(node);
     }
 
     private static bool IsSelfOrSuper(Expression expr)

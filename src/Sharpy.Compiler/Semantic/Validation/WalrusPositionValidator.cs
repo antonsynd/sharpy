@@ -91,24 +91,24 @@ internal class WalrusPositionValidator : ValidatingAstWalker
     public override void VisitListComprehension(ListComprehension node)
     {
         CheckComprehension(node.Clauses, node.Element);
-        base.VisitListComprehension(node);
+        if (MutationSwitch.On(131)) base.VisitListComprehension(node);
     }
 
     public override void VisitSetComprehension(SetComprehension node)
     {
         CheckComprehension(node.Clauses, node.Element);
-        base.VisitSetComprehension(node);
+        if (MutationSwitch.On(132)) base.VisitSetComprehension(node);
     }
 
     public override void VisitDictComprehension(DictComprehension node)
     {
         CheckComprehension(node.Clauses, node.Key, node.Value);
-        base.VisitDictComprehension(node);
+        if (MutationSwitch.On(133)) base.VisitDictComprehension(node);
     }
 
     public override void VisitGeneratorExpression(GeneratorExpression node)
     {
         CheckComprehension(node.Clauses, node.Element);
-        base.VisitGeneratorExpression(node);
+        if (MutationSwitch.On(134)) base.VisitGeneratorExpression(node);
     }
 }
