@@ -1,6 +1,5 @@
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Shared;
 using Sharpy.Compiler.Text;
 
@@ -29,12 +28,9 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     // per-default validator used to occupy (deleted, #1949).
     public override int Order => 250; // Before type checking (300)
 
-    private ICompilerLogger _logger = NullLogger.Instance;
-
     public override void Validate(Module module, SemanticContext context)
     {
-        _logger = context.Logger;
-        _logger.LogDebug("Starting constant-position validation");
+        context.Logger.LogDebug("Starting constant-position validation");
         _orderScopeAmbiguityPositions = null;
 
         base.Validate(module, context);
@@ -161,7 +157,6 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// instead (<see cref="BodySteer"/>).
     /// </summary>
     private sealed record DefaultSlot(
-        string Name,
         TypeAnnotation? Type,
         Expression DefaultValue,
         int LineStart,
@@ -175,7 +170,6 @@ internal class ConstantPositionValidator : ValidatingAstWalker
         string Lead = "Default value for");
 
     private static DefaultSlot ParameterSlot(Parameter param, string functionName) => new(
-        param.Name,
         param.Type,
         param.DefaultValue!,
         param.LineStart,
@@ -188,20 +182,6 @@ internal class ConstantPositionValidator : ValidatingAstWalker
         CaseConstructorSteer:
             $"Use 'def {functionName}({param.Name}: {TypeSpelling(param.Type)} = None()) -> ...: {param.Name} ??= Some(...)' instead.");
 
-    private static DefaultSlot DataclassFieldSlot(VariableDeclaration field, string className) => new(
-        field.Name,
-        field.Type,
-        field.InitialValue!,
-        field.LineStart,
-        field.ColumnStart,
-        field.Span,
-        Subject: $"field '{field.Name}'",
-        Host: $"dataclass '{className}'",
-        Noun: "field",
-        BodySteer: "__post_init__",
-        CaseConstructorSteer:
-            $"Use '{field.Name}: {TypeSpelling(field.Type)} = None()' and assign 'self.{field.Name} ??= Some(...)' in __post_init__ instead.");
-
     /// <summary>
     /// A <c>struct</c> field default is the same constant-position slot a dataclass field is
     /// (#1684): the synthesized struct constructor (<c>GenerateStructAutoConstructors</c>) hands the
@@ -212,26 +192,35 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// <see cref="ValidateStructFieldDefaults"/> entirely (the field becomes an ordinary
     /// constructor-body assignment, where any expression is legal).
     /// </summary>
-    private static DefaultSlot StructFieldSlot(VariableDeclaration field, string structName) => new(
-        field.Name,
+    private static DefaultSlot FieldSlot(VariableDeclaration field, string host, string bodySteer) => new(
         field.Type,
         field.InitialValue!,
         field.LineStart,
         field.ColumnStart,
         field.Span,
         Subject: $"field '{field.Name}'",
-        Host: $"struct '{structName}'",
+        Host: host,
         Noun: "field",
-        BodySteer: "__init__",
+        BodySteer: bodySteer,
         CaseConstructorSteer:
-            $"Use '{field.Name}: {TypeSpelling(field.Type)} = None()' and assign 'self.{field.Name} ??= Some(...)' in __init__ instead.");
+            $"Use '{field.Name}: {TypeSpelling(field.Type)} = None()' and assign 'self.{field.Name} ??= Some(...)' in {bodySteer} instead.");
+
+    /// <summary>
+    /// The slots of a type whose synthesized constructor takes its fields as parameters: every instance field with a
+    /// default. None when the type declares its own <c>__init__</c>, which suppresses the synthesis.
+    /// </summary>
+    private static IEnumerable<DefaultSlot> FieldSlots(IEnumerable<Statement> body, string host, string bodySteer) =>
+        body.OfType<FunctionDef>().Any(f => f.Name == DunderNames.Init)
+            ? Array.Empty<DefaultSlot>()
+            : body.OfType<VariableDeclaration>()
+                .Where(field => field.InitialValue != null && field.Type != null && MemberClassification.IsInstanceField(field))
+                .Select(field => FieldSlot(field, host, bodySteer));
 
     /// <summary>
     /// An int enum's member value is a C# enum member's initializer (plan-777361 D8): a constant position with no
     /// default to steer to, judged by <see cref="AdmissionTable.EnumMemberValue"/>.
     /// </summary>
     private static DefaultSlot EnumMemberSlot(EnumMember member, string enumName) => new(
-        member.Name,
         Type: null,
         member.Value!,
         member.LineStart,
@@ -266,16 +255,9 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     {
         if (DataclassSynthesis.ReadOptions(classDef) == null)
             return;
-        if (classDef.Body.OfType<FunctionDef>().Any(f => f.Name == DunderNames.Init))
-            return;
 
-        foreach (var field in classDef.Body.OfType<VariableDeclaration>())
-        {
-            if (field.InitialValue == null || field.Type == null || !MemberClassification.IsInstanceField(field))
-                continue;
-
-            ValidateDefaultValue(DataclassFieldSlot(field, classDef.Name), AdmissionTable.PerInstanceFieldDefault);
-        }
+        foreach (var slot in FieldSlots(classDef.Body, $"dataclass '{classDef.Name}'", "__post_init__"))
+            ValidateDefaultValue(slot, AdmissionTable.PerInstanceFieldDefault);
     }
 
     /// <summary>
@@ -287,16 +269,8 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// </summary>
     private void ValidateStructFieldDefaults(StructDef structDef)
     {
-        if (structDef.Body.OfType<FunctionDef>().Any(f => f.Name == DunderNames.Init))
-            return;
-
-        foreach (var field in structDef.Body.OfType<VariableDeclaration>())
-        {
-            if (field.InitialValue == null || field.Type == null || !MemberClassification.IsInstanceField(field))
-                continue;
-
-            ValidateDefaultValue(StructFieldSlot(field, structDef.Name), AdmissionTable.PerInstanceFieldDefault);
-        }
+        foreach (var slot in FieldSlots(structDef.Body, $"struct '{structDef.Name}'", "__init__"))
+            ValidateDefaultValue(slot, AdmissionTable.PerInstanceFieldDefault);
     }
 
     /// <summary>
@@ -330,8 +304,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// marked error recovery. The mark is <c>CheckExpression</c>'s propagation: a refused operator is Unknown after a
     /// reported error, which marks the BinaryOp (P78 review F5).</summary>
     private static bool AppliesRefusedOperator(Node node, SemanticInfo semanticInfo)
-        => (node is BinaryOp binOp && semanticInfo.IsErrorRecoveryType(binOp))
-            || node.GetChildNodes().Any(child => AppliesRefusedOperator(child, semanticInfo));
+        => AstHelper.ContainsDescendant(node, n => n is BinaryOp binOp && semanticInfo.IsErrorRecoveryType(binOp));
 
     /// <summary>Whether <paramref name="expression"/> holds a name the checker refused, marked error recovery. A type-name
     /// qualifier (<c>T</c> of <c>T.v</c>) is left Unknown on purpose for its member access to resolve (#1676), and is no
@@ -527,11 +500,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
                 _ => refusal,
             };
 
-            AddError(
-                steer,
-                slot.LineStart,
-                slot.ColumnStart, code: DiagnosticCodes.Validation.NonConstDefault,
-                span: slot.Span);
+            AddSlotError(slot, steer, DiagnosticCodes.Validation.NonConstDefault);
             return;
         }
 
@@ -556,12 +525,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
 
             if (slotType is not NullableType and not OptionalType && slotType is not UnknownType)
             {
-                AddError(
-                    $"Cannot use 'None' as default value for non-nullable {slot.Subject} of type '{slotType.GetDisplayName()}' in {slot.Host}. " +
-                    $"Use '{slotType.GetDisplayName()}?' to make the {slot.Noun} nullable.",
-                    slot.LineStart,
-                    slot.ColumnStart, code: DiagnosticCodes.Semantic.InvalidDefaultValue,
-                    span: slot.Span);
+                AddNoneDefaultError(slot, slotType, "None", "nullable");
             }
         }
 
@@ -573,12 +537,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
 
             if (slotType is not OptionalType && slotType is not UnknownType)
             {
-                AddError(
-                    $"Cannot use 'None()' as default value for non-optional {slot.Subject} of type '{slotType.GetDisplayName()}' in {slot.Host}. " +
-                    $"Use '{slotType.GetDisplayName()}?' to make the {slot.Noun} optional.",
-                    slot.LineStart,
-                    slot.ColumnStart, code: DiagnosticCodes.Semantic.InvalidDefaultValue,
-                    span: slot.Span);
+                AddNoneDefaultError(slot, slotType, "None()", "optional");
             }
         }
     }
@@ -620,8 +579,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// <summary>Whether <paramref name="node"/> is, or holds at any depth, an identifier <paramref name="matches"/>
     /// accepts: the one walk the error-recovery and refusal skips read an expression with.</summary>
     private static bool ContainsIdentifier(Node node, Func<Identifier, bool> matches)
-        => (node is Identifier id && matches(id))
-            || node.GetChildNodes().Any(child => ContainsIdentifier(child, matches));
+        => AstHelper.ContainsDescendant(node, n => n is Identifier id && matches(id));
 
     /// <summary>
     /// The constResolver, for every constant position: an <see cref="Identifier"/> resolves iff the
@@ -685,14 +643,14 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// the fact, so the refusal and the analysis cannot tell different stories.</para>
     /// </summary>
     private string? DescribeRefusalReason(
-        EmittableConstantKind kind, Expression defaultValue, SemanticInfo semanticInfo, string? noun = null)
+        EmittableConstantKind kind, Expression defaultValue, SemanticInfo semanticInfo, string noun)
     {
         if (kind != EmittableConstantKind.Other)
             return null;
 
         if (defaultValue is BinaryOp binary)
         {
-            var operatorName = binary.Operator switch
+            return binary.Operator switch
             {
                 BinaryOperator.FloorDivide =>
                     "'//' lowers to FloorDiv which is not a C# constant operator",
@@ -700,7 +658,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
                     "'%' lowers to FloorMod which is not a C# constant operator",
                 BinaryOperator.Power =>
                     "'**' lowers to Math.Pow which is not a C# constant operator",
-                BinaryOperator.Multiply when IsStringTimesInt(binary, semanticInfo) =>
+                BinaryOperator.Multiply when IsStringOperand(binary, semanticInfo) =>
                     "'*' on str lowers to string.Repeat which is not a C# constant operator",
                 BinaryOperator.LessThan or BinaryOperator.LessThanOrEqual
                     or BinaryOperator.GreaterThan or BinaryOperator.GreaterThanOrEqual
@@ -712,8 +670,6 @@ internal class ConstantPositionValidator : ValidatingAstWalker
                     "'@' lowers to a call which is not a C# constant operator",
                 _ => null,
             };
-            if (operatorName != null)
-                return operatorName;
         }
 
         if (defaultValue is Identifier refId)
@@ -744,7 +700,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// Why the const <paramref name="symbol"/> is not compile-time, in the reader's words. Reads the
     /// cause <see cref="ConstEligibility"/> recorded with the fact — no second analysis.
     /// </summary>
-    private string? DescribeConstReason(VariableSymbol symbol, string? noun = null)
+    private string DescribeConstReason(VariableSymbol symbol, string? noun = null)
     {
         var name = symbol.Name;
         var cause = Context.SemanticBinding.GetConstIneligibilityCause(symbol);
@@ -783,12 +739,6 @@ internal class ConstantPositionValidator : ValidatingAstWalker
         return leftType != null && TypeUtils.IsString(leftType);
     }
 
-    private static bool IsStringTimesInt(BinaryOp binary, SemanticInfo semanticInfo)
-    {
-        var leftType = semanticInfo.GetExpressionType(AstHelper.UnwrapParenthesized(binary.Left));
-        return leftType != null && TypeUtils.IsString(leftType);
-    }
-
     // ── Bracket-attribute argument validation (from DecoratorValidator) ──
 
     /// <summary>
@@ -817,7 +767,8 @@ internal class ConstantPositionValidator : ValidatingAstWalker
 
         // A method's attribute argument is checked in its type's body (plan-777361 D8), so N2's SPY0619 is judged there
         // before the constant position, as at a default: an argument that reads a name N2 refused is that refusal's alone.
-        foreach (var arg in decorator.Arguments.Where(a => !ReadsOrderScopeAmbiguity(a, semanticInfo)))
+        foreach (var arg in decorator.Arguments.Concat(decorator.KeywordArguments.Select(k => k.Value))
+            .Where(a => !ReadsOrderScopeAmbiguity(a, semanticInfo)))
         {
             var kind = ConstantDefaultClassifier.Classify(
                 arg,
@@ -826,47 +777,11 @@ internal class ConstantPositionValidator : ValidatingAstWalker
                     ConstEligibility.LowersToConstantExpression(node, semanticInfo),
                 memberConstResolver: member => IsMemberConstAdmissible(member, semanticInfo, atAttributeArgument: true));
 
-            if (!ConstantDefaultClassifier.IsAdmitted(kind, AdmissionTable.DecoratorArgument))
-            {
-                var message = DescribeDecoratorRefusal(arg, kind, semanticInfo);
-                AddError(
-                    message,
-                    arg.LineStart,
-                    arg.ColumnStart,
-                    code: DiagnosticCodes.Validation.NonConstantDecoratorArgument,
-                    span: arg.Span);
-            }
-            else if (PassesDecimal(arg, semanticInfo))
-            {
-                AddError(DecimalAttributeArgumentRefusal, arg.LineStart, arg.ColumnStart,
-                    code: DiagnosticCodes.Validation.NonConstantDecoratorArgument, span: arg.Span);
-            }
-        }
-
-        foreach (var kwArg in decorator.KeywordArguments.Where(a => !ReadsOrderScopeAmbiguity(a.Value, semanticInfo)))
-        {
-            var kind = ConstantDefaultClassifier.Classify(
-                kwArg.Value,
-                constResolver: id => IsConstReferenceAdmissible(id, semanticInfo),
-                operatorLowersToConstant: node =>
-                    ConstEligibility.LowersToConstantExpression(node, semanticInfo),
-                memberConstResolver: member => IsMemberConstAdmissible(member, semanticInfo, atAttributeArgument: true));
-
-            if (!ConstantDefaultClassifier.IsAdmitted(kind, AdmissionTable.DecoratorArgument))
-            {
-                var message = DescribeDecoratorRefusal(kwArg.Value, kind, semanticInfo);
-                AddError(
-                    message,
-                    kwArg.Value.LineStart,
-                    kwArg.Value.ColumnStart,
-                    code: DiagnosticCodes.Validation.NonConstantDecoratorArgument,
-                    span: kwArg.Value.Span);
-            }
-            else if (PassesDecimal(kwArg.Value, semanticInfo))
-            {
-                AddError(DecimalAttributeArgumentRefusal, kwArg.Value.LineStart, kwArg.Value.ColumnStart,
-                    code: DiagnosticCodes.Validation.NonConstantDecoratorArgument, span: kwArg.Value.Span);
-            }
+            var refusal = !ConstantDefaultClassifier.IsAdmitted(kind, AdmissionTable.DecoratorArgument)
+                ? DescribeDecoratorRefusal(arg, kind, semanticInfo)
+                : PassesDecimal(arg, semanticInfo) ? DecimalAttributeArgumentRefusal : null;
+            if (refusal != null)
+                AddError(refusal, arg, DiagnosticCodes.Validation.NonConstantDecoratorArgument);
         }
     }
 
@@ -927,7 +842,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
             var sym = ResolveConstSymbol(id, semanticInfo);
             return sym == null
                 ? $"Variable reference '{id.Name}' is not a compile-time constant; use a literal or enum member access"
-                : DescribeConstReason(sym, "argument")!;
+                : DescribeConstReason(sym, "argument");
         }
 
         var reason = DescribeRefusalReason(kind, arg, semanticInfo, "argument");
@@ -954,21 +869,25 @@ internal class ConstantPositionValidator : ValidatingAstWalker
         if (ConstEligibility.IsCompileTimeConstant(Context.SemanticBinding, constSym))
             return;
 
-        var reason = DescribeConstReason(constSym);
-        var because = reason == null ? "" : $" ({reason})";
-
-        {
-            AddError(
-                $"Constant pattern '{node.Name.Name}' is not a compile-time constant{because}; " +
-                $"compare in a guard: 'case _ if v == {node.Name.Name}:'",
-                node.LineStart,
-                node.ColumnStart,
-                code: DiagnosticCodes.SemanticOverflow.ConstantPatternNotCompileTime,
-                span: node.Span);
-        }
+        AddError(
+            $"Constant pattern '{node.Name.Name}' is not a compile-time constant ({DescribeConstReason(constSym)}); " +
+            $"compare in a guard: 'case _ if v == {node.Name.Name}:'",
+            node,
+            DiagnosticCodes.SemanticOverflow.ConstantPatternNotCompileTime);
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────
+
+    private void AddSlotError(DefaultSlot slot, string message, string code) =>
+        AddError(message, slot.LineStart, slot.ColumnStart, code, slot.Span);
+
+    /// <summary>The SPY0250 refusal of a bare <c>None</c> or a <c>None()</c> on a slot whose type does not take it.</summary>
+    private void AddNoneDefaultError(DefaultSlot slot, SemanticType slotType, string spelling, string adjective) =>
+        AddSlotError(
+            slot,
+            $"Cannot use '{spelling}' as default value for non-{adjective} {slot.Subject} of type '{slotType.GetDisplayName()}' in {slot.Host}. " +
+            $"Use '{slotType.GetDisplayName()}?' to make the {slot.Noun} {adjective}.",
+            DiagnosticCodes.Semantic.InvalidDefaultValue);
 
     /// <summary>
     /// The SPY0400 refusal every mutable-collection-family default gets: unconditionally, at a host
@@ -977,15 +896,12 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// dataclass/struct field, only when the field's own type is nullable/Optional (#1684, R-A) —
     /// the sentinel the per-instance lowering needs would collide with a caller-supplied None there.
     /// </summary>
-    private void AddMutableDefaultError(DefaultSlot slot)
-    {
-        AddError(
+    private void AddMutableDefaultError(DefaultSlot slot) =>
+        AddSlotError(
+            slot,
             $"Mutable default value is not allowed for {slot.Subject} in {slot.Host}. " +
             $"Use None as default and initialize in {slot.BodySteer} instead.",
-            slot.LineStart,
-            slot.ColumnStart, code: DiagnosticCodes.Validation.MutableDefault,
-            span: slot.Span);
-    }
+            DiagnosticCodes.Validation.MutableDefault);
 
     /// <summary><c>Ok(...)</c> / <c>Err(...)</c>.</summary>
     private static bool IsResultConstructor(Expression defaultValue) =>
