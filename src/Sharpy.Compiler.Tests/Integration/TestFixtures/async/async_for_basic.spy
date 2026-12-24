@@ -1,8 +1,0 @@
-async def generate_items() -> int:
-    yield 1
-    yield 2
-    yield 3
-
-async def main():
-    async for item in generate_items():
-        print(item)

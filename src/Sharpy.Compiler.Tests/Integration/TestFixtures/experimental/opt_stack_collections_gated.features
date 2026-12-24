@@ -1,2 +1,0 @@
-# Enables the experimental stack-collections IR pass.
-opt_stack_collections
