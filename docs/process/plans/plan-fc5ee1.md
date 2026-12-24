@@ -133,7 +133,7 @@ One serial lane, `claude/simplify-codegen`, cut from `origin/dev`. Every build w
 Lane `claude/simplify-codegen`, cut from the plan branch's tip def71304d while its pull request is open. Base 36edef5c3; baseline 89623/0/10 @ 36edef5c3 (measured, run 51317672198). T3b's scratch build is a local stack with one commit per candidate; the lane replays it, each commit gated as D2 says.
 
 - [x] T1 recorder, M1 to M8, A/A — test agent: 9e1b231f0, hardened 9b3de7863
-- [x] T2 ledger seeds filed or commented, then the findings of every review — lead: 24 new issues #2936 to #2959 and 92 tracker comments
+- [x] T2 ledger seeds filed or commented, then the findings of every review — lead: 25 new issues #2936 to #2959 and #2961, and 103 tracker comments
 - [x] T3 base record, probes, coverage per configuration, reach list — lead; blocked by T1. Base record 8673 inputs, 6862 units, 201 probes; A/A 0/0/0; M1 run by the lead: 92 differing, restored 0. The 14 later probes run the statements they were written for (coverage on the base)
 - [x] T3b scratch stack, tip compared with the base — implementers. Order on the lane: operators and patterns, statements, modules and types, class members, mapper, precedence, then expressions (the notes list expressions earlier); the tested tree is the landed one
 - [x] T4 Phase 2, 11 candidates, the comment commit and the review's fixes: 3bdf307f8 to 8118dcba0; gate 89692/0/10 @ 8118dcba0 (measured, run 51492808990)
@@ -144,3 +144,96 @@ Lane `claude/simplify-codegen`, cut from the plan branch's tip def71304d while i
 - [x] Per-commit gates run on CI since 4c2277bc5: one job per commit on a throwaway branch `claude/scg-ci-*`, a mutant (M1) refused in each run with 92 differing inputs; a commit landed only with the tree CI tested (runs 51490081200, 51501733177, 51504863427, 51508030448, 51509534305)
 - [x] T9 `origin/dev` is still 36edef5c3 at the close: nothing to merge, and the base record is the second base; M1 refused in the last run (51509534305); OPS-12's member-access mutation repeated by the lead: 7 red, restored 67 passed
 - [x] T10 pull request antonsynd/sharpy#2960. Independent review @ 8aa291749: merge, 1 finding applied (a27dca7a7); Codex review @ 8aa291749: 4 findings, 0 applied, reasons in the pull request. The merge is `/verify-implementation`'s
+
+## Implementation Verification Record
+
+**Plan:** `docs/process/plans/plan-fc5ee1.md` (stamp: none. Line 1 says "DRAFT, not verified": the owner adopted pass 2's revisions without a third pass, "Adopt all & revise"; Adequacy: N/A)
+**Tier:** full, Agents 1 to 4 (contract §12)
+**Auditors:** completeness, regression, guards (class cure) and sibling cells: completed. Beside them three source readers (statements, expressions, declarations) and a differential fuzzer: completed. Codex gpt-6.2-sol @ 0c662e0f7: 7 findings, 1 reproduced; on the fixes (two passes): 10 findings, 6 applied, 4 dismissed
+**Branch:** `claude/simplify-codegen` · **Pull request:** https://github.com/antonsynd/sharpy/pull/2960
+**Scope:** `be617c261..576f4fe9b` (90 implementation commits, 4 of them the plan file's; 3 remediation commits, test code only). Product code at the base equals `origin/dev` 36edef5c3
+**Verified on:** 2026-12-24
+
+### Identity (the plan's contract, D1): not refuted
+
+- **Fresh recording on CI:** base 5864167d4 (the recorder with the base's product code) against tip 0c662e0f7: 8673 inputs, 6862 units, 201 probes, 0 differing, 0 missing, 0 problems; `diff -r` of the two records is empty too (run 51530111252). A/A of the base: 0/0/0. Repeated with the corrected recorder on both sides: 0/0/0 (run 51552443656).
+- **Mutants of the emitter in the same jobs:** 5 are seen (usings order 6286 inputs, type of a token's value 13, a warning's column 2, a change only the REPL's options reach 235, a public type 2 problems) and a dropped dataclass default 16. Four give 0 differing: two change only elastic trivia, which is not recorded and does not change the text; one changes a log line that no input reaches; one breaks a lone half of an interface property, a shape the parser never builds.
+- **Outside the corpus:** 0 real differences in 1,235,299 generated programs (1,180,207 emitted; runs 51539390553, 51543990931), in the 20,415 sources in 101,982 configurations, on 26 projects over every CLI route, and in more than 6,000 programs written against the merged sites. Differences seen in a single run are the hash-order output that the base has too (#2914); each was run again until both sides showed a common output.
+- **Reach:** of 1,325 counters on changed lines at the tip, the recorder's corpus runs 1,293, and 1,304 with the generated programs. The other 21 were judged by reading.
+
+### Completeness (Agent 1)
+
+| Status | Count |
+|--------|-------|
+| DONE (evidence cited) | 98 candidates: 68 with a commit of their own, 22 folded into one, 8 dropped with a reason |
+| Was PARTIAL (now fixed) | 1: T2's counts in the checklist (25 issues and 103 comments, not 24 and 92) |
+| Was MISSING (now fixed) | 0 |
+| DIVERGED (acceptable, why) | 1: D3 allows no fixture edit, and a27dca7a7 corrects one comment that named a deleted method; no expected value changes |
+| Unresolved | 1: the coverage runs of T3's control and of T7's review points have no recorded result; the fuzzer's own coverage above stands in for them |
+
+Issues to Close: none in the plan.
+
+### Regressions (Agent 2)
+
+- **Baseline @ HEAD:** 89703 passed, 0 failed, 10 skipped @ the merge ref of 0c662e0f7 (measured, run 51523736426)
+- **Post-remediation @ FINAL:** 89719 passed, 0 failed, 10 skipped @ the merge ref of 576f4fe9b (measured, run 51556584527); Python Build Tools green (run 51556584493). The 16 more are the new cases
+- **Regressions found (red @ HEAD, green @ BASE):** 0
+- **Pre-existing reds (red at both):** 0
+- **Expectation changes in range:** 0 `.expected`, 0 `.skip`
+
+### Attribution (control run)
+
+- **Control @ BASE:** 89623 passed, 0 failed, 10 skipped @ 36edef5c3 (measured, run 51317672198)
+- No red to attribute. The 80 more tests are 84 added and 4 removed (one renamed, three of deleted methods)
+
+### Class contract status (Agents 3 + 4)
+
+- **Violated contract:** none; the plan's contract is D1. The matrix (route × options × layout × spelling) was built by Agent 4
+- **Standing harness:** `EmittedCodeIdentityTests`, green, added by this plan
+- **Allowlist delta:** `emitter-inspection-allowlist.txt` 214 to 209 rows, 649 to 599 sites; 0 added, 0 raised, 0 stale
+- **Cells probed / passed / failed:** 18 rows of routes and options / 17 / 0; one says nothing about the emitter (both lexers refuse tabs)
+- **Seam-or-arm verdicts:** every merged rule is at one seam; 0 ARM
+- **Refusals by direction:** none is new
+
+### Guards mutation-tested (Agent 3)
+
+- **Refuted: "no census edit weakens a guard".** Constructs and lowering code had moved into helpers where `SinkPushingTotalityTests` and `EmitterBannedTokenScanTests` no longer saw what a new caller does. Fixed in 3780f7c9a.
+- **Red when broken:** 33 of 52 recorder mutants, 14 of 27 precedence mutants and 28 of 33 census plants at 0c662e0f7. After the fixes, 32 of 32 mutants of the changed rules (run 51555064460), restored 194/0
+- **Vacuous / inverted / inert:** 15 recorder rules and 3 precedence slots had no case, and the recorder merged lone surrogates; fixed: all of these. Left: equivalent or unchanged code (P10, P11, P15, P18 to P20, P22 to P24, P27; R05, R07 to R09, R52), and R36, the wiring of the stale-build check, which only a recording runs
+- **Absence assertions given a positive control:** 0 needed
+- The old and the new precedence check agree on 61,958 generated trees
+
+### Architectural Review (Agent 3, Section B)
+
+- **Critical:** 0 · **Warnings:** 0 · **Suggestions:** 0. `BuiltinNames` comparisons 102 at both ends; `Semantic/` is unchanged
+
+### Generated artifacts
+
+- Regenerated at 0c662e0f7: spy stdlib, spy tests, stdlib docs and oracle ledger, no diff; the remediation changes no product code · staleness gate @ FINAL: clean
+
+### Fixes Applied
+
+| Commit | Description | Category |
+|--------|-------------|----------|
+| 3780f7c9a | give two emitter censuses their reach back; three rows that hid #2939 and #2240 are known red now | guard-fix |
+| cd859fae5 | pin the operand slots a conditional cannot tell apart | guard-fix |
+| 576f4fe9b | close the gaps in the emitted-code recorder | guard-fix |
+
+Second independent review of these fixes: merge; 5 findings, all applied.
+
+### Issues Created (one per class, contract §10)
+
+None. Two cells of the base went to their trackers as comments: a parenthesised package prefix, `(a.b).c.Z`, on #2414, and a hoisted guard before a string-backed enum check on #2240.
+
+- Ledger: cells recorded 2 → issues filed 0 → tracker comments 2 → deviation rows 0; the ledger's own 2 lines are the census gaps fixed above
+- **Round ratio:** filed 0 / closed 0; open per lane: silent-wrong 121, ice 117, false-refusal 88, missing-refusal 19, runtime-throw 15, message 11, tooling 56
+
+### Unresolved Items
+
+- T3's and T7's coverage results are not on record (above)
+- The recorder does not record elastic trivia, and it compares nothing unless `SHARPY_EMIT_IDENTITY_*` is set: a green CI is no proof of identity for a later change
+- Nothing forces a future helper onto the roster of `SinkPushingTotalityTests`; it is complete today
+
+### Files Changed
+
+`git diff --stat be617c261..576f4fe9b`: 305 files, 12664 insertions, 5345 deletions. `src/Sharpy.Compiler/CodeGen/`: 32 files, 2171 insertions, 5201 deletions. The rest is test code: the recorder, its 201 probe programs, census rows, and one comment in a fixture; and the plan file.
