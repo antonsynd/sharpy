@@ -136,7 +136,7 @@ internal partial class NameResolver
             DeclaringFilePath = _currentFilePath,
             DeclarationSpan = classDef.Span,
             DeclarationLine = classDef.LineStart,
-            DeclarationColumn = classDef.ColumnStart,
+            DeclarationColumn = classDef.NameColumnStart,
             NameDeclarationLine = classDef.NameLineStart,
             NameDeclarationColumn = classDef.NameColumnStart,
             NameDeclarationColumnEnd = classDef.NameColumnEnd,
