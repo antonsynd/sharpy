@@ -112,7 +112,8 @@ internal partial class RoslynEmitter
         }
 
         // Determine event-level modifiers from decorators
-        var modifiers = GenerateMethodModifiers(MemberAccessKeyword(first, accessorLevel: false), first.Decorators);
+        var eventAccess = MemberAccessKeyword(first, accessorLevel: false);
+        var modifiers = GenerateMethodModifiers(eventAccess, first.Decorators);
 
         // Handle static: if any accessor has self, event is not static
         bool hasSelfParameter = eventGroup.Any(e => e.Parameters.Any(p => IsSelfName(p.Name)));
@@ -146,9 +147,6 @@ internal partial class RoslynEmitter
 
             return BuildEventFieldDeclaration(eventType, eventName, modifiers).WithAttributeLists(funcEventAttributes);
         }
-
-        // Determine event-level access modifier (widest access)
-        var eventAccess = GetWidestAccessModifier(modifiers);
 
         var accessors = new List<AccessorDeclarationSyntax>();
 
@@ -186,16 +184,8 @@ internal partial class RoslynEmitter
                 accessor = accessor.WithBody(Block(bodyStatements));
             }
 
-            // Apply accessor-level access modifier if it differs from event-level
-            var accessorModifiers = GenerateMethodModifiers(MemberAccessKeyword(eventDef, accessorLevel: true), eventDef.Decorators);
-            var accessorAccess = GetAccessModifier(accessorModifiers);
-
-            if (accessorAccess != null && accessorAccess != eventAccess)
-            {
-                accessor = accessor.WithModifiers(TokenList(Token(accessorAccess.Value)));
-            }
-
-            accessors.Add(accessor);
+            accessors.Add(WithAccessorAccess(
+                accessor, MemberAccessKeyword(eventDef, accessorLevel: true), eventAccess));
         }
 
         return EventDeclaration(eventType, eventName)
