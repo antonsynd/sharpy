@@ -780,17 +780,8 @@ internal partial class RoslynEmitter
             // Wrap return types for async / generator test methods, matching the
             // logic used for regular function declarations.
             bool isAsync = func.IsAsync;
-            if (_isCurrentMethodGenerator)
-            {
-                returnType = isAsync ? WrapInIAsyncEnumerable(returnType) : WrapInIEnumerable(returnType);
-            }
-            else if (isAsync)
-            {
-                // An explicit `-> None` annotation maps to `void`, which must become
-                // bare `Task` (not `Task<void>` — that is invalid C#).
-                returnType = (func.ReturnType != null && !IsVoidType(returnType))
-                    ? WrapInTask(returnType) : TaskType();
-            }
+            returnType = WrapAsyncOrGeneratorReturnType(
+                returnType, isAsync, isGenerator: _isCurrentMethodGenerator, hasReturnAnnotation: func.ReturnType != null);
 
             // Determine which parameters are fixture-injected and exclude them from the
             // emitted parameter list (xUnit's [Fact] takes no params; for [Theory], only

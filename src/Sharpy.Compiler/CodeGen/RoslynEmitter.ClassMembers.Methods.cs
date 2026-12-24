@@ -76,26 +76,13 @@ internal partial class RoslynEmitter
             }
         }
 
-        // For non-dunder generator methods, wrap return type T in IEnumerable<T> or IAsyncEnumerable<T>
+        // A generator dunder is excluded: it keeps its mapped return type, the element type.
         bool isAsync = func.IsAsync;
-        if (_isCurrentMethodGenerator && !DunderMapping.IsDunderMethod(func.Name))
-        {
-            returnType = isAsync ? WrapInIAsyncEnumerable(returnType) : WrapInIEnumerable(returnType);
-        }
-        else if (isAsync)
-        {
-            // For non-generator async methods, wrap return type in Task<T> or Task.
-            // An explicit `-> None` annotation maps to `void`, which must become bare
-            // `Task` (not `Task<void>` — that is invalid C#).
-            if (func.ReturnType != null && !IsVoidType(returnType))
-            {
-                returnType = WrapInTask(returnType);
-            }
-            else
-            {
-                returnType = TaskType();
-            }
-        }
+        returnType = WrapAsyncOrGeneratorReturnType(
+            returnType,
+            isAsync,
+            isGenerator: _isCurrentMethodGenerator && !DunderMapping.IsDunderMethod(func.Name),
+            hasReturnAnnotation: func.ReturnType != null);
 
         // Process decorators to determine modifiers
         var modifiers = GenerateMethodModifiers(access ?? MemberAccessKeyword(func), func.Decorators);

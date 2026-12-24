@@ -61,26 +61,9 @@ internal partial class RoslynEmitter
             ? _typeMapper.MapType(func.ReturnType)
             : PredefinedType(Token(SyntaxKind.VoidKeyword));
 
-        // For generators, wrap the annotated return type T in IEnumerable<T> or IAsyncEnumerable<T>
         bool isAsync = func.IsAsync;
-        if (_isCurrentMethodGenerator)
-        {
-            returnType = isAsync ? WrapInIAsyncEnumerable(returnType) : WrapInIEnumerable(returnType);
-        }
-        else if (isAsync)
-        {
-            // For non-generator async functions, wrap return type in Task<T> or Task.
-            // An explicit `-> None` annotation maps to `void`, which must become bare
-            // `Task` (not `Task<void>` — that is invalid C#).
-            if (func.ReturnType != null && !IsVoidType(returnType))
-            {
-                returnType = WrapInTask(returnType);
-            }
-            else
-            {
-                returnType = TaskType();
-            }
-        }
+        returnType = WrapAsyncOrGeneratorReturnType(
+            returnType, isAsync, isGenerator: _isCurrentMethodGenerator, hasReturnAnnotation: func.ReturnType != null);
 
         // Process decorators to determine modifiers
         var modifiers = GenerateModifiersFromDecorators(
@@ -140,6 +123,28 @@ internal partial class RoslynEmitter
         _isInTestFunction = savedIsInTestFunction;
 
         return method;
+    }
+
+    /// <summary>
+    /// The C# return type of a function whose mapped return type is <paramref name="returnType"/>:
+    /// <c>IEnumerable&lt;T&gt;</c> or <c>IAsyncEnumerable&lt;T&gt;</c> for a generator, <c>Task&lt;T&gt;</c> or bare
+    /// <c>Task</c> for another async function. An explicit <c>-&gt; None</c> maps to <c>void</c> and
+    /// becomes bare <c>Task</c>.
+    /// </summary>
+    private static TypeSyntax WrapAsyncOrGeneratorReturnType(
+        TypeSyntax returnType, bool isAsync, bool isGenerator, bool hasReturnAnnotation)
+    {
+        if (isGenerator)
+        {
+            return isAsync ? WrapInIAsyncEnumerable(returnType) : WrapInIEnumerable(returnType);
+        }
+
+        if (!isAsync)
+        {
+            return returnType;
+        }
+
+        return hasReturnAnnotation && !IsVoidType(returnType) ? WrapInTask(returnType) : TaskType();
     }
 
     private ParameterSyntax GenerateParameter(Parameter param)

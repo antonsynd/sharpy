@@ -262,21 +262,8 @@ internal partial class RoslynEmitter
 
         // Wrap return type for generators and async functions
         bool isAsync = func.IsAsync;
-        if (_isCurrentMethodGenerator)
-        {
-            returnType = isAsync ? WrapInIAsyncEnumerable(returnType) : WrapInIEnumerable(returnType);
-        }
-        else if (isAsync)
-        {
-            if (func.ReturnType != null && !IsVoidType(returnType))
-            {
-                returnType = WrapInTask(returnType);
-            }
-            else
-            {
-                returnType = TaskType();
-            }
-        }
+        returnType = WrapAsyncOrGeneratorReturnType(
+            returnType, isAsync, isGenerator: _isCurrentMethodGenerator, hasReturnAnnotation: func.ReturnType != null);
 
         // Reorder and generate parameters
         var orderedParams = ReorderParametersForCSharp(func.Parameters);
