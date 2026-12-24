@@ -42,13 +42,7 @@ internal partial class RoslynEmitter
         if (_context.Ir.StackAllocatedLiterals.Contains(list))
         {
             var arrayElements = GenerateExpressionsInOrder(list.Elements);
-            return ArrayCreationExpression(
-                    ArrayType(elementType)
-                        .WithRankSpecifiers(SingletonList(
-                            ArrayRankSpecifier(SingletonSeparatedList<ExpressionSyntax>(OmittedArraySizeExpression())))))
-                .WithInitializer(InitializerExpression(
-                    SyntaxKind.ArrayInitializerExpression,
-                    SeparatedList(arrayElements)));
+            return NewArray(elementType, arrayElements);
         }
 
         var listType = TypeSyntaxMapper.QualifiedGenericName(CSharpTypeNames.SharpyList, elementType);
@@ -662,24 +656,10 @@ internal partial class RoslynEmitter
         stringElements.Add(MakeStringLiteral(currentText));
 
         // Build: new string[] { "s0", "s1", ... }
-        var stringsArray = ArrayCreationExpression(
-            ArrayType(PredefinedType(Token(SyntaxKind.StringKeyword)))
-                .WithRankSpecifiers(SingletonList(
-                    ArrayRankSpecifier(SingletonSeparatedList<ExpressionSyntax>(
-                        OmittedArraySizeExpression())))))
-            .WithInitializer(InitializerExpression(
-                SyntaxKind.ArrayInitializerExpression,
-                SeparatedList(stringElements)));
+        var stringsArray = NewArray(PredefinedType(Token(SyntaxKind.StringKeyword)), stringElements);
 
         // Build: new global::Sharpy.Interpolation[] { ... }
-        var interpolationsArray = ArrayCreationExpression(
-            ArrayType(MakeGlobalQualifiedName("Sharpy", "Interpolation"))
-                .WithRankSpecifiers(SingletonList(
-                    ArrayRankSpecifier(SingletonSeparatedList<ExpressionSyntax>(
-                        OmittedArraySizeExpression())))))
-            .WithInitializer(InitializerExpression(
-                SyntaxKind.ArrayInitializerExpression,
-                SeparatedList(interpolationElements)));
+        var interpolationsArray = NewArray(MakeGlobalQualifiedName("Sharpy", "Interpolation"), interpolationElements);
 
         // Build: new global::Sharpy.Template(stringsArray, interpolationsArray)
         return ObjectCreationExpression(MakeGlobalQualifiedName("Sharpy", "Template"))

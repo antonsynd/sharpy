@@ -906,10 +906,11 @@ internal partial class RoslynEmitter : ICodeEmitter
     };
 
     /// <summary>
-    /// Builds the array type for a variadic (<c>params</c>) parameter with a parser-shaped rank
-    /// specifier. The rank must carry an <see cref="OmittedArraySizeExpressionSyntax"/> — a bare
-    /// <c>ArrayRankSpecifier()</c> has an empty size list, which prints identically (<c>T[]</c>)
-    /// but binds as a different array shape under direct tree handoff (CS0225, #1095).
+    /// Builds the array type <c>T[]</c>, of a variadic (<c>params</c>) parameter or of a
+    /// <see cref="NewArray"/>, with a parser-shaped rank specifier. The rank must carry an
+    /// <see cref="OmittedArraySizeExpressionSyntax"/> — a bare <c>ArrayRankSpecifier()</c> has an
+    /// empty size list, which prints identically (<c>T[]</c>) but binds as a different array shape
+    /// under direct tree handoff (CS0225, #1095).
     /// </summary>
     private static ArrayTypeSyntax VariadicArrayType(TypeSyntax elementType) =>
         ArrayType(elementType)
@@ -928,6 +929,18 @@ internal partial class RoslynEmitter : ICodeEmitter
             ? parameter.WithModifiers(TokenList(Token(SyntaxKind.ParamsKeyword)))
             : parameter;
     }
+
+    /// <summary>
+
+    /// <summary>
+    /// Builds <c>new T[] { … }</c> over finished elements. <paramref name="elements"/> is enumerated
+    /// during the call, so a caller may reuse its buffer afterwards.
+    /// </summary>
+    private static ArrayCreationExpressionSyntax NewArray(
+        TypeSyntax elementType, IEnumerable<ExpressionSyntax> elements) =>
+        ArrayCreationExpression(VariadicArrayType(elementType))
+            .WithInitializer(InitializerExpression(
+                SyntaxKind.ArrayInitializerExpression, SeparatedList(elements)));
 
     /// <summary>
     /// Builds an <see cref="IdentifierNameSyntax"/> from a C# name that may be a verbatim

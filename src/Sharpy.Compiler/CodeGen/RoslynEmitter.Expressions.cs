@@ -991,15 +991,7 @@ internal partial class RoslynEmitter
         var byteValues = literal.Value.Select(c =>
             LiteralExpression(SyntaxKind.NumericLiteralExpression, Literal((byte)c)));
 
-        var byteArrayInit = ArrayCreationExpression(
-            ArrayType(PredefinedType(Token(SyntaxKind.ByteKeyword)))
-                .WithRankSpecifiers(SingletonList(
-                    ArrayRankSpecifier(SingletonSeparatedList<ExpressionSyntax>(
-                        OmittedArraySizeExpression())))))
-            .WithInitializer(
-                InitializerExpression(
-                    SyntaxKind.ArrayInitializerExpression,
-                    SeparatedList<ExpressionSyntax>(byteValues)));
+        var byteArrayInit = NewArray(PredefinedType(Token(SyntaxKind.ByteKeyword)), byteValues);
 
         return ObjectCreationExpression(ParseQualifiedTypeName(CSharpTypeNames.SharpyBytes))
             .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(byteArrayInit))));

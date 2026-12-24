@@ -1356,11 +1356,7 @@ internal partial class RoslynEmitter
             MakeGlobalQualifiedName("Sharpy"),
             GenericName(Identifier("List"))
                 .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(classType))));
-        var valuesArray = ArrayCreationExpression(
-                ArrayType(classType).WithRankSpecifiers(SingletonList(
-                    ArrayRankSpecifier(SingletonSeparatedList<ExpressionSyntax>(OmittedArraySizeExpression())))))
-            .WithInitializer(InitializerExpression(SyntaxKind.ArrayInitializerExpression,
-                SeparatedList<ExpressionSyntax>(memberFieldNames.Select(EscapedIdentifierName))));
+        var valuesArray = NewArray(classType, memberFieldNames.Select(EscapedIdentifierName));
         members.Add(FieldDeclaration(
                 VariableDeclaration(valuesType)
                     .WithVariables(SingletonSeparatedList(

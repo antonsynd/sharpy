@@ -557,13 +557,7 @@ internal partial class RoslynEmitter
             : new ExpressionSyntax[] { IdentifierName("row") };
 
         // new object[] { row.Item1, ..., row.ItemN }
-        var rowArray = ArrayCreationExpression(
-            ArrayType(PredefinedType(Token(SyntaxKind.ObjectKeyword)))
-                .WithRankSpecifiers(SingletonList(ArrayRankSpecifier(
-                    SingletonSeparatedList<ExpressionSyntax>(OmittedArraySizeExpression())))))
-            .WithInitializer(InitializerExpression(
-                SyntaxKind.ArrayInitializerExpression,
-                SeparatedList(rowElements)));
+        var rowArray = NewArray(PredefinedType(Token(SyntaxKind.ObjectKeyword)), rowElements);
 
         // global::System.Linq.Enumerable.Select(VAR, row => new object[] { ... })
         var selectCall = InvocationExpression(

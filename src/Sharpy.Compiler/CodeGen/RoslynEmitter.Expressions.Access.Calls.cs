@@ -965,14 +965,7 @@ internal partial class RoslynEmitter
         {
             if (positionalBuffer.Count == 0)
                 return;
-            var array = ArrayCreationExpression(
-                    ArrayType(elementType)
-                        .WithRankSpecifiers(SingletonList(
-                            ArrayRankSpecifier(SingletonSeparatedList<ExpressionSyntax>(
-                                OmittedArraySizeExpression())))))
-                .WithInitializer(InitializerExpression(
-                    SyntaxKind.ArrayInitializerExpression,
-                    SeparatedList(positionalBuffer)));
+            var array = NewArray(elementType, positionalBuffer);
             combined = ConcatOnto(combined, array);
             positionalBuffer.Clear();
         }
@@ -1070,14 +1063,7 @@ internal partial class RoslynEmitter
                 SyntaxKind.SimpleMemberAccessExpression, operand, IdentifierName($"Item{i}")));
         }
 
-        return ArrayCreationExpression(
-                ArrayType(_typeMapper.MapSemanticType(projection.ElementType))
-                    .WithRankSpecifiers(SingletonList(
-                        ArrayRankSpecifier(SingletonSeparatedList<ExpressionSyntax>(
-                            OmittedArraySizeExpression())))))
-            .WithInitializer(InitializerExpression(
-                SyntaxKind.ArrayInitializerExpression,
-                SeparatedList(members)));
+        return NewArray(_typeMapper.MapSemanticType(projection.ElementType), members);
     }
 
     /// <summary>
