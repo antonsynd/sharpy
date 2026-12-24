@@ -505,11 +505,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
                 _ => refusal,
             };
 
-            AddError(
-                steer,
-                slot.LineStart,
-                slot.ColumnStart, code: DiagnosticCodes.Validation.NonConstDefault,
-                span: slot.Span);
+            AddSlotError(slot, steer, DiagnosticCodes.Validation.NonConstDefault);
             return;
         }
 
@@ -534,12 +530,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
 
             if (slotType is not NullableType and not OptionalType && slotType is not UnknownType)
             {
-                AddError(
-                    $"Cannot use 'None' as default value for non-nullable {slot.Subject} of type '{slotType.GetDisplayName()}' in {slot.Host}. " +
-                    $"Use '{slotType.GetDisplayName()}?' to make the {slot.Noun} nullable.",
-                    slot.LineStart,
-                    slot.ColumnStart, code: DiagnosticCodes.Semantic.InvalidDefaultValue,
-                    span: slot.Span);
+                AddNoneDefaultError(slot, slotType, "None", "nullable");
             }
         }
 
@@ -551,12 +542,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
 
             if (slotType is not OptionalType && slotType is not UnknownType)
             {
-                AddError(
-                    $"Cannot use 'None()' as default value for non-optional {slot.Subject} of type '{slotType.GetDisplayName()}' in {slot.Host}. " +
-                    $"Use '{slotType.GetDisplayName()}?' to make the {slot.Noun} optional.",
-                    slot.LineStart,
-                    slot.ColumnStart, code: DiagnosticCodes.Semantic.InvalidDefaultValue,
-                    span: slot.Span);
+                AddNoneDefaultError(slot, slotType, "None()", "optional");
             }
         }
     }
@@ -916,6 +902,17 @@ internal class ConstantPositionValidator : ValidatingAstWalker
 
     // ── Helpers ─────────────────────────────────────────────────────────
 
+    private void AddSlotError(DefaultSlot slot, string message, string code) =>
+        AddError(message, slot.LineStart, slot.ColumnStart, code, slot.Span);
+
+    /// <summary>The SPY0250 refusal of a bare <c>None</c> or a <c>None()</c> on a slot whose type does not take it.</summary>
+    private void AddNoneDefaultError(DefaultSlot slot, SemanticType slotType, string spelling, string adjective) =>
+        AddSlotError(
+            slot,
+            $"Cannot use '{spelling}' as default value for non-{adjective} {slot.Subject} of type '{slotType.GetDisplayName()}' in {slot.Host}. " +
+            $"Use '{slotType.GetDisplayName()}?' to make the {slot.Noun} {adjective}.",
+            DiagnosticCodes.Semantic.InvalidDefaultValue);
+
     /// <summary>
     /// The SPY0400 refusal every mutable-collection-family default gets: unconditionally, at a host
     /// whose table never admits <see cref="EmittableConstantKind.Collection"/> /
@@ -923,15 +920,12 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// dataclass/struct field, only when the field's own type is nullable/Optional (#1684, R-A) —
     /// the sentinel the per-instance lowering needs would collide with a caller-supplied None there.
     /// </summary>
-    private void AddMutableDefaultError(DefaultSlot slot)
-    {
-        AddError(
+    private void AddMutableDefaultError(DefaultSlot slot) =>
+        AddSlotError(
+            slot,
             $"Mutable default value is not allowed for {slot.Subject} in {slot.Host}. " +
             $"Use None as default and initialize in {slot.BodySteer} instead.",
-            slot.LineStart,
-            slot.ColumnStart, code: DiagnosticCodes.Validation.MutableDefault,
-            span: slot.Span);
-    }
+            DiagnosticCodes.Validation.MutableDefault);
 
     /// <summary><c>Ok(...)</c> / <c>Err(...)</c>.</summary>
     private static bool IsResultConstructor(Expression defaultValue) =>
