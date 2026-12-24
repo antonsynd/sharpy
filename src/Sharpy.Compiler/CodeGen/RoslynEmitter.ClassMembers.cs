@@ -26,12 +26,11 @@ internal partial class RoslynEmitter
         // member is ADDED where its declaration stands, in the one source-order pass below (P75, #2396):
         // C# runs static initializers in the generated text's order, so the text keeps the source's.
         var fieldMapping = new Dictionary<string, string>();
-        var fieldTypeMapping = new Dictionary<string, TypeAnnotation>();
         var fieldMembers = new Dictionary<VariableDeclaration, MemberDeclarationSyntax>(ReferenceEqualityComparer.Instance);
         var guardedFields = new Dictionary<VariableDeclaration, CodeGenInfo>(ReferenceEqualityComparer.Instance);
 
         // A NESTED type's symbol is defined by NameResolver inside the enclosing class's scope, so the
-        // global lookup below cannot see it and `_currentTypeSymbol` was null for every nested type
+        // global lookup cannot see it and `_currentTypeSymbol` was null for every nested type
         // (#1371) — which is why an implicitly-abstract member of a nested @abstract class emitted a
         // silently-throwing concrete member instead of an abstract one. The enclosing symbol's
         // NestedTypes is the index NameResolver already populates, and `_currentTypeSymbol` still holds
@@ -41,9 +40,7 @@ internal partial class RoslynEmitter
         // Nested is consulted FIRST: an inner name shadows an outer one, so when both exist the inner
         // symbol is the right answer. This can only change what a nested type resolves to, since
         // `_currentTypeSymbol` is null at module level.
-        var typeSymbol =
-            _currentTypeSymbol?.NestedTypes.FirstOrDefault(n => n.Name == originalTypeName)
-            ?? _context.LookupSymbol(originalTypeName) as TypeSymbol;
+        var typeSymbol = DeclaredTypeSymbol(originalTypeName);
         var previousTypeSymbol = _currentTypeSymbol;
         _currentTypeSymbol = typeSymbol;
 
@@ -67,8 +64,7 @@ internal partial class RoslynEmitter
         foreach (var stmt in body.Where(s => s is VariableDeclaration))
         {
             var varDecl = (VariableDeclaration)stmt;
-            var fieldSymbol = typeSymbol?.Fields.FirstOrDefault(f => f.Name == varDecl.Name);
-            var codeGenInfo = fieldSymbol != null ? GetCodeGenInfo(fieldSymbol) : null;
+            var codeGenInfo = DeclaredFieldInfo(varDecl);
             var fieldName = codeGenInfo?.CSharpName ?? NameCasing.ResolveField(varDecl.Name, varDecl.IsNameBacktickEscaped);
             bool constructorOwnsDefault = synthesizedConstructorOwnsDefaults
                 && codeGenInfo?.RequiresPerInstanceDefault == true;
@@ -84,32 +80,20 @@ internal partial class RoslynEmitter
             {
                 // A Guarded value (plan-775c50 D4) is emitted in the source-order pass below, so its
                 // sweep step lands in declaration order beside the properties' (D5).
-                fieldName = codeGenInfo!.CSharpName;
-                guardedFields[varDecl] = codeGenInfo;
+                guardedFields[varDecl] = codeGenInfo!;
             }
             else if (isDataclass && IsSynthesizedConstructorField(varDecl))
             {
-                var propDecl = GenerateDataclassProperty(
+                fieldMembers[varDecl] = GenerateDataclassProperty(
                     varDecl, fieldName, isFrozen, constructorOwnsDefault);
-                fieldMembers[varDecl] = propDecl;
             }
             else
             {
                 // Regular field
-                var fieldDecl = GenerateField(varDecl, codeGenInfo?.CSharpName, constructorOwnsDefault);
-                fieldMembers[varDecl] = fieldDecl;
-                // Extract the field name from the generated declaration
-                var variable = ((FieldDeclarationSyntax)fieldDecl).Declaration.Variables.First();
-                fieldName = variable.Identifier.Text;
+                fieldMembers[varDecl] = GenerateField(varDecl, codeGenInfo?.CSharpName, constructorOwnsDefault);
             }
 
             fieldMapping[varDecl.Name] = fieldName;
-
-            // Also track the field's declared type for contextual type inference
-            if (varDecl.Type != null)
-            {
-                fieldTypeMapping[varDecl.Name] = varDecl.Type;
-            }
         }
 
         // Also register auto-property names in fieldMapping so self.name = value
@@ -119,10 +103,6 @@ internal partial class RoslynEmitter
             var propDef = (PropertyDef)stmt;
             var propName = NameCasing.ResolveMethod(propDef.Name, propDef.IsNameBacktickEscaped);
             fieldMapping[propDef.Name] = propName;
-            if (propDef.Type != null)
-            {
-                fieldTypeMapping[propDef.Name] = propDef.Type;
-            }
         }
 
         // Register auto-event names in fieldMapping so self.event_name resolves correctly
@@ -191,8 +171,7 @@ internal partial class RoslynEmitter
                     // Registry-based dispatch for dunders with special codegen
                     else if (_dunderRegistry.TryGetHandler(funcDef.Name, out var handler))
                     {
-                        var ctx = new DunderCodeGenRegistry.DunderCodeGenContext(
-                            className, dunders, body);
+                        var ctx = new DunderCodeGenRegistry.DunderCodeGenContext(className, dunders);
                         members.AddRange(handler!(funcDef, ctx));
                     }
                     // Remaining dunders: attempt operator synthesis with inlining
@@ -331,7 +310,7 @@ internal partial class RoslynEmitter
             // Generate all constructors (supports overloading)
             foreach (var initMethod in initMethods)
             {
-                members.Add(GenerateConstructor(initMethod, className, fieldMapping, fieldTypeMapping));
+                members.Add(GenerateConstructor(initMethod, className, fieldMapping));
             }
 
             // Generate auto-constructor(s) for structs with a constructor roster (instance fields,
@@ -353,22 +332,7 @@ internal partial class RoslynEmitter
             // For @dataclass with explicit __init__, still generate Equals/GetHashCode/ToString
             if (_currentTypeSymbol is { IsDataclass: true } && initMethods.Count > 0)
             {
-                var options = _currentTypeSymbol.DataclassInfo!;
-                var fields = _currentTypeSymbol.DataclassFields ?? new List<VariableSymbol>();
-
-                if (options.Eq)
-                {
-                    var selfType = DataclassSelfType(_currentTypeSymbol, className);
-                    members.Add(GenerateDataclassEquals(selfType, fields));
-                    members.Add(GenerateDataclassGetHashCode(fields));
-                    members.Add(GenerateDataclassOperatorEquals(selfType));
-                    members.Add(GenerateDataclassOperatorNotEquals(selfType));
-                }
-
-                if (options.Repr)
-                {
-                    members.Add(GenerateDataclassToString(_currentTypeSymbol.Name, fields));
-                }
+                AddDataclassValueMembers(members, className);
             }
         }
 
@@ -376,7 +340,7 @@ internal partial class RoslynEmitter
         // If __bool__ is defined, operator true was generated above — also generate operator false
         if (dunders.Contains(DunderNames.Bool))
         {
-            members.Add(GenerateBoolOperatorFalse(className));
+            members.Add(GenerateBoolOperator(className, whenTrue: false));
         }
 
         // If __eq__ is defined but not __ne__, generate operator != for each __eq__ overload
@@ -424,18 +388,37 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Groups the <see cref="EventDef"/> members of a type body by event name, in declaration order.
-    /// A function-style <c>add</c>/<c>remove</c> pair shares one name and lowers to a single C# event,
-    /// so every member path — class and interface alike — emits one member per group. This is the only
-    /// event grouping: a second implementation is how the two paths drift apart (the interface path had
-    /// none, so a pair emitted twice — CS0102, #1239).
+    /// Adds the value members of the @dataclass being emitted: Equals, GetHashCode and operator ==/!=
+    /// when eq=True, then ToString when repr=True.
     /// </summary>
+    private void AddDataclassValueMembers(List<MemberDeclarationSyntax> members, string className)
+    {
+        var typeSymbol = _currentTypeSymbol!;
+        var options = typeSymbol.DataclassInfo!;
+        var fields = typeSymbol.DataclassFields ?? new List<VariableSymbol>();
+
+        // The class names itself with its own type parameters (`Box<T>`): a bare `Box` does not bind a
+        // generic class (CS0305), and in a module namespace spelled like the class it binds the
+        // NAMESPACE (CS0118, #2095).
+        if (options.Eq)
+        {
+            var selfType = DataclassSelfType(typeSymbol, className);
+            members.Add(GenerateDataclassEquals(selfType, fields));
+            members.Add(GenerateDataclassGetHashCode(fields));
+            members.Add(GenerateDataclassEqualityOperator(selfType, SyntaxKind.EqualsEqualsToken));
+            members.Add(GenerateDataclassEqualityOperator(selfType, SyntaxKind.ExclamationEqualsToken));
+        }
+
+        if (options.Repr)
+        {
+            members.Add(GenerateDataclassToString(typeSymbol.Name, fields));
+        }
+    }
+
     private static string IndexerKeySignature(FunctionDef func)
     {
         var keyParam = func.Parameters
-            .FirstOrDefault(p =>
-                !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(p.Name, PythonNames.Cls, StringComparison.OrdinalIgnoreCase));
+            .FirstOrDefault(p => !IsReceiverName(p.Name));
         return keyParam?.Type?.Name ?? "object";
     }
 
@@ -494,6 +477,13 @@ internal partial class RoslynEmitter
         return propertyGroups;
     }
 
+    /// <summary>
+    /// Groups the <see cref="EventDef"/> members of a type body by event name, in declaration order.
+    /// A function-style <c>add</c>/<c>remove</c> pair shares one name and lowers to a single C# event,
+    /// so every member path — class and interface alike — emits one member per group. This is the only
+    /// event grouping: a second implementation is how the two paths drift apart (the interface path had
+    /// none, so a pair emitted twice — CS0102, #1239).
+    /// </summary>
     private static Dictionary<string, List<EventDef>> GroupEventsByName(IReadOnlyList<Statement> body)
     {
         var eventGroups = new Dictionary<string, List<EventDef>>();
@@ -526,8 +516,8 @@ internal partial class RoslynEmitter
         return members;
     }
 
-    /// <summary>The recorded CodeGenInfo of an interface's field declaration, or null.</summary>
-    private CodeGenInfo? InterfaceFieldInfo(VariableDeclaration fieldDecl)
+    /// <summary>The recorded CodeGenInfo of a field declaration of the type being emitted, or null.</summary>
+    private CodeGenInfo? DeclaredFieldInfo(VariableDeclaration fieldDecl)
     {
         var fieldSymbol = _currentTypeSymbol?.Fields.FirstOrDefault(f => f.Name == fieldDecl.Name);
         return fieldSymbol != null ? GetCodeGenInfo(fieldSymbol) : null;
@@ -569,7 +559,7 @@ internal partial class RoslynEmitter
                     break;
 
                 case VariableDeclaration fieldDecl
-                    when InterfaceFieldInfo(fieldDecl) is var fieldInfo && (fieldDecl.IsConst || IsGuardedField(fieldDecl, fieldInfo)):
+                    when DeclaredFieldInfo(fieldDecl) is var fieldInfo && (fieldDecl.IsConst || IsGuardedField(fieldDecl, fieldInfo)):
                     // A Guarded value: a computed const, or a `@static` field (plan-775c50 D4; the lead's
                     // ruling on T4: the interface's recorded fact decides, as in every host).
                     if (IsGuardedField(fieldDecl, fieldInfo))
@@ -643,13 +633,32 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
+    /// Whether <paramref name="name"/> spells the instance receiver, <c>self</c>, ignoring case. The
+    /// interface-method, protocol-stub and call-resolution readers compare the exact case and do not call this.
+    /// </summary>
+    private static bool IsSelfName(string name)
+        => string.Equals(name, PythonNames.Self, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether <paramref name="name"/> spells either receiver, <c>self</c> or <c>cls</c>, ignoring case.
+    /// </summary>
+    private static bool IsReceiverName(string name)
+        => IsSelfName(name) || string.Equals(name, PythonNames.Cls, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The first parameter that is not <c>self</c>: a binary dunder's other operand, an event accessor's
+    /// handler, a setter's value. Null when there is none.
+    /// </summary>
+    private static Parameter? FirstNonSelfParameter(ImmutableArray<Parameter> parameters)
+        => parameters.FirstOrDefault(p => !IsSelfName(p.Name));
+
+    /// <summary>
     /// Check if an __eq__ FunctionDef has parameter type 'object', meaning it
     /// should generate 'override bool Equals(object)' instead of a new overload.
     /// </summary>
     private static bool IsEqualsObjectOverload(FunctionDef func)
     {
-        var otherParam = func.Parameters
-            .FirstOrDefault(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
+        var otherParam = FirstNonSelfParameter(func.Parameters);
         return otherParam?.Type is TypeAnnotation { Name: "object" };
     }
 
@@ -663,14 +672,14 @@ internal partial class RoslynEmitter
 
         // __len__ → Count property (ISized protocol)
         registry.Register(DunderNames.Len, (funcDef, _) =>
-            new[] { GenerateLenProperty(funcDef) });
+            new[] { GenerateProtocolProperty(funcDef, SyntaxKind.IntKeyword, ProtocolConstants.Count) });
 
         // __bool__ → IsTrue property + operator true (operator false added in complementary pass)
         registry.Register(DunderNames.Bool, (funcDef, ctx) =>
             new MemberDeclarationSyntax[]
             {
-                GenerateBoolProperty(funcDef),
-                GenerateBoolOperatorTrue(ctx.ClassName)
+                GenerateProtocolProperty(funcDef, SyntaxKind.BoolKeyword, ProtocolConstants.IsTrue),
+                GenerateBoolOperator(ctx.ClassName, whenTrue: true)
             });
 
         // __format__ → IFormattable.ToString(format, formatProvider) (#2009): the body MOVES
@@ -722,23 +731,15 @@ internal partial class RoslynEmitter
         });
 
         // __eq__/__ne__ → Equals()/method + operator ==/!=
-        registry.Register(DunderNames.Eq, (funcDef, ctx) =>
-        {
-            var result = new List<MemberDeclarationSyntax> { GenerateClassMethod(funcDef) };
-            var eqOp = TryGenerateOperatorOverload(funcDef, ctx.ClassName);
-            if (eqOp != null)
-                result.Add(eqOp);
-            return result;
-        });
+        IEnumerable<MemberDeclarationSyntax> EqualityHandler(FunctionDef funcDef, DunderCodeGenRegistry.DunderCodeGenContext ctx) =>
+            new List<MemberDeclarationSyntax>
+            {
+                GenerateClassMethod(funcDef),
+                GenerateComparisonOperator(funcDef, ctx.ClassName),
+            };
 
-        registry.Register(DunderNames.Ne, (funcDef, ctx) =>
-        {
-            var result = new List<MemberDeclarationSyntax> { GenerateClassMethod(funcDef) };
-            var eqOp = TryGenerateOperatorOverload(funcDef, ctx.ClassName);
-            if (eqOp != null)
-                result.Add(eqOp);
-            return result;
-        });
+        registry.Register(DunderNames.Eq, EqualityHandler);
+        registry.Register(DunderNames.Ne, EqualityHandler);
 
         return registry;
     }

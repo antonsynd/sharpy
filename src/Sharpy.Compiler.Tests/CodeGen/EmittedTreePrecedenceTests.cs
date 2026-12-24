@@ -325,6 +325,82 @@ public class EmittedTreePrecedenceTests
         EmittedTreePrecedence.Violations(root).Should().BeEmpty();
     }
 
+    [Fact]
+    [Trait("Category", "Infrastructure")]
+    public void ConditionalUnderCoalesceRight_FlaggedInItsOwnSlot()
+    {
+        // a ?? (b ? c : d) — without parens; the right side of `??` reports a slot of its own
+        var tree = BinaryExpression(SyntaxKind.CoalesceExpression,
+            Name("a"),
+            ConditionalExpression(Name("b"), Name("c"), Name("d")));
+
+        var violations = EmittedTreePrecedence.Violations(WrapInCompilationUnit(tree));
+
+        violations.Should().ContainSingle(v =>
+            v.ParentKind == SyntaxKind.CoalesceExpression &&
+            v.Slot == OperandSlot.NullCoalescingRight &&
+            v.ChildKind == SyntaxKind.ConditionalExpression);
+    }
+
+    [Fact]
+    [Trait("Category", "Infrastructure")]
+    public void OperandsOfUnaryTestAndSwitchNodes_AreCheckedByTheirOwnSlotsRule()
+    {
+        // A conditional is flagged in each of these slots, so a node checked in a neighbour's slot would
+        // still flag it. The operands here lie where the rules of neighbouring slots part.
+        var sum = BinaryExpression(SyntaxKind.AddExpression, Name("a"), Name("b"));
+        var negative = PrefixUnaryExpression(SyntaxKind.UnaryMinusExpression, Name("a"));
+        var range = RangeExpression(Name("a"), Name("b"));
+        var equality = BinaryExpression(SyntaxKind.EqualsExpression, Name("a"), Name("b"));
+        var pattern = ConstantPattern(LiteralExpression(SyntaxKind.NullLiteralExpression));
+        static IEnumerable<OperandSlot> Slots(ExpressionSyntax tree) =>
+            EmittedTreePrecedence.Violations(WrapInCompilationUnit(tree)).Select(v => v.Slot);
+
+        Slots(PostfixUnaryExpression(SyntaxKind.SuppressNullableWarningExpression, negative)).Should().Equal(OperandSlot.PostfixOperand);
+        Slots(PrefixUnaryExpression(SyntaxKind.LogicalNotExpression, negative)).Should().BeEmpty("a prefix operand may be unary");
+        Slots(PrefixUnaryExpression(SyntaxKind.LogicalNotExpression, range)).Should().Equal(OperandSlot.PrefixOperand);
+        Slots(AwaitExpression(negative)).Should().BeEmpty("an awaited operand may be unary");
+        Slots(AwaitExpression(range)).Should().Equal(OperandSlot.AwaitOperand);
+        Slots(SwitchExpression(range)).Should().BeEmpty("a governing expression may be a range");
+        Slots(SwitchExpression(sum)).Should().Equal(OperandSlot.SwitchGoverning);
+        Slots(IsPatternExpression(sum, pattern)).Should().BeEmpty("a subject may be a sum");
+        Slots(IsPatternExpression(equality, pattern)).Should().Equal(OperandSlot.IsPatternSubject);
+        Slots(ConditionalExpression(equality, Name("x"), Name("y"))).Should().BeEmpty("a condition may be an equality");
+    }
+
+    [Fact]
+    [Trait("Category", "Infrastructure")]
+    public void ConditionalInInterpolationHole_Flagged()
+    {
+        // $"{a ? b : c}" — the `:` would start a format clause. Not a CrossCheckCases row: the
+        // reparse keeps the kinds that theory compares.
+        var tree = InterpolatedStringExpression(
+            Token(SyntaxKind.InterpolatedStringStartToken),
+            SingletonList<InterpolatedStringContentSyntax>(
+                Interpolation(ConditionalExpression(Name("a"), Name("b"), Name("c")))),
+            Token(SyntaxKind.InterpolatedStringEndToken));
+
+        var violations = EmittedTreePrecedence.Violations(WrapInCompilationUnit(tree));
+
+        violations.Should().ContainSingle(v =>
+            v.ParentKind == SyntaxKind.InterpolatedStringExpression &&
+            v.Slot == OperandSlot.InterpolationHole &&
+            v.ChildKind == SyntaxKind.ConditionalExpression);
+    }
+
+    [Fact]
+    [Trait("Category", "Infrastructure")]
+    public void ConditionalUnderPointerMemberAccess_NotChecked()
+    {
+        // Only the simple member access is checked; the emitter builds no pointer member access.
+        var tree = MemberAccessExpression(
+            SyntaxKind.PointerMemberAccessExpression,
+            ConditionalExpression(Name("a"), Name("b"), Name("c")),
+            Name("Length"));
+
+        EmittedTreePrecedence.Violations(WrapInCompilationUnit(tree)).Should().BeEmpty();
+    }
+
     // --- Operand() helper ---
 
     [Fact]
@@ -719,6 +795,67 @@ public class EmittedTreePrecedenceTests
             "conditional-under-switch-governing",
             SwitchExpression(ConditionalExpression(IdentifierName("a"), IdentifierName("b"), IdentifierName("c")))
                 .WithArms(SingletonSeparatedList(SwitchExpressionArm(DiscardPattern(), IdentifierName("d")))),
+            true
+        };
+
+        // The other operand slots, one flagged tree each.
+        yield return new object[]
+        {
+            "conditional-under-conditional-condition",
+            ConditionalExpression(
+                ConditionalExpression(IdentifierName("a"), IdentifierName("b"), IdentifierName("c")),
+                IdentifierName("x"), IdentifierName("y")),
+            true
+        };
+        yield return new object[]
+        {
+            "conditional-under-invocation-callee",
+            InvocationExpression(ConditionalExpression(IdentifierName("a"), IdentifierName("b"), IdentifierName("c"))),
+            true
+        };
+        yield return new object[]
+        {
+            "conditional-under-element-access",
+            ElementAccessExpression(
+                ConditionalExpression(IdentifierName("a"), IdentifierName("b"), IdentifierName("c")),
+                BracketedArgumentList(SingletonSeparatedList(Argument(IdentifierName("i"))))),
+            true
+        };
+        yield return new object[]
+        {
+            "conditional-under-conditional-access",
+            ConditionalAccessExpression(
+                ConditionalExpression(IdentifierName("a"), IdentifierName("b"), IdentifierName("c")),
+                MemberBindingExpression(IdentifierName("m"))),
+            true
+        };
+        yield return new object[]
+        {
+            "conditional-under-prefix-not",
+            PrefixUnaryExpression(SyntaxKind.LogicalNotExpression,
+                ConditionalExpression(IdentifierName("a"), IdentifierName("b"), IdentifierName("c"))),
+            true
+        };
+        yield return new object[]
+        {
+            "conditional-under-await",
+            AwaitExpression(ConditionalExpression(IdentifierName("a"), IdentifierName("b"), IdentifierName("c"))),
+            true
+        };
+        yield return new object[]
+        {
+            "conditional-under-is-pattern",
+            IsPatternExpression(
+                ConditionalExpression(IdentifierName("a"), IdentifierName("b"), IdentifierName("c")),
+                ConstantPattern(LiteralExpression(SyntaxKind.NullLiteralExpression))),
+            true
+        };
+        yield return new object[]
+        {
+            "conditional-under-assignment-left",
+            AssignmentExpression(SyntaxKind.SimpleAssignmentExpression,
+                ConditionalExpression(IdentifierName("a"), IdentifierName("b"), IdentifierName("c")),
+                IdentifierName("x")),
             true
         };
     }

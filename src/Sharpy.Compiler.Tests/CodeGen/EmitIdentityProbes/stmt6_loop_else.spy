@@ -1,0 +1,113 @@
+# Loops with an else clause keep a completion flag that each `break` clears: `while` with a plain
+# and with a hoisting test, `for` with a plain and with a hoisting iterator, breaks inside if, try,
+# with and match, and nested loops that both have an else.
+class Gate:
+    def __enter__(self) -> int:
+        return 1
+
+    def __exit__(self) -> None:
+        print("closed")
+
+def numbers() -> list[int]:
+    return [1, 2, 3]
+
+def while_plain(stop: int) -> None:
+    i = 0
+    while i < 3:
+        i += 1
+        if i == stop:
+            if stop > 0:
+                break
+    else:
+        print("while completed", i)
+
+def while_hoisting(stop: int) -> None:
+    i = 3
+    while len([k for k in range(i)]) > 0:
+        i -= 1
+        match i:
+            case 1 if stop == 1:
+                break
+            case _:
+                print("at", i)
+    else:
+        print("hoisting while completed")
+
+def while_hoisting_without_else() -> None:
+    i = 3
+    while any([k > 1 for k in range(i)]):
+        i -= 1
+        if i == 1:
+            break
+        elif i == 2:
+            continue
+    print("left at", i)
+
+def for_plain(stop: int) -> None:
+    for x in numbers():
+        try:
+            if x == stop:
+                break
+        finally:
+            print("tried", x)
+    else:
+        print("for completed")
+
+def for_hoisting(stop: int) -> None:
+    for x in [k * 2 for k in numbers()]:
+        with Gate():
+            if x == stop:
+                break
+    else:
+        print("hoisting for completed")
+
+def for_targets_with_else(stop: int) -> None:
+    cells = [0, 0]
+    for a, b in [(1, 2), (3, 4)]:
+        if a == stop:
+            break
+    else:
+        print("pairs completed")
+    for head, *tail in [[1, 2], [3, 4]]:
+        if head == stop:
+            break
+    else:
+        print("stars completed")
+    for cells[0] in numbers():
+        if cells[0] == stop:
+            break
+    else:
+        print("cells completed", cells)
+
+def nested(outer_stop: int, inner_stop: int) -> None:
+    i = 0
+    while i < 2:
+        i += 1
+        for x in numbers():
+            if x == inner_stop:
+                break
+        else:
+            print("inner completed")
+        if i == outer_stop:
+            break
+    else:
+        while len([k for k in range(i)]) > 0:
+            i -= 1
+        else:
+            print("else loop completed")
+        print("outer completed")
+
+def main():
+    while_plain(0)
+    while_plain(2)
+    while_hoisting(0)
+    while_hoisting(1)
+    while_hoisting_without_else()
+    for_plain(0)
+    for_plain(2)
+    for_hoisting(0)
+    for_hoisting(2)
+    for_targets_with_else(0)
+    for_targets_with_else(1)
+    nested(0, 0)
+    nested(1, 1)

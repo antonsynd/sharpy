@@ -1,0 +1,54 @@
+# The cache_info and cache_clear accessors of @lru_cache with 0, 1 and 3 parameters on a module function, a
+# method and a static method.
+from functools import lru_cache
+
+@lru_cache
+def answer() -> int:
+    print("answer")
+    return 42
+
+@lru_cache(maxsize=8)
+def square(n: int) -> int:
+    print("square", n)
+    return n * n
+
+@lru_cache
+def volume(width: int, `double`: int, label: str) -> str:
+    return f"{label} {width * `double`}"
+
+class Solver:
+    base: int = 3
+
+    @lru_cache
+    def ready(self) -> bool:
+        return True
+
+    @lru_cache
+    def shift(self, n: int) -> int:
+        print("shift", n)
+        return n + self.base
+
+    @lru_cache
+    def mix(self, a: int, b: int, c: int) -> int:
+        return a + b + c + self.base
+
+    @static
+    @lru_cache
+    def zero() -> int:
+        return 0
+
+    @static
+    @lru_cache
+    def half(n: int) -> int:
+        return n // 2
+
+    @static
+    @lru_cache
+    def pick(a: str, b: str, first: bool) -> str:
+        return a if first else b
+
+def main():
+    s = Solver()
+    print(answer(), answer(), square(3), square(3), volume(2, 3, "v"))
+    print(s.ready(), s.shift(1), s.shift(1), s.mix(1, 2, 3))
+    print(Solver.zero(), Solver.half(9), Solver.pick("a", "b", True))

@@ -20,15 +20,9 @@ internal partial class RoslynEmitter
     private ConstructorDeclarationSyntax GenerateConstructor(
         FunctionDef func,
         string className,
-        Dictionary<string, string> fieldMapping,
-        Dictionary<string, TypeAnnotation> fieldTypeMapping)
+        Dictionary<string, string> fieldMapping)
     {
-        // Clear declared variables and version tracking for new method scope
         ResetMethodScope();
-
-        // Pre-scan the constructor body to collect all variable names that will be declared.
-        // This enables us to avoid generating versioned names (x_1, x_2) that collide
-        // with user-declared variables.
 
         // Process decorators to determine modifiers
         var modifiers = GenerateMethodModifiers(MemberAccessKeyword(func), func.Decorators);
@@ -36,7 +30,7 @@ internal partial class RoslynEmitter
         // Generate parameters with type annotations, skipping 'self' parameter
         // Reorder for C# compliance (required before optional, params last)
         var filteredParams = func.Parameters
-            .Where(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
+            .Where(p => !IsSelfName(p.Name));
         var orderedParams = ReorderParametersForCSharp(filteredParams);
         var parameters = orderedParams
             .Select(GenerateParameter)
@@ -44,20 +38,10 @@ internal partial class RoslynEmitter
 
         // Create a mapping of parameter names (original) to their mangled names
         var parameterMapping = func.Parameters
-            .Where(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
+            .Where(p => !IsSelfName(p.Name))
             .ToDictionary(
                 p => p.Name,
                 p => ParameterCSharpName(p));
-
-        // Track parameters as declared variables
-        foreach (var param in func.Parameters)
-        {
-            if (string.Equals(param.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
-                continue;
-            var paramName = ParameterCSharpName(param);
-            // Also track in version map so assignments to parameters work correctly
-            var baseName = ParameterCSharpName(param);
-        }
 
         // Find the first top-level super().__init__() / self.__init__() statement and convert it to
         // the constructor initializer (: base(...) / : this(...)). The classification is the shared
@@ -148,7 +132,7 @@ internal partial class RoslynEmitter
                 assign.Operator == AssignmentOperator.Assign &&
                 assign.Target is MemberAccess memberAccess &&
                 memberAccess.Object is Identifier id &&
-                string.Equals(id.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
+                IsSelfName(id.Name))
             {
                 // A comprehension/generator/lambda/walrus on the right-hand side hoists under its
                 // own scope sink so it has somewhere to land — flushed as a prologue ahead of the
@@ -177,12 +161,7 @@ internal partial class RoslynEmitter
                     }
                     else
                     {
-                        var hasFieldType = fieldTypeMapping.TryGetValue(memberAccess.Member, out var fieldType);
-                        // `self.field = None` for an Optional<T> field → Optional<T>.None.
-                        assignValue = (hasFieldType
-                                ? GenerateExpression(assign.Value)
-                                : null)
-                            ?? GenerateExpression(assign.Value);
+                        assignValue = GenerateExpression(assign.Value);
 
                         // Method group → Optional<delegate> field needs an explicit delegate cast
                         assignValue = ApplyOptionalDelegateConversion(
@@ -221,11 +200,7 @@ internal partial class RoslynEmitter
             .WithBody(body);
 
         // Add C# attributes from unknown decorators
-        var ctorAttributes = GenerateAttributeListsFromDecorators(func.Decorators);
-        if (ctorAttributes.Count > 0)
-        {
-            constructor = constructor.WithAttributeLists(ctorAttributes);
-        }
+        constructor = constructor.WithAttributeLists(GenerateAttributeListsFromDecorators(func.Decorators));
 
         // Add constructor initializer if present (: base(...) or : this(...))
         if (constructorInitializer != null)
@@ -233,13 +208,7 @@ internal partial class RoslynEmitter
             constructor = constructor.WithInitializer(constructorInitializer);
         }
 
-        // Add XML documentation from docstring if present
-        if (!string.IsNullOrEmpty(func.DocString))
-        {
-            constructor = constructor.WithLeadingTrivia(GenerateXmlDocComment(func.DocString));
-        }
-
-        return constructor;
+        return WithDocComment(constructor, func.DocString);
     }
 
     /// <summary>
@@ -262,6 +231,31 @@ internal partial class RoslynEmitter
             return false;
 
         return GetCodeGenInfo(fieldSymbol)?.IsConstant != true;
+    }
+
+    /// <summary>
+    /// The parameter for one field of a synthesized constructor, the struct's or the
+    /// <c>@dataclass</c>'s.
+    /// </summary>
+    private ParameterSyntax SynthesizedConstructorParameter(
+        string name, TypeSyntax type, Expression? defaultValue, bool isOptional, bool perInstanceDefault)
+    {
+        if (perInstanceDefault)
+        {
+            // R-A / Design Decision 2 (#1684): a mutable-collection field default is a per-instance
+            // initializer, never a C# default-parameter value (GenerateParameterDefault would emit an
+            // invalid non-constant default, CS1736). Sentinel: T? name = null, unobservable from
+            // Sharpy because RequiresPerInstanceDefault is true only for a non-nullable field (a
+            // nullable/Optional field keeps the SPY0400 refusal).
+            return Parameter(EscapedIdentifier(name))
+                .WithType(NullableType(type))
+                .WithDefault(EqualsValueClause(LiteralExpression(SyntaxKind.NullLiteralExpression)));
+        }
+
+        var parameter = Parameter(EscapedIdentifier(name)).WithType(type);
+        return defaultValue != null
+            ? parameter.WithDefault(GenerateParameterDefault(defaultValue, isOptional))
+            : parameter;
     }
 
     /// <summary>
@@ -294,22 +288,10 @@ internal partial class RoslynEmitter
         ExpressionSyntax defaultExpr = null!;
         var hoisted = WithScopeSink(() => defaultExpr = GenerateExpression(defaultValue));
 
-        ExpressionStatementSyntax AssignProperty(ExpressionSyntax value) =>
-            ExpressionStatement(
-                AssignmentExpression(
-                    SyntaxKind.SimpleAssignmentExpression,
-                    MemberAccessExpression(
-                        SyntaxKind.SimpleMemberAccessExpression,
-                        ThisExpression(),
-                        IdentifierName(propName)),
-                    value));
-
         return IfStatement(
-            IsPatternExpression(
-                EscapedIdentifierName(paramName),
-                ConstantPattern(LiteralExpression(SyntaxKind.NullLiteralExpression))),
-            Block(hoisted.Append(AssignProperty(defaultExpr))),
-            ElseClause(Block(AssignProperty(EscapedIdentifierName(paramName)))));
+            IsPatternExpression(EscapedIdentifierName(paramName), NullPattern()),
+            Block(hoisted.Append(AssignThisMember(propName, defaultExpr))),
+            ElseClause(Block(AssignThisMember(propName, EscapedIdentifierName(paramName)))));
     }
 
     /// <summary>
@@ -379,8 +361,7 @@ internal partial class RoslynEmitter
             switch (stmt)
             {
                 case VariableDeclaration fieldDecl when IsSynthesizedConstructorField(fieldDecl):
-                    var fieldSymbol = _currentTypeSymbol?.Fields.FirstOrDefault(f => f.Name == fieldDecl.Name);
-                    var fieldInfo = fieldSymbol != null ? GetCodeGenInfo(fieldSymbol) : null;
+                    var fieldInfo = DeclaredFieldInfo(fieldDecl);
                     var fieldName = fieldInfo?.CSharpName ?? NameCasing.ResolveField(fieldDecl.Name, fieldDecl.IsNameBacktickEscaped);
                     roster.Add(new StructConstructorMember(
                         fieldDecl.Name,
@@ -454,14 +435,7 @@ internal partial class RoslynEmitter
                 parameterlessStatements.AddRange(FlushIntoStatement(() =>
                 {
                     var defaultExpr = GenerateExpression(fieldDecl.Default!);
-                    return ExpressionStatement(
-                        AssignmentExpression(
-                            SyntaxKind.SimpleAssignmentExpression,
-                            MemberAccessExpression(
-                                SyntaxKind.SimpleMemberAccessExpression,
-                                ThisExpression(),
-                                IdentifierName(propName)),
-                            defaultExpr));
+                    return AssignThisMember(propName, defaultExpr);
                 }));
             }
 
@@ -476,38 +450,12 @@ internal partial class RoslynEmitter
         foreach (var fieldDecl in orderedFields)
         {
             var paramName = fieldDecl.Name;
-            TypeSyntax paramType = fieldDecl.Type != null
-                ? _typeMapper.MapType(fieldDecl.Type)
-                : PredefinedType(Token(SyntaxKind.ObjectKeyword));
+            var paramType = _typeMapper.MapType(fieldDecl.Type);
 
-            bool requiresPerInstanceDefault = fieldDecl.RequiresPerInstanceDefault;
-
-            ParameterSyntax param;
-            if (requiresPerInstanceDefault)
-            {
-                // R-A / Design Decision 2 (#1684): a mutable-collection field default is a
-                // per-instance initializer, never a C# default-parameter value (GenerateParameterDefault
-                // would emit an invalid non-constant default, CS1736). Sentinel: T? name = null — the
-                // sentinel is unobservable from Sharpy because RequiresPerInstanceDefault is true only
-                // for a non-nullable field (a nullable/Optional field keeps the SPY0400 refusal).
-                param = Parameter(EscapedIdentifier(paramName))
-                    .WithType(NullableType(paramType))
-                    .WithDefault(EqualsValueClause(LiteralExpression(SyntaxKind.NullLiteralExpression)));
-            }
-            else
-            {
-                param = Parameter(EscapedIdentifier(paramName)).WithType(paramType);
-
-                // Add default value if present
-                if (fieldDecl.Default != null)
-                {
-                    param = param.WithDefault(GenerateParameterDefault(
-                        fieldDecl.Default,
-                        fieldDecl.Type is { IsOptional: true }));
-                }
-            }
-
-            parameters.Add(param);
+            parameters.Add(SynthesizedConstructorParameter(
+                paramName, paramType, fieldDecl.Default,
+                isOptional: fieldDecl.Type is { IsOptional: true },
+                perInstanceDefault: fieldDecl.RequiresPerInstanceDefault));
         }
 
         // Build constructor body: assign all fields
@@ -526,14 +474,7 @@ internal partial class RoslynEmitter
             }
             else
             {
-                statements.Add(ExpressionStatement(
-                    AssignmentExpression(
-                        SyntaxKind.SimpleAssignmentExpression,
-                        MemberAccessExpression(
-                            SyntaxKind.SimpleMemberAccessExpression,
-                            ThisExpression(),
-                            IdentifierName(propName)),
-                        EscapedIdentifierName(paramName))));
+                statements.Add(AssignThisMember(propName, EscapedIdentifierName(paramName)));
             }
         }
 
@@ -607,7 +548,7 @@ internal partial class RoslynEmitter
         // E('boom')` is fixed (#1367): the two are one decision, not two.
         var forwardable = inheritedConstructors
             .Select(m => (Method: m, NonSelf: m.Parameters
-                .Where(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
+                .Where(p => !IsSelfName(p.Name))
                 .ToList()))
             .ToList();
         var emitsParameterised = forwardable.Any(f => f.NonSelf.Count > 0);
@@ -628,19 +569,7 @@ internal partial class RoslynEmitter
                     ? _typeMapper.MapSemanticType(p.Type)
                     : PredefinedType(Token(SyntaxKind.ObjectKeyword));
 
-                // For variadic parameters, wrap the element type in an array
-                if (p.IsVariadic)
-                {
-                    paramType = VariadicArrayType(paramType);
-                }
-
-                var paramSyntax = Parameter(EscapedIdentifier(paramName)).WithType(paramType);
-
-                // For variadic parameters, add the 'params' modifier
-                if (p.IsVariadic)
-                {
-                    paramSyntax = paramSyntax.WithModifiers(TokenList(Token(SyntaxKind.ParamsKeyword)));
-                }
+                var paramSyntax = MappedParameter(paramName, paramType, p.IsVariadic);
 
                 // Handle default values
                 if (p.DefaultValue != null)

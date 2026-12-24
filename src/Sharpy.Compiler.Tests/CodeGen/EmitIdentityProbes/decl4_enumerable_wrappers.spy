@@ -1,0 +1,49 @@
+# The IEnumerable, IAsyncEnumerable and IEnumerator wrappers: functions, __iter__, __reversed__, __next__.
+def evens(limit: int) -> int:
+    for n in range(limit):
+        yield n * 2
+
+async def ticks(limit: int) -> str:
+    for n in range(limit):
+        yield f"tick {n}"
+
+class Shelf:
+    titles: list[str]
+
+    def __init__(self, titles: list[str]):
+        self.titles = titles
+
+    def __iter__(self) -> str:
+        for title in self.titles:
+            yield title
+
+    def __reversed__(self) -> str:
+        for i in range(len(self.titles)):
+            yield self.titles[len(self.titles) - 1 - i]
+
+class Countdown:
+    left: int
+
+    def __init__(self, left: int):
+        self.left = left
+
+    def __iter__(self) -> Countdown:
+        return self
+
+    def __next__(self) -> list[int]:
+        if self.left == 0:
+            raise StopIteration()
+        self.left -= 1
+        return [self.left]
+
+async def main():
+    print([n for n in evens(3)])
+    shelf = Shelf(["dune", "emma"])
+    for title in shelf:
+        print(title)
+    for title in reversed(shelf):
+        print(title)
+    for step in Countdown(2):
+        print(step)
+    async for tick in ticks(2):
+        print(tick)

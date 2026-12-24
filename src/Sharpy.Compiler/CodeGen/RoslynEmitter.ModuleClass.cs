@@ -93,7 +93,7 @@ internal partial class RoslynEmitter
             }
         }
 
-        // All declarations go into the module class (types are nested, not namespace siblings)
+        // The members to emit, in source order; the types among them move to _siblingTypes below (#2039).
         var moduleDeclarations = new List<MemberDeclarationSyntax>();
 
         // The module is a host (plan-775c50 D5): its Guarded values' sweep steps collect here.
@@ -111,13 +111,6 @@ internal partial class RoslynEmitter
         // - There's a user-defined main() (entry points always have one now)
         // - The module is not an entry point (non-entry-point modules always use static fields)
         _forceModuleLevelFields = hasMainFunction || !_context.IsEntryPoint;
-
-        // The module class name and the rest of the module shape were resolved up front by
-        // ComputeModuleShape (called first in GenerateCompilationUnit) so [MemberData] attributes
-        // generated for @test.parametrize(VARIABLE) decorators (emitted both during the statement
-        // loop for class-based tests and after this method for module-level tests) can reference the
-        // module class via MemberType = typeof(...). The shape is computed before any body emission.
-        _memberDataVariables.Clear();
 
         // First pre-scan: register @test.fixture functions so that test methods declared later
         // in the same module — or earlier — can resolve their fixture parameters consistently
@@ -229,12 +222,6 @@ internal partial class RoslynEmitter
             {
                 member = mainMethod.WithBody(mainMethod.Body.WithStatements(mainMethod.Body.Statements.Insert(0,
                     ExpressionStatement(InvocationExpression(IdentifierName(ModuleLoadName))))));
-            }
-
-            // After generating class/struct/function declarations, clear local scope tracking
-            // so that parameter names from their methods don't leak into module-level code
-            if (stmt is ClassDef or StructDef or FunctionDef or InterfaceDef or EnumDef or UnionDef or DelegateDef or EventDef)
-            {
             }
 
             if (member is MemberDeclarationSyntax memberDecl)
@@ -362,12 +349,7 @@ internal partial class RoslynEmitter
 
     /// <summary><c>[global::Sharpy.SharpyModule("&lt;dotted module name&gt;")]</c> for a module class.</summary>
     private static AttributeListSyntax SharpyModuleAttributeList(string sharpyModuleName)
-        => AttributeList(SingletonSeparatedList(
-            Attribute(MakeGlobalQualifiedName("Sharpy", "SharpyModule"),
-                AttributeArgumentList(SingletonSeparatedList(
-                    AttributeArgument(LiteralExpression(
-                        SyntaxKind.StringLiteralExpression,
-                        Literal(sharpyModuleName))))))));
+        => StringAttribute(MakeGlobalQualifiedName("Sharpy", "SharpyModule"), sharpyModuleName);
 
     /// <summary>
     /// Annotates a top-level type declaration (a sibling of the members class) with
@@ -378,17 +360,9 @@ internal partial class RoslynEmitter
     private static MemberDeclarationSyntax DecorateSiblingType(
         MemberDeclarationSyntax typeDecl, string moduleName, string pythonName)
     {
-        var attribute = Attribute(MakeGlobalQualifiedName("Sharpy", "SharpyModuleType"))
-            .WithArgumentList(AttributeArgumentList(SeparatedList(new[]
-            {
-                AttributeArgument(LiteralExpression(
-                    SyntaxKind.StringLiteralExpression, Literal(moduleName))),
-                AttributeArgument(LiteralExpression(
-                    SyntaxKind.StringLiteralExpression, Literal(pythonName)))
-            })));
-
         // Prepend so [SharpyModuleType] appears first, ahead of any existing attribute lists.
-        return PrependAttributeList(typeDecl, AttributeList(SingletonSeparatedList(attribute)));
+        return PrependAttributeList(typeDecl,
+            StringAttribute(MakeGlobalQualifiedName("Sharpy", "SharpyModuleType"), moduleName, pythonName));
     }
 
     /// <summary>
@@ -532,7 +506,6 @@ internal partial class RoslynEmitter
 
         foreach (var name in referencedNames)
         {
-            _memberDataVariables.Add(name);
             var property = GenerateMemberDataProperty(name, statements);
             if (property != null)
             {
@@ -552,7 +525,6 @@ internal partial class RoslynEmitter
     private PropertyDeclarationSyntax? GenerateMemberDataProperty(
         string variableName, List<Statement> statements)
     {
-        // Mirror the module-level field naming rules from GenerateModuleLevelField.
         var varDecl = statements
             .OfType<Parser.Ast.VariableDeclaration>()
             .FirstOrDefault(v => v.Name == variableName);
@@ -561,15 +533,7 @@ internal partial class RoslynEmitter
             return null;
         }
 
-        string fieldName;
-        if (varDecl.IsConst || NameFormDetector.IsConstantCaseName(variableName))
-        {
-            fieldName = NameCasing.ResolveConstant(variableName, varDecl.IsNameBacktickEscaped);
-        }
-        else
-        {
-            fieldName = NameCasing.ResolveField(variableName, varDecl.IsNameBacktickEscaped);
-        }
+        var fieldName = ModuleFieldName(varDecl);
 
         // Row arity from the variable's semantic type: list[tuple[...]] → tuple arity
         // (row.Item1..ItemN); any other element type → single-parameter rows (row itself).
@@ -593,13 +557,7 @@ internal partial class RoslynEmitter
             : new ExpressionSyntax[] { IdentifierName("row") };
 
         // new object[] { row.Item1, ..., row.ItemN }
-        var rowArray = ArrayCreationExpression(
-            ArrayType(PredefinedType(Token(SyntaxKind.ObjectKeyword)))
-                .WithRankSpecifiers(SingletonList(ArrayRankSpecifier(
-                    SingletonSeparatedList<ExpressionSyntax>(OmittedArraySizeExpression())))))
-            .WithInitializer(InitializerExpression(
-                SyntaxKind.ArrayInitializerExpression,
-                SeparatedList(rowElements)));
+        var rowArray = NewArray(PredefinedType(Token(SyntaxKind.ObjectKeyword)), rowElements);
 
         // global::System.Linq.Enumerable.Select(VAR, row => new object[] { ... })
         var selectCall = InvocationExpression(
@@ -637,11 +595,7 @@ internal partial class RoslynEmitter
         // The source module's members class, global::-rooted (#2039, F13): "mypackage.helpers" ->
         // "global::ProjectNamespace.Mypackage.Helpers.HelpersModule", a subpackage's __init__ ->
         // "global::ProjectNamespace.Mypackage.Sub.SubModule" (#1948).
-        var sourceSegments = new List<string>();
-        if (!string.IsNullOrEmpty(_context.ProjectNamespace))
-            sourceSegments.AddRange(_context.ProjectNamespace!.Split('.'));
-        sourceSegments.AddRange(FromImportMembersClassPath(fromImport));
-        var sourceClass = MakeGlobalQualifiedName(sourceSegments.ToArray());
+        var sourceClass = MakeGlobalQualifiedName(FromImportMembersClassPath(fromImport).ToArray());
 
         foreach (var (localName, symbol) in reExportedSymbols)
         {
@@ -657,8 +611,8 @@ internal partial class RoslynEmitter
 
                 case TypeSymbol:
                     // Type re-exports cannot be delegated (no wrapper possible).
-                    // The consumer's import will resolve the type via its defining module's
-                    // using static directive. Skip silently.
+                    // A reference to the type is emitted fully qualified to the module that defines
+                    // it (#1683), so nothing is needed here. Skip silently.
                     break;
             }
         }
@@ -794,17 +748,8 @@ internal partial class RoslynEmitter
             // Wrap return types for async / generator test methods, matching the
             // logic used for regular function declarations.
             bool isAsync = func.IsAsync;
-            if (_isCurrentMethodGenerator)
-            {
-                returnType = isAsync ? WrapInIAsyncEnumerable(returnType) : WrapInIEnumerable(returnType);
-            }
-            else if (isAsync)
-            {
-                // An explicit `-> None` annotation maps to `void`, which must become
-                // bare `Task` (not `Task<void>` — that is invalid C#).
-                returnType = (func.ReturnType != null && !IsVoidType(returnType))
-                    ? WrapInTask(returnType) : TaskType();
-            }
+            returnType = WrapAsyncOrGeneratorReturnType(
+                returnType, isAsync, isGenerator: _isCurrentMethodGenerator, hasReturnAnnotation: func.ReturnType != null);
 
             // Determine which parameters are fixture-injected and exclude them from the
             // emitted parameter list (xUnit's [Fact] takes no params; for [Theory], only
@@ -823,24 +768,6 @@ internal partial class RoslynEmitter
                 .ToArray();
             var orderedParams = ReorderParametersForCSharp(paramsExcludingFixtures);
             var parameters = orderedParams.Select(GenerateParameter).ToArray();
-
-            foreach (var param in paramsExcludingFixtures)
-            {
-                var paramName = ParameterCSharpName(param);
-                if (param.IsLateBound)
-                {
-                }
-                else
-                {
-                }
-                var baseName = ParameterCSharpName(param);
-            }
-
-            // Track fixture-injected names as declared variables to avoid versioning collisions.
-            foreach (var (parameter, _) in consumedForFunc)
-            {
-                var localName = ParameterCSharpName(parameter);
-            }
 
             var preamble = GenerateLateBoundPreamble(paramsExcludingFixtures);
             var fixturePrelude = GenerateFixturePrelude(consumedForFunc);
@@ -861,30 +788,14 @@ internal partial class RoslynEmitter
                 .WithBody(body);
 
             // Add type parameters if generic
-            if (func.TypeParameters.Length > 0)
-            {
-                var typeParams = func.TypeParameters
-                    .Select(GenerateMethodTypeParameterSyntax)
-                    .ToArray();
-                method = method
-                    .WithTypeParameterList(TypeParameterList(SeparatedList(typeParams)))
-                    .WithConstraintClauses(GenerateConstraintClauses(func.TypeParameters));
-            }
+            method = method
+                .WithTypeParameterList(GenerateMethodTypeParameterList(func.TypeParameters))
+                .WithConstraintClauses(GenerateConstraintClauses(func.TypeParameters));
 
             // Add [Fact] attribute (and any other decorator-derived attributes).
-            var attributes = GenerateAttributeListsFromDecorators(func.Decorators);
-            if (attributes.Count > 0)
-            {
-                method = method.WithAttributeLists(attributes);
-            }
+            method = method.WithAttributeLists(GenerateAttributeListsFromDecorators(func.Decorators));
 
-            if (!string.IsNullOrEmpty(func.DocString))
-            {
-                method = method.WithLeadingTrivia(GenerateXmlDocComment(func.DocString));
-            }
-
-            members.Add(method);
-
+            members.Add(WithDocComment(method, func.DocString));
         }
 
         _isInTestFunction = savedIsInTestFunction;
@@ -1017,7 +928,7 @@ internal partial class RoslynEmitter
             Assignment assign => GenerateAssignment(assign),
             ImportStatement => null,       // Imports are resolved at semantic level, no C# output
             FromImportStatement => null,   // Imports are resolved at semantic level, no C# output
-            // Note: PropertyDef is intercepted in GenerateModuleClass before this dispatcher
+            // Note: PropertyDef is intercepted in GenerateModuleMembers before this dispatcher
             // (property groups can expand into multiple members; see GenerateModuleLevelProperty).
             _ => EmitUnrecognizedStatementDiagnostic(stmt)
         };

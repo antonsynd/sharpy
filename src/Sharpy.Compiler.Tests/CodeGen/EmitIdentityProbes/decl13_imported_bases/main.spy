@@ -1,0 +1,39 @@
+# Abstract stubs through imported interfaces: named directly, as the bases of a local interface, and
+# beside an imported base class, which gives none.
+# The C# does not compile: a stub from an imported interface's base has the return type void.
+from contracts import Audited, Tracked, Ledger
+
+interface Movable(Tracked, Audited):
+    def move(self, steps: int) -> None: ...
+
+@abstract
+class Parcel(Audited, Movable):
+    def track(self) -> str:
+        return "parcel"
+
+@abstract
+class Record(Ledger, Tracked):
+    def audit(self) -> int:
+        return 9
+
+class Letter(Parcel):
+    @override
+    def stamp(self, ink: str) -> int:
+        return 1
+
+    @override
+    def seal(self) -> int:
+        return 2
+
+    @override
+    def audit(self) -> int:
+        return 3
+
+    @override
+    def move(self, steps: int) -> None:
+        print("moved", steps)
+
+def main():
+    letter = Letter()
+    letter.move(4)
+    print(letter.track(), letter.stamp("red"), letter.seal(), letter.audit())

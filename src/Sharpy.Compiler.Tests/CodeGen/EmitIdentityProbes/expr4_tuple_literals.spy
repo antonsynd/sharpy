@@ -1,0 +1,19 @@
+# Tuple literals of no, one, two, eight and nine elements, named tuples, and literals whose spreads
+# expand to no, one, two and nine elements.
+def seen(n: int) -> int:
+    print("seen", n)
+    return n
+
+def main():
+    empty: tuple[()] = ()
+    one = (seen(1),)
+    two = (seen(1), "b")
+    eight = (1, 2, 3, 4, 5, 6, 7, 8)
+    nine = (1, 2, 3, 4, 5, 6, 7, 8, seen(9))
+    print(one, two, eight, nine)
+    point: tuple[x: float, y: float] = (x=1.0, y=2.0)
+    print(point.x, point.y)
+    print((*empty,) == empty)
+    print((*one,), (*one, 5), (*one, *two), (0, *eight))
+    nested = ((1, 2), (3,))
+    print(nested, (*nested, *(6, 7)))

@@ -1,0 +1,24 @@
+# The `as` names of the three `with` forms where the scope already holds a local of the same name, so
+# the recorded name carries a version and the spelling of the source does not name it.
+from system.io import StringReader
+from unittest import assert_raises
+
+class Manager:
+    def __enter__(self) -> int:
+        return 7
+
+    def __exit__(self) -> None:
+        print("exit")
+
+def main():
+    reader: int = 1
+    entered: str = "outer"
+    caught: int = 3
+    print(reader, entered, caught)
+    with StringReader("text") as reader:
+        print(reader.read_to_end())
+    with Manager() as entered:
+        print(entered + 1)
+    with assert_raises(ValueError) as caught:
+        raise ValueError("one")
+    print(str(caught))

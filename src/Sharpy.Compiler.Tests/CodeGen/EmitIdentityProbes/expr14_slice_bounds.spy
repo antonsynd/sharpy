@@ -1,0 +1,20 @@
+# Slices with every combination of present and absent bounds on a list, a str and a user type whose
+# `__getitem__` takes a slice; bounds that print and a bound that hoists.
+class Window:
+    def __getitem__(self, part: slice) -> str:
+        return f"{part.start}:{part.stop}:{part.step}"
+
+def seen(n: int) -> int:
+    print("seen", n)
+    return n
+
+def main():
+    xs = [1, 2, 3, 4, 5]
+    low = 1
+    high = 4
+    print(xs[low:high], xs[low:high:2], xs[:], xs[::-1], xs[low:], xs[:high])
+    print(xs[seen(1):seen(4)], xs[seen(0):len([k for k in range(4)]):seen(2)])
+    print("hello"[low:high], "hello"[::-1], b"hello"[low:])
+    window = Window()
+    print(window[low:high], window[low:high:2], window[:], window[::-1], window[low:], window[:high])
+    print(window[seen(0):len([k for k in range(4)]):seen(2)])

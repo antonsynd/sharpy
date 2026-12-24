@@ -1,0 +1,14 @@
+# probe: host=on; output=library
+# Reaches the self arms of the receiver tests: a parameter named self, or Self, consumes neither a fixture of
+# that name nor tmp_path.
+@test.fixture
+def self() -> int:
+    return 5
+
+@test.parametrize([(1,)])
+def test_self(self: int, tmp_path: str):
+    assert len(tmp_path) > 0
+
+@test.parametrize([(1,)])
+def test_cased(`Self`: int):
+    assert 1 == 1

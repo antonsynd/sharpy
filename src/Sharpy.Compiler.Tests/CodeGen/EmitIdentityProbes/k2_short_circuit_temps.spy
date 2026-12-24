@@ -1,0 +1,12 @@
+# A comprehension hoists out of a chain, `and`, `or` and both arms of a conditional expression.
+def eff() -> int:
+    print("eff")
+    return 1
+
+def main():
+    xs = [1, 2, 3]
+    flag = len(xs) > 1
+    print(eff() < len([k for k in xs]) < 10)
+    print(flag and len([k for k in xs]) > 0)
+    print(flag or len([k for k in xs]) > 0)
+    print(len([k for k in xs]) if flag else len([k + 1 for k in xs]))

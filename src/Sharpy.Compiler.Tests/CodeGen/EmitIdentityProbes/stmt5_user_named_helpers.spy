@@ -1,0 +1,78 @@
+# The unittest rewrite goes by name: a program's own functions with those names, given too few or
+# too many positional arguments for the xUnit form, keep their plain call. The C# needs xUnit.
+class Checks:
+    seen: int
+
+    def __init__(self):
+        self.seen = 0
+
+    def assert_true(self) -> None:
+        self.seen += 1
+
+    def assert_in(self, item: int) -> None:
+        self.seen += item
+
+    def assert_almost_equal(self, only: float) -> None:
+        self.seen += 1
+
+    def assert_count_equal(self, first: int, second: int, third: int) -> None:
+        self.seen += third
+
+def assert_true() -> None:
+    print("true")
+
+def assert_false() -> None:
+    print("false")
+
+def assert_is_none() -> None:
+    print("none")
+
+def assert_is_not_none() -> None:
+    print("not none")
+
+def assert_greater(first: int) -> None:
+    print("greater", first)
+
+def assert_less(first: int, second: int = 5) -> None:
+    print("less", first, second)
+
+def assert_in(item: int) -> None:
+    print("in", item)
+
+def assert_not_in(item: int) -> None:
+    print("not in", item)
+
+def assert_almost_equal(first: float, second: float = 1.0) -> None:
+    print("almost", first, second)
+
+def assert_count_equal(first: int, second: int, third: int) -> None:
+    print("count", first, second, third)
+
+def assert_regex(text: str) -> None:
+    print("regex", text)
+
+@test
+def plain_calls_stay():
+    assert_true()
+    assert_false()
+    assert_is_none()
+    assert_is_not_none()
+    assert_greater(1)
+    assert_less(first=1, second=2)
+    assert_less(1, second=len([k for k in range(3)]))
+    assert_in(1)
+    assert_not_in(1)
+    assert_almost_equal(1.0)
+    assert_almost_equal(second=2.0, first=1.0)
+    assert_count_equal(1, 2, 3)
+    assert_count_equal(1, 2, third=3)
+    assert_regex("abc")
+    checks = Checks()
+    checks.assert_true()
+    checks.assert_in(2)
+    checks.assert_almost_equal(1.0)
+    checks.assert_count_equal(1, 2, 3)
+
+def main():
+    assert_true()
+    print("ok")

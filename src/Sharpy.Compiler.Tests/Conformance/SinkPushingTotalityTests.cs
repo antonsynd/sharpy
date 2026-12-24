@@ -73,7 +73,19 @@ public class SinkPushingTotalityTests
         // Helpers whose whole job is to push a sink on the caller's behalf. A method that routes its
         // operands through one of these owns a sink just as directly as one that pushes inline.
         "GenerateExpressionsInOrder",
-        "CaptureHoisted",
+    };
+
+    /// <summary>
+    /// Emitter helpers that build a construct over operands or suites their CALLER hands them, with the
+    /// constructs each one builds. Every caller is a site of its own, keyed <c>"Method/Helper"</c>: the
+    /// exemption of the helper's body says nothing about the operands a caller hands it, and the exemption
+    /// of a call says nothing about a construct the same method builds itself.
+    /// </summary>
+    private static readonly Dictionary<string, string[]> ConstructBuildingHelpers = new()
+    {
+        ["ForEachVar"] = new[] { "ForEachStatement" },
+        ["CloseLoopElse"] = new[] { "IfStatement" },
+        ["BuildIsChainArms"] = new[] { "IfStatement", "BinaryExpression:LogicalAndExpression" },
     };
 
     /// <summary>
@@ -93,17 +105,14 @@ public class SinkPushingTotalityTests
         ["GenerateCallWithOutCommits/ConditionalExpression"] = "D6: both arms are the one generated call (its operands' hoists already precede the statement), differing only in the `out` operand; the test reads the spill the pick hoisted",
         ["PlaceVoidCallCommits/IfStatement"] = "D6: both arms are the one generated void call statement, differing only in the `out` operand; the test reads the spill the pick hoisted",
         // --- The manufactured sinks themselves: these methods CONSUME a sink's drained output. ---
-        ["GenerateMatchAsIsChain/IfStatement"] = "builds the manufactured sink GenerateMatch pushed",
-        ["GenerateMatchAsIsChain/BinaryExpression:LogicalAndExpression"] = "the arm's own !taken && pattern test",
-        ["GenerateMatchExpressionAsIsChain/IfStatement"] = "builds the manufactured sink GenerateMatchExpression pushed",
-        ["GenerateMatchExpressionAsIsChain/BinaryExpression:LogicalAndExpression"] = "the arm's own !taken && pattern test",
+        ["BuildIsChainArms/IfStatement"] = "builds the manufactured sinks GenerateMatch and GenerateMatchExpression pushed",
+        ["BuildIsChainArms/BinaryExpression:LogicalAndExpression"] = "the arm's own !taken && pattern test",
         ["GenerateMatchAsSwitch/SwitchStatement"] = "reached only when no guard hoists; C#'s `when` already evaluates per arm",
         ["GenerateMatchAsSwitch/WhenClause"] = "reached only when no guard hoists; see GenerateMatch",
         ["BuildCoalesceValue/ConditionalExpression"] = "reached only when the rhs hoists nothing; see GenerateNullCoalesceOp",
         ["GenerateNullCoalesceAssignStatement/IfStatement"] = "builds the manufactured sink GenerateAssignment pushed for the `??=` rhs (#1835)",
         ["BuildCoalesceValue/BinaryExpression:LogicalAndExpression"] = "the EnsureSingleEvaluation capture condition, not a user operand",
-        ["GenerateWhileWithElse/WhileStatement"] = "reached only when the test hoists nothing; see GenerateWhile",
-        ["GenerateWhileWithElse/IfStatement"] = "the for/while-else completion flag test, not a user expression",
+        ["CloseLoopElse/IfStatement"] = "the for/while-else completion flag test, not a user expression",
 
         // --- Membership with an optional needle (#2635): both operands are generated OUTSIDE the lambda and
         // passed as arguments, evaluated once each, needle first. ---
@@ -143,10 +152,6 @@ public class SinkPushingTotalityTests
         ["WrapDefaultDictFactoryArgs/ParenthesizedLambdaExpression"] = "defaultdict factory over an already-generated default",
 
         // --- Null-safety and coercion lowerings over already-generated operands. ---
-        ["GenerateNullSafeEqualsExpression/BinaryExpression:CoalesceExpression"] = "null-equality fold over generated operands",
-        ["GenerateNullSafeEqualsExpression/ConditionalAccessExpression"] = "null-equality fold over generated operands",
-        ["GenerateValueSafeEqualsExpression/BinaryExpression:CoalesceExpression"] = "null-equality fold over generated operands",
-        ["GenerateValueSafeEqualsExpression/ConditionalAccessExpression"] = "null-equality fold over generated operands",
         ["GenerateNullLeftSafeEqualityExpression/BinaryExpression:CoalesceExpression"] = "null-equality fold over the synthesized operator's own left/right parameters (#2224)",
         ["GenerateNullLeftSafeEqualityExpression/BinaryExpression:LogicalOrExpression"] = "null-equality fold over the synthesized operator's own left/right parameters (#2224)",
         ["GenerateNullLeftSafeEqualityExpression/ConditionalAccessExpression"] = "null-equality fold over the synthesized operator's own left/right parameters (#2224)",
@@ -155,9 +160,9 @@ public class SinkPushingTotalityTests
         ["GenerateTypeCoercion/ConditionalExpression"] = "coercion of one already-generated operand",
 
         // --- Statement and member scaffolding. ---
-        ["GenerateFor/IfStatement"] = "the for-else completion flag test, not a user expression",
-        ["GenerateForEachCoreInner/ForEachStatement"] = "the loop the for statement IS; its body is generated statements",
-        ["GenerateYield/ForEachStatement"] = "yield-from delegation over a generated iterable",
+        ["GenerateFor/CloseLoopElse"] = "the for-else completion flag test, not a user expression",
+        ["GenerateYield/ForEachVar"] = "yield-from delegation over a generated iterable",
+        ["ForEachVar/ForEachStatement"] = "the loop the for statement or a comprehension's for clause IS, or yield-from delegation over a generated iterable; its body is generated statements",
         ["GenerateClassMethod/IfStatement"] = "synthesized member body, no user sub-expression",
         ["GenerateDataclassEquals/IfStatement"] = "synthesized __eq__ body, no user sub-expression",
 
@@ -178,9 +183,10 @@ public class SinkPushingTotalityTests
     /// </summary>
     private static readonly Dictionary<string, string> KnownRedSites = new()
     {
-        // Empty: #1835 drained when GenerateAssignment gave the `??=` right-hand side its own
-        // evaluation sink. Add an entry only with an OPEN issue, and delete it in the commit that
-        // fixes the site (drain on fix).
+        // Add an entry only with an OPEN issue, and delete it in the commit that fixes the site (drain on fix).
+        ["GenerateForEachCoreInner/ForEachVar"] = "#2939: a subscript or attribute target's hoisted operands run once, before the loop",
+        ["GenerateMatchAsIsChain/BuildIsChainArms"] = "#2240: a guard's hoisted operands run before an arm check that is itself a guard (a string-backed enum member)",
+        ["GenerateMatchExpressionAsIsChain/BuildIsChainArms"] = "#2240: as GenerateMatchAsIsChain",
     };
 
     [Fact]
@@ -198,6 +204,20 @@ public class SinkPushingTotalityTests
         {
             Assert.False(string.IsNullOrWhiteSpace(reason),
                 $"Exempt site '{site}' has no reason.");
+        }
+    }
+
+    /// <summary>The helper roster is true: each entry builds exactly the constructs it states, and pushes no sink itself.</summary>
+    [Fact]
+    [Trait("Category", "Conformance")]
+    public void ConstructBuildingHelpers_BuildWhatTheyState()
+    {
+        var sites = DiscoverConstructSites();
+        foreach (var (helper, kinds) in ConstructBuildingHelpers)
+        {
+            var own = sites.Where(s => s.Key.StartsWith(helper + "/", StringComparison.Ordinal)).ToList();
+            Assert.Equal(kinds.Order(StringComparer.Ordinal), own.Select(s => s.Value.Kind).Order(StringComparer.Ordinal));
+            Assert.DoesNotContain(own, s => s.Value.PushesSink);
         }
     }
 
@@ -243,7 +263,8 @@ public class SinkPushingTotalityTests
                 && !ExemptSites.ContainsKey(site.Key)
                 && !KnownRedSites.ContainsKey(site.Key))
             {
-                unsunk.Add($"{site.Key} ({ConditionalConstructs[site.Value.Kind]}) in {site.Value.File}");
+                var kinds = ConstructBuildingHelpers.GetValueOrDefault(site.Value.Kind, new[] { site.Value.Kind });
+                unsunk.Add($"{site.Key} ({string.Join("; ", kinds.Select(k => ConditionalConstructs[k]))}) in {site.Value.File}");
             }
         }
 
@@ -302,9 +323,10 @@ public class SinkPushingTotalityTests
     }
 
     /// <summary>
-    /// Returns the roster key(s) for a <c>SyntaxFactory</c> construct invocation, or nothing when
-    /// the invocation builds no conditional construct. <c>BinaryExpression(SyntaxKind.X, …)</c> is
-    /// keyed by its kind argument so an arithmetic <c>BinaryExpression</c> is not a hit.
+    /// Returns the roster key(s) for a <c>SyntaxFactory</c> construct invocation or a call of one of the
+    /// <see cref="ConstructBuildingHelpers"/>, or nothing when the invocation builds no conditional
+    /// construct. <c>BinaryExpression(SyntaxKind.X, …)</c> is keyed by its kind argument so an arithmetic
+    /// <c>BinaryExpression</c> is not a hit.
     /// </summary>
     private static IEnumerable<string> ClassifyConstruct(InvocationExpressionSyntax invocation)
     {
@@ -326,7 +348,7 @@ public class SinkPushingTotalityTests
             yield break;
         }
 
-        if (ConditionalConstructs.ContainsKey(name))
+        if (ConditionalConstructs.ContainsKey(name) || ConstructBuildingHelpers.ContainsKey(name))
             yield return name;
     }
 

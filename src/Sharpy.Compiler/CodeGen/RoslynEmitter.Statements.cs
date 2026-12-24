@@ -25,6 +25,9 @@ internal partial class RoslynEmitter
     /// body runs on every exit path (fall-through, <c>return</c>, exception). Multiple defers in
     /// the same suite nest (later defers become inner try/finally blocks), which makes their
     /// finally blocks run in reverse declaration order (LIFO).
+    /// A <c>defer</c> lowers to an <c>IrScopeGuard</c> (E2 #1056); this emits that guard's
+    /// <c>try/finally</c> envelope. The suite-scoped split stays here because statement emission is
+    /// stateful and must work on the null-IR codegen paths (REPL, source generators) too.
     /// </summary>
     /// <param name="generator">
     /// Per-statement emitter for the non-defer statements of this suite. Defaults to
@@ -37,31 +40,16 @@ internal partial class RoslynEmitter
     private List<StatementSyntax> GenerateSuite(IEnumerable<Statement> body, Func<Statement, List<StatementSyntax>>? generator = null)
     {
         var statements = body as IReadOnlyList<Statement> ?? body.ToList();
-        return GenerateSuiteFrom(statements, 0, generator);
-    }
-
-    /// <summary>
-    /// Emits the statements of <paramref name="statements"/> starting at <paramref name="start"/>,
-    /// splitting at the first <see cref="DeferStatement"/> into a <c>try/finally</c> whose try
-    /// block is the recursively-generated remainder and whose finally block is the deferred body.
-    /// A <c>defer</c> lowers to an <c>IrScopeGuard</c> (E2 #1056); this emits that guard's
-    /// <c>try/finally</c> envelope. The suite-scoped split stays here because statement emission is
-    /// stateful and must work on the null-IR codegen paths (REPL, source generators) too.
-    /// The <paramref name="generator"/> callback threads through the recursion so nested defers
-    /// keep LIFO order while preserving each call site's per-statement special-casing (#1065).
-    /// </summary>
-    private List<StatementSyntax> GenerateSuiteFrom(IReadOnlyList<Statement> statements, int start, Func<Statement, List<StatementSyntax>>? generator = null)
-    {
         // Presize to one output statement per input statement — the common case (walrus
         // hoisting or a defer split can push it either way, but this eliminates the growth
         // reallocations for the typical body). Capacity only; contents are unchanged.
-        var result = new List<StatementSyntax>(statements.Count - start);
-        FillSuite(result, statements, start, generator);
+        var result = new List<StatementSyntax>(statements.Count);
+        FillSuite(result, statements, 0, generator);
         return result;
     }
 
     /// <summary>
-    /// Fill logic shared by <see cref="GenerateSuiteFrom"/> (allocating) and
+    /// Fill logic shared by <see cref="GenerateSuite"/> (allocating) and
     /// <see cref="GenerateSuiteBlockFrom"/> (pooled): appends the emitted statements of
     /// <paramref name="statements"/> from <paramref name="start"/> into <paramref name="into"/>,
     /// splitting at the first <see cref="DeferStatement"/> into the scope-guard try/finally.
@@ -97,7 +85,7 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Pooled equivalent of <c>Block(GenerateSuiteFrom(statements, start, generator))</c>.
+    /// Pooled equivalent of <c>Block(GenerateSuite(...))</c> over the statements from <paramref name="start"/>.
     /// The rented buffer is copied into the block before its scope is disposed, so it is safe
     /// to return to the pool immediately.
     /// </summary>
@@ -159,9 +147,9 @@ internal partial class RoslynEmitter
         //
         // Why a comprehension does not defeat this, which is the trap a naive statement-boundary
         // RESET would fall into. A comprehension generates its sub-expressions inside
-        // `CaptureHoisted` (Expressions.Comprehensions.cs), which saves, clears and restores
-        // its own scope sink so a hoist lands at the comprehension's own loop rather than at the
-        // flat statement boundary (#1000). If this boundary CLEARED the recorder instead of nesting,
+        // `WithScopeSink` (RoslynEmitter.cs), which pushes a scope sink of its own and pops it, so a
+        // hoist lands at the comprehension's own loop rather than at the flat statement boundary
+        // (#1000). If this boundary CLEARED the recorder instead of nesting,
         // that inner generation would be attributed to a fresh scope and a node generated once
         // outside and once inside the comprehension would look like two separate single visits.
         // Scoping is nested rather than reset — a comprehension's sub-generation runs inside the
@@ -229,11 +217,7 @@ internal partial class RoslynEmitter
         if (result == null && stmt is not ImportStatement and not FromImportStatement and not TypeAlias and not PropertyDef
             and not Sharpy.Compiler.Parser.Ast.GlobalStatement and not NonlocalStatement)
         {
-            _context.AddError(
-                $"Internal: unrecognized statement type '{stmt.GetType().Name}' was not emitted. This is a compiler bug — please report it.",
-                DiagnosticCodes.CodeGen.UnrecognizedStatementType,
-                stmt.LineStart,
-                stmt.ColumnStart);
+            EmitUnrecognizedStatementDiagnostic(stmt);
         }
 
         var output = new List<StatementSyntax>();
@@ -274,21 +258,8 @@ internal partial class RoslynEmitter
 
         // Wrap return type for generators and async functions
         bool isAsync = func.IsAsync;
-        if (_isCurrentMethodGenerator)
-        {
-            returnType = isAsync ? WrapInIAsyncEnumerable(returnType) : WrapInIEnumerable(returnType);
-        }
-        else if (isAsync)
-        {
-            if (func.ReturnType != null && !IsVoidType(returnType))
-            {
-                returnType = WrapInTask(returnType);
-            }
-            else
-            {
-                returnType = TaskType();
-            }
-        }
+        returnType = WrapAsyncOrGeneratorReturnType(
+            returnType, isAsync, isGenerator: _isCurrentMethodGenerator, hasReturnAnnotation: func.ReturnType != null);
 
         // Reorder and generate parameters
         var orderedParams = ReorderParametersForCSharp(func.Parameters);
@@ -316,15 +287,9 @@ internal partial class RoslynEmitter
         }
 
         // Add type parameters if generic
-        if (func.TypeParameters.Length > 0)
-        {
-            var typeParams = func.TypeParameters
-                .Select(GenerateMethodTypeParameterSyntax)
-                .ToArray();
-            localFunc = localFunc
-                .WithTypeParameterList(TypeParameterList(SeparatedList(typeParams)))
-                .WithConstraintClauses(GenerateConstraintClauses(func.TypeParameters));
-        }
+        localFunc = localFunc
+            .WithTypeParameterList(GenerateMethodTypeParameterList(func.TypeParameters))
+            .WithConstraintClauses(GenerateConstraintClauses(func.TypeParameters));
 
         // Add async modifier if needed
         if (isAsync)
@@ -420,42 +385,12 @@ internal partial class RoslynEmitter
         // rewrites, `None`, `...`) with their unparenthesized spellings.
         var expr = AstHelper.UnwrapParenthesized(exprStmt.Expression);
 
-        // Special case for @test functions: rewrite unittest.assert_almost_equal(...)
-        // to Xunit.Assert.Equal(expected, actual, precision).
-        if (_isInTestFunction && expr is FunctionCall almostCall
-            && IsAssertAlmostEqualCall(almostCall))
+        // In a @test function a call to a unittest helper is rewritten to the matching Xunit.Assert.*
+        // call; see TryGenerateUnittestAssertion.
+        if (_isInTestFunction && expr is FunctionCall helperCall
+            && TryGenerateUnittestAssertion(helperCall) is { } rewritten)
         {
-            return GenerateAssertAlmostEqual(almostCall);
-        }
-
-        // assert_count_equal(a, b) → Xunit.Assert.Equal(Sorted(b), Sorted(a)) — an
-        // order-insensitive, multiplicity-respecting comparison (matching Python's
-        // assertCountEqual). Elements must be comparable (Sorted throws at runtime otherwise).
-        if (_isInTestFunction && expr is FunctionCall countEqualCall
-            && IsAssertCountEqualCall(countEqualCall)
-            && countEqualCall.Arguments.Length == 2)
-        {
-            return GenerateAssertCountEqual(countEqualCall);
-        }
-
-        // assert_regex(text, pattern) → Xunit.Assert.Matches(pattern, text). Note the
-        // argument swap: Sharpy follows Python's (text, pattern) order; xUnit takes pattern first.
-        if (_isInTestFunction && expr is FunctionCall regexCall
-            && IsAssertRegexCall(regexCall)
-            && regexCall.Arguments.Length == 2)
-        {
-            return GenerateAssertRegex(regexCall);
-        }
-
-        // Custom unittest assertion helpers: assert_true, assert_false, assert_is_none,
-        // assert_is_not_none, assert_greater, assert_less, assert_in, assert_not_in.
-        // Each is rewritten to the matching Xunit.Assert.* call.
-        if (_isInTestFunction && expr is FunctionCall customAssertCall
-            && TryGetUnittestAssertionName(customAssertCall, out var assertionName))
-        {
-            var rewritten = TryGenerateUnittestAssertion(customAssertCall, assertionName);
-            if (rewritten != null)
-                return rewritten;
+            return rewritten;
         }
 
         // Ellipsis as a statement in a concrete method body generates a throw statement.
@@ -487,10 +422,7 @@ internal partial class RoslynEmitter
 
         // A void call with an `out` operand on a Guarded value: its commits follow it (plan-775c50
         // D4), or, in an `async def` body, branch it on the operand's arm (D6).
-        var placed = PlaceVoidCallCommits(statement, commits);
-        for (int i = 0; i < placed.Count - 1; i++)
-            HoistEvaluation(placed[i]);
-        return placed[^1];
+        return HoistAllButLast(PlaceVoidCallCommits(statement, commits));
     }
 
     private StatementSyntax GenerateLoweredExpressionStatement(ExpressionStatement exprStmt, ExpressionSyntax generated)
@@ -524,19 +456,6 @@ internal partial class RoslynEmitter
     /// </summary>
     private static IdentifierNameSyntax DiscardIdentifierName() =>
         IdentifierName(Identifier(TriviaList(), SyntaxKind.UnderscoreToken, "_", "_", TriviaList()));
-
-    /// <summary>
-    /// Returns true if the given call targets unittest.assert_almost_equal (bare or qualified).
-    /// </summary>
-    private static bool IsAssertAlmostEqualCall(FunctionCall call)
-    {
-        return call.Function switch
-        {
-            Identifier { Name: "assert_almost_equal" } => true,
-            MemberAccess { Member: "assert_almost_equal" } => true,
-            _ => false
-        };
-    }
 
     /// <summary>
     /// Rewrites assert_almost_equal(actual, expected, places=N) to
@@ -578,47 +497,16 @@ internal partial class RoslynEmitter
         {
             var delta = ordered[2]!;
             // global::System.Math.Abs(actual - expected) <= delta
-            var absExpr = InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    MakeGlobalQualifiedName("System", "Math"),
-                    IdentifierName("Abs")))
-                .AddArgumentListArguments(Argument(
-                    Binary(SyntaxKind.SubtractExpression, actual, expected)));
+            var absExpr = StaticCall(MakeGlobalQualifiedName("System", "Math"), IdentifierName("Abs"),
+                Binary(SyntaxKind.SubtractExpression, actual, expected));
             var condition = Binary(SyntaxKind.LessThanOrEqualExpression, absExpr, delta);
-            return ExpressionStatement(InvocationExpression(
-                    MemberAccessExpression(
-                        SyntaxKind.SimpleMemberAccessExpression,
-                        ParseQualifiedName("Xunit.Assert"),
-                        IdentifierName("True")))
-                .AddArgumentListArguments(Argument(condition)));
+            return XunitAssert(IdentifierName("True"), Argument(condition));
         }
 
         var precision = ordered[2]
             ?? LiteralExpression(SyntaxKind.NumericLiteralExpression, Literal(7));
 
-        return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    ParseQualifiedName("Xunit.Assert"),
-                    IdentifierName("Equal")))
-            .AddArgumentListArguments(
-                Argument(expected),
-                Argument(actual),
-                Argument(precision)));
-    }
-
-    /// <summary>
-    /// Returns true if the given call targets unittest.assert_count_equal (bare or qualified).
-    /// </summary>
-    private static bool IsAssertCountEqualCall(FunctionCall call)
-    {
-        return call.Function switch
-        {
-            Identifier { Name: "assert_count_equal" } => true,
-            MemberAccess { Member: "assert_count_equal" } => true,
-            _ => false
-        };
+        return XunitAssert(IdentifierName("Equal"), Argument(expected), Argument(actual), Argument(precision));
     }
 
     /// <summary>
@@ -634,14 +522,7 @@ internal partial class RoslynEmitter
         var expected = SortedCall(call.Arguments[1]);
         var actual = SortedCall(call.Arguments[0]);
 
-        return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    ParseQualifiedName("Xunit.Assert"),
-                    IdentifierName("Equal")))
-            .AddArgumentListArguments(
-                Argument(expected),
-                Argument(actual)));
+        return XunitAssert(IdentifierName("Equal"), Argument(expected), Argument(actual));
     }
 
     /// <summary>
@@ -649,25 +530,7 @@ internal partial class RoslynEmitter
     /// inference), matching the lowering of the sorted() builtin.
     /// </summary>
     private ExpressionSyntax SortedCall(Expression arg)
-        => InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    MakeGlobalQualifiedName("Sharpy", "Builtins"),
-                    IdentifierName("Sorted")))
-            .AddArgumentListArguments(Argument(GenerateExpression(arg)));
-
-    /// <summary>
-    /// Returns true if the given call targets unittest.assert_regex (bare or qualified).
-    /// </summary>
-    private static bool IsAssertRegexCall(FunctionCall call)
-    {
-        return call.Function switch
-        {
-            Identifier { Name: "assert_regex" } => true,
-            MemberAccess { Member: "assert_regex" } => true,
-            _ => false
-        };
-    }
+        => StaticCall(MakeGlobalQualifiedName("Sharpy", "Builtins"), IdentifierName("Sorted"), GenerateExpression(arg));
 
     /// <summary>
     /// Rewrites assert_regex(text, pattern) to Xunit.Assert.Matches(pattern, text). Note the
@@ -681,56 +544,35 @@ internal partial class RoslynEmitter
         // pattern, then fill Matches's (pattern, text) positions from the ordered results (#1853).
         var ordered = GenerateExpressionsInOrder(new Expression[] { call.Arguments[0], call.Arguments[1] });
 
-        return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    ParseQualifiedName("Xunit.Assert"),
-                    IdentifierName("Matches")))
-            .AddArgumentListArguments(
-                Argument(ordered[1]),
-                Argument(ordered[0])));
+        return XunitAssert(IdentifierName("Matches"), Argument(ordered[1]), Argument(ordered[0]));
     }
 
     /// <summary>
-    /// Recognizes a call to a unittest assertion helper (bare or qualified).
-    /// Sets <paramref name="name"/> to the snake_case function name (e.g., "assert_true").
+    /// The name a call is written with, bare or as the member of a qualified callee; null for any other
+    /// callee. Parentheses are not looked through: <c>(assert_true)(x)</c> has no name here.
     /// </summary>
-    private static bool TryGetUnittestAssertionName(FunctionCall call, out string name)
+    private static string? UnittestCalleeName(FunctionCall call) => call.Function switch
     {
-        switch (call.Function)
-        {
-            case Identifier id when IsUnittestAssertionName(id.Name):
-                name = id.Name;
-                return true;
-            case MemberAccess ma when IsUnittestAssertionName(ma.Member):
-                name = ma.Member;
-                return true;
-            default:
-                name = string.Empty;
-                return false;
-        }
-    }
-
-    private static bool IsUnittestAssertionName(string name)
-    {
-        return name is "assert_true"
-            or "assert_false"
-            or "assert_is_none"
-            or "assert_is_not_none"
-            or "assert_greater"
-            or "assert_less"
-            or "assert_in"
-            or "assert_not_in";
-    }
+        Identifier id => id.Name,
+        MemberAccess ma => ma.Member,
+        _ => null
+    };
 
     /// <summary>
-    /// Rewrites a unittest assertion helper call to the matching Xunit.Assert.* call.
-    /// Returns null if the call signature is malformed; callers fall back to the raw call.
+    /// Rewrites a call to a unittest assertion helper (bare or qualified) to the matching
+    /// Xunit.Assert.* call. Returns null for a call to anything else, and for one whose argument count the
+    /// rewrite does not take, so the caller emits the raw call; assert_almost_equal emits that call itself.
     /// </summary>
-    private StatementSyntax? TryGenerateUnittestAssertion(FunctionCall call, string assertionName)
+    private StatementSyntax? TryGenerateUnittestAssertion(FunctionCall call)
     {
-        switch (assertionName)
+        switch (UnittestCalleeName(call))
         {
+            case "assert_almost_equal":
+                return GenerateAssertAlmostEqual(call);
+            case "assert_count_equal":
+                return call.Arguments.Length == 2 ? GenerateAssertCountEqual(call) : null;
+            case "assert_regex":
+                return call.Arguments.Length == 2 ? GenerateAssertRegex(call) : null;
             case "assert_true":
                 return GenerateUnaryAssert(call, "True");
             case "assert_false":
@@ -758,12 +600,7 @@ internal partial class RoslynEmitter
             return null;
 
         var arg = GenerateExpression(call.Arguments[0]);
-        return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    ParseQualifiedName("Xunit.Assert"),
-                    IdentifierName(xunitMethod)))
-            .AddArgumentListArguments(Argument(arg)));
+        return XunitAssert(IdentifierName(xunitMethod), Argument(arg));
     }
 
     private StatementSyntax? GenerateComparisonAssert(FunctionCall call, SyntaxKind compareKind, string opSymbol)
@@ -780,12 +617,7 @@ internal partial class RoslynEmitter
         var message = LiteralExpression(
             SyntaxKind.StringLiteralExpression,
             Literal($"Expected first argument {opSymbol} second argument"));
-        return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    ParseQualifiedName("Xunit.Assert"),
-                    IdentifierName("True")))
-            .AddArgumentListArguments(Argument(comparison), Argument(message)));
+        return XunitAssert(IdentifierName("True"), Argument(comparison), Argument(message));
     }
 
     private StatementSyntax? GenerateContainsAssert(FunctionCall call, bool contains)
@@ -799,12 +631,7 @@ internal partial class RoslynEmitter
         var item = ordered[0];
         var collection = ordered[1];
         var method = contains ? "Contains" : "DoesNotContain";
-        return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    ParseQualifiedName("Xunit.Assert"),
-                    IdentifierName(method)))
-            .AddArgumentListArguments(Argument(item), Argument(collection)));
+        return XunitAssert(IdentifierName(method), Argument(item), Argument(collection));
     }
 
     private StatementSyntax GenerateReturn(ReturnStatement ret)
@@ -853,23 +680,14 @@ internal partial class RoslynEmitter
         var iterableExpr = ApplyIterableProjection(
             yieldStmt.Value, GenerateExpression(yieldStmt.Value));
         var itemName = GenerateTempVarName("yieldItem");
-        var itemIdentifier = Identifier(itemName);
         var yieldReturn = YieldStatement(
             SyntaxKind.YieldReturnStatement,
             EscapedIdentifierName(itemName));
-        var foreachStmt = ForEachStatement(
-            IdentifierName("var"),
-            itemIdentifier,
-            iterableExpr,
-            Block(yieldReturn));
 
-        // Check if we need await foreach: async context + async iterable type
-        if (_isCurrentMethodAsync && IsAsyncEnumerableType(yieldStmt.Value))
-        {
-            return foreachStmt.WithAwaitKeyword(Token(SyntaxKind.AwaitKeyword));
-        }
-
-        return foreachStmt;
+        // await foreach: async context + async iterable type
+        return ForEachVar(
+            itemName, iterableExpr, Block(yieldReturn),
+            isAsync: _isCurrentMethodAsync && IsAsyncEnumerableType(yieldStmt.Value));
     }
 
     /// <summary>
@@ -881,13 +699,4 @@ internal partial class RoslynEmitter
         var type = GetExpressionSemanticType(expr);
         return type is GenericType { Name: Shared.CSharpTypeNames.IAsyncEnumerable };
     }
-
-    /// <summary>
-    /// Builds a narrowing key from a MemberAccess chain (e.g., self.value -> "self.value").
-    /// Delegates to <see cref="AstHelper.ExtractNarrowingKey"/>.
-    /// </summary>
-    private static string? TryBuildDottedPath(MemberAccess ma)
-        => AstHelper.ExtractNarrowingKey(ma);
-
-    /// <summary>
 }

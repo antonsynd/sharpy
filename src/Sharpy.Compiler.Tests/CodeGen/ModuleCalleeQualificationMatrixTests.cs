@@ -410,8 +410,7 @@ public class ModuleCalleeQualificationMatrixTests : IntegrationTestBase
         ["RoslynEmitter.Expressions.Access.cs::GenerateGenericFunctionInvocation"] = new[] { SpellingRole.Builtin },
         ["RoslynEmitter.Expressions.Access.cs::GenerateGenericBuiltinCall"] = new[] { SpellingRole.Builtin },
         ["RoslynEmitter.Expressions.Access.Calls.cs::TryGenerateMinMaxValueFormWithKey"] = new[] { SpellingRole.Builtin },
-        ["RoslynEmitter.Expressions.Access.cs::GenerateModuleGenericFunctionCall"] = new[] { SpellingRole.ReceiverMember },
-        ["RoslynEmitter.Expressions.Access.cs::GenerateInstanceGenericMethodCall"] = new[] { SpellingRole.ReceiverMember },
+        ["RoslynEmitter.Expressions.Access.cs::GenerateGenericMemberCall"] = new[] { SpellingRole.ReceiverMember },
         ["RoslynEmitter.Expressions.Access.cs::BuildModuleAccessExpression"] = new[] { SpellingRole.ReceiverMember, SpellingRole.ReceiverMember },
         ["RoslynEmitter.cs::GetMangledVariableName"] = new[] { SpellingRole.KindFallback },
         ["NameResolutionService.cs::ResolveBySymbolKind"] = new[] { SpellingRole.KindFallback },
@@ -430,13 +429,10 @@ public class ModuleCalleeQualificationMatrixTests : IntegrationTestBase
         ["RoslynEmitter.ClassMembers.Properties.cs::GenerateFunctionStyleProperty"] = new[] { SpellingRole.Declaration },
         ["RoslynEmitter.ClassMembers.Properties.cs::GenerateInterfaceGroupedProperty"] = new[] { SpellingRole.Declaration },
         ["RoslynEmitter.ClassMembers.Properties.cs::GenerateInterfaceProperty"] = new[] { SpellingRole.Declaration },
-        ["RoslynEmitter.ClassMembers.Properties.cs::GenerateInterfacePropertyFromDef"] = new[] { SpellingRole.Declaration },
         ["RoslynEmitter.ClassMembers.Properties.cs::GenerateMixedAutoCustomProperty"] = new[] { SpellingRole.Declaration },
         ["RoslynEmitter.ClassMembers.Properties.cs::GenerateObserverProperty"] = new[] { SpellingRole.Declaration },
         ["RoslynEmitter.ClassMembers.Properties.cs::GenerateSplitAutoProperty"] = new[] { SpellingRole.Declaration },
-        ["RoslynEmitter.Operators.cs::GenerateInlinedBinaryOperator"] = new[] { SpellingRole.Declaration },
-        ["RoslynEmitter.Operators.cs::GenerateInlinedComparisonOperator"] = new[] { SpellingRole.Declaration },
-        ["RoslynEmitter.Operators.cs::GenerateInlinedUnaryOperator"] = new[] { SpellingRole.Declaration },
+        ["RoslynEmitter.Operators.cs::BuildInlinedOperatorBody"] = new[] { SpellingRole.Declaration },
     };
 
     /// <summary>The helper that owns the one <see cref="SpellingRole.ModuleCalleeName"/> site.</summary>

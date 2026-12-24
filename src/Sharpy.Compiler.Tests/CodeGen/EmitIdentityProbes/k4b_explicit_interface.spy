@@ -1,0 +1,105 @@
+# Reaches the explicit-interface-or-modifiers step of the four property forms: single automatic, split automatic,
+# written out alone and written out in two accessors; each with and without an interface, with and without attributes.
+interface IShape:
+    property area: int
+    property width: int
+    property get name(self) -> str: ...
+    property label: str
+
+class Plain(IShape):
+    _label: str = "l"
+
+    @[system.component_model.description("automatic")]
+    property area: int = 3
+
+    @[system.component_model.description("split, on the getter")]
+    property get width: int = 5
+    property set width: int
+
+    @[system.component_model.description("written out")]
+    @virtual
+    property get name(self) -> str:
+        return "plain"
+
+    @[system.component_model.description("two accessors, on the getter")]
+    @[system.obsolete("two lists")]
+    property get label(self) -> str:
+        return self._label
+    property set label(self, v: str):
+        self._label = v
+
+class Later:
+    _both: int = 1
+
+    property set split: int
+    @[system.component_model.description("split, getter second")]
+    @virtual
+    property get split: int = 5
+
+    @protected
+    property set guarded: int
+    @[system.component_model.description("split, widest access from the getter")]
+    property get guarded: int = 8
+
+    property get skipped: int = 6
+    @[system.component_model.description("dropped: the setter's list is not read")]
+    @private
+    property set skipped: int
+
+    property set both(self, v: int):
+        self._both = v
+    @[system.component_model.description("two accessors, getter second")]
+    property get both(self) -> int:
+        return self._both
+
+    @[system.component_model.description("only a setter")]
+    property set lone: int = 2
+    @[system.component_model.description("only a written setter")]
+    property set written(self, v: int):
+        self._both = v
+
+    property init born: int = 7
+
+class Explicit(IShape):
+    _label: str = "e"
+
+    @[system.component_model.description("automatic")]
+    property IShape.area: int = 4
+
+    @[system.component_model.description("split")]
+    property get IShape.width: int = 6
+    property set IShape.width: int
+
+    @[system.component_model.description("written out")]
+    property get IShape.name(self) -> str:
+        return "explicit"
+
+    @[system.component_model.description("two accessors")]
+    property get IShape.label(self) -> str:
+        return self._label
+    property set IShape.label(self, v: str):
+        self._label = v
+
+class Bare(IShape):
+    property IShape.area: int = 8
+    property get IShape.width: int = 9
+    property set IShape.width: int
+    property get IShape.name(self) -> str:
+        return "bare"
+    property get IShape.label(self) -> str:
+        return "b"
+    property set IShape.label(self, v: str):
+        print(v)
+
+def show(s: IShape):
+    s.label = s.label + "!"
+    print(s.area, s.width, s.name, s.label)
+
+def main():
+    show(Plain())
+    show(Explicit())
+    show(Bare())
+    later = Later()
+    later.both = 3
+    later.written = 4
+    print(later.split, later.skipped, later.both, later.born)

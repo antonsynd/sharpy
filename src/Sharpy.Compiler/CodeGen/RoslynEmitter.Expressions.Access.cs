@@ -18,6 +18,20 @@ namespace Sharpy.Compiler.CodeGen;
 /// </summary>
 internal partial class RoslynEmitter
 {
+    /// <summary>
+    /// A callee <see cref="Identifier"/> named <paramref name="name"/> at the position of
+    /// <paramref name="node"/>. It is not marked backtick-escaped, whatever the source spelled.
+    /// </summary>
+    private static Identifier IdentifierAt(string name, Expression node) => new Identifier
+    {
+        Name = name,
+        LineStart = node.LineStart,
+        ColumnStart = node.ColumnStart,
+        LineEnd = node.LineEnd,
+        ColumnEnd = node.ColumnEnd,
+        Span = node.Span
+    };
+
     private ExpressionSyntax GenerateCall(FunctionCall call)
     {
         // Handle functools.partial(f, ...) — compatibility shim that emits an equivalent lambda.
@@ -89,15 +103,7 @@ internal partial class RoslynEmitter
         {
             var resolvedName = _context.SemanticInfo?.GetCalleeAliasTargetName(call)
                 ?? builtinsQualified.Member;
-            callee = new Identifier
-            {
-                Name = resolvedName,
-                LineStart = builtinsQualified.LineStart,
-                ColumnStart = builtinsQualified.ColumnStart,
-                LineEnd = builtinsQualified.LineEnd,
-                ColumnEnd = builtinsQualified.ColumnEnd,
-                Span = builtinsQualified.Span
-            };
+            callee = IdentifierAt(resolvedName, builtinsQualified);
         }
         // Type alias transparency (#1527, #1587): an alias callee routed to Builtin needs
         // its name rewritten to the TARGET's name so the emitter's name-keyed paths find it.
@@ -113,15 +119,7 @@ internal partial class RoslynEmitter
                 ?? _context.LookupSymbol(aliasId.Name)) as TypeAliasSymbol;
             if (aliasSymbol?.TypeAnnotation != null)
             {
-                callee = new Identifier
-                {
-                    Name = aliasSymbol.TypeAnnotation.Name,
-                    LineStart = aliasId.LineStart,
-                    ColumnStart = aliasId.ColumnStart,
-                    LineEnd = aliasId.LineEnd,
-                    ColumnEnd = aliasId.ColumnEnd,
-                    Span = aliasId.Span
-                };
+                callee = IdentifierAt(aliasSymbol.TypeAnnotation.Name, aliasId);
             }
         }
 
@@ -286,11 +284,8 @@ internal partial class RoslynEmitter
                 if (funcName.Name == BuiltinNames.Iter && call.Arguments.Length == 1
                     && GetExpressionSemanticType(call.Arguments[0]) == SemanticType.Str)
                 {
-                    return InvocationExpression(
-                        MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                            MakeGlobalQualifiedName("Sharpy", "StringHelpers"),
-                            IdentifierName("Iterate")))
-                        .AddArgumentListArguments(Argument(allArgs[0].Expression));
+                    return StaticCall(
+                        MakeGlobalQualifiedName("Sharpy", "StringHelpers"), IdentifierName("Iterate"), allArgs[0].Expression);
                 }
 
                 // len(s) on strings → s.Length (string doesn't implement ISized)
@@ -578,18 +573,7 @@ internal partial class RoslynEmitter
                     {
                         var mappedType = _typeMapper.MapSemanticType(
                             new Semantic.UserDefinedType { Name = nestedSym.Name, Symbol = nestedSym });
-                        if (typeArgsSyntax is { Length: > 0 } && mappedType is NameSyntax baseName)
-                        {
-                            qualifiedName = baseName;
-                        }
-                        else if (mappedType is NameSyntax nameSyntax)
-                        {
-                            qualifiedName = nameSyntax;
-                        }
-                        else
-                        {
-                            qualifiedName = BuildNestedTypeName(nestedSym, typeArgsSyntax);
-                        }
+                        qualifiedName = mappedType as NameSyntax ?? BuildNestedTypeName(nestedSym, typeArgsSyntax);
                     }
                     else
                     {
@@ -922,7 +906,7 @@ internal partial class RoslynEmitter
             case GenericReferenceKind.ModuleFunction:
                 return indexAccess.Object is MemberAccess moduleFuncAccess
                        && reference.TargetSymbol is FunctionSymbol moduleFuncSymbol
-                    ? GenerateModuleGenericFunctionCall(indexAccess, reference, moduleFuncAccess, moduleFuncSymbol, call)
+                    ? GenerateGenericMemberCall(indexAccess, reference, moduleFuncAccess, moduleFuncSymbol, call)
                     : null;
 
             case GenericReferenceKind.ModuleType:
@@ -935,7 +919,7 @@ internal partial class RoslynEmitter
             case GenericReferenceKind.BclInstanceMethod:
                 return indexAccess.Object is MemberAccess methodAccess
                        && reference.TargetSymbol is FunctionSymbol methodSymbol
-                    ? GenerateInstanceGenericMethodCall(indexAccess, reference, methodAccess, methodSymbol, call)
+                    ? GenerateGenericMemberCall(indexAccess, reference, methodAccess, methodSymbol, call)
                     : null;
 
             case GenericReferenceKind.BclExtensionMethod:
@@ -1135,49 +1119,38 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Generic function call on an imported module: <c>json.loads[int](text)</c> →
-    /// <c>Json.Loads&lt;int&gt;(text)</c>. <paramref name="funcSymbol"/> is the exported function the
-    /// resolver bound the member to, so no export table is re-scanned here (#1143).
+    /// Emits a call with explicit type arguments of a function on an imported module or a method of an
+    /// instance: <c>json.loads[int](text)</c> → <c>Json.Loads&lt;int&gt;(text)</c>;
+    /// <c>recv.convert[int](x)</c> → <c>recv.Convert&lt;int&gt;(x)</c> (#1133), including the raw-BCL
+    /// receivers the reflection path resolves (#1136). <paramref name="target"/> is the function or
+    /// method the resolver bound, so no export table is re-scanned here (#1143) and this is a pure
+    /// translator.
     /// </summary>
-    private ExpressionSyntax GenerateModuleGenericFunctionCall(
+    private ExpressionSyntax GenerateGenericMemberCall(
         IndexAccess indexAccess, GenericReference reference, MemberAccess memberAccess,
-        FunctionSymbol funcSymbol, FunctionCall call)
+        FunctionSymbol target, FunctionCall call)
     {
         var typeArgsSyntax = MapTypeReferenceTypeArguments(indexAccess, reference);
         var genericMethodName = GenericName(
-                NameCasing.ResolveMethod(memberAccess.Member, memberAccess.IsMemberBacktickEscaped, GetClrMethodName(funcSymbol)))
+                NameCasing.ResolveMethod(memberAccess.Member, memberAccess.IsMemberBacktickEscaped, GetClrMethodName(target)))
             .WithTypeArgumentList(TypeArgumentList(SeparatedList(typeArgsSyntax)));
 
-        var moduleExpr = GenerateExpression(memberAccess.Object);
-        var qualifiedCall = MemberAccessExpression(
-            SyntaxKind.SimpleMemberAccessExpression, moduleExpr, genericMethodName);
-
-        var allArgs = GenerateReorderedCallArguments(call, funcSymbol);
-        return InvocationExpression(qualifiedCall)
-            .WithArgumentList(ArgumentList(SeparatedList(allArgs)));
+        return InvokeGenericMember(memberAccess, genericMethodName, target, call);
     }
 
     /// <summary>
-    /// Emits an instance generic-method call with explicit type arguments:
-    /// <c>recv.convert[int](x)</c> → <c>recv.Convert&lt;int&gt;(x)</c> (#1133), including the raw-BCL
-    /// receivers the reflection path resolves (#1136). <paramref name="methodSymbol"/> is the method
-    /// the resolver bound, so this is a pure translator: it threads the receiver through a
-    /// <see cref="MemberAccessExpression"/> + <see cref="GenericName"/>.
+    /// <c>receiver.methodName(arguments)</c>: generates the receiver of <paramref name="memberAccess"/>,
+    /// then the call's arguments. With a null <paramref name="target"/> there is no parameter list to
+    /// reorder or adapt the arguments against.
     /// </summary>
-    private ExpressionSyntax GenerateInstanceGenericMethodCall(
-        IndexAccess indexAccess, GenericReference reference, MemberAccess memberAccess,
-        FunctionSymbol methodSymbol, FunctionCall call)
+    private ExpressionSyntax InvokeGenericMember(
+        MemberAccess memberAccess, GenericNameSyntax methodName, FunctionSymbol? target, FunctionCall call)
     {
-        var typeArgsSyntax = MapTypeReferenceTypeArguments(indexAccess, reference);
-        var genericMethodName = GenericName(
-                NameCasing.ResolveMethod(memberAccess.Member, memberAccess.IsMemberBacktickEscaped, GetClrMethodName(methodSymbol)))
-            .WithTypeArgumentList(TypeArgumentList(SeparatedList(typeArgsSyntax)));
-
         var receiverExpr = GenerateExpression(memberAccess.Object);
         var qualifiedCall = MemberAccessExpression(
-            SyntaxKind.SimpleMemberAccessExpression, receiverExpr, genericMethodName);
+            SyntaxKind.SimpleMemberAccessExpression, receiverExpr, methodName);
 
-        var allArgs = GenerateReorderedCallArguments(call, methodSymbol);
+        var allArgs = GenerateReorderedCallArguments(call, target);
         return InvocationExpression(qualifiedCall)
             .WithArgumentList(ArgumentList(SeparatedList(allArgs)));
     }
@@ -1199,15 +1172,9 @@ internal partial class RoslynEmitter
         var genericMethodName = GenericName(clrMethodName)
             .WithTypeArgumentList(TypeArgumentList(SeparatedList(typeArgsSyntax)));
 
-        var receiverExpr = GenerateExpression(memberAccess.Object);
-        var qualifiedCall = MemberAccessExpression(
-            SyntaxKind.SimpleMemberAccessExpression, receiverExpr, genericMethodName);
-
         // An extension method has no discovered FunctionSymbol, so there is no parameter list to
         // reorder against; the arguments are emitted in source order.
-        var allArgs = GenerateReorderedCallArguments(call, funcSymbol: null);
-        return InvocationExpression(qualifiedCall)
-            .WithArgumentList(ArgumentList(SeparatedList(allArgs)));
+        return InvokeGenericMember(memberAccess, genericMethodName, target: null, call);
     }
 
     /// <summary>
@@ -1254,45 +1221,26 @@ internal partial class RoslynEmitter
     private ExpressionSyntax GenerateTypeInstantiation(
         FunctionCall call, string baseCSharpName, ArgumentSyntax[] allArgs, string? genericBaseName = null)
     {
-        // Explicit generic type arguments from the resolved expression type
-        // (e.g., a generic type called without an explicit subscript: set(), Cell(42)).
-        var exprType = _context.SemanticInfo?.GetExpressionType(call);
-        if (exprType is GenericType resolvedGeneric && resolvedGeneric.TypeArguments.Count > 0
-            && resolvedGeneric.TypeArguments.All(t => t is not UnknownType))
+        // C# does not support generic constructor inference, so a generic construction must always
+        // spell its type arguments: Cell(42) -> new Cell<int>(42), set() -> new Sharpy.Set<T>().
+        // They are the call's resolved type's, else the ones constructor inference recorded.
+        //
+        // NOTE: list("abc") used to be special-cased here (#1067), emitting ListFromStr
+        // directly. The iterable-projection ring now records StrToList for every `str` in a
+        // builtin iterable position — `list` among them — and the argument arrives already
+        // projected, so this construction emits
+        // new Sharpy.List<string>(Builtins.ListFromStr("abc")). Keeping the old arm as well
+        // double-projected it into ListFromStr(ListFromStr(s)) (CS1503, #1209).
+        if (ResolvedConstructionTypeArguments(call) is { } typeArgsSyntax)
         {
-            // NOTE: list("abc") used to be special-cased here (#1067), emitting ListFromStr
-            // directly. The iterable-projection ring now records StrToList for every `str` in a
-            // builtin iterable position — `list` among them — and the argument arrives already
-            // projected, so the ordinary constructor path below emits
-            // new Sharpy.List<string>(Builtins.ListFromStr("abc")). Keeping the old arm as well
-            // double-projected it into ListFromStr(ListFromStr(s)) (CS1503, #1209).
-
-            var typeArgsSyntax = resolvedGeneric.TypeArguments
-                .Select(t => _typeMapper.MapSemanticType(t))
-                .ToArray();
             var (genericName, genericGlobal) = NormalizeTypeName(genericBaseName ?? baseCSharpName);
             return ObjectCreationExpression(
                     TypeSyntaxMapper.QualifiedGenericName(genericName, genericGlobal, typeArgsSyntax))
                 .WithArgumentList(ArgumentList(SeparatedList(allArgs)));
         }
 
-        // Fallback: inferred type arguments from generic constructor inference.
-        // C# does not support generic constructor inference, so we must always emit
-        // explicit type arguments: Cell(42) -> new Cell<int>(42)
-        if (ResolvedConstructionTypeArguments(call) is { } typeArgsFromInference)
-        {
-            var (genericName, genericGlobal) = NormalizeTypeName(genericBaseName ?? baseCSharpName);
-            return ObjectCreationExpression(
-                    TypeSyntaxMapper.QualifiedGenericName(genericName, genericGlobal, typeArgsFromInference))
-                .WithArgumentList(ArgumentList(SeparatedList(allArgs)));
-        }
-
         // Non-generic construction.
-        var (dottedName, globalQualified) = NormalizeTypeName(baseCSharpName);
-        NameSyntax typeSyntax = globalQualified
-            ? MakeGlobalQualifiedName(dottedName.Split('.'))
-            : ParseQualifiedName(dottedName);
-        return ObjectCreationExpression(typeSyntax)
+        return ObjectCreationExpression(BuildTypeNameFromFqn(baseCSharpName))
             .WithArgumentList(ArgumentList(SeparatedList(allArgs)));
     }
 
@@ -1616,11 +1564,8 @@ internal partial class RoslynEmitter
         if (name == BuiltinNames.Reversed && call.Arguments.Length > 0
             && GetExpressionSemanticType(call.Arguments[0]) == SemanticType.Str)
         {
-            return InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                    MakeGlobalQualifiedName("Sharpy", "StringHelpers"),
-                    IdentifierName("Reversed")))
-                .AddArgumentListArguments(Argument(allArgs[0].Expression));
+            return StaticCall(
+                MakeGlobalQualifiedName("Sharpy", "StringHelpers"), IdentifierName("Reversed"), allArgs[0].Expression);
         }
 
         // For reversed(): if the argument type has __reversed__, cast to IReverseEnumerable<T>
@@ -1642,8 +1587,7 @@ internal partial class RoslynEmitter
             {
                 // Cast argument to IReverseEnumerable<T> to select the correct overload
                 var iReverseType = QualifiedName(
-                    AliasQualifiedName(IdentifierName(Token(SyntaxKind.GlobalKeyword)),
-                        IdentifierName("Sharpy")),
+                    MakeGlobalQualifiedName("Sharpy"),
                     GenericName("IReverseEnumerable")
                         .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(typeArg))));
                 var castExpr = Cast(iReverseType, allArgs[0].Expression);
@@ -1804,12 +1748,7 @@ internal partial class RoslynEmitter
                 // enum_instance.name -> global::Sharpy.Builtins.EnumName(enum_instance): the python
                 // name channel str()/repr() read too, not the CLR member name (#2069).
                 default:
-                    return InvocationExpression(
-                            MemberAccessExpression(
-                                SyntaxKind.SimpleMemberAccessExpression,
-                                MakeGlobalQualifiedName("Sharpy", "Builtins"),
-                                IdentifierName("EnumName")))
-                        .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(obj))));
+                    return StaticCall(MakeGlobalQualifiedName("Sharpy", "Builtins"), IdentifierName("EnumName"), obj);
             }
         }
 
@@ -1934,67 +1873,23 @@ internal partial class RoslynEmitter
     {
         modulePath = new List<string>();
 
-        // Build the path by traversing the member access chain
+        // Everything before the last segment must denote a module; the last one can be any export
+        // (function, variable, or module).
+        if (ResolveModuleFromExpression(memberAccess.Object) is not { } module
+            || !module.Exports.ContainsKey(memberAccess.Member))
+        {
+            return false;
+        }
+
+        // Collect the names, base first. A resolved chain ends in the identifier of its base module.
         Expression current = memberAccess;
         while (current is MemberAccess ma)
         {
-            // Add the member name to the front of the list
             modulePath.Insert(0, ma.Member);
             current = ma.Object;
         }
 
-        // The base should be an identifier
-        if (current is not Identifier identifier)
-        {
-            modulePath.Clear();
-            return false;
-        }
-
-        // Add the base identifier to the front
-        modulePath.Insert(0, identifier.Name);
-
-        // Now check if this path represents module access
-        // We need at least 2 parts (e.g., lib.math)
-        if (modulePath.Count < 2)
-        {
-            modulePath.Clear();
-            return false;
-        }
-
-        // Check if the base is a module symbol
-        var baseSymbol = _context.LookupSymbol(modulePath[0]);
-        if (baseSymbol is not ModuleSymbol)
-        {
-            modulePath.Clear();
-            return false;
-        }
-
-        // Verify that the path exists in the module hierarchy
-        var currentModule = (ModuleSymbol)baseSymbol;  // Safe cast - we already checked it's a ModuleSymbol
-        for (int i = 1; i < modulePath.Count; i++)
-        {
-            var memberName = modulePath[i];
-
-            // Check if this member exists in the current module's exports
-            if (!currentModule.Exports.TryGetValue(memberName, out var exportedSymbol))
-            {
-                modulePath.Clear();
-                return false;
-            }
-
-            // If this is not the last element, it should be a nested module
-            if (i < modulePath.Count - 1)
-            {
-                if (exportedSymbol is not ModuleSymbol nestedModule)
-                {
-                    modulePath.Clear();
-                    return false;
-                }
-                currentModule = nestedModule;
-            }
-            // The last element can be any symbol (function, variable, or module)
-        }
-
+        modulePath.Insert(0, ((Identifier)current).Name);
         return true;
     }
 
@@ -2070,18 +1965,13 @@ internal partial class RoslynEmitter
             else
             {
                 var resolvedModuleName = currentModule.CanonicalModuleName ?? string.Join(".", moduleParts);
-                string? stdlibClassName = IsStdlibModule(resolvedModuleName)
-                    ? _context.SemanticBinding.GetNetModuleCSharpClassName(resolvedModuleName)
-                    : null;
-                if (stdlibClassName != null)
+                if (IsStdlibModule(resolvedModuleName) && NetModuleClassPath(resolvedModuleName) is { } full)
                 {
                     // A stdlib module whose resolved ModuleSymbol did not carry CSharpClassName (only
                     // the SemanticBinding mapping did) — qualify to its REAL emitted class,
                     // global::Sharpy.<ModuleClass>, identical to the `using x = global::Sharpy.XModule;`
                     // alias RHS. Deriving the namespace from the module name instead produced
                     // global::Re / global::Os.Path (CS0400), the #1683 P2.2b stdlib regression.
-                    var ns = _context.SemanticBinding.GetNetModuleCSharpNamespace(resolvedModuleName);
-                    var full = ConvertNetModuleToFullyQualified(resolvedModuleName, ns, stdlibClassName);
                     moduleExpr = MakeGlobalQualifiedName(full["global::".Length..].Split('.'));
                 }
                 else
@@ -2363,18 +2253,12 @@ internal partial class RoslynEmitter
         {
             // String indexing: s[i] -> StringHelpers.GetItem(s, i) to return string, not char,
             // and to support negative indexing.
-            IndexAccessLowering.String => InvocationExpression(
-                    MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                        MakeGlobalQualifiedName("Sharpy", "StringHelpers"),
-                        IdentifierName("GetItem")))
-                .AddArgumentListArguments(Argument(objExpr), Argument(index)),
+            IndexAccessLowering.String => StaticCall(
+                MakeGlobalQualifiedName("Sharpy", "StringHelpers"), IdentifierName("GetItem"), objExpr, index),
 
             // Array indexing: arr[i] -> ArrayHelpers.GetItem(arr, i) to support negative indexing.
-            IndexAccessLowering.Array => InvocationExpression(
-                    MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                        MakeGlobalQualifiedName("Sharpy", "ArrayHelpers"),
-                        IdentifierName("GetItem")))
-                .AddArgumentListArguments(Argument(objExpr), Argument(index)),
+            IndexAccessLowering.Array => StaticCall(
+                MakeGlobalQualifiedName("Sharpy", "ArrayHelpers"), IdentifierName("GetItem"), objExpr, index),
 
             // Provably non-negative list access: xs[i] -> xs.GetItemUnchecked(i), skipping the
             // negative-index Normalize the ordinary indexer runs (#1052). The TypeChecker proved
@@ -2435,6 +2319,16 @@ internal partial class RoslynEmitter
         return result;
     }
 
+    /// <summary>A slice bound in the position that takes it uncast: the bound, or <c>null</c> when absent.</summary>
+    private static ExpressionSyntax OrNull(ExpressionSyntax? bound) =>
+        bound ?? LiteralExpression(SyntaxKind.NullLiteralExpression);
+
+    /// <summary>A slice bound for an <c>int?</c> parameter: <c>(int?)bound</c>, or <c>null</c> when absent.</summary>
+    private static ExpressionSyntax NullableIntOrNull(ExpressionSyntax? bound) =>
+        bound != null
+            ? Cast(NullableType(PredefinedType(Token(SyntaxKind.IntKeyword))), bound)
+            : LiteralExpression(SyntaxKind.NullLiteralExpression);
+
     private ExpressionSyntax GenerateGetSliceCall(ExpressionSyntax obj, SliceAccess sliceAccess)
     {
         // The three bounds are sibling operands of one subscript, so they go through the shared
@@ -2442,19 +2336,12 @@ internal partial class RoslynEmitter
         // before an earlier bound's side effect.
         var bounds = GenerateOptionalExpressionsInOrder(
             sliceAccess.Start, sliceAccess.Stop, sliceAccess.Step);
-        var start = bounds[0] ?? LiteralExpression(SyntaxKind.NullLiteralExpression);
-        var end = bounds[1] ?? LiteralExpression(SyntaxKind.NullLiteralExpression);
-        var step = bounds[2] ?? LiteralExpression(SyntaxKind.NullLiteralExpression);
+        var start = OrNull(bounds[0]);
+        var end = OrNull(bounds[1]);
+        var step = OrNull(bounds[2]);
 
-        return InvocationExpression(
-            MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                MakeGlobalQualifiedName("Sharpy", "Slice"),
-                IdentifierName("GetSlice")))
-            .AddArgumentListArguments(
-                Argument(obj),
-                Argument(start),
-                Argument(end),
-                Argument(step));
+        return StaticCall(MakeGlobalQualifiedName("Sharpy", "Slice"), IdentifierName("GetSlice"),
+            SeparatedList(new[] { Argument(obj), Argument(start), Argument(end), Argument(step) }));
     }
 
     /// <summary>
@@ -2466,14 +2353,8 @@ internal partial class RoslynEmitter
         var indices = lowering.TupleElementIndices
             ?? throw new InvalidOperationException("Tuple slice lowering has no element indices");
 
-        var args = indices.Select(i =>
-            Argument(Member(obj, $"Item{i + 1}"))).ToArray();
-
-        return InvocationExpression(
-            MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                ValueTupleTypeAccess(),
-                IdentifierName("Create")))
-            .AddArgumentListArguments(args);
+        // Not TupleOf: a slice of two or more elements keeps the ValueTuple.Create spelling.
+        return ValueTupleCreate(SeparatedList(indices.Select(i => Argument(Member(obj, $"Item{i + 1}")))));
     }
 
     /// <summary>
@@ -2481,18 +2362,11 @@ internal partial class RoslynEmitter
     /// </summary>
     private ExpressionSyntax GenerateNewSlice(Expression? startExpr, Expression? stopExpr, Expression? stepExpr)
     {
-        var nullableInt = NullableType(PredefinedType(Token(SyntaxKind.IntKeyword)));
         // Sibling operands of one subscript — see GenerateOptionalExpressionsInOrder (#1849).
         var bounds = GenerateOptionalExpressionsInOrder(startExpr, stopExpr, stepExpr);
-        var start = bounds[0] != null
-            ? (ExpressionSyntax)Cast(nullableInt, bounds[0]!)
-            : LiteralExpression(SyntaxKind.NullLiteralExpression);
-        var stop = bounds[1] != null
-            ? (ExpressionSyntax)Cast(nullableInt, bounds[1]!)
-            : LiteralExpression(SyntaxKind.NullLiteralExpression);
-        var step = bounds[2] != null
-            ? (ExpressionSyntax)Cast(nullableInt, bounds[2]!)
-            : LiteralExpression(SyntaxKind.NullLiteralExpression);
+        var start = NullableIntOrNull(bounds[0]);
+        var stop = NullableIntOrNull(bounds[1]);
+        var step = NullableIntOrNull(bounds[2]);
 
         return ObjectCreationExpression(MakeGlobalQualifiedName("Sharpy", "Slice"))
             .AddArgumentListArguments(Argument(start), Argument(stop), Argument(step));
@@ -2578,13 +2452,8 @@ internal partial class RoslynEmitter
             }
             else
             {
-                sliceArgs.Add(Argument(
-                    InvocationExpression(
-                        MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                            MakeGlobalQualifiedName("Sharpy", "SliceSpec"),
-                            IdentifierName("At")))
-                    .AddArgumentListArguments(
-                        Argument(generated[cursor++]))));
+                sliceArgs.Add(Argument(StaticCall(
+                    MakeGlobalQualifiedName("Sharpy", "SliceSpec"), IdentifierName("At"), generated[cursor++])));
             }
         }
 
@@ -2623,20 +2492,15 @@ internal partial class RoslynEmitter
                 IdentifierName("All"));
         }
 
-        var nullableInt = NullableType(PredefinedType(Token(SyntaxKind.IntKeyword)));
         var args = new List<ArgumentSyntax>();
 
-        args.Add(Argument(start != null
-            ? Cast(nullableInt, start)
-            : LiteralExpression(SyntaxKind.NullLiteralExpression)));
+        args.Add(Argument(NullableIntOrNull(start)));
 
-        args.Add(Argument(stop != null
-            ? Cast(nullableInt, stop)
-            : LiteralExpression(SyntaxKind.NullLiteralExpression)));
+        args.Add(Argument(NullableIntOrNull(stop)));
 
         if (step != null)
         {
-            args.Add(Argument(Cast(nullableInt, step)));
+            args.Add(Argument(NullableIntOrNull(step)));
         }
 
         return ObjectCreationExpression(

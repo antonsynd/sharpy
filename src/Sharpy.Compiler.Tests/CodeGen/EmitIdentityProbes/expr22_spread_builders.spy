@@ -1,0 +1,14 @@
+# Displays with a spread first, in the middle and last, over a list, a tuple, a set and a dict; the
+# plain elements beside them print or hoist.
+def seen(n: int) -> int:
+    print("seen", n)
+    return n
+
+def main():
+    xs = [1, 2]
+    pair = (7, 8)
+    members = {1, 2}
+    entries = {"a": 1}
+    print([*xs, seen(3)], [0, *xs, len([k for k in range(3)])], [0, *xs], [*pair, 1, *xs, *[9]], [*xs])
+    print({*members, 4}, len({5, *xs, *pair}))
+    print({**entries, "c": seen(3)}, {"z": 0, **entries}, {"z": 0, **entries, "a": 2, **{"b": 5}}, {**entries})

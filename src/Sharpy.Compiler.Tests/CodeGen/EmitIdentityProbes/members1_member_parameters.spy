@@ -1,0 +1,100 @@
+# Members whose generators walked their parameters, each with a keyword-named or a backticked parameter:
+# methods, a static method, a parameter named `cls` (dropped at the base, so never passed), constructors, iterators, indexers and property accessors.
+class Walk:
+    count: int = 0
+
+    def __iter__(self) -> Walk:
+        return self
+
+    def __next__(self) -> int:
+        self.count += 1
+        if self.count > 2:
+            raise StopIteration()
+        return self.count
+
+    def __reversed__(self) -> int:
+        yield 2
+        yield 1
+
+class Letters:
+    def __iter__(self) -> str:
+        yield "a"
+        yield "b"
+
+class Table:
+    cells: dict[str, int]
+
+    def __init__(self, `lock`: str, `Start`: int):
+        self.cells = {`lock`: `Start`}
+
+    def __getitem__(self, `event`: str) -> int:
+        return self.cells[`event`]
+
+    def __setitem__(self, `event`: str, `Cell`: int) -> None:
+        self.cells[`event`] = `Cell`
+
+@abstract
+class Store:
+    @abstract
+    def __getitem__(self, `base`: int) -> int: ...
+
+    @abstract
+    def __setitem__(self, `base`: int, item: int) -> None: ...
+
+class Gauge:
+    level: int = 1
+
+    property get only_read(self) -> int:
+        return self.level
+
+    property set only_write(self, `params`: int):
+        self.level = `params`
+
+    property get both(self) -> int:
+        return self.level
+
+    property set both(self, `Next`: int):
+        self.level = `Next`
+
+    property mixed: int = 5
+    property get mixed(self) -> int:
+        return self.level * 2
+
+    def move(self, `class`: int, `Step`: int => `class` + 1) -> int:
+        return `class` + `Step`
+
+    @static
+    def join(`in`: int, `Out`: int) -> int:
+        return `in` * 10 + `Out`
+
+    def named(self, cls: int, `is`: int) -> int:
+        return `is`
+
+interface IGreeter:
+    def greet(self, `ref`: str, `Tail`: str) -> str:
+        return `ref` + `Tail`
+
+class Greeter(IGreeter):
+    pass
+
+def add(`long`: int, `Late`: int => `long` * 2) -> int:
+    return `long` + `Late`
+
+def main():
+    for number in Walk():
+        print(number)
+    for number in reversed(Walk()):
+        print(number)
+    for letter in Letters():
+        print(letter)
+    table = Table("a", 1)
+    table["b"] = 2
+    print(table["a"], table["b"])
+    gauge = Gauge()
+    gauge.only_write = 3
+    print(gauge.only_read)
+    gauge.both = 4
+    print(gauge.both, gauge.mixed)
+    print(gauge.move(1), Gauge.join(1, 2))
+    greeter: IGreeter = Greeter()
+    print(greeter.greet("a", "b"), add(3))

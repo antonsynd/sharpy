@@ -187,45 +187,13 @@ internal partial class RoslynEmitter
 
         if (kind == CharMaterializationKind.Sequence)
         {
-            return InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    MakeGlobalQualifiedName(nameof(System), nameof(System.Linq), nameof(System.Linq.Enumerable)),
-                    GenericName(Identifier(nameof(System.Linq.Enumerable.Select)))
-                        .WithTypeArgumentList(TypeArgumentList(SeparatedList<TypeSyntax>(new TypeSyntax[]
-                        {
-                            PredefinedType(Token(SyntaxKind.CharKeyword)),
-                            PredefinedType(Token(SyntaxKind.StringKeyword))
-                        })))))
-                .WithArgumentList(ArgumentList(SeparatedList(new[]
-                {
-                    Argument(value),
-                    Argument(MemberAccessExpression(
-                        SyntaxKind.SimpleMemberAccessExpression,
-                        PredefinedType(Token(SyntaxKind.CharKeyword)),
-                        IdentifierName(nameof(char.ToString))))
-                })));
+            return CharToStringProjection(
+                MakeGlobalQualifiedName(nameof(System), nameof(System.Linq), nameof(System.Linq.Enumerable)),
+                nameof(System.Linq.Enumerable.Select), value);
         }
 
-        var convertAll = MemberAccessExpression(
-            SyntaxKind.SimpleMemberAccessExpression,
-            MakeGlobalQualifiedName(nameof(System), nameof(System.Array)),
-            GenericName(Identifier(nameof(System.Array.ConvertAll)))
-                .WithTypeArgumentList(TypeArgumentList(SeparatedList<TypeSyntax>(new TypeSyntax[]
-                {
-                    PredefinedType(Token(SyntaxKind.CharKeyword)),
-                    PredefinedType(Token(SyntaxKind.StringKeyword))
-                }))));
-
-        return InvocationExpression(convertAll)
-            .WithArgumentList(ArgumentList(SeparatedList(new[]
-            {
-                Argument(value),
-                Argument(MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    PredefinedType(Token(SyntaxKind.CharKeyword)),
-                    IdentifierName(nameof(char.ToString))))
-            })));
+        return CharToStringProjection(
+            MakeGlobalQualifiedName(nameof(System), nameof(System.Array)), nameof(System.Array.ConvertAll), value);
     }
 
     private ExpressionSyntax GenerateExpressionCore(Sharpy.Compiler.Parser.Ast.Expression expr)
@@ -244,7 +212,7 @@ internal partial class RoslynEmitter
             StringLiteral strLit => GenerateStringLiteral(strLit),
             BytesLiteralExpression bytesLit => GenerateBytesLiteral(bytesLit),
             BooleanLiteral boolLit => LiteralExpression(boolLit.Value ? SyntaxKind.TrueLiteralExpression : SyntaxKind.FalseLiteralExpression),
-            NoneLiteral noneLiteral => GenerateNoneLiteral(noneLiteral),
+            NoneLiteral => GenerateNoneLiteral(),
             EllipsisLiteral => GenerateEllipsisLiteral(),
 
             // Collections
@@ -263,7 +231,7 @@ internal partial class RoslynEmitter
             // Primary expressions
             // Handle 'self' -> 'this' conversion for instance methods
             // When _selfReplacementIdentifier is set (inlined operator body), map to that instead
-            Identifier name when string.Equals(name.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase) =>
+            Identifier name when IsSelfName(name.Name) =>
                 GenerateSelfReceiver(),
             // In an `async def` body a use other than a plain read or store names the backing field (plan-775c50 D6).
             Identifier name => GenerateWithAsyncEnsure(name, () => GenerateIdentifierExpression(name)),
@@ -340,7 +308,7 @@ internal partial class RoslynEmitter
     /// (R-G #1720), bare None into T? is refused at the semantic level (SPY0604), so this only
     /// fires for nullable (T | None) destinations.
     /// </summary>
-    private ExpressionSyntax GenerateNoneLiteral(NoneLiteral noneLiteral)
+    private ExpressionSyntax GenerateNoneLiteral()
     {
         return LiteralExpression(SyntaxKind.NullLiteralExpression);
     }
@@ -924,6 +892,17 @@ internal partial class RoslynEmitter
             + "and this parse have diverged.");
     }
 
+    /// <summary>
+    /// The C# text of a real literal written without a suffix: <paramref name="value"/> with
+    /// <paramref name="suffix"/>, and <c>.0</c> before it when the text has no point and no exponent.
+    /// </summary>
+    private static string WithRealSuffix(string value, string suffix) =>
+        value.Contains('.', StringComparison.Ordinal)
+        || value.Contains('e', StringComparison.Ordinal)
+        || value.Contains('E', StringComparison.Ordinal)
+            ? value + suffix
+            : value + ".0" + suffix;
+
     private ExpressionSyntax GenerateFloatLiteral(FloatLiteral literal)
     {
         var value = double.Parse(literal.Value, CultureInfo.InvariantCulture);
@@ -949,22 +928,14 @@ internal partial class RoslynEmitter
         {
             case "f":
                 {
-                    var float32Text = literal.Value.Contains('.', StringComparison.Ordinal)
-                        || literal.Value.Contains('e', StringComparison.Ordinal)
-                        || literal.Value.Contains('E', StringComparison.Ordinal)
-                        ? literal.Value + "f"
-                        : literal.Value + ".0f";
+                    var float32Text = WithRealSuffix(literal.Value, "f");
                     return LiteralExpression(SyntaxKind.NumericLiteralExpression,
                         Literal(float32Text, (float)value));
                 }
 
             case "m":
                 {
-                    var decimalText = literal.Value.Contains('.', StringComparison.Ordinal)
-                        || literal.Value.Contains('e', StringComparison.Ordinal)
-                        || literal.Value.Contains('E', StringComparison.Ordinal)
-                        ? literal.Value + "m"
-                        : literal.Value + ".0m";
+                    var decimalText = WithRealSuffix(literal.Value, "m");
                     return LiteralExpression(SyntaxKind.NumericLiteralExpression,
                         Literal(decimalText, ParseDecimalLiteral(literal)));
                 }
@@ -972,10 +943,7 @@ internal partial class RoslynEmitter
 
         // Append 'd' suffix to force Roslyn to preserve double literal semantics.
         // Without it, Roslyn may normalize whole-number doubles (e.g., 5.0 -> 5).
-        var literalText = literal.Value.Contains('.', StringComparison.Ordinal) || literal.Value.Contains('e', StringComparison.Ordinal)
-            || literal.Value.Contains('E', StringComparison.Ordinal)
-            ? literal.Value + "d"
-            : literal.Value + ".0d";
+        var literalText = WithRealSuffix(literal.Value, "d");
         return LiteralExpression(SyntaxKind.NumericLiteralExpression,
             Literal(literalText, value));
     }
@@ -991,15 +959,7 @@ internal partial class RoslynEmitter
         var byteValues = literal.Value.Select(c =>
             LiteralExpression(SyntaxKind.NumericLiteralExpression, Literal((byte)c)));
 
-        var byteArrayInit = ArrayCreationExpression(
-            ArrayType(PredefinedType(Token(SyntaxKind.ByteKeyword)))
-                .WithRankSpecifiers(SingletonList(
-                    ArrayRankSpecifier(SingletonSeparatedList<ExpressionSyntax>(
-                        OmittedArraySizeExpression())))))
-            .WithInitializer(
-                InitializerExpression(
-                    SyntaxKind.ArrayInitializerExpression,
-                    SeparatedList<ExpressionSyntax>(byteValues)));
+        var byteArrayInit = NewArray(PredefinedType(Token(SyntaxKind.ByteKeyword)), byteValues);
 
         return ObjectCreationExpression(ParseQualifiedTypeName(CSharpTypeNames.SharpyBytes))
             .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(byteArrayInit))));
@@ -1097,12 +1057,7 @@ internal partial class RoslynEmitter
         var tempName = $"__qm_{_tempVarCounter++}";
 
         // Hoist: var __qm_N = operandExpr;
-        HoistEvaluation(
-            LocalDeclarationStatement(
-                VariableDeclaration(IdentifierName("var"))
-                    .WithVariables(SingletonSeparatedList(
-                        VariableDeclarator(Identifier(tempName))
-                            .WithInitializer(EqualsValueClause(operandExpr))))));
+        HoistEvaluation(DeclareVar(Identifier(tempName), operandExpr));
 
         if (operandType is ResultType resultType)
         {
@@ -1112,11 +1067,6 @@ internal partial class RoslynEmitter
             var retOkTypeSyntax = _typeMapper.MapSemanticType(returnResultType!.OkType);
             var retErrTypeSyntax = _typeMapper.MapSemanticType(returnResultType.ErrorType);
 
-            // Result<RetOk, RetErr>
-            var resultGenericName = GenericName("Result")
-                .WithTypeArgumentList(TypeArgumentList(
-                    SeparatedList<TypeSyntax>(new[] { retOkTypeSyntax, retErrTypeSyntax })));
-
             // __qm_N.UnwrapErr()
             var unwrapErrCall = InvocationExpression(
                 MemberAccessExpression(
@@ -1125,12 +1075,7 @@ internal partial class RoslynEmitter
                     IdentifierName("UnwrapErr")));
 
             // Result<RetOk, RetErr>.Err(__qm_N.UnwrapErr())
-            var errFactory = InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    resultGenericName,
-                    IdentifierName("Err")))
-                .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(unwrapErrCall))));
+            var errFactory = ResultFactory(retOkTypeSyntax, retErrTypeSyntax, "Err", unwrapErrCall);
 
             // Hoist: if (__qm_N.IsErr) return Result<RetOk, RetErr>.Err(__qm_N.UnwrapErr());
             HoistEvaluation(
@@ -1146,18 +1091,8 @@ internal partial class RoslynEmitter
             // Get the enclosing function's return type (must be OptionalType — validated by semantic analysis)
             var returnOptionalType = _currentReturnType as OptionalType;
 
-            var retUnderlyingTypeSyntax = _typeMapper.MapSemanticType(returnOptionalType!.UnderlyingType);
-
-            // Optional<RetT>
-            var optionalGenericName = GenericName("Optional")
-                .WithTypeArgumentList(TypeArgumentList(
-                    SingletonSeparatedList<TypeSyntax>(retUnderlyingTypeSyntax)));
-
             // Optional<RetT>.None
-            var noneAccess = MemberAccessExpression(
-                SyntaxKind.SimpleMemberAccessExpression,
-                optionalGenericName,
-                IdentifierName("None"));
+            var noneAccess = GenerateOptionalNone(returnOptionalType!);
 
             // Hoist: if (__qm_N.IsNone) return Optional<RetT>.None;
             HoistEvaluation(
@@ -1284,9 +1219,7 @@ internal partial class RoslynEmitter
             // The null PATTERN, never `!= null` (#2224): `if x:` on a `T | None` must not run the
             // operator != synthesized from T's `__eq__` (it threw on None, and a permissive `__eq__`
             // made a live value falsy).
-            TruthinessLowering.NullableNotNull => IsPattern(expr,
-                UnaryPattern(Token(SyntaxKind.NotKeyword),
-                    ConstantPattern(LiteralExpression(SyntaxKind.NullLiteralExpression)))),
+            TruthinessLowering.NullableNotNull => IsPattern(expr, NullPattern(negated: true)),
             TruthinessLowering.BoolConvertible => MemberAccessExpression(
                 SyntaxKind.SimpleMemberAccessExpression,
                 Operand(expr, SyntaxKind.SimpleMemberAccessExpression, OperandSlot.Receiver),

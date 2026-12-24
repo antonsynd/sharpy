@@ -1,0 +1,12 @@
+# functools.partial with no, one and two remaining parameters, positional and keyword fixes.
+import functools
+
+def add3(a: int, b: int, c: int) -> int:
+    return a + b * 10 + c * 100
+
+def main():
+    fixed_all = functools.partial(add3, 1, 2, 3)
+    one_left = functools.partial(add3, 1, 2)
+    two_left = functools.partial(add3, 1)
+    by_keyword = functools.partial(add3, b=2)
+    print(fixed_all(), one_left(3), two_left(2, 3), by_keyword(1, 3))

@@ -1,0 +1,14 @@
+# A bare None in every position that generates the literal: a default, an argument, a return, a store.
+def echo(value: int | None = None) -> int | None:
+    return value
+
+def nothing() -> str | None:
+    return None
+
+def main():
+    x: int | None = None
+    print(x, echo(), echo(None), echo(3), nothing())
+    x = 4
+    print(x)
+    x = None
+    print(x)

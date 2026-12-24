@@ -53,55 +53,7 @@ internal partial class RoslynEmitter
             .Select(p => Parameter(EscapedIdentifier(ParameterCSharpName(p))))
             .ToArray();
 
-        if (IrNodeFor<IrElidedNoneBody>(lambda.Body) != null)
-        {
-            if (parameters.Length == 0)
-                return ParenthesizedLambdaExpression().WithBlock(Block());
-            if (parameters.Length == 1)
-                return SimpleLambdaExpression(parameters[0]).WithBlock(Block());
-            return ParenthesizedLambdaExpression()
-                .WithParameterList(ParameterList(SeparatedList(parameters)))
-                .WithBlock(Block());
-        }
-
-        // A lambda parameter re-binds its name: an accessor-parameter rewrite in force outside
-        // must not reach into the body (#1500).
-        ExpressionSyntax body = null!;
-        List<StatementSyntax> capturedHoists;
-        using (SuspendAccessorParamRewriteIfShadowed(lambda.Parameters.Select(p => p.Name)))
-        {
-            capturedHoists = WithScopeSink(() => { body = GenerateExpression(lambda.Body); });
-        }
-
-        if (capturedHoists.Count > 0)
-        {
-            capturedHoists.Add(ReturnStatement(body));
-            var block = Block(capturedHoists);
-            if (parameters.Length == 0)
-                return ParenthesizedLambdaExpression().WithBlock(block);
-            if (parameters.Length == 1)
-                return SimpleLambdaExpression(parameters[0]).WithBlock(block);
-            return ParenthesizedLambdaExpression()
-                .WithParameterList(ParameterList(SeparatedList(parameters)))
-                .WithBlock(block);
-        }
-
-        if (parameters.Length == 0)
-        {
-            return ParenthesizedLambdaExpression()
-                .WithExpressionBody(body);
-        }
-        else if (parameters.Length == 1)
-        {
-            return SimpleLambdaExpression(parameters[0])
-                .WithExpressionBody(body);
-        }
-        else
-        {
-            return ParenthesizedLambdaExpression()
-                .WithParameterList(ParameterList(SeparatedList(parameters)))
-                .WithExpressionBody(body);
-        }
+        return GenerateUserLambda(lambda, parameters, simpleWhenSingle: true);
     }
 
     private ExpressionSyntax GenerateTypedLambdaExpression(LambdaExpression lambda)
@@ -118,43 +70,51 @@ internal partial class RoslynEmitter
             parameters.Add(Parameter(EscapedIdentifier(paramName)).WithType(paramType));
         }
 
+        return GenerateUserLambda(lambda, parameters, simpleWhenSingle: false);
+    }
+
+    /// <summary>
+    /// Generates the body of <paramref name="lambda"/> and builds the C# lambda over
+    /// <paramref name="parameters"/>: an empty block for an elided <c>None</c> body, a block ending in
+    /// <c>return</c> when generating the body hoisted statements, else the bare expression.
+    /// <paramref name="simpleWhenSingle"/> writes a lone parameter without parentheses
+    /// (<c>x =&gt; …</c>), which C# allows only for a parameter without a type.
+    /// </summary>
+    private ExpressionSyntax GenerateUserLambda(
+        LambdaExpression lambda, IReadOnlyList<ParameterSyntax> parameters, bool simpleWhenSingle)
+    {
+        BlockSyntax? block = null;
+        ExpressionSyntax? body = null;
         if (IrNodeFor<IrElidedNoneBody>(lambda.Body) != null)
         {
-            if (parameters.Count == 0)
-                return ParenthesizedLambdaExpression().WithBlock(Block());
-            return ParenthesizedLambdaExpression()
-                .WithParameterList(ParameterList(SeparatedList(parameters)))
-                .WithBlock(Block());
+            block = Block();
         }
-
-        // See GenerateLambdaExpression: the parameter list re-binds these names (#1500).
-        ExpressionSyntax body = null!;
-        List<StatementSyntax> capturedHoists;
-        using (SuspendAccessorParamRewriteIfShadowed(lambda.Parameters.Select(p => p.Name)))
+        else
         {
-            capturedHoists = WithScopeSink(() => { body = GenerateExpression(lambda.Body); });
+            // A lambda parameter re-binds its name: an accessor-parameter rewrite in force outside
+            // must not reach into the body (#1500).
+            List<StatementSyntax> capturedHoists;
+            using (SuspendAccessorParamRewriteIfShadowed(lambda.Parameters.Select(p => p.Name)))
+            {
+                capturedHoists = WithScopeSink(() => { body = GenerateExpression(lambda.Body); });
+            }
+
+            if (capturedHoists.Count > 0)
+            {
+                capturedHoists.Add(ReturnStatement(body));
+                block = Block(capturedHoists);
+            }
         }
 
-        if (capturedHoists.Count > 0)
+        if (simpleWhenSingle && parameters.Count == 1)
         {
-            capturedHoists.Add(ReturnStatement(body));
-            var block = Block(capturedHoists);
-            if (parameters.Count == 0)
-                return ParenthesizedLambdaExpression().WithBlock(block);
-            return ParenthesizedLambdaExpression()
-                .WithParameterList(ParameterList(SeparatedList(parameters)))
-                .WithBlock(block);
+            var simple = SimpleLambdaExpression(parameters[0]);
+            return block != null ? simple.WithBlock(block) : simple.WithExpressionBody(body);
         }
 
-        if (parameters.Count == 0)
-        {
-            return ParenthesizedLambdaExpression()
-                .WithExpressionBody(body);
-        }
-
-        return ParenthesizedLambdaExpression()
-            .WithParameterList(ParameterList(SeparatedList(parameters)))
-            .WithExpressionBody(body);
+        var parenthesized = ParenthesizedLambdaExpression()
+            .WithParameterList(ParameterList(SeparatedList(parameters)));
+        return block != null ? parenthesized.WithBlock(block) : parenthesized.WithExpressionBody(body);
     }
 
     /// <summary>
@@ -329,15 +289,8 @@ internal partial class RoslynEmitter
     /// Generates: Optional&lt;T&gt;.None (static property access)
     /// </summary>
     private ExpressionSyntax GenerateOptionalNone(OptionalType opt)
-    {
-        var underlyingType = _typeMapper.MapSemanticType(opt.UnderlyingType);
-
-        return MemberAccessExpression(
-            SyntaxKind.SimpleMemberAccessExpression,
-            GenericName("Optional")
-                .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(underlyingType))),
-            IdentifierName("None"));
-    }
+        => MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
+            OptionalOf(_typeMapper.MapSemanticType(opt.UnderlyingType)), IdentifierName("None"));
 
     /// <summary>
     /// Wraps an already-generated expression in Optional&lt;T&gt;.Some(value).
@@ -345,17 +298,25 @@ internal partial class RoslynEmitter
     /// the unwrapped result type with Optional&lt;T&gt;.None on the false branch.
     /// </summary>
     private ExpressionSyntax WrapInOptionalSome(ExpressionSyntax value, OptionalType optType)
-    {
-        var underlyingType = _typeMapper.MapSemanticType(optType.UnderlyingType);
+        => OptionalSome(_typeMapper.MapSemanticType(optType.UnderlyingType), value);
 
-        return InvocationExpression(
-            MemberAccessExpression(
-                SyntaxKind.SimpleMemberAccessExpression,
-                GenericName("Optional")
-                    .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(underlyingType))),
-                IdentifierName("Some")))
-            .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(value))));
-    }
+    /// <summary>
+    /// <c>Optional&lt;payload&gt;</c> in the plain spelling. The <c>global::Sharpy.Optional&lt;T&gt;</c> sites
+    /// build their own type name.
+    /// </summary>
+    private static GenericNameSyntax OptionalOf(TypeSyntax payload)
+        => GenericName("Optional").WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(payload)));
+
+    /// <summary><c>Optional&lt;payload&gt;.Some(value)</c> over finished syntax.</summary>
+    private static ExpressionSyntax OptionalSome(TypeSyntax payload, ExpressionSyntax value)
+        => StaticCall(OptionalOf(payload), IdentifierName("Some"), value);
+
+    /// <summary><c>Result&lt;ok, err&gt;.factory(value)</c> (<c>Ok</c> or <c>Err</c>) over finished syntax.</summary>
+    private static ExpressionSyntax ResultFactory(
+        TypeSyntax ok, TypeSyntax err, string factory, ExpressionSyntax value)
+        => StaticCall(
+            GenericName("Result").WithTypeArgumentList(TypeArgumentList(SeparatedList(new[] { ok, err }))),
+            IdentifierName(factory), value);
 
     /// <summary>
     /// Generates: Optional&lt;T&gt;.Some(value)
@@ -447,20 +408,8 @@ internal partial class RoslynEmitter
     /// These require an explicit delegate cast before user-defined implicit conversions
     /// (e.g., to Optional&lt;T&gt;) can apply.
     /// </summary>
-    private bool IsMethodGroupOrLambda(Expression expr)
-    {
-        while (expr is Parenthesized paren)
-            expr = paren.Expression;
-
-        return expr switch
-        {
-            LambdaExpression => true,
-            Identifier id => IsFunctionReference(id),
-            MemberAccess ma =>
-                _context.SemanticInfo?.GetMemberAccessResolution(ma)?.Member is FunctionSymbol,
-            _ => false,
-        };
-    }
+    private bool IsMethodGroupOrLambda(Expression expr) =>
+        Shared.AstHelper.UnwrapParenthesized(expr) is LambdaExpression || IsMethodGroup(expr);
 
     /// <summary>
     /// Returns true if the expression is a method group (an identifier or member access
@@ -530,13 +479,7 @@ internal partial class RoslynEmitter
         var errType = _typeMapper.MapSemanticType(res.ErrorType);
         var arg = GenerateExpression(call.Arguments[0]);
 
-        return InvocationExpression(
-            MemberAccessExpression(
-                SyntaxKind.SimpleMemberAccessExpression,
-                GenericName("Result")
-                    .WithTypeArgumentList(TypeArgumentList(SeparatedList(new[] { okType, errType }))),
-                IdentifierName("Ok")))
-            .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(arg))));
+        return ResultFactory(okType, errType, "Ok", arg);
     }
 
     /// <summary>
@@ -548,20 +491,9 @@ internal partial class RoslynEmitter
         var errType = _typeMapper.MapSemanticType(res.ErrorType);
         var arg = GenerateExpression(call.Arguments[0]);
 
-        return InvocationExpression(
-            MemberAccessExpression(
-                SyntaxKind.SimpleMemberAccessExpression,
-                GenericName("Result")
-                    .WithTypeArgumentList(TypeArgumentList(SeparatedList(new[] { okType, errType }))),
-                IdentifierName("Err")))
-            .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(arg))));
+        return ResultFactory(okType, errType, "Err", arg);
     }
 
-    /// <summary>
-    /// Checks whether a method call on an object expression targets a default interface method
-    /// that the concrete class doesn't override. Returns the mangled C# interface name if so,
-    /// or null if the method is defined directly on the class.
-    /// </summary>
     /// <summary>
     /// Maps primitive type static method calls to their Sharpy.Core helper class methods.
     /// Returns the fully qualified C# method name, or null if not a known primitive static call.
@@ -658,9 +590,7 @@ internal partial class RoslynEmitter
         var totalArgs = call.Arguments.Length + call.KeywordArguments.Length;
         foreach (var ctor in typeSymbol.Constructors)
         {
-            var nonSelfParams = ctor.Parameters
-                .Where(p => p.Name != PythonNames.Self && p.Name != PythonNames.Cls)
-                .ToList();
+            var nonSelfParams = NonReceiverParameters(ctor.Parameters);
 
             // Check if argument count is in the valid range:
             // - For variadic ctors: totalArgs >= requiredCount (no upper bound)
@@ -682,6 +612,25 @@ internal partial class RoslynEmitter
         return typeSymbol.Constructors.Count == 1 ? typeSymbol.Constructors[0] : null;
     }
 
+    /// <summary>
+    /// The parameters not named <c>self</c> or <c>cls</c>, in declaration order. The comparison is
+    /// exact, unlike <see cref="IsReceiverName"/>'s, which ignores case.
+    /// </summary>
+    private static List<ParameterSymbol> NonReceiverParameters(IEnumerable<ParameterSymbol> parameters) =>
+        parameters.Where(p => p.Name != PythonNames.Self && p.Name != PythonNames.Cls).ToList();
+
+    /// <summary>
+    /// Applies the conversions an argument needs for the type of the parameter it binds to: the
+    /// delegate cast of an <c>Optional</c> slot, the <c>!</c> of a method group, the array bridge.
+    /// <paramref name="generated"/> is what the caller generated for <paramref name="source"/>.
+    /// </summary>
+    private ExpressionSyntax AdaptArgument(
+        Expression source, ExpressionSyntax generated, ParameterSymbol param, FunctionSymbol? callee)
+    {
+        generated = ApplyOptionalDelegateConversion(source, generated, param.Type);
+        generated = ApplyNullabilityDelegateAdaptation(source, generated, param.Type, callee);
+        return ApplyArrayBridge(source, generated, param.Type);
+    }
 
     /// <summary>
     /// Returns true if the function's C# signature has been reordered relative
@@ -707,37 +656,18 @@ internal partial class RoslynEmitter
         }
 
         // No variadic and no keyword-only → no reordering was applied
-        if (!hasVariadic && !hasKeywordOnly)
-            return false;
-
-        return true;
+        return hasVariadic || hasKeywordOnly;
     }
 
     /// <summary>
-    /// Generates call arguments in the correct order for a potentially-reordered C# signature.
-    /// Forwards to <see cref="GenerateReorderedCallArgumentsCore"/> with no prepended argument.
-    /// </summary>
-    private ArgumentSyntax[] GenerateReorderedCallArguments(FunctionCall call, FunctionSymbol? funcSymbol)
-        => GenerateReorderedCallArgumentsCore(call, funcSymbol, prependedArgument: null);
-
-    /// <summary>
-    /// Generates call arguments with a pre-built argument prepended (used by pipe forward operator).
-    /// The <paramref name="prependedArgument"/> is mapped to the first non-self/cls parameter and
-    /// emitted as a named argument when reordering is needed.
+    /// Generates call arguments in the correct order for a potentially-reordered C# signature. A
+    /// <paramref name="prependedExpression"/> (the pipe forward's piped value) participates in the
+    /// left-to-right operand ordering with the call's own arguments, so a hoist producer in a later
+    /// argument cannot run before the piped value's side effect (#1853).
     /// </summary>
     private ArgumentSyntax[] GenerateReorderedCallArguments(
-        FunctionCall call, FunctionSymbol? funcSymbol, ArgumentSyntax prependedArgument)
-        => GenerateReorderedCallArgumentsCore(call, funcSymbol, prependedArgument);
-
-    /// <summary>
-    /// Generates call arguments with an un-generated expression prepended as the first argument (the
-    /// pipe forward's piped value). Unlike the pre-built <see cref="ArgumentSyntax"/> overload, the
-    /// piped value participates in the left-to-right operand ordering with the call's own arguments,
-    /// so a hoist producer in a later argument cannot run before the piped value's side effect (#1853).
-    /// </summary>
-    private ArgumentSyntax[] GenerateReorderedCallArguments(
-        FunctionCall call, FunctionSymbol? funcSymbol, Expression prependedExpression)
-        => GenerateReorderedCallArgumentsCore(call, funcSymbol, prependedArgument: null, prependedExpression);
+        FunctionCall call, FunctionSymbol? funcSymbol, Expression? prependedExpression = null)
+        => GenerateReorderedCallArgumentsCore(call, funcSymbol, prependedExpression);
 
     /// <summary>
     /// Lowers the variadic value form of <c>min()</c>/<c>max()</c> with a <c>key=</c> keyword
@@ -812,12 +742,14 @@ internal partial class RoslynEmitter
     /// When reordering is needed, all non-variadic arguments are emitted as named arguments
     /// so C# binds by name regardless of parameter position. Variadic arguments remain
     /// positional (trailing). When not needed, falls back to positional + keyword concat.
-    /// If <paramref name="prependedArgument"/> is non-null it is inserted before call arguments
-    /// (pipe forward scenario: <c>x |> f(y)</c> → <c>f(x, y)</c>).
+    /// If <paramref name="prependedExpression"/> is non-null (pipe forward scenario: <c>x |> f(y)</c> →
+    /// <c>f(x, y)</c>) it is generated first. Without reordering it is placed before the call arguments.
+    /// With reordering it is named after the first parameter that is not <c>self</c> or <c>cls</c> and
+    /// takes that parameter's place in the C# order; a variadic first parameter does not receive it, and
+    /// the fallback for a spread element places it first and unnamed.
     /// </summary>
     private ArgumentSyntax[] GenerateReorderedCallArgumentsCore(
-        FunctionCall call, FunctionSymbol? funcSymbol, ArgumentSyntax? prependedArgument,
-        Expression? prependedExpression = null)
+        FunctionCall call, FunctionSymbol? funcSymbol, Expression? prependedExpression)
     {
         if (!NeedsParameterReordering(funcSymbol))
         {
@@ -826,7 +758,7 @@ internal partial class RoslynEmitter
             // in GeneratePositionalArguments, so a piped value alongside one is generated eagerly (its
             // pre-order relationship is preserved by being emitted first) rather than folded.
             ExpressionSyntax[]? preGenerated;
-            ArgumentSyntax? head = prependedArgument;
+            ArgumentSyntax? head = null;
             var hasComplexArg = call.Arguments.Any(
                 a => a is Parser.Ast.SpreadElement or Parser.Ast.ModifiedArgument);
             if (prependedExpression != null && !hasComplexArg)
@@ -859,9 +791,7 @@ internal partial class RoslynEmitter
                         csharpName += LateBoundSuffix;
                     if (targetParam != null)
                     {
-                        kwargValue = ApplyOptionalDelegateConversion(kwarg.Value, kwargValue, targetParam.Type);
-                        kwargValue = ApplyNullabilityDelegateAdaptation(kwarg.Value, kwargValue, targetParam.Type, funcSymbol);
-                        kwargValue = ApplyArrayBridge(kwarg.Value, kwargValue, targetParam.Type);
+                        kwargValue = AdaptArgument(kwarg.Value, kwargValue, targetParam, funcSymbol);
                     }
                 }
                 else if (IsMethodGroup(kwarg.Value))
@@ -882,13 +812,12 @@ internal partial class RoslynEmitter
 
         // Reordering path: materialize a piped value up front — it maps to the first parameter, and
         // this path emits named arguments so ordering is by name, not source position (#1853).
-        if (prependedArgument == null && prependedExpression != null)
-            prependedArgument = Argument(GenerateExpression(prependedExpression));
+        var prependedArgument = prependedExpression != null
+            ? Argument(GenerateExpression(prependedExpression))
+            : null;
 
         // Build the non-self/cls parameter list in Sharpy declaration order
-        var paramList = funcSymbol!.Parameters
-            .Where(p => p.Name != PythonNames.Self && p.Name != PythonNames.Cls)
-            .ToList();
+        var paramList = NonReceiverParameters(funcSymbol!.Parameters);
 
         // Phase 1: Match call arguments to parameters by name.
         // Positional args match non-keyword-only params in Sharpy declaration order.
@@ -897,10 +826,24 @@ internal partial class RoslynEmitter
         var keywordArgsByName = call.KeywordArguments
             .ToDictionary(k => k.Name, k => k);
 
+        // Generates the keyword arguments phase 1 has not matched to a parameter and adds them, named.
+        void AddRemainingKeywords(List<ArgumentSyntax> target)
+        {
+            foreach (var remaining in keywordArgsByName.Values)
+            {
+                var remainingCsharpName = GetCSharpParameterName(remaining.Name, funcSymbol);
+                var remainingParam = funcSymbol!.Parameters.FirstOrDefault(p => p.Name == remaining.Name);
+                if (remainingParam is { IsLateBound: true })
+                    remainingCsharpName += LateBoundSuffix;
+                target.Add(Argument(GenerateExpression(remaining.Value))
+                    .WithNameColon(NameColon(EscapedIdentifierName(remainingCsharpName))));
+            }
+        }
+
         int positionalIndex = 0;
         int paramStartIndex = 0;
 
-        // If there's a prepended argument, assign it to the first parameter
+        // If there's a piped value, assign it to the first parameter
         if (prependedArgument != null && paramList.Count > 0)
         {
             var firstParam = paramList[0];
@@ -922,13 +865,8 @@ internal partial class RoslynEmitter
 
             if (keywordArgsByName.TryGetValue(param.Name, out var kwarg))
             {
-                var kwargGenerated = GenerateExpression(kwarg.Value);
-                kwargGenerated = ApplyOptionalDelegateConversion(
-                    kwarg.Value, kwargGenerated, param.Type);
-                kwargGenerated = ApplyNullabilityDelegateAdaptation(
-                    kwarg.Value, kwargGenerated, param.Type, funcSymbol);
-                kwargGenerated = ApplyArrayBridge(
-                    kwarg.Value, kwargGenerated, param.Type);
+                var kwargGenerated = AdaptArgument(
+                    kwarg.Value, GenerateExpression(kwarg.Value), param, funcSymbol);
                 argByParam[param.Name] = Argument(kwargGenerated)
                     .WithNameColon(NameColon(EscapedIdentifierName(csharpParamName)));
                 keywordArgsByName.Remove(param.Name);
@@ -944,24 +882,10 @@ internal partial class RoslynEmitter
                         result.Add(prependedArgument);
                     foreach (var spreadArg in GeneratePositionalArguments(call.Arguments))
                         result.Add(spreadArg);
-                    foreach (var remaining in keywordArgsByName.Values)
-                    {
-                        var remainingCsharpName = GetCSharpParameterName(remaining.Name, funcSymbol);
-                        var remainingParam = funcSymbol!.Parameters.FirstOrDefault(p => p.Name == remaining.Name);
-                        if (remainingParam is { IsLateBound: true })
-                            remainingCsharpName += LateBoundSuffix;
-                        result.Add(Argument(GenerateExpression(remaining.Value))
-                            .WithNameColon(NameColon(EscapedIdentifierName(remainingCsharpName))));
-                    }
+                    AddRemainingKeywords(result);
                     return result.ToArray();
                 }
-                var posGenerated = GenerateExpression(argExpr);
-                posGenerated = ApplyOptionalDelegateConversion(
-                    argExpr, posGenerated, param.Type);
-                posGenerated = ApplyNullabilityDelegateAdaptation(
-                    argExpr, posGenerated, param.Type, funcSymbol);
-                posGenerated = ApplyArrayBridge(
-                    argExpr, posGenerated, param.Type);
+                var posGenerated = AdaptArgument(argExpr, GenerateExpression(argExpr), param, funcSymbol);
                 argByParam[param.Name] = Argument(posGenerated)
                     .WithNameColon(NameColon(EscapedIdentifierName(csharpParamName)));
                 positionalIndex++;
@@ -983,16 +907,7 @@ internal partial class RoslynEmitter
                 orderedResult.Add(arg);
         }
 
-        // Add any remaining keyword args not matched to declared params
-        foreach (var remaining in keywordArgsByName.Values)
-        {
-            var remainingCsharpName = GetCSharpParameterName(remaining.Name, funcSymbol);
-            var remainingParam = funcSymbol!.Parameters.FirstOrDefault(p => p.Name == remaining.Name);
-            if (remainingParam is { IsLateBound: true })
-                remainingCsharpName += LateBoundSuffix;
-            orderedResult.Add(Argument(GenerateExpression(remaining.Value))
-                .WithNameColon(NameColon(EscapedIdentifierName(remainingCsharpName))));
-        }
+        AddRemainingKeywords(orderedResult);
 
         // Phase 3: Variadic trailing args (remaining positional, unnamed)
         var variadicParam = paramList.FirstOrDefault(p => p.IsVariadic);
@@ -1044,14 +959,7 @@ internal partial class RoslynEmitter
         {
             if (positionalBuffer.Count == 0)
                 return;
-            var array = ArrayCreationExpression(
-                    ArrayType(elementType)
-                        .WithRankSpecifiers(SingletonList(
-                            ArrayRankSpecifier(SingletonSeparatedList<ExpressionSyntax>(
-                                OmittedArraySizeExpression())))))
-                .WithInitializer(InitializerExpression(
-                    SyntaxKind.ArrayInitializerExpression,
-                    SeparatedList(positionalBuffer)));
+            var array = NewArray(elementType, positionalBuffer);
             combined = ConcatOnto(combined, array);
             positionalBuffer.Clear();
         }
@@ -1088,11 +996,6 @@ internal partial class RoslynEmitter
             .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(next))));
     }
 
-    /// <summary>
-    /// Generates positional arguments for a function call, handling SpreadElement arguments.
-    /// For spread of a tuple type → expands to .Item1, .Item2, ... individual arguments.
-    /// For spread of an iterable type → generates .ToArray() and passes as a single argument.
-    /// </summary>
     /// <summary>
     /// Applies the iterable projection the TypeChecker recorded for a builtin-call argument (#1154,
     /// #1198): <see cref="IterableProjectionKind.DictKeys"/> becomes <c>arg.Keys()</c>
@@ -1144,13 +1047,7 @@ internal partial class RoslynEmitter
         var operand = generated;
         if (operand is not IdentifierNameSyntax)
         {
-            var tempName = GenerateTempVarName("tuple_iter");
-            HoistEvaluation(LocalDeclarationStatement(
-                VariableDeclaration(IdentifierName("var"))
-                    .WithVariables(SingletonSeparatedList(
-                        VariableDeclarator(Identifier(tempName))
-                            .WithInitializer(EqualsValueClause(generated))))));
-            operand = IdentifierName(tempName);
+            operand = HoistToTemp(Identifier(GenerateTempVarName("tuple_iter")), generated);
         }
 
         var members = new List<ExpressionSyntax>();
@@ -1160,16 +1057,14 @@ internal partial class RoslynEmitter
                 SyntaxKind.SimpleMemberAccessExpression, operand, IdentifierName($"Item{i}")));
         }
 
-        return ArrayCreationExpression(
-                ArrayType(_typeMapper.MapSemanticType(projection.ElementType))
-                    .WithRankSpecifiers(SingletonList(
-                        ArrayRankSpecifier(SingletonSeparatedList<ExpressionSyntax>(
-                            OmittedArraySizeExpression())))))
-            .WithInitializer(InitializerExpression(
-                SyntaxKind.ArrayInitializerExpression,
-                SeparatedList(members)));
+        return NewArray(_typeMapper.MapSemanticType(projection.ElementType), members);
     }
 
+    /// <summary>
+    /// Generates positional arguments for a function call, handling SpreadElement arguments.
+    /// For spread of a tuple type → expands to .Item1, .Item2, ... individual arguments.
+    /// For spread of an iterable type → generates .ToArray() and passes as a single argument.
+    /// </summary>
     private IEnumerable<ArgumentSyntax> GeneratePositionalArguments(
         System.Collections.Immutable.ImmutableArray<Expression> arguments,
         FunctionSymbol? funcSymbol = null,
@@ -1177,9 +1072,7 @@ internal partial class RoslynEmitter
     {
         // Positional parameter list (excluding self/cls) for target-typed argument
         // conversions (e.g., method group → Optional<delegate> needs an explicit cast).
-        var positionalParams = funcSymbol?.Parameters
-            .Where(p => p.Name != PythonNames.Self && p.Name != PythonNames.Cls)
-            .ToList();
+        var positionalParams = funcSymbol == null ? null : NonReceiverParameters(funcSymbol.Parameters);
 
         int argIndex = -1;
         bool sawSpread = false;
@@ -1200,11 +1093,7 @@ internal partial class RoslynEmitter
                     // f(*(a, b, c)) → f(tuple.Item1, tuple.Item2, tuple.Item3)
                     // Use a temp var to avoid evaluating spread.Value multiple times
                     var tempName = GenerateTempVarName("spread");
-                    HoistEvaluation(LocalDeclarationStatement(
-                        VariableDeclaration(IdentifierName("var"))
-                            .WithVariables(SingletonSeparatedList(
-                                VariableDeclarator(Identifier(tempName))
-                                    .WithInitializer(EqualsValueClause(spreadExpr))))));
+                    HoistEvaluation(DeclareVar(Identifier(tempName), spreadExpr));
 
                     for (int i = 0; i < tupleType.ElementTypes.Count; i++)
                     {
@@ -1331,12 +1220,7 @@ internal partial class RoslynEmitter
                     && !positionalParams[argIndex].IsVariadic
                     && !positionalParams[argIndex].IsKeywordOnly)
                 {
-                    generated = ApplyOptionalDelegateConversion(
-                        arg, generated, positionalParams[argIndex].Type);
-                    generated = ApplyNullabilityDelegateAdaptation(
-                        arg, generated, positionalParams[argIndex].Type, funcSymbol);
-                    generated = ApplyArrayBridge(
-                        arg, generated, positionalParams[argIndex].Type);
+                    generated = AdaptArgument(arg, generated, positionalParams[argIndex], funcSymbol);
                 }
                 yield return Argument(generated);
             }
@@ -1493,16 +1377,6 @@ internal partial class RoslynEmitter
         var body = InvocationExpression(targetCSharp)
             .WithArgumentList(ArgumentList(SeparatedList(bodyArgs)));
 
-        if (lambdaParams.Count == 0)
-        {
-            return ParenthesizedLambdaExpression().WithExpressionBody(body);
-        }
-        if (lambdaParams.Count == 1)
-        {
-            return ParenthesizedLambdaExpression()
-                .WithParameterList(ParameterList(SeparatedList(lambdaParams)))
-                .WithExpressionBody(body);
-        }
         return ParenthesizedLambdaExpression()
             .WithParameterList(ParameterList(SeparatedList(lambdaParams)))
             .WithExpressionBody(body);
@@ -1521,12 +1395,6 @@ internal partial class RoslynEmitter
             return generated;
         }
 
-        var tempName = GenerateTempVarName("partialArg");
-        HoistEvaluation(LocalDeclarationStatement(
-            VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(Identifier(tempName))
-                        .WithInitializer(EqualsValueClause(generated))))));
-        return IdentifierName(tempName);
+        return HoistToTemp(Identifier(GenerateTempVarName("partialArg")), generated);
     }
 }

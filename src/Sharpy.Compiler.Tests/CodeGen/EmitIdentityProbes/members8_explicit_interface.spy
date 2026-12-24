@@ -1,0 +1,19 @@
+# Explicit interface properties, whose accessors carry no property-level access: split auto and combined.
+interface Meter:
+    property reading: int
+    property limit: int
+
+class Gauge(Meter):
+    _limit: int = 10
+    property get Meter.reading: int
+    property set Meter.reading: int = 4
+
+    property get Meter.limit(self) -> int:
+        return self._limit
+    property set Meter.limit(self, top: int):
+        self._limit = top
+
+def main():
+    meter: Meter = Gauge()
+    meter.limit = 12
+    print(meter.reading, meter.limit)

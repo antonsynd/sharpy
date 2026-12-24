@@ -1,0 +1,15 @@
+# Unary operators whose bodies are inlined into the C# operator, plain and with a hoist.
+class Offset:
+    steps: int
+
+    def __init__(self, steps: int):
+        self.steps = steps
+
+    def __neg__(self) -> Offset:
+        return Offset(-self.steps)
+
+    def __invert__(self) -> int:
+        return len([n for n in range(self.steps)])
+
+def main():
+    print((-Offset(2)).steps, ~Offset(3))

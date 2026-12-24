@@ -1,0 +1,27 @@
+# probe: host=on; output=library
+# Parametrize data named by a const, an upper-case variable, a lower-case one and two backtick spellings.
+const PRIMES: list[int] = [2, 3]
+LIMITS: list[int] = [4, 5]
+pairs: list[tuple[int, int]] = [(1, 2), (3, 4)]
+`Odd`: list[int] = [5, 7]
+const `event`: list[int] = [9]
+
+@test.parametrize(PRIMES)
+def test_const_rows(n: int) -> None:
+    assert n > 1
+
+@test.parametrize(LIMITS)
+def test_upper_case_rows(n: int) -> None:
+    assert n > 3
+
+@test.parametrize(pairs)
+def test_lower_case_rows(low: int, high: int) -> None:
+    assert low < high
+
+@test.parametrize(`Odd`)
+def test_backtick_rows(n: int) -> None:
+    assert n > 4
+
+@test.parametrize(`event`)
+def test_backtick_const_rows(n: int) -> None:
+    assert n == 9

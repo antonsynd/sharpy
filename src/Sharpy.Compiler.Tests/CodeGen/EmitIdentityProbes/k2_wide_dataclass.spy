@@ -1,0 +1,17 @@
+# A dataclass with nine fields: its hash is built step by step in the local `hc`.
+@dataclass
+class Row:
+    a: int
+    b: int
+    c: int
+    d: int
+    e: int
+    f: int
+    g: int
+    h: int
+    i: str
+
+def main():
+    left = Row(1, 2, 3, 4, 5, 6, 7, 8, "x")
+    right = Row(1, 2, 3, 4, 5, 6, 7, 8, "x")
+    print(left == right, hash(left) == hash(right))

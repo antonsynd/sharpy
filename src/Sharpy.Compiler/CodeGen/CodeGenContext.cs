@@ -170,9 +170,4 @@ internal class CodeGenContext
             return false;
         return Builtins.GetFunction(name) != null;
     }
-
-    public bool IsBuiltinType(string name)
-    {
-        return Builtins.GetType(name) != null;
-    }
 }

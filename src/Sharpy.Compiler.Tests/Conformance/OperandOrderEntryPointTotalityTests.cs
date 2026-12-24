@@ -81,8 +81,8 @@ public class OperandOrderEntryPointTotalityTests
         ["GenerateGuardedInitializer"] = "one user operand — a Guarded value's initializer (plan-775c50 D4), generated alone for its init method; flagged only because the call sits inside the WithScopeSink hoist-capture lambda, exactly as GenerateInitializerExpression is",
         ["GeneratePerInstanceDefaultAssignment"] = "one user operand — the per-instance field default's own value (#1684 R-A, #1901); the other expression in the method is the sentinel PARAMETER name, not a generated user expression. Flagged only because the call sits inside the WithScopeSink hoist-capture lambda, exactly as GenerateInitializerExpression is",
         ["GenerateAssertThrowsStatements"] = "one user operand (the match pattern)",
-        ["GenerateNestedLinqChain"] = "one operand per comprehension clause; CaptureHoisted owns each clause's sink",
-        ["GenerateDictSpreadComprehension"] = "one operand per clause; CaptureHoisted owns the iterator's sink",
+        ["GenerateNestedLinqChain"] = "one operand per comprehension clause; WithScopeSink owns each clause's sink",
+        ["GenerateDictSpreadComprehension"] = "one operand per clause; WithScopeSink owns the iterator's sink",
         ["GenerateSpreadCollectionBuilder"] = "each spread/element becomes its own Add statement, not a sibling operand",
         ["BuildCombinedVariadicArray"] = "each spread becomes its own Concat call over already-generated arrays",
         ["GeneratePositionalArguments"] = "the callers' argument list is ordered by GenerateReorderedCallArgumentsCore",
@@ -91,8 +91,7 @@ public class OperandOrderEntryPointTotalityTests
 
         // --- Conditional / deferred, found by the first run of this scan. ---
         ["GenerateWhile"] = "the loop test is re-evaluated per iteration under its own sink",
-        ["GenerateLambdaExpression"] = "the body is a deferred scope with its own scope sink",
-        ["GenerateTypedLambdaExpression"] = "the body is a deferred scope with its own scope sink",
+        ["GenerateUserLambda"] = "the body is a deferred scope with its own scope sink",
     };
 
     /// <summary>

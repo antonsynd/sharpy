@@ -22,15 +22,7 @@ internal partial class RoslynEmitter
     private PropertyDeclarationSyntax GenerateDataclassProperty(
         VariableDeclaration varDecl, string propertyName, bool frozen, bool constructorOwnsDefault)
     {
-        TypeSyntax propType;
-        if (varDecl.Type != null)
-        {
-            propType = _typeMapper.MapType(varDecl.Type);
-        }
-        else
-        {
-            propType = PredefinedType(Token(SyntaxKind.ObjectKeyword));
-        }
+        var propType = _typeMapper.MapType(varDecl.Type);
 
         var accessors = new List<AccessorDeclarationSyntax>
         {
@@ -87,7 +79,6 @@ internal partial class RoslynEmitter
         TypeSymbol typeSymbol, string className, IReadOnlyList<Statement> classBody)
     {
         var members = new List<MemberDeclarationSyntax>();
-        var options = typeSymbol.DataclassInfo!;
         var fields = typeSymbol.DataclassFields ?? new List<VariableSymbol>();
 
         // Separate own fields from inherited fields
@@ -106,23 +97,7 @@ internal partial class RoslynEmitter
         members.Add(GenerateDataclassConstructor(
             typeSymbol, className, fields, ownFields, inheritedFields, classBody));
 
-        // Generate Equals + GetHashCode + operator ==/!= if eq=True. The class names itself with its
-        // own type parameters (`Box<T>`): a bare `Box` does not bind a generic class (CS0305), and in a
-        // module namespace spelled like the class it binds the NAMESPACE (CS0118, #2095).
-        if (options.Eq)
-        {
-            var selfType = DataclassSelfType(typeSymbol, className);
-            members.Add(GenerateDataclassEquals(selfType, fields));
-            members.Add(GenerateDataclassGetHashCode(fields));
-            members.Add(GenerateDataclassOperatorEquals(selfType));
-            members.Add(GenerateDataclassOperatorNotEquals(selfType));
-        }
-
-        // Generate ToString if repr=True
-        if (options.Repr)
-        {
-            members.Add(GenerateDataclassToString(typeSymbol.Name, fields));
-        }
+        AddDataclassValueMembers(members, className);
 
         return members;
     }
@@ -175,41 +150,19 @@ internal partial class RoslynEmitter
         foreach (var field in allFields)
         {
             var paramName = DataclassConstructorParameterName(field);
-            var paramType = _typeMapper.MapSemanticType(GetVariableType(field));
+            var fieldType = GetVariableType(field);
+            var paramType = _typeMapper.MapSemanticType(fieldType);
             bool requiresPerInstanceDefault = GetCodeGenInfo(field)?.RequiresPerInstanceDefault == true;
 
-            ParameterSyntax param;
-            if (requiresPerInstanceDefault)
-            {
-                // R-A / Design Decision 2 (#1684): a mutable-collection field default is a
-                // per-instance initializer, never a C# default-parameter value
-                // (GenerateParameterDefault would emit an invalid non-constant default, CS1736).
-                // Sentinel: T? name = null — unobservable from Sharpy because
-                // RequiresPerInstanceDefault is true only for a non-nullable field (a
-                // nullable/Optional field keeps the SPY0400 refusal).
-                param = Parameter(EscapedIdentifier(paramName))
-                    .WithType(NullableType(paramType))
-                    .WithDefault(EqualsValueClause(LiteralExpression(SyntaxKind.NullLiteralExpression)));
-            }
-            else
-            {
-                param = Parameter(EscapedIdentifier(paramName)).WithType(paramType);
+            // Null for a field without a default, and for one whose declaration is in a base class
+            var defaultValue = field.HasDefaultValue
+                ? classBody.OfType<VariableDeclaration>().FirstOrDefault(v => v.Name == field.Name)?.InitialValue
+                : null;
 
-                // Add default value if present
-                if (field.HasDefaultValue)
-                {
-                    var fieldDecl = classBody.OfType<VariableDeclaration>()
-                        .FirstOrDefault(v => v.Name == field.Name);
-                    if (fieldDecl?.InitialValue != null)
-                    {
-                        param = param.WithDefault(GenerateParameterDefault(
-                            fieldDecl.InitialValue,
-                            GetVariableType(field) is Semantic.OptionalType));
-                    }
-                }
-            }
-
-            parameters.Add(param);
+            parameters.Add(SynthesizedConstructorParameter(
+                paramName, paramType, defaultValue,
+                isOptional: fieldType is Semantic.OptionalType,
+                perInstanceDefault: requiresPerInstanceDefault));
         }
 
         // Build constructor body: assignments for own fields
@@ -234,14 +187,7 @@ internal partial class RoslynEmitter
             }
             else
             {
-                statements.Add(ExpressionStatement(
-                    AssignmentExpression(
-                        SyntaxKind.SimpleAssignmentExpression,
-                        MemberAccessExpression(
-                            SyntaxKind.SimpleMemberAccessExpression,
-                            ThisExpression(),
-                            IdentifierName(propName)),
-                        EscapedIdentifierName(paramName))));
+                statements.Add(AssignThisMember(propName, EscapedIdentifierName(paramName)));
             }
         }
 
@@ -307,17 +253,7 @@ internal partial class RoslynEmitter
                 ReturnStatement(LiteralExpression(SyntaxKind.FalseLiteralExpression))));
 
         // return Equals(F1, other.F1) && Equals(F2, other.F2) && ...;
-        ExpressionSyntax returnExpr;
-        if (fields.Count == 0)
-        {
-            returnExpr = LiteralExpression(SyntaxKind.TrueLiteralExpression);
-        }
-        else
-        {
-            returnExpr = GenerateFieldEqualsChain(fields);
-        }
-
-        statements.Add(ReturnStatement(returnExpr));
+        statements.Add(ReturnStatement(GenerateFieldEqualsChain(fields)));
 
         return MethodDeclaration(PredefinedType(Token(SyntaxKind.BoolKeyword)), "Equals")
             .WithModifiers(TokenList(
@@ -403,13 +339,8 @@ internal partial class RoslynEmitter
             var stmts = new List<StatementSyntax>();
 
             // var hc = new HashCode();
-            stmts.Add(LocalDeclarationStatement(
-                VariableDeclaration(IdentifierName("var"))
-                    .WithVariables(SingletonSeparatedList(
-                        VariableDeclarator("hc")
-                            .WithInitializer(EqualsValueClause(
-                                ObjectCreationExpression(IdentifierName("HashCode"))
-                                    .WithArgumentList(ArgumentList())))))));
+            stmts.Add(DeclareVar(Identifier("hc"),
+                ObjectCreationExpression(IdentifierName("HashCode")).WithArgumentList(ArgumentList())));
 
             // hc.Add(Field) for each field
             foreach (var f in fields)
@@ -446,42 +377,25 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Generates operator == for a @dataclass, delegating to Equals.
+    /// Generates operator == or != (<paramref name="operatorToken"/>) for a @dataclass, delegating to
+    /// Equals.
     /// </summary>
-    private static OperatorDeclarationSyntax GenerateDataclassOperatorEquals(TypeSyntax selfType)
+    private static OperatorDeclarationSyntax GenerateDataclassEqualityOperator(
+        TypeSyntax selfType, SyntaxKind operatorToken)
     {
-        return OperatorDeclaration(
-            PredefinedType(Token(SyntaxKind.BoolKeyword)),
-            Token(SyntaxKind.EqualsEqualsToken))
-            .WithModifiers(TokenList(
-                Token(SyntaxKind.PublicKeyword),
-                Token(SyntaxKind.StaticKeyword)))
-            .WithParameterList(ParameterList(SeparatedList(new[]
+        ExpressionSyntax result = InvocationExpression(
+            IdentifierName("Equals"),
+            ArgumentList(SeparatedList(new[]
             {
-                Parameter(Identifier("left"))
-                    .WithType(NullableType(selfType)),
-                Parameter(Identifier("right"))
-                    .WithType(NullableType(selfType)),
-            })))
-            .WithExpressionBody(ArrowExpressionClause(
-                InvocationExpression(
-                    IdentifierName("Equals"),
-                    ArgumentList(SeparatedList(new[]
-                    {
-                        Argument(IdentifierName("left")),
-                        Argument(IdentifierName("right")),
-                    })))))
-            .WithSemicolonToken(Token(SyntaxKind.SemicolonToken));
-    }
+                Argument(IdentifierName("left")),
+                Argument(IdentifierName("right")),
+            })));
+        if (operatorToken == SyntaxKind.ExclamationEqualsToken)
+            result = PrefixUnaryExpression(SyntaxKind.LogicalNotExpression, result);
 
-    /// <summary>
-    /// Generates operator != for a @dataclass, delegating to Equals.
-    /// </summary>
-    private static OperatorDeclarationSyntax GenerateDataclassOperatorNotEquals(TypeSyntax selfType)
-    {
         return OperatorDeclaration(
             PredefinedType(Token(SyntaxKind.BoolKeyword)),
-            Token(SyntaxKind.ExclamationEqualsToken))
+            Token(operatorToken))
             .WithModifiers(TokenList(
                 Token(SyntaxKind.PublicKeyword),
                 Token(SyntaxKind.StaticKeyword)))
@@ -492,16 +406,7 @@ internal partial class RoslynEmitter
                 Parameter(Identifier("right"))
                     .WithType(NullableType(selfType)),
             })))
-            .WithExpressionBody(ArrowExpressionClause(
-                PrefixUnaryExpression(
-                    SyntaxKind.LogicalNotExpression,
-                    InvocationExpression(
-                        IdentifierName("Equals"),
-                        ArgumentList(SeparatedList(new[]
-                        {
-                            Argument(IdentifierName("left")),
-                            Argument(IdentifierName("right")),
-                        }))))))
+            .WithExpressionBody(ArrowExpressionClause(result))
             .WithSemicolonToken(Token(SyntaxKind.SemicolonToken));
     }
 
@@ -551,10 +456,8 @@ internal partial class RoslynEmitter
                         TriviaList())));
 
                 // Parenthesized: the `::` of `global::` would otherwise open the hole's format spec.
-                parts.Add(Interpolation(ParenthesizedExpression(InvocationExpression(
-                        MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                            MakeGlobalQualifiedName("Sharpy", "Builtins"), IdentifierName("Repr")))
-                    .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(IdentifierName(propName))))))));
+                parts.Add(Interpolation(ParenthesizedExpression(StaticCall(
+                    MakeGlobalQualifiedName("Sharpy", "Builtins"), IdentifierName("Repr"), IdentifierName(propName)))));
             }
 
             parts.Add(InterpolatedStringText()

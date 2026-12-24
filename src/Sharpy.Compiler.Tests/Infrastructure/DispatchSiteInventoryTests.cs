@@ -244,7 +244,6 @@ public class DispatchSiteInventoryTests
         // Location cells write each store site on both spellings.
         ["Semantic/SemanticInfo.cs::SemanticInfo.GetBoundValueSymbol"] = "refusal-net:InitializerDependencyDifferentialTests",
         ["CodeGen/RoslynEmitter.Expressions.Access.Calls.cs::RoslynEmitter.IsMethodGroup"] = "refusal-net:FileBasedIntegrationTests",
-        ["CodeGen/RoslynEmitter.Expressions.Access.Calls.cs::RoslynEmitter.IsMethodGroupOrLambda"] = "refusal-net:FileBasedIntegrationTests",
         ["CodeGen/RoslynEmitter.Expressions.cs::RoslynEmitter.GenerateExpressionCore"] = "refusal-net:FileBasedIntegrationTests",
         // Partial classifier over top-level statement kinds collecting the library-mode extracted
         // type names into the module shape (#1802); `_ => null` default is benign (non-type
@@ -299,10 +298,7 @@ public class DispatchSiteInventoryTests
         ["CodeGen/RoslynEmitter.Statements.Assignments.cs::RoslynEmitter.GenerateStore"] = "refusal-net:FileBasedIntegrationTests",
         ["CodeGen/RoslynEmitter.Statements.ControlFlow.cs::RoslynEmitter.GenerateAssertThrowsStatements"] = "refusal-net:FileBasedIntegrationTests",
         ["CodeGen/RoslynEmitter.Statements.ControlFlow.cs::RoslynEmitter.GenerateTestAssert"] = "refusal-net:FileBasedIntegrationTests",
-        ["CodeGen/RoslynEmitter.Statements.cs::RoslynEmitter.TryGetUnittestAssertionName"] = "refusal-net:FileBasedIntegrationTests",
-        ["CodeGen/RoslynEmitter.Statements.cs::RoslynEmitter.IsAssertAlmostEqualCall"] = "refusal-net:FileBasedIntegrationTests",
-        ["CodeGen/RoslynEmitter.Statements.cs::RoslynEmitter.IsAssertCountEqualCall"] = "refusal-net:FileBasedIntegrationTests",
-        ["CodeGen/RoslynEmitter.Statements.cs::RoslynEmitter.IsAssertRegexCall"] = "refusal-net:FileBasedIntegrationTests",
+        ["CodeGen/RoslynEmitter.Statements.cs::RoslynEmitter.UnittestCalleeName"] = "refusal-net:FileBasedIntegrationTests",
         ["CodeGen/RoslynEmitter.TypeDeclarations.cs::RoslynEmitter.GenerateParametrizeAttributes"] = "refusal-net:FileBasedIntegrationTests",
         // Callee-shape resolvers — refusal via metamorphic ParensWrapCalleeTransform
         ["Semantic/TypeChecker.Expressions.Access.Calls.cs::TypeChecker.CalleeDenotesOverloadSet"] = "refusal-net:MetamorphicCorpusSweepTests",

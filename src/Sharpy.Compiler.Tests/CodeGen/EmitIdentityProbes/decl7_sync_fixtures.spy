@@ -1,0 +1,41 @@
+# probe: host=on; output=library
+# Sync fixture classes: return, yield and no value, with and without a docstring, and values that hoist.
+# The C# does not compile: a hoisted value's own statements are lost (CS0103).
+@test.fixture
+def port() -> int:
+    """The port every test shares."""
+    return 8080
+
+@test.fixture
+def lines() -> list[str]:
+    opened = ["a", "b"]
+    yield opened
+    print("closed", len(opened))
+
+@test.fixture
+def session() -> int:
+    """A session with a teardown."""
+    base = 4
+    yield base + 1
+    print("ended", [n for n in range(base)])
+
+@test.fixture
+def warmed_up():
+    print("warm")
+
+@test.fixture
+def total() -> int:
+    seen = [n for n in range(2)]
+    return len([n * 2 for n in seen])
+
+@test.fixture
+def doubled() -> int:
+    seen = [n for n in range(2)]
+    yield (half := len(seen)) * 2
+    print([n for n in seen])
+
+@test
+def test_fixture_values(port: int, lines: list[str], session: int, warmed_up: object, total: int, doubled: int) -> None:
+    assert port > len(lines)
+    assert session == 5
+    assert total == doubled - 2

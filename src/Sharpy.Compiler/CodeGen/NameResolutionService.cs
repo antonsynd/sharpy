@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Semantic;
 using Sharpy.Compiler.Shared;
@@ -51,7 +52,7 @@ internal sealed class NameResolutionService
         LogTrace($"ResolveName: symbol='{symbol.Name}', kind={symbol.Kind}, isNewDeclaration={isNewDeclaration}");
 
         // Step 1: Try CodeGenInfo-based resolution
-        var codeGenResult = TryResolveFromCodeGenInfoInternal(
+        var codeGenResult = TryResolveFromCodeGenInfo(
             symbol,
             codeGenInfo,
             isNewDeclaration,
@@ -100,51 +101,32 @@ internal sealed class NameResolutionService
     }
 
     /// <summary>
-    /// Tries to resolve a name using only CodeGenInfo, without falling back to NameMangler.
-    /// Returns null if:
-    /// - CodeGenInfo is not available
-    /// - This is a local redeclaration that should use local variable versioning
-    ///
-    /// Use this method when you need to know if CodeGenInfo-based resolution succeeded
-    /// before falling back to other resolution strategies.
+    /// Resolves a name from CodeGenInfo alone, without falling back to NameMangler. Returns null
+    /// only when <paramref name="codeGenInfo"/> is null.
     /// </summary>
     /// <param name="symbol">The symbol to resolve.</param>
     /// <param name="codeGenInfo">The CodeGenInfo for the symbol.</param>
     /// <param name="isNewDeclaration">True if this is a new declaration/redefinition.</param>
     /// <param name="forceModuleLevelFields">When true, force module-level treatment.</param>
-    /// <returns>The resolved name, or null if resolution should fall through.</returns>
+    [return: NotNullIfNotNull(nameof(codeGenInfo))]
     public string? TryResolveFromCodeGenInfo(
         Symbol symbol,
         CodeGenInfo? codeGenInfo,
         bool isNewDeclaration,
         bool forceModuleLevelFields = false)
     {
-        return TryResolveFromCodeGenInfoInternal(symbol, codeGenInfo, isNewDeclaration, forceModuleLevelFields);
-    }
-
-    /// <summary>
-    /// Internal implementation of CodeGenInfo resolution.
-    /// Since #1560 all locals have CodeGenInfo, so this no longer returns null for local new
-    /// declarations.
-    /// </summary>
-    private string? TryResolveFromCodeGenInfoInternal(
-        Symbol symbol,
-        CodeGenInfo? info,
-        bool isNewDeclaration,
-        bool forceModuleLevelFields)
-    {
-        if (info == null)
+        if (codeGenInfo == null)
             return null;
 
         // When forceModuleLevelFields is true and this symbol has execution order issues,
         // the CodeGenInfo name was computed as camelCase (for a local) but we need PascalCase
         // (for a static field). Override the name in this case.
-        if (forceModuleLevelFields && info.HasExecutionOrderIssues && symbol is VariableSymbol)
+        if (forceModuleLevelFields && codeGenInfo.HasExecutionOrderIssues && symbol is VariableSymbol)
         {
             return NameCasing.ResolveField(symbol.Name, false);
         }
 
-        var csharpName = info.GetVersionedCSharpName();
+        var csharpName = codeGenInfo.GetVersionedCSharpName();
 
         // Module imports need C# keyword escaping (e.g., "base" -> "@base")
         if (symbol is ModuleSymbol)

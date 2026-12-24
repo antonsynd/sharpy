@@ -31,12 +31,7 @@ internal partial class RoslynEmitter
     {
         _cancellationToken.ThrowIfCancellationRequested();
 
-        // Clear declared variables and version tracking for new function scope
         ResetMethodScope(func);
-
-        // Pre-scan the function body to collect all variable names that will be declared.
-        // This enables us to avoid generating versioned names (x_1, x_2) that collide
-        // with user-declared variables.
 
         // The declaration reads the one materialized name every reference reads (#2065): a
         // non-entry module's `main` is MainFunc there, decided once by CodeGenInfoComputer. A
@@ -66,29 +61,13 @@ internal partial class RoslynEmitter
             ? _typeMapper.MapType(func.ReturnType)
             : PredefinedType(Token(SyntaxKind.VoidKeyword));
 
-        // For generators, wrap the annotated return type T in IEnumerable<T> or IAsyncEnumerable<T>
         bool isAsync = func.IsAsync;
-        if (_isCurrentMethodGenerator)
-        {
-            returnType = isAsync ? WrapInIAsyncEnumerable(returnType) : WrapInIEnumerable(returnType);
-        }
-        else if (isAsync)
-        {
-            // For non-generator async functions, wrap return type in Task<T> or Task.
-            // An explicit `-> None` annotation maps to `void`, which must become bare
-            // `Task` (not `Task<void>` — that is invalid C#).
-            if (func.ReturnType != null && !IsVoidType(returnType))
-            {
-                returnType = WrapInTask(returnType);
-            }
-            else
-            {
-                returnType = TaskType();
-            }
-        }
+        returnType = WrapAsyncOrGeneratorReturnType(
+            returnType, isAsync, isGenerator: _isCurrentMethodGenerator, hasReturnAnnotation: func.ReturnType != null);
 
         // Process decorators to determine modifiers
-        var modifiers = GenerateModifiersFromDecorators(func.Decorators, func.Name, func.IsNameBacktickEscaped);
+        var modifiers = GenerateModifiersFromDecorators(
+            func.Decorators, ModifierContext.Member, func.Name, func.IsNameBacktickEscaped);
 
         // Reorder parameters for C# compliance (required before optional, params last)
         var orderedParams = ReorderParametersForCSharp(func.Parameters);
@@ -97,21 +76,6 @@ internal partial class RoslynEmitter
         var parameters = orderedParams
             .Select(GenerateParameter)
             .ToArray();
-
-        // Track parameters as declared variables
-        foreach (var param in func.Parameters)
-        {
-            var paramName = ParameterCSharpName(param);
-            if (param.IsLateBound)
-            {
-                // The C# parameter is named `y__lb`; the preamble local is named `y`
-            }
-            else
-            {
-            }
-            // Also track in version map so assignments to parameters work correctly
-            var baseName = ParameterCSharpName(param);
-        }
 
         // Generate method body, prepending late-bound default locals
         var preamble = GenerateLateBoundPreamble(func.Parameters);
@@ -123,11 +87,7 @@ internal partial class RoslynEmitter
             .WithBody(body);
 
         // Add C# attributes from unknown decorators
-        var attributes = GenerateAttributeListsFromDecorators(func.Decorators);
-        if (attributes.Count > 0)
-        {
-            method = method.WithAttributeLists(attributes);
-        }
+        method = method.WithAttributeLists(GenerateAttributeListsFromDecorators(func.Decorators));
 
         if (GeneratorStampFor(func) is { } generatorStamp)
         {
@@ -140,25 +100,35 @@ internal partial class RoslynEmitter
         }
 
         // Add type parameters if generic
-        if (func.TypeParameters.Length > 0)
-        {
-            var typeParams = func.TypeParameters
-                .Select(GenerateMethodTypeParameterSyntax)
-                .ToArray();
-            method = method
-                .WithTypeParameterList(TypeParameterList(SeparatedList(typeParams)))
-                .WithConstraintClauses(GenerateConstraintClauses(func.TypeParameters));
-        }
-
-        // Add XML documentation from docstring if present
-        if (!string.IsNullOrEmpty(func.DocString))
-        {
-            method = method.WithLeadingTrivia(GenerateXmlDocComment(func.DocString));
-        }
+        method = method
+            .WithTypeParameterList(GenerateMethodTypeParameterList(func.TypeParameters))
+            .WithConstraintClauses(GenerateConstraintClauses(func.TypeParameters));
 
         _isInTestFunction = savedIsInTestFunction;
 
-        return method;
+        return WithDocComment(method, func.DocString);
+    }
+
+    /// <summary>
+    /// The C# return type of a function whose mapped return type is <paramref name="returnType"/>:
+    /// <c>IEnumerable&lt;T&gt;</c> or <c>IAsyncEnumerable&lt;T&gt;</c> for a generator, <c>Task&lt;T&gt;</c> or bare
+    /// <c>Task</c> for another async function. An explicit <c>-&gt; None</c> maps to <c>void</c> and
+    /// becomes bare <c>Task</c>.
+    /// </summary>
+    private static TypeSyntax WrapAsyncOrGeneratorReturnType(
+        TypeSyntax returnType, bool isAsync, bool isGenerator, bool hasReturnAnnotation)
+    {
+        if (isGenerator)
+        {
+            return isAsync ? WrapInIAsyncEnumerable(returnType) : WrapInIEnumerable(returnType);
+        }
+
+        if (!isAsync)
+        {
+            return returnType;
+        }
+
+        return hasReturnAnnotation && !IsVoidType(returnType) ? WrapInTask(returnType) : TaskType();
     }
 
     private ParameterSyntax GenerateParameter(Parameter param)
@@ -170,9 +140,7 @@ internal partial class RoslynEmitter
         // The actual local `y` is emitted in the method body preamble via GenerateLateBoundPreamble.
         if (param.IsLateBound)
         {
-            TypeSyntax baseType = param.Type != null
-                ? _typeMapper.MapType(param.Type)
-                : PredefinedType(Token(SyntaxKind.ObjectKeyword));
+            var baseType = _typeMapper.MapType(param.Type);
 
             // Value types need Nullable<T> wrapper; reference/optional types already allow null.
             TypeSyntax lbType = IsValueTypeAnnotation(param.Type)
@@ -186,9 +154,7 @@ internal partial class RoslynEmitter
         }
 
         // Get parameter type from annotation or default to object
-        TypeSyntax paramType = param.Type != null
-            ? _typeMapper.MapType(param.Type)
-            : PredefinedType(Token(SyntaxKind.ObjectKeyword));
+        var paramType = _typeMapper.MapType(param.Type);
 
         // For variadic parameters (*args), wrap the element type in an array
         if (param.IsVariadic)
@@ -264,33 +230,16 @@ internal partial class RoslynEmitter
             var lbParamName = paramName + LateBoundSuffix;
             var defaultExpr = GenerateExpression(param.DefaultValue);
 
-            yield return LocalDeclarationStatement(
-                VariableDeclaration(IdentifierName("var"),
-                    SingletonSeparatedList(
-                        VariableDeclarator(EscapedIdentifier(paramName))
-                            .WithInitializer(EqualsValueClause(
-                                BinaryExpression(
-                                    SyntaxKind.CoalesceExpression,
-                                    IdentifierName(lbParamName),
-                                    defaultExpr))))));
+            yield return DeclareVar(EscapedIdentifier(paramName),
+                BinaryExpression(SyntaxKind.CoalesceExpression, IdentifierName(lbParamName), defaultExpr));
         }
-    }
-
-    /// <summary>
-    /// Convenience overload for member-level modifier generation (functions/methods).
-    /// When <paramref name="memberName"/> is provided, underscore-prefixed names get
-    /// reduced visibility (internal for _name, private for __name) instead of public.
-    /// </summary>
-    private SyntaxTokenList GenerateModifiersFromDecorators(
-        IReadOnlyList<Decorator> decorators, string? memberName, bool memberNameIsBacktickEscaped)
-    {
-        return GenerateModifiersFromDecorators(
-            decorators, ModifierContext.Member, memberName, memberNameIsBacktickEscaped);
     }
 
     /// <summary>
     /// Generates C# modifier tokens from Sharpy decorators. The <paramref name="context"/> parameter
     /// controls which non-access modifiers are recognized and whether a mandatory static default is added.
+    /// When <paramref name="memberName"/> is provided, underscore-prefixed names get reduced
+    /// visibility (internal for _name, private for __name) instead of public.
     /// </summary>
     private SyntaxTokenList GenerateModifiersFromDecorators(
         IReadOnlyList<Decorator> decorators, ModifierContext context, string? memberName = null,
@@ -377,7 +326,18 @@ internal partial class RoslynEmitter
         return TokenList(tokens);
     }
 
-    private SyntaxTriviaList GenerateXmlDocComment(string docString)
+    /// <summary>
+    /// The declaration with its docstring as a leading <c>///</c> comment, unchanged when there is none.
+    /// Call it once attributes and modifiers are in place: the comment is leading trivia of the first
+    /// token, so a later step that replaces that token drops it (the operator <c>Impl</c> split does)
+    /// unless it carries the trivia over (<see cref="PrependAttributeList"/> does).
+    /// </summary>
+    private static T WithDocComment<T>(T declaration, string? docString) where T : SyntaxNode
+        => string.IsNullOrEmpty(docString)
+            ? declaration
+            : declaration.WithLeadingTrivia(GenerateXmlDocComment(docString));
+
+    private static SyntaxTriviaList GenerateXmlDocComment(string docString)
     {
         // Convert Python docstring to C# XML documentation
         var lines = docString.Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
@@ -447,23 +407,13 @@ internal partial class RoslynEmitter
             .WithModifiers(modifiers);
 
         // Add C# attributes from unknown decorators
-        var classAttributes = WithPythonNameAttribute(
-            GenerateAttributeListsFromDecorators(classDef.Decorators), DeclaredTypeSymbol(classDef.Name));
-        if (classAttributes.Count > 0)
-        {
-            classDecl = classDecl.WithAttributeLists(classAttributes);
-        }
+        classDecl = classDecl.WithAttributeLists(WithPythonNameAttribute(
+            GenerateAttributeListsFromDecorators(classDef.Decorators), DeclaredTypeSymbol(classDef.Name)));
 
         // Add type parameters if generic
-        if (classDef.TypeParameters.Length > 0)
-        {
-            var typeParams = classDef.TypeParameters
-                .Select(GenerateTypeParameterSyntax)
-                .ToArray();
-            classDecl = classDecl
-                .WithTypeParameterList(TypeParameterList(SeparatedList(typeParams)))
-                .WithConstraintClauses(GenerateConstraintClauses(classDef.TypeParameters));
-        }
+        classDecl = classDecl
+            .WithTypeParameterList(GenerateTypeParameterList(classDef.TypeParameters))
+            .WithConstraintClauses(GenerateConstraintClauses(classDef.TypeParameters));
 
         // Add base class and interfaces (including synthesized protocol interfaces)
         {
@@ -478,7 +428,7 @@ internal partial class RoslynEmitter
                 .ToList();
 
             // Synthesize protocol interfaces from dunder methods
-            var synthesizedInterfaces = CollectSynthesizedInterfaces(classDef.Body, classDef.BaseClasses, className, classDef.Name);
+            var synthesizedInterfaces = CollectSynthesizedInterfaces(classDef.Name);
             baseTypes.AddRange(synthesizedInterfaces);
 
             // If TestCase subclass has teardown(), add System.IDisposable so the
@@ -574,13 +524,7 @@ internal partial class RoslynEmitter
 
         classDecl = classDecl.WithMembers(List(members));
 
-        // Add XML documentation from docstring if present
-        if (!string.IsNullOrEmpty(classDef.DocString))
-        {
-            classDecl = classDecl.WithLeadingTrivia(GenerateXmlDocComment(classDef.DocString));
-        }
-
-        return classDecl;
+        return WithDocComment(classDecl, classDef.DocString);
     }
 
     /// <summary>
@@ -655,49 +599,34 @@ internal partial class RoslynEmitter
                 }
             }
 
-            // Recursively collect from base interfaces, dispatching between
-            // same-module (AST) and cross-module (SymbolTable) paths
+            // Recursively collect from base interfaces
             foreach (var baseInterface in interfaceDef.BaseInterfaces)
             {
-                var baseName = baseInterface.Name;
-                if (!string.IsNullOrEmpty(baseName))
-                {
-                    if (_interfaceDefinitions.ContainsKey(baseName))
-                    {
-                        CollectFromInterfaceAst(baseName);
-                    }
-                    else
-                    {
-                        var baseSymbol = _context.SymbolTable.LookupType(baseName);
-                        if (baseSymbol?.TypeKind == Semantic.TypeKind.Interface)
-                        {
-                            CollectFromInterfaceSymbol(baseSymbol);
-                        }
-                    }
-                }
+                if (!string.IsNullOrEmpty(baseInterface.Name))
+                    CollectNamed(baseInterface.Name);
             }
+        }
+
+        // A name that finds no interface, such as a class base, adds nothing.
+        void CollectNamed(string name)
+        {
+            // Try same-module AST first
+            if (_interfaceDefinitions.ContainsKey(name))
+            {
+                CollectFromInterfaceAst(name);
+                return;
+            }
+
+            // Fall back to SymbolTable for cross-module interfaces
+            var symbol = _context.SymbolTable.LookupType(name);
+            if (symbol?.TypeKind == Semantic.TypeKind.Interface)
+                CollectFromInterfaceSymbol(symbol);
         }
 
         foreach (var baseType in baseTypes)
         {
-            var typeName = baseType.Name;
-            if (string.IsNullOrEmpty(typeName))
-                continue;
-
-            // Try same-module AST first
-            if (_interfaceDefinitions.ContainsKey(typeName))
-            {
-                CollectFromInterfaceAst(typeName);
-            }
-            else
-            {
-                // Fall back to SymbolTable for cross-module interfaces
-                var typeSymbol = _context.SymbolTable.LookupType(typeName);
-                if (typeSymbol?.TypeKind == Semantic.TypeKind.Interface)
-                {
-                    CollectFromInterfaceSymbol(typeSymbol);
-                }
-            }
+            if (!string.IsNullOrEmpty(baseType.Name))
+                CollectNamed(baseType.Name);
         }
 
         return result;
@@ -725,11 +654,7 @@ internal partial class RoslynEmitter
     /// Reads synthesized interfaces from CodeGenInfo (computed in semantic analysis) and converts
     /// them to Roslyn BaseTypeSyntax entries for class/struct declarations (#1521).
     /// </summary>
-    private List<BaseTypeSyntax> CollectSynthesizedInterfaces(
-        IReadOnlyList<Statement> body,
-        IReadOnlyList<TypeAnnotation> explicitBaseClasses,
-        string className,
-        string originalTypeName)
+    private List<BaseTypeSyntax> CollectSynthesizedInterfaces(string originalTypeName)
     {
         var result = new List<BaseTypeSyntax>();
 
@@ -778,11 +703,6 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Generates an abstract method stub for an interface method that is not implemented.
-    /// Uses the semantic model (FunctionSymbol) for type information, which works for both
-    /// same-module and cross-module interfaces.
-    /// </summary>
-    /// <summary>
     /// `Self` in an interface member resolves to the interface; in the implementing class the same
     /// annotation resolves to the class. C# has no way to express that correspondence directly, so
     /// the implementation never binds to the contract (CS0535 for a `Self` parameter, CS0738 for a
@@ -829,13 +749,7 @@ internal partial class RoslynEmitter
                 TypeSyntax paramType = p.Type is UnknownType or null
                     ? PredefinedType(Token(SyntaxKind.ObjectKeyword))
                     : _typeMapper.MapSemanticType(p.Type);
-                if (p.IsVariadic)
-                    paramType = VariadicArrayType(paramType);
-
-                var parameter = Parameter(EscapedIdentifier(paramName)).WithType(paramType);
-                if (p.IsVariadic)
-                    parameter = parameter.WithModifiers(TokenList(Token(SyntaxKind.ParamsKeyword)));
-                parameters.Add(parameter);
+                parameters.Add(MappedParameter(paramName, paramType, p.IsVariadic));
 
                 ExpressionSyntax argument = EscapedIdentifierName(paramName);
                 if (spec.ParameterCasts.TryGetValue(p.Name, out var castTo))
@@ -865,6 +779,11 @@ internal partial class RoslynEmitter
         return bridges;
     }
 
+    /// <summary>
+    /// Generates an abstract method stub for an interface method that is not implemented.
+    /// Uses the semantic model (FunctionSymbol) for type information, which works for both
+    /// same-module and cross-module interfaces.
+    /// </summary>
     private MethodDeclarationSyntax GenerateAbstractMethodStub(FunctionSymbol method)
     {
         var mangledName = DunderMapping.ResolveCSharpName(method.Name)
@@ -887,19 +806,7 @@ internal partial class RoslynEmitter
                 TypeSyntax paramType = p.Type is UnknownType or null
                     ? PredefinedType(Token(SyntaxKind.ObjectKeyword))
                     : _typeMapper.MapSemanticType(p.Type);
-
-                // For variadic parameters, wrap in array
-                if (p.IsVariadic)
-                {
-                    paramType = VariadicArrayType(paramType);
-                }
-
-                var param = Parameter(EscapedIdentifier(paramName)).WithType(paramType);
-                if (p.IsVariadic)
-                {
-                    param = param.WithModifiers(TokenList(Token(SyntaxKind.ParamsKeyword)));
-                }
-                return param;
+                return MappedParameter(paramName, paramType, p.IsVariadic);
             })
             .ToArray();
 
@@ -929,23 +836,13 @@ internal partial class RoslynEmitter
             .WithModifiers(modifiers);
 
         // Add C# attributes from unknown decorators
-        var structAttributes = WithPythonNameAttribute(
-            GenerateAttributeListsFromDecorators(structDef.Decorators), DeclaredTypeSymbol(structDef.Name));
-        if (structAttributes.Count > 0)
-        {
-            structDecl = structDecl.WithAttributeLists(structAttributes);
-        }
+        structDecl = structDecl.WithAttributeLists(WithPythonNameAttribute(
+            GenerateAttributeListsFromDecorators(structDef.Decorators), DeclaredTypeSymbol(structDef.Name)));
 
         // Add type parameters if generic
-        if (structDef.TypeParameters.Length > 0)
-        {
-            var typeParams = structDef.TypeParameters
-                .Select(GenerateTypeParameterSyntax)
-                .ToArray();
-            structDecl = structDecl
-                .WithTypeParameterList(TypeParameterList(SeparatedList(typeParams)))
-                .WithConstraintClauses(GenerateConstraintClauses(structDef.TypeParameters));
-        }
+        structDecl = structDecl
+            .WithTypeParameterList(GenerateTypeParameterList(structDef.TypeParameters))
+            .WithConstraintClauses(GenerateConstraintClauses(structDef.TypeParameters));
 
         // Add interfaces (structs can only implement interfaces, not inherit)
         {
@@ -954,7 +851,7 @@ internal partial class RoslynEmitter
                 .ToList();
 
             // Synthesize protocol interfaces from dunder methods
-            var synthesizedInterfaces = CollectSynthesizedInterfaces(structDef.Body, structDef.BaseClasses, structName, structDef.Name);
+            var synthesizedInterfaces = CollectSynthesizedInterfaces(structDef.Name);
             baseTypes.AddRange(synthesizedInterfaces);
 
             if (baseTypes.Count > 0)
@@ -967,13 +864,7 @@ internal partial class RoslynEmitter
         var members = GenerateClassMembers(structDef.Body, structName, structDef.Name);
         structDecl = structDecl.WithMembers(List(members));
 
-        // Add XML documentation from docstring if present
-        if (!string.IsNullOrEmpty(structDef.DocString))
-        {
-            structDecl = structDecl.WithLeadingTrivia(GenerateXmlDocComment(structDef.DocString));
-        }
-
-        return structDecl;
+        return WithDocComment(structDecl, structDef.DocString);
     }
 
     private InterfaceDeclarationSyntax GenerateInterfaceDeclaration(InterfaceDef interfaceDef)
@@ -989,23 +880,13 @@ internal partial class RoslynEmitter
             .WithModifiers(modifiers);
 
         // Add C# attributes from custom decorators
-        var interfaceAttributes = WithPythonNameAttribute(
-            GenerateAttributeListsFromDecorators(interfaceDef.Decorators), DeclaredTypeSymbol(interfaceDef.Name));
-        if (interfaceAttributes.Count > 0)
-        {
-            interfaceDecl = interfaceDecl.WithAttributeLists(interfaceAttributes);
-        }
+        interfaceDecl = interfaceDecl.WithAttributeLists(WithPythonNameAttribute(
+            GenerateAttributeListsFromDecorators(interfaceDef.Decorators), DeclaredTypeSymbol(interfaceDef.Name)));
 
         // Add type parameters if generic
-        if (interfaceDef.TypeParameters.Length > 0)
-        {
-            var typeParams = interfaceDef.TypeParameters
-                .Select(GenerateTypeParameterSyntax)
-                .ToArray();
-            interfaceDecl = interfaceDecl
-                .WithTypeParameterList(TypeParameterList(SeparatedList(typeParams)))
-                .WithConstraintClauses(GenerateConstraintClauses(interfaceDef.TypeParameters));
-        }
+        interfaceDecl = interfaceDecl
+            .WithTypeParameterList(GenerateTypeParameterList(interfaceDef.TypeParameters))
+            .WithConstraintClauses(GenerateConstraintClauses(interfaceDef.TypeParameters));
 
         // Add base interfaces
         if (interfaceDef.BaseInterfaces.Length > 0)
@@ -1017,9 +898,7 @@ internal partial class RoslynEmitter
         }
 
         // Set _currentTypeSymbol so GenerateField can read the const fact (#1794).
-        var typeSymbol =
-            _currentTypeSymbol?.NestedTypes.FirstOrDefault(n => n.Name == interfaceDef.Name)
-            ?? _context.LookupSymbol(interfaceDef.Name) as TypeSymbol;
+        var typeSymbol = DeclaredTypeSymbol(interfaceDef.Name);
         var previousTypeSymbol = _currentTypeSymbol;
         _currentTypeSymbol = typeSymbol;
 
@@ -1029,13 +908,7 @@ internal partial class RoslynEmitter
 
         _currentTypeSymbol = previousTypeSymbol;
 
-        // Add XML documentation from docstring if present
-        if (!string.IsNullOrEmpty(interfaceDef.DocString))
-        {
-            interfaceDecl = interfaceDecl.WithLeadingTrivia(GenerateXmlDocComment(interfaceDef.DocString));
-        }
-
-        return interfaceDecl;
+        return WithDocComment(interfaceDecl, interfaceDef.DocString);
     }
 
     /// <summary>
@@ -1066,9 +939,27 @@ internal partial class RoslynEmitter
     private static TypeParameterSyntax GenerateMethodTypeParameterSyntax(TypeParameterDef tp)
         => TypeParameter(TypeParameterIdentifier(tp.Name));
 
+    /// <summary>A type declaration's <c>&lt;...&gt;</c> list, variance included; null when it is not generic.</summary>
+    private static TypeParameterListSyntax? GenerateTypeParameterList(ImmutableArray<TypeParameterDef> typeParameters)
+        => typeParameters.IsEmpty
+            ? null
+            : TypeParameterList(SeparatedList(typeParameters.Select(GenerateTypeParameterSyntax)));
+
+    /// <summary>
+    /// A method's, function's or local function's <c>&lt;...&gt;</c> list, which never carries variance
+    /// (<see cref="GenerateMethodTypeParameterSyntax"/>); null when it is not generic.
+    /// </summary>
+    private static TypeParameterListSyntax? GenerateMethodTypeParameterList(ImmutableArray<TypeParameterDef> typeParameters)
+        => typeParameters.IsEmpty
+            ? null
+            : TypeParameterList(SeparatedList(typeParameters.Select(GenerateMethodTypeParameterSyntax)));
+
     private SyntaxList<TypeParameterConstraintClauseSyntax> GenerateConstraintClauses(
-        IReadOnlyList<TypeParameterDef> typeParameters)
+        ImmutableArray<TypeParameterDef> typeParameters)
     {
+        if (typeParameters.IsEmpty)
+            return default;
+
         var clauses = new List<TypeParameterConstraintClauseSyntax>();
 
         foreach (var typeParam in typeParameters)
@@ -1135,17 +1026,12 @@ internal partial class RoslynEmitter
     internal const string StringEnumValuesMember = StringEnumShape.ValuesList;
 
     /// <summary>
-    /// The C# expression `for x in SomeEnum` iterates. An int-backed enum is a real C# enum and
-    /// uses <c>Enum.GetValues&lt;T&gt;()</c>; a string-backed enum is a class of singletons, for
-    /// which that call does not even bind (CS0453 — not a value type), so it reads the generated
-    /// <c>Values</c> list instead (#1284).
-    /// </summary>
-    /// <summary>
     /// The iterable a <c>for x in SomeEnum</c> loops over, chosen by the recorded
-    /// <see cref="IterationLoweringKind"/> (#1623): a string-backed enum is a class whose
-    /// <see cref="StringEnumValuesMember"/> array lists its singletons, an int-backed enum is a C#
-    /// enum read through <c>Enum.GetValues&lt;T&gt;()</c>. <paramref name="enumType"/> is the
-    /// iterator expression's recorded type, used only to spell the type name.
+    /// <see cref="IterationLoweringKind"/> (#1623): an int-backed enum is a C# enum read through
+    /// <c>Enum.GetValues&lt;T&gt;()</c>; a string-backed enum is a class of singletons, for which
+    /// that call does not even bind (CS0453 — not a value type), so it reads the generated
+    /// <see cref="StringEnumValuesMember"/> list instead (#1284). <paramref name="enumType"/> is
+    /// the iterator expression's recorded type, used only to spell the type name.
     /// </summary>
     private ExpressionSyntax GenerateEnumValuesIterator(SemanticType enumType, IterationLoweringKind kind)
     {
@@ -1250,12 +1136,7 @@ internal partial class RoslynEmitter
         if (metadataName == originalName)
             return attributeLists;
 
-        return attributeLists.Add(AttributeList(SingletonSeparatedList(
-            Attribute(MakeGlobalQualifiedName("Sharpy", "SharpyName"),
-                AttributeArgumentList(SingletonSeparatedList(
-                    AttributeArgument(LiteralExpression(
-                        SyntaxKind.StringLiteralExpression,
-                        Literal(originalName)))))))));
+        return attributeLists.Add(StringAttribute(MakeGlobalQualifiedName("Sharpy", "SharpyName"), originalName));
     }
 
     /// <summary>
@@ -1263,8 +1144,7 @@ internal partial class RoslynEmitter
     /// lookup cannot see it), a top-level one the module's.
     /// </summary>
     private TypeSymbol? DeclaredEnumSymbol(EnumDef enumDef)
-        => (_currentTypeSymbol?.NestedTypes.FirstOrDefault(n => n.Name == enumDef.Name)
-            ?? _context.LookupSymbol(enumDef.Name)) as TypeSymbol is { TypeKind: Semantic.TypeKind.Enum } symbol
+        => DeclaredTypeSymbol(enumDef.Name) is { TypeKind: Semantic.TypeKind.Enum } symbol
             ? symbol
             : null;
 
@@ -1302,13 +1182,7 @@ internal partial class RoslynEmitter
             .WithModifiers(modifiers)
             .WithMembers(SeparatedList(members));
 
-        // Add XML documentation from docstring if present
-        if (!string.IsNullOrEmpty(enumDef.DocString))
-        {
-            enumDecl = enumDecl.WithLeadingTrivia(GenerateXmlDocComment(enumDef.DocString));
-        }
-
-        return enumDecl;
+        return WithDocComment(enumDecl, enumDef.DocString);
     }
 
     /// <summary>
@@ -1396,12 +1270,12 @@ internal partial class RoslynEmitter
             // Use the explicit value if provided, otherwise the member name as written.
             ExpressionSyntax valueExpr = member.Value is StringLiteral strLit
                 ? GenerateExpression(strLit)
-                : LiteralExpression(SyntaxKind.StringLiteralExpression, Literal(member.Name));
+                : MakeStringLiteral(member.Name);
 
             var instance = ObjectCreationExpression(classType)
                 .WithArgumentList(ArgumentList(SeparatedList(new[]
                 {
-                    Argument(LiteralExpression(SyntaxKind.StringLiteralExpression, Literal(member.Name))),
+                    Argument(MakeStringLiteral(member.Name)),
                     Argument(valueExpr)
                 })));
 
@@ -1433,16 +1307,10 @@ internal partial class RoslynEmitter
                 Parameter(Identifier("formatProvider"))
                     .WithType(NullableType(MakeGlobalQualifiedName("System", "IFormatProvider")))
             })))
-            .WithExpressionBody(ArrowExpressionClause(InvocationExpression(
-                    MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                        MakeGlobalQualifiedName("Sharpy", "PyFormat"), IdentifierName("Apply")))
-                .WithArgumentList(ArgumentList(SeparatedList(new[]
-                {
-                    Argument(IdentifierName("Value")),
-                    Argument(BinaryExpression(SyntaxKind.CoalesceExpression,
-                        IdentifierName("format"),
-                        LiteralExpression(SyntaxKind.StringLiteralExpression, Literal(""))))
-                })))))
+            .WithExpressionBody(ArrowExpressionClause(StaticCall(
+                MakeGlobalQualifiedName("Sharpy", "PyFormat"), IdentifierName("Apply"),
+                IdentifierName("Value"),
+                BinaryExpression(SyntaxKind.CoalesceExpression, IdentifierName("format"), MakeStringLiteral("")))))
             .WithSemicolonToken(Token(SyntaxKind.SemicolonToken)));
 
         // string global::Sharpy.IRepr.Repr() => "<" + global::Sharpy.PyFormat.PyTypeName(GetType())
@@ -1451,22 +1319,17 @@ internal partial class RoslynEmitter
         // member or an enum spelled `repr`/`Repr` cannot collide (CS0102/CS0542).
         ExpressionSyntax Concat(ExpressionSyntax left, ExpressionSyntax right)
             => BinaryExpression(SyntaxKind.AddExpression, left, right);
-        ExpressionSyntax Str(string text) => LiteralExpression(SyntaxKind.StringLiteralExpression, Literal(text));
-        var pyTypeName = InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                    MakeGlobalQualifiedName("Sharpy", "PyFormat"), IdentifierName("PyTypeName")))
-            .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(
-                InvocationExpression(IdentifierName("GetType"))))));
-        var valueRepr = InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                    MakeGlobalQualifiedName("Sharpy", "Builtins"), IdentifierName("Repr")))
-            .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(IdentifierName(StringEnumShape.ValueProperty)))));
+        var pyTypeName = StaticCall(MakeGlobalQualifiedName("Sharpy", "PyFormat"), IdentifierName("PyTypeName"),
+            InvocationExpression(IdentifierName("GetType")));
+        var valueRepr = StaticCall(MakeGlobalQualifiedName("Sharpy", "Builtins"), IdentifierName("Repr"),
+            IdentifierName(StringEnumShape.ValueProperty));
         members.Add(MethodDeclaration(stringType, Identifier(StringEnumShape.ReprMethod))
             .WithExplicitInterfaceSpecifier(ExplicitInterfaceSpecifier(MakeGlobalQualifiedName("Sharpy", "IRepr")))
             .WithParameterList(ParameterList())
             .WithExpressionBody(ArrowExpressionClause(
-                Concat(Concat(Concat(Concat(Concat(Concat(Str("<"), pyTypeName), Str(".")),
-                    IdentifierName(StringEnumShape.NameProperty)), Str(": ")), valueRepr), Str(">"))))
+                Concat(Concat(Concat(Concat(Concat(Concat(MakeStringLiteral("<"), pyTypeName), MakeStringLiteral(".")),
+                    IdentifierName(StringEnumShape.NameProperty)), MakeStringLiteral(": ")), valueRepr),
+                    MakeStringLiteral(">"))))
             .WithSemicolonToken(Token(SyntaxKind.SemicolonToken)));
 
         // public static implicit operator string(LogLevel value) => (value?.Value)!;
@@ -1493,11 +1356,7 @@ internal partial class RoslynEmitter
             MakeGlobalQualifiedName("Sharpy"),
             GenericName(Identifier("List"))
                 .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(classType))));
-        var valuesArray = ArrayCreationExpression(
-                ArrayType(classType).WithRankSpecifiers(SingletonList(
-                    ArrayRankSpecifier(SingletonSeparatedList<ExpressionSyntax>(OmittedArraySizeExpression())))))
-            .WithInitializer(InitializerExpression(SyntaxKind.ArrayInitializerExpression,
-                SeparatedList<ExpressionSyntax>(memberFieldNames.Select(EscapedIdentifierName))));
+        var valuesArray = NewArray(classType, memberFieldNames.Select(EscapedIdentifierName));
         members.Add(FieldDeclaration(
                 VariableDeclaration(valuesType)
                     .WithVariables(SingletonSeparatedList(
@@ -1513,13 +1372,7 @@ internal partial class RoslynEmitter
 
         classDecl = classDecl.WithMembers(List(members));
 
-        // Add XML documentation from docstring if present
-        if (!string.IsNullOrEmpty(enumDef.DocString))
-        {
-            classDecl = classDecl.WithLeadingTrivia(GenerateXmlDocComment(enumDef.DocString));
-        }
-
-        return classDecl;
+        return WithDocComment(classDecl, enumDef.DocString);
     }
 
     /// <summary>
@@ -1551,19 +1404,6 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Generates C# attribute lists from decorators.
-    /// Bracket attributes (@[...]) are emitted verbatim without name mangling.
-    /// @deprecated is mapped to [Obsolete]. All other known decorators are handled elsewhere.
-    ///
-    /// <para>The test decorators (<c>@test</c> and its family) map to <c>Xunit.*</c> attributes,
-    /// which only exist where the framework does. Outside a test host they are DROPPED and a
-    /// <c>@test</c> function emits as an ordinary method (#1495) — emitting them unconditionally is
-    /// what made any program containing a <c>@test</c> function uncompilable under
-    /// <c>sharpyc run</c>: CS0246 behind SPY0908, an internal-error report for an ordinary program.
-    /// The decorators keep their SEMANTIC meaning either way; what is host-conditional is only the
-    /// runner integration.</para>
-    /// </summary>
-    /// <summary>
     /// A bracket attribute whose name resolves to a <see cref="TypeSymbol"/> with the materialized
     /// <see cref="TypeSymbol.IsSourceGenerator"/> flag set — a generator trigger, not a C# attribute
     /// (#1431). Reads the flag NameResolver set at inheritance resolution; the emitter makes no
@@ -1573,6 +1413,21 @@ internal partial class RoslynEmitter
     private bool IsSourceGeneratorTrigger(Decorator decorator)
         => _context.SymbolTable.LookupType(decorator.Name) is { IsSourceGenerator: true };
 
+    /// <summary>
+    /// Generates C# attribute lists from decorators.
+    /// A bracket attribute (@[...]) becomes the C# attribute it names: snake_case parts are spelled
+    /// in PascalCase, backtick-escaped parts verbatim, and a source-generator trigger emits nothing.
+    /// @deprecated is mapped to [Obsolete]. The modifier decorators and the compile-time ones emit
+    /// no attribute here.
+    ///
+    /// <para>The test decorators (<c>@test</c> and its family) map to <c>Xunit.*</c> attributes,
+    /// which only exist where the framework does. Outside a test host they are DROPPED and a
+    /// <c>@test</c> function emits as an ordinary method (#1495) — emitting them unconditionally is
+    /// what made any program containing a <c>@test</c> function uncompilable under
+    /// <c>sharpyc run</c>: CS0246 behind SPY0908, an internal-error report for an ordinary program.
+    /// The decorators keep their SEMANTIC meaning either way; what is host-conditional is only the
+    /// runner integration.</para>
+    /// </summary>
     private SyntaxList<AttributeListSyntax> GenerateAttributeListsFromDecorators(IReadOnlyList<Decorator> decorators)
     {
         var attributeLists = new List<AttributeListSyntax>();
@@ -1644,12 +1499,8 @@ internal partial class RoslynEmitter
                     if (decorator.Arguments.Length == 1
                         && decorator.Arguments[0] is StringLiteral collectionName)
                     {
-                        var collectionAttribute = Attribute(ParseQualifiedName("Xunit.CollectionAttribute"))
-                            .WithArgumentList(AttributeArgumentList(SingletonSeparatedList(
-                                AttributeArgument(LiteralExpression(
-                                    SyntaxKind.StringLiteralExpression,
-                                    Literal(collectionName.Value))))));
-                        attributeLists.Add(AttributeList(SingletonSeparatedList(collectionAttribute)));
+                        attributeLists.Add(StringAttribute(
+                            ParseQualifiedName("Xunit.CollectionAttribute"), collectionName.Value));
                     }
                     continue;
                 }
@@ -1661,17 +1512,8 @@ internal partial class RoslynEmitter
                     if (decorator.Arguments.Length == 1
                         && decorator.Arguments[0] is StringLiteral markValue)
                     {
-                        var traitAttribute = Attribute(ParseQualifiedName("Xunit.TraitAttribute"))
-                            .WithArgumentList(AttributeArgumentList(SeparatedList(new[]
-                            {
-                                AttributeArgument(LiteralExpression(
-                                    SyntaxKind.StringLiteralExpression,
-                                    Literal(CSharpTypeNames.XunitTraitCategory))),
-                                AttributeArgument(LiteralExpression(
-                                    SyntaxKind.StringLiteralExpression,
-                                    Literal(markValue.Value))),
-                            })));
-                        attributeLists.Add(AttributeList(SingletonSeparatedList(traitAttribute)));
+                        attributeLists.Add(StringAttribute(ParseQualifiedName("Xunit.TraitAttribute"),
+                            CSharpTypeNames.XunitTraitCategory, markValue.Value));
                     }
                     continue;
                 }
@@ -1686,18 +1528,12 @@ internal partial class RoslynEmitter
                     if (decorator.Arguments.Length == 1
                         && decorator.Arguments[0] is StringLiteral descLit)
                     {
-                        factArgs.Add(AttributeArgument(LiteralExpression(
-                            SyntaxKind.StringLiteralExpression,
-                            Literal(descLit.Value)))
-                            .WithNameEquals(NameEquals("DisplayName")));
+                        factArgs.Add(NamedStringArgument("DisplayName", descLit.Value));
                     }
 
                     if (skipReason != null)
                     {
-                        factArgs.Add(AttributeArgument(LiteralExpression(
-                            SyntaxKind.StringLiteralExpression,
-                            Literal(skipReason)))
-                            .WithNameEquals(NameEquals("Skip")));
+                        factArgs.Add(NamedStringArgument("Skip", skipReason));
                     }
 
                     if (factArgs.Count > 0)
@@ -1769,10 +1605,7 @@ internal partial class RoslynEmitter
         {
             var skippedFact = Attribute(ParseQualifiedName("Xunit.FactAttribute"))
                 .WithArgumentList(AttributeArgumentList(SingletonSeparatedList(
-                    AttributeArgument(LiteralExpression(
-                        SyntaxKind.StringLiteralExpression,
-                        Literal(skipReason)))
-                        .WithNameEquals(NameEquals("Skip")))));
+                    NamedStringArgument("Skip", skipReason))));
             attributeLists.Add(AttributeList(SingletonSeparatedList(skippedFact)));
         }
 
@@ -1838,11 +1671,7 @@ internal partial class RoslynEmitter
         if (skipReason != null)
         {
             theoryAttr = theoryAttr.WithArgumentList(
-                AttributeArgumentList(SingletonSeparatedList(
-                    AttributeArgument(LiteralExpression(
-                        SyntaxKind.StringLiteralExpression,
-                        Literal(skipReason)))
-                        .WithNameEquals(NameEquals("Skip")))));
+                AttributeArgumentList(SingletonSeparatedList(NamedStringArgument("Skip", skipReason))));
         }
         result.Add(AttributeList(SingletonSeparatedList(theoryAttr)));
 
@@ -1889,13 +1718,10 @@ internal partial class RoslynEmitter
 
     /// <summary>
     /// Builds [Xunit.MemberDataAttribute(nameof(global::Ns.X.VarMemberData), MemberType = typeof(global::Ns.X))]
-    /// for a @test.parametrize(VARIABLE) decorator. Also records the variable name so the module
-    /// class generation emits the companion MemberData wrapper property.
+    /// for a @test.parametrize(VARIABLE) decorator.
     /// </summary>
     private AttributeSyntax GenerateMemberDataAttribute(string variableName)
     {
-        _memberDataVariables.Add(variableName);
-
         // The members class, global::-rooted (#2039, F10): the attribute sits on a test method of a
         // sibling test class or user class, where a bare <X> is not in scope.
         var membersClass = CurrentModuleShape.MembersClassPath;
@@ -1951,7 +1777,7 @@ internal partial class RoslynEmitter
     {
         return expr switch
         {
-            StringLiteral strLit => LiteralExpression(SyntaxKind.StringLiteralExpression, Literal(strLit.Value)),
+            StringLiteral strLit => MakeStringLiteral(strLit.Value),
             IntegerLiteral intLit => GenerateIntegerLiteral(intLit),
             FloatLiteral floatLit => GenerateFloatLiteral(floatLit),
             BooleanLiteral boolLit => LiteralExpression(boolLit.Value ? SyntaxKind.TrueLiteralExpression : SyntaxKind.FalseLiteralExpression),
@@ -2008,9 +1834,7 @@ internal partial class RoslynEmitter
         // enclosing type's NestedTypes (not the global scope the emitter is positioned in), and
         // `_currentTypeSymbol` still holds that enclosing type here — consulted first so union-case
         // fields resolve (n17), exactly as GenerateClassMembers resolves a nested type symbol (#1729).
-        var unionSymbol =
-            _currentTypeSymbol?.NestedTypes.FirstOrDefault(n => n.Name == unionDef.Name)
-            ?? _context.LookupSymbol(unionDef.Name) as TypeSymbol;
+        var unionSymbol = DeclaredTypeSymbol(unionDef.Name);
 
         // Create abstract base class with public modifier
         var classDecl = ClassDeclaration(EscapedIdentifier(unionName))
@@ -2019,22 +1843,11 @@ internal partial class RoslynEmitter
                 Token(SyntaxKind.AbstractKeyword)));
 
         // Add C# attributes from unknown decorators
-        var unionAttributes = WithPythonNameAttribute(
-            GenerateAttributeListsFromDecorators(unionDef.Decorators), unionSymbol);
-        if (unionAttributes.Count > 0)
-        {
-            classDecl = classDecl.WithAttributeLists(unionAttributes);
-        }
+        classDecl = classDecl.WithAttributeLists(WithPythonNameAttribute(
+            GenerateAttributeListsFromDecorators(unionDef.Decorators), unionSymbol));
 
         // Add type parameters if generic
-        if (unionDef.TypeParameters.Length > 0)
-        {
-            var typeParams = unionDef.TypeParameters
-                .Select(GenerateTypeParameterSyntax)
-                .ToArray();
-            classDecl = classDecl
-                .WithTypeParameterList(TypeParameterList(SeparatedList(typeParams)));
-        }
+        classDecl = classDecl.WithTypeParameterList(GenerateTypeParameterList(unionDef.TypeParameters));
 
         // Generate members: private constructor + sealed case classes
         var members = new List<MemberDeclarationSyntax>();
@@ -2063,13 +1876,7 @@ internal partial class RoslynEmitter
 
         classDecl = classDecl.WithMembers(List(members));
 
-        // Add XML documentation from docstring if present
-        if (!string.IsNullOrEmpty(unionDef.DocString))
-        {
-            classDecl = classDecl.WithLeadingTrivia(GenerateXmlDocComment(unionDef.DocString));
-        }
-
-        return classDecl;
+        return WithDocComment(classDecl, unionDef.DocString);
     }
 
     private ClassDeclarationSyntax GenerateUnionCaseClass(
@@ -2218,23 +2025,11 @@ internal partial class RoslynEmitter
             .WithParameterList(ParameterList(SeparatedList(parameters)));
 
         // Add type parameters if generic
-        if (delegateDef.TypeParameters.Length > 0)
-        {
-            var typeParams = delegateDef.TypeParameters
-                .Select(GenerateTypeParameterSyntax)
-                .ToArray();
-            delegateDecl = delegateDecl
-                .WithTypeParameterList(TypeParameterList(SeparatedList(typeParams)))
-                .WithConstraintClauses(GenerateConstraintClauses(delegateDef.TypeParameters));
-        }
+        delegateDecl = delegateDecl
+            .WithTypeParameterList(GenerateTypeParameterList(delegateDef.TypeParameters))
+            .WithConstraintClauses(GenerateConstraintClauses(delegateDef.TypeParameters));
 
-        // Add XML documentation from docstring if present
-        if (!string.IsNullOrEmpty(delegateDef.DocString))
-        {
-            delegateDecl = delegateDecl.WithLeadingTrivia(GenerateXmlDocComment(delegateDef.DocString));
-        }
-
-        return delegateDecl;
+        return WithDocComment(delegateDecl, delegateDef.DocString);
     }
 
     #endregion

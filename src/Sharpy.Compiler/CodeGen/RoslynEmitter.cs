@@ -164,6 +164,34 @@ internal partial class RoslynEmitter : ICodeEmitter
     private void HoistEvaluation(StatementSyntax stmt)
         => _sinks.Peek().Evaluations.Add(stmt);
 
+    /// <summary>Re-hoists captured evaluation statements into the enclosing sink, in order.</summary>
+    private void HoistEvaluations(List<StatementSyntax> stmts)
+    {
+        foreach (var stmt in stmts)
+            HoistEvaluation(stmt);
+    }
+
+    /// <summary>
+    /// Hoists each statement but the last as an evaluation, in order, and returns the last, for a
+    /// lowering whose caller takes one statement. The list is never empty.
+    /// </summary>
+    private StatementSyntax HoistAllButLast(List<StatementSyntax> statements)
+    {
+        for (int i = 0; i < statements.Count - 1; i++)
+            HoistEvaluation(statements[i]);
+        return statements[^1];
+    }
+
+    /// <summary>
+    /// Hoists <c>var name = value;</c> as an evaluation and returns the read of it. The caller allocates
+    /// the name and generates the value first, in the order it needs.
+    /// </summary>
+    private IdentifierNameSyntax HoistToTemp(SyntaxToken name, ExpressionSyntax value)
+    {
+        HoistEvaluation(DeclareVar(name, value));
+        return IdentifierName(name);
+    }
+
     /// <summary>
     /// Runs <paramref name="generate"/> under a manufactured evaluation sink and returns the
     /// evaluation statements it produced, for the caller to place where the construct evaluates
@@ -198,6 +226,13 @@ internal partial class RoslynEmitter : ICodeEmitter
     /// declarations first. Used where the generated statements land in a block that is itself the
     /// Python scope for anything declared inside it (a lambda body, a comprehension loop body).
     /// </summary>
+    /// <remarks>
+    /// The loop-building comprehension lowerings use it to place what a sub-expression hoists (e.g. a
+    /// nested or async comprehension's temp and its <c>await foreach</c>) where that sub-expression is
+    /// evaluated: for an element, key, value or spread inside the innermost loop body, rebuilt per
+    /// outer iteration with the loop variable in scope; for an iterator or a condition before its loop
+    /// or its <c>if</c>. Otherwise it would land at the statement boundary above the outer loop (#1000).
+    /// </remarks>
     private List<StatementSyntax> WithScopeSink(System.Action generate)
     {
         var sink = new HoistSink(HoistSinkKind.Scope);
@@ -337,18 +372,11 @@ internal partial class RoslynEmitter : ICodeEmitter
 
         for (int i = 0; i < operands.Count; i++)
         {
-            foreach (var eval in capturedEvals[i])
-                HoistEvaluation(eval);
+            HoistEvaluations(capturedEvals[i]);
 
             if (needsCapture[i])
             {
-                var tempName = GenerateTempVarName("arg");
-                HoistEvaluation(LocalDeclarationStatement(
-                    VariableDeclaration(IdentifierName("var"))
-                        .WithVariables(SingletonSeparatedList(
-                            VariableDeclarator(Identifier(tempName))
-                                .WithInitializer(EqualsValueClause(results[i]))))));
-                results[i] = IdentifierName(tempName);
+                results[i] = HoistToTemp(Identifier(GenerateTempVarName("arg")), results[i]);
             }
         }
 
@@ -466,12 +494,6 @@ internal partial class RoslynEmitter : ICodeEmitter
     // so this map is what keeps it from being qualified to this module.
     private readonly Dictionary<Symbol, string[]> _importedMemberContainers =
         new(ReferenceEqualityComparer.Instance);
-
-    // Module-level variable names (original Sharpy names) referenced by
-    // @test.parametrize(VARIABLE) decorators. Populated by a pre-scan in
-    // GenerateModuleMembers; each entry gets a companion MemberData wrapper property
-    // on the module class satisfying xUnit's IEnumerable<object[]> contract.
-    private readonly HashSet<string> _memberDataVariables = new();
 
     // Collects module-level @test.fixture functions during module member generation. Each is
     // emitted as a sibling fixture class (parameterless constructor for setup, optional
@@ -622,12 +644,26 @@ internal partial class RoslynEmitter : ICodeEmitter
         if (func.IsAsync || _context.Ir.GeneratorQualifiedName(func) is not { } qualifiedName)
             return null;
 
-        return AttributeList(SingletonSeparatedList(
-            Attribute(MakeGlobalQualifiedName("Sharpy", "SharpyGenerator"),
-                AttributeArgumentList(SingletonSeparatedList(
-                    AttributeArgument(LiteralExpression(
-                        SyntaxKind.StringLiteralExpression, Literal(qualifiedName))))))));
+        return StringAttribute(MakeGlobalQualifiedName("Sharpy", "SharpyGenerator"), qualifiedName);
     }
+
+    /// <summary><c>[name("argument")]</c>. The caller spells the name (<c>global::</c>-rooted or plain).</summary>
+    private static AttributeListSyntax StringAttribute(NameSyntax name, string argument)
+        => AttributeList(SingletonSeparatedList(Attribute(name,
+            AttributeArgumentList(SingletonSeparatedList(AttributeArgument(MakeStringLiteral(argument)))))));
+
+    /// <summary><c>[name("first", "second")]</c>.</summary>
+    private static AttributeListSyntax StringAttribute(NameSyntax name, string first, string second)
+        => AttributeList(SingletonSeparatedList(Attribute(name,
+            AttributeArgumentList(SeparatedList(new[]
+            {
+                AttributeArgument(MakeStringLiteral(first)),
+                AttributeArgument(MakeStringLiteral(second)),
+            })))));
+
+    /// <summary><c>name = "value"</c> in an attribute's argument list.</summary>
+    private static AttributeArgumentSyntax NamedStringArgument(string name, string value)
+        => AttributeArgument(MakeStringLiteral(value)).WithNameEquals(NameEquals(name));
 
     /// <summary>
     /// Sets the generator scope flag and returns a disposable that restores the previous value.
@@ -678,46 +714,37 @@ internal partial class RoslynEmitter : ICodeEmitter
     }
 
     /// <summary>
+    /// <c>System.Collections.Generic.name&lt;T&gt;</c>, without <c>global::</c>.
+    /// </summary>
+    private static NameSyntax WrapInCollectionsGeneric(string name, TypeSyntax elementType)
+        => QualifiedName(
+            QualifiedName(
+                QualifiedName(IdentifierName("System"), IdentifierName("Collections")),
+                IdentifierName("Generic")),
+            GenericName(name)
+                .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(elementType))));
+
+    /// <summary>
     /// Wraps a type T in System.Collections.Generic.IEnumerable&lt;T&gt;.
     /// Used for standalone generator functions whose annotated return type is the element type.
     /// </summary>
     private static NameSyntax WrapInIEnumerable(TypeSyntax elementType)
-    {
-        return QualifiedName(
-            QualifiedName(
-                QualifiedName(IdentifierName("System"), IdentifierName("Collections")),
-                IdentifierName("Generic")),
-            GenericName("IEnumerable")
-                .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(elementType))));
-    }
+        => WrapInCollectionsGeneric("IEnumerable", elementType);
 
     /// <summary>
     /// Wraps a type T in System.Collections.Generic.IAsyncEnumerable&lt;T&gt;.
     /// Used for async generator functions (async def with yield).
     /// </summary>
     private static NameSyntax WrapInIAsyncEnumerable(TypeSyntax elementType)
-    {
-        return QualifiedName(
-            QualifiedName(
-                QualifiedName(IdentifierName("System"), IdentifierName("Collections")),
-                IdentifierName("Generic")),
-            GenericName("IAsyncEnumerable")
-                .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(elementType))));
-    }
+        => WrapInCollectionsGeneric("IAsyncEnumerable", elementType);
 
     /// <summary>
     /// Wraps a type T in System.Collections.Generic.IEnumerator&lt;T&gt;.
-    /// Used for generator __iter__ (GetEnumerator) and __reversed__ (GetReverseEnumerator).
+    /// Used for generator __iter__ (GetEnumerator) and __reversed__ (GetReverseEnumerator), and for
+    /// the member <see cref="GenerateEnumerableBridgeMembers"/> adds.
     /// </summary>
     private static NameSyntax WrapInIEnumerator(TypeSyntax elementType)
-    {
-        return QualifiedName(
-            QualifiedName(
-                QualifiedName(IdentifierName("System"), IdentifierName("Collections")),
-                IdentifierName("Generic")),
-            GenericName("IEnumerator")
-                .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(elementType))));
-    }
+        => WrapInCollectionsGeneric("IEnumerator", elementType);
 
     /// <summary>
     /// Wraps a type T in System.Threading.Tasks.Task&lt;T&gt;.
@@ -779,13 +806,74 @@ internal partial class RoslynEmitter : ICodeEmitter
     /// <param name="parts">The namespace/type segments after global:: (e.g., "Sharpy", "Builtins", "Len").</param>
     internal static NameSyntax MakeGlobalQualifiedName(params string[] parts)
     {
-        NameSyntax name = AliasQualifiedName(
-            IdentifierName(Token(SyntaxKind.GlobalKeyword)),
-            EscapedIdentifierName(parts[0]));
+        var name = MakeGlobalQualifiedName(parts[0]);
         for (int i = 1; i < parts.Length; i++)
             name = QualifiedName(name, EscapedIdentifierName(parts[i]));
         return name;
     }
+
+    /// <summary><c>global::first</c>, without the <c>params</c> array.</summary>
+    internal static NameSyntax MakeGlobalQualifiedName(string first) =>
+        AliasQualifiedName(IdentifierName(Token(SyntaxKind.GlobalKeyword)), EscapedIdentifierName(first));
+
+    /// <summary><c>global::first.second</c>, without the <c>params</c> array.</summary>
+    internal static NameSyntax MakeGlobalQualifiedName(string first, string second) =>
+        QualifiedName(MakeGlobalQualifiedName(first), EscapedIdentifierName(second));
+
+    /// <summary>
+    /// <c>type.method(arguments)</c> over a type name. The caller passes the spelling of
+    /// <paramref name="type"/> (<c>global::</c> or plain), so the receiver is always primary and needs no
+    /// <see cref="EmittedTreePrecedence"/> operand. An argument with a name or a <c>ref</c> kind goes
+    /// through this overload; the others take plain values.
+    /// </summary>
+    private static InvocationExpressionSyntax StaticCall(
+        TypeSyntax type, SimpleNameSyntax method, SeparatedSyntaxList<ArgumentSyntax> arguments) =>
+        InvocationExpression(
+            MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, type, method),
+            ArgumentList(arguments));
+
+    private static InvocationExpressionSyntax StaticCall(
+        TypeSyntax type, SimpleNameSyntax method, ExpressionSyntax argument) =>
+        StaticCall(type, method, SingletonSeparatedList(Argument(argument)));
+
+    private static InvocationExpressionSyntax StaticCall(
+        TypeSyntax type, SimpleNameSyntax method, ExpressionSyntax first, ExpressionSyntax second) =>
+        StaticCall(type, method, SeparatedList(new[] { Argument(first), Argument(second) }));
+
+    private static InvocationExpressionSyntax StaticCall(
+        TypeSyntax type, SimpleNameSyntax method,
+        ExpressionSyntax first, ExpressionSyntax second, ExpressionSyntax third) =>
+        StaticCall(type, method, SeparatedList(new[] { Argument(first), Argument(second), Argument(third) }));
+
+    /// <summary>
+    /// <c>type.method&lt;char, string&gt;(source, char.ToString)</c>: turns a CLR sequence of
+    /// <c>char</c> into one of one-character strings.
+    /// </summary>
+    private static InvocationExpressionSyntax CharToStringProjection(
+        NameSyntax type, string method, ExpressionSyntax source) =>
+        StaticCall(
+            type,
+            GenericName(Identifier(method))
+                .WithTypeArgumentList(TypeArgumentList(SeparatedList(new TypeSyntax[]
+                {
+                    PredefinedType(Token(SyntaxKind.CharKeyword)),
+                    PredefinedType(Token(SyntaxKind.StringKeyword))
+                }))),
+            source,
+            MemberAccessExpression(
+                SyntaxKind.SimpleMemberAccessExpression,
+                PredefinedType(Token(SyntaxKind.CharKeyword)),
+                IdentifierName(nameof(char.ToString))));
+
+    /// <summary>
+    /// <c>chain.method(lambda)</c> over finished syntax: one step of a generator expression's LINQ chain.
+    /// <paramref name="chain"/> is spliced as it is, not as an <see cref="EmittedTreePrecedence"/> operand.
+    /// </summary>
+    private static InvocationExpressionSyntax LinqCall(
+        ExpressionSyntax chain, string method, LambdaExpressionSyntax lambda) =>
+        InvocationExpression(
+            MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, chain, IdentifierName(method)),
+            ArgumentList(SingletonSeparatedList(Argument(lambda))));
 
     /// <summary>
     /// Parses a C# name that may carry a <c>global::</c> alias prefix into proper Roslyn syntax. A
@@ -838,15 +926,54 @@ internal partial class RoslynEmitter : ICodeEmitter
     };
 
     /// <summary>
-    /// Builds the array type for a variadic (<c>params</c>) parameter with a parser-shaped rank
-    /// specifier. The rank must carry an <see cref="OmittedArraySizeExpressionSyntax"/> — a bare
-    /// <c>ArrayRankSpecifier()</c> has an empty size list, which prints identically (<c>T[]</c>)
-    /// but binds as a different array shape under direct tree handoff (CS0225, #1095).
+    /// Builds the array type <c>T[]</c>, of a variadic (<c>params</c>) parameter or of a
+    /// <see cref="NewArray"/>, with a parser-shaped rank specifier. The rank must carry an
+    /// <see cref="OmittedArraySizeExpressionSyntax"/> — a bare <c>ArrayRankSpecifier()</c> has an
+    /// empty size list, which prints identically (<c>T[]</c>) but binds as a different array shape
+    /// under direct tree handoff (CS0225, #1095).
     /// </summary>
     private static ArrayTypeSyntax VariadicArrayType(TypeSyntax elementType) =>
         ArrayType(elementType)
             .WithRankSpecifiers(SingletonList(ArrayRankSpecifier(
                 SingletonSeparatedList<ExpressionSyntax>(OmittedArraySizeExpression()))));
+
+    /// <summary>
+    /// A parameter of a mapped type: <c>type name</c>, or <c>params type[] name</c> when it is
+    /// variadic. A default is the caller's to add.
+    /// </summary>
+    private static ParameterSyntax MappedParameter(string csharpName, TypeSyntax type, bool isVariadic)
+    {
+        var parameter = Parameter(EscapedIdentifier(csharpName))
+            .WithType(isVariadic ? VariadicArrayType(type) : type);
+        return isVariadic
+            ? parameter.WithModifiers(TokenList(Token(SyntaxKind.ParamsKeyword)))
+            : parameter;
+    }
+
+    /// <summary>
+    /// Builds <c>new T[] { … }</c> over finished elements. <paramref name="elements"/> is enumerated
+    /// during the call, so a caller may reuse its buffer afterwards.
+    /// </summary>
+    private static ArrayCreationExpressionSyntax NewArray(
+        TypeSyntax elementType, IEnumerable<ExpressionSyntax> elements) =>
+        ArrayCreationExpression(VariadicArrayType(elementType))
+            .WithInitializer(InitializerExpression(
+                SyntaxKind.ArrayInitializerExpression, SeparatedList(elements)));
+
+    /// <summary><c>System.ValueTuple.Create(args)</c>. See <see cref="ValueTupleTypeAccess"/> for the receiver.</summary>
+    private static ExpressionSyntax ValueTupleCreate(SeparatedSyntaxList<ArgumentSyntax> args) =>
+        InvocationExpression(
+            MemberAccessExpression(
+                SyntaxKind.SimpleMemberAccessExpression, ValueTupleTypeAccess(), IdentifierName("Create")),
+            ArgumentList(args));
+
+    /// <summary>
+    /// An unnamed tuple of finished elements: <c>(a, b, …)</c>, or <c>System.ValueTuple.Create(…)</c> for fewer
+    /// than two, because a C# tuple literal requires at least two. C# nests more than seven elements
+    /// (<c>ValueTuple&lt;…, TRest&gt;</c>) by itself.
+    /// </summary>
+    private static ExpressionSyntax TupleOf(SeparatedSyntaxList<ArgumentSyntax> args) =>
+        args.Count < 2 ? ValueTupleCreate(args) : TupleExpression(args);
 
     /// <summary>
     /// Builds an <see cref="IdentifierNameSyntax"/> from a C# name that may be a verbatim
@@ -861,6 +988,46 @@ internal partial class RoslynEmitter : ICodeEmitter
         IdentifierName(EscapedIdentifier(csharpName));
 
     /// <summary>
+    /// Builds <c>new T() { … }</c>, the initializer attached when it is empty too. An element is a
+    /// finished expression or a <see cref="KeyValueInitializer"/>.
+    /// </summary>
+    private static ObjectCreationExpressionSyntax NewCollection(
+        TypeSyntax type, IEnumerable<ExpressionSyntax> elements) =>
+        ObjectCreationExpression(type)
+            .WithArgumentList(ArgumentList())
+            .WithInitializer(InitializerExpression(
+                SyntaxKind.CollectionInitializerExpression, SeparatedList(elements)));
+
+    /// <summary>Builds <c>{ key, value }</c>, one entry of a dict's collection initializer.</summary>
+    private static InitializerExpressionSyntax KeyValueInitializer(ExpressionSyntax key, ExpressionSyntax value) =>
+        InitializerExpression(
+            SyntaxKind.ComplexElementInitializerExpression, SeparatedList(new[] { key, value }));
+
+    /// <summary>
+    /// Builds <c>receiver.method(argument);</c>. The receiver is taken as it is, with no parentheses
+    /// added.
+    /// </summary>
+    private static ExpressionStatementSyntax MethodCallStatement(
+        ExpressionSyntax receiver, string method, ArgumentSyntax argument) =>
+        ExpressionStatement(InvocationExpression(
+            MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, receiver, IdentifierName(method)),
+            ArgumentList(SingletonSeparatedList(argument))));
+
+    /// <summary>Builds <c>target.method(argument);</c> over a generated temp.</summary>
+    private static ExpressionStatementSyntax MethodCallStatement(
+        string target, string method, ExpressionSyntax argument) =>
+        MethodCallStatement(IdentifierName(target), method, Argument(argument));
+
+    /// <summary>Builds <c>target[key] = value;</c> over a generated temp.</summary>
+    private static ExpressionStatementSyntax IndexStoreStatement(
+        string target, ExpressionSyntax key, ExpressionSyntax value) =>
+        ExpressionStatement(AssignmentExpression(
+            SyntaxKind.SimpleAssignmentExpression,
+            ElementAccessExpression(IdentifierName(target))
+                .WithArgumentList(BracketedArgumentList(SingletonSeparatedList(Argument(key)))),
+            value));
+
+    /// <summary>
     /// Token counterpart of <see cref="EscapedIdentifierName"/>: builds an identifier
     /// <see cref="SyntaxToken"/> from a C# name that may be a verbatim (<c>@</c>-escaped) identifier,
     /// with the same Text/ValueText split Roslyn's parser produces (Text <c>"@default"</c>, ValueText
@@ -873,6 +1040,150 @@ internal partial class RoslynEmitter : ICodeEmitter
         csharpName.StartsWith("@", StringComparison.Ordinal)
             ? Identifier(TriviaList(), SyntaxKind.IdentifierToken, csharpName, csharpName[1..], TriviaList())
             : Identifier(csharpName);
+
+    /// <summary>
+    /// Builds <c>T name = initializer;</c>. The caller passes the name token it means: a name that may
+    /// be <c>@</c>-escaped goes through <see cref="EscapedIdentifier"/>, whose ValueText differs from
+    /// <see cref="Identifier(string)"/>'s while the printed text does not.
+    /// </summary>
+    private static LocalDeclarationStatementSyntax DeclareLocal(
+        TypeSyntax type, SyntaxToken name, ExpressionSyntax initializer) =>
+        LocalDeclarationStatement(VariableDeclaration(type, SingletonSeparatedList(
+            VariableDeclarator(name, argumentList: null, EqualsValueClause(initializer)))));
+
+    /// <summary>Builds <c>var name = initializer;</c>. See <see cref="DeclareLocal"/> for the name token.</summary>
+    private static LocalDeclarationStatementSyntax DeclareVar(SyntaxToken name, ExpressionSyntax initializer) =>
+        DeclareLocal(IdentifierName("var"), name, initializer);
+
+    /// <summary>
+    /// Builds a delegating accessor of an <c>lru_cache</c> function,
+    /// <c>T NameMember() =&gt; cacheField.Member();</c>.
+    /// </summary>
+    private static MethodDeclarationSyntax LruCacheAccessor(
+        TypeSyntax returnType, string publicName, string cacheFieldName, string cacheMember, SyntaxTokenList modifiers) =>
+        MethodDeclaration(returnType, publicName + cacheMember)
+            .WithModifiers(modifiers)
+            .WithParameterList(ParameterList())
+            .WithExpressionBody(ArrowExpressionClause(InvocationExpression(
+                MemberAccessExpression(
+                    SyntaxKind.SimpleMemberAccessExpression,
+                    IdentifierName(cacheFieldName),
+                    IdentifierName(cacheMember)))))
+            .WithSemicolonToken(Token(SyntaxKind.SemicolonToken));
+
+    /// <summary>Builds a property's storage, <c>private [static] T name [= initializer];</c>.</summary>
+    private static FieldDeclarationSyntax BackingField(
+        TypeSyntax type, string name, bool isStatic, ExpressionSyntax? initializer)
+    {
+        var variable = VariableDeclarator(EscapedIdentifier(name));
+        if (initializer != null)
+            variable = variable.WithInitializer(EqualsValueClause(initializer));
+
+        return FieldDeclaration(VariableDeclaration(type).WithVariables(SingletonSeparatedList(variable)))
+            .WithModifiers(isStatic
+                ? TokenList(Token(SyntaxKind.PrivateKeyword), Token(SyntaxKind.StaticKeyword))
+                : TokenList(Token(SyntaxKind.PrivateKeyword)));
+    }
+
+    /// <summary>
+    /// Builds <c>this.name = value;</c>. The name is a plain <see cref="IdentifierName(string)"/>: an
+    /// <c>@</c> in it stays in the token's ValueText, unlike <see cref="EscapedIdentifierName"/>'s.
+    /// </summary>
+    private static ExpressionStatementSyntax AssignThisMember(string csharpName, ExpressionSyntax value) =>
+        ExpressionStatement(AssignmentExpression(
+            SyntaxKind.SimpleAssignmentExpression,
+            MemberAccessExpression(
+                SyntaxKind.SimpleMemberAccessExpression, ThisExpression(), IdentifierName(csharpName)),
+            value));
+
+    /// <summary>Builds <c>name = value;</c> for a generated temp.</summary>
+    private static ExpressionStatementSyntax AssignTemp(string name, ExpressionSyntax value) =>
+        ExpressionStatement(AssignmentExpression(
+            SyntaxKind.SimpleAssignmentExpression, EscapedIdentifierName(name), value));
+
+    /// <summary>
+    /// The null constant pattern: <c>null</c>, or <c>not null</c> when <paramref name="negated"/>. A test
+    /// through it never binds a user <c>operator ==</c> (#2224), as <c>== null</c> would.
+    /// </summary>
+    private static PatternSyntax NullPattern(bool negated = false)
+    {
+        PatternSyntax pattern = ConstantPattern(LiteralExpression(SyntaxKind.NullLiteralExpression));
+        return negated ? UnaryPattern(Token(SyntaxKind.NotKeyword), pattern) : pattern;
+    }
+
+    /// <summary>
+    /// <c>type (sub, ...)</c>, or <c>(sub, ...)</c> when <paramref name="type"/> is null: a pattern over
+    /// the elements of a tuple or the outputs of a <c>Deconstruct</c>.
+    /// </summary>
+    private static RecursivePatternSyntax PositionalOf(TypeSyntax? type, params SubpatternSyntax[] subs)
+    {
+        var pattern = RecursivePattern().WithPositionalPatternClause(PositionalPatternClause(SeparatedList(subs)));
+        return type != null ? pattern.WithType(type) : pattern;
+    }
+
+    /// <summary>
+    /// <c>type { Field: sub, ... }</c>, or <c>{ Field: sub, ... }</c> when <paramref name="type"/> is null.
+    /// </summary>
+    private static RecursivePatternSyntax PropertiesOf(TypeSyntax? type, List<SubpatternSyntax> subs)
+    {
+        var pattern = RecursivePattern().WithPropertyPatternClause(PropertyPatternClause(SeparatedList(subs)));
+        return type != null ? pattern.WithType(type) : pattern;
+    }
+
+    /// <summary><c>Field: sub</c> for a field given by its Sharpy name.</summary>
+    private static SubpatternSyntax FieldSubpattern(string fieldName, PatternSyntax sub) =>
+        Subpattern(sub).WithNameColon(NameColon(EscapedIdentifierName(
+            NameMangler.Transform(fieldName, NameContext.Field))));
+
+    /// <summary>
+    /// Builds <c>{ evals; last }</c>: hoisted statements and the statement they come before. It is a
+    /// block even when nothing was hoisted; see <see cref="AfterEvals"/>.
+    /// </summary>
+    private static BlockSyntax BlockAfter(List<StatementSyntax> evals, StatementSyntax last)
+    {
+        if (evals.Count == 0)
+            return Block(last);
+
+        var statements = new List<StatementSyntax>(evals.Count + 1);
+        statements.AddRange(evals);
+        statements.Add(last);
+        return Block(statements);
+    }
+
+    /// <summary>
+    /// <paramref name="last"/> on its own when nothing was hoisted, with no braces added, else
+    /// <see cref="BlockAfter"/>.
+    /// </summary>
+    private static StatementSyntax AfterEvals(List<StatementSyntax> evals, StatementSyntax last) =>
+        evals.Count == 0 ? last : BlockAfter(evals, last);
+
+    /// <summary>Builds <c>Xunit.Assert.method(args);</c>, in the plain spelling (no <c>global::</c>).</summary>
+    private static StatementSyntax XunitAssert(SimpleNameSyntax method, params ArgumentSyntax[] args) =>
+        ExpressionStatement(StaticCall(ParseQualifiedName("Xunit.Assert"), method, SeparatedList(args)));
+
+    /// <summary>
+    /// Builds <c>Xunit.Assert.method(arg);</c>, with the message of the user's <c>assert</c> as the second
+    /// argument when there is one.
+    /// </summary>
+    private static StatementSyntax XunitAssertWithMessage(
+        SimpleNameSyntax method, ExpressionSyntax arg, ExpressionSyntax? message) =>
+        message == null
+            ? XunitAssert(method, Argument(arg))
+            : XunitAssert(method, Argument(arg), Argument(message));
+
+    /// <summary>The statement itself when it is a block, else a block that holds it alone.</summary>
+    private static BlockSyntax AsBlock(StatementSyntax statement) =>
+        statement as BlockSyntax ?? Block(statement);
+
+    /// <summary>
+    /// Builds <c>[await] foreach (var temp in iterator) body</c> over a finished body. The name is a
+    /// generated temp, so it is never <c>@</c>-escaped.
+    /// </summary>
+    private static StatementSyntax ForEachVar(string temp, ExpressionSyntax iterator, BlockSyntax body, bool isAsync)
+    {
+        var loop = ForEachStatement(IdentifierName("var"), Identifier(temp), iterator, body);
+        return isAsync ? loop.WithAwaitKeyword(Token(SyntaxKind.AwaitKeyword)) : loop;
+    }
 
     /// <summary>
     /// Identifier token for a type-parameter name, which — unlike every other name reaching the
@@ -896,7 +1207,7 @@ internal partial class RoslynEmitter : ICodeEmitter
     /// Resolve the C# name for a variable using CodeGenInfo. Returns null only when the symbol
     /// has no CodeGenInfo at all (unresolved references). Since #1560, all locals have CodeGenInfo.
     /// </summary>
-    private string? TryGetCSharpNameFromCodeGenInfo(string sharpyName, bool isNewDeclaration)
+    private string? TryGetCSharpNameFromCodeGenInfo(string sharpyName)
     {
         var symbol = _context.LookupSymbol(sharpyName);
         if (symbol == null)
@@ -910,7 +1221,7 @@ internal partial class RoslynEmitter : ICodeEmitter
         return _nameResolutionService.TryResolveFromCodeGenInfo(
             symbol,
             info,
-            isNewDeclaration,
+            isNewDeclaration: false,
             _forceModuleLevelFields);
     }
 
@@ -947,8 +1258,7 @@ internal partial class RoslynEmitter : ICodeEmitter
         if (info == null)
             return null;
         var resolved = _nameResolutionService.TryResolveFromCodeGenInfo(
-            symbol, info, isNewDeclaration, _forceModuleLevelFields)
-            ?? info.GetVersionedCSharpName();
+            symbol, info, isNewDeclaration, _forceModuleLevelFields);
         if (!isNewDeclaration && _parameterNameOverrides != null
             && _parameterNameOverrides.TryGetValue(resolved, out var overrideName))
             return overrideName;
@@ -989,7 +1299,7 @@ internal partial class RoslynEmitter : ICodeEmitter
         }
 
         // Try CodeGenInfo-based resolution (handles all locals, module-level vars, imports)
-        var codeGenName = TryGetCSharpNameFromCodeGenInfo(name, isNewDeclaration);
+        var codeGenName = TryGetCSharpNameFromCodeGenInfo(name);
         if (codeGenName != null)
             return codeGenName;
 
@@ -1004,8 +1314,7 @@ internal partial class RoslynEmitter : ICodeEmitter
         // resolve via NameCasing. Only fires when the symbol table has a FunctionSymbol
         // and nothing else — a lambda assigned to a variable has a VariableSymbol whose
         // CodeGenInfo was already tried above.
-        if (!isNewDeclaration && symbol is FunctionSymbol
-            && GetCodeGenInfo(symbol) == null)
+        if (!isNewDeclaration && symbol is FunctionSymbol)
             return NameCasing.ResolveMethod(name, isBacktickEscaped);
 
         // Fallback for names with NO symbol at all (AST-only unit tests, unresolved references).
@@ -1115,18 +1424,15 @@ internal partial class RoslynEmitter : ICodeEmitter
     /// Since #1560, every local variable has CodeGenInfo assigned by LocalNameAllocator.
     /// A VariableSymbol without CodeGenInfo is an allocator bug and throws.
     /// </remarks>
-    private string GetCSharpNameForSymbol(Symbol symbol, bool isNewDeclaration = false)
+    private string GetCSharpNameForSymbol(Symbol symbol)
     {
         var info = GetCodeGenInfo(symbol);
         if (info != null)
         {
             // Route through TryResolveFromCodeGenInfo to honour _forceModuleLevelFields
             // (module-level vars with execution-order issues use PascalCase when forced).
-            var resolved = _nameResolutionService.TryResolveFromCodeGenInfo(
-                symbol, info, isNewDeclaration, _forceModuleLevelFields);
-            if (resolved != null)
-                return resolved;
-            return info.GetVersionedCSharpName();
+            return _nameResolutionService.TryResolveFromCodeGenInfo(
+                symbol, info, isNewDeclaration: false, _forceModuleLevelFields);
         }
 
         // For non-variable symbols, delegate to NameResolutionService
@@ -1141,39 +1447,11 @@ internal partial class RoslynEmitter : ICodeEmitter
     }
 
     /// <summary>
-    /// Check if a symbol is a module-level constant using CodeGenInfo.
-    /// </summary>
-    private bool IsModuleLevelConstant(Symbol symbol)
-    {
-        var info = GetCodeGenInfo(symbol);
-        return info?.IsModuleLevel == true && info.IsConstant;
-    }
-
-    /// <summary>
-    /// Check if a symbol is a module-level variable (not constant) using CodeGenInfo.
-    /// </summary>
-    private bool IsModuleLevelVariable(Symbol symbol)
-    {
-        var info = GetCodeGenInfo(symbol);
-        return info?.IsModuleLevel == true && !info.IsConstant;
-    }
-
-    /// <summary>
     /// Check if a symbol has execution order issues using CodeGenInfo.
     /// </summary>
     private bool HasExecutionOrderIssues(Symbol symbol)
     {
         return GetCodeGenInfo(symbol)?.HasExecutionOrderIssues == true;
-    }
-
-    /// <summary>
-    /// Check if a symbol is a from-import symbol using CodeGenInfo.
-    /// </summary>
-    private bool IsFromImportSymbol(Symbol symbol)
-    {
-        var info = GetCodeGenInfo(symbol);
-        return info?.ImportKind == ImportKind.FromImport ||
-               info?.ImportKind == ImportKind.FromImportWithAlias;
     }
 
     /// <summary>

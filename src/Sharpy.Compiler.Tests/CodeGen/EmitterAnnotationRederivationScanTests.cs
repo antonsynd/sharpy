@@ -37,9 +37,9 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 /// allowlist-bearing guard whose exemptions outnumber its subject.</para>
 ///
 /// <para><b>Non-vacuity.</b> Two positive controls, both anchored to literals:
-/// <see cref="OperatorEmitters_HoldTheSixLegitimateSites_PositiveControl"/> runs the SAME detector
+/// <see cref="OperatorEmitters_HoldTheThreeLegitimateSites_PositiveControl"/> runs the SAME detector
 /// over <c>RoslynEmitter.Operators.cs</c>, where the pattern legitimately occurs (an operator
-/// overload's C# return type IS its annotation) and must find exactly 6; and
+/// overload's C# return type IS its annotation) and must find exactly 3; and
 /// <see cref="Detector_FlagsEachSpelling_PositiveControl"/> plants each spelling in synthetic source.
 /// Without them an all-green run would be evidence about a detector that matches nothing.</para>
 ///
@@ -70,7 +70,7 @@ public class EmitterAnnotationRederivationScanTests
     /// an interface row for it. Anchored to a literal so the detector cannot silently stop
     /// matching.</summary>
     private const string ControlFileName = "RoslynEmitter.Operators.cs";
-    private const int ControlSiteCount = 6;
+    private const int ControlSiteCount = 3;
 
     // ---- the promised scan -------------------------------------------------------------------
 
@@ -145,7 +145,7 @@ public class EmitterAnnotationRederivationScanTests
     /// above.
     /// </summary>
     [Fact]
-    public void OperatorEmitters_HoldTheSixLegitimateSites_PositiveControl()
+    public void OperatorEmitters_HoldTheThreeLegitimateSites_PositiveControl()
     {
         var file = Path.Combine(EmitterBannedTokenScanTests.FindCodeGenSourceDirectory(), ControlFileName);
         File.Exists(file).Should().BeTrue($"{ControlFileName} is this scan's positive control");

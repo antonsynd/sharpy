@@ -1,0 +1,7 @@
+# From-imports in a project with no root namespace: container paths start at the module's own segments.
+from shapes import area, SIDES
+from pkg import greet, limit
+
+def main():
+    print(area(2, 3), SIDES)
+    print(greet("ada"), limit)

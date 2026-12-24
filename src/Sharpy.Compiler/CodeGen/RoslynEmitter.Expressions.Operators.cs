@@ -55,20 +55,14 @@ internal partial class RoslynEmitter
     /// </summary>
     private static ExpressionSyntax GenerateNoneTest(OperatorLoweringKind kind, ExpressionSyntax subject, bool negated)
     {
-        PatternSyntax NullPattern()
-        {
-            PatternSyntax pattern = ConstantPattern(LiteralExpression(SyntaxKind.NullLiteralExpression));
-            return negated ? UnaryPattern(Token(SyntaxKind.NotKeyword), pattern) : pattern;
-        }
-
         switch (kind)
         {
             case OperatorLoweringKind.OptionalNoneTest:
                 return Member(subject, negated ? "IsSome" : "IsNone");
             case OperatorLoweringKind.ReferenceNoneTest:
-                return IsPattern(subject, NullPattern());
+                return IsPattern(subject, NullPattern(negated));
             case OperatorLoweringKind.BoxedNoneTest:
-                return IsPattern(Cast(PredefinedType(Token(SyntaxKind.ObjectKeyword)), subject), NullPattern());
+                return IsPattern(Cast(PredefinedType(Token(SyntaxKind.ObjectKeyword)), subject), NullPattern(negated));
             default:
                 return Binary(negated ? SyntaxKind.NotEqualsExpression : SyntaxKind.EqualsExpression,
                     subject,
@@ -431,8 +425,7 @@ internal partial class RoslynEmitter
         var needleEvals = WithEvaluationSink(() => needle = GenerateExpression(needleNode));
         var containerEvals = WithEvaluationSink(() => container = GenerateExpression(containerNode));
 
-        foreach (var stmt in needleEvals)
-            HoistEvaluation(stmt);
+        HoistEvaluations(needleEvals);
 
         var needleEvaluated = false;
         if (containerEvals.Count > 0)
@@ -441,8 +434,7 @@ internal partial class RoslynEmitter
             needleEvaluated = true;
         }
 
-        foreach (var stmt in containerEvals)
-            HoistEvaluation(stmt);
+        HoistEvaluations(containerEvals);
 
         return (needle, container, needleEvaluated);
     }
@@ -509,11 +501,7 @@ internal partial class RoslynEmitter
     /// </summary>
     private ExpressionSyntax HoistBoundNeedle(TypeSyntax binding, ExpressionSyntax needle, string name)
     {
-        HoistEvaluation(LocalDeclarationStatement(
-            VariableDeclaration(binding)
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(Identifier(name))
-                        .WithInitializer(EqualsValueClause(needle))))));
+        HoistEvaluation(DeclareLocal(binding, Identifier(name), needle));
         return IdentifierName(name);
     }
 
@@ -537,8 +525,7 @@ internal partial class RoslynEmitter
         if (containerTestEvals.Count > 0)
         {
             HoistBoundNeedle(binding, needle, bound);
-            foreach (var stmt in containerTestEvals)
-                HoistEvaluation(stmt);
+            HoistEvaluations(containerTestEvals);
             return test;
         }
 
@@ -568,13 +555,12 @@ internal partial class RoslynEmitter
         if (_context.SemanticInfo?.GetIterableProjection(containerNode) is
             { Kind: IterableProjectionKind.Direct } iterated)
         {
-            return InvocationExpression(
-                    MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                        MakeGlobalQualifiedName("System", "Linq", "Enumerable"),
-                        GenericName(Identifier("Contains"))
-                            .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(
-                                _typeMapper.MapSemanticType(iterated.ElementType))))))
-                .AddArgumentListArguments(Argument(container), Argument(needle));
+            return StaticCall(
+                MakeGlobalQualifiedName("System", "Linq", "Enumerable"),
+                GenericName(Identifier("Contains"))
+                    .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(
+                        _typeMapper.MapSemanticType(iterated.ElementType)))),
+                container, needle);
         }
 
         var projected = ApplyIterableProjection(containerNode, container);
@@ -588,15 +574,7 @@ internal partial class RoslynEmitter
     /// (<see cref="OperatorLoweringKind.StringRepeatStrLeft"/>, #1623).
     /// </summary>
     private ExpressionSyntax GenerateStringRepeat(ExpressionSyntax str, ExpressionSyntax count)
-    {
-        return InvocationExpression(
-            MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                MakeGlobalQualifiedName("Sharpy", "StringHelpers"),
-                IdentifierName("Repeat")))
-            .AddArgumentListArguments(
-                Argument(str),
-                Argument(count));
-    }
+        => StaticCall(MakeGlobalQualifiedName("Sharpy", "StringHelpers"), IdentifierName("Repeat"), str, count);
 
     /// <summary>
     /// <c>global::Sharpy.StringHelpers.Repeat(count, str)</c> — <c>n * s</c> with the string on the
@@ -604,15 +582,7 @@ internal partial class RoslynEmitter
     /// (<c>int</c> and <c>long</c>), so the left operand is evaluated first (P93 D2, #2645).
     /// </summary>
     private ExpressionSyntax GenerateCountFirstStringRepeat(ExpressionSyntax count, ExpressionSyntax str)
-    {
-        return InvocationExpression(
-            MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                MakeGlobalQualifiedName("Sharpy", "StringHelpers"),
-                IdentifierName("Repeat")))
-            .AddArgumentListArguments(
-                Argument(count),
-                Argument(str));
-    }
+        => StaticCall(MakeGlobalQualifiedName("Sharpy", "StringHelpers"), IdentifierName("Repeat"), count, str);
 
     /// <summary>
     /// Generate a matrix-multiplication call: <c>left @ right → left.MatMul(right)</c>.
@@ -870,11 +840,7 @@ internal partial class RoslynEmitter
                 && (leftAst is NoneLiteral) != (rightAst is NoneLiteral))
             {
                 var operand = leftAst is NoneLiteral ? right : left;
-                PatternSyntax nullPattern = ConstantPattern(
-                    LiteralExpression(SyntaxKind.NullLiteralExpression));
-                if (kind == SyntaxKind.NotEqualsExpression)
-                    nullPattern = UnaryPattern(Token(SyntaxKind.NotKeyword), nullPattern);
-                return IsPattern(operand, nullPattern);
+                return IsPattern(operand, NullPattern(negated: kind == SyntaxKind.NotEqualsExpression));
             }
 
             if (equalityLowering is BinaryOpLowering.NativeOperator or BinaryOpLowering.NoneCheck)
@@ -1063,8 +1029,7 @@ internal partial class RoslynEmitter
         // to the chain) or is a bare name operand 1's hoists rebind, or when link 0 binds it as a
         // membership needle: then the local takes the needle's binding type, and a bare name is read
         // before the container can rebind it (P93 D2).
-        foreach (var stmt in operandEvals[0])
-            HoistEvaluation(stmt);
+        HoistEvaluations(operandEvals[0]);
         if (operandEvals[1].Count > 0)
         {
             if (needleBindings[0] is { } headBinding)
@@ -1075,17 +1040,10 @@ internal partial class RoslynEmitter
             else if (!IsSideEffectFree(chain.Operands[0])
                 || (chain.Operands[0] is Parser.Ast.Identifier && HoistRebindsARead(operandEvals[1], operandExprs[0])))
             {
-                var orderTemp = GenerateTempVarName("cmpOrder");
-                HoistEvaluation(LocalDeclarationStatement(
-                    VariableDeclaration(IdentifierName("var"))
-                        .WithVariables(SingletonSeparatedList(
-                            VariableDeclarator(Identifier(orderTemp))
-                                .WithInitializer(EqualsValueClause(operandExprs[0]))))));
-                operandExprs[0] = IdentifierName(orderTemp);
+                operandExprs[0] = HoistToTemp(Identifier(GenerateTempVarName("cmpOrder")), operandExprs[0]);
             }
         }
-        foreach (var stmt in operandEvals[1])
-            HoistEvaluation(stmt);
+        HoistEvaluations(operandEvals[1]);
 
         // Builds link i (operator between operands i and i+1) through its twin's emitter, with the
         // `is var` capture for an intermediate operand read twice. For i >= 1 it first places operand
@@ -1114,8 +1072,7 @@ internal partial class RoslynEmitter
                     left = HoistBoundNeedle(binding, left, GenerateTempVarName("in"));
                     needleEvaluated = true;
                 }
-                foreach (var stmt in operandEvals[i + 1])
-                    HoistEvaluation(stmt);
+                HoistEvaluations(operandEvals[i + 1]);
             }
 
             ExpressionSyntax right;
@@ -1177,8 +1134,7 @@ internal partial class RoslynEmitter
             linkEvals[i] = WithEvaluationSink(() => linkExprs[captured] = BuildLink(captured));
         }
 
-        foreach (var stmt in linkEvals[0])
-            HoistEvaluation(stmt);
+        HoistEvaluations(linkEvals[0]);
 
         // Links 1..n-1 are evaluated only if every earlier link held. A hoist there must run
         // inside the conditional block, so the chain becomes imperative.
@@ -1211,19 +1167,14 @@ internal partial class RoslynEmitter
         {
             var body = new List<StatementSyntax>();
             body.AddRange(linkEvals[linkIndex]);
-            body.Add(ExpressionStatement(
-                AssignmentExpression(SyntaxKind.SimpleAssignmentExpression,
-                    EscapedIdentifierName(chainTmp), linkExprs[linkIndex])));
+            body.Add(AssignTemp(chainTmp, linkExprs[linkIndex]));
             if (linkIndex + 1 < linkCount)
                 body.Add(BuildTail(linkIndex + 1));
             return IfStatement(EscapedIdentifierName(chainTmp), Block(body));
         }
 
-        HoistEvaluation(LocalDeclarationStatement(
-            VariableDeclaration(PredefinedType(Token(SyntaxKind.BoolKeyword)))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(chainTmp))
-                        .WithInitializer(EqualsValueClause(linkExprs[0]))))));
+        HoistEvaluation(DeclareLocal(PredefinedType(Token(SyntaxKind.BoolKeyword)), EscapedIdentifier(chainTmp),
+            linkExprs[0]));
 
         HoistEvaluation(BuildTail(1));
 
@@ -1317,13 +1268,7 @@ internal partial class RoslynEmitter
         var leftTmpName = GenerateTempVarName("coalesceLeft");
 
         // var __coalesceLeft_0 = <left>;
-        HoistEvaluation(LocalDeclarationStatement(
-            VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(leftTmpName))
-                        .WithInitializer(EqualsValueClause(left))))));
-
-        var leftRef = EscapedIdentifierName(leftTmpName);
+        var leftRef = HoistToTemp(EscapedIdentifier(leftTmpName), left);
 
         // The present-value expression and the absent test differ per lowering: Optional carries
         // IsSome/Unwrap, a nullable reference/value carries a null test.
@@ -1346,8 +1291,7 @@ internal partial class RoslynEmitter
             // The null PATTERN, never `== null` (#2224): a `T | None` left whose T carries an
             // `operator ==` (synthesized from `__eq__`, or a CLR overload) must not run user code to
             // decide absence — C#'s native `??` does not either.
-            absentTest = IsPatternExpression(leftRef,
-                ConstantPattern(LiteralExpression(SyntaxKind.NullLiteralExpression)));
+            absentTest = IsPatternExpression(leftRef, NullPattern());
             presentValue = leftRef;
         }
 
@@ -1359,17 +1303,10 @@ internal partial class RoslynEmitter
                 .WithVariables(SingletonSeparatedList(
                     VariableDeclarator(EscapedIdentifier(tmpName))))));
 
-        var absentBody = new List<StatementSyntax>(rightEvals.Count + 1);
-        absentBody.AddRange(rightEvals);
-        absentBody.Add(ExpressionStatement(
-            AssignmentExpression(SyntaxKind.SimpleAssignmentExpression,
-                EscapedIdentifierName(tmpName), right)));
+        var absentBody = BlockAfter(rightEvals, AssignTemp(tmpName, right));
+        var presentBody = SingletonList<StatementSyntax>(AssignTemp(tmpName, presentValue));
 
-        var presentBody = SingletonList<StatementSyntax>(ExpressionStatement(
-            AssignmentExpression(SyntaxKind.SimpleAssignmentExpression,
-                EscapedIdentifierName(tmpName), presentValue)));
-
-        HoistEvaluation(IfStatement(absentTest, Block(absentBody), ElseClause(Block(presentBody))));
+        HoistEvaluation(IfStatement(absentTest, absentBody, ElseClause(Block(presentBody))));
 
         return EscapedIdentifierName(tmpName);
     }
@@ -1430,27 +1367,18 @@ internal partial class RoslynEmitter
         // the left operand (e.g. walrus declarations).
         var tmpName = GenerateTempVarName(isAnd ? "and" : "or");
 
-        HoistEvaluation(LocalDeclarationStatement(
-            VariableDeclaration(PredefinedType(Token(SyntaxKind.BoolKeyword)))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(tmpName))
-                        .WithInitializer(EqualsValueClause(wrappedLeft))))));
+        HoistEvaluation(DeclareLocal(PredefinedType(Token(SyntaxKind.BoolKeyword)), EscapedIdentifier(tmpName),
+            wrappedLeft));
 
         var wrappedRight2 = WrapTruthinessIfNeeded(right!, binOp.Right);
-        var bodyStatements = new List<StatementSyntax>();
-        bodyStatements.AddRange(evals);
-        bodyStatements.Add(ExpressionStatement(
-            AssignmentExpression(
-                SyntaxKind.SimpleAssignmentExpression,
-                EscapedIdentifierName(tmpName),
-                wrappedRight2)));
+        var body = BlockAfter(evals, AssignTemp(tmpName, wrappedRight2));
 
         var condition = isAnd
             ? (ExpressionSyntax)EscapedIdentifierName(tmpName)
             : PrefixUnaryExpression(SyntaxKind.LogicalNotExpression,
                 ParenthesizedExpression(EscapedIdentifierName(tmpName)));
 
-        HoistEvaluation(IfStatement(condition, Block(bodyStatements)));
+        HoistEvaluation(IfStatement(condition, body));
 
         return EscapedIdentifierName(tmpName);
     }
@@ -1497,19 +1425,10 @@ internal partial class RoslynEmitter
                 .WithVariables(SingletonSeparatedList(
                     VariableDeclarator(EscapedIdentifier(tmpName))))));
 
-        var trueBody = new List<StatementSyntax>();
-        trueBody.AddRange(trueEvals);
-        trueBody.Add(ExpressionStatement(
-            AssignmentExpression(SyntaxKind.SimpleAssignmentExpression,
-                EscapedIdentifierName(tmpName), whenTrue!)));
-
-        var falseBody = new List<StatementSyntax>();
-        falseBody.AddRange(falseEvals);
-        falseBody.Add(ExpressionStatement(
-            AssignmentExpression(SyntaxKind.SimpleAssignmentExpression,
-                EscapedIdentifierName(tmpName), whenFalse!)));
-
-        HoistEvaluation(IfStatement(test, Block(trueBody), ElseClause(Block(falseBody))));
+        HoistEvaluation(IfStatement(
+            test,
+            BlockAfter(trueEvals, AssignTemp(tmpName, whenTrue!)),
+            ElseClause(BlockAfter(falseEvals, AssignTemp(tmpName, whenFalse!)))));
 
         return EscapedIdentifierName(tmpName);
     }
@@ -1580,9 +1499,6 @@ internal partial class RoslynEmitter
             var numericLowering = _context.SemanticInfo?.GetTypeCoercionLowering(coercion);
             if (numericLowering != null)
             {
-                var optionalTypeName = GenericName("Optional")
-                    .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(baseTypeSyntax)));
-
                 if (numericLowering.Kind == TypeCoercionLoweringKind.NumericRangeChecked)
                 {
                     // Narrowing: global::Sharpy.NumericSafeCast.To{T}OrNone(value). The helper returns
@@ -1593,13 +1509,7 @@ internal partial class RoslynEmitter
                 // NumericAlwaysFits: Optional<T>.Some((T)value). The C# cast is a widening/identity
                 // conversion (or double→float32, which maps overflow to ±inf), so it never overflows.
                 var castOperand = IsTrivialExpression(coercion.Value) ? value : ParenthesizedExpression(value);
-                return InvocationExpression(
-                    MemberAccessExpression(
-                        SyntaxKind.SimpleMemberAccessExpression,
-                        optionalTypeName,
-                        IdentifierName("Some")))
-                    .WithArgumentList(ArgumentList(SingletonSeparatedList(
-                        Argument(CastExpression(baseTypeSyntax, castOperand)))));
+                return OptionalSome(baseTypeSyntax, CastExpression(baseTypeSyntax, castOperand));
             }
 
             // Default type-pattern form (object/reference/optional sources):
@@ -1607,14 +1517,7 @@ internal partial class RoslynEmitter
             // default produces Optional<T>.None (struct with _hasValue = false).
             var tempName = $"__coerce_temp_{_tempVarCounter++}";
 
-            var optionalType = GenericName("Optional")
-                .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(baseTypeSyntax)));
-            var someExpr = InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    optionalType,
-                    IdentifierName("Some")))
-                .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(IdentifierName(tempName)))));
+            var someExpr = OptionalSome(baseTypeSyntax, IdentifierName(tempName));
 
             return ConditionalExpression(
                 IsPattern(
@@ -1660,12 +1563,8 @@ internal partial class RoslynEmitter
                 PredefinedType(Token(HubTypeKeyword(lowering.SourceHubType))),
                 IsTrivialExpression_ForHub(value) ? value : ParenthesizedExpression(value));
 
-        return InvocationExpression(
-            MemberAccessExpression(
-                SyntaxKind.SimpleMemberAccessExpression,
-                MakeGlobalQualifiedName("Sharpy", helperClass),
-                IdentifierName(lowering.HelperMethod!)))
-            .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(argument))));
+        return StaticCall(
+            MakeGlobalQualifiedName("Sharpy", helperClass), IdentifierName(lowering.HelperMethod!), argument);
     }
 
     /// <summary>Maps a recorded hub name to its C# keyword token.</summary>

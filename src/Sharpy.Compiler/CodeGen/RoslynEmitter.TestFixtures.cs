@@ -60,9 +60,7 @@ internal partial class RoslynEmitter
         var className = CurrentModuleShape.Layout.FixtureClassNames?.GetValueOrDefault(func.Name)
             ?? throw new Sharpy.Compiler.Diagnostics.InternalCompilerErrorException("RoslynEmitter",
                 $"layout fact missing (#2102, Rule 2): no fixture class name recorded for '{func.Name}' (file='{_context.SourceFilePath}')", func);
-        TypeSyntax valueType = func.ReturnType != null
-            ? _typeMapper.MapType(func.ReturnType)
-            : PredefinedType(Token(SyntaxKind.ObjectKeyword));
+        var valueType = _typeMapper.MapType(func.ReturnType);
 
         var fieldName = "_" + NameMangler.ToCamelCase(func.Name) + "Fixture";
         bool hasYield = FindFirstYield(func.Body) >= 0;
@@ -148,10 +146,7 @@ internal partial class RoslynEmitter
         var ctorStmts = GenerateSuite(setupStmts);
         if (exposedValueExpr != null)
         {
-            ctorStmts.Add(ExpressionStatement(AssignmentExpression(
-                SyntaxKind.SimpleAssignmentExpression,
-                IdentifierName("Value"),
-                GenerateExpression(exposedValueExpr))));
+            ctorStmts.Add(FixtureValueAssignment(GenerateExpression(exposedValueExpr)));
         }
 
         var members = new List<MemberDeclarationSyntax>();
@@ -164,10 +159,7 @@ internal partial class RoslynEmitter
         if (info.IsDisposable)
         {
             // private System.Action? _teardown;
-            teardownField = FieldDeclaration(
-                    VariableDeclaration(NullableType(MakeGlobalQualifiedName("System", "Action")))
-                        .WithVariables(SingletonSeparatedList(VariableDeclarator("_teardown"))))
-                .WithModifiers(TokenList(Token(SyntaxKind.PrivateKeyword)));
+            teardownField = FixtureTeardownField(MakeGlobalQualifiedName("System", "Action"));
 
             // Routed through GenerateSuite so a `defer` in the teardown wraps the remainder (#1065).
             var teardownBodyStmts = GenerateSuite(teardownStmts);
@@ -188,23 +180,8 @@ internal partial class RoslynEmitter
                         InvocationExpression(MemberBindingExpression(IdentifierName("Invoke")))))));
         }
 
-        // public T Value { get; private set; }
-        var valueProp = PropertyDeclaration(info.ValueType, "Value")
-            .WithModifiers(TokenList(Token(SyntaxKind.PublicKeyword)))
-            .WithAccessorList(AccessorList(List(new[]
-            {
-                AccessorDeclaration(SyntaxKind.GetAccessorDeclaration)
-                    .WithSemicolonToken(Token(SyntaxKind.SemicolonToken)),
-                AccessorDeclaration(SyntaxKind.SetAccessorDeclaration)
-                    .WithModifiers(TokenList(Token(SyntaxKind.PrivateKeyword)))
-                    .WithSemicolonToken(Token(SyntaxKind.SemicolonToken)),
-            })));
-        valueProp = valueProp
-            .WithInitializer(EqualsValueClause(
-                PostfixUnaryExpression(SyntaxKind.SuppressNullableWarningExpression,
-                    LiteralExpression(SyntaxKind.DefaultLiteralExpression, Token(SyntaxKind.DefaultKeyword)))))
-            .WithSemicolonToken(Token(SyntaxKind.SemicolonToken));
-        members.Add(valueProp);
+        // public T Value { get; private set; } = default!;
+        members.Add(FixtureValueProperty(info.ValueType));
 
         if (teardownField != null)
             members.Add(teardownField);
@@ -228,13 +205,35 @@ internal partial class RoslynEmitter
                 SimpleBaseType(MakeGlobalQualifiedName("System", "IDisposable")))));
         }
 
-        if (!string.IsNullOrEmpty(func.DocString))
-        {
-            classDecl = classDecl.WithLeadingTrivia(GenerateXmlDocComment(func.DocString));
-        }
-
-        return classDecl;
+        return WithDocComment(classDecl, func.DocString);
     }
+
+    /// <summary>A fixture class's <c>public T Value { get; private set; } = default!;</c>.</summary>
+    private static PropertyDeclarationSyntax FixtureValueProperty(TypeSyntax type)
+        => PropertyDeclaration(type, "Value")
+            .WithModifiers(TokenList(Token(SyntaxKind.PublicKeyword)))
+            .WithAccessorList(AccessorList(List(new[]
+            {
+                AccessorDeclaration(SyntaxKind.GetAccessorDeclaration)
+                    .WithSemicolonToken(Token(SyntaxKind.SemicolonToken)),
+                AccessorDeclaration(SyntaxKind.SetAccessorDeclaration)
+                    .WithModifiers(TokenList(Token(SyntaxKind.PrivateKeyword)))
+                    .WithSemicolonToken(Token(SyntaxKind.SemicolonToken)),
+            })))
+            .WithInitializer(ClrDefaultInitializer())
+            .WithSemicolonToken(Token(SyntaxKind.SemicolonToken));
+
+    /// <summary><c>Value = value;</c>, the store of the fixture's exposed value.</summary>
+    private static StatementSyntax FixtureValueAssignment(ExpressionSyntax value)
+        => ExpressionStatement(AssignmentExpression(
+            SyntaxKind.SimpleAssignmentExpression, IdentifierName("Value"), value));
+
+    /// <summary><c>private D? _teardown;</c> for the teardown delegate type <c>D</c>.</summary>
+    private static FieldDeclarationSyntax FixtureTeardownField(TypeSyntax delegateType)
+        => FieldDeclaration(
+                VariableDeclaration(NullableType(delegateType))
+                    .WithVariables(SingletonSeparatedList(VariableDeclarator("_teardown"))))
+            .WithModifiers(TokenList(Token(SyntaxKind.PrivateKeyword)));
 
     /// <summary>
     /// The built-in <c>tmp_path</c> per-test fixture descriptor. Unlike user fixtures it is
@@ -263,8 +262,7 @@ internal partial class RoslynEmitter
 
         foreach (var p in func.Parameters)
         {
-            if (string.Equals(p.Name, PythonNames.Self, System.StringComparison.OrdinalIgnoreCase)
-                || string.Equals(p.Name, PythonNames.Cls, System.StringComparison.OrdinalIgnoreCase))
+            if (IsReceiverName(p.Name))
             {
                 continue;
             }
@@ -291,8 +289,7 @@ internal partial class RoslynEmitter
         foreach (var p in func.Parameters)
         {
             // Skip self/cls — they're not fixture parameters.
-            if (string.Equals(p.Name, PythonNames.Self, System.StringComparison.OrdinalIgnoreCase)
-                || string.Equals(p.Name, PythonNames.Cls, System.StringComparison.OrdinalIgnoreCase))
+            if (IsReceiverName(p.Name))
             {
                 continue;
             }
@@ -344,30 +341,13 @@ internal partial class RoslynEmitter
     {
         var members = new List<MemberDeclarationSyntax>();
 
-        // public T Value { get; private set; } = default!;  (identical to the sync path)
-        var valueProp = PropertyDeclaration(info.ValueType, "Value")
-            .WithModifiers(TokenList(Token(SyntaxKind.PublicKeyword)))
-            .WithAccessorList(AccessorList(List(new[]
-            {
-                AccessorDeclaration(SyntaxKind.GetAccessorDeclaration)
-                    .WithSemicolonToken(Token(SyntaxKind.SemicolonToken)),
-                AccessorDeclaration(SyntaxKind.SetAccessorDeclaration)
-                    .WithModifiers(TokenList(Token(SyntaxKind.PrivateKeyword)))
-                    .WithSemicolonToken(Token(SyntaxKind.SemicolonToken)),
-            })))
-            .WithInitializer(EqualsValueClause(
-                PostfixUnaryExpression(SyntaxKind.SuppressNullableWarningExpression,
-                    LiteralExpression(SyntaxKind.DefaultLiteralExpression, Token(SyntaxKind.DefaultKeyword)))))
-            .WithSemicolonToken(Token(SyntaxKind.SemicolonToken));
-        members.Add(valueProp);
+        // public T Value { get; private set; } = default!;
+        members.Add(FixtureValueProperty(info.ValueType));
 
         // For yield-based fixtures: private System.Func<System.Threading.Tasks.Task>? _teardown;
         if (info.IsDisposable)
         {
-            members.Add(FieldDeclaration(
-                    VariableDeclaration(NullableType(FuncOfTaskType()))
-                        .WithVariables(SingletonSeparatedList(VariableDeclarator("_teardown"))))
-                .WithModifiers(TokenList(Token(SyntaxKind.PrivateKeyword))));
+            members.Add(FixtureTeardownField(FuncOfTaskType()));
         }
 
         // Build InitializeAsync body under async scope so awaits lower correctly.
@@ -379,10 +359,7 @@ internal partial class RoslynEmitter
 
             if (exposedValueExpr != null)
             {
-                initStmts.Add(ExpressionStatement(AssignmentExpression(
-                    SyntaxKind.SimpleAssignmentExpression,
-                    IdentifierName("Value"),
-                    GenerateExpression(exposedValueExpr))));
+                initStmts.Add(FixtureValueAssignment(GenerateExpression(exposedValueExpr)));
             }
 
             if (info.IsDisposable)
@@ -447,18 +424,13 @@ internal partial class RoslynEmitter
                 SimpleBaseType(ParseQualifiedName("Xunit.IAsyncLifetime")))))
             .WithMembers(List(members));
 
-        if (!string.IsNullOrEmpty(func.DocString))
-        {
-            classDecl = classDecl.WithLeadingTrivia(GenerateXmlDocComment(func.DocString));
-        }
-
-        return classDecl;
+        return WithDocComment(classDecl, func.DocString);
     }
 
     /// <summary>global::System.Func&lt;System.Threading.Tasks.Task&gt;</summary>
     private static NameSyntax FuncOfTaskType()
         => QualifiedName(
-            AliasQualifiedName(IdentifierName(Token(SyntaxKind.GlobalKeyword)), IdentifierName("System")),
+            MakeGlobalQualifiedName("System"),
             GenericName(Identifier("Func"))
                 .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList<TypeSyntax>(TaskType()))));
 

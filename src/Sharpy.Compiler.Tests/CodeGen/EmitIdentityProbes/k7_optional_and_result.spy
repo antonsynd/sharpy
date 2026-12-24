@@ -1,0 +1,46 @@
+# Reaches the construction of Some, None(), Ok and Err and the early returns of the postfix ? operator, whose
+# payload types are those of the enclosing function and not of the operand.
+class Node:
+    label: str
+    parent: Node?
+
+    def __init__(self, label: str, parent: Node? = None()):
+        self.label = label
+        self.parent = parent
+
+    def name(self) -> str:
+        return self.label
+
+def half(n: int) -> int?:
+    if n % 2 != 0:
+        return None()
+    return Some(n // 2)
+
+def describe_half(n: int) -> str?:
+    value = half(n)?
+    return Some(f"half {value}")
+
+def parse(text: str) -> int !str:
+    if text == "":
+        return Err("empty")
+    return Ok(len(text))
+
+def shout(text: str) -> list[str] !str:
+    count = parse(text)?
+    return Ok([text + "!"] * count)
+
+def total(n: int) -> int?:
+    return Some(sum([m for m in range(n)]))
+
+def checked_total(n: int) -> int !str:
+    if n < 0:
+        return Err(",".join([str(m) for m in range(2)]))
+    return Ok(sum([m for m in range(n)]))
+
+def main():
+    print(describe_half(4), describe_half(3))
+    print(shout("ab"), shout(""), total(4), checked_total(5), checked_total(-1))
+    child: Node? = Some(Node("child", Some(Node("root"))))
+    absent: Node? = None()
+    print(child?.label, absent?.label, child?.name(), absent?.name())
+    print((child?.parent).is_some)

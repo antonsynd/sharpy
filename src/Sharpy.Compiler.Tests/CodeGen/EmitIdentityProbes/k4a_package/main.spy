@@ -1,0 +1,19 @@
+# Reaches the docstring, type-parameter and attribute steps in a library whose modules import one another.
+"""Entry module doc."""
+from shapes import Area
+from shapes.cells import Cell, measure
+
+@[system.component_model.description("derived")]
+class Grid[T: struct](Cell[T], Area[T]):
+    """Grid doc."""
+    def __init__(self, first: T):
+        """Grid constructor doc."""
+        super().__init__(first)
+
+    def area(self) -> T:
+        """Area doc."""
+        return self.first
+
+def grid_length() -> int:
+    """Function doc."""
+    return measure(Grid[int](2))

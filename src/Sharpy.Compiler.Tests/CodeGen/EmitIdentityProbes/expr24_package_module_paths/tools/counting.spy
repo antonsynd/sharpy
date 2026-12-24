@@ -1,0 +1,4 @@
+const MOST: int = 9
+
+def triple(n: int) -> int:
+    return n * 3

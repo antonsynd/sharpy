@@ -19,8 +19,8 @@ namespace Sharpy.Compiler.CodeGen;
 internal partial class RoslynEmitter
 {
     // #1816: the loop-else completion flag for each loop currently being generated, keyed by the
-    // loop's AST node. Populated by GenerateFor/GenerateWhile/GenerateWhileWithElse for the duration
-    // of body generation; GenerateBreak reads it via the break's recorded target loop so a break
+    // loop's AST node. Set by OpenLoopElse and removed by GenerateFor/GenerateWhile once the body
+    // is generated; GenerateBreak reads it via the break's recorded target loop so a break
     // nested in ANY statement kind (try/with/match/if) clears the correct loop's flag — replacing the
     // old AST rewrite (TransformStatementForLoopElse) that only descended into `if`.
     private readonly Dictionary<Node, string> _loopElseFlags = new(ReferenceEqualityComparer.Instance);
@@ -103,38 +103,19 @@ internal partial class RoslynEmitter
             ? BuildApproxSuccessCondition(parts)
             : WrapTruthinessIfNeeded(GenerateExpression(assert.Test), assert.Test);
 
-        StatementSyntax guard;
-        if (assert.Message != null)
-        {
-            var ctorArgs = ArgumentList(SingletonSeparatedList(Argument(msgExpr!)));
-            var throwStmt = ThrowStatement(
-                ObjectCreationExpression(MakeGlobalQualifiedName("Sharpy", "AssertionError"))
-                    .WithArgumentList(ctorArgs));
-
-            var failBody = new List<StatementSyntax>();
-            failBody.AddRange(msgEvals);
-            failBody.Add(throwStmt);
-
-            guard = IfStatement(
-                PrefixUnaryExpression(SyntaxKind.LogicalNotExpression,
-                    ParenthesizedExpression(successCondition)),
-                Block(failBody));
-        }
-        else
-        {
-            var throwStmt = ThrowStatement(
-                ObjectCreationExpression(MakeGlobalQualifiedName("Sharpy", "AssertionError"))
-                    .WithArgumentList(ArgumentList()));
-            guard = IfStatement(
-                PrefixUnaryExpression(SyntaxKind.LogicalNotExpression,
-                    ParenthesizedExpression(successCondition)),
-                Block(throwStmt));
-        }
+        var throwStmt = ThrowStatement(
+            ObjectCreationExpression(MakeGlobalQualifiedName("Sharpy", "AssertionError"))
+                .WithArgumentList(assert.Message != null
+                    ? ArgumentList(SingletonSeparatedList(Argument(msgExpr!)))
+                    : ArgumentList()));
 
         // Narrowing an assert contributes to following statements (e.g. `assert x is not None`
         // narrows x for the rest of the scope) is materialized per-read-node by the TypeChecker
         // (#1081); the reads apply their own accessors, so no emitter-side flow update is needed.
-        return guard;
+        return IfStatement(
+            PrefixUnaryExpression(SyntaxKind.LogicalNotExpression,
+                ParenthesizedExpression(successCondition)),
+            BlockAfter(msgEvals, throwStmt));
     }
 
     /// <summary>
@@ -150,7 +131,6 @@ internal partial class RoslynEmitter
     private StatementSyntax GenerateTestAssert(AssertStatement assert, ExpressionSyntax? msgExpr)
     {
         _emittedTestHostAssert = true;
-        var xunitAssert = ParseQualifiedName("Xunit.Assert");
         var test = assert.Test;
 
         // The @test assert rewrites below select a Xunit assertion from the shape of `test`, and
@@ -193,12 +173,9 @@ internal partial class RoslynEmitter
         // `assert x != approx(y)` falls through to NotEqual.
         if (TryGetApproxParts(test) is { } approxParts)
         {
-            return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName("Equal")))
-                .AddArgumentListArguments(
-                    Argument(approxParts.Expected),
-                    Argument(approxParts.Actual),
-                    Argument(approxParts.Tolerance)));
+            return XunitAssert(
+                IdentifierName("Equal"),
+                Argument(approxParts.Expected), Argument(approxParts.Actual), Argument(approxParts.Tolerance));
         }
 
         // assert a == None / a != None on a reference-semantics operand → Xunit.Assert.Null / NotNull.
@@ -219,9 +196,7 @@ internal partial class RoslynEmitter
         {
             var nonNoneOperand = noneEq.Left is NoneLiteral ? noneEq.Right : noneEq.Left;
             var nullAssert = noneEq.Operator == BinaryOperator.Equal ? "Null" : "NotNull";
-            return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName(nullAssert)))
-                .AddArgumentListArguments(Argument(GenerateExpression(nonNoneOperand))));
+            return XunitAssert(IdentifierName(nullAssert), Argument(GenerateExpression(nonNoneOperand)));
         }
 
         // assert a == None / a != None whose recorded lowering is NOT the null pattern — a CLR
@@ -233,39 +208,7 @@ internal partial class RoslynEmitter
         if (test is BinaryOp { Operator: BinaryOperator.Equal or BinaryOperator.NotEqual } operatorNoneEq
             && (operatorNoneEq.Left is NoneLiteral) != (operatorNoneEq.Right is NoneLiteral))
         {
-            var operatorNoneArgs = new List<ArgumentSyntax> { Argument(GenerateExpression(operatorNoneEq)) };
-            if (assert.Message != null)
-            {
-                operatorNoneArgs.Add(Argument(msgExpr!));
-            }
-            return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName("True")))
-                .WithArgumentList(ArgumentList(SeparatedList(operatorNoneArgs))));
-        }
-
-        // assert a == b → Xunit.Assert.Equal(b, a)  (expected, actual order). The operands are
-        // siblings of one comparison, generated left-to-right so an effectful `a` is captured before
-        // a hoist producer in `b` — the (expected, actual) arg positions are then filled from the
-        // ordered results (#1853).
-        if (test is BinaryOp { Operator: BinaryOperator.Equal } eq)
-        {
-            var ordered = GenerateExpressionsInOrder(new Expression[] { eq.Left, eq.Right });
-            return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName("Equal")))
-                .AddArgumentListArguments(
-                    Argument(ordered[1]),
-                    Argument(ordered[0])));
-        }
-
-        // assert a != b → Xunit.Assert.NotEqual(b, a)
-        if (test is BinaryOp { Operator: BinaryOperator.NotEqual } neq)
-        {
-            var ordered = GenerateExpressionsInOrder(new Expression[] { neq.Left, neq.Right });
-            return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName("NotEqual")))
-                .AddArgumentListArguments(
-                    Argument(ordered[1]),
-                    Argument(ordered[0])));
+            return XunitAssertWithMessage(IdentifierName("True"), GenerateExpression(operatorNoneEq), msgExpr);
         }
 
         // assert a is None / a is not None — the None literal on EITHER side (#2171). Which assertion
@@ -286,51 +229,41 @@ internal partial class RoslynEmitter
         {
             if (OperatorLoweringOf(noneTest).Kind == OperatorLoweringKind.OptionalNoneTest)
             {
-                var optionalArgs = new List<ArgumentSyntax> { Argument(GenerateExpression(noneTest)) };
-                if (assert.Message != null)
-                {
-                    optionalArgs.Add(Argument(msgExpr!));
-                }
-                return ExpressionStatement(InvocationExpression(
-                    MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName("True")))
-                    .WithArgumentList(ArgumentList(SeparatedList(optionalArgs))));
+                return XunitAssertWithMessage(IdentifierName("True"), GenerateExpression(noneTest), msgExpr);
             }
 
             var noneTestSubject = noneTest.Right is NoneLiteral ? noneTest.Left : noneTest.Right;
             var nullAssertion = noneTest.Operator == BinaryOperator.Is ? "Null" : "NotNull";
-            return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName(nullAssertion)))
-                .AddArgumentListArguments(Argument(GenerateExpression(noneTestSubject))));
+            return XunitAssert(IdentifierName(nullAssertion), Argument(GenerateExpression(noneTestSubject)));
         }
 
-        // assert a is b → Xunit.Assert.Same(b, a)
+        // assert a == b → Xunit.Assert.Equal(b, a), a != b → NotEqual, a is b → Same, a is not b →
+        // NotSame, all in (expected, actual) order. The operands are siblings of one comparison,
+        // generated left-to-right so an effectful `a` is captured before a hoist producer in `b` — the
+        // argument positions are then filled from the ordered results (#1853).
         //
-        // Not when the checker recorded an enum identity lowering (#2669): `is` on an int-backed enum
-        // is value equality, and Assert.Same / Assert.NotSame box both operands — Same could never
-        // pass, NotSame could never fail. Such a test reaches the fallback below,
+        // Not when the checker recorded an enum identity lowering for `is` / `is not` (#2669): on an
+        // int-backed enum that is value equality, and Assert.Same / Assert.NotSame box both operands —
+        // Same could never pass, NotSame could never fail. Such a test reaches the fallback below,
         // Xunit.Assert.True(<the ordinary `is` lowering>), so the test host asserts exactly what
         // `sharpyc run` computes.
-        if (test is BinaryOp { Operator: BinaryOperator.Is } isSame
-            && !IsEnumIdentityLowering(OperatorLoweringOf(isSame).Kind))
+        if (test is BinaryOp
+            {
+                Operator: BinaryOperator.Equal or BinaryOperator.NotEqual
+                    or BinaryOperator.Is or BinaryOperator.IsNot
+            } pair
+            && !(pair.Operator is BinaryOperator.Is or BinaryOperator.IsNot
+                && IsEnumIdentityLowering(OperatorLoweringOf(pair).Kind)))
         {
-            var ordered = GenerateExpressionsInOrder(new Expression[] { isSame.Left, isSame.Right });
-            return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName("Same")))
-                .AddArgumentListArguments(
-                    Argument(ordered[1]),
-                    Argument(ordered[0])));
-        }
-
-        // assert a is not b → Xunit.Assert.NotSame(b, a)
-        if (test is BinaryOp { Operator: BinaryOperator.IsNot } isNotSame
-            && !IsEnumIdentityLowering(OperatorLoweringOf(isNotSame).Kind))
-        {
-            var ordered = GenerateExpressionsInOrder(new Expression[] { isNotSame.Left, isNotSame.Right });
-            return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName("NotSame")))
-                .AddArgumentListArguments(
-                    Argument(ordered[1]),
-                    Argument(ordered[0])));
+            var ordered = GenerateExpressionsInOrder(new Expression[] { pair.Left, pair.Right });
+            var pairAssert = pair.Operator switch
+            {
+                BinaryOperator.Equal => "Equal",
+                BinaryOperator.NotEqual => "NotEqual",
+                BinaryOperator.Is => "Same",
+                _ => "NotSame"
+            };
+            return XunitAssert(IdentifierName(pairAssert), Argument(ordered[1]), Argument(ordered[0]));
         }
 
         // assert a in b / a not in b have NO arm of their own (#2174, ruling R-EE): they reach the
@@ -353,11 +286,10 @@ internal partial class RoslynEmitter
             && isinstCall.Arguments.Length == 2)
         {
             var typeSyntax = MapTestAssertTypeOperand(isinstCall.Arguments[1]);
-            return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert,
-                    GenericName(Identifier("IsAssignableFrom"))
-                        .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(typeSyntax)))))
-                .AddArgumentListArguments(Argument(GenerateExpression(isinstCall.Arguments[0]))));
+            return XunitAssert(
+                GenericName(Identifier("IsAssignableFrom"))
+                    .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(typeSyntax))),
+                Argument(GenerateExpression(isinstCall.Arguments[0])));
         }
 
         // assert not isinstance(a, T) → Xunit.Assert.False(a is T)
@@ -368,9 +300,7 @@ internal partial class RoslynEmitter
             var subject = GenerateExpression(negIsinstCall.Arguments[0]);
             var isCheck = Binary(
                 SyntaxKind.IsExpression, subject, MapTestAssertTypeOperand(negIsinstCall.Arguments[1]));
-            return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName("False")))
-                .AddArgumentListArguments(Argument(isCheck)));
+            return XunitAssert(IdentifierName("False"), Argument(isCheck));
         }
 
         // assert s.startswith(p) → Xunit.Assert.StartsWith(p, s)
@@ -387,11 +317,10 @@ internal partial class RoslynEmitter
             if (receiverType == SemanticType.Str)
             {
                 var affixMethod = affixReceiver.Member == "startswith" ? "StartsWith" : "EndsWith";
-                return ExpressionStatement(InvocationExpression(
-                    MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName(affixMethod)))
-                    .AddArgumentListArguments(
-                        Argument(GenerateExpression(affixCall.Arguments[0])),
-                        Argument(GenerateExpression(affixReceiver.Object))));
+                return XunitAssert(
+                    IdentifierName(affixMethod),
+                    Argument(GenerateExpression(affixCall.Arguments[0])),
+                    Argument(GenerateExpression(affixReceiver.Object)));
             }
         }
 
@@ -399,14 +328,7 @@ internal partial class RoslynEmitter
         if (test is UnaryOp { Operator: UnaryOperator.Not } notOp)
         {
             var innerExpr = WrapTruthinessIfNeeded(GenerateExpression(notOp.Operand), notOp.Operand);
-            var falseArgs = new List<ArgumentSyntax> { Argument(innerExpr) };
-            if (assert.Message != null)
-            {
-                falseArgs.Add(Argument(msgExpr!));
-            }
-            return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName("False")))
-                .WithArgumentList(ArgumentList(SeparatedList(falseArgs))));
+            return XunitAssertWithMessage(IdentifierName("False"), innerExpr, msgExpr);
         }
 
         // assert a > b, a < b, a >= b, a <= b → Xunit.Assert.True(expr, message?)
@@ -416,27 +338,12 @@ internal partial class RoslynEmitter
                     or BinaryOperator.GreaterThanOrEqual or BinaryOperator.LessThanOrEqual
             } cmpOp)
         {
-            var cmpExpr = GenerateExpression(cmpOp);
-            var cmpArgs = new List<ArgumentSyntax> { Argument(cmpExpr) };
-            if (assert.Message != null)
-            {
-                cmpArgs.Add(Argument(msgExpr!));
-            }
-            return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName("True")))
-                .WithArgumentList(ArgumentList(SeparatedList(cmpArgs))));
+            return XunitAssertWithMessage(IdentifierName("True"), GenerateExpression(cmpOp), msgExpr);
         }
 
         // Fallback: assert expr → Xunit.Assert.True(expr, message?)
         var truthyExpr = WrapTruthinessIfNeeded(GenerateExpression(test), test);
-        var trueArgs = new List<ArgumentSyntax> { Argument(truthyExpr) };
-        if (assert.Message != null)
-        {
-            trueArgs.Add(Argument(msgExpr!));
-        }
-        return ExpressionStatement(InvocationExpression(
-            MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName("True")))
-            .WithArgumentList(ArgumentList(SeparatedList(trueArgs))));
+        return XunitAssertWithMessage(IdentifierName("True"), truthyExpr, msgExpr);
     }
 
     private StatementSyntax GenerateRaise(RaiseStatement raise)
@@ -480,18 +387,8 @@ internal partial class RoslynEmitter
 
                 var elifElseClause = currentElse != null ? ElseClause(currentElse) : null;
 
-                if (elifEvals.Count == 0)
-                {
-                    currentElse = IfStatement(elifCondition!, elifBody, elifElseClause);
-                }
-                else
-                {
-                    // Manufactured sink: else { evals; if (test) ... }
-                    var wrapper = new List<StatementSyntax>();
-                    wrapper.AddRange(elifEvals);
-                    wrapper.Add(IfStatement(elifCondition!, elifBody, elifElseClause));
-                    currentElse = Block(wrapper);
-                }
+                // Manufactured sink when the test hoists: else { evals; if (test) ... }
+                currentElse = AfterEvals(elifEvals, IfStatement(elifCondition!, elifBody, elifElseClause));
             }
 
             if (currentElse != null)
@@ -511,17 +408,19 @@ internal partial class RoslynEmitter
             condition = WrapTruthinessIfNeeded(GenerateExpression(whileStmt.Test), whileStmt.Test);
         });
 
-        var hasHoists = testEvals.Count > 0;
-
-        if (!hasHoists)
+        var flagName = OpenLoopElse(whileStmt, whileStmt.ElseBody);
+        BlockSyntax body;
+        try
         {
-            if (whileStmt.ElseBody.IsEmpty)
-            {
-                return WhileStatement(condition!, GenerateSuiteBlock(whileStmt.Body));
-            }
-
-            return GenerateWhileWithElse(condition!, whileStmt);
+            body = GenerateSuiteBlock(whileStmt.Body);
         }
+        finally
+        {
+            _loopElseFlags.Remove(whileStmt);
+        }
+
+        if (testEvals.Count == 0)
+            return CloseLoopElse(flagName, WhileStatement(condition!, body), whileStmt.ElseBody);
 
         // Manufactured sink: while (true) { evals; if (!(test)) break; body }
         // Hoists run on every iteration but only ONCE per iteration, inside the loop. A
@@ -533,179 +432,79 @@ internal partial class RoslynEmitter
             PrefixUnaryExpression(SyntaxKind.LogicalNotExpression,
                 ParenthesizedExpression(condition!)),
             BreakStatement()));
+        loopBodyStatements.AddRange(body.Statements);
 
-        if (whileStmt.ElseBody.IsEmpty)
-        {
-            var bodyBlock = GenerateSuiteBlock(whileStmt.Body);
-            loopBodyStatements.AddRange(bodyBlock is BlockSyntax block
-                ? block.Statements
-                : new[] { bodyBlock });
-            return WhileStatement(
-                LiteralExpression(SyntaxKind.TrueLiteralExpression),
-                Block(loopBodyStatements));
-        }
-
-        // while-else with hoists: use flag pattern inside the while(true) loop
-        var flagName = GenerateTempVarName("loopCompleted");
-        var outerStatements = new List<StatementSyntax>();
-
-        outerStatements.Add(LocalDeclarationStatement(
-            VariableDeclaration(PredefinedType(Token(SyntaxKind.BoolKeyword)))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(flagName))
-                        .WithInitializer(EqualsValueClause(
-                            LiteralExpression(SyntaxKind.TrueLiteralExpression)))))));
-
-        // A break inside the body clears flagName via _loopElseFlags[whileStmt] (#1816), at any depth.
-        _loopElseFlags[whileStmt] = flagName;
-        StatementSyntax transformedBodyBlock;
-        try
-        {
-            transformedBodyBlock = GenerateSuiteBlock(whileStmt.Body);
-        }
-        finally
-        {
-            _loopElseFlags.Remove(whileStmt);
-        }
-
-        loopBodyStatements.AddRange(transformedBodyBlock is BlockSyntax tBlock
-            ? tBlock.Statements
-            : new[] { transformedBodyBlock });
-
-        outerStatements.Add(WhileStatement(
-            LiteralExpression(SyntaxKind.TrueLiteralExpression),
-            Block(loopBodyStatements)));
-
-        var elseBodyBlock = GenerateSuiteBlock(whileStmt.ElseBody);
-        outerStatements.Add(IfStatement(IdentifierName(flagName), elseBodyBlock));
-
-        return Block(outerStatements);
+        return CloseLoopElse(
+            flagName,
+            WhileStatement(LiteralExpression(SyntaxKind.TrueLiteralExpression), Block(loopBodyStatements)),
+            whileStmt.ElseBody);
     }
 
-    private StatementSyntax GenerateWhileWithElse(ExpressionSyntax condition, WhileStatement whileStmt)
+    /// <summary>
+    /// Draws the completion flag of a loop with an <c>else</c> clause and registers it in
+    /// <see cref="_loopElseFlags"/>, so a <c>break</c> in the body, at any depth, clears it (#1816).
+    /// Null when the loop has no <c>else</c>. The caller generates the loop body next, then removes the
+    /// registration, then calls <see cref="CloseLoopElse"/>.
+    /// </summary>
+    private string? OpenLoopElse(Statement loop, ImmutableArray<Statement> elseBody)
     {
+        if (elseBody.IsEmpty)
+            return null;
+
         var flagName = GenerateTempVarName("loopCompleted");
-        var statements = new List<StatementSyntax>();
+        _loopElseFlags[loop] = flagName;
+        return flagName;
+    }
 
-        statements.Add(LocalDeclarationStatement(
-            VariableDeclaration(PredefinedType(Token(SyntaxKind.BoolKeyword)))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(flagName))
-                        .WithInitializer(EqualsValueClause(
-                            LiteralExpression(SyntaxKind.TrueLiteralExpression)))))));
+    /// <summary>
+    /// Wraps a finished loop as <c>{ bool flag = true; loop; if (flag) { else } }</c>, generating the
+    /// <c>else</c> body here, after the loop's. A null <paramref name="flagName"/> returns the loop itself.
+    /// </summary>
+    private StatementSyntax CloseLoopElse(string? flagName, StatementSyntax loop, ImmutableArray<Statement> elseBody)
+    {
+        if (flagName == null)
+            return loop;
 
-        // A break inside the body clears flagName via _loopElseFlags[whileStmt] (#1816), at any depth.
-        _loopElseFlags[whileStmt] = flagName;
-        StatementSyntax bodyBlock;
-        try
-        {
-            bodyBlock = GenerateSuiteBlock(whileStmt.Body);
-        }
-        finally
-        {
-            _loopElseFlags.Remove(whileStmt);
-        }
-
-        statements.Add(WhileStatement(condition, bodyBlock));
-
-        var elseBodyBlock = GenerateSuiteBlock(whileStmt.ElseBody);
-        statements.Add(IfStatement(IdentifierName(flagName), elseBodyBlock));
-
-        return Block(statements);
+        return Block(
+            DeclareLocal(PredefinedType(Token(SyntaxKind.BoolKeyword)), EscapedIdentifier(flagName),
+                LiteralExpression(SyntaxKind.TrueLiteralExpression)),
+            loop,
+            IfStatement(IdentifierName(flagName), GenerateSuiteBlock(elseBody)));
     }
 
     private StatementSyntax GenerateFor(ForStatement forStmt)
     {
         // For-in loop: for item in items: → foreach (var item in items)
-        var iteratorType = GetExpressionSemanticType(forStmt.Iterator);
-        var iterator = GenerateExpression(forStmt.Iterator);
+        var iterator = GenerateComprehensionIterator(forStmt.Iterator);
 
-        // Apply the iterable projection (tuple→array, dict→keys, str→list) BEFORE the
-        // IterationLowering switch — the two facts are orthogonal (#1783).
-        iterator = ApplyIterableProjection(forStmt.Iterator, iterator);
-
-        var iterLowering = _context.SemanticInfo?.GetIterationLowering(forStmt.Iterator);
-        if (iterLowering?.Kind == IterationLoweringKind.StringChars)
-        {
-            iterator = InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                    MakeGlobalQualifiedName("Sharpy", "StringHelpers"),
-                    IdentifierName("Iterate")))
-                .AddArgumentListArguments(Argument(iterator));
-        }
-        else if (iterLowering?.Kind is IterationLoweringKind.EnumValues or IterationLoweringKind.StringEnumValues)
-        {
-            // Enum iteration routes by the recorded kind alone (#1623); the recorded expression
-            // type only spells the enum's name.
-            iterator = GenerateEnumValuesIterator(
-                iteratorType ?? throw new InvalidOperationException(
-                    "No expression type recorded for an enum iteration source — the TypeChecker "
-                    + "records the enum type alongside the IterationLowering (#1623)"),
-                iterLowering.Kind);
-        }
-
-        // If there's no else clause, generate simple foreach loop
-        if (forStmt.ElseBody.IsEmpty)
-        {
-            return GenerateForEachCore(forStmt.Target, iterator, forStmt.Body, iteratorType, forStmt.IsAsync);
-        }
-
-        // Loop with else clause: use boolean flag pattern
-        var flagName = GenerateTempVarName("loopCompleted");
-        var statements = new List<StatementSyntax>();
-
-        // bool _loopCompleted = true;
-        statements.Add(LocalDeclarationStatement(
-            VariableDeclaration(PredefinedType(Token(SyntaxKind.BoolKeyword)))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(flagName))
-                        .WithInitializer(EqualsValueClause(LiteralExpression(SyntaxKind.TrueLiteralExpression)))))));
-
-        // foreach (...) { body } — a break inside clears flagName via _loopElseFlags[forStmt] (#1816),
-        // at any depth (try/with/match), replacing the old if-only AST rewrite.
-        _loopElseFlags[forStmt] = flagName;
+        var flagName = OpenLoopElse(forStmt, forStmt.ElseBody);
         StatementSyntax forEachStmt;
         try
         {
-            forEachStmt = GenerateForEachCore(forStmt.Target, iterator, forStmt.Body, iteratorType, forStmt.IsAsync);
+            forEachStmt = GenerateForEachCoreInner(forStmt, iterator);
         }
         finally
         {
             _loopElseFlags.Remove(forStmt);
         }
-        statements.Add(forEachStmt);
 
-        // if (_loopCompleted) { elseBody }
-        var elseBodyBlock = GenerateSuiteBlock(forStmt.ElseBody);
-        statements.Add(IfStatement(IdentifierName(flagName), elseBodyBlock));
-
-        return Block(statements);
+        return CloseLoopElse(flagName, forEachStmt, forStmt.ElseBody);
     }
 
     /// <summary>
-    /// Generates a foreach statement from AST body statements.
-    /// This overload registers loop variables before generating the body so that
-    /// assignments to the loop variable inside are treated as updates.
+    /// Generates a foreach statement over a finished iterator from the loop's target and AST body.
     ///
-    /// In C#, foreach iteration variables are read-only. To allow Python-like
-    /// modification of the loop variable, we always use a pattern like:
+    /// C#'s iteration variable is read-only and Python's is not, so the loop runs over a temp that the
+    /// body starts by storing into the target:
     ///   foreach (var __loopVar in items) { var i = __loopVar; ... }
-    /// This allows the user to modify 'i' inside the loop body.
+    /// A tuple target C# can deconstruct in place has no temp: foreach (var (x, y) in items) { ... }
     /// </summary>
-    private StatementSyntax GenerateForEachCore(Expression target, ExpressionSyntax iterator, IReadOnlyList<Statement> bodyStatements, SemanticType? iteratorType = null, bool isAsync = false)
+    private StatementSyntax GenerateForEachCoreInner(ForStatement forStmt, ExpressionSyntax iterator)
     {
-        // Since #1560 all local names are pre-computed — no scope save/restore needed.
-        return GenerateForEachCoreInner(target, iterator, bodyStatements, iteratorType, isAsync);
-    }
-
-    private StatementSyntax GenerateForEachCoreInner(Expression target, ExpressionSyntax iterator, IReadOnlyList<Statement> bodyStatements, SemanticType? iteratorType = null, bool isAsync = false)
-    {
+        var target = forStmt.Target;
         if (target is Identifier varName)
         {
-            var loopVarSymbol = _context.SemanticInfo?.GetIdentifierSymbol(varName);
-            var loopVar = loopVarSymbol != null
-                ? GetCSharpNameForSymbol(loopVarSymbol)
-                : LocalBaseName(varName.Name, varName.IsNameBacktickEscaped);
+            var loopVar = LoopTargetName(varName);
             var tempLoopVar = GenerateTempVarName("loopVar");
 
             // Use TargetBinding to decide whether this is a new declaration or a rebinding
@@ -713,7 +512,7 @@ internal partial class RoslynEmitter
             bool varExistsInOuterScope = binding?.Kind == TargetBindingKind.Rebinds;
 
             // Generate the body - assignments to loopVar will be updates, not declarations
-            var body = GenerateSuiteBlock(bodyStatements);
+            var body = GenerateSuiteBlock(forStmt.Body);
 
             ExpressionSyntax loopVarValue = IdentifierName(tempLoopVar);
 
@@ -729,55 +528,22 @@ internal partial class RoslynEmitter
             {
                 // Variable is new - declare and initialize it inside the loop body
                 // This makes it a new variable scoped to the loop body, not the foreach iteration variable
-                loopVarInit = LocalDeclarationStatement(
-                    VariableDeclaration(IdentifierName("var"))
-                        .WithVariables(SingletonSeparatedList(
-                            VariableDeclarator(EscapedIdentifier(loopVar))
-                                .WithInitializer(EqualsValueClause(loopVarValue)))));
+                loopVarInit = DeclareVar(EscapedIdentifier(loopVar), loopVarValue);
             }
 
             var newBodyStatements = new List<StatementSyntax> { loopVarInit };
             newBodyStatements.AddRange(body.Statements);
             var newBody = Block(newBodyStatements);
 
-            var foreachStmt = ForEachStatement(
-                IdentifierName("var"),
-                Identifier(tempLoopVar),
-                iterator,
-                newBody);
-            return isAsync
-                ? foreachStmt.WithAwaitKeyword(Token(SyntaxKind.AwaitKeyword))
-                : foreachStmt;
+            return ForEachVar(tempLoopVar, iterator, newBody, forStmt.IsAsync);
         }
 
         // Handle tuple unpacking in for loops: for x, y in items
-        if (target is TupleLiteral starTuple && starTuple.Elements.Any(e => e is StarExpression))
-        {
-            // Starred targets: for a, *rest in items
-            var tempLoopVar = GenerateTempVarName("loopVar");
-            var unpackStatements = new List<StatementSyntax>();
-            var valueType = GetExpressionSemanticType(target);
-            GenerateUnpackingStores(starTuple.Elements, tempLoopVar, valueType, unpackStatements);
-
-            var loopBody = GenerateSuiteBlock(bodyStatements);
-            var combinedStatements = new List<StatementSyntax>(unpackStatements);
-            combinedStatements.AddRange(loopBody.Statements);
-
-            var starForeachStmt = ForEachStatement(
-                IdentifierName("var"),
-                Identifier(tempLoopVar),
-                iterator,
-                Block(combinedStatements));
-            return isAsync
-                ? starForeachStmt.WithAwaitKeyword(Token(SyntaxKind.AwaitKeyword))
-                : starForeachStmt;
-        }
-
         if (target is TupleLiteral tuple)
         {
             // Only when C# has a deconstruction spelling for this target: all-identifier and
-            // arity >= 2. A sole-element group `for (a,) in xs` has none, and lowers below
-            // through the one unpacking rule over a temp loop variable.
+            // arity >= 2. A sole-element group `for (a,) in xs` and a target with a star have none,
+            // and lower below through the one unpacking rule over a temp loop variable.
             bool allIdentifiers = CanDeconstructInPlace(tuple.Elements);
 
             if (allIdentifiers)
@@ -785,18 +551,11 @@ internal partial class RoslynEmitter
                 var identifiers = tuple.Elements.Cast<Identifier>().ToList();
 
                 // Generate the body
-                var body = GenerateSuiteBlock(bodyStatements);
+                var body = GenerateSuiteBlock(forStmt.Body);
 
                 // Generate: foreach (var (x, y) in items)
                 var variables = identifiers
-                    .Select(id =>
-                    {
-                        var sym = _context.SemanticInfo?.GetIdentifierSymbol(id);
-                        var name = sym != null
-                            ? GetCSharpNameForSymbol(sym)
-                            : LocalBaseName(id.Name, id.IsNameBacktickEscaped);
-                        return SingleVariableDesignation(EscapedIdentifier(name));
-                    })
+                    .Select(id => SingleVariableDesignation(EscapedIdentifier(LoopTargetName(id))))
                     .ToList();
 
                 var tuplePattern = ParenthesizedVariableDesignation(
@@ -810,52 +569,75 @@ internal partial class RoslynEmitter
                     declExpr,
                     iterator,
                     body);
-                return isAsync
+                return forStmt.IsAsync
                     ? foreachVarStmt.WithAwaitKeyword(Token(SyntaxKind.AwaitKeyword))
                     : foreachVarStmt;
             }
 
-            // Complex tuple unpacking in for loop: for (a, b), c in items:
-            // Generate: foreach (var __loopVar in items) { var __t0 = __loopVar.Item1; ... body }
+            // Every other tuple target, such as `for (a, b), c in items` or `for a, *rest in items`.
+            // Generate: foreach (var __loopVar in items) { <stores from __loopVar>; ... body }
             var tempLoopVar = GenerateTempVarName("loopVar");
             var unpackStatements = new List<StatementSyntax>();
-            // Generate unpacking first — this declares variables (x, y, name)
+            // The stores are generated before the body here and after it in the arms with one store:
+            // the temps are numbered in that order.
             GenerateUnpackingStores(tuple.Elements, tempLoopVar, GetExpressionSemanticType(target), unpackStatements);
 
-            // Now generate the body — variables are already declared so references resolve correctly
-            var loopBody = GenerateSuiteBlock(bodyStatements);
+            var loopBody = GenerateSuiteBlock(forStmt.Body);
 
             // Prepend unpacking to body
             var combinedStatements = new List<StatementSyntax>(unpackStatements);
             combinedStatements.AddRange(loopBody.Statements);
 
-            var complexForeachStmt = ForEachStatement(
-                IdentifierName("var"),
-                Identifier(tempLoopVar),
-                iterator,
-                Block(combinedStatements));
-            return isAsync
-                ? complexForeachStmt.WithAwaitKeyword(Token(SyntaxKind.AwaitKeyword))
-                : complexForeachStmt;
+            return ForEachVar(tempLoopVar, iterator, Block(combinedStatements), forStmt.IsAsync);
         }
 
         // MemberAccess, IndexAccess, or other target: temp + store + body
         {
             var tempLoopVar = GenerateTempVarName("loopVar");
-            var body = GenerateSuiteBlock(bodyStatements);
+            var body = GenerateSuiteBlock(forStmt.Body);
             var storeStmt = GenerateStore(target, IdentifierName(tempLoopVar));
             var newBodyStatements = new List<StatementSyntax> { storeStmt };
             newBodyStatements.AddRange(body.Statements);
 
-            var foreachStmt = ForEachStatement(
-                IdentifierName("var"),
-                Identifier(tempLoopVar),
-                iterator,
-                Block(newBodyStatements));
-            return isAsync
-                ? foreachStmt.WithAwaitKeyword(Token(SyntaxKind.AwaitKeyword))
-                : foreachStmt;
+            return ForEachVar(tempLoopVar, iterator, Block(newBodyStatements), forStmt.IsAsync);
         }
+    }
+
+    /// <summary>
+    /// The C# name of an identifier target of a <c>for</c>: its recorded symbol's, or the spelling of the
+    /// written name when none is recorded.
+    /// </summary>
+    private string LoopTargetName(Identifier id)
+    {
+        var symbol = _context.SemanticInfo?.GetIdentifierSymbol(id);
+        return symbol != null
+            ? GetCSharpNameForSymbol(symbol)
+            : LocalBaseName(id.Name, id.IsNameBacktickEscaped);
+    }
+
+    /// <summary>
+    /// The C# name of a with item's identifier target <paramref name="id"/>. The checker records no symbol
+    /// for an item that calls <c>assert_raises</c> beside other items; the name is then resolved by its
+    /// spelling.
+    /// </summary>
+    private string WithTargetName(WithItem item, Identifier id)
+    {
+        var symbol = _context.SemanticInfo?.GetWithItemSymbol(item);
+        return symbol != null
+            ? GetCSharpNameForSymbol(symbol)
+            : GetMangledVariableName(id.Name, isNewDeclaration: true, isBacktickEscaped: id.IsNameBacktickEscaped);
+    }
+
+    /// <summary>
+    /// The C# name of the variable an except handler binds with <c>as</c>. The handler has one
+    /// (<see cref="ExceptHandler.Name"/> is not null).
+    /// </summary>
+    private string ExceptHandlerVariableName(ExceptHandler handler)
+    {
+        var symbol = _context.SemanticInfo?.GetExceptHandlerSymbol(handler);
+        return symbol != null
+            ? GetCSharpNameForSymbol(symbol)
+            : GetMangledVariableName(handler.Name!, isNewDeclaration: false, isBacktickEscaped: handler.IsNameBacktickEscaped);
     }
 
     /// <summary>
@@ -884,7 +666,7 @@ internal partial class RoslynEmitter
         // assert_raises arm here.
 
         // Generate the body block
-        var bodyStatements = GenerateSuite(withStmt.Body).ToList();
+        var bodyStatements = GenerateSuite(withStmt.Body);
 
         // Python evaluates `with a() as x, b(x) as y:` strictly left to right: item 0's context
         // expression, item 0's __enter__, THEN item 1's context expression. The using/try nest is
@@ -921,13 +703,7 @@ internal partial class RoslynEmitter
                 innermost = GenerateWithDisposable(item, innermost, withStmt.IsAsync, itemExprs[i]);
             }
 
-            if (itemEvals[i].Count > 0)
-            {
-                var wrapped = new List<StatementSyntax>(itemEvals[i].Count + 1);
-                wrapped.AddRange(itemEvals[i]);
-                wrapped.Add(innermost);
-                innermost = Block(wrapped);
-            }
+            innermost = AfterEvals(itemEvals[i], innermost);
         }
 
         return innermost;
@@ -1022,22 +798,15 @@ internal partial class RoslynEmitter
     private ExpressionSyntax BuildApproxSuccessCondition(ApproxParts parts)
     {
         var doubleType = PredefinedType(Token(SyntaxKind.DoubleKeyword));
-        var diff = InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                    MakeGlobalQualifiedName("System", "Math"), IdentifierName("Abs")))
-            .AddArgumentListArguments(Argument(
-                BinaryExpression(SyntaxKind.SubtractExpression,
-                    CastExpression(doubleType, ParenthesizedExpression(parts.Actual)),
-                    CastExpression(doubleType, ParenthesizedExpression(parts.Expected)))));
+        var diff = StaticCall(MakeGlobalQualifiedName("System", "Math"), IdentifierName("Abs"),
+            BinaryExpression(SyntaxKind.SubtractExpression,
+                CastExpression(doubleType, ParenthesizedExpression(parts.Actual)),
+                CastExpression(doubleType, ParenthesizedExpression(parts.Expected))));
 
         if (parts.IsPlaces)
         {
-            var rounded = InvocationExpression(
-                    MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                        MakeGlobalQualifiedName("System", "Math"), IdentifierName("Round")))
-                .AddArgumentListArguments(
-                    Argument(diff),
-                    Argument(CastExpression(PredefinedType(Token(SyntaxKind.IntKeyword)), ParenthesizedExpression(parts.Tolerance))));
+            var rounded = StaticCall(MakeGlobalQualifiedName("System", "Math"), IdentifierName("Round"), diff,
+                CastExpression(PredefinedType(Token(SyntaxKind.IntKeyword)), ParenthesizedExpression(parts.Tolerance)));
             return BinaryExpression(SyntaxKind.EqualsExpression, rounded,
                 LiteralExpression(SyntaxKind.NumericLiteralExpression, Literal(0.0)));
         }
@@ -1045,12 +814,6 @@ internal partial class RoslynEmitter
         return BinaryExpression(SyntaxKind.LessThanOrEqualExpression, diff,
             CastExpression(doubleType, ParenthesizedExpression(parts.Tolerance)));
     }
-
-    /// <summary>
-    /// Returns true if the given call targets unittest.assert_raises (bare or qualified).
-    /// </summary>
-    private static bool IsAssertRaisesCall(FunctionCall call)
-        => AssertRaisesForm.IsCall(call);
 
     /// <summary>
     /// If the statement is <c>with assert_raises(E[, match=...]) [as exc]:</c>, emits the flat
@@ -1063,7 +826,7 @@ internal partial class RoslynEmitter
         statements = null!;
         if (withStmt.Items.Length != 1)
             return false;
-        if (withStmt.Items[0].ContextExpression is not FunctionCall call || !IsAssertRaisesCall(call))
+        if (withStmt.Items[0].ContextExpression is not FunctionCall call || !AssertRaisesForm.IsCall(call))
             return false;
         if (call.Arguments.Length == 0)
             return false;
@@ -1072,10 +835,7 @@ internal partial class RoslynEmitter
         string? resolvedCaptureName = null;
         if (captureItem.Target is Identifier capId)
         {
-            var capSymbol = _context.SemanticInfo?.GetWithItemSymbol(captureItem);
-            resolvedCaptureName = capSymbol != null
-                ? GetCSharpNameForSymbol(capSymbol, isNewDeclaration: true)
-                : GetMangledVariableName(capId.Name, isNewDeclaration: true, isBacktickEscaped: capId.IsNameBacktickEscaped);
+            resolvedCaptureName = WithTargetName(captureItem, capId);
         }
         statements = GenerateAssertThrowsStatements(
             call.Arguments[0],
@@ -1103,20 +863,6 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Generates the statement(s) for an assert_raises block, supporting an optional
-    /// regex <paramref name="matchExpr"/> (re.search semantics, like pytest's
-    /// <c>raises(E, match=...)</c>). Returns a flat list (never a wrapping block) so that an
-    /// <c>as</c> capture remains visible to statements following the <c>with</c>:
-    /// <code>
-    /// bool raised_1 = false;
-    /// try { body } catch (E caught_1) { raised_1 = true; exc = caught_1; }
-    /// if (!raised_1) throw new Sharpy.AssertionError("Expected E to be raised, ...");
-    /// if (!Regex.IsMatch(exc.Message, matchExpr)) throw new Sharpy.AssertionError(...);
-    /// </code>
-    /// When there is no capture but a match is present, a temporary local is introduced. Nothing
-    /// here names a test framework, which is what lets the form appear outside a @test (#1413).
-    /// </summary>
-    /// <summary>
     /// The catch-clause / Throws-generic exception TYPE for a bare exception identifier. A SAME-FILE
     /// exception type (SingleError) is qualified through the module shape (global::&lt;ModuleClass&gt;.
     /// SingleError) so `catch (SingleError)` resolves from the sibling test-class context once the
@@ -1138,6 +884,21 @@ internal partial class RoslynEmitter
         return IdentifierName(NameMangler.Transform(ts?.Name ?? typeId.Name, NameContext.Type));
     }
 
+    /// <summary>
+    /// Generates the statement(s) for an assert_raises block, supporting an optional
+    /// regex <paramref name="matchExpr"/> (re.search semantics, like pytest's
+    /// <c>raises(E, match=...)</c>). Returns a flat list (never a wrapping block) so that an
+    /// <c>as</c> capture remains visible to statements following the <c>with</c>:
+    /// <code>
+    /// E exc = null!;
+    /// bool raised_1 = false;
+    /// try { body } catch (E caught_1) { raised_1 = true; exc = caught_1; }
+    /// if (!raised_1) throw new Sharpy.AssertionError("Expected E to be raised, ...");
+    /// if (!Regex.IsMatch(exc.Message, matchExpr)) throw new Sharpy.AssertionError(...);
+    /// </code>
+    /// When there is no capture but a match is present, a temporary local is introduced. Nothing
+    /// here names a test framework, which is what lets the form appear outside a @test (#1413).
+    /// </summary>
     private List<StatementSyntax> GenerateAssertThrowsStatements(
         Expression exceptionTypeExpr,
         IReadOnlyList<Statement> body,
@@ -1164,7 +925,7 @@ internal partial class RoslynEmitter
             _ => exceptionType.ToString()
         };
 
-        var bodyStatements = GenerateSuite(body).ToList();
+        var bodyStatements = GenerateSuite(body);
         var result = new List<StatementSyntax>();
 
         // A local is needed when the caller captures the exception (`as exc`) or when a match
@@ -1183,14 +944,10 @@ internal partial class RoslynEmitter
 
         if (localName != null)
         {
-            result.Add(LocalDeclarationStatement(
-                VariableDeclaration(exceptionType)
-                    .WithVariables(SingletonSeparatedList(
-                        VariableDeclarator(EscapedIdentifier(localName))
-                            .WithInitializer(EqualsValueClause(
-                                PostfixUnaryExpression(
-                                    SyntaxKind.SuppressNullableWarningExpression,
-                                    LiteralExpression(SyntaxKind.NullLiteralExpression))))))));
+            result.Add(DeclareLocal(exceptionType, EscapedIdentifier(localName),
+                PostfixUnaryExpression(
+                    SyntaxKind.SuppressNullableWarningExpression,
+                    LiteralExpression(SyntaxKind.NullLiteralExpression))));
         }
 
         // A FLAG, not a bare `try { body; throw ... } catch (E) { }`. The naive shape self-swallows:
@@ -1198,12 +955,8 @@ internal partial class RoslynEmitter
         // AssertionError thrown at the end of the try is caught by the same catch, and a body that
         // raised nothing passes silently. The flag is read after the try, where no catch can reach it.
         var raisedFlag = GenerateTempVarName("raised");
-        result.Add(LocalDeclarationStatement(
-            VariableDeclaration(PredefinedType(Token(SyntaxKind.BoolKeyword)))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(Identifier(raisedFlag))
-                        .WithInitializer(EqualsValueClause(
-                            LiteralExpression(SyntaxKind.FalseLiteralExpression)))))));
+        result.Add(DeclareLocal(PredefinedType(Token(SyntaxKind.BoolKeyword)), Identifier(raisedFlag),
+            LiteralExpression(SyntaxKind.FalseLiteralExpression)));
 
         var catchBody = new List<StatementSyntax>
         {
@@ -1256,14 +1009,9 @@ internal partial class RoslynEmitter
                 EscapedIdentifierName(localName!),
                 IdentifierName("Message"));
 
-            var isMatchCall = InvocationExpression(
-                    MemberAccessExpression(
-                        SyntaxKind.SimpleMemberAccessExpression,
-                        MakeGlobalQualifiedName("System", "Text", "RegularExpressions", "Regex"),
-                        IdentifierName("IsMatch")))
-                .AddArgumentListArguments(
-                    Argument(messageAccess),
-                    Argument(GenerateExpression(matchExpr)));
+            var isMatchCall = StaticCall(
+                MakeGlobalQualifiedName("System", "Text", "RegularExpressions", "Regex"),
+                IdentifierName("IsMatch"), messageAccess, GenerateExpression(matchExpr));
 
             // "Expected the raised {E}'s message to match <pattern>, but it was: <message>"
             var failureMessage = BinaryExpression(
@@ -1290,9 +1038,6 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Generates a C# using statement for IDisposable/IAsyncDisposable context managers.
-    /// </summary>
-    /// <summary>
     /// Stores the context value into a non-identifier <c>as</c> target, keeping EVERY statement the
     /// store produces inside the <c>with</c>'s own scope.
     ///
@@ -1316,6 +1061,9 @@ internal partial class RoslynEmitter
         return statements;
     }
 
+    /// <summary>
+    /// Generates a C# using statement for IDisposable/IAsyncDisposable context managers.
+    /// </summary>
     /// <param name="contextExpr">
     /// The already-generated context expression. <see cref="GenerateWith"/> generates it under an
     /// evaluation sink so the hoists land at this item's nesting level, not above the statement.
@@ -1323,51 +1071,33 @@ internal partial class RoslynEmitter
     private StatementSyntax GenerateWithDisposable(
         WithItem item, StatementSyntax innermost, bool isAsync, ExpressionSyntax contextExpr)
     {
+        // `async with` puts `await` before each of the three forms.
+        VariableDeclarationSyntax? declaration = null;
+        ExpressionSyntax? expression = null;
+        var body = AsBlock(innermost);
 
         if (item.Target is Identifier withId)
         {
             // with expr as name: -> using (var name = expr) { ... }
-            // async with expr as name: -> await using (var name = expr) { ... }
-            var withSymbol = _context.SemanticInfo?.GetWithItemSymbol(item);
-            var varName = withSymbol != null
-                ? GetCSharpNameForSymbol(withSymbol, isNewDeclaration: true)
-                : GetMangledVariableName(withId.Name, isNewDeclaration: true, isBacktickEscaped: withId.IsNameBacktickEscaped);
-
-            var declaration = VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(varName))
-                        .WithInitializer(EqualsValueClause(contextExpr))));
-
-            var usingStmt = UsingStatement(declaration, null, innermost is BlockSyntax block ? block : Block(innermost));
-            return isAsync
-                ? usingStmt.WithAwaitKeyword(Token(SyntaxKind.AwaitKeyword))
-                : usingStmt;
+            declaration = DeclareVar(EscapedIdentifier(WithTargetName(item, withId)), contextExpr).Declaration;
         }
         else if (item.Target != null)
         {
             // with expr as obj.attr: -> using (var __w = expr) { obj.attr = __w; ... }
             var tempVar = GenerateTempVarName("withTarget");
-            var declaration = VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(Identifier(tempVar))
-                        .WithInitializer(EqualsValueClause(contextExpr))));
-            var storeStmts = GenerateWithTargetStore(item.Target, IdentifierName(tempVar));
-            var bodyBlock = innermost is BlockSyntax blk ? blk : Block(innermost);
-            var newBody = Block(storeStmts.Concat(bodyBlock.Statements));
-            var usingStmt = UsingStatement(declaration, null, newBody);
-            return isAsync
-                ? usingStmt.WithAwaitKeyword(Token(SyntaxKind.AwaitKeyword))
-                : usingStmt;
+            declaration = DeclareVar(Identifier(tempVar), contextExpr).Declaration;
+            body = Block(GenerateWithTargetStore(item.Target, IdentifierName(tempVar)).Concat(body.Statements));
         }
         else
         {
             // with expr: -> using (expr) { ... }
-            // async with expr: -> await using (expr) { ... }
-            var usingStmt = UsingStatement(null, contextExpr, innermost is BlockSyntax block ? block : Block(innermost));
-            return isAsync
-                ? usingStmt.WithAwaitKeyword(Token(SyntaxKind.AwaitKeyword))
-                : usingStmt;
+            expression = contextExpr;
         }
+
+        var usingStmt = UsingStatement(declaration, expression, body);
+        return isAsync
+            ? usingStmt.WithAwaitKeyword(Token(SyntaxKind.AwaitKeyword))
+            : usingStmt;
     }
 
     /// <summary>
@@ -1408,11 +1138,7 @@ internal partial class RoslynEmitter
         var statements = new List<StatementSyntax>();
 
         // var __ctx_N = expr;
-        statements.Add(LocalDeclarationStatement(
-            VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(ctxVarName))
-                        .WithInitializer(EqualsValueClause(contextExpr))))));
+        statements.Add(DeclareVar(EscapedIdentifier(ctxVarName), contextExpr));
 
         // Build the Enter() / AenterAsync() call
         ExpressionSyntax enterCall = InvocationExpression(
@@ -1426,25 +1152,13 @@ internal partial class RoslynEmitter
         if (item.Target is Identifier dunId)
         {
             // var asVar = __ctx_N.Enter();  (or await __ctx_N.AenterAsync())
-            var withDunderSymbol = _context.SemanticInfo?.GetWithItemSymbol(item);
-            var varName = withDunderSymbol != null
-                ? GetCSharpNameForSymbol(withDunderSymbol, isNewDeclaration: true)
-                : GetMangledVariableName(dunId.Name, isNewDeclaration: true, isBacktickEscaped: dunId.IsNameBacktickEscaped);
-            statements.Add(LocalDeclarationStatement(
-                VariableDeclaration(IdentifierName("var"))
-                    .WithVariables(SingletonSeparatedList(
-                        VariableDeclarator(EscapedIdentifier(varName))
-                            .WithInitializer(EqualsValueClause(enterCall))))));
+            statements.Add(DeclareVar(EscapedIdentifier(WithTargetName(item, dunId)), enterCall));
         }
         else if (item.Target != null)
         {
             // Non-identifier target: var __w = __ctx_N.Enter(); <GenerateStore(target, __w)>;
             var tempVar = GenerateTempVarName("withTarget");
-            statements.Add(LocalDeclarationStatement(
-                VariableDeclaration(IdentifierName("var"))
-                    .WithVariables(SingletonSeparatedList(
-                        VariableDeclarator(Identifier(tempVar))
-                            .WithInitializer(EqualsValueClause(enterCall))))));
+            statements.Add(DeclareVar(Identifier(tempVar), enterCall));
             statements.AddRange(GenerateWithTargetStore(item.Target, IdentifierName(tempVar)));
         }
         else
@@ -1453,7 +1167,7 @@ internal partial class RoslynEmitter
             statements.Add(ExpressionStatement(enterCall));
         }
 
-        var bodyBlock = innermost is BlockSyntax blk ? blk : Block(innermost);
+        var bodyBlock = AsBlock(innermost);
 
         if (isSuppressionCapable)
         {
@@ -1499,15 +1213,9 @@ internal partial class RoslynEmitter
         var excTbOptInner = GetOptionalInnerSyntax(exitMethodSymbol.Parameters[3].Type);
 
         // Exception? __exc_N = null;
-        var excTypeSyntax = NullableType(
-            QualifiedName(
-                AliasQualifiedName(IdentifierName(Token(SyntaxKind.GlobalKeyword)), IdentifierName("System")),
-                IdentifierName("Exception")));
-        var excDecl = LocalDeclarationStatement(
-            VariableDeclaration(excTypeSyntax)
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(excVarName))
-                        .WithInitializer(EqualsValueClause(LiteralExpression(SyntaxKind.NullLiteralExpression))))));
+        var excTypeSyntax = NullableType(MakeGlobalQualifiedName("System", "Exception"));
+        var excDecl = DeclareLocal(excTypeSyntax, EscapedIdentifier(excVarName),
+            LiteralExpression(SyntaxKind.NullLiteralExpression));
 
         // __e_N.GetType()
         var getTypeCall = InvocationExpression(
@@ -1531,11 +1239,7 @@ internal partial class RoslynEmitter
         ExpressionSyntax exitCallInCatchExpr = isAsync ? AwaitExpression(exitCallInCatch) : exitCallInCatch;
 
         // var __suppress_N = __ctx_N.Exit(...)
-        var suppressDecl = LocalDeclarationStatement(
-            VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(suppressVarName))
-                        .WithInitializer(EqualsValueClause(exitCallInCatchExpr)))));
+        var suppressDecl = DeclareVar(EscapedIdentifier(suppressVarName), exitCallInCatchExpr);
 
         // __exc_N = __e_N;
         var excAssign = ExpressionStatement(
@@ -1553,10 +1257,7 @@ internal partial class RoslynEmitter
 
         // catch (Exception __e_N) { ... }
         var catchClause = CatchClause()
-            .WithDeclaration(CatchDeclaration(
-                QualifiedName(
-                    AliasQualifiedName(IdentifierName(Token(SyntaxKind.GlobalKeyword)), IdentifierName("System")),
-                    IdentifierName("Exception")))
+            .WithDeclaration(CatchDeclaration(MakeGlobalQualifiedName("System", "Exception"))
                 .WithIdentifier(Identifier(ePrime)))
             .WithBlock(catchBlock);
 
@@ -1623,19 +1324,14 @@ internal partial class RoslynEmitter
 
         // global::Sharpy.Optional<T>
         var optionalT = QualifiedName(
-            AliasQualifiedName(IdentifierName(Token(SyntaxKind.GlobalKeyword)), IdentifierName("Sharpy")),
+            MakeGlobalQualifiedName("Sharpy"),
             GenericName(Identifier("Optional"))
                 .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(innerType))));
 
         if (isSome && value != null)
         {
             // Optional<T>.Some(value)
-            return InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    optionalT,
-                    IdentifierName("Some")))
-                .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(value))));
+            return StaticCall(optionalT, IdentifierName("Some"), value);
         }
 
         // Optional<T>.None
@@ -1681,11 +1377,8 @@ internal partial class RoslynEmitter
     {
         // Generate: bool __trySucceeded = false;
         var flagName = GenerateTempVarName("trySucceeded");
-        var flagDecl = LocalDeclarationStatement(
-            VariableDeclaration(PredefinedType(Token(SyntaxKind.BoolKeyword)))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(flagName))
-                        .WithInitializer(EqualsValueClause(LiteralExpression(SyntaxKind.FalseLiteralExpression))))));
+        var flagDecl = DeclareLocal(PredefinedType(Token(SyntaxKind.BoolKeyword)), EscapedIdentifier(flagName),
+            LiteralExpression(SyntaxKind.FalseLiteralExpression));
 
         // Generate try body with flag set to true at the end.
         var tryBodyStatements = new List<StatementSyntax>();
@@ -1801,11 +1494,7 @@ internal partial class RoslynEmitter
 
                 if (handler.Name != null)
                 {
-                    var handlerSymbol = _context.SemanticInfo?.GetExceptHandlerSymbol(handler);
-                    var exceptionVar = handlerSymbol != null
-                        ? GetCSharpNameForSymbol(handlerSymbol)
-                        : GetMangledVariableName(handler.Name, isNewDeclaration: false, isBacktickEscaped: handler.IsNameBacktickEscaped);
-
+                    var exceptionVar = ExceptHandlerVariableName(handler);
                     var catchBlock = GenerateSuiteBlock(handler.Body);
                     var declaration = CatchDeclaration(exceptionType, Identifier(exceptionVar));
 
@@ -1858,10 +1547,7 @@ internal partial class RoslynEmitter
         IrAlternationCatch alternation,
         CatchFilterClauseSyntax? userFilter)
     {
-        var handlerSymbol = _context.SemanticInfo?.GetExceptHandlerSymbol(handler);
-        var exceptionVar = handlerSymbol != null
-            ? GetCSharpNameForSymbol(handlerSymbol)
-            : GetMangledVariableName(handler.Name!, isNewDeclaration: false, isBacktickEscaped: handler.IsNameBacktickEscaped);
+        var exceptionVar = ExceptHandlerVariableName(handler);
 
         var catchBlock = GenerateSuiteBlock(handler.Body);
 
@@ -1923,13 +1609,8 @@ internal partial class RoslynEmitter
         var catchBodyStatements = new List<StatementSyntax>();
 
         // var __allMatched_N = new System.Collections.Generic.List<System.Exception>();
-        catchBodyStatements.Add(LocalDeclarationStatement(
-            VariableDeclaration(SystemExceptionListType())
-            .WithVariables(SingletonSeparatedList(
-                VariableDeclarator(EscapedIdentifier(allMatchedVar))
-                    .WithInitializer(EqualsValueClause(
-                        ObjectCreationExpression(SystemExceptionListType())
-                        .WithArgumentList(ArgumentList())))))));
+        catchBodyStatements.Add(DeclareLocal(SystemExceptionListType(), EscapedIdentifier(allMatchedVar),
+            ObjectCreationExpression(SystemExceptionListType()).WithArgumentList(ArgumentList())));
 
         foreach (var handler in handlers)
         {
@@ -1956,11 +1637,7 @@ internal partial class RoslynEmitter
                     ofTypeCall,
                     IdentifierName("ToList")));
 
-            catchBodyStatements.Add(LocalDeclarationStatement(
-                VariableDeclaration(IdentifierName("var"))
-                    .WithVariables(SingletonSeparatedList(
-                        VariableDeclarator(EscapedIdentifier(matchedVar))
-                            .WithInitializer(EqualsValueClause(toListCall))))));
+            catchBodyStatements.Add(DeclareVar(EscapedIdentifier(matchedVar), toListCall));
 
             // if (__matched_N.Count > 0) { ... handler body ... }
             var ifCondition = BinaryExpression(
@@ -1986,10 +1663,7 @@ internal partial class RoslynEmitter
             // If there's an 'as' variable, create the ExceptionGroup wrapper
             if (handler.Name != null)
             {
-                var asHandlerSymbol = _context.SemanticInfo?.GetExceptHandlerSymbol(handler);
-                var asVar = asHandlerSymbol != null
-                    ? GetCSharpNameForSymbol(asHandlerSymbol)
-                    : GetMangledVariableName(handler.Name, isNewDeclaration: false, isBacktickEscaped: handler.IsNameBacktickEscaped);
+                var asVar = ExceptHandlerVariableName(handler);
 
                 // var eg = new Sharpy.ExceptionGroup("", __matched_N.Cast<System.Exception>().ToList());
                 var castCall = InvocationExpression(
@@ -2011,20 +1685,10 @@ internal partial class RoslynEmitter
                         Argument(castCall)
                     })));
 
-                handlerBodyStatements.Add(LocalDeclarationStatement(
-                    VariableDeclaration(IdentifierName("var"))
-                        .WithVariables(SingletonSeparatedList(
-                            VariableDeclarator(EscapedIdentifier(asVar))
-                                .WithInitializer(EqualsValueClause(egCreation))))));
+                handlerBodyStatements.Add(DeclareVar(EscapedIdentifier(asVar), egCreation));
+            }
 
-                // Generate handler body statements
-                handlerBodyStatements.AddRange(GenerateSuite(handler.Body));
-            }
-            else
-            {
-                // No 'as' variable — just emit the handler body
-                handlerBodyStatements.AddRange(GenerateSuite(handler.Body));
-            }
+            handlerBodyStatements.AddRange(GenerateSuite(handler.Body));
 
             catchBodyStatements.Add(IfStatement(ifCondition, Block(handlerBodyStatements)));
         }
@@ -2061,11 +1725,7 @@ internal partial class RoslynEmitter
                                     Argument(IdentifierName(whereParam))))))))))),
                 IdentifierName("ToList")));
 
-        catchBodyStatements.Add(LocalDeclarationStatement(
-            VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(unmatchedVar))
-                        .WithInitializer(EqualsValueClause(whereCall))))));
+        catchBodyStatements.Add(DeclareVar(EscapedIdentifier(unmatchedVar), whereCall));
 
         // if (__unmatched.Count > 0) throw new System.AggregateException(__unmatched);
         var unmatchedCondition = BinaryExpression(
