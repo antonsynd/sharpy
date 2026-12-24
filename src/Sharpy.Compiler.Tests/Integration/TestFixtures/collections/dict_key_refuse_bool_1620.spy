@@ -1,3 +1,0 @@
-def main():
-    d: dict[str, int] = {"a": 1}
-    print(d[True])
