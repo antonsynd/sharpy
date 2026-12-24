@@ -1,5 +1,4 @@
 using Sharpy.Compiler.Diagnostics;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Shared;
 
@@ -22,12 +21,9 @@ internal class FinalFieldValidator : SemanticValidatorBase
     public override string Name => "FinalFieldValidator";
     public override int Order => 411; // After PropertyValidator (410), before EventValidator (412)
 
-    private ICompilerLogger _logger = NullLogger.Instance;
-
     public override void Validate(Module module, SemanticContext context)
     {
-        _logger = context.Logger;
-        _logger.LogDebug("Starting @final field validation");
+        context.Logger.LogDebug("Starting @final field validation");
 
         // Validate module-level statements (and walk nested function bodies for @final on locals)
         foreach (var stmt in module.Body)
@@ -214,7 +210,11 @@ internal class FinalFieldValidator : SemanticValidatorBase
         return combined;
     }
 
-    private static IEnumerable<IReadOnlyList<Statement>> GetChildStatements(Statement stmt)
+    /// <summary>
+    /// The statement bodies directly inside <paramref name="stmt"/>, in the order the walks report them.
+    /// Shared with <see cref="FrozenDataclassValidator"/>.
+    /// </summary>
+    internal static IEnumerable<IReadOnlyList<Statement>> GetChildStatements(Statement stmt)
     {
         switch (stmt)
         {
@@ -247,7 +247,7 @@ internal class FinalFieldValidator : SemanticValidatorBase
                 yield return nestedFunc.Body;
                 break;
             case DecoratedStatement decorated:
-                // @suppress wrapper (#1024): suppression is warning-only metadata; the final-field
+                // @suppress wrapper (#1024): suppression is warning-only metadata; the field
                 // assignment *error* inside must still be found (errors are never suppressible).
                 yield return new[] { decorated.Statement };
                 break;

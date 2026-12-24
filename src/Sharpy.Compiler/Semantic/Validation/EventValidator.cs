@@ -1,6 +1,5 @@
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Compiler.Semantic.Validation;
@@ -22,14 +21,12 @@ internal class EventValidator : SemanticValidatorBase
     public override string Name => "EventValidator";
     public override int Order => 412; // Between PropertyValidator (410) and VarianceValidator (415)
 
-    private ICompilerLogger _logger = NullLogger.Instance;
     private SemanticContext _context = null!;
 
     public override void Validate(Module module, SemanticContext context)
     {
         _context = context;
-        _logger = context.Logger;
-        _logger.LogDebug("Starting event validation");
+        context.Logger.LogDebug("Starting event validation");
 
         foreach (var stmt in module.Body)
         {
