@@ -1,0 +1,74 @@
+class len2:
+    pass
+class len:
+    pass
+struct sum:
+    x: int
+    @static
+    def s() -> int:
+        return 1
+interface print:
+    @static
+    def id() -> int:
+        return 1
+union abs:
+    case A(x: int)
+    @static
+    def u() -> int:
+        return 1
+delegate min(id: int) -> int
+enum max:
+    A = 1
+enum `sorted`:
+    A = 1
+class `any`:
+    pass
+class K:
+    id: int = 1
+    property hash: int = 1
+    @static
+    def len() -> int:
+        class_ = 1
+        id = 3
+        id = 4
+        return 1
+    class sorted:
+        id: int = 2
+        @static
+        def m(*args: int) -> int:
+            return 1
+        class round:
+            @static
+            def deep() -> int:
+                return 1
+        @classmethod
+        def n(cls) -> int:
+            return 1
+        enum repr:
+            A = 1
+        union iter:
+            case A(x: int)
+            @static
+            def zip() -> int:
+                return 1
+        @static
+        def after2() -> int:
+            return 1
+    @static
+    def after() -> int:
+        if (any := 1) == 1:
+            pass
+        return 1
+    x: int = 3
+    @static
+    def with_self(self: int) -> int:
+        return self
+@static
+def free() -> int:
+    id = 4
+    return 1
+property next: int = 1
+def input(id: int) -> int:
+    return id
+def main():
+    pass

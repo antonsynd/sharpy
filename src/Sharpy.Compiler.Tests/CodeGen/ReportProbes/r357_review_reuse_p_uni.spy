@@ -1,0 +1,7 @@
+def main():
+    a__b: int = 1
+    print(a__b)
+    print(len("a\U0001F600b"))
+    print(len("abc"))
+    _foo___bar__baz: int = 2
+    print(_foo___bar__baz)

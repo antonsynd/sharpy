@@ -1,0 +1,9 @@
+class Host:
+    interface IP[out T]:
+        def f(self, x: T) -> None: ...
+
+    class C[out T]:
+        x: int = 0
+
+def main() -> None:
+    print("ok")

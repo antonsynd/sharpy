@@ -11,9 +11,11 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Client.Capabilities;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using OmniSharp.Extensions.LanguageServer.Protocol.Serialization;
 using Sharpy.Compiler.Project;
+using Sharpy.Compiler.Semantic;
 using Sharpy.Compiler.Services;
 using Sharpy.Compiler.Shared;
 using Sharpy.TestInfrastructure.Integration;
+using CompilerDiagnostic = Sharpy.Compiler.Diagnostics.CompilerDiagnostic;
 using CompilerNullLogger = Sharpy.Compiler.Logging.NullLogger;
 using Range = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
@@ -201,7 +203,43 @@ public partial class EmittedCodeIdentityTests
         var path = Path.Combine(workspace.Sources, "lsp", fixture.TestName, Path.GetFileName(fixture.SpyFilePath));
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.Copy(fixture.SpyFilePath, path);
-        return Ask(fixture, path, null, workspace);
+        var asked = Ask(fixture, path, null, workspace);
+        return asked with { Detail = asked.Detail! with { Text = asked.Detail.Text + OtherDoors(fixture, path, workspace) } };
+    }
+
+    /// <summary>
+    /// What the entry points say that no leg goes through and that emit nothing: the two shapes of
+    /// <see cref="CompilerApi"/>'s analysis that the server does not use, and the REPL's front end, which classifies its
+    /// input and wraps statements in a <c>main()</c> first.
+    /// </summary>
+    private static string OtherDoors(TestFixtureInfo fixture, string path, Workspace workspace)
+    {
+        var source = File.ReadAllText(path);
+        var api = new CompilerApi(CompilerNullLogger.Instance, ReferencesOf(fixture));
+        var features = FeatureFlags.None.Enable(fixture.Features);
+        var text = new StringBuilder();
+        Door("Analyze without a path", () => api.Analyze(source, new CompilerOptions { OutputType = "library", Features = features }).Diagnostics);
+        Door("Analyze with a path", () => api.Analyze(source, path, new CompilerOptions { Features = features }).Diagnostics);
+        Door("ReplSession", () =>
+        {
+            var probe = new ReplSession(CompilerNullLogger.Instance, features).ProbeFrontEndDiagnostics(source);
+            text.Append("read as ").Append(probe.Classification).Append(", success ").Append(probe.Success).Append('\n');
+            return probe.Diagnostics;
+        });
+        return text.ToString();
+
+        void Door(string name, Func<IReadOnlyList<CompilerDiagnostic>> ask)
+        {
+            text.Append("== door ").Append(name).Append('\n');
+            try
+            {
+                AppendDiagnostics(text, "kept", ask(), workspace.Normalize);
+            }
+            catch (Exception ex)
+            {
+                text.Append(workspace.Normalize($"threw {ex.GetType().FullName}: {ex.Message}")).Append('\n');
+            }
+        }
     }
 
     /// <summary>The directory with a project file, opened as the server's workspace.</summary>
@@ -246,10 +284,12 @@ public partial class EmittedCodeIdentityTests
         void Write(string line) => answers.Append(Escaped(workspace.Normalize(line))).Append('\n');
         var analysis = (SemanticResult)Call(language, "GetAnalysisAsync", uri.ToString(), CancellationToken.None)!;
         var published = ((IEnumerable<PublishDiagnosticsParams>)Call(
-            Lsp.GetTypes().Single(t => t.Name == "DiagnosticPublisher"), "BuildPublications", uri.ToString(), analysis, Call(language, "GetSourceText", uri.ToString()), null, null)!).ToList();
+            Lsp.GetTypes().Single(t => t.Name == "DiagnosticPublisher"), "BuildPublications", uri.ToString(), analysis, Call(language, "GetSourceText", uri.ToString()), null, null)!)
+            .Select(p => p with { Diagnostics = new Container<Diagnostic>(InOneOrder(p.Diagnostics, d => d.Code?.String, d => (d.Range.Start.Line, d.Range.Start.Character))) }).ToList();
         answers.Append("== lsp publications\n");
         published.ForEach(p => Write(Json(p)));
 
+        var twice = DeclaredTwice(analysis.SemanticInfo);
         var document = new Document(uri, text, NamesIn(text), published[0].Diagnostics.ToList());
         var items = new Dictionary<Type, List<object>>();
         var handlers = Handlers().ToList();
@@ -281,6 +321,8 @@ public partial class EmittedCodeIdentityTests
                     answer = given is CompletionList completions ? CompletionsIn(completions) : Json(given);
                     if (question is CallHierarchyIncomingCallsParams { Item: var asked } && IsAmbiguous(asked))
                         answer = "<the callers of one of several functions of this name>";
+                    else if (Unordered.Contains(request) && question.GetType().GetProperty("Position")?.GetValue(question) is Position p && twice.Contains(p.Line + 1))
+                        answer = "<the references of one of several symbols declared here>";
                     else if (given is not null && Unordered.Contains(request))
                         answer = Sorted(JToken.Parse(answer)).ToString(Newtonsoft.Json.Formatting.None);
                 }
@@ -294,6 +336,16 @@ public partial class EmittedCodeIdentityTests
             }
         }
     }
+
+    /// <summary>
+    /// The lines where several symbols of one name are declared at one position, such as a type alias in a struct. For a
+    /// question asked there the server takes the first of them by identity hash (<c>FindSymbolByDeclaration</c>), so the
+    /// references it answers with are those of another one in another run.
+    /// </summary>
+    private static HashSet<int> DeclaredTwice(SemanticInfo? info) => info is null ? [] :
+        ((System.Collections.IDictionary)typeof(SemanticInfo).GetField("_symbolReferences", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(info)!)
+            .Keys.Cast<Symbol>().Where(s => s.DeclarationLine is not null)
+            .GroupBy(s => (s.Name, s.DeclarationLine, s.DeclarationColumn)).Where(g => g.Skip(1).Any()).Select(g => g.Key.DeclarationLine!.Value).ToHashSet();
 
     private static string Where(object question) =>
         question.GetType().GetProperty("Position")?.GetValue(question) is Position p ? $"{p.Line + 1}:{p.Character + 1}"

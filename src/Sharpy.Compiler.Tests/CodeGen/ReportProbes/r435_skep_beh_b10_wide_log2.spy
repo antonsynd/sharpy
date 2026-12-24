@@ -1,0 +1,18 @@
+class A:
+    x: int = 1
+
+class A:
+    y: int = 2
+
+struct B:
+    x: int
+
+struct B:
+    y: int
+
+@nosuch
+def f() -> None:
+    pass
+
+def main():
+    print(1)

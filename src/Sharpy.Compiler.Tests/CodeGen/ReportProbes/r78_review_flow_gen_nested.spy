@@ -1,0 +1,11 @@
+class Outer:
+    class Inner:
+        def items(self) -> list[int]:
+            try:
+                yield 1
+            except Exception:
+                print("x")
+
+def main():
+    for i in Outer.Inner().items():
+        print(i)

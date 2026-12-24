@@ -1,0 +1,58 @@
+@test("a", "b")
+def t1():
+    pass
+
+@test(k=1)
+def t1b():
+    pass
+
+@test.parametrize(3, k=1)
+def t2(a: int):
+    pass
+
+@test.parametrize([(1, 2)], k=1)
+def t2b(a: int):
+    pass
+
+@test
+@test.skip("a", k=1)
+def t3():
+    pass
+
+@test
+@test.skip(3)
+def t4():
+    pass
+
+@test
+@test.skip_if(True, 3, k=2)
+def t5():
+    pass
+
+@test.mark(k=3)
+def t6():
+    pass
+
+@test.mark(3)
+def t7():
+    pass
+
+@test.fixture(1)
+def fx():
+    yield 1
+    yield 2
+
+@test.collection(3, k=1)
+class K:
+    pass
+
+@test.collection("a", "b")
+class K2:
+    pass
+
+@test.collection("a")
+def t8():
+    pass
+
+def main():
+    pass

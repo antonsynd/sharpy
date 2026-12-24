@@ -1,0 +1,11 @@
+class Outer:
+    def m(self) -> None:
+        dead1 = 1
+
+    class Inner:
+        def m(self) -> None:
+            dead2 = 2
+
+def main():
+    Outer().m()
+    Outer.Inner().m()

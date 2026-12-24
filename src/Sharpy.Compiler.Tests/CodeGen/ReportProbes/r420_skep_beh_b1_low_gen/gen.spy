@@ -1,0 +1,8 @@
+from sharpy.generators import SourceGenerator, GeneratorContext, GeneratorOutput
+
+class AddClass(SourceGenerator):
+    @override
+    def generate(self, context: GeneratorContext) -> GeneratorOutput:
+        for v in [1, 2]:
+            print("gen", v)
+        return GeneratorOutput('class Made:\n    x: int = 4\n')

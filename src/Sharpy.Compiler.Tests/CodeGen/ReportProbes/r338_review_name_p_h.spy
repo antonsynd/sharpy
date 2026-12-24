@@ -1,0 +1,16 @@
+def lim(x: int) -> str:
+    bound: int = 5
+    match x:
+        case n if n > bound:
+            return "gt"
+        case _:
+            return "le"
+def gp(x: object) -> str:
+    b2: int = 5
+    match x:
+        case (int() as n if n > b2):
+            return "gt"
+        case _:
+            return "le"
+def main():
+    print(lim(6), gp(7))

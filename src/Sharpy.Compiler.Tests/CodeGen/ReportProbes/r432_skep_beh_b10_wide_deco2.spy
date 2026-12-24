@@ -1,0 +1,113 @@
+@test("a", "b")
+def t1() -> None:
+    pass
+
+@test(1)
+def t2() -> None:
+    pass
+
+@test(k=1)
+def t3() -> None:
+    pass
+
+@test
+class T4:
+    x: int = 1
+
+@test
+@test.parametrize([(1, 2)])
+def t5(a: int, b: int) -> None:
+    pass
+
+@test.parametrize(k=1)
+def t6(a: int) -> None:
+    pass
+
+@test.parametrize(NOPE)
+def t7(a: int) -> None:
+    pass
+
+@test.parametrize(1)
+def t8(a: int) -> None:
+    pass
+
+@test.parametrize([1, (1, 2, 3)])
+def t9(a: int, b: int) -> None:
+    pass
+
+@test
+@test.skip(k="x")
+def t10() -> None:
+    pass
+
+@test
+@test.skip
+def t11() -> None:
+    pass
+
+@test
+@test.skip(1)
+def t12() -> None:
+    pass
+
+@test
+@test.skip_if(True, reason="x")
+def t13() -> None:
+    pass
+
+@test
+@test.skip_if(True)
+def t14() -> None:
+    pass
+
+@test
+@test.skip_if(True, 3)
+def t15() -> None:
+    pass
+
+@test
+@test.fixture(1)
+def f1():
+    yield 1
+    yield 2
+
+@test.mark(k=1)
+def m1() -> None:
+    pass
+
+@test.mark(1)
+def m2() -> None:
+    pass
+
+@test.collection("a")
+def m3() -> None:
+    pass
+
+@test.collection(k=1)
+class M4:
+    x: int = 1
+
+@test.collection(1)
+class M5:
+    x: int = 1
+
+class TT:
+    @test
+    def __str__(self) -> str:
+        return ""
+
+    @test
+    @static
+    def s1() -> None:
+        pass
+
+    @test.fixture
+    def fx(self) -> int:
+        return 1
+
+@test.skip("x")
+def noeff() -> None:
+    pass
+
+def main():
+    pass

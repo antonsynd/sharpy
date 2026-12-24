@@ -1,0 +1,11 @@
+class A:
+    pass
+
+def main():
+    a = A()
+    b = A()
+    print(a + b)
+    print(a @ b)
+    print(-a)
+    print(a << b)
+    print(a >= b)

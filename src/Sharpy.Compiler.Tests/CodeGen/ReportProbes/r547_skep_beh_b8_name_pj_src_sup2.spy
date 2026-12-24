@@ -1,0 +1,67 @@
+@suppress("SPY0453")
+def Bad__Fn(a: int) -> int:
+    return a
+@suppress("SPY0451")
+def ok_fn(a: int) -> int:
+    return a
+delegate Handler(x: int) -> None
+@suppress("SPY0453")
+class Bad__Cls:
+    @suppress("SPY0453")
+    property Pr__X: int = 1
+    @suppress("SPY0453")
+    property pr_ok: int = 1
+    @suppress("SPY0453")
+    event Ev__X: Handler
+    @suppress("SPY0453")
+    event ev_ok: Handler
+    @suppress("SPY0453", "SPY0451")
+    @suppress("SPY0453")
+    def Me__Th(self) -> int:
+        @suppress("SPY0451")
+        a__B = 1
+        @suppress("SPY0451")
+        q = 1
+        @suppress("SPY0451")
+        @suppress("SPY0451")
+        print(3)
+        return 1
+    @suppress("SPY0453")
+    class Inner:
+        @suppress("SPY0453")
+        def Aa__b(self) -> int:
+            return 1
+@suppress("SPY0453")
+struct St__X:
+    x: int
+@suppress("SPY0453")
+struct Stx:
+    x: int
+@suppress("SPY0453")
+interface If__X:
+    def m(self) -> int: ...
+@suppress("SPY0453")
+interface Ifx:
+    @suppress("SPY0453")
+    def M__x(self) -> int: ...
+@suppress("SPY0453")
+enum En__X:
+    A = 1
+@suppress("SPY0453")
+enum Enx:
+    A = 1
+@suppress("SPY0453")
+union Un__X:
+    case A(x: int)
+@suppress("SPY0453")
+union Unx:
+    case A(x: int)
+@suppress("SPY0452")
+import math
+@suppress("SPY0452")
+from math import sqrt
+def main_x():
+    @suppress("SPY0451")
+    w = 3
+    print(1)
+    print(sqrt(4.0))

@@ -1,0 +1,7 @@
+interface IGroup:
+    def a(self) -> Self !str: ...
+class C(IGroup):
+    def a(self) -> Self !str:
+        return Ok(self)
+def main():
+    print(C().a().is_ok)

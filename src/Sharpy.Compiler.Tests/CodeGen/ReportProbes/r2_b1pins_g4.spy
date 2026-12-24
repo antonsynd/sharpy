@@ -1,0 +1,6 @@
+def main():
+    for s in [[z for z in [1, 5]], [7]]:
+        for t in [1, 2]:
+            print(s, t)
+        else:
+            print(0)

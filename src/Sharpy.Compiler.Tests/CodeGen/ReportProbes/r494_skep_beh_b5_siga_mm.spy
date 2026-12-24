@@ -1,0 +1,29 @@
+class A:
+    x: int = 0
+
+class C(A):
+    def __eq__(self, other: C) -> bool:
+        return True
+
+def g[T](a: T, b: T, c: C, d: C) -> None:
+    print(a == b)
+    print(a < b)
+    print(c == d)
+    print(c != d)
+    print(c + d)
+
+def main() -> None:
+    print(A() @ A())
+    x: int | None = 3
+    print(x == 3)
+    print(3 == x)
+    print(x < 3)
+    print(A() == None)
+    print([1] < [2])
+    print((1, 2) + (3, 4))
+    print((1, 2) < (3, 4))
+    print({1: 2} == {1: 2})
+    print({1} | {2})
+    print(1.5 << 2)
+    print(~1.5)
+    print(-"a")

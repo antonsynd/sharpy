@@ -1,0 +1,7 @@
+def main() -> None:
+    print("ok")
+
+@suppress("SPY0451")
+class C:
+    @abstract
+    def f(self) -> int: ...

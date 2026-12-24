@@ -1,0 +1,172 @@
+@test(k=1)
+def a1() -> None:
+    pass
+
+@test("d", "e", k=2)
+def a2() -> None:
+    pass
+
+@test.parametrize([(1,)], ids=3)
+def a3(x: int) -> None:
+    pass
+
+@test.skip("r")
+def a4() -> None:
+    pass
+
+@test.mark("c")
+@test
+def a5() -> None:
+    pass
+
+@test.mark("c")
+@test.parametrize([1, 2])
+def a6(x: int) -> None:
+    pass
+
+@test.mark("c")
+@test.skip("r")
+def a7() -> None:
+    pass
+
+@test.mark(3)
+def a8() -> None:
+    pass
+
+@test.mark(k=3)
+def a9() -> None:
+    pass
+
+@test.mark("c", k=3)
+def a10() -> None:
+    pass
+
+@test.mark("c")
+@[test]
+def a11() -> None:
+    pass
+
+@test.fixture
+def f1() -> int:
+    yield 1
+    yield 2
+
+@test.fixture
+def f2() -> int:
+    if True:
+        yield 1
+        yield 2
+
+@test.fixture
+@test.skip("x")
+def f3() -> int:
+    return 1
+
+@test.skip("x")
+@test.fixture
+@test
+def f4(a: int):
+    return 1
+
+@test.collection("n")
+class C1:
+    pass
+
+@test.collection(k=1)
+class C2:
+    @test(k=1)
+    def m1(self) -> None:
+        pass
+
+    @test.skip(k=1)
+    def m2(self) -> None:
+        pass
+
+    @test.skip_if(True, 3, k=1)
+    def m3(self) -> None:
+        pass
+
+    @test.skip_if(True)
+    def m4(self) -> None:
+        pass
+
+    @test
+    @bogus
+    @must_use(1)
+    @readonly
+    property p: int = 0
+
+    @test
+    @bogus
+    @must_use
+    event ev: () -> None
+
+    @bogus(1)
+    @staticmethod(1)
+    @classmethod
+    @must_use(1, k=2)
+    @virtual(3)
+    @[staticmethod]
+    def m5(self) -> int:
+        return 1
+
+@test.collection(3)
+class C3:
+    class N:
+        @bogus
+        @final
+        def q(self) -> None:
+            pass
+
+    @final
+    @final
+    def r(self) -> None:
+        pass
+
+    @final
+    event e2: () -> None
+
+    @final
+    @override
+    event e3: () -> None
+
+    @[final]
+    def s(self) -> None:
+        pass
+
+    @final
+    @[override]
+    def t(self) -> None:
+        pass
+
+    @virtual
+    def __str__(self) -> str:
+        return ""
+
+    @virtual
+    @virtual
+    def __hash__(self) -> int:
+        return 1
+
+    @virtual
+    def __eq__(self, o: object) -> bool:
+        return False
+
+    @virtual
+    def plain(self) -> None:
+        pass
+
+@dataclass(1, bogus=True, frozen=1)
+class DC:
+    x: int
+
+@test.collection("n")
+struct S:
+    x: int
+
+@test.collection("n")
+def z() -> None:
+    pass
+
+def main():
+    pass

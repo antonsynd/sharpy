@@ -1,0 +1,8 @@
+def f(b: bool => 1 < b < 3) -> bool:
+    return b
+
+def g(xs: list[int] => [xs for xs in [1]]) -> list[int]:
+    return xs
+
+def main() -> None:
+    print(f(), g())

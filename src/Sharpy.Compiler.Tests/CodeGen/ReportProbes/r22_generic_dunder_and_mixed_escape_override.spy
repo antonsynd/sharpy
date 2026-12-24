@@ -1,0 +1,51 @@
+from system import EventHandler, DateTime
+
+const LIM: list[int] = [1]
+const WHEN: DateTime = DateTime.now
+
+class D:
+    def __add__(self, o: D) -> D:
+        return o.__add__(self)
+    def __init__[T](self):
+        pass
+    def __mul__[T](self, o: D) -> D:
+        return o
+
+class D2:
+    def __init__():
+        pass
+
+class B:
+    @virtual
+    property get foo(self) -> int:
+        return 1
+    @virtual
+    event ev: EventHandler
+
+class C(B):
+    @override
+    property get `foo`(self) -> int:
+        return 1
+    @override
+    event `ev`: EventHandler
+
+class P1:
+    property e: int
+    property init e(self, v: int):
+        pass
+
+class P2:
+    property e: int
+    property get e(self) -> int:
+        return 1
+    property get e(self) -> int:
+        return 2
+
+def cp(n: DateTime) -> None:
+    match n:
+        case WHEN:
+            print(1)
+        case _:
+            print(2)
+
+z = 3

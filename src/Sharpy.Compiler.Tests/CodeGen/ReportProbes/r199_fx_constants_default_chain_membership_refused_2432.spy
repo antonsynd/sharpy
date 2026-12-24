@@ -1,0 +1,7 @@
+# plan-777361 D8 (#2432): a chain with a link that is no constant (a membership test) is refused, as its binary
+# twin is: SPY0401, never C#.
+def f(p: bool = 0 < 2 in [1, 2]) -> bool:
+    return p
+
+def main() -> None:
+    print(f())

@@ -1,0 +1,5 @@
+@abstract
+def f(x: int) -> int
+
+def main() -> None:
+    print("ok")

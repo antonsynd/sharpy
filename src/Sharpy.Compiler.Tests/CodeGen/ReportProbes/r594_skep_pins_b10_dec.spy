@@ -1,0 +1,9 @@
+class A:
+    @classmethod
+    def f(self) -> int:
+        return 1
+    @lru_cache(maxsize="a")
+    def g(self, x: int) -> int:
+        return x
+def main():
+    print(1)

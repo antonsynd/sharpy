@@ -1,0 +1,11 @@
+from system import ObsoleteAttribute
+
+def g() -> str:
+    return "a"
+
+@[obsolete(g(), is_error=1.5m)]
+def f() -> None:
+    pass
+
+def main():
+    print(1)

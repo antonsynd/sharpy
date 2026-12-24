@@ -1,0 +1,8 @@
+class N:
+    kids: list[int]
+    def __init__(self) -> None:
+        self.kids = [1, 2]
+
+def main() -> None:
+    ns: list[N] = [N(), N()]
+    print([k for n in ns for k in n.kids])

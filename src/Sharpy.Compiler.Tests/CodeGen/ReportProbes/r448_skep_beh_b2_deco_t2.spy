@@ -1,0 +1,97 @@
+# B2.2 B2.3 B2.4 B2.8
+@must_use(k=1)
+def u1() -> int:
+    return 1
+
+@must_use
+def u2() -> int:
+    return 1
+
+@must_use(1)
+@deprecated
+class D1:
+    pass
+
+@`must_use`(1)
+enum E1:
+    A = 1
+
+@must_use(1, k=2)
+interface I1:
+    def q(self) -> int: ...
+
+@virtual(3)
+@must_use(3)
+@bogus(3)
+@staticmethod(1)
+def g1() -> int:
+    return 1
+
+@staticmethod
+class SM:
+    @classmethod
+    @final
+    @final
+    def m(self) -> int:
+        return 1
+
+    @staticmethod
+    property get p(self) -> int:
+        return 1
+
+    @must_use(1)
+    @zork
+    property get q(self) -> int:
+        return 1
+
+    @`staticmethod`
+    def n(self) -> int:
+        return 1
+
+    @[staticmethod]
+    def o(self) -> int:
+        return 1
+
+    @[final]
+    def r(self) -> int:
+        return 1
+
+    @virtual
+    @virtual
+    def __hash__(self) -> int:
+        return 1
+
+    @virtual
+    def __str__(self) -> str:
+        return ""
+
+    @virtual
+    def __eq__(self, o: SM) -> bool:
+        return True
+
+    @virtual
+    def zz(self) -> int:
+        return 1
+
+    @final
+    @must_use(2)
+    @zork
+    event ev: () -> None
+
+    @zork
+    class Inner:
+        @final
+        def ii(self) -> int:
+            return 1
+
+struct ST:
+    @final
+    def m(self) -> int:
+        return 1
+
+@dataclass(1, bogus=True, frozen=1, eq=False)
+class DC:
+    x: int
+
+def main():
+    pass

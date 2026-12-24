@@ -1,0 +1,34 @@
+def f(n: int) -> int:
+    try:
+        print(n)
+        try:
+            print("in")
+        except Exception:
+            print("a")
+        except ValueError:
+            print("b")
+    except Exception:
+        print("a")
+    except ValueError:
+        print("b")
+    except (ValueError, KeyError):
+        print("b")
+    except SystemExit:
+        print("b")
+    except (ValueError, SystemExit):
+        print("b")
+    except:
+        print("c")
+    return 1
+
+class C:
+    def m(self):
+        try:
+            print("in")
+        except ValueError:
+            print("a")
+        except ValueError:
+            print("b")
+
+def main():
+    f(1)

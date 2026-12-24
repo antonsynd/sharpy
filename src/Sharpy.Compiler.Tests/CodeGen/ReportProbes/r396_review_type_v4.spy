@@ -1,0 +1,5 @@
+interface IP[out T]:
+    event e: (T) -> None
+
+def main() -> None:
+    print("ok")

@@ -1,0 +1,23 @@
+class Base:
+    @virtual
+    event `on_click`: (object, str) -> None
+
+    @final
+    @virtual
+    event on_final: (object, str) -> None
+
+
+class Derived(Base):
+    @override
+    event on_click: (object, str) -> None
+
+
+@abstract
+class Half:
+    @final
+    @abstract
+    event on_half: (object, str) -> None
+
+
+def main() -> None:
+    print(1)

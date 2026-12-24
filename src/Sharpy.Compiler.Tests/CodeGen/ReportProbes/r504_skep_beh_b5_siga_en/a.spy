@@ -1,0 +1,8 @@
+from b import H, Color
+
+def f(h: H, g: H) -> None:
+    print(h.c < g.c)
+    print(h.c == g.c)
+    print(h.c < Color.BLUE)
+    print(h.s < g.s)
+    print(h.s == g.s)

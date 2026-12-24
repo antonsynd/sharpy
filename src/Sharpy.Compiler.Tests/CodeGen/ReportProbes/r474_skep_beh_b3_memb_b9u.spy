@@ -1,0 +1,21 @@
+union U:
+    case K(x: int)
+    case Z()
+    def um(self) -> int:
+        class K:
+            @final
+            q: int = 1
+            @abstract
+            def f(self) -> int: ...
+            def h(self) -> None:
+                self.q = 4
+        return 1
+
+class K:
+    @final
+    r: int = 1
+    def h(self) -> None:
+        self.r = 4
+
+def main():
+    print(1)

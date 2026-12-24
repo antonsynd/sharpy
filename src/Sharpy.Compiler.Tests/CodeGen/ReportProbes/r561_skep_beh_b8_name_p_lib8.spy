@@ -1,0 +1,52 @@
+class A01: 
+    pass
+class A02:
+    pass
+class A03:
+    pass
+class A04:
+    pass
+class A05:
+    pass
+class A06:
+    pass
+class A07:
+    pass
+class A08:
+    pass
+class A09:
+    pass
+class A10:
+    pass
+class A11:
+    pass
+class A12:
+    pass
+class A13:
+    pass
+class A14:
+    pass
+class A15:
+    pass
+class E01(Exception):
+    pass
+class E02(Exception):
+    pass
+class E03(Exception):
+    pass
+class E04(Exception):
+    pass
+interface I01:
+    def q(self) -> int: ...
+interface I02:
+    def r(self) -> int: ...
+interface I03:
+    def s(self) -> int: ...
+class unused_a:
+    pass
+class unused_b:
+    pass
+def deco(f: object) -> object:
+    return f
+def helper() -> int:
+    return 1

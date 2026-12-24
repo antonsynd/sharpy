@@ -1,0 +1,8 @@
+from b import B
+
+@dataclass
+class A(B):
+    x: int = 0
+
+    def __eq__(self, other: object) -> bool:
+        return True

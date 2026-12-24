@@ -1,0 +1,6 @@
+class Shape:
+    pass
+class MyErr(Exception):
+    pass
+def helper() -> int:
+    return 1
