@@ -40,14 +40,12 @@ internal class ControlFlowValidator : ValidatingAstWalker
     private static HashSet<MatchStatement>? PreComputeExhaustiveMatches(
         Module module, SemanticInfo semanticInfo)
     {
-        var collector = new MatchStatementCollector();
-        collector.Visit(module);
-
-        if (collector.MatchStatements.Count == 0)
+        var matches = module.FindDescendants(static node => node is MatchStatement);
+        if (matches.Count == 0)
             return null;
 
         var exhaustive = new HashSet<MatchStatement>(ReferenceEqualityComparer.Instance);
-        foreach (var stmt in collector.MatchStatements)
+        foreach (MatchStatement stmt in matches)
         {
             var scrutineeType = semanticInfo.GetExpressionType(stmt.Scrutinee);
             if (scrutineeType == null)
@@ -63,17 +61,6 @@ internal class ControlFlowValidator : ValidatingAstWalker
         }
 
         return exhaustive.Count > 0 ? exhaustive : null;
-    }
-
-    private class MatchStatementCollector : AstVisitor
-    {
-        public List<MatchStatement> MatchStatements { get; } = new();
-
-        public override void VisitMatchStatement(MatchStatement node)
-        {
-            MatchStatements.Add(node);
-            DefaultVisit(node);
-        }
     }
 
     public override void VisitFunctionDef(FunctionDef node)
