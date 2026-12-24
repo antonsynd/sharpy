@@ -1,5 +1,0 @@
-import lib
-
-def main() -> None:
-    v = lib.Handle("42")
-    print(v)
