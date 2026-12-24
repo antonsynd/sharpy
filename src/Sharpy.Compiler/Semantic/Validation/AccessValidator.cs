@@ -98,8 +98,7 @@ internal class AccessValidator : ValidatingAstWalker
         {
             AddError(
                 $"Cannot access private symbol '{memberAccess.Member}' of module '{module.Name}'",
-                memberAccess.LineStart, memberAccess.ColumnStart, code: DiagnosticCodes.Semantic.AccessViolation,
-                span: memberAccess.Span);
+                memberAccess, code: DiagnosticCodes.Semantic.AccessViolation);
             return;
         }
 

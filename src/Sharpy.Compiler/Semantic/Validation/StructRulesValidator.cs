@@ -54,10 +54,7 @@ internal class StructRulesValidator : ValidatingAstWalker
                 AddError(
                     $"Non-default field '{varDecl.Name}' in struct '{structSymbol.Name}' " +
                     "cannot follow a field with a default value.",
-                    varDecl.LineStart,
-                    varDecl.ColumnStart,
-                    code: DiagnosticCodes.Validation.StructFieldOrdering,
-                    span: varDecl.Span);
+                    varDecl, code: DiagnosticCodes.Validation.StructFieldOrdering);
             }
 
             if (hasDefault)
@@ -93,10 +90,7 @@ internal class StructRulesValidator : ValidatingAstWalker
                 $"Struct '{structSymbol.Name}' contains itself by value through field '{field.Name}' " +
                 $"({string.Join(" -> ", chain)} -> {structSymbol.Name}); store a reference type such as " +
                 $"'list[{structSymbol.Name}]' or make '{structSymbol.Name}' a class",
-                varDecl.LineStart,
-                varDecl.ColumnStart,
-                code: DiagnosticCodes.SemanticOverflow.StructLayoutCycle,
-                span: varDecl.Span);
+                varDecl, code: DiagnosticCodes.SemanticOverflow.StructLayoutCycle);
         }
     }
 
@@ -221,10 +215,7 @@ internal class StructRulesValidator : ValidatingAstWalker
             AddError(
                 $"Struct '{structSymbol.Name}' constructor must initialize all fields. " +
                 $"Missing initialization for: {fieldNames}",
-                constructorDef.LineStart,
-                constructorDef.ColumnStart,
-                code: DiagnosticCodes.Semantic.UninitializedStructField,
-                span: constructorDef.Span);
+                constructorDef, code: DiagnosticCodes.Semantic.UninitializedStructField);
         }
     }
 }
