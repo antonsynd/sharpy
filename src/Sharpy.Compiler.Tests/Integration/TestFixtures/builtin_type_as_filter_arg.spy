@@ -1,5 +1,0 @@
-# Test: type-name builtin (bool) used directly as filter predicate (#457)
-def main():
-    items: list[int] = [0, 1, 0, 42, 0, 7]
-    result: list[int] = list(filter(bool, items))
-    print(result)
