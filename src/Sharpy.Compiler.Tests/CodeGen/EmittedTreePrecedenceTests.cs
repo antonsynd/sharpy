@@ -344,6 +344,32 @@ public class EmittedTreePrecedenceTests
 
     [Fact]
     [Trait("Category", "Infrastructure")]
+    public void OperandsOfUnaryTestAndSwitchNodes_AreCheckedByTheirOwnSlotsRule()
+    {
+        // A conditional is flagged in each of these slots, so a node checked in a neighbour's slot would
+        // still flag it. The operands here lie where the rules of neighbouring slots part.
+        var sum = BinaryExpression(SyntaxKind.AddExpression, Name("a"), Name("b"));
+        var negative = PrefixUnaryExpression(SyntaxKind.UnaryMinusExpression, Name("a"));
+        var range = RangeExpression(Name("a"), Name("b"));
+        var equality = BinaryExpression(SyntaxKind.EqualsExpression, Name("a"), Name("b"));
+        var pattern = ConstantPattern(LiteralExpression(SyntaxKind.NullLiteralExpression));
+        static IEnumerable<OperandSlot> Slots(ExpressionSyntax tree) =>
+            EmittedTreePrecedence.Violations(WrapInCompilationUnit(tree)).Select(v => v.Slot);
+
+        Slots(PostfixUnaryExpression(SyntaxKind.SuppressNullableWarningExpression, negative)).Should().Equal(OperandSlot.PostfixOperand);
+        Slots(PrefixUnaryExpression(SyntaxKind.LogicalNotExpression, negative)).Should().BeEmpty("a prefix operand may be unary");
+        Slots(PrefixUnaryExpression(SyntaxKind.LogicalNotExpression, range)).Should().Equal(OperandSlot.PrefixOperand);
+        Slots(AwaitExpression(negative)).Should().BeEmpty("an awaited operand may be unary");
+        Slots(AwaitExpression(range)).Should().Equal(OperandSlot.AwaitOperand);
+        Slots(SwitchExpression(range)).Should().BeEmpty("a governing expression may be a range");
+        Slots(SwitchExpression(sum)).Should().Equal(OperandSlot.SwitchGoverning);
+        Slots(IsPatternExpression(sum, pattern)).Should().BeEmpty("a subject may be a sum");
+        Slots(IsPatternExpression(equality, pattern)).Should().Equal(OperandSlot.IsPatternSubject);
+        Slots(ConditionalExpression(equality, Name("x"), Name("y"))).Should().BeEmpty("a condition may be an equality");
+    }
+
+    [Fact]
+    [Trait("Category", "Infrastructure")]
     public void ConditionalInInterpolationHole_Flagged()
     {
         // $"{a ? b : c}" — the `:` would start a format clause. Not a CrossCheckCases row: the
