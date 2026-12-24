@@ -507,24 +507,7 @@ internal partial class RoslynEmitter
         {
             ResetMethodScope();
 
-            SyntaxKind accessorKind;
-            bool writesValue;
-            switch (prop.Accessor)
-            {
-                case PropertyAccessor.Set:
-                    accessorKind = SyntaxKind.SetAccessorDeclaration;
-                    writesValue = true;
-                    break;
-                case PropertyAccessor.Init:
-                    accessorKind = SyntaxKind.InitAccessorDeclaration;
-                    writesValue = true;
-                    break;
-                default:
-                    accessorKind = SyntaxKind.GetAccessorDeclaration;
-                    writesValue = false;
-                    break;
-            }
-
+            var accessorKind = AccessorKindOf(prop.Accessor);
             var accessor = AccessorDeclaration(accessorKind);
 
             var propSymbol = _currentTypeSymbol?.FindProperty(first.Name, first.ExplicitInterface);
@@ -539,7 +522,7 @@ internal partial class RoslynEmitter
             {
                 // The setter's declared parameter maps onto C#'s implicit `value` (#1405).
                 using var valueRewrite = AccessorParamRewrite(
-                    writesValue ? AccessorValueParamName(prop.Parameters) : null, "value");
+                    IsWritingAccessor(accessorKind) ? AccessorValueParamName(prop.Parameters) : null, "value");
                 var bodyStatements = GenerateSuite(prop.Body);
                 accessor = accessor.WithBody(Block(bodyStatements));
             }
@@ -864,8 +847,6 @@ internal partial class RoslynEmitter
 
         ResetMethodScope();
 
-        bool writesValue = propDef.Accessor is PropertyAccessor.Set or PropertyAccessor.Init;
-
         var funcStylePropSymbol = _currentTypeSymbol?.FindProperty(propDef.Name, propDef.ExplicitInterface);
         bool isAbstract = funcStylePropSymbol?.IsAbstract
             ?? propDef.Decorators.Any(d => !d.IsBracketAttribute && d.Name == DecoratorNames.Abstract);
@@ -883,22 +864,8 @@ internal partial class RoslynEmitter
         }
 
         // Build the accessor
-        AccessorDeclarationSyntax accessor;
-        SyntaxKind accessorKind;
-        switch (propDef.Accessor)
-        {
-            case PropertyAccessor.Set:
-                accessorKind = SyntaxKind.SetAccessorDeclaration;
-                break;
-            case PropertyAccessor.Init:
-                accessorKind = SyntaxKind.InitAccessorDeclaration;
-                break;
-            default:
-                accessorKind = SyntaxKind.GetAccessorDeclaration;
-                break;
-        }
-
-        accessor = AccessorDeclaration(accessorKind);
+        var accessorKind = AccessorKindOf(propDef.Accessor);
+        var accessor = AccessorDeclaration(accessorKind);
 
         if (isAbstract)
         {
@@ -908,7 +875,7 @@ internal partial class RoslynEmitter
         {
             // The setter's declared parameter maps onto that implicit `value` (#1405).
             using var valueRewrite = AccessorParamRewrite(
-                writesValue ? AccessorValueParamName(propDef.Parameters) : null, "value");
+                IsWritingAccessor(accessorKind) ? AccessorValueParamName(propDef.Parameters) : null, "value");
 
             var bodyStatements = GenerateSuite(propDef.Body);
             accessor = accessor.WithBody(Block(bodyStatements));
@@ -961,7 +928,7 @@ internal partial class RoslynEmitter
             : PredefinedType(Token(SyntaxKind.ObjectKeyword));
 
         var customKinds = propGroup.Where(p => p.IsFunctionStyle)
-            .Select(p => InterfaceAccessorKind(p.Accessor))
+            .Select(p => AccessorKindOf(p.Accessor))
             .ToList();
 
         var accessors = new List<AccessorDeclarationSyntax>();
@@ -990,7 +957,10 @@ internal partial class RoslynEmitter
             .WithAccessorList(AccessorList(List(accessors)));
     }
 
-    private static SyntaxKind InterfaceAccessorKind(PropertyAccessor accessor) => accessor switch
+    /// <summary>
+    /// The C# accessor a function-style <see cref="PropertyDef"/> supplies: set, init, or get for the rest.
+    /// </summary>
+    private static SyntaxKind AccessorKindOf(PropertyAccessor accessor) => accessor switch
     {
         PropertyAccessor.Set => SyntaxKind.SetAccessorDeclaration,
         PropertyAccessor.Init => SyntaxKind.InitAccessorDeclaration,
@@ -1003,7 +973,7 @@ internal partial class RoslynEmitter
     /// </summary>
     private AccessorDeclarationSyntax GenerateInterfaceFunctionStyleAccessor(PropertyDef propDef)
     {
-        var accessorKind = InterfaceAccessorKind(propDef.Accessor);
+        var accessorKind = AccessorKindOf(propDef.Accessor);
 
         if (AstHelper.IsAbstractStubBody(propDef.Body))
         {
@@ -1017,9 +987,8 @@ internal partial class RoslynEmitter
         // A setter's declared parameter maps onto C#'s implicit `value` (#1405) — this arm registered
         // no `value` at all before #1405, the one accessor shape where neither the Sharpy name nor the
         // C# one was ever introduced.
-        bool writesValue = propDef.Accessor is PropertyAccessor.Set or PropertyAccessor.Init;
         using var valueRewrite = AccessorParamRewrite(
-            writesValue ? AccessorValueParamName(propDef.Parameters) : null, "value");
+            IsWritingAccessor(accessorKind) ? AccessorValueParamName(propDef.Parameters) : null, "value");
 
         var bodyStatements = GenerateSuite(propDef.Body);
         return AccessorDeclaration(accessorKind).WithBody(Block(bodyStatements));
