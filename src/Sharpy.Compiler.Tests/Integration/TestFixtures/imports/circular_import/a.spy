@@ -1,4 +1,0 @@
-from b import helper
-
-def greet() -> str:
-    return helper()

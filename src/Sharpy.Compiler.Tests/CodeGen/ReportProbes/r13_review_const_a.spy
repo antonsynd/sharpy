@@ -1,9 +1,0 @@
-def f(x: int = (None)) -> None:
-    print(x)
-
-def g(x: int = (None())) -> None:
-    print(x)
-
-def main() -> None:
-    f()
-    g()

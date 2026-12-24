@@ -1,6 +1,0 @@
-from lib8 import Bad__A, foo__Bar, len2
-import math
-def main():
-    u3 = 1
-    print(len("a😀b"))
-    print(foo__Bar(1), len2("x"))

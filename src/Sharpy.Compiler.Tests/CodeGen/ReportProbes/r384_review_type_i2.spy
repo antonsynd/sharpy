@@ -1,9 +1,0 @@
-interface I:
-    def f(self, x: int) -> int: ...
-
-class S(I):
-    def f(self, x: str) -> int:
-        return 1
-
-def main() -> None:
-    print("ok")

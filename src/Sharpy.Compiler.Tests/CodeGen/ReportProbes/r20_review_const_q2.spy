@@ -1,7 +1,0 @@
-x: int = y
-y: int = x
-
-def main() -> None:
-    global x
-    x = 3
-    print(x)

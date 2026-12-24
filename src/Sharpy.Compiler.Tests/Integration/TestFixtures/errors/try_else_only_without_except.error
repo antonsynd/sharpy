@@ -1,3 +1,0 @@
-'else' in a try statement requires at least one 'except' handler @5:5
-!SPY0599
-!count 1

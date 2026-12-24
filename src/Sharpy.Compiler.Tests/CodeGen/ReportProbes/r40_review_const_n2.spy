@@ -1,5 +1,0 @@
-def f(b: str => f"{b}") -> str:
-    return b
-
-def main() -> None:
-    print(f())

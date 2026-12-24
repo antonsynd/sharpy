@@ -1,5 +1,0 @@
-from __future__ import opt_const_fold
-
-def main() -> None:
-    print(2UL ** 63)
-    print(2UL ** 63 > 3UL, 2UL ** 2 < 3.5)

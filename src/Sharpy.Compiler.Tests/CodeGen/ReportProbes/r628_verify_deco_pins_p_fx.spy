@@ -1,8 +1,0 @@
-@test.fixture
-def fx() -> int:
-    if True:
-        yield 1
-        print(2)
-
-def main() -> None:
-    print(1)

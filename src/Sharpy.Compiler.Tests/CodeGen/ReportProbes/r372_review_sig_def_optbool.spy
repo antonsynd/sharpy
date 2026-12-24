@@ -1,7 +1,0 @@
-class C:
-    def __lt__(self, o: C) -> bool | None:
-        return None
-    def __add__(self, o: C) -> bool:
-        return True
-def main():
-    print(C() < C())
