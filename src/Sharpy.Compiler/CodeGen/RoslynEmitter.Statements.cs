@@ -25,6 +25,9 @@ internal partial class RoslynEmitter
     /// body runs on every exit path (fall-through, <c>return</c>, exception). Multiple defers in
     /// the same suite nest (later defers become inner try/finally blocks), which makes their
     /// finally blocks run in reverse declaration order (LIFO).
+    /// A <c>defer</c> lowers to an <c>IrScopeGuard</c> (E2 #1056); this emits that guard's
+    /// <c>try/finally</c> envelope. The suite-scoped split stays here because statement emission is
+    /// stateful and must work on the null-IR codegen paths (REPL, source generators) too.
     /// </summary>
     /// <param name="generator">
     /// Per-statement emitter for the non-defer statements of this suite. Defaults to
@@ -37,31 +40,16 @@ internal partial class RoslynEmitter
     private List<StatementSyntax> GenerateSuite(IEnumerable<Statement> body, Func<Statement, List<StatementSyntax>>? generator = null)
     {
         var statements = body as IReadOnlyList<Statement> ?? body.ToList();
-        return GenerateSuiteFrom(statements, 0, generator);
-    }
-
-    /// <summary>
-    /// Emits the statements of <paramref name="statements"/> starting at <paramref name="start"/>,
-    /// splitting at the first <see cref="DeferStatement"/> into a <c>try/finally</c> whose try
-    /// block is the recursively-generated remainder and whose finally block is the deferred body.
-    /// A <c>defer</c> lowers to an <c>IrScopeGuard</c> (E2 #1056); this emits that guard's
-    /// <c>try/finally</c> envelope. The suite-scoped split stays here because statement emission is
-    /// stateful and must work on the null-IR codegen paths (REPL, source generators) too.
-    /// The <paramref name="generator"/> callback threads through the recursion so nested defers
-    /// keep LIFO order while preserving each call site's per-statement special-casing (#1065).
-    /// </summary>
-    private List<StatementSyntax> GenerateSuiteFrom(IReadOnlyList<Statement> statements, int start, Func<Statement, List<StatementSyntax>>? generator = null)
-    {
         // Presize to one output statement per input statement — the common case (walrus
         // hoisting or a defer split can push it either way, but this eliminates the growth
         // reallocations for the typical body). Capacity only; contents are unchanged.
-        var result = new List<StatementSyntax>(statements.Count - start);
-        FillSuite(result, statements, start, generator);
+        var result = new List<StatementSyntax>(statements.Count);
+        FillSuite(result, statements, 0, generator);
         return result;
     }
 
     /// <summary>
-    /// Fill logic shared by <see cref="GenerateSuiteFrom"/> (allocating) and
+    /// Fill logic shared by <see cref="GenerateSuite"/> (allocating) and
     /// <see cref="GenerateSuiteBlockFrom"/> (pooled): appends the emitted statements of
     /// <paramref name="statements"/> from <paramref name="start"/> into <paramref name="into"/>,
     /// splitting at the first <see cref="DeferStatement"/> into the scope-guard try/finally.
@@ -97,7 +85,7 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Pooled equivalent of <c>Block(GenerateSuiteFrom(statements, start, generator))</c>.
+    /// Pooled equivalent of <c>Block(GenerateSuite(...))</c> over the statements from <paramref name="start"/>.
     /// The rented buffer is copied into the block before its scope is disposed, so it is safe
     /// to return to the pool immediately.
     /// </summary>
@@ -881,13 +869,4 @@ internal partial class RoslynEmitter
         var type = GetExpressionSemanticType(expr);
         return type is GenericType { Name: Shared.CSharpTypeNames.IAsyncEnumerable };
     }
-
-    /// <summary>
-    /// Builds a narrowing key from a MemberAccess chain (e.g., self.value -> "self.value").
-    /// Delegates to <see cref="AstHelper.ExtractNarrowingKey"/>.
-    /// </summary>
-    private static string? TryBuildDottedPath(MemberAccess ma)
-        => AstHelper.ExtractNarrowingKey(ma);
-
-    /// <summary>
 }

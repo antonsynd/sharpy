@@ -884,7 +884,7 @@ internal partial class RoslynEmitter
         // assert_raises arm here.
 
         // Generate the body block
-        var bodyStatements = GenerateSuite(withStmt.Body).ToList();
+        var bodyStatements = GenerateSuite(withStmt.Body);
 
         // Python evaluates `with a() as x, b(x) as y:` strictly left to right: item 0's context
         // expression, item 0's __enter__, THEN item 1's context expression. The using/try nest is
@@ -1164,7 +1164,7 @@ internal partial class RoslynEmitter
             _ => exceptionType.ToString()
         };
 
-        var bodyStatements = GenerateSuite(body).ToList();
+        var bodyStatements = GenerateSuite(body);
         var result = new List<StatementSyntax>();
 
         // A local is needed when the caller captures the exception (`as exc`) or when a match
@@ -2016,15 +2016,9 @@ internal partial class RoslynEmitter
                         .WithVariables(SingletonSeparatedList(
                             VariableDeclarator(EscapedIdentifier(asVar))
                                 .WithInitializer(EqualsValueClause(egCreation))))));
+            }
 
-                // Generate handler body statements
-                handlerBodyStatements.AddRange(GenerateSuite(handler.Body));
-            }
-            else
-            {
-                // No 'as' variable — just emit the handler body
-                handlerBodyStatements.AddRange(GenerateSuite(handler.Body));
-            }
+            handlerBodyStatements.AddRange(GenerateSuite(handler.Body));
 
             catchBodyStatements.Add(IfStatement(ifCondition, Block(handlerBodyStatements)));
         }

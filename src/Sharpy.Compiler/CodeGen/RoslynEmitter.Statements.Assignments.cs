@@ -1047,11 +1047,6 @@ internal partial class RoslynEmitter
         // #1248 is gone with the alias itself; a carrier reaching a DECLARED type is caught by
         // TypeSyntaxMapper, which throws on it.
 
-        // Track const variables by their original Sharpy name for consistent reference resolution
-        if (varDecl.IsConst)
-        {
-        }
-
         // Check if this is a lambda with default parameters — emit as a local function
         // instead of a delegate. C# delegates / Func<> don't support optional parameters,
         // but local functions do, so `f = lambda x: int, y: int = 10: x + y` becomes
@@ -1114,8 +1109,6 @@ internal partial class RoslynEmitter
         {
             typeSyntax = _typeMapper.MapType(varDecl.Type);
         }
-
-        // Track this variable as declared
 
         // Method group → Optional<delegate> needs an explicit delegate cast:
         // f: ((str) -> None)? = printer → Optional<Action<string>> f = (Action<string>)printer
