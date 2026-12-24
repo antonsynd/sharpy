@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 using FluentAssertions;
 using Sharpy.Compiler.CodeGen;
 using Xunit;
@@ -46,7 +47,7 @@ public partial class EmittedCodeIdentityTests
         var record = RecordTo(directory, settings);
         var problems = record.Problems("record", requireFull: false);
         if (settings.Base is { } baseline)
-            Report(Compare(EmitRecord.Load(baseline), record, settings.SameCompiler), directory);
+            Report(Compare(EmitRecord.Load(baseline), record, settings.SameCompiler, settings.AllowsPartial), directory);
         else
             Summarize(Summary(record, "n/a", "n/a", problems.Count.ToString()), [record.Identity("new ")], directory);
 
@@ -61,7 +62,7 @@ public partial class EmittedCodeIdentityTests
             return;
 
         EmitRecord.DeleteReports(pair.New);
-        Report(Compare(EmitRecord.Load(pair.Base), EmitRecord.Load(pair.New), settings.SameCompiler), pair.New);
+        Report(Compare(EmitRecord.Load(pair.Base), EmitRecord.Load(pair.New), settings.SameCompiler, settings.AllowsPartial), pair.New);
     }
 
     /// <summary>
@@ -127,18 +128,24 @@ public partial class EmittedCodeIdentityTests
     private sealed record Settings
     {
         private const string Prefix = "SHARPY_EMIT_IDENTITY_";
-        private static readonly string[] Names = ["OUT", "LEGS", "PROBES", "BASE", "COMPARE", "AA", "JOBS"];
+        private static readonly string[] Names = ["OUT", "LEGS", "PROBES", "FILTER", "BASE", "COMPARE", "AA", "PARTIAL", "JOBS"];
 
         public string? Out { get; private init; }
         public string? Base { get; private init; }
         public (string Base, string New)? Compare { get; private init; }
         public bool SameCompiler { get; private init; }
+
+        /// <summary>Two records of one part of the inputs may be compared: a quick look, never a proof.</summary>
+        public bool AllowsPartial { get; private init; }
+
+        /// <summary>Only the inputs whose id this matches.</summary>
+        public Regex? Filter { get; private init; }
         public IReadOnlyList<string>? Legs { get; private init; }
         public IReadOnlyList<string>? Probes { get; private init; }
         public int Jobs { get; private init; }
 
-        public string Scope => IsPartial(Legs, Probes)
-            ? $"partial legs={string.Join(',', Legs ?? [])} probes={string.Join(',', Probes ?? [])}"
+        public string Scope => IsPartial(Legs, Probes, Filter)
+            ? $"partial legs={string.Join(',', Legs ?? [])} probes={string.Join(',', Probes ?? [])}{(Filter is null ? "" : $" filter={Filter}")}"
             : FullScope;
 
         public static IReadOnlyDictionary<string, string> Environment() =>
@@ -174,15 +181,19 @@ public partial class EmittedCodeIdentityTests
 
             var (output, baseline, compare) = (Value("OUT"), Value("BASE"), Value("COMPARE"));
             var (legs, probes) = (List(Value("LEGS")), List(Value("PROBES")));
-            Refuse(output is null && (baseline ?? Value("LEGS") ?? Value("PROBES") ?? Value("JOBS")) is not null,
-                "BASE, _LEGS, _PROBES and _JOBS need _OUT: without it nothing is recorded");
+            Refuse(output is null && (baseline ?? Value("LEGS") ?? Value("PROBES") ?? Value("FILTER") ?? Value("JOBS")) is not null,
+                "BASE, _LEGS, _PROBES, _FILTER and _JOBS need _OUT: without it nothing is recorded");
+            Refuse(Value("PARTIAL") is not (null or "0" or "1"), "PARTIAL is 1 or unset");
+            var partial = Value("PARTIAL") == "1";
+            Refuse(partial && baseline is null && compare is null, "PARTIAL has nothing to compare: set _BASE or _COMPARE");
+            var filter = Value("FILTER") is { } pattern ? new Regex(pattern, RegexOptions.CultureInvariant) : null;
             Refuse(output is not null && compare is not null, "OUT and _COMPARE are two runs");
             Refuse(Value("AA") is not (null or "0" or "1"), "AA is 1 or unset");
             Refuse(Value("AA") == "1" && baseline is null && compare is null, "AA has nothing to compare: set _BASE or _COMPARE");
             Refuse(output is not null && !Path.IsPathRooted(output), "OUT must be an absolute path");
             Refuse(output is not null && baseline is not null && IsSameDirectory(output, baseline),
                 "OUT and _BASE are the same directory");
-            Refuse(baseline is not null && IsPartial(legs, probes), "BASE needs a full record: drop _LEGS and _PROBES");
+            Refuse(baseline is not null && !partial && IsPartial(legs, probes, filter), "BASE needs a full record: drop _LEGS, _PROBES and _FILTER");
             var unknownLegs = (legs ?? []).Except(AllLegs, StringComparer.Ordinal).ToList();
             Refuse(unknownLegs.Count > 0, $"LEGS names no leg {string.Join(", ", unknownLegs)}: the legs are {string.Join(",", AllLegs)}");
             var pair = compare?.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
@@ -198,14 +209,16 @@ public partial class EmittedCodeIdentityTests
                 Base = baseline,
                 Compare = pair is [var b, var n] ? (b, n) : null,
                 SameCompiler = Value("AA") == "1",
+                AllowsPartial = partial,
+                Filter = filter,
                 Legs = legs,
                 Probes = probes,
                 Jobs = jobs,
             };
         }
 
-        private static bool IsPartial(IReadOnlyList<string>? legs, IReadOnlyList<string>? probes) =>
-            probes is not null || (legs is not null && AllLegs.Except(legs, StringComparer.Ordinal).Any());
+        private static bool IsPartial(IReadOnlyList<string>? legs, IReadOnlyList<string>? probes, Regex? filter) =>
+            probes is not null || filter is not null || (legs is not null && AllLegs.Except(legs, StringComparer.Ordinal).Any());
 
         private static IReadOnlyList<string>? List(string? value) =>
             value?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.Ordinal).ToList();

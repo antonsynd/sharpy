@@ -2,7 +2,7 @@ using System.Reflection;
 
 namespace Sharpy.Compiler.Tests.CodeGen;
 
-/// <summary>The public surface of the emitter's namespace, as a list of lines.</summary>
+/// <summary>The public surface of the emitter's, the lowering's and the semantic namespaces, as a list of lines.</summary>
 public partial class EmittedCodeIdentityTests
 {
     /// <summary>Attributes the compiler writes from what is listed otherwise, or from private code.</summary>
@@ -13,17 +13,22 @@ public partial class EmittedCodeIdentityTests
 
     /// <summary>Members the surface is known to hold: a list without them was not read from the compiler.</summary>
     private static IEnumerable<string> MissingSurfaceControls(IReadOnlyList<string> surface) =>
-        new[] { ("ICodeEmitter", "GenerateCompilationUnit"), ("EmittedTreePrecedence", "Violations") }
-            .Where(c => !surface.Any(l => l.StartsWith($"Sharpy.Compiler.CodeGen.{c.Item1}: public", StringComparison.Ordinal)
+        new[]
+            {
+                ("CodeGen.ICodeEmitter", "GenerateCompilationUnit"), ("CodeGen.EmittedTreePrecedence", "Violations"),
+                ("Semantic.SemanticInfo", "GetExpressionType"), ("Semantic.SemanticBinding", "GetVariableType"),
+            }
+            .Where(c => !surface.Any(l => l.StartsWith($"Sharpy.Compiler.{c.Item1}: public", StringComparison.Ordinal)
                 && l.Contains($" {c.Item2}(", StringComparison.Ordinal)))
-            .Select(c => $"{c.Item1}.{c.Item2}");
+            .Select(c => $"{c.Item1[(c.Item1.IndexOf('.') + 1)..]}.{c.Item2}");
 
     /// <summary>
-    /// The exported types of the emitter's namespace with their base types, and the public and protected members each
+    /// The exported types of the covered namespaces (<see cref="CoveredPrefixes"/>) with their base types, and the public and protected members each
     /// declares: signatures down to reference kinds, nullability, constraints and attributes, and constant values.
     /// </summary>
     private static List<string> PublicSurface(Assembly assembly) =>
-        assembly.GetExportedTypes().Where(t => (t.Namespace + ".").StartsWith("Sharpy.Compiler.CodeGen.", StringComparison.Ordinal))
+        assembly.GetExportedTypes()
+            .Where(t => CoveredPrefixes.Any(p => (t.Namespace + ".").StartsWith($"Sharpy.Compiler.{p.Replace('/', '.')}", StringComparison.Ordinal)))
             .SelectMany(t => MembersOf(t).Prepend(Describe(t))).OrderBy(l => l, StringComparer.Ordinal).ToList();
 
     private static string Describe(Type type)

@@ -425,7 +425,7 @@ public partial class EmittedCodeIdentityTests
             writer.Add(id, new Result(new Recorded(group, null, Units: 1, HashOf(text), []), text, RequiredSeen));
         }
 
-        var record = writer.Complete(FullScope) with { Assembly = compiler, Sources = new() { [CodeGenPrefix + "RoslynEmitter.cs"] = compiler } };
+        var record = writer.Complete(FullScope) with { Assembly = compiler, Sources = new(EmitRecord.SourceControls.ToDictionary(s => s, _ => compiler)) };
         return shape?.Invoke(record) ?? record;
     }
 

@@ -24,17 +24,22 @@ public partial class EmittedCodeIdentityTests
         || (code is not null && code.StartsWith("SPY09", StringComparison.Ordinal));
 
     /// <summary>One input run and judged: its manifest entry, its text, and the configurations its emitter calls had.</summary>
-    private sealed record Result(Recorded Recorded, string Text, IReadOnlyList<string> Seen);
+    private sealed record Result(Recorded Recorded, string Text, IReadOnlyList<string> Seen)
+    {
+        public Detail? Detail { get; init; }
+    }
 
     private static Result RunInput(Input input, Workspace workspace) => RunInput(input, input.Asked, workspace);
 
     private static Result RunInput(Input input, Configuration passed, Workspace workspace)
     {
         var outcome = Run(input, passed, workspace);
-        var text = Render(input, outcome, workspace.Normalize);
+        var facts = outcome.Detail is { } detail ? HashOf(detail.Text) : null;
+        var text = Render(input, outcome, workspace.Normalize) + (facts is null ? "" : $"=== facts {facts}\n");
         var failures = FailuresOf(input, outcome).Select(workspace.Normalize).ToList();
-        return new Result(new Recorded(input.Group, input.Probe, outcome.Units.Count, HashOf(text), failures), text,
-            outcome.Calls.SelectMany(c => c.Seen).ToList());
+        return new Result(new Recorded(input.Group, input.Probe, outcome.Units.Count, HashOf(text), failures, facts), text,
+            outcome.Calls.SelectMany(c => c.Seen).ToList())
+        { Detail = outcome.Detail };
     }
 
     /// <summary>What makes an input red on its own: two compilers that fail alike would otherwise compare equal.</summary>
@@ -104,6 +109,11 @@ public partial class EmittedCodeIdentityTests
         if (outcome.Exception is { } thrown)
             Line($"threw {normalize(thrown)}");
         DiagnosticLines(outcome.Diagnostics, "");
+        if (outcome.Detail is { } detail)
+        {
+            Line("=== as reported");
+            DiagnosticLines(detail.Reported, "");
+        }
 
         foreach (var (path, unit) in outcome.Units.Select(u => (Path: normalize(u.Key), u.Value)).OrderBy(u => u.Path, StringComparer.Ordinal))
         {

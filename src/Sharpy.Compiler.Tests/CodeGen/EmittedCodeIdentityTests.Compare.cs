@@ -15,11 +15,24 @@ public partial class EmittedCodeIdentityTests
 
         public IReadOnlyList<string> Sides => [Base.Identity("base"), New.Identity("new ")];
 
+        /// <summary>The channels each differing input differs in, in the order of <see cref="Differing"/>.</summary>
+        private readonly Lazy<IReadOnlyList<IReadOnlyList<string>>> _channels = new(() =>
+            Differing.AsParallel().AsOrdered().Select(id => (IReadOnlyList<string>)DifferingChannels(Base, New, id).ToList()).ToList());
+
         public string FullReport() => string.Join('\n',
             [
-                Summary, .. Sides,
-                .. Problems.Select(p => $"problem {p}"), .. Missing.Select(m => $"missing {m}"), .. Differing.Select(d => $"differs {d}"), "",
+                Summary, .. Sides, .. ChannelCounts(),
+                .. Problems.Select(p => $"problem {p}"), .. Missing.Select(m => $"missing {m}"),
+                .. Differing.Zip(_channels.Value, (id, channels) => $"differs {id} [{string.Join("; ", channels)}]"), "",
+                .. Differing.Take(40).Select(Difference),
             ]);
+
+        /// <summary>For every channel the inputs that differ there, and those that differ nowhere else.</summary>
+        private IEnumerable<string> ChannelCounts() => _channels.Value.SelectMany(c => c).GroupBy(c => c, StringComparer.Ordinal)
+            .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => $"channel {g.Key}: {g.Count()} inputs, {_channels.Value.Count(c => c is [var only] && only == g.Key)} of them nowhere else");
+
+        private string Difference(string id) => DifferenceOf(Base, New, id);
 
         /// <summary>What a person needs first: the names, and where the first few inputs part.</summary>
         public string ShortReport(string fullReportPath)
@@ -28,7 +41,7 @@ public partial class EmittedCodeIdentityTests
             foreach (var line in Problems.Take(20).Concat(Missing.Take(20).Select(m => $"missing {m}")).Concat(Differing.Take(40).Select(d => $"differs {d}")))
                 report.AppendLine(line);
             foreach (var id in Differing.Take(4))
-                report.AppendLine().Append(UnifiedDiff(id, Base.TextOf(id), New.TextOf(id)));
+                report.AppendLine().Append(Difference(id));
             return report.AppendLine().Append("the whole list: ").Append(fullReportPath).ToString();
         }
     }
@@ -36,9 +49,11 @@ public partial class EmittedCodeIdentityTests
     /// <param name="baseline">The record of the compiler before the change.</param>
     /// <param name="current">The record of the compiler after it.</param>
     /// <param name="sameCompiler">An A/A comparison: the two records must come from one source, and otherwise must not.</param>
-    private static Comparison Compare(EmitRecord baseline, EmitRecord current, bool sameCompiler)
+    /// <param name="partial">Two partial records of one scope may be compared; that proves nothing about the rest.</param>
+    private static Comparison Compare(EmitRecord baseline, EmitRecord current, bool sameCompiler, bool partial = false)
     {
-        var problems = baseline.Problems("base", requireFull: true).Concat(current.Problems("new", requireFull: true))
+        var problems = baseline.Problems("base", requireFull: !partial).Concat(current.Problems("new", requireFull: !partial))
+            .Concat(baseline.Scope == current.Scope || !partial ? [] : [$"the base is {baseline.Scope} and the new record {current.Scope}"])
             .Concat(CompilerProblems(baseline, current, sameCompiler))
             .Concat(baseline.Surface.Except(current.Surface, StringComparer.Ordinal).Select(m => $"public surface: lost {m}"))
             .Concat(current.Surface.Except(baseline.Surface, StringComparer.Ordinal).Select(m => $"public surface: gained {m}")).ToList();
@@ -53,11 +68,118 @@ public partial class EmittedCodeIdentityTests
     {
         var sameSources = baseline.Sources.SequenceEqual(current.Sources);
         if (sameCompiler && !sameSources)
-            yield return "an A/A comparison was asked for, and the two compilers were built from different CodeGen/ sources";
+            yield return "an A/A comparison was asked for, and the two compilers were built from different CodeGen/ sources, or different Lowering/ or Semantic/ ones";
         if (!sameCompiler && baseline.Assembly == current.Assembly)
             yield return "both records come from one compiler assembly: the base was compared with itself";
         else if (!sameCompiler && sameSources)
-            yield return "both compilers were built from the same CodeGen/ sources: a stale build, or nothing changed";
+            yield return "both compilers were built from the same CodeGen/ sources, and the same Lowering/ and Semantic/ ones: a stale build, or nothing changed";
+    }
+
+    /// <summary>
+    /// An input's lines by the channel they belong to: the diagnostics of the result, the diagnostics as reported, the
+    /// units, the emitter's calls, and of the facts each store by its name, the symbols, the lowered nodes, the types,
+    /// the log and the files' own diagnostics.
+    /// </summary>
+    private static Dictionary<string, List<string>> ChannelsOf(string text, string facts)
+    {
+        var channels = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        List<string> To(string name) => channels.TryGetValue(name, out var lines) ? lines : channels[name] = [];
+
+        var current = To("diagnostics");
+        foreach (var line in text.Split('\n'))
+        {
+            if (line.StartsWith("=== facts ", StringComparison.Ordinal))
+                continue;
+            if (line.StartsWith("=== ", StringComparison.Ordinal))
+                current = To(line.StartsWith("=== unit ", StringComparison.Ordinal) ? "units" : line.StartsWith("=== emitter", StringComparison.Ordinal) ? "emitter calls" : line[4..]);
+            current.Add(line);
+        }
+
+        var section = "";
+        foreach (var line in facts.Split('\n'))
+        {
+            if (line.StartsWith("== ", StringComparison.Ordinal))
+            {
+                section = line[3..];
+                current = To(section switch
+                {
+                    "types" or "log" => section,
+                    _ when section.EndsWith(" bag", StringComparison.Ordinal) => "diagnostics of the files",
+                    _ => "stores",
+                });
+                current.Add(line);
+            }
+            else if (line.StartsWith("# ", StringComparison.Ordinal))
+            {
+                current = To("store " + line.Split(' ')[1]);
+                current.Add($"{line} in {section}");
+            }
+            else if (line.StartsWith("symbol ", StringComparison.Ordinal) || line.StartsWith("ir ", StringComparison.Ordinal))
+            {
+                To(line[..line.IndexOf(' ')] == "ir" ? "lowered nodes" : "symbols").Add(line);
+            }
+            else
+            {
+                current.Add(line);
+            }
+        }
+
+        return channels;
+    }
+
+    private static IEnumerable<string> DifferingChannels(EmitRecord baseline, EmitRecord current, string id)
+    {
+        var (before, after) = (ChannelsOf(baseline.TextOf(id), baseline.FactsOf(id)), ChannelsOf(current.TextOf(id), current.FactsOf(id)));
+        return before.Keys.Union(after.Keys, StringComparer.Ordinal)
+            .Where(c => !before.GetValueOrDefault(c, []).SequenceEqual(after.GetValueOrDefault(c, []), StringComparer.Ordinal)).Order(StringComparer.Ordinal);
+    }
+
+    /// <summary>The input's own text as a diff, then each channel of its facts: the key and both values.</summary>
+    private static string DifferenceOf(EmitRecord baseline, EmitRecord current, string id)
+    {
+        static string WithoutFacts(string text) => string.Join('\n', text.Split('\n').Where(l => !l.StartsWith("=== facts ", StringComparison.Ordinal)));
+        var report = new StringBuilder();
+        var (oldText, newText) = (WithoutFacts(baseline.TextOf(id)), WithoutFacts(current.TextOf(id)));
+        if (oldText != newText)
+            report.Append(UnifiedDiff(id, oldText, newText));
+
+        var (before, after) = (ChannelsOf("", baseline.FactsOf(id)), ChannelsOf("", current.FactsOf(id)));
+        foreach (var channel in before.Keys.Union(after.Keys, StringComparer.Ordinal))
+        {
+            var (a, b) = (before.GetValueOrDefault(channel, []).ToArray(), after.GetValueOrDefault(channel, []).ToArray());
+            if (a.SequenceEqual(b, StringComparer.Ordinal))
+                continue;
+            report.Append($"--- base/{id} {channel}\n+++ new/{id} {channel}\n");
+            var lines = LineDiff(a, b).Where(l => l[0] != ' ').ToList();
+            var added = lines.Where(l => l[0] == '+').Select(l => l[1..]).ToList();
+            foreach (var line in lines.Take(12))
+            {
+                var key = KeyOf(line[1..]);
+                var other = line[0] == '-' ? added.FirstOrDefault(l => KeyOf(l) == key) : lines.FirstOrDefault(l => l[0] == '-' && KeyOf(l[1..]) == key)?[1..];
+                report.Append(line[0]).Append(AroundTheDifference(line[1..], other)).Append('\n');
+            }
+
+            if (lines.Count > 12)
+                report.Append($"... {lines.Count - 12} more lines\n");
+        }
+
+        return report.ToString();
+    }
+
+    private static string KeyOf(string line) => line.IndexOf(" = ", StringComparison.Ordinal) is > 0 and var at ? line[..at] : line;
+
+    /// <summary>A line cut to its key and to where it parts from its counterpart.</summary>
+    private static string AroundTheDifference(string line, string? other)
+    {
+        var shown = 200;
+        if (line.Length <= 2 * shown)
+            return line;
+        var from = 0;
+        while (other is not null && from < Math.Min(line.Length, other.Length) && line[from] == other[from])
+            from++;
+        from = Math.Max(0, from - 60);
+        var key = KeyOf(line);
+        return (from > key.Length ? key + " = ..." : "") + line[(from > key.Length ? from : 0)..Math.Min(line.Length, from + 2 * shown)] + "...";
     }
 
     /// <summary>The lines that differ, with three lines around them, cut to what a test log can hold.</summary>

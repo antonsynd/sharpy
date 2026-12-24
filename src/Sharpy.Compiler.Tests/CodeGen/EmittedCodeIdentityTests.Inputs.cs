@@ -70,6 +70,7 @@ public partial class EmittedCodeIdentityTests
         var corpora = settings.Probes is null || settings.Legs is not null;
         return legs.SelectMany(leg => InputsOf(leg, fixtures, probes))
             .Where(i => i.Probe is null ? corpora : settings.Probes?.Contains(i.Probe, StringComparer.Ordinal) ?? true)
+            .Where(i => settings.Filter?.IsMatch(i.Id) ?? true)
             .ToList();
     }
 
@@ -102,9 +103,9 @@ public partial class EmittedCodeIdentityTests
         var asked = Configuration.Default with { Features = fixture.Features, Quiet = true };
         return fixture.IsMultiFile
             ? FixtureInput("b", fixture, asked with { Namespace = SyntheticProject.DefaultMultiFileRootNamespace, NamespaceWhenAlone = "" },
-                (passed, ws) => CompileEntryFile(Path.Combine(fixture.SpyFilePath, EntryOf(fixture)), passed, ReferencesOf(fixture), ws))
+                (passed, ws) => CompileEntryFile(Path.Combine(fixture.SpyFilePath, EntryOf(fixture)), passed, ReferencesOf(fixture), ws, throughApi: true))
             : FixtureInput("b", fixture, asked,
-                (passed, ws) => CompileSingleFile("b/" + fixture.TestName, fixture.SpyFilePath, passed, ReferencesOf(fixture), ws));
+                (passed, ws) => CompileSingleFile("b/" + fixture.TestName, fixture.SpyFilePath, passed, ReferencesOf(fixture), ws, throughApi: true));
     }
 
     private static Input ReplInput(TestFixtureInfo fixture) =>
