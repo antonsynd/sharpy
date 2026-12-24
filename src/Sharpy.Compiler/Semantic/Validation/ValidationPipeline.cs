@@ -133,6 +133,7 @@ internal class ValidationPipeline
                 // are intentionally isolated here so one broken validator doesn't abort the others —
                 // so we record the ICE diagnostic and continue rather than propagating to the
                 // top-level last-chance handler that writes a crash bundle.
+                Sharpy.Compiler.Diagnostics.DiagnosticBag.Site = "ValidationPipeline.cs:136";
                 context.Diagnostics.AddError(
                     $"internal compiler error ({ex.GetType().Name}) in {validator.Name}: {ex.Message}. "
                     + "This is a Sharpy compiler bug — please report it at https://github.com/antonsynd/sharpy/issues.",

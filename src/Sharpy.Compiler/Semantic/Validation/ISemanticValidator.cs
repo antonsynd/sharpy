@@ -49,18 +49,22 @@ internal abstract class SemanticValidatorBase : ISemanticValidator
     /// Convenience method to add an error to the context's diagnostics.
     /// </summary>
     protected void AddError(SemanticContext context, string message, int? line = null, int? column = null,
-        string? code = null, TextSpan? span = null)
+        string? code = null, TextSpan? span = null, [System.Runtime.CompilerServices.CallerFilePath] string siteFile = "", [System.Runtime.CompilerServices.CallerLineNumber] int siteLine = 0)
     {
+        Sharpy.Compiler.Diagnostics.DiagnosticBag.Site = System.IO.Path.GetFileName(siteFile) + ":" + siteLine;
         context.Diagnostics.AddError(message, span, line, column, context.CurrentFilePath, code: code, phase: CompilerPhase.Validation);
+        Sharpy.Compiler.Diagnostics.DiagnosticBag.Site = null;
     }
 
     /// <summary>
     /// Convenience method to add a warning to the context's diagnostics.
     /// </summary>
     protected void AddWarning(SemanticContext context, string message, int? line = null, int? column = null,
-        string? code = null, TextSpan? span = null)
+        string? code = null, TextSpan? span = null, [System.Runtime.CompilerServices.CallerFilePath] string siteFile = "", [System.Runtime.CompilerServices.CallerLineNumber] int siteLine = 0)
     {
+        Sharpy.Compiler.Diagnostics.DiagnosticBag.Site = System.IO.Path.GetFileName(siteFile) + ":" + siteLine;
         context.Diagnostics.AddWarning(message, span, line, column, context.CurrentFilePath, code: code, phase: CompilerPhase.Validation);
+        Sharpy.Compiler.Diagnostics.DiagnosticBag.Site = null;
     }
 
     /// <summary>
@@ -69,8 +73,10 @@ internal abstract class SemanticValidatorBase : ISemanticValidator
     /// They share suppression with warnings but are not promoted to errors under WarningsAsErrors.
     /// </summary>
     protected void AddHint(SemanticContext context, string message, int? line = null, int? column = null,
-        string? code = null, TextSpan? span = null)
+        string? code = null, TextSpan? span = null, [System.Runtime.CompilerServices.CallerFilePath] string siteFile = "", [System.Runtime.CompilerServices.CallerLineNumber] int siteLine = 0)
     {
+        Sharpy.Compiler.Diagnostics.DiagnosticBag.Site = System.IO.Path.GetFileName(siteFile) + ":" + siteLine;
         context.Diagnostics.AddHint(message, span, line, column, context.CurrentFilePath, code: code, phase: CompilerPhase.Validation);
+        Sharpy.Compiler.Diagnostics.DiagnosticBag.Site = null;
     }
 }
