@@ -997,8 +997,7 @@ internal partial class RoslynEmitter : ICodeEmitter
         // resolve via NameCasing. Only fires when the symbol table has a FunctionSymbol
         // and nothing else — a lambda assigned to a variable has a VariableSymbol whose
         // CodeGenInfo was already tried above.
-        if (!isNewDeclaration && symbol is FunctionSymbol
-            && GetCodeGenInfo(symbol) == null)
+        if (!isNewDeclaration && symbol is FunctionSymbol)
             return NameCasing.ResolveMethod(name, isBacktickEscaped);
 
         // Fallback for names with NO symbol at all (AST-only unit tests, unresolved references).
@@ -1108,7 +1107,7 @@ internal partial class RoslynEmitter : ICodeEmitter
     /// Since #1560, every local variable has CodeGenInfo assigned by LocalNameAllocator.
     /// A VariableSymbol without CodeGenInfo is an allocator bug and throws.
     /// </remarks>
-    private string GetCSharpNameForSymbol(Symbol symbol, bool isNewDeclaration = false)
+    private string GetCSharpNameForSymbol(Symbol symbol)
     {
         var info = GetCodeGenInfo(symbol);
         if (info != null)
@@ -1116,7 +1115,7 @@ internal partial class RoslynEmitter : ICodeEmitter
             // Route through TryResolveFromCodeGenInfo to honour _forceModuleLevelFields
             // (module-level vars with execution-order issues use PascalCase when forced).
             return _nameResolutionService.TryResolveFromCodeGenInfo(
-                symbol, info, isNewDeclaration, _forceModuleLevelFields);
+                symbol, info, isNewDeclaration: false, _forceModuleLevelFields);
         }
 
         // For non-variable symbols, delegate to NameResolutionService

@@ -1074,7 +1074,7 @@ internal partial class RoslynEmitter
         {
             var capSymbol = _context.SemanticInfo?.GetWithItemSymbol(captureItem);
             resolvedCaptureName = capSymbol != null
-                ? GetCSharpNameForSymbol(capSymbol, isNewDeclaration: true)
+                ? GetCSharpNameForSymbol(capSymbol)
                 : GetMangledVariableName(capId.Name, isNewDeclaration: true, isBacktickEscaped: capId.IsNameBacktickEscaped);
         }
         statements = GenerateAssertThrowsStatements(
@@ -1330,7 +1330,7 @@ internal partial class RoslynEmitter
             // async with expr as name: -> await using (var name = expr) { ... }
             var withSymbol = _context.SemanticInfo?.GetWithItemSymbol(item);
             var varName = withSymbol != null
-                ? GetCSharpNameForSymbol(withSymbol, isNewDeclaration: true)
+                ? GetCSharpNameForSymbol(withSymbol)
                 : GetMangledVariableName(withId.Name, isNewDeclaration: true, isBacktickEscaped: withId.IsNameBacktickEscaped);
 
             var declaration = VariableDeclaration(IdentifierName("var"))
@@ -1428,7 +1428,7 @@ internal partial class RoslynEmitter
             // var asVar = __ctx_N.Enter();  (or await __ctx_N.AenterAsync())
             var withDunderSymbol = _context.SemanticInfo?.GetWithItemSymbol(item);
             var varName = withDunderSymbol != null
-                ? GetCSharpNameForSymbol(withDunderSymbol, isNewDeclaration: true)
+                ? GetCSharpNameForSymbol(withDunderSymbol)
                 : GetMangledVariableName(dunId.Name, isNewDeclaration: true, isBacktickEscaped: dunId.IsNameBacktickEscaped);
             statements.Add(LocalDeclarationStatement(
                 VariableDeclaration(IdentifierName("var"))
