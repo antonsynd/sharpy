@@ -208,9 +208,7 @@ internal class PropertyValidator : SemanticValidatorBase
             + $"annotation can only be 'None'; '{resolved.GetDisplayName()}' is never returned. The "
             + "property's type is the value parameter's — drop the return annotation, or write a "
             + "method if the operation must produce a value.",
-            annotation.LineStart, annotation.ColumnStart,
-            code: DiagnosticCodes.Validation.AccessorParameterNotExpressible,
-            span: annotation.Span);
+            annotation, code: DiagnosticCodes.Validation.AccessorParameterNotExpressible);
     }
 
     private void ValidateTypeBody(Statement declaration, string typeName, IReadOnlyList<Statement> body)
@@ -290,9 +288,7 @@ internal class PropertyValidator : SemanticValidatorBase
         {
             AddError(_context,
                 $"Property '{propName}' in '{typeName}' has duplicate auto-property declarations",
-                autoDefs[1].LineStart, autoDefs[1].ColumnStart,
-                code: DiagnosticCodes.Validation.MixedAutoAndFunctionStyleProperty,
-                span: autoDefs[1].Span);
+                autoDefs[1], code: DiagnosticCodes.Validation.MixedAutoAndFunctionStyleProperty);
             return;
         }
 
@@ -304,9 +300,7 @@ internal class PropertyValidator : SemanticValidatorBase
             {
                 AddError(_context,
                     $"Property '{propName}' in '{typeName}' cannot mix auto-property and function-style definitions",
-                    funcDef.LineStart, funcDef.ColumnStart,
-                    code: DiagnosticCodes.Validation.MixedAutoAndFunctionStyleProperty,
-                    span: funcDef.Span);
+                    funcDef, code: DiagnosticCodes.Validation.MixedAutoAndFunctionStyleProperty);
                 return;
             }
         }
@@ -320,9 +314,7 @@ internal class PropertyValidator : SemanticValidatorBase
             var duplicate = functionDefs.Last();
             AddError(_context,
                 $"Property '{propName}' in '{typeName}' cannot mix auto-property and function-style definitions",
-                duplicate.LineStart, duplicate.ColumnStart,
-                code: DiagnosticCodes.Validation.MixedAutoAndFunctionStyleProperty,
-                span: duplicate.Span);
+                duplicate, code: DiagnosticCodes.Validation.MixedAutoAndFunctionStyleProperty);
         }
 
         // Otherwise: auto + complementary custom accessors is allowed
@@ -377,9 +369,7 @@ internal class PropertyValidator : SemanticValidatorBase
 
         AddError(_context,
             $"Property '{propName}' {where} has duplicate auto-property declarations: two auto halves carry a default; keep one",
-            defaultedAutoDefs[1].LineStart, defaultedAutoDefs[1].ColumnStart,
-            code: DiagnosticCodes.Validation.MixedAutoAndFunctionStyleProperty,
-            span: defaultedAutoDefs[1].Span);
+            defaultedAutoDefs[1], code: DiagnosticCodes.Validation.MixedAutoAndFunctionStyleProperty);
         return true;
     }
 
@@ -475,9 +465,7 @@ internal class PropertyValidator : SemanticValidatorBase
             $"Property '{propName}' {where} synthesizes the backing field '{backingField}', "
             + $"which the declared field '{collision.Name}' already occupies. {supplier} — drop the "
             + $"field declaration and move its default onto the property {remedy}",
-            collision.LineStart, collision.ColumnStart,
-            code: DiagnosticCodes.Validation.MixedAutoAndFunctionStyleProperty,
-            span: collision.Span);
+            collision, code: DiagnosticCodes.Validation.MixedAutoAndFunctionStyleProperty);
     }
 
     /// <summary>
@@ -489,9 +477,7 @@ internal class PropertyValidator : SemanticValidatorBase
         {
             AddError(_context,
                 $"'property init' for '{propDef.Name}' in '{typeName}' is only valid for auto-properties, not function-style",
-                propDef.LineStart, propDef.ColumnStart,
-                code: DiagnosticCodes.Validation.InitOnlyFunctionStyleProperty,
-                span: propDef.Span);
+                propDef, code: DiagnosticCodes.Validation.InitOnlyFunctionStyleProperty);
         }
     }
 
@@ -512,9 +498,7 @@ internal class PropertyValidator : SemanticValidatorBase
         {
             AddError(_context,
                 $"@abstract property '{propDef.Name}' in '{typeName}' must have '...' (ellipsis) body",
-                propDef.LineStart, propDef.ColumnStart,
-                code: DiagnosticCodes.Validation.AbstractPropertyMustHaveEllipsisBody,
-                span: propDef.Span);
+                propDef, code: DiagnosticCodes.Validation.AbstractPropertyMustHaveEllipsisBody);
         }
     }
 
@@ -671,9 +655,7 @@ internal class PropertyValidator : SemanticValidatorBase
             {
                 AddError(_context,
                     $"Init property '{prop.Name}' in '{typeName}' must be assigned in every constructor",
-                    prop.LineStart, prop.ColumnStart,
-                    code: DiagnosticCodes.Validation.InitPropertyNotAssigned,
-                    span: prop.Span);
+                    prop, code: DiagnosticCodes.Validation.InitPropertyNotAssigned);
             }
             return;
         }
@@ -689,9 +671,7 @@ internal class PropertyValidator : SemanticValidatorBase
                 {
                     AddError(_context,
                         $"Init property '{prop.Name}' in '{typeName}' must be assigned in every constructor",
-                        initMethod.LineStart, initMethod.ColumnStart,
-                        code: DiagnosticCodes.Validation.InitPropertyNotAssigned,
-                        span: initMethod.Span);
+                        initMethod, code: DiagnosticCodes.Validation.InitPropertyNotAssigned);
                 }
             }
         }
@@ -832,9 +812,7 @@ internal class PropertyValidator : SemanticValidatorBase
             {
                 AddError(_context,
                     $"Cannot assign to @readonly property '{member}' outside of __init__",
-                    assign.LineStart, assign.ColumnStart,
-                    code: DiagnosticCodes.Validation.ReadonlyPropertyAssignment,
-                    span: assign.Span);
+                    assign, code: DiagnosticCodes.Validation.ReadonlyPropertyAssignment);
             }
 
             foreach (var child in GetChildStatements(stmt))
