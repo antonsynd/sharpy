@@ -217,11 +217,7 @@ internal partial class RoslynEmitter
         if (result == null && stmt is not ImportStatement and not FromImportStatement and not TypeAlias and not PropertyDef
             and not Sharpy.Compiler.Parser.Ast.GlobalStatement and not NonlocalStatement)
         {
-            _context.AddError(
-                $"Internal: unrecognized statement type '{stmt.GetType().Name}' was not emitted. This is a compiler bug — please report it.",
-                DiagnosticCodes.CodeGen.UnrecognizedStatementType,
-                stmt.LineStart,
-                stmt.ColumnStart);
+            EmitUnrecognizedStatementDiagnostic(stmt);
         }
 
         var output = new List<StatementSyntax>();
