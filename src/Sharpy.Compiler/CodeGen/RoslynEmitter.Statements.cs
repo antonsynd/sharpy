@@ -504,26 +504,13 @@ internal partial class RoslynEmitter
             var absExpr = StaticCall(MakeGlobalQualifiedName("System", "Math"), IdentifierName("Abs"),
                 Binary(SyntaxKind.SubtractExpression, actual, expected));
             var condition = Binary(SyntaxKind.LessThanOrEqualExpression, absExpr, delta);
-            return ExpressionStatement(InvocationExpression(
-                    MemberAccessExpression(
-                        SyntaxKind.SimpleMemberAccessExpression,
-                        ParseQualifiedName("Xunit.Assert"),
-                        IdentifierName("True")))
-                .AddArgumentListArguments(Argument(condition)));
+            return XunitAssert(IdentifierName("True"), Argument(condition));
         }
 
         var precision = ordered[2]
             ?? LiteralExpression(SyntaxKind.NumericLiteralExpression, Literal(7));
 
-        return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    ParseQualifiedName("Xunit.Assert"),
-                    IdentifierName("Equal")))
-            .AddArgumentListArguments(
-                Argument(expected),
-                Argument(actual),
-                Argument(precision)));
+        return XunitAssert(IdentifierName("Equal"), Argument(expected), Argument(actual), Argument(precision));
     }
 
     /// <summary>
@@ -539,14 +526,7 @@ internal partial class RoslynEmitter
         var expected = SortedCall(call.Arguments[1]);
         var actual = SortedCall(call.Arguments[0]);
 
-        return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    ParseQualifiedName("Xunit.Assert"),
-                    IdentifierName("Equal")))
-            .AddArgumentListArguments(
-                Argument(expected),
-                Argument(actual)));
+        return XunitAssert(IdentifierName("Equal"), Argument(expected), Argument(actual));
     }
 
     /// <summary>
@@ -568,14 +548,7 @@ internal partial class RoslynEmitter
         // pattern, then fill Matches's (pattern, text) positions from the ordered results (#1853).
         var ordered = GenerateExpressionsInOrder(new Expression[] { call.Arguments[0], call.Arguments[1] });
 
-        return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    ParseQualifiedName("Xunit.Assert"),
-                    IdentifierName("Matches")))
-            .AddArgumentListArguments(
-                Argument(ordered[1]),
-                Argument(ordered[0])));
+        return XunitAssert(IdentifierName("Matches"), Argument(ordered[1]), Argument(ordered[0]));
     }
 
     /// <summary>
@@ -631,12 +604,7 @@ internal partial class RoslynEmitter
             return null;
 
         var arg = GenerateExpression(call.Arguments[0]);
-        return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    ParseQualifiedName("Xunit.Assert"),
-                    IdentifierName(xunitMethod)))
-            .AddArgumentListArguments(Argument(arg)));
+        return XunitAssert(IdentifierName(xunitMethod), Argument(arg));
     }
 
     private StatementSyntax? GenerateComparisonAssert(FunctionCall call, SyntaxKind compareKind, string opSymbol)
@@ -653,12 +621,7 @@ internal partial class RoslynEmitter
         var message = LiteralExpression(
             SyntaxKind.StringLiteralExpression,
             Literal($"Expected first argument {opSymbol} second argument"));
-        return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    ParseQualifiedName("Xunit.Assert"),
-                    IdentifierName("True")))
-            .AddArgumentListArguments(Argument(comparison), Argument(message)));
+        return XunitAssert(IdentifierName("True"), Argument(comparison), Argument(message));
     }
 
     private StatementSyntax? GenerateContainsAssert(FunctionCall call, bool contains)
@@ -672,12 +635,7 @@ internal partial class RoslynEmitter
         var item = ordered[0];
         var collection = ordered[1];
         var method = contains ? "Contains" : "DoesNotContain";
-        return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    ParseQualifiedName("Xunit.Assert"),
-                    IdentifierName(method)))
-            .AddArgumentListArguments(Argument(item), Argument(collection)));
+        return XunitAssert(IdentifierName(method), Argument(item), Argument(collection));
     }
 
     private StatementSyntax GenerateReturn(ReturnStatement ret)

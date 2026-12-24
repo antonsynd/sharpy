@@ -131,7 +131,6 @@ internal partial class RoslynEmitter
     private StatementSyntax GenerateTestAssert(AssertStatement assert, ExpressionSyntax? msgExpr)
     {
         _emittedTestHostAssert = true;
-        var xunitAssert = ParseQualifiedName("Xunit.Assert");
         var test = assert.Test;
 
         // The @test assert rewrites below select a Xunit assertion from the shape of `test`, and
@@ -174,12 +173,9 @@ internal partial class RoslynEmitter
         // `assert x != approx(y)` falls through to NotEqual.
         if (TryGetApproxParts(test) is { } approxParts)
         {
-            return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName("Equal")))
-                .AddArgumentListArguments(
-                    Argument(approxParts.Expected),
-                    Argument(approxParts.Actual),
-                    Argument(approxParts.Tolerance)));
+            return XunitAssert(
+                IdentifierName("Equal"),
+                Argument(approxParts.Expected), Argument(approxParts.Actual), Argument(approxParts.Tolerance));
         }
 
         // assert a == None / a != None on a reference-semantics operand → Xunit.Assert.Null / NotNull.
@@ -200,9 +196,7 @@ internal partial class RoslynEmitter
         {
             var nonNoneOperand = noneEq.Left is NoneLiteral ? noneEq.Right : noneEq.Left;
             var nullAssert = noneEq.Operator == BinaryOperator.Equal ? "Null" : "NotNull";
-            return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName(nullAssert)))
-                .AddArgumentListArguments(Argument(GenerateExpression(nonNoneOperand))));
+            return XunitAssert(IdentifierName(nullAssert), Argument(GenerateExpression(nonNoneOperand)));
         }
 
         // assert a == None / a != None whose recorded lowering is NOT the null pattern — a CLR
@@ -214,39 +208,7 @@ internal partial class RoslynEmitter
         if (test is BinaryOp { Operator: BinaryOperator.Equal or BinaryOperator.NotEqual } operatorNoneEq
             && (operatorNoneEq.Left is NoneLiteral) != (operatorNoneEq.Right is NoneLiteral))
         {
-            var operatorNoneArgs = new List<ArgumentSyntax> { Argument(GenerateExpression(operatorNoneEq)) };
-            if (assert.Message != null)
-            {
-                operatorNoneArgs.Add(Argument(msgExpr!));
-            }
-            return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName("True")))
-                .WithArgumentList(ArgumentList(SeparatedList(operatorNoneArgs))));
-        }
-
-        // assert a == b → Xunit.Assert.Equal(b, a)  (expected, actual order). The operands are
-        // siblings of one comparison, generated left-to-right so an effectful `a` is captured before
-        // a hoist producer in `b` — the (expected, actual) arg positions are then filled from the
-        // ordered results (#1853).
-        if (test is BinaryOp { Operator: BinaryOperator.Equal } eq)
-        {
-            var ordered = GenerateExpressionsInOrder(new Expression[] { eq.Left, eq.Right });
-            return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName("Equal")))
-                .AddArgumentListArguments(
-                    Argument(ordered[1]),
-                    Argument(ordered[0])));
-        }
-
-        // assert a != b → Xunit.Assert.NotEqual(b, a)
-        if (test is BinaryOp { Operator: BinaryOperator.NotEqual } neq)
-        {
-            var ordered = GenerateExpressionsInOrder(new Expression[] { neq.Left, neq.Right });
-            return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName("NotEqual")))
-                .AddArgumentListArguments(
-                    Argument(ordered[1]),
-                    Argument(ordered[0])));
+            return XunitAssertWithMessage(IdentifierName("True"), GenerateExpression(operatorNoneEq), msgExpr);
         }
 
         // assert a is None / a is not None — the None literal on EITHER side (#2171). Which assertion
@@ -267,51 +229,41 @@ internal partial class RoslynEmitter
         {
             if (OperatorLoweringOf(noneTest).Kind == OperatorLoweringKind.OptionalNoneTest)
             {
-                var optionalArgs = new List<ArgumentSyntax> { Argument(GenerateExpression(noneTest)) };
-                if (assert.Message != null)
-                {
-                    optionalArgs.Add(Argument(msgExpr!));
-                }
-                return ExpressionStatement(InvocationExpression(
-                    MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName("True")))
-                    .WithArgumentList(ArgumentList(SeparatedList(optionalArgs))));
+                return XunitAssertWithMessage(IdentifierName("True"), GenerateExpression(noneTest), msgExpr);
             }
 
             var noneTestSubject = noneTest.Right is NoneLiteral ? noneTest.Left : noneTest.Right;
             var nullAssertion = noneTest.Operator == BinaryOperator.Is ? "Null" : "NotNull";
-            return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName(nullAssertion)))
-                .AddArgumentListArguments(Argument(GenerateExpression(noneTestSubject))));
+            return XunitAssert(IdentifierName(nullAssertion), Argument(GenerateExpression(noneTestSubject)));
         }
 
-        // assert a is b → Xunit.Assert.Same(b, a)
+        // assert a == b → Xunit.Assert.Equal(b, a), a != b → NotEqual, a is b → Same, a is not b →
+        // NotSame, all in (expected, actual) order. The operands are siblings of one comparison,
+        // generated left-to-right so an effectful `a` is captured before a hoist producer in `b` — the
+        // argument positions are then filled from the ordered results (#1853).
         //
-        // Not when the checker recorded an enum identity lowering (#2669): `is` on an int-backed enum
-        // is value equality, and Assert.Same / Assert.NotSame box both operands — Same could never
-        // pass, NotSame could never fail. Such a test reaches the fallback below,
+        // Not when the checker recorded an enum identity lowering for `is` / `is not` (#2669): on an
+        // int-backed enum that is value equality, and Assert.Same / Assert.NotSame box both operands —
+        // Same could never pass, NotSame could never fail. Such a test reaches the fallback below,
         // Xunit.Assert.True(<the ordinary `is` lowering>), so the test host asserts exactly what
         // `sharpyc run` computes.
-        if (test is BinaryOp { Operator: BinaryOperator.Is } isSame
-            && !IsEnumIdentityLowering(OperatorLoweringOf(isSame).Kind))
+        if (test is BinaryOp
+            {
+                Operator: BinaryOperator.Equal or BinaryOperator.NotEqual
+                    or BinaryOperator.Is or BinaryOperator.IsNot
+            } pair
+            && !(pair.Operator is BinaryOperator.Is or BinaryOperator.IsNot
+                && IsEnumIdentityLowering(OperatorLoweringOf(pair).Kind)))
         {
-            var ordered = GenerateExpressionsInOrder(new Expression[] { isSame.Left, isSame.Right });
-            return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName("Same")))
-                .AddArgumentListArguments(
-                    Argument(ordered[1]),
-                    Argument(ordered[0])));
-        }
-
-        // assert a is not b → Xunit.Assert.NotSame(b, a)
-        if (test is BinaryOp { Operator: BinaryOperator.IsNot } isNotSame
-            && !IsEnumIdentityLowering(OperatorLoweringOf(isNotSame).Kind))
-        {
-            var ordered = GenerateExpressionsInOrder(new Expression[] { isNotSame.Left, isNotSame.Right });
-            return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName("NotSame")))
-                .AddArgumentListArguments(
-                    Argument(ordered[1]),
-                    Argument(ordered[0])));
+            var ordered = GenerateExpressionsInOrder(new Expression[] { pair.Left, pair.Right });
+            var pairAssert = pair.Operator switch
+            {
+                BinaryOperator.Equal => "Equal",
+                BinaryOperator.NotEqual => "NotEqual",
+                BinaryOperator.Is => "Same",
+                _ => "NotSame"
+            };
+            return XunitAssert(IdentifierName(pairAssert), Argument(ordered[1]), Argument(ordered[0]));
         }
 
         // assert a in b / a not in b have NO arm of their own (#2174, ruling R-EE): they reach the
@@ -334,11 +286,10 @@ internal partial class RoslynEmitter
             && isinstCall.Arguments.Length == 2)
         {
             var typeSyntax = MapTestAssertTypeOperand(isinstCall.Arguments[1]);
-            return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert,
-                    GenericName(Identifier("IsAssignableFrom"))
-                        .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(typeSyntax)))))
-                .AddArgumentListArguments(Argument(GenerateExpression(isinstCall.Arguments[0]))));
+            return XunitAssert(
+                GenericName(Identifier("IsAssignableFrom"))
+                    .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(typeSyntax))),
+                Argument(GenerateExpression(isinstCall.Arguments[0])));
         }
 
         // assert not isinstance(a, T) → Xunit.Assert.False(a is T)
@@ -349,9 +300,7 @@ internal partial class RoslynEmitter
             var subject = GenerateExpression(negIsinstCall.Arguments[0]);
             var isCheck = Binary(
                 SyntaxKind.IsExpression, subject, MapTestAssertTypeOperand(negIsinstCall.Arguments[1]));
-            return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName("False")))
-                .AddArgumentListArguments(Argument(isCheck)));
+            return XunitAssert(IdentifierName("False"), Argument(isCheck));
         }
 
         // assert s.startswith(p) → Xunit.Assert.StartsWith(p, s)
@@ -368,11 +317,10 @@ internal partial class RoslynEmitter
             if (receiverType == SemanticType.Str)
             {
                 var affixMethod = affixReceiver.Member == "startswith" ? "StartsWith" : "EndsWith";
-                return ExpressionStatement(InvocationExpression(
-                    MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName(affixMethod)))
-                    .AddArgumentListArguments(
-                        Argument(GenerateExpression(affixCall.Arguments[0])),
-                        Argument(GenerateExpression(affixReceiver.Object))));
+                return XunitAssert(
+                    IdentifierName(affixMethod),
+                    Argument(GenerateExpression(affixCall.Arguments[0])),
+                    Argument(GenerateExpression(affixReceiver.Object)));
             }
         }
 
@@ -380,14 +328,7 @@ internal partial class RoslynEmitter
         if (test is UnaryOp { Operator: UnaryOperator.Not } notOp)
         {
             var innerExpr = WrapTruthinessIfNeeded(GenerateExpression(notOp.Operand), notOp.Operand);
-            var falseArgs = new List<ArgumentSyntax> { Argument(innerExpr) };
-            if (assert.Message != null)
-            {
-                falseArgs.Add(Argument(msgExpr!));
-            }
-            return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName("False")))
-                .WithArgumentList(ArgumentList(SeparatedList(falseArgs))));
+            return XunitAssertWithMessage(IdentifierName("False"), innerExpr, msgExpr);
         }
 
         // assert a > b, a < b, a >= b, a <= b → Xunit.Assert.True(expr, message?)
@@ -397,27 +338,12 @@ internal partial class RoslynEmitter
                     or BinaryOperator.GreaterThanOrEqual or BinaryOperator.LessThanOrEqual
             } cmpOp)
         {
-            var cmpExpr = GenerateExpression(cmpOp);
-            var cmpArgs = new List<ArgumentSyntax> { Argument(cmpExpr) };
-            if (assert.Message != null)
-            {
-                cmpArgs.Add(Argument(msgExpr!));
-            }
-            return ExpressionStatement(InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName("True")))
-                .WithArgumentList(ArgumentList(SeparatedList(cmpArgs))));
+            return XunitAssertWithMessage(IdentifierName("True"), GenerateExpression(cmpOp), msgExpr);
         }
 
         // Fallback: assert expr → Xunit.Assert.True(expr, message?)
         var truthyExpr = WrapTruthinessIfNeeded(GenerateExpression(test), test);
-        var trueArgs = new List<ArgumentSyntax> { Argument(truthyExpr) };
-        if (assert.Message != null)
-        {
-            trueArgs.Add(Argument(msgExpr!));
-        }
-        return ExpressionStatement(InvocationExpression(
-            MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, xunitAssert, IdentifierName("True")))
-            .WithArgumentList(ArgumentList(SeparatedList(trueArgs))));
+        return XunitAssertWithMessage(IdentifierName("True"), truthyExpr, msgExpr);
     }
 
     private StatementSyntax GenerateRaise(RaiseStatement raise)

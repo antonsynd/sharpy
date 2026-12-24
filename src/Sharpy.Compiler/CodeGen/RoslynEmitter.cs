@@ -1021,6 +1021,20 @@ internal partial class RoslynEmitter : ICodeEmitter
     private static StatementSyntax AfterEvals(List<StatementSyntax> evals, StatementSyntax last) =>
         evals.Count == 0 ? last : BlockAfter(evals, last);
 
+    /// <summary>Builds <c>Xunit.Assert.method(args);</c>, in the plain spelling (no <c>global::</c>).</summary>
+    private static StatementSyntax XunitAssert(SimpleNameSyntax method, params ArgumentSyntax[] args) =>
+        ExpressionStatement(StaticCall(ParseQualifiedName("Xunit.Assert"), method, SeparatedList(args)));
+
+    /// <summary>
+    /// Builds <c>Xunit.Assert.method(arg);</c>, with the message of the user's <c>assert</c> as the second
+    /// argument when there is one.
+    /// </summary>
+    private static StatementSyntax XunitAssertWithMessage(
+        SimpleNameSyntax method, ExpressionSyntax arg, ExpressionSyntax? message) =>
+        message == null
+            ? XunitAssert(method, Argument(arg))
+            : XunitAssert(method, Argument(arg), Argument(message));
+
     /// <summary>The statement itself when it is a block, else a block that holds it alone.</summary>
     private static BlockSyntax AsBlock(StatementSyntax statement) =>
         statement as BlockSyntax ?? Block(statement);
