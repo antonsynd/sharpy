@@ -221,13 +221,19 @@ internal static class ExhaustivenessHelper
         SemanticType scrutineeType,
         IEnumerable<(Pattern Pattern, Expression? Guard)> arms,
         SemanticInfo semanticInfo)
-    {
-        var allCases = GetFiniteTypeCases(scrutineeType);
-        if (allCases == null)
-            return false;
+        => MissingCases(scrutineeType, arms, semanticInfo) is { Count: 0 };
 
-        return MissingCases(allCases, CollectUnguardedCoveredCases(arms, semanticInfo)).Count == 0;
-    }
+    /// <summary>
+    /// The cases of a finite type that no unguarded arm covers, or null for a non-finite type. Render
+    /// each name through <see cref="DescribeCase"/> before showing it.
+    /// </summary>
+    public static List<string>? MissingCases(
+        SemanticType scrutineeType,
+        IEnumerable<(Pattern Pattern, Expression? Guard)> arms,
+        SemanticInfo semanticInfo)
+        => GetFiniteTypeCases(scrutineeType) is { } allCases
+            ? MissingCases(allCases, CollectUnguardedCoveredCases(arms, semanticInfo))
+            : null;
 
     /// <summary>
     /// The case names of <paramref name="allCases"/> that <paramref name="covered"/> does not cover —
