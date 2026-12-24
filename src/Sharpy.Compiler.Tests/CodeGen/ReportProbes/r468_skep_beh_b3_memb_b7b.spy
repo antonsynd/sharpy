@@ -1,0 +1,24 @@
+x: int = 1
+property get x: int = 2
+property set x: int = 3
+property get `y`: int = 1
+property set y: int = 2
+property set only: int = 1
+_only: int = 1
+
+class C:
+    f: int = 1
+    _w: int = 0
+    _o: int = 0
+    property get f: int = 2
+    property set f: int = 3
+    property get o: int = 1
+    property set w: int = 1
+    property set o(self, value: int):
+        self._o = value
+    property set k: int = 1
+    property get k: int = 1
+    property set k: int = 1
+
+def main():
+    print(1)

@@ -1,0 +1,127 @@
+type I = int
+type N = None
+type L[T] = list[T]
+type Opt = int?
+
+def r0(n: int) -> L[int]:
+    if n > 1:
+        return [1]
+
+def r1(n: int) -> Opt:
+    pass
+
+def r2(n: int) -> auto:
+    print(1)
+
+def r3(n: int) -> int !str:
+    print(1)
+
+def r4(n: int) -> None?:
+    print(1)
+
+def r5(n: int) -> `None`:
+    print(1)
+
+def r6(n: int) -> list[Nope]:
+    print(1)
+
+def r7(n: int) -> (int) -> int:
+    print(1)
+
+def r8(n: int) -> list:
+    print(1)
+
+def r9(n: int) -> builtins.int:
+    print(1)
+
+def r10(n: int) -> r9:
+    print(1)
+
+def dupf(n: int) -> int:
+    print(1)
+
+def dupf(n: int) -> int:
+    print(1)
+
+def outer(n: int) -> int:
+    return 1
+    def dead(m: int) -> int:
+        print(1)
+    def dead2(m: int) -> Nope2:
+        print(1)
+
+def loops():
+    for i in [1]:
+        break
+        print("d")
+    else:
+        break
+    while True:
+        continue
+        print("e")
+    continue
+    if True:
+        break
+
+class K[T]:
+    @static
+    def s() -> Self:
+        print(1)
+    def t(self) -> T:
+        print(1)
+    @abstract
+    def u(self) -> int: ...
+    def v(self) -> int: ...
+    class M:
+        def w(self) -> Self?:
+            print(1)
+        def w2(self) -> T:
+            print(1)
+
+    def dup(self) -> int:
+        print(1)
+    def dup(self) -> int:
+        print(1)
+
+def intype(n: int) -> int:
+    class Q:
+        def z(self) -> int:
+            print(1)
+        def z2(self) -> Self:
+            print(1)
+    return 1
+
+interface IQ:
+    def a(self) -> int:
+        print(1)
+    def b(self) -> Self:
+        print(1)
+
+enum EE:
+    A = 1
+    def en(self) -> int:
+        print(1)
+
+union UU:
+    case A()
+    def un(self) -> Self:
+        print(1)
+    def un2(self) -> UU:
+        print(1)
+
+async def as1(n: int) -> int:
+    await as1(1)
+    for i in [1]:
+        await as1(2)
+
+async def as2() -> int:
+    yield 1
+    await as1(1)
+
+@test
+def tt() -> int:
+    print(1)
+
+def main() -> int:
+    x = lambda: 1
+    print(1)

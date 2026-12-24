@@ -1,0 +1,4 @@
+def foo__Bar() -> int:
+    return 1
+def main():
+    print(foo__Bar())

@@ -1,0 +1,8 @@
+struct Host:
+    x: int
+    class C:
+        @abstract
+        def f(self) -> int: ...
+
+def main() -> None:
+    print("ok")

@@ -1,0 +1,21 @@
+class R:
+    def __enter__(self) -> int:
+        return 4
+    def __exit__(self) -> None:
+        pass
+
+struct S:
+    x: int
+    def __init__(self):
+        with R() as y:
+            self.x = y
+
+class K:
+    property init x: int
+    def __init__(self):
+        with R() as x:
+            self.x = x
+
+def main():
+    print(S().x)
+    print(K().x)

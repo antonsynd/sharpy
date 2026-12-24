@@ -1,0 +1,7 @@
+class Int:
+    pass
+class C:
+    def __len__(self) -> Int:
+        return Int()
+def main():
+    print(len(C()))

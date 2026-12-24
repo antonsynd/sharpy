@@ -1,0 +1,10 @@
+struct S:
+    k: int = 0
+    @dataclass(frozen=True)
+    class P:
+        x: int = 1
+        def m(self) -> None:
+            self.x = 2
+
+def main():
+    print(1)

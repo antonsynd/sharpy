@@ -1,0 +1,17 @@
+class Outer:
+    class In:
+        event `on`: (int) -> None
+        property y: int
+            get(self) -> int:
+                return 1
+    def f(self) -> None:
+        pass
+
+def main():
+    for q in 5:
+        print(q)
+    z = [w for w in 5]
+    x: int? = Some(3)
+    for v in x:
+        print(v)
+    u = [w for w in x]

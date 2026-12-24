@@ -1,0 +1,65 @@
+from System import Attribute
+enum E1:
+    A = 1
+    B = 2
+
+def ok(e: E1, b: bool | None, r: int !str, o: int?) -> int:
+    match e:
+        case E1.A:
+            return 1
+        case E1.B:
+            match b:
+                case True:
+                    return 1
+                case False:
+                    return 2
+                case None:
+                    match r:
+                        case Ok(v):
+                            return v
+                        case Err(s):
+                            match o:
+                                case Some(w):
+                                    return w
+                                case None():
+                                    return 4
+
+def two(b: bool) -> int:
+    match b:
+        case True:
+            return 1
+        case False:
+            print("x")
+    match b:
+        case True:
+            return 1
+        case False:
+            return 0
+
+def gen(n: int) -> int:
+    match n > 1:
+        case True:
+            yield 1
+        case False:
+            yield 2
+    try:
+        yield 5
+    finally:
+        print("fin")
+
+def main():
+    print(ok(E1.A, None, Ok(1), Some(2)))
+    print(ok(E1.B, None, Err("a"), Some(2)))
+    print(two(True), two(False))
+    for g in gen(1):
+        print(g)
+    s = match E1.A:
+        case E1.A: "a"
+        case E1.B: "b"
+    print(s)
+    try:
+        raise ValueError("a")
+    except Exception as ex:
+        print("E")
+    except ValueError:
+        print("V")

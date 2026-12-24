@@ -1,0 +1,5 @@
+def h(a: int => a) -> int:
+    return a
+
+def main() -> None:
+    print(h(3))

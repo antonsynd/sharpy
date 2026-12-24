@@ -1,0 +1,17 @@
+class Outer:
+    v: int = 1
+
+    class In:
+        v: int = 1
+
+        def __eq__(self, other: object) -> bool:
+            return True
+
+class Top:
+    v: int = 1
+
+    def __eq__(self, other: object) -> bool:
+        return True
+
+def main():
+    print(Top() == Top())

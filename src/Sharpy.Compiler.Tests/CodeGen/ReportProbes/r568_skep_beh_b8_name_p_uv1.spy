@@ -1,0 +1,146 @@
+G: int = 0
+const K: int = 5
+union U:
+    case A(x: int)
+    case B()
+class P2:
+    x: int
+    y: int
+    def __init__(self, x: int, y: int):
+        self.x = x
+        self.y = y
+def f0(z0: int, a: int, b: int, c: int, d: int, e: int, items: list[int]) -> int:
+    u1 = 1
+    a = 2
+    u2 = 1
+    b: int = 3
+    u3: int = 4
+    c, u4, d = (1, 2, 3)
+    if (e := 4) == 4:
+        pass
+    if (u5 := 4) == 4:
+        pass
+    a = 9
+    u1 = 7
+    a += 1
+    for z0 in items:
+        u6 = 1
+    else:
+        u7 = 1
+        items = [1]
+    while (u8 := 1) > 1:
+        u9 = 1
+        z0 = 3
+    else:
+        u10 = 1
+    return 0
+def f1(x: object, p: int, q: int, r: int) -> int:
+    match x:
+        case int() as p:
+            v1 = 1
+        case str() as v2:
+            pass
+        case [q, *r]:
+            pass
+        case [v3, *v4]:
+            pass
+        case (int() as v5) | (str() as v5):
+            pass
+        case _:
+            pass
+    return 0
+def f2(t: tuple[int, int], p: int, u: U, pt: P2) -> int:
+    match t:
+        case (p, w1):
+            pass
+    match u:
+        case A(x):
+            pass
+        case B:
+            pass
+    match pt:
+        case P2(x=p, y=w2):
+            pass
+    match p:
+        case n if n > 3:
+            pass
+        case K:
+            pass
+        case w3:
+            pass
+    return 0
+def f3(p: int, e: int) -> int:
+    v = 1
+    for v in range(3):
+        pass
+    for (a, (b, p)) in [(1, (2, 3))]:
+        pass
+    b = 1
+    try:
+        t1 = 1
+    except ValueError as e:
+        t2 = 1
+    except Exception as e2:
+        t3 = 1
+    else:
+        t4 = 1
+        p = 4
+    finally:
+        t5 = 1
+    with open("x") as p, open("y") as w:
+        t6 = 1
+    def g(p: int, outer: int = v, deflt: int = b) -> int:
+        p = 3
+        in1 = 1
+        if (p := 4) == 1:
+            pass
+        if (in2 := 4) == 1:
+            pass
+        def h(in3: int) -> int:
+            in3 = 2
+            in4 = 1
+            e = 3
+            nonlocal in1
+            in1 = 3
+            global G
+            G = 4
+            if (G := 3) == 3:
+                pass
+            return 1
+        return 0
+    late = 5
+    l = lambda z: (lw := z)
+    print([(cw := i) for i in [1]])
+    print(f"{(fw := 3)}")
+    del late
+    assert (aw := 1) == 1, "m"
+    G = 5
+    return g(1)
+class C:
+    def m(self, a: int) -> int:
+        a = 1
+        self = self
+        mm = 1
+        return 1
+    class D:
+        def n(self) -> int:
+            nn = 1
+            return 1
+struct S:
+    x: int
+    def m(self, a: int) -> int:
+        a = 1
+        sm = 1
+        return 1
+interface I:
+    def k(self, a: int) -> int:
+        a = 1
+        im = 1
+        return 1
+def gen(a: int):
+    a = 3
+    yy = 2
+    yield a
+def stub(a: int) -> int: ...
+def main():
+    pass

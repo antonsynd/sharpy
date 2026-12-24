@@ -1,0 +1,10 @@
+from lib import Shape
+def f(o: object) -> int:
+    match o:
+        case Shape():
+            return 1
+        case _:
+            return 2
+
+def main():
+    print(f(3))

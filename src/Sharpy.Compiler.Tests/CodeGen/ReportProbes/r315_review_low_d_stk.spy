@@ -1,0 +1,14 @@
+def main() -> None:
+    for v in [1, 2.5]:
+        print(v)
+    for t in [(1, "a"), (2, "b")]:
+        print(t)
+    e: list[int] = [x for x in [1, 2]]
+    print(e)
+    for i, w in enumerate([5, 6]):
+        print(i, w)
+    for k in ["a", "b"]:
+        print(k)
+    for q in [[1], [2, 3]]:
+        q.append(1)
+        print(q)

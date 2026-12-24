@@ -1,0 +1,5 @@
+def f(a: int, b => f"{b}", c => [c for _ in range(2)], d => {d: 1}) -> None:
+    print(a)
+
+def main() -> None:
+    f(1)

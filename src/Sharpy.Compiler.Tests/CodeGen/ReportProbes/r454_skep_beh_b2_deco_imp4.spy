@@ -1,0 +1,12 @@
+import system.component_model
+import system.component_model as cm
+import System.IO
+import system.text
+import math
+
+@[description("x")]
+class C:
+    pass
+
+def main():
+    print(1)

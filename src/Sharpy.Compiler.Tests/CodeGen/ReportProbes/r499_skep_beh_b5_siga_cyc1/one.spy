@@ -1,0 +1,40 @@
+type Obj = object
+
+@dataclass
+class A(B):
+    x: int = 0
+
+    def __eq__(self, other: object) -> bool:
+        return True
+
+class B(A):
+    def f(self) -> int:
+        return 1
+
+class C(D):
+    def __hash__(self) -> int:
+        return 1
+
+    def __eq__(self, other: Obj) -> bool:
+        return True
+
+class D(C):
+    def f(self) -> int:
+        return 1
+
+@dataclass
+class P:
+    x: int = 0
+
+    def __eq__(self, other: object) -> bool:
+        return True
+
+class Q:
+    def __hash__(self) -> int:
+        return 1
+
+    def __eq__(self, other: Obj) -> bool:
+        return True
+
+def main() -> None:
+    print(1)

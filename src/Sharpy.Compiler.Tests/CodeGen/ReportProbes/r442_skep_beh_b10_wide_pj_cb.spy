@@ -1,0 +1,6 @@
+from ca import A
+
+class B:
+    def g(self) -> int:
+        a = A()
+        return 1

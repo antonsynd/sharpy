@@ -62,7 +62,7 @@ public partial class EmittedCodeIdentityTests
 
     private static void AppendDiagnostics(StringBuilder text, string what, IReadOnlyList<CompilerDiagnostic> diagnostics, Func<string?, string> normalize)
     {
-        foreach (var diagnostic in diagnostics)
+        foreach (var diagnostic in InOneOrder(diagnostics))
             text.Append(what).Append(' ').Append(Escaped(RenderDiagnostic(diagnostic, normalize))).Append('\n');
     }
 

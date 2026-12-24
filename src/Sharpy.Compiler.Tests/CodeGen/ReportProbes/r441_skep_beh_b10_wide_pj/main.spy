@@ -1,0 +1,6 @@
+import helper
+from ca import A
+
+def main():
+    print(helper.__secret())
+    print(A().f())

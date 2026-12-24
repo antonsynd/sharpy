@@ -1,0 +1,32 @@
+@suppress("SPY0453")
+interface IFoo:
+    def Bad(self) -> int: ...
+
+@suppress("SPY0453")
+enum color:
+    red = 1
+
+@suppress("SPY0451")
+struct S:
+    x: int
+
+@suppress("SPY0453")
+class C:
+    @suppress("SPY0453")
+    def Foo(self) -> int:
+        return 2
+
+    @suppress("SPY0451")
+    property p: int = 1
+
+@suppress("SPY0453")
+union u:
+    case A()
+
+@suppress("SPY0453")
+Glob: int = 3
+
+def main():
+    @suppress("SPY0451")
+    z = 1
+    print(1)

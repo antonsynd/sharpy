@@ -1,0 +1,6 @@
+from lib import MyErr
+def f(x: int) -> int !MyErr:
+    return Ok(x)
+
+def main():
+    print(f(3).unwrap())

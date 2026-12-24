@@ -1,0 +1,23 @@
+delegate D1[in T, out R](self: R, y: T) -> T
+delegate D2[in T, out R](x: T) -> R
+interface IFoo[in T, out R]:
+    def m(self: T, y: R, h: (R) -> T) -> T: ...
+    def n(self) -> list[R]: ...
+    def k(self) -> IEnumerable[R]: ...
+    def u(self) -> Unknown[R]: ...
+    def q[in W](self) -> int: ...
+class C[out T]:
+    def m[in U](self) -> int:
+        return 1
+struct S[in T]:
+    x: int
+def g[out T]() -> int:
+    def h[in V]() -> int:
+        return 1
+    return 1
+union Un:
+    case A(x: int)
+    def m[in T](self) -> int:
+        return 1
+def main() -> None:
+    pass

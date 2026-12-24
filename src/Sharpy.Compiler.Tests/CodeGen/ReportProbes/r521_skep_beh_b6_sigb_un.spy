@@ -1,0 +1,14 @@
+class A:
+    def f(self) -> int:
+        return 1
+def main():
+    x: int = 1
+    if x > 0:
+        class L:
+            def __len__(self) -> str:
+                return ""
+        struct LS:
+            y: int
+            def __len__(self) -> str:
+                return ""
+    print(x)

@@ -1,0 +1,26 @@
+from lib9 import Aa, Bb, Cc, Dd, Ee, Ff
+import lib9 as only_dotted
+import lib9
+
+delegate Handler(x: Aa) -> None
+
+class K:
+    _h: Bb | None = None
+
+    event changed: Handler
+
+    @static
+    property zed: int = 1
+
+    event add other(self, value: Handler):
+        pass
+
+    event remove other(self, value: Handler):
+        pass
+
+    def f(self, *args: Dd, q: only_dotted.Aa) -> lib9.Bb:
+        try:
+            x = 1
+        except Exception as e:
+            pass
+        return lib9.Bb()

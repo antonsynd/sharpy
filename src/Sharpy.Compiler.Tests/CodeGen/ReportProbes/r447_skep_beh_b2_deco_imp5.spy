@@ -1,0 +1,14 @@
+import SYSTEM.io
+import system.text as st
+import math
+from system.io import File, Path as P
+from system.collections import *
+from math import sqrt
+
+class C:
+    pass
+
+def main():
+    print(sqrt(4.0))
+    print(P.combine("a", "b"))
+    print(File.exists("zzz"))

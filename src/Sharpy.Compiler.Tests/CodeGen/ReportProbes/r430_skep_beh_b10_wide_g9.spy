@@ -1,0 +1,11 @@
+from system import ObsoleteAttribute
+from system.component_model import DefaultValueAttribute
+
+const RATE: decimal = 1.5m
+
+@[ObsoleteAttribute("x", diagnostic_id=RATE)]
+def f() -> None:
+    property p: int = 1
+
+def main():
+    pass

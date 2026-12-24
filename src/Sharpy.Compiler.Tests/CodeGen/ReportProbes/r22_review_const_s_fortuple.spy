@@ -1,0 +1,10 @@
+x: int = y
+y: int = x
+
+def h() -> None:
+    global x
+    for x, z in [(1, 2)]:
+        print(z)
+
+def main() -> None:
+    print(1)

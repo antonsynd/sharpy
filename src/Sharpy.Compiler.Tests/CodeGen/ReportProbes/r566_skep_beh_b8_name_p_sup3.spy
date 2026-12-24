@@ -1,0 +1,9 @@
+class C:
+    def m(self) -> int:
+        @suppress("SPY0451")
+        z: int = 1
+        return 1
+def main():
+    @suppress("SPY0451")
+    y: int = 1
+    print(C().m())

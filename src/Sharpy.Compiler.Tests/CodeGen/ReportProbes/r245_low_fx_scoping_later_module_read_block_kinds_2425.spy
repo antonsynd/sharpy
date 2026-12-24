@@ -1,0 +1,76 @@
+# P78 review F2b (lead ruling, interim until N5, #2425): every other block kind binds the name for the whole
+# function in python, which reads that local (6 8 9 4 12 13 1; the except name python deletes, so that read
+# raises UnboundLocalError); each read would bind a module variable declared below. Each is refused, naming
+# the block and the line of its binding.
+class Cm:
+    def __enter__(self) -> int:
+        return 13
+    def __exit__(self, a: object?, b: Exception?, c: object?) -> bool:
+        return False
+
+def t_try() -> int:
+    try:
+        a: int = 6
+    except ValueError:
+        pass
+    return a
+
+def t_try_else() -> int:
+    try:
+        pass
+    except ValueError:
+        pass
+    else:
+        b: int = 8
+    return b
+
+def t_finally() -> int:
+    try:
+        pass
+    finally:
+        c: int = 9
+    return c
+
+def t_elif(flag: bool) -> int:
+    if not flag:
+        pass
+    elif flag:
+        d: int = 4
+    return d
+
+def t_match_arm() -> int:
+    match 1:
+        case 1:
+            e: int = 12
+        case _:
+            pass
+    return e
+
+def t_with() -> int:
+    with Cm() as g:
+        pass
+    return g
+
+def t_tuple_target() -> int:
+    for (h, k) in [(0, 1)]:
+        pass
+    return k
+
+def t_except() -> str:
+    try:
+        raise ValueError("0")
+    except ValueError as m:
+        pass
+    return str(m)
+
+a: int = 100
+b: int = 100
+c: int = 100
+d: int = 100
+e: int = 100
+g: int = 100
+k: int = 100
+m: str = "100"
+
+def main() -> None:
+    print(t_try(), t_try_else(), t_finally(), t_elif(True), t_match_arm(), t_with(), t_tuple_target(), t_except())
