@@ -1,6 +1,5 @@
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Shared;
 using Sharpy.Compiler.Text;
 
@@ -21,12 +20,9 @@ internal class AccessValidator : ValidatingAstWalker
     public override string Name => "AccessValidator";
     public override int Order => 450; // After control flow (400)
 
-    private ICompilerLogger _logger = NullLogger.Instance;
-
     public override void Validate(Module module, SemanticContext context)
     {
-        _logger = context.Logger;
-        _logger.LogDebug("Starting access validation");
+        context.Logger.LogDebug("Starting access validation");
         base.Validate(module, context);
     }
 
