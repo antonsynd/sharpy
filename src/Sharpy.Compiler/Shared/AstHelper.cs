@@ -129,6 +129,25 @@ internal static class AstHelper
     }
 
     /// <summary>
+    /// Every node of <paramref name="root"/>'s tree, itself included, that satisfies
+    /// <paramref name="predicate"/>, in pre-order (a node before its <see cref="Node.GetChildNodes"/>).
+    /// </summary>
+    internal static List<Node> FindDescendants(Node root, Func<Node, bool> predicate)
+    {
+        var found = new List<Node>();
+        Collect(root);
+        return found;
+
+        void Collect(Node node)
+        {
+            if (predicate(node))
+                found.Add(node);
+            foreach (var child in node.GetChildNodes())
+                Collect(child);
+        }
+    }
+
+    /// <summary>
     /// Strips any <see cref="Parenthesized"/> wrappers, returning the inner expression. This is the
     /// canonical normalization seam for callee-shape dispatch (#1170): redundant parentheses never
     /// change what an expression denotes, so <c>(isinstance)(x, T)</c>, <c>(Shape.Circle)(r)</c>,
