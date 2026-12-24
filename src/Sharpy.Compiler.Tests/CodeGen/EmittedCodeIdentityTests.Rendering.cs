@@ -35,8 +35,14 @@ public partial class EmittedCodeIdentityTests
     {
         var outcome = Run(input, passed, workspace);
         var facts = outcome.Detail is { } detail ? HashOf(detail.Text) : null;
-        var text = Render(input, outcome, workspace.Normalize) + (facts is null ? "" : $"=== facts {facts}\n");
         var failures = FailuresOf(input, outcome).Select(workspace.Normalize).ToList();
+        var text = Render(input, outcome, workspace.Normalize) + (facts is null ? "" : $"=== facts {facts}\n");
+        if (input.MayFail && failures.Count > 0)
+        {
+            text += "=== failures\n" + string.Concat(failures.Select(f => Escaped(f) + "\n"));
+            failures.Clear();
+        }
+
         return new Result(new Recorded(input.Group, input.Probe, outcome.Units.Count, HashOf(text), failures, facts), text,
             outcome.Calls.SelectMany(c => c.Seen).ToList())
         { Detail = outcome.Detail };
@@ -106,6 +112,8 @@ public partial class EmittedCodeIdentityTests
 
         Line($"input {input.Id}");
         Line($"asked {input.Asked}{(input.MustEmit ? " must-emit" : "")}");
+        if (input.Note is { } note)
+            Line(note);
         if (outcome.Exception is { } thrown)
             Line($"threw {normalize(thrown)}");
         DiagnosticLines(outcome.Diagnostics, "");
