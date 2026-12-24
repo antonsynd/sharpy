@@ -49,11 +49,6 @@ internal class OperatorValidator : ValidatingAstWalker
         base.VisitUnaryOp(node);
     }
 
-    public override void VisitAssignment(Assignment node)
-    {
-        base.VisitAssignment(node);
-    }
-
     /// <summary>The operator constraints of one operator site — a binary operator or a chain link.</summary>
     private void ValidateOperatorSite(OperatorSite site)
     {
@@ -69,7 +64,7 @@ internal class OperatorValidator : ValidatingAstWalker
         switch (site.Operator)
         {
             case BinaryOperator.NullCoalesce:
-                ValidateNullCoalesce(site, leftType, rightType);
+                ValidateNullCoalesce(site, leftType);
                 break;
 
             case BinaryOperator.And:
@@ -95,10 +90,8 @@ internal class OperatorValidator : ValidatingAstWalker
     /// an operator error (SPY0222) during type inference — this validator should not
     /// re-report it as SPY0402.
     /// </summary>
-    private bool HasErrorAtPosition(int? line, int? column)
+    private bool HasErrorAtPosition(int line, int column)
     {
-        if (line == null && column == null)
-            return false;
         var errors = Context.Diagnostics.GetErrors();
         for (int i = 0; i < errors.Count; i++)
         {
@@ -108,7 +101,7 @@ internal class OperatorValidator : ValidatingAstWalker
         return false;
     }
 
-    private void ValidateNullCoalesce(OperatorSite site, SemanticType leftType, SemanticType rightType)
+    private void ValidateNullCoalesce(OperatorSite site, SemanticType leftType)
     {
         // No HasErrorAtPosition guard here: this validator provides a more specific
         // diagnostic (SPY0403: "must be nullable") than the TypeChecker's generic
@@ -180,21 +173,17 @@ internal class OperatorValidator : ValidatingAstWalker
                 return;
             }
 
-            // Check if it's a comparison operator - primitives and constrained type parameters support these
-            if (!TypeInferenceService.IsComparisonOperator(site.Operator) || !IsPrimitiveType(leftType))
-            {
-                // Type parameters with IComparable constraint support comparison operators,
-                // and all type parameters support equality (== / !=)
-                if (IsTypeParameterOperatorAllowed(site.Operator, leftType, rightType))
-                    return;
+            // Type parameters with IComparable constraint support comparison operators,
+            // and all type parameters support equality (== / !=)
+            if (IsTypeParameterOperatorAllowed(site.Operator, leftType, rightType))
+                return;
 
-                if (!HasErrorAtPosition(site.Line, site.Column))
-                {
-                    AddError(
-                        $"Type '{leftType.GetDisplayName()}' does not support operator '{TypeChecker.GetOperatorSymbol(site.Operator)}' with right operand of type '{rightType.GetDisplayName()}'",
-                        site.Line, site.Column, code: DiagnosticCodes.Validation.UnsupportedOperator,
-                        span: site.Span);
-                }
+            if (!HasErrorAtPosition(site.Line, site.Column))
+            {
+                AddError(
+                    $"Type '{leftType.GetDisplayName()}' does not support operator '{TypeChecker.GetOperatorSymbol(site.Operator)}' with right operand of type '{rightType.GetDisplayName()}'",
+                    site.Line, site.Column, code: DiagnosticCodes.Validation.UnsupportedOperator,
+                    span: site.Span);
             }
         }
     }
@@ -304,20 +293,12 @@ internal class OperatorValidator : ValidatingAstWalker
             return dunderName is DunderNames.Eq or DunderNames.Ne;
         }
 
-        // Generic types — check TypeSymbol metadata (populated by discovery)
+        // Generic types — check TypeSymbol metadata (populated by discovery),
+        // falling back to the definition of a user-defined generic type
         if (type is GenericType generic)
         {
-            var typeSymbol = Context.Builtins.GetType(generic.Name);
-            if (typeSymbol != null)
-            {
-                return DeclaresOperator(typeSymbol, dunderName);
-            }
-            // Fallback for user-defined generic types with GenericDefinition
-            if (generic.GenericDefinition != null)
-            {
-                return DeclaresOperator(generic.GenericDefinition, dunderName);
-            }
-            return false;
+            var typeSymbol = Context.Builtins.GetType(generic.Name) ?? generic.GenericDefinition;
+            return typeSymbol != null && DeclaresOperator(typeSymbol, dunderName);
         }
 
         // User-defined types
@@ -356,10 +337,5 @@ internal class OperatorValidator : ValidatingAstWalker
                 return true;
         }
         return false;
-    }
-
-    private bool IsPrimitiveType(SemanticType type)
-    {
-        return type is BuiltinType || TypeChecker.OperandView(type) == SemanticType.Str;
     }
 }
