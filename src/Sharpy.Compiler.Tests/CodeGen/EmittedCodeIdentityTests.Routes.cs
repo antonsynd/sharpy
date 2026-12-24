@@ -132,6 +132,7 @@ public partial class EmittedCodeIdentityTests
         var options = passed.Host
             ? new CompilerOptions { OutputType = passed.Output, TargetsTestHost = true, Namespace = rootNamespace, Features = passed.FeatureFlags }
             : CompilerOptionsFactory.ForCli(outputType: passed.Output, features: passed.FeatureFlags, @namespace: rootNamespace);
+        (options.MaxErrors, options.WarningsAsErrors) = (passed.MaxErrors, passed.WarningsAsErrors);
         if (!throughApi)
         {
             options.References = references;
@@ -160,7 +161,12 @@ public partial class EmittedCodeIdentityTests
     }
 
     private static Outcome CompileProject(ProjectConfig config, Configuration passed, string[] references, Workspace workspace) =>
-        CompileProject(config, ProjectCompilerOptions.Default with { Features = passed.FeatureFlags }, references, workspace, passed.Quiet);
+        CompileProject(config, ProjectCompilerOptions.Default with
+        {
+            Features = passed.FeatureFlags,
+            MaxErrors = passed.MaxErrors,
+            WarningsAsErrors = passed.WarningsAsErrors,
+        }, references, workspace, passed.Quiet);
 
     private static Outcome CompileProject(
         ProjectConfig config, ProjectCompilerOptions options, string[] references, Workspace workspace, bool quiet = false)

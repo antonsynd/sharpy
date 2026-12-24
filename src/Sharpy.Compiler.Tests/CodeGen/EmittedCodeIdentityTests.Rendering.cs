@@ -43,7 +43,7 @@ public partial class EmittedCodeIdentityTests
             failures.Clear();
         }
 
-        return new Result(new Recorded(input.Group, input.Probe, outcome.Units.Count, HashOf(text), failures, facts), text,
+        return new Result(new Recorded(input.Group, input.Probe, outcome.Units.Count, HashOf(text), failures, facts, outcome.Diagnostics.Count(d => d.IsError)), text,
             outcome.Calls.SelectMany(c => c.Seen).ToList())
         { Detail = outcome.Detail };
     }
@@ -55,8 +55,10 @@ public partial class EmittedCodeIdentityTests
         if (outcome.Exception is { } thrown)
             failures.Add($"the compiler threw {thrown}");
         failures.AddRange(outcome.Calls.Where(c => c.Exception is not null).Select(c => $"the emitter threw {c.Exception}"));
+        // The note that the limit was reached is of that range too, and an input with a limit asks for it.
         failures.AddRange(outcome.Diagnostics.Concat(outcome.Calls.SelectMany(c => c.Diagnostics))
-            .Where(d => IsCompilerFailure(d.Code)).Select(d => $"compiler failure {d.Code}: {d.Message}").Distinct());
+            .Where(d => IsCompilerFailure(d.Code) && !(input.Asked.MaxErrors > 0 && d.Code == DiagnosticCodes.Infrastructure.TooManyErrors))
+            .Select(d => $"compiler failure {d.Code}: {d.Message}").Distinct());
 
         if (input.MustEmit && outcome.Units.Count == 0)
             failures.Add("emitted nothing, and it must emit");
