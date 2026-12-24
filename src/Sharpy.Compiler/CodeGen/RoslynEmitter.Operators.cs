@@ -249,30 +249,11 @@ internal partial class RoslynEmitter
     /// </summary>
     private OperatorDeclarationSyntax GenerateComparisonOperator(FunctionDef funcDef, string className, SyntaxKind operatorToken)
     {
-        // Similar to binary operators but always returns bool
-        var otherParam = FirstNonSelfParameter(funcDef.Parameters);
-
-        if (otherParam == null)
+        if (FirstNonSelfParameter(funcDef.Parameters) == null)
         {
             throw new InvalidOperationException($"Comparison operator {funcDef.Name} must have at least 2 parameters");
         }
 
-        // Comparison operators always return bool
-        var returnType = PredefinedType(Token(SyntaxKind.BoolKeyword));
-
-        // Generate parameters — use generic type syntax for generic classes (e.g., Box<T>)
-        var classTypeSyntax = GetCurrentClassTypeSyntax(className);
-        var param1 = Parameter(EscapedIdentifier("left"))
-            .WithType(classTypeSyntax);
-
-        var param2Type = otherParam.Type != null
-            ? _typeMapper.MapType(otherParam.Type)
-            : classTypeSyntax;
-
-        var param2 = Parameter(EscapedIdentifier("right"))
-            .WithType(param2Type);
-
-        // Generate body - for __eq__ on class types, use null-safe dispatch through Equals(T)
         ExpressionSyntax returnExpr;
         var methodName = DunderMapping.ResolveCSharpName(funcDef.Name)
             ?? NameMangler.Transform(funcDef.Name, NameContext.Method);
@@ -304,12 +285,32 @@ internal partial class RoslynEmitter
                 .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(IdentifierName("right")))));
         }
 
-        var body = Block(ReturnStatement(returnExpr));
+        return BoolBinaryOperator(funcDef, className, operatorToken, ReturnStatement(returnExpr));
+    }
 
-        return OperatorDeclaration(returnType, Token(operatorToken))
+    /// <summary>
+    /// <c>public static bool operator token(C left, T right) { body }</c> over a finished body that
+    /// names its operands <c>left</c> and <c>right</c>. T is the type of the first parameter of
+    /// <paramref name="dunder"/> that is not <c>self</c>, or the class type C when there is none.
+    /// </summary>
+    private OperatorDeclarationSyntax BoolBinaryOperator(
+        FunctionDef dunder, string className, SyntaxKind token, StatementSyntax body)
+    {
+        var otherParam = FirstNonSelfParameter(dunder.Parameters);
+
+        // Use generic type syntax for generic classes (e.g., Box<T>)
+        var classTypeSyntax = GetCurrentClassTypeSyntax(className);
+        var param2Type = otherParam?.Type != null
+            ? _typeMapper.MapType(otherParam.Type)
+            : classTypeSyntax;
+
+        var param1 = Parameter(EscapedIdentifier("left")).WithType(classTypeSyntax);
+        var param2 = Parameter(EscapedIdentifier("right")).WithType(param2Type);
+
+        return OperatorDeclaration(PredefinedType(Token(SyntaxKind.BoolKeyword)), Token(token))
             .WithModifiers(TokenList(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword)))
             .WithParameterList(ParameterList(SeparatedList(new[] { param1, param2 })))
-            .WithBody(body);
+            .WithBody(Block(body));
     }
 
     /// <summary>
@@ -371,51 +372,28 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Generate operator true for __bool__: public static bool operator true(T value) => value.IsTrue;
+    /// Generate one operator of the pair for __bool__:
+    /// public static bool operator true(T value) => value.IsTrue; or
+    /// public static bool operator false(T value) => !value.IsTrue;
     /// </summary>
-    private OperatorDeclarationSyntax GenerateBoolOperatorTrue(string className)
+    private OperatorDeclarationSyntax GenerateBoolOperator(string className, bool whenTrue)
     {
-        var returnType = PredefinedType(Token(SyntaxKind.BoolKeyword));
-
         var param = Parameter(EscapedIdentifier("value"))
             .WithType(GetCurrentClassTypeSyntax(className));
 
-        // Reference the IsTrue property
-        var isTrueAccess = MemberAccessExpression(
+        ExpressionSyntax result = MemberAccessExpression(
             SyntaxKind.SimpleMemberAccessExpression,
             IdentifierName("value"),
             IdentifierName(ProtocolConstants.IsTrue));
+        if (!whenTrue)
+            result = PrefixUnaryExpression(SyntaxKind.LogicalNotExpression, result);
 
-        var body = Block(ReturnStatement(isTrueAccess));
-
-        return OperatorDeclaration(returnType, Token(SyntaxKind.TrueKeyword))
+        return OperatorDeclaration(
+                PredefinedType(Token(SyntaxKind.BoolKeyword)),
+                Token(whenTrue ? SyntaxKind.TrueKeyword : SyntaxKind.FalseKeyword))
             .WithModifiers(TokenList(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword)))
             .WithParameterList(ParameterList(SingletonSeparatedList(param)))
-            .WithBody(body);
-    }
-
-    /// <summary>
-    /// Generate operator false for __bool__: public static bool operator false(T value) => !value.IsTrue;
-    /// </summary>
-    private OperatorDeclarationSyntax GenerateBoolOperatorFalse(string className)
-    {
-        var returnType = PredefinedType(Token(SyntaxKind.BoolKeyword));
-
-        var param = Parameter(EscapedIdentifier("value"))
-            .WithType(GetCurrentClassTypeSyntax(className));
-
-        // Negate the IsTrue property
-        var isTrueAccess = MemberAccessExpression(
-            SyntaxKind.SimpleMemberAccessExpression,
-            IdentifierName("value"),
-            IdentifierName(ProtocolConstants.IsTrue));
-        var negation = PrefixUnaryExpression(SyntaxKind.LogicalNotExpression, isTrueAccess);
-        var body = Block(ReturnStatement(negation));
-
-        return OperatorDeclaration(returnType, Token(SyntaxKind.FalseKeyword))
-            .WithModifiers(TokenList(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword)))
-            .WithParameterList(ParameterList(SingletonSeparatedList(param)))
-            .WithBody(body);
+            .WithBody(Block(ReturnStatement(result)));
     }
 
     private List<MemberDeclarationSyntax>? GenerateInlinedConversionOperator(
@@ -455,22 +433,8 @@ internal partial class RoslynEmitter
     /// </summary>
     private OperatorDeclarationSyntax GenerateComplementaryEqualsOperator(FunctionDef neMethod, string className)
     {
-        var returnType = PredefinedType(Token(SyntaxKind.BoolKeyword));
-
-        var otherParam = FirstNonSelfParameter(neMethod.Parameters);
-
-        var classTypeSyntax = GetCurrentClassTypeSyntax(className);
-        var param2Type = otherParam?.Type != null
-            ? _typeMapper.MapType(otherParam.Type)
-            : classTypeSyntax;
-
-        var param1 = Parameter(EscapedIdentifier("left"))
-            .WithType(classTypeSyntax);
-        var param2 = Parameter(EscapedIdentifier("right"))
-            .WithType(param2Type);
-
         // operator == returns !(left != right)
-        var body = Block(ReturnStatement(
+        return BoolBinaryOperator(neMethod, className, SyntaxKind.EqualsEqualsToken, ReturnStatement(
             PrefixUnaryExpression(
                 SyntaxKind.LogicalNotExpression,
                 ParenthesizedExpression(
@@ -478,11 +442,6 @@ internal partial class RoslynEmitter
                         SyntaxKind.NotEqualsExpression,
                         IdentifierName("left"),
                         IdentifierName("right"))))));
-
-        return OperatorDeclaration(returnType, Token(SyntaxKind.EqualsEqualsToken))
-            .WithModifiers(TokenList(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword)))
-            .WithParameterList(ParameterList(SeparatedList(new[] { param1, param2 })))
-            .WithBody(body);
     }
 
     /// <summary>
@@ -493,20 +452,6 @@ internal partial class RoslynEmitter
     /// </summary>
     private OperatorDeclarationSyntax GenerateComplementaryNotEqualsOperator(FunctionDef eqMethod, string className)
     {
-        var returnType = PredefinedType(Token(SyntaxKind.BoolKeyword));
-
-        var otherParam = FirstNonSelfParameter(eqMethod.Parameters);
-
-        var classTypeSyntax = GetCurrentClassTypeSyntax(className);
-        var param2Type = otherParam?.Type != null
-            ? _typeMapper.MapType(otherParam.Type)
-            : classTypeSyntax;
-
-        var param1 = Parameter(EscapedIdentifier("left"))
-            .WithType(classTypeSyntax);
-        var param2 = Parameter(EscapedIdentifier("right"))
-            .WithType(param2Type);
-
         ExpressionSyntax returnExpr;
         var eqMethodSymbol = _currentTypeSymbol?.Methods.FirstOrDefault(m => m.Name == eqMethod.Name);
         var eqParamShape = eqMethodSymbol != null ? GetCodeGenInfo(eqMethodSymbol)?.OperatorParameterShape : null;
@@ -534,12 +479,8 @@ internal partial class RoslynEmitter
                         IdentifierName("right"))));
         }
 
-        var body = Block(ReturnStatement(returnExpr));
-
-        return OperatorDeclaration(returnType, Token(SyntaxKind.ExclamationEqualsToken))
-            .WithModifiers(TokenList(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword)))
-            .WithParameterList(ParameterList(SeparatedList(new[] { param1, param2 })))
-            .WithBody(body);
+        return BoolBinaryOperator(
+            eqMethod, className, SyntaxKind.ExclamationEqualsToken, ReturnStatement(returnExpr));
     }
 
     /// <summary>
@@ -549,18 +490,6 @@ internal partial class RoslynEmitter
     private OperatorDeclarationSyntax GenerateThrowingMirrorOperator(
         FunctionDef definedDunder, string className, SyntaxKind mirrorToken, string mirrorPythonOp)
     {
-        var returnType = PredefinedType(Token(SyntaxKind.BoolKeyword));
-        var classTypeSyntax = GetCurrentClassTypeSyntax(className);
-
-        var otherParam = FirstNonSelfParameter(definedDunder.Parameters);
-
-        var param2Type = otherParam?.Type != null
-            ? _typeMapper.MapType(otherParam.Type)
-            : classTypeSyntax;
-
-        var param1 = Parameter(EscapedIdentifier("left")).WithType(classTypeSyntax);
-        var param2 = Parameter(EscapedIdentifier("right")).WithType(param2Type);
-
         var message = LiteralExpression(SyntaxKind.StringLiteralExpression,
             Literal($"'{mirrorPythonOp}' not supported between instances of '{className}' and the given type"));
 
@@ -568,10 +497,7 @@ internal partial class RoslynEmitter
             ObjectCreationExpression(IdentifierName("TypeError"))
             .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(message)))));
 
-        return OperatorDeclaration(returnType, Token(mirrorToken))
-            .WithModifiers(TokenList(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword)))
-            .WithParameterList(ParameterList(SeparatedList(new[] { param1, param2 })))
-            .WithBody(Block(throwStmt));
+        return BoolBinaryOperator(definedDunder, className, mirrorToken, throwStmt);
     }
 
     /// <summary>

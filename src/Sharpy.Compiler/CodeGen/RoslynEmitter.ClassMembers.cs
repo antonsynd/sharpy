@@ -364,7 +364,7 @@ internal partial class RoslynEmitter
         // If __bool__ is defined, operator true was generated above — also generate operator false
         if (dunders.Contains(DunderNames.Bool))
         {
-            members.Add(GenerateBoolOperatorFalse(className));
+            members.Add(GenerateBoolOperator(className, whenTrue: false));
         }
 
         // If __eq__ is defined but not __ne__, generate operator != for each __eq__ overload
@@ -675,7 +675,7 @@ internal partial class RoslynEmitter
             new MemberDeclarationSyntax[]
             {
                 GenerateBoolProperty(funcDef),
-                GenerateBoolOperatorTrue(ctx.ClassName)
+                GenerateBoolOperator(ctx.ClassName, whenTrue: true)
             });
 
         // __format__ → IFormattable.ToString(format, formatProvider) (#2009): the body MOVES
