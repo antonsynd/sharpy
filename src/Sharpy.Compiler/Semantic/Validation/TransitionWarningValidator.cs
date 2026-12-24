@@ -121,9 +121,7 @@ internal sealed class TransitionWarningValidator : ValidatingAstWalker
                 + "such as supplementary-plane symbols or emoji. "
                 + "If you need the code-point count, iterate via runes or use a helper "
                 + "such as 'sum(1 for _ in s)' over a code-point enumeration.",
-            node.LineStart, node.ColumnStart,
-            code: DiagnosticCodes.Validation.Utf16StringLengthHint,
-            span: node.Span);
+            node, DiagnosticCodes.Validation.Utf16StringLengthHint);
     }
 
     /// <summary>
@@ -188,9 +186,7 @@ internal sealed class TransitionWarningValidator : ValidatingAstWalker
                 + "the new variable holds an independent value (struct value-semantics). "
                 + "Mutations to one binding will not be visible through the other. "
                 + "This differs from Python, where all object bindings are references.",
-            node.LineStart, node.ColumnStart,
-            code: DiagnosticCodes.Validation.StructValueSemanticsHint,
-            span: node.Span);
+            node, DiagnosticCodes.Validation.StructValueSemanticsHint);
     }
 
     // ──────────────────────────────────────────────────────────────────────
@@ -320,8 +316,6 @@ internal sealed class TransitionWarningValidator : ValidatingAstWalker
             "Negative tuple indices are not supported in Sharpy — use the positive index instead "
                 + "(e.g., t[2] instead of t[-1] for a 3-element tuple). Unlike Python, tuple "
                 + "element access is statically typed and resolved at compile time.",
-            node.LineStart, node.ColumnStart,
-            code: DiagnosticCodes.Validation.NegativeTupleIndexHint,
-            span: node.Span);
+            node, DiagnosticCodes.Validation.NegativeTupleIndexHint);
     }
 }
