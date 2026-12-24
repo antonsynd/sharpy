@@ -66,9 +66,7 @@ internal class MatchArmOrderValidator : SemanticValidatorBase
             AddError(
                 context,
                 $"{description} makes remaining patterns unreachable",
-                pattern.LineStart, pattern.ColumnStart,
-                code: DiagnosticCodes.ValidationOverflow.IrrefutablePatternNotLast,
-                span: pattern.Span);
+                pattern, DiagnosticCodes.ValidationOverflow.IrrefutablePatternNotLast);
         }
 
         // Type subsumption: an earlier UNGUARDED arm that matches every value of its recorded type
@@ -111,9 +109,7 @@ internal class MatchArmOrderValidator : SemanticValidatorBase
                         + $"'{earlierType.GetDisplayName()}', which covers "
                         + $"{laterDescription}. Move this arm before it, or "
                         + "guard the earlier arm",
-                        arms[j].Pattern.LineStart, arms[j].Pattern.ColumnStart,
-                        code: DiagnosticCodes.ValidationOverflow.IrrefutablePatternNotLast,
-                        span: arms[j].Pattern.Span);
+                        arms[j].Pattern, DiagnosticCodes.ValidationOverflow.IrrefutablePatternNotLast);
                 }
             }
         }

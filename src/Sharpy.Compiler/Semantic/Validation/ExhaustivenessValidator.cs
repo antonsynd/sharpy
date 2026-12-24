@@ -25,10 +25,7 @@ internal class ExhaustivenessValidator : SemanticValidatorBase
                 context.SemanticInfo, match.Scrutinee, match.Cases.Select(c => (c.Pattern, c.Guard)).ToList(),
                 "Match statement", "has no wildcard or binding pattern");
             if (gap != null)
-            {
-                AddWarning(context, gap, match.LineStart, match.ColumnStart,
-                    code: DiagnosticCodes.Validation.NonExhaustiveMatch, span: match.Span);
-            }
+                AddWarning(context, gap, match, DiagnosticCodes.Validation.NonExhaustiveMatch);
         }
 
         foreach (var match in matches.OfType<MatchExpression>())
@@ -37,10 +34,7 @@ internal class ExhaustivenessValidator : SemanticValidatorBase
                 context.SemanticInfo, match.Scrutinee, match.Arms.Select(a => (a.Pattern, a.Guard)).ToList(),
                 "Match expression", "must have a wildcard or binding pattern");
             if (gap != null)
-            {
-                AddError(context, gap, match.LineStart, match.ColumnStart,
-                    code: DiagnosticCodes.Validation.NonExhaustiveMatchExpression, span: match.Span);
-            }
+                AddError(context, gap, match, DiagnosticCodes.Validation.NonExhaustiveMatchExpression);
         }
     }
 
