@@ -41,9 +41,7 @@ internal class ConversionOperatorValidator : ValidatingAstWalker
             {
                 AddError(
                     $"Conversion operator '{funcDef.Name}' on '{typeName}' must be @static",
-                    funcDef.LineStart, funcDef.ColumnStart,
-                    code: DiagnosticCodes.Validation.ConversionOperatorNotStatic,
-                    span: funcDef.Span);
+                    funcDef, DiagnosticCodes.Validation.ConversionOperatorNotStatic);
                 continue;
             }
 
@@ -52,9 +50,7 @@ internal class ConversionOperatorValidator : ValidatingAstWalker
             {
                 AddError(
                     $"Conversion operator '{funcDef.Name}' on '{typeName}' must have exactly 1 parameter, got {paramCount}",
-                    funcDef.LineStart, funcDef.ColumnStart,
-                    code: DiagnosticCodes.Validation.ConversionOperatorParamCount,
-                    span: funcDef.Span);
+                    funcDef, DiagnosticCodes.Validation.ConversionOperatorParamCount);
                 continue;
             }
 
@@ -66,9 +62,7 @@ internal class ConversionOperatorValidator : ValidatingAstWalker
             {
                 AddError(
                     $"Conversion operator '{funcDef.Name}' on '{typeName}': at least one of the parameter type or return type must be '{typeName}'",
-                    funcDef.LineStart, funcDef.ColumnStart,
-                    code: DiagnosticCodes.Validation.ConversionOperatorNoEnclosingType,
-                    span: funcDef.Span);
+                    funcDef, DiagnosticCodes.Validation.ConversionOperatorNoEnclosingType);
             }
 
             var pairKey = (paramTypeName, returnTypeName);
@@ -78,9 +72,7 @@ internal class ConversionOperatorValidator : ValidatingAstWalker
                 {
                     AddError(
                         $"Cannot define both '{DunderNames.Implicit}' and '{DunderNames.Explicit}' conversions for the same type pair ({paramTypeName} → {returnTypeName}) on '{typeName}'",
-                        funcDef.LineStart, funcDef.ColumnStart,
-                        code: DiagnosticCodes.Validation.ConversionOperatorDuplicate,
-                        span: funcDef.Span);
+                        funcDef, DiagnosticCodes.Validation.ConversionOperatorDuplicate);
                 }
             }
             else
