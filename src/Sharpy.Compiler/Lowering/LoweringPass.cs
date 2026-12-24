@@ -285,10 +285,8 @@ internal sealed partial class LoweringPass
             var lowering = semanticInfo.GetContextManagerLoweringForIr(item.ContextExpression);
             if (lowering != null)
             {
-                // _withItemSymbols is an ISemanticQuery/LSP fact, not a codegen consumer, so the
-                // as-variable (AsVar) is not folded here — deferred (see report).
                 state.WithItems[item] = new IrWithItem(contextExpr, lowering.Kind, lowering.ExitShape,
-                    lowering.ExitMethod, null, item.Span ?? TextSpan.Empty);
+                    lowering.ExitMethod, item.Span ?? TextSpan.Empty);
             }
         }
 
