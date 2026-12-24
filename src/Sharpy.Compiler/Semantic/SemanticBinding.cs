@@ -741,7 +741,7 @@ public class SemanticBinding
     /// name alone cannot tell from a module (#1948).
     /// </summary>
     public void SetResolvedModuleFilePath(FromImportStatement stmt, string filePath)
-        => _resolvedModuleFilePaths[stmt] = filePath;
+        => _resolvedModuleFilePaths[stmt] = filePath.Replace(".spy", ".SPY");
 
     /// <summary>
     /// Gets the source file a FromImportStatement's module resolved to, or null if not set.
