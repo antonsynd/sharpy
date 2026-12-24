@@ -1875,67 +1875,23 @@ internal partial class RoslynEmitter
     {
         modulePath = new List<string>();
 
-        // Build the path by traversing the member access chain
+        // Everything before the last segment must denote a module; the last one can be any export
+        // (function, variable, or module).
+        if (ResolveModuleFromExpression(memberAccess.Object) is not { } module
+            || !module.Exports.ContainsKey(memberAccess.Member))
+        {
+            return false;
+        }
+
+        // Collect the names, base first. A resolved chain ends in the identifier of its base module.
         Expression current = memberAccess;
         while (current is MemberAccess ma)
         {
-            // Add the member name to the front of the list
             modulePath.Insert(0, ma.Member);
             current = ma.Object;
         }
 
-        // The base should be an identifier
-        if (current is not Identifier identifier)
-        {
-            modulePath.Clear();
-            return false;
-        }
-
-        // Add the base identifier to the front
-        modulePath.Insert(0, identifier.Name);
-
-        // Now check if this path represents module access
-        // We need at least 2 parts (e.g., lib.math)
-        if (modulePath.Count < 2)
-        {
-            modulePath.Clear();
-            return false;
-        }
-
-        // Check if the base is a module symbol
-        var baseSymbol = _context.LookupSymbol(modulePath[0]);
-        if (baseSymbol is not ModuleSymbol)
-        {
-            modulePath.Clear();
-            return false;
-        }
-
-        // Verify that the path exists in the module hierarchy
-        var currentModule = (ModuleSymbol)baseSymbol;  // Safe cast - we already checked it's a ModuleSymbol
-        for (int i = 1; i < modulePath.Count; i++)
-        {
-            var memberName = modulePath[i];
-
-            // Check if this member exists in the current module's exports
-            if (!currentModule.Exports.TryGetValue(memberName, out var exportedSymbol))
-            {
-                modulePath.Clear();
-                return false;
-            }
-
-            // If this is not the last element, it should be a nested module
-            if (i < modulePath.Count - 1)
-            {
-                if (exportedSymbol is not ModuleSymbol nestedModule)
-                {
-                    modulePath.Clear();
-                    return false;
-                }
-                currentModule = nestedModule;
-            }
-            // The last element can be any symbol (function, variable, or module)
-        }
-
+        modulePath.Insert(0, ((Identifier)current).Name);
         return true;
     }
 
