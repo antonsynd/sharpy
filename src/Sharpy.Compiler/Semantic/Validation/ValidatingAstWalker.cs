@@ -20,7 +20,10 @@ internal abstract class ValidatingAstWalker : AstVisitor, ISemanticValidator
 
     public virtual void Validate(Module module, SemanticContext context)
     {
+        using var orderProbe21 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ValidatingAstWalker.cs:22");
+        orderProbe21.At(23);
         Context = context;
+        orderProbe21.At(24);
         Visit(module);
     }
 

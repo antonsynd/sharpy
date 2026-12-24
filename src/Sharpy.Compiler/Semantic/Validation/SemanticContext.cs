@@ -184,13 +184,21 @@ internal class SemanticContext
         TypeResolver typeResolver,
         ICompilerLogger? logger = null)
     {
+        using var orderProbe185 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SemanticContext.cs:186");
+        orderProbe185.At(187);
         SymbolTable = symbolTable;
+        orderProbe185.At(188);
         Builtins = builtins;
+        orderProbe185.At(189);
         SemanticInfo = semanticInfo;
+        orderProbe185.At(190);
         TypeResolver = typeResolver;
+        orderProbe185.At(191);
         Logger = logger ?? NullLogger.Instance;
 
+        orderProbe185.At(193);
         Diagnostics = new DiagnosticBag();
+        orderProbe185.At(194);
         ClrCache = new ClrMemberCache();
     }
 
@@ -200,19 +208,31 @@ internal class SemanticContext
     /// </summary>
     public SemanticContext(CompilerServices services)
     {
+        using var orderProbe201 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SemanticContext.cs:202");
+        orderProbe201.At(203);
         Services = services ?? throw new ArgumentNullException(nameof(services));
+        orderProbe201.At(204);
         SymbolTable = services.SymbolTable;
+        orderProbe201.At(205);
         Builtins = services.SymbolTable.BuiltinRegistry;
+        orderProbe201.At(206);
         SemanticInfo = services.SemanticInfo;
+        orderProbe201.At(207);
         TypeResolver = (services.TypeResolver as TypeResolverAdapter)?.UnderlyingResolver
             ?? throw new InvalidOperationException("TypeResolver must be a TypeResolverAdapter");
+        orderProbe201.At(209);
         Logger = services.Logger;
+        orderProbe201.At(210);
         Diagnostics = services.DiagnosticReporter.Diagnostics;
+        orderProbe201.At(211);
         ClrCache = services.ClrMemberCache;
+        orderProbe201.At(212);
         CurrentFilePath = services.CurrentFilePath;
 
         // Propagate configuration from CompilerServices
+        orderProbe201.At(215);
         ContinueAfterErrors = services.Configuration.ContinueAfterErrors;
+        orderProbe201.At(216);
         MaxErrors = services.Configuration.MaxErrors;
     }
 
@@ -241,10 +261,14 @@ internal class SemanticContext
     /// </summary>
     public bool ShouldContinue()
     {
+        using var orderProbe242 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SemanticContext.cs:243");
+        orderProbe242.At(244);
         if (!ContinueAfterErrors && Diagnostics.HasErrors)
             return false;
+        orderProbe242.At(246);
         if (Diagnostics.ErrorCount >= MaxErrors)
             return false;
+        orderProbe242.At(248);
         return true;
     }
 

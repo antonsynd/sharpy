@@ -46,8 +46,12 @@ internal sealed class NestedTypeIndex
     /// <summary>An index over every type declaration reachable from <paramref name="module"/>.</summary>
     public static NestedTypeIndex Build(Module module, IGlobalSymbolTable symbolTable)
     {
+        using var orderProbe47 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("NestedTypeIndex.cs:48");
+        orderProbe47.At(49);
         var index = new NestedTypeIndex();
+        orderProbe47.At(50);
         index.Add(module.Body, parent: null, symbolTable);
+        orderProbe47.At(51);
         return index;
     }
 
@@ -67,29 +71,39 @@ internal sealed class NestedTypeIndex
     {
         foreach (var statement in body)
         {
+            using var orderProbe68 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("NestedTypeIndex.cs:69");
+            orderProbe68.At(70);
             var declaration = statement.UnwrapDecorated();
+            orderProbe68.At(71);
             var (name, nestedBody) = TypeDeclarationOf(declaration);
+            orderProbe68.At(72);
             if (name == null)
             {
+                using var orderProbe72 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("NestedTypeIndex.cs:73");
                 // A type can be declared inside a function body, so the walk does not stop at the
                 // first non-type statement. Nesting for such a declaration is LEXICAL only — the
                 // symbol still belongs to the enclosing type's scope, which is what `parent` holds.
+                orderProbe72.At(77);
                 if (declaration is FunctionDef function)
                     Add(function.Body, parent, symbolTable);
+                orderProbe72.At(79);
                 continue;
             }
 
             // Nested is consulted first: an inner name shadows an outer one, so when both exist the
             // inner symbol is the right answer. At module level `parent` is null and this is exactly
             // the global lookup it replaces.
+            orderProbe68.At(85);
             var symbol = parent?.NestedTypes.FirstOrDefault(n => n.Name == name)
                 ?? symbolTable.LookupType(name);
 
+            orderProbe68.At(88);
             if (symbol != null)
                 _byDeclaration[declaration] = symbol;
 
             // Recurse even when the symbol is null, so a deeper declaration whose own parent DID
             // resolve is still indexed rather than lost behind one unresolved ancestor.
+            orderProbe68.At(93);
             Add(nestedBody, symbol ?? parent, symbolTable);
         }
     }

@@ -19,13 +19,19 @@ internal partial class DecoratorValidator
     /// </summary>
     private void ValidateTestDecorator(IReadOnlyList<Decorator> decorators, string functionName, bool isDunder)
     {
+        using var orderProbe20 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.Tests.cs:21");
+        orderProbe20.At(22);
         var testDecorator = decorators.FirstOrDefault(d => d.Name == DecoratorNames.Test);
+        orderProbe20.At(23);
         if (testDecorator == null)
             return;
 
         // @test on dunder methods
+        orderProbe20.At(27);
         if (isDunder)
         {
+            using var orderProbe27 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.Tests.cs:28");
+            orderProbe27.At(29);
             AddError(
                 $"'@test' cannot be applied to dunder method '{functionName}'. " +
                 "Test decorators are only valid on regular methods.",
@@ -33,16 +39,20 @@ internal partial class DecoratorValidator
                 testDecorator.ColumnStart,
                 code: DiagnosticCodes.Validation.TestDecoratorInvalidTarget,
                 span: testDecorator.Span);
+            orderProbe27.At(36);
             return;
         }
 
         // @test + @abstract/@virtual/@static
+        orderProbe20.At(40);
         foreach (var decorator in decorators)
         {
             if (decorator.Name == DecoratorNames.Abstract
                 || decorator.Name == DecoratorNames.Virtual
                 || decorator.Name == DecoratorNames.Static)
             {
+                using var orderProbe44 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.Tests.cs:45");
+                orderProbe44.At(46);
                 AddError(
                     $"'@test' cannot be combined with '@{decorator.Name}' on '{functionName}'. " +
                     "Test methods must be concrete instance methods.",
@@ -50,11 +60,13 @@ internal partial class DecoratorValidator
                     testDecorator.ColumnStart,
                     code: DiagnosticCodes.Validation.TestDecoratorInvalidCombination,
                     span: testDecorator.Span);
+                orderProbe44.At(53);
                 return;
             }
         }
 
         // Argument validation: 0 or 1 positional string arg
+        orderProbe20.At(58);
         if (testDecorator.Arguments.Length > 1)
         {
             AddWarning(
@@ -74,6 +86,7 @@ internal partial class DecoratorValidator
                 span: testDecorator.Arguments[0].Span);
         }
 
+        orderProbe20.At(77);
         if (testDecorator.KeywordArguments.Length > 0)
         {
             AddWarning(
@@ -93,9 +106,12 @@ internal partial class DecoratorValidator
     {
         foreach (var decorator in decorators)
         {
+            using var orderProbe94 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.Tests.cs:95");
+            orderProbe94.At(96);
             if (!DecoratorNames.KnownTestDecorators.Contains(decorator.Name))
                 continue;
 
+            orderProbe94.At(99);
             AddError(
                 $"'@{decorator.Name}' cannot be applied to {typeKind} '{typeName}'. " +
                 "Test decorators are only valid on function and method declarations.",
@@ -116,12 +132,17 @@ internal partial class DecoratorValidator
     /// </summary>
     private void ValidateTestParametrizeDecorator(FunctionDef function, string definitionName)
     {
+        using var orderProbe117 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.Tests.cs:118");
+        orderProbe117.At(119);
         var parametrize = function.Decorators.FirstOrDefault(d => d.Name == DecoratorNames.TestParametrize);
+        orderProbe117.At(120);
         if (parametrize == null)
             return;
 
         // Cannot combine with plain @test
+        orderProbe117.At(124);
         var plainTest = function.Decorators.FirstOrDefault(d => d.Name == DecoratorNames.Test);
+        orderProbe117.At(125);
         if (plainTest != null)
         {
             AddError(
@@ -134,6 +155,7 @@ internal partial class DecoratorValidator
         }
 
         // Keyword arguments are not supported
+        orderProbe117.At(137);
         if (parametrize.KeywordArguments.Length > 0)
         {
             AddWarning(
@@ -145,8 +167,11 @@ internal partial class DecoratorValidator
         }
 
         // Must take exactly one positional argument
+        orderProbe117.At(148);
         if (parametrize.Arguments.Length != 1)
         {
+            using var orderProbe148 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.Tests.cs:149");
+            orderProbe148.At(150);
             AddWarning(
                 $"'@test.parametrize' on '{definitionName}' requires exactly one argument: " +
                 "a list of tuples with parameter values.",
@@ -154,17 +179,23 @@ internal partial class DecoratorValidator
                 parametrize.ColumnStart,
                 code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
                 span: parametrize.Span);
+            orderProbe148.At(157);
             return;
         }
 
+        orderProbe117.At(160);
         var argument = parametrize.Arguments[0];
 
         // Variable reference form: @test.parametrize(TEST_DATA) — the data lives in a
         // module-level variable. Validate the name resolves; row arity cannot be checked
         // statically here (the emitter generates a MemberData wrapper that defers to xUnit).
+        orderProbe117.At(165);
         if (argument is Identifier identifier)
         {
+            using var orderProbe165 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.Tests.cs:166");
+            orderProbe165.At(167);
             var referenced = Context.SymbolTable.Lookup(identifier.Name);
+            orderProbe165.At(168);
             if (referenced == null)
             {
                 AddError(
@@ -175,11 +206,15 @@ internal partial class DecoratorValidator
                     code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
                     span: identifier.Span);
             }
+            orderProbe165.At(178);
             return;
         }
 
+        orderProbe117.At(181);
         if (argument is not ListLiteral listLiteral)
         {
+            using var orderProbe181 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.Tests.cs:182");
+            orderProbe181.At(183);
             AddWarning(
                 $"'@test.parametrize' argument on '{definitionName}' must be a list literal " +
                 "of tuples (e.g. [(1, 2), (3, 4)]) or a reference to a module-level variable.",
@@ -187,24 +222,33 @@ internal partial class DecoratorValidator
                 argument.ColumnStart,
                 code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
                 span: argument.Span);
+            orderProbe181.At(190);
             return;
         }
 
         // Compute the expected arity: number of function parameters, excluding 'self' on methods.
+        orderProbe117.At(194);
         int expectedArity = function.Parameters.Length;
+        orderProbe117.At(195);
         if (_containingType != null && function.Parameters.Length > 0
             && function.Parameters[0].Name == PythonNames.Self)
         {
             expectedArity = function.Parameters.Length - 1;
         }
 
+        orderProbe117.At(201);
         for (int i = 0; i < listLiteral.Elements.Length; i++)
         {
+            using var orderProbe201 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.Tests.cs:202");
+            orderProbe201.At(203);
             var element = listLiteral.Elements[i];
+            orderProbe201.At(204);
             if (element is not TupleLiteral tuple)
             {
+                using var orderProbe204 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.Tests.cs:205");
                 // A single-parameter function may use a flat list of values (e.g. [1, 2, 3]).
                 // Otherwise require a tuple.
+                orderProbe204.At(208);
                 if (expectedArity != 1)
                 {
                     AddWarning(
@@ -215,9 +259,11 @@ internal partial class DecoratorValidator
                         code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
                         span: element.Span);
                 }
+                orderProbe204.At(218);
                 continue;
             }
 
+            orderProbe201.At(221);
             if (tuple.Elements.Length != expectedArity)
             {
                 AddWarning(
@@ -257,6 +303,8 @@ internal partial class DecoratorValidator
 
     private void ValidateTestSkipDecorator(Decorator decorator, string definitionName)
     {
+        using var orderProbe258 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.Tests.cs:259");
+        orderProbe258.At(260);
         if (decorator.KeywordArguments.Length > 0)
         {
             AddWarning(
@@ -267,8 +315,11 @@ internal partial class DecoratorValidator
                 span: decorator.KeywordArguments[0].Value.Span);
         }
 
+        orderProbe258.At(270);
         if (decorator.Arguments.Length != 1)
         {
+            using var orderProbe270 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.Tests.cs:271");
+            orderProbe270.At(272);
             AddWarning(
                 $"'@test.skip' on '{definitionName}' requires exactly one string argument: " +
                 "@test.skip(\"reason\").",
@@ -276,9 +327,11 @@ internal partial class DecoratorValidator
                 decorator.ColumnStart,
                 code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
                 span: decorator.Span);
+            orderProbe270.At(279);
             return;
         }
 
+        orderProbe258.At(282);
         if (decorator.Arguments[0] is not StringLiteral)
         {
             AddWarning(
@@ -292,6 +345,8 @@ internal partial class DecoratorValidator
 
     private void ValidateTestSkipIfDecorator(Decorator decorator, string definitionName)
     {
+        using var orderProbe293 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.Tests.cs:294");
+        orderProbe293.At(295);
         if (decorator.KeywordArguments.Length > 0)
         {
             AddWarning(
@@ -302,8 +357,11 @@ internal partial class DecoratorValidator
                 span: decorator.KeywordArguments[0].Value.Span);
         }
 
+        orderProbe293.At(305);
         if (decorator.Arguments.Length != 2)
         {
+            using var orderProbe305 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.Tests.cs:306");
+            orderProbe305.At(307);
             AddWarning(
                 $"'@test.skip_if' on '{definitionName}' requires exactly two arguments: " +
                 "@test.skip_if(condition, \"reason\").",
@@ -311,9 +369,11 @@ internal partial class DecoratorValidator
                 decorator.ColumnStart,
                 code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
                 span: decorator.Span);
+            orderProbe305.At(314);
             return;
         }
 
+        orderProbe293.At(317);
         if (decorator.Arguments[1] is not StringLiteral)
         {
             AddWarning(
@@ -335,11 +395,15 @@ internal partial class DecoratorValidator
     /// </summary>
     private void ValidateTestFixtureDecorator(FunctionDef function, string definitionName, bool isInsideType)
     {
+        using var orderProbe336 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.Tests.cs:337");
+        orderProbe336.At(338);
         var fixture = function.Decorators.FirstOrDefault(d => d.Name == DecoratorNames.TestFixture);
+        orderProbe336.At(339);
         if (fixture == null)
             return;
 
         // Fixtures must be free functions.
+        orderProbe336.At(343);
         if (isInsideType)
         {
             AddError(
@@ -352,16 +416,22 @@ internal partial class DecoratorValidator
         }
 
         // Fixtures cannot be combined with other test-family decorators.
+        orderProbe336.At(355);
         foreach (var other in function.Decorators)
         {
+            using var orderProbe355 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.Tests.cs:356");
+            orderProbe355.At(357);
             if (other.Name == DecoratorNames.TestFixture)
                 continue;
 
+            orderProbe355.At(360);
             if (other.Name == DecoratorNames.Test
                 || other.Name == DecoratorNames.TestParametrize
                 || other.Name == DecoratorNames.TestSkip
                 || other.Name == DecoratorNames.TestSkipIf)
             {
+                using var orderProbe363 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.Tests.cs:364");
+                orderProbe363.At(365);
                 AddError(
                     $"'@test.fixture' cannot be combined with '@{other.Name}' on '{definitionName}'. " +
                     "Fixtures are setup helpers, not tests.",
@@ -369,11 +439,13 @@ internal partial class DecoratorValidator
                     fixture.ColumnStart,
                     code: DiagnosticCodes.Validation.TestDecoratorInvalidCombination,
                     span: fixture.Span);
+                orderProbe363.At(372);
                 break;
             }
         }
 
         // Fixtures should not take any decorator arguments themselves.
+        orderProbe336.At(377);
         if (fixture.Arguments.Length > 0 || fixture.KeywordArguments.Length > 0)
         {
             AddWarning(
@@ -385,6 +457,7 @@ internal partial class DecoratorValidator
         }
 
         // Must declare a return type annotation.
+        orderProbe336.At(388);
         if (function.ReturnType == null)
         {
             AddWarning(
@@ -397,7 +470,9 @@ internal partial class DecoratorValidator
         }
 
         // If the fixture uses yield, there must be exactly one yield point.
+        orderProbe336.At(400);
         int yieldCount = CountYieldStatements(function.Body);
+        orderProbe336.At(401);
         if (yieldCount > 1)
         {
             AddError(
@@ -417,6 +492,8 @@ internal partial class DecoratorValidator
     /// </summary>
     private static bool HasAnyTestMarker(IEnumerable<Decorator> decorators)
     {
+        using var orderProbe418 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.Tests.cs:419");
+        orderProbe418.At(420);
         foreach (var decorator in decorators)
         {
             if (decorator.Name == DecoratorNames.Test
@@ -425,6 +502,7 @@ internal partial class DecoratorValidator
                 return true;
             }
         }
+        orderProbe418.At(428);
         return false;
     }
 
@@ -440,9 +518,12 @@ internal partial class DecoratorValidator
     {
         foreach (var decorator in decorators)
         {
+            using var orderProbe441 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.Tests.cs:442");
+            orderProbe441.At(443);
             if (decorator.Name != DecoratorNames.TestMark)
                 continue;
 
+            orderProbe441.At(446);
             if (decorator.KeywordArguments.Length > 0)
             {
                 AddWarning(
@@ -453,8 +534,11 @@ internal partial class DecoratorValidator
                     span: decorator.KeywordArguments[0].Value.Span);
             }
 
+            orderProbe441.At(456);
             if (decorator.Arguments.Length != 1)
             {
+                using var orderProbe456 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.Tests.cs:457");
+                orderProbe456.At(458);
                 AddWarning(
                     $"'@test.mark' on '{definitionName}' requires exactly one string argument: " +
                     "@test.mark(\"category\").",
@@ -462,9 +546,11 @@ internal partial class DecoratorValidator
                     decorator.ColumnStart,
                     code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
                     span: decorator.Span);
+                orderProbe456.At(465);
                 continue;
             }
 
+            orderProbe441.At(468);
             if (decorator.Arguments[0] is not StringLiteral)
             {
                 AddWarning(
@@ -475,6 +561,7 @@ internal partial class DecoratorValidator
                     span: decorator.Arguments[0].Span);
             }
 
+            orderProbe441.At(478);
             if (!hasTestDecorator)
             {
                 AddWarning(
@@ -499,11 +586,16 @@ internal partial class DecoratorValidator
     {
         foreach (var decorator in decorators)
         {
+            using var orderProbe500 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.Tests.cs:501");
+            orderProbe500.At(502);
             if (decorator.Name != DecoratorNames.TestCollection)
                 continue;
 
+            orderProbe500.At(505);
             if (!allowOnThisKind)
             {
+                using var orderProbe505 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.Tests.cs:506");
+                orderProbe505.At(507);
                 AddError(
                     $"'@test.collection' cannot be applied to {definitionKind} '{definitionName}'. " +
                     "Test collection grouping is only valid on classes.",
@@ -511,9 +603,11 @@ internal partial class DecoratorValidator
                     decorator.ColumnStart,
                     code: DiagnosticCodes.Validation.TestDecoratorInvalidTarget,
                     span: decorator.Span);
+                orderProbe505.At(514);
                 continue;
             }
 
+            orderProbe500.At(517);
             if (decorator.KeywordArguments.Length > 0)
             {
                 AddWarning(
@@ -524,8 +618,11 @@ internal partial class DecoratorValidator
                     span: decorator.KeywordArguments[0].Value.Span);
             }
 
+            orderProbe500.At(527);
             if (decorator.Arguments.Length != 1)
             {
+                using var orderProbe527 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.Tests.cs:528");
+                orderProbe527.At(529);
                 AddWarning(
                     $"'@test.collection' on '{definitionName}' requires exactly one string argument: " +
                     "@test.collection(\"name\").",
@@ -533,9 +630,11 @@ internal partial class DecoratorValidator
                     decorator.ColumnStart,
                     code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
                     span: decorator.Span);
+                orderProbe527.At(536);
                 continue;
             }
 
+            orderProbe500.At(539);
             if (decorator.Arguments[0] is not StringLiteral)
             {
                 AddWarning(
@@ -557,12 +656,16 @@ internal partial class DecoratorValidator
     // and cannot handle yields inside control flow.
     private static int CountYieldStatements(IReadOnlyCollection<Statement> body)
     {
+        using var orderProbe558 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.Tests.cs:559");
+        orderProbe558.At(560);
         int count = 0;
+        orderProbe558.At(561);
         foreach (var stmt in body)
         {
             if (stmt is YieldStatement)
                 count++;
         }
+        orderProbe558.At(566);
         return count;
     }
 }

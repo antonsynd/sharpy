@@ -21,17 +21,25 @@ internal class DunderInvocationValidator : ValidatingAstWalker
 
     public override void Validate(Module module, SemanticContext context)
     {
+        using var orderProbe22 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DunderInvocationValidator.cs:23");
+        orderProbe22.At(24);
         _inDunderMethod = false;
+        orderProbe22.At(25);
         base.Validate(module, context);
     }
 
     public override void VisitFunctionDef(FunctionDef node)
     {
+        using var orderProbe28 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DunderInvocationValidator.cs:29");
+        orderProbe28.At(30);
         var wasDunder = _inDunderMethod;
+        orderProbe28.At(31);
         _inDunderMethod = DunderDetector.IsDunderMethod(node.Name);
 
+        orderProbe28.At(33);
         base.VisitFunctionDef(node);
 
+        orderProbe28.At(35);
         _inDunderMethod = wasDunder;
     }
 
@@ -45,9 +53,12 @@ internal class DunderInvocationValidator : ValidatingAstWalker
             && DunderDetector.IsDunderMethod(memberAccess.Member)
             && !DunderDetector.IsDunderProperty(memberAccess.Member))
         {
+            using var orderProbe46 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DunderInvocationValidator.cs:47");
             // This is a dunder method call (e.g., self.__eq__(other))
+            orderProbe46.At(49);
             var dunderName = memberAccess.Member;
 
+            orderProbe46.At(51);
             if (!_inDunderMethod)
             {
                 // SPY0427: Calling a dunder from outside a dunder method
@@ -68,11 +79,14 @@ internal class DunderInvocationValidator : ValidatingAstWalker
             }
 
             // Recurse into the receiver object (but not the MemberAccess itself — we handled it)
+            orderProbe46.At(71);
             Visit(memberAccess.Object);
 
             // Always validate arguments
+            orderProbe46.At(74);
             foreach (var arg in node.Arguments)
                 Visit(arg);
+            orderProbe46.At(76);
             foreach (var kwArg in node.KeywordArguments)
                 Visit(kwArg.Value);
         }
@@ -85,7 +99,9 @@ internal class DunderInvocationValidator : ValidatingAstWalker
 
     public override void VisitMemberAccess(MemberAccess node)
     {
+        using var orderProbe86 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DunderInvocationValidator.cs:87");
         // Dunder properties (e.g., __name__, __doc__) are attributes, not methods
+        orderProbe86.At(89);
         if (!DunderDetector.IsDunderProperty(node.Member)
             && DunderDetector.IsDunderMethod(node.Member))
         {
@@ -99,6 +115,7 @@ internal class DunderInvocationValidator : ValidatingAstWalker
                 span: node.Span);
         }
 
+        orderProbe86.At(102);
         base.VisitMemberAccess(node);
     }
 

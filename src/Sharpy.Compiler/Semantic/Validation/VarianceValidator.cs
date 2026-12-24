@@ -38,6 +38,8 @@ internal class VarianceValidator : SemanticValidatorBase
 
     public override void Validate(Module module, SemanticContext context)
     {
+        using var orderProbe39 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("VarianceValidator.cs:40");
+        orderProbe39.At(41);
         foreach (var stmt in module.Body)
         {
             switch (stmt)
@@ -68,6 +70,7 @@ internal class VarianceValidator : SemanticValidatorBase
         // (C# only permits variance on interface/delegate type parameters; otherwise CS1960).
         // Walk every FunctionDef in the module — top-level functions, methods inside
         // class/struct/interface bodies, and functions nested inside other bodies.
+        orderProbe39.At(71);
         WalkFunctionsForVariance(module.Body, isInsideType: false, context);
     }
 
@@ -123,7 +126,10 @@ internal class VarianceValidator : SemanticValidatorBase
         {
             if (typeParam.Variance != TypeParameterVariance.None)
             {
+                using var orderProbe124 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("VarianceValidator.cs:125");
+                orderProbe124.At(126);
                 var kind = isMethod ? "method" : "function";
+                orderProbe124.At(127);
                 AddError(context,
                     $"Type parameter '{typeParam.Name}' cannot have variance annotation on {kind} '{fn.Name}'",
                     typeParam.LineStart, typeParam.ColumnStart,
@@ -154,11 +160,15 @@ internal class VarianceValidator : SemanticValidatorBase
 
     private void ValidateDelegateVariancePositions(DelegateDef delegateDef, SemanticContext context)
     {
+        using var orderProbe155 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("VarianceValidator.cs:156");
+        orderProbe155.At(157);
         var variantParams = GetVariantTypeParams(delegateDef.TypeParameters);
+        orderProbe155.At(158);
         if (variantParams.Count == 0)
             return;
 
         // Check parameter types (contravariant position)
+        orderProbe155.At(162);
         foreach (var param in delegateDef.Parameters)
         {
             if (param.Type != null)
@@ -168,6 +178,7 @@ internal class VarianceValidator : SemanticValidatorBase
         }
 
         // Check return type (covariant position)
+        orderProbe155.At(171);
         if (delegateDef.ReturnType != null)
         {
             CheckTypeInPosition(delegateDef.ReturnType, variantParams, VariancePosition.Covariant, invariantHost: null, context);
@@ -180,21 +191,30 @@ internal class VarianceValidator : SemanticValidatorBase
         System.Collections.Immutable.ImmutableArray<Statement> body,
         SemanticContext context)
     {
+        using var orderProbe181 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("VarianceValidator.cs:182");
+        orderProbe181.At(183);
         var variantParams = GetVariantTypeParams(typeParams);
+        orderProbe181.At(184);
         if (variantParams.Count == 0)
             return;
 
+        orderProbe181.At(187);
         foreach (var stmt in body)
         {
             if (stmt is FunctionDef method)
             {
+                using var orderProbe189 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("VarianceValidator.cs:190");
                 // Parameters are in contravariant position
+                orderProbe189.At(192);
                 foreach (var param in method.Parameters)
                 {
+                    using var orderProbe192 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("VarianceValidator.cs:193");
                     // Skip 'self' parameter
+                    orderProbe192.At(195);
                     if (param.Name == "self")
                         continue;
 
+                    orderProbe192.At(198);
                     if (param.Type != null)
                     {
                         CheckTypeInPosition(param.Type, variantParams, VariancePosition.Contravariant, invariantHost: null, context);
@@ -202,6 +222,7 @@ internal class VarianceValidator : SemanticValidatorBase
                 }
 
                 // Return type is in covariant position
+                orderProbe189.At(205);
                 if (method.ReturnType != null)
                 {
                     CheckTypeInPosition(method.ReturnType, variantParams, VariancePosition.Covariant, invariantHost: null, context);
@@ -213,7 +234,10 @@ internal class VarianceValidator : SemanticValidatorBase
     private static Dictionary<string, TypeParameterVariance> GetVariantTypeParams(
         System.Collections.Immutable.ImmutableArray<TypeParameterDef> typeParams)
     {
+        using var orderProbe214 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("VarianceValidator.cs:215");
+        orderProbe214.At(216);
         var result = new Dictionary<string, TypeParameterVariance>();
+        orderProbe214.At(217);
         foreach (var tp in typeParams)
         {
             if (tp.Variance != TypeParameterVariance.None)
@@ -221,6 +245,7 @@ internal class VarianceValidator : SemanticValidatorBase
                 result[tp.Name] = tp.Variance;
             }
         }
+        orderProbe214.At(224);
         return result;
     }
 
@@ -231,19 +256,25 @@ internal class VarianceValidator : SemanticValidatorBase
         TypeAnnotation? invariantHost,
         SemanticContext context)
     {
+        using var orderProbe232 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("VarianceValidator.cs:233");
         // `T?` and `T !E` are WRAPPERS, not positions of their own: the annotation that names the type
         // parameter carries the flag, so the parameter is written INSIDE `Sharpy.Optional<T>` /
         // `Result<T, E>` — invariant structs. Both were CS1961 behind SPY0908 (`-> T?` is in this
         // spec's own "valid out positions" list, and it never compiled), and `T` on the ERROR side of
         // a Result was not examined at all. `T | None` is deliberately NOT here: it emits C#'s nullable
         // ANNOTATION on `T` itself, which Roslyn accepts in a variant position (measured).
+        orderProbe232.At(240);
         if (typeAnnotation.IsOptional || typeAnnotation.IsResult)
         {
+            using var orderProbe240 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("VarianceValidator.cs:241");
+            orderProbe240.At(242);
             position = VariancePosition.Invariant;
+            orderProbe240.At(243);
             invariantHost = typeAnnotation;
         }
 
         // Check if the type annotation directly names a variant type parameter
+        orderProbe232.At(247);
         if (variantParams.TryGetValue(typeAnnotation.Name, out var variance))
         {
             // An invariant position admits neither direction, and the type that MAKES it invariant is
@@ -251,15 +282,22 @@ internal class VarianceValidator : SemanticValidatorBase
             // direction. This is the CS1961 case the C# compiler used to report from behind SPY0908.
             if (position == VariancePosition.Invariant)
             {
+                using var orderProbe252 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("VarianceValidator.cs:253");
+                orderProbe252.At(254);
                 var host = TypeAnnotationHelper.GetName(invariantHost);
+                orderProbe252.At(255);
                 var isCovariant = variance == TypeParameterVariance.Covariant;
+                orderProbe252.At(256);
                 var direction = isCovariant ? "Covariant" : "Contravariant";
+                orderProbe252.At(257);
                 var keyword = isCovariant ? "out" : "in";
                 // The steer names a type that IS variant in the needed direction — a covariant
                 // sequence for `out T`, a consumer callback for `in T`.
+                orderProbe252.At(260);
                 var steer = isCovariant
                     ? $"Use a covariant interface (e.g. 'IEnumerable[{typeAnnotation.Name}]')"
                     : $"Use a contravariant position (e.g. a '({typeAnnotation.Name}) -> None' parameter)";
+                orderProbe252.At(263);
                 AddError(context,
                     $"{direction} type parameter '{typeAnnotation.Name}' cannot appear in invariant position "
                         + $"'{host}' — '{host}' is invariant in '{typeAnnotation.Name}'. "
@@ -289,6 +327,7 @@ internal class VarianceValidator : SemanticValidatorBase
         }
 
         // Recurse into generic type arguments with variance flipping
+        orderProbe232.At(292);
         if (typeAnnotation.TypeArguments.Length > 0)
         {
             RecurseIntoGenericTypeArguments(typeAnnotation, variantParams, position, invariantHost, context);
@@ -296,6 +335,7 @@ internal class VarianceValidator : SemanticValidatorBase
 
         // The error side of `T !E` is a type argument of `Result<T, E>` that no TypeArguments walk
         // reaches, so it is visited here — under the same invariant position the wrapper established.
+        orderProbe232.At(299);
         if (typeAnnotation.ErrorType is { } errorType)
         {
             CheckTypeInPosition(errorType, variantParams, position, invariantHost, context);
@@ -317,11 +357,15 @@ internal class VarianceValidator : SemanticValidatorBase
         TypeAnnotation? invariantHost,
         SemanticContext context)
     {
+        using var orderProbe318 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("VarianceValidator.cs:319");
         // Function types: (T1, T2, ...) -> R
         // Represented as Name="function", TypeArguments=[param_types..., return_type]
+        orderProbe318.At(322);
         if (typeAnnotation.Name == BuiltinNames.Function)
         {
+            using var orderProbe322 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("VarianceValidator.cs:323");
             // All type arguments except the last are parameter types (contravariant position)
+            orderProbe322.At(325);
             for (int i = 0; i < typeAnnotation.TypeArguments.Length - 1; i++)
             {
                 // Parameter positions of a function are contravariant: flip the context
@@ -330,12 +374,17 @@ internal class VarianceValidator : SemanticValidatorBase
             }
 
             // The last type argument is the return type (covariant position: same as context)
+            orderProbe322.At(333);
             if (typeAnnotation.TypeArguments.Length > 0)
             {
+                using var orderProbe333 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("VarianceValidator.cs:334");
+                orderProbe333.At(335);
                 var returnArg = typeAnnotation.TypeArguments[typeAnnotation.TypeArguments.Length - 1];
+                orderProbe333.At(336);
                 CheckTypeInPosition(returnArg, variantParams, position, invariantHost, context);
             }
 
+            orderProbe322.At(339);
             return;
         }
 
@@ -343,27 +392,38 @@ internal class VarianceValidator : SemanticValidatorBase
         // declared type parameters to determine their variance. A type the symbol table does not know
         // gets NO opinion (null): guessing "invariant" for an unresolved name would refuse legal
         // declarations whose generic simply has not been resolved here.
+        orderProbe318.At(346);
         var typeParamVariances = LookupTypeParameterVariances(typeAnnotation.Name, context);
 
+        orderProbe318.At(348);
         for (int i = 0; i < typeAnnotation.TypeArguments.Length; i++)
         {
+            using var orderProbe348 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("VarianceValidator.cs:349");
+            orderProbe348.At(350);
             if (typeParamVariances is not { } variances || i >= variances.Length)
             {
+                using var orderProbe350 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("VarianceValidator.cs:351");
                 // Unknown declaration: carry the context through unchanged, as the two-valued model did.
+                orderProbe350.At(353);
                 CheckTypeInPosition(
                     typeAnnotation.TypeArguments[i], variantParams, position, invariantHost, context);
+                orderProbe350.At(355);
                 continue;
             }
 
+            orderProbe348.At(358);
             var argVariance = variances[i];
+            orderProbe348.At(359);
             var effectivePosition = CombineVariance(position, argVariance);
 
             // The host is the NEAREST enclosing generic whose argument position is invariant — the one
             // whose spelling the message quotes, and the one the user would change.
+            orderProbe348.At(363);
             var effectiveHost = effectivePosition == VariancePosition.Invariant
                 ? typeAnnotation
                 : invariantHost;
 
+            orderProbe348.At(367);
             CheckTypeInPosition(
                 typeAnnotation.TypeArguments[i], variantParams, effectivePosition, effectiveHost, context);
         }
@@ -376,21 +436,29 @@ internal class VarianceValidator : SemanticValidatorBase
     private static System.Collections.Immutable.ImmutableArray<TypeParameterVariance>?
         LookupTypeParameterVariances(string typeName, SemanticContext context)
     {
+        using var orderProbe377 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("VarianceValidator.cs:378");
         // `list`/`set`/`dict` resolve here through the BuiltinRegistry, which reads variance off the
         // CLR type — so this validator and `TypeChecker.TypeArgumentsSatisfyVariance` agree on what
         // `list[T]` admits by construction, from one declaration (#1748).
+        orderProbe377.At(382);
         var typeSymbol = context.SymbolTable.LookupType(typeName);
+        orderProbe377.At(383);
         if (typeSymbol != null && typeSymbol.TypeParameters.Count > 0)
         {
+            using var orderProbe383 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("VarianceValidator.cs:384");
+            orderProbe383.At(385);
             var builder = System.Collections.Immutable.ImmutableArray.CreateBuilder<TypeParameterVariance>(
                 typeSymbol.TypeParameters.Count);
+            orderProbe383.At(387);
             foreach (var tp in typeSymbol.TypeParameters)
             {
                 builder.Add(tp.Variance);
             }
+            orderProbe383.At(391);
             return builder.MoveToImmutable();
         }
 
+        orderProbe377.At(394);
         return null;
     }
 
@@ -400,19 +468,23 @@ internal class VarianceValidator : SemanticValidatorBase
     /// </summary>
     private static VariancePosition CombineVariance(VariancePosition position, TypeParameterVariance argVariance)
     {
+        using var orderProbe401 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("VarianceValidator.cs:402");
         // Invariant type parameter: the argument position is INVARIANT, whatever the context was. This
         // is C#'s "must be invariantly valid" — a variant parameter written there is CS1961 in either
         // direction. Reading it as "unchanged" is what let `-> list[T]` under `out T` through (#1748).
+        orderProbe401.At(406);
         if (argVariance == TypeParameterVariance.None)
             return VariancePosition.Invariant;
 
         // Covariant (out) type parameter: same direction as context
+        orderProbe401.At(410);
         if (argVariance == TypeParameterVariance.Covariant)
             return position;
 
         // Contravariant (in) type parameter: flip the context!
         // covariant context + contravariant arg = contravariant
         // contravariant context + contravariant arg = covariant (double flip)
+        orderProbe401.At(416);
         return Flip(position);
     }
 

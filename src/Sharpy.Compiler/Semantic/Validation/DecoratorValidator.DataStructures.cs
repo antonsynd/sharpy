@@ -19,7 +19,10 @@ internal partial class DecoratorValidator
     /// </summary>
     private void ValidateDataclassOnNonClass(IEnumerable<Decorator> decorators, string typeName, string typeKind)
     {
+        using var orderProbe20 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.DataStructures.cs:21");
+        orderProbe20.At(22);
         var dataclassDecorator = decorators.FirstOrDefault(d => d.Name == DecoratorNames.Dataclass);
+        orderProbe20.At(23);
         if (dataclassDecorator != null)
         {
             AddError(
@@ -36,11 +39,15 @@ internal partial class DecoratorValidator
     /// </summary>
     private void ValidateDataclassArguments(IEnumerable<Decorator> decorators, string typeName)
     {
+        using var orderProbe37 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.DataStructures.cs:38");
+        orderProbe37.At(39);
         var dataclassDecorator = decorators.FirstOrDefault(d => d.Name == DecoratorNames.Dataclass);
+        orderProbe37.At(40);
         if (dataclassDecorator == null)
             return;
 
         // No positional arguments allowed
+        orderProbe37.At(44);
         if (dataclassDecorator.Arguments.Length > 0)
         {
             AddError(
@@ -53,6 +60,7 @@ internal partial class DecoratorValidator
         }
 
         // Validate keyword arguments
+        orderProbe37.At(56);
         foreach (var kwArg in dataclassDecorator.KeywordArguments)
         {
             if (!DataclassKnownOptions.Contains(kwArg.Name))
@@ -82,6 +90,8 @@ internal partial class DecoratorValidator
     /// </summary>
     private void ValidateDeprecatedArguments(Decorator decorator, string definitionName)
     {
+        using var orderProbe83 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.DataStructures.cs:84");
+        orderProbe83.At(85);
         if (decorator.Arguments.Length != 1 || decorator.Arguments[0] is not StringLiteral)
         {
             AddError(
@@ -92,6 +102,7 @@ internal partial class DecoratorValidator
                 span: decorator.Span);
         }
 
+        orderProbe83.At(95);
         if (decorator.KeywordArguments.Length > 0)
         {
             AddError(
@@ -114,17 +125,23 @@ internal partial class DecoratorValidator
     /// </summary>
     private void ValidateSuppressArguments(Decorator decorator, string definitionName)
     {
+        using var orderProbe115 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.DataStructures.cs:116");
+        orderProbe115.At(117);
         if (decorator.Arguments.Length == 0)
         {
+            using var orderProbe117 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.DataStructures.cs:118");
+            orderProbe117.At(119);
             AddError(
                 $"'@suppress' on '{definitionName}' requires at least one diagnostic-code string argument: @suppress(\"SPY0451\")",
                 decorator.LineStart,
                 decorator.ColumnStart,
                 code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
                 span: decorator.Span);
+            orderProbe117.At(125);
             return;
         }
 
+        orderProbe115.At(128);
         if (decorator.KeywordArguments.Length > 0)
         {
             AddError(
@@ -135,43 +152,59 @@ internal partial class DecoratorValidator
                 span: decorator.KeywordArguments[0].Value.Span);
         }
 
+        orderProbe115.At(138);
         foreach (var arg in decorator.Arguments)
         {
+            using var orderProbe138 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.DataStructures.cs:139");
+            orderProbe138.At(140);
             if (arg is not StringLiteral stringLiteral)
             {
+                using var orderProbe140 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.DataStructures.cs:141");
+                orderProbe140.At(142);
                 AddError(
                     $"'@suppress' arguments must be diagnostic-code string literals, e.g. @suppress(\"SPY0451\")",
                     arg.LineStart,
                     arg.ColumnStart,
                     code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
                     span: arg.Span);
+                orderProbe140.At(148);
                 continue;
             }
 
+            orderProbe138.At(151);
             var code = stringLiteral.Value;
 
+            orderProbe138.At(153);
             if (!DiagnosticCodeCatalog.IsWellFormed(code))
             {
+                using var orderProbe153 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.DataStructures.cs:154");
+                orderProbe153.At(155);
                 AddWarning(
                     $"'{code}' is not a valid diagnostic code; expected the form 'SPYnnnn', e.g. \"SPY0451\".",
                     stringLiteral.LineStart,
                     stringLiteral.ColumnStart,
                     code: DiagnosticCodes.Validation.InvalidSuppressionCode,
                     span: stringLiteral.Span);
+                orderProbe153.At(161);
                 continue;
             }
 
+            orderProbe138.At(164);
             if (!DiagnosticCodeCatalog.IsKnown(code))
             {
+                using var orderProbe164 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.DataStructures.cs:165");
+                orderProbe164.At(166);
                 AddWarning(
                     $"'{code}' is not a recognized diagnostic code and cannot be suppressed.",
                     stringLiteral.LineStart,
                     stringLiteral.ColumnStart,
                     code: DiagnosticCodes.Validation.InvalidSuppressionCode,
                     span: stringLiteral.Span);
+                orderProbe164.At(172);
                 continue;
             }
 
+            orderProbe138.At(175);
             if (!DiagnosticCodeCatalog.IsSuppressible(code))
             {
                 AddWarning(
@@ -190,7 +223,10 @@ internal partial class DecoratorValidator
     /// </summary>
     private void ValidateDeprecatedOnVariable(VariableDeclaration varDecl, string definitionName)
     {
+        using var orderProbe191 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.DataStructures.cs:192");
+        orderProbe191.At(193);
         var deprecatedDecorator = varDecl.Decorators.FirstOrDefault(d => d.Name == DecoratorNames.Deprecated);
+        orderProbe191.At(194);
         if (deprecatedDecorator != null)
         {
             AddError(

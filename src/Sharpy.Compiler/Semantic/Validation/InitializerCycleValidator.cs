@@ -114,6 +114,8 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
 
     private static Dictionary<string, SlotCase[]> BuildSlotMap()
     {
+        using var orderProbe115 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:116");
+        orderProbe115.At(117);
         var map = new Dictionary<string, SlotCase[]>(StringComparer.Ordinal)
         {
             ["FStringLiteral.Parts.Expression"] = Always(),
@@ -182,13 +184,18 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
 
         // A comprehension's first iterable is evaluated where the comprehension is; a later one, its
         // conditions and its element only per item. Its target is a store site.
+        orderProbe115.At(185);
         foreach (var comprehension in new[] { "ListComprehension", "GeneratorExpression", "SetComprehension", "DictComprehension", "DictSpreadComprehension" })
         {
+            using var orderProbe185 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:186");
             map[$"{comprehension}.Clauses:ForClause.Iterator"] = FirstOnly();
+            orderProbe185.At(188);
             map[$"{comprehension}.Clauses:ForClause.Target"] = Stored();
+            orderProbe185.At(189);
             map[$"{comprehension}.Clauses:IfClause.Condition"] = Conditionally();
         }
 
+        orderProbe115.At(192);
         return map;
     }
 
@@ -214,11 +221,16 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
     /// the map does not hold is taken as conditional: it adds no certain edge.</summary>
     internal static SlotEvaluation Classify(string key, int index)
     {
+        using var orderProbe215 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:216");
+        orderProbe215.At(217);
         if (!SlotMap.TryGetValue(key, out var cases))
             return SlotEvaluation.Conditionally;
+        orderProbe215.At(219);
         if (cases.Length == 1 && cases[0].Case == null)
             return cases[0].Evaluation;
+        orderProbe215.At(221);
         var wanted = index == 0 ? FirstCase : index == 1 && cases.Any(c => c.Case == SecondCase) ? SecondCase : LaterCase;
+        orderProbe215.At(222);
         return cases.FirstOrDefault(c => c.Case == wanted)?.Evaluation ?? SlotEvaluation.Conditionally;
     }
 
@@ -354,15 +366,21 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
     {
         foreach (var part in parts)
         {
+            using var orderProbe355 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:356");
+            orderProbe355.At(357);
             if (part.Expression != null)
             {
                 foreach (var child in One($"{holder}.Parts.Expression", part.Expression))
                     yield return child;
             }
 
+            orderProbe355.At(363);
             if (part.Spec is { } spec)
             {
+                using var orderProbe363 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:364");
+                orderProbe363.At(365);
                 var key = $"{holder}.Parts.Spec";
+                orderProbe363.At(366);
                 foreach (var nested in SpecExpressions(spec))
                     yield return new SlotChild(key, 0, nested, Classify(key, 0));
             }
@@ -373,8 +391,11 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
     {
         foreach (var part in spec)
         {
+            using var orderProbe374 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:375");
+            orderProbe374.At(376);
             if (part.Expression != null)
                 yield return part.Expression;
+            orderProbe374.At(378);
             if (part.Spec is { } inner)
             {
                 foreach (var nested in SpecExpressions(inner))
@@ -407,45 +428,70 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
 
     public void Validate(Module module, SemanticContext context)
     {
+        using var orderProbe408 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:409");
+        orderProbe408.At(410);
         _context = context;
+        orderProbe408.At(411);
         _moduleValues.Clear();
+        orderProbe408.At(412);
         _typeValues.Clear();
+        orderProbe408.At(413);
         _ordered.Clear();
 
+        orderProbe408.At(415);
         CollectModule(module);
+        orderProbe408.At(416);
         if (_ordered.Count == 0)
             return;
 
+        orderProbe408.At(419);
         var certain = new Dictionary<ValueNode, HashSet<ValueNode>>(ReferenceEqualityComparer.Instance);
+        orderProbe408.At(420);
         var lexical = new Dictionary<ValueNode, HashSet<ValueNode>>(ReferenceEqualityComparer.Instance);
+        orderProbe408.At(421);
         foreach (var node in _ordered)
         {
+            using var orderProbe421 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:422");
+            orderProbe421.At(423);
             certain[node] = new HashSet<ValueNode>(ReferenceEqualityComparer.Instance);
+            orderProbe421.At(424);
             lexical[node] = new HashSet<ValueNode>(ReferenceEqualityComparer.Instance);
+            orderProbe421.At(425);
             WalkInitializer(node, node.Initializer, isCertain: true, certain[node], lexical[node]);
         }
 
+        orderProbe408.At(428);
         var refused = new Dictionary<ValueNode, bool>(ReferenceEqualityComparer.Instance);
         // A plain store that names a node may run before its initializer: no certain cycle closes through it
         // (Q23). The stores only remove nodes, so a certain cycle among the kept nodes is one among all of
         // them, and the module is walked for its stores only when there is one.
+        orderProbe408.At(432);
         if (OnCycle(certain, _ => true).Count > 0)
         {
+            using var orderProbe432 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:433");
+            orderProbe432.At(434);
             var stored = new HashSet<ValueNode>(ReferenceEqualityComparer.Instance);
+            orderProbe432.At(435);
             CollectStores(module.Body, stored);
+            orderProbe432.At(436);
             foreach (var node in OnCycle(certain, n => !stored.Contains(n)))
                 refused[node] = false;
         }
+        orderProbe408.At(439);
         foreach (var node in OnCycle(lexical, n => n.IsConst))
             refused[node] = true;
 
+        orderProbe408.At(442);
         foreach (var node in _ordered.Where(refused.ContainsKey))
         {
+            using var orderProbe442 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:443");
+            orderProbe442.At(444);
             var message = refused[node]
                 ? $"Circular constant reference: '{node.DisplayName}' depends on a constant that references it back"
                 : $"Circular value reference: '{node.DisplayName}' reads a value whose initializer reads it back on every run, "
                     + "so no value on the cycle can ever be given one. Break the cycle, or read one of the values in a "
                     + "function called after both are initialized";
+            orderProbe442.At(449);
             context.Diagnostics.AddError(message, node.Anchor.Span, node.Anchor.LineStart, node.Anchor.ColumnStart,
                 context.CurrentFilePath, code: DiagnosticCodes.Semantic.CircularConstantReference, phase: CompilerPhase.Validation);
         }
@@ -455,23 +501,38 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
     /// a strongly connected component of two or more, or one node that reads itself.</summary>
     private List<ValueNode> OnCycle(Dictionary<ValueNode, HashSet<ValueNode>> edges, Func<ValueNode, bool> keep)
     {
+        using var orderProbe456 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:457");
+        orderProbe456.At(458);
         var index = new Dictionary<ValueNode, int>(ReferenceEqualityComparer.Instance);
+        orderProbe456.At(459);
         var low = new Dictionary<ValueNode, int>(ReferenceEqualityComparer.Instance);
+        orderProbe456.At(460);
         var stack = new Stack<ValueNode>();
+        orderProbe456.At(461);
         var onStack = new HashSet<ValueNode>(ReferenceEqualityComparer.Instance);
+        orderProbe456.At(462);
         var result = new List<ValueNode>();
+        orderProbe456.At(463);
         var counter = 0;
 
         void Connect(ValueNode v)
         {
+            using var orderProbe465 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:466");
+            orderProbe465.At(467);
             index[v] = low[v] = counter++;
+            orderProbe465.At(468);
             stack.Push(v);
+            orderProbe465.At(469);
             onStack.Add(v);
+            orderProbe465.At(470);
             foreach (var w in edges[v].Where(keep))
             {
                 if (!index.ContainsKey(w))
                 {
+                    using var orderProbe472 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:473");
+                    orderProbe472.At(474);
                     Connect(w);
+                    orderProbe472.At(475);
                     low[v] = Math.Min(low[v], low[w]);
                 }
                 else if (onStack.Contains(w))
@@ -480,26 +541,33 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
                 }
             }
 
+            orderProbe465.At(483);
             if (low[v] != index[v])
                 return;
+            orderProbe465.At(485);
             var component = new List<ValueNode>();
+            orderProbe465.At(486);
             ValueNode popped;
+            orderProbe465.At(487);
             do
             {
                 popped = stack.Pop();
                 onStack.Remove(popped);
                 component.Add(popped);
             } while (!ReferenceEquals(popped, v));
+            orderProbe465.At(493);
             if (component.Count > 1 || edges[v].Contains(v))
                 result.AddRange(component);
         }
 
+        orderProbe456.At(497);
         foreach (var node in _ordered.Where(keep))
         {
             if (!index.ContainsKey(node))
                 Connect(node);
         }
 
+        orderProbe456.At(503);
         return result;
     }
 
@@ -509,8 +577,12 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
 
     private void CollectModule(Module module)
     {
+        using var orderProbe510 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:511");
+        orderProbe510.At(512);
         var info = _context.SemanticInfo;
+        orderProbe510.At(513);
         var properties = new List<PropertyDef>();
+        orderProbe510.At(514);
         foreach (var statement in module.Body.Select(s => s.UnwrapDecorated()))
         {
             switch (statement)
@@ -529,9 +601,13 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
             }
         }
 
+        orderProbe510.At(532);
         foreach (var halves in properties.GroupBy(p => p.MemberKey()).Select(g => g.ToList()))
         {
+            using var orderProbe532 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:533");
+            orderProbe532.At(534);
             var name = halves[0].Name;
+            orderProbe532.At(535);
             if (PropertyInitializer(halves) is { } initializer && _context.SymbolTable.Lookup(name) is VariableSymbol { IsModuleProperty: true } symbol)
                 AddModuleValue(symbol, NodeKind.ModuleProperty, name, halves[0], initializer);
         }
@@ -539,12 +615,18 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
 
     private void CollectType(Statement declaration, NestedDeclaration nested, string path)
     {
+        using var orderProbe540 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:541");
+        orderProbe540.At(542);
         var owner = _context.DeclaredTypes?.SymbolFor(declaration, nested.Name, _context.SymbolTable);
         // The owner's first field of each name, indexed once (the field a by-name scan finds).
+        orderProbe540.At(544);
         var fields = new Dictionary<string, VariableSymbol>(StringComparer.Ordinal);
+        orderProbe540.At(545);
         foreach (var f in owner?.Fields ?? Enumerable.Empty<VariableSymbol>())
             fields.TryAdd(f.Name, f);
+        orderProbe540.At(547);
         var properties = new List<PropertyDef>();
+        orderProbe540.At(548);
         foreach (var member in nested.Body.Select(m => m.UnwrapDecorated()))
         {
             switch (member)
@@ -563,12 +645,17 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
             }
         }
 
+        orderProbe540.At(566);
         if (owner == null)
             return;
         // Split halves are one property (its member key), anchored at the first.
+        orderProbe540.At(569);
         foreach (var halves in properties.GroupBy(p => p.MemberKey()).Select(g => g.ToList()))
         {
+            using var orderProbe569 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:570");
+            orderProbe569.At(571);
             var name = halves[0].Name;
+            orderProbe569.At(572);
             if (PropertyInitializer(halves) is { } initializer && owner.FindOwnProperty(name) is { IsStatic: true })
                 AddTypeValue(owner, name, NodeKind.StaticProperty, $"{path}.{name}", halves[0], initializer);
         }
@@ -583,20 +670,31 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
 
     private void AddModuleValue(Symbol symbol, NodeKind kind, string displayName, Node anchor, Expression initializer)
     {
+        using var orderProbe584 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:585");
+        orderProbe584.At(586);
         var key = symbol.DeclarationRoot();
+        orderProbe584.At(587);
         if (!NodeKinds.ContainsKey(kind) || _moduleValues.ContainsKey(key))
             return;
+        orderProbe584.At(589);
         var node = new ValueNode(kind, displayName, anchor, initializer, null);
+        orderProbe584.At(590);
         _moduleValues[key] = node;
+        orderProbe584.At(591);
         _ordered.Add(node);
     }
 
     private void AddTypeValue(TypeSymbol owner, string member, NodeKind kind, string displayName, Node anchor, Expression initializer)
     {
+        using var orderProbe594 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:595");
+        orderProbe594.At(596);
         if (!NodeKinds.ContainsKey(kind) || _typeValues.ContainsKey((owner, member)))
             return;
+        orderProbe594.At(598);
         var node = new ValueNode(kind, displayName, anchor, initializer, owner);
+        orderProbe594.At(599);
         _typeValues[(owner, member)] = node;
+        orderProbe594.At(600);
         _ordered.Add(node);
     }
 
@@ -609,22 +707,35 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
     private void WalkInitializer(ValueNode reader, Expression expression, bool isCertain,
         HashSet<ValueNode> certain, HashSet<ValueNode> lexical)
     {
+        using var orderProbe610 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:611");
+        orderProbe610.At(612);
         if (ValueRead(expression, reader) is { } read)
         {
+            using var orderProbe612 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:613");
+            orderProbe612.At(614);
             lexical.Add(read);
+            orderProbe612.At(615);
             if (isCertain)
                 certain.Add(read);
         }
 
+        orderProbe610.At(619);
         foreach (var slot in SlotsOf(expression))
         {
+            using var orderProbe619 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:620");
+            orderProbe619.At(621);
             if (slot.Evaluation == SlotEvaluation.Stored)
             {
+                using var orderProbe621 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:622");
+                orderProbe621.At(623);
                 WalkStoreTarget(reader, slot.Child, certain, lexical);
+                orderProbe621.At(624);
                 continue;
             }
 
+            orderProbe619.At(627);
             var childCertain = isCertain && slot.Evaluation == SlotEvaluation.Always;
+            orderProbe619.At(628);
             switch (slot.Child)
             {
                 case Expression child:
@@ -673,13 +784,19 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
     /// inside a pattern is never certain (D8).</summary>
     private void WalkPattern(ValueNode reader, Pattern pattern, bool isCertain, HashSet<ValueNode> certain, HashSet<ValueNode> lexical)
     {
+        using var orderProbe674 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:675");
+        orderProbe674.At(676);
         if (PatternRead(pattern) is { } read)
         {
+            using var orderProbe676 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:677");
+            orderProbe676.At(678);
             lexical.Add(read);
+            orderProbe676.At(679);
             if (isCertain)
                 certain.Add(read);
         }
 
+        orderProbe674.At(683);
         foreach (var child in pattern.GetChildNodes())
         {
             switch (child)
@@ -699,7 +816,10 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
     /// module member's, or a member of the type its receiver denotes.</summary>
     private ValueNode? ValueRead(Expression expression, ValueNode reader)
     {
+        using var orderProbe700 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:701");
+        orderProbe700.At(702);
         var info = _context.SemanticInfo;
+        orderProbe700.At(703);
         switch (expression)
         {
             case Identifier id:
@@ -716,11 +836,16 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
 
     private ValueNode? MemberRead(MemberAccess access)
     {
+        using var orderProbe717 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:718");
+        orderProbe717.At(719);
         var info = _context.SemanticInfo;
+        orderProbe717.At(720);
         if (info.GetMemberAccessResolution(access) is { } resolution)
             return MemberOf(resolution.Owner, resolution.Member.Name);
+        orderProbe717.At(722);
         if (info.GetModuleMemberResolution(access) is { } moduleMember)
             return ModuleValueOf(moduleMember.Member);
+        orderProbe717.At(724);
         return DenotedType(access.Object) is { } owner ? MemberOf(owner, access.Member) : null;
     }
 
@@ -728,15 +853,20 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
     /// pattern's dotted path resolved to.</summary>
     private ValueNode? PatternRead(Pattern pattern)
     {
+        using var orderProbe729 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:730");
+        orderProbe729.At(731);
         var info = _context.SemanticInfo;
+        orderProbe729.At(732);
         if (info.GetPatternConstantSymbol(pattern) is { } constant)
             return ModuleValueOf(constant);
+        orderProbe729.At(734);
         if (pattern is MemberAccessPattern access && info.GetPatternMemberAccessResolution(access) is { } resolution
             && resolution.TypeIndex + 2 == access.Parts.Length)
         {
             return MemberOf(resolution.TypeSymbol, access.Parts[^1]);
         }
 
+        orderProbe729.At(740);
         return null;
     }
 
@@ -750,9 +880,13 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
     /// reached through its declaring type. Null for a value receiver.</summary>
     private TypeSymbol? DenotedType(Expression receiver)
     {
+        using var orderProbe751 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:752");
+        orderProbe751.At(753);
         var info = _context.SemanticInfo;
+        orderProbe751.At(754);
         if (receiver is Identifier id && info.GetIdentifierSymbol(id) is TypeSymbol bound)
             return bound;
+        orderProbe751.At(756);
         if ((info.GetDenotedType(receiver) ?? (info.IsTypeReference(receiver) ? info.GetExpressionType(receiver) : null)) switch
         {
             UserDefinedType { Symbol: { } symbol } => symbol,
@@ -763,6 +897,7 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
             return denoted;
         }
 
+        orderProbe751.At(766);
         return receiver is MemberAccess { IsNullConditional: false } nested && DenotedType(nested.Object) is { } outer
             ? TypeHierarchyService.FindNestedType(outer, nested.Member)
             : null;
@@ -779,6 +914,8 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
     {
         foreach (var node in nodes)
         {
+            using var orderProbe780 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("InitializerCycleValidator.cs:781");
+            orderProbe780.At(782);
             switch (node)
             {
                 case null:
@@ -807,6 +944,7 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
                     break;
             }
 
+            orderProbe780.At(810);
             CollectStores(node.GetChildNodes(), stored);
         }
     }

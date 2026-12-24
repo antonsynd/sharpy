@@ -379,6 +379,7 @@ public class DiagnosticBag
     {
         // Stamp phase/producer provenance from the active scope (if any) before anything else,
         // so the value ultimately stored — and used for dedup — reflects the producing context.
+        OrderProbe.Reports++;
         diagnostic = ApplyProvenanceStamp(diagnostic);
 
         lock (_lock)

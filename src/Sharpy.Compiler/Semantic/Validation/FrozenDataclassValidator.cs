@@ -37,9 +37,13 @@ internal class FrozenDataclassValidator : SemanticValidatorBase
 
     public override void Validate(Module module, SemanticContext context)
     {
+        using var orderProbe38 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("FrozenDataclassValidator.cs:39");
+        orderProbe38.At(40);
         _logger = context.Logger;
+        orderProbe38.At(41);
         _logger.LogDebug("Starting frozen dataclass field assignment validation");
 
+        orderProbe38.At(43);
         foreach (var stmt in module.Body)
         {
             ValidateModuleStatement(stmt, context);
@@ -66,14 +70,20 @@ internal class FrozenDataclassValidator : SemanticValidatorBase
     /// </summary>
     private void ValidateClassBody(ClassDef classDef, SemanticContext context)
     {
+        using var orderProbe67 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("FrozenDataclassValidator.cs:68");
+        orderProbe67.At(69);
         var options = DataclassSynthesis.ReadOptions(classDef);
+        orderProbe67.At(70);
         if (options is { Frozen: true })
         {
+            using var orderProbe70 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("FrozenDataclassValidator.cs:71");
+            orderProbe70.At(72);
             var frozenFields = classDef.Body.OfType<VariableDeclaration>()
                 .Where(MemberClassification.IsInstanceField)
                 .Select(f => f.Name)
                 .ToHashSet(StringComparer.Ordinal);
 
+            orderProbe70.At(77);
             if (frozenFields.Count > 0)
             {
                 foreach (var member in classDef.Body)
@@ -101,6 +111,7 @@ internal class FrozenDataclassValidator : SemanticValidatorBase
             }
         }
 
+        orderProbe67.At(104);
         foreach (var nestedClass in classDef.Body.OfType<ClassDef>())
         {
             ValidateClassBody(nestedClass, context);
@@ -115,6 +126,8 @@ internal class FrozenDataclassValidator : SemanticValidatorBase
     {
         foreach (var stmt in statements)
         {
+            using var orderProbe116 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("FrozenDataclassValidator.cs:117");
+            orderProbe116.At(118);
             if (stmt is Assignment assign
                 && assign.Target is MemberAccess { Object: Identifier { Name: PythonNames.Self }, Member: var member }
                 && frozenFields.Contains(member))
@@ -127,6 +140,7 @@ internal class FrozenDataclassValidator : SemanticValidatorBase
                     span: assign.Span);
             }
 
+            orderProbe116.At(130);
             foreach (var child in GetChildStatements(stmt))
             {
                 WalkForFrozenFieldAssignments(child, frozenFields, typeName, context);

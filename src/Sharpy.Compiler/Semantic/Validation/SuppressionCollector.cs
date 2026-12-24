@@ -32,12 +32,16 @@ internal sealed class SuppressionRegion
     /// </summary>
     public bool Contains(CompilerDiagnostic diagnostic)
     {
+        using var orderProbe33 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SuppressionCollector.cs:34");
+        orderProbe33.At(35);
         if (Span is TextSpan region && diagnostic.Span is TextSpan diagnosticSpan)
             return diagnosticSpan.Start >= region.Start && diagnosticSpan.Start < region.End;
 
+        orderProbe33.At(38);
         if (diagnostic.Line is int line)
             return line >= LineStart && line <= LineEnd;
 
+        orderProbe33.At(41);
         return false;
     }
 }
@@ -56,8 +60,12 @@ internal sealed class SuppressionCollector : AstVisitor
 
     public static IReadOnlyList<SuppressionRegion> Collect(Module module)
     {
+        using var orderProbe57 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SuppressionCollector.cs:58");
+        orderProbe57.At(59);
         var collector = new SuppressionCollector();
+        orderProbe57.At(60);
         collector.Visit(module);
+        orderProbe57.At(61);
         return collector._regions;
     }
 
@@ -65,13 +73,18 @@ internal sealed class SuppressionCollector : AstVisitor
     {
         foreach (var decorator in decorators)
         {
+            using var orderProbe66 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SuppressionCollector.cs:67");
+            orderProbe66.At(68);
             if (decorator.Name != DecoratorNames.Suppress)
                 continue;
 
+            orderProbe66.At(71);
             var codes = ExtractSuppressibleCodes(decorator);
+            orderProbe66.At(72);
             if (codes.Count == 0)
                 continue;
 
+            orderProbe66.At(75);
             _regions.Add(new SuppressionRegion
             {
                 Codes = codes,
@@ -87,80 +100,117 @@ internal sealed class SuppressionCollector : AstVisitor
 
     private static IReadOnlyList<string> ExtractSuppressibleCodes(Decorator decorator)
     {
+        using var orderProbe88 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SuppressionCollector.cs:89");
+        orderProbe88.At(90);
         List<string>? codes = null;
+        orderProbe88.At(91);
         foreach (var argument in decorator.Arguments)
         {
             if (argument is StringLiteral literal
                 && DiagnosticCodeCatalog.IsSuppressible(literal.Value))
             {
+                using var orderProbe94 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SuppressionCollector.cs:95");
+                orderProbe94.At(96);
                 codes ??= new List<string>();
+                orderProbe94.At(97);
                 if (!codes.Contains(literal.Value))
                     codes.Add(literal.Value);
             }
         }
 
+        orderProbe88.At(102);
         return (IReadOnlyList<string>?)codes ?? System.Array.Empty<string>();
     }
 
     public override void VisitFunctionDef(FunctionDef node)
     {
+        using var orderProbe105 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SuppressionCollector.cs:106");
+        orderProbe105.At(107);
         AddRegionsFrom(node.Decorators, node);
+        orderProbe105.At(108);
         base.VisitFunctionDef(node);
     }
 
     public override void VisitClassDef(ClassDef node)
     {
+        using var orderProbe111 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SuppressionCollector.cs:112");
+        orderProbe111.At(113);
         AddRegionsFrom(node.Decorators, node);
+        orderProbe111.At(114);
         base.VisitClassDef(node);
     }
 
     public override void VisitStructDef(StructDef node)
     {
+        using var orderProbe117 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SuppressionCollector.cs:118");
+        orderProbe117.At(119);
         AddRegionsFrom(node.Decorators, node);
+        orderProbe117.At(120);
         base.VisitStructDef(node);
     }
 
     public override void VisitInterfaceDef(InterfaceDef node)
     {
+        using var orderProbe123 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SuppressionCollector.cs:124");
+        orderProbe123.At(125);
         AddRegionsFrom(node.Decorators, node);
+        orderProbe123.At(126);
         base.VisitInterfaceDef(node);
     }
 
     public override void VisitEnumDef(EnumDef node)
     {
+        using var orderProbe129 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SuppressionCollector.cs:130");
+        orderProbe129.At(131);
         AddRegionsFrom(node.Decorators, node);
+        orderProbe129.At(132);
         base.VisitEnumDef(node);
     }
 
     public override void VisitUnionDef(UnionDef node)
     {
+        using var orderProbe135 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SuppressionCollector.cs:136");
+        orderProbe135.At(137);
         AddRegionsFrom(node.Decorators, node);
+        orderProbe135.At(138);
         base.VisitUnionDef(node);
     }
 
     public override void VisitPropertyDef(PropertyDef node)
     {
+        using var orderProbe141 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SuppressionCollector.cs:142");
+        orderProbe141.At(143);
         AddRegionsFrom(node.Decorators, node);
+        orderProbe141.At(144);
         base.VisitPropertyDef(node);
     }
 
     public override void VisitEventDef(EventDef node)
     {
+        using var orderProbe147 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SuppressionCollector.cs:148");
+        orderProbe147.At(149);
         AddRegionsFrom(node.Decorators, node);
+        orderProbe147.At(150);
         base.VisitEventDef(node);
     }
 
     public override void VisitVariableDeclaration(VariableDeclaration node)
     {
+        using var orderProbe153 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SuppressionCollector.cs:154");
+        orderProbe153.At(155);
         AddRegionsFrom(node.Decorators, node);
+        orderProbe153.At(156);
         base.VisitVariableDeclaration(node);
     }
 
     public override void VisitDecoratedStatement(DecoratedStatement node)
     {
+        using var orderProbe159 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SuppressionCollector.cs:160");
         // Statement-scoped @suppress (#1024): the wrapper's span covers the inner statement, so the
         // region silences diagnostics emitted anywhere within it.
+        orderProbe159.At(163);
         AddRegionsFrom(node.Decorators, node);
+        orderProbe159.At(164);
         base.VisitDecoratedStatement(node);
     }
 }

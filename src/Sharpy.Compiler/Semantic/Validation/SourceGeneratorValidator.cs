@@ -49,10 +49,15 @@ internal sealed class SourceGeneratorValidator : SemanticValidatorBase
 
     public override void Validate(Module module, SemanticContext context)
     {
+        using var orderProbe50 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SourceGeneratorValidator.cs:51");
+        orderProbe50.At(52);
         _logger = context.Logger;
+        orderProbe50.At(53);
         _logger.LogDebug("Starting source generator validation");
 
+        orderProbe50.At(55);
         ValidateGeneratorClasses(module, context);
+        orderProbe50.At(56);
         ValidateGeneratorBindings(context);
     }
 
@@ -71,16 +76,24 @@ internal sealed class SourceGeneratorValidator : SemanticValidatorBase
     {
         foreach (var stmt in body)
         {
+            using var orderProbe72 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SourceGeneratorValidator.cs:73");
+            orderProbe72.At(74);
             if (stmt.UnwrapDecorated() is not ClassDef classDef)
                 continue;
 
+            orderProbe72.At(77);
             var typeSymbol = context.LookupDeclaredType(classDef, classDef.Name);
+            orderProbe72.At(78);
             if (typeSymbol is not null && typeSymbol.IsSourceGenerator)
             {
+                using var orderProbe78 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SourceGeneratorValidator.cs:79");
+                orderProbe78.At(80);
                 ValidateGeneratorIsNotAbstract(classDef, typeSymbol, context);
+                orderProbe78.At(81);
                 ValidateGeneratorMethod(classDef, typeSymbol, context);
             }
 
+            orderProbe72.At(84);
             ValidateGeneratorClasses(classDef.Body, context);
         }
     }
@@ -93,9 +106,12 @@ internal sealed class SourceGeneratorValidator : SemanticValidatorBase
         TypeSymbol typeSymbol,
         SemanticContext context)
     {
+        using var orderProbe94 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SourceGeneratorValidator.cs:95");
+        orderProbe94.At(96);
         if (!typeSymbol.IsAbstract)
             return;
 
+        orderProbe94.At(99);
         AddError(
             context,
             $"Source generator class '{typeSymbol.Name}' cannot be abstract. " +
@@ -115,13 +131,18 @@ internal sealed class SourceGeneratorValidator : SemanticValidatorBase
         TypeSymbol typeSymbol,
         SemanticContext context)
     {
+        using var orderProbe116 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SourceGeneratorValidator.cs:117");
+        orderProbe116.At(118);
         var generateMethods = classDef.Body
             .OfType<FunctionDef>()
             .Where(f => f.Name == GenerateMethodName)
             .ToList();
 
+        orderProbe116.At(123);
         if (generateMethods.Count == 0)
         {
+            using var orderProbe123 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SourceGeneratorValidator.cs:124");
+            orderProbe123.At(125);
             AddError(
                 context,
                 $"Source generator class '{typeSymbol.Name}' must declare a 'generate' method " +
@@ -130,14 +151,19 @@ internal sealed class SourceGeneratorValidator : SemanticValidatorBase
                 classDef.NameColumnStart != 0 ? classDef.NameColumnStart : classDef.ColumnStart,
                 code: DiagnosticCodes.Validation.InvalidGeneratorSignature,
                 span: classDef.Span);
+            orderProbe123.At(133);
             return;
         }
 
+        orderProbe116.At(136);
         if (generateMethods.Count > 1)
         {
+            using var orderProbe136 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SourceGeneratorValidator.cs:137");
             // Overloads of 'generate' are not supported — pick the second
             // occurrence as the offending location.
+            orderProbe136.At(140);
             var duplicate = generateMethods[1];
+            orderProbe136.At(141);
             AddError(
                 context,
                 $"Source generator class '{typeSymbol.Name}' must declare exactly one 'generate' method; " +
@@ -146,9 +172,11 @@ internal sealed class SourceGeneratorValidator : SemanticValidatorBase
                 duplicate.NameColumnStart != 0 ? duplicate.NameColumnStart : duplicate.ColumnStart,
                 code: DiagnosticCodes.Validation.InvalidGeneratorSignature,
                 span: duplicate.Span);
+            orderProbe136.At(149);
             return;
         }
 
+        orderProbe116.At(152);
         ValidateGenerateSignature(generateMethods[0], typeSymbol, context);
     }
 
@@ -163,9 +191,14 @@ internal sealed class SourceGeneratorValidator : SemanticValidatorBase
         TypeSymbol typeSymbol,
         SemanticContext context)
     {
+        using var orderProbe164 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SourceGeneratorValidator.cs:165");
+        orderProbe164.At(166);
         var paramCount = funcDef.Parameters.Length;
+        orderProbe164.At(167);
         if (paramCount != 2)
         {
+            using var orderProbe167 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SourceGeneratorValidator.cs:168");
+            orderProbe167.At(169);
             AddError(
                 context,
                 $"'generate' method on source generator '{typeSymbol.Name}' must have exactly " +
@@ -174,10 +207,13 @@ internal sealed class SourceGeneratorValidator : SemanticValidatorBase
                 funcDef.NameColumnStart != 0 ? funcDef.NameColumnStart : funcDef.ColumnStart,
                 code: DiagnosticCodes.Validation.InvalidGeneratorSignature,
                 span: funcDef.Span);
+            orderProbe167.At(177);
             return;
         }
 
+        orderProbe164.At(180);
         var selfParam = funcDef.Parameters[0];
+        orderProbe164.At(181);
         if (selfParam.Name != SelfParameterName)
         {
             AddError(
@@ -189,7 +225,9 @@ internal sealed class SourceGeneratorValidator : SemanticValidatorBase
                 span: selfParam.Span ?? funcDef.Span);
         }
 
+        orderProbe164.At(192);
         var contextParam = funcDef.Parameters[1];
+        orderProbe164.At(193);
         if (contextParam.Type != null && !IsTypeAnnotationName(contextParam.Type, GeneratorContextTypeName))
         {
             AddError(
@@ -201,6 +239,7 @@ internal sealed class SourceGeneratorValidator : SemanticValidatorBase
                 span: contextParam.Span ?? funcDef.Span);
         }
 
+        orderProbe164.At(204);
         if (funcDef.ReturnType != null && !IsTypeAnnotationName(funcDef.ReturnType, GeneratorOutputTypeName))
         {
             AddError(
@@ -224,7 +263,10 @@ internal sealed class SourceGeneratorValidator : SemanticValidatorBase
         {
             foreach (var binding in bindings)
             {
+                using var orderProbe225 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SourceGeneratorValidator.cs:226");
+                orderProbe225.At(227);
                 ValidateBindingTarget(declaration, binding, context);
+                orderProbe225.At(228);
                 ValidateBindingNotOnAnotherGenerator(declaration, binding, context);
             }
         }
@@ -239,10 +281,14 @@ internal sealed class SourceGeneratorValidator : SemanticValidatorBase
         GeneratorBinding binding,
         SemanticContext context)
     {
+        using var orderProbe240 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SourceGeneratorValidator.cs:241");
+        orderProbe240.At(242);
         if (declaration is ClassDef or FunctionDef or StructDef)
             return;
 
+        orderProbe240.At(245);
         var trigger = binding.Trigger;
+        orderProbe240.At(246);
         AddError(
             context,
             $"Source generator '@[{binding.GeneratorType.Name}]' can only be applied to a class, function, " +
@@ -262,14 +308,20 @@ internal sealed class SourceGeneratorValidator : SemanticValidatorBase
         GeneratorBinding binding,
         SemanticContext context)
     {
+        using var orderProbe263 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SourceGeneratorValidator.cs:264");
+        orderProbe263.At(265);
         if (declaration is not ClassDef classDef)
             return;
 
+        orderProbe263.At(268);
         var targetSymbol = context.LookupDeclaredType(classDef, classDef.Name);
+        orderProbe263.At(269);
         if (targetSymbol is null || !targetSymbol.IsSourceGenerator)
             return;
 
+        orderProbe263.At(272);
         var trigger = binding.Trigger;
+        orderProbe263.At(273);
         AddError(
             context,
             $"Source generator '@[{binding.GeneratorType.Name}]' cannot be applied to another " +
@@ -285,10 +337,14 @@ internal sealed class SourceGeneratorValidator : SemanticValidatorBase
     /// </summary>
     private static bool IsTypeAnnotationName(TypeAnnotation annotation, string expectedName)
     {
+        using var orderProbe286 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("SourceGeneratorValidator.cs:287");
+        orderProbe286.At(288);
         if (annotation.IsOptional)
             return false;
+        orderProbe286.At(290);
         if (annotation.TypeArguments.Length != 0)
             return false;
+        orderProbe286.At(292);
         return annotation.Name == expectedName;
     }
 }

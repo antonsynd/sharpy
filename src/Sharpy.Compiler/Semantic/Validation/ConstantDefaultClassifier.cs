@@ -107,9 +107,13 @@ internal static class ConstantDefaultClassifier
 
             case UnaryOp unary:
                 {
+                    using var orderProbe108 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantDefaultClassifier.cs:109");
+                    orderProbe108.At(110);
                     if (operatorLowersToConstant != null && !operatorLowersToConstant(unary))
                         return EmittableConstantKind.Other;
+                    orderProbe108.At(112);
                     var operandKind = Classify(unary.Operand, constResolver, operatorLowersToConstant, memberConstResolver);
+                    orderProbe108.At(113);
                     return IsAdmittedForFolding(operandKind)
                         ? EmittableConstantKind.FoldedOfAdmitted
                         : EmittableConstantKind.Other;
@@ -117,10 +121,15 @@ internal static class ConstantDefaultClassifier
 
             case BinaryOp binary:
                 {
+                    using var orderProbe118 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantDefaultClassifier.cs:119");
+                    orderProbe118.At(120);
                     if (operatorLowersToConstant != null && !operatorLowersToConstant(binary))
                         return EmittableConstantKind.Other;
+                    orderProbe118.At(122);
                     var leftKind = Classify(binary.Left, constResolver, operatorLowersToConstant, memberConstResolver);
+                    orderProbe118.At(123);
                     var rightKind = Classify(binary.Right, constResolver, operatorLowersToConstant, memberConstResolver);
+                    orderProbe118.At(124);
                     return IsAdmittedForFolding(leftKind) && IsAdmittedForFolding(rightKind)
                         ? EmittableConstantKind.FoldedOfAdmitted
                         : EmittableConstantKind.Other;
@@ -134,8 +143,11 @@ internal static class ConstantDefaultClassifier
             // themselves admitted, so `1 < 2 < 3` is the constant `1 < 2 && 2 < 3` and `0 < 2 in [1, 2]` is not.
             case ComparisonChain chain:
                 {
+                    using var orderProbe135 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantDefaultClassifier.cs:136");
+                    orderProbe135.At(137);
                     if (operatorLowersToConstant != null && !operatorLowersToConstant(chain))
                         return EmittableConstantKind.Other;
+                    orderProbe135.At(139);
                     return chain.Operands.All(operand =>
                             IsAdmittedForFolding(Classify(operand, constResolver, operatorLowersToConstant, memberConstResolver)))
                         ? EmittableConstantKind.FoldedOfAdmitted
@@ -144,11 +156,17 @@ internal static class ConstantDefaultClassifier
 
             case ConditionalExpression cond:
                 {
+                    using var orderProbe145 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantDefaultClassifier.cs:146");
+                    orderProbe145.At(147);
                     if (operatorLowersToConstant != null && !operatorLowersToConstant(cond))
                         return EmittableConstantKind.Other;
+                    orderProbe145.At(149);
                     var testKind = Classify(cond.Test, constResolver, operatorLowersToConstant, memberConstResolver);
+                    orderProbe145.At(150);
                     var thenKind = Classify(cond.ThenValue, constResolver, operatorLowersToConstant, memberConstResolver);
+                    orderProbe145.At(151);
                     var elseKind = Classify(cond.ElseValue, constResolver, operatorLowersToConstant, memberConstResolver);
+                    orderProbe145.At(152);
                     return IsAdmittedForFolding(testKind)
                         && IsAdmittedForFolding(thenKind)
                         && IsAdmittedForFolding(elseKind)
@@ -158,8 +176,11 @@ internal static class ConstantDefaultClassifier
 
             case Identifier id:
                 {
+                    using var orderProbe159 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantDefaultClassifier.cs:160");
+                    orderProbe159.At(161);
                     if (constResolver != null && constResolver(id))
                         return EmittableConstantKind.ConstReference;
+                    orderProbe159.At(163);
                     return EmittableConstantKind.Other;
                 }
 
@@ -179,13 +200,18 @@ internal static class ConstantDefaultClassifier
 
             case FunctionCall call:
                 {
+                    using var orderProbe180 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantDefaultClassifier.cs:181");
+                    orderProbe180.At(182);
                     var callee = AstHelper.UnwrapParenthesized(call.Function);
+                    orderProbe180.At(183);
                     if (callee is NoneLiteral && call.Arguments.Length == 0 && call.KeywordArguments.Length == 0)
                         return EmittableConstantKind.NoneCall;
 
+                    orderProbe180.At(186);
                     if (callee is Identifier { Name: "type" } && call.Arguments.Length == 1 && call.KeywordArguments.Length == 0)
                         return EmittableConstantKind.TypeOf;
 
+                    orderProbe180.At(189);
                     if (callee is Identifier fid && fid.Name is "Some" or "Ok" or "Err" && call.Arguments.Length == 1)
                         return EmittableConstantKind.CaseConstructor;
 
@@ -194,9 +220,11 @@ internal static class ConstantDefaultClassifier
                     // dataclass/struct field default, and every other table refuses with the same
                     // MutableDefault steer a literal gets. An arbitrary call (any other callee) stays
                     // Call, refused everywhere per R-R.
+                    orderProbe180.At(197);
                     if (callee is Identifier { Name: BuiltinNames.Set or BuiltinNames.List or BuiltinNames.Dict })
                         return EmittableConstantKind.Collection;
 
+                    orderProbe180.At(200);
                     return EmittableConstantKind.Call;
                 }
 

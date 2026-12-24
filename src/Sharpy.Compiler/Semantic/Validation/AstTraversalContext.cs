@@ -46,7 +46,10 @@ internal class AstTraversalContext
     /// </summary>
     public IDisposable EnterClass(TypeSymbol? symbol)
     {
+        using var orderProbe47 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("AstTraversalContext.cs:48");
+        orderProbe47.At(49);
         _classStack.Push(symbol);
+        orderProbe47.At(50);
         return new StackPopper<TypeSymbol?>(_classStack);
     }
 
@@ -55,7 +58,10 @@ internal class AstTraversalContext
     /// </summary>
     public IDisposable EnterFunction(FunctionSymbol? symbol)
     {
+        using var orderProbe56 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("AstTraversalContext.cs:57");
+        orderProbe56.At(58);
         _functionStack.Push(symbol);
+        orderProbe56.At(59);
         return new StackPopper<FunctionSymbol?>(_functionStack);
     }
 
@@ -64,7 +70,10 @@ internal class AstTraversalContext
     /// </summary>
     public IDisposable EnterLoop()
     {
+        using var orderProbe65 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("AstTraversalContext.cs:66");
+        orderProbe65.At(67);
         _loopStack.Push(true);
+        orderProbe65.At(68);
         return new StackPopper<bool>(_loopStack);
     }
 

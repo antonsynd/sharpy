@@ -48,17 +48,24 @@ internal class UnusedVariableValidator : ValidatingAstWalker
 
     private void ValidateFunction(FunctionDef func)
     {
+        using var orderProbe49 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("UnusedVariableValidator.cs:50");
         // Skip abstract methods and stub bodies
+        orderProbe49.At(52);
         if (Shared.MemberClassification.HasAbstractDecorator(func.Decorators))
             return;
+        orderProbe49.At(54);
         if (AstHelper.IsEllipsisStubBody(func.Body))
             return;
 
+        orderProbe49.At(57);
         var defined = new Dictionary<string, VariableInfo>();
+        orderProbe49.At(58);
         var read = new HashSet<string>();
 
         // Parameters are defined but should not be warned about
+        orderProbe49.At(61);
         var parameters = new HashSet<string>();
+        orderProbe49.At(62);
         foreach (var param in func.Parameters)
         {
             parameters.Add(param.Name);
@@ -68,41 +75,56 @@ internal class UnusedVariableValidator : ValidatingAstWalker
         // This is necessary because ValidateFunction is called recursively for nested
         // functions, and without save/restore the instance fields would point to the
         // nested function's data after the recursive call returns.
+        orderProbe49.At(71);
         var savedDefined = _currentDefined;
+        orderProbe49.At(72);
         var savedParameters = _currentParameters;
+        orderProbe49.At(73);
         _currentDefined = defined;
+        orderProbe49.At(74);
         _currentParameters = parameters;
 
+        orderProbe49.At(76);
         var readCollector = new ReadCollector(read, this);
 
         // Collect definitions and reads from the function body
+        orderProbe49.At(79);
         foreach (var stmt in func.Body)
         {
             CollectFromStatement(stmt, defined, read, parameters, readCollector);
         }
 
         // Restore outer scope state
+        orderProbe49.At(85);
         _currentDefined = savedDefined;
+        orderProbe49.At(86);
         _currentParameters = savedParameters;
 
         // Emit warnings for unused variables
+        orderProbe49.At(89);
         foreach (var (name, info) in defined)
         {
+            using var orderProbe89 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("UnusedVariableValidator.cs:90");
+            orderProbe89.At(91);
             if (read.Contains(name))
                 continue;
 
             // Skip underscore-prefixed (intentionally unused convention)
+            orderProbe89.At(95);
             if (name.StartsWith('_'))
                 continue;
 
             // Skip parameters
+            orderProbe89.At(99);
             if (parameters.Contains(name))
                 continue;
 
             // Skip loop variables
+            orderProbe89.At(103);
             if (info.IsLoopVariable)
                 continue;
 
+            orderProbe89.At(106);
             AddWarning(
                 $"Local variable '{name}' is assigned but never used",
                 info.Line, info.Column,
@@ -200,7 +222,10 @@ internal class UnusedVariableValidator : ValidatingAstWalker
                     CollectFromStatement(s, defined, read, parameters, readCollector);
                 foreach (var elif in ifStmt.ElifClauses)
                 {
+                    using var orderProbe201 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("UnusedVariableValidator.cs:202");
+                    orderProbe201.At(203);
                     readCollector.Visit(elif.Test);
+                    orderProbe201.At(204);
                     foreach (var s in elif.Body)
                         CollectFromStatement(s, defined, read, parameters, readCollector);
                 }
@@ -231,12 +256,15 @@ internal class UnusedVariableValidator : ValidatingAstWalker
                     CollectFromStatement(s, defined, read, parameters, readCollector);
                 foreach (var handler in tryStmt.Handlers)
                 {
+                    using var orderProbe232 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("UnusedVariableValidator.cs:233");
+                    orderProbe232.At(234);
                     if (handler.Name != null)
                     {
                         // except Exception as e: defines variable 'e'
                         defined[handler.Name] = new VariableInfo(
                             handler.LineStart, handler.ColumnStart, handler.Span, false);
                     }
+                    orderProbe232.At(240);
                     foreach (var s in handler.Body)
                         CollectFromStatement(s, defined, read, parameters, readCollector);
                 }
@@ -249,7 +277,10 @@ internal class UnusedVariableValidator : ValidatingAstWalker
             case WithStatement withStmt:
                 foreach (var item in withStmt.Items)
                 {
+                    using var orderProbe250 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("UnusedVariableValidator.cs:251");
+                    orderProbe250.At(252);
                     readCollector.Visit(item.ContextExpression);
+                    orderProbe250.At(253);
                     if (item.Target is Identifier id)
                     {
                         defined[id.Name] = new VariableInfo(
@@ -286,9 +317,13 @@ internal class UnusedVariableValidator : ValidatingAstWalker
                 readCollector.Visit(matchStmt.Scrutinee);
                 foreach (var matchCase in matchStmt.Cases)
                 {
+                    using var orderProbe287 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("UnusedVariableValidator.cs:288");
+                    orderProbe287.At(289);
                     CollectDefinitionsFromPattern(matchCase.Pattern, defined, parameters, read);
+                    orderProbe287.At(290);
                     if (matchCase.Guard != null)
                         readCollector.Visit(matchCase.Guard);
+                    orderProbe287.At(292);
                     foreach (var s in matchCase.Body)
                         CollectFromStatement(s, defined, read, parameters, readCollector);
                 }
@@ -349,7 +384,10 @@ internal class UnusedVariableValidator : ValidatingAstWalker
                 // the enclosing declaration is not warned as unused (#1787 sibling).
                 if (Context.SemanticInfo?.GetPatternConstantSymbol(binding) != null)
                 {
+                    using var orderProbe350 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("UnusedVariableValidator.cs:351");
+                    orderProbe350.At(352);
                     read.Add(binding.Name.Name);
+                    orderProbe350.At(353);
                     break;
                 }
                 if (Context.SemanticInfo?.GetPatternUnionCase(binding) != null)
@@ -438,9 +476,12 @@ internal class UnusedVariableValidator : ValidatingAstWalker
     /// </summary>
     private static void CollectReadsFromNestedFunction(FunctionDef func, HashSet<string> outerRead)
     {
+        using var orderProbe439 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("UnusedVariableValidator.cs:440");
+        orderProbe439.At(441);
         var collector = new ReadCollector(outerRead);
 
         // Parameter default values are evaluated in the enclosing scope
+        orderProbe439.At(444);
         foreach (var param in func.Parameters)
         {
             if (param.DefaultValue != null)
@@ -451,16 +492,22 @@ internal class UnusedVariableValidator : ValidatingAstWalker
         // The name itself (e.g. `@my_decorator`) is a read of that name; the arguments
         // (e.g. `@lru_cache(maxsize=cache_size)`) are expressions evaluated in the
         // enclosing scope and must be visited for reads.
+        orderProbe439.At(454);
         foreach (var decorator in func.Decorators)
         {
+            using var orderProbe454 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("UnusedVariableValidator.cs:455");
+            orderProbe454.At(456);
             outerRead.Add(decorator.Name);
+            orderProbe454.At(457);
             foreach (var arg in decorator.Arguments)
                 collector.Visit(arg);
+            orderProbe454.At(459);
             foreach (var kwarg in decorator.KeywordArguments)
                 collector.Visit(kwarg.Value);
         }
 
         // Walk the entire nested function body for identifier reads
+        orderProbe439.At(464);
         foreach (var stmt in func.Body)
         {
             collector.Visit(stmt);
@@ -479,13 +526,19 @@ internal class UnusedVariableValidator : ValidatingAstWalker
 
         public ReadCollector(HashSet<string> read, UnusedVariableValidator validator)
         {
+            using var orderProbe480 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("UnusedVariableValidator.cs:481");
+            orderProbe480.At(482);
             _read = read;
+            orderProbe480.At(483);
             _validator = validator;
         }
 
         public ReadCollector(HashSet<string> read)
         {
+            using var orderProbe486 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("UnusedVariableValidator.cs:487");
+            orderProbe486.At(488);
             _read = read;
+            orderProbe486.At(489);
             _validator = null;
         }
 
@@ -493,9 +546,11 @@ internal class UnusedVariableValidator : ValidatingAstWalker
 
         public override void VisitWalrusExpression(WalrusExpression node)
         {
+            using var orderProbe494 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("UnusedVariableValidator.cs:495");
             // Walrus (name := value) defines the target variable — unless the type-checker
             // classified it as a rebinding (TargetBinding.Rebinds), meaning the walrus
             // stores into a name owned by an enclosing scope (#1787).
+            orderProbe494.At(499);
             if (_validator != null
                 && !_validator._currentParameters.Contains(node.Target)
                 && !_validator.IsRebindingStore(node))
@@ -504,6 +559,7 @@ internal class UnusedVariableValidator : ValidatingAstWalker
                     node.LineStart, node.ColumnStart, node.Span, false);
             }
             // Visit value for reads but don't visit node as a whole (which would add target as read)
+            orderProbe494.At(507);
             Visit(node.Value);
         }
     }

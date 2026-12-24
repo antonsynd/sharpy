@@ -50,7 +50,10 @@ internal sealed class TransitionWarningValidator : ValidatingAstWalker
 
     public override void Validate(Module module, SemanticContext context)
     {
+        using var orderProbe51 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("TransitionWarningValidator.cs:52");
+        orderProbe51.At(53);
         _typeDepth = 0;
+        orderProbe51.At(54);
         base.Validate(module, context);
     }
 
@@ -80,13 +83,19 @@ internal sealed class TransitionWarningValidator : ValidatingAstWalker
 
     public override void VisitFunctionCall(FunctionCall node)
     {
+        using var orderProbe81 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("TransitionWarningValidator.cs:82");
+        orderProbe81.At(83);
         CheckUtf16StringLength(node);
+        orderProbe81.At(84);
         base.VisitFunctionCall(node);
     }
 
     public override void VisitAssignment(Assignment node)
     {
+        using var orderProbe87 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("TransitionWarningValidator.cs:88");
+        orderProbe87.At(89);
         CheckStructValueSemantics(node);
+        orderProbe87.At(90);
         base.VisitAssignment(node);
     }
 
@@ -98,19 +107,30 @@ internal sealed class TransitionWarningValidator : ValidatingAstWalker
 
     public override void VisitFunctionDef(FunctionDef node)
     {
+        using var orderProbe99 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("TransitionWarningValidator.cs:100");
+        orderProbe99.At(101);
         CheckUnnecessaryStaticDecorator(node);
+        orderProbe99.At(102);
         CheckHomogeneousVariadic(node);
+        orderProbe99.At(103);
         CheckNoClassmethod(node);
 
+        orderProbe99.At(105);
         var enclosing = _enclosingBody;
+        orderProbe99.At(106);
         _enclosingBody = node.Body;
+        orderProbe99.At(107);
         base.VisitFunctionDef(node);
+        orderProbe99.At(108);
         _enclosingBody = enclosing;
     }
 
     public override void VisitIndexAccess(IndexAccess node)
     {
+        using var orderProbe111 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("TransitionWarningValidator.cs:112");
+        orderProbe111.At(113);
         CheckNegativeTupleIndex(node);
+        orderProbe111.At(114);
         base.VisitIndexAccess(node);
     }
 
@@ -120,23 +140,31 @@ internal sealed class TransitionWarningValidator : ValidatingAstWalker
 
     private void CheckUtf16StringLength(FunctionCall node)
     {
+        using var orderProbe121 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("TransitionWarningValidator.cs:122");
         // Only positional len(<string-literal>) calls qualify. Keyword args or
         // argument counts != 1 fall through to type-checker validation.
+        orderProbe121.At(125);
         if (node.Arguments.Length != 1 || node.KeywordArguments.Length != 0)
             return;
 
+        orderProbe121.At(128);
         if (node.Arguments[0] is not StringLiteral strLit)
             return;
 
+        orderProbe121.At(131);
         if (!IsBuiltinLenCall(node))
             return;
 
+        orderProbe121.At(134);
         if (!ContainsNonBmpChar(strLit.Value))
             return;
 
+        orderProbe121.At(137);
         var utf16Length = strLit.Value.Length;
+        orderProbe121.At(138);
         var codePointCount = CountCodePoints(strLit.Value);
 
+        orderProbe121.At(140);
         AddHint(
             $"len() on this string returns the UTF-16 code-unit count ({utf16Length}), "
                 + $"not the Python-style code-point count ({codePointCount}). "
@@ -156,45 +184,64 @@ internal sealed class TransitionWarningValidator : ValidatingAstWalker
     /// </summary>
     private bool IsBuiltinLenCall(FunctionCall call)
     {
+        using var orderProbe157 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("TransitionWarningValidator.cs:158");
+        orderProbe157.At(159);
         if (AstHelper.UnwrapParenthesized(call.Function) is not Identifier id || id.Name != "len")
             return false;
 
+        orderProbe157.At(162);
         var target = Context.SemanticInfo.GetCallTarget(call);
+        orderProbe157.At(163);
         if (target != null)
         {
+            using var orderProbe163 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("TransitionWarningValidator.cs:164");
+            orderProbe163.At(165);
             var overloads = Context.Builtins.GetFunctionOverloads("len");
+            orderProbe163.At(166);
             return overloads != null && overloads.Contains(target);
         }
 
         // Builtin functions handled by BuiltinReturnTypeInference don't get a
         // call target recorded. Fall back to identifier resolution to detect shadowing.
+        orderProbe157.At(171);
         var resolved = Context.SemanticInfo.GetIdentifierSymbol(id);
+        orderProbe157.At(172);
         var builtinOverloads = Context.Builtins.GetFunctionOverloads("len");
+        orderProbe157.At(173);
         if (builtinOverloads == null || builtinOverloads.Count == 0)
             return false;
 
+        orderProbe157.At(176);
         if (resolved is VariableSymbol)
             return false;
 
+        orderProbe157.At(179);
         if (resolved is FunctionSymbol fs)
             return builtinOverloads.Contains(fs);
 
+        orderProbe157.At(182);
         return true;
     }
 
     private static bool ContainsNonBmpChar(string value)
     {
+        using var orderProbe185 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("TransitionWarningValidator.cs:186");
+        orderProbe185.At(187);
         for (int i = 0; i < value.Length; i++)
         {
             if (char.IsHighSurrogate(value[i]))
                 return true;
         }
+        orderProbe185.At(192);
         return false;
     }
 
     private static int CountCodePoints(string value)
     {
+        using var orderProbe195 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("TransitionWarningValidator.cs:196");
+        orderProbe195.At(197);
         int count = 0;
+        orderProbe195.At(198);
         for (int i = 0; i < value.Length;)
         {
             // A well-formed surrogate pair encodes a single non-BMP code point.
@@ -211,6 +258,7 @@ internal sealed class TransitionWarningValidator : ValidatingAstWalker
                 i++;
             }
         }
+        orderProbe195.At(214);
         return count;
     }
 
@@ -220,24 +268,31 @@ internal sealed class TransitionWarningValidator : ValidatingAstWalker
 
     private void CheckStructValueSemantics(Assignment node)
     {
+        using var orderProbe221 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("TransitionWarningValidator.cs:222");
         // Only plain `x = expr` assignments — compound operators (+=, etc.)
         // mutate in place rather than rebinding, so the value-copy framing
         // doesn't apply.
+        orderProbe221.At(226);
         if (node.Operator != AssignmentOperator.Assign)
             return;
 
         // Only flag identifier targets ("assigned to another variable"),
         // not member or indexed targets.
+        orderProbe221.At(231);
         if (node.Target is not Identifier)
             return;
 
+        orderProbe221.At(234);
         var rhsType = Context.SemanticInfo.GetExpressionType(node.Value);
+        orderProbe221.At(235);
         if (rhsType is not UserDefinedType udt)
             return;
 
+        orderProbe221.At(238);
         if (udt.Symbol?.TypeKind != TypeKind.Struct)
             return;
 
+        orderProbe221.At(241);
         AddHint(
             $"Assigning a value of struct type '{udt.Name}' creates a copy: "
                 + "the new variable holds an independent value (struct value-semantics). "
@@ -254,37 +309,48 @@ internal sealed class TransitionWarningValidator : ValidatingAstWalker
 
     private void CheckUnnecessaryStaticDecorator(FunctionDef node)
     {
+        using var orderProbe255 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("TransitionWarningValidator.cs:256");
+        orderProbe255.At(257);
         if (node.Decorators.Length == 0)
             return;
 
         // Only emit for class/struct/interface members. At module level the
         // decorator has a different role (e.g., on a module-level field), and
         // DecoratorValidator already governs validity there.
+        orderProbe255.At(263);
         if (_typeDepth == 0)
             return;
 
         // The hint applies precisely when the method is already static-shaped:
         // either it has no parameters, or its first parameter is not the
         // implicit `self` (untyped first parameter named "self").
+        orderProbe255.At(269);
         if (HasSelfParameter(node))
             return;
 
         // Only match @static — @staticmethod is already rejected as a hard error
         // by DecoratorValidator (Order 60), so emitting an advisory hint here would
         // contradict the error diagnostic.
+        orderProbe255.At(275);
         Decorator? staticDecorator = null;
+        orderProbe255.At(276);
         foreach (var dec in node.Decorators)
         {
             if (dec.Name == DecoratorNames.Static)
             {
+                using var orderProbe278 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("TransitionWarningValidator.cs:279");
+                orderProbe278.At(280);
                 staticDecorator = dec;
+                orderProbe278.At(281);
                 break;
             }
         }
 
+        orderProbe255.At(285);
         if (staticDecorator is null)
             return;
 
+        orderProbe255.At(288);
         AddHint(
             $"@static is unnecessary on '{node.Name}': the method already lacks a "
                 + "'self' parameter, and Sharpy automatically treats methods without a "
@@ -305,10 +371,14 @@ internal sealed class TransitionWarningValidator : ValidatingAstWalker
     /// </summary>
     private static bool HasSelfParameter(FunctionDef node)
     {
+        using var orderProbe306 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("TransitionWarningValidator.cs:307");
+        orderProbe306.At(308);
         if (node.Parameters.Length == 0)
             return false;
 
+        orderProbe306.At(311);
         var first = node.Parameters[0];
+        orderProbe306.At(312);
         return first.Name == "self" && first.Type == null;
     }
 
@@ -343,6 +413,8 @@ internal sealed class TransitionWarningValidator : ValidatingAstWalker
         {
             if (dec.Name == DecoratorNames.ClassMethod)
             {
+                using var orderProbe344 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("TransitionWarningValidator.cs:345");
+                orderProbe344.At(346);
                 AddHint(
                     "@classmethod is not supported in Sharpy — use @static with explicit type "
                         + "parameters, or a factory method pattern instead. Sharpy auto-detects "
@@ -350,6 +422,7 @@ internal sealed class TransitionWarningValidator : ValidatingAstWalker
                     dec.LineStart, dec.ColumnStart,
                     code: DiagnosticCodes.Validation.NoClassmethodHint,
                     span: dec.Span);
+                orderProbe344.At(353);
                 break;
             }
         }
@@ -361,16 +434,22 @@ internal sealed class TransitionWarningValidator : ValidatingAstWalker
 
     private void CheckNegativeTupleIndex(IndexAccess node)
     {
+        using var orderProbe362 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("TransitionWarningValidator.cs:363");
+        orderProbe362.At(364);
         var targetType = Context.SemanticInfo.GetExpressionType(node.Object);
+        orderProbe362.At(365);
         if (targetType is not TupleType)
             return;
 
         // Negative integer literal: parser emits UnaryOp(Minus, IntegerLiteral).
+        orderProbe362.At(369);
         if (node.Index is not UnaryOp { Operator: UnaryOperator.Minus } unary)
             return;
+        orderProbe362.At(371);
         if (unary.Operand is not IntegerLiteral)
             return;
 
+        orderProbe362.At(374);
         AddHint(
             "Negative tuple indices are not supported in Sharpy — use the positive index instead "
                 + "(e.g., t[2] instead of t[-1] for a 3-element tuple). Unlike Python, tuple "

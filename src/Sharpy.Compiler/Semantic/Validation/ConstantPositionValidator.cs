@@ -33,10 +33,15 @@ internal class ConstantPositionValidator : ValidatingAstWalker
 
     public override void Validate(Module module, SemanticContext context)
     {
+        using var orderProbe34 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:35");
+        orderProbe34.At(36);
         _logger = context.Logger;
+        orderProbe34.At(37);
         _logger.LogDebug("Starting constant-position validation");
+        orderProbe34.At(38);
         _orderScopeAmbiguityPositions = null;
 
+        orderProbe34.At(40);
         base.Validate(module, context);
     }
 
@@ -49,10 +54,14 @@ internal class ConstantPositionValidator : ValidatingAstWalker
 
     private HashSet<(int Line, int Column)> OrderScopeAmbiguityPositions()
     {
+        using var orderProbe50 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:51");
+        orderProbe50.At(52);
         if (_orderScopeAmbiguityPositions != null)
             return _orderScopeAmbiguityPositions;
 
+        orderProbe50.At(55);
         var positions = new HashSet<(int Line, int Column)>();
+        orderProbe50.At(56);
         foreach (var error in Context.Diagnostics.GetErrors())
         {
             if (error.Code == DiagnosticCodes.SemanticOverflow.OrderScopeAmbiguousRead
@@ -60,6 +69,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
                 positions.Add((line, column));
         }
 
+        orderProbe50.At(63);
         return _orderScopeAmbiguityPositions = positions;
     }
 
@@ -67,32 +77,51 @@ internal class ConstantPositionValidator : ValidatingAstWalker
 
     public override void VisitFunctionDef(FunctionDef node)
     {
+        using var orderProbe68 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:69");
+        orderProbe68.At(70);
         ValidateFunctionDefaults(node);
+        orderProbe68.At(71);
         ValidateBracketAttributeArguments(node.Decorators);
+        orderProbe68.At(72);
         base.VisitFunctionDef(node);
     }
 
     public override void VisitLambdaExpression(LambdaExpression node)
     {
+        using var orderProbe75 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:76");
+        orderProbe75.At(77);
         ValidateLambdaDefaults(node);
+        orderProbe75.At(78);
         base.VisitLambdaExpression(node);
     }
 
     public override void VisitClassDef(ClassDef node)
     {
+        using var orderProbe81 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:82");
+        orderProbe81.At(83);
         _enclosingTypes.Push(Context.DeclaredTypes?.SymbolFor(node, node.Name, Context.SymbolTable));
+        orderProbe81.At(84);
         ValidateDataclassFieldDefaults(node);
+        orderProbe81.At(85);
         ValidateBracketAttributeArguments(node.Decorators);
+        orderProbe81.At(86);
         base.VisitClassDef(node);
+        orderProbe81.At(87);
         _enclosingTypes.Pop();
     }
 
     public override void VisitStructDef(StructDef node)
     {
+        using var orderProbe90 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:91");
+        orderProbe90.At(92);
         _enclosingTypes.Push(Context.DeclaredTypes?.SymbolFor(node, node.Name, Context.SymbolTable));
+        orderProbe90.At(93);
         ValidateStructFieldDefaults(node);
+        orderProbe90.At(94);
         ValidateBracketAttributeArguments(node.Decorators);
+        orderProbe90.At(95);
         base.VisitStructDef(node);
+        orderProbe90.At(96);
         _enclosingTypes.Pop();
     }
 
@@ -106,41 +135,63 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     // an instance member the checker refused is that refusal's alone, as in a class or a struct.
     public override void VisitInterfaceDef(InterfaceDef node)
     {
+        using var orderProbe107 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:108");
+        orderProbe107.At(109);
         _enclosingTypes.Push(Context.DeclaredTypes?.SymbolFor(node, node.Name, Context.SymbolTable));
+        orderProbe107.At(110);
         ValidateBracketAttributeArguments(node.Decorators);
+        orderProbe107.At(111);
         base.VisitInterfaceDef(node);
+        orderProbe107.At(112);
         _enclosingTypes.Pop();
     }
 
     public override void VisitUnionDef(UnionDef node)
     {
+        using var orderProbe115 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:116");
+        orderProbe115.At(117);
         _enclosingTypes.Push(Context.DeclaredTypes?.SymbolFor(node, node.Name, Context.SymbolTable));
+        orderProbe115.At(118);
         base.VisitUnionDef(node);
+        orderProbe115.At(119);
         _enclosingTypes.Pop();
     }
 
     public override void VisitEnumDef(EnumDef node)
     {
+        using var orderProbe122 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:123");
+        orderProbe122.At(124);
         ValidateBracketAttributeArguments(node.Decorators);
+        orderProbe122.At(125);
         ValidateEnumMemberValues(node);
+        orderProbe122.At(126);
         base.VisitEnumDef(node);
     }
 
     public override void VisitPropertyDef(PropertyDef node)
     {
+        using var orderProbe129 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:130");
+        orderProbe129.At(131);
         ValidateBracketAttributeArguments(node.Decorators);
+        orderProbe129.At(132);
         base.VisitPropertyDef(node);
     }
 
     public override void VisitEventDef(EventDef node)
     {
+        using var orderProbe135 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:136");
+        orderProbe135.At(137);
         ValidateBracketAttributeArguments(node.Decorators);
+        orderProbe135.At(138);
         base.VisitEventDef(node);
     }
 
     public override void VisitVariableDeclaration(VariableDeclaration node)
     {
+        using var orderProbe141 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:142");
+        orderProbe141.At(143);
         ValidateBracketAttributeArguments(node.Decorators);
+        orderProbe141.At(144);
         base.VisitVariableDeclaration(node);
     }
 
@@ -148,7 +199,10 @@ internal class ConstantPositionValidator : ValidatingAstWalker
 
     public override void VisitBindingPattern(BindingPattern node)
     {
+        using var orderProbe149 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:150");
+        orderProbe149.At(151);
         ValidateConstantPattern(node);
+        orderProbe149.At(152);
         base.VisitBindingPattern(node);
     }
 
@@ -264,16 +318,23 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// </summary>
     private void ValidateDataclassFieldDefaults(ClassDef classDef)
     {
+        using var orderProbe265 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:266");
+        orderProbe265.At(267);
         if (DataclassSynthesis.ReadOptions(classDef) == null)
             return;
+        orderProbe265.At(269);
         if (classDef.Body.OfType<FunctionDef>().Any(f => f.Name == DunderNames.Init))
             return;
 
+        orderProbe265.At(272);
         foreach (var field in classDef.Body.OfType<VariableDeclaration>())
         {
+            using var orderProbe272 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:273");
+            orderProbe272.At(274);
             if (field.InitialValue == null || field.Type == null || !MemberClassification.IsInstanceField(field))
                 continue;
 
+            orderProbe272.At(277);
             ValidateDefaultValue(DataclassFieldSlot(field, classDef.Name), AdmissionTable.PerInstanceFieldDefault);
         }
     }
@@ -287,14 +348,20 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// </summary>
     private void ValidateStructFieldDefaults(StructDef structDef)
     {
+        using var orderProbe288 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:289");
+        orderProbe288.At(290);
         if (structDef.Body.OfType<FunctionDef>().Any(f => f.Name == DunderNames.Init))
             return;
 
+        orderProbe288.At(293);
         foreach (var field in structDef.Body.OfType<VariableDeclaration>())
         {
+            using var orderProbe293 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:294");
+            orderProbe293.At(295);
             if (field.InitialValue == null || field.Type == null || !MemberClassification.IsInstanceField(field))
                 continue;
 
+            orderProbe293.At(298);
             ValidateDefaultValue(StructFieldSlot(field, structDef.Name), AdmissionTable.PerInstanceFieldDefault);
         }
     }
@@ -309,12 +376,18 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// </summary>
     private void ValidateEnumMemberValues(EnumDef enumDef)
     {
+        using var orderProbe310 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:311");
+        orderProbe310.At(312);
         var symbol = Context.DeclaredTypes?.SymbolFor(enumDef, enumDef.Name, Context.SymbolTable);
+        orderProbe310.At(313);
         if (symbol?.IsStringEnum ?? NameResolver.IsStringEnum(enumDef))
             return;
 
+        orderProbe310.At(316);
         foreach (var member in enumDef.Members)
         {
+            using var orderProbe316 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:317");
+            orderProbe316.At(318);
             if (member.Value == null
                 || Context.SemanticInfo.GetExpressionType(member.Value) is not { } valueType
                 || (valueType is not UnknownType && !Registry.PrimitiveCatalog.IsSharpyInteger(valueType))
@@ -322,6 +395,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
                 || AppliesRefusedOperator(member.Value, Context.SemanticInfo))
                 continue;
 
+            orderProbe316.At(325);
             ValidateDefaultValue(EnumMemberSlot(member, enumDef.Name), AdmissionTable.EnumMemberValue);
         }
     }
@@ -344,9 +418,12 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     {
         foreach (var param in functionDef.Parameters)
         {
+            using var orderProbe345 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:346");
+            orderProbe345.At(347);
             if (param.DefaultValue == null)
                 continue;
 
+            orderProbe345.At(350);
             if (param.IsLateBound)
             {
                 ValidateLateBoundDefault(param, functionDef);
@@ -362,45 +439,65 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     {
         foreach (var param in lambda.Parameters)
         {
+            using var orderProbe363 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:364");
+            orderProbe363.At(365);
             if (param.DefaultValue == null || param.IsLateBound)
                 continue;
 
+            orderProbe363.At(368);
             ValidateDefaultValue(ParameterSlot(param, "lambda"), AdmissionTable.LambdaParameterDefault);
         }
     }
 
     private void ValidateLateBoundDefault(Parameter param, FunctionDef functionDef)
     {
+        using var orderProbe372 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:373");
+        orderProbe372.At(374);
         var referencedNames = CollectIdentifierNames(param.DefaultValue!);
 
+        orderProbe372.At(376);
         if (referencedNames.Contains(param.Name))
         {
+            using var orderProbe376 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:377");
+            orderProbe376.At(378);
             AddError(
                 $"Late-bound default for parameter '{param.Name}' in function '{functionDef.Name}' cannot reference itself.",
                 param.LineStart,
                 param.ColumnStart,
                 code: DiagnosticCodes.Validation.LateBoundSelfReference,
                 span: param.Span);
+            orderProbe376.At(384);
             return;
         }
 
+        orderProbe372.At(387);
         bool foundSelf = false;
+        orderProbe372.At(388);
         foreach (var other in functionDef.Parameters)
         {
+            using var orderProbe388 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:389");
+            orderProbe388.At(390);
             if (!foundSelf)
             {
+                using var orderProbe390 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:391");
+                orderProbe390.At(392);
                 if (other.Name == param.Name)
                     foundSelf = true;
+                orderProbe390.At(394);
                 continue;
             }
+            orderProbe388.At(396);
             if (referencedNames.Contains(other.Name))
             {
+                using var orderProbe396 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:397");
+                orderProbe396.At(398);
                 AddError(
                     $"Late-bound default for parameter '{param.Name}' in function '{functionDef.Name}' cannot reference later parameter '{other.Name}'.",
                     param.LineStart,
                     param.ColumnStart,
                     code: DiagnosticCodes.Validation.LateBoundForwardReference,
                     span: param.Span);
+                orderProbe396.At(404);
                 return;
             }
         }
@@ -408,8 +505,12 @@ internal class ConstantPositionValidator : ValidatingAstWalker
 
     private static HashSet<string> CollectIdentifierNames(Expression expr)
     {
+        using var orderProbe409 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:410");
+        orderProbe409.At(411);
         var names = new HashSet<string>(StringComparer.Ordinal);
+        orderProbe409.At(412);
         CollectIdentifierNamesInto(expr, names);
+        orderProbe409.At(413);
         return names;
     }
 
@@ -473,7 +574,10 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// </summary>
     private void ValidateDefaultValue(DefaultSlot slot, AdmissionTable table)
     {
+        using var orderProbe474 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:475");
+        orderProbe474.At(476);
         var defaultValue = slot.DefaultValue;
+        orderProbe474.At(477);
         var semanticInfo = Context.SemanticInfo;
 
         // A default that reads an INSTANCE member of the enclosing type by bare name was already
@@ -483,13 +587,16 @@ internal class ConstantPositionValidator : ValidatingAstWalker
         // a member at or after the reader under an outer binding: N2's SPY0619, judged before the
         // constant position (plan-777361 D3). A @static member the checker binds DOES resolve and is
         // not skipped — SPY0401 is its one verdict.
+        orderProbe474.At(486);
         if (ReadsRefusedInstanceMember(defaultValue, semanticInfo))
             return;
         // N2 at module level (plan-777361 D6, R-LJ) has no enclosing-type member to find. A load-time read of a builtin its
         // module declares at or after the reader is refused with SPY0619 at the read, in a module function's default as in
         // any other initializer. That read is judged before the constant position, as D3's is.
+        orderProbe474.At(491);
         if (ReadsOrderScopeAmbiguity(defaultValue, semanticInfo))
             return;
+        orderProbe474.At(493);
         var kind = ConstantDefaultClassifier.Classify(
             defaultValue,
             constResolver: id => IsConstReferenceAdmissible(id, semanticInfo),
@@ -503,19 +610,29 @@ internal class ConstantPositionValidator : ValidatingAstWalker
         // parameter, a decorator argument and a const initializer refuse it unconditionally (R-R).
         // PerInstanceFieldDefault admits it (#1684, R-A): a dataclass/struct field of this shape is a
         // per-instance initializer in the synthesized constructor, not a C# default-parameter value.
+        orderProbe474.At(506);
         var isMutableCollectionFamily =
             kind is EmittableConstantKind.Collection or EmittableConstantKind.Comprehension;
 
+        orderProbe474.At(509);
         if (!ConstantDefaultClassifier.IsAdmitted(kind, table))
         {
+            using var orderProbe509 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:510");
+            orderProbe509.At(511);
             if (isMutableCollectionFamily)
             {
+                using var orderProbe511 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:512");
+                orderProbe511.At(513);
                 AddMutableDefaultError(slot);
+                orderProbe511.At(514);
                 return;
             }
 
+            orderProbe509.At(517);
             var reason = DescribeRefusalReason(kind, defaultValue, semanticInfo, slot.Noun);
+            orderProbe509.At(518);
             var refusal = $"{slot.Lead} {slot.Subject} in {slot.Host} must be a compile-time constant expression";
+            orderProbe509.At(519);
             var steer = kind switch
             {
                 EmittableConstantKind.CaseConstructor when IsResultConstructor(slot.DefaultValue) =>
@@ -527,33 +644,44 @@ internal class ConstantPositionValidator : ValidatingAstWalker
                 _ => refusal,
             };
 
+            orderProbe509.At(530);
             AddError(
                 steer,
                 slot.LineStart,
                 slot.ColumnStart, code: DiagnosticCodes.Validation.NonConstDefault,
                 span: slot.Span);
+            orderProbe509.At(535);
             return;
         }
 
         // Admitted by PerInstanceFieldDefault: a nullable-typed field keeps the refusal (#1684, R-A)
         // — the `arg ?? <default>` sentinel this lowering needs would collide with a caller who
         // legitimately passes None for that field.
+        orderProbe474.At(541);
         if (isMutableCollectionFamily)
         {
+            using var orderProbe541 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:542");
+            orderProbe541.At(543);
             var slotType = Context.TypeResolver.ResolveTypeAnnotation(slot.Type, AnnotationPosition.Value);
+            orderProbe541.At(544);
             if (slotType is NullableType or OptionalType)
             {
                 AddMutableDefaultError(slot);
             }
 
+            orderProbe541.At(549);
             return;
         }
 
         // Check None assignment to non-nullable types
+        orderProbe474.At(553);
         if (defaultValue is NoneLiteral)
         {
+            using var orderProbe553 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:554");
+            orderProbe553.At(555);
             var slotType = Context.TypeResolver.ResolveTypeAnnotation(slot.Type, AnnotationPosition.Value);
 
+            orderProbe553.At(557);
             if (slotType is not NullableType and not OptionalType && slotType is not UnknownType)
             {
                 AddError(
@@ -566,11 +694,15 @@ internal class ConstantPositionValidator : ValidatingAstWalker
         }
 
         // Check None() assignment to non-optional types
+        orderProbe474.At(569);
         if (defaultValue is FunctionCall { Function: NoneLiteral } noneCall
             && noneCall.Arguments.Length == 0 && noneCall.KeywordArguments.Length == 0)
         {
+            using var orderProbe570 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:571");
+            orderProbe570.At(572);
             var slotType = Context.TypeResolver.ResolveTypeAnnotation(slot.Type, AnnotationPosition.Value);
 
+            orderProbe570.At(574);
             if (slotType is not OptionalType && slotType is not UnknownType)
             {
                 AddError(
@@ -594,6 +726,8 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// </summary>
     private bool ReadsRefusedInstanceMember(Expression expression, SemanticInfo semanticInfo)
     {
+        using var orderProbe595 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:596");
+        orderProbe595.At(597);
         if (_enclosingTypes.Count == 0 || _enclosingTypes.Peek() is not { } enclosing)
             return false;
 
@@ -603,6 +737,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
         // no refusal: a type-name qualifier (`T` of `T.v`) is left Unknown on purpose, for the member access to resolve
         // (TypeChecker.CheckIdentifier, #1676). Its read is never refused by kind, and its N2 refusal is
         // ReadsOrderScopeAmbiguity's, so the constant position judges every nested-type read the checker bound.
+        orderProbe595.At(606);
         return ContainsIdentifier(expression, id => semanticInfo.IsErrorRecoveryType(id)
             && TypeBodyMembership.FindMember(enclosing, id.Name, reachableThroughSelf: false)
                 is { Kind: not TypeBodyMemberKind.NestedType });
@@ -639,7 +774,10 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// </summary>
     private bool IsConstReferenceAdmissible(Identifier id, SemanticInfo semanticInfo)
     {
+        using var orderProbe640 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:641");
+        orderProbe640.At(642);
         var sym = ResolveConstSymbol(id, semanticInfo);
+        orderProbe640.At(643);
         return sym != null && ConstEligibility.IsCompileTimeConstant(Context.SemanticBinding, sym);
     }
 
@@ -657,6 +795,8 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// </summary>
     private VariableSymbol? ResolveConstSymbol(Identifier id, SemanticInfo semanticInfo)
     {
+        using var orderProbe658 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:659");
+        orderProbe658.At(660);
         if (semanticInfo.GetIdentifierSymbol(id) is VariableSymbol { IsConstant: true } bound
             && bound.IsNameBacktickEscaped == id.IsNameBacktickEscaped)
         {
@@ -668,9 +808,11 @@ internal class ConstantPositionValidator : ValidatingAstWalker
         // denotes what the checker said, never a module const of the same spelling: an own
         // `@static S` under `const S` at module level is the member (an earlier one, D3), and admitting it as the
         // module constant emitted a bare `S` that C# binds to the member (CS1736; P21h verify CLASS-A).
+        orderProbe658.At(671);
         if (semanticInfo.GetIdentifierSymbol(id) != null || semanticInfo.GetClassBodySiblingRead(id) != null)
             return null;
 
+        orderProbe658.At(674);
         return Context.SymbolTable.Lookup(id.Name) is VariableSymbol { IsConstant: true } fallback
             && fallback.IsNameBacktickEscaped == id.IsNameBacktickEscaped
                 ? fallback
@@ -687,11 +829,16 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     private string? DescribeRefusalReason(
         EmittableConstantKind kind, Expression defaultValue, SemanticInfo semanticInfo, string? noun = null)
     {
+        using var orderProbe688 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:689");
+        orderProbe688.At(690);
         if (kind != EmittableConstantKind.Other)
             return null;
 
+        orderProbe688.At(693);
         if (defaultValue is BinaryOp binary)
         {
+            using var orderProbe693 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:694");
+            orderProbe693.At(695);
             var operatorName = binary.Operator switch
             {
                 BinaryOperator.FloorDivide =>
@@ -712,22 +859,31 @@ internal class ConstantPositionValidator : ValidatingAstWalker
                     "'@' lowers to a call which is not a C# constant operator",
                 _ => null,
             };
+            orderProbe693.At(715);
             if (operatorName != null)
                 return operatorName;
         }
 
+        orderProbe688.At(719);
         if (defaultValue is Identifier refId)
         {
+            using var orderProbe719 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:720");
+            orderProbe719.At(721);
             var refSym = ResolveConstSymbol(refId, semanticInfo);
+            orderProbe719.At(722);
             if (refSym != null)
                 return DescribeConstReason(refSym, noun);
         }
 
+        orderProbe688.At(726);
         if (defaultValue is MemberAccess member)
         {
+            using var orderProbe726 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:727");
+            orderProbe726.At(728);
             if (ConstEligibility.MemberConstSymbol(member, semanticInfo) is { } memberSym)
                 return DescribeConstReason(memberSym, noun);
 
+            orderProbe726.At(731);
             if (ConstEligibility.ResolvesToCompileTimeMember(
                     member, semanticInfo, Context.SemanticBinding, atAttributeArgument: noun == "argument") == false)
             {
@@ -737,6 +893,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
             }
         }
 
+        orderProbe688.At(740);
         return null;
     }
 
@@ -746,14 +903,22 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// </summary>
     private string? DescribeConstReason(VariableSymbol symbol, string? noun = null)
     {
+        using var orderProbe747 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:748");
+        orderProbe747.At(749);
         var name = symbol.Name;
+        orderProbe747.At(750);
         var cause = Context.SemanticBinding.GetConstIneligibilityCause(symbol);
+        orderProbe747.At(751);
         var type = Context.SemanticBinding.GetVariableType(symbol);
+        orderProbe747.At(752);
         if (type is UnknownType)
             type = symbol.Type;
+        orderProbe747.At(754);
         var spelling = Context.SemanticBinding.GetConstDeclaredSpelling(symbol) ?? type.GetDisplayName();
+        orderProbe747.At(755);
         var slot = noun ?? "variable";
 
+        orderProbe747.At(757);
         return cause switch
         {
             ConstIneligibilityCause.OptionalType =>
@@ -779,13 +944,19 @@ internal class ConstantPositionValidator : ValidatingAstWalker
 
     private static bool IsStringOperand(BinaryOp binary, SemanticInfo semanticInfo)
     {
+        using var orderProbe780 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:781");
+        orderProbe780.At(782);
         var leftType = semanticInfo.GetExpressionType(AstHelper.UnwrapParenthesized(binary.Left));
+        orderProbe780.At(783);
         return leftType != null && TypeUtils.IsString(leftType);
     }
 
     private static bool IsStringTimesInt(BinaryOp binary, SemanticInfo semanticInfo)
     {
+        using var orderProbe786 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:787");
+        orderProbe786.At(788);
         var leftType = semanticInfo.GetExpressionType(AstHelper.UnwrapParenthesized(binary.Left));
+        orderProbe786.At(789);
         return leftType != null && TypeUtils.IsString(leftType);
     }
 
@@ -800,25 +971,35 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     {
         foreach (var decorator in decorators)
         {
+            using var orderProbe801 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:802");
+            orderProbe801.At(803);
             if (!decorator.IsBracketAttribute)
                 continue;
 
+            orderProbe801.At(806);
             var symbol = Context.SymbolTable.LookupType(decorator.Name);
+            orderProbe801.At(807);
             if (symbol is { IsSourceGenerator: true })
                 continue;
 
+            orderProbe801.At(810);
             ValidateDecoratorConstantArguments(decorator);
         }
     }
 
     private void ValidateDecoratorConstantArguments(Decorator decorator)
     {
+        using var orderProbe814 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:815");
+        orderProbe814.At(816);
         var semanticInfo = Context.SemanticInfo;
 
         // A method's attribute argument is checked in its type's body (plan-777361 D8), so N2's SPY0619 is judged there
         // before the constant position, as at a default: an argument that reads a name N2 refused is that refusal's alone.
+        orderProbe814.At(820);
         foreach (var arg in decorator.Arguments.Where(a => !ReadsOrderScopeAmbiguity(a, semanticInfo)))
         {
+            using var orderProbe820 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:821");
+            orderProbe820.At(822);
             var kind = ConstantDefaultClassifier.Classify(
                 arg,
                 constResolver: id => IsConstReferenceAdmissible(id, semanticInfo),
@@ -826,9 +1007,13 @@ internal class ConstantPositionValidator : ValidatingAstWalker
                     ConstEligibility.LowersToConstantExpression(node, semanticInfo),
                 memberConstResolver: member => IsMemberConstAdmissible(member, semanticInfo, atAttributeArgument: true));
 
+            orderProbe820.At(829);
             if (!ConstantDefaultClassifier.IsAdmitted(kind, AdmissionTable.DecoratorArgument))
             {
+                using var orderProbe829 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:830");
+                orderProbe829.At(831);
                 var message = DescribeDecoratorRefusal(arg, kind, semanticInfo);
+                orderProbe829.At(832);
                 AddError(
                     message,
                     arg.LineStart,
@@ -843,8 +1028,11 @@ internal class ConstantPositionValidator : ValidatingAstWalker
             }
         }
 
+        orderProbe814.At(846);
         foreach (var kwArg in decorator.KeywordArguments.Where(a => !ReadsOrderScopeAmbiguity(a.Value, semanticInfo)))
         {
+            using var orderProbe846 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:847");
+            orderProbe846.At(848);
             var kind = ConstantDefaultClassifier.Classify(
                 kwArg.Value,
                 constResolver: id => IsConstReferenceAdmissible(id, semanticInfo),
@@ -852,9 +1040,13 @@ internal class ConstantPositionValidator : ValidatingAstWalker
                     ConstEligibility.LowersToConstantExpression(node, semanticInfo),
                 memberConstResolver: member => IsMemberConstAdmissible(member, semanticInfo, atAttributeArgument: true));
 
+            orderProbe846.At(855);
             if (!ConstantDefaultClassifier.IsAdmitted(kind, AdmissionTable.DecoratorArgument))
             {
+                using var orderProbe855 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:856");
+                orderProbe855.At(857);
                 var message = DescribeDecoratorRefusal(kwArg.Value, kind, semanticInfo);
+                orderProbe855.At(858);
                 AddError(
                     message,
                     kwArg.Value.LineStart,
@@ -889,9 +1081,12 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// </summary>
     private bool PassesDecimal(Expression arg, SemanticInfo semanticInfo)
     {
+        using var orderProbe890 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:891");
+        orderProbe890.At(892);
         if (semanticInfo.GetExpressionType(arg) is { } typed and not UnknownType)
             return typed == SemanticType.Decimal;
 
+        orderProbe890.At(895);
         return AstHelper.UnwrapParenthesized(arg) switch
         {
             FloatLiteral literal => FloatLiteralClassifier.TypeOf(literal.Suffix) == SemanticType.Decimal,
@@ -910,7 +1105,10 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// <summary>Whether a <c>const</c> is of type <c>decimal</c>, by the type the analysis recorded for it.</summary>
     private bool IsDecimalConstant(VariableSymbol constant)
     {
+        using var orderProbe911 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:912");
+        orderProbe911.At(913);
         var type = Context.SemanticBinding.GetVariableType(constant);
+        orderProbe911.At(914);
         return (type is UnknownType ? constant.Type : type) == SemanticType.Decimal;
     }
 
@@ -922,15 +1120,22 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     private string DescribeDecoratorRefusal(
         Expression arg, EmittableConstantKind kind, SemanticInfo semanticInfo)
     {
+        using var orderProbe923 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:924");
+        orderProbe923.At(925);
         if (arg is Identifier id)
         {
+            using var orderProbe925 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:926");
+            orderProbe925.At(927);
             var sym = ResolveConstSymbol(id, semanticInfo);
+            orderProbe925.At(928);
             return sym == null
                 ? $"Variable reference '{id.Name}' is not a compile-time constant; use a literal or enum member access"
                 : DescribeConstReason(sym, "argument")!;
         }
 
+        orderProbe923.At(933);
         var reason = DescribeRefusalReason(kind, arg, semanticInfo, "argument");
+        orderProbe923.At(934);
         return reason == null
             ? "Decorator argument must be a compile-time constant"
             : $"Decorator argument must be a compile-time constant ({reason})";
@@ -946,7 +1151,10 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// </summary>
     private void ValidateConstantPattern(BindingPattern node)
     {
+        using var orderProbe947 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ConstantPositionValidator.cs:948");
+        orderProbe947.At(949);
         var constSym = Context.SemanticInfo.GetPatternConstantSymbol(node);
+        orderProbe947.At(950);
         if (constSym == null)
             return; // not a constant pattern — it's a capture binding
 
@@ -954,7 +1162,9 @@ internal class ConstantPositionValidator : ValidatingAstWalker
         if (ConstEligibility.IsCompileTimeConstant(Context.SemanticBinding, constSym))
             return;
 
+        orderProbe947.At(957);
         var reason = DescribeConstReason(constSym);
+        orderProbe947.At(958);
         var because = reason == null ? "" : $" ({reason})";
 
         {

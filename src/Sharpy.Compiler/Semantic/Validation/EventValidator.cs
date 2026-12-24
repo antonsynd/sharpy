@@ -27,10 +27,15 @@ internal class EventValidator : SemanticValidatorBase
 
     public override void Validate(Module module, SemanticContext context)
     {
+        using var orderProbe28 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("EventValidator.cs:29");
+        orderProbe28.At(30);
         _context = context;
+        orderProbe28.At(31);
         _logger = context.Logger;
+        orderProbe28.At(32);
         _logger.LogDebug("Starting event validation");
 
+        orderProbe28.At(34);
         foreach (var stmt in module.Body)
         {
             ValidateTypeStatement(stmt);
@@ -39,6 +44,7 @@ internal class EventValidator : SemanticValidatorBase
         // Rule 7 runs over every event regardless of what declares it — see the twin in
         // PropertyValidator. An event accessor receives exactly the one handler C# hands it as the
         // implicit `value`, so it has no argument list to vary (#1406).
+        orderProbe28.At(42);
         foreach (var eventDef in EnumerateAllEvents(module.Body))
             ValidateAccessorParameterShape(eventDef);
     }
@@ -79,18 +85,26 @@ internal class EventValidator : SemanticValidatorBase
     /// </summary>
     private void ValidateAccessorParameterShape(EventDef eventDef)
     {
+        using var orderProbe80 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("EventValidator.cs:81");
+        orderProbe80.At(82);
         if (!eventDef.IsFunctionStyle)
             return;
 
+        orderProbe80.At(85);
         var accessorWord = eventDef.Accessor == EventAccessor.Remove ? "remove" : "add";
 
+        orderProbe80.At(87);
         foreach (var param in eventDef.Parameters)
         {
+            using var orderProbe87 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("EventValidator.cs:88");
+            orderProbe87.At(89);
             if (string.Equals(param.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
                 continue;
+            orderProbe87.At(91);
             if (!param.IsVariadic)
                 continue;
 
+            orderProbe87.At(94);
             AddError(_context,
                 $"Variadic parameter '*{param.Name}' cannot appear in the '{accessorWord}' accessor of "
                 + $"event '{eventDef.Name}'. An event accessor receives exactly one handler from C# "
@@ -99,6 +113,7 @@ internal class EventValidator : SemanticValidatorBase
                 param.LineStart, param.ColumnStart,
                 code: DiagnosticCodes.Validation.AccessorParameterNotExpressible,
                 span: param.Span);
+            orderProbe87.At(102);
             return;
         }
     }
@@ -168,9 +183,12 @@ internal class EventValidator : SemanticValidatorBase
 
     private void ValidateTypeBody(string typeName, IReadOnlyList<Statement> body, TypeSymbol? ownerSymbol)
     {
+        using var orderProbe169 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("EventValidator.cs:170");
         // Collect events from the body
+        orderProbe169.At(172);
         var eventDefs = new List<EventDef>();
 
+        orderProbe169.At(174);
         foreach (var member in body)
         {
             switch (member)
@@ -182,29 +200,46 @@ internal class EventValidator : SemanticValidatorBase
         }
 
         // Group events by name to detect unpaired accessors
+        orderProbe169.At(185);
         var eventGroups = new Dictionary<string, List<EventDef>>();
+        orderProbe169.At(186);
         foreach (var eventDef in eventDefs)
         {
+            using var orderProbe186 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("EventValidator.cs:187");
+            orderProbe186.At(188);
             if (!eventGroups.TryGetValue(eventDef.Name, out var group))
             {
+                using var orderProbe188 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("EventValidator.cs:189");
+                orderProbe188.At(190);
                 group = new List<EventDef>();
+                orderProbe188.At(191);
                 eventGroups[eventDef.Name] = group;
             }
+            orderProbe186.At(193);
             group.Add(eventDef);
         }
 
         // Check each event definition
+        orderProbe169.At(197);
         foreach (var eventDef in eventDefs)
         {
+            using var orderProbe197 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("EventValidator.cs:198");
+            orderProbe197.At(199);
             ValidateAbstractEventBody(typeName, eventDef);
+            orderProbe197.At(200);
             ValidateFinalNotWithAbstractOrVirtual(typeName, eventDef);
+            orderProbe197.At(201);
             ValidateMixedEscapeOverride(eventDef, ownerSymbol);
         }
 
         // Check for unpaired function-style accessors and abstractness agreement
+        orderProbe169.At(205);
         foreach (var (eventName, group) in eventGroups)
         {
+            using var orderProbe205 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("EventValidator.cs:206");
+            orderProbe205.At(207);
             ValidateUnpairedAccessors(typeName, eventName, group);
+            orderProbe205.At(208);
             ValidateAccessorAbstractnessAgreement(typeName, eventName, group, ownerSymbol);
         }
     }
@@ -216,15 +251,22 @@ internal class EventValidator : SemanticValidatorBase
     /// </summary>
     private void ValidateMixedEscapeOverride(EventDef eventDef, TypeSymbol? ownerSymbol)
     {
+        using var orderProbe217 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("EventValidator.cs:218");
+        orderProbe217.At(219);
         if (ownerSymbol == null || !eventDef.Decorators.Any(d => d.Name == DecoratorNames.Override))
             return;
 
+        orderProbe217.At(222);
         foreach (var baseType in TypeHierarchyService.GetAllBaseTypes(ownerSymbol, _context.SemanticBinding))
         {
+            using var orderProbe222 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("EventValidator.cs:223");
+            orderProbe222.At(224);
             var baseEvent = baseType.Events.FirstOrDefault(e => e.Name == eventDef.Name);
+            orderProbe222.At(225);
             if (baseEvent == null)
                 continue;
 
+            orderProbe222.At(228);
             if (baseType.ClrType == null
                 && MemberClassification.MethodSpellingsDiffer(
                     eventDef.Name, baseEvent.IsNameBacktickEscaped, eventDef.IsNameBacktickEscaped))
@@ -238,15 +280,20 @@ internal class EventValidator : SemanticValidatorBase
                     code: DiagnosticCodes.Semantic.InvalidOverride,
                     span: eventDef.Span);
             }
+            orderProbe222.At(241);
             return;
         }
     }
 
     private void ValidateInterfaceEvents(string typeName, IReadOnlyList<Statement> body)
     {
+        using var orderProbe245 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("EventValidator.cs:246");
+        orderProbe245.At(247);
         var eventDefs = new List<EventDef>();
+        orderProbe245.At(248);
         var eventGroups = new Dictionary<string, List<EventDef>>();
 
+        orderProbe245.At(250);
         foreach (var member in body)
         {
             switch (member)
@@ -255,7 +302,10 @@ internal class EventValidator : SemanticValidatorBase
                     eventDefs.Add(eventDef);
                     if (!eventGroups.TryGetValue(eventDef.Name, out var group))
                     {
+                        using var orderProbe256 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("EventValidator.cs:257");
+                        orderProbe256.At(258);
                         group = new List<EventDef>();
+                        orderProbe256.At(259);
                         eventGroups[eventDef.Name] = group;
                     }
                     group.Add(eventDef);
@@ -263,11 +313,13 @@ internal class EventValidator : SemanticValidatorBase
             }
         }
 
+        orderProbe245.At(266);
         foreach (var eventDef in eventDefs)
         {
             ValidateAbstractEventBody(typeName, eventDef);
         }
 
+        orderProbe245.At(271);
         foreach (var (eventName, group) in eventGroups)
         {
             ValidateUnpairedAccessors(typeName, eventName, group);
@@ -279,16 +331,24 @@ internal class EventValidator : SemanticValidatorBase
     /// </summary>
     private void ValidateUnpairedAccessors(string typeName, string eventName, List<EventDef> group)
     {
+        using var orderProbe280 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("EventValidator.cs:281");
         // Only applies to function-style events
+        orderProbe280.At(283);
         if (!group.Any(e => e.IsFunctionStyle))
             return;
 
+        orderProbe280.At(286);
         bool hasAdd = group.Any(e => e.Accessor == EventAccessor.Add);
+        orderProbe280.At(287);
         bool hasRemove = group.Any(e => e.Accessor == EventAccessor.Remove);
 
+        orderProbe280.At(289);
         if (hasAdd && !hasRemove)
         {
+            using var orderProbe289 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("EventValidator.cs:290");
+            orderProbe289.At(291);
             var addDef = group.First(e => e.Accessor == EventAccessor.Add);
+            orderProbe289.At(292);
             AddError(_context,
                 $"Event '{eventName}' in '{typeName}' has an 'event add' accessor but no matching 'event remove'",
                 addDef.LineStart, addDef.ColumnStart,
@@ -297,7 +357,10 @@ internal class EventValidator : SemanticValidatorBase
         }
         else if (hasRemove && !hasAdd)
         {
+            using var orderProbe298 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("EventValidator.cs:299");
+            orderProbe298.At(300);
             var removeDef = group.First(e => e.Accessor == EventAccessor.Remove);
+            orderProbe298.At(301);
             AddError(_context,
                 $"Event '{eventName}' in '{typeName}' has an 'event remove' accessor but no matching 'event add'",
                 removeDef.LineStart, removeDef.ColumnStart,
@@ -312,12 +375,17 @@ internal class EventValidator : SemanticValidatorBase
     /// </summary>
     private void ValidateAbstractEventBody(string typeName, EventDef eventDef)
     {
+        using var orderProbe313 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("EventValidator.cs:314");
+        orderProbe313.At(315);
         bool isAbstract = Shared.MemberClassification.HasAbstractDecorator(eventDef.Decorators);
+        orderProbe313.At(316);
         if (!isAbstract || !eventDef.IsFunctionStyle)
             return;
 
+        orderProbe313.At(319);
         bool isEllipsisBody = AstHelper.IsAbstractStubBody(eventDef.Body);
 
+        orderProbe313.At(321);
         if (!isEllipsisBody)
         {
             AddError(_context,
@@ -333,13 +401,19 @@ internal class EventValidator : SemanticValidatorBase
     /// </summary>
     private void ValidateFinalNotWithAbstractOrVirtual(string typeName, EventDef eventDef)
     {
+        using var orderProbe334 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("EventValidator.cs:335");
+        orderProbe334.At(336);
         bool isFinal = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Final);
+        orderProbe334.At(337);
         if (!isFinal)
             return;
 
+        orderProbe334.At(340);
         bool isAbstract = Shared.MemberClassification.HasAbstractDecorator(eventDef.Decorators);
+        orderProbe334.At(341);
         bool isVirtual = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Virtual);
 
+        orderProbe334.At(343);
         if (isAbstract)
         {
             AddError(_context,
@@ -349,6 +423,7 @@ internal class EventValidator : SemanticValidatorBase
                 span: eventDef.Span);
         }
 
+        orderProbe334.At(352);
         if (isVirtual)
         {
             AddError(_context,
@@ -365,26 +440,39 @@ internal class EventValidator : SemanticValidatorBase
     private void ValidateAccessorAbstractnessAgreement(
         string typeName, string eventName, List<EventDef> group, TypeSymbol? ownerSymbol)
     {
+        using var orderProbe366 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("EventValidator.cs:367");
+        orderProbe366.At(368);
         if (group.Count < 2 || !group.Any(e => e.IsFunctionStyle))
             return;
 
+        orderProbe366.At(371);
         bool ownerIsAbstract = ownerSymbol?.IsAbstract == true;
 
+        orderProbe366.At(373);
         bool hasAbstract = false;
+        orderProbe366.At(374);
         bool hasConcrete = false;
+        orderProbe366.At(375);
         foreach (var eventDef in group)
         {
+            using var orderProbe375 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("EventValidator.cs:376");
+            orderProbe375.At(377);
             bool isAbstract = Shared.MemberClassification.IsAbstract(
                 eventDef, ownerSymbol?.TypeKind ?? TypeKind.Class, ownerIsAbstract);
+            orderProbe375.At(379);
             if (isAbstract)
                 hasAbstract = true;
             else
                 hasConcrete = true;
         }
 
+        orderProbe366.At(385);
         if (hasAbstract && hasConcrete)
         {
+            using var orderProbe385 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("EventValidator.cs:386");
+            orderProbe385.At(387);
             var first = group[0];
+            orderProbe385.At(388);
             AddError(_context,
                 $"Event '{eventName}' in '{typeName}' has accessors that disagree about abstractness — "
                 + "all accessors must be abstract or all must be concrete",

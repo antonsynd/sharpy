@@ -26,10 +26,14 @@ internal class FinalFieldValidator : SemanticValidatorBase
 
     public override void Validate(Module module, SemanticContext context)
     {
+        using var orderProbe27 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("FinalFieldValidator.cs:28");
+        orderProbe27.At(29);
         _logger = context.Logger;
+        orderProbe27.At(30);
         _logger.LogDebug("Starting @final field validation");
 
         // Validate module-level statements (and walk nested function bodies for @final on locals)
+        orderProbe27.At(33);
         foreach (var stmt in module.Body)
         {
             ValidateModuleStatement(stmt, context);
@@ -68,13 +72,17 @@ internal class FinalFieldValidator : SemanticValidatorBase
     /// </summary>
     private void ValidateTypeBody(Statement declaration, string typeName, IReadOnlyList<Statement> body, bool isStruct, SemanticContext context)
     {
+        using var orderProbe69 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("FinalFieldValidator.cs:70");
         // Look up the declaring type symbol. It carries the field IsFinal flags set during name
         // resolution. Through NestedTypes, not by bare name — the bare lookup cannot see a nested
         // type, and a null symbol here means an empty field set, i.e. no rules (#1461).
+        orderProbe69.At(74);
         var typeSymbol = context.LookupDeclaredType(declaration, typeName);
 
         // Collect @final field names declared *directly* on this type.
+        orderProbe69.At(77);
         var ownFinalFields = new HashSet<string>();
+        orderProbe69.At(78);
         if (typeSymbol != null)
         {
             foreach (var field in typeSymbol.Fields)
@@ -85,7 +93,9 @@ internal class FinalFieldValidator : SemanticValidatorBase
         }
 
         // Collect @final field names inherited from base classes (still off-limits in derived __init__).
+        orderProbe69.At(88);
         var inheritedFinalFields = new HashSet<string>();
+        orderProbe69.At(89);
         if (typeSymbol != null && !isStruct)
         {
             foreach (var baseType in TypeHierarchyService.GetAllBaseTypes(typeSymbol, context.SemanticBinding))
@@ -98,13 +108,17 @@ internal class FinalFieldValidator : SemanticValidatorBase
             }
         }
 
+        orderProbe69.At(101);
         foreach (var member in body)
         {
             switch (member)
             {
                 case FunctionDef method:
                     {
+                        using var orderProbe105 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("FinalFieldValidator.cs:106");
+                        orderProbe105.At(107);
                         bool isConstructor = method.Name == DunderNames.Init;
+                        orderProbe105.At(108);
                         var forbidden = isConstructor
                             ? inheritedFinalFields                 // in __init__: only inherited finals are off-limits
                             : Union(ownFinalFields, inheritedFinalFields); // elsewhere: all finals are off-limits
@@ -115,7 +129,9 @@ internal class FinalFieldValidator : SemanticValidatorBase
                         }
 
                         // Also scan method bodies for @final on local variable declarations.
+                        orderProbe105.At(118);
                         WalkForFinalLocalDeclarations(method.Body, context);
+                        orderProbe105.At(119);
                         break;
                     }
                 case PropertyDef propDef:
@@ -156,6 +172,8 @@ internal class FinalFieldValidator : SemanticValidatorBase
     {
         foreach (var stmt in statements)
         {
+            using var orderProbe157 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("FinalFieldValidator.cs:158");
+            orderProbe157.At(159);
             if (stmt is Assignment assign
                 && assign.Target is MemberAccess { Object: Identifier { Name: PythonNames.Self }, Member: var member }
                 && forbiddenFields.Contains(member))
@@ -167,6 +185,7 @@ internal class FinalFieldValidator : SemanticValidatorBase
                     span: assign.Span);
             }
 
+            orderProbe157.At(170);
             foreach (var child in GetChildStatements(stmt))
             {
                 WalkForFinalAssignments(child, forbiddenFields, typeName, context);
@@ -182,9 +201,14 @@ internal class FinalFieldValidator : SemanticValidatorBase
     {
         foreach (var stmt in statements)
         {
+            using var orderProbe183 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("FinalFieldValidator.cs:184");
+            orderProbe183.At(185);
             if (stmt is VariableDeclaration varDecl)
             {
+                using var orderProbe185 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("FinalFieldValidator.cs:186");
+                orderProbe185.At(187);
                 var finalDecorator = varDecl.Decorators.FirstOrDefault(d => d.Name == DecoratorNames.Final);
+                orderProbe185.At(188);
                 if (finalDecorator != null)
                 {
                     AddError(context,
@@ -196,6 +220,7 @@ internal class FinalFieldValidator : SemanticValidatorBase
                 }
             }
 
+            orderProbe183.At(199);
             foreach (var child in GetChildStatements(stmt))
             {
                 WalkForFinalLocalDeclarations(child, context);
@@ -205,12 +230,18 @@ internal class FinalFieldValidator : SemanticValidatorBase
 
     private static HashSet<string> Union(HashSet<string> a, HashSet<string> b)
     {
+        using var orderProbe206 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("FinalFieldValidator.cs:207");
+        orderProbe206.At(208);
         if (b.Count == 0)
             return a;
+        orderProbe206.At(210);
         if (a.Count == 0)
             return b;
+        orderProbe206.At(212);
         var combined = new HashSet<string>(a);
+        orderProbe206.At(213);
         combined.UnionWith(b);
+        orderProbe206.At(214);
         return combined;
     }
 

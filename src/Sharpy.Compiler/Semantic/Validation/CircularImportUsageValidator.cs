@@ -22,19 +22,28 @@ internal class CircularImportUsageValidator : ValidatingAstWalker
 
     public override void Validate(Module module, SemanticContext context)
     {
+        using var orderProbe23 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("CircularImportUsageValidator.cs:24");
+        orderProbe23.At(25);
         _deferredSymbols = context.DeferredCycleSymbols;
+        orderProbe23.At(26);
         _genericReferenceNames.Clear();
+        orderProbe23.At(27);
         if (_deferredSymbols == null || _deferredSymbols.Count == 0)
             return;
 
         // Only enforce annotation-only usage in files that are part of the cycle
+        orderProbe23.At(31);
         if (context.DeferredCycleFiles != null && context.CurrentFilePath != null)
         {
+            using var orderProbe31 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("CircularImportUsageValidator.cs:32");
+            orderProbe31.At(33);
             var normalizedPath = PathNormalizer.Normalize(context.CurrentFilePath);
+            orderProbe31.At(34);
             if (!context.DeferredCycleFiles.Contains(normalizedPath))
                 return;
         }
 
+        orderProbe23.At(38);
         base.Validate(module, context);
     }
 
@@ -56,20 +65,29 @@ internal class CircularImportUsageValidator : ValidatingAstWalker
 
     public override void VisitIndexAccess(IndexAccess node)
     {
+        using var orderProbe57 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("CircularImportUsageValidator.cs:58");
+        orderProbe57.At(59);
         if (Context.SemanticInfo.GetGenericReference(node) != null)
         {
+            using var orderProbe59 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("CircularImportUsageValidator.cs:60");
+            orderProbe59.At(61);
             if (node.Object is Identifier callee)
                 _genericReferenceNames.Add(callee);
+            orderProbe59.At(63);
             CollectTypeArgumentNames(node.Index);
         }
 
+        orderProbe57.At(66);
         base.VisitIndexAccess(node);
     }
 
     private void CollectTypeArgumentNames(Node node)
     {
+        using var orderProbe69 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("CircularImportUsageValidator.cs:70");
+        orderProbe69.At(71);
         if (node is Identifier name)
             _genericReferenceNames.Add(name);
+        orderProbe69.At(73);
         foreach (var child in node.GetChildNodes())
         {
             if (child != null)
@@ -79,9 +97,14 @@ internal class CircularImportUsageValidator : ValidatingAstWalker
 
     public override void VisitIdentifier(Identifier node)
     {
+        using var orderProbe80 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("CircularImportUsageValidator.cs:81");
+        orderProbe80.At(82);
         if (_deferredSymbols?.Contains(node.Name) == true && !_genericReferenceNames.Contains(node))
         {
+            using var orderProbe82 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("CircularImportUsageValidator.cs:83");
+            orderProbe82.At(84);
             var symbol = Context.SemanticInfo.GetIdentifierSymbol(node);
+            orderProbe82.At(85);
             if (symbol is TypeSymbol)
             {
                 AddError(
@@ -94,24 +117,34 @@ internal class CircularImportUsageValidator : ValidatingAstWalker
             }
         }
 
+        orderProbe80.At(97);
         base.VisitIdentifier(node);
     }
 
     public override void VisitClassDef(ClassDef node)
     {
+        using var orderProbe100 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("CircularImportUsageValidator.cs:101");
+        orderProbe100.At(102);
         CheckBaseClassesForCircularImport(node.Name, node.BaseClasses, node.LineStart, node.ColumnStart, node.Span);
+        orderProbe100.At(103);
         base.VisitClassDef(node);
     }
 
     public override void VisitStructDef(StructDef node)
     {
+        using var orderProbe106 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("CircularImportUsageValidator.cs:107");
+        orderProbe106.At(108);
         CheckBaseClassesForCircularImport(node.Name, node.BaseClasses, node.LineStart, node.ColumnStart, node.Span);
+        orderProbe106.At(109);
         base.VisitStructDef(node);
     }
 
     public override void VisitInterfaceDef(InterfaceDef node)
     {
+        using var orderProbe112 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("CircularImportUsageValidator.cs:113");
+        orderProbe112.At(114);
         CheckBaseClassesForCircularImport(node.Name, node.BaseInterfaces, node.LineStart, node.ColumnStart, node.Span);
+        orderProbe112.At(115);
         base.VisitInterfaceDef(node);
     }
 

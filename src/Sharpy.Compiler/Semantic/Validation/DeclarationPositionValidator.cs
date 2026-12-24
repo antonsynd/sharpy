@@ -127,14 +127,18 @@ internal sealed class DeclarationPositionValidator : ValidatingAstWalker
         /// name stands earlier in this same block.</summary>
         public bool Conflicts(string name)
         {
+            using var orderProbe128 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DeclarationPositionValidator.cs:129");
+            orderProbe128.At(130);
             if (Declared.Contains(name) || DeclaredBelow.Contains(name) || Aliases.Contains(name))
                 return true;
+            orderProbe128.At(132);
             for (var ancestor = Parent; ancestor != null; ancestor = ancestor.Parent)
             {
                 if (ancestor.Declared.Contains(name))
                     return true;
             }
 
+            orderProbe128.At(138);
             return false;
         }
     }
@@ -157,7 +161,10 @@ internal sealed class DeclarationPositionValidator : ValidatingAstWalker
 
     public override void VisitPropertyDef(PropertyDef node)
     {
+        using var orderProbe158 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DeclarationPositionValidator.cs:159");
+        orderProbe158.At(160);
         WalkBody(node.Body, DeclarationSlot.FunctionBody);
+        orderProbe158.At(161);
         foreach (var observer in node.Observers)
             WalkBody(observer.Body, DeclarationSlot.FunctionBody);
     }
@@ -168,34 +175,53 @@ internal sealed class DeclarationPositionValidator : ValidatingAstWalker
 
     public override void VisitIfStatement(IfStatement node)
     {
+        using var orderProbe169 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DeclarationPositionValidator.cs:170");
+        orderProbe169.At(171);
         var block = BlockOf(_enclosing);
+        orderProbe169.At(172);
         WalkBody(node.ThenBody, block);
+        orderProbe169.At(173);
         foreach (var elif in node.ElifClauses)
             WalkBody(elif.Body, block);
+        orderProbe169.At(175);
         WalkBody(node.ElseBody, block);
     }
 
     public override void VisitWhileStatement(WhileStatement node)
     {
+        using var orderProbe178 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DeclarationPositionValidator.cs:179");
+        orderProbe178.At(180);
         var block = BlockOf(_enclosing);
+        orderProbe178.At(181);
         WalkBody(node.Body, block);
+        orderProbe178.At(182);
         WalkBody(node.ElseBody, block);
     }
 
     public override void VisitForStatement(ForStatement node)
     {
+        using var orderProbe185 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DeclarationPositionValidator.cs:186");
+        orderProbe185.At(187);
         var block = BlockOf(_enclosing);
+        orderProbe185.At(188);
         WalkBody(node.Body, block);
+        orderProbe185.At(189);
         WalkBody(node.ElseBody, block);
     }
 
     public override void VisitTryStatement(TryStatement node)
     {
+        using var orderProbe192 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DeclarationPositionValidator.cs:193");
+        orderProbe192.At(194);
         var block = BlockOf(_enclosing);
+        orderProbe192.At(195);
         WalkBody(node.Body, block);
+        orderProbe192.At(196);
         foreach (var handler in node.Handlers)
             WalkBody(handler.Body, block);
+        orderProbe192.At(198);
         WalkBody(node.ElseBody, block);
+        orderProbe192.At(199);
         WalkBody(node.FinallyBody, block);
     }
 
@@ -205,7 +231,10 @@ internal sealed class DeclarationPositionValidator : ValidatingAstWalker
 
     public override void VisitMatchStatement(MatchStatement node)
     {
+        using var orderProbe206 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DeclarationPositionValidator.cs:207");
+        orderProbe206.At(208);
         var block = BlockOf(_enclosing);
+        orderProbe206.At(209);
         foreach (var matchCase in node.Cases)
             WalkBody(matchCase.Body, block);
     }
@@ -225,14 +254,20 @@ internal sealed class DeclarationPositionValidator : ValidatingAstWalker
     /// </summary>
     public override void DefaultVisit(Node node)
     {
+        using var orderProbe226 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DeclarationPositionValidator.cs:227");
+        orderProbe226.At(228);
         var children = node.GetChildNodes().OfType<Statement>().ToImmutableArray();
+        orderProbe226.At(229);
         if (children.Length > 0)
             WalkBody(children, BlockOf(_enclosing));
     }
 
     private void WalkBody(ImmutableArray<Statement> body, DeclarationSlot position)
     {
+        using var orderProbe233 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DeclarationPositionValidator.cs:234");
+        orderProbe233.At(235);
         var saved = _enclosing;
+        orderProbe233.At(236);
         var block = position switch
         {
             DeclarationSlot.FunctionBody => new DefBlock(parent: null),
@@ -240,21 +275,33 @@ internal sealed class DeclarationPositionValidator : ValidatingAstWalker
                 => new DefBlock(_defBlocks.Count > 0 ? _defBlocks.Peek() : null),
             _ => null,
         };
+        orderProbe233.At(243);
         _defBlocks.Push(block);
+        orderProbe233.At(244);
         foreach (var statement in body)
         {
+            using var orderProbe244 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DeclarationPositionValidator.cs:245");
+            orderProbe244.At(246);
             ClassifyDeclaration(statement, position);
+            orderProbe244.At(247);
             _enclosing = position;
+            orderProbe244.At(248);
             Visit(statement);
         }
 
+        orderProbe233.At(251);
         _defBlocks.Pop();
+        orderProbe233.At(252);
         if (block?.Parent is { } parent)
         {
+            using var orderProbe252 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DeclarationPositionValidator.cs:253");
+            orderProbe252.At(254);
             parent.DeclaredBelow.UnionWith(block.Declared);
+            orderProbe252.At(255);
             parent.DeclaredBelow.UnionWith(block.DeclaredBelow);
         }
 
+        orderProbe233.At(258);
         _enclosing = saved;
     }
 
@@ -273,7 +320,10 @@ internal sealed class DeclarationPositionValidator : ValidatingAstWalker
     /// </summary>
     private void ClassifyDeclaration(Statement statement, DeclarationSlot position)
     {
+        using var orderProbe274 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DeclarationPositionValidator.cs:275");
+        orderProbe274.At(276);
         var stmt = statement.UnwrapDecorated();
+        orderProbe274.At(277);
         switch (stmt)
         {
             case ClassDef when !IsTypeDeclaring(position):
@@ -359,15 +409,22 @@ internal sealed class DeclarationPositionValidator : ValidatingAstWalker
     /// </summary>
     private void DeclareNestedDef(FunctionDef def)
     {
+        using var orderProbe360 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DeclarationPositionValidator.cs:361");
+        orderProbe360.At(362);
         if (_defBlocks.Count == 0 || _defBlocks.Peek() is not { } block)
             return;
 
+        orderProbe360.At(365);
         if (block.Conflicts(def.Name))
         {
+            using var orderProbe365 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DeclarationPositionValidator.cs:366");
+            orderProbe365.At(367);
             RefuseRedeclaredDef(def);
+            orderProbe365.At(368);
             return;
         }
 
+        orderProbe360.At(371);
         block.Declared.Add(def.Name);
     }
 
@@ -404,6 +461,8 @@ internal sealed class DeclarationPositionValidator : ValidatingAstWalker
     /// </summary>
     internal static string MemberMessage(string kind, DeclarationSlot position)
     {
+        using var orderProbe405 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DeclarationPositionValidator.cs:406");
+        orderProbe405.At(407);
         var where = position switch
         {
             DeclarationSlot.FunctionBody => "inside a function",
@@ -411,6 +470,7 @@ internal sealed class DeclarationPositionValidator : ValidatingAstWalker
             DeclarationSlot.ModuleBody => "in the module body",
             _ => "inside a block",
         };
+        orderProbe405.At(414);
         return kind == "event"
             ? $"an event declaration is not allowed {where}; an event is only allowed in a class, struct or interface body"
             : $"a property declaration is not allowed {where}; declare it in a class, struct or interface body, or at module level";
@@ -424,12 +484,15 @@ internal sealed class DeclarationPositionValidator : ValidatingAstWalker
     /// <summary>The SPY0708 text for an import outside the module body (R-CS).</summary>
     internal static string ImportMessage(DeclarationSlot position)
     {
+        using var orderProbe425 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DeclarationPositionValidator.cs:426");
+        orderProbe425.At(427);
         var where = position switch
         {
             DeclarationSlot.FunctionBody => "function",
             DeclarationSlot.TypeBody => "class body",
             _ => "block",
         };
+        orderProbe425.At(433);
         return $"an import is not allowed inside a {where}; import at module level";
     }
 }

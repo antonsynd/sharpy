@@ -52,17 +52,24 @@ internal partial class DecoratorValidator
     /// </summary>
     private static IReadOnlyList<string> CollectImportedClrNamespaces(Module module)
     {
+        using var orderProbe53 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.BracketAttributes.cs:54");
+        orderProbe53.At(55);
         var namespaces = new List<string>();
 
         void AddModule(string moduleName)
         {
+            using var orderProbe57 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.BracketAttributes.cs:58");
+            orderProbe57.At(59);
             if (string.IsNullOrEmpty(moduleName) || !IsNetFrameworkModule(moduleName))
                 return;
+            orderProbe57.At(61);
             var converted = ConvertModuleNameToNamespace(moduleName);
+            orderProbe57.At(62);
             if (converted.Length > 0 && !namespaces.Contains(converted, StringComparer.Ordinal))
                 namespaces.Add(converted);
         }
 
+        orderProbe53.At(66);
         foreach (var bodyStatement in module.Body)
         {
             // An import can carry decorators, in which case the parser wraps it — scan through
@@ -83,12 +90,16 @@ internal partial class DecoratorValidator
             }
         }
 
+        orderProbe53.At(86);
         return namespaces;
     }
 
     private static bool IsNetFrameworkModule(string moduleName)
     {
+        using var orderProbe89 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.BracketAttributes.cs:90");
+        orderProbe89.At(91);
         var firstPart = moduleName.Split('.')[0].ToLowerInvariant();
+        orderProbe89.At(92);
         return Array.IndexOf(NetFrameworkModulePrefixes, firstPart) >= 0;
     }
 
@@ -101,7 +112,10 @@ internal partial class DecoratorValidator
     /// </summary>
     internal static string ConvertModuleNameToNamespace(string moduleName)
     {
+        using var orderProbe102 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.BracketAttributes.cs:103");
+        orderProbe102.At(104);
         var parts = moduleName.Split('.', StringSplitOptions.RemoveEmptyEntries);
+        orderProbe102.At(105);
         return string.Join(".", parts.Select(NameMangler.ToNamespacePart));
     }
 
@@ -112,16 +126,24 @@ internal partial class DecoratorValidator
     /// </summary>
     private static string? MangledBracketAttributeName(Decorator decorator)
     {
+        using var orderProbe113 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.BracketAttributes.cs:114");
+        orderProbe113.At(115);
         if (decorator.QualifiedParts.Length == 0)
             return null;
 
+        orderProbe113.At(118);
         var parts = new string[decorator.QualifiedParts.Length];
+        orderProbe113.At(119);
         for (var i = 0; i < decorator.QualifiedParts.Length; i++)
         {
+            using var orderProbe119 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.BracketAttributes.cs:120");
+            orderProbe119.At(121);
             var isEscaped = decorator.BacktickEscapedParts.Length > i && decorator.BacktickEscapedParts[i];
+            orderProbe119.At(122);
             parts[i] = NameCasing.ResolveType(decorator.QualifiedParts[i], isEscaped);
         }
 
+        orderProbe113.At(125);
         return string.Join(".", parts);
     }
 
@@ -136,28 +158,38 @@ internal partial class DecoratorValidator
     /// </summary>
     private void ValidateBracketAttributeResolves(Decorator decorator)
     {
+        using var orderProbe137 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.BracketAttributes.cs:138");
+        orderProbe137.At(139);
         var mangled = MangledBracketAttributeName(decorator);
+        orderProbe137.At(140);
         if (mangled == null)
             return;
 
+        orderProbe137.At(143);
         if (ResolvesToDeclaredType(decorator, mangled))
             return;
 
         // The proof now includes the project's own references (#1492), so a type living only in a
         // .spyproj <Reference> resolves here instead of being refused by a proof that never looked
         // where it lives.
+        orderProbe137.At(149);
         AttributeResolver.SetReferenceClosure(Context.ReferenceClosure);
 
+        orderProbe137.At(151);
         if (AttributeResolver.ResolvesToClrType(mangled, _importedClrNamespaces))
         {
+            using var orderProbe151 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.BracketAttributes.cs:152");
             // Resolves as a CLR attribute. If it resolves ONLY through one of the file's imported
             // namespaces (no bare or always-in-scope spelling does), record that namespace so
             // UnusedImportValidator counts the import that brings it into scope as used (#1429). A
             // name reachable via an always-in-scope namespace records nothing, so a redundant import
             // there is still (correctly) reported unused.
+            orderProbe151.At(158);
             var requiredImport = AttributeResolver.RequiredImportNamespace(mangled, _importedClrNamespaces);
+            orderProbe151.At(159);
             if (requiredImport != null)
                 Context.SemanticInfo.SetBracketAttributeResolvedNamespace(decorator, requiredImport);
+            orderProbe151.At(161);
             return;
         }
 
@@ -172,10 +204,13 @@ internal partial class DecoratorValidator
         // #1146 leak — CS0246 behind SPY0908 instead of a clean diagnostic — for every project
         // with any reference at all. The negative cell in BracketAttributeResolutionTests pins
         // this distinction (#1492).
+        orderProbe137.At(175);
         if (AttributeResolver.HasUnprobedReferences)
             return;
 
+        orderProbe137.At(178);
         var attempted = $"'{mangled}' or '{mangled}Attribute'";
+        orderProbe137.At(179);
         var message =
             $"Bracket attribute '@[{decorator.Name}]' names no attribute type that is in scope: " +
             $"looked for {attempted}.";
@@ -183,6 +218,7 @@ internal partial class DecoratorValidator
         // '@[abstract]' and its siblings are one keystroke from the Sharpy modifier decorators,
         // and bracket syntax deliberately does NOT mean the decorator (#1373) — say so, because
         // the mangled-name message alone reads as a spelling problem.
+        orderProbe137.At(186);
         if (AllKnownDecorators.Contains(decorator.Name))
         {
             message += $" Did you mean the '@{decorator.Name}' decorator? " +
@@ -193,6 +229,7 @@ internal partial class DecoratorValidator
             message += " Check the spelling, or import the namespace that declares the attribute.";
         }
 
+        orderProbe137.At(196);
         AddError(
             message,
             decorator.LineStart,
@@ -209,6 +246,8 @@ internal partial class DecoratorValidator
     /// </summary>
     private bool ResolvesToDeclaredType(Decorator decorator, string mangled)
     {
+        using var orderProbe210 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.BracketAttributes.cs:211");
+        orderProbe210.At(212);
         foreach (var candidate in new[] { decorator.Name, mangled, mangled + "Attribute" })
         {
             if (Context.SymbolTable.LookupType(candidate) != null)
@@ -217,10 +256,15 @@ internal partial class DecoratorValidator
 
         // A qualified spelling may name a type through a module prefix the symbol table holds
         // under its bare name; the last segment is the type itself.
+        orderProbe210.At(220);
         var lastDot = mangled.LastIndexOf('.');
+        orderProbe210.At(221);
         if (lastDot >= 0 && lastDot < mangled.Length - 1)
         {
+            using var orderProbe221 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("DecoratorValidator.BracketAttributes.cs:222");
+            orderProbe221.At(223);
             var lastPart = mangled.Substring(lastDot + 1);
+            orderProbe221.At(224);
             if (Context.SymbolTable.LookupType(lastPart) != null
                 || Context.SymbolTable.LookupType(lastPart + "Attribute") != null)
             {
@@ -228,6 +272,7 @@ internal partial class DecoratorValidator
             }
         }
 
+        orderProbe210.At(231);
         return false;
     }
 }

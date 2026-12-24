@@ -11,9 +11,13 @@ internal class MatchArmOrderValidator : SemanticValidatorBase
 
     public override void Validate(Module module, SemanticContext context)
     {
+        using var orderProbe12 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("MatchArmOrderValidator.cs:13");
+        orderProbe12.At(14);
         var visitor = new MatchCollector();
+        orderProbe12.At(15);
         visitor.Visit(module);
 
+        orderProbe12.At(17);
         foreach (var matchStmt in visitor.MatchStatements)
         {
             CheckArms(
@@ -21,6 +25,7 @@ internal class MatchArmOrderValidator : SemanticValidatorBase
                 matchStmt.Cases.Select(c => (c.Pattern, c.Guard)).ToList());
         }
 
+        orderProbe12.At(24);
         foreach (var matchExpr in visitor.MatchExpressions)
         {
             CheckArms(
@@ -33,37 +38,54 @@ internal class MatchArmOrderValidator : SemanticValidatorBase
         SemanticContext context,
         IReadOnlyList<(Pattern Pattern, Expression? Guard)> arms)
     {
+        using var orderProbe34 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("MatchArmOrderValidator.cs:35");
+        orderProbe34.At(36);
         for (int i = 0; i < arms.Count - 1; i++)
         {
+            using var orderProbe36 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("MatchArmOrderValidator.cs:37");
+            orderProbe36.At(38);
             var (pattern, guard) = arms[i];
+            orderProbe36.At(39);
             if (guard != null)
                 continue;
+            orderProbe36.At(41);
             if (!ExhaustivenessHelper.IsIrrefutable(pattern, context.SemanticInfo))
                 continue;
 
             // A class-pattern head — `case C():`, `case C(v):` or `case C(f=v):` — that is total over
             // the scrutinee, routed through the ONE classifier (DD9). Wildcard/binding totals are NOT
             // heads, so they fall through and are always reported below.
+            orderProbe36.At(47);
             bool isTotalTypePattern = PatternHead.TryGet(pattern, out var totalHead)
                 && context.SemanticInfo?.GetPatternCoverage(totalHead.Lodge) == PatternCoverage.Total;
+            orderProbe36.At(49);
             if (isTotalTypePattern)
             {
+                using var orderProbe49 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("MatchArmOrderValidator.cs:50");
+                orderProbe49.At(51);
                 bool hasRefutableFollower = false;
+                orderProbe49.At(52);
                 for (int j = i + 1; j < arms.Count; j++)
                 {
                     if (arms[j].Guard != null
                         || !ExhaustivenessHelper.IsIrrefutable(arms[j].Pattern, context.SemanticInfo))
                     {
+                        using var orderProbe55 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("MatchArmOrderValidator.cs:56");
+                        orderProbe55.At(57);
                         hasRefutableFollower = true;
+                        orderProbe55.At(58);
                         break;
                     }
                 }
+                orderProbe49.At(61);
                 if (!hasRefutableFollower)
                     continue;
             }
 
+            orderProbe36.At(65);
             var description = ExhaustivenessHelper.DescribeIrrefutable(pattern, context.SemanticInfo)
                 ?? "pattern";
+            orderProbe36.At(67);
             AddError(
                 context,
                 $"{description} makes remaining patterns unreachable",
@@ -82,30 +104,46 @@ internal class MatchArmOrderValidator : SemanticValidatorBase
         // is not total, which is exactly why these arms went unreported. The requirement is that the
         // earlier pattern refutes on its TYPE ALONE (CoversItsRecordedType) — a literal or a
         // refutable sub-pattern also refutes on a value, and then the later arm stays reachable.
+        orderProbe34.At(85);
         for (int i = 0; i < arms.Count - 1; i++)
         {
+            using var orderProbe85 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("MatchArmOrderValidator.cs:86");
+            orderProbe85.At(87);
             var (pattern, guard) = arms[i];
+            orderProbe85.At(88);
             if (guard != null)
                 continue;
+            orderProbe85.At(90);
             if (ExhaustivenessHelper.IsIrrefutable(pattern, context.SemanticInfo))
                 continue;
+            orderProbe85.At(92);
             if (!CoversItsRecordedType(pattern, context.SemanticInfo))
                 continue;
 
+            orderProbe85.At(95);
             var earlierType = GetPatternRecordedType(pattern, context.SemanticInfo);
+            orderProbe85.At(96);
             if (earlierType == null)
                 continue;
 
+            orderProbe85.At(99);
             for (int j = i + 1; j < arms.Count; j++)
             {
+                using var orderProbe99 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("MatchArmOrderValidator.cs:100");
+                orderProbe99.At(101);
                 if (arms[j].Guard != null)
                     continue;
+                orderProbe99.At(103);
                 var laterType = SubsumedLaterType(earlierType, arms[j].Pattern, context.SemanticInfo);
+                orderProbe99.At(104);
                 if (laterType != null)
                 {
+                    using var orderProbe104 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("MatchArmOrderValidator.cs:105");
+                    orderProbe104.At(106);
                     var laterDescription = PatternHead.Unwrap(arms[j].Pattern) is OrPattern
                         ? "every alternative of this or-pattern"
                         : $"this '{laterType.GetDisplayName()}' pattern";
+                    orderProbe104.At(109);
                     AddError(
                         context,
                         $"This arm is unreachable: an earlier arm matches every "
@@ -131,21 +169,34 @@ internal class MatchArmOrderValidator : SemanticValidatorBase
     private static SemanticType? SubsumedLaterType(
         SemanticType earlierType, Pattern later, SemanticInfo? info)
     {
+        using var orderProbe132 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("MatchArmOrderValidator.cs:133");
+        orderProbe132.At(134);
         later = PatternHead.Unwrap(later);
+        orderProbe132.At(135);
         if (later is OrPattern orPattern)
         {
+            using var orderProbe135 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("MatchArmOrderValidator.cs:136");
+            orderProbe135.At(137);
             SemanticType? first = null;
+            orderProbe135.At(138);
             foreach (var alternative in orPattern.Alternatives)
             {
+                using var orderProbe138 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("MatchArmOrderValidator.cs:139");
+                orderProbe138.At(140);
                 var alternativeType = SubsumedLaterType(earlierType, alternative, info);
+                orderProbe138.At(141);
                 if (alternativeType == null)
                     return null;
+                orderProbe138.At(143);
                 first ??= alternativeType;
             }
+            orderProbe135.At(145);
             return first;
         }
 
+        orderProbe132.At(148);
         var laterType = GetPatternRecordedType(later, info);
+        orderProbe132.At(149);
         return TypeSubsumes(earlierType, laterType) ? laterType : null;
     }
 
@@ -174,9 +225,13 @@ internal class MatchArmOrderValidator : SemanticValidatorBase
     /// </summary>
     private static SemanticType? GetPatternRecordedType(Pattern pattern, SemanticInfo? info)
     {
+        using var orderProbe175 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("MatchArmOrderValidator.cs:176");
+        orderProbe175.At(177);
         pattern = PatternHead.Unwrap(pattern);
+        orderProbe175.At(178);
         if (PatternHead.TryGet(pattern, out var head))
             return info?.GetPatternType(head.Lodge);
+        orderProbe175.At(180);
         return pattern switch
         {
             LiteralPattern lp => info?.GetPatternType(lp),
@@ -197,12 +252,17 @@ internal class MatchArmOrderValidator : SemanticValidatorBase
     /// </summary>
     private static bool TypeSubsumes(SemanticType? earlierType, SemanticType? laterType)
     {
+        using var orderProbe198 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("MatchArmOrderValidator.cs:199");
+        orderProbe198.At(200);
         if (earlierType == null || laterType == null)
             return false;
+        orderProbe198.At(202);
         if (earlierType is UnknownType || laterType is UnknownType)
             return false;
+        orderProbe198.At(204);
         if (earlierType is BuiltinType || laterType is BuiltinType)
             return earlierType.Equals(laterType);
+        orderProbe198.At(206);
         return laterType.IsAssignableTo(earlierType);
     }
 
@@ -213,13 +273,19 @@ internal class MatchArmOrderValidator : SemanticValidatorBase
 
         public override void VisitMatchStatement(MatchStatement node)
         {
+            using var orderProbe214 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("MatchArmOrderValidator.cs:215");
+            orderProbe214.At(216);
             MatchStatements.Add(node);
+            orderProbe214.At(217);
             DefaultVisit(node);
         }
 
         public override void VisitMatchExpression(MatchExpression node)
         {
+            using var orderProbe220 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("MatchArmOrderValidator.cs:221");
+            orderProbe220.At(222);
             MatchExpressions.Add(node);
+            orderProbe220.At(223);
             DefaultVisit(node);
         }
     }

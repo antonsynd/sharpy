@@ -33,25 +33,37 @@ internal sealed class TypeBodyStatementValidator : ValidatingAstWalker
 
     public override void VisitClassDef(ClassDef node)
     {
+        using var orderProbe34 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("TypeBodyStatementValidator.cs:35");
+        orderProbe34.At(36);
         ClassifyTypeBody(node.Body, "class");
+        orderProbe34.At(37);
         base.VisitClassDef(node);
     }
 
     public override void VisitStructDef(StructDef node)
     {
+        using var orderProbe40 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("TypeBodyStatementValidator.cs:41");
+        orderProbe40.At(42);
         ClassifyTypeBody(node.Body, "struct");
+        orderProbe40.At(43);
         base.VisitStructDef(node);
     }
 
     public override void VisitInterfaceDef(InterfaceDef node)
     {
+        using var orderProbe46 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("TypeBodyStatementValidator.cs:47");
+        orderProbe46.At(48);
         ClassifyTypeBody(node.Body, "interface");
+        orderProbe46.At(49);
         base.VisitInterfaceDef(node);
     }
 
     public override void VisitUnionDef(UnionDef node)
     {
+        using var orderProbe52 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("TypeBodyStatementValidator.cs:53");
+        orderProbe52.At(54);
         ClassifyTypeBody(node.Body, "union");
+        orderProbe52.At(55);
         base.VisitUnionDef(node);
     }
 
@@ -68,7 +80,10 @@ internal sealed class TypeBodyStatementValidator : ValidatingAstWalker
     /// </summary>
     private void ClassifyTypeBodyStatement(Statement statement, string hostKind)
     {
+        using var orderProbe69 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("TypeBodyStatementValidator.cs:70");
+        orderProbe69.At(71);
         var stmt = statement.UnwrapDecorated();
+        orderProbe69.At(72);
         switch (stmt)
         {
             case Assignment { IsLet: true }:

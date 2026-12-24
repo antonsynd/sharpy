@@ -49,9 +49,13 @@ internal sealed class BuiltinNameShadowingValidator : ValidatingAstWalker
 
     public override void Validate(Module module, SemanticContext context)
     {
+        using var orderProbe50 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("BuiltinNameShadowingValidator.cs:51");
+        orderProbe50.At(52);
         _moduleBody.Clear();
+        orderProbe50.At(53);
         foreach (var statement in module.Body)
             _moduleBody.Add(statement.UnwrapDecorated());
+        orderProbe50.At(55);
         base.Validate(module, context);
     }
 
@@ -75,38 +79,51 @@ internal sealed class BuiltinNameShadowingValidator : ValidatingAstWalker
 
     public override void VisitFunctionDef(FunctionDef node)
     {
+        using var orderProbe76 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("BuiltinNameShadowingValidator.cs:77");
         // A method name is reached through `self.`, so it shadows nothing. A free function's name
         // does, and so do the parameters of both.
+        orderProbe76.At(80);
         if (!_inTypeBody)
         {
             Warn(node.Name, node.IsNameBacktickEscaped, node.NameLineStart, node.NameColumnStart,
                 node.Span, isTypeDeclaration: false);
         }
 
+        orderProbe76.At(86);
         foreach (var parameter in node.Parameters)
         {
             Warn(parameter.Name, parameter.IsNameBacktickEscaped,
                 parameter.LineStart, parameter.ColumnStart, parameter.Span, isTypeDeclaration: false);
         }
 
+        orderProbe76.At(92);
         var wasInTypeBody = _inTypeBody;
+        orderProbe76.At(93);
         var outerAssignedNames = _assignedNamesWarned;
+        orderProbe76.At(94);
         _inTypeBody = false;
+        orderProbe76.At(95);
         _assignedNamesWarned = new HashSet<string>(StringComparer.Ordinal);
+        orderProbe76.At(96);
         base.VisitFunctionDef(node);
+        orderProbe76.At(97);
         _assignedNamesWarned = outerAssignedNames;
+        orderProbe76.At(98);
         _inTypeBody = wasInTypeBody;
     }
 
     public override void VisitVariableDeclaration(VariableDeclaration node)
     {
+        using var orderProbe101 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("BuiltinNameShadowingValidator.cs:102");
         // A field is `self.id`; only a module-level or local variable binds the bare spelling.
+        orderProbe101.At(104);
         if (!_inTypeBody)
         {
             Warn(node.Name, node.IsNameBacktickEscaped, node.NameLineStart, node.NameColumnStart,
                 node.Span, isTypeDeclaration: false);
         }
 
+        orderProbe101.At(110);
         base.VisitVariableDeclaration(node);
     }
 
@@ -117,47 +134,61 @@ internal sealed class BuiltinNameShadowingValidator : ValidatingAstWalker
     /// </summary>
     public override void VisitAssignment(Assignment node)
     {
+        using var orderProbe118 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("BuiltinNameShadowingValidator.cs:119");
+        orderProbe118.At(120);
         if (node.Target is Identifier target && _assignedNamesWarned.Add(target.Name))
         {
             Warn(target.Name, target.IsNameBacktickEscaped, target.LineStart, target.ColumnStart,
                 target.Span, isTypeDeclaration: false);
         }
 
+        orderProbe118.At(126);
         base.VisitAssignment(node);
     }
 
     public override void VisitForStatement(ForStatement node)
     {
+        using var orderProbe129 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("BuiltinNameShadowingValidator.cs:130");
+        orderProbe129.At(131);
         if (node.Target is Identifier target)
         {
             Warn(target.Name, target.IsNameBacktickEscaped, target.LineStart, target.ColumnStart,
                 target.Span, isTypeDeclaration: false);
         }
 
+        orderProbe129.At(137);
         base.VisitForStatement(node);
     }
 
     public override void VisitWalrusExpression(WalrusExpression node)
     {
+        using var orderProbe140 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("BuiltinNameShadowingValidator.cs:141");
+        orderProbe140.At(142);
         Warn(node.Target, node.IsNameBacktickEscaped, node.LineStart, node.ColumnStart,
             node.Span, isTypeDeclaration: false);
 
+        orderProbe140.At(145);
         base.VisitWalrusExpression(node);
     }
 
     public override void VisitForClause(ForClause node)
     {
+        using var orderProbe148 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("BuiltinNameShadowingValidator.cs:149");
+        orderProbe148.At(150);
         if (node.Target is Identifier target)
         {
             Warn(target.Name, target.IsNameBacktickEscaped, target.LineStart, target.ColumnStart,
                 target.Span, isTypeDeclaration: false);
         }
 
+        orderProbe148.At(156);
         base.VisitForClause(node);
     }
 
     public override void VisitWithStatement(WithStatement node)
     {
+        using var orderProbe159 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("BuiltinNameShadowingValidator.cs:160");
+        orderProbe159.At(161);
         foreach (var item in node.Items)
         {
             if (item.Target is Identifier id)
@@ -167,6 +198,7 @@ internal sealed class BuiltinNameShadowingValidator : ValidatingAstWalker
             }
         }
 
+        orderProbe159.At(170);
         base.VisitWithStatement(node);
     }
 
@@ -178,9 +210,12 @@ internal sealed class BuiltinNameShadowingValidator : ValidatingAstWalker
     /// </summary>
     public override void VisitTypeAlias(TypeAlias node)
     {
+        using var orderProbe179 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("BuiltinNameShadowingValidator.cs:180");
+        orderProbe179.At(181);
         Warn(node.Name, node.IsNameBacktickEscaped, node.NameLineStart, node.NameColumnStart,
             span: null, isTypeDeclaration: true);
 
+        orderProbe179.At(184);
         base.VisitTypeAlias(node);
     }
 
@@ -191,19 +226,24 @@ internal sealed class BuiltinNameShadowingValidator : ValidatingAstWalker
     /// </summary>
     public override void VisitPropertyDef(PropertyDef node)
     {
+        using var orderProbe192 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("BuiltinNameShadowingValidator.cs:193");
         // Module level only: a property anywhere else is not a declaration at all (SPY0708,
         // DeclarationPositionValidator), so it binds nothing to warn about.
+        orderProbe192.At(196);
         if (!_inTypeBody && _moduleBody.Contains(node))
         {
             Warn(node.Name, node.IsNameBacktickEscaped, node.NameLineStart, node.NameColumnStart,
                 node.Span, isTypeDeclaration: false);
         }
 
+        orderProbe192.At(202);
         base.VisitPropertyDef(node);
     }
 
     public override void VisitTryStatement(TryStatement node)
     {
+        using var orderProbe205 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("BuiltinNameShadowingValidator.cs:206");
+        orderProbe205.At(207);
         foreach (var handler in node.Handlers)
         {
             if (handler.Name != null)
@@ -213,40 +253,55 @@ internal sealed class BuiltinNameShadowingValidator : ValidatingAstWalker
             }
         }
 
+        orderProbe205.At(216);
         base.VisitTryStatement(node);
     }
 
     private void VisitTypeDeclaration(Statement node, string name, bool isNameBacktickEscaped,
         Action visitBase)
     {
+        using var orderProbe220 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("BuiltinNameShadowingValidator.cs:221");
         // Only the builtin-FUNCTION case reaches a warning here; a builtin TYPE name was already
         // refused by SPY0212 during name resolution, and Classify returns Refused for it, which
         // Warn ignores. One classifier, so the two can never both fire.
+        orderProbe220.At(225);
         Warn(name, isNameBacktickEscaped, node.LineStart, node.ColumnStart, node.Span,
             isTypeDeclaration: true);
 
+        orderProbe220.At(228);
         var wasInTypeBody = _inTypeBody;
+        orderProbe220.At(229);
         _inTypeBody = true;
+        orderProbe220.At(230);
         visitBase();
+        orderProbe220.At(231);
         _inTypeBody = wasInTypeBody;
     }
 
     private void Warn(string name, bool isNameBacktickEscaped, int line, int column,
         Text.TextSpan? span, bool isTypeDeclaration)
     {
+        using var orderProbe235 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("BuiltinNameShadowingValidator.cs:236");
+        orderProbe235.At(237);
         var verdict = BuiltinNameShadowing.Classify(Context.Builtins, name, isNameBacktickEscaped,
             isTypeDeclaration);
 
+        orderProbe235.At(240);
         if (verdict == BuiltinShadowVerdict.Refused && !isTypeDeclaration)
         {
+            using var orderProbe240 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("BuiltinNameShadowingValidator.cs:241");
+            orderProbe240.At(242);
             AddError(BuiltinNameShadowing.RefusalMessage(name), line, column,
                 code: BuiltinNameShadowing.RefusalCode, span: span);
+            orderProbe240.At(244);
             return;
         }
 
+        orderProbe235.At(247);
         if (verdict != BuiltinShadowVerdict.Warned)
             return;
 
+        orderProbe235.At(250);
         AddWarning(BuiltinNameShadowing.WarningMessage(name), line, column,
             code: BuiltinNameShadowing.WarningCode, span: span);
     }

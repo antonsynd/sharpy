@@ -31,22 +31,35 @@ internal class ModuleLevelValidator : SemanticValidatorBase
 
     public override void Validate(Module module, SemanticContext context)
     {
+        using var orderProbe32 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ModuleLevelValidator.cs:33");
+        orderProbe32.At(34);
         _context = context;
+        orderProbe32.At(35);
         _logger = context.Logger;
+        orderProbe32.At(36);
         _logger.LogDebug("Starting module-level validation");
 
+        orderProbe32.At(38);
         bool hasMainFunction = false;
+        orderProbe32.At(39);
         bool hasEscapedMain = false;
+        orderProbe32.At(40);
         var executableStatements = new List<Statement>();
+        orderProbe32.At(41);
         var untypedVariables = new List<VariableDeclaration>();
+        orderProbe32.At(42);
         var letStatements = new List<Statement>();
 
         // First pass: categorize all top-level statements
+        orderProbe32.At(45);
         foreach (var topLevel in module.Body)
         {
+            using var orderProbe45 = Sharpy.Compiler.Diagnostics.OrderProbe.Start("ModuleLevelValidator.cs:46");
             // A statement-scoped @suppress wrapper (#1024/#1124) is transparent here — classify by
             // the inner statement so a `@suppress(...) import x` is still a valid module-level import.
+            orderProbe45.At(49);
             var stmt = topLevel.UnwrapDecorated();
+            orderProbe45.At(50);
             switch (stmt)
             {
                 // The one entry predicate (#2013): an escaped `main` is an ordinary function.
@@ -129,6 +142,7 @@ internal class ModuleLevelValidator : SemanticValidatorBase
         }
 
         // Report errors for untyped module-level variables
+        orderProbe32.At(132);
         foreach (var varDecl in untypedVariables)
         {
             AddError(_context,
@@ -139,6 +153,7 @@ internal class ModuleLevelValidator : SemanticValidatorBase
 
         // A module-level `let` is refused under the same code as any other non-declaration
         // statement at module level, with the ruled steer to `const` (R-BL).
+        orderProbe32.At(142);
         foreach (var stmt in letStatements)
         {
             AddError(_context,
@@ -149,6 +164,7 @@ internal class ModuleLevelValidator : SemanticValidatorBase
 
         // Executable statements are never allowed at module level.
         // Entry points must use main(), library modules cannot have bare statements.
+        orderProbe32.At(152);
         if (executableStatements.Count > 0)
         {
             foreach (var stmt in executableStatements)
@@ -161,6 +177,7 @@ internal class ModuleLevelValidator : SemanticValidatorBase
         }
 
         // Entry point files must have a main() function
+        orderProbe32.At(164);
         if (_context.IsEntryPoint && !hasMainFunction)
         {
             // Backticks mean the literal spelling, so `main` is not the entry point; steer the user
