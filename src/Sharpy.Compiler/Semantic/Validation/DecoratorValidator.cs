@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Compiler.Semantic.Validation;
@@ -20,8 +19,6 @@ internal partial class DecoratorValidator : ValidatingAstWalker
 {
     public override string Name => "DecoratorValidator";
     public override int Order => 60; // After ModuleLevelValidator (50), before SignatureValidator (150)
-
-    private ICompilerLogger _logger = NullLogger.Instance;
 
     /// <summary>
     /// Tracks the containing type context during traversal.
@@ -46,8 +43,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
 
     public override void Validate(Module module, SemanticContext context)
     {
-        _logger = context.Logger;
-        _logger.LogDebug("Starting decorator validation");
+        context.Logger.LogDebug("Starting decorator validation");
         _containingType = null;
         _importedClrNamespaces = CollectImportedClrNamespaces(module);
         base.Validate(module, context);
@@ -340,7 +336,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
 
             if (UnsupportedDecorators.TryGetValue(decorator.Name, out var errorMessage))
             {
-                _logger.LogDebug($"Found unsupported decorator '@{decorator.Name}' on '{definitionName}'");
+                Context.Logger.LogDebug($"Found unsupported decorator '@{decorator.Name}' on '{definitionName}'");
                 AddError(errorMessage, decorator.LineStart, decorator.ColumnStart, code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
                     span: decorator.Span);
                 continue;
