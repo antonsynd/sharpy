@@ -303,11 +303,14 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Generates a comprehension for-clause iterator expression, applying the same enum-iteration
-    /// lowering used by for-statements: <c>for c in Color</c> iterates the enum's <em>values</em>
-    /// via <c>Enum.GetValues&lt;Color&gt;()</c>. All other sources pass through unchanged. Call
-    /// inside a <see cref="CaptureHoisted"/> scope so the iterator's own hoisted sub-statements
-    /// (e.g. a nested comprehension used as the iterable) land in the enclosing scope.
+    /// Generates the expression a loop iterates: the recorded iterable projection, then the
+    /// recorded iteration lowering, so <c>for c in Color</c> iterates the enum's <em>values</em> via
+    /// <c>Enum.GetValues&lt;Color&gt;()</c>. A source with neither fact passes through unchanged. Used
+    /// by the <c>for</c> statement (<see cref="GenerateFor"/>), the list/set/dict comprehensions and the
+    /// generator expression; the dict-spread comprehension generates its source itself. The iterator's
+    /// own hoisted sub-statements go to the current sink: the list/set/dict comprehensions and the inner
+    /// clauses of a generator expression call it inside a <see cref="CaptureHoisted"/> scope, a
+    /// <c>for</c> statement and the first clause of a generator expression do not.
     /// </summary>
     private ExpressionSyntax GenerateComprehensionIterator(Expression iterator)
     {
@@ -325,8 +328,8 @@ internal partial class RoslynEmitter
         }
         else if (iterLowering?.Kind is IterationLoweringKind.EnumValues or IterationLoweringKind.StringEnumValues)
         {
-            // Same routing as GenerateFor (#1623): the recorded kind picks the iterable, the
-            // recorded expression type only spells the enum's name.
+            // Enum iteration routes by the recorded kind alone (#1623); the recorded expression
+            // type only spells the enum's name.
             iterExpr = GenerateEnumValuesIterator(
                 GetExpressionSemanticType(iterator) ?? throw new InvalidOperationException(
                     "No expression type recorded for an enum iteration source — the TypeChecker "

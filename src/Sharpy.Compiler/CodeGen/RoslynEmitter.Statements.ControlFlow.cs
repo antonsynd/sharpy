@@ -581,28 +581,7 @@ internal partial class RoslynEmitter
     {
         // For-in loop: for item in items: → foreach (var item in items)
         var iteratorType = GetExpressionSemanticType(forStmt.Iterator);
-        var iterator = GenerateExpression(forStmt.Iterator);
-
-        // Apply the iterable projection (tuple→array, dict→keys, str→list) BEFORE the
-        // IterationLowering switch — the two facts are orthogonal (#1783).
-        iterator = ApplyIterableProjection(forStmt.Iterator, iterator);
-
-        var iterLowering = _context.SemanticInfo?.GetIterationLowering(forStmt.Iterator);
-        if (iterLowering?.Kind == IterationLoweringKind.StringChars)
-        {
-            iterator = StaticCall(
-                MakeGlobalQualifiedName("Sharpy", "StringHelpers"), IdentifierName("Iterate"), iterator);
-        }
-        else if (iterLowering?.Kind is IterationLoweringKind.EnumValues or IterationLoweringKind.StringEnumValues)
-        {
-            // Enum iteration routes by the recorded kind alone (#1623); the recorded expression
-            // type only spells the enum's name.
-            iterator = GenerateEnumValuesIterator(
-                iteratorType ?? throw new InvalidOperationException(
-                    "No expression type recorded for an enum iteration source — the TypeChecker "
-                    + "records the enum type alongside the IterationLowering (#1623)"),
-                iterLowering.Kind);
-        }
+        var iterator = GenerateComprehensionIterator(forStmt.Iterator);
 
         // If there's no else clause, generate simple foreach loop
         if (forStmt.ElseBody.IsEmpty)
