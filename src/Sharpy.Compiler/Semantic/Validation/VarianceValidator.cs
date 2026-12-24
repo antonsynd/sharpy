@@ -51,7 +51,7 @@ internal class VarianceValidator : SemanticValidatorBase
                     break;
 
                 case InterfaceDef interfaceDef:
-                    ValidateVariancePositions(interfaceDef.Name, interfaceDef.TypeParameters, interfaceDef.Body, context);
+                    ValidateVariancePositions(interfaceDef, context);
                     break;
 
                 case DelegateDef delegateDef:
@@ -138,56 +138,35 @@ internal class VarianceValidator : SemanticValidatorBase
         if (variantParams.Count == 0)
             return;
 
-        // Check parameter types (contravariant position)
-        foreach (var param in delegateDef.Parameters)
-        {
-            if (param.Type != null)
-            {
-                CheckTypeInPosition(param.Type, variantParams, VariancePosition.Contravariant, invariantHost: null, context);
-            }
-        }
-
-        // Check return type (covariant position)
-        if (delegateDef.ReturnType != null)
-        {
-            CheckTypeInPosition(delegateDef.ReturnType, variantParams, VariancePosition.Covariant, invariantHost: null, context);
-        }
+        CheckSignature(delegateDef.Parameters, delegateDef.ReturnType, variantParams, context);
     }
 
-    private void ValidateVariancePositions(
-        string typeName,
-        System.Collections.Immutable.ImmutableArray<TypeParameterDef> typeParams,
-        System.Collections.Immutable.ImmutableArray<Statement> body,
-        SemanticContext context)
+    private void ValidateVariancePositions(InterfaceDef interfaceDef, SemanticContext context)
     {
-        var variantParams = GetVariantTypeParams(typeParams);
+        var variantParams = GetVariantTypeParams(interfaceDef.TypeParameters);
         if (variantParams.Count == 0)
             return;
 
-        foreach (var stmt in body)
+        // 'self' is the receiver, whatever its annotation says; a delegate has none, so its 'self' is checked.
+        foreach (var method in interfaceDef.Body.OfType<FunctionDef>())
+            CheckSignature(method.Parameters.Where(p => p.Name != "self"), method.ReturnType, variantParams, context);
+    }
+
+    /// <summary>A signature's parameter types are contravariant positions, its return type a covariant one.</summary>
+    private void CheckSignature(
+        IEnumerable<Parameter> parameters,
+        TypeAnnotation? returnType,
+        Dictionary<string, TypeParameterVariance> variantParams,
+        SemanticContext context)
+    {
+        foreach (var param in parameters)
         {
-            if (stmt is FunctionDef method)
-            {
-                // Parameters are in contravariant position
-                foreach (var param in method.Parameters)
-                {
-                    // Skip 'self' parameter
-                    if (param.Name == "self")
-                        continue;
-
-                    if (param.Type != null)
-                    {
-                        CheckTypeInPosition(param.Type, variantParams, VariancePosition.Contravariant, invariantHost: null, context);
-                    }
-                }
-
-                // Return type is in covariant position
-                if (method.ReturnType != null)
-                {
-                    CheckTypeInPosition(method.ReturnType, variantParams, VariancePosition.Covariant, invariantHost: null, context);
-                }
-            }
+            if (param.Type != null)
+                CheckTypeInPosition(param.Type, variantParams, VariancePosition.Contravariant, invariantHost: null, context);
         }
+
+        if (returnType != null)
+            CheckTypeInPosition(returnType, variantParams, VariancePosition.Covariant, invariantHost: null, context);
     }
 
     private static Dictionary<string, TypeParameterVariance> GetVariantTypeParams(
