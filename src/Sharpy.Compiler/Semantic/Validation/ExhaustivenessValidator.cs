@@ -1,5 +1,4 @@
 using Sharpy.Compiler.Diagnostics;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Shared;
 
@@ -15,173 +14,54 @@ internal class ExhaustivenessValidator : SemanticValidatorBase
     public override string Name => "ExhaustivenessValidator";
     public override int Order => 405; // After ControlFlowValidator (400), before PropertyValidator (410)
 
-    private SemanticContext _context = null!;
-    private ICompilerLogger _logger = NullLogger.Instance;
-
     public override void Validate(Module module, SemanticContext context)
     {
-        _context = context;
-        _logger = context.Logger;
-        _logger.LogDebug("Starting exhaustiveness validation");
+        context.Logger.LogDebug("Starting exhaustiveness validation");
+        var matches = module.FindDescendants(static node => node is MatchStatement or MatchExpression);
 
-        var visitor = new MatchCollector();
-        visitor.Visit(module);
-
-        foreach (var matchStmt in visitor.MatchStatements)
+        foreach (var match in matches.OfType<MatchStatement>())
         {
-            CheckMatchStatementExhaustiveness(matchStmt);
-        }
-
-        foreach (var matchExpr in visitor.MatchExpressions)
-        {
-            CheckMatchExpressionExhaustiveness(matchExpr);
-        }
-    }
-
-    private void CheckMatchStatementExhaustiveness(MatchStatement matchStmt)
-    {
-        var scrutineeType = _context.SemanticInfo.GetExpressionType(matchStmt.Scrutinee);
-        if (scrutineeType == null || scrutineeType is UnknownType)
-            return;
-
-        var casePairs = matchStmt.Cases.Select(c => (c.Pattern, c.Guard)).ToList();
-        var missingCases = GetMissingCases(scrutineeType, casePairs);
-        if (missingCases == null)
-        {
-            // Non-finite type: warn if no arm is unconditionally exhaustive
-            if (!HasUnconditionallyExhaustiveArm(casePairs))
-            {
-                AddWarning(_context,
-                    $"Match statement on non-finite type '{scrutineeType.GetDisplayName()}' has no wildcard or binding pattern to ensure exhaustiveness",
-                    matchStmt.LineStart, matchStmt.ColumnStart,
-                    code: DiagnosticCodes.Validation.NonExhaustiveMatch,
-                    span: matchStmt.Span);
-            }
-            return;
-        }
-
-        if (missingCases.Count > 0)
-        {
-            var caseList = string.Join(", ", missingCases);
-            AddWarning(_context,
-                $"Match statement is not exhaustive. Missing cases: {caseList}",
-                matchStmt.LineStart, matchStmt.ColumnStart,
-                code: DiagnosticCodes.Validation.NonExhaustiveMatch,
-                span: matchStmt.Span);
-        }
-    }
-
-    private void CheckMatchExpressionExhaustiveness(MatchExpression matchExpr)
-    {
-        var scrutineeType = _context.SemanticInfo.GetExpressionType(matchExpr.Scrutinee);
-        if (scrutineeType == null || scrutineeType is UnknownType)
-            return;
-
-        var armPairs = matchExpr.Arms.Select(a => (a.Pattern, a.Guard)).ToList();
-        var missingCases = GetMissingCases(scrutineeType, armPairs);
-        if (missingCases == null)
-        {
-            // Non-finite type: error if no arm is unconditionally exhaustive
-            if (!HasUnconditionallyExhaustiveArm(armPairs))
-            {
-                AddError(_context,
-                    $"Match expression on non-finite type '{scrutineeType.GetDisplayName()}' must have a wildcard or binding pattern to ensure exhaustiveness",
-                    matchExpr.LineStart, matchExpr.ColumnStart,
-                    code: DiagnosticCodes.Validation.NonExhaustiveMatchExpression,
-                    span: matchExpr.Span);
-            }
-            return;
-        }
-
-        if (missingCases.Count > 0)
-        {
-            var caseList = string.Join(", ", missingCases);
-            AddError(_context,
-                $"Match expression is not exhaustive. Missing cases: {caseList}",
-                matchExpr.LineStart, matchExpr.ColumnStart,
-                code: DiagnosticCodes.Validation.NonExhaustiveMatchExpression,
-                span: matchExpr.Span);
-        }
-    }
-
-    /// <summary>
-    /// Determines which cases are missing from a match over a finite type.
-    /// Returns null if the scrutinee is not a finite type (enum, bool, union).
-    /// Returns an empty list if the match is exhaustive.
-    /// </summary>
-    private List<string>? GetMissingCases(
-        SemanticType scrutineeType,
-        IEnumerable<(Pattern Pattern, Expression? Guard)> cases)
-    {
-        // Get the set of all possible case names for this type
-        var allCases = ExhaustivenessHelper.GetFiniteTypeCases(scrutineeType);
-        if (allCases == null)
-            return null; // Not a finite type
-
-        var coveredCases = new HashSet<string>();
-        bool hasWildcard = false;
-
-        foreach (var (pattern, guard) in cases)
-        {
-            // Guarded patterns are not considered exhaustive
-            if (guard != null)
+            if (context.SemanticInfo.GetExpressionType(match.Scrutinee) is not { } type || type is UnknownType)
                 continue;
-
-            if (PatternCoversAll(pattern))
-            {
-                hasWildcard = true;
-                break;
-            }
-
-            ExhaustivenessHelper.CollectCoveredCases(pattern, _context.SemanticInfo, coveredCases);
+            var gap = DescribeGap(
+                context.SemanticInfo, type, match.Cases.Select(c => (c.Pattern, c.Guard)).ToList(),
+                "Match statement", "has no wildcard or binding pattern");
+            if (gap != null)
+                AddWarning(context, gap, match, code: DiagnosticCodes.Validation.NonExhaustiveMatch);
         }
 
-        if (hasWildcard)
-            return new List<string>(); // Wildcard covers everything
-
-        // The ONE reading of the covered set (a payload-total head covers every payload case),
-        // rendered for the user (the concrete-payload sentinel shows as the payload type).
-        return ExhaustivenessHelper.MissingCases(allCases, coveredCases)
-            .Select(c => ExhaustivenessHelper.DescribeCase(scrutineeType, c))
-            .ToList();
-    }
-
-    /// <summary>
-    /// Returns true if a pattern unconditionally covers all values (wildcard or binding).
-    /// </summary>
-    private bool PatternCoversAll(Pattern pattern)
-    {
-        return ExhaustivenessHelper.IsIrrefutable(pattern, _context.SemanticInfo);
-    }
-
-    /// <summary>
-    /// Returns true if at least one arm has an unconditionally exhaustive pattern
-    /// (wildcard or binding) without a guard condition.
-    /// </summary>
-    private bool HasUnconditionallyExhaustiveArm(
-        IEnumerable<(Pattern Pattern, Expression? Guard)> arms)
-    {
-        return arms.Any(a => a.Guard == null && PatternCoversAll(a.Pattern));
-    }
-
-    /// <summary>
-    /// AstVisitor that collects all MatchStatement and MatchExpression nodes.
-    /// </summary>
-    private class MatchCollector : AstVisitor
-    {
-        public List<MatchStatement> MatchStatements { get; } = new();
-        public List<MatchExpression> MatchExpressions { get; } = new();
-
-        public override void VisitMatchStatement(MatchStatement node)
+        foreach (var match in matches.OfType<MatchExpression>())
         {
-            MatchStatements.Add(node);
-            DefaultVisit(node); // Continue traversal to find nested matches
+            if (context.SemanticInfo.GetExpressionType(match.Scrutinee) is not { } type || type is UnknownType)
+                continue;
+            var gap = DescribeGap(
+                context.SemanticInfo, type, match.Arms.Select(a => (a.Pattern, a.Guard)).ToList(),
+                "Match expression", "must have a wildcard or binding pattern");
+            if (gap != null)
+                AddError(context, gap, match, code: DiagnosticCodes.Validation.NonExhaustiveMatchExpression);
         }
+    }
 
-        public override void VisitMatchExpression(MatchExpression node)
-        {
-            MatchExpressions.Add(node);
-            DefaultVisit(node); // Continue traversal to find nested matches
-        }
+    /// <summary>
+    /// The diagnostic text for a match that does not cover its scrutinee, or null when it does: an unguarded
+    /// total arm covers everything, else every case of a finite type (enum, bool, union) must be covered.
+    /// Nothing is known of a scrutinee without a known type; the callers skip it before they list its arms.
+    /// <paramref name="nonFiniteFault"/> is what <paramref name="subject"/> lacks over a non-finite type.
+    /// </summary>
+    private static string? DescribeGap(
+        SemanticInfo semanticInfo, SemanticType scrutineeType, List<(Pattern Pattern, Expression? Guard)> arms,
+        string subject, string nonFiniteFault)
+    {
+        if (arms.Any(arm => arm.Guard == null && ExhaustivenessHelper.IsIrrefutable(arm.Pattern, semanticInfo)))
+            return null;
+
+        var missing = ExhaustivenessHelper.MissingCases(scrutineeType, arms, semanticInfo);
+        if (missing == null)
+            return $"{subject} on non-finite type '{scrutineeType.GetDisplayName()}' {nonFiniteFault} to ensure exhaustiveness";
+        if (missing.Count == 0)
+            return null;
+
+        var caseList = string.Join(", ", missing.Select(c => ExhaustivenessHelper.DescribeCase(scrutineeType, c)));
+        return $"{subject} is not exhaustive. Missing cases: {caseList}";
     }
 }
