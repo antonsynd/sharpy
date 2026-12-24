@@ -190,11 +190,10 @@ public class DispatchSiteInventoryTests
         ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.CollectModule"] = "refusal-net:InitializerDependencyDifferentialTests",
         ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.CollectType"] = "refusal-net:StaticInitializerOrderMatrixTests",
         ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.CollectStores"] = "refusal-net:InitializerDependencyDifferentialTests",
-        ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.StoreLeaves"] = "refusal-net:InitializerDependencyDifferentialTests",
+        ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.StoreTargetParts"] = "refusal-net:InitializerDependencyDifferentialTests",
         ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.ValueRead"] = "refusal-net:InitializerDependencyDifferentialTests",
         ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.WalkInitializer"] = "refusal-net:InitializerDependencyDifferentialTests",
         ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.WalkPattern"] = "refusal-net:InitializerDependencyDifferentialTests",
-        ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.WalkStoreTarget"] = "refusal-net:InitializerDependencyDifferentialTests",
         // IsMutableDefault (both copies) folded onto ConstantDefaultClassifier's
         // Collection/Comprehension kinds (#1684, R-A) — the shape-switching dispatch these two rows
         // named is gone, drained here rather than left phantom.
