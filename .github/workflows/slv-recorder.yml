@@ -1,0 +1,23 @@
+name: SLV order probe
+on:
+  push:
+    branches: [ "claude/slv-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  order:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "cf85f3b62529e7acf2ce69a10ba6c242a098a832", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - run: dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - env:
+        SHARPY_EMIT_IDENTITY_OUT: ${{ runner.temp }}/r
+        SHARPY_EMIT_IDENTITY_LEGS: "a,b,c,d,probes,wrong,limits,variants"
+        SLV_ORDER: ${{ runner.temp }}/order.txt
+      run: |
+        dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_" > "$RUNNER_TEMP/t.log" 2>&1 || tail -40 "$RUNNER_TEMP/t.log"
+        head -1 $RUNNER_TEMP/r/summary.txt; sort $RUNNER_TEMP/order.txt | sed 's/^/OP /'
