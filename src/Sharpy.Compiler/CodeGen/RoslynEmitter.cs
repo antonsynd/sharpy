@@ -467,12 +467,6 @@ internal partial class RoslynEmitter : ICodeEmitter
     private readonly Dictionary<Symbol, string[]> _importedMemberContainers =
         new(ReferenceEqualityComparer.Instance);
 
-    // Module-level variable names (original Sharpy names) referenced by
-    // @test.parametrize(VARIABLE) decorators. Populated by a pre-scan in
-    // GenerateModuleMembers; each entry gets a companion MemberData wrapper property
-    // on the module class satisfying xUnit's IEnumerable<object[]> contract.
-    private readonly HashSet<string> _memberDataVariables = new();
-
     // Collects module-level @test.fixture functions during module member generation. Each is
     // emitted as a sibling fixture class (parameterless constructor for setup, optional
     // IDisposable for yield-based teardown). Test methods consuming these by parameter name
@@ -1141,39 +1135,11 @@ internal partial class RoslynEmitter : ICodeEmitter
     }
 
     /// <summary>
-    /// Check if a symbol is a module-level constant using CodeGenInfo.
-    /// </summary>
-    private bool IsModuleLevelConstant(Symbol symbol)
-    {
-        var info = GetCodeGenInfo(symbol);
-        return info?.IsModuleLevel == true && info.IsConstant;
-    }
-
-    /// <summary>
-    /// Check if a symbol is a module-level variable (not constant) using CodeGenInfo.
-    /// </summary>
-    private bool IsModuleLevelVariable(Symbol symbol)
-    {
-        var info = GetCodeGenInfo(symbol);
-        return info?.IsModuleLevel == true && !info.IsConstant;
-    }
-
-    /// <summary>
     /// Check if a symbol has execution order issues using CodeGenInfo.
     /// </summary>
     private bool HasExecutionOrderIssues(Symbol symbol)
     {
         return GetCodeGenInfo(symbol)?.HasExecutionOrderIssues == true;
-    }
-
-    /// <summary>
-    /// Check if a symbol is a from-import symbol using CodeGenInfo.
-    /// </summary>
-    private bool IsFromImportSymbol(Symbol symbol)
-    {
-        var info = GetCodeGenInfo(symbol);
-        return info?.ImportKind == ImportKind.FromImport ||
-               info?.ImportKind == ImportKind.FromImportWithAlias;
     }
 
     /// <summary>

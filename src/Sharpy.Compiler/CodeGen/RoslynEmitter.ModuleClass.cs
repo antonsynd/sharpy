@@ -112,13 +112,6 @@ internal partial class RoslynEmitter
         // - The module is not an entry point (non-entry-point modules always use static fields)
         _forceModuleLevelFields = hasMainFunction || !_context.IsEntryPoint;
 
-        // The module class name and the rest of the module shape were resolved up front by
-        // ComputeModuleShape (called first in GenerateCompilationUnit) so [MemberData] attributes
-        // generated for @test.parametrize(VARIABLE) decorators (emitted both during the statement
-        // loop for class-based tests and after this method for module-level tests) can reference the
-        // module class via MemberType = typeof(...). The shape is computed before any body emission.
-        _memberDataVariables.Clear();
-
         // First pre-scan: register @test.fixture functions so that test methods declared later
         // in the same module — or earlier — can resolve their fixture parameters consistently
         // regardless of file order.
@@ -526,7 +519,6 @@ internal partial class RoslynEmitter
 
         foreach (var name in referencedNames)
         {
-            _memberDataVariables.Add(name);
             var property = GenerateMemberDataProperty(name, statements);
             if (property != null)
             {

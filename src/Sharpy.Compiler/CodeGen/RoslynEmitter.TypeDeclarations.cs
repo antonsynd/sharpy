@@ -1861,13 +1861,10 @@ internal partial class RoslynEmitter
 
     /// <summary>
     /// Builds [Xunit.MemberDataAttribute(nameof(global::Ns.X.VarMemberData), MemberType = typeof(global::Ns.X))]
-    /// for a @test.parametrize(VARIABLE) decorator. Also records the variable name so the module
-    /// class generation emits the companion MemberData wrapper property.
+    /// for a @test.parametrize(VARIABLE) decorator.
     /// </summary>
     private AttributeSyntax GenerateMemberDataAttribute(string variableName)
     {
-        _memberDataVariables.Add(variableName);
-
         // The members class, global::-rooted (#2039, F10): the attribute sits on a test method of a
         // sibling test class or user class, where a bare <X> is not in scope.
         var membersClass = CurrentModuleShape.MembersClassPath;
