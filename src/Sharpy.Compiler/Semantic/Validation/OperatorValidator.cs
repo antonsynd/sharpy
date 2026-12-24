@@ -192,7 +192,6 @@ internal class OperatorValidator : ValidatingAstWalker
                 if (IsTypeParameterOperatorAllowed(site.Operator, leftType, rightType))
                     return;
 
-                if (!HasErrorAtPosition(site.Line, site.Column))
                 {
                     AddError(
                         $"Type '{leftType.GetDisplayName()}' does not support operator '{OperatorToString(site.Operator)}' with right operand of type '{rightType.GetDisplayName()}'",
