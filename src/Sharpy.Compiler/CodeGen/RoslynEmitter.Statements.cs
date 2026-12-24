@@ -291,15 +291,9 @@ internal partial class RoslynEmitter
         }
 
         // Add type parameters if generic
-        if (func.TypeParameters.Length > 0)
-        {
-            var typeParams = func.TypeParameters
-                .Select(GenerateMethodTypeParameterSyntax)
-                .ToArray();
-            localFunc = localFunc
-                .WithTypeParameterList(TypeParameterList(SeparatedList(typeParams)))
-                .WithConstraintClauses(GenerateConstraintClauses(func.TypeParameters));
-        }
+        localFunc = localFunc
+            .WithTypeParameterList(GenerateMethodTypeParameterList(func.TypeParameters))
+            .WithConstraintClauses(GenerateConstraintClauses(func.TypeParameters));
 
         // Add async modifier if needed
         if (isAsync)

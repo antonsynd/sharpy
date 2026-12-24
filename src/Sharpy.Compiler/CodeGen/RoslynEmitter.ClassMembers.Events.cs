@@ -75,13 +75,7 @@ internal partial class RoslynEmitter
         var eventField = BuildEventFieldDeclaration(eventType, eventName, modifiers);
 
         // Add C# attributes from unknown decorators
-        var eventAttributes = GenerateAttributeListsFromDecorators(eventDef.Decorators);
-        if (eventAttributes.Count > 0)
-        {
-            eventField = eventField.WithAttributeLists(eventAttributes);
-        }
-
-        return eventField;
+        return eventField.WithAttributeLists(GenerateAttributeListsFromDecorators(eventDef.Decorators));
     }
 
     /// <summary>
@@ -159,10 +153,7 @@ internal partial class RoslynEmitter
             }
             modifiers = ResolveModifierConflicts(modifiers);
 
-            var abstractEvent = BuildEventFieldDeclaration(eventType, eventName, modifiers);
-            return funcEventAttributes.Count > 0
-                ? abstractEvent.WithAttributeLists(funcEventAttributes)
-                : abstractEvent;
+            return BuildEventFieldDeclaration(eventType, eventName, modifiers).WithAttributeLists(funcEventAttributes);
         }
 
         // Determine event-level access modifier (widest access)
@@ -216,16 +207,10 @@ internal partial class RoslynEmitter
             accessors.Add(accessor);
         }
 
-        var eventDecl = EventDeclaration(eventType, eventName)
+        return EventDeclaration(eventType, eventName)
             .WithModifiers(modifiers)
-            .WithAccessorList(AccessorList(List(accessors)));
-
-        if (funcEventAttributes.Count > 0)
-        {
-            eventDecl = eventDecl.WithAttributeLists(funcEventAttributes);
-        }
-
-        return eventDecl;
+            .WithAccessorList(AccessorList(List(accessors)))
+            .WithAttributeLists(funcEventAttributes);
     }
 
     /// <summary>

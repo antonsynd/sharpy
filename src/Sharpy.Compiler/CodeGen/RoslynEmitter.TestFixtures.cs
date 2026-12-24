@@ -228,12 +228,7 @@ internal partial class RoslynEmitter
                 SimpleBaseType(MakeGlobalQualifiedName("System", "IDisposable")))));
         }
 
-        if (!string.IsNullOrEmpty(func.DocString))
-        {
-            classDecl = classDecl.WithLeadingTrivia(GenerateXmlDocComment(func.DocString));
-        }
-
-        return classDecl;
+        return WithDocComment(classDecl, func.DocString);
     }
 
     /// <summary>
@@ -447,12 +442,7 @@ internal partial class RoslynEmitter
                 SimpleBaseType(ParseQualifiedName("Xunit.IAsyncLifetime")))))
             .WithMembers(List(members));
 
-        if (!string.IsNullOrEmpty(func.DocString))
-        {
-            classDecl = classDecl.WithLeadingTrivia(GenerateXmlDocComment(func.DocString));
-        }
-
-        return classDecl;
+        return WithDocComment(classDecl, func.DocString);
     }
 
     /// <summary>global::System.Func&lt;System.Threading.Tasks.Task&gt;</summary>

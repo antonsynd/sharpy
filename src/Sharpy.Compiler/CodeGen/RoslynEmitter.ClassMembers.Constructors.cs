@@ -200,11 +200,7 @@ internal partial class RoslynEmitter
             .WithBody(body);
 
         // Add C# attributes from unknown decorators
-        var ctorAttributes = GenerateAttributeListsFromDecorators(func.Decorators);
-        if (ctorAttributes.Count > 0)
-        {
-            constructor = constructor.WithAttributeLists(ctorAttributes);
-        }
+        constructor = constructor.WithAttributeLists(GenerateAttributeListsFromDecorators(func.Decorators));
 
         // Add constructor initializer if present (: base(...) or : this(...))
         if (constructorInitializer != null)
@@ -212,13 +208,7 @@ internal partial class RoslynEmitter
             constructor = constructor.WithInitializer(constructorInitializer);
         }
 
-        // Add XML documentation from docstring if present
-        if (!string.IsNullOrEmpty(func.DocString))
-        {
-            constructor = constructor.WithLeadingTrivia(GenerateXmlDocComment(func.DocString));
-        }
-
-        return constructor;
+        return WithDocComment(constructor, func.DocString);
     }
 
     /// <summary>

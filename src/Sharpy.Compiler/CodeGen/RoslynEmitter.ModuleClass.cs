@@ -820,30 +820,14 @@ internal partial class RoslynEmitter
                 .WithBody(body);
 
             // Add type parameters if generic
-            if (func.TypeParameters.Length > 0)
-            {
-                var typeParams = func.TypeParameters
-                    .Select(GenerateMethodTypeParameterSyntax)
-                    .ToArray();
-                method = method
-                    .WithTypeParameterList(TypeParameterList(SeparatedList(typeParams)))
-                    .WithConstraintClauses(GenerateConstraintClauses(func.TypeParameters));
-            }
+            method = method
+                .WithTypeParameterList(GenerateMethodTypeParameterList(func.TypeParameters))
+                .WithConstraintClauses(GenerateConstraintClauses(func.TypeParameters));
 
             // Add [Fact] attribute (and any other decorator-derived attributes).
-            var attributes = GenerateAttributeListsFromDecorators(func.Decorators);
-            if (attributes.Count > 0)
-            {
-                method = method.WithAttributeLists(attributes);
-            }
+            method = method.WithAttributeLists(GenerateAttributeListsFromDecorators(func.Decorators));
 
-            if (!string.IsNullOrEmpty(func.DocString))
-            {
-                method = method.WithLeadingTrivia(GenerateXmlDocComment(func.DocString));
-            }
-
-            members.Add(method);
-
+            members.Add(WithDocComment(method, func.DocString));
         }
 
         _isInTestFunction = savedIsInTestFunction;

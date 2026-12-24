@@ -87,11 +87,7 @@ internal partial class RoslynEmitter
             .WithBody(body);
 
         // Add C# attributes from unknown decorators
-        var attributes = GenerateAttributeListsFromDecorators(func.Decorators);
-        if (attributes.Count > 0)
-        {
-            method = method.WithAttributeLists(attributes);
-        }
+        method = method.WithAttributeLists(GenerateAttributeListsFromDecorators(func.Decorators));
 
         if (GeneratorStampFor(func) is { } generatorStamp)
         {
@@ -104,25 +100,13 @@ internal partial class RoslynEmitter
         }
 
         // Add type parameters if generic
-        if (func.TypeParameters.Length > 0)
-        {
-            var typeParams = func.TypeParameters
-                .Select(GenerateMethodTypeParameterSyntax)
-                .ToArray();
-            method = method
-                .WithTypeParameterList(TypeParameterList(SeparatedList(typeParams)))
-                .WithConstraintClauses(GenerateConstraintClauses(func.TypeParameters));
-        }
-
-        // Add XML documentation from docstring if present
-        if (!string.IsNullOrEmpty(func.DocString))
-        {
-            method = method.WithLeadingTrivia(GenerateXmlDocComment(func.DocString));
-        }
+        method = method
+            .WithTypeParameterList(GenerateMethodTypeParameterList(func.TypeParameters))
+            .WithConstraintClauses(GenerateConstraintClauses(func.TypeParameters));
 
         _isInTestFunction = savedIsInTestFunction;
 
-        return method;
+        return WithDocComment(method, func.DocString);
     }
 
     /// <summary>
@@ -346,7 +330,18 @@ internal partial class RoslynEmitter
         return TokenList(tokens);
     }
 
-    private SyntaxTriviaList GenerateXmlDocComment(string docString)
+    /// <summary>
+    /// The declaration with its docstring as a leading <c>///</c> comment, unchanged when there is none.
+    /// Call it once attributes and modifiers are in place: the comment is leading trivia of the first
+    /// token, so a later step that replaces that token drops it (the operator <c>Impl</c> split does)
+    /// unless it carries the trivia over (<see cref="PrependAttributeList"/> does).
+    /// </summary>
+    private static T WithDocComment<T>(T declaration, string? docString) where T : SyntaxNode
+        => string.IsNullOrEmpty(docString)
+            ? declaration
+            : declaration.WithLeadingTrivia(GenerateXmlDocComment(docString));
+
+    private static SyntaxTriviaList GenerateXmlDocComment(string docString)
     {
         // Convert Python docstring to C# XML documentation
         var lines = docString.Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
@@ -416,23 +411,13 @@ internal partial class RoslynEmitter
             .WithModifiers(modifiers);
 
         // Add C# attributes from unknown decorators
-        var classAttributes = WithPythonNameAttribute(
-            GenerateAttributeListsFromDecorators(classDef.Decorators), DeclaredTypeSymbol(classDef.Name));
-        if (classAttributes.Count > 0)
-        {
-            classDecl = classDecl.WithAttributeLists(classAttributes);
-        }
+        classDecl = classDecl.WithAttributeLists(WithPythonNameAttribute(
+            GenerateAttributeListsFromDecorators(classDef.Decorators), DeclaredTypeSymbol(classDef.Name)));
 
         // Add type parameters if generic
-        if (classDef.TypeParameters.Length > 0)
-        {
-            var typeParams = classDef.TypeParameters
-                .Select(GenerateTypeParameterSyntax)
-                .ToArray();
-            classDecl = classDecl
-                .WithTypeParameterList(TypeParameterList(SeparatedList(typeParams)))
-                .WithConstraintClauses(GenerateConstraintClauses(classDef.TypeParameters));
-        }
+        classDecl = classDecl
+            .WithTypeParameterList(GenerateTypeParameterList(classDef.TypeParameters))
+            .WithConstraintClauses(GenerateConstraintClauses(classDef.TypeParameters));
 
         // Add base class and interfaces (including synthesized protocol interfaces)
         {
@@ -543,13 +528,7 @@ internal partial class RoslynEmitter
 
         classDecl = classDecl.WithMembers(List(members));
 
-        // Add XML documentation from docstring if present
-        if (!string.IsNullOrEmpty(classDef.DocString))
-        {
-            classDecl = classDecl.WithLeadingTrivia(GenerateXmlDocComment(classDef.DocString));
-        }
-
-        return classDecl;
+        return WithDocComment(classDecl, classDef.DocString);
     }
 
     /// <summary>
@@ -894,23 +873,13 @@ internal partial class RoslynEmitter
             .WithModifiers(modifiers);
 
         // Add C# attributes from unknown decorators
-        var structAttributes = WithPythonNameAttribute(
-            GenerateAttributeListsFromDecorators(structDef.Decorators), DeclaredTypeSymbol(structDef.Name));
-        if (structAttributes.Count > 0)
-        {
-            structDecl = structDecl.WithAttributeLists(structAttributes);
-        }
+        structDecl = structDecl.WithAttributeLists(WithPythonNameAttribute(
+            GenerateAttributeListsFromDecorators(structDef.Decorators), DeclaredTypeSymbol(structDef.Name)));
 
         // Add type parameters if generic
-        if (structDef.TypeParameters.Length > 0)
-        {
-            var typeParams = structDef.TypeParameters
-                .Select(GenerateTypeParameterSyntax)
-                .ToArray();
-            structDecl = structDecl
-                .WithTypeParameterList(TypeParameterList(SeparatedList(typeParams)))
-                .WithConstraintClauses(GenerateConstraintClauses(structDef.TypeParameters));
-        }
+        structDecl = structDecl
+            .WithTypeParameterList(GenerateTypeParameterList(structDef.TypeParameters))
+            .WithConstraintClauses(GenerateConstraintClauses(structDef.TypeParameters));
 
         // Add interfaces (structs can only implement interfaces, not inherit)
         {
@@ -932,13 +901,7 @@ internal partial class RoslynEmitter
         var members = GenerateClassMembers(structDef.Body, structName, structDef.Name);
         structDecl = structDecl.WithMembers(List(members));
 
-        // Add XML documentation from docstring if present
-        if (!string.IsNullOrEmpty(structDef.DocString))
-        {
-            structDecl = structDecl.WithLeadingTrivia(GenerateXmlDocComment(structDef.DocString));
-        }
-
-        return structDecl;
+        return WithDocComment(structDecl, structDef.DocString);
     }
 
     private InterfaceDeclarationSyntax GenerateInterfaceDeclaration(InterfaceDef interfaceDef)
@@ -954,23 +917,13 @@ internal partial class RoslynEmitter
             .WithModifiers(modifiers);
 
         // Add C# attributes from custom decorators
-        var interfaceAttributes = WithPythonNameAttribute(
-            GenerateAttributeListsFromDecorators(interfaceDef.Decorators), DeclaredTypeSymbol(interfaceDef.Name));
-        if (interfaceAttributes.Count > 0)
-        {
-            interfaceDecl = interfaceDecl.WithAttributeLists(interfaceAttributes);
-        }
+        interfaceDecl = interfaceDecl.WithAttributeLists(WithPythonNameAttribute(
+            GenerateAttributeListsFromDecorators(interfaceDef.Decorators), DeclaredTypeSymbol(interfaceDef.Name)));
 
         // Add type parameters if generic
-        if (interfaceDef.TypeParameters.Length > 0)
-        {
-            var typeParams = interfaceDef.TypeParameters
-                .Select(GenerateTypeParameterSyntax)
-                .ToArray();
-            interfaceDecl = interfaceDecl
-                .WithTypeParameterList(TypeParameterList(SeparatedList(typeParams)))
-                .WithConstraintClauses(GenerateConstraintClauses(interfaceDef.TypeParameters));
-        }
+        interfaceDecl = interfaceDecl
+            .WithTypeParameterList(GenerateTypeParameterList(interfaceDef.TypeParameters))
+            .WithConstraintClauses(GenerateConstraintClauses(interfaceDef.TypeParameters));
 
         // Add base interfaces
         if (interfaceDef.BaseInterfaces.Length > 0)
@@ -994,13 +947,7 @@ internal partial class RoslynEmitter
 
         _currentTypeSymbol = previousTypeSymbol;
 
-        // Add XML documentation from docstring if present
-        if (!string.IsNullOrEmpty(interfaceDef.DocString))
-        {
-            interfaceDecl = interfaceDecl.WithLeadingTrivia(GenerateXmlDocComment(interfaceDef.DocString));
-        }
-
-        return interfaceDecl;
+        return WithDocComment(interfaceDecl, interfaceDef.DocString);
     }
 
     /// <summary>
@@ -1031,9 +978,27 @@ internal partial class RoslynEmitter
     private static TypeParameterSyntax GenerateMethodTypeParameterSyntax(TypeParameterDef tp)
         => TypeParameter(TypeParameterIdentifier(tp.Name));
 
+    /// <summary>A type declaration's <c>&lt;...&gt;</c> list, variance included; null when it is not generic.</summary>
+    private static TypeParameterListSyntax? GenerateTypeParameterList(ImmutableArray<TypeParameterDef> typeParameters)
+        => typeParameters.IsEmpty
+            ? null
+            : TypeParameterList(SeparatedList(typeParameters.Select(GenerateTypeParameterSyntax)));
+
+    /// <summary>
+    /// A method's, function's or local function's <c>&lt;...&gt;</c> list, which never carries variance
+    /// (<see cref="GenerateMethodTypeParameterSyntax"/>); null when it is not generic.
+    /// </summary>
+    private static TypeParameterListSyntax? GenerateMethodTypeParameterList(ImmutableArray<TypeParameterDef> typeParameters)
+        => typeParameters.IsEmpty
+            ? null
+            : TypeParameterList(SeparatedList(typeParameters.Select(GenerateMethodTypeParameterSyntax)));
+
     private SyntaxList<TypeParameterConstraintClauseSyntax> GenerateConstraintClauses(
-        IReadOnlyList<TypeParameterDef> typeParameters)
+        ImmutableArray<TypeParameterDef> typeParameters)
     {
+        if (typeParameters.IsEmpty)
+            return default;
+
         var clauses = new List<TypeParameterConstraintClauseSyntax>();
 
         foreach (var typeParam in typeParameters)
@@ -1262,13 +1227,7 @@ internal partial class RoslynEmitter
             .WithModifiers(modifiers)
             .WithMembers(SeparatedList(members));
 
-        // Add XML documentation from docstring if present
-        if (!string.IsNullOrEmpty(enumDef.DocString))
-        {
-            enumDecl = enumDecl.WithLeadingTrivia(GenerateXmlDocComment(enumDef.DocString));
-        }
-
-        return enumDecl;
+        return WithDocComment(enumDecl, enumDef.DocString);
     }
 
     /// <summary>
@@ -1473,13 +1432,7 @@ internal partial class RoslynEmitter
 
         classDecl = classDecl.WithMembers(List(members));
 
-        // Add XML documentation from docstring if present
-        if (!string.IsNullOrEmpty(enumDef.DocString))
-        {
-            classDecl = classDecl.WithLeadingTrivia(GenerateXmlDocComment(enumDef.DocString));
-        }
-
-        return classDecl;
+        return WithDocComment(classDecl, enumDef.DocString);
     }
 
     /// <summary>
@@ -1978,22 +1931,11 @@ internal partial class RoslynEmitter
                 Token(SyntaxKind.AbstractKeyword)));
 
         // Add C# attributes from unknown decorators
-        var unionAttributes = WithPythonNameAttribute(
-            GenerateAttributeListsFromDecorators(unionDef.Decorators), unionSymbol);
-        if (unionAttributes.Count > 0)
-        {
-            classDecl = classDecl.WithAttributeLists(unionAttributes);
-        }
+        classDecl = classDecl.WithAttributeLists(WithPythonNameAttribute(
+            GenerateAttributeListsFromDecorators(unionDef.Decorators), unionSymbol));
 
         // Add type parameters if generic
-        if (unionDef.TypeParameters.Length > 0)
-        {
-            var typeParams = unionDef.TypeParameters
-                .Select(GenerateTypeParameterSyntax)
-                .ToArray();
-            classDecl = classDecl
-                .WithTypeParameterList(TypeParameterList(SeparatedList(typeParams)));
-        }
+        classDecl = classDecl.WithTypeParameterList(GenerateTypeParameterList(unionDef.TypeParameters));
 
         // Generate members: private constructor + sealed case classes
         var members = new List<MemberDeclarationSyntax>();
@@ -2022,13 +1964,7 @@ internal partial class RoslynEmitter
 
         classDecl = classDecl.WithMembers(List(members));
 
-        // Add XML documentation from docstring if present
-        if (!string.IsNullOrEmpty(unionDef.DocString))
-        {
-            classDecl = classDecl.WithLeadingTrivia(GenerateXmlDocComment(unionDef.DocString));
-        }
-
-        return classDecl;
+        return WithDocComment(classDecl, unionDef.DocString);
     }
 
     private ClassDeclarationSyntax GenerateUnionCaseClass(
@@ -2177,23 +2113,11 @@ internal partial class RoslynEmitter
             .WithParameterList(ParameterList(SeparatedList(parameters)));
 
         // Add type parameters if generic
-        if (delegateDef.TypeParameters.Length > 0)
-        {
-            var typeParams = delegateDef.TypeParameters
-                .Select(GenerateTypeParameterSyntax)
-                .ToArray();
-            delegateDecl = delegateDecl
-                .WithTypeParameterList(TypeParameterList(SeparatedList(typeParams)))
-                .WithConstraintClauses(GenerateConstraintClauses(delegateDef.TypeParameters));
-        }
+        delegateDecl = delegateDecl
+            .WithTypeParameterList(GenerateTypeParameterList(delegateDef.TypeParameters))
+            .WithConstraintClauses(GenerateConstraintClauses(delegateDef.TypeParameters));
 
-        // Add XML documentation from docstring if present
-        if (!string.IsNullOrEmpty(delegateDef.DocString))
-        {
-            delegateDecl = delegateDecl.WithLeadingTrivia(GenerateXmlDocComment(delegateDef.DocString));
-        }
-
-        return delegateDecl;
+        return WithDocComment(delegateDecl, delegateDef.DocString);
     }
 
     #endregion

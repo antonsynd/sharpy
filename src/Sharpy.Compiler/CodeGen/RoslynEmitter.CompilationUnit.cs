@@ -61,12 +61,8 @@ internal partial class RoslynEmitter
         // this call (instead of being emitted as static methods on the module class).
         // @test.fixture functions are collected into _pendingFixtures and emitted as
         // sibling classes alongside the test class.
-        var moduleClass = GenerateModuleMembers(nonImportStatements, fromImports, module.Body);
-
-        if (!string.IsNullOrEmpty(module.DocString))
-        {
-            moduleClass = moduleClass.WithLeadingTrivia(GenerateXmlDocComment(module.DocString));
-        }
+        var moduleClass = WithDocComment(
+            GenerateModuleMembers(nonImportStatements, fromImports, module.Body), module.DocString);
 
         // Emit fixture classes (one per @test.fixture function). Order matches source order
         // so generated output is stable.

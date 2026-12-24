@@ -178,13 +178,7 @@ internal partial class RoslynEmitter
             .WithParameterList(ParameterList(SeparatedList(parameters)))
             .WithBody(body);
 
-        // Add XML documentation from docstring if present
-        if (!string.IsNullOrEmpty(funcDef.DocString))
-        {
-            method = method.WithLeadingTrivia(GenerateXmlDocComment(funcDef.DocString));
-        }
-
-        return method;
+        return WithDocComment(method, funcDef.DocString);
     }
 
     /// <summary>
@@ -247,12 +241,7 @@ internal partial class RoslynEmitter
             .WithParameterList(ParameterList(SeparatedList(parameters)))
             .WithBody(body);
 
-        if (!string.IsNullOrEmpty(funcDef.DocString))
-        {
-            method = method.WithLeadingTrivia(GenerateXmlDocComment(funcDef.DocString));
-        }
-
-        members.Add(method);
+        members.Add(WithDocComment(method, funcDef.DocString));
 
         // Non-generic IEnumerable.GetEnumerator() bridge
         members.Add(GenerateNonGenericGetEnumeratorBridge());

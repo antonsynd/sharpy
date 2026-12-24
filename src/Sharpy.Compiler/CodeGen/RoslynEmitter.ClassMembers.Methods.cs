@@ -219,11 +219,7 @@ internal partial class RoslynEmitter
             .WithParameterList(ParameterList(SeparatedList(parameters)));
 
         // Add C# attributes from unknown decorators
-        var methodAttributes = GenerateAttributeListsFromDecorators(func.Decorators);
-        if (methodAttributes.Count > 0)
-        {
-            method = method.WithAttributeLists(methodAttributes);
-        }
+        method = method.WithAttributeLists(GenerateAttributeListsFromDecorators(func.Decorators));
 
         if (GeneratorStampFor(func) is { } generatorStamp)
         {
@@ -289,25 +285,13 @@ internal partial class RoslynEmitter
 
         // Generic methods: emit the <T...> type-parameter list and any constraint clauses.
         // Mirrors GenerateFunctionDeclaration; helpers live in RoslynEmitter.TypeDeclarations.cs.
-        if (func.TypeParameters.Length > 0)
-        {
-            var typeParams = func.TypeParameters
-                .Select(GenerateMethodTypeParameterSyntax)
-                .ToArray();
-            method = method
-                .WithTypeParameterList(TypeParameterList(SeparatedList(typeParams)))
-                .WithConstraintClauses(GenerateConstraintClauses(func.TypeParameters));
-        }
-
-        // Add XML documentation from docstring if present
-        if (!string.IsNullOrEmpty(func.DocString))
-        {
-            method = method.WithLeadingTrivia(GenerateXmlDocComment(func.DocString));
-        }
+        method = method
+            .WithTypeParameterList(GenerateMethodTypeParameterList(func.TypeParameters))
+            .WithConstraintClauses(GenerateConstraintClauses(func.TypeParameters));
 
         _isInTestFunction = savedIsInTestFunction;
 
-        return method;
+        return WithDocComment(method, func.DocString);
     }
 
     /// <summary>
@@ -375,12 +359,7 @@ internal partial class RoslynEmitter
             .WithModifiers(modifiers)
             .WithAccessorList(AccessorList(SingletonList(getter)));
 
-        if (!string.IsNullOrEmpty(func.DocString))
-        {
-            property = property.WithLeadingTrivia(GenerateXmlDocComment(func.DocString));
-        }
-
-        return property;
+        return WithDocComment(property, func.DocString);
     }
 
     /// <summary>
@@ -475,12 +454,7 @@ internal partial class RoslynEmitter
             .WithModifiers(modifiers)
             .WithAccessorList(AccessorList(SingletonList(getter)));
 
-        if (!string.IsNullOrEmpty(func.DocString))
-        {
-            property = property.WithLeadingTrivia(GenerateXmlDocComment(func.DocString));
-        }
-
-        return property;
+        return WithDocComment(property, func.DocString);
     }
 
     /// <summary>
@@ -592,23 +566,11 @@ internal partial class RoslynEmitter
         }
 
         // Generic interface methods: emit the <T...> type-parameter list and constraints.
-        if (func.TypeParameters.Length > 0)
-        {
-            var typeParams = func.TypeParameters
-                .Select(GenerateMethodTypeParameterSyntax)
-                .ToArray();
-            method = method
-                .WithTypeParameterList(TypeParameterList(SeparatedList(typeParams)))
-                .WithConstraintClauses(GenerateConstraintClauses(func.TypeParameters));
-        }
+        method = method
+            .WithTypeParameterList(GenerateMethodTypeParameterList(func.TypeParameters))
+            .WithConstraintClauses(GenerateConstraintClauses(func.TypeParameters));
 
-        // Add XML documentation from docstring if present
-        if (!string.IsNullOrEmpty(func.DocString))
-        {
-            method = method.WithLeadingTrivia(GenerateXmlDocComment(func.DocString));
-        }
-
-        return method;
+        return WithDocComment(method, func.DocString);
     }
 
 }

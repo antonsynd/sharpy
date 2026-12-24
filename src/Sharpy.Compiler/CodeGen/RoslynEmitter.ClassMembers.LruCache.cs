@@ -362,21 +362,11 @@ internal partial class RoslynEmitter
             .WithSemicolonToken(Token(SyntaxKind.SemicolonToken));
 
         // Add type parameters if generic (preserve original signature on the wrapper).
-        if (func.TypeParameters.Length > 0)
-        {
-            var typeParams = func.TypeParameters.Select(GenerateMethodTypeParameterSyntax).ToArray();
-            method = method
-                .WithTypeParameterList(TypeParameterList(SeparatedList(typeParams)))
-                .WithConstraintClauses(GenerateConstraintClauses(func.TypeParameters));
-        }
+        method = method
+            .WithTypeParameterList(GenerateMethodTypeParameterList(func.TypeParameters))
+            .WithConstraintClauses(GenerateConstraintClauses(func.TypeParameters));
 
-        // Preserve the docstring on the user-visible wrapper.
-        if (!string.IsNullOrEmpty(func.DocString))
-        {
-            method = method.WithLeadingTrivia(GenerateXmlDocComment(func.DocString));
-        }
-
-        return method;
+        return WithDocComment(method, func.DocString);
     }
 
     /// <summary>

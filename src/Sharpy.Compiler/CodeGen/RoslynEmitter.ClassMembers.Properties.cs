@@ -105,11 +105,9 @@ internal partial class RoslynEmitter
             modifiers = modifiers.Add(Token(SyntaxKind.ReadOnlyKeyword));
         }
 
-        var fieldDecl = FieldDeclaration(declaration).WithModifiers(modifiers);
-        var attributes = GenerateAttributeListsFromDecorators(varDecl.Decorators);
-        if (attributes.Count > 0)
-            fieldDecl = fieldDecl.WithAttributeLists(attributes);
-        return fieldDecl;
+        return FieldDeclaration(declaration)
+            .WithModifiers(modifiers)
+            .WithAttributeLists(GenerateAttributeListsFromDecorators(varDecl.Decorators));
     }
 
     /// <summary>
@@ -224,12 +222,7 @@ internal partial class RoslynEmitter
             .WithParameterList(BracketedParameterList(SingletonSeparatedList(indexParamSyntax)))
             .WithAccessorList(AccessorList(List(accessors)));
 
-        if (!string.IsNullOrEmpty(primaryFunc.DocString))
-        {
-            indexer = indexer.WithLeadingTrivia(GenerateXmlDocComment(primaryFunc.DocString));
-        }
-
-        return indexer;
+        return WithDocComment(indexer, primaryFunc.DocString);
     }
 
     private PropertyDeclarationSyntax GenerateInterfaceProperty(VariableDeclaration varDecl)
@@ -494,11 +487,7 @@ internal partial class RoslynEmitter
             .WithAccessorList(AccessorList(List(accessors)));
 
         // Add C# attributes from unknown decorators
-        var propAttributes = GenerateAttributeListsFromDecorators(autoProp.Decorators);
-        if (propAttributes.Count > 0)
-        {
-            property = property.WithAttributeLists(propAttributes);
-        }
+        property = property.WithAttributeLists(GenerateAttributeListsFromDecorators(autoProp.Decorators));
 
         yield return property;
     }
@@ -888,9 +877,7 @@ internal partial class RoslynEmitter
             .WithModifiers(modifiers)
             .WithAccessorList(AccessorList(List(new[] { getter, setter })));
 
-        var propAttributes = GenerateAttributeListsFromDecorators(propDef.Decorators);
-        if (propAttributes.Count > 0)
-            property = property.WithAttributeLists(propAttributes);
+        property = property.WithAttributeLists(GenerateAttributeListsFromDecorators(propDef.Decorators));
 
         yield return property;
     }
