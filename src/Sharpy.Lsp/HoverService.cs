@@ -86,7 +86,7 @@ public sealed class HoverService
         // Narrow highlight to the name span for definition-site hovers,
         // or to the keyword token for keyword statements like 'return'.
         var highlight = TryNarrowHighlight(node, line, col);
-        if (highlight != null)
+        if (highlight != null && node is not ClassDef)
             return new HoverResult(markdown, node)
             {
                 HighlightLineStart = highlight.Value.line,
