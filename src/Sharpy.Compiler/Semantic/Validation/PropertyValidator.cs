@@ -94,10 +94,7 @@ internal class PropertyValidator : SemanticValidatorBase
     private void ValidateNestedTypes(IReadOnlyList<Statement> body)
     {
         foreach (var member in body)
-        {
-            if (member.UnwrapDecorated() is ClassDef or StructDef or InterfaceDef)
-                ValidateTypeStatement(member);
-        }
+            ValidateTypeStatement(member);
     }
 
     /// <summary>
