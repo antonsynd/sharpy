@@ -1,4 +1,0 @@
-class Foo:
-    @static
-    def create() -> Self:
-        pass
