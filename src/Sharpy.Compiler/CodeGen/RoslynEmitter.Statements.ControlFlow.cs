@@ -19,8 +19,8 @@ namespace Sharpy.Compiler.CodeGen;
 internal partial class RoslynEmitter
 {
     // #1816: the loop-else completion flag for each loop currently being generated, keyed by the
-    // loop's AST node. Populated by GenerateFor/GenerateWhile/GenerateWhileWithElse for the duration
-    // of body generation; GenerateBreak reads it via the break's recorded target loop so a break
+    // loop's AST node. Set by OpenLoopElse and removed by GenerateFor/GenerateWhile once the body
+    // is generated; GenerateBreak reads it via the break's recorded target loop so a break
     // nested in ANY statement kind (try/with/match/if) clears the correct loop's flag — replacing the
     // old AST rewrite (TransformStatementForLoopElse) that only descended into `if`.
     private readonly Dictionary<Node, string> _loopElseFlags = new(ReferenceEqualityComparer.Instance);
@@ -482,17 +482,19 @@ internal partial class RoslynEmitter
             condition = WrapTruthinessIfNeeded(GenerateExpression(whileStmt.Test), whileStmt.Test);
         });
 
-        var hasHoists = testEvals.Count > 0;
-
-        if (!hasHoists)
+        var flagName = OpenLoopElse(whileStmt, whileStmt.ElseBody);
+        BlockSyntax body;
+        try
         {
-            if (whileStmt.ElseBody.IsEmpty)
-            {
-                return WhileStatement(condition!, GenerateSuiteBlock(whileStmt.Body));
-            }
-
-            return GenerateWhileWithElse(condition!, whileStmt);
+            body = GenerateSuiteBlock(whileStmt.Body);
         }
+        finally
+        {
+            _loopElseFlags.Remove(whileStmt);
+        }
+
+        if (testEvals.Count == 0)
+            return CloseLoopElse(flagName, WhileStatement(condition!, body), whileStmt.ElseBody);
 
         // Manufactured sink: while (true) { evals; if (!(test)) break; body }
         // Hoists run on every iteration but only ONCE per iteration, inside the loop. A
@@ -504,77 +506,44 @@ internal partial class RoslynEmitter
             PrefixUnaryExpression(SyntaxKind.LogicalNotExpression,
                 ParenthesizedExpression(condition!)),
             BreakStatement()));
+        loopBodyStatements.AddRange(body.Statements);
 
-        if (whileStmt.ElseBody.IsEmpty)
-        {
-            var bodyBlock = GenerateSuiteBlock(whileStmt.Body);
-            loopBodyStatements.AddRange(bodyBlock is BlockSyntax block
-                ? block.Statements
-                : new[] { bodyBlock });
-            return WhileStatement(
-                LiteralExpression(SyntaxKind.TrueLiteralExpression),
-                Block(loopBodyStatements));
-        }
-
-        // while-else with hoists: use flag pattern inside the while(true) loop
-        var flagName = GenerateTempVarName("loopCompleted");
-        var outerStatements = new List<StatementSyntax>();
-
-        outerStatements.Add(DeclareLocal(PredefinedType(Token(SyntaxKind.BoolKeyword)), EscapedIdentifier(flagName),
-            LiteralExpression(SyntaxKind.TrueLiteralExpression)));
-
-        // A break inside the body clears flagName via _loopElseFlags[whileStmt] (#1816), at any depth.
-        _loopElseFlags[whileStmt] = flagName;
-        StatementSyntax transformedBodyBlock;
-        try
-        {
-            transformedBodyBlock = GenerateSuiteBlock(whileStmt.Body);
-        }
-        finally
-        {
-            _loopElseFlags.Remove(whileStmt);
-        }
-
-        loopBodyStatements.AddRange(transformedBodyBlock is BlockSyntax tBlock
-            ? tBlock.Statements
-            : new[] { transformedBodyBlock });
-
-        outerStatements.Add(WhileStatement(
-            LiteralExpression(SyntaxKind.TrueLiteralExpression),
-            Block(loopBodyStatements)));
-
-        var elseBodyBlock = GenerateSuiteBlock(whileStmt.ElseBody);
-        outerStatements.Add(IfStatement(IdentifierName(flagName), elseBodyBlock));
-
-        return Block(outerStatements);
+        return CloseLoopElse(
+            flagName,
+            WhileStatement(LiteralExpression(SyntaxKind.TrueLiteralExpression), Block(loopBodyStatements)),
+            whileStmt.ElseBody);
     }
 
-    private StatementSyntax GenerateWhileWithElse(ExpressionSyntax condition, WhileStatement whileStmt)
+    /// <summary>
+    /// Draws the completion flag of a loop with an <c>else</c> clause and registers it in
+    /// <see cref="_loopElseFlags"/>, so a <c>break</c> in the body, at any depth, clears it (#1816).
+    /// Null when the loop has no <c>else</c>. The caller generates the loop body next, then removes the
+    /// registration, then calls <see cref="CloseLoopElse"/>.
+    /// </summary>
+    private string? OpenLoopElse(Statement loop, ImmutableArray<Statement> elseBody)
     {
+        if (elseBody.IsEmpty)
+            return null;
+
         var flagName = GenerateTempVarName("loopCompleted");
-        var statements = new List<StatementSyntax>();
+        _loopElseFlags[loop] = flagName;
+        return flagName;
+    }
 
-        statements.Add(DeclareLocal(PredefinedType(Token(SyntaxKind.BoolKeyword)), EscapedIdentifier(flagName),
-            LiteralExpression(SyntaxKind.TrueLiteralExpression)));
+    /// <summary>
+    /// Wraps a finished loop as <c>{ bool flag = true; loop; if (flag) { else } }</c>, generating the
+    /// <c>else</c> body here, after the loop's. A null <paramref name="flagName"/> returns the loop itself.
+    /// </summary>
+    private StatementSyntax CloseLoopElse(string? flagName, StatementSyntax loop, ImmutableArray<Statement> elseBody)
+    {
+        if (flagName == null)
+            return loop;
 
-        // A break inside the body clears flagName via _loopElseFlags[whileStmt] (#1816), at any depth.
-        _loopElseFlags[whileStmt] = flagName;
-        StatementSyntax bodyBlock;
-        try
-        {
-            bodyBlock = GenerateSuiteBlock(whileStmt.Body);
-        }
-        finally
-        {
-            _loopElseFlags.Remove(whileStmt);
-        }
-
-        statements.Add(WhileStatement(condition, bodyBlock));
-
-        var elseBodyBlock = GenerateSuiteBlock(whileStmt.ElseBody);
-        statements.Add(IfStatement(IdentifierName(flagName), elseBodyBlock));
-
-        return Block(statements);
+        return Block(
+            DeclareLocal(PredefinedType(Token(SyntaxKind.BoolKeyword)), EscapedIdentifier(flagName),
+                LiteralExpression(SyntaxKind.TrueLiteralExpression)),
+            loop,
+            IfStatement(IdentifierName(flagName), GenerateSuiteBlock(elseBody)));
     }
 
     private StatementSyntax GenerateFor(ForStatement forStmt)
@@ -583,23 +552,7 @@ internal partial class RoslynEmitter
         var iteratorType = GetExpressionSemanticType(forStmt.Iterator);
         var iterator = GenerateComprehensionIterator(forStmt.Iterator);
 
-        // If there's no else clause, generate simple foreach loop
-        if (forStmt.ElseBody.IsEmpty)
-        {
-            return GenerateForEachCore(forStmt.Target, iterator, forStmt.Body, iteratorType, forStmt.IsAsync);
-        }
-
-        // Loop with else clause: use boolean flag pattern
-        var flagName = GenerateTempVarName("loopCompleted");
-        var statements = new List<StatementSyntax>();
-
-        // bool _loopCompleted = true;
-        statements.Add(DeclareLocal(PredefinedType(Token(SyntaxKind.BoolKeyword)), EscapedIdentifier(flagName),
-            LiteralExpression(SyntaxKind.TrueLiteralExpression)));
-
-        // foreach (...) { body } — a break inside clears flagName via _loopElseFlags[forStmt] (#1816),
-        // at any depth (try/with/match), replacing the old if-only AST rewrite.
-        _loopElseFlags[forStmt] = flagName;
+        var flagName = OpenLoopElse(forStmt, forStmt.ElseBody);
         StatementSyntax forEachStmt;
         try
         {
@@ -609,13 +562,8 @@ internal partial class RoslynEmitter
         {
             _loopElseFlags.Remove(forStmt);
         }
-        statements.Add(forEachStmt);
 
-        // if (_loopCompleted) { elseBody }
-        var elseBodyBlock = GenerateSuiteBlock(forStmt.ElseBody);
-        statements.Add(IfStatement(IdentifierName(flagName), elseBodyBlock));
-
-        return Block(statements);
+        return CloseLoopElse(flagName, forEachStmt, forStmt.ElseBody);
     }
 
     /// <summary>

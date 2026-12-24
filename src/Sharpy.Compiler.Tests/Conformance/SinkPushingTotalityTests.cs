@@ -100,8 +100,7 @@ public class SinkPushingTotalityTests
         ["BuildCoalesceValue/ConditionalExpression"] = "reached only when the rhs hoists nothing; see GenerateNullCoalesceOp",
         ["GenerateNullCoalesceAssignStatement/IfStatement"] = "builds the manufactured sink GenerateAssignment pushed for the `??=` rhs (#1835)",
         ["BuildCoalesceValue/BinaryExpression:LogicalAndExpression"] = "the EnsureSingleEvaluation capture condition, not a user operand",
-        ["GenerateWhileWithElse/WhileStatement"] = "reached only when the test hoists nothing; see GenerateWhile",
-        ["GenerateWhileWithElse/IfStatement"] = "the for/while-else completion flag test, not a user expression",
+        ["CloseLoopElse/IfStatement"] = "the for/while-else completion flag test, not a user expression",
 
         // --- Membership with an optional needle (#2635): both operands are generated OUTSIDE the lambda and
         // passed as arguments, evaluated once each, needle first. ---
@@ -149,7 +148,6 @@ public class SinkPushingTotalityTests
         ["GenerateTypeCoercion/ConditionalExpression"] = "coercion of one already-generated operand",
 
         // --- Statement and member scaffolding. ---
-        ["GenerateFor/IfStatement"] = "the for-else completion flag test, not a user expression",
         ["GenerateForEachCoreInner/ForEachStatement"] = "the loop the for statement IS; its body is generated statements",
         ["GenerateYield/ForEachStatement"] = "yield-from delegation over a generated iterable",
         ["GenerateClassMethod/IfStatement"] = "synthesized member body, no user sub-expression",
