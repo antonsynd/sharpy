@@ -1,5 +1,0 @@
-# Base interface: IIdentity
-# Tests: Interface inheritance across files (Level 1)
-
-interface IIdentity:
-    def get_id(self) -> int: ...
