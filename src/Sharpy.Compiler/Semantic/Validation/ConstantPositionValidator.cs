@@ -1,6 +1,5 @@
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Shared;
 using Sharpy.Compiler.Text;
 
@@ -29,12 +28,9 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     // per-default validator used to occupy (deleted, #1949).
     public override int Order => 250; // Before type checking (300)
 
-    private ICompilerLogger _logger = NullLogger.Instance;
-
     public override void Validate(Module module, SemanticContext context)
     {
-        _logger = context.Logger;
-        _logger.LogDebug("Starting constant-position validation");
+        context.Logger.LogDebug("Starting constant-position validation");
         _orderScopeAmbiguityPositions = null;
 
         base.Validate(module, context);
@@ -817,7 +813,8 @@ internal class ConstantPositionValidator : ValidatingAstWalker
 
         // A method's attribute argument is checked in its type's body (plan-777361 D8), so N2's SPY0619 is judged there
         // before the constant position, as at a default: an argument that reads a name N2 refused is that refusal's alone.
-        foreach (var arg in decorator.Arguments.Where(a => !ReadsOrderScopeAmbiguity(a, semanticInfo)))
+        foreach (var arg in decorator.Arguments.Concat(decorator.KeywordArguments.Select(k => k.Value))
+            .Where(a => !ReadsOrderScopeAmbiguity(a, semanticInfo)))
         {
             var kind = ConstantDefaultClassifier.Classify(
                 arg,
@@ -826,46 +823,13 @@ internal class ConstantPositionValidator : ValidatingAstWalker
                     ConstEligibility.LowersToConstantExpression(node, semanticInfo),
                 memberConstResolver: member => IsMemberConstAdmissible(member, semanticInfo, atAttributeArgument: true));
 
-            if (!ConstantDefaultClassifier.IsAdmitted(kind, AdmissionTable.DecoratorArgument))
+            var refusal = !ConstantDefaultClassifier.IsAdmitted(kind, AdmissionTable.DecoratorArgument)
+                ? DescribeDecoratorRefusal(arg, kind, semanticInfo)
+                : PassesDecimal(arg, semanticInfo) ? DecimalAttributeArgumentRefusal : null;
+            if (refusal != null)
             {
-                var message = DescribeDecoratorRefusal(arg, kind, semanticInfo);
-                AddError(
-                    message,
-                    arg.LineStart,
-                    arg.ColumnStart,
-                    code: DiagnosticCodes.Validation.NonConstantDecoratorArgument,
-                    span: arg.Span);
-            }
-            else if (PassesDecimal(arg, semanticInfo))
-            {
-                AddError(DecimalAttributeArgumentRefusal, arg.LineStart, arg.ColumnStart,
+                AddError(refusal, arg.LineStart, arg.ColumnStart,
                     code: DiagnosticCodes.Validation.NonConstantDecoratorArgument, span: arg.Span);
-            }
-        }
-
-        foreach (var kwArg in decorator.KeywordArguments.Where(a => !ReadsOrderScopeAmbiguity(a.Value, semanticInfo)))
-        {
-            var kind = ConstantDefaultClassifier.Classify(
-                kwArg.Value,
-                constResolver: id => IsConstReferenceAdmissible(id, semanticInfo),
-                operatorLowersToConstant: node =>
-                    ConstEligibility.LowersToConstantExpression(node, semanticInfo),
-                memberConstResolver: member => IsMemberConstAdmissible(member, semanticInfo, atAttributeArgument: true));
-
-            if (!ConstantDefaultClassifier.IsAdmitted(kind, AdmissionTable.DecoratorArgument))
-            {
-                var message = DescribeDecoratorRefusal(kwArg.Value, kind, semanticInfo);
-                AddError(
-                    message,
-                    kwArg.Value.LineStart,
-                    kwArg.Value.ColumnStart,
-                    code: DiagnosticCodes.Validation.NonConstantDecoratorArgument,
-                    span: kwArg.Value.Span);
-            }
-            else if (PassesDecimal(kwArg.Value, semanticInfo))
-            {
-                AddError(DecimalAttributeArgumentRefusal, kwArg.Value.LineStart, kwArg.Value.ColumnStart,
-                    code: DiagnosticCodes.Validation.NonConstantDecoratorArgument, span: kwArg.Value.Span);
             }
         }
     }
