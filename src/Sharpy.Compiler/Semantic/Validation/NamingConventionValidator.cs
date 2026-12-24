@@ -1,5 +1,6 @@
 extern alias SharpyRT;
 
+using System.Text.RegularExpressions;
 using Sharpy.Compiler.Shared;
 using NameForm = SharpyRT::Sharpy.NameForm;
 using Sharpy.Compiler.Diagnostics;
@@ -184,31 +185,6 @@ internal sealed class NamingConventionValidator : ValidatingAstWalker
     }
 
     /// <summary>
-    /// Collapses consecutive underscores in a name to single underscores.
-    /// Preserves leading/trailing underscore patterns (e.g., _foo__bar -> _foo_bar).
-    /// </summary>
-    private static string CollapseConsecutiveUnderscores(string name)
-    {
-        var sb = new System.Text.StringBuilder(name.Length);
-        var lastWasUnderscore = false;
-        foreach (var ch in name)
-        {
-            if (ch == '_')
-            {
-                if (!lastWasUnderscore)
-                    sb.Append(ch);
-                lastWasUnderscore = true;
-            }
-            else
-            {
-                sb.Append(ch);
-                lastWasUnderscore = false;
-            }
-        }
-        return sb.ToString();
-    }
-
-    /// <summary>
     /// Checks a single name and emits SPY0453 for consecutive underscores, then for a casing that does
     /// not fit its identifier kind. When both apply they share one position and the diagnostic bag keeps
     /// the first, so the underscore report must stay ahead of the casing report.
@@ -250,7 +226,7 @@ internal sealed class NamingConventionValidator : ValidatingAstWalker
         {
             WarnWithSuggestion(
                 $"Identifier '{name}' contains consecutive underscores, which may cause name mangling collisions. Use backtick escaping or rename.",
-                line, column, span, CollapseConsecutiveUnderscores(name));
+                line, column, span, Regex.Replace(name, "_+", "_"));
         }
 
         var rule = GetConventionRule(category);
