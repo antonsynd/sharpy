@@ -376,10 +376,6 @@ internal partial class RoslynEmitter
                             ObjectCreationExpression(dictType)
                                 .WithArgumentList(ArgumentList()))))));
 
-        // The comprehension's own scope opens here — after the temp declaration, which belongs to
-        // the enclosing scope, and before anything that reads or registers a loop target. Same
-        // placement as GenerateImperativeComprehension's (#1498).
-
         // Loop targets are bound BEFORE the spread expression is generated, in source order, because
         // the spread READS them: `{**d for d in dicts}` emits `d`, and if the binding has not yet
         // claimed its versioned slot that `d` resolves to whatever the ENCLOSING scope calls `d`.
@@ -455,9 +451,6 @@ internal partial class RoslynEmitter
                     break;
             }
         }
-
-        // Comprehension variables were scoped to the comprehension; drop them from the enclosing
-        // scope. Mirrors GenerateImperativeComprehension's own restore.
 
         HoistEvaluation(tempDecl);
         foreach (var s in currentBody)
@@ -721,8 +714,6 @@ internal partial class RoslynEmitter
             }
         }
 
-        // Comprehension variables were scoped to the comprehension; drop them from the enclosing scope.
-
         // Hoist: presized source temp (single-for) + temp declaration + outermost loop
         if (sourceDecl != null)
         {
@@ -738,14 +729,6 @@ internal partial class RoslynEmitter
         return IdentifierName(tempName);
     }
 
-    /// <summary>
-    /// Registers and declares a comprehension for-clause target's loop variable(s), binding them to
-    /// <paramref name="sourceVar"/> (the per-iteration element temp): <c>x</c> → <c>var x = src;</c>,
-    /// a flat tuple <c>(a, b)</c> → <c>var (a, b) = src;</c>, a nested tuple recursively via
-    /// <c>src.ItemN</c>. Names are always fresh declarations resolved through
-    /// <see cref="GetMangledVariableName"/>, so a name colliding with an enclosing local is versioned
-    /// (<c>x_1</c>) rather than reassigning or shadowing it — comprehension variables do not leak.
-    /// </summary>
     /// <summary>
     /// Every name a comprehension's for-clause targets bind, including tuple-destructuring elements.
     /// Used to decide whether an enclosing accessor-parameter rewrite is shadowed (#1500); the shape
@@ -783,6 +766,14 @@ internal partial class RoslynEmitter
         }
     }
 
+    /// <summary>
+    /// Registers and declares a comprehension for-clause target's loop variable(s), binding them to
+    /// <paramref name="sourceVar"/> (the per-iteration element temp): <c>x</c> → <c>var x = src;</c>,
+    /// a flat tuple <c>(a, b)</c> → <c>var (a, b) = src;</c>, a nested tuple recursively via
+    /// <c>src.ItemN</c>. Names are always fresh declarations resolved through
+    /// <see cref="GetMangledVariableName"/>, so a name colliding with an enclosing local is versioned
+    /// (<c>x_1</c>) rather than reassigning or shadowing it — comprehension variables do not leak.
+    /// </summary>
     private void BindComprehensionLoopTarget(Expression target, string sourceVar, List<StatementSyntax> statements)
     {
         switch (target)

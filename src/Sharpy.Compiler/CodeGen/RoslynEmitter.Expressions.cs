@@ -244,7 +244,7 @@ internal partial class RoslynEmitter
             StringLiteral strLit => GenerateStringLiteral(strLit),
             BytesLiteralExpression bytesLit => GenerateBytesLiteral(bytesLit),
             BooleanLiteral boolLit => LiteralExpression(boolLit.Value ? SyntaxKind.TrueLiteralExpression : SyntaxKind.FalseLiteralExpression),
-            NoneLiteral noneLiteral => GenerateNoneLiteral(noneLiteral),
+            NoneLiteral => GenerateNoneLiteral(),
             EllipsisLiteral => GenerateEllipsisLiteral(),
 
             // Collections
@@ -340,7 +340,7 @@ internal partial class RoslynEmitter
     /// (R-G #1720), bare None into T? is refused at the semantic level (SPY0604), so this only
     /// fires for nullable (T | None) destinations.
     /// </summary>
-    private ExpressionSyntax GenerateNoneLiteral(NoneLiteral noneLiteral)
+    private ExpressionSyntax GenerateNoneLiteral()
     {
         return LiteralExpression(SyntaxKind.NullLiteralExpression);
     }

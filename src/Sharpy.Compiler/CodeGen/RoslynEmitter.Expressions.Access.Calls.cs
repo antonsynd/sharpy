@@ -558,11 +558,6 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Checks whether a method call on an object expression targets a default interface method
-    /// that the concrete class doesn't override. Returns the mangled C# interface name if so,
-    /// or null if the method is defined directly on the class.
-    /// </summary>
-    /// <summary>
     /// Maps primitive type static method calls to their Sharpy.Core helper class methods.
     /// Returns the fully qualified C# method name, or null if not a known primitive static call.
     /// </summary>
@@ -1089,11 +1084,6 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Generates positional arguments for a function call, handling SpreadElement arguments.
-    /// For spread of a tuple type → expands to .Item1, .Item2, ... individual arguments.
-    /// For spread of an iterable type → generates .ToArray() and passes as a single argument.
-    /// </summary>
-    /// <summary>
     /// Applies the iterable projection the TypeChecker recorded for a builtin-call argument (#1154,
     /// #1198): <see cref="IterableProjectionKind.DictKeys"/> becomes <c>arg.Keys()</c>
     /// (<c>DictKeyView&lt;K,V&gt;</c>, matching Python's key iteration),
@@ -1170,6 +1160,11 @@ internal partial class RoslynEmitter
                 SeparatedList(members)));
     }
 
+    /// <summary>
+    /// Generates positional arguments for a function call, handling SpreadElement arguments.
+    /// For spread of a tuple type → expands to .Item1, .Item2, ... individual arguments.
+    /// For spread of an iterable type → generates .ToArray() and passes as a single argument.
+    /// </summary>
     private IEnumerable<ArgumentSyntax> GeneratePositionalArguments(
         System.Collections.Immutable.ImmutableArray<Expression> arguments,
         FunctionSymbol? funcSymbol = null,
