@@ -192,7 +192,7 @@ internal partial class TypeChecker
             && LiteralDerivation.IsConcatOrRepeatDerived(
                 _semanticInfo, binOp.Operator, leftType, rightType, binOp.Left, binOp.Right))
         {
-            _semanticInfo.SetLiteralDerived(binOp);
+            { }
         }
 
         return resultType;
