@@ -73,7 +73,6 @@ public class SinkPushingTotalityTests
         // Helpers whose whole job is to push a sink on the caller's behalf. A method that routes its
         // operands through one of these owns a sink just as directly as one that pushes inline.
         "GenerateExpressionsInOrder",
-        "CaptureHoisted",
     };
 
     /// <summary>

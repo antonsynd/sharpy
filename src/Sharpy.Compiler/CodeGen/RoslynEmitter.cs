@@ -226,6 +226,13 @@ internal partial class RoslynEmitter : ICodeEmitter
     /// declarations first. Used where the generated statements land in a block that is itself the
     /// Python scope for anything declared inside it (a lambda body, a comprehension loop body).
     /// </summary>
+    /// <remarks>
+    /// The loop-building comprehension lowerings use it to place what a sub-expression hoists (e.g. a
+    /// nested or async comprehension's temp and its <c>await foreach</c>) where that sub-expression is
+    /// evaluated: for an element, key, value or spread inside the innermost loop body, rebuilt per
+    /// outer iteration with the loop variable in scope; for an iterator or a condition before its loop
+    /// or its <c>if</c>. Otherwise it would land at the statement boundary above the outer loop (#1000).
+    /// </remarks>
     private List<StatementSyntax> WithScopeSink(System.Action generate)
     {
         var sink = new HoistSink(HoistSinkKind.Scope);
