@@ -1107,11 +1107,6 @@ internal partial class RoslynEmitter
             var retOkTypeSyntax = _typeMapper.MapSemanticType(returnResultType!.OkType);
             var retErrTypeSyntax = _typeMapper.MapSemanticType(returnResultType.ErrorType);
 
-            // Result<RetOk, RetErr>
-            var resultGenericName = GenericName("Result")
-                .WithTypeArgumentList(TypeArgumentList(
-                    SeparatedList<TypeSyntax>(new[] { retOkTypeSyntax, retErrTypeSyntax })));
-
             // __qm_N.UnwrapErr()
             var unwrapErrCall = InvocationExpression(
                 MemberAccessExpression(
@@ -1120,12 +1115,7 @@ internal partial class RoslynEmitter
                     IdentifierName("UnwrapErr")));
 
             // Result<RetOk, RetErr>.Err(__qm_N.UnwrapErr())
-            var errFactory = InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    resultGenericName,
-                    IdentifierName("Err")))
-                .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(unwrapErrCall))));
+            var errFactory = ResultFactory(retOkTypeSyntax, retErrTypeSyntax, "Err", unwrapErrCall);
 
             // Hoist: if (__qm_N.IsErr) return Result<RetOk, RetErr>.Err(__qm_N.UnwrapErr());
             HoistEvaluation(
@@ -1141,18 +1131,8 @@ internal partial class RoslynEmitter
             // Get the enclosing function's return type (must be OptionalType — validated by semantic analysis)
             var returnOptionalType = _currentReturnType as OptionalType;
 
-            var retUnderlyingTypeSyntax = _typeMapper.MapSemanticType(returnOptionalType!.UnderlyingType);
-
-            // Optional<RetT>
-            var optionalGenericName = GenericName("Optional")
-                .WithTypeArgumentList(TypeArgumentList(
-                    SingletonSeparatedList<TypeSyntax>(retUnderlyingTypeSyntax)));
-
             // Optional<RetT>.None
-            var noneAccess = MemberAccessExpression(
-                SyntaxKind.SimpleMemberAccessExpression,
-                optionalGenericName,
-                IdentifierName("None"));
+            var noneAccess = GenerateOptionalNone(returnOptionalType!);
 
             // Hoist: if (__qm_N.IsNone) return Optional<RetT>.None;
             HoistEvaluation(

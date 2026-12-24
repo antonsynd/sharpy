@@ -710,15 +710,18 @@ internal partial class RoslynEmitter
         // Get the ResultType from semantic info to extract T and E
         var resultType = GetExpressionSemanticType(tryExpr) as Semantic.ResultType;
 
+        // Every form generates the operand first; the untyped one maps no result type.
+        var operandExpr = GenerateExpression(tryExpr.Operand);
+
         // Multi-exception union: emit an IIFE with chained catches so each listed
         // exception type is caught individually and other exceptions propagate.
         if (tryExpr.ExceptionTypes.Length > 1)
         {
-            return GenerateMultiExceptionTryExpression(tryExpr, resultType);
+            var (okTypeSyntax, errTypeSyntax) = MapResultTypes();
+            return GenerateMultiExceptionTryExpression(tryExpr, operandExpr, okTypeSyntax, errTypeSyntax);
         }
 
-        // Generate the operand expression wrapped in a lambda
-        var operandExpr = GenerateExpression(tryExpr.Operand);
+        // Wrap the operand in a lambda
         var lambdaExpr = ParenthesizedLambdaExpression()
             .WithExpressionBody(operandExpr);
 
@@ -730,12 +733,7 @@ internal partial class RoslynEmitter
         if (needsTypedTry)
         {
             // Typed version: Result.Try<T, E>(() => operand)
-            var okTypeSyntax = resultType != null
-                ? _typeMapper.MapSemanticType(resultType.OkType)
-                : (TypeSyntax)PredefinedType(Token(SyntaxKind.ObjectKeyword));
-            var errTypeSyntax = resultType != null
-                ? _typeMapper.MapSemanticType(resultType.ErrorType)
-                : (TypeSyntax)IdentifierName("Exception");
+            var (okTypeSyntax, errTypeSyntax) = MapResultTypes();
 
             return StaticCall(
                 MakeGlobalQualifiedName("Sharpy", "Result"),
@@ -749,6 +747,10 @@ internal partial class RoslynEmitter
             // C# infers T from the lambda when only one type parameter is provided
             return StaticCall(MakeGlobalQualifiedName("Sharpy", "Result"), IdentifierName("Try"), lambdaExpr);
         }
+
+        (TypeSyntax Ok, TypeSyntax Err) MapResultTypes() => resultType != null
+            ? (_typeMapper.MapSemanticType(resultType.OkType), _typeMapper.MapSemanticType(resultType.ErrorType))
+            : (PredefinedType(Token(SyntaxKind.ObjectKeyword)), IdentifierName("Exception"));
     }
 
     /// <summary>
@@ -758,17 +760,8 @@ internal partial class RoslynEmitter
     /// exception. Any exception not listed propagates naturally to the caller.
     /// </summary>
     private ExpressionSyntax GenerateMultiExceptionTryExpression(
-        TryExpression tryExpr, Semantic.ResultType? resultType)
+        TryExpression tryExpr, ExpressionSyntax operandExpr, TypeSyntax okTypeSyntax, TypeSyntax errTypeSyntax)
     {
-        var operandExpr = GenerateExpression(tryExpr.Operand);
-
-        var okTypeSyntax = resultType != null
-            ? _typeMapper.MapSemanticType(resultType.OkType)
-            : (TypeSyntax)PredefinedType(Token(SyntaxKind.ObjectKeyword));
-        var errTypeSyntax = resultType != null
-            ? _typeMapper.MapSemanticType(resultType.ErrorType)
-            : (TypeSyntax)IdentifierName("Exception");
-
         // global::Sharpy.Result<TOk, TErr>
         TypeSyntax resultTypeSyntax = QualifiedName(
             MakeGlobalQualifiedName("Sharpy"),

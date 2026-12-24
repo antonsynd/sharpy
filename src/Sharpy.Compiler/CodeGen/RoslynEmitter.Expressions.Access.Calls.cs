@@ -329,15 +329,8 @@ internal partial class RoslynEmitter
     /// Generates: Optional&lt;T&gt;.None (static property access)
     /// </summary>
     private ExpressionSyntax GenerateOptionalNone(OptionalType opt)
-    {
-        var underlyingType = _typeMapper.MapSemanticType(opt.UnderlyingType);
-
-        return MemberAccessExpression(
-            SyntaxKind.SimpleMemberAccessExpression,
-            GenericName("Optional")
-                .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(underlyingType))),
-            IdentifierName("None"));
-    }
+        => MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
+            OptionalOf(_typeMapper.MapSemanticType(opt.UnderlyingType)), IdentifierName("None"));
 
     /// <summary>
     /// Wraps an already-generated expression in Optional&lt;T&gt;.Some(value).
@@ -345,17 +338,25 @@ internal partial class RoslynEmitter
     /// the unwrapped result type with Optional&lt;T&gt;.None on the false branch.
     /// </summary>
     private ExpressionSyntax WrapInOptionalSome(ExpressionSyntax value, OptionalType optType)
-    {
-        var underlyingType = _typeMapper.MapSemanticType(optType.UnderlyingType);
+        => OptionalSome(_typeMapper.MapSemanticType(optType.UnderlyingType), value);
 
-        return InvocationExpression(
-            MemberAccessExpression(
-                SyntaxKind.SimpleMemberAccessExpression,
-                GenericName("Optional")
-                    .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(underlyingType))),
-                IdentifierName("Some")))
-            .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(value))));
-    }
+    /// <summary>
+    /// <c>Optional&lt;payload&gt;</c> in the plain spelling. The <c>global::Sharpy.Optional&lt;T&gt;</c> sites
+    /// build their own type name.
+    /// </summary>
+    private static GenericNameSyntax OptionalOf(TypeSyntax payload)
+        => GenericName("Optional").WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(payload)));
+
+    /// <summary><c>Optional&lt;payload&gt;.Some(value)</c> over finished syntax.</summary>
+    private static ExpressionSyntax OptionalSome(TypeSyntax payload, ExpressionSyntax value)
+        => StaticCall(OptionalOf(payload), IdentifierName("Some"), value);
+
+    /// <summary><c>Result&lt;ok, err&gt;.factory(value)</c> (<c>Ok</c> or <c>Err</c>) over finished syntax.</summary>
+    private static ExpressionSyntax ResultFactory(
+        TypeSyntax ok, TypeSyntax err, string factory, ExpressionSyntax value)
+        => StaticCall(
+            GenericName("Result").WithTypeArgumentList(TypeArgumentList(SeparatedList(new[] { ok, err }))),
+            IdentifierName(factory), value);
 
     /// <summary>
     /// Generates: Optional&lt;T&gt;.Some(value)
@@ -530,13 +531,7 @@ internal partial class RoslynEmitter
         var errType = _typeMapper.MapSemanticType(res.ErrorType);
         var arg = GenerateExpression(call.Arguments[0]);
 
-        return InvocationExpression(
-            MemberAccessExpression(
-                SyntaxKind.SimpleMemberAccessExpression,
-                GenericName("Result")
-                    .WithTypeArgumentList(TypeArgumentList(SeparatedList(new[] { okType, errType }))),
-                IdentifierName("Ok")))
-            .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(arg))));
+        return ResultFactory(okType, errType, "Ok", arg);
     }
 
     /// <summary>
@@ -548,13 +543,7 @@ internal partial class RoslynEmitter
         var errType = _typeMapper.MapSemanticType(res.ErrorType);
         var arg = GenerateExpression(call.Arguments[0]);
 
-        return InvocationExpression(
-            MemberAccessExpression(
-                SyntaxKind.SimpleMemberAccessExpression,
-                GenericName("Result")
-                    .WithTypeArgumentList(TypeArgumentList(SeparatedList(new[] { okType, errType }))),
-                IdentifierName("Err")))
-            .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(arg))));
+        return ResultFactory(okType, errType, "Err", arg);
     }
 
     /// <summary>

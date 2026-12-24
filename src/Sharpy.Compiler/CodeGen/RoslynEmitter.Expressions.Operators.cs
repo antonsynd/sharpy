@@ -1520,9 +1520,6 @@ internal partial class RoslynEmitter
             var numericLowering = _context.SemanticInfo?.GetTypeCoercionLowering(coercion);
             if (numericLowering != null)
             {
-                var optionalTypeName = GenericName("Optional")
-                    .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(baseTypeSyntax)));
-
                 if (numericLowering.Kind == TypeCoercionLoweringKind.NumericRangeChecked)
                 {
                     // Narrowing: global::Sharpy.NumericSafeCast.To{T}OrNone(value). The helper returns
@@ -1533,13 +1530,7 @@ internal partial class RoslynEmitter
                 // NumericAlwaysFits: Optional<T>.Some((T)value). The C# cast is a widening/identity
                 // conversion (or double→float32, which maps overflow to ±inf), so it never overflows.
                 var castOperand = IsTrivialExpression(coercion.Value) ? value : ParenthesizedExpression(value);
-                return InvocationExpression(
-                    MemberAccessExpression(
-                        SyntaxKind.SimpleMemberAccessExpression,
-                        optionalTypeName,
-                        IdentifierName("Some")))
-                    .WithArgumentList(ArgumentList(SingletonSeparatedList(
-                        Argument(CastExpression(baseTypeSyntax, castOperand)))));
+                return OptionalSome(baseTypeSyntax, CastExpression(baseTypeSyntax, castOperand));
             }
 
             // Default type-pattern form (object/reference/optional sources):
@@ -1547,14 +1538,7 @@ internal partial class RoslynEmitter
             // default produces Optional<T>.None (struct with _hasValue = false).
             var tempName = $"__coerce_temp_{_tempVarCounter++}";
 
-            var optionalType = GenericName("Optional")
-                .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(baseTypeSyntax)));
-            var someExpr = InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    optionalType,
-                    IdentifierName("Some")))
-                .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(IdentifierName(tempName)))));
+            var someExpr = OptionalSome(baseTypeSyntax, IdentifierName(tempName));
 
             return ConditionalExpression(
                 IsPattern(
