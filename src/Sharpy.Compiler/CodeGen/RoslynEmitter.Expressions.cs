@@ -892,6 +892,17 @@ internal partial class RoslynEmitter
             + "and this parse have diverged.");
     }
 
+    /// <summary>
+    /// The C# text of a real literal written without a suffix: <paramref name="value"/> with
+    /// <paramref name="suffix"/>, and <c>.0</c> before it when the text has no point and no exponent.
+    /// </summary>
+    private static string WithRealSuffix(string value, string suffix) =>
+        value.Contains('.', StringComparison.Ordinal)
+        || value.Contains('e', StringComparison.Ordinal)
+        || value.Contains('E', StringComparison.Ordinal)
+            ? value + suffix
+            : value + ".0" + suffix;
+
     private ExpressionSyntax GenerateFloatLiteral(FloatLiteral literal)
     {
         var value = double.Parse(literal.Value, CultureInfo.InvariantCulture);
@@ -917,22 +928,14 @@ internal partial class RoslynEmitter
         {
             case "f":
                 {
-                    var float32Text = literal.Value.Contains('.', StringComparison.Ordinal)
-                        || literal.Value.Contains('e', StringComparison.Ordinal)
-                        || literal.Value.Contains('E', StringComparison.Ordinal)
-                        ? literal.Value + "f"
-                        : literal.Value + ".0f";
+                    var float32Text = WithRealSuffix(literal.Value, "f");
                     return LiteralExpression(SyntaxKind.NumericLiteralExpression,
                         Literal(float32Text, (float)value));
                 }
 
             case "m":
                 {
-                    var decimalText = literal.Value.Contains('.', StringComparison.Ordinal)
-                        || literal.Value.Contains('e', StringComparison.Ordinal)
-                        || literal.Value.Contains('E', StringComparison.Ordinal)
-                        ? literal.Value + "m"
-                        : literal.Value + ".0m";
+                    var decimalText = WithRealSuffix(literal.Value, "m");
                     return LiteralExpression(SyntaxKind.NumericLiteralExpression,
                         Literal(decimalText, ParseDecimalLiteral(literal)));
                 }
@@ -940,10 +943,7 @@ internal partial class RoslynEmitter
 
         // Append 'd' suffix to force Roslyn to preserve double literal semantics.
         // Without it, Roslyn may normalize whole-number doubles (e.g., 5.0 -> 5).
-        var literalText = literal.Value.Contains('.', StringComparison.Ordinal) || literal.Value.Contains('e', StringComparison.Ordinal)
-            || literal.Value.Contains('E', StringComparison.Ordinal)
-            ? literal.Value + "d"
-            : literal.Value + ".0d";
+        var literalText = WithRealSuffix(literal.Value, "d");
         return LiteralExpression(SyntaxKind.NumericLiteralExpression,
             Literal(literalText, value));
     }
