@@ -970,6 +970,39 @@ internal partial class RoslynEmitter : ICodeEmitter
         IdentifierName(EscapedIdentifier(csharpName));
 
     /// <summary>
+    /// Builds <c>new T() { … }</c>, the initializer attached when it is empty too. An element is a
+    /// finished expression or a <see cref="KeyValueInitializer"/>.
+    /// </summary>
+    private static ObjectCreationExpressionSyntax NewCollection(
+        TypeSyntax type, IEnumerable<ExpressionSyntax> elements) =>
+        ObjectCreationExpression(type)
+            .WithArgumentList(ArgumentList())
+            .WithInitializer(InitializerExpression(
+                SyntaxKind.CollectionInitializerExpression, SeparatedList(elements)));
+
+    /// <summary>Builds <c>{ key, value }</c>, one entry of a dict's collection initializer.</summary>
+    private static InitializerExpressionSyntax KeyValueInitializer(ExpressionSyntax key, ExpressionSyntax value) =>
+        InitializerExpression(
+            SyntaxKind.ComplexElementInitializerExpression, SeparatedList(new[] { key, value }));
+
+    /// <summary>Builds <c>target.method(argument);</c> over a generated temp.</summary>
+    private static ExpressionStatementSyntax MethodCallStatement(
+        string target, string method, ExpressionSyntax argument) =>
+        ExpressionStatement(InvocationExpression(
+            MemberAccessExpression(
+                SyntaxKind.SimpleMemberAccessExpression, IdentifierName(target), IdentifierName(method)),
+            ArgumentList(SingletonSeparatedList(Argument(argument)))));
+
+    /// <summary>Builds <c>target[key] = value;</c> over a generated temp.</summary>
+    private static ExpressionStatementSyntax IndexStoreStatement(
+        string target, ExpressionSyntax key, ExpressionSyntax value) =>
+        ExpressionStatement(AssignmentExpression(
+            SyntaxKind.SimpleAssignmentExpression,
+            ElementAccessExpression(IdentifierName(target))
+                .WithArgumentList(BracketedArgumentList(SingletonSeparatedList(Argument(key)))),
+            value));
+
+    /// <summary>
     /// Token counterpart of <see cref="EscapedIdentifierName"/>: builds an identifier
     /// <see cref="SyntaxToken"/> from a C# name that may be a verbatim (<c>@</c>-escaped) identifier,
     /// with the same Text/ValueText split Roslyn's parser produces (Text <c>"@default"</c>, ValueText

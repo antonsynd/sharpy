@@ -376,13 +376,7 @@ internal partial class RoslynEmitter
         var spreadHoisted = WithScopeSink(() =>
         {
             var spreadExpr = GenerateExpression(dictSpreadComp.Spread);
-            innerStmt = ExpressionStatement(
-                InvocationExpression(
-                    MemberAccessExpression(
-                        SyntaxKind.SimpleMemberAccessExpression,
-                        IdentifierName(tempName),
-                        IdentifierName("Update")))
-                .AddArgumentListArguments(Argument(spreadExpr)));
+            innerStmt = MethodCallStatement(tempName, "Update", spreadExpr);
         });
 
         var currentBody = new List<StatementSyntax>(spreadHoisted) { innerStmt };
@@ -611,35 +605,17 @@ internal partial class RoslynEmitter
                 // a hoist producer in the value cannot run before an effectful key (#1853).
                 var dictOperands = GenerateExpressionsInOrder(new Expression[] { keyExpr!, valueExpr! });
                 // __comp_N[key] = value;
-                innerStmt = ExpressionStatement(
-                    AssignmentExpression(
-                        SyntaxKind.SimpleAssignmentExpression,
-                        ElementAccessExpression(IdentifierName(tempName))
-                            .WithArgumentList(BracketedArgumentList(
-                                SingletonSeparatedList(Argument(dictOperands[0])))),
-                        dictOperands[1]));
+                innerStmt = IndexStoreStatement(tempName, dictOperands[0], dictOperands[1]);
             }
             else if (elementIsSpread && element is SpreadElement spreadElem)
             {
                 // PEP 798: __comp_N.Extend(it) / __comp_N.UnionWith(it) for spread elements
-                innerStmt = ExpressionStatement(
-                    InvocationExpression(
-                        MemberAccessExpression(
-                            SyntaxKind.SimpleMemberAccessExpression,
-                            IdentifierName(tempName),
-                            IdentifierName(collInfo!.SpreadMethodName)))
-                        .AddArgumentListArguments(Argument(GenerateExpression(spreadElem.Value))));
+                innerStmt = MethodCallStatement(tempName, collInfo!.SpreadMethodName, GenerateExpression(spreadElem.Value));
             }
             else
             {
                 // __comp_N.Add(element);
-                innerStmt = ExpressionStatement(
-                    InvocationExpression(
-                        MemberAccessExpression(
-                            SyntaxKind.SimpleMemberAccessExpression,
-                            IdentifierName(tempName),
-                            IdentifierName(collInfo!.AddMethodName)))
-                        .AddArgumentListArguments(Argument(GenerateExpression(element!))));
+                innerStmt = MethodCallStatement(tempName, collInfo!.AddMethodName, GenerateExpression(element!));
             }
         });
 
