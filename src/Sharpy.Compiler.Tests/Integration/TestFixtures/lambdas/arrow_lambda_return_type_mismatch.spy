@@ -1,3 +1,0 @@
-def main():
-    f = (x: int) -> str: x + 1
-    print(f(5))
