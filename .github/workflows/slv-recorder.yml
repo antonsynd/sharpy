@@ -1,0 +1,109 @@
+# Throwaway: records single commits with EmittedCodeIdentityTests side by side. Lives only on claude/slv-ci-* branches.
+name: SLV recorder
+on:
+  push:
+    branches: [ "claude/slv-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  base:
+    name: base record
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "3b6c92cd32061fe1dd1e7cba330b52a21fd06652", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - run: dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - name: Record
+      env:
+        SHARPY_EMIT_IDENTITY_OUT: ${{ runner.temp }}/base
+      run: |
+        echo 'PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPFJ1blNldHRpbmdzPgogIDxEYXRhQ29sbGVjdGlvblJ1blNldHRpbmdzPjxEYXRhQ29sbGVjdG9ycz4KICAgIDxEYXRhQ29sbGVjdG9yIGZyaWVuZGx5TmFtZT0iQ29kZSBDb3ZlcmFnZSIgdXJpPSJkYXRhY29sbGVjdG9yOi8vTWljcm9zb2Z0L0NvZGVDb3ZlcmFnZS8yLjAiIGFzc2VtYmx5UXVhbGlmaWVkTmFtZT0iTWljcm9zb2Z0LlZpc3VhbFN0dWRpby5Db3ZlcmFnZS5EeW5hbWljQ292ZXJhZ2VEYXRhQ29sbGVjdG9yLCBNaWNyb3NvZnQuVmlzdWFsU3R1ZGlvLlRyYWNlQ29sbGVjdG9yIj4KICAgICAgPENvbmZpZ3VyYXRpb24+CiAgICAgICAgPEZvcm1hdD5YbWw8L0Zvcm1hdD4KICAgICAgICA8Q29kZUNvdmVyYWdlPgogICAgICAgICAgPE1vZHVsZVBhdGhzPjxJbmNsdWRlPjxNb2R1bGVQYXRoPi4qU2hhcnB5XC5Db21waWxlclwuZGxsJDwvTW9kdWxlUGF0aD48L0luY2x1ZGU+PC9Nb2R1bGVQYXRocz4KICAgICAgICAgIDxVc2VWZXJpZmlhYmxlSW5zdHJ1bWVudGF0aW9uPlRydWU8L1VzZVZlcmlmaWFibGVJbnN0cnVtZW50YXRpb24+CiAgICAgICAgICA8QWxsb3dMb3dJbnRlZ3JpdHlQcm9jZXNzZXM+VHJ1ZTwvQWxsb3dMb3dJbnRlZ3JpdHlQcm9jZXNzZXM+CiAgICAgICAgICA8Q29sbGVjdEZyb21DaGlsZFByb2Nlc3Nlcz5GYWxzZTwvQ29sbGVjdEZyb21DaGlsZFByb2Nlc3Nlcz4KICAgICAgICAgIDxDb2xsZWN0QXNwRG90TmV0PkZhbHNlPC9Db2xsZWN0QXNwRG90TmV0PgogICAgICAgICAgPEVuYWJsZVN0YXRpY01hbmFnZWRJbnN0cnVtZW50YXRpb24+RmFsc2U8L0VuYWJsZVN0YXRpY01hbmFnZWRJbnN0cnVtZW50YXRpb24+CiAgICAgICAgICA8RW5hYmxlRHluYW1pY01hbmFnZWRJbnN0cnVtZW50YXRpb24+VHJ1ZTwvRW5hYmxlRHluYW1pY01hbmFnZWRJbnN0cnVtZW50YXRpb24+CiAgICAgICAgPC9Db2RlQ292ZXJhZ2U+CiAgICAgIDwvQ29uZmlndXJhdGlvbj4KICAgIDwvRGF0YUNvbGxlY3Rvcj4KICA8L0RhdGFDb2xsZWN0b3JzPjwvRGF0YUNvbGxlY3Rpb25SdW5TZXR0aW5ncz4KPC9SdW5TZXR0aW5ncz4K' | base64 -d > "$RUNNER_TEMP/cov.runsettings"; echo 'IiIiY292LnB5IDxkaXIgaG9sZGluZyB0aGUgY29sbGVjdG9yJ3MgeG1sPiA8Y2hlY2tvdXQ+OiBwcmludHMgKDEpIGEgZGF0YSBibG9jaywgZ3orYmFzZTY0IG9mIEpTT04ge2ZpbGU6IFtbbDAsYzAsbDEsYzEsY292ZXJlZF0uLi5dfSwgKDIpIHBlciBmaWxlIHRvdGFscy4iIiIKaW1wb3J0IHN5cyxvcyxnbG9iLGpzb24sZ3ppcCxiYXNlNjQseG1sLmV0cmVlLkVsZW1lbnRUcmVlIGFzIEUsY29sbGVjdGlvbnMKWD1bcCBmb3IgcCBpbiBnbG9iLmdsb2Ioc3lzLmFyZ3ZbMV0rJy8qKi8qLnhtbCcscmVjdXJzaXZlPVRydWUpXQp3YW50PSgnTG93ZXJpbmcvJywnU2VtYW50aWMvJywnQ29kZUdlbi9Sb3NseW5FbWl0dGVyLkNvbXBpbGF0aW9uVW5pdC5jcycsJ1Byb2plY3QvUHJvamVjdENvbXBpbGVyJywnU2hhcmVkLycpCmJlc3Q9e30KcmFuaz17J25vJzowLCdwYXJ0aWFsJzoxLCd5ZXMnOjJ9CmZvciB4IGluIFg6CiAgICBmb3IgbSBpbiBFLnBhcnNlKHgpLmdldHJvb3QoKS5pdGVyKCdtb2R1bGUnKToKICAgICAgICBmaWxlcz17cy5nZXQoJ2lkJyk6cy5nZXQoJ3BhdGgnKS5yZXBsYWNlKCdcXCcsJy8nKSBmb3IgcyBpbiBtLml0ZXIoJ3NvdXJjZV9maWxlJyl9CiAgICAgICAgZm9yIHIgaW4gbS5pdGVyKCdyYW5nZScpOgogICAgICAgICAgICBmPWZpbGVzW3IuZ2V0KCdzb3VyY2VfaWQnKV0uc3BsaXQoJy9zcmMvU2hhcnB5LkNvbXBpbGVyLycpWy0xXQogICAgICAgICAgICBpZiBub3QgZi5zdGFydHN3aXRoKHdhbnQpOiBjb250aW51ZQogICAgICAgICAgICBrPShmLGludChyLmdldCgnc3RhcnRfbGluZScpKSxpbnQoci5nZXQoJ3N0YXJ0X2NvbHVtbicpKSxpbnQoci5nZXQoJ2VuZF9saW5lJykpLGludChyLmdldCgnZW5kX2NvbHVtbicpKSkKICAgICAgICAgICAgYmVzdFtrXT1tYXgoYmVzdC5nZXQoaywwKSxyYW5rW3IuZ2V0KCdjb3ZlcmVkJyldKQpvdXQ9Y29sbGVjdGlvbnMuZGVmYXVsdGRpY3QobGlzdCkKZm9yIChmLCpwKSxjIGluIHNvcnRlZChiZXN0Lml0ZW1zKCkpOiBvdXRbZl0uYXBwZW5kKHArW2NdKQpibG9iPWJhc2U2NC5iNjRlbmNvZGUoZ3ppcC5jb21wcmVzcyhqc29uLmR1bXBzKG91dCxzZXBhcmF0b3JzPSgnLCcsJzonKSkuZW5jb2RlKCksOSkpLmRlY29kZSgpCnByaW50KCdDT1ZEQVRBLUJFR0lOJykKZm9yIGkgaW4gcmFuZ2UoMCxsZW4oYmxvYiksMjAwMDApOiBwcmludCgnQ09WREFUQSAnK2Jsb2JbaTppKzIwMDAwXSkKcHJpbnQoJ0NPVkRBVEEtRU5EJykKZm9yIGYsciBpbiBvdXQuaXRlbXMoKToKICAgIGlmIGYuc3RhcnRzd2l0aCgoJ0xvd2VyaW5nLycsJ1NlbWFudGljL1ZhbGlkYXRpb24vJykpOgogICAgICAgIGM9Y29sbGVjdGlvbnMuQ291bnRlcih4WzRdIGZvciB4IGluIHIpOyBwcmludChmJ0NPViB7Zn0gc3RhdGVtZW50cz17bGVuKHIpfSB5ZXM9e2NbMl19IHBhcnRpYWw9e2NbMV19IG5vPXtjWzBdfScpCg==' | base64 -d > "$RUNNER_TEMP/cov.py"
+        dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_" --settings "$RUNNER_TEMP/cov.runsettings" --collect "Code Coverage" --results-directory "$RUNNER_TEMP/cov" --logger "console;verbosity=normal" > "$RUNNER_TEMP/test.log" 2>&1 || { tail -60 "$RUNNER_TEMP/test.log"; exit 1; }
+        grep -a "^recorded" "$RUNNER_TEMP/test.log"; cat "$RUNNER_TEMP/base/summary.txt"; du -sh "$RUNNER_TEMP/base"
+        grep -q 'problems=0' "$RUNNER_TEMP/base/summary.txt"
+        python3 -I "$RUNNER_TEMP/cov.py" "$RUNNER_TEMP/cov" .
+        tar -C "$RUNNER_TEMP" -cf - base | zstd -T0 -3 -q -c > "$RUNNER_TEMP/base.tar.zst"; ls -l "$RUNNER_TEMP/base.tar.zst"
+    - uses: actions/upload-artifact@v7
+      with: { name: base-record, path: "${{ runner.temp }}/base.tar.zst", retention-days: 3, compression-level: 0, if-no-files-found: error }
+  step:
+    name: ${{ matrix.key }} ${{ matrix.sha }}
+    needs: base
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 17
+      matrix:
+        include:
+        - { key: "swap-two-checks@d546a0da3", sha: "d546a0da309920f31bab8dc7b4dd36b4c8da6c26" }
+        - { key: "drop-span@d15f7ebcf", sha: "d15f7ebcf7125b5980d416f5a3eab2c2eb131ef7" }
+        - { key: "other-column@0c4212fb2", sha: "0c4212fb2f2be0a7f9f463f02879bd548d981d41" }
+        - { key: "children-first@08f4c8c61", sha: "08f4c8c617ef66d5ac2a57a74ff5f3144bf8fc8a" }
+        - { key: "skip-base-try@41fbfa8ba", sha: "41fbfa8bae87c11ca5d4e93eed3a85248f3dfb17" }
+        - { key: "skip-base-union@df802cd15", sha: "df802cd15b167ce6ac659165cf3ced8e0786d125" }
+        - { key: "drop-arm@de62adc2a", sha: "de62adc2a078185e168761d14e8df8c3930d6827" }
+        - { key: "drop-guard@477b0469b", sha: "477b0469b74d66a747d39c634c6c92d8b6989be2" }
+        - { key: "wrong-code@12ffd406a", sha: "12ffd406ad9069e2a7b2497ddabc5fdf09200b28" }
+        - { key: "one-word@4c35aed5b", sha: "4c35aed5b1031c4d36acfea27c6eed406238391b" }
+        - { key: "kind-word@a375f6fe2", sha: "a375f6fe26ff90c3d2a83e251d6693c01394afa4" }
+        - { key: "type-by-name@f952b9f6c", sha: "f952b9f6c6054e3178f242a755b577d4866b9b4b" }
+        - { key: "validator-order@3d719a5d2", sha: "3d719a5d2bd7a0144741659b74be42afdd79dbec" }
+        - { key: "late-stop@6a154544c", sha: "6a154544cc4e1f02a10576a2b992718d1bec37f1" }
+        - { key: "producer@28e69bdb0", sha: "28e69bdb0b1097c84f40887c314bbc8f20bcb2fb" }
+        - { key: "log-line@f86b56e26", sha: "f86b56e26b51de721db0cb1e9be0eeafb2bda34d" }
+        - { key: "ir-operands@c3565ae1b", sha: "c3565ae1b1f55ef81a26b973e200fb2849f920f9" }
+        - { key: "ir-type@195976838", sha: "1959768387497093939424fa662f93ddbe242273" }
+        - { key: "ir-plan@9076c7c6a", sha: "9076c7c6a6d9b8aa0c7ea6a1399c6b951a799161" }
+        - { key: "ir-decorators@82a43666c", sha: "82a43666c343513cbe88283295d1b37dd9b27c15" }
+        - { key: "fact-dropped@30fc5ccde", sha: "30fc5ccde2a7c1a6e7aa769a2357955ed51a3721" }
+        - { key: "fact-other-value@e8fd45f85", sha: "e8fd45f85712396cf88b03c2b4e7f028a5f808f9" }
+        - { key: "fact-not-merged@611080723", sha: "611080723d63b4f1fa83d53298589e50087bbe85" }
+        - { key: "symbol-column@3a7269d6f", sha: "3a7269d6f9812a316feb7546f2c7389137e94498" }
+        - { key: "lsp-hover@2e92f0361", sha: "2e92f03617f24a2911e5fa73d2878e5f10ad96f5" }
+        - { key: "warm-symbol@4cf938180", sha: "4cf938180563ab5b04242838fa3f575c1883203b" }
+        - { key: "warm-diagnostic@e67e7a71a", sha: "e67e7a71a192c871c92ced3adce31573aa0b6490" }
+        - { key: "surface@14cf47ba1", sha: "14cf47ba16a0c2c82d47c51285cf6cd1e7a5f201" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "${{ matrix.sha }}", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - run: dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - uses: actions/download-artifact@v8
+      with: { name: base-record, path: "${{ runner.temp }}" }
+    - name: Record and compare
+      env:
+        SHARPY_EMIT_IDENTITY_OUT: ${{ runner.temp }}/new
+        SHARPY_EMIT_IDENTITY_BASE: ${{ runner.temp }}/base
+      run: |
+        zstd -dc "$RUNNER_TEMP/base.tar.zst" | tar -C "$RUNNER_TEMP" -xf -
+        rc=0
+        [ "${{ matrix.sha }}" != "3b6c92cd32061fe1dd1e7cba330b52a21fd06652" ] || export SHARPY_EMIT_IDENTITY_AA=1
+        dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_" --logger "console;verbosity=normal" > "$RUNNER_TEMP/test.log" 2>&1 || rc=$?
+        id="$(cat "$RUNNER_TEMP/new/summary.txt" 2>/dev/null | head -1)"
+        grep -a "^recorded" "$RUNNER_TEMP/test.log" || tail -60 "$RUNNER_TEMP/test.log"
+        echo "::notice title=SLV-GATE ${{ matrix.key }}::rc=$rc $id"
+        [ $rc = 0 ] || echo "::error title=SLV-DIFF ${{ matrix.key }}::$(head -c 6000 "$RUNNER_TEMP/new/compare.txt" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+        echo "SLV-GATE key=${{ matrix.key }} sha=${{ matrix.sha }} rc=$rc $id"
+        head -c 60000 "$RUNNER_TEMP/new/compare.txt" || true
+        [ $rc = 0 ] && echo "$id" | grep -q 'differing=0 missing=0 problems=0'
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with: { name: "compare-${{ matrix.key }}", path: "${{ runner.temp }}/new/compare.txt", retention-days: 3 }
