@@ -339,22 +339,7 @@ internal partial class RoslynEmitter
             // For @dataclass with explicit __init__, still generate Equals/GetHashCode/ToString
             if (_currentTypeSymbol is { IsDataclass: true } && initMethods.Count > 0)
             {
-                var options = _currentTypeSymbol.DataclassInfo!;
-                var fields = _currentTypeSymbol.DataclassFields ?? new List<VariableSymbol>();
-
-                if (options.Eq)
-                {
-                    var selfType = DataclassSelfType(_currentTypeSymbol, className);
-                    members.Add(GenerateDataclassEquals(selfType, fields));
-                    members.Add(GenerateDataclassGetHashCode(fields));
-                    members.Add(GenerateDataclassOperatorEquals(selfType));
-                    members.Add(GenerateDataclassOperatorNotEquals(selfType));
-                }
-
-                if (options.Repr)
-                {
-                    members.Add(GenerateDataclassToString(_currentTypeSymbol.Name, fields));
-                }
+                AddDataclassValueMembers(members, className);
             }
         }
 
@@ -407,6 +392,34 @@ internal partial class RoslynEmitter
 
         _currentTypeSymbol = previousTypeSymbol;
         return members;
+    }
+
+    /// <summary>
+    /// Adds the value members of the @dataclass being emitted: Equals, GetHashCode and operator ==/!=
+    /// when eq=True, then ToString when repr=True.
+    /// </summary>
+    private void AddDataclassValueMembers(List<MemberDeclarationSyntax> members, string className)
+    {
+        var typeSymbol = _currentTypeSymbol!;
+        var options = typeSymbol.DataclassInfo!;
+        var fields = typeSymbol.DataclassFields ?? new List<VariableSymbol>();
+
+        // The class names itself with its own type parameters (`Box<T>`): a bare `Box` does not bind a
+        // generic class (CS0305), and in a module namespace spelled like the class it binds the
+        // NAMESPACE (CS0118, #2095).
+        if (options.Eq)
+        {
+            var selfType = DataclassSelfType(typeSymbol, className);
+            members.Add(GenerateDataclassEquals(selfType, fields));
+            members.Add(GenerateDataclassGetHashCode(fields));
+            members.Add(GenerateDataclassEqualityOperator(selfType, SyntaxKind.EqualsEqualsToken));
+            members.Add(GenerateDataclassEqualityOperator(selfType, SyntaxKind.ExclamationEqualsToken));
+        }
+
+        if (options.Repr)
+        {
+            members.Add(GenerateDataclassToString(typeSymbol.Name, fields));
+        }
     }
 
     private static string IndexerKeySignature(FunctionDef func)

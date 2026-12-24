@@ -87,7 +87,6 @@ internal partial class RoslynEmitter
         TypeSymbol typeSymbol, string className, IReadOnlyList<Statement> classBody)
     {
         var members = new List<MemberDeclarationSyntax>();
-        var options = typeSymbol.DataclassInfo!;
         var fields = typeSymbol.DataclassFields ?? new List<VariableSymbol>();
 
         // Separate own fields from inherited fields
@@ -106,23 +105,7 @@ internal partial class RoslynEmitter
         members.Add(GenerateDataclassConstructor(
             typeSymbol, className, fields, ownFields, inheritedFields, classBody));
 
-        // Generate Equals + GetHashCode + operator ==/!= if eq=True. The class names itself with its
-        // own type parameters (`Box<T>`): a bare `Box` does not bind a generic class (CS0305), and in a
-        // module namespace spelled like the class it binds the NAMESPACE (CS0118, #2095).
-        if (options.Eq)
-        {
-            var selfType = DataclassSelfType(typeSymbol, className);
-            members.Add(GenerateDataclassEquals(selfType, fields));
-            members.Add(GenerateDataclassGetHashCode(fields));
-            members.Add(GenerateDataclassOperatorEquals(selfType));
-            members.Add(GenerateDataclassOperatorNotEquals(selfType));
-        }
-
-        // Generate ToString if repr=True
-        if (options.Repr)
-        {
-            members.Add(GenerateDataclassToString(typeSymbol.Name, fields));
-        }
+        AddDataclassValueMembers(members, className);
 
         return members;
     }
@@ -277,17 +260,7 @@ internal partial class RoslynEmitter
                 ReturnStatement(LiteralExpression(SyntaxKind.FalseLiteralExpression))));
 
         // return Equals(F1, other.F1) && Equals(F2, other.F2) && ...;
-        ExpressionSyntax returnExpr;
-        if (fields.Count == 0)
-        {
-            returnExpr = LiteralExpression(SyntaxKind.TrueLiteralExpression);
-        }
-        else
-        {
-            returnExpr = GenerateFieldEqualsChain(fields);
-        }
-
-        statements.Add(ReturnStatement(returnExpr));
+        statements.Add(ReturnStatement(GenerateFieldEqualsChain(fields)));
 
         return MethodDeclaration(PredefinedType(Token(SyntaxKind.BoolKeyword)), "Equals")
             .WithModifiers(TokenList(
@@ -411,42 +384,25 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Generates operator == for a @dataclass, delegating to Equals.
+    /// Generates operator == or != (<paramref name="operatorToken"/>) for a @dataclass, delegating to
+    /// Equals.
     /// </summary>
-    private static OperatorDeclarationSyntax GenerateDataclassOperatorEquals(TypeSyntax selfType)
+    private static OperatorDeclarationSyntax GenerateDataclassEqualityOperator(
+        TypeSyntax selfType, SyntaxKind operatorToken)
     {
-        return OperatorDeclaration(
-            PredefinedType(Token(SyntaxKind.BoolKeyword)),
-            Token(SyntaxKind.EqualsEqualsToken))
-            .WithModifiers(TokenList(
-                Token(SyntaxKind.PublicKeyword),
-                Token(SyntaxKind.StaticKeyword)))
-            .WithParameterList(ParameterList(SeparatedList(new[]
+        ExpressionSyntax result = InvocationExpression(
+            IdentifierName("Equals"),
+            ArgumentList(SeparatedList(new[]
             {
-                Parameter(Identifier("left"))
-                    .WithType(NullableType(selfType)),
-                Parameter(Identifier("right"))
-                    .WithType(NullableType(selfType)),
-            })))
-            .WithExpressionBody(ArrowExpressionClause(
-                InvocationExpression(
-                    IdentifierName("Equals"),
-                    ArgumentList(SeparatedList(new[]
-                    {
-                        Argument(IdentifierName("left")),
-                        Argument(IdentifierName("right")),
-                    })))))
-            .WithSemicolonToken(Token(SyntaxKind.SemicolonToken));
-    }
+                Argument(IdentifierName("left")),
+                Argument(IdentifierName("right")),
+            })));
+        if (operatorToken == SyntaxKind.ExclamationEqualsToken)
+            result = PrefixUnaryExpression(SyntaxKind.LogicalNotExpression, result);
 
-    /// <summary>
-    /// Generates operator != for a @dataclass, delegating to Equals.
-    /// </summary>
-    private static OperatorDeclarationSyntax GenerateDataclassOperatorNotEquals(TypeSyntax selfType)
-    {
         return OperatorDeclaration(
             PredefinedType(Token(SyntaxKind.BoolKeyword)),
-            Token(SyntaxKind.ExclamationEqualsToken))
+            Token(operatorToken))
             .WithModifiers(TokenList(
                 Token(SyntaxKind.PublicKeyword),
                 Token(SyntaxKind.StaticKeyword)))
@@ -457,16 +413,7 @@ internal partial class RoslynEmitter
                 Parameter(Identifier("right"))
                     .WithType(NullableType(selfType)),
             })))
-            .WithExpressionBody(ArrowExpressionClause(
-                PrefixUnaryExpression(
-                    SyntaxKind.LogicalNotExpression,
-                    InvocationExpression(
-                        IdentifierName("Equals"),
-                        ArgumentList(SeparatedList(new[]
-                        {
-                            Argument(IdentifierName("left")),
-                            Argument(IdentifierName("right")),
-                        }))))))
+            .WithExpressionBody(ArrowExpressionClause(result))
             .WithSemicolonToken(Token(SyntaxKind.SemicolonToken));
     }
 
