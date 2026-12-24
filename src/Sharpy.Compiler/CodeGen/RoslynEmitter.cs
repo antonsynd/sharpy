@@ -172,6 +172,17 @@ internal partial class RoslynEmitter : ICodeEmitter
     }
 
     /// <summary>
+    /// Hoists each statement but the last as an evaluation, in order, and returns the last, for a
+    /// lowering whose caller takes one statement. The list is never empty.
+    /// </summary>
+    private StatementSyntax HoistAllButLast(List<StatementSyntax> statements)
+    {
+        for (int i = 0; i < statements.Count - 1; i++)
+            HoistEvaluation(statements[i]);
+        return statements[^1];
+    }
+
+    /// <summary>
     /// Hoists <c>var name = value;</c> as an evaluation and returns the read of it. The caller allocates
     /// the name and generates the value first, in the order it needs.
     /// </summary>

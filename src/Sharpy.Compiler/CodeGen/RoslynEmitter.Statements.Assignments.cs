@@ -507,10 +507,7 @@ internal partial class RoslynEmitter
                         }
                     }
 
-                    // Hoist all but the last statement
-                    for (int i = 0; i < stmts.Count - 1; i++)
-                        HoistEvaluation(stmts[i]);
-                    return stmts[^1];
+                    return HoistAllButLast(stmts);
                 }
             }
 
@@ -522,11 +519,7 @@ internal partial class RoslynEmitter
             unpackStmts.Add(DeclareLocal(
                 LocalDeclarationType(target: null, complexTupleType), EscapedIdentifier(tempVarName), value));
             GenerateUnpackingStores(tuple.Elements, tempVarName, complexTupleType, unpackStmts);
-
-            // Hoist all but the last statement; return the last as the result
-            for (int i = 0; i < unpackStmts.Count - 1; i++)
-                HoistEvaluation(unpackStmts[i]);
-            return unpackStmts[^1];
+            return HoistAllButLast(unpackStmts);
         }
 
         return GenerateStore(assign.Target, value);
@@ -1378,9 +1371,7 @@ internal partial class RoslynEmitter
 
                     GenerateUnpackingStores(tuple.Elements, tempVarName, tupleTargetType, stmts);
 
-                    for (int i = 0; i < stmts.Count - 1; i++)
-                        HoistEvaluation(stmts[i]);
-                    return stmts[^1];
+                    return HoistAllButLast(stmts);
                 }
 
             default:
