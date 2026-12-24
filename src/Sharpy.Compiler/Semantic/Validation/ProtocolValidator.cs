@@ -1,6 +1,5 @@
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Discovery;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Shared;
 using Sharpy.Compiler.Text;
@@ -23,7 +22,6 @@ internal class ProtocolValidator : ValidatingAstWalker
     public override string Name => "ProtocolValidator";
     public override int Order => 500; // After access validation (450)
 
-    private ICompilerLogger _logger = NullLogger.Instance;
     private readonly HashSet<IndexAccess> _assignmentTargets = new(ReferenceEqualityComparer.Instance);
 
     public override void Validate(Module module, SemanticContext context)
@@ -32,20 +30,19 @@ internal class ProtocolValidator : ValidatingAstWalker
         // The authority is built from THIS context's symbol table and registry, so it must not
         // survive into the next Validate call on a reused validator instance.
         _membership = null;
-        _logger = context.Logger;
-        _logger.LogDebug("Starting protocol validation");
+        context.Logger.LogDebug("Starting protocol validation");
         base.Validate(module, context);
     }
 
     public override void VisitForStatement(ForStatement node)
     {
-        ValidateIteration(node);
+        ValidateIteration(node.Iterator, node.IsAsync);
         base.VisitForStatement(node);
     }
 
     public override void VisitForClause(ForClause node)
     {
-        ValidateIteratorExpression(node.Iterator, node.IsAsync);
+        ValidateIteration(node.Iterator, node.IsAsync);
         base.VisitForClause(node);
     }
 
@@ -131,28 +128,7 @@ internal class ProtocolValidator : ValidatingAstWalker
         return true;
     }
 
-    private void ValidateIteration(ForStatement forStmt)
-    {
-        var iterableType = Context.SemanticInfo.GetExpressionType(forStmt.Iterator);
-        if (iterableType == null || iterableType is UnknownType)
-            return;
-
-        if (ReportOptionalProtocol(iterableType, "iteration",
-                forStmt.Iterator.LineStart, forStmt.Iterator.ColumnStart, forStmt.Iterator.Span))
-            return;
-
-        // Async for loops use IAsyncEnumerable<T> protocol, not __iter__.
-        // Skip the __iter__ check and trust the C# compiler to validate.
-        if (!forStmt.IsAsync && !HasProtocol(iterableType, DunderNames.Iter))
-        {
-            AddError(
-                NotIterableDiagnostic.Message(iterableType),
-                forStmt.Iterator.LineStart, forStmt.Iterator.ColumnStart, code: NotIterableDiagnostic.Code,
-                span: forStmt.Iterator.Span);
-        }
-    }
-
-    private void ValidateIteratorExpression(Expression iterator, bool isAsync = false)
+    private void ValidateIteration(Expression iterator, bool isAsync)
     {
         var iterableType = Context.SemanticInfo.GetExpressionType(iterator);
         if (iterableType == null || iterableType is UnknownType)
@@ -162,7 +138,7 @@ internal class ProtocolValidator : ValidatingAstWalker
                 iterator.LineStart, iterator.ColumnStart, iterator.Span))
             return;
 
-        // Async comprehension clauses use IAsyncEnumerable<T> protocol, not __iter__.
+        // Async for loops and comprehension clauses use IAsyncEnumerable<T> protocol, not __iter__.
         // Skip the __iter__ check and trust the C# compiler to validate.
         if (!isAsync && !HasProtocol(iterableType, DunderNames.Iter))
         {
@@ -173,69 +149,45 @@ internal class ProtocolValidator : ValidatingAstWalker
         }
     }
 
-    private void ValidateIndexAccess(IndexAccess indexAccess)
+    /// <summary>
+    /// The protocol requirement of one use: <paramref name="type"/> must answer <paramref name="dunderName"/>.
+    /// A type the checker could not decide draws nothing here, and a <c>T?</c> draws SPY0326 instead.
+    /// </summary>
+    private void RequireProtocol(SemanticType? type, string dunderName, string operation,
+        int line, int column, TextSpan? span, string hint = "")
     {
-        var containerType = Context.SemanticInfo.GetExpressionType(indexAccess.Object);
-        if (containerType == null || containerType is UnknownType)
+        if (type is null or UnknownType || ReportOptionalProtocol(type, operation, line, column, span))
             return;
 
-        if (ReportOptionalProtocol(containerType, "indexing",
-                indexAccess.LineStart, indexAccess.ColumnStart, indexAccess.Span))
-            return;
-
-        if (!HasProtocol(containerType, DunderNames.GetItem))
+        if (!HasProtocol(type, dunderName))
         {
             AddError(
-                $"Type '{containerType.GetDisplayName()}' does not support indexing " +
-                "(missing '__getitem__' method).",
-                indexAccess.LineStart, indexAccess.ColumnStart, code: DiagnosticCodes.Semantic.ProtocolMissingMethod,
-                span: indexAccess.Span);
+                $"Type '{type.GetDisplayName()}' does not support {operation} (missing '{dunderName}' method).{hint}",
+                line, column, code: DiagnosticCodes.Semantic.ProtocolMissingMethod, span: span);
         }
     }
+
+    private void ValidateIndexAccess(IndexAccess indexAccess)
+        => RequireProtocol(Context.SemanticInfo.GetExpressionType(indexAccess.Object), DunderNames.GetItem,
+            "indexing", indexAccess.LineStart, indexAccess.ColumnStart, indexAccess.Span);
 
     private void ValidateIndexAssignment(IndexAccess indexAccess)
-    {
-        var containerType = Context.SemanticInfo.GetExpressionType(indexAccess.Object);
-        if (containerType == null || containerType is UnknownType)
-            return;
-
-        if (ReportOptionalProtocol(containerType, "item assignment",
-                indexAccess.LineStart, indexAccess.ColumnStart, indexAccess.Span))
-            return;
-
-        if (!HasProtocol(containerType, DunderNames.SetItem))
-        {
-            AddError(
-                $"Type '{containerType.GetDisplayName()}' does not support item assignment " +
-                "(missing '__setitem__' method).",
-                indexAccess.LineStart, indexAccess.ColumnStart, code: DiagnosticCodes.Semantic.ProtocolMissingMethod,
-                span: indexAccess.Span);
-        }
-    }
+        => RequireProtocol(Context.SemanticInfo.GetExpressionType(indexAccess.Object), DunderNames.SetItem,
+            "item assignment", indexAccess.LineStart, indexAccess.ColumnStart, indexAccess.Span);
 
     private void ValidateMembership(OperatorSite site)
     {
         var containerType = Context.SemanticInfo.GetExpressionType(site.Right);
-        if (containerType == null || containerType is UnknownType)
-            return;
-
-        if (ReportOptionalProtocol(containerType, "membership testing",
-                site.Line, site.Column, site.Span))
-            return;
 
         // P93 D1 (R-NZ): a class the iteration ring enumerates answers `in` without `__contains__`.
         // The checker's record on the container node (a Direct iterable projection, set only by the
         // membership site from TypeChecker.IterationMembershipElement) is that fact; this check reads
         // it and decides nothing about iteration itself. `__getitem__` + `__len__` never records one
-        // (R-OA), so the legacy sequence pair stays refused here.
-        if (!HasProtocol(containerType, DunderNames.Contains) && !AnswersMembershipByIteration(site.Right))
-        {
-            AddError(
-                $"Type '{containerType.GetDisplayName()}' does not support membership testing " +
-                "(missing '__contains__' method).",
-                site.Line, site.Column, code: DiagnosticCodes.Semantic.ProtocolMissingMethod,
-                span: site.Span);
-        }
+        // (R-OA), so the legacy sequence pair stays refused here. A `T?` container is refused either way.
+        if (containerType is not OptionalType && AnswersMembershipByIteration(site.Right))
+            return;
+
+        RequireProtocol(containerType, DunderNames.Contains, "membership testing", site.Line, site.Column, site.Span);
     }
 
     /// <summary>
@@ -265,22 +217,8 @@ internal class ProtocolValidator : ValidatingAstWalker
             if (callTarget != null && !Context.Builtins.IsBuiltinSymbol(callTarget))
                 return;
 
-            var argType = Context.SemanticInfo.GetExpressionType(call.Arguments[0]);
-            if (argType == null || argType is UnknownType)
-                return;
-
-            if (ReportOptionalProtocol(argType, "len()",
-                    call.LineStart, call.ColumnStart, call.Span))
-                return;
-
-            if (!HasProtocol(argType, DunderNames.Len))
-            {
-                AddError(
-                    $"Type '{argType.GetDisplayName()}' does not support len() " +
-                    "(missing '__len__' method). Consider implementing ISized interface.",
-                    call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.ProtocolMissingMethod,
-                    span: call.Span);
-            }
+            RequireProtocol(Context.SemanticInfo.GetExpressionType(call.Arguments[0]), DunderNames.Len, "len()",
+                call.LineStart, call.ColumnStart, call.Span, hint: " Consider implementing ISized interface.");
         }
     }
 
