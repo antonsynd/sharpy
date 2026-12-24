@@ -71,8 +71,8 @@ internal partial class DecoratorValidator : ValidatingAstWalker
 
         if (_containingType != null)
         {
-            ValidateStaticWithoutSelf(node.Decorators, node.Parameters);
             ValidateFinalRequiresOverride(node, _containingType.Name);
+            ValidateStaticWithoutSelf(node.Decorators, node.Parameters);
 
             if (_containingType.Kind == ContainingTypeKind.Class)
             {
