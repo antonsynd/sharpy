@@ -143,4 +143,4 @@ Lane `claude/simplify-codegen`, cut from the plan branch's tip def71304d while i
 - [x] T8 Phase 4: 57 candidates 05d134f99 to 70d03ea83, the review's comment fixes 7c369245f, the simplify pass 8aa291749; gate 89703/0/10 @ 8aa291749 (measured, run 51515499128)
 - [x] Per-commit gates run on CI since 4c2277bc5: one job per commit on a throwaway branch `claude/scg-ci-*`, a mutant (M1) refused in each run with 92 differing inputs; a commit landed only with the tree CI tested (runs 51490081200, 51501733177, 51504863427, 51508030448, 51509534305)
 - [x] T9 `origin/dev` is still 36edef5c3 at the close: nothing to merge, and the base record is the second base; M1 refused in the last run (51509534305); OPS-12's member-access mutation repeated by the lead: 7 red, restored 67 passed
-- [ ] T10 independent review, Codex review, pull request — blocked by T9
+- [x] T10 pull request antonsynd/sharpy#2960. Independent review @ 8aa291749: merge, 1 finding applied (a27dca7a7); Codex review @ 8aa291749: 4 findings, 0 applied, reasons in the pull request. The merge is `/verify-implementation`'s
