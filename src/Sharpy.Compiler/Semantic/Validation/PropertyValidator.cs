@@ -1,7 +1,6 @@
 using Sharpy.Compiler.Analysis.ControlFlow;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Compiler.Semantic.Validation;
@@ -30,14 +29,12 @@ internal class PropertyValidator : SemanticValidatorBase
     public override string Name => "PropertyValidator";
     public override int Order => 410; // After control flow (400), before unused variables (420)
 
-    private ICompilerLogger _logger = NullLogger.Instance;
     private SemanticContext _context = null!;
 
     public override void Validate(Module module, SemanticContext context)
     {
         _context = context;
-        _logger = context.Logger;
-        _logger.LogDebug("Starting property validation");
+        context.Logger.LogDebug("Starting property validation");
 
         foreach (var stmt in module.Body)
         {
