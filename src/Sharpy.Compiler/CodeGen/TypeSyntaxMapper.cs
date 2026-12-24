@@ -178,10 +178,17 @@ internal class TypeSyntaxMapper
         if (symbol.ClrType != null)
             return true;
 
-        return !string.IsNullOrEmpty(symbol.DefiningFilePath)
-            && !string.IsNullOrEmpty(_context.SourceFilePath)
-            && !string.Equals(symbol.DefiningFilePath, _context.SourceFilePath, StringComparison.OrdinalIgnoreCase);
+        return IsFromAnotherFile(symbol.DefiningFilePath);
     }
+
+    /// <summary>
+    /// Whether a symbol's <c>DefiningFilePath</c> names a file other than the one being emitted. False
+    /// when either path is not known.
+    /// </summary>
+    private bool IsFromAnotherFile(string? definingFilePath)
+        => !string.IsNullOrEmpty(definingFilePath)
+            && !string.IsNullOrEmpty(_context.SourceFilePath)
+            && !string.Equals(definingFilePath, _context.SourceFilePath, StringComparison.OrdinalIgnoreCase);
 
     private TypeSyntax MapSelfType(SelfType selfType)
     {
@@ -589,9 +596,7 @@ internal class TypeSyntaxMapper
             }
 
             // Check if type is from a different file (cross-file reference in same project)
-            if (!string.IsNullOrEmpty(typeSymbol.DefiningFilePath) &&
-                !string.IsNullOrEmpty(_context.SourceFilePath) &&
-                !string.Equals(typeSymbol.DefiningFilePath, _context.SourceFilePath, StringComparison.OrdinalIgnoreCase))
+            if (IsFromAnotherFile(typeSymbol.DefiningFilePath))
             {
                 // Type from another file - use fully qualified name
                 return GetFullyQualifiedTypeName(typeSymbol, resolvedName);
@@ -713,10 +718,7 @@ internal class TypeSyntaxMapper
         // reference position prefers DefiningModule and is only reached once its caller (GetMappedTypeName /
         // GetMappedTypeNameFromSymbol) has already decided the name must be qualified.
         bool crossFile =
-            (position == NamePosition.Construction
-                && !string.IsNullOrEmpty(typeSymbol.DefiningFilePath)
-                && !string.IsNullOrEmpty(_context.SourceFilePath)
-                && !string.Equals(typeSymbol.DefiningFilePath, _context.SourceFilePath, StringComparison.OrdinalIgnoreCase))
+            (position == NamePosition.Construction && IsFromAnotherFile(typeSymbol.DefiningFilePath))
             || !string.IsNullOrEmpty(typeSymbol.DefiningModule)
             || (position == NamePosition.Reference && !string.IsNullOrEmpty(typeSymbol.DefiningFilePath));
 
@@ -840,16 +842,9 @@ internal class TypeSyntaxMapper
                 return GetFullyQualifiedTypeName(udt.Symbol, originalName);
             }
 
-            // Check if type is from a different file (cross-file reference)
-            if (!string.IsNullOrEmpty(udt.Symbol.DefiningFilePath) &&
-                !string.IsNullOrEmpty(_context.SourceFilePath) &&
-                !string.Equals(udt.Symbol.DefiningFilePath, _context.SourceFilePath, StringComparison.OrdinalIgnoreCase))
-            {
-                return GetFullyQualifiedTypeName(udt.Symbol, originalName);
-            }
-
-            // Check if type is from an external module (imported)
-            if (!string.IsNullOrEmpty(udt.Symbol.DefiningModule))
+            // Check if type is from a different file (cross-file reference) or an external module (imported)
+            if (IsFromAnotherFile(udt.Symbol.DefiningFilePath)
+                || !string.IsNullOrEmpty(udt.Symbol.DefiningModule))
             {
                 return GetFullyQualifiedTypeName(udt.Symbol, originalName);
             }
