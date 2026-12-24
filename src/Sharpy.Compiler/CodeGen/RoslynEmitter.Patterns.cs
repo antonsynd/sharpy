@@ -173,6 +173,20 @@ internal partial class RoslynEmitter
         statements.Add(DeclareLocal(PredefinedType(Token(SyntaxKind.BoolKeyword)), EscapedIdentifier(takenName),
             LiteralExpression(SyntaxKind.FalseLiteralExpression)));
 
+        statements.AddRange(BuildIsChainArms(subjectName, takenName, arms, throwIfNotTaken: needsUnreachableDefault));
+
+        return Block(statements);
+    }
+
+    /// <summary>
+    /// The <c>if</c> statements of an <c>is</c>-chain, one per arm in source order, over the two temps
+    /// the caller declares; with <paramref name="throwIfNotTaken"/>, the fall-through throw follows them.
+    /// </summary>
+    private static List<StatementSyntax> BuildIsChainArms(
+        string subjectName, string takenName, List<GeneratedMatchArm> arms, bool throwIfNotTaken)
+    {
+        var statements = new List<StatementSyntax>(arms.Count + 1);
+
         var notTaken = PrefixUnaryExpression(SyntaxKind.LogicalNotExpression,
             EscapedIdentifierName(takenName));
         var markTaken = AssignTemp(takenName, LiteralExpression(SyntaxKind.TrueLiteralExpression));
@@ -206,12 +220,12 @@ internal partial class RoslynEmitter
             statements.Add(IfStatement(armTest, Block(patternMatchedBody)));
         }
 
-        if (needsUnreachableDefault)
+        if (throwIfNotTaken)
         {
             statements.Add(IfStatement(notTaken, Block(BuildUnreachableExhaustiveMatchThrow())));
         }
 
-        return Block(statements);
+        return statements;
     }
 
     /// <summary>
@@ -1156,46 +1170,17 @@ internal partial class RoslynEmitter
         HoistEvaluation(DeclareLocal(PredefinedType(Token(SyntaxKind.BoolKeyword)), EscapedIdentifier(takenName),
             LiteralExpression(SyntaxKind.FalseLiteralExpression)));
 
-        var notTaken = PrefixUnaryExpression(SyntaxKind.LogicalNotExpression,
-            EscapedIdentifierName(takenName));
-
+        // An arm's Body holds the hoists of its result, so the store of the value goes after them.
+        // A raising arm (#2190) throws instead of storing: C# admits a throw expression in a
+        // switch-expression arm but not as an assignment's right-hand side (CS8115).
         for (int i = 0; i < arms.Count; i++)
         {
-            var arm = arms[i];
-
-            ExpressionSyntax armTest = arm.IsWildcardWithoutGuard
-                ? notTaken
-                : BinaryExpression(SyntaxKind.LogicalAndExpression,
-                    notTaken,
-                    ParenthesizedExpression(IsPatternExpression(
-                        EscapedIdentifierName(subjectName), arm.Pattern)));
-
-            // The selected arm marks itself taken, runs the result's hoists, then stores the value.
-            var selectedBody = new List<StatementSyntax>(arm.Body.Count + 2)
-            {
-                AssignTemp(takenName, LiteralExpression(SyntaxKind.TrueLiteralExpression))
-            };
-            selectedBody.AddRange(arm.Body);
-            // A raising arm (#2190) throws instead of storing: C# admits a throw expression in a
-            // switch-expression arm but not as an assignment's right-hand side (CS8115).
-            selectedBody.Add(armThrows[i]
+            arms[i].Body.Add(armThrows[i]
                 ? ThrowStatement(armResults[i])
                 : AssignTemp(valueName, armResults[i]));
-
-            if (arm.Guard == null)
-            {
-                HoistEvaluation(IfStatement(armTest, Block(selectedBody)));
-                continue;
-            }
-
-            var patternMatchedBody = new List<StatementSyntax>(arm.GuardEvaluations.Count + 1);
-            patternMatchedBody.AddRange(arm.GuardEvaluations);
-            patternMatchedBody.Add(IfStatement(arm.Guard, Block(selectedBody)));
-
-            HoistEvaluation(IfStatement(armTest, Block(patternMatchedBody)));
         }
 
-        HoistEvaluation(IfStatement(notTaken, Block(BuildUnreachableExhaustiveMatchThrow())));
+        HoistEvaluations(BuildIsChainArms(subjectName, takenName, arms, throwIfNotTaken: true));
 
         return EscapedIdentifierName(valueName);
     }

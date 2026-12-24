@@ -93,10 +93,8 @@ public class SinkPushingTotalityTests
         ["GenerateCallWithOutCommits/ConditionalExpression"] = "D6: both arms are the one generated call (its operands' hoists already precede the statement), differing only in the `out` operand; the test reads the spill the pick hoisted",
         ["PlaceVoidCallCommits/IfStatement"] = "D6: both arms are the one generated void call statement, differing only in the `out` operand; the test reads the spill the pick hoisted",
         // --- The manufactured sinks themselves: these methods CONSUME a sink's drained output. ---
-        ["GenerateMatchAsIsChain/IfStatement"] = "builds the manufactured sink GenerateMatch pushed",
-        ["GenerateMatchAsIsChain/BinaryExpression:LogicalAndExpression"] = "the arm's own !taken && pattern test",
-        ["GenerateMatchExpressionAsIsChain/IfStatement"] = "builds the manufactured sink GenerateMatchExpression pushed",
-        ["GenerateMatchExpressionAsIsChain/BinaryExpression:LogicalAndExpression"] = "the arm's own !taken && pattern test",
+        ["BuildIsChainArms/IfStatement"] = "builds the manufactured sinks GenerateMatch and GenerateMatchExpression pushed",
+        ["BuildIsChainArms/BinaryExpression:LogicalAndExpression"] = "the arm's own !taken && pattern test",
         ["GenerateMatchAsSwitch/SwitchStatement"] = "reached only when no guard hoists; C#'s `when` already evaluates per arm",
         ["GenerateMatchAsSwitch/WhenClause"] = "reached only when no guard hoists; see GenerateMatch",
         ["BuildCoalesceValue/ConditionalExpression"] = "reached only when the rhs hoists nothing; see GenerateNullCoalesceOp",
