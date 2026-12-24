@@ -1,0 +1,101 @@
+# Throwaway: records single commits with EmittedCodeIdentityTests side by side. Lives only on claude/slv-ci-* branches.
+name: SLV recorder
+on:
+  push:
+    branches: [ "claude/slv-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  base:
+    name: base record
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "c63ae7fa4e6dbe87488c0c0c4f65a87c9f62b911", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - run: dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - name: Record
+      env:
+        SHARPY_EMIT_IDENTITY_OUT: ${{ runner.temp }}/base
+        SHARPY_EMIT_IDENTITY_LEGS: "wrong,crowded,limits,registry"
+      run: |
+        dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_"  --logger "console;verbosity=normal" > "$RUNNER_TEMP/test.log" 2>&1 || { tail -60 "$RUNNER_TEMP/test.log"; exit 1; }
+        grep -a "^recorded" "$RUNNER_TEMP/test.log"; cat "$RUNNER_TEMP/base/summary.txt"; du -sh "$RUNNER_TEMP/base"
+        grep -q 'problems=0' "$RUNNER_TEMP/base/summary.txt"
+        tar -C "$RUNNER_TEMP" -cf - base | zstd -T0 -3 -q -c > "$RUNNER_TEMP/base.tar.zst"; ls -l "$RUNNER_TEMP/base.tar.zst"
+    - uses: actions/upload-artifact@v7
+      with: { name: base-record, path: "${{ runner.temp }}/base.tar.zst", retention-days: 3, compression-level: 0, if-no-files-found: error }
+  step:
+    name: ${{ matrix.key }} ${{ matrix.sha }}
+    needs: base
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 17
+      matrix:
+        include:
+        - { key: "h1-1@44380d56d", sha: "71f5d8ed5ae0f05af869036f4cc62b1f1257ce4c" }
+        - { key: "h1-2@293c07172", sha: "50d298ab49f3c1530276a06b989fa29141686857" }
+        - { key: "h2-2@3d7742959", sha: "bb12e3ecca6790d78373003837edfdc8e4fa1730" }
+        - { key: "h2-3@a377a64df", sha: "96ac420ed850f1c9e1340f9c859ae93dcbbb0c38" }
+        - { key: "h2-4@f0dc82696", sha: "1695e2458d8dc15ef9ed7d6afc96bd32e25f845e" }
+        - { key: "h2-5@f354d2d27", sha: "55c87f7ec7e6b874d3b24dfdfca39b6174f1cc2b" }
+        - { key: "h2-6@d2addea8a", sha: "9659b5d021c339dd1cd0b704c2d75d9a283afcbf" }
+        - { key: "h2-7@a07590060", sha: "6173eb0f5bf15d11f4d47fdb20702993a379983f" }
+        - { key: "h2-8@d2d700458", sha: "7ecf86afd6996727787665daeeba1506d5e8d305" }
+        - { key: "h2-9@603dd172c", sha: "ec462a8d985513481676a4796b397e226606a6c4" }
+        - { key: "h3-2@48a239bb0", sha: "53e961d767ff6a0d33814cbbd2977852889b9a49" }
+        - { key: "h3-3@15caf73ab", sha: "b7213ab1b3dee7ac12744ce2e6ae08d58e52bb7e" }
+        - { key: "h3-4@1678fc16c", sha: "0a3b45fb60ab6439ca9da521ec57e5e9af5f1125" }
+        - { key: "h4-2@9097e8b67", sha: "22f03b61633538abbfcfd2e735a7673601974d86" }
+        - { key: "h5-2@08a57a264", sha: "04e03297c40dc19e6e52249b55866507def4a229" }
+        - { key: "h5-3@b87709729", sha: "09fe07c1a73847956ecb642c8d9545c3e88e8e36" }
+        - { key: "h6-2@8af07b2c0", sha: "db6594e0c67525484b28d4189e314f6436d750e3" }
+        - { key: "h6-3@6de2f40e2", sha: "a000ade391ad551606caf4fe95c347a8f2f39201" }
+        - { key: "h6-7@ea1601add", sha: "fb0cd4aab431ead1161104158863a51d3eec763a" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "${{ matrix.sha }}", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - run: dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - uses: actions/download-artifact@v8
+      with: { name: base-record, path: "${{ runner.temp }}" }
+    - name: Record and compare
+      env:
+        SHARPY_EMIT_IDENTITY_OUT: ${{ runner.temp }}/new
+        SHARPY_EMIT_IDENTITY_BASE: ${{ runner.temp }}/base
+        SHARPY_EMIT_IDENTITY_LEGS: "wrong,crowded,limits,registry"
+        SHARPY_EMIT_IDENTITY_PARTIAL: "1"
+      run: |
+        zstd -dc "$RUNNER_TEMP/base.tar.zst" | tar -C "$RUNNER_TEMP" -xf -
+        rc=0
+        [ "${{ matrix.sha }}" != "c63ae7fa4e6dbe87488c0c0c4f65a87c9f62b911" ] || export SHARPY_EMIT_IDENTITY_AA=1
+        dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_" --logger "console;verbosity=normal" > "$RUNNER_TEMP/test.log" 2>&1 || rc=$?
+        id="$(cat "$RUNNER_TEMP/new/summary.txt" 2>/dev/null | head -1)"
+        grep -a "^recorded" "$RUNNER_TEMP/test.log" || tail -60 "$RUNNER_TEMP/test.log"
+        echo "::notice title=SLV-GATE ${{ matrix.key }}::rc=$rc $id"
+        [ $rc = 0 ] || echo "::error title=SLV-DIFF ${{ matrix.key }}::$(head -c 6000 "$RUNNER_TEMP/new/compare.txt" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+        echo "SLV-GATE key=${{ matrix.key }} sha=${{ matrix.sha }} rc=$rc $id"
+        head -c 60000 "$RUNNER_TEMP/new/compare.txt" || true
+        [ $rc = 0 ] && echo "$id" | grep -q 'differing=0 missing=0 problems=0'
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with: { name: "compare-${{ matrix.key }}", path: "${{ runner.temp }}/new/compare.txt", retention-days: 3 }
