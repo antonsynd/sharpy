@@ -1,6 +1,0 @@
-100000.0
-3.14
--2.5
-could not convert string to float: ''
-could not convert string to float: '   '
-could not convert string to float: 'abc'
