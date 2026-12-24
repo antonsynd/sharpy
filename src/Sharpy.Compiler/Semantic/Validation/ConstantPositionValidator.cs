@@ -1,6 +1,5 @@
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Shared;
 using Sharpy.Compiler.Text;
 
@@ -29,12 +28,9 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     // per-default validator used to occupy (deleted, #1949).
     public override int Order => 250; // Before type checking (300)
 
-    private ICompilerLogger _logger = NullLogger.Instance;
-
     public override void Validate(Module module, SemanticContext context)
     {
-        _logger = context.Logger;
-        _logger.LogDebug("Starting constant-position validation");
+        context.Logger.LogDebug("Starting constant-position validation");
         _orderScopeAmbiguityPositions = null;
 
         base.Validate(module, context);
