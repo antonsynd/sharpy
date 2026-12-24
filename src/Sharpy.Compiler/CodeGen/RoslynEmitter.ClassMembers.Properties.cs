@@ -341,23 +341,8 @@ internal partial class RoslynEmitter
         var property = PropertyDeclaration(propertyType, propertyName)
             .WithAccessorList(AccessorList(List(accessors)));
 
-        // Explicit interface properties: add specifier and omit access modifiers
-        if (first.ExplicitInterface != null)
-        {
-            var interfaceName = NameCasing.ResolveType(first.ExplicitInterface, false);
-            property = property
-                .WithExplicitInterfaceSpecifier(ExplicitInterfaceSpecifier(IdentifierName(interfaceName)));
-        }
-        else
-        {
-            property = property.WithModifiers(modifiers);
-        }
-
-        var propAttributes = GenerateAttributeListsFromDecorators(modifierSource.Decorators);
-        if (propAttributes.Count > 0)
-        {
-            property = property.WithAttributeLists(propAttributes);
-        }
+        property = WithExplicitInterfaceOrModifiers(property, first.ExplicitInterface, modifiers)
+            .WithAttributeLists(GenerateAttributeListsFromDecorators(modifierSource.Decorators));
 
         if (propGroup.FirstOrDefault(p => p.DefaultValue != null) is { DefaultValue: { } defaultValue })
         {
@@ -588,28 +573,23 @@ internal partial class RoslynEmitter
         var property = PropertyDeclaration(propertyType, propertyName)
             .WithAccessorList(AccessorList(List(accessors)));
 
-        // Explicit interface properties: add specifier and omit access modifiers
-        // (C# rule: explicit interface members cannot have access modifiers)
-        if (first.ExplicitInterface != null)
-        {
-            var interfaceName = NameCasing.ResolveType(first.ExplicitInterface, false);
-            property = property
-                .WithExplicitInterfaceSpecifier(ExplicitInterfaceSpecifier(IdentifierName(interfaceName)));
-        }
-        else
-        {
-            property = property.WithModifiers(modifiers);
-        }
-
         // Add C# attributes from unknown decorators on the getter/first property
-        var propAttributes = GenerateAttributeListsFromDecorators(modifierSource.Decorators);
-        if (propAttributes.Count > 0)
-        {
-            property = property.WithAttributeLists(propAttributes);
-        }
+        property = WithExplicitInterfaceOrModifiers(property, first.ExplicitInterface, modifiers)
+            .WithAttributeLists(GenerateAttributeListsFromDecorators(modifierSource.Decorators));
 
         return property;
     }
+
+    /// <summary>
+    /// The property as an explicit interface implementation (<c>IFace.Name</c>, on which C# forbids any
+    /// access modifier) when it names an interface, with <paramref name="modifiers"/> otherwise.
+    /// </summary>
+    private static PropertyDeclarationSyntax WithExplicitInterfaceOrModifiers(
+        PropertyDeclarationSyntax property, string? explicitInterface, SyntaxTokenList modifiers)
+        => explicitInterface != null
+            ? property.WithExplicitInterfaceSpecifier(ExplicitInterfaceSpecifier(
+                IdentifierName(NameCasing.ResolveType(explicitInterface, false))))
+            : property.WithModifiers(modifiers);
 
     /// <summary>
     /// Gets the widest access modifier from a token list.
@@ -741,25 +721,8 @@ internal partial class RoslynEmitter
         var property = PropertyDeclaration(propertyType, propertyName)
             .WithAccessorList(AccessorList(List(accessors)));
 
-        // Explicit interface properties: add specifier and omit access modifiers
-        // (C# rule: explicit interface members cannot have access modifiers)
-        if (propDef.ExplicitInterface != null)
-        {
-            var interfaceName = NameCasing.ResolveType(propDef.ExplicitInterface, false);
-            property = property
-                .WithExplicitInterfaceSpecifier(ExplicitInterfaceSpecifier(IdentifierName(interfaceName)));
-        }
-        else
-        {
-            property = property.WithModifiers(modifiers);
-        }
-
-        // Add C# attributes from unknown decorators
-        var autoPropAttributes = GenerateAttributeListsFromDecorators(propDef.Decorators);
-        if (autoPropAttributes.Count > 0)
-        {
-            property = property.WithAttributeLists(autoPropAttributes);
-        }
+        property = WithExplicitInterfaceOrModifiers(property, propDef.ExplicitInterface, modifiers)
+            .WithAttributeLists(GenerateAttributeListsFromDecorators(propDef.Decorators));
 
         // The default initializes the property, or the lone set half's backing field
         var defaultValue = propDef.DefaultValue != null ? GenerateExpression(propDef.DefaultValue) : null;
@@ -1010,25 +973,8 @@ internal partial class RoslynEmitter
         var property = PropertyDeclaration(propertyType, propertyName)
             .WithAccessorList(AccessorList(SingletonList(accessor)));
 
-        // Explicit interface properties: add specifier and omit access modifiers
-        // (C# rule: explicit interface members cannot have access modifiers)
-        if (propDef.ExplicitInterface != null)
-        {
-            var interfaceName = NameCasing.ResolveType(propDef.ExplicitInterface, false);
-            property = property
-                .WithExplicitInterfaceSpecifier(ExplicitInterfaceSpecifier(IdentifierName(interfaceName)));
-        }
-        else
-        {
-            property = property.WithModifiers(modifiers);
-        }
-
-        // Add C# attributes from unknown decorators
-        var funcPropAttributes = GenerateAttributeListsFromDecorators(propDef.Decorators);
-        if (funcPropAttributes.Count > 0)
-        {
-            property = property.WithAttributeLists(funcPropAttributes);
-        }
+        property = WithExplicitInterfaceOrModifiers(property, propDef.ExplicitInterface, modifiers)
+            .WithAttributeLists(GenerateAttributeListsFromDecorators(propDef.Decorators));
 
         return property;
     }
