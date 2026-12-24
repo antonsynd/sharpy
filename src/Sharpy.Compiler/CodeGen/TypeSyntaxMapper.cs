@@ -370,14 +370,6 @@ internal class TypeSyntaxMapper
             }
         }
 
-        // Handle Self type — resolve via SemanticType to emit the concrete class type
-        if (type.Name == "Self")
-        {
-            var resolvedType = _context.SemanticInfo?.GetTypeAnnotation(type);
-            if (resolvedType is SelfType selfType && selfType.DeclaringType != null)
-                return WrapOptionalOrNullable(MapSemanticType(selfType), type);
-        }
-
         // Get base type name. The annotation's own escape flag rides along (#1325): base lists
         // reach here with no recorded SemanticInfo resolution, and without the flag a
         // `` class Sub(`int`) `` base spelled the C# primitive instead of the user's @int.
@@ -951,37 +943,11 @@ internal class TypeSyntaxMapper
     }
 
     /// <summary>
-    /// Creates a Sharpy collection type with element type
-    /// </summary>
-    public TypeSyntax CreateCollectionType(string collectionName, TypeSyntax elementType)
-    {
-        var baseType = GetMappedTypeName(collectionName);
-
-        return QualifiedGenericName(baseType, elementType);
-    }
-
-    /// <summary>
-    /// Creates a Sharpy.Dict type with key and value types.
-    /// </summary>
-    public TypeSyntax CreateDictType(TypeSyntax keyType, TypeSyntax valueType)
-    {
-        return QualifiedGenericName(CSharpTypeNames.SharpyDict, keyType, valueType);
-    }
-
-    /// <summary>
     /// Checks if a type is void
     /// </summary>
     private bool IsVoidType(TypeAnnotation? type)
     {
         return type?.Name == BuiltinNames.Void || type?.Name == BuiltinNames.None;
-    }
-
-    /// <summary>
-    /// Creates a nullable version of a type
-    /// </summary>
-    public TypeSyntax MakeNullable(TypeSyntax type)
-    {
-        return NullableType(type);
     }
 
     /// <summary>

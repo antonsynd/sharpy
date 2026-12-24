@@ -450,46 +450,6 @@ public class TypeSyntaxMapperTests
     #region Helper Method Tests
 
     [Fact]
-    public void CreateCollectionType_ListOfInt_ReturnsListInt()
-    {
-        // Arrange
-        var elementType = SyntaxFactory.PredefinedType(SyntaxFactory.Token(SyntaxKind.IntKeyword));
-
-        // Act
-        var result = _typeMapper.CreateCollectionType("list", elementType);
-
-        // Assert
-        result.ToString().Should().Be("Sharpy.List<int>");
-    }
-
-    [Fact]
-    public void CreateDictType_StringToInt_ReturnsDictionaryStringInt()
-    {
-        // Arrange
-        var keyType = SyntaxFactory.ParseTypeName("string");
-        var valueType = SyntaxFactory.PredefinedType(SyntaxFactory.Token(SyntaxKind.IntKeyword));
-
-        // Act
-        var result = _typeMapper.CreateDictType(keyType, valueType);
-
-        // Assert
-        result.ToString().Should().Be("Sharpy.Dict<string,int>");
-    }
-
-    [Fact]
-    public void MakeNullable_Int_ReturnsNullableInt()
-    {
-        // Arrange
-        var type = SyntaxFactory.PredefinedType(SyntaxFactory.Token(SyntaxKind.IntKeyword));
-
-        // Act
-        var result = _typeMapper.MakeNullable(type);
-
-        // Assert
-        result.ToString().Should().Be("int?");
-    }
-
-    [Fact]
     public void MakeArrayType_IntArray_ReturnsIntArray()
     {
         // Arrange

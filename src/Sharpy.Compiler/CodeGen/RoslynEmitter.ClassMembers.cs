@@ -191,8 +191,7 @@ internal partial class RoslynEmitter
                     // Registry-based dispatch for dunders with special codegen
                     else if (_dunderRegistry.TryGetHandler(funcDef.Name, out var handler))
                     {
-                        var ctx = new DunderCodeGenRegistry.DunderCodeGenContext(
-                            className, dunders, body);
+                        var ctx = new DunderCodeGenRegistry.DunderCodeGenContext(className, dunders);
                         members.AddRange(handler!(funcDef, ctx));
                     }
                     // Remaining dunders: attempt operator synthesis with inlining
