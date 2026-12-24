@@ -1,6 +1,5 @@
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Compiler.Semantic.Validation;
@@ -26,14 +25,12 @@ internal class ModuleLevelValidator : SemanticValidatorBase
         "`let` declares a local binding and is not allowed at module level; "
         + "module-scope bindings are `const`: use 'const NAME[: T] = ...'";
 
-    private ICompilerLogger _logger = NullLogger.Instance;
     private SemanticContext _context = null!;
 
     public override void Validate(Module module, SemanticContext context)
     {
         _context = context;
-        _logger = context.Logger;
-        _logger.LogDebug("Starting module-level validation");
+        context.Logger.LogDebug("Starting module-level validation");
 
         bool hasMainFunction = false;
         bool hasEscapedMain = false;
