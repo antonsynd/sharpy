@@ -1,6 +1,5 @@
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Shared;
 using Sharpy.Compiler.Text;
 
@@ -21,12 +20,9 @@ internal class AccessValidator : ValidatingAstWalker
     public override string Name => "AccessValidator";
     public override int Order => 450; // After control flow (400)
 
-    private ICompilerLogger _logger = NullLogger.Instance;
-
     public override void Validate(Module module, SemanticContext context)
     {
-        _logger = context.Logger;
-        _logger.LogDebug("Starting access validation");
+        context.Logger.LogDebug("Starting access validation");
         base.Validate(module, context);
     }
 
@@ -127,10 +123,12 @@ internal class AccessValidator : ValidatingAstWalker
     private void ValidateMemberAccess(string memberName, TypeSymbol owningType, int? lineStart, int? columnStart,
         TextSpan? span = null)
     {
-        // Try to find the member symbol for explicit access level override
+        // A decorator's explicit level wins over the name-based convention, which an escaped
+        // declaration does not carry (#2033).
         var memberSymbol = FindMemberSymbol(memberName, owningType);
-        var accessLevel = DetermineAccessLevel(
-            memberName, memberSymbol, IsMemberNameBacktickEscaped(memberName, owningType, memberSymbol));
+        var accessLevel = memberSymbol?.ExplicitAccessLevel
+            ?? AccessLevelConventions.FromName(
+                memberName, IsMemberNameBacktickEscaped(memberName, owningType, memberSymbol));
 
         switch (accessLevel)
         {
@@ -163,16 +161,6 @@ internal class AccessValidator : ValidatingAstWalker
         }
     }
 
-    private AccessLevel DetermineAccessLevel(string name, Symbol? symbol, bool isBacktickEscaped)
-    {
-        // If the symbol has an explicit access level from a decorator, use it
-        if (symbol?.ExplicitAccessLevel != null)
-            return symbol.ExplicitAccessLevel.Value;
-
-        // Fall back to name-based convention — which an escaped declaration does not carry (#2033)
-        return AccessLevelConventions.FromName(name, isBacktickEscaped);
-    }
-
     /// <summary>
     /// Whether the member's DECLARATION spelled its name with backticks (a literal, public). Properties
     /// and events are not <see cref="Symbol"/>s, so they are consulted by name beside the symbol.
@@ -187,24 +175,9 @@ internal class AccessValidator : ValidatingAstWalker
     /// Finds the symbol for a member in the owning type (method, field, property, or event).
     /// </summary>
     private static Symbol? FindMemberSymbol(string memberName, TypeSymbol owningType)
-    {
-        // Check methods
-        var method = owningType.Methods.FirstOrDefault(m => m.Name == memberName);
-        if (method != null)
-            return method;
-
-        // Check fields
-        var field = owningType.Fields.FirstOrDefault(f => f.Name == memberName);
-        if (field != null)
-            return field;
-
-        // Check nested types
-        var nestedType = owningType.NestedTypes.FirstOrDefault(n => n.Name == memberName);
-        if (nestedType != null)
-            return nestedType;
-
-        return null;
-    }
+        => owningType.Methods.FirstOrDefault(m => m.Name == memberName)
+            ?? (Symbol?)owningType.Fields.FirstOrDefault(f => f.Name == memberName)
+            ?? owningType.NestedTypes.FirstOrDefault(n => n.Name == memberName);
 
     /// <summary>
     /// Check whether two types are in the same class hierarchy (one inherits from the other).
