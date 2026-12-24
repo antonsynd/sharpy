@@ -33,16 +33,22 @@ internal sealed class SemanticFacts
     private readonly Dictionary<string, HashSet<string>> _ownLines = new(StringComparer.Ordinal);
     private readonly Func<string, string> _normalize;
     private readonly SemanticInfo? _merged;
+    private string? _halfMerged;
 
     /// <summary>State of the symbols that came from an assembly, by digest: the record keeps each once.</summary>
     public Dictionary<string, string> ClrSymbols { get; } = new(StringComparer.Ordinal);
 
     private SemanticFacts(Func<string, string> normalize, SemanticInfo? merged) => (_normalize, _merged) = (normalize, merged);
 
-    /// <summary>The facts below <paramref name="model"/> and whatever else the caller holds of the same compilation.</summary>
-    public static (string Text, IReadOnlyDictionary<string, string> ClrSymbols) Of(ProjectModel model, IEnumerable<object> also, Func<string, string> normalize)
+    /// <summary>
+    /// The facts below <paramref name="model"/> and whatever else the caller holds of the same compilation. The merge of
+    /// the files' facts goes by identity hash, so a table where it met a conflict and threw holds other entries in every
+    /// run: <paramref name="halfMerged"/> names it, and its merged content is left out. The files' own stays.
+    /// </summary>
+    public static (string Text, IReadOnlyDictionary<string, string> ClrSymbols) Of(
+        ProjectModel model, IEnumerable<object> also, Func<string, string> normalize, string? halfMerged = null)
     {
-        var facts = new SemanticFacts(normalize, model.SemanticInfo);
+        var facts = new SemanticFacts(normalize, model.SemanticInfo) { _halfMerged = halfMerged };
         foreach (var unit in model.Units.Values)
         {
             if (unit.Ast is { } ast)
@@ -186,6 +192,12 @@ internal sealed class SemanticFacts
                 continue;
 
             var name = $"{slot.Field.DeclaringType!.Name}.{slot.Name}";
+            if (own is not null && ReferenceEquals(section, _merged) && slot.Name == _halfMerged)
+            {
+                _text.Append("# ").Append(name).Append(" (merged as far as a conflict)\n");
+                continue;
+            }
+
             if (own is not null && ReferenceEquals(section, _merged))
             {
                 var files = own.GetValueOrDefault(name) ?? [];

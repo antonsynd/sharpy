@@ -1,0 +1,17 @@
+class P:
+    @readonly
+    property x: int = 1
+    def m(self) -> None:
+        def g() -> None:
+            self.x = 5
+        g()
+        while False:
+            pass
+        else:
+            self.x = 6
+    property get y(self) -> int:
+        self.x = 9
+        return 1
+
+def main():
+    print(P().y)

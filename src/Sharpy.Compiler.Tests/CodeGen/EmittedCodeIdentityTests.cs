@@ -36,7 +36,8 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 /// <para><b>What is not recorded because the base is not stable.</b> Which of several valid orders sibling modules are
 /// built in: one is pinned (#2914). The order among neighbouring SPY0450, which follows a hash set of blocks; the order
 /// of the server's references, highlights, rename edits and incoming calls, and all of the answer where the server picks
-/// one of several symbols by its hash: a placeholder stands there. The names of crash bundles and the numbers of token
+/// one of several symbols by its hash: a placeholder stands there. The merged content of a table whose merge stopped at a
+/// conflict, which goes by hash too. The names of crash bundles and the numbers of token
 /// answers.</para>
 ///
 /// <para><b>Totality.</b> Every settable property of <see cref="CodeGenContext"/> is mapped to values or to a reason

@@ -1,0 +1,27 @@
+from sharpy.generators import SourceGenerator, GeneratorContext, GeneratorOutput
+
+class A(SourceGenerator):
+    x: int = 1
+
+class B(SourceGenerator):
+    def generate(self, context: GeneratorContext) -> GeneratorOutput:
+        return GeneratorOutput()
+    def generate(self, context: GeneratorContext, k: int) -> GeneratorOutput:
+        return GeneratorOutput()
+
+@abstract
+class C(SourceGenerator):
+    def generate(self) -> GeneratorOutput:
+        return GeneratorOutput()
+
+class D(SourceGenerator):
+    def generate(this: D, context: int) -> int:
+        return 1
+
+@[B]
+class E(SourceGenerator):
+    def generate(self, context: GeneratorContext?) -> GeneratorOutput:
+        return GeneratorOutput()
+
+def main() -> None:
+    print("ok")
