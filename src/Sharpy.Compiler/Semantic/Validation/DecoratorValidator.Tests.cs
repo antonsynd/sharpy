@@ -29,10 +29,7 @@ internal partial class DecoratorValidator
             AddError(
                 $"'@test' cannot be applied to dunder method '{functionName}'. " +
                 "Test decorators are only valid on regular methods.",
-                testDecorator.LineStart,
-                testDecorator.ColumnStart,
-                code: DiagnosticCodes.Validation.TestDecoratorInvalidTarget,
-                span: testDecorator.Span);
+                testDecorator, DiagnosticCodes.Validation.TestDecoratorInvalidTarget);
             return;
         }
 
@@ -46,10 +43,7 @@ internal partial class DecoratorValidator
                 AddError(
                     $"'@test' cannot be combined with '@{decorator.Name}' on '{functionName}'. " +
                     "Test methods must be concrete instance methods.",
-                    testDecorator.LineStart,
-                    testDecorator.ColumnStart,
-                    code: DiagnosticCodes.Validation.TestDecoratorInvalidCombination,
-                    span: testDecorator.Span);
+                    testDecorator, DiagnosticCodes.Validation.TestDecoratorInvalidCombination);
                 return;
             }
         }
@@ -59,30 +53,16 @@ internal partial class DecoratorValidator
         {
             AddWarning(
                 $"'@test' on '{functionName}' accepts at most one string argument (description).",
-                testDecorator.LineStart,
-                testDecorator.ColumnStart,
-                code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
-                span: testDecorator.Span);
+                testDecorator, DiagnosticCodes.Validation.TestDecoratorInvalidArgument);
         }
         else if (testDecorator.Arguments.Length == 1 && testDecorator.Arguments[0] is not StringLiteral)
         {
             AddWarning(
                 $"'@test' argument on '{functionName}' must be a string literal (description).",
-                testDecorator.Arguments[0].LineStart,
-                testDecorator.Arguments[0].ColumnStart,
-                code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
-                span: testDecorator.Arguments[0].Span);
+                testDecorator.Arguments[0], DiagnosticCodes.Validation.TestDecoratorInvalidArgument);
         }
 
-        if (testDecorator.KeywordArguments.Length > 0)
-        {
-            AddWarning(
-                $"'@test' on '{functionName}' does not accept keyword arguments.",
-                testDecorator.KeywordArguments[0].Value.LineStart,
-                testDecorator.KeywordArguments[0].Value.ColumnStart,
-                code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
-                span: testDecorator.KeywordArguments[0].Value.Span);
-        }
+        WarnOnKeywordArguments(testDecorator, functionName);
     }
 
     /// <summary>
@@ -99,10 +79,7 @@ internal partial class DecoratorValidator
             AddError(
                 $"'@{decorator.Name}' cannot be applied to {typeKind} '{typeName}'. " +
                 "Test decorators are only valid on function and method declarations.",
-                decorator.LineStart,
-                decorator.ColumnStart,
-                code: DiagnosticCodes.Validation.TestDecoratorInvalidTarget,
-                span: decorator.Span);
+                decorator, DiagnosticCodes.Validation.TestDecoratorInvalidTarget);
         }
     }
 
@@ -127,22 +104,11 @@ internal partial class DecoratorValidator
             AddError(
                 $"'@test.parametrize' cannot be combined with '@test' on '{definitionName}'. " +
                 "'@test.parametrize' already marks the function as a test.",
-                parametrize.LineStart,
-                parametrize.ColumnStart,
-                code: DiagnosticCodes.Validation.TestDecoratorInvalidCombination,
-                span: parametrize.Span);
+                parametrize, DiagnosticCodes.Validation.TestDecoratorInvalidCombination);
         }
 
         // Keyword arguments are not supported
-        if (parametrize.KeywordArguments.Length > 0)
-        {
-            AddWarning(
-                $"'@test.parametrize' on '{definitionName}' does not accept keyword arguments.",
-                parametrize.KeywordArguments[0].Value.LineStart,
-                parametrize.KeywordArguments[0].Value.ColumnStart,
-                code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
-                span: parametrize.KeywordArguments[0].Value.Span);
-        }
+        WarnOnKeywordArguments(parametrize, definitionName);
 
         // Must take exactly one positional argument
         if (parametrize.Arguments.Length != 1)
@@ -150,10 +116,7 @@ internal partial class DecoratorValidator
             AddWarning(
                 $"'@test.parametrize' on '{definitionName}' requires exactly one argument: " +
                 "a list of tuples with parameter values.",
-                parametrize.LineStart,
-                parametrize.ColumnStart,
-                code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
-                span: parametrize.Span);
+                parametrize, DiagnosticCodes.Validation.TestDecoratorInvalidArgument);
             return;
         }
 
@@ -170,10 +133,7 @@ internal partial class DecoratorValidator
                 AddError(
                     $"'@test.parametrize' on '{definitionName}' references undefined variable " +
                     $"'{identifier.Name}'.",
-                    identifier.LineStart,
-                    identifier.ColumnStart,
-                    code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
-                    span: identifier.Span);
+                    identifier, DiagnosticCodes.Validation.TestDecoratorInvalidArgument);
             }
             return;
         }
@@ -183,10 +143,7 @@ internal partial class DecoratorValidator
             AddWarning(
                 $"'@test.parametrize' argument on '{definitionName}' must be a list literal " +
                 "of tuples (e.g. [(1, 2), (3, 4)]) or a reference to a module-level variable.",
-                argument.LineStart,
-                argument.ColumnStart,
-                code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
-                span: argument.Span);
+                argument, DiagnosticCodes.Validation.TestDecoratorInvalidArgument);
             return;
         }
 
@@ -210,10 +167,7 @@ internal partial class DecoratorValidator
                     AddWarning(
                         $"'@test.parametrize' element {i} on '{definitionName}' must be a tuple " +
                         $"with {expectedArity} values (one per parameter).",
-                        element.LineStart,
-                        element.ColumnStart,
-                        code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
-                        span: element.Span);
+                        element, DiagnosticCodes.Validation.TestDecoratorInvalidArgument);
                 }
                 continue;
             }
@@ -224,10 +178,7 @@ internal partial class DecoratorValidator
                     $"'@test.parametrize' element {i} on '{definitionName}' has " +
                     $"{tuple.Elements.Length} value(s); expected {expectedArity} " +
                     "(one per function parameter).",
-                    element.LineStart,
-                    element.ColumnStart,
-                    code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
-                    span: element.Span);
+                    element, DiagnosticCodes.Validation.TestDecoratorInvalidArgument);
             }
         }
     }
@@ -246,7 +197,7 @@ internal partial class DecoratorValidator
         {
             if (decorator.Name == DecoratorNames.TestSkip)
             {
-                ValidateTestSkipDecorator(decorator, definitionName);
+                ValidateSingleStringArgument(decorator, definitionName, "reason", "the skip reason");
             }
             else if (decorator.Name == DecoratorNames.TestSkipIf)
             {
@@ -255,62 +206,16 @@ internal partial class DecoratorValidator
         }
     }
 
-    private void ValidateTestSkipDecorator(Decorator decorator, string definitionName)
-    {
-        if (decorator.KeywordArguments.Length > 0)
-        {
-            AddWarning(
-                $"'@test.skip' on '{definitionName}' does not accept keyword arguments.",
-                decorator.KeywordArguments[0].Value.LineStart,
-                decorator.KeywordArguments[0].Value.ColumnStart,
-                code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
-                span: decorator.KeywordArguments[0].Value.Span);
-        }
-
-        if (decorator.Arguments.Length != 1)
-        {
-            AddWarning(
-                $"'@test.skip' on '{definitionName}' requires exactly one string argument: " +
-                "@test.skip(\"reason\").",
-                decorator.LineStart,
-                decorator.ColumnStart,
-                code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
-                span: decorator.Span);
-            return;
-        }
-
-        if (decorator.Arguments[0] is not StringLiteral)
-        {
-            AddWarning(
-                $"'@test.skip' argument on '{definitionName}' must be a string literal (the skip reason).",
-                decorator.Arguments[0].LineStart,
-                decorator.Arguments[0].ColumnStart,
-                code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
-                span: decorator.Arguments[0].Span);
-        }
-    }
-
     private void ValidateTestSkipIfDecorator(Decorator decorator, string definitionName)
     {
-        if (decorator.KeywordArguments.Length > 0)
-        {
-            AddWarning(
-                $"'@test.skip_if' on '{definitionName}' does not accept keyword arguments.",
-                decorator.KeywordArguments[0].Value.LineStart,
-                decorator.KeywordArguments[0].Value.ColumnStart,
-                code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
-                span: decorator.KeywordArguments[0].Value.Span);
-        }
+        WarnOnKeywordArguments(decorator, definitionName);
 
         if (decorator.Arguments.Length != 2)
         {
             AddWarning(
                 $"'@test.skip_if' on '{definitionName}' requires exactly two arguments: " +
                 "@test.skip_if(condition, \"reason\").",
-                decorator.LineStart,
-                decorator.ColumnStart,
-                code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
-                span: decorator.Span);
+                decorator, DiagnosticCodes.Validation.TestDecoratorInvalidArgument);
             return;
         }
 
@@ -318,10 +223,45 @@ internal partial class DecoratorValidator
         {
             AddWarning(
                 $"'@test.skip_if' second argument on '{definitionName}' must be a string literal (the skip reason).",
-                decorator.Arguments[1].LineStart,
-                decorator.Arguments[1].ColumnStart,
-                code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
-                span: decorator.Arguments[1].Span);
+                decorator.Arguments[1], DiagnosticCodes.Validation.TestDecoratorInvalidArgument);
+        }
+    }
+
+    /// <summary>
+    /// The argument rule @test.skip, @test.mark and @test.collection share: no keyword arguments and
+    /// exactly one positional string literal. False when the argument count is wrong.
+    /// </summary>
+    private bool ValidateSingleStringArgument(Decorator decorator, string definitionName, string example, string meaning)
+    {
+        WarnOnKeywordArguments(decorator, definitionName);
+
+        if (decorator.Arguments.Length != 1)
+        {
+            AddWarning(
+                $"'@{decorator.Name}' on '{definitionName}' requires exactly one string argument: " +
+                $"@{decorator.Name}(\"{example}\").",
+                decorator, DiagnosticCodes.Validation.TestDecoratorInvalidArgument);
+            return false;
+        }
+
+        if (decorator.Arguments[0] is not StringLiteral)
+        {
+            AddWarning(
+                $"'@{decorator.Name}' argument on '{definitionName}' must be a string literal ({meaning}).",
+                decorator.Arguments[0], DiagnosticCodes.Validation.TestDecoratorInvalidArgument);
+        }
+
+        return true;
+    }
+
+    /// <summary>Warns when a @test-family decorator is given keyword arguments; none takes any.</summary>
+    private void WarnOnKeywordArguments(Decorator decorator, string definitionName)
+    {
+        if (decorator.KeywordArguments.Length > 0)
+        {
+            AddWarning(
+                $"'@{decorator.Name}' on '{definitionName}' does not accept keyword arguments.",
+                decorator.KeywordArguments[0].Value, DiagnosticCodes.Validation.TestDecoratorInvalidArgument);
         }
     }
 
@@ -345,18 +285,12 @@ internal partial class DecoratorValidator
             AddError(
                 $"'@test.fixture' cannot be applied to method '{definitionName}'. " +
                 "Fixtures must be free functions defined at module level.",
-                fixture.LineStart,
-                fixture.ColumnStart,
-                code: DiagnosticCodes.Validation.TestDecoratorInvalidTarget,
-                span: fixture.Span);
+                fixture, DiagnosticCodes.Validation.TestDecoratorInvalidTarget);
         }
 
         // Fixtures cannot be combined with other test-family decorators.
         foreach (var other in function.Decorators)
         {
-            if (other.Name == DecoratorNames.TestFixture)
-                continue;
-
             if (other.Name == DecoratorNames.Test
                 || other.Name == DecoratorNames.TestParametrize
                 || other.Name == DecoratorNames.TestSkip
@@ -365,10 +299,7 @@ internal partial class DecoratorValidator
                 AddError(
                     $"'@test.fixture' cannot be combined with '@{other.Name}' on '{definitionName}'. " +
                     "Fixtures are setup helpers, not tests.",
-                    fixture.LineStart,
-                    fixture.ColumnStart,
-                    code: DiagnosticCodes.Validation.TestDecoratorInvalidCombination,
-                    span: fixture.Span);
+                    fixture, DiagnosticCodes.Validation.TestDecoratorInvalidCombination);
                 break;
             }
         }
@@ -378,10 +309,7 @@ internal partial class DecoratorValidator
         {
             AddWarning(
                 $"'@test.fixture' on '{definitionName}' does not accept arguments.",
-                fixture.LineStart,
-                fixture.ColumnStart,
-                code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
-                span: fixture.Span);
+                fixture, DiagnosticCodes.Validation.TestDecoratorInvalidArgument);
         }
 
         // Must declare a return type annotation.
@@ -390,42 +318,20 @@ internal partial class DecoratorValidator
             AddWarning(
                 $"'@test.fixture' on '{definitionName}' must declare a return type annotation. " +
                 "The return type defines the value injected into tests that consume the fixture.",
-                fixture.LineStart,
-                fixture.ColumnStart,
-                code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
-                span: fixture.Span);
+                fixture, DiagnosticCodes.Validation.TestDecoratorInvalidArgument);
         }
 
-        // If the fixture uses yield, there must be exactly one yield point.
-        int yieldCount = CountYieldStatements(function.Body);
+        // If the fixture uses yield, there must be exactly one yield point. Only the body's own
+        // statements count: the emitter splits the body at the yield's index, so it cannot handle
+        // a yield inside control flow.
+        int yieldCount = function.Body.Count(stmt => stmt is YieldStatement);
         if (yieldCount > 1)
         {
             AddError(
                 $"'@test.fixture' '{definitionName}' contains {yieldCount} yield statements; " +
                 "fixtures must have exactly one yield (setup before, teardown after).",
-                fixture.LineStart,
-                fixture.ColumnStart,
-                code: DiagnosticCodes.Validation.TestDecoratorInvalidCombination,
-                span: fixture.Span);
+                fixture, DiagnosticCodes.Validation.TestDecoratorInvalidCombination);
         }
-    }
-
-    /// <summary>
-    /// Returns true if the decorator list contains any decorator that registers the function
-    /// as a test (e.g., @test or @test.parametrize). Used to determine whether @test.mark
-    /// is being applied to a real test function.
-    /// </summary>
-    private static bool HasAnyTestMarker(IEnumerable<Decorator> decorators)
-    {
-        foreach (var decorator in decorators)
-        {
-            if (decorator.Name == DecoratorNames.Test
-                || decorator.Name == DecoratorNames.TestParametrize)
-            {
-                return true;
-            }
-        }
-        return false;
     }
 
     /// <summary>
@@ -436,54 +342,22 @@ internal partial class DecoratorValidator
     /// - Multiple @test.mark decorators may be applied (each maps to a [Trait]).
     /// - Should be combined with @test or @test.parametrize; otherwise warn.
     /// </summary>
-    private void ValidateTestMarkDecorators(IReadOnlyList<Decorator> decorators, string definitionName, bool hasTestDecorator)
+    private void ValidateTestMarkDecorators(IReadOnlyList<Decorator> decorators, string definitionName)
     {
         foreach (var decorator in decorators)
         {
             if (decorator.Name != DecoratorNames.TestMark)
                 continue;
 
-            if (decorator.KeywordArguments.Length > 0)
-            {
-                AddWarning(
-                    $"'@test.mark' on '{definitionName}' does not accept keyword arguments.",
-                    decorator.KeywordArguments[0].Value.LineStart,
-                    decorator.KeywordArguments[0].Value.ColumnStart,
-                    code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
-                    span: decorator.KeywordArguments[0].Value.Span);
-            }
-
-            if (decorator.Arguments.Length != 1)
-            {
-                AddWarning(
-                    $"'@test.mark' on '{definitionName}' requires exactly one string argument: " +
-                    "@test.mark(\"category\").",
-                    decorator.LineStart,
-                    decorator.ColumnStart,
-                    code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
-                    span: decorator.Span);
+            if (!ValidateSingleStringArgument(decorator, definitionName, "category", "the category name"))
                 continue;
-            }
 
-            if (decorator.Arguments[0] is not StringLiteral)
-            {
-                AddWarning(
-                    $"'@test.mark' argument on '{definitionName}' must be a string literal (the category name).",
-                    decorator.Arguments[0].LineStart,
-                    decorator.Arguments[0].ColumnStart,
-                    code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
-                    span: decorator.Arguments[0].Span);
-            }
-
-            if (!hasTestDecorator)
+            if (!decorators.Any(d => d.Name is DecoratorNames.Test or DecoratorNames.TestParametrize))
             {
                 AddWarning(
                     $"'@test.mark' on '{definitionName}' has no effect without '@test' or '@test.parametrize'. " +
                     "Add a test marker decorator to register this function as a test.",
-                    decorator.LineStart,
-                    decorator.ColumnStart,
-                    code: DiagnosticCodes.Validation.TestDecoratorInvalidCombination,
-                    span: decorator.Span);
+                    decorator, DiagnosticCodes.Validation.TestDecoratorInvalidCombination);
             }
         }
     }
@@ -507,62 +381,11 @@ internal partial class DecoratorValidator
                 AddError(
                     $"'@test.collection' cannot be applied to {definitionKind} '{definitionName}'. " +
                     "Test collection grouping is only valid on classes.",
-                    decorator.LineStart,
-                    decorator.ColumnStart,
-                    code: DiagnosticCodes.Validation.TestDecoratorInvalidTarget,
-                    span: decorator.Span);
+                    decorator, DiagnosticCodes.Validation.TestDecoratorInvalidTarget);
                 continue;
             }
 
-            if (decorator.KeywordArguments.Length > 0)
-            {
-                AddWarning(
-                    $"'@test.collection' on '{definitionName}' does not accept keyword arguments.",
-                    decorator.KeywordArguments[0].Value.LineStart,
-                    decorator.KeywordArguments[0].Value.ColumnStart,
-                    code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
-                    span: decorator.KeywordArguments[0].Value.Span);
-            }
-
-            if (decorator.Arguments.Length != 1)
-            {
-                AddWarning(
-                    $"'@test.collection' on '{definitionName}' requires exactly one string argument: " +
-                    "@test.collection(\"name\").",
-                    decorator.LineStart,
-                    decorator.ColumnStart,
-                    code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
-                    span: decorator.Span);
-                continue;
-            }
-
-            if (decorator.Arguments[0] is not StringLiteral)
-            {
-                AddWarning(
-                    $"'@test.collection' argument on '{definitionName}' must be a string literal (the collection name).",
-                    decorator.Arguments[0].LineStart,
-                    decorator.Arguments[0].ColumnStart,
-                    code: DiagnosticCodes.Validation.TestDecoratorInvalidArgument,
-                    span: decorator.Arguments[0].Span);
-            }
+            ValidateSingleStringArgument(decorator, definitionName, "name", "the collection name");
         }
-    }
-
-    /// <summary>
-    /// Counts the number of YieldStatement nodes anywhere in the given block of statements.
-    /// Does not descend into nested FunctionDef/ClassDef bodies (those have their own scope).
-    /// </summary>
-    // Only counts top-level yield statements in the body. Does not descend into nested
-    // blocks (if/for/while) because the fixture emitter splits the body at the yield index
-    // and cannot handle yields inside control flow.
-    private static int CountYieldStatements(IReadOnlyCollection<Statement> body)
-    {
-        int count = 0;
-        foreach (var stmt in body)
-        {
-            if (stmt is YieldStatement)
-                count++;
-        }
-        return count;
     }
 }
