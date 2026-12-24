@@ -184,20 +184,6 @@ internal class ConstantPositionValidator : ValidatingAstWalker
         CaseConstructorSteer:
             $"Use 'def {functionName}({param.Name}: {TypeSpelling(param.Type)} = None()) -> ...: {param.Name} ??= Some(...)' instead.");
 
-    private static DefaultSlot DataclassFieldSlot(VariableDeclaration field, string className) => new(
-        field.Name,
-        field.Type,
-        field.InitialValue!,
-        field.LineStart,
-        field.ColumnStart,
-        field.Span,
-        Subject: $"field '{field.Name}'",
-        Host: $"dataclass '{className}'",
-        Noun: "field",
-        BodySteer: "__post_init__",
-        CaseConstructorSteer:
-            $"Use '{field.Name}: {TypeSpelling(field.Type)} = None()' and assign 'self.{field.Name} ??= Some(...)' in __post_init__ instead.");
-
     /// <summary>
     /// A <c>struct</c> field default is the same constant-position slot a dataclass field is
     /// (#1684): the synthesized struct constructor (<c>GenerateStructAutoConstructors</c>) hands the
@@ -208,7 +194,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// <see cref="ValidateStructFieldDefaults"/> entirely (the field becomes an ordinary
     /// constructor-body assignment, where any expression is legal).
     /// </summary>
-    private static DefaultSlot StructFieldSlot(VariableDeclaration field, string structName) => new(
+    private static DefaultSlot FieldSlot(VariableDeclaration field, string host, string bodySteer) => new(
         field.Name,
         field.Type,
         field.InitialValue!,
@@ -216,11 +202,22 @@ internal class ConstantPositionValidator : ValidatingAstWalker
         field.ColumnStart,
         field.Span,
         Subject: $"field '{field.Name}'",
-        Host: $"struct '{structName}'",
+        Host: host,
         Noun: "field",
-        BodySteer: "__init__",
+        BodySteer: bodySteer,
         CaseConstructorSteer:
-            $"Use '{field.Name}: {TypeSpelling(field.Type)} = None()' and assign 'self.{field.Name} ??= Some(...)' in __init__ instead.");
+            $"Use '{field.Name}: {TypeSpelling(field.Type)} = None()' and assign 'self.{field.Name} ??= Some(...)' in {bodySteer} instead.");
+
+    /// <summary>
+    /// The slots of a type whose synthesized constructor takes its fields as parameters: every instance field with a
+    /// default. None when the type declares its own <c>__init__</c>, which suppresses the synthesis.
+    /// </summary>
+    private static IEnumerable<DefaultSlot> FieldSlots(IEnumerable<Statement> body, string host, string bodySteer) =>
+        body.OfType<FunctionDef>().Any(f => f.Name == DunderNames.Init)
+            ? Array.Empty<DefaultSlot>()
+            : body.OfType<VariableDeclaration>()
+                .Where(field => field.InitialValue != null && field.Type != null && MemberClassification.IsInstanceField(field))
+                .Select(field => FieldSlot(field, host, bodySteer));
 
     /// <summary>
     /// An int enum's member value is a C# enum member's initializer (plan-777361 D8): a constant position with no
@@ -262,16 +259,9 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     {
         if (DataclassSynthesis.ReadOptions(classDef) == null)
             return;
-        if (classDef.Body.OfType<FunctionDef>().Any(f => f.Name == DunderNames.Init))
-            return;
 
-        foreach (var field in classDef.Body.OfType<VariableDeclaration>())
-        {
-            if (field.InitialValue == null || field.Type == null || !MemberClassification.IsInstanceField(field))
-                continue;
-
-            ValidateDefaultValue(DataclassFieldSlot(field, classDef.Name), AdmissionTable.PerInstanceFieldDefault);
-        }
+        foreach (var slot in FieldSlots(classDef.Body, $"dataclass '{classDef.Name}'", "__post_init__"))
+            ValidateDefaultValue(slot, AdmissionTable.PerInstanceFieldDefault);
     }
 
     /// <summary>
@@ -283,16 +273,8 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// </summary>
     private void ValidateStructFieldDefaults(StructDef structDef)
     {
-        if (structDef.Body.OfType<FunctionDef>().Any(f => f.Name == DunderNames.Init))
-            return;
-
-        foreach (var field in structDef.Body.OfType<VariableDeclaration>())
-        {
-            if (field.InitialValue == null || field.Type == null || !MemberClassification.IsInstanceField(field))
-                continue;
-
-            ValidateDefaultValue(StructFieldSlot(field, structDef.Name), AdmissionTable.PerInstanceFieldDefault);
-        }
+        foreach (var slot in FieldSlots(structDef.Body, $"struct '{structDef.Name}'", "__init__"))
+            ValidateDefaultValue(slot, AdmissionTable.PerInstanceFieldDefault);
     }
 
     /// <summary>
