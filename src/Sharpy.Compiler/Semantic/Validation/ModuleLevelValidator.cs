@@ -113,18 +113,15 @@ internal class ModuleLevelValidator : SemanticValidatorBase
         {
             AddError(_context,
                 $"Top-level variable '{varDecl.Name}' requires a type annotation",
-                varDecl.LineStart, varDecl.ColumnStart, code: DiagnosticCodes.Semantic.ModuleLevelNoTypeAnnotation,
-                span: varDecl.Span);
+                varDecl,
+                code: DiagnosticCodes.Semantic.ModuleLevelNoTypeAnnotation);
         }
 
         // A module-level `let` is refused under the same code as any other non-declaration
         // statement at module level, with the ruled steer to `const` (R-BL).
         foreach (var stmt in letStatements)
         {
-            AddError(_context,
-                ModuleLetMessage,
-                stmt.LineStart, stmt.ColumnStart, code: DiagnosticCodes.Semantic.ModuleLevelExecutableStatement,
-                span: stmt.Span);
+            AddError(_context, ModuleLetMessage, stmt, code: DiagnosticCodes.Semantic.ModuleLevelExecutableStatement);
         }
 
         // Executable statements are never allowed at module level.
@@ -133,8 +130,8 @@ internal class ModuleLevelValidator : SemanticValidatorBase
         {
             AddError(_context,
                 "Executable statements are not allowed at module level",
-                stmt.LineStart, stmt.ColumnStart, code: DiagnosticCodes.Semantic.ModuleLevelExecutableStatement,
-                span: stmt.Span);
+                stmt,
+                code: DiagnosticCodes.Semantic.ModuleLevelExecutableStatement);
         }
 
         // Entry point files must have a main() function
@@ -146,8 +143,8 @@ internal class ModuleLevelValidator : SemanticValidatorBase
                 hasEscapedMain
                     ? "Entry point file requires a 'main()' function; did you mean `main()` (without backticks)?"
                     : "Entry point file requires a 'main()' function",
-                module.LineStart, module.ColumnStart, code: DiagnosticCodes.Validation.MissingMainFunction,
-                span: module.Span);
+                module,
+                code: DiagnosticCodes.Validation.MissingMainFunction);
         }
     }
 }
