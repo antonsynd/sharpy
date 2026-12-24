@@ -80,9 +80,7 @@ internal sealed class ExceptHandlerOrderValidator : SemanticValidatorBase
             context,
             $"This except handler can never run in Sharpy for {live}: the earlier handler for '{cover}' catches "
             + $"{live} too, because Sharpy has no BaseException; CPython would run this handler for {live}. {steer}",
-            element.LineStart, element.ColumnStart,
-            code: DiagnosticCodes.ValidationOverflow.BaseExceptionHandlerAfterException,
-            span: element.Span);
+            element, code: DiagnosticCodes.ValidationOverflow.BaseExceptionHandlerAfterException);
     }
 
     /// <summary>

@@ -67,9 +67,7 @@ internal class GeneratorValidator : SemanticValidatorBase
             AddError(context,
                 $"Class '{classDef.Name}' cannot have both a generator '__iter__' and '__next__'; " +
                 "choose either generator-based or explicit iterator pattern",
-                classDef.LineStart, classDef.ColumnStart,
-                code: DiagnosticCodes.Semantic.GeneratorIterConflict,
-                span: classDef.Span);
+                classDef, code: DiagnosticCodes.Semantic.GeneratorIterConflict);
         }
     }
 
@@ -83,9 +81,7 @@ internal class GeneratorValidator : SemanticValidatorBase
         {
             AddError(context,
                 "'__next__' cannot contain 'yield'; use '__iter__' for generator-based iteration",
-                funcDef.LineStart, funcDef.ColumnStart,
-                code: DiagnosticCodes.Semantic.YieldInNext,
-                span: funcDef.Span);
+                funcDef, code: DiagnosticCodes.Semantic.YieldInNext);
         }
 
         // Guard 3: yield + return-with-value in the same function (SPY0267)
@@ -126,7 +122,7 @@ internal class GeneratorValidator : SemanticValidatorBase
     private void ReportFound(SemanticContext context, Statement? found, string message, string code)
     {
         if (found != null)
-            AddError(context, message, found.LineStart, found.ColumnStart, code: code, span: found.Span);
+            AddError(context, message, found, code: code);
     }
 
     private static ReturnStatement? FindReturnWithValue(ImmutableArray<Statement> statements)
