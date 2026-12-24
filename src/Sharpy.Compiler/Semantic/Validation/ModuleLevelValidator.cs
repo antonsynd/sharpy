@@ -1,6 +1,5 @@
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Compiler.Semantic.Validation;
@@ -26,14 +25,12 @@ internal class ModuleLevelValidator : SemanticValidatorBase
         "`let` declares a local binding and is not allowed at module level; "
         + "module-scope bindings are `const`: use 'const NAME[: T] = ...'";
 
-    private ICompilerLogger _logger = NullLogger.Instance;
     private SemanticContext _context = null!;
 
     public override void Validate(Module module, SemanticContext context)
     {
         _context = context;
-        _logger = context.Logger;
-        _logger.LogDebug("Starting module-level validation");
+        context.Logger.LogDebug("Starting module-level validation");
 
         bool hasMainFunction = false;
         bool hasEscapedMain = false;
@@ -98,23 +95,6 @@ internal class ModuleLevelValidator : SemanticValidatorBase
                     // Const declarations without type annotation are OK (inferred from value)
                     break;
 
-                case ExpressionStatement:
-                case Assignment:
-                case IfStatement:
-                case WhileStatement:
-                case ForStatement:
-                case TryStatement:
-                case WithStatement:
-                case AssertStatement:
-                case ReturnStatement:
-                case BreakStatement:
-                case ContinueStatement:
-                case RaiseStatement:
-                case PassStatement:
-                    // These are executable statements - not allowed at module level
-                    executableStatements.Add(stmt);
-                    break;
-
                 case GlobalStatement:
                 case NonlocalStatement:
                     // N6 (#2424): a declaration at module level is the type checker's SPY0623
@@ -122,7 +102,7 @@ internal class ModuleLevelValidator : SemanticValidatorBase
                     break;
 
                 default:
-                    // Unknown statement type - treat as executable
+                    // Every other statement is executable - not allowed at module level
                     executableStatements.Add(stmt);
                     break;
             }
@@ -133,31 +113,25 @@ internal class ModuleLevelValidator : SemanticValidatorBase
         {
             AddError(_context,
                 $"Top-level variable '{varDecl.Name}' requires a type annotation",
-                varDecl.LineStart, varDecl.ColumnStart, code: DiagnosticCodes.Semantic.ModuleLevelNoTypeAnnotation,
-                span: varDecl.Span);
+                varDecl,
+                code: DiagnosticCodes.Semantic.ModuleLevelNoTypeAnnotation);
         }
 
         // A module-level `let` is refused under the same code as any other non-declaration
         // statement at module level, with the ruled steer to `const` (R-BL).
         foreach (var stmt in letStatements)
         {
-            AddError(_context,
-                ModuleLetMessage,
-                stmt.LineStart, stmt.ColumnStart, code: DiagnosticCodes.Semantic.ModuleLevelExecutableStatement,
-                span: stmt.Span);
+            AddError(_context, ModuleLetMessage, stmt, code: DiagnosticCodes.Semantic.ModuleLevelExecutableStatement);
         }
 
         // Executable statements are never allowed at module level.
         // Entry points must use main(), library modules cannot have bare statements.
-        if (executableStatements.Count > 0)
+        foreach (var stmt in executableStatements)
         {
-            foreach (var stmt in executableStatements)
-            {
-                AddError(_context,
-                    "Executable statements are not allowed at module level",
-                    stmt.LineStart, stmt.ColumnStart, code: DiagnosticCodes.Semantic.ModuleLevelExecutableStatement,
-                    span: stmt.Span);
-            }
+            AddError(_context,
+                "Executable statements are not allowed at module level",
+                stmt,
+                code: DiagnosticCodes.Semantic.ModuleLevelExecutableStatement);
         }
 
         // Entry point files must have a main() function
@@ -169,8 +143,8 @@ internal class ModuleLevelValidator : SemanticValidatorBase
                 hasEscapedMain
                     ? "Entry point file requires a 'main()' function; did you mean `main()` (without backticks)?"
                     : "Entry point file requires a 'main()' function",
-                module.LineStart, module.ColumnStart, code: DiagnosticCodes.Validation.MissingMainFunction,
-                span: module.Span);
+                module,
+                code: DiagnosticCodes.Validation.MissingMainFunction);
         }
     }
 }
