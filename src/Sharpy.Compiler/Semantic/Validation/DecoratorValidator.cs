@@ -34,6 +34,14 @@ internal partial class DecoratorValidator : ValidatingAstWalker
         base.Validate(module, context);
     }
 
+    /// <summary>Reports at <paramref name="at"/>, which is not a <see cref="Node"/>.</summary>
+    private void AddError(string message, Decorator at, string code)
+        => AddError(message, at.LineStart, at.ColumnStart, code, at.Span);
+
+    /// <inheritdoc cref="AddError(string, Decorator, string)"/>
+    private void AddWarning(string message, Decorator at, string code)
+        => AddWarning(message, at.LineStart, at.ColumnStart, code, at.Span);
+
     public override void VisitFunctionDef(FunctionDef node)
     {
         var definitionName = NestedDefinitionName(node.Name);
@@ -209,10 +217,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
             AddError(
                 "'@static' cannot be applied to a member whose first parameter is 'self' — "
                 + "remove '@static' or drop 'self'",
-                decorator.LineStart,
-                decorator.ColumnStart,
-                code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
-                span: decorator.Span);
+                decorator, DiagnosticCodes.Semantic.InvalidDecoratorUsage);
         }
     }
 
@@ -231,10 +236,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
             AddError(
                 $"'@must_use' cannot be applied to {targetKind} '{definitionName}'. " +
                 "It is only valid on functions and type definitions.",
-                decorator.LineStart,
-                decorator.ColumnStart,
-                code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
-                span: decorator.Span);
+                decorator, DiagnosticCodes.Semantic.InvalidDecoratorUsage);
         }
     }
 
@@ -260,10 +262,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
                 AddError(
                     $"Decorator '@{decorator.Name}' is not valid on interface '{interfaceDef.Name}'. " +
                     "Only custom attribute decorators and access modifiers are allowed on interfaces.",
-                    decorator.LineStart,
-                    decorator.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
-                    span: decorator.Span);
+                    decorator, DiagnosticCodes.Semantic.InvalidDecoratorUsage);
             }
         }
     }
@@ -321,10 +320,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
                     "a method without a 'self' parameter is already static, so the decorator " +
                     "has nothing to add. Remove it (and the 'self' parameter, if the method " +
                     "has one). ('@static' may mark a method without 'self', but is optional.)",
-                    decorator.LineStart,
-                    decorator.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
-                    span: decorator.Span);
+                    decorator, DiagnosticCodes.Semantic.InvalidDecoratorUsage);
                 continue;
             }
 
@@ -334,10 +330,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
             {
                 AddError(
                     $"Built-in decorator '@{decorator.Name}' does not accept arguments",
-                    decorator.LineStart,
-                    decorator.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
-                    span: decorator.Span);
+                    decorator, DiagnosticCodes.Semantic.InvalidDecoratorUsage);
             }
 
             // @deprecated requires exactly one positional string argument
@@ -359,10 +352,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
             {
                 AddError(
                     $"Unknown decorator '@{decorator.Name}'. To apply a .NET attribute, use @[{decorator.Name}] syntax.",
-                    decorator.LineStart,
-                    decorator.ColumnStart,
-                    code: DiagnosticCodes.Validation.UnknownDecorator,
-                    span: decorator.Span);
+                    decorator, DiagnosticCodes.Validation.UnknownDecorator);
             }
         }
     }
@@ -392,10 +382,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
             AddError(
                 $"Decorators cannot be applied to module-level variable declarations. " +
                 $"'@{decorator.Name}' on '{varDecl.Name}' is only valid inside a class or struct body.",
-                decorator.LineStart,
-                decorator.ColumnStart,
-                code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
-                span: decorator.Span);
+                decorator, DiagnosticCodes.Semantic.InvalidDecoratorUsage);
         }
     }
 
@@ -424,10 +411,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
                 AddError(
                     $"Decorator '@{decorator.Name}' is not valid on field '{varDecl.Name}' in '{typeName}'. " +
                     "Only @static, @final, and access modifier decorators are allowed on field declarations.",
-                    decorator.LineStart,
-                    decorator.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
-                    span: decorator.Span);
+                    decorator, DiagnosticCodes.Semantic.InvalidDecoratorUsage);
             }
         }
 
