@@ -59,10 +59,10 @@ internal partial class RoslynEmitter
             DunderNames.RShift => GenerateInlinedBinaryOperator(funcDef, className, SyntaxKind.GreaterThanGreaterThanToken),
 
             // Comparison operators (binary) — excluding __eq__/__ne__ which keep their Equals path
-            DunderNames.Lt => GenerateInlinedComparisonOperator(funcDef, className, SyntaxKind.LessThanToken),
-            DunderNames.Le => GenerateInlinedComparisonOperator(funcDef, className, SyntaxKind.LessThanEqualsToken),
-            DunderNames.Gt => GenerateInlinedComparisonOperator(funcDef, className, SyntaxKind.GreaterThanToken),
-            DunderNames.Ge => GenerateInlinedComparisonOperator(funcDef, className, SyntaxKind.GreaterThanEqualsToken),
+            DunderNames.Lt => GenerateInlinedBinaryOperator(funcDef, className, SyntaxKind.LessThanToken, returnsBool: true),
+            DunderNames.Le => GenerateInlinedBinaryOperator(funcDef, className, SyntaxKind.LessThanEqualsToken, returnsBool: true),
+            DunderNames.Gt => GenerateInlinedBinaryOperator(funcDef, className, SyntaxKind.GreaterThanToken, returnsBool: true),
+            DunderNames.Ge => GenerateInlinedBinaryOperator(funcDef, className, SyntaxKind.GreaterThanEqualsToken, returnsBool: true),
 
             // Unary operators
             DunderNames.Neg => GenerateInlinedUnaryOperator(funcDef, className, SyntaxKind.MinusToken),
@@ -130,122 +130,37 @@ internal partial class RoslynEmitter
     /// <summary>
     /// Generate an inlined binary operator. The dunder body is emitted directly inside the
     /// static operator method, with self→left and the non-self parameter→right.
-    /// If the body contains super(), falls back to a private instance method.
+    /// <see cref="BuildInlinedOperatorBody"/> says when a private instance method holds the body instead.
+    /// With <paramref name="returnsBool"/>, the form of the ordering dunders, the operator returns
+    /// bool and the return annotation is not read.
     /// </summary>
     private List<MemberDeclarationSyntax> GenerateInlinedBinaryOperator(
-        FunctionDef funcDef, string className, SyntaxKind operatorToken)
+        FunctionDef funcDef, string className, SyntaxKind operatorToken, bool returnsBool = false)
     {
         var members = new List<MemberDeclarationSyntax>();
 
         var otherParam = FirstNonSelfParameter(funcDef.Parameters);
 
         if (otherParam == null)
-            throw new InvalidOperationException($"Binary operator {funcDef.Name} must have at least 2 parameters");
+        {
+            throw new InvalidOperationException(
+                $"{(returnsBool ? "Comparison" : "Binary")} operator {funcDef.Name} must have at least 2 parameters");
+        }
 
         var classTypeSyntax = GetCurrentClassTypeSyntax(className);
-        var returnType = funcDef.ReturnType != null
-            ? _typeMapper.MapType(funcDef.ReturnType)
-            : classTypeSyntax;
+        TypeSyntax returnType;
+        if (returnsBool)
+            returnType = PredefinedType(Token(SyntaxKind.BoolKeyword));
+        else
+            returnType = funcDef.ReturnType != null
+                ? _typeMapper.MapType(funcDef.ReturnType)
+                : classTypeSyntax;
 
         var param1 = Parameter(EscapedIdentifier("left")).WithType(classTypeSyntax);
         var param2Type = otherParam.Type != null ? _typeMapper.MapType(otherParam.Type) : classTypeSyntax;
         var param2 = Parameter(EscapedIdentifier("right")).WithType(param2Type);
 
-        BlockSyntax operatorBody;
-
-        if (RequiresInstanceImplSplit(funcDef))
-        {
-            // A super() call to a non-operator dunder/regular method needs instance context
-            // (#1740) — generate a private instance-method impl + delegation.
-            var implName = $"_{NameCasing.ResolveMethod(funcDef.Name[2..^2], isBacktickEscaped: false)}Impl";
-            members.Add(GenerateClassMethod(funcDef)
-                .WithIdentifier(Identifier(implName))
-                .WithModifiers(TokenList(Token(SyntaxKind.PrivateKeyword))));
-
-            var invocation = InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                    IdentifierName("left"), IdentifierName(implName)))
-                .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(IdentifierName("right")))));
-            operatorBody = Block(ReturnStatement(invocation));
-        }
-        else
-        {
-            // Inline the body: self→left, other→right. The override is keyed on the name the
-            // body's references resolve to — the parameter's materialized C# name, so an escaped
-            // or `_` parameter (spelled `@_`, #2166) is renamed too.
-            var paramBaseName = ParameterCSharpName(otherParam);
-            var overrides = new Dictionary<string, string> { { paramBaseName, "right" } };
-            var prev = SetupInlinedOperatorScope("left", overrides);
-            try
-            {
-                var bodyStatements = GenerateSuite(funcDef.Body);
-                operatorBody = Block(bodyStatements);
-            }
-            finally
-            {
-                RestoreInlinedOperatorScope(prev);
-            }
-        }
-
-        members.Add(OperatorDeclaration(returnType, Token(operatorToken))
-            .WithModifiers(TokenList(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword)))
-            .WithParameterList(ParameterList(SeparatedList(new[] { param1, param2 })))
-            .WithBody(operatorBody));
-
-        return members;
-    }
-
-    /// <summary>
-    /// Generate an inlined comparison operator (excluding __eq__/__ne__).
-    /// The dunder body is emitted directly inside the static operator, always returning bool.
-    /// </summary>
-    private List<MemberDeclarationSyntax> GenerateInlinedComparisonOperator(
-        FunctionDef funcDef, string className, SyntaxKind operatorToken)
-    {
-        var members = new List<MemberDeclarationSyntax>();
-
-        var otherParam = FirstNonSelfParameter(funcDef.Parameters);
-
-        if (otherParam == null)
-            throw new InvalidOperationException($"Comparison operator {funcDef.Name} must have at least 2 parameters");
-
-        var returnType = PredefinedType(Token(SyntaxKind.BoolKeyword));
-
-        var classTypeSyntax = GetCurrentClassTypeSyntax(className);
-        var param1 = Parameter(EscapedIdentifier("left")).WithType(classTypeSyntax);
-        var param2Type = otherParam.Type != null ? _typeMapper.MapType(otherParam.Type) : classTypeSyntax;
-        var param2 = Parameter(EscapedIdentifier("right")).WithType(param2Type);
-
-        BlockSyntax operatorBody;
-
-        if (RequiresInstanceImplSplit(funcDef))
-        {
-            var implName = $"_{NameCasing.ResolveMethod(funcDef.Name[2..^2], isBacktickEscaped: false)}Impl";
-            members.Add(GenerateClassMethod(funcDef)
-                .WithIdentifier(Identifier(implName))
-                .WithModifiers(TokenList(Token(SyntaxKind.PrivateKeyword))));
-
-            var invocation = InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                    IdentifierName("left"), IdentifierName(implName)))
-                .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(IdentifierName("right")))));
-            operatorBody = Block(ReturnStatement(invocation));
-        }
-        else
-        {
-            var paramBaseName = ParameterCSharpName(otherParam);
-            var overrides = new Dictionary<string, string> { { paramBaseName, "right" } };
-            var prev = SetupInlinedOperatorScope("left", overrides);
-            try
-            {
-                var bodyStatements = GenerateSuite(funcDef.Body);
-                operatorBody = Block(bodyStatements);
-            }
-            finally
-            {
-                RestoreInlinedOperatorScope(prev);
-            }
-        }
+        var operatorBody = BuildInlinedOperatorBody(funcDef, "left", otherParam, members);
 
         members.Add(OperatorDeclaration(returnType, Token(operatorToken))
             .WithModifiers(TokenList(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword)))
@@ -271,35 +186,7 @@ internal partial class RoslynEmitter
 
         var param = Parameter(EscapedIdentifier("value")).WithType(classTypeSyntax);
 
-        BlockSyntax operatorBody;
-
-        if (RequiresInstanceImplSplit(funcDef))
-        {
-            var implName = $"_{NameCasing.ResolveMethod(funcDef.Name[2..^2], isBacktickEscaped: false)}Impl";
-            members.Add(GenerateClassMethod(funcDef)
-                .WithIdentifier(Identifier(implName))
-                .WithModifiers(TokenList(Token(SyntaxKind.PrivateKeyword))));
-
-            var invocation = InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                    IdentifierName("value"), IdentifierName(implName)))
-                .WithArgumentList(ArgumentList());
-            operatorBody = Block(ReturnStatement(invocation));
-        }
-        else
-        {
-            var overrides = new Dictionary<string, string>();
-            var prev = SetupInlinedOperatorScope("value", overrides);
-            try
-            {
-                var bodyStatements = GenerateSuite(funcDef.Body);
-                operatorBody = Block(bodyStatements);
-            }
-            finally
-            {
-                RestoreInlinedOperatorScope(prev);
-            }
-        }
+        var operatorBody = BuildInlinedOperatorBody(funcDef, "value", other: null, members);
 
         members.Add(OperatorDeclaration(returnType, Token(operatorToken))
             .WithModifiers(TokenList(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword)))
@@ -307,6 +194,51 @@ internal partial class RoslynEmitter
             .WithBody(operatorBody));
 
         return members;
+    }
+
+    /// <summary>
+    /// The body of an inlined operator whose receiver parameter is named <paramref name="self"/>
+    /// and whose second parameter, when <paramref name="other"/> is given, is named <c>right</c>.
+    /// A body that needs instance context is added to <paramref name="members"/> as a private
+    /// method, and the operator delegates to it.
+    /// </summary>
+    private BlockSyntax BuildInlinedOperatorBody(
+        FunctionDef funcDef, string self, Parameter? other, List<MemberDeclarationSyntax> members)
+    {
+        if (RequiresInstanceImplSplit(funcDef))
+        {
+            // A super() call to a non-operator dunder/regular method needs instance context
+            // (#1740) — generate a private instance-method impl + delegation.
+            var implName = $"_{NameCasing.ResolveMethod(funcDef.Name[2..^2], isBacktickEscaped: false)}Impl";
+            members.Add(GenerateClassMethod(funcDef)
+                .WithIdentifier(Identifier(implName))
+                .WithModifiers(TokenList(Token(SyntaxKind.PrivateKeyword))));
+
+            var invocation = InvocationExpression(
+                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
+                    IdentifierName(self), IdentifierName(implName)))
+                .WithArgumentList(other != null
+                    ? ArgumentList(SingletonSeparatedList(Argument(IdentifierName("right"))))
+                    : ArgumentList());
+            return Block(ReturnStatement(invocation));
+        }
+
+        // Inline the body: self→receiver name, other→right. The override is keyed on the name the
+        // body's references resolve to — the parameter's materialized C# name, so an escaped
+        // or `_` parameter (spelled `@_`, #2166) is renamed too.
+        var overrides = new Dictionary<string, string>();
+        if (other != null)
+            overrides.Add(ParameterCSharpName(other), "right");
+
+        var prev = SetupInlinedOperatorScope(self, overrides);
+        try
+        {
+            return Block(GenerateSuite(funcDef.Body));
+        }
+        finally
+        {
+            RestoreInlinedOperatorScope(prev);
+        }
     }
 
     /// <summary>

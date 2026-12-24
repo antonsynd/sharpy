@@ -434,9 +434,7 @@ public class ModuleCalleeQualificationMatrixTests : IntegrationTestBase
         ["RoslynEmitter.ClassMembers.Properties.cs::GenerateMixedAutoCustomProperty"] = new[] { SpellingRole.Declaration },
         ["RoslynEmitter.ClassMembers.Properties.cs::GenerateObserverProperty"] = new[] { SpellingRole.Declaration },
         ["RoslynEmitter.ClassMembers.Properties.cs::GenerateSplitAutoProperty"] = new[] { SpellingRole.Declaration },
-        ["RoslynEmitter.Operators.cs::GenerateInlinedBinaryOperator"] = new[] { SpellingRole.Declaration },
-        ["RoslynEmitter.Operators.cs::GenerateInlinedComparisonOperator"] = new[] { SpellingRole.Declaration },
-        ["RoslynEmitter.Operators.cs::GenerateInlinedUnaryOperator"] = new[] { SpellingRole.Declaration },
+        ["RoslynEmitter.Operators.cs::BuildInlinedOperatorBody"] = new[] { SpellingRole.Declaration },
     };
 
     /// <summary>The helper that owns the one <see cref="SpellingRole.ModuleCalleeName"/> site.</summary>
