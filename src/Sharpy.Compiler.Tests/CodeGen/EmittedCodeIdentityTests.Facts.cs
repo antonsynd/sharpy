@@ -26,7 +26,8 @@ public partial class EmittedCodeIdentityTests
         string Text, IReadOnlyDictionary<string, string> ClrSymbols, IReadOnlyList<CompilerDiagnostic> Reported);
 
     private static Detail DetailOf(
-        ProjectModel? model, ImportResolver? resolver, DiagnosticBag diagnostics, PipelineLogger log, string directory, Workspace workspace)
+        ProjectModel? model, ImportResolver? resolver, FeatureFlags features, DiagnosticBag diagnostics, PipelineLogger log,
+        string directory, Workspace workspace)
     {
         string Normalize(string? text) => workspace.Normalize(text).Replace(workspace.Normalize(directory), "<DIR>", StringComparison.Ordinal);
 
@@ -41,7 +42,10 @@ public partial class EmittedCodeIdentityTests
             if (resolver is not null)
                 also.Add(resolver);
             if (model.IrCompilation is { } ir && model.SemanticInfo is { } info)
-                also.AddRange(ir.Modules.Select(m => RewrittenByEveryPass(m, model.GlobalSymbols, info)).Except(ir.Modules));
+            {
+                FeatureFlags RunOn(IrModule module) => resolver?.GetEffectiveFeatures(features, module.FilePath) ?? features;
+                also.AddRange(ir.Modules.Select(m => RewrittenByTheOtherPasses(m, RunOn(m), model.GlobalSymbols, info)).Except(ir.Modules));
+            }
             (var facts, clrSymbols) = SemanticFacts.Of(model, also, Normalize, HalfMerged(diagnostics.GetAll()));
             text.Append(facts);
             foreach (var unit in model.Units.Values)
@@ -74,13 +78,14 @@ public partial class EmittedCodeIdentityTests
 
     /// <summary>
     /// The optimisation passes run only where a program asks for them, and few fixtures do. They are pure, so the
-    /// recorder runs all of them over every module that was lowered.
+    /// recorder runs all of them over every module that was lowered, except those the compiler has run on it: it never
+    /// runs a pass on what that pass made, and whether that would build a new tree or return the old one is no fact.
     /// </summary>
-    private static IrModule RewrittenByEveryPass(IrModule module, SymbolTable symbols, SemanticInfo info) =>
-        IrPassManager.Default.Run(module, EveryPass, new IrRewriteContext(symbols, info));
+    private static IrModule RewrittenByTheOtherPasses(IrModule module, FeatureFlags run, SymbolTable symbols, SemanticInfo info) =>
+        IrPassManager.Default.Run(module, FeatureFlags.None.Enable(Passes.Where(p => !run.IsEnabled(p))), new IrRewriteContext(symbols, info));
 
-    private static readonly FeatureFlags EveryPass = FeatureFlags.None.Enable(
-        FeatureFlags.KnownFeatures.Values.Where(f => f.Scope == FeatureScope.CodeGen).Select(f => f.Name));
+    private static readonly IReadOnlyList<string> Passes =
+        FeatureFlags.KnownFeatures.Values.Where(f => f.Scope == FeatureScope.CodeGen).Select(f => f.Name).ToList();
 
     private static readonly FieldInfo ModelOf =
         typeof(ProjectCompiler).GetField("_projectModel", BindingFlags.Instance | BindingFlags.NonPublic)!;
