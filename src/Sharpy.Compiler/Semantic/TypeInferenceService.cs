@@ -702,7 +702,7 @@ internal class TypeInferenceService
         return null;
     }
 
-    private static bool IsComparisonOperator(BinaryOperator op) =>
+    internal static bool IsComparisonOperator(BinaryOperator op) =>
         op is BinaryOperator.Equal or BinaryOperator.NotEqual
             or BinaryOperator.LessThan or BinaryOperator.LessThanOrEqual
             or BinaryOperator.GreaterThan or BinaryOperator.GreaterThanOrEqual;
@@ -2163,7 +2163,7 @@ internal class TypeInferenceService
         };
     }
 
-    private static string? UnaryOperatorToDunder(UnaryOperator op)
+    internal static string? UnaryOperatorToDunder(UnaryOperator op)
     {
         return op switch
         {
@@ -2174,7 +2174,7 @@ internal class TypeInferenceService
         };
     }
 
-    private static string? BinaryOperatorToClrMethod(BinaryOperator op)
+    internal static string? BinaryOperatorToClrMethod(BinaryOperator op)
     {
         return op switch
         {
@@ -2198,7 +2198,7 @@ internal class TypeInferenceService
         };
     }
 
-    private static string? UnaryOperatorToClrMethod(UnaryOperator op)
+    internal static string? UnaryOperatorToClrMethod(UnaryOperator op)
     {
         return op switch
         {
