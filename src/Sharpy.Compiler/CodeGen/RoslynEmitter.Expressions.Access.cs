@@ -578,18 +578,7 @@ internal partial class RoslynEmitter
                     {
                         var mappedType = _typeMapper.MapSemanticType(
                             new Semantic.UserDefinedType { Name = nestedSym.Name, Symbol = nestedSym });
-                        if (typeArgsSyntax is { Length: > 0 } && mappedType is NameSyntax baseName)
-                        {
-                            qualifiedName = baseName;
-                        }
-                        else if (mappedType is NameSyntax nameSyntax)
-                        {
-                            qualifiedName = nameSyntax;
-                        }
-                        else
-                        {
-                            qualifiedName = BuildNestedTypeName(nestedSym, typeArgsSyntax);
-                        }
+                        qualifiedName = mappedType as NameSyntax ?? BuildNestedTypeName(nestedSym, typeArgsSyntax);
                     }
                     else
                     {
