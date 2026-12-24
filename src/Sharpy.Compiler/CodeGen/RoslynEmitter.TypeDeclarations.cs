@@ -917,9 +917,7 @@ internal partial class RoslynEmitter
         }
 
         // Set _currentTypeSymbol so GenerateField can read the const fact (#1794).
-        var typeSymbol =
-            _currentTypeSymbol?.NestedTypes.FirstOrDefault(n => n.Name == interfaceDef.Name)
-            ?? _context.LookupSymbol(interfaceDef.Name) as TypeSymbol;
+        var typeSymbol = DeclaredTypeSymbol(interfaceDef.Name);
         var previousTypeSymbol = _currentTypeSymbol;
         _currentTypeSymbol = typeSymbol;
 
@@ -1165,8 +1163,7 @@ internal partial class RoslynEmitter
     /// lookup cannot see it), a top-level one the module's.
     /// </summary>
     private TypeSymbol? DeclaredEnumSymbol(EnumDef enumDef)
-        => (_currentTypeSymbol?.NestedTypes.FirstOrDefault(n => n.Name == enumDef.Name)
-            ?? _context.LookupSymbol(enumDef.Name)) as TypeSymbol is { TypeKind: Semantic.TypeKind.Enum } symbol
+        => DeclaredTypeSymbol(enumDef.Name) is { TypeKind: Semantic.TypeKind.Enum } symbol
             ? symbol
             : null;
 
@@ -1860,9 +1857,7 @@ internal partial class RoslynEmitter
         // enclosing type's NestedTypes (not the global scope the emitter is positioned in), and
         // `_currentTypeSymbol` still holds that enclosing type here — consulted first so union-case
         // fields resolve (n17), exactly as GenerateClassMembers resolves a nested type symbol (#1729).
-        var unionSymbol =
-            _currentTypeSymbol?.NestedTypes.FirstOrDefault(n => n.Name == unionDef.Name)
-            ?? _context.LookupSymbol(unionDef.Name) as TypeSymbol;
+        var unionSymbol = DeclaredTypeSymbol(unionDef.Name);
 
         // Create abstract base class with public modifier
         var classDecl = ClassDeclaration(EscapedIdentifier(unionName))
