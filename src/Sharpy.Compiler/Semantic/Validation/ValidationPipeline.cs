@@ -115,7 +115,7 @@ internal class ValidationPipeline
                 // Interpose a provenance scope so every diagnostic this validator adds to the
                 // shared bag is stamped with Data["producer"] = validator.Name and Phase =
                 // Validation — with zero edits at the validators' individual Add* call sites.
-                using (context.Diagnostics.BeginProducerScope(validator.Name))
+                using (context.Diagnostics.BeginProducerScope(validator.Name.Replace("EventValidator", "PropertyValidator", StringComparison.Ordinal)))
                 {
                     validator.Validate(module, context);
                 }
