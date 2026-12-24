@@ -199,11 +199,9 @@ public class DispatchSiteInventoryTests
         // Collection/Comprehension kinds (#1684, R-A) — the shape-switching dispatch these two rows
         // named is gone, drained here rather than left phantom.
         ["Semantic/Validation/EqualityContractValidator.cs::EqualityContractValidator.Validate"] = "walker-default-contract",
-        ["Semantic/Validation/EventValidator.cs::EventValidator.TypeStatementName"] = "walker-default-contract",
         ["Semantic/Validation/EventValidator.cs::EventValidator.ValidateTypeStatement"] = "walker-default-contract",
         ["Semantic/Validation/FinalFieldValidator.cs::FinalFieldValidator.GetChildStatements"] = "walker-default-contract",
         ["Semantic/Validation/FinalFieldValidator.cs::FinalFieldValidator.ValidateModuleStatement"] = "walker-default-contract",
-        ["Semantic/Validation/FrozenDataclassValidator.cs::FrozenDataclassValidator.GetChildStatements"] = "walker-default-contract",
         ["Semantic/Validation/FrozenDataclassValidator.cs::FrozenDataclassValidator.ValidateClassBody"] = "walker-default-contract",
         ["Semantic/Validation/FrozenDataclassValidator.cs::FrozenDataclassValidator.ValidateModuleStatement"] = "walker-default-contract",
         ["Semantic/Validation/GeneratorValidator.cs::GeneratorValidator.Validate"] = "walker-default-contract",
@@ -454,7 +452,6 @@ public class DispatchSiteInventoryTests
         ["Semantic/Validation/EventValidator.cs::EventValidator.ValidateTypeBody"] = "guarded-by:MemberKindValidatorTotalityTests",
         ["Semantic/Validation/FinalFieldValidator.cs::FinalFieldValidator.ValidateTypeBody"] = "guarded-by:MemberKindValidatorTotalityTests",
         ["Semantic/Validation/MustUseValidator.cs::MustUseValidator.ElidedMethodGroupMessage"] = "documented-by-design:Semantic/Validation/MustUseValidator.cs:ElidedMethodGroupMessage",
-        ["Semantic/Validation/NestedTypeIndex.cs::NestedTypeIndex.TypeDeclarationOf"] = "guarded-by:DeclarationKindDispatchTotalityTests",
         ["Semantic/Validation/AbstractMemberValidator.cs::AbstractMemberValidator.ValidateClass"] = "guarded-by:DeclarationKindDispatchTotalityTests",
         ["Semantic/Validation/PropertyValidator.cs::PropertyValidator.EnumerateAllProperties"] = "guarded-by:MemberKindValidatorTotalityTests",
         ["Semantic/Validation/PropertyValidator.cs::PropertyValidator.ValidateTypeBody"] = "guarded-by:MemberKindValidatorTotalityTests",
