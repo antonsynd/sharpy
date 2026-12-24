@@ -79,7 +79,7 @@ internal sealed class BuiltinNameShadowingValidator : ValidatingAstWalker
         // does, and so do the parameters of both.
         if (!_inTypeBody)
         {
-            Warn(node.Name, node.IsNameBacktickEscaped, node.NameLineStart, node.NameColumnStart,
+            Warn(node.Name, node.IsNameBacktickEscaped, node.LineStart, node.ColumnStart,
                 node.Span, isTypeDeclaration: false);
         }
 
