@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Compiler.Semantic.Validation;
@@ -21,33 +20,15 @@ internal partial class DecoratorValidator : ValidatingAstWalker
     public override string Name => "DecoratorValidator";
     public override int Order => 60; // After ModuleLevelValidator (50), before SignatureValidator (150)
 
-    private ICompilerLogger _logger = NullLogger.Instance;
-
     /// <summary>
     /// Tracks the containing type context during traversal.
     /// Null at module level; set to the type name/kind when inside a class, struct, or interface.
     /// </summary>
     private ContainingTypeInfo? _containingType;
 
-    /// <summary>
-    /// Set of decorators that are explicitly unsupported with their error messages.
-    /// </summary>
-    private static readonly Dictionary<string, string> UnsupportedDecorators = new()
-    {
-        [DecoratorNames.StaticMethod] = "The '@staticmethod' decorator is not supported in Sharpy: " +
-                           "a method without a 'self' parameter is already static, so the decorator " +
-                           "has nothing to add. Remove it (and the 'self' parameter, if the method " +
-                           "has one). ('@static' may mark a method without 'self', but is optional.)",
-        [DecoratorNames.ClassMethod] = "The '@classmethod' decorator is not supported in Sharpy: " +
-                          "a method without a 'self' parameter is already static, so the decorator " +
-                          "has nothing to add. Remove it (and the 'self' parameter, if the method " +
-                          "has one). ('@static' may mark a method without 'self', but is optional.)",
-    };
-
     public override void Validate(Module module, SemanticContext context)
     {
-        _logger = context.Logger;
-        _logger.LogDebug("Starting decorator validation");
+        context.Logger.LogDebug("Starting decorator validation");
         _containingType = null;
         _importedClrNamespaces = CollectImportedClrNamespaces(module);
         base.Validate(module, context);
@@ -338,16 +319,23 @@ internal partial class DecoratorValidator : ValidatingAstWalker
                 continue;
             }
 
-            if (UnsupportedDecorators.TryGetValue(decorator.Name, out var errorMessage))
+            if (decorator.Name is DecoratorNames.StaticMethod or DecoratorNames.ClassMethod)
             {
-                _logger.LogDebug($"Found unsupported decorator '@{decorator.Name}' on '{definitionName}'");
-                AddError(errorMessage, decorator.LineStart, decorator.ColumnStart, code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
+                Context.Logger.LogDebug($"Found unsupported decorator '@{decorator.Name}' on '{definitionName}'");
+                AddError(
+                    $"The '@{decorator.Name}' decorator is not supported in Sharpy: " +
+                    "a method without a 'self' parameter is already static, so the decorator " +
+                    "has nothing to add. Remove it (and the 'self' parameter, if the method " +
+                    "has one). ('@static' may mark a method without 'self', but is optional.)",
+                    decorator.LineStart,
+                    decorator.ColumnStart,
+                    code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
                     span: decorator.Span);
                 continue;
             }
 
-            // Known modifier decorators must not have arguments
-            if (DecoratorNames.KnownModifierDecorators.Contains(decorator.Name)
+            // Known modifier decorators and @must_use must not have arguments
+            if ((DecoratorNames.KnownModifierDecorators.Contains(decorator.Name) || decorator.Name == DecoratorNames.MustUse)
                 && (decorator.Arguments.Length > 0 || decorator.KeywordArguments.Length > 0))
             {
                 AddError(
@@ -369,21 +357,6 @@ internal partial class DecoratorValidator : ValidatingAstWalker
             if (decorator.Name == DecoratorNames.Suppress)
             {
                 ValidateSuppressArguments(decorator, definitionName);
-                continue;
-            }
-
-            // @must_use takes no arguments
-            if (decorator.Name == DecoratorNames.MustUse)
-            {
-                if (decorator.Arguments.Length > 0 || decorator.KeywordArguments.Length > 0)
-                {
-                    AddError(
-                        "Built-in decorator '@must_use' does not accept arguments",
-                        decorator.LineStart,
-                        decorator.ColumnStart,
-                        code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
-                        span: decorator.Span);
-                }
                 continue;
             }
 
