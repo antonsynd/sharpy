@@ -1,5 +1,4 @@
 using Sharpy.Compiler.Diagnostics;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Shared;
 
@@ -33,12 +32,9 @@ internal class FrozenDataclassValidator : SemanticValidatorBase
     public override string Name => "FrozenDataclassValidator";
     public override int Order => 414; // After EventValidator (412), before VarianceValidator (415)
 
-    private ICompilerLogger _logger = NullLogger.Instance;
-
     public override void Validate(Module module, SemanticContext context)
     {
-        _logger = context.Logger;
-        _logger.LogDebug("Starting frozen dataclass field assignment validation");
+        context.Logger.LogDebug("Starting frozen dataclass field assignment validation");
 
         foreach (var stmt in module.Body)
         {
@@ -122,65 +118,13 @@ internal class FrozenDataclassValidator : SemanticValidatorBase
                 AddError(context,
                     $"Cannot assign to field '{member}' of frozen dataclass '{typeName}'; " +
                     "remove frozen=True or compute the value before construction",
-                    assign.LineStart, assign.ColumnStart,
-                    code: DiagnosticCodes.ValidationOverflow.FrozenFieldReassignment,
-                    span: assign.Span);
+                    assign, DiagnosticCodes.ValidationOverflow.FrozenFieldReassignment);
             }
 
-            foreach (var child in GetChildStatements(stmt))
+            foreach (var child in FinalFieldValidator.GetChildStatements(stmt))
             {
                 WalkForFrozenFieldAssignments(child, frozenFields, typeName, context);
             }
-        }
-    }
-
-    /// <summary>
-    /// Same shape as <see cref="FinalFieldValidator"/>'s own statement-body walk — duplicated
-    /// deliberately rather than shared: the two validators watch different immutability sources
-    /// (a per-field <c>@final</c> decorator vs. a class-level <c>frozen=True</c> option) and must
-    /// stay independently correct.
-    /// </summary>
-    private static IEnumerable<IReadOnlyList<Statement>> GetChildStatements(Statement stmt)
-    {
-        switch (stmt)
-        {
-            case IfStatement ifStmt:
-                yield return ifStmt.ThenBody;
-                foreach (var elif in ifStmt.ElifClauses)
-                    yield return elif.Body;
-                if (ifStmt.ElseBody.Length > 0)
-                    yield return ifStmt.ElseBody;
-                break;
-            case ForStatement forStmt:
-                yield return forStmt.Body;
-                break;
-            case WhileStatement whileStmt:
-                yield return whileStmt.Body;
-                break;
-            case TryStatement tryStmt:
-                yield return tryStmt.Body;
-                foreach (var handler in tryStmt.Handlers)
-                    yield return handler.Body;
-                if (tryStmt.FinallyBody.Length > 0)
-                    yield return tryStmt.FinallyBody;
-                if (tryStmt.ElseBody.Length > 0)
-                    yield return tryStmt.ElseBody;
-                break;
-            case WithStatement withStmt:
-                yield return withStmt.Body;
-                break;
-            case FunctionDef nestedFunc:
-                yield return nestedFunc.Body;
-                break;
-            case DecoratedStatement decorated:
-                // @suppress wrapper (#1024): suppression is warning-only metadata; the frozen-field
-                // assignment *error* inside must still be found (errors are never suppressible).
-                yield return new[] { decorated.Statement };
-                break;
-            default:
-                // walker-default-contract: any kind not listed above is deliberately ignored by
-                // this walker (rostered in DispatchSiteInventoryTests).
-                break;
         }
     }
 }
