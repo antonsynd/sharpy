@@ -781,10 +781,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
                 ? DescribeDecoratorRefusal(arg, kind, semanticInfo)
                 : PassesDecimal(arg, semanticInfo) ? DecimalAttributeArgumentRefusal : null;
             if (refusal != null)
-            {
-                AddError(refusal, arg.LineStart, arg.ColumnStart,
-                    code: DiagnosticCodes.Validation.NonConstantDecoratorArgument, span: arg.Span);
-            }
+                AddError(refusal, arg, code: DiagnosticCodes.Validation.NonConstantDecoratorArgument);
         }
     }
 
@@ -875,10 +872,8 @@ internal class ConstantPositionValidator : ValidatingAstWalker
         AddError(
             $"Constant pattern '{node.Name.Name}' is not a compile-time constant ({DescribeConstReason(constSym)}); " +
             $"compare in a guard: 'case _ if v == {node.Name.Name}:'",
-            node.LineStart,
-            node.ColumnStart,
-            code: DiagnosticCodes.SemanticOverflow.ConstantPatternNotCompileTime,
-            span: node.Span);
+            node,
+            code: DiagnosticCodes.SemanticOverflow.ConstantPatternNotCompileTime);
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────
