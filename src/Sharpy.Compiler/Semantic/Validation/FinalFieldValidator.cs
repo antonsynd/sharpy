@@ -1,5 +1,4 @@
 using Sharpy.Compiler.Diagnostics;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Shared;
 
@@ -22,12 +21,9 @@ internal class FinalFieldValidator : SemanticValidatorBase
     public override string Name => "FinalFieldValidator";
     public override int Order => 411; // After PropertyValidator (410), before EventValidator (412)
 
-    private ICompilerLogger _logger = NullLogger.Instance;
-
     public override void Validate(Module module, SemanticContext context)
     {
-        _logger = context.Logger;
-        _logger.LogDebug("Starting @final field validation");
+        context.Logger.LogDebug("Starting @final field validation");
 
         // Validate module-level statements (and walk nested function bodies for @final on locals)
         foreach (var stmt in module.Body)
@@ -98,46 +94,25 @@ internal class FinalFieldValidator : SemanticValidatorBase
             }
         }
 
+        // Outside __init__ every @final field is off-limits, own and inherited.
+        var allFinalFields = new HashSet<string>(ownFinalFields);
+        allFinalFields.UnionWith(inheritedFinalFields);
+
         foreach (var member in body)
         {
             switch (member)
             {
                 case FunctionDef method:
-                    {
-                        bool isConstructor = method.Name == DunderNames.Init;
-                        var forbidden = isConstructor
-                            ? inheritedFinalFields                 // in __init__: only inherited finals are off-limits
-                            : Union(ownFinalFields, inheritedFinalFields); // elsewhere: all finals are off-limits
-
-                        if (forbidden.Count > 0)
-                        {
-                            WalkForFinalAssignments(method.Body, forbidden, typeName, context);
-                        }
-
-                        // Also scan method bodies for @final on local variable declarations.
-                        WalkForFinalLocalDeclarations(method.Body, context);
-                        break;
-                    }
+                    // In __init__ only the inherited finals are off-limits.
+                    ValidateMemberBody(method.Body,
+                        method.Name == DunderNames.Init ? inheritedFinalFields : allFinalFields, typeName, context);
+                    break;
                 case PropertyDef propDef:
-                    {
-                        var forbidden = Union(ownFinalFields, inheritedFinalFields);
-                        if (forbidden.Count > 0)
-                        {
-                            WalkForFinalAssignments(propDef.Body, forbidden, typeName, context);
-                        }
-                        WalkForFinalLocalDeclarations(propDef.Body, context);
-                        break;
-                    }
+                    ValidateMemberBody(propDef.Body, allFinalFields, typeName, context);
+                    break;
                 case EventDef eventDef:
-                    {
-                        var forbidden = Union(ownFinalFields, inheritedFinalFields);
-                        if (forbidden.Count > 0)
-                        {
-                            WalkForFinalAssignments(eventDef.Body, forbidden, typeName, context);
-                        }
-                        WalkForFinalLocalDeclarations(eventDef.Body, context);
-                        break;
-                    }
+                    ValidateMemberBody(eventDef.Body, allFinalFields, typeName, context);
+                    break;
                 case ClassDef nestedClass:
                     ValidateTypeBody(nestedClass, nestedClass.Name, nestedClass.Body, isStruct: false, context);
                     break;
@@ -146,6 +121,18 @@ internal class FinalFieldValidator : SemanticValidatorBase
                     break;
             }
         }
+    }
+
+    /// <summary>
+    /// Validates one member's body: stores to the fields off-limits there, then its @final locals.
+    /// </summary>
+    private void ValidateMemberBody(
+        IReadOnlyList<Statement> body, HashSet<string> forbiddenFields, string typeName, SemanticContext context)
+    {
+        if (forbiddenFields.Count > 0)
+            WalkForFinalAssignments(body, forbiddenFields, typeName, context);
+
+        WalkForFinalLocalDeclarations(body, context);
     }
 
     private void WalkForFinalAssignments(
@@ -162,9 +149,7 @@ internal class FinalFieldValidator : SemanticValidatorBase
             {
                 AddError(context,
                     $"Cannot assign to @final field '{member}' outside of '{typeName}' constructor",
-                    assign.LineStart, assign.ColumnStart,
-                    code: DiagnosticCodes.Validation.FinalFieldAssignmentOutsideConstructor,
-                    span: assign.Span);
+                    assign, DiagnosticCodes.Validation.FinalFieldAssignmentOutsideConstructor);
             }
 
             foreach (var child in GetChildStatements(stmt))
@@ -203,18 +188,11 @@ internal class FinalFieldValidator : SemanticValidatorBase
         }
     }
 
-    private static HashSet<string> Union(HashSet<string> a, HashSet<string> b)
-    {
-        if (b.Count == 0)
-            return a;
-        if (a.Count == 0)
-            return b;
-        var combined = new HashSet<string>(a);
-        combined.UnionWith(b);
-        return combined;
-    }
-
-    private static IEnumerable<IReadOnlyList<Statement>> GetChildStatements(Statement stmt)
+    /// <summary>
+    /// The statement bodies directly inside <paramref name="stmt"/>, in the order the walks report them.
+    /// Shared with <see cref="FrozenDataclassValidator"/>.
+    /// </summary>
+    internal static IEnumerable<IReadOnlyList<Statement>> GetChildStatements(Statement stmt)
     {
         switch (stmt)
         {
@@ -247,7 +225,7 @@ internal class FinalFieldValidator : SemanticValidatorBase
                 yield return nestedFunc.Body;
                 break;
             case DecoratedStatement decorated:
-                // @suppress wrapper (#1024): suppression is warning-only metadata; the final-field
+                // @suppress wrapper (#1024): suppression is warning-only metadata; the field
                 // assignment *error* inside must still be found (errors are never suppressible).
                 yield return new[] { decorated.Statement };
                 break;
