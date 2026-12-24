@@ -346,7 +346,7 @@ public static class EmittedTreePrecedence
                     when memberAccess.IsKind(SyntaxKind.SimpleMemberAccessExpression):
                     CheckChild(memberAccess.Expression, SyntaxKind.SimpleMemberAccessExpression, OperandSlot.Receiver, violations);
                     break;
-                // A member-access callee is primary; its own receiver is checked at its own node.
+                // A member-access callee is primary; a simple one's receiver is checked at its own node.
                 case InvocationExpressionSyntax { Expression: not MemberAccessExpressionSyntax } invocation:
                     CheckChild(invocation.Expression, SyntaxKind.InvocationExpression, OperandSlot.Receiver, violations);
                     break;

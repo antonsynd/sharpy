@@ -750,9 +750,11 @@ internal partial class RoslynEmitter
     /// When reordering is needed, all non-variadic arguments are emitted as named arguments
     /// so C# binds by name regardless of parameter position. Variadic arguments remain
     /// positional (trailing). When not needed, falls back to positional + keyword concat.
-    /// If <paramref name="prependedExpression"/> is non-null it is generated and inserted before the call
-    /// arguments (pipe forward scenario: <c>x |> f(y)</c> → <c>f(x, y)</c>); when reordering is needed
-    /// it is named after the first parameter that is not <c>self</c> or <c>cls</c>.
+    /// If <paramref name="prependedExpression"/> is non-null (pipe forward scenario: <c>x |> f(y)</c> →
+    /// <c>f(x, y)</c>) it is generated first. Without reordering it is placed before the call arguments.
+    /// With reordering it is named after the first parameter that is not <c>self</c> or <c>cls</c> and
+    /// takes that parameter's place in the C# order; a variadic first parameter does not receive it, and
+    /// the fallback for a spread element places it first and unnamed.
     /// </summary>
     private ArgumentSyntax[] GenerateReorderedCallArgumentsCore(
         FunctionCall call, FunctionSymbol? funcSymbol, Expression? prependedExpression = null)

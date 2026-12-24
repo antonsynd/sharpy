@@ -131,8 +131,8 @@ internal partial class RoslynEmitter
     /// Generate an inlined binary operator. The dunder body is emitted directly inside the
     /// static operator method, with self→left and the non-self parameter→right.
     /// <see cref="BuildInlinedOperatorBody"/> says when a private instance method holds the body instead.
-    /// With <paramref name="returnsBool"/>, the form of the ordering dunders, the operator returns
-    /// bool and the return annotation is not read.
+    /// With <paramref name="returnsBool"/>, the form of the ordering dunders, the operator's own
+    /// return type is bool, whatever the annotation.
     /// </summary>
     private List<MemberDeclarationSyntax> GenerateInlinedBinaryOperator(
         FunctionDef funcDef, string className, SyntaxKind operatorToken, bool returnsBool = false)
@@ -289,8 +289,8 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// <c>public static bool operator token(C left, T right) { body }</c> over a finished body that
-    /// names its operands <c>left</c> and <c>right</c>. T is the type of the first parameter of
+    /// <c>public static bool operator token(C left, T right) { body }</c> over a finished body; a
+    /// body that uses the operands names them <c>left</c> and <c>right</c>. T is the type of the first parameter of
     /// <paramref name="dunder"/> that is not <c>self</c>, or the class type C when there is none.
     /// </summary>
     private OperatorDeclarationSyntax BoolBinaryOperator(
