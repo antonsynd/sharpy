@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -196,7 +197,7 @@ public partial class EmittedCodeIdentityTests
         public void Add(string text)
         {
             Add(text.Length);
-            Encoding.Unicode.GetBytes(text, _pending);
+            _pending.Write(MemoryMarshal.AsBytes(text.AsSpan())); // not an Encoding: it would merge lone surrogates
             if (_pending.WrittenCount > 1 << 15)
                 Flush();
         }
