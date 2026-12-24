@@ -187,45 +187,13 @@ internal partial class RoslynEmitter
 
         if (kind == CharMaterializationKind.Sequence)
         {
-            return InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    MakeGlobalQualifiedName(nameof(System), nameof(System.Linq), nameof(System.Linq.Enumerable)),
-                    GenericName(Identifier(nameof(System.Linq.Enumerable.Select)))
-                        .WithTypeArgumentList(TypeArgumentList(SeparatedList<TypeSyntax>(new TypeSyntax[]
-                        {
-                            PredefinedType(Token(SyntaxKind.CharKeyword)),
-                            PredefinedType(Token(SyntaxKind.StringKeyword))
-                        })))))
-                .WithArgumentList(ArgumentList(SeparatedList(new[]
-                {
-                    Argument(value),
-                    Argument(MemberAccessExpression(
-                        SyntaxKind.SimpleMemberAccessExpression,
-                        PredefinedType(Token(SyntaxKind.CharKeyword)),
-                        IdentifierName(nameof(char.ToString))))
-                })));
+            return CharToStringProjection(
+                MakeGlobalQualifiedName(nameof(System), nameof(System.Linq), nameof(System.Linq.Enumerable)),
+                nameof(System.Linq.Enumerable.Select), value);
         }
 
-        var convertAll = MemberAccessExpression(
-            SyntaxKind.SimpleMemberAccessExpression,
-            MakeGlobalQualifiedName(nameof(System), nameof(System.Array)),
-            GenericName(Identifier(nameof(System.Array.ConvertAll)))
-                .WithTypeArgumentList(TypeArgumentList(SeparatedList<TypeSyntax>(new TypeSyntax[]
-                {
-                    PredefinedType(Token(SyntaxKind.CharKeyword)),
-                    PredefinedType(Token(SyntaxKind.StringKeyword))
-                }))));
-
-        return InvocationExpression(convertAll)
-            .WithArgumentList(ArgumentList(SeparatedList(new[]
-            {
-                Argument(value),
-                Argument(MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    PredefinedType(Token(SyntaxKind.CharKeyword)),
-                    IdentifierName(nameof(char.ToString))))
-            })));
+        return CharToStringProjection(
+            MakeGlobalQualifiedName(nameof(System), nameof(System.Array)), nameof(System.Array.ConvertAll), value);
     }
 
     private ExpressionSyntax GenerateExpressionCore(Sharpy.Compiler.Parser.Ast.Expression expr)

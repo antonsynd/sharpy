@@ -846,6 +846,26 @@ internal partial class RoslynEmitter : ICodeEmitter
         StaticCall(type, method, SeparatedList(new[] { Argument(first), Argument(second), Argument(third) }));
 
     /// <summary>
+    /// <c>type.method&lt;char, string&gt;(source, char.ToString)</c>: turns a CLR sequence of
+    /// <c>char</c> into one of one-character strings.
+    /// </summary>
+    private static InvocationExpressionSyntax CharToStringProjection(
+        NameSyntax type, string method, ExpressionSyntax source) =>
+        StaticCall(
+            type,
+            GenericName(Identifier(method))
+                .WithTypeArgumentList(TypeArgumentList(SeparatedList(new TypeSyntax[]
+                {
+                    PredefinedType(Token(SyntaxKind.CharKeyword)),
+                    PredefinedType(Token(SyntaxKind.StringKeyword))
+                }))),
+            source,
+            MemberAccessExpression(
+                SyntaxKind.SimpleMemberAccessExpression,
+                PredefinedType(Token(SyntaxKind.CharKeyword)),
+                IdentifierName(nameof(char.ToString))));
+
+    /// <summary>
     /// <c>chain.method(lambda)</c> over finished syntax: one step of a generator expression's LINQ chain.
     /// <paramref name="chain"/> is spliced as it is, not as an <see cref="EmittedTreePrecedence"/> operand.
     /// </summary>
