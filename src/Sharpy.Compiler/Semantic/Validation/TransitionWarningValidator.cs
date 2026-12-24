@@ -54,28 +54,15 @@ internal sealed class TransitionWarningValidator : ValidatingAstWalker
         base.Validate(module, context);
     }
 
-    public override void VisitClassDef(ClassDef node)
-    {
-        _typeDepth++;
-        try
-        { base.VisitClassDef(node); }
-        finally { _typeDepth--; }
-    }
+    public override void VisitClassDef(ClassDef node) => VisitTypeBody(node);
+    public override void VisitStructDef(StructDef node) => VisitTypeBody(node);
+    public override void VisitInterfaceDef(InterfaceDef node) => VisitTypeBody(node);
 
-    public override void VisitStructDef(StructDef node)
+    private void VisitTypeBody(Statement node)
     {
         _typeDepth++;
-        try
-        { base.VisitStructDef(node); }
-        finally { _typeDepth--; }
-    }
-
-    public override void VisitInterfaceDef(InterfaceDef node)
-    {
-        _typeDepth++;
-        try
-        { base.VisitInterfaceDef(node); }
-        finally { _typeDepth--; }
+        VisitStatement(node);
+        _typeDepth--;
     }
 
     public override void VisitFunctionCall(FunctionCall node)
