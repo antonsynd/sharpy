@@ -29,7 +29,6 @@ internal class EventValidator : SemanticValidatorBase
     {
         _context = context;
         _logger = context.Logger;
-        _logger.LogDebug("Starting event validation");
 
         foreach (var stmt in module.Body)
         {
