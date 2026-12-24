@@ -1000,6 +1000,28 @@ internal partial class RoslynEmitter : ICodeEmitter
             ArgumentList(SingletonSeparatedList(argument))));
 
     /// <summary>
+    /// Builds <c>{ evals; last }</c>: hoisted statements and the statement they come before. It is a
+    /// block even when nothing was hoisted; see <see cref="AfterEvals"/>.
+    /// </summary>
+    private static BlockSyntax BlockAfter(List<StatementSyntax> evals, StatementSyntax last)
+    {
+        if (evals.Count == 0)
+            return Block(last);
+
+        var statements = new List<StatementSyntax>(evals.Count + 1);
+        statements.AddRange(evals);
+        statements.Add(last);
+        return Block(statements);
+    }
+
+    /// <summary>
+    /// <paramref name="last"/> on its own when nothing was hoisted, with no braces added, else
+    /// <see cref="BlockAfter"/>.
+    /// </summary>
+    private static StatementSyntax AfterEvals(List<StatementSyntax> evals, StatementSyntax last) =>
+        evals.Count == 0 ? last : BlockAfter(evals, last);
+
+    /// <summary>
     /// Identifier token for a type-parameter name, which — unlike every other name reaching the
     /// emitter — arrives WITHOUT the <c>@</c> already applied (#1327).
     /// </summary>

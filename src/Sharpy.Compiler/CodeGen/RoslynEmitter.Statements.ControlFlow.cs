@@ -103,38 +103,19 @@ internal partial class RoslynEmitter
             ? BuildApproxSuccessCondition(parts)
             : WrapTruthinessIfNeeded(GenerateExpression(assert.Test), assert.Test);
 
-        StatementSyntax guard;
-        if (assert.Message != null)
-        {
-            var ctorArgs = ArgumentList(SingletonSeparatedList(Argument(msgExpr!)));
-            var throwStmt = ThrowStatement(
-                ObjectCreationExpression(MakeGlobalQualifiedName("Sharpy", "AssertionError"))
-                    .WithArgumentList(ctorArgs));
-
-            var failBody = new List<StatementSyntax>();
-            failBody.AddRange(msgEvals);
-            failBody.Add(throwStmt);
-
-            guard = IfStatement(
-                PrefixUnaryExpression(SyntaxKind.LogicalNotExpression,
-                    ParenthesizedExpression(successCondition)),
-                Block(failBody));
-        }
-        else
-        {
-            var throwStmt = ThrowStatement(
-                ObjectCreationExpression(MakeGlobalQualifiedName("Sharpy", "AssertionError"))
-                    .WithArgumentList(ArgumentList()));
-            guard = IfStatement(
-                PrefixUnaryExpression(SyntaxKind.LogicalNotExpression,
-                    ParenthesizedExpression(successCondition)),
-                Block(throwStmt));
-        }
+        var throwStmt = ThrowStatement(
+            ObjectCreationExpression(MakeGlobalQualifiedName("Sharpy", "AssertionError"))
+                .WithArgumentList(assert.Message != null
+                    ? ArgumentList(SingletonSeparatedList(Argument(msgExpr!)))
+                    : ArgumentList()));
 
         // Narrowing an assert contributes to following statements (e.g. `assert x is not None`
         // narrows x for the rest of the scope) is materialized per-read-node by the TypeChecker
         // (#1081); the reads apply their own accessors, so no emitter-side flow update is needed.
-        return guard;
+        return IfStatement(
+            PrefixUnaryExpression(SyntaxKind.LogicalNotExpression,
+                ParenthesizedExpression(successCondition)),
+            BlockAfter(msgEvals, throwStmt));
     }
 
     /// <summary>
@@ -480,18 +461,8 @@ internal partial class RoslynEmitter
 
                 var elifElseClause = currentElse != null ? ElseClause(currentElse) : null;
 
-                if (elifEvals.Count == 0)
-                {
-                    currentElse = IfStatement(elifCondition!, elifBody, elifElseClause);
-                }
-                else
-                {
-                    // Manufactured sink: else { evals; if (test) ... }
-                    var wrapper = new List<StatementSyntax>();
-                    wrapper.AddRange(elifEvals);
-                    wrapper.Add(IfStatement(elifCondition!, elifBody, elifElseClause));
-                    currentElse = Block(wrapper);
-                }
+                // Manufactured sink when the test hoists: else { evals; if (test) ... }
+                currentElse = AfterEvals(elifEvals, IfStatement(elifCondition!, elifBody, elifElseClause));
             }
 
             if (currentElse != null)
@@ -881,13 +852,7 @@ internal partial class RoslynEmitter
                 innermost = GenerateWithDisposable(item, innermost, withStmt.IsAsync, itemExprs[i]);
             }
 
-            if (itemEvals[i].Count > 0)
-            {
-                var wrapped = new List<StatementSyntax>(itemEvals[i].Count + 1);
-                wrapped.AddRange(itemEvals[i]);
-                wrapped.Add(innermost);
-                innermost = Block(wrapped);
-            }
+            innermost = AfterEvals(itemEvals[i], innermost);
         }
 
         return innermost;

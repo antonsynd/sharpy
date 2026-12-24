@@ -1303,13 +1303,10 @@ internal partial class RoslynEmitter
                 .WithVariables(SingletonSeparatedList(
                     VariableDeclarator(EscapedIdentifier(tmpName))))));
 
-        var absentBody = new List<StatementSyntax>(rightEvals.Count + 1);
-        absentBody.AddRange(rightEvals);
-        absentBody.Add(AssignTemp(tmpName, right));
-
+        var absentBody = BlockAfter(rightEvals, AssignTemp(tmpName, right));
         var presentBody = SingletonList<StatementSyntax>(AssignTemp(tmpName, presentValue));
 
-        HoistEvaluation(IfStatement(absentTest, Block(absentBody), ElseClause(Block(presentBody))));
+        HoistEvaluation(IfStatement(absentTest, absentBody, ElseClause(Block(presentBody))));
 
         return EscapedIdentifierName(tmpName);
     }
@@ -1374,16 +1371,14 @@ internal partial class RoslynEmitter
             wrappedLeft));
 
         var wrappedRight2 = WrapTruthinessIfNeeded(right!, binOp.Right);
-        var bodyStatements = new List<StatementSyntax>();
-        bodyStatements.AddRange(evals);
-        bodyStatements.Add(AssignTemp(tmpName, wrappedRight2));
+        var body = BlockAfter(evals, AssignTemp(tmpName, wrappedRight2));
 
         var condition = isAnd
             ? (ExpressionSyntax)EscapedIdentifierName(tmpName)
             : PrefixUnaryExpression(SyntaxKind.LogicalNotExpression,
                 ParenthesizedExpression(EscapedIdentifierName(tmpName)));
 
-        HoistEvaluation(IfStatement(condition, Block(bodyStatements)));
+        HoistEvaluation(IfStatement(condition, body));
 
         return EscapedIdentifierName(tmpName);
     }
@@ -1430,15 +1425,10 @@ internal partial class RoslynEmitter
                 .WithVariables(SingletonSeparatedList(
                     VariableDeclarator(EscapedIdentifier(tmpName))))));
 
-        var trueBody = new List<StatementSyntax>();
-        trueBody.AddRange(trueEvals);
-        trueBody.Add(AssignTemp(tmpName, whenTrue!));
-
-        var falseBody = new List<StatementSyntax>();
-        falseBody.AddRange(falseEvals);
-        falseBody.Add(AssignTemp(tmpName, whenFalse!));
-
-        HoistEvaluation(IfStatement(test, Block(trueBody), ElseClause(Block(falseBody))));
+        HoistEvaluation(IfStatement(
+            test,
+            BlockAfter(trueEvals, AssignTemp(tmpName, whenTrue!)),
+            ElseClause(BlockAfter(falseEvals, AssignTemp(tmpName, whenFalse!)))));
 
         return EscapedIdentifierName(tmpName);
     }

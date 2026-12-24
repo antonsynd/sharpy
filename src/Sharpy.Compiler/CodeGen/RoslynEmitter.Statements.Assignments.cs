@@ -826,7 +826,8 @@ internal partial class RoslynEmitter
     /// assignment already skips the setter when not null.</para>
     ///
     /// <para>Called from each target path (identifier, index, member) AFTER hoisting and BEFORE
-    /// the general <c>GenerateAugmentedValue</c> path, so it is one decision for all targets.
+    /// the general <c>GenerateAugmentedValue</c> path, so it is one decision for those targets. An array
+    /// element is the exception: its index path stores through <c>ArrayHelpers.SetItem</c> instead.
     /// Rule 2: the lowering kind is a recorded fact; the emitter decides nothing.</para>
     ///
     /// <para><b>The right-hand side is conditional (#1835).</b> <paramref name="valueEvals"/> holds
@@ -857,7 +858,7 @@ internal partial class RoslynEmitter
                         SyntaxKind.SimpleMemberAccessExpression,
                         target,
                         IdentifierName("IsSome"))),
-                GuardedCoalesceAssignBody(valueEvals, PlainStore(assign.Target, target, value)));
+                AfterEvals(valueEvals, ExpressionStatement(PlainStore(assign.Target, target, value))));
         }
 
         // A Guarded value's store is N__set (plan-775c50 D4), which C#'s `??=` cannot target: it
@@ -871,7 +872,7 @@ internal partial class RoslynEmitter
             // The null PATTERN, never `== null` (#2224): absence must not run a user operator ==.
             return IfStatement(
                 IsPattern(target, NullPattern()),
-                GuardedCoalesceAssignBody(valueEvals, PlainStore(assign.Target, target, value)));
+                AfterEvals(valueEvals, ExpressionStatement(PlainStore(assign.Target, target, value))));
         }
 
         // Nullable: native C# ??=, which skips the setter when not null.
@@ -880,25 +881,6 @@ internal partial class RoslynEmitter
                 SyntaxKind.CoalesceAssignmentExpression,
                 target,
                 value));
-    }
-
-    /// <summary>
-    /// The guarded body of a <c>??=</c>: the right-hand side's hoisted statements followed by the
-    /// store. A single store stays a bare statement so the emission of a non-hoisting <c>??=</c> is
-    /// byte-identical to what it was before the sink (#1835).
-    /// </summary>
-    private static StatementSyntax GuardedCoalesceAssignBody(
-        List<StatementSyntax> valueEvals, ExpressionSyntax storeExpression)
-    {
-        var store = ExpressionStatement(storeExpression);
-
-        if (valueEvals.Count == 0)
-            return store;
-
-        var body = new List<StatementSyntax>(valueEvals.Count + 1);
-        body.AddRange(valueEvals);
-        body.Add(store);
-        return Block(body);
     }
 
     private StatementSyntax GenerateVariableDeclaration(VariableDeclaration varDecl)
