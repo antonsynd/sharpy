@@ -893,7 +893,7 @@ internal partial class RoslynEmitter
     /// <summary>
     /// The accessors an AUTO property half declares, by its accessor keyword: <c>property x: T</c> is
     /// get + set, <c>property get x: T</c> get, <c>property set x: T</c> set, <c>property init x: T</c>
-    /// get + init. The one rule the class arm's auto-beside-custom merge and both interface arms read.
+    /// get + init. The class arm's split-auto and auto-beside-custom forms and the interface arm read it.
     /// </summary>
     private static SyntaxKind[] AutoHalfAccessorKinds(PropertyAccessor accessor) => accessor switch
     {
@@ -908,19 +908,15 @@ internal partial class RoslynEmitter
 
     /// <summary>
     /// Generates ONE C# interface property from a property's halves — the <see cref="PropertyDef"/>s
-    /// of one name in an interface body (<see cref="GroupPropertiesByName"/>). A lone half keeps its
-    /// own shape (<see cref="GenerateInterfacePropertyFromDef"/>). Several halves combine as the class
-    /// arm combines them: each function-style accessor contributes its own accessor (abstract when its
-    /// body is a stub, a default implementation otherwise), and an auto half contributes the abstract
-    /// accessors no function-style half supplies (<c>properties_function_style.md</c>: the auto half
-    /// supplies the complementary half). The type is the group's declaring annotation — the one rule
-    /// the checker typed the property from.
+    /// of one name in an interface body (<see cref="GroupPropertiesByName"/>), a lone half included.
+    /// They combine as the class arm combines them: each function-style accessor contributes its own
+    /// accessor (abstract when its body is a stub, a default implementation otherwise), and an auto half
+    /// contributes the abstract accessors no function-style half supplies
+    /// (<c>properties_function_style.md</c>: the auto half supplies the complementary half). The type is
+    /// the group's declaring annotation — the one rule the checker typed the property from.
     /// </summary>
     private PropertyDeclarationSyntax GenerateInterfaceGroupedProperty(List<PropertyDef> propGroup)
     {
-        if (propGroup.Count == 1)
-            return GenerateInterfacePropertyFromDef(propGroup[0]);
-
         var first = propGroup[0];
         var propertyName = NameCasing.ResolveMethod(first.Name, first.IsNameBacktickEscaped);
         TypeSyntax propertyType = propGroup.DeclaredTypeAnnotation() is { } declaredAnnotation
@@ -993,31 +989,4 @@ internal partial class RoslynEmitter
         var bodyStatements = GenerateSuite(propDef.Body);
         return AccessorDeclaration(accessorKind).WithBody(Block(bodyStatements));
     }
-
-    /// <summary>
-    /// Generates a C# interface property from ONE PropertyDef AST node (a property with no other
-    /// half in the body). Auto-property accessors are abstract (semicolon-only); a function-style
-    /// accessor is abstract when its body is a stub, a default implementation otherwise.
-    /// </summary>
-    private PropertyDeclarationSyntax GenerateInterfacePropertyFromDef(PropertyDef propDef)
-    {
-        var propertyName = NameCasing.ResolveMethod(propDef.Name, propDef.IsNameBacktickEscaped);
-
-        // Same derivation as the class-level single-accessor generator, including the setter arm a
-        // lone `property set` needs (#1405); Type is preferred first here because an interface
-        // auto-property carries its annotation there.
-        var propertyType = propDef.Type != null
-            ? _typeMapper.MapType(propDef.Type)
-            : FunctionStylePropertyType(propDef);
-
-        var accessors = propDef.IsFunctionStyle
-            ? new List<AccessorDeclarationSyntax> { GenerateInterfaceFunctionStyleAccessor(propDef) }
-            : AutoHalfAccessorKinds(propDef.Accessor)
-                .Select(kind => AccessorDeclaration(kind).WithSemicolonToken(Token(SyntaxKind.SemicolonToken)))
-                .ToList();
-
-        return PropertyDeclaration(propertyType, propertyName)
-            .WithAccessorList(AccessorList(List(accessors)));
-    }
-
 }

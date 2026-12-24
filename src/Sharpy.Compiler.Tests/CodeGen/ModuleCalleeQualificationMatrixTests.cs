@@ -430,7 +430,6 @@ public class ModuleCalleeQualificationMatrixTests : IntegrationTestBase
         ["RoslynEmitter.ClassMembers.Properties.cs::GenerateFunctionStyleProperty"] = new[] { SpellingRole.Declaration },
         ["RoslynEmitter.ClassMembers.Properties.cs::GenerateInterfaceGroupedProperty"] = new[] { SpellingRole.Declaration },
         ["RoslynEmitter.ClassMembers.Properties.cs::GenerateInterfaceProperty"] = new[] { SpellingRole.Declaration },
-        ["RoslynEmitter.ClassMembers.Properties.cs::GenerateInterfacePropertyFromDef"] = new[] { SpellingRole.Declaration },
         ["RoslynEmitter.ClassMembers.Properties.cs::GenerateMixedAutoCustomProperty"] = new[] { SpellingRole.Declaration },
         ["RoslynEmitter.ClassMembers.Properties.cs::GenerateObserverProperty"] = new[] { SpellingRole.Declaration },
         ["RoslynEmitter.ClassMembers.Properties.cs::GenerateSplitAutoProperty"] = new[] { SpellingRole.Declaration },
