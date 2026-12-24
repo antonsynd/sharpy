@@ -43,15 +43,15 @@ internal class VarianceValidator : SemanticValidatorBase
             switch (stmt)
             {
                 case ClassDef classDef:
-                    ValidateNoVarianceOnClassOrStruct(classDef.Name, classDef.TypeParameters, stmt, context);
+                    ValidateNoVariance(classDef.TypeParameters, "class/struct", classDef.Name, context);
                     break;
 
                 case StructDef structDef:
-                    ValidateNoVarianceOnClassOrStruct(structDef.Name, structDef.TypeParameters, stmt, context);
+                    ValidateNoVariance(structDef.TypeParameters, "class/struct", structDef.Name, context);
                     break;
 
                 case InterfaceDef interfaceDef:
-                    ValidateVariancePositions(interfaceDef.Name, interfaceDef.TypeParameters, interfaceDef.Body, context);
+                    ValidateVariancePositions(interfaceDef, context);
                     break;
 
                 case DelegateDef delegateDef:
@@ -88,7 +88,7 @@ internal class VarianceValidator : SemanticValidatorBase
             switch (stmt)
             {
                 case FunctionDef fn:
-                    ValidateNoVarianceOnFunction(fn, isInsideType, context);
+                    ValidateNoVariance(fn.TypeParameters, isInsideType ? "method" : "function", fn.Name, context);
                     // Functions/classes nested inside a function body are not type members.
                     WalkFunctionsForVariance(fn.Body, isInsideType: false, context);
                     break;
@@ -114,37 +114,17 @@ internal class VarianceValidator : SemanticValidatorBase
         }
     }
 
-    /// <summary>
-    /// Rejects variance annotations on a function/method's own type parameters (SPY0417).
-    /// </summary>
-    private void ValidateNoVarianceOnFunction(FunctionDef fn, bool isMethod, SemanticContext context)
-    {
-        foreach (var typeParam in fn.TypeParameters)
-        {
-            if (typeParam.Variance != TypeParameterVariance.None)
-            {
-                var kind = isMethod ? "method" : "function";
-                AddError(context,
-                    $"Type parameter '{typeParam.Name}' cannot have variance annotation on {kind} '{fn.Name}'",
-                    typeParam.LineStart, typeParam.ColumnStart,
-                    code: DiagnosticCodes.Validation.VarianceNotAllowed,
-                    span: typeParam.Span);
-            }
-        }
-    }
-
-    private void ValidateNoVarianceOnClassOrStruct(
-        string typeName,
+    /// <summary>Rejects variance on the type parameters of a declaration that admits none (SPY0417).</summary>
+    private void ValidateNoVariance(
         System.Collections.Immutable.ImmutableArray<TypeParameterDef> typeParams,
-        Statement stmt,
-        SemanticContext context)
+        string hostKind, string hostName, SemanticContext context)
     {
         foreach (var typeParam in typeParams)
         {
             if (typeParam.Variance != TypeParameterVariance.None)
             {
                 AddError(context,
-                    $"Type parameter '{typeParam.Name}' cannot have variance annotation on class/struct '{typeName}'",
+                    $"Type parameter '{typeParam.Name}' cannot have variance annotation on {hostKind} '{hostName}'",
                     typeParam.LineStart, typeParam.ColumnStart,
                     code: DiagnosticCodes.Validation.VarianceNotAllowed,
                     span: typeParam.Span);
@@ -158,56 +138,35 @@ internal class VarianceValidator : SemanticValidatorBase
         if (variantParams.Count == 0)
             return;
 
-        // Check parameter types (contravariant position)
-        foreach (var param in delegateDef.Parameters)
-        {
-            if (param.Type != null)
-            {
-                CheckTypeInPosition(param.Type, variantParams, VariancePosition.Contravariant, invariantHost: null, context);
-            }
-        }
-
-        // Check return type (covariant position)
-        if (delegateDef.ReturnType != null)
-        {
-            CheckTypeInPosition(delegateDef.ReturnType, variantParams, VariancePosition.Covariant, invariantHost: null, context);
-        }
+        CheckSignature(delegateDef.Parameters, delegateDef.ReturnType, variantParams, context);
     }
 
-    private void ValidateVariancePositions(
-        string typeName,
-        System.Collections.Immutable.ImmutableArray<TypeParameterDef> typeParams,
-        System.Collections.Immutable.ImmutableArray<Statement> body,
-        SemanticContext context)
+    private void ValidateVariancePositions(InterfaceDef interfaceDef, SemanticContext context)
     {
-        var variantParams = GetVariantTypeParams(typeParams);
+        var variantParams = GetVariantTypeParams(interfaceDef.TypeParameters);
         if (variantParams.Count == 0)
             return;
 
-        foreach (var stmt in body)
+        // 'self' is the receiver, whatever its annotation says; a delegate has none, so its 'self' is checked.
+        foreach (var method in interfaceDef.Body.OfType<FunctionDef>())
+            CheckSignature(method.Parameters.Where(p => p.Name != "self"), method.ReturnType, variantParams, context);
+    }
+
+    /// <summary>A signature's parameter types are contravariant positions, its return type a covariant one.</summary>
+    private void CheckSignature(
+        IEnumerable<Parameter> parameters,
+        TypeAnnotation? returnType,
+        Dictionary<string, TypeParameterVariance> variantParams,
+        SemanticContext context)
+    {
+        foreach (var param in parameters)
         {
-            if (stmt is FunctionDef method)
-            {
-                // Parameters are in contravariant position
-                foreach (var param in method.Parameters)
-                {
-                    // Skip 'self' parameter
-                    if (param.Name == "self")
-                        continue;
-
-                    if (param.Type != null)
-                    {
-                        CheckTypeInPosition(param.Type, variantParams, VariancePosition.Contravariant, invariantHost: null, context);
-                    }
-                }
-
-                // Return type is in covariant position
-                if (method.ReturnType != null)
-                {
-                    CheckTypeInPosition(method.ReturnType, variantParams, VariancePosition.Covariant, invariantHost: null, context);
-                }
-            }
+            if (param.Type != null)
+                CheckTypeInPosition(param.Type, variantParams, VariancePosition.Contravariant, invariantHost: null, context);
         }
+
+        if (returnType != null)
+            CheckTypeInPosition(returnType, variantParams, VariancePosition.Covariant, invariantHost: null, context);
     }
 
     private static Dictionary<string, TypeParameterVariance> GetVariantTypeParams(
@@ -330,12 +289,7 @@ internal class VarianceValidator : SemanticValidatorBase
             }
 
             // The last type argument is the return type (covariant position: same as context)
-            if (typeAnnotation.TypeArguments.Length > 0)
-            {
-                var returnArg = typeAnnotation.TypeArguments[typeAnnotation.TypeArguments.Length - 1];
-                CheckTypeInPosition(returnArg, variantParams, position, invariantHost, context);
-            }
-
+            CheckTypeInPosition(typeAnnotation.TypeArguments[^1], variantParams, position, invariantHost, context);
             return;
         }
 
@@ -343,11 +297,14 @@ internal class VarianceValidator : SemanticValidatorBase
         // declared type parameters to determine their variance. A type the symbol table does not know
         // gets NO opinion (null): guessing "invariant" for an unresolved name would refuse legal
         // declarations whose generic simply has not been resolved here.
-        var typeParamVariances = LookupTypeParameterVariances(typeAnnotation.Name, context);
+        // `list`/`set`/`dict` resolve here through the BuiltinRegistry, which reads variance off the
+        // CLR type — so this validator and `TypeChecker.TypeArgumentsSatisfyVariance` agree on what
+        // `list[T]` admits by construction, from one declaration (#1748).
+        var typeParams = context.SymbolTable.LookupType(typeAnnotation.Name)?.TypeParameters;
 
         for (int i = 0; i < typeAnnotation.TypeArguments.Length; i++)
         {
-            if (typeParamVariances is not { } variances || i >= variances.Length)
+            if (typeParams == null || i >= typeParams.Count)
             {
                 // Unknown declaration: carry the context through unchanged, as the two-valued model did.
                 CheckTypeInPosition(
@@ -355,8 +312,7 @@ internal class VarianceValidator : SemanticValidatorBase
                 continue;
             }
 
-            var argVariance = variances[i];
-            var effectivePosition = CombineVariance(position, argVariance);
+            var effectivePosition = CombineVariance(position, typeParams[i].Variance);
 
             // The host is the NEAREST enclosing generic whose argument position is invariant — the one
             // whose spelling the message quotes, and the one the user would change.
@@ -367,31 +323,6 @@ internal class VarianceValidator : SemanticValidatorBase
             CheckTypeInPosition(
                 typeAnnotation.TypeArguments[i], variantParams, effectivePosition, effectiveHost, context);
         }
-    }
-
-    /// <summary>
-    /// Looks up the declared type parameter variances for a named generic type.
-    /// Returns null if the type is not found or has no type parameters.
-    /// </summary>
-    private static System.Collections.Immutable.ImmutableArray<TypeParameterVariance>?
-        LookupTypeParameterVariances(string typeName, SemanticContext context)
-    {
-        // `list`/`set`/`dict` resolve here through the BuiltinRegistry, which reads variance off the
-        // CLR type — so this validator and `TypeChecker.TypeArgumentsSatisfyVariance` agree on what
-        // `list[T]` admits by construction, from one declaration (#1748).
-        var typeSymbol = context.SymbolTable.LookupType(typeName);
-        if (typeSymbol != null && typeSymbol.TypeParameters.Count > 0)
-        {
-            var builder = System.Collections.Immutable.ImmutableArray.CreateBuilder<TypeParameterVariance>(
-                typeSymbol.TypeParameters.Count);
-            foreach (var tp in typeSymbol.TypeParameters)
-            {
-                builder.Add(tp.Variance);
-            }
-            return builder.MoveToImmutable();
-        }
-
-        return null;
     }
 
     /// <summary>
