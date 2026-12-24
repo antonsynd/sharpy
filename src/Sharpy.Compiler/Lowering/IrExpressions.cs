@@ -77,53 +77,11 @@ internal sealed record IrIndexAccess(
 }
 
 /// <summary>
-/// A lowered call. Carries the lowering facts that today live node-keyed in
-/// <c>SemanticInfo</c>: the resolved <see cref="Target"/> (<c>_callTargets</c>), the
-/// <see cref="ExtensionDispatch"/> decision (<c>_staticExtensionDispatches</c>) that routes a
-/// shadowed <c>str</c> method to its extension class, and the <see cref="ResolvedClrMemberName"/>
-/// (<c>_resolvedClrMemberNames</c>) that preserves CLR acronym casing without reflecting.
-/// </summary>
-/// <param name="Receiver">The lowered receiver for a method call, or <c>null</c> for a free call.</param>
-/// <param name="Target">The resolved function symbol, when the call bound to one.</param>
-/// <param name="Arguments">The lowered positional arguments.</param>
-/// <param name="ExtensionDispatch">Set when the call must emit as a static extension-method
-/// invocation (<c>global::Ext.Method(receiver, args...)</c>) rather than the instance form.</param>
-/// <param name="ResolvedClrMemberName">The original CLR member name to emit, when acronym casing
-/// must be preserved; otherwise <c>null</c> (ordinary name mangling applies).</param>
-/// <param name="Type">The call's result type.</param>
-/// <param name="Span">The originating source span.</param>
-internal sealed record IrCall(
-    IrExpression? Receiver,
-    FunctionSymbol? Target,
-    ImmutableArray<IrExpression> Arguments,
-    StaticExtensionDispatch? ExtensionDispatch,
-    string? ResolvedClrMemberName,
-    SemanticType? Type,
-    TextSpan Span) : IrExpression(Type, Span)
-{
-    /// <inheritdoc/>
-    public override ImmutableArray<IrNode> Children
-    {
-        get
-        {
-            var builder = ImmutableArray.CreateBuilder<IrNode>(
-                Arguments.Length + (Receiver is null ? 0 : 1));
-            if (Receiver is not null)
-                builder.Add(Receiver);
-            foreach (var argument in Arguments)
-                builder.Add(argument);
-            return builder.ToImmutable();
-        }
-    }
-}
-
-/// <summary>
 /// A lowered member access (<c>obj.member</c>) that carries the member-keyed lowering facts today
 /// held in <c>SemanticInfo</c>: the <see cref="ExtensionDispatch"/> decision
 /// (<c>_staticExtensionDispatches</c>) that routes a shadowed <c>str</c> method to its extension
 /// class, and the <see cref="ResolvedClrMemberName"/> (<c>_resolvedClrMemberNames</c>) that preserves
-/// CLR acronym casing without reflecting. Both are keyed by the member-access node, so they live here
-/// rather than on <see cref="IrCall"/>.
+/// CLR acronym casing without reflecting. Both are keyed by the member-access node.
 /// </summary>
 /// <param name="Receiver">The lowered receiver (the <c>obj</c> in <c>obj.member</c>).</param>
 /// <param name="ExtensionDispatch">Set when a method call on this member access must emit as a static
