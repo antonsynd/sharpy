@@ -156,12 +156,7 @@ internal partial class RoslynEmitter
                     // #1770). One seam for every declaration site: LocalDeclarationType.
                     var declType = LocalDeclarationType(DeclaredTargetSymbol(name), GetExpressionSemanticType(assign.Value));
 
-                    var declaration = VariableDeclaration(declType)
-                        .WithVariables(SingletonSeparatedList(
-                            VariableDeclarator(EscapedIdentifier(varName))
-                                .WithInitializer(EqualsValueClause(value))));
-
-                    return LocalDeclarationStatement(declaration);
+                    return DeclareLocal(declType, EscapedIdentifier(varName), value);
                 }
             }
             else
@@ -404,11 +399,8 @@ internal partial class RoslynEmitter
                 var starStmts = new List<StatementSyntax>();
                 var starTempVar = $"__t{_tempVarCounter++}";
                 var starTupleType = GetExpressionSemanticType(assign.Value);
-                starStmts.Add(LocalDeclarationStatement(
-                    VariableDeclaration(LocalDeclarationType(target: null, starTupleType))
-                        .WithVariables(SingletonSeparatedList(
-                            VariableDeclarator(EscapedIdentifier(starTempVar))
-                                .WithInitializer(EqualsValueClause(value))))));
+                starStmts.Add(DeclareLocal(
+                    LocalDeclarationType(target: null, starTupleType), EscapedIdentifier(starTempVar), value));
 
                 GenerateUnpackingStores(tuple.Elements, starTempVar, starTupleType, starStmts);
 
@@ -505,11 +497,8 @@ internal partial class RoslynEmitter
                     {
                         // ValueTuple RHS — use .ItemN access (common case: a, b = b, a + b)
                         var mixedTempName = $"__t{_tempVarCounter++}";
-                        stmts.Add(LocalDeclarationStatement(
-                            VariableDeclaration(LocalDeclarationType(target: null, rhsType))
-                                .WithVariables(SingletonSeparatedList(
-                                    VariableDeclarator(EscapedIdentifier(mixedTempName))
-                                        .WithInitializer(EqualsValueClause(value))))));
+                        stmts.Add(DeclareLocal(
+                            LocalDeclarationType(target: null, rhsType), EscapedIdentifier(mixedTempName), value));
 
                         for (int i = 0; i < identifiers.Count; i++)
                         {
@@ -528,11 +517,9 @@ internal partial class RoslynEmitter
                             else
                             {
                                 var varName = GetMangledVariableName(id, isNewDeclaration: true);
-                                stmts.Add(LocalDeclarationStatement(
-                                    VariableDeclaration(LocalDeclarationType(DeclaredTargetSymbol(id), valueType: null))
-                                        .WithVariables(SingletonSeparatedList(
-                                            VariableDeclarator(EscapedIdentifier(varName))
-                                                .WithInitializer(EqualsValueClause(itemAccess))))));
+                                stmts.Add(DeclareLocal(
+                                    LocalDeclarationType(DeclaredTargetSymbol(id), valueType: null),
+                                    EscapedIdentifier(varName), itemAccess));
                             }
                         }
                     }
@@ -566,11 +553,9 @@ internal partial class RoslynEmitter
                             else
                             {
                                 var varName = GetMangledVariableName(id, isNewDeclaration: true);
-                                stmts.Add(LocalDeclarationStatement(
-                                    VariableDeclaration(LocalDeclarationType(DeclaredTargetSymbol(id), valueType: null))
-                                        .WithVariables(SingletonSeparatedList(
-                                            VariableDeclarator(EscapedIdentifier(varName))
-                                                .WithInitializer(EqualsValueClause(tempRef))))));
+                                stmts.Add(DeclareLocal(
+                                    LocalDeclarationType(DeclaredTargetSymbol(id), valueType: null),
+                                    EscapedIdentifier(varName), tempRef));
                             }
                         }
                     }
@@ -587,11 +572,8 @@ internal partial class RoslynEmitter
             var unpackStmts = new List<StatementSyntax>();
             var tempVarName = $"__t{_tempVarCounter++}";
             var complexTupleType = GetExpressionSemanticType(assign.Value);
-            unpackStmts.Add(LocalDeclarationStatement(
-                VariableDeclaration(LocalDeclarationType(target: null, complexTupleType))
-                    .WithVariables(SingletonSeparatedList(
-                        VariableDeclarator(EscapedIdentifier(tempVarName))
-                            .WithInitializer(EqualsValueClause(value))))));
+            unpackStmts.Add(DeclareLocal(
+                LocalDeclarationType(target: null, complexTupleType), EscapedIdentifier(tempVarName), value));
             GenerateUnpackingStores(tuple.Elements, tempVarName, complexTupleType, unpackStmts);
 
             // Hoist all but the last statement; return the last as the result
@@ -794,14 +776,7 @@ internal partial class RoslynEmitter
             return generated;
         }
 
-        var tempName = $"__aug{_tempVarCounter++}";
-        HoistEvaluation(LocalDeclarationStatement(
-            VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(tempName))
-                        .WithInitializer(EqualsValueClause(generated))))));
-
-        return IdentifierName(tempName);
+        return HoistToTemp(EscapedIdentifier($"__aug{_tempVarCounter++}"), generated);
     }
 
     /// <summary>
@@ -1156,12 +1131,8 @@ internal partial class RoslynEmitter
         // the flagged local has no genuine violation). Stores set it, runtime-checked reads test it.
         if (localCodeGenInfo is { HasRuntimeAssignedFlag: true } flagInfo)
         {
-            HoistDeclaration(LocalDeclarationStatement(
-                VariableDeclaration(PredefinedType(Token(SyntaxKind.BoolKeyword)))
-                    .WithVariables(SingletonSeparatedList(
-                        VariableDeclarator(Identifier(RuntimeAssignedFlagName(flagInfo)))
-                            .WithInitializer(EqualsValueClause(
-                                LiteralExpression(SyntaxKind.FalseLiteralExpression)))))));
+            HoistDeclaration(DeclareLocal(PredefinedType(Token(SyntaxKind.BoolKeyword)),
+                Identifier(RuntimeAssignedFlagName(flagInfo)), LiteralExpression(SyntaxKind.FalseLiteralExpression)));
         }
 
         return LocalDeclarationStatement(declaration)
@@ -1418,11 +1389,9 @@ internal partial class RoslynEmitter
                     }
 
                     var varName = GetMangledVariableName(id, isNewDeclaration: true);
-                    return LocalDeclarationStatement(
-                        VariableDeclaration(LocalDeclarationType(DeclaredTargetSymbol(id), valueType: null))
-                            .WithVariables(SingletonSeparatedList(
-                                VariableDeclarator(EscapedIdentifier(varName))
-                                    .WithInitializer(EqualsValueClause(value)))));
+                    return DeclareLocal(
+                        LocalDeclarationType(DeclaredTargetSymbol(id), valueType: null),
+                        EscapedIdentifier(varName), value);
                 }
 
             case IndexAccess indexAccess:
@@ -1470,11 +1439,8 @@ internal partial class RoslynEmitter
                     var stmts = new List<StatementSyntax>();
                     var tempVarName = $"__t{_tempVarCounter++}";
                     var tupleTargetType = GetExpressionSemanticType(target);
-                    stmts.Add(LocalDeclarationStatement(
-                        VariableDeclaration(LocalDeclarationType(target: null, tupleTargetType))
-                            .WithVariables(SingletonSeparatedList(
-                                VariableDeclarator(EscapedIdentifier(tempVarName))
-                                    .WithInitializer(EqualsValueClause(value))))));
+                    stmts.Add(DeclareLocal(
+                        LocalDeclarationType(target: null, tupleTargetType), EscapedIdentifier(tempVarName), value));
 
                     GenerateUnpackingStores(tuple.Elements, tempVarName, tupleTargetType, stmts);
 

@@ -168,25 +168,14 @@ internal partial class RoslynEmitter
 
         var statements = new List<StatementSyntax>(arms.Count + 3);
 
-        statements.Add(LocalDeclarationStatement(
-            VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(subjectName))
-                        .WithInitializer(EqualsValueClause(scrutineeExpr))))));
+        statements.Add(DeclareVar(EscapedIdentifier(subjectName), scrutineeExpr));
 
-        statements.Add(LocalDeclarationStatement(
-            VariableDeclaration(PredefinedType(Token(SyntaxKind.BoolKeyword)))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(takenName))
-                        .WithInitializer(EqualsValueClause(
-                            LiteralExpression(SyntaxKind.FalseLiteralExpression)))))));
+        statements.Add(DeclareLocal(PredefinedType(Token(SyntaxKind.BoolKeyword)), EscapedIdentifier(takenName),
+            LiteralExpression(SyntaxKind.FalseLiteralExpression)));
 
         var notTaken = PrefixUnaryExpression(SyntaxKind.LogicalNotExpression,
             EscapedIdentifierName(takenName));
-        var markTaken = ExpressionStatement(
-            AssignmentExpression(SyntaxKind.SimpleAssignmentExpression,
-                EscapedIdentifierName(takenName),
-                LiteralExpression(SyntaxKind.TrueLiteralExpression)));
+        var markTaken = AssignTemp(takenName, LiteralExpression(SyntaxKind.TrueLiteralExpression));
 
         foreach (var arm in arms)
         {
@@ -1154,30 +1143,18 @@ internal partial class RoslynEmitter
         var valueName = GenerateTempVarName("matchValue");
         var takenName = GenerateTempVarName("matchTaken");
 
-        HoistEvaluation(LocalDeclarationStatement(
-            VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(subjectName))
-                        .WithInitializer(EqualsValueClause(scrutineeExpr))))));
+        HoistEvaluation(DeclareVar(EscapedIdentifier(subjectName), scrutineeExpr));
 
         // `= default!` rather than a bare declaration: the trailing `if (!taken) throw` guarantees
         // no arm-less read at runtime, but C#'s definite-assignment analysis cannot correlate the
         // flag with the assignments and reports CS0165 without an initializer.
-        HoistEvaluation(LocalDeclarationStatement(
-            VariableDeclaration(_typeMapper.MapSemanticType(resultType))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(valueName))
-                        .WithInitializer(EqualsValueClause(
-                            PostfixUnaryExpression(
-                                SyntaxKind.SuppressNullableWarningExpression,
-                                LiteralExpression(SyntaxKind.DefaultLiteralExpression))))))));
+        HoistEvaluation(DeclareLocal(_typeMapper.MapSemanticType(resultType), EscapedIdentifier(valueName),
+            PostfixUnaryExpression(
+                SyntaxKind.SuppressNullableWarningExpression,
+                LiteralExpression(SyntaxKind.DefaultLiteralExpression))));
 
-        HoistEvaluation(LocalDeclarationStatement(
-            VariableDeclaration(PredefinedType(Token(SyntaxKind.BoolKeyword)))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(takenName))
-                        .WithInitializer(EqualsValueClause(
-                            LiteralExpression(SyntaxKind.FalseLiteralExpression)))))));
+        HoistEvaluation(DeclareLocal(PredefinedType(Token(SyntaxKind.BoolKeyword)), EscapedIdentifier(takenName),
+            LiteralExpression(SyntaxKind.FalseLiteralExpression)));
 
         var notTaken = PrefixUnaryExpression(SyntaxKind.LogicalNotExpression,
             EscapedIdentifierName(takenName));
@@ -1196,18 +1173,14 @@ internal partial class RoslynEmitter
             // The selected arm marks itself taken, runs the result's hoists, then stores the value.
             var selectedBody = new List<StatementSyntax>(arm.Body.Count + 2)
             {
-                ExpressionStatement(AssignmentExpression(SyntaxKind.SimpleAssignmentExpression,
-                    EscapedIdentifierName(takenName),
-                    LiteralExpression(SyntaxKind.TrueLiteralExpression)))
+                AssignTemp(takenName, LiteralExpression(SyntaxKind.TrueLiteralExpression))
             };
             selectedBody.AddRange(arm.Body);
             // A raising arm (#2190) throws instead of storing: C# admits a throw expression in a
             // switch-expression arm but not as an assignment's right-hand side (CS8115).
             selectedBody.Add(armThrows[i]
                 ? ThrowStatement(armResults[i])
-                : ExpressionStatement(
-                    AssignmentExpression(SyntaxKind.SimpleAssignmentExpression,
-                        EscapedIdentifierName(valueName), armResults[i])));
+                : AssignTemp(valueName, armResults[i]));
 
             if (arm.Guard == null)
             {

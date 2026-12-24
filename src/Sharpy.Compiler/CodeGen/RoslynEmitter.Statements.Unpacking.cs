@@ -110,11 +110,8 @@ internal partial class RoslynEmitter
             if (elements[i] is TupleLiteral nested)
             {
                 var tempVarName = $"__t{_tempVarCounter++}";
-                statements.Add(LocalDeclarationStatement(
-                    VariableDeclaration(LocalDeclarationType(target: null, elemSourceType))
-                        .WithVariables(SingletonSeparatedList(
-                            VariableDeclarator(EscapedIdentifier(tempVarName))
-                                .WithInitializer(EqualsValueClause(valueExpr))))));
+                statements.Add(DeclareLocal(
+                    LocalDeclarationType(target: null, elemSourceType), EscapedIdentifier(tempVarName), valueExpr));
                 GenerateUnpackingStores(nested.Elements, tempVarName, elemSourceType, statements);
             }
             else

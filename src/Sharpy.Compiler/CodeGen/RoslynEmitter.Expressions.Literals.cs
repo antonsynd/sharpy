@@ -183,11 +183,7 @@ internal partial class RoslynEmitter
                     {
                         // Hoist the spread expression into a temp to avoid duplicate evaluation
                         var tempName = GenerateTempVarName("tspread");
-                        HoistEvaluation(LocalDeclarationStatement(
-                            VariableDeclaration(IdentifierName("var"))
-                                .WithVariables(SingletonSeparatedList(
-                                    VariableDeclarator(EscapedIdentifier(tempName))
-                                        .WithInitializer(EqualsValueClause(spreadExpr))))));
+                        HoistEvaluation(DeclareVar(EscapedIdentifier(tempName), spreadExpr));
 
                         for (int i = 0; i < tt.ElementTypes.Count; i++)
                         {
@@ -780,15 +776,10 @@ internal partial class RoslynEmitter
                 ? _typeMapper.MapSemanticType(hoistValueType)
                 : IdentifierName("object");
 
-        HoistDeclaration(
-            LocalDeclarationStatement(
-                VariableDeclaration(declType)
-                    .WithVariables(SingletonSeparatedList(
-                        VariableDeclarator(EscapedIdentifier(varName))
-                            .WithInitializer(EqualsValueClause(
-                                PostfixUnaryExpression(
-                                    SyntaxKind.SuppressNullableWarningExpression,
-                                    LiteralExpression(SyntaxKind.DefaultLiteralExpression))))))));
+        HoistDeclaration(DeclareLocal(declType, EscapedIdentifier(varName),
+            PostfixUnaryExpression(
+                SyntaxKind.SuppressNullableWarningExpression,
+                LiteralExpression(SyntaxKind.DefaultLiteralExpression))));
 
         return ParenthesizedExpression(
             AssignmentExpression(
@@ -815,13 +806,8 @@ internal partial class RoslynEmitter
         var tempName = GenerateTempVarName("spread");
 
         // var __spread_N = new CollectionType();
-        HoistEvaluation(LocalDeclarationStatement(
-            VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(tempName))
-                        .WithInitializer(EqualsValueClause(
-                            ObjectCreationExpression(collectionType)
-                                .WithArgumentList(ArgumentList())))))));
+        HoistEvaluation(DeclareVar(EscapedIdentifier(tempName),
+            ObjectCreationExpression(collectionType).WithArgumentList(ArgumentList())));
 
         foreach (var element in elements)
         {
@@ -832,11 +818,7 @@ internal partial class RoslynEmitter
                 {
                     // Tuple spread: expand to individual .Add(tup.ItemN) calls
                     var tupTemp = GenerateTempVarName("tspread");
-                    HoistEvaluation(LocalDeclarationStatement(
-                        VariableDeclaration(IdentifierName("var"))
-                            .WithVariables(SingletonSeparatedList(
-                                VariableDeclarator(EscapedIdentifier(tupTemp))
-                                    .WithInitializer(EqualsValueClause(GenerateExpression(spread.Value)))))));
+                    HoistEvaluation(DeclareVar(EscapedIdentifier(tupTemp), GenerateExpression(spread.Value)));
                     for (int i = 0; i < tupleType.ElementTypes.Count; i++)
                     {
                         HoistEvaluation(ExpressionStatement(
@@ -893,13 +875,8 @@ internal partial class RoslynEmitter
         var tempName = GenerateTempVarName("spread");
 
         // var __spread_N = new DictType();
-        HoistEvaluation(LocalDeclarationStatement(
-            VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(tempName))
-                        .WithInitializer(EqualsValueClause(
-                            ObjectCreationExpression(dictType)
-                                .WithArgumentList(ArgumentList())))))));
+        HoistEvaluation(DeclareVar(EscapedIdentifier(tempName),
+            ObjectCreationExpression(dictType).WithArgumentList(ArgumentList())));
 
         foreach (var entry in entries)
         {

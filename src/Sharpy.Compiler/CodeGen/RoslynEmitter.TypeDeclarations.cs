@@ -245,15 +245,8 @@ internal partial class RoslynEmitter
             var lbParamName = paramName + LateBoundSuffix;
             var defaultExpr = GenerateExpression(param.DefaultValue);
 
-            yield return LocalDeclarationStatement(
-                VariableDeclaration(IdentifierName("var"),
-                    SingletonSeparatedList(
-                        VariableDeclarator(EscapedIdentifier(paramName))
-                            .WithInitializer(EqualsValueClause(
-                                BinaryExpression(
-                                    SyntaxKind.CoalesceExpression,
-                                    IdentifierName(lbParamName),
-                                    defaultExpr))))));
+            yield return DeclareVar(EscapedIdentifier(paramName),
+                BinaryExpression(SyntaxKind.CoalesceExpression, IdentifierName(lbParamName), defaultExpr));
         }
     }
 

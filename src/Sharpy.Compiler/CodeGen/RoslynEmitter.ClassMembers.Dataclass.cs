@@ -403,13 +403,8 @@ internal partial class RoslynEmitter
             var stmts = new List<StatementSyntax>();
 
             // var hc = new HashCode();
-            stmts.Add(LocalDeclarationStatement(
-                VariableDeclaration(IdentifierName("var"))
-                    .WithVariables(SingletonSeparatedList(
-                        VariableDeclarator("hc")
-                            .WithInitializer(EqualsValueClause(
-                                ObjectCreationExpression(IdentifierName("HashCode"))
-                                    .WithArgumentList(ArgumentList())))))));
+            stmts.Add(DeclareVar(Identifier("hc"),
+                ObjectCreationExpression(IdentifierName("HashCode")).WithArgumentList(ArgumentList())));
 
             // hc.Add(Field) for each field
             foreach (var f in fields)

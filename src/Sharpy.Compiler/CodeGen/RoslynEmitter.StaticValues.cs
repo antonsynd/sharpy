@@ -813,9 +813,8 @@ internal partial class RoslynEmitter
         var commit = GuardedMember(target, GuardedCommitSuffix, operand);
         if (AsyncGuardedUseOf(operand) == AsyncGuardedUseKind.OutOperand)
         {
-            HoistEvaluation(LocalDeclarationStatement(VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(VariableDeclarator(Identifier(spill))
-                    .WithInitializer(EqualsValueClause(InvocationExpression(GuardedMember(target, GuardedPickSuffix, operand))))))));
+            HoistEvaluation(DeclareVar(Identifier(spill),
+                InvocationExpression(GuardedMember(target, GuardedPickSuffix, operand))));
             var placeholder = $"__outOperand{_tempVarCounter++}";
             (_outCommits ??= new()).Add(new OutCommit(commit, spill, GuardedMember(target, GuardedFieldSuffix, operand), placeholder));
             return IdentifierName(placeholder);

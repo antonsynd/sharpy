@@ -368,13 +368,8 @@ internal partial class RoslynEmitter
         var dictType = TypeSyntaxMapper.QualifiedGenericName(CSharpTypeNames.SharpyDict, kTypeSyntax, vTypeSyntax);
 
         // var __comp_N = new Dict<K,V>();
-        var tempDecl = LocalDeclarationStatement(
-            VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(tempName))
-                        .WithInitializer(EqualsValueClause(
-                            ObjectCreationExpression(dictType)
-                                .WithArgumentList(ArgumentList()))))));
+        var tempDecl = DeclareVar(EscapedIdentifier(tempName),
+            ObjectCreationExpression(dictType).WithArgumentList(ArgumentList()));
 
         // Loop targets are bound BEFORE the spread expression is generated, in source order, because
         // the spread READS them: `{**d for d in dicts}` emits `d`, and if the binding has not yet
@@ -453,8 +448,7 @@ internal partial class RoslynEmitter
         }
 
         HoistEvaluation(tempDecl);
-        foreach (var s in currentBody)
-            HoistEvaluation(s);
+        HoistEvaluations(currentBody);
 
         return IdentifierName(tempName);
     }
@@ -548,11 +542,7 @@ internal partial class RoslynEmitter
             var sourceDeclType = sizedSourceType is GenericType
                 ? _typeMapper.MapSemanticType(sizedSourceType)
                 : IdentifierName("var");
-            sourceDecl = LocalDeclarationStatement(
-                VariableDeclaration(sourceDeclType)
-                    .WithVariables(SingletonSeparatedList(
-                        VariableDeclarator(EscapedIdentifier(sourceTempName))
-                            .WithInitializer(EqualsValueClause(sourceExpr)))));
+            sourceDecl = DeclareLocal(sourceDeclType, EscapedIdentifier(sourceTempName), sourceExpr);
             // ((global::Sharpy.ISized)__src_N).Count — List<T> implements Count only explicitly
             // (per interface), so a plain __src_N.Count would bind to LINQ's Count() method group;
             // the ISized cast reads the public interface property directly, uniformly for every
@@ -567,13 +557,8 @@ internal partial class RoslynEmitter
         }
 
         // var __comp_N = new CollectionType(<capacity?>);
-        var tempDecl = LocalDeclarationStatement(
-            VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(tempName))
-                        .WithInitializer(EqualsValueClause(
-                            ObjectCreationExpression(collectionType)
-                                .WithArgumentList(capacityArgs))))));
+        var tempDecl = DeclareVar(EscapedIdentifier(tempName),
+            ObjectCreationExpression(collectionType).WithArgumentList(capacityArgs));
 
         // Comprehension loop variables are scoped to the comprehension: they must neither collide
         // with nor leak into the enclosing scope (Python semantics). Snapshot the variable-version
@@ -717,14 +702,12 @@ internal partial class RoslynEmitter
         // Hoist: presized source temp (single-for) + temp declaration + outermost loop
         if (sourceDecl != null)
         {
-            foreach (var s in sourceHoisted!)
-                HoistEvaluation(s);
+            HoistEvaluations(sourceHoisted!);
             HoistEvaluation(sourceDecl);
         }
 
         HoistEvaluation(tempDecl);
-        foreach (var s in currentBody)
-            HoistEvaluation(s);
+        HoistEvaluations(currentBody);
 
         return IdentifierName(tempName);
     }
@@ -779,8 +762,8 @@ internal partial class RoslynEmitter
         switch (target)
         {
             case Identifier id:
-                statements.Add(DeclareComprehensionVar(
-                    GetMangledVariableName(id, isNewDeclaration: true),
+                statements.Add(DeclareVar(
+                    EscapedIdentifier(GetMangledVariableName(id, isNewDeclaration: true)),
                     IdentifierName(sourceVar)));
                 break;
 
@@ -818,15 +801,5 @@ internal partial class RoslynEmitter
                 throw new InvalidOperationException(
                     $"ICE: unsupported comprehension loop target kind '{target.GetType().Name}'");
         }
-    }
-
-    /// <summary>Builds <c>var {name} = {initializer};</c> and marks <paramref name="name"/> declared.</summary>
-    private StatementSyntax DeclareComprehensionVar(string name, ExpressionSyntax initializer)
-    {
-        return LocalDeclarationStatement(
-            VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(name))
-                        .WithInitializer(EqualsValueClause(initializer)))));
     }
 }

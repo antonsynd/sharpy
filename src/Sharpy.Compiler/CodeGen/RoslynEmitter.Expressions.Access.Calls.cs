@@ -1134,13 +1134,7 @@ internal partial class RoslynEmitter
         var operand = generated;
         if (operand is not IdentifierNameSyntax)
         {
-            var tempName = GenerateTempVarName("tuple_iter");
-            HoistEvaluation(LocalDeclarationStatement(
-                VariableDeclaration(IdentifierName("var"))
-                    .WithVariables(SingletonSeparatedList(
-                        VariableDeclarator(Identifier(tempName))
-                            .WithInitializer(EqualsValueClause(generated))))));
-            operand = IdentifierName(tempName);
+            operand = HoistToTemp(Identifier(GenerateTempVarName("tuple_iter")), generated);
         }
 
         var members = new List<ExpressionSyntax>();
@@ -1195,11 +1189,7 @@ internal partial class RoslynEmitter
                     // f(*(a, b, c)) → f(tuple.Item1, tuple.Item2, tuple.Item3)
                     // Use a temp var to avoid evaluating spread.Value multiple times
                     var tempName = GenerateTempVarName("spread");
-                    HoistEvaluation(LocalDeclarationStatement(
-                        VariableDeclaration(IdentifierName("var"))
-                            .WithVariables(SingletonSeparatedList(
-                                VariableDeclarator(Identifier(tempName))
-                                    .WithInitializer(EqualsValueClause(spreadExpr))))));
+                    HoistEvaluation(DeclareVar(Identifier(tempName), spreadExpr));
 
                     for (int i = 0; i < tupleType.ElementTypes.Count; i++)
                     {
@@ -1516,12 +1506,6 @@ internal partial class RoslynEmitter
             return generated;
         }
 
-        var tempName = GenerateTempVarName("partialArg");
-        HoistEvaluation(LocalDeclarationStatement(
-            VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(Identifier(tempName))
-                        .WithInitializer(EqualsValueClause(generated))))));
-        return IdentifierName(tempName);
+        return HoistToTemp(Identifier(GenerateTempVarName("partialArg")), generated);
     }
 }

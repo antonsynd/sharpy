@@ -164,6 +164,23 @@ internal partial class RoslynEmitter : ICodeEmitter
     private void HoistEvaluation(StatementSyntax stmt)
         => _sinks.Peek().Evaluations.Add(stmt);
 
+    /// <summary>Re-hoists captured evaluation statements into the enclosing sink, in order.</summary>
+    private void HoistEvaluations(List<StatementSyntax> stmts)
+    {
+        foreach (var stmt in stmts)
+            HoistEvaluation(stmt);
+    }
+
+    /// <summary>
+    /// Hoists <c>var name = value;</c> as an evaluation and returns the read of it. The caller allocates
+    /// the name and generates the value first, in the order it needs.
+    /// </summary>
+    private IdentifierNameSyntax HoistToTemp(SyntaxToken name, ExpressionSyntax value)
+    {
+        HoistEvaluation(DeclareVar(name, value));
+        return IdentifierName(name);
+    }
+
     /// <summary>
     /// Runs <paramref name="generate"/> under a manufactured evaluation sink and returns the
     /// evaluation statements it produced, for the caller to place where the construct evaluates
@@ -337,18 +354,11 @@ internal partial class RoslynEmitter : ICodeEmitter
 
         for (int i = 0; i < operands.Count; i++)
         {
-            foreach (var eval in capturedEvals[i])
-                HoistEvaluation(eval);
+            HoistEvaluations(capturedEvals[i]);
 
             if (needsCapture[i])
             {
-                var tempName = GenerateTempVarName("arg");
-                HoistEvaluation(LocalDeclarationStatement(
-                    VariableDeclaration(IdentifierName("var"))
-                        .WithVariables(SingletonSeparatedList(
-                            VariableDeclarator(Identifier(tempName))
-                                .WithInitializer(EqualsValueClause(results[i]))))));
-                results[i] = IdentifierName(tempName);
+                results[i] = HoistToTemp(Identifier(GenerateTempVarName("arg")), results[i]);
             }
         }
 
@@ -867,6 +877,25 @@ internal partial class RoslynEmitter : ICodeEmitter
         csharpName.StartsWith("@", StringComparison.Ordinal)
             ? Identifier(TriviaList(), SyntaxKind.IdentifierToken, csharpName, csharpName[1..], TriviaList())
             : Identifier(csharpName);
+
+    /// <summary>
+    /// Builds <c>T name = initializer;</c>. The caller passes the name token it means: a name that may
+    /// be <c>@</c>-escaped goes through <see cref="EscapedIdentifier"/>, whose ValueText differs from
+    /// <see cref="Identifier(string)"/>'s while the printed text does not.
+    /// </summary>
+    private static LocalDeclarationStatementSyntax DeclareLocal(
+        TypeSyntax type, SyntaxToken name, ExpressionSyntax initializer) =>
+        LocalDeclarationStatement(VariableDeclaration(type, SingletonSeparatedList(
+            VariableDeclarator(name, argumentList: null, EqualsValueClause(initializer)))));
+
+    /// <summary>Builds <c>var name = initializer;</c>. See <see cref="DeclareLocal"/> for the name token.</summary>
+    private static LocalDeclarationStatementSyntax DeclareVar(SyntaxToken name, ExpressionSyntax initializer) =>
+        DeclareLocal(IdentifierName("var"), name, initializer);
+
+    /// <summary>Builds <c>name = value;</c> for a generated temp.</summary>
+    private static ExpressionStatementSyntax AssignTemp(string name, ExpressionSyntax value) =>
+        ExpressionStatement(AssignmentExpression(
+            SyntaxKind.SimpleAssignmentExpression, EscapedIdentifierName(name), value));
 
     /// <summary>
     /// Identifier token for a type-parameter name, which — unlike every other name reaching the

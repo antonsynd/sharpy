@@ -860,11 +860,7 @@ internal partial class RoslynEmitter
         if (afterSet != null)
         {
             // var __old = _name;  (captured before the store, read inside after_set)
-            setterStatements.Add(LocalDeclarationStatement(
-                VariableDeclaration(IdentifierName("var"))
-                    .WithVariables(SingletonSeparatedList(
-                        VariableDeclarator(EscapedIdentifier(oldValueLocal))
-                            .WithInitializer(EqualsValueClause(IdentifierName(backingFieldName)))))));
+            setterStatements.Add(DeclareVar(EscapedIdentifier(oldValueLocal), IdentifierName(backingFieldName)));
         }
 
         if (beforeSet != null)

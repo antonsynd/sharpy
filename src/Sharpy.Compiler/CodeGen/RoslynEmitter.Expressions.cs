@@ -1097,12 +1097,7 @@ internal partial class RoslynEmitter
         var tempName = $"__qm_{_tempVarCounter++}";
 
         // Hoist: var __qm_N = operandExpr;
-        HoistEvaluation(
-            LocalDeclarationStatement(
-                VariableDeclaration(IdentifierName("var"))
-                    .WithVariables(SingletonSeparatedList(
-                        VariableDeclarator(Identifier(tempName))
-                            .WithInitializer(EqualsValueClause(operandExpr))))));
+        HoistEvaluation(DeclareVar(Identifier(tempName), operandExpr));
 
         if (operandType is ResultType resultType)
         {

@@ -549,12 +549,8 @@ internal partial class RoslynEmitter
         var flagName = GenerateTempVarName("loopCompleted");
         var outerStatements = new List<StatementSyntax>();
 
-        outerStatements.Add(LocalDeclarationStatement(
-            VariableDeclaration(PredefinedType(Token(SyntaxKind.BoolKeyword)))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(flagName))
-                        .WithInitializer(EqualsValueClause(
-                            LiteralExpression(SyntaxKind.TrueLiteralExpression)))))));
+        outerStatements.Add(DeclareLocal(PredefinedType(Token(SyntaxKind.BoolKeyword)), EscapedIdentifier(flagName),
+            LiteralExpression(SyntaxKind.TrueLiteralExpression)));
 
         // A break inside the body clears flagName via _loopElseFlags[whileStmt] (#1816), at any depth.
         _loopElseFlags[whileStmt] = flagName;
@@ -587,12 +583,8 @@ internal partial class RoslynEmitter
         var flagName = GenerateTempVarName("loopCompleted");
         var statements = new List<StatementSyntax>();
 
-        statements.Add(LocalDeclarationStatement(
-            VariableDeclaration(PredefinedType(Token(SyntaxKind.BoolKeyword)))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(flagName))
-                        .WithInitializer(EqualsValueClause(
-                            LiteralExpression(SyntaxKind.TrueLiteralExpression)))))));
+        statements.Add(DeclareLocal(PredefinedType(Token(SyntaxKind.BoolKeyword)), EscapedIdentifier(flagName),
+            LiteralExpression(SyntaxKind.TrueLiteralExpression)));
 
         // A break inside the body clears flagName via _loopElseFlags[whileStmt] (#1816), at any depth.
         _loopElseFlags[whileStmt] = flagName;
@@ -655,11 +647,8 @@ internal partial class RoslynEmitter
         var statements = new List<StatementSyntax>();
 
         // bool _loopCompleted = true;
-        statements.Add(LocalDeclarationStatement(
-            VariableDeclaration(PredefinedType(Token(SyntaxKind.BoolKeyword)))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(flagName))
-                        .WithInitializer(EqualsValueClause(LiteralExpression(SyntaxKind.TrueLiteralExpression)))))));
+        statements.Add(DeclareLocal(PredefinedType(Token(SyntaxKind.BoolKeyword)), EscapedIdentifier(flagName),
+            LiteralExpression(SyntaxKind.TrueLiteralExpression)));
 
         // foreach (...) { body } — a break inside clears flagName via _loopElseFlags[forStmt] (#1816),
         // at any depth (try/with/match), replacing the old if-only AST rewrite.
@@ -729,11 +718,7 @@ internal partial class RoslynEmitter
             {
                 // Variable is new - declare and initialize it inside the loop body
                 // This makes it a new variable scoped to the loop body, not the foreach iteration variable
-                loopVarInit = LocalDeclarationStatement(
-                    VariableDeclaration(IdentifierName("var"))
-                        .WithVariables(SingletonSeparatedList(
-                            VariableDeclarator(EscapedIdentifier(loopVar))
-                                .WithInitializer(EqualsValueClause(loopVarValue)))));
+                loopVarInit = DeclareVar(EscapedIdentifier(loopVar), loopVarValue);
             }
 
             var newBodyStatements = new List<StatementSyntax> { loopVarInit };
@@ -1184,14 +1169,10 @@ internal partial class RoslynEmitter
 
         if (localName != null)
         {
-            result.Add(LocalDeclarationStatement(
-                VariableDeclaration(exceptionType)
-                    .WithVariables(SingletonSeparatedList(
-                        VariableDeclarator(EscapedIdentifier(localName))
-                            .WithInitializer(EqualsValueClause(
-                                PostfixUnaryExpression(
-                                    SyntaxKind.SuppressNullableWarningExpression,
-                                    LiteralExpression(SyntaxKind.NullLiteralExpression))))))));
+            result.Add(DeclareLocal(exceptionType, EscapedIdentifier(localName),
+                PostfixUnaryExpression(
+                    SyntaxKind.SuppressNullableWarningExpression,
+                    LiteralExpression(SyntaxKind.NullLiteralExpression))));
         }
 
         // A FLAG, not a bare `try { body; throw ... } catch (E) { }`. The naive shape self-swallows:
@@ -1199,12 +1180,8 @@ internal partial class RoslynEmitter
         // AssertionError thrown at the end of the try is caught by the same catch, and a body that
         // raised nothing passes silently. The flag is read after the try, where no catch can reach it.
         var raisedFlag = GenerateTempVarName("raised");
-        result.Add(LocalDeclarationStatement(
-            VariableDeclaration(PredefinedType(Token(SyntaxKind.BoolKeyword)))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(Identifier(raisedFlag))
-                        .WithInitializer(EqualsValueClause(
-                            LiteralExpression(SyntaxKind.FalseLiteralExpression)))))));
+        result.Add(DeclareLocal(PredefinedType(Token(SyntaxKind.BoolKeyword)), Identifier(raisedFlag),
+            LiteralExpression(SyntaxKind.FalseLiteralExpression)));
 
         var catchBody = new List<StatementSyntax>
         {
@@ -1409,11 +1386,7 @@ internal partial class RoslynEmitter
         var statements = new List<StatementSyntax>();
 
         // var __ctx_N = expr;
-        statements.Add(LocalDeclarationStatement(
-            VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(ctxVarName))
-                        .WithInitializer(EqualsValueClause(contextExpr))))));
+        statements.Add(DeclareVar(EscapedIdentifier(ctxVarName), contextExpr));
 
         // Build the Enter() / AenterAsync() call
         ExpressionSyntax enterCall = InvocationExpression(
@@ -1431,21 +1404,13 @@ internal partial class RoslynEmitter
             var varName = withDunderSymbol != null
                 ? GetCSharpNameForSymbol(withDunderSymbol)
                 : GetMangledVariableName(dunId.Name, isNewDeclaration: true, isBacktickEscaped: dunId.IsNameBacktickEscaped);
-            statements.Add(LocalDeclarationStatement(
-                VariableDeclaration(IdentifierName("var"))
-                    .WithVariables(SingletonSeparatedList(
-                        VariableDeclarator(EscapedIdentifier(varName))
-                            .WithInitializer(EqualsValueClause(enterCall))))));
+            statements.Add(DeclareVar(EscapedIdentifier(varName), enterCall));
         }
         else if (item.Target != null)
         {
             // Non-identifier target: var __w = __ctx_N.Enter(); <GenerateStore(target, __w)>;
             var tempVar = GenerateTempVarName("withTarget");
-            statements.Add(LocalDeclarationStatement(
-                VariableDeclaration(IdentifierName("var"))
-                    .WithVariables(SingletonSeparatedList(
-                        VariableDeclarator(Identifier(tempVar))
-                            .WithInitializer(EqualsValueClause(enterCall))))));
+            statements.Add(DeclareVar(Identifier(tempVar), enterCall));
             statements.AddRange(GenerateWithTargetStore(item.Target, IdentifierName(tempVar)));
         }
         else
@@ -1504,11 +1469,8 @@ internal partial class RoslynEmitter
             QualifiedName(
                 AliasQualifiedName(IdentifierName(Token(SyntaxKind.GlobalKeyword)), IdentifierName("System")),
                 IdentifierName("Exception")));
-        var excDecl = LocalDeclarationStatement(
-            VariableDeclaration(excTypeSyntax)
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(excVarName))
-                        .WithInitializer(EqualsValueClause(LiteralExpression(SyntaxKind.NullLiteralExpression))))));
+        var excDecl = DeclareLocal(excTypeSyntax, EscapedIdentifier(excVarName),
+            LiteralExpression(SyntaxKind.NullLiteralExpression));
 
         // __e_N.GetType()
         var getTypeCall = InvocationExpression(
@@ -1532,11 +1494,7 @@ internal partial class RoslynEmitter
         ExpressionSyntax exitCallInCatchExpr = isAsync ? AwaitExpression(exitCallInCatch) : exitCallInCatch;
 
         // var __suppress_N = __ctx_N.Exit(...)
-        var suppressDecl = LocalDeclarationStatement(
-            VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(suppressVarName))
-                        .WithInitializer(EqualsValueClause(exitCallInCatchExpr)))));
+        var suppressDecl = DeclareVar(EscapedIdentifier(suppressVarName), exitCallInCatchExpr);
 
         // __exc_N = __e_N;
         var excAssign = ExpressionStatement(
@@ -1682,11 +1640,8 @@ internal partial class RoslynEmitter
     {
         // Generate: bool __trySucceeded = false;
         var flagName = GenerateTempVarName("trySucceeded");
-        var flagDecl = LocalDeclarationStatement(
-            VariableDeclaration(PredefinedType(Token(SyntaxKind.BoolKeyword)))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(flagName))
-                        .WithInitializer(EqualsValueClause(LiteralExpression(SyntaxKind.FalseLiteralExpression))))));
+        var flagDecl = DeclareLocal(PredefinedType(Token(SyntaxKind.BoolKeyword)), EscapedIdentifier(flagName),
+            LiteralExpression(SyntaxKind.FalseLiteralExpression));
 
         // Generate try body with flag set to true at the end.
         var tryBodyStatements = new List<StatementSyntax>();
@@ -1924,13 +1879,8 @@ internal partial class RoslynEmitter
         var catchBodyStatements = new List<StatementSyntax>();
 
         // var __allMatched_N = new System.Collections.Generic.List<System.Exception>();
-        catchBodyStatements.Add(LocalDeclarationStatement(
-            VariableDeclaration(SystemExceptionListType())
-            .WithVariables(SingletonSeparatedList(
-                VariableDeclarator(EscapedIdentifier(allMatchedVar))
-                    .WithInitializer(EqualsValueClause(
-                        ObjectCreationExpression(SystemExceptionListType())
-                        .WithArgumentList(ArgumentList())))))));
+        catchBodyStatements.Add(DeclareLocal(SystemExceptionListType(), EscapedIdentifier(allMatchedVar),
+            ObjectCreationExpression(SystemExceptionListType()).WithArgumentList(ArgumentList())));
 
         foreach (var handler in handlers)
         {
@@ -1957,11 +1907,7 @@ internal partial class RoslynEmitter
                     ofTypeCall,
                     IdentifierName("ToList")));
 
-            catchBodyStatements.Add(LocalDeclarationStatement(
-                VariableDeclaration(IdentifierName("var"))
-                    .WithVariables(SingletonSeparatedList(
-                        VariableDeclarator(EscapedIdentifier(matchedVar))
-                            .WithInitializer(EqualsValueClause(toListCall))))));
+            catchBodyStatements.Add(DeclareVar(EscapedIdentifier(matchedVar), toListCall));
 
             // if (__matched_N.Count > 0) { ... handler body ... }
             var ifCondition = BinaryExpression(
@@ -2012,11 +1958,7 @@ internal partial class RoslynEmitter
                         Argument(castCall)
                     })));
 
-                handlerBodyStatements.Add(LocalDeclarationStatement(
-                    VariableDeclaration(IdentifierName("var"))
-                        .WithVariables(SingletonSeparatedList(
-                            VariableDeclarator(EscapedIdentifier(asVar))
-                                .WithInitializer(EqualsValueClause(egCreation))))));
+                handlerBodyStatements.Add(DeclareVar(EscapedIdentifier(asVar), egCreation));
             }
 
             handlerBodyStatements.AddRange(GenerateSuite(handler.Body));
@@ -2056,11 +1998,7 @@ internal partial class RoslynEmitter
                                     Argument(IdentifierName(whereParam))))))))))),
                 IdentifierName("ToList")));
 
-        catchBodyStatements.Add(LocalDeclarationStatement(
-            VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(unmatchedVar))
-                        .WithInitializer(EqualsValueClause(whereCall))))));
+        catchBodyStatements.Add(DeclareVar(EscapedIdentifier(unmatchedVar), whereCall));
 
         // if (__unmatched.Count > 0) throw new System.AggregateException(__unmatched);
         var unmatchedCondition = BinaryExpression(
