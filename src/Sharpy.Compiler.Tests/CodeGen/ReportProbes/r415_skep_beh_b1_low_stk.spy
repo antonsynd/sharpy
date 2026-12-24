@@ -1,0 +1,32 @@
+from __future__ import opt_stack_collections
+
+def main() -> None:
+    for v in [1, 2]:
+        print(v)
+    for v in [3]:
+        for w in [v, 4]:
+            print(w)
+    else:
+        for q in [7]:
+            print(q)
+    e: list[int] = [8]
+    for v in [*e, 9]:
+        for w in [v]:
+            print(w)
+    for v in ([1, 2]):
+        for w in [v]:
+            print(w)
+    for s in [[z for z in [1, 2]], [5]]:
+        print(s)
+    for (a, b) in [(1, 2), (3, 4)]:
+        print(a, b)
+    for i in range(2):
+        for w in [i]:
+            print(w)
+    try:
+        for i in [1]:
+            print(i)
+    except ValueError:
+        print("no")
+    f = [x for x in [1, 2]]
+    print(f)

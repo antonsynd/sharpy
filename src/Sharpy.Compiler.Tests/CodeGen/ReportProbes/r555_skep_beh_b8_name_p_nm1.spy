@@ -1,0 +1,66 @@
+from dataclasses import dataclass
+const lower__c: int = 1
+const Mixed_C: int = 2
+Top__Var: int = 3
+topVar: int = 4
+type my__alias = int
+
+enum bad__Enum:
+    a__b = 1
+    lowerCase = 2
+    `esc__Mem` = 3
+    ___x___y = 4
+
+union u__Bad:
+    case a__b(Foo__Bar: int, _x__Y: int, camelCase: int)
+    case `esc__Case`(`Esc__Fld`: int)
+    case B(int)
+
+delegate bad__del(Par__Am: int, self: int, cls: int, `Ok__P`: int) -> int
+
+interface i__Thing:
+    def Do__It(self, __A__b__: int) -> int: ...
+
+struct s__t:
+    Foo__Bar: int
+
+class C__c:
+    ____: int = 1
+    ______: int = 1
+    __p__Q_: int = 2
+    a___b____c: int = 3
+    é__Ü: int = 3
+    Élan: int = 3
+    名__前: int = 3
+    property Get__Me: int = 3
+    event On__Evt: (int) -> None
+    def Mixed__Name__(self, Bad__P: int, `Ok__P`: int) -> int:
+        Loc__al = 3
+        Decl__v: int = 3
+        for (I__x, (J__y, `K__z`)) in [(1, (2, 3))]:
+            print(J__y)
+        for For__T in [1]:
+            print(For__T)
+        try:
+            print(1)
+        except ValueError as E__x:
+            pass
+        except Exception as `E__y`:
+            pass
+        with open("x") as W__a, open("y") as w__b:
+            pass
+        return 1
+    def __Weird__(self) -> int:
+        return 1
+    def self(cls, self2: int, Self: int) -> int:
+        return 1
+    def `foo__Bar`(self) -> int:
+        return 1
+
+def Free__Fn(self: int, cls: int, Cls: int) -> int:
+    def inner__F(cls: int) -> int:
+        return cls
+    return inner__F(self)
+
+def main():
+    pass

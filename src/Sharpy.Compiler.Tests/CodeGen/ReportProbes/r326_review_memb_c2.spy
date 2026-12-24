@@ -1,0 +1,12 @@
+@dataclass(frozen=True)
+class P:
+    x: int = 1
+    def m(self, v: int) -> None:
+        match v:
+            case 1:
+                self.x = 5
+            case _:
+                pass
+
+def main():
+    print(P().x)

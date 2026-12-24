@@ -1,0 +1,12 @@
+class C:
+    @abstract
+    def m(self) -> int: ...
+    @abstract
+    property p: int
+    @abstract
+    event e: (int) -> None
+    class N:
+        @abstract
+        def k(self) -> int: ...
+def main() -> None:
+    pass

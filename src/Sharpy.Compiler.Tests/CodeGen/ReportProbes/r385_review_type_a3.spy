@@ -1,0 +1,7 @@
+struct S:
+    x: int
+    @abstract
+    def f(self) -> int
+
+def main() -> None:
+    print("ok")

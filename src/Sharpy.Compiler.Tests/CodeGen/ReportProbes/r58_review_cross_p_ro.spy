@@ -1,0 +1,15 @@
+class C:
+    property get v(self) -> int:
+        return 1
+
+    @readonly
+    property w: int = 1
+
+    def a(self) -> None:
+        for i in range(2):
+            pass
+        else:
+            self.w = 4
+
+def main():
+    C().a()

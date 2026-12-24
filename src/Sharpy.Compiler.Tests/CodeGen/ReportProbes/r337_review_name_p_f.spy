@@ -1,0 +1,19 @@
+class C:
+    property get area(self) -> int:
+        unused: int = 5
+        return 1
+    class D:
+        def m(self) -> int:
+            unused2: int = 5
+            return 1
+
+def lim(x: int) -> str:
+    bound: int = 5
+    match x:
+        case > 5:
+            return "gt"
+        case _:
+            return "le"
+
+def main():
+    print(C().area, lim(6))

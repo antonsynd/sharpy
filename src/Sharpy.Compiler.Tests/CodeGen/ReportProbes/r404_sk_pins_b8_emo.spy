@@ -1,0 +1,6 @@
+def main():
+    print(len("\ude00"))
+    print(len("a\ud83d\ude00b"))
+    __p__Q_ = 1
+    _x___Y: int = 2
+    print(__p__Q_ + _x___Y)

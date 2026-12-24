@@ -1,0 +1,11 @@
+enum Color:
+    RED = 1
+    BLUE = 2
+
+enum Shade:
+    DARK = 1
+    LIGHT = 2
+
+class H:
+    c: Color = Color.RED
+    s: Shade = Shade.DARK

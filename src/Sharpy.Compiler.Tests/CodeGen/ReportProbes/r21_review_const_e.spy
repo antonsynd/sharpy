@@ -1,0 +1,11 @@
+a: int = b
+b: int = a
+x: int = y
+y: int = x
+
+def h() -> None:
+    global x
+    (x, _) = (1, 2)
+
+def main() -> None:
+    print(1)

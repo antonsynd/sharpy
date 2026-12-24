@@ -1,0 +1,7 @@
+def main():
+    for q in [2 + 3]:
+        print(q)
+    p: int? = Some(3)
+    if p is not None:
+        p = 2 + 3
+        print(p)

@@ -1,0 +1,12 @@
+@must_use(1)
+@must_use(2)
+def a() -> int:
+    return 1
+@virtual(1)
+def b():
+    pass
+@must_use(1)
+def c() -> int:
+    return 1
+def main():
+    pass

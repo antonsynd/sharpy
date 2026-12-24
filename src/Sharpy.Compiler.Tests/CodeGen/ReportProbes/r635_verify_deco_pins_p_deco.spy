@@ -1,0 +1,65 @@
+@must_use(1)
+def a() -> int:
+    return 1
+
+@must_use(k=2)
+def b() -> int:
+    return 1
+
+@test.mark(3)
+def m1() -> None:
+    pass
+
+@test.mark(k=3)
+def m2() -> None:
+    pass
+
+@test.mark("c")
+@test
+def m3() -> None:
+    pass
+
+@test.mark("c")
+@test.skip("r")
+def m4() -> None:
+    pass
+
+class K:
+    @test(k=1)
+    @test.skip(k=1)
+    def t(self) -> None:
+        pass
+
+    @final
+    def f(self) -> None:
+        pass
+
+    @staticmethod
+    def s() -> None:
+        pass
+
+    @bogus
+    def u(self) -> None:
+        pass
+
+    @virtual
+    def __str__(self) -> str:
+        return "k"
+
+@test.collection(1)
+class Q:
+    pass
+
+@test.fixture
+def fx() -> int:
+    if True:
+        yield 1
+        yield 2
+
+@test.fixture
+def fy() -> int:
+    yield 1
+    yield 2
+
+def main() -> None:
+    a()

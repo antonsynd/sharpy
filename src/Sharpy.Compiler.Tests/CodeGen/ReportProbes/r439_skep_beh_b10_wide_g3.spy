@@ -1,0 +1,45 @@
+class Fz:
+    x: int = 1
+
+class Q:
+    @classmethod
+    def cm(cls) -> None:
+        pass
+    @staticmethod
+    def sm() -> None:
+        pass
+
+def va(*args: int) -> None:
+    pass
+
+def tw(k: int, b: bool) -> None:
+    print(-Fz())
+    for i in Fz():
+        pass
+    print(Fz()[0])
+    z = Fz()
+    z[0] = 1
+    print(len(z))
+    print([a for a in 3])
+    match b:
+        case True:
+            pass
+    r = match b:
+        case True: 1
+    r2 = match k:
+        case 1: 1
+
+struct SV:
+    a: int
+    def __init__(self, a: int):
+        self.a = a
+
+def sv() -> None:
+    p = SV(1)
+    q = p
+    print(q.a, len("aé\U0001F600"))
+    t = (1, 2, 3)
+    print(t[-1])
+
+def main():
+    pass

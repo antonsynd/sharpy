@@ -1,0 +1,5 @@
+def f(a: int, b: str => f"{c}", c: str => "z") -> None:
+    print(b)
+
+def main() -> None:
+    f(1)

@@ -1,0 +1,27 @@
+enum E:
+    A = 1
+    B = 7 // 2
+    C = (1, 2)
+    D = -A
+
+enum F:
+    A = 1
+    B = 1 + 2
+    C = 2 if 1 < 2 < 3 else 3
+
+const N: int = -K
+const K: int = 1 + 2
+const B: bool = 1 < K < 5
+const B2: bool = 0 < 2 in [1, 2]
+const G: int = K if B else N
+const G2: int = K if B2 else N
+
+def f(a: int = -K, b: bool = 1 < K < 5, c: bool = 0 < 2 in [1, 2], d: int = K if B else N, e: int = ~K, g: bool = not B2, h: int = K if B2 else 1, i: int = 1 + G2) -> None:
+    pass
+
+def r(a: int !str = Ok(1), b: int? = Some(1), c: int = None, d: int = None(), e: int | None = None, f: int? = None(), g: object = {1}, h: list[int] = [x for x in [1]], i: int = (lambda: 1)()) -> None:
+    pass
+
+def main() -> None:
+    k = lambda p: int = 7 // 2: p
+    print(1)

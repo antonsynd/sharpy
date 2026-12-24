@@ -1,0 +1,15 @@
+class C:
+    @static
+    def s() -> int:
+        return 1
+    @static
+    def `foo__Bar`(self: int) -> int:
+        return self
+
+def f(*args: int) -> int:
+    return len("a😀b😀") + len("\U0001F600")
+
+def main():
+    print(C.s(), f(1,2))
+    t = (1, 2)
+    print(t[-1])

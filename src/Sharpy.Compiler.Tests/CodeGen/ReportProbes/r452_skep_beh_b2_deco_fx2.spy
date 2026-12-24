@@ -1,0 +1,9 @@
+@test.fixture
+def res() -> int:
+    try:
+        yield 1
+    finally:
+        print("down")
+
+def main():
+    print("ran")

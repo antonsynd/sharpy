@@ -1,0 +1,16 @@
+class D:
+    @readonly
+    property ro: int = 1
+    def m(self) -> None:
+        self.ro, y = 3, 4
+        print(y)
+
+@dataclass(frozen=True)
+class P:
+    x: int = 1
+    def m(self) -> None:
+        self.x, y = 2, 3
+        print(y)
+
+def main():
+    D().m()

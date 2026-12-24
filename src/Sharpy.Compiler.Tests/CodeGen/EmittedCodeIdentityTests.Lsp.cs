@@ -246,7 +246,8 @@ public partial class EmittedCodeIdentityTests
         void Write(string line) => answers.Append(Escaped(workspace.Normalize(line))).Append('\n');
         var analysis = (SemanticResult)Call(language, "GetAnalysisAsync", uri.ToString(), CancellationToken.None)!;
         var published = ((IEnumerable<PublishDiagnosticsParams>)Call(
-            Lsp.GetTypes().Single(t => t.Name == "DiagnosticPublisher"), "BuildPublications", uri.ToString(), analysis, Call(language, "GetSourceText", uri.ToString()), null, null)!).ToList();
+            Lsp.GetTypes().Single(t => t.Name == "DiagnosticPublisher"), "BuildPublications", uri.ToString(), analysis, Call(language, "GetSourceText", uri.ToString()), null, null)!)
+            .Select(p => p with { Diagnostics = new Container<Diagnostic>(InOneOrder(p.Diagnostics, d => d.Code?.String, d => (d.Range.Start.Line, d.Range.Start.Character))) }).ToList();
         answers.Append("== lsp publications\n");
         published.ForEach(p => Write(Json(p)));
 

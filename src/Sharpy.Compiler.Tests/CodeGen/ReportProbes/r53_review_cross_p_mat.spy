@@ -1,0 +1,19 @@
+def f(k: int) -> int:
+    return match k:
+        case 1: 10
+
+def main():
+    k = 2
+    match k:
+        case 1:
+            match k:
+                case _:
+                    print(1)
+                case 2:
+                    print(2)
+    try:
+        print(3)
+    except Exception:
+        print(4)
+    except ValueError:
+        print(5)

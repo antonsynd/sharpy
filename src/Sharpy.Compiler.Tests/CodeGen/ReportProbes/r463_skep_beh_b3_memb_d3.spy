@@ -1,0 +1,7 @@
+union U:
+    case K(x: int)
+    property init q(self, v: int):
+        pass
+
+def main():
+    print(1)

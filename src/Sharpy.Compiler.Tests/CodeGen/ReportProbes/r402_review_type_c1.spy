@@ -1,0 +1,15 @@
+interface I:
+    def `go`(self) -> int: ...
+    property `size`: int
+    event `changed`: Handler
+
+delegate Handler(x: int) -> None
+
+class S(I):
+    def go(self) -> int:
+        return 1
+    property size: int = 1
+    event changed: Handler
+
+def main() -> None:
+    print("ok")

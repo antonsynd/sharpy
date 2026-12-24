@@ -1,0 +1,35 @@
+def f() -> None:
+    type A = int
+    def A() -> int:
+        return 1
+    if True:
+        type B = int
+        def B() -> int:
+            return 1
+        class K:
+            pass
+        event e: int
+        import math
+    def z() -> int:
+        return 1
+    def z() -> int:
+        return 2
+class P:
+    property q: int
+    property get r(self) -> int:
+        def h() -> int:
+            return 1
+        def h() -> int:
+            return 1
+        struct Inner:
+            x: int
+        return h()
+    if True:
+        import math
+if True:
+    type M = int
+    def M() -> int:
+        return 1
+    property pp: int = 1
+def main() -> None:
+    pass

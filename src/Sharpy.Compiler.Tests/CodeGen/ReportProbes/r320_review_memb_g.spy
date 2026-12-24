@@ -1,0 +1,7 @@
+class A:
+    property set p(self, a: int, b: int):
+        print(b)
+
+def main():
+    x = A()
+    x.p = 3

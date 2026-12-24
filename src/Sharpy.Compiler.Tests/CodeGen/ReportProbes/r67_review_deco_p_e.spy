@@ -1,0 +1,46 @@
+@bogus
+union U:
+    case A(x: int)
+    case B()
+
+class C:
+    @static(1)
+    x: int = 3
+
+    @lru_cache
+    property get p(self) -> int:
+        return 1
+
+    @dataclass
+    property get q(self) -> int:
+        return 1
+
+    @dataclass
+    @[obsolete("m")]
+    def m(self) -> int:
+        return 4
+
+    @abstract
+    class N:
+        pass
+
+@dataclass
+@override
+def top() -> int:
+    return 7
+
+@staticmethod
+union V:
+    case A(x: int)
+    case B()
+
+@override
+@static
+enum Co:
+    A = 1
+
+def main():
+    print(C.x)
+    print(C().p)
+    print(top())
+    print(Co.A.value)

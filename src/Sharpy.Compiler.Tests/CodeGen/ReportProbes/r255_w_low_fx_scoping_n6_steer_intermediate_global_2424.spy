@@ -1,0 +1,20 @@
+# plan-4f7aad D7 (#2424, #2427): 'f' declares 'global x', so 'g''s free 'x' is the module's, as
+# python resolves it through f's declaration. The bare store in 'g' is SPY0621 and steers to
+# 'global x' (the module's variable). It steered to 'nonlocal x' (main's local), which python
+# refuses: f declares 'x' global, so no enclosing function binds it for a nonlocal.
+x: int = 0
+
+
+def main() -> None:
+    x: int = 1
+
+    def f() -> None:
+        global x
+
+        def g() -> None:
+            x = 2
+
+        g()
+
+    f()
+    print(x)

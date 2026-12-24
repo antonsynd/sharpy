@@ -1,0 +1,12 @@
+import asyncio
+class C:
+    def __init__(self):
+        pass
+
+async def f() -> None:
+    c = C()
+    async for z in c:
+        print(z)
+
+def main():
+    asyncio.run(f())

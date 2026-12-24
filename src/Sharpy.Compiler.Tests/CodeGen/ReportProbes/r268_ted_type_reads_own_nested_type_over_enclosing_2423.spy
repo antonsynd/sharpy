@@ -1,0 +1,79 @@
+# A body inside a nested type reads its own type's nested type, not the enclosing type's same-named one
+# (P78 review F1; plan-777361 D4, Q-T5 (a)). Python's class bodies do not nest, so a name the enclosing
+# type body binds is no outer binding from inside Inner: with none, Inner.T binds, as C# binds it (2).
+# Python raises NameError here (no twin). Readers: a method, a @static method, a lambda in a method,
+# a type test, an annotated local, and a nested type's initializer. Enclosing kinds: a nested type,
+# a method and an alias of the same name.
+class A1:
+    @static
+    v: int = 1
+
+
+class Outer:
+    class T:
+        @static
+        v: int = 1
+
+        def tag(self) -> int:
+            return 1
+
+    class Inner:
+        class T:
+            @static
+            v: int = 2
+
+            def tag(self) -> int:
+                return 2
+
+        def m(self) -> int:
+            return T.v
+
+        @static
+        def s() -> int:
+            return T.v
+
+        def lam(self) -> int:
+            f = lambda: T.v
+            return f()
+
+        def test(self, o: object) -> bool:
+            return isinstance(o, T)
+
+        def local(self) -> int:
+            t: T = T()
+            return t.tag()
+
+        class J:
+            @static
+            r: int = T.v
+
+
+class ByMethod:
+    def T(self) -> int:
+        return 1
+
+    class Inner:
+        class T:
+            @static
+            v: int = 2
+
+        def m(self) -> int:
+            return T.v
+
+
+class ByAlias:
+    type T = A1
+
+    class Inner:
+        class T:
+            @static
+            v: int = 2
+
+        def m(self) -> int:
+            return T.v
+
+
+def main() -> None:
+    print(Outer.Inner().m(), Outer.Inner.s(), Outer.Inner().lam(), Outer.Inner().local(), Outer.Inner.J.r)
+    print(Outer.Inner().test(Outer.Inner.T()), Outer.Inner().test(Outer.T()))
+    print(ByMethod.Inner().m(), ByAlias.Inner().m())

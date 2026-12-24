@@ -1,0 +1,12 @@
+class A:
+    @final
+    x: int = 1
+    def n(self) -> None:
+        self.x, y = 3, 4
+        print(y)
+    def l(self) -> None:
+        for self.x in range(2):
+            pass
+
+def main():
+    A().n()

@@ -1,0 +1,20 @@
+const K: float = 7.0 % 2.0
+const L: float = 1.5
+
+def f(v: float) -> str:
+    match v:
+        case K:
+            return "k"
+        case L:
+            return "l"
+        case _:
+            return "o"
+
+def g(a: int, b: int => c + 1, c: int => 1) -> int:
+    return a + b + c
+
+def h(a: int => a) -> int:
+    return a
+
+def main() -> None:
+    print(f(1.5))

@@ -1,0 +1,8 @@
+import system.xml.serialization
+
+@[xml_root("x")]
+class C:
+    pass
+
+def main() -> None:
+    print(1)

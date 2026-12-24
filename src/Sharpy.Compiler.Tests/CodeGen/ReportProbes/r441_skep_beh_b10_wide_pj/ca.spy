@@ -1,0 +1,5 @@
+from cb import B
+
+class A:
+    def f(self) -> int:
+        return B().g()
