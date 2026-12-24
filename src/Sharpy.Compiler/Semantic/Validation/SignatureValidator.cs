@@ -1,6 +1,5 @@
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Semantic.Registry;
 using Sharpy.Compiler.Shared;
 
@@ -18,14 +17,12 @@ internal class SignatureValidator : SemanticValidatorBase
     public override string Name => "SignatureValidator";
     public override int Order => 150; // Before type checking (300)
 
-    private ICompilerLogger _logger = NullLogger.Instance;
     private SemanticContext _context = null!;
 
     public override void Validate(Module module, SemanticContext context)
     {
         _context = context;
-        _logger = context.Logger;
-        _logger.LogDebug("Starting signature validation");
+        context.Logger.LogDebug("Starting signature validation");
 
         foreach (var stmt in module.Body)
         {
@@ -44,11 +41,11 @@ internal class SignatureValidator : SemanticValidatorBase
         switch (stmt)
         {
             case ClassDef classDef:
-                ValidateClassSignatures(classDef);
+                ValidateDeclaredMethods(classDef, "class", classDef.Name, classDef.Body);
                 ValidateNestedTypeDeclarations(classDef.Body);
                 break;
             case StructDef structDef:
-                ValidateStructSignatures(structDef);
+                ValidateDeclaredMethods(structDef, "struct", structDef.Name, structDef.Body);
                 ValidateNestedTypeDeclarations(structDef.Body);
                 break;
             case InterfaceDef interfaceDef:
@@ -69,34 +66,16 @@ internal class SignatureValidator : SemanticValidatorBase
             ValidateTypeDeclaration(member);
     }
 
-    private void ValidateClassSignatures(ClassDef classDef)
+    private void ValidateDeclaredMethods(Statement declaration, string kind, string name, IEnumerable<Statement> body)
     {
-        var typeSymbol = _context.LookupDeclaredType(classDef, classDef.Name);
+        var typeSymbol = _context.LookupDeclaredType(declaration, name);
         if (typeSymbol == null)
         {
-            _logger.LogDebug($"Type symbol not found for class: {classDef.Name}");
+            _context.Logger.LogDebug($"Type symbol not found for {kind}: {name}");
             return;
         }
 
-        foreach (var member in classDef.Body)
-        {
-            if (member is FunctionDef funcDef)
-            {
-                ValidateMethodSignature(funcDef, typeSymbol);
-            }
-        }
-    }
-
-    private void ValidateStructSignatures(StructDef structDef)
-    {
-        var typeSymbol = _context.LookupDeclaredType(structDef, structDef.Name);
-        if (typeSymbol == null)
-        {
-            _logger.LogDebug($"Type symbol not found for struct: {structDef.Name}");
-            return;
-        }
-
-        foreach (var member in structDef.Body)
+        foreach (var member in body)
         {
             if (member is FunctionDef funcDef)
             {
@@ -212,28 +191,12 @@ internal class SignatureValidator : SemanticValidatorBase
         if (annotation.Name == "Self")
             return annotation.IsOptional || annotation.IsCSharpNullable;
 
-        foreach (var arg in annotation.TypeArguments)
-        {
-            if (AnnotationMentionsSelf(arg))
-                return true;
-        }
-        return false;
+        return annotation.TypeArguments.Any(AnnotationMentionsSelf);
     }
 
     /// <summary>Whether a <c>Self</c> appears anywhere in <paramref name="annotation"/>.</summary>
-    private static bool AnnotationMentionsSelf(TypeAnnotation? annotation)
-    {
-        if (annotation == null)
-            return false;
-        if (annotation.Name == "Self")
-            return true;
-        foreach (var arg in annotation.TypeArguments)
-        {
-            if (AnnotationMentionsSelf(arg))
-                return true;
-        }
-        return false;
-    }
+    private static bool AnnotationMentionsSelf(TypeAnnotation annotation)
+        => annotation.Name == "Self" || annotation.TypeArguments.Any(AnnotationMentionsSelf);
 
     private void ValidateMethodSignature(FunctionDef funcDef, TypeSymbol owningType)
     {
@@ -247,9 +210,9 @@ internal class SignatureValidator : SemanticValidatorBase
             ValidateOperatorSignature(funcDef, owningType);
         }
         // Check protocol dunders
-        else if (ProtocolRegistry.IsProtocolDunder(methodName))
+        else if (ProtocolRegistry.GetProtocol(methodName) is { } protocol)
         {
-            ValidateProtocolSignature(funcDef, owningType);
+            ValidateProtocolSignature(funcDef, protocol, owningType);
         }
         // Reject unknown dunders
         else if (DunderDetector.IsDunderMethod(methodName))
@@ -328,11 +291,7 @@ internal class SignatureValidator : SemanticValidatorBase
                 span: funcDef.Span);
         }
 
-        // Validate return type if we have the annotation
-        if (funcDef.ReturnType != null)
-        {
-            ValidateOperatorReturnType(funcDef, methodName, owningType.Name);
-        }
+        ValidateOperatorReturnType(funcDef, methodName, owningType.Name);
     }
 
     private void ValidateOperatorReturnType(FunctionDef funcDef, string methodName, string owningTypeName)
@@ -366,14 +325,8 @@ internal class SignatureValidator : SemanticValidatorBase
 
     #region Protocol Signature Validation
 
-    private void ValidateProtocolSignature(FunctionDef funcDef, TypeSymbol owningType)
+    private void ValidateProtocolSignature(FunctionDef funcDef, ProtocolInfo protocol, TypeSymbol owningType)
     {
-        var methodName = funcDef.Name;
-        var protocol = ProtocolRegistry.GetProtocol(methodName);
-
-        if (protocol == null)
-            return;
-
         ValidateProtocolParameterCount(funcDef, protocol, owningType);
         ValidateProtocolReturnType(funcDef, protocol, owningType);
         ValidateProtocolSelfParameter(funcDef, protocol, owningType);
@@ -428,69 +381,22 @@ internal class SignatureValidator : SemanticValidatorBase
             return;
 
         // Parameter 1 is 'self' — validated elsewhere
-        var excTypeParam = funcDef.Parameters[1];
-        var excValParam = funcDef.Parameters[2];
-        var excTbParam = funcDef.Parameters[3];
+        RequireOptional(funcDef.Parameters[1], "'type?' or 'object?'", BuiltinNames.Type, BuiltinNames.Object);
+        RequireOptional(funcDef.Parameters[2], "'Exception?'", "Exception");
+        RequireOptional(funcDef.Parameters[3], "'object?'", BuiltinNames.Object);
 
-        // exc_type: type? or object?
-        if (excTypeParam.Type != null && !IsValidExcTypeAnnotation(excTypeParam.Type))
+        void RequireOptional(Parameter param, string expected, params string[] typeNames)
         {
+            if (param.Type is not { } annotation
+                || (annotation.IsOptional && annotation.TypeArguments.Length == 0 && typeNames.Contains(annotation.Name)))
+                return;
+
             AddError(_context,
-                $"Parameter '{excTypeParam.Name}' of '{protocol.DunderName}' on '{owningType.Name}' must be 'type?' or 'object?', got '{TypeAnnotationHelper.GetName(excTypeParam.Type)}'.",
-                excTypeParam.LineStart, excTypeParam.ColumnStart,
+                $"Parameter '{param.Name}' of '{protocol.DunderName}' on '{owningType.Name}' must be {expected}, got '{TypeAnnotationHelper.GetName(annotation)}'.",
+                param.LineStart, param.ColumnStart,
                 code: DiagnosticCodes.Semantic.ProtocolMissingMethod,
-                span: excTypeParam.Span ?? funcDef.Span);
+                span: param.Span ?? funcDef.Span);
         }
-
-        // exc_val: Exception?
-        if (excValParam.Type != null && !IsValidExcValAnnotation(excValParam.Type))
-        {
-            AddError(_context,
-                $"Parameter '{excValParam.Name}' of '{protocol.DunderName}' on '{owningType.Name}' must be 'Exception?', got '{TypeAnnotationHelper.GetName(excValParam.Type)}'.",
-                excValParam.LineStart, excValParam.ColumnStart,
-                code: DiagnosticCodes.Semantic.ProtocolMissingMethod,
-                span: excValParam.Span ?? funcDef.Span);
-        }
-
-        // exc_tb: object?
-        if (excTbParam.Type != null && !IsValidExcTbAnnotation(excTbParam.Type))
-        {
-            AddError(_context,
-                $"Parameter '{excTbParam.Name}' of '{protocol.DunderName}' on '{owningType.Name}' must be 'object?', got '{TypeAnnotationHelper.GetName(excTbParam.Type)}'.",
-                excTbParam.LineStart, excTbParam.ColumnStart,
-                code: DiagnosticCodes.Semantic.ProtocolMissingMethod,
-                span: excTbParam.Span ?? funcDef.Span);
-        }
-    }
-
-    private static bool IsValidExcTypeAnnotation(TypeAnnotation annotation)
-    {
-        // Accept 'type?' or 'object?' (both must be nullable)
-        if (!annotation.IsOptional)
-            return false;
-        if (annotation.TypeArguments.Length != 0)
-            return false;
-        return annotation.Name == BuiltinNames.Type || annotation.Name == BuiltinNames.Object;
-    }
-
-    private static bool IsValidExcValAnnotation(TypeAnnotation annotation)
-    {
-        // Accept 'Exception?'
-        if (!annotation.IsOptional)
-            return false;
-        if (annotation.TypeArguments.Length != 0)
-            return false;
-        return annotation.Name == "Exception";
-    }
-
-    private static bool IsValidExcTbAnnotation(TypeAnnotation annotation)
-    {
-        // Accept 'object?'
-        if (!annotation.IsOptional)
-            return false;
-        if (annotation.TypeArguments.Length != 0)
-            return false;
-        return annotation.Name == BuiltinNames.Object;
     }
 
     private void ValidateProtocolParameterCount(FunctionDef funcDef, ProtocolInfo protocol, TypeSymbol owningType)

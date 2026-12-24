@@ -1,7 +1,5 @@
 using Sharpy.Compiler.Diagnostics;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Parser.Ast;
-using Sharpy.Compiler.Semantic.Collections;
 using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Compiler.Semantic.Validation;
@@ -16,14 +14,6 @@ internal class InterfaceImplementationValidator : ValidatingAstWalker
 {
     public override string Name => "InterfaceImplementationValidator";
     public override int Order => 480;
-
-    private ICompilerLogger _logger = NullLogger.Instance;
-
-    public override void Validate(Module module, SemanticContext context)
-    {
-        _logger = context.Logger;
-        base.Validate(module, context);
-    }
 
     public override void VisitClassDef(ClassDef node)
     {
@@ -49,13 +39,13 @@ internal class InterfaceImplementationValidator : ValidatingAstWalker
         TypeSymbol typeSymbol, int? declarationLine, int? declarationColumn,
         Text.TextSpan? declarationSpan = null)
     {
-        var allInterfaces = CollectAllInterfaces(typeSymbol);
+        var allInterfaces = TypeHierarchyService.GetAllInterfaces(typeSymbol, Context.SemanticBinding);
         if (allInterfaces.Count == 0)
             return;
 
-        _logger.LogDebug($"Validating interface implementations for '{typeSymbol.Name}': {allInterfaces.Count} interfaces");
+        Context.Logger.LogDebug($"Validating interface implementations for '{typeSymbol.Name}': {allInterfaces.Count} interfaces");
 
-        var implementedMethodsByName = CollectImplementedMethodsByName(typeSymbol);
+        var implementedMethodsByName = TypeHierarchyService.CollectAllMethods(typeSymbol, Context.SemanticBinding);
 
         foreach (var iface in allInterfaces)
         {
@@ -78,18 +68,10 @@ internal class InterfaceImplementationValidator : ValidatingAstWalker
                 // A mixed-escape implementation emits a different C# name than the interface member
                 // it is meant to implement (#2033) — refused here, by name, not as CS0535.
                 if (iface.ClrType == null
-                    && MemberClassification.MethodSpellingsDiffer(
-                        interfaceMethod.Name, interfaceMethod.IsNameBacktickEscaped, classMethod.IsNameBacktickEscaped))
+                    && ReportMixedEscapeImplementation(typeSymbol, iface, "method", interfaceMethod.Name,
+                        interfaceMethod.IsNameBacktickEscaped, classMethod.IsNameBacktickEscaped,
+                        declarationLine, declarationColumn, declarationSpan))
                 {
-                    AddError(
-                        $"Class '{typeSymbol.Name}' does not implement interface method '{iface.Name}.{interfaceMethod.Name}': "
-                        + $"it is declared as {MemberClassification.Spelling(interfaceMethod.Name, interfaceMethod.IsNameBacktickEscaped)} "
-                        + $"but implemented as {MemberClassification.Spelling(classMethod.Name, classMethod.IsNameBacktickEscaped)}; "
-                        + "implement it with the same spelling",
-                        declarationLine,
-                        declarationColumn,
-                        code: DiagnosticCodes.Semantic.InterfaceMethodNotImplemented,
-                        span: declarationSpan);
                     continue;
                 }
 
@@ -148,13 +130,14 @@ internal class InterfaceImplementationValidator : ValidatingAstWalker
         }
     }
 
-    private void ReportMixedEscapeImplementation(
+    /// <summary>Refuses a member implemented in the other spelling; true when it reported.</summary>
+    private bool ReportMixedEscapeImplementation(
         TypeSymbol typeSymbol, TypeSymbol iface, string memberKind, string name,
         bool declaredEscaped, bool implementedEscaped,
         int? declarationLine, int? declarationColumn, Text.TextSpan? declarationSpan)
     {
         if (!MemberClassification.MethodSpellingsDiffer(name, declaredEscaped, implementedEscaped))
-            return;
+            return false;
 
         AddError(
             $"Class '{typeSymbol.Name}' does not implement interface {memberKind} '{iface.Name}.{name}': "
@@ -165,17 +148,6 @@ internal class InterfaceImplementationValidator : ValidatingAstWalker
             declarationColumn,
             code: DiagnosticCodes.Semantic.InterfaceMethodNotImplemented,
             span: declarationSpan);
+        return true;
     }
-
-    private TypeSymbolSet CollectAllInterfaces(TypeSymbol type)
-    {
-        var all = TypeHierarchyService.GetAllInterfaces(type, Context.SemanticBinding);
-        var result = new TypeSymbolSet();
-        foreach (var iface in all)
-            result.Add(iface);
-        return result;
-    }
-
-    private Dictionary<string, FunctionSymbol> CollectImplementedMethodsByName(TypeSymbol type)
-        => TypeHierarchyService.CollectAllMethods(type, Context.SemanticBinding);
 }
