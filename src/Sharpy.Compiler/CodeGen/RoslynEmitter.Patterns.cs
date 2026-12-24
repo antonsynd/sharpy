@@ -27,17 +27,21 @@ internal partial class RoslynEmitter
         bool IsWildcardWithoutGuard,
         List<StatementSyntax> Body);
 
+    /// <summary>
+    /// The scrutinee of a match statement or a match expression. A `match None` scrutinee is cast to a
+    /// typed null (#1526): the lowering IR carries the cast (P82 #2443, IrTypedNullScrutinee).
+    /// </summary>
+    private ExpressionSyntax GenerateMatchScrutinee(Expression scrutinee)
+    {
+        var scrutineeExpr = GenerateExpression(scrutinee);
+        return IrNodeFor<IrTypedNullScrutinee>(scrutinee) != null
+            ? Cast(NullableType(PredefinedType(Token(SyntaxKind.ObjectKeyword))), scrutineeExpr)
+            : scrutineeExpr;
+    }
+
     private StatementSyntax GenerateMatch(MatchStatement matchStmt)
     {
-        var scrutineeExpr = GenerateExpression(matchStmt.Scrutinee);
-        // A `match None` scrutinee is cast to a typed null (#1526): the lowering IR carries the cast
-        // (P82 #2443, IrTypedNullScrutinee).
-        if (IrNodeFor<IrTypedNullScrutinee>(matchStmt.Scrutinee) != null)
-        {
-            scrutineeExpr = Cast(
-                NullableType(PredefinedType(Token(SyntaxKind.ObjectKeyword))),
-                scrutineeExpr);
-        }
+        var scrutineeExpr = GenerateMatchScrutinee(matchStmt.Scrutinee);
 
         var scrutineeType = _context.SemanticInfo?.GetExpressionType(matchStmt.Scrutinee);
 
@@ -963,15 +967,7 @@ internal partial class RoslynEmitter
 
     private ExpressionSyntax GenerateMatchExpression(MatchExpression matchExpr)
     {
-        var scrutineeExpr = GenerateExpression(matchExpr.Scrutinee);
-        // A `match None` scrutinee is cast to a typed null (#1526): the lowering IR carries the cast
-        // (P82 #2443, IrTypedNullScrutinee).
-        if (IrNodeFor<IrTypedNullScrutinee>(matchExpr.Scrutinee) != null)
-        {
-            scrutineeExpr = Cast(
-                NullableType(PredefinedType(Token(SyntaxKind.ObjectKeyword))),
-                scrutineeExpr);
-        }
+        var scrutineeExpr = GenerateMatchScrutinee(matchExpr.Scrutinee);
 
         var scrutineeType = _context.SemanticInfo?.GetExpressionType(matchExpr.Scrutinee);
 
