@@ -2590,6 +2590,8 @@ public class SemanticInfo : ISemanticQuery
     /// naming the table and the node instead of keeping whichever value arrived first (#2443, E2
     /// contract item 4). <c>_symbolReferences</c> is a bag union and cannot conflict.
     /// </remarks>
+    public int CountExpressionTypes() => _expressionTypes.Count;
+
     public void MergeFrom(SemanticInfo other)
     {
         ThrowIfFrozen(nameof(MergeFrom), key: null);
