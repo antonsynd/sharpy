@@ -1,0 +1,31 @@
+# Throwaway: which test classes open files under Semantic/Validation/ and Lowering/. Lives only on claude/slv-ci-* branches.
+name: SLV recorder
+on:
+  push:
+    branches: [ "claude/slv-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  census:
+    name: census ${{ matrix.dir }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: [ "Semantic/Validation", "Lowering" ]
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "025d763b89c26e47af206a7841ff201edf7e8b6a", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - run: dotnet build sharpy.sln --nologo -v q
+    - name: Run with the directory unreadable
+      run: |
+        find "src/Sharpy.Compiler/${{ matrix.dir }}" -name '*.cs' -exec chmod 000 {} +
+        dotnet test --no-build --filter "Category!=Benchmark&FullyQualifiedName!~FileBasedIntegrationTests" --logger "console;verbosity=normal" > "$RUNNER_TEMP/t.log" 2>&1 || true
+        grep -aE '^ *(Total tests|Passed|Failed|Skipped):' "$RUNNER_TEMP/t.log"
+        echo "denied: $(grep -ac 'is denied' "$RUNNER_TEMP/t.log")"
+        grep -aE '^ +Failed ' "$RUNNER_TEMP/t.log" | sed -E 's/^ +Failed ([A-Za-z0-9_.]+)\.[A-Za-z0-9_]+(\(| \[).*/\1/' | sort | uniq -c | sed 's/^/CENSUS /'
