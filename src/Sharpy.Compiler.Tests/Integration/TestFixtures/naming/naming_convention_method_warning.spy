@@ -1,5 +1,0 @@
-def MyMethod():
-    pass
-
-def main():
-    MyMethod()
