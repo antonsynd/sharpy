@@ -1,5 +1,0 @@
-from derived import Dog
-
-def main():
-    d = Dog("Rex")
-    print(d.speak())
