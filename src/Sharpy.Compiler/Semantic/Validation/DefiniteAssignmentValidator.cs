@@ -67,9 +67,7 @@ internal class DefiniteAssignmentValidator : ValidatingAstWalker
         {
             AddError(
                 $"Variable '{v.ReadSite.Name}' is used before being assigned",
-                v.ReadSite.LineStart, v.ReadSite.ColumnStart,
-                code: DiagnosticCodes.SemanticOverflow.UseBeforeAssignment,
-                span: v.ReadSite.Span);
+                v.ReadSite, DiagnosticCodes.SemanticOverflow.UseBeforeAssignment);
         }
 
         // A runtime-checked read is lowered to Builtins.CheckedLocal by the emitter.
