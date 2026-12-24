@@ -1,5 +1,6 @@
 extern alias SharpyRT;
 
+using System.Text.RegularExpressions;
 using Sharpy.Compiler.Shared;
 using NameForm = SharpyRT::Sharpy.NameForm;
 using Sharpy.Compiler.Diagnostics;
@@ -45,42 +46,36 @@ internal sealed class NamingConventionValidator : ValidatingAstWalker
 
     public override void VisitFunctionDef(FunctionDef node)
     {
-        CheckName(node.Name, node.LineStart, node.ColumnStart, node.Span, isBacktickEscaped: node.IsNameBacktickEscaped);
-        CheckConvention(node.Name, node.LineStart, node.ColumnStart, node.Span, IdentifierCategory.Method, isBacktickEscaped: node.IsNameBacktickEscaped);
+        CheckName(node.Name, node.LineStart, node.ColumnStart, node.Span, IdentifierCategory.Method, isBacktickEscaped: node.IsNameBacktickEscaped);
         ValidateParameters(node.Parameters);
         base.VisitFunctionDef(node);
     }
 
     public override void VisitClassDef(ClassDef node)
     {
-        CheckName(node.Name, node.LineStart, node.ColumnStart, node.Span, isBacktickEscaped: node.IsNameBacktickEscaped);
-        CheckConvention(node.Name, node.LineStart, node.ColumnStart, node.Span, IdentifierCategory.Type, isBacktickEscaped: node.IsNameBacktickEscaped);
+        CheckName(node.Name, node.LineStart, node.ColumnStart, node.Span, IdentifierCategory.Type, isBacktickEscaped: node.IsNameBacktickEscaped);
         base.VisitClassDef(node);
     }
 
     public override void VisitStructDef(StructDef node)
     {
-        CheckName(node.Name, node.LineStart, node.ColumnStart, node.Span, isBacktickEscaped: node.IsNameBacktickEscaped);
-        CheckConvention(node.Name, node.LineStart, node.ColumnStart, node.Span, IdentifierCategory.Type, isBacktickEscaped: node.IsNameBacktickEscaped);
+        CheckName(node.Name, node.LineStart, node.ColumnStart, node.Span, IdentifierCategory.Type, isBacktickEscaped: node.IsNameBacktickEscaped);
         base.VisitStructDef(node);
     }
 
     public override void VisitInterfaceDef(InterfaceDef node)
     {
-        CheckName(node.Name, node.LineStart, node.ColumnStart, node.Span, isBacktickEscaped: node.IsNameBacktickEscaped);
-        CheckConvention(node.Name, node.LineStart, node.ColumnStart, node.Span, IdentifierCategory.Type, isBacktickEscaped: node.IsNameBacktickEscaped);
+        CheckName(node.Name, node.LineStart, node.ColumnStart, node.Span, IdentifierCategory.Type, isBacktickEscaped: node.IsNameBacktickEscaped);
         base.VisitInterfaceDef(node);
     }
 
     public override void VisitEnumDef(EnumDef node)
     {
-        CheckName(node.Name, node.LineStart, node.ColumnStart, node.Span, isBacktickEscaped: node.IsNameBacktickEscaped);
-        CheckConvention(node.Name, node.LineStart, node.ColumnStart, node.Span, IdentifierCategory.Type, isBacktickEscaped: node.IsNameBacktickEscaped);
+        CheckName(node.Name, node.LineStart, node.ColumnStart, node.Span, IdentifierCategory.Type, isBacktickEscaped: node.IsNameBacktickEscaped);
 
         foreach (var member in node.Members)
         {
-            CheckName(member.Name, member.LineStart, member.ColumnStart, member.Span, isBacktickEscaped: member.IsNameBacktickEscaped);
-            CheckConvention(member.Name, member.LineStart, member.ColumnStart, member.Span, IdentifierCategory.EnumValue, isBacktickEscaped: member.IsNameBacktickEscaped);
+            CheckName(member.Name, member.LineStart, member.ColumnStart, member.Span, IdentifierCategory.EnumValue, isBacktickEscaped: member.IsNameBacktickEscaped);
         }
 
         base.VisitEnumDef(node);
@@ -88,21 +83,15 @@ internal sealed class NamingConventionValidator : ValidatingAstWalker
 
     public override void VisitUnionDef(UnionDef node)
     {
-        CheckName(node.Name, node.LineStart, node.ColumnStart, node.Span, isBacktickEscaped: node.IsNameBacktickEscaped);
-        CheckConvention(node.Name, node.LineStart, node.ColumnStart, node.Span, IdentifierCategory.Type, isBacktickEscaped: node.IsNameBacktickEscaped);
+        CheckName(node.Name, node.LineStart, node.ColumnStart, node.Span, IdentifierCategory.Type, isBacktickEscaped: node.IsNameBacktickEscaped);
 
         foreach (var caseDef in node.Cases)
         {
-            CheckName(caseDef.Name, caseDef.LineStart, caseDef.ColumnStart, caseDef.Span);
-            CheckConvention(caseDef.Name, caseDef.LineStart, caseDef.ColumnStart, caseDef.Span, IdentifierCategory.UnionCase);
+            CheckName(caseDef.Name, caseDef.LineStart, caseDef.ColumnStart, caseDef.Span, IdentifierCategory.UnionCase);
 
             foreach (var field in caseDef.Fields)
             {
-                if (!string.IsNullOrEmpty(field.Name))
-                {
-                    CheckName(field.Name, field.LineStart, field.ColumnStart, field.Span);
-                    CheckConvention(field.Name, field.LineStart, field.ColumnStart, field.Span, IdentifierCategory.Variable);
-                }
+                CheckName(field.Name, field.LineStart, field.ColumnStart, field.Span, IdentifierCategory.Variable);
             }
         }
 
@@ -111,33 +100,29 @@ internal sealed class NamingConventionValidator : ValidatingAstWalker
 
     public override void VisitDelegateDef(DelegateDef node)
     {
-        CheckName(node.Name, node.LineStart, node.ColumnStart, node.Span, isBacktickEscaped: node.IsNameBacktickEscaped);
-        CheckConvention(node.Name, node.LineStart, node.ColumnStart, node.Span, IdentifierCategory.Type, isBacktickEscaped: node.IsNameBacktickEscaped);
+        CheckName(node.Name, node.LineStart, node.ColumnStart, node.Span, IdentifierCategory.Type, isBacktickEscaped: node.IsNameBacktickEscaped);
         ValidateParameters(node.Parameters);
         base.VisitDelegateDef(node);
     }
 
     public override void VisitVariableDeclaration(VariableDeclaration node)
     {
-        CheckName(node.Name, node.LineStart, node.ColumnStart, node.Span, isBacktickEscaped: node.IsNameBacktickEscaped);
         // `const` declarations are constants (SCREAMING_SNAKE_CASE); everything else
         // (locals, module-level variables, class/struct fields) is snake_case.
         var category = node.IsConst ? IdentifierCategory.Constant : IdentifierCategory.Variable;
-        CheckConvention(node.Name, node.LineStart, node.ColumnStart, node.Span, category, isBacktickEscaped: node.IsNameBacktickEscaped);
+        CheckName(node.Name, node.LineStart, node.ColumnStart, node.Span, category, isBacktickEscaped: node.IsNameBacktickEscaped);
         base.VisitVariableDeclaration(node);
     }
 
     public override void VisitPropertyDef(PropertyDef node)
     {
-        CheckName(node.Name, node.LineStart, node.ColumnStart, node.Span, isBacktickEscaped: node.IsNameBacktickEscaped);
-        CheckConvention(node.Name, node.LineStart, node.ColumnStart, node.Span, IdentifierCategory.Property, isBacktickEscaped: node.IsNameBacktickEscaped);
+        CheckName(node.Name, node.LineStart, node.ColumnStart, node.Span, IdentifierCategory.Property, isBacktickEscaped: node.IsNameBacktickEscaped);
         base.VisitPropertyDef(node);
     }
 
     public override void VisitEventDef(EventDef node)
     {
-        CheckName(node.Name, node.LineStart, node.ColumnStart, node.Span, isBacktickEscaped: node.IsNameBacktickEscaped);
-        CheckConvention(node.Name, node.LineStart, node.ColumnStart, node.Span, IdentifierCategory.Event, isBacktickEscaped: node.IsNameBacktickEscaped);
+        CheckName(node.Name, node.LineStart, node.ColumnStart, node.Span, IdentifierCategory.Event, isBacktickEscaped: node.IsNameBacktickEscaped);
         base.VisitEventDef(node);
     }
 
@@ -153,8 +138,7 @@ internal sealed class NamingConventionValidator : ValidatingAstWalker
         {
             if (handler.Name != null)
             {
-                CheckName(handler.Name, handler.LineStart, handler.ColumnStart, handler.Span);
-                CheckConvention(handler.Name, handler.LineStart, handler.ColumnStart, handler.Span, IdentifierCategory.Variable);
+                CheckName(handler.Name, handler.LineStart, handler.ColumnStart, handler.Span, IdentifierCategory.Variable);
             }
         }
 
@@ -167,8 +151,7 @@ internal sealed class NamingConventionValidator : ValidatingAstWalker
         {
             if (item.Target is Identifier id)
             {
-                CheckName(id.Name, id.LineStart, id.ColumnStart, item.Span);
-                CheckConvention(id.Name, id.LineStart, id.ColumnStart, item.Span, IdentifierCategory.Variable);
+                CheckName(id.Name, id.LineStart, id.ColumnStart, item.Span, IdentifierCategory.Variable);
             }
         }
 
@@ -179,8 +162,7 @@ internal sealed class NamingConventionValidator : ValidatingAstWalker
     {
         foreach (var param in parameters)
         {
-            CheckName(param.Name, param.LineStart, param.ColumnStart, param.Span, isBacktickEscaped: param.IsNameBacktickEscaped);
-            CheckConvention(param.Name, param.LineStart, param.ColumnStart, param.Span, IdentifierCategory.Parameter, isBacktickEscaped: param.IsNameBacktickEscaped);
+            CheckName(param.Name, param.LineStart, param.ColumnStart, param.Span, IdentifierCategory.Parameter, isBacktickEscaped: param.IsNameBacktickEscaped);
         }
     }
 
@@ -189,8 +171,7 @@ internal sealed class NamingConventionValidator : ValidatingAstWalker
         switch (target)
         {
             case Identifier id:
-                CheckName(id.Name, id.LineStart, id.ColumnStart, id.Span, isBacktickEscaped: id.IsNameBacktickEscaped);
-                CheckConvention(id.Name, id.LineStart, id.ColumnStart, id.Span, IdentifierCategory.Variable, isBacktickEscaped: id.IsNameBacktickEscaped);
+                CheckName(id.Name, id.LineStart, id.ColumnStart, id.Span, IdentifierCategory.Variable, isBacktickEscaped: id.IsNameBacktickEscaped);
                 break;
             case TupleLiteral tuple:
                 foreach (var element in tuple.Elements)
@@ -204,80 +185,12 @@ internal sealed class NamingConventionValidator : ValidatingAstWalker
     }
 
     /// <summary>
-    /// Collapses consecutive underscores in a name to single underscores.
-    /// Preserves leading/trailing underscore patterns (e.g., _foo__bar -> _foo_bar).
-    /// </summary>
-    private static string CollapseConsecutiveUnderscores(string name)
-    {
-        var sb = new System.Text.StringBuilder(name.Length);
-        var lastWasUnderscore = false;
-        foreach (var ch in name)
-        {
-            if (ch == '_')
-            {
-                if (!lastWasUnderscore)
-                    sb.Append(ch);
-                lastWasUnderscore = true;
-            }
-            else
-            {
-                sb.Append(ch);
-                lastWasUnderscore = false;
-            }
-        }
-        return sb.ToString();
-    }
-
-    /// <summary>
-    /// Checks a single name for consecutive underscores and emits SPY0453 if found.
-    /// Skips dunder names and backtick-escaped literals.
-    /// </summary>
-    private void CheckName(string name, int line, int column, TextSpan? span, bool isBacktickEscaped = false)
-    {
-        if (string.IsNullOrEmpty(name))
-            return;
-
-        // Skip backtick-escaped literals — user explicitly opted into the name
-        if (isBacktickEscaped)
-            return;
-
-        // Skip dunder names (__init__, __str__, etc.)
-        if (name.StartsWith("__") && name.EndsWith("__") && name.Length > 4)
-            return;
-
-        // Strip _ or __ prefix for the body check
-        var body = name;
-        if (body.StartsWith("__"))
-            body = body[2..];
-        else if (body.StartsWith("_"))
-            body = body[1..];
-
-        // Strip trailing underscores
-        body = body.TrimEnd('_');
-
-        if (string.IsNullOrEmpty(body))
-            return;
-
-        if (NameFormDetector.HasConsecutiveUnderscores(body))
-        {
-            var suggestedName = CollapseConsecutiveUnderscores(name);
-            var data = new Dictionary<string, string> { { "suggestedName", suggestedName } };
-            AddWarning(
-                $"Identifier '{name}' contains consecutive underscores, which may cause name mangling collisions. Use backtick escaping or rename.",
-                line, column,
-                code: DiagnosticCodes.Validation.NamingConventionWarning,
-                span: span,
-                data: data);
-        }
-    }
-
-    /// <summary>
-    /// Checks that a name follows the expected casing convention for its identifier kind
-    /// and emits SPY0453 with a suggested rename if it does not. This is independent of the
-    /// consecutive-underscore check — a name may trigger both.
+    /// Checks a single name and emits SPY0453 for consecutive underscores, then for a casing that does
+    /// not fit its identifier kind. When both apply they share one position and the diagnostic bag keeps
+    /// the first, so the underscore report must stay ahead of the casing report.
     /// Skips dunder names, backtick-escaped literals, and the <c>self</c>/<c>cls</c> parameters.
     /// </summary>
-    private void CheckConvention(string name, int line, int column, TextSpan? span,
+    private void CheckName(string name, int line, int column, TextSpan? span,
         IdentifierCategory category, bool isBacktickEscaped = false)
     {
         if (string.IsNullOrEmpty(name))
@@ -309,21 +222,28 @@ internal sealed class NamingConventionValidator : ValidatingAstWalker
         if (string.IsNullOrEmpty(body))
             return;
 
-        var rule = GetConventionRule(category);
-        var form = NameFormDetector.Detect(body);
+        if (NameFormDetector.HasConsecutiveUnderscores(body))
+        {
+            WarnWithSuggestion(
+                $"Identifier '{name}' contains consecutive underscores, which may cause name mangling collisions. Use backtick escaping or rename.",
+                line, column, span, Regex.Replace(name, "_+", "_"));
+        }
 
-        if (Array.IndexOf(rule.AllowedForms, form) >= 0)
+        var rule = GetConventionRule(category);
+        if (Array.IndexOf(rule.AllowedForms, NameFormDetector.Detect(body)) >= 0)
             return;
 
         var suggestedName = rule.Suggest(name);
-        var data = new Dictionary<string, string> { { "suggestedName", suggestedName } };
-        AddWarning(
+        WarnWithSuggestion(
             $"Identifier '{name}' should use {rule.Convention} for {rule.KindLabel}. Consider renaming to '{suggestedName}'.",
-            line, column,
+            line, column, span, suggestedName);
+    }
+
+    private void WarnWithSuggestion(string message, int line, int column, TextSpan? span, string suggestedName)
+        => AddWarning(message, line, column,
             code: DiagnosticCodes.Validation.NamingConventionWarning,
             span: span,
-            data: data);
-    }
+            data: new Dictionary<string, string> { { "suggestedName", suggestedName } });
 
     private readonly record struct ConventionRule(
         NameForm[] AllowedForms,
