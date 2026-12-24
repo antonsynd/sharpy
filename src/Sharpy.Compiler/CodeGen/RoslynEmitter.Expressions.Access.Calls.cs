@@ -591,9 +591,7 @@ internal partial class RoslynEmitter
         var totalArgs = call.Arguments.Length + call.KeywordArguments.Length;
         foreach (var ctor in typeSymbol.Constructors)
         {
-            var nonSelfParams = ctor.Parameters
-                .Where(p => p.Name != PythonNames.Self && p.Name != PythonNames.Cls)
-                .ToList();
+            var nonSelfParams = NonReceiverParameters(ctor.Parameters);
 
             // Check if argument count is in the valid range:
             // - For variadic ctors: totalArgs >= requiredCount (no upper bound)
@@ -615,6 +613,25 @@ internal partial class RoslynEmitter
         return typeSymbol.Constructors.Count == 1 ? typeSymbol.Constructors[0] : null;
     }
 
+    /// <summary>
+    /// The parameters not named <c>self</c> or <c>cls</c>, in declaration order. The comparison is
+    /// exact, unlike <see cref="IsReceiverName"/>'s, which ignores case.
+    /// </summary>
+    private static List<ParameterSymbol> NonReceiverParameters(IEnumerable<ParameterSymbol> parameters) =>
+        parameters.Where(p => p.Name != PythonNames.Self && p.Name != PythonNames.Cls).ToList();
+
+    /// <summary>
+    /// Applies the conversions an argument needs for the type of the parameter it binds to: the
+    /// delegate cast of an <c>Optional</c> slot, the <c>!</c> of a method group, the array bridge.
+    /// <paramref name="generated"/> is what the caller generated for <paramref name="source"/>.
+    /// </summary>
+    private ExpressionSyntax AdaptArgument(
+        Expression source, ExpressionSyntax generated, ParameterSymbol param, FunctionSymbol? callee)
+    {
+        generated = ApplyOptionalDelegateConversion(source, generated, param.Type);
+        generated = ApplyNullabilityDelegateAdaptation(source, generated, param.Type, callee);
+        return ApplyArrayBridge(source, generated, param.Type);
+    }
 
     /// <summary>
     /// Returns true if the function's C# signature has been reordered relative
@@ -640,37 +657,25 @@ internal partial class RoslynEmitter
         }
 
         // No variadic and no keyword-only → no reordering was applied
-        if (!hasVariadic && !hasKeywordOnly)
-            return false;
-
-        return true;
+        return hasVariadic || hasKeywordOnly;
     }
 
     /// <summary>
     /// Generates call arguments in the correct order for a potentially-reordered C# signature.
-    /// Forwards to <see cref="GenerateReorderedCallArgumentsCore"/> with no prepended argument.
+    /// Forwards to <see cref="GenerateReorderedCallArgumentsCore"/> with no prepended expression.
     /// </summary>
     private ArgumentSyntax[] GenerateReorderedCallArguments(FunctionCall call, FunctionSymbol? funcSymbol)
-        => GenerateReorderedCallArgumentsCore(call, funcSymbol, prependedArgument: null);
-
-    /// <summary>
-    /// Generates call arguments with a pre-built argument prepended (used by pipe forward operator).
-    /// The <paramref name="prependedArgument"/> is mapped to the first non-self/cls parameter and
-    /// emitted as a named argument when reordering is needed.
-    /// </summary>
-    private ArgumentSyntax[] GenerateReorderedCallArguments(
-        FunctionCall call, FunctionSymbol? funcSymbol, ArgumentSyntax prependedArgument)
-        => GenerateReorderedCallArgumentsCore(call, funcSymbol, prependedArgument);
+        => GenerateReorderedCallArgumentsCore(call, funcSymbol);
 
     /// <summary>
     /// Generates call arguments with an un-generated expression prepended as the first argument (the
-    /// pipe forward's piped value). Unlike the pre-built <see cref="ArgumentSyntax"/> overload, the
-    /// piped value participates in the left-to-right operand ordering with the call's own arguments,
-    /// so a hoist producer in a later argument cannot run before the piped value's side effect (#1853).
+    /// pipe forward's piped value). The piped value participates in the left-to-right operand ordering
+    /// with the call's own arguments, so a hoist producer in a later argument cannot run before the
+    /// piped value's side effect (#1853).
     /// </summary>
     private ArgumentSyntax[] GenerateReorderedCallArguments(
         FunctionCall call, FunctionSymbol? funcSymbol, Expression prependedExpression)
-        => GenerateReorderedCallArgumentsCore(call, funcSymbol, prependedArgument: null, prependedExpression);
+        => GenerateReorderedCallArgumentsCore(call, funcSymbol, prependedExpression);
 
     /// <summary>
     /// Lowers the variadic value form of <c>min()</c>/<c>max()</c> with a <c>key=</c> keyword
@@ -745,12 +750,12 @@ internal partial class RoslynEmitter
     /// When reordering is needed, all non-variadic arguments are emitted as named arguments
     /// so C# binds by name regardless of parameter position. Variadic arguments remain
     /// positional (trailing). When not needed, falls back to positional + keyword concat.
-    /// If <paramref name="prependedArgument"/> is non-null it is inserted before call arguments
-    /// (pipe forward scenario: <c>x |> f(y)</c> → <c>f(x, y)</c>).
+    /// If <paramref name="prependedExpression"/> is non-null it is generated and inserted before the call
+    /// arguments (pipe forward scenario: <c>x |> f(y)</c> → <c>f(x, y)</c>); when reordering is needed
+    /// it is named after the first parameter that is not <c>self</c> or <c>cls</c>.
     /// </summary>
     private ArgumentSyntax[] GenerateReorderedCallArgumentsCore(
-        FunctionCall call, FunctionSymbol? funcSymbol, ArgumentSyntax? prependedArgument,
-        Expression? prependedExpression = null)
+        FunctionCall call, FunctionSymbol? funcSymbol, Expression? prependedExpression = null)
     {
         if (!NeedsParameterReordering(funcSymbol))
         {
@@ -759,7 +764,7 @@ internal partial class RoslynEmitter
             // in GeneratePositionalArguments, so a piped value alongside one is generated eagerly (its
             // pre-order relationship is preserved by being emitted first) rather than folded.
             ExpressionSyntax[]? preGenerated;
-            ArgumentSyntax? head = prependedArgument;
+            ArgumentSyntax? head = null;
             var hasComplexArg = call.Arguments.Any(
                 a => a is Parser.Ast.SpreadElement or Parser.Ast.ModifiedArgument);
             if (prependedExpression != null && !hasComplexArg)
@@ -792,9 +797,7 @@ internal partial class RoslynEmitter
                         csharpName += LateBoundSuffix;
                     if (targetParam != null)
                     {
-                        kwargValue = ApplyOptionalDelegateConversion(kwarg.Value, kwargValue, targetParam.Type);
-                        kwargValue = ApplyNullabilityDelegateAdaptation(kwarg.Value, kwargValue, targetParam.Type, funcSymbol);
-                        kwargValue = ApplyArrayBridge(kwarg.Value, kwargValue, targetParam.Type);
+                        kwargValue = AdaptArgument(kwarg.Value, kwargValue, targetParam, funcSymbol);
                     }
                 }
                 else if (IsMethodGroup(kwarg.Value))
@@ -815,13 +818,12 @@ internal partial class RoslynEmitter
 
         // Reordering path: materialize a piped value up front — it maps to the first parameter, and
         // this path emits named arguments so ordering is by name, not source position (#1853).
-        if (prependedArgument == null && prependedExpression != null)
-            prependedArgument = Argument(GenerateExpression(prependedExpression));
+        var prependedArgument = prependedExpression != null
+            ? Argument(GenerateExpression(prependedExpression))
+            : null;
 
         // Build the non-self/cls parameter list in Sharpy declaration order
-        var paramList = funcSymbol!.Parameters
-            .Where(p => p.Name != PythonNames.Self && p.Name != PythonNames.Cls)
-            .ToList();
+        var paramList = NonReceiverParameters(funcSymbol!.Parameters);
 
         // Phase 1: Match call arguments to parameters by name.
         // Positional args match non-keyword-only params in Sharpy declaration order.
@@ -830,10 +832,24 @@ internal partial class RoslynEmitter
         var keywordArgsByName = call.KeywordArguments
             .ToDictionary(k => k.Name, k => k);
 
+        // Generates the keyword arguments phase 1 has not matched to a parameter and adds them, named.
+        void AddRemainingKeywords(List<ArgumentSyntax> target)
+        {
+            foreach (var remaining in keywordArgsByName.Values)
+            {
+                var remainingCsharpName = GetCSharpParameterName(remaining.Name, funcSymbol);
+                var remainingParam = funcSymbol!.Parameters.FirstOrDefault(p => p.Name == remaining.Name);
+                if (remainingParam is { IsLateBound: true })
+                    remainingCsharpName += LateBoundSuffix;
+                target.Add(Argument(GenerateExpression(remaining.Value))
+                    .WithNameColon(NameColon(EscapedIdentifierName(remainingCsharpName))));
+            }
+        }
+
         int positionalIndex = 0;
         int paramStartIndex = 0;
 
-        // If there's a prepended argument, assign it to the first parameter
+        // If there's a piped value, assign it to the first parameter
         if (prependedArgument != null && paramList.Count > 0)
         {
             var firstParam = paramList[0];
@@ -855,13 +871,8 @@ internal partial class RoslynEmitter
 
             if (keywordArgsByName.TryGetValue(param.Name, out var kwarg))
             {
-                var kwargGenerated = GenerateExpression(kwarg.Value);
-                kwargGenerated = ApplyOptionalDelegateConversion(
-                    kwarg.Value, kwargGenerated, param.Type);
-                kwargGenerated = ApplyNullabilityDelegateAdaptation(
-                    kwarg.Value, kwargGenerated, param.Type, funcSymbol);
-                kwargGenerated = ApplyArrayBridge(
-                    kwarg.Value, kwargGenerated, param.Type);
+                var kwargGenerated = AdaptArgument(
+                    kwarg.Value, GenerateExpression(kwarg.Value), param, funcSymbol);
                 argByParam[param.Name] = Argument(kwargGenerated)
                     .WithNameColon(NameColon(EscapedIdentifierName(csharpParamName)));
                 keywordArgsByName.Remove(param.Name);
@@ -877,24 +888,10 @@ internal partial class RoslynEmitter
                         result.Add(prependedArgument);
                     foreach (var spreadArg in GeneratePositionalArguments(call.Arguments))
                         result.Add(spreadArg);
-                    foreach (var remaining in keywordArgsByName.Values)
-                    {
-                        var remainingCsharpName = GetCSharpParameterName(remaining.Name, funcSymbol);
-                        var remainingParam = funcSymbol!.Parameters.FirstOrDefault(p => p.Name == remaining.Name);
-                        if (remainingParam is { IsLateBound: true })
-                            remainingCsharpName += LateBoundSuffix;
-                        result.Add(Argument(GenerateExpression(remaining.Value))
-                            .WithNameColon(NameColon(EscapedIdentifierName(remainingCsharpName))));
-                    }
+                    AddRemainingKeywords(result);
                     return result.ToArray();
                 }
-                var posGenerated = GenerateExpression(argExpr);
-                posGenerated = ApplyOptionalDelegateConversion(
-                    argExpr, posGenerated, param.Type);
-                posGenerated = ApplyNullabilityDelegateAdaptation(
-                    argExpr, posGenerated, param.Type, funcSymbol);
-                posGenerated = ApplyArrayBridge(
-                    argExpr, posGenerated, param.Type);
+                var posGenerated = AdaptArgument(argExpr, GenerateExpression(argExpr), param, funcSymbol);
                 argByParam[param.Name] = Argument(posGenerated)
                     .WithNameColon(NameColon(EscapedIdentifierName(csharpParamName)));
                 positionalIndex++;
@@ -916,16 +913,7 @@ internal partial class RoslynEmitter
                 orderedResult.Add(arg);
         }
 
-        // Add any remaining keyword args not matched to declared params
-        foreach (var remaining in keywordArgsByName.Values)
-        {
-            var remainingCsharpName = GetCSharpParameterName(remaining.Name, funcSymbol);
-            var remainingParam = funcSymbol!.Parameters.FirstOrDefault(p => p.Name == remaining.Name);
-            if (remainingParam is { IsLateBound: true })
-                remainingCsharpName += LateBoundSuffix;
-            orderedResult.Add(Argument(GenerateExpression(remaining.Value))
-                .WithNameColon(NameColon(EscapedIdentifierName(remainingCsharpName))));
-        }
+        AddRemainingKeywords(orderedResult);
 
         // Phase 3: Variadic trailing args (remaining positional, unnamed)
         var variadicParam = paramList.FirstOrDefault(p => p.IsVariadic);
@@ -1104,9 +1092,7 @@ internal partial class RoslynEmitter
     {
         // Positional parameter list (excluding self/cls) for target-typed argument
         // conversions (e.g., method group → Optional<delegate> needs an explicit cast).
-        var positionalParams = funcSymbol?.Parameters
-            .Where(p => p.Name != PythonNames.Self && p.Name != PythonNames.Cls)
-            .ToList();
+        var positionalParams = funcSymbol == null ? null : NonReceiverParameters(funcSymbol.Parameters);
 
         int argIndex = -1;
         bool sawSpread = false;
@@ -1254,12 +1240,7 @@ internal partial class RoslynEmitter
                     && !positionalParams[argIndex].IsVariadic
                     && !positionalParams[argIndex].IsKeywordOnly)
                 {
-                    generated = ApplyOptionalDelegateConversion(
-                        arg, generated, positionalParams[argIndex].Type);
-                    generated = ApplyNullabilityDelegateAdaptation(
-                        arg, generated, positionalParams[argIndex].Type, funcSymbol);
-                    generated = ApplyArrayBridge(
-                        arg, generated, positionalParams[argIndex].Type);
+                    generated = AdaptArgument(arg, generated, positionalParams[argIndex], funcSymbol);
                 }
                 yield return Argument(generated);
             }

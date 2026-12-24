@@ -86,7 +86,7 @@ RoslynEmitter.Expressions.Access.Calls.cs | type-name | VariableSymbol | 2 | cit
 RoslynEmitter.Expressions.Access.Calls.cs | type-name-compare | name-compare | 2 | cite=#2443 | compares a SemanticType's Name (`r.Name ==`/`is`) to pick a lowering; hand the type to TypeSyntaxMapper or read an IR node
 RoslynEmitter.Expressions.Access.Calls.cs | type-name-compare | name-subpattern | 3 | cite=#2443 | matches a SemanticType by name (`T { Name: … }` subpattern); hand the type to TypeSyntaxMapper or read an IR node
 RoslynEmitter.Expressions.Access.Calls.cs | type-read | GetExpressionSemanticType | 6 | cite=#2443 | reads the recorded expression SemanticType to choose emission
-RoslynEmitter.Expressions.Access.Calls.cs | name-lookup | predicate | 6 | cite=#2443 | finds a member Symbol or declaration by Name instead of a recorded binding
+RoslynEmitter.Expressions.Access.Calls.cs | name-lookup | predicate | 5 | cite=#2443 | finds a member Symbol or declaration by Name instead of a recorded binding
 RoslynEmitter.Expressions.Access.cs | type-name | FunctionSymbol | 17 | cite=#2443 | names a Symbol-hierarchy type; read the recorded CodeGenInfo/SemanticInfo fact
 RoslynEmitter.Expressions.Access.cs | type-name | FunctionType | 2 | cite=#2443 | names a SemanticType-hierarchy type outside TypeSyntaxMapper
 RoslynEmitter.Expressions.Access.cs | type-name | GenericType | 9 | cite=#2443 | names a SemanticType-hierarchy type outside TypeSyntaxMapper
