@@ -1,2 +1,0 @@
-def read_gauge() -> int:
-    return 42
