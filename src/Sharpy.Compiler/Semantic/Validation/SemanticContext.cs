@@ -156,13 +156,6 @@ internal class SemanticContext
     /// </summary>
     public IReadOnlySet<string>? DeferredCycleFiles { get; set; }
 
-    // Centralized AST traversal state (recommended for new validators)
-    /// <summary>
-    /// Centralized AST traversal state for validators.
-    /// Use this instead of the individual state properties for stack-based scope tracking.
-    /// </summary>
-    public AstTraversalContext Traversal { get; } = new();
-
     public SemanticContext(
         SymbolTable symbolTable,
         SemanticInfo semanticInfo,
