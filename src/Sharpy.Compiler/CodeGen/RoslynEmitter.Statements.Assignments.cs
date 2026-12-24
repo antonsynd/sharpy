@@ -374,27 +374,12 @@ internal partial class RoslynEmitter
         // Handle tuple unpacking: x, y = 1, 2
         if (assign.Target is TupleLiteral tuple)
         {
-            // Star unpacking: first, *rest = items
-            if (tuple.Elements.Any(e => e is StarExpression))
-            {
-                var starStmts = new List<StatementSyntax>();
-                var starTempVar = $"__t{_tempVarCounter++}";
-                var starTupleType = GetExpressionSemanticType(assign.Value);
-                starStmts.Add(DeclareLocal(
-                    LocalDeclarationType(target: null, starTupleType), EscapedIdentifier(starTempVar), value));
-
-                GenerateUnpackingStores(tuple.Elements, starTempVar, starTupleType, starStmts);
-
-                for (int i = 0; i < starStmts.Count - 1; i++)
-                    HoistEvaluation(starStmts[i]);
-                return starStmts[^1];
-            }
-
             // Generate C# tuple deconstruction
             // C#: var (x, y) = (1, 2)
 
             // Only when C# has a deconstruction spelling for this target: all-identifier and
-            // arity >= 2. A sole-element group `(a,) = t` has none, and lowers below.
+            // arity >= 2. A sole-element group `(a,) = t` and a target with a star have none, and
+            // lower below.
             bool allIdentifiers = CanDeconstructInPlace(tuple.Elements);
 
             if (allIdentifiers)
@@ -548,8 +533,8 @@ internal partial class RoslynEmitter
                 }
             }
 
-            // Complex tuple unpacking: (a, b), c = expr
-            // Lower to temp variables + .ItemN access, hoisted as flat siblings
+            // Every other tuple target, such as `(a, b), c = expr` or `first, *rest = items`.
+            // Lower to a temp and the stores of GenerateUnpackingStores, hoisted as flat siblings.
             var unpackStmts = new List<StatementSyntax>();
             var tempVarName = $"__t{_tempVarCounter++}";
             var complexTupleType = GetExpressionSemanticType(assign.Value);

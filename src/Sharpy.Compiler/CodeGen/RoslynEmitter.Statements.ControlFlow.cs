@@ -733,33 +733,11 @@ internal partial class RoslynEmitter
         }
 
         // Handle tuple unpacking in for loops: for x, y in items
-        if (target is TupleLiteral starTuple && starTuple.Elements.Any(e => e is StarExpression))
-        {
-            // Starred targets: for a, *rest in items
-            var tempLoopVar = GenerateTempVarName("loopVar");
-            var unpackStatements = new List<StatementSyntax>();
-            var valueType = GetExpressionSemanticType(target);
-            GenerateUnpackingStores(starTuple.Elements, tempLoopVar, valueType, unpackStatements);
-
-            var loopBody = GenerateSuiteBlock(bodyStatements);
-            var combinedStatements = new List<StatementSyntax>(unpackStatements);
-            combinedStatements.AddRange(loopBody.Statements);
-
-            var starForeachStmt = ForEachStatement(
-                IdentifierName("var"),
-                Identifier(tempLoopVar),
-                iterator,
-                Block(combinedStatements));
-            return isAsync
-                ? starForeachStmt.WithAwaitKeyword(Token(SyntaxKind.AwaitKeyword))
-                : starForeachStmt;
-        }
-
         if (target is TupleLiteral tuple)
         {
             // Only when C# has a deconstruction spelling for this target: all-identifier and
-            // arity >= 2. A sole-element group `for (a,) in xs` has none, and lowers below
-            // through the one unpacking rule over a temp loop variable.
+            // arity >= 2. A sole-element group `for (a,) in xs` and a target with a star have none,
+            // and lower below through the one unpacking rule over a temp loop variable.
             bool allIdentifiers = CanDeconstructInPlace(tuple.Elements);
 
             if (allIdentifiers)
@@ -797,8 +775,8 @@ internal partial class RoslynEmitter
                     : foreachVarStmt;
             }
 
-            // Complex tuple unpacking in for loop: for (a, b), c in items:
-            // Generate: foreach (var __loopVar in items) { var __t0 = __loopVar.Item1; ... body }
+            // Every other tuple target, such as `for (a, b), c in items` or `for a, *rest in items`.
+            // Generate: foreach (var __loopVar in items) { <stores from __loopVar>; ... body }
             var tempLoopVar = GenerateTempVarName("loopVar");
             var unpackStatements = new List<StatementSyntax>();
             // Generate unpacking first — this declares variables (x, y, name)
