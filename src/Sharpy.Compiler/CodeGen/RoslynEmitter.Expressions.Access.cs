@@ -18,6 +18,20 @@ namespace Sharpy.Compiler.CodeGen;
 /// </summary>
 internal partial class RoslynEmitter
 {
+    /// <summary>
+    /// A callee <see cref="Identifier"/> named <paramref name="name"/> at the position of
+    /// <paramref name="node"/>. It is not marked backtick-escaped, whatever the source spelled.
+    /// </summary>
+    private static Identifier IdentifierAt(string name, Expression node) => new Identifier
+    {
+        Name = name,
+        LineStart = node.LineStart,
+        ColumnStart = node.ColumnStart,
+        LineEnd = node.LineEnd,
+        ColumnEnd = node.ColumnEnd,
+        Span = node.Span
+    };
+
     private ExpressionSyntax GenerateCall(FunctionCall call)
     {
         // Handle functools.partial(f, ...) — compatibility shim that emits an equivalent lambda.
@@ -89,15 +103,7 @@ internal partial class RoslynEmitter
         {
             var resolvedName = _context.SemanticInfo?.GetCalleeAliasTargetName(call)
                 ?? builtinsQualified.Member;
-            callee = new Identifier
-            {
-                Name = resolvedName,
-                LineStart = builtinsQualified.LineStart,
-                ColumnStart = builtinsQualified.ColumnStart,
-                LineEnd = builtinsQualified.LineEnd,
-                ColumnEnd = builtinsQualified.ColumnEnd,
-                Span = builtinsQualified.Span
-            };
+            callee = IdentifierAt(resolvedName, builtinsQualified);
         }
         // Type alias transparency (#1527, #1587): an alias callee routed to Builtin needs
         // its name rewritten to the TARGET's name so the emitter's name-keyed paths find it.
@@ -113,15 +119,7 @@ internal partial class RoslynEmitter
                 ?? _context.LookupSymbol(aliasId.Name)) as TypeAliasSymbol;
             if (aliasSymbol?.TypeAnnotation != null)
             {
-                callee = new Identifier
-                {
-                    Name = aliasSymbol.TypeAnnotation.Name,
-                    LineStart = aliasId.LineStart,
-                    ColumnStart = aliasId.ColumnStart,
-                    LineEnd = aliasId.LineEnd,
-                    ColumnEnd = aliasId.ColumnEnd,
-                    Span = aliasId.Span
-                };
+                callee = IdentifierAt(aliasSymbol.TypeAnnotation.Name, aliasId);
             }
         }
 
