@@ -1,0 +1,14 @@
+def main() -> None:
+    try:
+        print(1)
+    except Exception:
+        print(2)
+    except SystemExit:
+        print(3)
+
+    try:
+        print(1)
+    except Exception:
+        print(2)
+    except (SystemExit, ValueError):
+        print(3)
