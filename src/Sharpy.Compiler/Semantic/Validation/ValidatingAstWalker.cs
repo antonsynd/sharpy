@@ -25,15 +25,19 @@ internal abstract class ValidatingAstWalker : AstVisitor, ISemanticValidator
     }
 
     protected void AddError(string message, int? line = null, int? column = null,
-        string? code = null, TextSpan? span = null)
+        string? code = null, TextSpan? span = null, [System.Runtime.CompilerServices.CallerFilePath] string siteFile = "", [System.Runtime.CompilerServices.CallerLineNumber] int siteLine = 0)
     {
+        Sharpy.Compiler.Diagnostics.DiagnosticBag.Site = System.IO.Path.GetFileName(siteFile) + ":" + siteLine;
         Context.Diagnostics.AddError(message, span, line, column, Context.CurrentFilePath, code: code, phase: CompilerPhase.Validation);
+        Sharpy.Compiler.Diagnostics.DiagnosticBag.Site = null;
     }
 
     protected void AddWarning(string message, int? line = null, int? column = null,
-        string? code = null, TextSpan? span = null, IReadOnlyDictionary<string, string>? data = null)
+        string? code = null, TextSpan? span = null, IReadOnlyDictionary<string, string>? data = null, [System.Runtime.CompilerServices.CallerFilePath] string siteFile = "", [System.Runtime.CompilerServices.CallerLineNumber] int siteLine = 0)
     {
+        Sharpy.Compiler.Diagnostics.DiagnosticBag.Site = System.IO.Path.GetFileName(siteFile) + ":" + siteLine;
         Context.Diagnostics.AddWarning(message, span, line, column, Context.CurrentFilePath, code: code, phase: CompilerPhase.Validation, data: data);
+        Sharpy.Compiler.Diagnostics.DiagnosticBag.Site = null;
     }
 
     /// <summary>
@@ -42,8 +46,10 @@ internal abstract class ValidatingAstWalker : AstVisitor, ISemanticValidator
     /// not promoted to errors under WarningsAsErrors.
     /// </summary>
     protected void AddHint(string message, int? line = null, int? column = null,
-        string? code = null, TextSpan? span = null, IReadOnlyDictionary<string, string>? data = null)
+        string? code = null, TextSpan? span = null, IReadOnlyDictionary<string, string>? data = null, [System.Runtime.CompilerServices.CallerFilePath] string siteFile = "", [System.Runtime.CompilerServices.CallerLineNumber] int siteLine = 0)
     {
+        Sharpy.Compiler.Diagnostics.DiagnosticBag.Site = System.IO.Path.GetFileName(siteFile) + ":" + siteLine;
         Context.Diagnostics.AddHint(message, span, line, column, Context.CurrentFilePath, code: code, phase: CompilerPhase.Validation, data: data);
+        Sharpy.Compiler.Diagnostics.DiagnosticBag.Site = null;
     }
 }
