@@ -1,0 +1,8 @@
+interface I:
+    def f(self) -> int: ...
+
+struct S(I):
+    x: int
+
+def main() -> None:
+    print("ok")

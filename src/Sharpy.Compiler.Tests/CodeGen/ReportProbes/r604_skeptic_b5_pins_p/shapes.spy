@@ -1,0 +1,8 @@
+enum Color:
+    RED = 1
+    BLUE = 2
+
+class Box:
+    c: Color
+    def __init__(self, c: Color):
+        self.c = c

@@ -1,0 +1,43 @@
+import asyncio
+
+interface IShape:
+    def area(self) -> int: ...
+
+interface IOuter:
+    def go(self) -> int: ...
+
+class Sq(IShape):
+    @final
+    x: int = 1
+    property p: int = 3
+    def area(self) -> int:
+        return 4
+
+    class Inner(IOuter):
+        def go(self) -> int:
+            return 1
+
+struct Pt(IShape):
+    x: int
+    def __init__(self, x: int):
+        self.x = x
+    def area(self) -> int:
+        return self.x
+
+enum Color:
+    RED = 1
+    BLUE = 2
+
+async def f() -> int:
+    await asyncio.sleep(0)
+    return 3
+
+def g(n: int) -> str:
+    match n:
+        case 1:
+            return "a"
+        case _:
+            return "b"
+
+def main():
+    print(Sq().area(), Pt(3).area(), g(1))

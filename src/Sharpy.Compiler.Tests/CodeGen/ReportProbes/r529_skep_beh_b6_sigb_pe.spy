@@ -1,0 +1,26 @@
+from system import IComparable
+delegate H(x: int) -> None
+interface IA:
+    property `size`: int
+interface IB:
+    event `changed`: H
+interface IC:
+    def one(self) -> int: ...
+    def two(self) -> int: ...
+class A(IA):
+    property size: int = 1
+class B(IB):
+    event changed: H
+class BaseB:
+    event changed: H
+class B2(BaseB, IB):
+    pass
+class C(IC):
+    pass
+class D(IComparable):
+    def `compare_to`(self, other: object) -> int:
+        return 1
+class E(IA):
+    property `size`: int = 1
+def main():
+    pass

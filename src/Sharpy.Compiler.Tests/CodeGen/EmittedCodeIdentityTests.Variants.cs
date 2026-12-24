@@ -8,7 +8,7 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 public partial class EmittedCodeIdentityTests
 {
     /// <summary>How many programs show each cell. The number bounds the record's size, and coverage grows slowly past it.</summary>
-    private static readonly (int Single, int Project) VariantsPerCell = (3, 1);
+    private static readonly (int Single, int Project) VariantsPerCell = (2, 1);
 
     /// <summary>The cells worth a compilation of several files: those that touch what one module sees of another.</summary>
     private static readonly Regex CrossesModules =

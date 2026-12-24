@@ -1,0 +1,19 @@
+class C:
+    @final
+    x: int = 1
+    def m(self, v: int) -> None:
+        match v:
+            case 1:
+                self.x = 5
+            case _:
+                pass
+    def n(self) -> None:
+        for i in range(0):
+            pass
+        else:
+            self.x = 6
+    @final
+    y: int = 2
+
+def main():
+    print(C().x)

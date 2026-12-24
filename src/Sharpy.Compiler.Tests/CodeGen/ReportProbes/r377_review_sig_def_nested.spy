@@ -1,0 +1,11 @@
+class Outer:
+    class Inner:
+        def __hash__(self) -> int:
+            return 1
+
+class Top:
+    def __hash__(self) -> int:
+        return 1
+
+def main():
+    print(1)

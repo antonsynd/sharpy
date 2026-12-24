@@ -1,0 +1,5 @@
+from a import A
+
+class B(A):
+    def f(self) -> int:
+        return 1

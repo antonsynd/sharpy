@@ -1,0 +1,40 @@
+from __future__ import opt_const_fold
+from __future__ import opt_stack_collections
+from __future__ import opt_comprehension_fusion
+
+class A:
+    def gen(self) -> int:
+        yield 1
+
+class B:
+    def gen(self) -> int:
+        yield 1
+
+def main():
+    a = 9007199254740993 < 9007199254740992
+    b = 9007199254740993 > 9007199254740992
+    c = 1 <= 1.5
+    d = 2.5 >= 2
+    e = (1 < 2) and (3 > 2)
+    print(a, b, c, d, e)
+    print(A().gen(), B().gen())
+    xs = [1, 2]
+    ys = [3, 4]
+    print([x + y + (2 + 3) for x in xs for y in ys])
+    for s in [[z for z in [1, 2 + 3]], [7]]:
+        for t in [1, 2]:
+            print(s, t)
+        else:
+            for q in [2 + 3]:
+                print(q)
+    for v in ([1, 2]):
+        print(v)
+    for w in [*xs, 9]:
+        print(w)
+    p: int? = Some(3)
+    if p is not None:
+        p = 2 + 3
+        print(p)
+    n = 17
+    n //= 2 + 3
+    print(n, (2 + 3) // n)

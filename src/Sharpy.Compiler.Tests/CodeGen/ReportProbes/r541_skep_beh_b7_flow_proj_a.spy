@@ -1,0 +1,30 @@
+enum Color:
+    RED = 1
+    GREEN = 2
+
+type Num = int
+
+def full(c: Color) -> Num:
+    match c:
+        case Color.RED:
+            return 1
+        case Color.GREEN:
+            return 2
+
+def warn(c: Color) -> int:
+    match c:
+        case Color.RED:
+            return 1
+    try:
+        return 2
+    except Exception:
+        return 3
+    except ValueError:
+        return 4
+
+def gen(n: int) -> int:
+    yield 1
+    try:
+        yield 2
+    finally:
+        print("a")

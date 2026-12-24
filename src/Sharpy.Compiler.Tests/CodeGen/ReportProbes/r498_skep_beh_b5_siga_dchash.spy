@@ -1,0 +1,10 @@
+@dataclass
+class P:
+    x: int = 0
+
+    def __hash__(self) -> int:
+        return 7
+
+def main() -> None:
+    print(hash(P(1)))
+    print(P(1) == P(1))

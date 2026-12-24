@@ -1,0 +1,10 @@
+interface I:
+    def a(self, x: list[Self, ) -> int: ...
+    def b(self) -> dict[str, : ...
+class A:
+    def __exit__(self, a: , b: int, c: int) -> bool:
+        return False
+    def __len__(self, ) -> str:
+        return ""
+def main():
+    pass

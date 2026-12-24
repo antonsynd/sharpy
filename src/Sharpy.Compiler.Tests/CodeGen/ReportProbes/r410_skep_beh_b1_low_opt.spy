@@ -1,0 +1,46 @@
+def mk(n: int) -> int?:
+    return Some(n)
+
+class C:
+    v: int?
+    def __init__(self) -> None:
+        self.v = Some(1)
+
+def main() -> None:
+    a: int? = mk(1)
+    a = mk(2)
+    if a is not None:
+        a = 3
+        print(a)
+        a = mk(4)
+        print(a)
+    b: int? = mk(1)
+    c: int? = mk(1)
+    if b is not None and c is not None:
+        b, c = 5, mk(6)
+        print(b, c)
+    d: int? = mk(1)
+    if d is not None:
+        print((d := 7) + 1)
+        print((d := mk(8)))
+    e: int? = mk(1)
+    f: int? = mk(1)
+    if e is not None and f is not None:
+        e, f = 9, 10
+        print(e, f)
+    h: int = 1
+    print((h := 12) + 1)
+    if (w := mk(3)) is not None:
+        print(w)
+    x: int | None = 4
+    x = 5
+    print((x := 6))
+    k: int? = mk(1)
+    k ??= 2
+    if k is not None:
+        k += 1
+        print(k)
+    q = C()
+    q.v ??= 9
+    q.v = Some(2)
+    print(q.v)

@@ -1,0 +1,14 @@
+x: int = y
+y: int = x
+
+def h() -> None:
+    C.a = 3
+
+class C:
+    @static
+    a: int = C.b
+    @static
+    b: int = C.a
+
+def main() -> None:
+    print(1)

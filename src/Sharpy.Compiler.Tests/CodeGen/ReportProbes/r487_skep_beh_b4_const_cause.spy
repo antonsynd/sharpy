@@ -1,0 +1,13 @@
+const LATE2: float = float(2)
+class Holder:
+    const K: float = float(2)
+const P3: float = (LATE2)
+const M: float = Holder.K
+const Z: bool = 1.0 < LATE2 < 3.0
+const B: bool = LATE2 < 3.0
+
+def f(a: float = P3, b: float = M, c: bool = Z, d: bool = B) -> float:
+    return a
+
+def main() -> None:
+    print(1)

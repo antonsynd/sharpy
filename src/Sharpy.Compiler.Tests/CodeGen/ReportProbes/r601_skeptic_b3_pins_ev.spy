@@ -1,0 +1,34 @@
+from system import EventHandler
+
+class C:
+    @final
+    @virtual
+    property get p(self) -> int:
+        return 1
+
+    @final
+    @abstract
+    property get q(self) -> int:
+        ...
+
+    event add a(self, h: (int) -> None):
+        pass
+    event add b(self, h: (int) -> None):
+        pass
+    event remove a(self, h: (int) -> None):
+        pass
+    @final
+    @virtual
+    event add d(self, h: (int) -> None):
+        pass
+
+    class N:
+        event remove z(self, h: (int) -> None):
+            pass
+
+interface I:
+    event add k(self, h: (int) -> None)
+    event remove m(self, h: (int) -> None)
+
+def main() -> None:
+    print("ran")

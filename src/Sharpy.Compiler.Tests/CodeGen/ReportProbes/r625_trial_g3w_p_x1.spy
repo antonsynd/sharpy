@@ -1,0 +1,48 @@
+delegate H() -> None
+
+class EB:
+    @virtual
+    event add `ev`(self, h: H):
+        print("a")
+    @virtual
+    event remove `ev`(self, h: H):
+        print("b")
+
+class ED(EB):
+    @override
+    event add ev(self, h: H):
+        print("a")
+    @override
+    event remove ev(self, h: H):
+        print("b")
+
+class I0:
+    property init a: int
+    property init b: int
+
+class I1:
+    property init a: int
+    property init b: int
+    def __init__(self, k: int):
+        if k > 0:
+            self.a = 1
+        self.b = 2
+
+class M1:
+    property get a: int = 1
+    property set a: int = 1
+    property set a(self, v: int):
+        pass
+    property b: int = 1
+    property b(self) -> int:
+        return 1
+    property c: int = 1
+    property get c(self) -> int:
+        return 1
+    property get c(self) -> int:
+        return 2
+    property set c(self, v: int):
+        pass
+
+def main():
+    print(1)

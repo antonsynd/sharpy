@@ -1,0 +1,26 @@
+@suppress("SPY0451")
+def f() -> None:
+    dead = 1
+
+class K:
+    @suppress("SPY0451")
+    def g(self) -> None:
+        dead2 = 1
+
+    @suppress("SPY0451")
+    property get p(self) -> int:
+        dead3 = 1
+        return 1
+
+@suppress("SPY0451")
+class Q:
+    v: int = 1
+
+def h() -> None:
+    @suppress("SPY0451")
+    dead4 = 1
+    dead5 = 1
+
+def main():
+    f()
+    h()

@@ -1,0 +1,8 @@
+enum E:
+    A = 1
+    B = "x"
+    C = 1.5
+    D
+
+def main() -> None:
+    print("ok")

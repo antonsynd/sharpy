@@ -1,0 +1,18 @@
+@suppress("SPY0453")
+class Bad__A:
+    @suppress("SPY0453")
+    def Me__Th(self, x__y: int) -> int:
+        u1 = 1
+        x__y = 3
+        return 1
+class len:
+    @static
+    def sst() -> int:
+        return 1
+def foo__Bar(a: int) -> int:
+    a = 3
+    u2 = 4
+    return len2("a😀")
+def len2(s: str) -> int:
+    pass
+    return 1

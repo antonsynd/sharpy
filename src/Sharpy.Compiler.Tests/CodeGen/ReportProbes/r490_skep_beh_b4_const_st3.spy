@@ -1,0 +1,20 @@
+class C:
+    @static
+    c: list[int] = C.d
+    @static
+    d: list[int] = C.c
+    @static
+    e: int = C.f
+    @static
+    f: int = C.e
+    @static
+    g: int = C.h
+    @static
+    h: int = C.g
+
+def main() -> None:
+    z: int = 0
+    for (z, *C.c) in [[1, 2]]:
+        pass
+    ys = [1 for (z, C.e) in [(1, 2)]]
+    print(1)

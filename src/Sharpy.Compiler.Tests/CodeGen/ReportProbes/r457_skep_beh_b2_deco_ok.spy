@@ -1,0 +1,47 @@
+from system.runtime.interop_services import *
+import system.component_model
+
+@must_use
+def f() -> int:
+    return 1
+
+class B:
+    @virtual
+    def g(self) -> int:
+        return 1
+
+class C(B):
+    @final
+    @override
+    def g(self) -> int:
+        return 2
+
+    @virtual
+    def __hash__(self) -> int:
+        return 1
+
+    @virtual
+    def __eq__(self, o: object) -> bool:
+        return True
+
+@[description("x")]
+@test.collection("n")
+class D:
+    @test
+    @test.mark("c")
+    def t(self):
+        pass
+
+@test.parametrize([(1,), (2,)])
+@test.mark("c")
+def u(x: int):
+    pass
+
+@dataclass(frozen=True)
+class DC:
+    x: int
+
+def main():
+    print(f())
+    print(C().g())
+    print(DC(3))

@@ -1,0 +1,5 @@
+from __future__ import opt_const_fold
+def main() -> None:
+    x: int = 1 + "a"
+    y: int = 2147483647 + 1
+    print(x < 2)

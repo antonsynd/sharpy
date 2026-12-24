@@ -1,0 +1,11 @@
+x: int = y
+y: int = x
+
+def o(out r: int) -> None:
+    r = 1
+
+def h() -> None:
+    o(out [x])
+
+def main() -> None:
+    print(1)

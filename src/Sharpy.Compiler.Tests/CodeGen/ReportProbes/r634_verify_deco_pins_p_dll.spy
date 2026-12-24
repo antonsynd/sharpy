@@ -1,0 +1,9 @@
+import system.runtime.interop_services
+from system.component_model import description_attribute
+
+@[guid("8B2C1A34-0000-0000-0000-000000000001")]
+class C:
+    pass
+
+def main() -> None:
+    print(1)

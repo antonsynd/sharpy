@@ -1,0 +1,23 @@
+from system import Attribute
+
+const K: int = 7 // 2
+const M: decimal = 1.5m
+
+class Mark(Attribute):
+    w: object = 0
+
+class H:
+    @[system.component_model.default_value(K)]
+    @[Mark(w=K)]
+    @[Mark(w=M)]
+    @[system.component_model.default_value(M)]
+    @[Mark(w=2 ** 3)]
+    def m(self) -> None:
+        pass
+
+@[system.component_model.default_value(M)]
+class J:
+    pass
+
+def main() -> None:
+    print(1)

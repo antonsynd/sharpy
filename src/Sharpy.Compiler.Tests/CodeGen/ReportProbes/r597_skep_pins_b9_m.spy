@@ -1,0 +1,24 @@
+import math
+let a = 1
+let b: int = 2
+c = 3
+print("x")
+pass
+if True:
+    pass
+for i in [1]:
+    pass
+while False:
+    pass
+try:
+    pass
+except Exception:
+    pass
+assert True
+match 1:
+    case _:
+        pass
+raise ValueError("a")
+global zz
+def main() -> None:
+    print(math.pi)

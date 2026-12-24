@@ -1,0 +1,13 @@
+def f(g: (int) -> int) -> list[int]:
+    return [g(1)]
+
+def main() -> None:
+    zs = [1, 2]
+    a = [x for x in (m := [1, 2])]
+    b = [x for x in f(lambda q: (n := q))]
+    c = [x for x in [y for y in zs if (w := y) > 0]]
+    d = [x for x in [(v := y) for y in zs]]
+    e = [x for x in f"{(k := 3)}"]
+    h = {x: 1 for x in zs[(i := 0):]}
+
+    print(a, b, c, d, e, h)

@@ -1,0 +1,9 @@
+@dataclass
+class P:
+    x: int = 0
+
+    def __eq__(self, other: object) -> bool:
+        return True
+
+def main() -> None:
+    print(P(1) == P(2))

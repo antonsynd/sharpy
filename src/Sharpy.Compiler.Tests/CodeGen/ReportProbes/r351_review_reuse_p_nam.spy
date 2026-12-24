@@ -1,0 +1,15 @@
+class R:
+    def __enter__(self) -> int:
+        return 1
+    def __exit__(self) -> None:
+        pass
+
+def main():
+    `a__b` = 1
+    print(`a__b`)
+    try:
+        raise ValueError("x")
+    except ValueError as `e__f`:
+        print(`e__f`)
+    with R() as `w__x`:
+        print(`w__x`)

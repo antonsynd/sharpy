@@ -1,0 +1,23 @@
+from datetime import timedelta
+class C:
+    x: int
+    def __init__(self, x: int):
+        self.x = x
+
+def main():
+    c = C(1)
+    a = c + c
+    b = c < c
+    d = -c
+    e = c == c
+    f = c @ c
+    g = "a" % 1
+    h = 1 // c
+    i = c ** c
+    t = -timedelta(1)
+    n: int = 1
+    j = n ?? 2
+    k = ~c
+    l = c == c == c
+    m = c << 1
+    print(1)

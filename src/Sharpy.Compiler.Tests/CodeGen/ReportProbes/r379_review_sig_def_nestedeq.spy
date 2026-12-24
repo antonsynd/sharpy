@@ -1,0 +1,7 @@
+class Outer:
+    class Inner:
+        def __eq__(self, o: object) -> bool:
+            return True
+
+def main():
+    print(Outer.Inner() == Outer.Inner())
