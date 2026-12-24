@@ -88,9 +88,8 @@ internal class CircularImportUsageValidator : ValidatingAstWalker
                     $"Circular import of '{node.Name}' requires type-annotation-only usage, " +
                     $"but '{node.Name}' is used at runtime (line {node.LineStart}). " +
                     $"Move '{node.Name}' to a non-circular import or restructure to break the cycle.",
-                    node.LineStart, node.ColumnStart,
-                    code: DiagnosticCodes.Semantic.CircularImportRuntimeUsage,
-                    span: node.Span);
+                    node,
+                    DiagnosticCodes.Semantic.CircularImportRuntimeUsage);
             }
         }
 

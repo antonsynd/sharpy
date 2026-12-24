@@ -53,10 +53,8 @@ internal class BodylessSyntaxValidator : ValidatingAstWalker
         {
             AddWarning(
                 $"Body-less method declaration '{node.Name}' is deprecated. Use 'def {node.Name}(...): ...' instead.",
-                line: node.LineStart,
-                column: node.ColumnStart,
-                code: DiagnosticCodes.Validation.DeprecatedBodylessSyntax,
-                span: node.Span);
+                node,
+                DiagnosticCodes.Validation.DeprecatedBodylessSyntax);
         }
 
         base.VisitFunctionDef(node);
