@@ -1,6 +1,5 @@
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Shared;
 using Sharpy.Compiler.Text;
 
@@ -29,12 +28,9 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     // per-default validator used to occupy (deleted, #1949).
     public override int Order => 250; // Before type checking (300)
 
-    private ICompilerLogger _logger = NullLogger.Instance;
-
     public override void Validate(Module module, SemanticContext context)
     {
-        _logger = context.Logger;
-        _logger.LogDebug("Starting constant-position validation");
+        context.Logger.LogDebug("Starting constant-position validation");
         _orderScopeAmbiguityPositions = null;
 
         base.Validate(module, context);
@@ -188,20 +184,6 @@ internal class ConstantPositionValidator : ValidatingAstWalker
         CaseConstructorSteer:
             $"Use 'def {functionName}({param.Name}: {TypeSpelling(param.Type)} = None()) -> ...: {param.Name} ??= Some(...)' instead.");
 
-    private static DefaultSlot DataclassFieldSlot(VariableDeclaration field, string className) => new(
-        field.Name,
-        field.Type,
-        field.InitialValue!,
-        field.LineStart,
-        field.ColumnStart,
-        field.Span,
-        Subject: $"field '{field.Name}'",
-        Host: $"dataclass '{className}'",
-        Noun: "field",
-        BodySteer: "__post_init__",
-        CaseConstructorSteer:
-            $"Use '{field.Name}: {TypeSpelling(field.Type)} = None()' and assign 'self.{field.Name} ??= Some(...)' in __post_init__ instead.");
-
     /// <summary>
     /// A <c>struct</c> field default is the same constant-position slot a dataclass field is
     /// (#1684): the synthesized struct constructor (<c>GenerateStructAutoConstructors</c>) hands the
@@ -212,7 +194,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// <see cref="ValidateStructFieldDefaults"/> entirely (the field becomes an ordinary
     /// constructor-body assignment, where any expression is legal).
     /// </summary>
-    private static DefaultSlot StructFieldSlot(VariableDeclaration field, string structName) => new(
+    private static DefaultSlot FieldSlot(VariableDeclaration field, string host, string bodySteer) => new(
         field.Name,
         field.Type,
         field.InitialValue!,
@@ -220,11 +202,22 @@ internal class ConstantPositionValidator : ValidatingAstWalker
         field.ColumnStart,
         field.Span,
         Subject: $"field '{field.Name}'",
-        Host: $"struct '{structName}'",
+        Host: host,
         Noun: "field",
-        BodySteer: "__init__",
+        BodySteer: bodySteer,
         CaseConstructorSteer:
-            $"Use '{field.Name}: {TypeSpelling(field.Type)} = None()' and assign 'self.{field.Name} ??= Some(...)' in __init__ instead.");
+            $"Use '{field.Name}: {TypeSpelling(field.Type)} = None()' and assign 'self.{field.Name} ??= Some(...)' in {bodySteer} instead.");
+
+    /// <summary>
+    /// The slots of a type whose synthesized constructor takes its fields as parameters: every instance field with a
+    /// default. None when the type declares its own <c>__init__</c>, which suppresses the synthesis.
+    /// </summary>
+    private static IEnumerable<DefaultSlot> FieldSlots(IEnumerable<Statement> body, string host, string bodySteer) =>
+        body.OfType<FunctionDef>().Any(f => f.Name == DunderNames.Init)
+            ? Array.Empty<DefaultSlot>()
+            : body.OfType<VariableDeclaration>()
+                .Where(field => field.InitialValue != null && field.Type != null && MemberClassification.IsInstanceField(field))
+                .Select(field => FieldSlot(field, host, bodySteer));
 
     /// <summary>
     /// An int enum's member value is a C# enum member's initializer (plan-777361 D8): a constant position with no
@@ -266,16 +259,9 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     {
         if (DataclassSynthesis.ReadOptions(classDef) == null)
             return;
-        if (classDef.Body.OfType<FunctionDef>().Any(f => f.Name == DunderNames.Init))
-            return;
 
-        foreach (var field in classDef.Body.OfType<VariableDeclaration>())
-        {
-            if (field.InitialValue == null || field.Type == null || !MemberClassification.IsInstanceField(field))
-                continue;
-
-            ValidateDefaultValue(DataclassFieldSlot(field, classDef.Name), AdmissionTable.PerInstanceFieldDefault);
-        }
+        foreach (var slot in FieldSlots(classDef.Body, $"dataclass '{classDef.Name}'", "__post_init__"))
+            ValidateDefaultValue(slot, AdmissionTable.PerInstanceFieldDefault);
     }
 
     /// <summary>
@@ -287,16 +273,8 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// </summary>
     private void ValidateStructFieldDefaults(StructDef structDef)
     {
-        if (structDef.Body.OfType<FunctionDef>().Any(f => f.Name == DunderNames.Init))
-            return;
-
-        foreach (var field in structDef.Body.OfType<VariableDeclaration>())
-        {
-            if (field.InitialValue == null || field.Type == null || !MemberClassification.IsInstanceField(field))
-                continue;
-
-            ValidateDefaultValue(StructFieldSlot(field, structDef.Name), AdmissionTable.PerInstanceFieldDefault);
-        }
+        foreach (var slot in FieldSlots(structDef.Body, $"struct '{structDef.Name}'", "__init__"))
+            ValidateDefaultValue(slot, AdmissionTable.PerInstanceFieldDefault);
     }
 
     /// <summary>
@@ -527,11 +505,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
                 _ => refusal,
             };
 
-            AddError(
-                steer,
-                slot.LineStart,
-                slot.ColumnStart, code: DiagnosticCodes.Validation.NonConstDefault,
-                span: slot.Span);
+            AddSlotError(slot, steer, DiagnosticCodes.Validation.NonConstDefault);
             return;
         }
 
@@ -556,12 +530,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
 
             if (slotType is not NullableType and not OptionalType && slotType is not UnknownType)
             {
-                AddError(
-                    $"Cannot use 'None' as default value for non-nullable {slot.Subject} of type '{slotType.GetDisplayName()}' in {slot.Host}. " +
-                    $"Use '{slotType.GetDisplayName()}?' to make the {slot.Noun} nullable.",
-                    slot.LineStart,
-                    slot.ColumnStart, code: DiagnosticCodes.Semantic.InvalidDefaultValue,
-                    span: slot.Span);
+                AddNoneDefaultError(slot, slotType, "None", "nullable");
             }
         }
 
@@ -573,12 +542,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
 
             if (slotType is not OptionalType && slotType is not UnknownType)
             {
-                AddError(
-                    $"Cannot use 'None()' as default value for non-optional {slot.Subject} of type '{slotType.GetDisplayName()}' in {slot.Host}. " +
-                    $"Use '{slotType.GetDisplayName()}?' to make the {slot.Noun} optional.",
-                    slot.LineStart,
-                    slot.ColumnStart, code: DiagnosticCodes.Semantic.InvalidDefaultValue,
-                    span: slot.Span);
+                AddNoneDefaultError(slot, slotType, "None()", "optional");
             }
         }
     }
@@ -817,7 +781,8 @@ internal class ConstantPositionValidator : ValidatingAstWalker
 
         // A method's attribute argument is checked in its type's body (plan-777361 D8), so N2's SPY0619 is judged there
         // before the constant position, as at a default: an argument that reads a name N2 refused is that refusal's alone.
-        foreach (var arg in decorator.Arguments.Where(a => !ReadsOrderScopeAmbiguity(a, semanticInfo)))
+        foreach (var arg in decorator.Arguments.Concat(decorator.KeywordArguments.Select(k => k.Value))
+            .Where(a => !ReadsOrderScopeAmbiguity(a, semanticInfo)))
         {
             var kind = ConstantDefaultClassifier.Classify(
                 arg,
@@ -826,46 +791,13 @@ internal class ConstantPositionValidator : ValidatingAstWalker
                     ConstEligibility.LowersToConstantExpression(node, semanticInfo),
                 memberConstResolver: member => IsMemberConstAdmissible(member, semanticInfo, atAttributeArgument: true));
 
-            if (!ConstantDefaultClassifier.IsAdmitted(kind, AdmissionTable.DecoratorArgument))
+            var refusal = !ConstantDefaultClassifier.IsAdmitted(kind, AdmissionTable.DecoratorArgument)
+                ? DescribeDecoratorRefusal(arg, kind, semanticInfo)
+                : PassesDecimal(arg, semanticInfo) ? DecimalAttributeArgumentRefusal : null;
+            if (refusal != null)
             {
-                var message = DescribeDecoratorRefusal(arg, kind, semanticInfo);
-                AddError(
-                    message,
-                    arg.LineStart,
-                    arg.ColumnStart,
-                    code: DiagnosticCodes.Validation.NonConstantDecoratorArgument,
-                    span: arg.Span);
-            }
-            else if (PassesDecimal(arg, semanticInfo))
-            {
-                AddError(DecimalAttributeArgumentRefusal, arg.LineStart, arg.ColumnStart,
+                AddError(refusal, arg.LineStart, arg.ColumnStart,
                     code: DiagnosticCodes.Validation.NonConstantDecoratorArgument, span: arg.Span);
-            }
-        }
-
-        foreach (var kwArg in decorator.KeywordArguments.Where(a => !ReadsOrderScopeAmbiguity(a.Value, semanticInfo)))
-        {
-            var kind = ConstantDefaultClassifier.Classify(
-                kwArg.Value,
-                constResolver: id => IsConstReferenceAdmissible(id, semanticInfo),
-                operatorLowersToConstant: node =>
-                    ConstEligibility.LowersToConstantExpression(node, semanticInfo),
-                memberConstResolver: member => IsMemberConstAdmissible(member, semanticInfo, atAttributeArgument: true));
-
-            if (!ConstantDefaultClassifier.IsAdmitted(kind, AdmissionTable.DecoratorArgument))
-            {
-                var message = DescribeDecoratorRefusal(kwArg.Value, kind, semanticInfo);
-                AddError(
-                    message,
-                    kwArg.Value.LineStart,
-                    kwArg.Value.ColumnStart,
-                    code: DiagnosticCodes.Validation.NonConstantDecoratorArgument,
-                    span: kwArg.Value.Span);
-            }
-            else if (PassesDecimal(kwArg.Value, semanticInfo))
-            {
-                AddError(DecimalAttributeArgumentRefusal, kwArg.Value.LineStart, kwArg.Value.ColumnStart,
-                    code: DiagnosticCodes.Validation.NonConstantDecoratorArgument, span: kwArg.Value.Span);
             }
         }
     }
@@ -970,6 +902,17 @@ internal class ConstantPositionValidator : ValidatingAstWalker
 
     // ── Helpers ─────────────────────────────────────────────────────────
 
+    private void AddSlotError(DefaultSlot slot, string message, string code) =>
+        AddError(message, slot.LineStart, slot.ColumnStart, code, slot.Span);
+
+    /// <summary>The SPY0250 refusal of a bare <c>None</c> or a <c>None()</c> on a slot whose type does not take it.</summary>
+    private void AddNoneDefaultError(DefaultSlot slot, SemanticType slotType, string spelling, string adjective) =>
+        AddSlotError(
+            slot,
+            $"Cannot use '{spelling}' as default value for non-{adjective} {slot.Subject} of type '{slotType.GetDisplayName()}' in {slot.Host}. " +
+            $"Use '{slotType.GetDisplayName()}?' to make the {slot.Noun} {adjective}.",
+            DiagnosticCodes.Semantic.InvalidDefaultValue);
+
     /// <summary>
     /// The SPY0400 refusal every mutable-collection-family default gets: unconditionally, at a host
     /// whose table never admits <see cref="EmittableConstantKind.Collection"/> /
@@ -977,15 +920,12 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// dataclass/struct field, only when the field's own type is nullable/Optional (#1684, R-A) —
     /// the sentinel the per-instance lowering needs would collide with a caller-supplied None there.
     /// </summary>
-    private void AddMutableDefaultError(DefaultSlot slot)
-    {
-        AddError(
+    private void AddMutableDefaultError(DefaultSlot slot) =>
+        AddSlotError(
+            slot,
             $"Mutable default value is not allowed for {slot.Subject} in {slot.Host}. " +
             $"Use None as default and initialize in {slot.BodySteer} instead.",
-            slot.LineStart,
-            slot.ColumnStart, code: DiagnosticCodes.Validation.MutableDefault,
-            span: slot.Span);
-    }
+            DiagnosticCodes.Validation.MutableDefault);
 
     /// <summary><c>Ok(...)</c> / <c>Err(...)</c>.</summary>
     private static bool IsResultConstructor(Expression defaultValue) =>
