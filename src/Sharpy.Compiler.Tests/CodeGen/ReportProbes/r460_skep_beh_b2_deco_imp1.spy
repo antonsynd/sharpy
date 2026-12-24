@@ -1,7 +1,0 @@
-import system.runtime.interop_services
-
-@[dll_import("x")]
-def f() -> int: ...
-
-def main():
-    pass

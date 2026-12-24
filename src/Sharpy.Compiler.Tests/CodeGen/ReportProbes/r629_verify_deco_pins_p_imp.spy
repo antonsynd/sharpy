@@ -1,9 +1,0 @@
-import system.runtime.interop_services
-
-class N:
-    @[dll_import("x")]
-    @static
-    def g() -> int: ...
-
-def main() -> None:
-    print(1)

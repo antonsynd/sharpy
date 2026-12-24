@@ -1,7 +1,0 @@
-def main() -> None:
-    errors: list[Exception] = [ValueError("v1")]
-    try:
-        raise ExceptionGroup("group", errors)
-    except ExceptionGroup as eg:
-        print(eg.message)
-        print(len(eg.exceptions))

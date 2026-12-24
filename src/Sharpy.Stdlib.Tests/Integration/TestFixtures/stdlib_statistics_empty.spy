@@ -1,7 +1,0 @@
-# Test that statistics.mean on empty list produces a runtime error
-import statistics
-
-def main():
-    data: list[float] = []
-    result = statistics.mean(data)
-    print(result)

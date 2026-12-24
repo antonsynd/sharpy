@@ -1,4 +1,0 @@
-def main():
-    z: list[int] = [1, 2]
-    b = [x for x in [y for y in z if (w := y) > 0]]
-    print(b)

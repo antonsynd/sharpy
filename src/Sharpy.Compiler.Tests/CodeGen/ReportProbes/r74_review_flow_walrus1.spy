@@ -1,4 +1,0 @@
-def main():
-    z: list[int] = [1, 2]
-    a = {**d for d in (w := [{"a": 1}])}
-    print(a)

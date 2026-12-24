@@ -1,9 +1,0 @@
-interface IC:
-    def one(self) -> int: ...
-    def two(self) -> int: ...
-interface ID:
-    def three(self) -> int: ...
-class C(IC, ID):
-    pass
-def main():
-    pass

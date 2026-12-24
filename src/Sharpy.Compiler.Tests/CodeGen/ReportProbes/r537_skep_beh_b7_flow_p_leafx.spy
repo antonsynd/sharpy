@@ -1,9 +1,0 @@
-def g(o: int?) -> str:
-    x = match o:
-        case Some(3): "three"
-        case None(): "none"
-    return x
-
-def main():
-    print(g(Some(3)))
-    print(g(Some(4)))

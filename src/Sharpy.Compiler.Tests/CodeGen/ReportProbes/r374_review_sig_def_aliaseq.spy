@@ -1,9 +1,0 @@
-type Obj = object
-class E:
-    def __eq__(self, other: Obj) -> bool:
-        return True
-    def __hash__(self) -> int:
-        return 7
-
-def main():
-    print(E() == E())
