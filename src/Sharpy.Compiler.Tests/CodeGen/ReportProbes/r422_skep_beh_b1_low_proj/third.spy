@@ -1,0 +1,4 @@
+def plain3(xs: list[int], ys: list[int]) -> list[int]:
+    for q in [1 + 1]:
+        print(q)
+    return [x * y + (1 + 1) for x in xs for y in ys]

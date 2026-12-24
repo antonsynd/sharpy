@@ -1,0 +1,13 @@
+union Tree:
+    case Leaf(v: int)
+    case Nil()
+
+def st(t: Tree) -> None:
+    match t:
+        case Tree.Leaf(3):
+            print("three")
+        case Tree.Nil():
+            print("nil")
+
+def main():
+    st(Tree.Leaf(4))

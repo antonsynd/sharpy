@@ -1,0 +1,12 @@
+type B = bool
+type I = int
+class C:
+    def __eq__(self, o: object) -> B:
+        return True
+    def __hash__(self) -> I:
+        return 1
+    def __len__(self) -> I:
+        return 1
+
+def main():
+    print(C() == C())

@@ -1,0 +1,20 @@
+# plan-4f7aad D8's positive control (CPython 3.15.2 prints the same): after an adjacent repeat of
+# the declaration, every use form runs and writes the module's binding.
+x: list[int] = [5]
+
+
+def g() -> None:
+    global x
+    global x
+    print(x)
+    print((x := [15]))
+    x += [2]
+    x[0] = 3
+    for x[1] in [7]:
+        pass
+    print(x)
+
+
+def main() -> None:
+    g()
+    print(x)

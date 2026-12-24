@@ -1,0 +1,5 @@
+def main() -> None:
+    e: int? = Some(1)
+    if e is not None:
+        ((e, f), g) = ((9, 10), 11)
+        print(e, f, g)

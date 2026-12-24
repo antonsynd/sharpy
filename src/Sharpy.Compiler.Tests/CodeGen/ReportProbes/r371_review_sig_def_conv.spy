@@ -1,0 +1,14 @@
+class M:
+    x: int
+    def __init__(self, x: int):
+        self.x = x
+    @static
+    def __implicit__(a: M) -> list[int]:
+        return [a.x]
+    @static
+    def __explicit__(a: M) -> list[str]:
+        return ["a"]
+
+def main():
+    a: list[int] = M(1)
+    print(a)

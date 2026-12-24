@@ -1,0 +1,23 @@
+class Sup:
+    def __enter__(self) -> Sup:
+        return self
+    def __exit__(self, t: object?, v: Exception?, tb: object?) -> bool:
+        return True
+
+class C:
+    property init x: int
+    def __init__(self):
+        self.x = 1
+        with Sup():
+            raise ValueError("a")
+
+struct T:
+    x: int
+    def __init__(self):
+        self.x = 1
+        with Sup():
+            raise ValueError("a")
+
+def main():
+    print(T().x)
+    print(C().x)

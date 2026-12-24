@@ -1,0 +1,26 @@
+delegate H() -> None
+interface IO:
+    class A:
+        event add e1(self, h: H):
+            print("a")
+        interface B:
+            event remove e2(self, *h: H): ...
+            property get p(self, k: int) -> int: ...
+    @abstract
+    event add e3(self, *h: H):
+        print("x")
+struct S:
+    class A2:
+        event add e4(self, h: H):
+            print("a")
+        property init q(self, v: int):
+            pass
+union U:
+    case K(x: int)
+    def m(self) -> int:
+        return 1
+enum E:
+    A = 1
+type TA = int
+def main():
+    print(1)

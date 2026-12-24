@@ -1,0 +1,36 @@
+# B2.7 yields
+@test.fixture
+def f1() -> int:
+    if True:
+        yield 1
+        yield 2
+    yield 3
+
+@test.fixture
+def f2() -> int:
+    yield 1
+    yield 2
+
+@test.fixture
+def f3() -> int:
+    if True:
+        yield 1
+        yield 2
+
+@test.fixture
+def f4() -> int:
+    yield 1
+
+@test.fixture
+def f5() -> int:
+    yield from [1, 2]
+    yield from [1, 2]
+
+@test.skip("x")
+@test.fixture
+def f6() -> int:
+    yield 1
+    yield 2
+
+def main():
+    pass

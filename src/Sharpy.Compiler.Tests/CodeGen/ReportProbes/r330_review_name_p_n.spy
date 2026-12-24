@@ -1,0 +1,25 @@
+class C:
+    def outer(self) -> int:
+        zz: int = 2
+        def inner(a: int = zz) -> int:
+            return a
+        return inner()
+class D:
+    @static
+    def s(selfie: int) -> int:
+        return selfie
+def main():
+    n: int = 6
+    k: int = 3
+    pts = [1, 2]
+    match n:
+        case 6:
+            print("six")
+        case _:
+            print("no")
+    try:
+        with open("nofile") as pts[0]:
+            pass
+    except Exception:
+        pass
+    print(C().outer())

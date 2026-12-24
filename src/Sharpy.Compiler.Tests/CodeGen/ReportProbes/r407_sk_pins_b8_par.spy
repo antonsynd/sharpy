@@ -1,0 +1,26 @@
+def f(a: int, b: int, c: list[int]) -> int:
+    x = 1
+    for a in c:
+        pass
+    for x, b in [(1, 2)]:
+        pass
+    b, y = 3, 4
+    if (a := 5) > 1:
+        a = 6
+    def g(a: int) -> int:
+        if (w := a) > 0:
+            pass
+        return 1
+    if (w2 := 3) > 1:
+        pass
+    try:
+        g(1)
+    except Exception as c:
+        pass
+    match a:
+        case b:
+            pass
+    return 1
+
+def main():
+    print(f(1, 2, [3]))

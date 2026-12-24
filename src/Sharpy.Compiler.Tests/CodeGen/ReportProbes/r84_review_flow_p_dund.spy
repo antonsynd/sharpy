@@ -1,0 +1,26 @@
+class A:
+    def f(self, x: str) -> int:
+        return 1
+    def f(self, x: str | None) -> int:
+        return 2
+    class N:
+        def g(self, x: str) -> int:
+            return 1
+        def g(self, x: str | None) -> int:
+            return 2
+
+struct S:
+    x: int
+    def f(self, x: str) -> int:
+        return 1
+    def f(self, x: str | None) -> int:
+        return 2
+
+class Z:
+    def h(self, x: str) -> int:
+        return 1
+    def h(self, x: str | None) -> int:
+        return 2
+
+def main():
+    pass

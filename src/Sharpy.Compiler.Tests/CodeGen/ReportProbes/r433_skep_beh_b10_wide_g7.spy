@@ -1,0 +1,11 @@
+class P2:
+    property e: int
+    property set e(self, v: int):
+        pass
+    property set e(self, v: int):
+        pass
+
+b: auto = 3
+
+def main():
+    pass

@@ -1,0 +1,44 @@
+delegate H(x: int) -> None
+
+class Outer:
+    @final
+    k: int = 1
+    e: int = 0
+    class In:
+        event add z(self, h: H):
+            pass
+        interface J:
+            event remove y(self, h: H)
+        struct S:
+            v: int
+            property get w(self) -> int:
+                self.k2 = 1
+                return 1
+            property w: int = 3
+            property w: int = 4
+    @final
+    @abstract
+    @virtual
+    event add q(self, h: H):
+        pass
+    event add r(self, h: H):
+        @final
+        loc: int = 2
+        self.k = 5
+    event remove r(self, h: H):
+        self.k = 6
+    property p: int = 1
+    @override
+    property o: int = 1
+
+interface IShape:
+    property get area(self) -> int
+
+class Sq(IShape):
+    property get area(self) -> int:
+        return 1
+    property get IShape.area(self) -> int:
+        return 2
+
+def main() -> None:
+    print("ran")

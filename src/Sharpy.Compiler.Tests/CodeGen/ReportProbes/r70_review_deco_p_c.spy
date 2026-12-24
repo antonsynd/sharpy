@@ -1,0 +1,26 @@
+@bogus
+union U:
+    case A(x: int)
+    case B()
+
+class C:
+    @static(1)
+    x: int = 3
+
+    @lru_cache
+    property get p(self) -> int:
+        return 1
+
+    @dataclass
+    property get q(self) -> int:
+        return 1
+
+    @dataclass
+    @abstract
+    @public
+    def m(self) -> int:
+        return 4
+
+def main():
+    print(C.x)
+    print(C().p)

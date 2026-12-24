@@ -1,0 +1,38 @@
+@bogus
+union U:
+    case A(x: int)
+    case B()
+
+class C:
+    @static(1)
+    x: int = 3
+
+    @lru_cache
+    property get p(self) -> int:
+        return 1
+
+    @dataclass
+    property get q(self) -> int:
+        return 1
+
+    @dataclass
+    def m(self) -> int:
+        return 4
+
+@must_use(1)
+@deprecated("a", k="b")
+def f() -> int:
+    return 1
+
+@virtual(3)
+@staticmethod
+@zzz(1)
+def g() -> int:
+    return 1
+
+def main():
+    print(C.x)
+    print(C().p)
+    print(C().m())
+    y = f()
+    print(y)

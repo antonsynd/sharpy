@@ -1,0 +1,6 @@
+from system import IComparable
+class D(IComparable):
+    def `compare_to`(self, other: object) -> int:
+        return 1
+def main():
+    print(1)

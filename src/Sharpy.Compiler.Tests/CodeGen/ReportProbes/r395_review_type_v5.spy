@@ -1,0 +1,8 @@
+interface IBase[out T]:
+    def f(self) -> T: ...
+
+interface IP[in T](IBase[T]):
+    def g(self) -> int: ...
+
+def main() -> None:
+    print("ok")

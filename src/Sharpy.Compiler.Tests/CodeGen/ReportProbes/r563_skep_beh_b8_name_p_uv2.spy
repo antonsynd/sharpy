@@ -1,0 +1,81 @@
+class P2:
+    x: int
+    y: int
+    def __init__(self, x: int, y: int):
+        self.x = x
+        self.y = y
+def pat(o: object, pt: P2, xs: list[int], t: tuple[int, int], a: int, b: int, c: int, d: int, e: int) -> int:
+    match pt:
+        case P2(a, u1):
+            pass
+    match pt:
+        case P2(x=b, y=u2):
+            pass
+    match xs:
+        case [c, u3]:
+            pass
+        case [u4, *d]:
+            pass
+        case [*u5]:
+            pass
+    match t:
+        case (e, u6):
+            pass
+    match o:
+        case int() as a:
+            pass
+        case (int() as b if b > 3):
+            pass
+        case (int() as u7 if u7 > 3):
+            pass
+        case (int() as u8) and > 3:
+            pass
+        case (int() as c) and u9:
+            pass
+        case int() as d | str() as d:
+            pass
+        case _:
+            pass
+    r = match t:
+        case (a, u10): 1
+        case _: 2
+    return 0
+def dfr(a: int) -> int:
+    defer:
+        a = 3
+        u11 = 1
+        if (a := 3) == 3:
+            u12 = 1
+    let u13 = 3
+    let a = 4
+    let (u14, a) = (1, 2)
+    @suppress("SPY0451")
+    a = 3
+    @suppress("SPY0451")
+    u15 = 3
+    return 0
+def for_over(v: int) -> None:
+    w = 1
+    w = 2
+    for w in range(3):
+        pass
+    for (w, (q, v)) in [(1, (2, 3))]:
+        q = 3
+    z = 1
+    z: int = 3
+    for zz in range(3):
+        zz = 4
+def closure(a: int) -> int:
+    n1 = 1
+    n2 = 1
+    n3 = 1
+    def inner(a: int = n3) -> int:
+        n2 = 5
+        n1x = n1
+        (yy := 3)
+        def inner2() -> int:
+            return a
+        return inner2()
+    return inner()
+def main():
+    pass

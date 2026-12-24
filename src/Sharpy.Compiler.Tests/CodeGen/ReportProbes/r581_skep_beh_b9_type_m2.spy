@@ -1,0 +1,9 @@
+return
+break
+continue
+yield 1
+x: auto = 3
+type T1 = int
+import os
+def main() -> None:
+    pass

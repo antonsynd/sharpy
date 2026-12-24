@@ -1,0 +1,18 @@
+from system import Attribute
+
+class Mark(Attribute):
+    w: object = 0
+
+const abs2: int = 5
+
+class H:
+    @[system.component_model.default_value(abs2)]
+    @[Mark(w=abs2)]
+    @[Mark(w=[abs2])]
+    def m(self) -> None:
+        pass
+    @static
+    abs2: int = 3
+
+def main() -> None:
+    print(1)

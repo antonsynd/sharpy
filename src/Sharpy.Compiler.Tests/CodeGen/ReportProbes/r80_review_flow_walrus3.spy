@@ -1,0 +1,4 @@
+def main():
+    z: list[int] = [1, 2]
+    c = {**{x["a"]: (x := {"a": 3})["a"]} for x in [{"a": 1}]}
+    print(c)

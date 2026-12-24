@@ -1,0 +1,8 @@
+def main():
+    result: int = 0
+    try:
+        result = 42
+    except Exception:
+        print("error")
+    else:
+        print(result)
