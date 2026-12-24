@@ -121,15 +121,11 @@ internal partial class RoslynEmitter
         }
         else if (cachedParams.Count == 1)
         {
-            keyType = cachedParams[0].Type != null
-                ? _typeMapper.MapType(cachedParams[0].Type)
-                : PredefinedType(Token(SyntaxKind.ObjectKeyword));
+            keyType = _typeMapper.MapType(cachedParams[0].Type);
         }
         else
         {
-            var elementTypes = cachedParams.Select(p => p.Type != null
-                ? _typeMapper.MapType(p.Type)
-                : PredefinedType(Token(SyntaxKind.ObjectKeyword))).ToArray();
+            var elementTypes = cachedParams.Select(p => _typeMapper.MapType(p.Type)).ToArray();
             keyType = TupleType(SeparatedList(
                 elementTypes.Select(t => TupleElement(t))));
         }

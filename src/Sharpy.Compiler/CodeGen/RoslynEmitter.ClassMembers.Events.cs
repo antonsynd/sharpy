@@ -47,9 +47,7 @@ internal partial class RoslynEmitter
         var eventName = NameCasing.ResolveMethod(eventDef.Name, eventDef.IsNameBacktickEscaped);
 
         // Map the delegate type (nullable for auto-events, since no subscribers initially)
-        var delegateType = eventDef.Type != null
-            ? _typeMapper.MapType(eventDef.Type)
-            : PredefinedType(Token(SyntaxKind.ObjectKeyword));
+        var delegateType = _typeMapper.MapType(eventDef.Type);
 
         // Auto-events are nullable (no subscribers initially → null)
         var nullableType = NullableType(delegateType);
@@ -104,12 +102,8 @@ internal partial class RoslynEmitter
         var eventName = NameCasing.ResolveMethod(first.Name, first.IsNameBacktickEscaped);
 
         // Determine the event type from the handler parameter of the first accessor
-        TypeSyntax eventType = PredefinedType(Token(SyntaxKind.ObjectKeyword));
         var handlerParam = FirstNonSelfParameter(first.Parameters);
-        if (handlerParam?.Type != null)
-        {
-            eventType = _typeMapper.MapType(handlerParam.Type);
-        }
+        var eventType = _typeMapper.MapType(handlerParam?.Type);
 
         // Determine event-level modifiers from decorators
         var eventAccess = MemberAccessKeyword(first, accessorLevel: false);
@@ -215,9 +209,7 @@ internal partial class RoslynEmitter
         {
             // Function-style interface event: get type from handler parameter
             var handlerParam = FirstNonSelfParameter(eventDef.Parameters);
-            eventType = handlerParam?.Type != null
-                ? _typeMapper.MapType(handlerParam.Type)
-                : PredefinedType(Token(SyntaxKind.ObjectKeyword));
+            eventType = _typeMapper.MapType(handlerParam?.Type);
         }
 
         // Interface events are always abstract event field declarations, and an interface permits

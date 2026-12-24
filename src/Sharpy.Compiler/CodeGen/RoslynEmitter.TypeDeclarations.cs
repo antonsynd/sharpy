@@ -140,9 +140,7 @@ internal partial class RoslynEmitter
         // The actual local `y` is emitted in the method body preamble via GenerateLateBoundPreamble.
         if (param.IsLateBound)
         {
-            TypeSyntax baseType = param.Type != null
-                ? _typeMapper.MapType(param.Type)
-                : PredefinedType(Token(SyntaxKind.ObjectKeyword));
+            var baseType = _typeMapper.MapType(param.Type);
 
             // Value types need Nullable<T> wrapper; reference/optional types already allow null.
             TypeSyntax lbType = IsValueTypeAnnotation(param.Type)
@@ -156,9 +154,7 @@ internal partial class RoslynEmitter
         }
 
         // Get parameter type from annotation or default to object
-        TypeSyntax paramType = param.Type != null
-            ? _typeMapper.MapType(param.Type)
-            : PredefinedType(Token(SyntaxKind.ObjectKeyword));
+        var paramType = _typeMapper.MapType(param.Type);
 
         // For variadic parameters (*args), wrap the element type in an array
         if (param.IsVariadic)

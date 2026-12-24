@@ -22,15 +22,7 @@ internal partial class RoslynEmitter
     private PropertyDeclarationSyntax GenerateDataclassProperty(
         VariableDeclaration varDecl, string propertyName, bool frozen, bool constructorOwnsDefault)
     {
-        TypeSyntax propType;
-        if (varDecl.Type != null)
-        {
-            propType = _typeMapper.MapType(varDecl.Type);
-        }
-        else
-        {
-            propType = PredefinedType(Token(SyntaxKind.ObjectKeyword));
-        }
+        var propType = _typeMapper.MapType(varDecl.Type);
 
         var accessors = new List<AccessorDeclarationSyntax>
         {

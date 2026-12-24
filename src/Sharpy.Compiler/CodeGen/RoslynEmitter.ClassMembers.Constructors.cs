@@ -451,9 +451,7 @@ internal partial class RoslynEmitter
         foreach (var fieldDecl in orderedFields)
         {
             var paramName = fieldDecl.Name;
-            TypeSyntax paramType = fieldDecl.Type != null
-                ? _typeMapper.MapType(fieldDecl.Type)
-                : PredefinedType(Token(SyntaxKind.ObjectKeyword));
+            var paramType = _typeMapper.MapType(fieldDecl.Type);
 
             parameters.Add(SynthesizedConstructorParameter(
                 paramName, paramType, fieldDecl.Default,

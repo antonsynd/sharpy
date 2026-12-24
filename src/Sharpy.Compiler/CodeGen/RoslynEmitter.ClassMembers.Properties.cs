@@ -157,9 +157,7 @@ internal partial class RoslynEmitter
                 .Where(p => !IsReceiverName(p.Name))
                 .Skip(1) // Skip the key parameter
                 .FirstOrDefault();
-            returnType = valueParam?.Type != null
-                ? _typeMapper.MapType(valueParam.Type)
-                : PredefinedType(Token(SyntaxKind.ObjectKeyword));
+            returnType = _typeMapper.MapType(valueParam?.Type);
         }
         else
         {
@@ -318,9 +316,7 @@ internal partial class RoslynEmitter
     {
         var first = propGroup[0];
         var propertyName = NameCasing.ResolveMethod(first.Name, first.IsNameBacktickEscaped);
-        TypeSyntax propertyType = propGroup.DeclaredTypeAnnotation() is { } declaredAnnotation
-            ? _typeMapper.MapType(declaredAnnotation)
-            : PredefinedType(Token(SyntaxKind.ObjectKeyword));
+        var propertyType = _typeMapper.MapType(propGroup.DeclaredTypeAnnotation());
 
         // The property-level access is the widest half's; static/virtual/… come from the getter half
         // (or the first), as in the combined function-style arm.
@@ -371,15 +367,7 @@ internal partial class RoslynEmitter
         var backingFieldName = PropertyBackingFieldName(autoProp);
 
         // Determine property type from auto-property's type annotation
-        TypeSyntax propertyType;
-        if (autoProp.Type != null)
-        {
-            propertyType = _typeMapper.MapType(autoProp.Type);
-        }
-        else
-        {
-            propertyType = PredefinedType(Token(SyntaxKind.ObjectKeyword));
-        }
+        var propertyType = _typeMapper.MapType(autoProp.Type);
 
         // Generate the backing field: private T _name [= default];
         yield return BackingField(propertyType, backingFieldName, isStatic: false,
@@ -476,10 +464,7 @@ internal partial class RoslynEmitter
         // first, then a setter's value parameter — the same syntax fact the checker typed it from;
         // a setter's `-> None` is never it (#2370, R-JD).
         var getterProp = propGroup.FirstOrDefault(p => p.Accessor == PropertyAccessor.Get);
-        var declaredAnnotation = propGroup.DeclaredTypeAnnotation();
-        TypeSyntax propertyType = declaredAnnotation != null
-            ? _typeMapper.MapType(declaredAnnotation)
-            : PredefinedType(Token(SyntaxKind.ObjectKeyword));
+        var propertyType = _typeMapper.MapType(propGroup.DeclaredTypeAnnotation());
 
         // Determine property-level modifiers from the getter (or first property)
         var modifierSource = getterProp ?? first;
@@ -583,15 +568,7 @@ internal partial class RoslynEmitter
     {
         var propertyName = NameCasing.ResolveMethod(propDef.Name, propDef.IsNameBacktickEscaped);
 
-        TypeSyntax propertyType;
-        if (propDef.Type != null)
-        {
-            propertyType = _typeMapper.MapType(propDef.Type);
-        }
-        else
-        {
-            propertyType = PredefinedType(Token(SyntaxKind.ObjectKeyword));
-        }
+        var propertyType = _typeMapper.MapType(propDef.Type);
 
         // Apply modifiers from decorators
         var modifiers = GenerateMethodModifiers(MemberAccessKeyword(propDef), propDef.Decorators);
@@ -699,9 +676,7 @@ internal partial class RoslynEmitter
         var propertyName = NameCasing.ResolveMethod(propDef.Name, propDef.IsNameBacktickEscaped);
         var backingFieldName = PropertyBackingFieldName(propDef);
 
-        TypeSyntax propertyType = propDef.Type != null
-            ? _typeMapper.MapType(propDef.Type)
-            : PredefinedType(Token(SyntaxKind.ObjectKeyword));
+        var propertyType = _typeMapper.MapType(propDef.Type);
 
         // Backing field: private T _name [= default];
         yield return BackingField(propertyType, backingFieldName, isStatic: false,
@@ -803,9 +778,7 @@ internal partial class RoslynEmitter
     /// type parameters (it is what the combined-accessor generator has always used).</para>
     /// </summary>
     private TypeSyntax FunctionStylePropertyType(PropertyDef propDef)
-        => propDef.DeclaredTypeAnnotation() is { } declaredAnnotation
-            ? _typeMapper.MapType(declaredAnnotation)
-            : PredefinedType(Token(SyntaxKind.ObjectKeyword));
+        => _typeMapper.MapType(propDef.DeclaredTypeAnnotation());
 
     /// <summary>
     /// Generates a C# property with a function-style body (custom getter/setter).
@@ -890,9 +863,7 @@ internal partial class RoslynEmitter
     {
         var first = propGroup[0];
         var propertyName = NameCasing.ResolveMethod(first.Name, first.IsNameBacktickEscaped);
-        TypeSyntax propertyType = propGroup.DeclaredTypeAnnotation() is { } declaredAnnotation
-            ? _typeMapper.MapType(declaredAnnotation)
-            : PredefinedType(Token(SyntaxKind.ObjectKeyword));
+        var propertyType = _typeMapper.MapType(propGroup.DeclaredTypeAnnotation());
 
         var customKinds = propGroup.Where(p => p.IsFunctionStyle)
             .Select(p => AccessorKindOf(p.Accessor))

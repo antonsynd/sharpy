@@ -60,9 +60,7 @@ internal partial class RoslynEmitter
         var className = CurrentModuleShape.Layout.FixtureClassNames?.GetValueOrDefault(func.Name)
             ?? throw new Sharpy.Compiler.Diagnostics.InternalCompilerErrorException("RoslynEmitter",
                 $"layout fact missing (#2102, Rule 2): no fixture class name recorded for '{func.Name}' (file='{_context.SourceFilePath}')", func);
-        TypeSyntax valueType = func.ReturnType != null
-            ? _typeMapper.MapType(func.ReturnType)
-            : PredefinedType(Token(SyntaxKind.ObjectKeyword));
+        var valueType = _typeMapper.MapType(func.ReturnType);
 
         var fieldName = "_" + NameMangler.ToCamelCase(func.Name) + "Fixture";
         bool hasYield = FindFirstYield(func.Body) >= 0;
