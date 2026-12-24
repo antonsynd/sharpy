@@ -26,10 +26,7 @@ internal partial class DecoratorValidator
                     AddError(
                         $"'@cache' on '{definitionName}' does not accept arguments. " +
                         "Use '@lru_cache(maxsize=N)' to set a bound.",
-                        decorator.LineStart,
-                        decorator.ColumnStart,
-                        code: DiagnosticCodes.Validation.LruCacheInvalidMaxSize,
-                        span: decorator.Span);
+                        decorator, code: DiagnosticCodes.Validation.LruCacheInvalidMaxSize);
                 }
                 continue;
             }
@@ -47,10 +44,7 @@ internal partial class DecoratorValidator
             {
                 AddError(
                     $"'@lru_cache' on '{definitionName}' accepts at most one 'maxsize' argument.",
-                    decorator.LineStart,
-                    decorator.ColumnStart,
-                    code: DiagnosticCodes.Validation.LruCacheInvalidMaxSize,
-                    span: decorator.Span);
+                    decorator, code: DiagnosticCodes.Validation.LruCacheInvalidMaxSize);
                 continue;
             }
 
@@ -63,10 +57,7 @@ internal partial class DecoratorValidator
                     AddError(
                         $"Unknown @lru_cache option '{kw.Name}' on '{definitionName}'. " +
                         "The only supported option is 'maxsize'.",
-                        kw.Value.LineStart,
-                        kw.Value.ColumnStart,
-                        code: DiagnosticCodes.Validation.LruCacheInvalidMaxSize,
-                        span: kw.Value.Span);
+                        kw.Value, code: DiagnosticCodes.Validation.LruCacheInvalidMaxSize);
                     continue;
                 }
 
@@ -102,19 +93,13 @@ internal partial class DecoratorValidator
 
             AddError(
                 $"'@lru_cache' on '{definitionName}' requires a non-negative 'maxsize' value.",
-                value.LineStart,
-                value.ColumnStart,
-                code: DiagnosticCodes.Validation.LruCacheInvalidMaxSize,
-                span: value.Span);
+                value, code: DiagnosticCodes.Validation.LruCacheInvalidMaxSize);
             return;
         }
 
         AddError(
             $"'@lru_cache' on '{definitionName}' requires 'maxsize' to be an integer literal or None.",
-            value.LineStart,
-            value.ColumnStart,
-            code: DiagnosticCodes.Validation.LruCacheInvalidMaxSize,
-            span: value.Span);
+            value, code: DiagnosticCodes.Validation.LruCacheInvalidMaxSize);
     }
 
     /// <summary>
@@ -130,10 +115,7 @@ internal partial class DecoratorValidator
                 AddError(
                     $"'@{decorator.Name}' cannot be applied to {kind} '{definitionName}'. " +
                     "Memoization decorators only apply to functions and methods.",
-                    decorator.LineStart,
-                    decorator.ColumnStart,
-                    code: DiagnosticCodes.Validation.LruCacheOnNonFunction,
-                    span: decorator.Span);
+                    decorator, code: DiagnosticCodes.Validation.LruCacheOnNonFunction);
             }
         }
     }
