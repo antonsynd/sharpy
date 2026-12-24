@@ -603,49 +603,34 @@ internal partial class RoslynEmitter
                 }
             }
 
-            // Recursively collect from base interfaces, dispatching between
-            // same-module (AST) and cross-module (SymbolTable) paths
+            // Recursively collect from base interfaces
             foreach (var baseInterface in interfaceDef.BaseInterfaces)
             {
-                var baseName = baseInterface.Name;
-                if (!string.IsNullOrEmpty(baseName))
-                {
-                    if (_interfaceDefinitions.ContainsKey(baseName))
-                    {
-                        CollectFromInterfaceAst(baseName);
-                    }
-                    else
-                    {
-                        var baseSymbol = _context.SymbolTable.LookupType(baseName);
-                        if (baseSymbol?.TypeKind == Semantic.TypeKind.Interface)
-                        {
-                            CollectFromInterfaceSymbol(baseSymbol);
-                        }
-                    }
-                }
+                if (!string.IsNullOrEmpty(baseInterface.Name))
+                    CollectNamed(baseInterface.Name);
             }
+        }
+
+        // A name that finds no interface, such as a class base, adds nothing.
+        void CollectNamed(string name)
+        {
+            // Try same-module AST first
+            if (_interfaceDefinitions.ContainsKey(name))
+            {
+                CollectFromInterfaceAst(name);
+                return;
+            }
+
+            // Fall back to SymbolTable for cross-module interfaces
+            var symbol = _context.SymbolTable.LookupType(name);
+            if (symbol?.TypeKind == Semantic.TypeKind.Interface)
+                CollectFromInterfaceSymbol(symbol);
         }
 
         foreach (var baseType in baseTypes)
         {
-            var typeName = baseType.Name;
-            if (string.IsNullOrEmpty(typeName))
-                continue;
-
-            // Try same-module AST first
-            if (_interfaceDefinitions.ContainsKey(typeName))
-            {
-                CollectFromInterfaceAst(typeName);
-            }
-            else
-            {
-                // Fall back to SymbolTable for cross-module interfaces
-                var typeSymbol = _context.SymbolTable.LookupType(typeName);
-                if (typeSymbol?.TypeKind == Semantic.TypeKind.Interface)
-                {
-                    CollectFromInterfaceSymbol(typeSymbol);
-                }
-            }
+            if (!string.IsNullOrEmpty(baseType.Name))
+                CollectNamed(baseType.Name);
         }
 
         return result;

@@ -284,7 +284,7 @@ public partial class NameResolutionDifferentialTests
         ["RoslynEmitter.Statements.ControlFlow.cs:QualifyExceptionTypeName"] = (1, LookupOut.Type),
         ["RoslynEmitter.Statements.LocalDeclarations.cs:DeclaredTargetSymbol"] = (1, N6Consumer.Store),
         ["RoslynEmitter.StaticValues.cs"] = (1, LookupOut.Decl),
-        ["RoslynEmitter.TypeDeclarations.cs"] = (8, LookupOut.Decl),
+        ["RoslynEmitter.TypeDeclarations.cs"] = (7, LookupOut.Decl),
         ["RoslynEmitter.cs:GetMangledVariableName"] = (1, N6Consumer.Read),
         ["RoslynEmitter.cs:TryGetCSharpNameFromCodeGenInfo"] = (1, N6Consumer.Read),
         ["Scope.cs"] = (3, LookupOut.Impl),
@@ -443,7 +443,7 @@ public partial class NameResolutionDifferentialTests
             problems.Add($"{c} is a census row's and listed as having no site");
         AssertNoProblems(problems, "every site that resolves a name by its spelling is a consumer of a declared name or out with its reason");
 
-        scan.Sites.Should().HaveCount(305, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
+        scan.Sites.Should().HaveCount(304, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
             + "(10 since the review's Codex 1: six walrus targets, a member name, a second type key, an unqualified TryGetNarrowing, a second flat binding); "
             + "plan-4f7aad T2: 324 - 6 sites moved onto the bare-read binding and the declared store root + 1 (BareBindingOf's walk) = 319; "
             + "T3: 319 - 5 store-validation sites moved onto the declared binding (CheckAssignment's in-parameter and augmented const checks, "
@@ -452,8 +452,9 @@ public partial class NameResolutionDifferentialTests
             + "T9: 313 + 1 (the declaration producer's import-binding check, 7430743614) - 1 (BareBindingOf's walk, now the read's seam) = 313; "
             + "simplify: 313 - 1 (IsModuleBinding's module lookup, now GlobalModuleBinding's) + 1 (OwnN6Declaration's own-declaration read) = 313; "
             + "verify: 313 - 4 (the bare constant folds LookupFoldedConst, ResolveConstant, MakeConstantResolver, ResolveConst, now FoldedConstOf on the read's seam) = 309; "
-            + "plan-fc5ee1 DECL-9: 309 - 4 (the emitter's lookups of a declared type's own symbol, now DeclaredTypeSymbol's) = 305");
-        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(305);
+            + "plan-fc5ee1 DECL-9: 309 - 4 (the emitter's lookups of a declared type's own symbol, now DeclaredTypeSymbol's) = 305; "
+            + "DECL-13: 305 - 1 (the second lookup of a named base interface) = 304");
+        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(304);
     }
 
     /// <summary>The census's positive control (M2; the review's Codex 1): the scanner finds each kind and each call shape of site in a synthetic source — a
