@@ -1,0 +1,67 @@
+# probe: host=on
+@test("described", tag="x")
+def described() -> None:
+    assert True
+
+
+@test("one", "two")
+def two_arguments() -> None:
+    assert True
+
+
+@test(1)
+def not_a_string() -> None:
+    assert True
+
+
+@test.parametrize([(1,), (2,)], ids="n")
+def with_keyword(a: int) -> None:
+    assert a > 0
+
+
+@test
+@test.parametrize([(1,), (2,)])
+def both(a: int) -> None:
+    assert a > 0
+
+
+@test
+@test.skip(reason="why")
+def skipped() -> None:
+    assert True
+
+
+@test
+@test.skip(1)
+def skipped_for_one() -> None:
+    assert True
+
+
+@test
+@test.skip_if(True, reason="why")
+def skipped_if() -> None:
+    assert True
+
+
+@test
+@test.skip_if()
+def skipped_if_nothing() -> None:
+    assert True
+
+
+@test
+@test.mark("slow", kind="x")
+def marked() -> None:
+    assert True
+
+
+@test.collection("group", kind="x")
+class Grouped:
+    @test
+    def works(self) -> None:
+        assert True
+
+
+@test.collection("group")
+def not_a_class() -> None:
+    assert True
