@@ -68,9 +68,7 @@ internal class EqualityContractValidator : SemanticValidatorBase
                 $"Class '{typeName}' defines '__eq__' but not '__eq__(self, other: object)'. " +
                 "Collections (set, dict) will use reference equality. " +
                 "Define '__eq__(self, other: object)' for value-based collection behavior.",
-                firstEq.LineStart, firstEq.ColumnStart,
-                code: DiagnosticCodes.Validation.EqWithoutObjectOverload,
-                span: firstEq.Span);
+                firstEq, DiagnosticCodes.Validation.EqWithoutObjectOverload);
         }
 
         // SPY0455: __eq__(object) without __hash__
@@ -81,9 +79,7 @@ internal class EqualityContractValidator : SemanticValidatorBase
             AddError(context,
                 $"Class '{typeName}' defines '__eq__(self, other: object)' but not '__hash__'. " +
                 "The .NET equality contract requires both. Define '__hash__(self) -> int'.",
-                eqObj.LineStart, eqObj.ColumnStart,
-                code: DiagnosticCodes.Validation.EqObjectWithoutHash,
-                span: eqObj.Span);
+                eqObj, DiagnosticCodes.Validation.EqObjectWithoutHash);
         }
 
         // SPY0456: __hash__ without __eq__(object)
@@ -93,9 +89,7 @@ internal class EqualityContractValidator : SemanticValidatorBase
             AddError(context,
                 $"Class '{typeName}' defines '__hash__' but not '__eq__(self, other: object)'. " +
                 "The .NET equality contract requires both. Define '__eq__(self, other: object) -> bool'.",
-                hashMethod.LineStart, hashMethod.ColumnStart,
-                code: DiagnosticCodes.Validation.HashWithoutEqObject,
-                span: hashMethod.Span);
+                hashMethod, DiagnosticCodes.Validation.HashWithoutEqObject);
         }
     }
 

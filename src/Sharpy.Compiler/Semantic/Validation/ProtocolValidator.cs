@@ -142,10 +142,7 @@ internal class ProtocolValidator : ValidatingAstWalker
         // Skip the __iter__ check and trust the C# compiler to validate.
         if (!isAsync && !HasProtocol(iterableType, DunderNames.Iter))
         {
-            AddError(
-                NotIterableDiagnostic.Message(iterableType),
-                iterator.LineStart, iterator.ColumnStart, code: NotIterableDiagnostic.Code,
-                span: iterator.Span);
+            AddError(NotIterableDiagnostic.Message(iterableType), iterator, NotIterableDiagnostic.Code);
         }
     }
 
