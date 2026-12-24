@@ -90,7 +90,7 @@ internal partial class TypeChecker
         // A comparison or identity operator is decided by the ONE link routine (P93 D3, #2648): every
         // link of a comparison chain is this operator's twin and takes the same call, so the two
         // positions cannot get different verdicts, refusals included.
-        if (IsComparisonOperator(binOp.Operator) || binOp.Operator is BinaryOperator.Is or BinaryOperator.IsNot)
+        if (TypeInferenceService.IsComparisonOperator(binOp.Operator) || binOp.Operator is BinaryOperator.Is or BinaryOperator.IsNot)
         {
             var link = CheckOperatorLink(OperatorSite.Of(binOp), leftType, rightType, operandSlot);
             RecordOperatorLink(binOp, link);
@@ -1546,7 +1546,7 @@ internal partial class TypeChecker
         // consumers rely on it: InferBinaryOpType/GetBinaryOpLowering (TypeInferenceService),
         // the emitter's NoneCheck branches (RoslynEmitter.Expressions.Operators / .Statements.
         // ControlFlow), and OperatorValidator (suppress-only, never selects operands).
-        if (IsComparisonOperator(op))
+        if (TypeInferenceService.IsComparisonOperator(op))
         {
             var comparison = ClassifyComparisonLowering(op, leftType, rightType);
 
@@ -1804,11 +1804,6 @@ internal partial class TypeChecker
             : (IReadOnlyList<SemanticType>)Array.Empty<SemanticType>();
         return SubstituteMemberForReceiver(host.Definition, receiverArguments, owner, type);
     }
-
-    private static bool IsComparisonOperator(BinaryOperator op)
-        => op is BinaryOperator.Equal or BinaryOperator.NotEqual
-            or BinaryOperator.LessThan or BinaryOperator.LessThanOrEqual
-            or BinaryOperator.GreaterThan or BinaryOperator.GreaterThanOrEqual;
 
     /// <summary>
     /// The one classifier for a comparison's lowering, shared by <see cref="CheckBinaryOp"/> and every
@@ -3211,7 +3206,7 @@ internal partial class TypeChecker
     /// <summary>
     /// Gets the human-readable symbol for a binary operator.
     /// </summary>
-    private static string GetOperatorSymbol(BinaryOperator op) => op switch
+    internal static string GetOperatorSymbol(BinaryOperator op) => op switch
     {
         BinaryOperator.Add => "+",
         BinaryOperator.Subtract => "-",
@@ -3246,7 +3241,7 @@ internal partial class TypeChecker
     /// <summary>
     /// Gets the human-readable symbol for a unary operator.
     /// </summary>
-    private static string GetOperatorSymbol(UnaryOperator op) => op switch
+    internal static string GetOperatorSymbol(UnaryOperator op) => op switch
     {
         UnaryOperator.Minus => "-",
         UnaryOperator.Plus => "+",
