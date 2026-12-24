@@ -53,55 +53,7 @@ internal partial class RoslynEmitter
             .Select(p => Parameter(EscapedIdentifier(ParameterCSharpName(p))))
             .ToArray();
 
-        if (IrNodeFor<IrElidedNoneBody>(lambda.Body) != null)
-        {
-            if (parameters.Length == 0)
-                return ParenthesizedLambdaExpression().WithBlock(Block());
-            if (parameters.Length == 1)
-                return SimpleLambdaExpression(parameters[0]).WithBlock(Block());
-            return ParenthesizedLambdaExpression()
-                .WithParameterList(ParameterList(SeparatedList(parameters)))
-                .WithBlock(Block());
-        }
-
-        // A lambda parameter re-binds its name: an accessor-parameter rewrite in force outside
-        // must not reach into the body (#1500).
-        ExpressionSyntax body = null!;
-        List<StatementSyntax> capturedHoists;
-        using (SuspendAccessorParamRewriteIfShadowed(lambda.Parameters.Select(p => p.Name)))
-        {
-            capturedHoists = WithScopeSink(() => { body = GenerateExpression(lambda.Body); });
-        }
-
-        if (capturedHoists.Count > 0)
-        {
-            capturedHoists.Add(ReturnStatement(body));
-            var block = Block(capturedHoists);
-            if (parameters.Length == 0)
-                return ParenthesizedLambdaExpression().WithBlock(block);
-            if (parameters.Length == 1)
-                return SimpleLambdaExpression(parameters[0]).WithBlock(block);
-            return ParenthesizedLambdaExpression()
-                .WithParameterList(ParameterList(SeparatedList(parameters)))
-                .WithBlock(block);
-        }
-
-        if (parameters.Length == 0)
-        {
-            return ParenthesizedLambdaExpression()
-                .WithExpressionBody(body);
-        }
-        else if (parameters.Length == 1)
-        {
-            return SimpleLambdaExpression(parameters[0])
-                .WithExpressionBody(body);
-        }
-        else
-        {
-            return ParenthesizedLambdaExpression()
-                .WithParameterList(ParameterList(SeparatedList(parameters)))
-                .WithExpressionBody(body);
-        }
+        return GenerateUserLambda(lambda, parameters, simpleWhenSingle: true);
     }
 
     private ExpressionSyntax GenerateTypedLambdaExpression(LambdaExpression lambda)
@@ -118,43 +70,52 @@ internal partial class RoslynEmitter
             parameters.Add(Parameter(EscapedIdentifier(paramName)).WithType(paramType));
         }
 
+        return GenerateUserLambda(lambda, parameters, simpleWhenSingle: false);
+    }
+
+    /// <summary>
+    /// Generates the body of <paramref name="lambda"/> and builds the C# lambda over
+    /// <paramref name="parameters"/>: an empty block for an elided <c>None</c> body, a block ending in
+    /// <c>return</c> when generating the body hoisted statements, else the bare expression.
+    /// <paramref name="simpleWhenSingle"/> writes a lone parameter without parentheses
+    /// (<c>x =&gt; …</c>), which C# allows only for a parameter without a type.
+    /// </summary>
+    private ExpressionSyntax GenerateUserLambda(
+        LambdaExpression lambda, IReadOnlyList<ParameterSyntax> parameters, bool simpleWhenSingle)
+    {
+        BlockSyntax? block = null;
+        ExpressionSyntax? body = null;
         if (IrNodeFor<IrElidedNoneBody>(lambda.Body) != null)
         {
-            if (parameters.Count == 0)
-                return ParenthesizedLambdaExpression().WithBlock(Block());
-            return ParenthesizedLambdaExpression()
-                .WithParameterList(ParameterList(SeparatedList(parameters)))
-                .WithBlock(Block());
+            block = Block();
         }
-
-        // See GenerateLambdaExpression: the parameter list re-binds these names (#1500).
-        ExpressionSyntax body = null!;
-        List<StatementSyntax> capturedHoists;
-        using (SuspendAccessorParamRewriteIfShadowed(lambda.Parameters.Select(p => p.Name)))
+        else
         {
-            capturedHoists = WithScopeSink(() => { body = GenerateExpression(lambda.Body); });
+            // A lambda parameter re-binds its name: an accessor-parameter rewrite in force outside
+            // must not reach into the body (#1500).
+            List<StatementSyntax> capturedHoists;
+            using (SuspendAccessorParamRewriteIfShadowed(lambda.Parameters.Select(p => p.Name)))
+            {
+                capturedHoists = WithScopeSink(() => { body = GenerateExpression(lambda.Body); });
+            }
+
+            if (capturedHoists.Count > 0)
+            {
+                capturedHoists.Add(ReturnStatement(body));
+                block = Block(capturedHoists);
+            }
         }
 
-        if (capturedHoists.Count > 0)
+        if (simpleWhenSingle && parameters.Count == 1)
         {
-            capturedHoists.Add(ReturnStatement(body));
-            var block = Block(capturedHoists);
-            if (parameters.Count == 0)
-                return ParenthesizedLambdaExpression().WithBlock(block);
-            return ParenthesizedLambdaExpression()
-                .WithParameterList(ParameterList(SeparatedList(parameters)))
-                .WithBlock(block);
+            var simple = SimpleLambdaExpression(parameters[0]);
+            return block != null ? simple.WithBlock(block) : simple.WithExpressionBody(body);
         }
 
-        if (parameters.Count == 0)
-        {
-            return ParenthesizedLambdaExpression()
-                .WithExpressionBody(body);
-        }
-
-        return ParenthesizedLambdaExpression()
-            .WithParameterList(ParameterList(SeparatedList(parameters)))
-            .WithExpressionBody(body);
+        var parenthesized = ParenthesizedLambdaExpression();
+        if (parameters.Count > 0)
+            parenthesized = parenthesized.WithParameterList(ParameterList(SeparatedList(parameters)));
+        return block != null ? parenthesized.WithBlock(block) : parenthesized.WithExpressionBody(body);
     }
 
     /// <summary>
@@ -1470,12 +1431,6 @@ internal partial class RoslynEmitter
         if (lambdaParams.Count == 0)
         {
             return ParenthesizedLambdaExpression().WithExpressionBody(body);
-        }
-        if (lambdaParams.Count == 1)
-        {
-            return ParenthesizedLambdaExpression()
-                .WithParameterList(ParameterList(SeparatedList(lambdaParams)))
-                .WithExpressionBody(body);
         }
         return ParenthesizedLambdaExpression()
             .WithParameterList(ParameterList(SeparatedList(lambdaParams)))
