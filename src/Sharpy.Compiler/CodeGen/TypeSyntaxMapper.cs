@@ -218,26 +218,25 @@ internal class TypeSyntaxMapper
 
         var returnType = MapSemanticType(funcType.ReturnType);
 
-        // If return type is void, use Action<T1, T2, ...>
-        if (funcType.ReturnType is VoidType)
-        {
-            if (paramTypes.Length == 0)
-            {
-                return RoslynEmitter.MakeGlobalQualifiedName("System", "Action");
-            }
+        return DelegateTypeName(paramTypes, funcType.ReturnType is VoidType ? null : returnType);
+    }
 
-            return QualifiedGenericName("System.Action", globalQualified: true, paramTypes);
+    /// <summary>
+    /// The delegate type of a function type over its mapped parameters: <c>global::System.Action</c>,
+    /// generic when there are parameters, for a null <paramref name="returnType"/> (a void function),
+    /// otherwise <c>global::System.Func</c> with the return type last.
+    /// </summary>
+    private static TypeSyntax DelegateTypeName(TypeSyntax[] parameters, TypeSyntax? returnType)
+    {
+        if (returnType != null)
+        {
+            return QualifiedGenericName("System.Func", globalQualified: true,
+                parameters.Append(returnType).ToArray());
         }
 
-        // Otherwise use Func<T1, T2, ..., TResult>
-        var allTypes = paramTypes.Append(returnType).ToArray();
-
-        if (allTypes.Length == 1)
-        {
-            return QualifiedGenericName("System.Func", globalQualified: true, returnType);
-        }
-
-        return QualifiedGenericName("System.Func", globalQualified: true, allTypes);
+        return parameters.Length == 0
+            ? RoslynEmitter.MakeGlobalQualifiedName("System", "Action")
+            : QualifiedGenericName("System.Action", globalQualified: true, parameters);
     }
 
     private TypeSyntax MapSemanticTupleType(Semantic.TupleType tupleType)
@@ -262,15 +261,7 @@ internal class TypeSyntaxMapper
         if (tupleType.IsNamed)
         {
             var elements = elementTypes.Select((type, i) =>
-            {
-                var element = TupleElement(type);
-                var name = tupleType.ElementNames!.Value[i];
-                if (name != null)
-                {
-                    element = element.WithIdentifier(RoslynEmitter.EscapedIdentifier(name));
-                }
-                return element;
-            });
+                NamedTupleElement(type, tupleType.ElementNames!.Value[i]));
 
             return SyntaxFactory.TupleType(SeparatedList(elements));
         }
@@ -278,6 +269,12 @@ internal class TypeSyntaxMapper
         // Use ValueTuple<T1, T2, ...>
         return ValueTupleName(elementTypes);
     }
+
+    /// <summary>One element of a C# tuple type, <c>T name</c>, or <c>T</c> alone for a null name.</summary>
+    private static TupleElementSyntax NamedTupleElement(TypeSyntax type, string? name)
+        => name == null
+            ? TupleElement(type)
+            : TupleElement(type).WithIdentifier(RoslynEmitter.EscapedIdentifier(name));
 
     /// <summary>
     /// <c>global::System.ValueTuple&lt;…&gt;</c> for an element list of any length. The runtime type
@@ -386,16 +383,7 @@ internal class TypeSyntaxMapper
         if (type.Name == BuiltinNames.Tuple && !type.TupleElementNames.IsEmpty && type.TypeArguments.Length >= 2)
         {
             var elements = type.TypeArguments.Select((ta, i) =>
-            {
-                var elementType = MapType(ta);
-                var element = TupleElement(elementType);
-                var name = type.TupleElementNames[i];
-                if (name != null)
-                {
-                    element = element.WithIdentifier(RoslynEmitter.EscapedIdentifier(name));
-                }
-                return element;
-            });
+                NamedTupleElement(MapType(ta), type.TupleElementNames[i]));
 
             var result = SyntaxFactory.TupleType(SeparatedList(elements));
             return WrapOptionalOrNullable(result, type);
@@ -409,34 +397,8 @@ internal class TypeSyntaxMapper
             var returnTypeSyntax = allTypeArgs[^1];
             var paramTypeSyntaxes = allTypeArgs.Take(allTypeArgs.Length - 1).ToArray();
 
-            TypeSyntax result;
-
-            // Check if return type is void → use Action
-            if (IsVoidType(type.TypeArguments[^1]))
-            {
-                if (paramTypeSyntaxes.Length == 0)
-                {
-                    result = RoslynEmitter.MakeGlobalQualifiedName("System", "Action");
-                }
-                else
-                {
-                    result = QualifiedGenericName("System.Action", globalQualified: true, paramTypeSyntaxes);
-                }
-            }
-            else
-            {
-                // Use Func<params..., return>
-                var funcTypeArgs = paramTypeSyntaxes.Append(returnTypeSyntax).ToArray();
-
-                if (funcTypeArgs.Length == 1)
-                {
-                    result = QualifiedGenericName("System.Func", globalQualified: true, returnTypeSyntax);
-                }
-                else
-                {
-                    result = QualifiedGenericName("System.Func", globalQualified: true, funcTypeArgs);
-                }
-            }
+            var result = DelegateTypeName(paramTypeSyntaxes,
+                IsVoidType(type.TypeArguments[^1]) ? null : returnTypeSyntax);
 
             return WrapOptionalOrNullable(result, type);
         }
@@ -872,26 +834,7 @@ internal class TypeSyntaxMapper
 
         var returnType = MapType(funcType.ReturnType);
 
-        // If return type is void, use Action<T1, T2, ...>
-        if (IsVoidType(funcType.ReturnType))
-        {
-            if (paramTypes.Length == 0)
-            {
-                return RoslynEmitter.MakeGlobalQualifiedName("System", "Action");
-            }
-
-            return QualifiedGenericName("System.Action", globalQualified: true, paramTypes);
-        }
-
-        // Otherwise use Func<T1, T2, ..., TResult>
-        var allTypes = paramTypes.Append(returnType).ToArray();
-
-        if (allTypes.Length == 1)
-        {
-            return QualifiedGenericName("System.Func", globalQualified: true, returnType);
-        }
-
-        return QualifiedGenericName("System.Func", globalQualified: true, allTypes);
+        return DelegateTypeName(paramTypes, IsVoidType(funcType.ReturnType) ? null : returnType);
     }
 
     /// <summary>
