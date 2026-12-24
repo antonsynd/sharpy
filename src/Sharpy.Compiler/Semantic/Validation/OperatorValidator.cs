@@ -1,6 +1,5 @@
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Compiler.Semantic.Validation;
@@ -20,12 +19,9 @@ internal class OperatorValidator : ValidatingAstWalker
     public override string Name => "OperatorValidator";
     public override int Order => 501; // After ProtocolValidator (500)
 
-    private ICompilerLogger _logger = NullLogger.Instance;
-
     public override void Validate(Module module, SemanticContext context)
     {
-        _logger = context.Logger;
-        _logger.LogDebug("Starting operator validation");
+        context.Logger.LogDebug("Starting operator validation");
         base.Validate(module, context);
     }
 
@@ -53,11 +49,6 @@ internal class OperatorValidator : ValidatingAstWalker
         base.VisitUnaryOp(node);
     }
 
-    public override void VisitAssignment(Assignment node)
-    {
-        base.VisitAssignment(node);
-    }
-
     /// <summary>The operator constraints of one operator site — a binary operator or a chain link.</summary>
     private void ValidateOperatorSite(OperatorSite site)
     {
@@ -73,7 +64,7 @@ internal class OperatorValidator : ValidatingAstWalker
         switch (site.Operator)
         {
             case BinaryOperator.NullCoalesce:
-                ValidateNullCoalesce(site, leftType, rightType);
+                ValidateNullCoalesce(site, leftType);
                 break;
 
             case BinaryOperator.And:
@@ -99,10 +90,8 @@ internal class OperatorValidator : ValidatingAstWalker
     /// an operator error (SPY0222) during type inference — this validator should not
     /// re-report it as SPY0402.
     /// </summary>
-    private bool HasErrorAtPosition(int? line, int? column)
+    private bool HasErrorAtPosition(int line, int column)
     {
-        if (line == null && column == null)
-            return false;
         var errors = Context.Diagnostics.GetErrors();
         for (int i = 0; i < errors.Count; i++)
         {
@@ -112,7 +101,7 @@ internal class OperatorValidator : ValidatingAstWalker
         return false;
     }
 
-    private void ValidateNullCoalesce(OperatorSite site, SemanticType leftType, SemanticType rightType)
+    private void ValidateNullCoalesce(OperatorSite site, SemanticType leftType)
     {
         // No HasErrorAtPosition guard here: this validator provides a more specific
         // diagnostic (SPY0403: "must be nullable") than the TypeChecker's generic
@@ -129,12 +118,12 @@ internal class OperatorValidator : ValidatingAstWalker
 
     private void ValidateArithmeticOrComparisonOp(OperatorSite site, SemanticType leftType, SemanticType rightType)
     {
-        var dunderName = BinaryOperatorToDunder(site.Operator);
+        var dunderName = TypeInferenceService.BinaryOperatorToDunder(site.Operator);
         if (dunderName == null)
             return;
 
         // Check if operator is supported by the left type
-        if (!SupportsOperator(leftType, dunderName))
+        if (!SupportsOperator(leftType, dunderName, TypeInferenceService.BinaryOperatorToClrMethod(site.Operator)))
         {
             // Operators with no native C# operator (currently `@` matmul) can be provided by a
             // named CLR instance method (e.g. NdArray.MatMul) that SupportsOperator cannot see —
@@ -150,19 +139,19 @@ internal class OperatorValidator : ValidatingAstWalker
             // the authority on whether the underlying types compare, so defer to it; this keeps
             // genuinely incompatible nullable comparisons (e.g. unrelated underlying types) erroring.
             // OptionalType (Sharpy T?) is deliberately excluded — it must be narrowed/unwrapped first.
-            if (IsComparisonOperator(site.Operator)
+            if (TypeInferenceService.IsComparisonOperator(site.Operator)
                 && (leftType is NullableType || rightType is NullableType)
                 && Context.TypeInference != null
                 && Context.TypeInference.InferBinaryOpType(site.Operator, leftType, rightType) != null)
                 return;
 
             // Enum types support comparison operators natively (backed by integers in C#)
-            if (IsEnumType(leftType) && IsComparisonOperator(site.Operator))
+            if (TypeInferenceService.IsEnumType(leftType, Context.SymbolTable) && TypeInferenceService.IsComparisonOperator(site.Operator))
                 return;
 
             // A reflected user comparison (#1719): the dunder is on the RIGHT operand's type and
             // inference selected it — supported by python3's reflected rule.
-            if (IsComparisonOperator(site.Operator)
+            if (TypeInferenceService.IsComparisonOperator(site.Operator)
                 && Context.TypeInference != null
                 && Context.TypeInference.IsReflectedUserComparison(site.Operator, leftType, rightType))
                 return;
@@ -184,21 +173,17 @@ internal class OperatorValidator : ValidatingAstWalker
                 return;
             }
 
-            // Check if it's a comparison operator - primitives and constrained type parameters support these
-            if (!IsComparisonOperator(site.Operator) || !IsPrimitiveType(leftType))
-            {
-                // Type parameters with IComparable constraint support comparison operators,
-                // and all type parameters support equality (== / !=)
-                if (IsTypeParameterOperatorAllowed(site.Operator, leftType, rightType))
-                    return;
+            // Type parameters with IComparable constraint support comparison operators,
+            // and all type parameters support equality (== / !=)
+            if (IsTypeParameterOperatorAllowed(site.Operator, leftType, rightType))
+                return;
 
-                if (!HasErrorAtPosition(site.Line, site.Column))
-                {
-                    AddError(
-                        $"Type '{leftType.GetDisplayName()}' does not support operator '{OperatorToString(site.Operator)}' with right operand of type '{rightType.GetDisplayName()}'",
-                        site.Line, site.Column, code: DiagnosticCodes.Validation.UnsupportedOperator,
-                        span: site.Span);
-                }
+            if (!HasErrorAtPosition(site.Line, site.Column))
+            {
+                AddError(
+                    $"Type '{leftType.GetDisplayName()}' does not support operator '{TypeChecker.GetOperatorSymbol(site.Operator)}' with right operand of type '{rightType.GetDisplayName()}'",
+                    site.Line, site.Column, code: DiagnosticCodes.Validation.UnsupportedOperator,
+                    span: site.Span);
             }
         }
     }
@@ -237,16 +222,16 @@ internal class OperatorValidator : ValidatingAstWalker
         if (unaryOp.Operator == UnaryOperator.Not)
             return;
 
-        var dunderName = UnaryOperatorToDunder(unaryOp.Operator);
+        var dunderName = TypeInferenceService.UnaryOperatorToDunder(unaryOp.Operator);
         if (dunderName == null)
             return;
 
-        if (!SupportsOperator(operandType, dunderName))
+        if (!SupportsOperator(operandType, dunderName, TypeInferenceService.UnaryOperatorToClrMethod(unaryOp.Operator)))
         {
             if (!HasErrorAtPosition(unaryOp.LineStart, unaryOp.ColumnStart))
             {
                 AddError(
-                    $"Type '{operandType.GetDisplayName()}' does not support unary operator '{OperatorToString(unaryOp.Operator)}'",
+                    $"Type '{operandType.GetDisplayName()}' does not support unary operator '{TypeChecker.GetOperatorSymbol(unaryOp.Operator)}'",
                     unaryOp.LineStart, unaryOp.ColumnStart, code: DiagnosticCodes.Validation.UnsupportedOperator,
                     span: unaryOp.Span);
             }
@@ -266,7 +251,7 @@ internal class OperatorValidator : ValidatingAstWalker
             && TypeInferenceService.CollectOperatorOverloads(symbol, complement).Count > 0;
     }
 
-    private bool SupportsOperator(SemanticType type, string dunderName)
+    private bool SupportsOperator(SemanticType type, string dunderName, string? clrMethodName)
     {
         type = TypeChecker.OperandView(type);
 
@@ -308,20 +293,12 @@ internal class OperatorValidator : ValidatingAstWalker
             return dunderName is DunderNames.Eq or DunderNames.Ne;
         }
 
-        // Generic types — check TypeSymbol metadata (populated by discovery)
+        // Generic types — check TypeSymbol metadata (populated by discovery),
+        // falling back to the definition of a user-defined generic type
         if (type is GenericType generic)
         {
-            var typeSymbol = Context.Builtins.GetType(generic.Name);
-            if (typeSymbol != null)
-            {
-                return DeclaresOperator(typeSymbol, dunderName);
-            }
-            // Fallback for user-defined generic types with GenericDefinition
-            if (generic.GenericDefinition != null)
-            {
-                return DeclaresOperator(generic.GenericDefinition, dunderName);
-            }
-            return false;
+            var typeSymbol = Context.Builtins.GetType(generic.Name) ?? generic.GenericDefinition;
+            return typeSymbol != null && DeclaresOperator(typeSymbol, dunderName);
         }
 
         // User-defined types
@@ -341,16 +318,15 @@ internal class OperatorValidator : ValidatingAstWalker
 
             // Fall back to CLR operator discovery for discovered stdlib types
             // (e.g., Sharpy.Timedelta defines op_UnaryNegation which maps to __neg__).
-            if (udt.Symbol.ClrType != null && ClrTypeHasOperator(udt.Symbol.ClrType, dunderName))
+            if (udt.Symbol.ClrType != null && ClrTypeHasOperator(udt.Symbol.ClrType, clrMethodName))
                 return true;
         }
 
         return false;
     }
 
-    private static bool ClrTypeHasOperator(Type clrType, string dunderName)
+    private static bool ClrTypeHasOperator(Type clrType, string? clrMethodName)
     {
-        var clrMethodName = DunderToClrOperatorMethod(dunderName);
         if (clrMethodName == null)
             return false;
 
@@ -362,142 +338,4 @@ internal class OperatorValidator : ValidatingAstWalker
         }
         return false;
     }
-
-    private static string? DunderToClrOperatorMethod(string dunderName) => dunderName switch
-    {
-        DunderNames.Add => "op_Addition",
-        DunderNames.Sub => "op_Subtraction",
-        DunderNames.Mul => "op_Multiply",
-        DunderNames.Div => "op_Division",
-        DunderNames.Mod => "op_Modulus",
-        DunderNames.And => "op_BitwiseAnd",
-        DunderNames.Or => "op_BitwiseOr",
-        DunderNames.Xor => "op_ExclusiveOr",
-        DunderNames.LShift => "op_LeftShift",
-        DunderNames.RShift => "op_RightShift",
-        DunderNames.Eq => "op_Equality",
-        DunderNames.Ne => "op_Inequality",
-        DunderNames.Lt => "op_LessThan",
-        DunderNames.Le => "op_LessThanOrEqual",
-        DunderNames.Gt => "op_GreaterThan",
-        DunderNames.Ge => "op_GreaterThanOrEqual",
-        DunderNames.Neg => "op_UnaryNegation",
-        DunderNames.Pos => "op_UnaryPlus",
-        DunderNames.Invert => "op_OnesComplement",
-        _ => null
-    };
-
-    private bool IsPrimitiveType(SemanticType type)
-    {
-        return type is BuiltinType || TypeChecker.OperandView(type) == SemanticType.Str;
-    }
-
-    /// <summary>
-    /// Checks whether a SemanticType represents an enum type.
-    /// Handles both fully-resolved types (Symbol.TypeKind == Enum) and partially-resolved
-    /// types from cross-module imports where Symbol may be null.
-    /// </summary>
-    private bool IsEnumType(SemanticType type)
-    {
-        if (type is not UserDefinedType udt)
-            return false;
-
-        // Fast path: Symbol is already resolved with TypeKind
-        if (udt.Symbol is { TypeKind: TypeKind.Enum })
-            return true;
-
-        // Cross-module fallback: ModuleLoader creates UserDefinedType without Symbol
-        // for field types in imported classes. Look up the type name in the SymbolTable.
-        if (udt.Symbol == null && udt.Name != null)
-        {
-            var symbol = Context.SymbolTable.Lookup(udt.Name);
-            if (symbol is TypeSymbol { TypeKind: TypeKind.Enum })
-                return true;
-        }
-
-        return false;
-    }
-
-    private bool IsComparisonOperator(BinaryOperator op)
-    {
-        return op is BinaryOperator.Equal or BinaryOperator.NotEqual
-            or BinaryOperator.LessThan or BinaryOperator.LessThanOrEqual
-            or BinaryOperator.GreaterThan or BinaryOperator.GreaterThanOrEqual;
-    }
-
-    private string? BinaryOperatorToDunder(BinaryOperator op)
-    {
-        return op switch
-        {
-            BinaryOperator.Add => DunderNames.Add,
-            BinaryOperator.Subtract => DunderNames.Sub,
-            BinaryOperator.Multiply => DunderNames.Mul,
-            BinaryOperator.Divide => DunderNames.Div,
-            BinaryOperator.Modulo => DunderNames.Mod,
-            BinaryOperator.MatMul => DunderNames.MatMul,
-            BinaryOperator.BitwiseAnd => DunderNames.And,
-            BinaryOperator.BitwiseOr => DunderNames.Or,
-            BinaryOperator.BitwiseXor => DunderNames.Xor,
-            BinaryOperator.LeftShift => DunderNames.LShift,
-            BinaryOperator.RightShift => DunderNames.RShift,
-            BinaryOperator.Equal => DunderNames.Eq,
-            BinaryOperator.NotEqual => DunderNames.Ne,
-            BinaryOperator.LessThan => DunderNames.Lt,
-            BinaryOperator.LessThanOrEqual => DunderNames.Le,
-            BinaryOperator.GreaterThan => DunderNames.Gt,
-            BinaryOperator.GreaterThanOrEqual => DunderNames.Ge,
-            _ => null
-        };
-    }
-
-    private string? UnaryOperatorToDunder(UnaryOperator op)
-    {
-        return op switch
-        {
-            UnaryOperator.Minus => DunderNames.Neg,
-            UnaryOperator.Plus => DunderNames.Pos,
-            UnaryOperator.BitwiseNot => DunderNames.Invert,
-            _ => null
-        };
-    }
-
-    private string OperatorToString(BinaryOperator op)
-    {
-        return op switch
-        {
-            BinaryOperator.Add => "+",
-            BinaryOperator.Subtract => "-",
-            BinaryOperator.Multiply => "*",
-            BinaryOperator.Divide => "/",
-            BinaryOperator.FloorDivide => "//",
-            BinaryOperator.Modulo => "%",
-            BinaryOperator.Power => "**",
-            BinaryOperator.BitwiseAnd => "&",
-            BinaryOperator.BitwiseOr => "|",
-            BinaryOperator.BitwiseXor => "^",
-            BinaryOperator.LeftShift => "<<",
-            BinaryOperator.RightShift => ">>",
-            BinaryOperator.MatMul => "@",
-            BinaryOperator.Equal => "==",
-            BinaryOperator.NotEqual => "!=",
-            BinaryOperator.LessThan => "<",
-            BinaryOperator.LessThanOrEqual => "<=",
-            BinaryOperator.GreaterThan => ">",
-            BinaryOperator.GreaterThanOrEqual => ">=",
-            _ => op.ToString()
-        };
-    }
-
-    private string OperatorToString(UnaryOperator op)
-    {
-        return op switch
-        {
-            UnaryOperator.Minus => "-",
-            UnaryOperator.Plus => "+",
-            UnaryOperator.Not => "not",
-            UnaryOperator.BitwiseNot => "~",
-            _ => op.ToString()
-        };
-    }
-
 }
