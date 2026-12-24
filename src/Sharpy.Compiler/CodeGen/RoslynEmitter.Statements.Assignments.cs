@@ -79,11 +79,11 @@ internal partial class RoslynEmitter
         // target routes (identifier, index, member) funnel through. Every other operator
         // evaluates its value unconditionally and keeps the flat hoist.
         //
-        // The sink is pushed only when one of those three routes will CONSUME it (captured
-        // statements nobody places are silently dropped statements, Rule 2). A `??=` is never an
-        // in-place collection mutation (AugmentedCollectionAssignment.Classify has no `??=` arm),
-        // so every `??=` reaches GenerateNullCoalesceAssignStatement and the condition here and the
-        // three call sites below name exactly the same programs.
+        // A `??=` is never an in-place collection mutation (AugmentedCollectionAssignment.Classify
+        // has no `??=` arm), so an identifier, a member and an index target reach
+        // GenerateNullCoalesceAssignStatement, with ONE exception: an array element. That branch of
+        // the index route returns first, through ArrayHelpers.GetItem/SetItem, so it always stores
+        // and it does not place the statements captured here.
         ExpressionSyntax value = null!;
         var coalesceValueEvals = new List<StatementSyntax>();
         if (assign.Operator == AssignmentOperator.NullCoalesceAssign)

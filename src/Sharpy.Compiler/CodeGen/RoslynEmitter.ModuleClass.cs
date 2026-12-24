@@ -93,7 +93,7 @@ internal partial class RoslynEmitter
             }
         }
 
-        // All declarations go into the module class (types are nested, not namespace siblings)
+        // Every top-level declaration, in source order; its types move to _siblingTypes below (#2039).
         var moduleDeclarations = new List<MemberDeclarationSyntax>();
 
         // The module is a host (plan-775c50 D5): its Guarded values' sweep steps collect here.
@@ -643,8 +643,8 @@ internal partial class RoslynEmitter
 
                 case TypeSymbol:
                     // Type re-exports cannot be delegated (no wrapper possible).
-                    // The consumer's import will resolve the type via its defining module's
-                    // using static directive. Skip silently.
+                    // A reference to the type is emitted fully qualified to the module that defines
+                    // it (#1683), so nothing is needed here. Skip silently.
                     break;
             }
         }
@@ -985,7 +985,7 @@ internal partial class RoslynEmitter
             Assignment assign => GenerateAssignment(assign),
             ImportStatement => null,       // Imports are resolved at semantic level, no C# output
             FromImportStatement => null,   // Imports are resolved at semantic level, no C# output
-            // Note: PropertyDef is intercepted in GenerateModuleClass before this dispatcher
+            // Note: PropertyDef is intercepted in GenerateModuleMembers before this dispatcher
             // (property groups can expand into multiple members; see GenerateModuleLevelProperty).
             _ => EmitUnrecognizedStatementDiagnostic(stmt)
         };

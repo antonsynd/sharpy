@@ -411,13 +411,6 @@ internal partial class RoslynEmitter
         return members;
     }
 
-    /// <summary>
-    /// Groups the <see cref="EventDef"/> members of a type body by event name, in declaration order.
-    /// A function-style <c>add</c>/<c>remove</c> pair shares one name and lowers to a single C# event,
-    /// so every member path — class and interface alike — emits one member per group. This is the only
-    /// event grouping: a second implementation is how the two paths drift apart (the interface path had
-    /// none, so a pair emitted twice — CS0102, #1239).
-    /// </summary>
     private static string IndexerKeySignature(FunctionDef func)
     {
         var keyParam = func.Parameters
@@ -482,6 +475,13 @@ internal partial class RoslynEmitter
         return propertyGroups;
     }
 
+    /// <summary>
+    /// Groups the <see cref="EventDef"/> members of a type body by event name, in declaration order.
+    /// A function-style <c>add</c>/<c>remove</c> pair shares one name and lowers to a single C# event,
+    /// so every member path — class and interface alike — emits one member per group. This is the only
+    /// event grouping: a second implementation is how the two paths drift apart (the interface path had
+    /// none, so a pair emitted twice — CS0102, #1239).
+    /// </summary>
     private static Dictionary<string, List<EventDef>> GroupEventsByName(IReadOnlyList<Statement> body)
     {
         var eventGroups = new Dictionary<string, List<EventDef>>();

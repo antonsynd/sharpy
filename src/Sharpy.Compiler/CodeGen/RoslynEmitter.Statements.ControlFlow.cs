@@ -1103,20 +1103,6 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Generates the statement(s) for an assert_raises block, supporting an optional
-    /// regex <paramref name="matchExpr"/> (re.search semantics, like pytest's
-    /// <c>raises(E, match=...)</c>). Returns a flat list (never a wrapping block) so that an
-    /// <c>as</c> capture remains visible to statements following the <c>with</c>:
-    /// <code>
-    /// bool raised_1 = false;
-    /// try { body } catch (E caught_1) { raised_1 = true; exc = caught_1; }
-    /// if (!raised_1) throw new Sharpy.AssertionError("Expected E to be raised, ...");
-    /// if (!Regex.IsMatch(exc.Message, matchExpr)) throw new Sharpy.AssertionError(...);
-    /// </code>
-    /// When there is no capture but a match is present, a temporary local is introduced. Nothing
-    /// here names a test framework, which is what lets the form appear outside a @test (#1413).
-    /// </summary>
-    /// <summary>
     /// The catch-clause / Throws-generic exception TYPE for a bare exception identifier. A SAME-FILE
     /// exception type (SingleError) is qualified through the module shape (global::&lt;ModuleClass&gt;.
     /// SingleError) so `catch (SingleError)` resolves from the sibling test-class context once the
@@ -1138,6 +1124,21 @@ internal partial class RoslynEmitter
         return IdentifierName(NameMangler.Transform(ts?.Name ?? typeId.Name, NameContext.Type));
     }
 
+    /// <summary>
+    /// Generates the statement(s) for an assert_raises block, supporting an optional
+    /// regex <paramref name="matchExpr"/> (re.search semantics, like pytest's
+    /// <c>raises(E, match=...)</c>). Returns a flat list (never a wrapping block) so that an
+    /// <c>as</c> capture remains visible to statements following the <c>with</c>:
+    /// <code>
+    /// E exc = null!;
+    /// bool raised_1 = false;
+    /// try { body } catch (E caught_1) { raised_1 = true; exc = caught_1; }
+    /// if (!raised_1) throw new Sharpy.AssertionError("Expected E to be raised, ...");
+    /// if (!Regex.IsMatch(exc.Message, matchExpr)) throw new Sharpy.AssertionError(...);
+    /// </code>
+    /// When there is no capture but a match is present, a temporary local is introduced. Nothing
+    /// here names a test framework, which is what lets the form appear outside a @test (#1413).
+    /// </summary>
     private List<StatementSyntax> GenerateAssertThrowsStatements(
         Expression exceptionTypeExpr,
         IReadOnlyList<Statement> body,
@@ -1290,9 +1291,6 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Generates a C# using statement for IDisposable/IAsyncDisposable context managers.
-    /// </summary>
-    /// <summary>
     /// Stores the context value into a non-identifier <c>as</c> target, keeping EVERY statement the
     /// store produces inside the <c>with</c>'s own scope.
     ///
@@ -1316,6 +1314,9 @@ internal partial class RoslynEmitter
         return statements;
     }
 
+    /// <summary>
+    /// Generates a C# using statement for IDisposable/IAsyncDisposable context managers.
+    /// </summary>
     /// <param name="contextExpr">
     /// The already-generated context expression. <see cref="GenerateWith"/> generates it under an
     /// evaluation sink so the hoists land at this item's nesting level, not above the statement.

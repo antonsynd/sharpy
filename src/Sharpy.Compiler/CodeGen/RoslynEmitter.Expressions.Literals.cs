@@ -71,7 +71,7 @@ internal partial class RoslynEmitter
 
     private ExpressionSyntax GenerateDictLiteral(DictLiteral dict)
     {
-        // new System.Collections.Generic.Dictionary<K,V> { { key1, value1 }, { key2, value2 } }
+        // new Sharpy.Dict<K, V>() { { key1, value1 }, { key2, value2 } }
         // Either argument Unknown -> both object.
         var dictArguments = _typeMapper.MapBuiltinTypeArguments(
             GetExpressionSemanticType(dict), BuiltinNames.Dict, arity: 2, requireKnownArguments: true);

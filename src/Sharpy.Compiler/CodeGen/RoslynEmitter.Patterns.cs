@@ -1083,9 +1083,9 @@ internal partial class RoslynEmitter
                 combinedGuard,
                 guardEvaluations,
                 arm.Pattern is WildcardPattern && combinedGuard == null,
-                // The result's own hoists plus the assignment of the result are the arm's "body"
-                // in the is-chain form; the switch-expression form needs the bare expression, so
-                // it is carried alongside in ResultExpressions below.
+                // The arm's "body" is the result's own hoists only. The result itself is carried
+                // alongside in armResults: the is-chain form stores (or raises) it after the
+                // hoists, the switch-expression form uses it bare.
                 resultEvaluations));
 
             armResults.Add(resultExpr);

@@ -34,10 +34,6 @@ internal partial class RoslynEmitter
         // Clear declared variables and version tracking for new function scope
         ResetMethodScope(func);
 
-        // Pre-scan the function body to collect all variable names that will be declared.
-        // This enables us to avoid generating versioned names (x_1, x_2) that collide
-        // with user-declared variables.
-
         // The declaration reads the one materialized name every reference reads (#2065): a
         // non-entry module's `main` is MainFunc there, decided once by CodeGenInfoComputer. A
         // definition with no recorded symbol (the @lru_cache inner rename) spells its own name
@@ -750,11 +746,6 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Generates an abstract method stub for an interface method that is not implemented.
-    /// Uses the semantic model (FunctionSymbol) for type information, which works for both
-    /// same-module and cross-module interfaces.
-    /// </summary>
-    /// <summary>
     /// `Self` in an interface member resolves to the interface; in the implementing class the same
     /// annotation resolves to the class. C# has no way to express that correspondence directly, so
     /// the implementation never binds to the contract (CS0535 for a `Self` parameter, CS0738 for a
@@ -837,6 +828,11 @@ internal partial class RoslynEmitter
         return bridges;
     }
 
+    /// <summary>
+    /// Generates an abstract method stub for an interface method that is not implemented.
+    /// Uses the semantic model (FunctionSymbol) for type information, which works for both
+    /// same-module and cross-module interfaces.
+    /// </summary>
     private MethodDeclarationSyntax GenerateAbstractMethodStub(FunctionSymbol method)
     {
         var mangledName = DunderMapping.ResolveCSharpName(method.Name)
@@ -1107,17 +1103,12 @@ internal partial class RoslynEmitter
     internal const string StringEnumValuesMember = StringEnumShape.ValuesList;
 
     /// <summary>
-    /// The C# expression `for x in SomeEnum` iterates. An int-backed enum is a real C# enum and
-    /// uses <c>Enum.GetValues&lt;T&gt;()</c>; a string-backed enum is a class of singletons, for
-    /// which that call does not even bind (CS0453 — not a value type), so it reads the generated
-    /// <c>Values</c> list instead (#1284).
-    /// </summary>
-    /// <summary>
     /// The iterable a <c>for x in SomeEnum</c> loops over, chosen by the recorded
-    /// <see cref="IterationLoweringKind"/> (#1623): a string-backed enum is a class whose
-    /// <see cref="StringEnumValuesMember"/> array lists its singletons, an int-backed enum is a C#
-    /// enum read through <c>Enum.GetValues&lt;T&gt;()</c>. <paramref name="enumType"/> is the
-    /// iterator expression's recorded type, used only to spell the type name.
+    /// <see cref="IterationLoweringKind"/> (#1623): an int-backed enum is a C# enum read through
+    /// <c>Enum.GetValues&lt;T&gt;()</c>; a string-backed enum is a class of singletons, for which
+    /// that call does not even bind (CS0453 — not a value type), so it reads the generated
+    /// <see cref="StringEnumValuesMember"/> list instead (#1284). <paramref name="enumType"/> is
+    /// the iterator expression's recorded type, used only to spell the type name.
     /// </summary>
     private ExpressionSyntax GenerateEnumValuesIterator(SemanticType enumType, IterationLoweringKind kind)
     {
@@ -1523,19 +1514,6 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Generates C# attribute lists from decorators.
-    /// Bracket attributes (@[...]) are emitted verbatim without name mangling.
-    /// @deprecated is mapped to [Obsolete]. All other known decorators are handled elsewhere.
-    ///
-    /// <para>The test decorators (<c>@test</c> and its family) map to <c>Xunit.*</c> attributes,
-    /// which only exist where the framework does. Outside a test host they are DROPPED and a
-    /// <c>@test</c> function emits as an ordinary method (#1495) — emitting them unconditionally is
-    /// what made any program containing a <c>@test</c> function uncompilable under
-    /// <c>sharpyc run</c>: CS0246 behind SPY0908, an internal-error report for an ordinary program.
-    /// The decorators keep their SEMANTIC meaning either way; what is host-conditional is only the
-    /// runner integration.</para>
-    /// </summary>
-    /// <summary>
     /// A bracket attribute whose name resolves to a <see cref="TypeSymbol"/> with the materialized
     /// <see cref="TypeSymbol.IsSourceGenerator"/> flag set — a generator trigger, not a C# attribute
     /// (#1431). Reads the flag NameResolver set at inheritance resolution; the emitter makes no
@@ -1545,6 +1523,21 @@ internal partial class RoslynEmitter
     private bool IsSourceGeneratorTrigger(Decorator decorator)
         => _context.SymbolTable.LookupType(decorator.Name) is { IsSourceGenerator: true };
 
+    /// <summary>
+    /// Generates C# attribute lists from decorators.
+    /// A bracket attribute (@[...]) becomes the C# attribute it names: snake_case parts are spelled
+    /// in PascalCase, backtick-escaped parts verbatim, and a source-generator trigger emits nothing.
+    /// @deprecated is mapped to [Obsolete]. The modifier decorators and the compile-time ones emit
+    /// no attribute here.
+    ///
+    /// <para>The test decorators (<c>@test</c> and its family) map to <c>Xunit.*</c> attributes,
+    /// which only exist where the framework does. Outside a test host they are DROPPED and a
+    /// <c>@test</c> function emits as an ordinary method (#1495) — emitting them unconditionally is
+    /// what made any program containing a <c>@test</c> function uncompilable under
+    /// <c>sharpyc run</c>: CS0246 behind SPY0908, an internal-error report for an ordinary program.
+    /// The decorators keep their SEMANTIC meaning either way; what is host-conditional is only the
+    /// runner integration.</para>
+    /// </summary>
     private SyntaxList<AttributeListSyntax> GenerateAttributeListsFromDecorators(IReadOnlyList<Decorator> decorators)
     {
         var attributeLists = new List<AttributeListSyntax>();
