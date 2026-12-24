@@ -53,7 +53,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
         if (_containingType != null)
         {
             ValidateStaticWithoutSelf(node.Decorators, node.Parameters);
-            ValidateFinalRequiresOverride(node, _containingType.Name);
+            ValidateFinalRequiresOverride(node.Decorators, "Method", node.Name, _containingType.Name);
 
             if (_containingType.Kind == ContainingTypeKind.Class)
             {
@@ -166,7 +166,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
         if (_containingType != null)
         {
             ValidateStaticWithoutSelf(node.Decorators, node.Parameters);
-            ValidateEventFinalRequiresOverride(node, _containingType.Name);
+            ValidateFinalRequiresOverride(node.Decorators, "Event", node.Name, _containingType.Name);
         }
 
         base.VisitEventDef(node);
