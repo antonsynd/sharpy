@@ -1,4 +1,0 @@
-def main():
-    *rest, last = (1, 2, 3, 4)
-    print(rest)
-    print(last)
