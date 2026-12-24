@@ -1240,45 +1240,26 @@ internal partial class RoslynEmitter
     private ExpressionSyntax GenerateTypeInstantiation(
         FunctionCall call, string baseCSharpName, ArgumentSyntax[] allArgs, string? genericBaseName = null)
     {
-        // Explicit generic type arguments from the resolved expression type
-        // (e.g., a generic type called without an explicit subscript: set(), Cell(42)).
-        var exprType = _context.SemanticInfo?.GetExpressionType(call);
-        if (exprType is GenericType resolvedGeneric && resolvedGeneric.TypeArguments.Count > 0
-            && resolvedGeneric.TypeArguments.All(t => t is not UnknownType))
+        // C# does not support generic constructor inference, so a generic construction must always
+        // spell its type arguments: Cell(42) -> new Cell<int>(42), set() -> new Sharpy.Set<T>().
+        // They are the call's resolved type's, else the ones constructor inference recorded.
+        //
+        // NOTE: list("abc") used to be special-cased here (#1067), emitting ListFromStr
+        // directly. The iterable-projection ring now records StrToList for every `str` in a
+        // builtin iterable position — `list` among them — and the argument arrives already
+        // projected, so this construction emits
+        // new Sharpy.List<string>(Builtins.ListFromStr("abc")). Keeping the old arm as well
+        // double-projected it into ListFromStr(ListFromStr(s)) (CS1503, #1209).
+        if (ResolvedConstructionTypeArguments(call) is { } typeArgsSyntax)
         {
-            // NOTE: list("abc") used to be special-cased here (#1067), emitting ListFromStr
-            // directly. The iterable-projection ring now records StrToList for every `str` in a
-            // builtin iterable position — `list` among them — and the argument arrives already
-            // projected, so the ordinary constructor path below emits
-            // new Sharpy.List<string>(Builtins.ListFromStr("abc")). Keeping the old arm as well
-            // double-projected it into ListFromStr(ListFromStr(s)) (CS1503, #1209).
-
-            var typeArgsSyntax = resolvedGeneric.TypeArguments
-                .Select(t => _typeMapper.MapSemanticType(t))
-                .ToArray();
             var (genericName, genericGlobal) = NormalizeTypeName(genericBaseName ?? baseCSharpName);
             return ObjectCreationExpression(
                     TypeSyntaxMapper.QualifiedGenericName(genericName, genericGlobal, typeArgsSyntax))
                 .WithArgumentList(ArgumentList(SeparatedList(allArgs)));
         }
 
-        // Fallback: inferred type arguments from generic constructor inference.
-        // C# does not support generic constructor inference, so we must always emit
-        // explicit type arguments: Cell(42) -> new Cell<int>(42)
-        if (ResolvedConstructionTypeArguments(call) is { } typeArgsFromInference)
-        {
-            var (genericName, genericGlobal) = NormalizeTypeName(genericBaseName ?? baseCSharpName);
-            return ObjectCreationExpression(
-                    TypeSyntaxMapper.QualifiedGenericName(genericName, genericGlobal, typeArgsFromInference))
-                .WithArgumentList(ArgumentList(SeparatedList(allArgs)));
-        }
-
         // Non-generic construction.
-        var (dottedName, globalQualified) = NormalizeTypeName(baseCSharpName);
-        NameSyntax typeSyntax = globalQualified
-            ? MakeGlobalQualifiedName(dottedName.Split('.'))
-            : ParseQualifiedName(dottedName);
-        return ObjectCreationExpression(typeSyntax)
+        return ObjectCreationExpression(BuildTypeNameFromFqn(baseCSharpName))
             .WithArgumentList(ArgumentList(SeparatedList(allArgs)));
     }
 
