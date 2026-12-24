@@ -107,7 +107,7 @@ public partial class EmittedCodeIdentityTests
             foreach (var file in diagnostics.GroupBy(d => normalize(d.FilePath)).OrderBy(g => g.Key, StringComparer.Ordinal))
             {
                 Line($"{indent}diagnostics of {file.Key}");
-                foreach (var diagnostic in file)
+                foreach (var diagnostic in InOneOrder(file))
                     Line($"{indent}  {RenderDiagnostic(diagnostic, normalize)}");
             }
         }
@@ -146,6 +146,38 @@ public partial class EmittedCodeIdentityTests
         }
 
         return text.ToString();
+    }
+
+    /// <summary>
+    /// The control-flow validator reports the unreachable blocks of a function in the order of a hash set of blocks,
+    /// which differs from run to run. Neighbouring reports of it are written by position; everything else keeps its place.
+    /// </summary>
+    private static List<CompilerDiagnostic> InOneOrder(IEnumerable<CompilerDiagnostic> diagnostics) =>
+        InOneOrder(diagnostics, d => d.Code, d => (d.Line ?? 0, d.Column ?? 0));
+
+    private static List<T> InOneOrder<T>(IEnumerable<T> diagnostics, Func<T, string?> code, Func<T, (int Line, int Column)> position)
+    {
+        var (all, run) = (new List<T>(), new List<T>());
+        foreach (var diagnostic in diagnostics)
+        {
+            if (code(diagnostic) == DiagnosticCodes.Validation.UnreachableCodeWarning)
+            {
+                run.Add(diagnostic);
+                continue;
+            }
+
+            Flush();
+            all.Add(diagnostic);
+        }
+
+        Flush();
+        return all;
+
+        void Flush()
+        {
+            all.AddRange(run.OrderBy(position));
+            run.Clear();
+        }
     }
 
     private static string RenderDiagnostic(CompilerDiagnostic diagnostic, Func<string?, string> normalize)
