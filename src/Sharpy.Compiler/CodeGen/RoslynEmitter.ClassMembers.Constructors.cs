@@ -595,19 +595,7 @@ internal partial class RoslynEmitter
                     ? _typeMapper.MapSemanticType(p.Type)
                     : PredefinedType(Token(SyntaxKind.ObjectKeyword));
 
-                // For variadic parameters, wrap the element type in an array
-                if (p.IsVariadic)
-                {
-                    paramType = VariadicArrayType(paramType);
-                }
-
-                var paramSyntax = Parameter(EscapedIdentifier(paramName)).WithType(paramType);
-
-                // For variadic parameters, add the 'params' modifier
-                if (p.IsVariadic)
-                {
-                    paramSyntax = paramSyntax.WithModifiers(TokenList(Token(SyntaxKind.ParamsKeyword)));
-                }
+                var paramSyntax = MappedParameter(paramName, paramType, p.IsVariadic);
 
                 // Handle default values
                 if (p.DefaultValue != null)

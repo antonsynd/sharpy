@@ -768,13 +768,7 @@ internal partial class RoslynEmitter
                 TypeSyntax paramType = p.Type is UnknownType or null
                     ? PredefinedType(Token(SyntaxKind.ObjectKeyword))
                     : _typeMapper.MapSemanticType(p.Type);
-                if (p.IsVariadic)
-                    paramType = VariadicArrayType(paramType);
-
-                var parameter = Parameter(EscapedIdentifier(paramName)).WithType(paramType);
-                if (p.IsVariadic)
-                    parameter = parameter.WithModifiers(TokenList(Token(SyntaxKind.ParamsKeyword)));
-                parameters.Add(parameter);
+                parameters.Add(MappedParameter(paramName, paramType, p.IsVariadic));
 
                 ExpressionSyntax argument = EscapedIdentifierName(paramName);
                 if (spec.ParameterCasts.TryGetValue(p.Name, out var castTo))
@@ -831,19 +825,7 @@ internal partial class RoslynEmitter
                 TypeSyntax paramType = p.Type is UnknownType or null
                     ? PredefinedType(Token(SyntaxKind.ObjectKeyword))
                     : _typeMapper.MapSemanticType(p.Type);
-
-                // For variadic parameters, wrap in array
-                if (p.IsVariadic)
-                {
-                    paramType = VariadicArrayType(paramType);
-                }
-
-                var param = Parameter(EscapedIdentifier(paramName)).WithType(paramType);
-                if (p.IsVariadic)
-                {
-                    param = param.WithModifiers(TokenList(Token(SyntaxKind.ParamsKeyword)));
-                }
-                return param;
+                return MappedParameter(paramName, paramType, p.IsVariadic);
             })
             .ToArray();
 

@@ -900,6 +900,19 @@ internal partial class RoslynEmitter : ICodeEmitter
                 SingletonSeparatedList<ExpressionSyntax>(OmittedArraySizeExpression()))));
 
     /// <summary>
+    /// A parameter of a mapped type: <c>type name</c>, or <c>params type[] name</c> when it is
+    /// variadic. A default is the caller's to add.
+    /// </summary>
+    private static ParameterSyntax MappedParameter(string csharpName, TypeSyntax type, bool isVariadic)
+    {
+        var parameter = Parameter(EscapedIdentifier(csharpName))
+            .WithType(isVariadic ? VariadicArrayType(type) : type);
+        return isVariadic
+            ? parameter.WithModifiers(TokenList(Token(SyntaxKind.ParamsKeyword)))
+            : parameter;
+    }
+
+    /// <summary>
     /// Builds an <see cref="IdentifierNameSyntax"/> from a C# name that may be a verbatim
     /// (<c>@</c>-escaped) identifier. <c>SyntaxFactory.Identifier("@default")</c> gives the token
     /// ValueText <c>"@default"</c>, but Roslyn's parser produces a verbatim identifier whose
