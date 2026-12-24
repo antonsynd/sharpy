@@ -133,13 +133,14 @@ One serial lane, `claude/simplify-codegen`, cut from `origin/dev`. Every build w
 Lane `claude/simplify-codegen`, cut from the plan branch's tip def71304d while its pull request is open. Base 36edef5c3; baseline 89623/0/10 @ 36edef5c3 (measured, run 51317672198). T3b's scratch build is a local stack with one commit per candidate; the lane replays it, each commit gated as D2 says.
 
 - [x] T1 recorder, M1 to M8, A/A — test agent: 9e1b231f0, hardened 9b3de7863
-- [x] T2 ledger seeds filed or commented — lead: #2936 to #2952 and 51 tracker comments
-- [ ] T3 base record, probes, coverage per configuration, reach list — lead; blocked by T1. Base record 8673 inputs, 6862 units, 201 probes; A/A 0/0/0; M1 run by the lead: 92 differing, restored 0. Left: coverage of the 14 later probes
-- [ ] T3b scratch stack, tip compared with the base — implementers; blocked by T1, T3
-- [ ] T4 Phase 2, 11 candidates and the comment commit — blocked by T3b
-- [ ] T5 regeneration checks: after T4's first commit, and at each phase close
-- [ ] T6 Phase 3, K2 to K7 — blocked by T4
-- [ ] T7 reviews: Phase 2, Phase 3, each block of Phase 4
+- [x] T2 ledger seeds filed or commented — lead: #2936 to #2953 and 57 tracker comments so far
+- [x] T3 base record, probes, coverage per configuration, reach list — lead; blocked by T1. Base record 8673 inputs, 6862 units, 201 probes; A/A 0/0/0; M1 run by the lead: 92 differing, restored 0. The 14 later probes run the statements they were written for (coverage on the base)
+- [ ] T3b scratch stack, tip compared with the base — implementers. Phases 2 and 3 done; Phase 4 in four packages
+- [x] T4 Phase 2, 11 candidates, the comment commit and the review's fixes: 3bdf307f8 to 8118dcba0; gate 89692/0/10 @ 8118dcba0 (measured, run 51492808990)
+- [ ] T5 regeneration checks: after T4's first commit, and at each phase close. Clean for Phases 2 and 3
+- [x] T6 Phase 3, K2 to K7: 5fc9b09e3 to 6b7c5f967; gate 89692/0/10 @ 6b7c5f967 (measured, run 51492924651)
+- [ ] T7 reviews: Phase 2, Phase 3, each block of Phase 4. Phases 2, 3 and the statements done: no output change found, comments corrected
 - [ ] T8 Phase 4: operators, patterns, statements, expressions, modules and types, class members, mapper, precedence — blocked by T6
+- [ ] Per-commit gates run on CI since 4c2277bc5: one job per commit on a throwaway branch `claude/scg-ci-*`, a mutant (M1) must be refused in each run; a commit lands only with the tree CI tested (run 51490081200)
 - [ ] T9 merge `origin/dev`, second base, M1 again, gate — blocked by T8
 - [ ] T10 independent review, Codex review, pull request — blocked by T9
