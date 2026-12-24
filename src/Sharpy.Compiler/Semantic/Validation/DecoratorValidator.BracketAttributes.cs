@@ -29,22 +29,6 @@ internal partial class DecoratorValidator
         => _attributeResolverInstance ??= new ClrAttributeResolver(Context.Visibility);
 
     /// <summary>
-    /// Module-name prefixes the emitter treats as .NET framework namespaces — the only imports
-    /// that produce a plain <c>using Namespace;</c> rather than a using-alias, and therefore the
-    /// only ones that can make an unqualified attribute name resolve. Mirrors
-    /// <c>RoslynEmitter.IsNetFrameworkNamespace</c>.
-    /// </summary>
-    private static readonly string[] NetFrameworkModulePrefixes =
-    {
-        "system",
-        "microsoft",
-        "windows",
-        "xamarin",
-        "mono",
-        "netstandard",
-    };
-
-    /// <summary>
     /// Collects the C# namespaces the module's imports bring into scope. Deliberately
     /// over-collects (aliased and named imports are included even though the emitter turns some
     /// of them into using-aliases): every extra namespace can only make the bracket-attribute
@@ -56,7 +40,7 @@ internal partial class DecoratorValidator
 
         void AddModule(string moduleName)
         {
-            if (string.IsNullOrEmpty(moduleName) || !IsNetFrameworkModule(moduleName))
+            if (string.IsNullOrEmpty(moduleName) || !ModuleIdentifiers.IsNetFrameworkModule(moduleName))
                 return;
             var converted = ConvertModuleNameToNamespace(moduleName);
             if (converted.Length > 0 && !namespaces.Contains(converted, StringComparer.Ordinal))
@@ -84,12 +68,6 @@ internal partial class DecoratorValidator
         }
 
         return namespaces;
-    }
-
-    private static bool IsNetFrameworkModule(string moduleName)
-    {
-        var firstPart = moduleName.Split('.')[0].ToLowerInvariant();
-        return Array.IndexOf(NetFrameworkModulePrefixes, firstPart) >= 0;
     }
 
     /// <summary>
