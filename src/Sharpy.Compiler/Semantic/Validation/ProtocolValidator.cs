@@ -1,6 +1,5 @@
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Discovery;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Shared;
 using Sharpy.Compiler.Text;
@@ -23,7 +22,6 @@ internal class ProtocolValidator : ValidatingAstWalker
     public override string Name => "ProtocolValidator";
     public override int Order => 500; // After access validation (450)
 
-    private ICompilerLogger _logger = NullLogger.Instance;
     private readonly HashSet<IndexAccess> _assignmentTargets = new(ReferenceEqualityComparer.Instance);
 
     public override void Validate(Module module, SemanticContext context)
@@ -32,8 +30,7 @@ internal class ProtocolValidator : ValidatingAstWalker
         // The authority is built from THIS context's symbol table and registry, so it must not
         // survive into the next Validate call on a reused validator instance.
         _membership = null;
-        _logger = context.Logger;
-        _logger.LogDebug("Starting protocol validation");
+        context.Logger.LogDebug("Starting protocol validation");
         base.Validate(module, context);
     }
 
