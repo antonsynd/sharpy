@@ -1,5 +1,4 @@
 using Sharpy.Compiler.Diagnostics;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Parser.Ast;
 
 namespace Sharpy.Compiler.Semantic.Validation;
@@ -45,12 +44,9 @@ internal sealed class SourceGeneratorValidator : SemanticValidatorBase
     private const string GeneratorOutputTypeName = "GeneratorOutput";
     private const string SelfParameterName = "self";
 
-    private ICompilerLogger _logger = NullLogger.Instance;
-
     public override void Validate(Module module, SemanticContext context)
     {
-        _logger = context.Logger;
-        _logger.LogDebug("Starting source generator validation");
+        context.Logger.LogDebug("Starting source generator validation");
 
         ValidateGeneratorClasses(module, context);
         ValidateGeneratorBindings(context);
