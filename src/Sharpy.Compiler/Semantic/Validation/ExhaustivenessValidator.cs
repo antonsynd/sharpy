@@ -24,15 +24,14 @@ internal class ExhaustivenessValidator : SemanticValidatorBase
         _logger = context.Logger;
         _logger.LogDebug("Starting exhaustiveness validation");
 
-        var visitor = new MatchCollector();
-        visitor.Visit(module);
+        var matches = AstHelper.FindDescendants(module, static node => node is MatchStatement or MatchExpression);
 
-        foreach (var matchStmt in visitor.MatchStatements)
+        foreach (var matchStmt in matches.OfType<MatchStatement>())
         {
             CheckMatchStatementExhaustiveness(matchStmt);
         }
 
-        foreach (var matchExpr in visitor.MatchExpressions)
+        foreach (var matchExpr in matches.OfType<MatchExpression>())
         {
             CheckMatchExpressionExhaustiveness(matchExpr);
         }
@@ -162,26 +161,5 @@ internal class ExhaustivenessValidator : SemanticValidatorBase
         IEnumerable<(Pattern Pattern, Expression? Guard)> arms)
     {
         return arms.Any(a => a.Guard == null && PatternCoversAll(a.Pattern));
-    }
-
-    /// <summary>
-    /// AstVisitor that collects all MatchStatement and MatchExpression nodes.
-    /// </summary>
-    private class MatchCollector : AstVisitor
-    {
-        public List<MatchStatement> MatchStatements { get; } = new();
-        public List<MatchExpression> MatchExpressions { get; } = new();
-
-        public override void VisitMatchStatement(MatchStatement node)
-        {
-            MatchStatements.Add(node);
-            DefaultVisit(node); // Continue traversal to find nested matches
-        }
-
-        public override void VisitMatchExpression(MatchExpression node)
-        {
-            MatchExpressions.Add(node);
-            DefaultVisit(node); // Continue traversal to find nested matches
-        }
     }
 }

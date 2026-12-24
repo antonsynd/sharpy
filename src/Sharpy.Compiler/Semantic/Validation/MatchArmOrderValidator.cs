@@ -11,17 +11,16 @@ internal class MatchArmOrderValidator : SemanticValidatorBase
 
     public override void Validate(Module module, SemanticContext context)
     {
-        var visitor = new MatchCollector();
-        visitor.Visit(module);
+        var matches = AstHelper.FindDescendants(module, static node => node is MatchStatement or MatchExpression);
 
-        foreach (var matchStmt in visitor.MatchStatements)
+        foreach (var matchStmt in matches.OfType<MatchStatement>())
         {
             CheckArms(
                 context,
                 matchStmt.Cases.Select(c => (c.Pattern, c.Guard)).ToList());
         }
 
-        foreach (var matchExpr in visitor.MatchExpressions)
+        foreach (var matchExpr in matches.OfType<MatchExpression>())
         {
             CheckArms(
                 context,
@@ -204,23 +203,5 @@ internal class MatchArmOrderValidator : SemanticValidatorBase
         if (earlierType is BuiltinType || laterType is BuiltinType)
             return earlierType.Equals(laterType);
         return laterType.IsAssignableTo(earlierType);
-    }
-
-    private class MatchCollector : AstVisitor
-    {
-        public List<MatchStatement> MatchStatements { get; } = new();
-        public List<MatchExpression> MatchExpressions { get; } = new();
-
-        public override void VisitMatchStatement(MatchStatement node)
-        {
-            MatchStatements.Add(node);
-            DefaultVisit(node);
-        }
-
-        public override void VisitMatchExpression(MatchExpression node)
-        {
-            MatchExpressions.Add(node);
-            DefaultVisit(node);
-        }
     }
 }
