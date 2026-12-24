@@ -707,46 +707,37 @@ internal partial class RoslynEmitter : ICodeEmitter
     }
 
     /// <summary>
+    /// <c>System.Collections.Generic.name&lt;T&gt;</c>, without <c>global::</c>.
+    /// </summary>
+    private static NameSyntax WrapInCollectionsGeneric(string name, TypeSyntax elementType)
+        => QualifiedName(
+            QualifiedName(
+                QualifiedName(IdentifierName("System"), IdentifierName("Collections")),
+                IdentifierName("Generic")),
+            GenericName(name)
+                .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(elementType))));
+
+    /// <summary>
     /// Wraps a type T in System.Collections.Generic.IEnumerable&lt;T&gt;.
     /// Used for standalone generator functions whose annotated return type is the element type.
     /// </summary>
     private static NameSyntax WrapInIEnumerable(TypeSyntax elementType)
-    {
-        return QualifiedName(
-            QualifiedName(
-                QualifiedName(IdentifierName("System"), IdentifierName("Collections")),
-                IdentifierName("Generic")),
-            GenericName("IEnumerable")
-                .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(elementType))));
-    }
+        => WrapInCollectionsGeneric("IEnumerable", elementType);
 
     /// <summary>
     /// Wraps a type T in System.Collections.Generic.IAsyncEnumerable&lt;T&gt;.
     /// Used for async generator functions (async def with yield).
     /// </summary>
     private static NameSyntax WrapInIAsyncEnumerable(TypeSyntax elementType)
-    {
-        return QualifiedName(
-            QualifiedName(
-                QualifiedName(IdentifierName("System"), IdentifierName("Collections")),
-                IdentifierName("Generic")),
-            GenericName("IAsyncEnumerable")
-                .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(elementType))));
-    }
+        => WrapInCollectionsGeneric("IAsyncEnumerable", elementType);
 
     /// <summary>
     /// Wraps a type T in System.Collections.Generic.IEnumerator&lt;T&gt;.
-    /// Used for generator __iter__ (GetEnumerator) and __reversed__ (GetReverseEnumerator).
+    /// Used for generator __iter__ (GetEnumerator) and __reversed__ (GetReverseEnumerator), and for
+    /// the member <see cref="GenerateEnumerableBridgeMembers"/> adds.
     /// </summary>
     private static NameSyntax WrapInIEnumerator(TypeSyntax elementType)
-    {
-        return QualifiedName(
-            QualifiedName(
-                QualifiedName(IdentifierName("System"), IdentifierName("Collections")),
-                IdentifierName("Generic")),
-            GenericName("IEnumerator")
-                .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(elementType))));
-    }
+        => WrapInCollectionsGeneric("IEnumerator", elementType);
 
     /// <summary>
     /// Wraps a type T in System.Threading.Tasks.Task&lt;T&gt;.

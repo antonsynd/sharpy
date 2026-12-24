@@ -259,12 +259,7 @@ internal partial class RoslynEmitter
         var members = new List<MemberDeclarationSyntax>();
 
         // public IEnumerator<T> GetEnumerator() => this;
-        var returnType = QualifiedName(
-            QualifiedName(
-                QualifiedName(IdentifierName("System"), IdentifierName("Collections")),
-                IdentifierName("Generic")),
-            GenericName("IEnumerator")
-                .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(elementType))));
+        var returnType = WrapInIEnumerator(elementType);
 
         members.Add(MethodDeclaration(returnType, "GetEnumerator")
             .WithModifiers(TokenList(Token(SyntaxKind.PublicKeyword)))
