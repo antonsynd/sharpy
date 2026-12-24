@@ -64,8 +64,7 @@ internal partial class RoslynEmitter
         foreach (var stmt in body.Where(s => s is VariableDeclaration))
         {
             var varDecl = (VariableDeclaration)stmt;
-            var fieldSymbol = typeSymbol?.Fields.FirstOrDefault(f => f.Name == varDecl.Name);
-            var codeGenInfo = fieldSymbol != null ? GetCodeGenInfo(fieldSymbol) : null;
+            var codeGenInfo = DeclaredFieldInfo(varDecl);
             var fieldName = codeGenInfo?.CSharpName ?? NameCasing.ResolveField(varDecl.Name, varDecl.IsNameBacktickEscaped);
             bool constructorOwnsDefault = synthesizedConstructorOwnsDefaults
                 && codeGenInfo?.RequiresPerInstanceDefault == true;
@@ -81,23 +80,17 @@ internal partial class RoslynEmitter
             {
                 // A Guarded value (plan-775c50 D4) is emitted in the source-order pass below, so its
                 // sweep step lands in declaration order beside the properties' (D5).
-                fieldName = codeGenInfo!.CSharpName;
-                guardedFields[varDecl] = codeGenInfo;
+                guardedFields[varDecl] = codeGenInfo!;
             }
             else if (isDataclass && IsSynthesizedConstructorField(varDecl))
             {
-                var propDecl = GenerateDataclassProperty(
+                fieldMembers[varDecl] = GenerateDataclassProperty(
                     varDecl, fieldName, isFrozen, constructorOwnsDefault);
-                fieldMembers[varDecl] = propDecl;
             }
             else
             {
                 // Regular field
-                var fieldDecl = GenerateField(varDecl, codeGenInfo?.CSharpName, constructorOwnsDefault);
-                fieldMembers[varDecl] = fieldDecl;
-                // Extract the field name from the generated declaration
-                var variable = ((FieldDeclarationSyntax)fieldDecl).Declaration.Variables.First();
-                fieldName = variable.Identifier.Text;
+                fieldMembers[varDecl] = GenerateField(varDecl, codeGenInfo?.CSharpName, constructorOwnsDefault);
             }
 
             fieldMapping[varDecl.Name] = fieldName;
@@ -523,8 +516,8 @@ internal partial class RoslynEmitter
         return members;
     }
 
-    /// <summary>The recorded CodeGenInfo of an interface's field declaration, or null.</summary>
-    private CodeGenInfo? InterfaceFieldInfo(VariableDeclaration fieldDecl)
+    /// <summary>The recorded CodeGenInfo of a field declaration of the type being emitted, or null.</summary>
+    private CodeGenInfo? DeclaredFieldInfo(VariableDeclaration fieldDecl)
     {
         var fieldSymbol = _currentTypeSymbol?.Fields.FirstOrDefault(f => f.Name == fieldDecl.Name);
         return fieldSymbol != null ? GetCodeGenInfo(fieldSymbol) : null;
@@ -566,7 +559,7 @@ internal partial class RoslynEmitter
                     break;
 
                 case VariableDeclaration fieldDecl
-                    when InterfaceFieldInfo(fieldDecl) is var fieldInfo && (fieldDecl.IsConst || IsGuardedField(fieldDecl, fieldInfo)):
+                    when DeclaredFieldInfo(fieldDecl) is var fieldInfo && (fieldDecl.IsConst || IsGuardedField(fieldDecl, fieldInfo)):
                     // A Guarded value: a computed const, or a `@static` field (plan-775c50 D4; the lead's
                     // ruling on T4: the interface's recorded fact decides, as in every host).
                     if (IsGuardedField(fieldDecl, fieldInfo))

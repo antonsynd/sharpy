@@ -82,9 +82,7 @@ internal partial class RoslynEmitter
         var modifiers = TokenList(Token(MemberAccessKeyword(varDecl)));
 
         // Read the compile-time constant fact from CodeGenInfo (#1791).
-        var fieldSymbol = _currentTypeSymbol?.Fields.FirstOrDefault(f => f.Name == varDecl.Name);
-        var fieldCodeGenInfo = fieldSymbol != null ? GetCodeGenInfo(fieldSymbol) : null;
-        if (varDecl.IsConst && fieldCodeGenInfo?.IsCompileTimeConstant == true)
+        if (varDecl.IsConst && DeclaredFieldInfo(varDecl)?.IsCompileTimeConstant == true)
         {
             modifiers = modifiers.Add(Token(SyntaxKind.ConstKeyword));
         }

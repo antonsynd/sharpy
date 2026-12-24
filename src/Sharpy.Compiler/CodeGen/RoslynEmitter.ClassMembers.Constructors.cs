@@ -361,8 +361,7 @@ internal partial class RoslynEmitter
             switch (stmt)
             {
                 case VariableDeclaration fieldDecl when IsSynthesizedConstructorField(fieldDecl):
-                    var fieldSymbol = _currentTypeSymbol?.Fields.FirstOrDefault(f => f.Name == fieldDecl.Name);
-                    var fieldInfo = fieldSymbol != null ? GetCodeGenInfo(fieldSymbol) : null;
+                    var fieldInfo = DeclaredFieldInfo(fieldDecl);
                     var fieldName = fieldInfo?.CSharpName ?? NameCasing.ResolveField(fieldDecl.Name, fieldDecl.IsNameBacktickEscaped);
                     roster.Add(new StructConstructorMember(
                         fieldDecl.Name,

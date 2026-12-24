@@ -47,7 +47,7 @@ RoslynEmitter.ClassMembers.Constructors.cs | type-name | NullableType | 1 | cite
 RoslynEmitter.ClassMembers.Constructors.cs | type-name | OptionalType | 1 | cite=#2443 | names a SemanticType-hierarchy type outside TypeSyntaxMapper
 RoslynEmitter.ClassMembers.Constructors.cs | type-name | UnknownType | 1 | cite=#2443 | names a SemanticType-hierarchy type outside TypeSyntaxMapper
 RoslynEmitter.ClassMembers.Constructors.cs | type-read | GetExpressionSemanticType | 1 | cite=#2443 | reads the recorded expression SemanticType to choose emission
-RoslynEmitter.ClassMembers.Constructors.cs | name-lookup | predicate | 2 | cite=#2443 | finds a member Symbol or declaration by Name instead of a recorded binding
+RoslynEmitter.ClassMembers.Constructors.cs | name-lookup | predicate | 1 | cite=#2443 | finds a member Symbol or declaration by Name instead of a recorded binding
 RoslynEmitter.ClassMembers.Dataclass.cs | type-name | NullableType | 3 | cite=#2443 | names a SemanticType-hierarchy type outside TypeSyntaxMapper
 RoslynEmitter.ClassMembers.Dataclass.cs | type-name | OptionalType | 1 | cite=#2443 | names a SemanticType-hierarchy type outside TypeSyntaxMapper
 RoslynEmitter.ClassMembers.Dataclass.cs | type-name | TypeSymbol | 3 | cite=#2443 | names a Symbol-hierarchy type; read the recorded CodeGenInfo/SemanticInfo fact
@@ -63,9 +63,8 @@ RoslynEmitter.ClassMembers.LruCache.cs | declaration-line | DeclarationLine | 2 
 RoslynEmitter.ClassMembers.Methods.cs | type-name | NullableType | 2 | cite=#2443 | names a SemanticType-hierarchy type outside TypeSyntaxMapper
 RoslynEmitter.ClassMembers.Methods.cs | name-lookup | predicate | 4 | cite=#2443 | finds a member Symbol or declaration by Name instead of a recorded binding
 RoslynEmitter.ClassMembers.Methods.cs | declaration-line | DeclarationLine | 1 | cite=#2443 | disambiguates an overload Symbol by source line
-RoslynEmitter.ClassMembers.Properties.cs | name-lookup | predicate | 1 | cite=#2443 | finds a member Symbol or declaration by Name instead of a recorded binding
 RoslynEmitter.ClassMembers.cs | type-name | VariableSymbol | 1 | cite=#2443 | names a Symbol-hierarchy type; read the recorded CodeGenInfo/SemanticInfo fact
-RoslynEmitter.ClassMembers.cs | name-lookup | predicate | 2 | cite=#2443 | finds a member Symbol or declaration by Name instead of a recorded binding
+RoslynEmitter.ClassMembers.cs | name-lookup | predicate | 1 | cite=#2443 | finds a member Symbol or declaration by Name instead of a recorded binding
 RoslynEmitter.CompilationUnit.cs | type-name | FunctionSymbol | 1 | cite=#2443 | names a Symbol-hierarchy type; read the recorded CodeGenInfo/SemanticInfo fact
 RoslynEmitter.CompilationUnit.cs | type-name | ModuleSymbol | 1 | cite=#2443 | names a Symbol-hierarchy type; read the recorded CodeGenInfo/SemanticInfo fact
 RoslynEmitter.CompilationUnit.cs | type-name | Symbol | 2 | cite=#2443 | names a Symbol-hierarchy type; read the recorded CodeGenInfo/SemanticInfo fact
