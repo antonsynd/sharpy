@@ -1175,12 +1175,7 @@ internal partial class RoslynEmitter
         if (metadataName == originalName)
             return attributeLists;
 
-        return attributeLists.Add(AttributeList(SingletonSeparatedList(
-            Attribute(MakeGlobalQualifiedName("Sharpy", "SharpyName"),
-                AttributeArgumentList(SingletonSeparatedList(
-                    AttributeArgument(LiteralExpression(
-                        SyntaxKind.StringLiteralExpression,
-                        Literal(originalName)))))))));
+        return attributeLists.Add(StringAttribute(MakeGlobalQualifiedName("Sharpy", "SharpyName"), originalName));
     }
 
     /// <summary>
@@ -1315,12 +1310,12 @@ internal partial class RoslynEmitter
             // Use the explicit value if provided, otherwise the member name as written.
             ExpressionSyntax valueExpr = member.Value is StringLiteral strLit
                 ? GenerateExpression(strLit)
-                : LiteralExpression(SyntaxKind.StringLiteralExpression, Literal(member.Name));
+                : MakeStringLiteral(member.Name);
 
             var instance = ObjectCreationExpression(classType)
                 .WithArgumentList(ArgumentList(SeparatedList(new[]
                 {
-                    Argument(LiteralExpression(SyntaxKind.StringLiteralExpression, Literal(member.Name))),
+                    Argument(MakeStringLiteral(member.Name)),
                     Argument(valueExpr)
                 })));
 
@@ -1360,7 +1355,7 @@ internal partial class RoslynEmitter
                     Argument(IdentifierName("Value")),
                     Argument(BinaryExpression(SyntaxKind.CoalesceExpression,
                         IdentifierName("format"),
-                        LiteralExpression(SyntaxKind.StringLiteralExpression, Literal(""))))
+                        MakeStringLiteral("")))
                 })))))
             .WithSemicolonToken(Token(SyntaxKind.SemicolonToken)));
 
@@ -1370,7 +1365,6 @@ internal partial class RoslynEmitter
         // member or an enum spelled `repr`/`Repr` cannot collide (CS0102/CS0542).
         ExpressionSyntax Concat(ExpressionSyntax left, ExpressionSyntax right)
             => BinaryExpression(SyntaxKind.AddExpression, left, right);
-        ExpressionSyntax Str(string text) => LiteralExpression(SyntaxKind.StringLiteralExpression, Literal(text));
         var pyTypeName = InvocationExpression(
                 MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
                     MakeGlobalQualifiedName("Sharpy", "PyFormat"), IdentifierName("PyTypeName")))
@@ -1384,8 +1378,9 @@ internal partial class RoslynEmitter
             .WithExplicitInterfaceSpecifier(ExplicitInterfaceSpecifier(MakeGlobalQualifiedName("Sharpy", "IRepr")))
             .WithParameterList(ParameterList())
             .WithExpressionBody(ArrowExpressionClause(
-                Concat(Concat(Concat(Concat(Concat(Concat(Str("<"), pyTypeName), Str(".")),
-                    IdentifierName(StringEnumShape.NameProperty)), Str(": ")), valueRepr), Str(">"))))
+                Concat(Concat(Concat(Concat(Concat(Concat(MakeStringLiteral("<"), pyTypeName), MakeStringLiteral(".")),
+                    IdentifierName(StringEnumShape.NameProperty)), MakeStringLiteral(": ")), valueRepr),
+                    MakeStringLiteral(">"))))
             .WithSemicolonToken(Token(SyntaxKind.SemicolonToken)));
 
         // public static implicit operator string(LogLevel value) => (value?.Value)!;
@@ -1559,12 +1554,8 @@ internal partial class RoslynEmitter
                     if (decorator.Arguments.Length == 1
                         && decorator.Arguments[0] is StringLiteral collectionName)
                     {
-                        var collectionAttribute = Attribute(ParseQualifiedName("Xunit.CollectionAttribute"))
-                            .WithArgumentList(AttributeArgumentList(SingletonSeparatedList(
-                                AttributeArgument(LiteralExpression(
-                                    SyntaxKind.StringLiteralExpression,
-                                    Literal(collectionName.Value))))));
-                        attributeLists.Add(AttributeList(SingletonSeparatedList(collectionAttribute)));
+                        attributeLists.Add(StringAttribute(
+                            ParseQualifiedName("Xunit.CollectionAttribute"), collectionName.Value));
                     }
                     continue;
                 }
@@ -1576,17 +1567,8 @@ internal partial class RoslynEmitter
                     if (decorator.Arguments.Length == 1
                         && decorator.Arguments[0] is StringLiteral markValue)
                     {
-                        var traitAttribute = Attribute(ParseQualifiedName("Xunit.TraitAttribute"))
-                            .WithArgumentList(AttributeArgumentList(SeparatedList(new[]
-                            {
-                                AttributeArgument(LiteralExpression(
-                                    SyntaxKind.StringLiteralExpression,
-                                    Literal(CSharpTypeNames.XunitTraitCategory))),
-                                AttributeArgument(LiteralExpression(
-                                    SyntaxKind.StringLiteralExpression,
-                                    Literal(markValue.Value))),
-                            })));
-                        attributeLists.Add(AttributeList(SingletonSeparatedList(traitAttribute)));
+                        attributeLists.Add(StringAttribute(ParseQualifiedName("Xunit.TraitAttribute"),
+                            CSharpTypeNames.XunitTraitCategory, markValue.Value));
                     }
                     continue;
                 }
@@ -1601,18 +1583,12 @@ internal partial class RoslynEmitter
                     if (decorator.Arguments.Length == 1
                         && decorator.Arguments[0] is StringLiteral descLit)
                     {
-                        factArgs.Add(AttributeArgument(LiteralExpression(
-                            SyntaxKind.StringLiteralExpression,
-                            Literal(descLit.Value)))
-                            .WithNameEquals(NameEquals("DisplayName")));
+                        factArgs.Add(NamedStringArgument("DisplayName", descLit.Value));
                     }
 
                     if (skipReason != null)
                     {
-                        factArgs.Add(AttributeArgument(LiteralExpression(
-                            SyntaxKind.StringLiteralExpression,
-                            Literal(skipReason)))
-                            .WithNameEquals(NameEquals("Skip")));
+                        factArgs.Add(NamedStringArgument("Skip", skipReason));
                     }
 
                     if (factArgs.Count > 0)
@@ -1684,10 +1660,7 @@ internal partial class RoslynEmitter
         {
             var skippedFact = Attribute(ParseQualifiedName("Xunit.FactAttribute"))
                 .WithArgumentList(AttributeArgumentList(SingletonSeparatedList(
-                    AttributeArgument(LiteralExpression(
-                        SyntaxKind.StringLiteralExpression,
-                        Literal(skipReason)))
-                        .WithNameEquals(NameEquals("Skip")))));
+                    NamedStringArgument("Skip", skipReason))));
             attributeLists.Add(AttributeList(SingletonSeparatedList(skippedFact)));
         }
 
@@ -1753,11 +1726,7 @@ internal partial class RoslynEmitter
         if (skipReason != null)
         {
             theoryAttr = theoryAttr.WithArgumentList(
-                AttributeArgumentList(SingletonSeparatedList(
-                    AttributeArgument(LiteralExpression(
-                        SyntaxKind.StringLiteralExpression,
-                        Literal(skipReason)))
-                        .WithNameEquals(NameEquals("Skip")))));
+                AttributeArgumentList(SingletonSeparatedList(NamedStringArgument("Skip", skipReason))));
         }
         result.Add(AttributeList(SingletonSeparatedList(theoryAttr)));
 
@@ -1863,7 +1832,7 @@ internal partial class RoslynEmitter
     {
         return expr switch
         {
-            StringLiteral strLit => LiteralExpression(SyntaxKind.StringLiteralExpression, Literal(strLit.Value)),
+            StringLiteral strLit => MakeStringLiteral(strLit.Value),
             IntegerLiteral intLit => GenerateIntegerLiteral(intLit),
             FloatLiteral floatLit => GenerateFloatLiteral(floatLit),
             BooleanLiteral boolLit => LiteralExpression(boolLit.Value ? SyntaxKind.TrueLiteralExpression : SyntaxKind.FalseLiteralExpression),

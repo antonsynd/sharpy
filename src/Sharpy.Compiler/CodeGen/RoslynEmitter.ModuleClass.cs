@@ -349,12 +349,7 @@ internal partial class RoslynEmitter
 
     /// <summary><c>[global::Sharpy.SharpyModule("&lt;dotted module name&gt;")]</c> for a module class.</summary>
     private static AttributeListSyntax SharpyModuleAttributeList(string sharpyModuleName)
-        => AttributeList(SingletonSeparatedList(
-            Attribute(MakeGlobalQualifiedName("Sharpy", "SharpyModule"),
-                AttributeArgumentList(SingletonSeparatedList(
-                    AttributeArgument(LiteralExpression(
-                        SyntaxKind.StringLiteralExpression,
-                        Literal(sharpyModuleName))))))));
+        => StringAttribute(MakeGlobalQualifiedName("Sharpy", "SharpyModule"), sharpyModuleName);
 
     /// <summary>
     /// Annotates a top-level type declaration (a sibling of the members class) with
@@ -365,17 +360,9 @@ internal partial class RoslynEmitter
     private static MemberDeclarationSyntax DecorateSiblingType(
         MemberDeclarationSyntax typeDecl, string moduleName, string pythonName)
     {
-        var attribute = Attribute(MakeGlobalQualifiedName("Sharpy", "SharpyModuleType"))
-            .WithArgumentList(AttributeArgumentList(SeparatedList(new[]
-            {
-                AttributeArgument(LiteralExpression(
-                    SyntaxKind.StringLiteralExpression, Literal(moduleName))),
-                AttributeArgument(LiteralExpression(
-                    SyntaxKind.StringLiteralExpression, Literal(pythonName)))
-            })));
-
         // Prepend so [SharpyModuleType] appears first, ahead of any existing attribute lists.
-        return PrependAttributeList(typeDecl, AttributeList(SingletonSeparatedList(attribute)));
+        return PrependAttributeList(typeDecl,
+            StringAttribute(MakeGlobalQualifiedName("Sharpy", "SharpyModuleType"), moduleName, pythonName));
     }
 
     /// <summary>

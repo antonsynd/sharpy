@@ -626,12 +626,26 @@ internal partial class RoslynEmitter : ICodeEmitter
         if (func.IsAsync || _context.Ir.GeneratorQualifiedName(func) is not { } qualifiedName)
             return null;
 
-        return AttributeList(SingletonSeparatedList(
-            Attribute(MakeGlobalQualifiedName("Sharpy", "SharpyGenerator"),
-                AttributeArgumentList(SingletonSeparatedList(
-                    AttributeArgument(LiteralExpression(
-                        SyntaxKind.StringLiteralExpression, Literal(qualifiedName))))))));
+        return StringAttribute(MakeGlobalQualifiedName("Sharpy", "SharpyGenerator"), qualifiedName);
     }
+
+    /// <summary><c>[name("argument")]</c>. The caller spells the name (<c>global::</c>-rooted or plain).</summary>
+    private static AttributeListSyntax StringAttribute(NameSyntax name, string argument)
+        => AttributeList(SingletonSeparatedList(Attribute(name,
+            AttributeArgumentList(SingletonSeparatedList(AttributeArgument(MakeStringLiteral(argument)))))));
+
+    /// <summary><c>[name("first", "second")]</c>.</summary>
+    private static AttributeListSyntax StringAttribute(NameSyntax name, string first, string second)
+        => AttributeList(SingletonSeparatedList(Attribute(name,
+            AttributeArgumentList(SeparatedList(new[]
+            {
+                AttributeArgument(MakeStringLiteral(first)),
+                AttributeArgument(MakeStringLiteral(second)),
+            })))));
+
+    /// <summary><c>name = "value"</c> in an attribute's argument list.</summary>
+    private static AttributeArgumentSyntax NamedStringArgument(string name, string value)
+        => AttributeArgument(MakeStringLiteral(value)).WithNameEquals(NameEquals(name));
 
     /// <summary>
     /// Sets the generator scope flag and returns a disposable that restores the previous value.

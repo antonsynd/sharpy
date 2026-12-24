@@ -361,7 +361,7 @@ internal partial class RoslynEmitter
             .WithAttributeLists(Generated())
             .WithExpressionBody(ArrowExpressionClause(HostCall("Read",
                 RefArgument(stateName),
-                Argument(LiteralExpression(SyntaxKind.StringLiteralExpression, Literal(sourceName))),
+                Argument(MakeStringLiteral(sourceName)),
                 Argument(IdentifierName(initName)))))
             .WithSemicolonToken(Token(SyntaxKind.SemicolonToken));
 
@@ -370,7 +370,7 @@ internal partial class RoslynEmitter
             .WithArgumentList(ArgumentList(SeparatedList(new[]
             {
                 RefArgument(stateName),
-                Argument(LiteralExpression(SyntaxKind.StringLiteralExpression, Literal(sourceName))),
+                Argument(MakeStringLiteral(sourceName)),
                 Argument(IdentifierName(initName)),
             }))))));
     }

@@ -1231,12 +1231,7 @@ internal partial class RoslynEmitter
 
     /// <summary><c>[global::Sharpy.SharpyFieldName("name")]</c> (#1607).</summary>
     private static AttributeListSyntax SharpyFieldNameAttributeList(string sourceName)
-        => AttributeList(SingletonSeparatedList(
-            Attribute(MakeGlobalQualifiedName("Sharpy", "SharpyFieldName"))
-                .WithArgumentList(AttributeArgumentList(SingletonSeparatedList(
-                    AttributeArgument(LiteralExpression(
-                        SyntaxKind.StringLiteralExpression,
-                        Literal(sourceName))))))));
+        => StringAttribute(MakeGlobalQualifiedName("Sharpy", "SharpyFieldName"), sourceName);
 
     /// <summary>A module-level field's C# name and declared type (shared by the field and Guarded arms).</summary>
     private (string Name, TypeSyntax Type) ModuleFieldNameAndType(VariableDeclaration varDecl)
