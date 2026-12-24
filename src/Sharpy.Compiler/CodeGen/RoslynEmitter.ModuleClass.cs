@@ -525,7 +525,6 @@ internal partial class RoslynEmitter
     private PropertyDeclarationSyntax? GenerateMemberDataProperty(
         string variableName, List<Statement> statements)
     {
-        // Mirror the module-level field naming rules from GenerateModuleLevelField.
         var varDecl = statements
             .OfType<Parser.Ast.VariableDeclaration>()
             .FirstOrDefault(v => v.Name == variableName);
@@ -534,15 +533,7 @@ internal partial class RoslynEmitter
             return null;
         }
 
-        string fieldName;
-        if (varDecl.IsConst || NameFormDetector.IsConstantCaseName(variableName))
-        {
-            fieldName = NameCasing.ResolveConstant(variableName, varDecl.IsNameBacktickEscaped);
-        }
-        else
-        {
-            fieldName = NameCasing.ResolveField(variableName, varDecl.IsNameBacktickEscaped);
-        }
+        var fieldName = ModuleFieldName(varDecl);
 
         // Row arity from the variable's semantic type: list[tuple[...]] → tuple arity
         // (row.Item1..ItemN); any other element type → single-parameter rows (row itself).

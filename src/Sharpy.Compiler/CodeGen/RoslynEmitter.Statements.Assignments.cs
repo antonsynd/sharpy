@@ -1100,14 +1100,19 @@ internal partial class RoslynEmitter
     private static AttributeListSyntax SharpyFieldNameAttributeList(string sourceName)
         => StringAttribute(MakeGlobalQualifiedName("Sharpy", "SharpyFieldName"), sourceName);
 
+    /// <summary>
+    /// A module-level field's C# name: the constant form for a <c>const</c> or a constant-case name,
+    /// the field form otherwise.
+    /// </summary>
+    private static string ModuleFieldName(VariableDeclaration varDecl)
+        => varDecl.IsConst || NameFormDetector.IsConstantCaseName(varDecl.Name)
+            ? NameCasing.ResolveConstant(varDecl.Name, varDecl.IsNameBacktickEscaped)
+            : NameCasing.ResolveField(varDecl.Name, varDecl.IsNameBacktickEscaped);
+
     /// <summary>A module-level field's C# name and declared type (shared by the field and Guarded arms).</summary>
     private (string Name, TypeSyntax Type) ModuleFieldNameAndType(VariableDeclaration varDecl)
     {
-        string varName;
-        if (varDecl.IsConst || NameFormDetector.IsConstantCaseName(varDecl.Name))
-            varName = NameCasing.ResolveConstant(varDecl.Name, varDecl.IsNameBacktickEscaped);
-        else
-            varName = NameCasing.ResolveField(varDecl.Name, varDecl.IsNameBacktickEscaped);
+        var varName = ModuleFieldName(varDecl);
 
         TypeSyntax typeSyntax;
         if (varDecl.Type != null && varDecl.Type.Name == "auto")
