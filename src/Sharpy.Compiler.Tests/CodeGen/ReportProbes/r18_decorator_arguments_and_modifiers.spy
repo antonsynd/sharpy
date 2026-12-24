@@ -1,0 +1,184 @@
+from dataclasses import dataclass
+
+@nosuch
+def u1() -> None:
+    pass
+
+@staticmethod
+def u2() -> None:
+    pass
+
+@final(1)
+def u3() -> None:
+    pass
+
+@final(a=1)
+def u4() -> None:
+    pass
+
+@must_use(1)
+def u5() -> int:
+    return 1
+
+@deprecated
+def u6() -> None:
+    pass
+
+@deprecated(1, 2)
+def u7() -> None:
+    pass
+
+@deprecated(msg="x")
+def u8() -> None:
+    pass
+
+@suppress
+def u9() -> None:
+    pass
+
+@suppress(code="SPY0451")
+def u10() -> None:
+    pass
+
+@suppress(3)
+def u11() -> None:
+    pass
+
+@suppress("nope")
+def u12() -> None:
+    pass
+
+@suppress("SPY0200")
+def u13() -> None:
+    pass
+
+@suppress("SPY9999")
+def u14() -> None:
+    pass
+
+@cache(1)
+def c1(x: int) -> int:
+    return x
+
+@lru_cache(1, 2)
+def c2(x: int) -> int:
+    return x
+
+@lru_cache(size=2)
+def c3(x: int) -> int:
+    return x
+
+@lru_cache(maxsize=-1)
+def c4(x: int) -> int:
+    return x
+
+@lru_cache("a")
+def c5(x: int) -> int:
+    return x
+
+@cache
+class CC:
+    x: int = 1
+
+@dataclass(1)
+class D1:
+    x: int = 1
+
+@dataclass(foo=True)
+class D2:
+    x: int = 1
+
+@dataclass(frozen=1)
+class D3:
+    x: int = 1
+
+@dataclass
+struct D4:
+    x: int
+
+@readonly
+class RO:
+    x: int = 1
+
+class M:
+    @nosuchfield
+    y: int = 1
+
+    @deprecated
+    z: int = 1
+
+    @deprecated("a", "b")
+    z2: int = 1
+
+    @private
+    @public
+    def a1(self) -> None:
+        pass
+
+    @private
+    def __str__(self) -> str:
+        return ""
+
+    @virtual
+    def __hash__(self) -> int:
+        return 1
+
+    @final
+    def a2(self) -> None:
+        pass
+
+    @readonly
+    def a3(self) -> None:
+        pass
+
+    @final
+    event e1: EventHandler
+
+    @readonly
+    property set q(self, v: int):
+        pass
+
+struct SS:
+    x: int
+
+    @protected
+    def p1(self) -> None:
+        pass
+
+    @virtual
+    def p2(self) -> None:
+        pass
+
+    @lru_cache
+    property pp: int = 1
+
+@must_use
+v1: int = 3
+
+@cache
+v2: int = 3
+
+@[no_such_attr]
+def bb() -> None:
+    pass
+
+@must_use
+def nn() -> None:
+    pass
+
+interface II:
+    @final
+    def z(self) -> None: ...
+
+@dataclass
+interface I2:
+    def z(self) -> None: ...
+
+enum EE:
+    A
+    B = 2.5
+    C = "x"
+    D = 3
+
+def main():
+    nn()

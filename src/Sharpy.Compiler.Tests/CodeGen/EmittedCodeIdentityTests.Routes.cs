@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Sharpy.Compiler.CodeGen;
 using Sharpy.Compiler.Diagnostics;
@@ -67,6 +68,9 @@ public partial class EmittedCodeIdentityTests
             return registry;
         }
 
+        /// <summary>A crash bundle's directory is named after the time and the process.</summary>
+        private static readonly Regex CrashBundle = new(@"(\.sharpy-crash/)[\d-]+", RegexOptions.Compiled);
+
         public string Normalize(string? text)
         {
             if (string.IsNullOrEmpty(text))
@@ -76,7 +80,7 @@ public partial class EmittedCodeIdentityTests
             text = text.Replace(_root, "<WORK>", StringComparison.Ordinal);
             if (_recordDirectory != null)
                 text = text.Replace(_recordDirectory, "<OUT>", StringComparison.Ordinal);
-            return text.Replace(FixtureRoots.RepositoryRoot, "<REPO>", StringComparison.Ordinal);
+            return CrashBundle.Replace(text.Replace(FixtureRoots.RepositoryRoot, "<REPO>", StringComparison.Ordinal), "$1<bundle>");
         }
 
         public void Dispose()
