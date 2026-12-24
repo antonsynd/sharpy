@@ -178,38 +178,15 @@ internal partial class RoslynEmitter
             var paramType = _typeMapper.MapSemanticType(GetVariableType(field));
             bool requiresPerInstanceDefault = GetCodeGenInfo(field)?.RequiresPerInstanceDefault == true;
 
-            ParameterSyntax param;
-            if (requiresPerInstanceDefault)
-            {
-                // R-A / Design Decision 2 (#1684): a mutable-collection field default is a
-                // per-instance initializer, never a C# default-parameter value
-                // (GenerateParameterDefault would emit an invalid non-constant default, CS1736).
-                // Sentinel: T? name = null — unobservable from Sharpy because
-                // RequiresPerInstanceDefault is true only for a non-nullable field (a
-                // nullable/Optional field keeps the SPY0400 refusal).
-                param = Parameter(EscapedIdentifier(paramName))
-                    .WithType(NullableType(paramType))
-                    .WithDefault(EqualsValueClause(LiteralExpression(SyntaxKind.NullLiteralExpression)));
-            }
-            else
-            {
-                param = Parameter(EscapedIdentifier(paramName)).WithType(paramType);
+            // Null for a field without a default, and for one whose declaration is in a base class
+            var defaultValue = field.HasDefaultValue
+                ? classBody.OfType<VariableDeclaration>().FirstOrDefault(v => v.Name == field.Name)?.InitialValue
+                : null;
 
-                // Add default value if present
-                if (field.HasDefaultValue)
-                {
-                    var fieldDecl = classBody.OfType<VariableDeclaration>()
-                        .FirstOrDefault(v => v.Name == field.Name);
-                    if (fieldDecl?.InitialValue != null)
-                    {
-                        param = param.WithDefault(GenerateParameterDefault(
-                            fieldDecl.InitialValue,
-                            GetVariableType(field) is Semantic.OptionalType));
-                    }
-                }
-            }
-
-            parameters.Add(param);
+            parameters.Add(SynthesizedConstructorParameter(
+                paramName, paramType, defaultValue,
+                isOptional: GetVariableType(field) is Semantic.OptionalType,
+                perInstanceDefault: requiresPerInstanceDefault));
         }
 
         // Build constructor body: assignments for own fields
@@ -234,14 +211,7 @@ internal partial class RoslynEmitter
             }
             else
             {
-                statements.Add(ExpressionStatement(
-                    AssignmentExpression(
-                        SyntaxKind.SimpleAssignmentExpression,
-                        MemberAccessExpression(
-                            SyntaxKind.SimpleMemberAccessExpression,
-                            ThisExpression(),
-                            IdentifierName(propName)),
-                        EscapedIdentifierName(paramName))));
+                statements.Add(AssignThisMember(propName, EscapedIdentifierName(paramName)));
             }
         }
 

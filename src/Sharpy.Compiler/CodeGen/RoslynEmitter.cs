@@ -952,6 +952,17 @@ internal partial class RoslynEmitter : ICodeEmitter
     private static LocalDeclarationStatementSyntax DeclareVar(SyntaxToken name, ExpressionSyntax initializer) =>
         DeclareLocal(IdentifierName("var"), name, initializer);
 
+    /// <summary>
+    /// Builds <c>this.name = value;</c>. The name is a plain <see cref="IdentifierName(string)"/>: an
+    /// <c>@</c> in it stays in the token's ValueText, unlike <see cref="EscapedIdentifierName"/>'s.
+    /// </summary>
+    private static ExpressionStatementSyntax AssignThisMember(string csharpName, ExpressionSyntax value) =>
+        ExpressionStatement(AssignmentExpression(
+            SyntaxKind.SimpleAssignmentExpression,
+            MemberAccessExpression(
+                SyntaxKind.SimpleMemberAccessExpression, ThisExpression(), IdentifierName(csharpName)),
+            value));
+
     /// <summary>Builds <c>name = value;</c> for a generated temp.</summary>
     private static ExpressionStatementSyntax AssignTemp(string name, ExpressionSyntax value) =>
         ExpressionStatement(AssignmentExpression(

@@ -234,6 +234,31 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
+    /// The parameter for one field of a synthesized constructor, the struct's or the
+    /// <c>@dataclass</c>'s.
+    /// </summary>
+    private ParameterSyntax SynthesizedConstructorParameter(
+        string name, TypeSyntax type, Expression? defaultValue, bool isOptional, bool perInstanceDefault)
+    {
+        if (perInstanceDefault)
+        {
+            // R-A / Design Decision 2 (#1684): a mutable-collection field default is a per-instance
+            // initializer, never a C# default-parameter value (GenerateParameterDefault would emit an
+            // invalid non-constant default, CS1736). Sentinel: T? name = null, unobservable from
+            // Sharpy because RequiresPerInstanceDefault is true only for a non-nullable field (a
+            // nullable/Optional field keeps the SPY0400 refusal).
+            return Parameter(EscapedIdentifier(name))
+                .WithType(NullableType(type))
+                .WithDefault(EqualsValueClause(LiteralExpression(SyntaxKind.NullLiteralExpression)));
+        }
+
+        var parameter = Parameter(EscapedIdentifier(name)).WithType(type);
+        return defaultValue != null
+            ? parameter.WithDefault(GenerateParameterDefault(defaultValue, isOptional))
+            : parameter;
+    }
+
+    /// <summary>
     /// The ONE per-instance field-default arm (#1684 R-A, #1901), shared by the synthesized
     /// <c>@dataclass</c> constructor and the struct auto-constructor, positional and keyword paths
     /// alike:
@@ -263,20 +288,10 @@ internal partial class RoslynEmitter
         ExpressionSyntax defaultExpr = null!;
         var hoisted = WithScopeSink(() => defaultExpr = GenerateExpression(defaultValue));
 
-        ExpressionStatementSyntax AssignProperty(ExpressionSyntax value) =>
-            ExpressionStatement(
-                AssignmentExpression(
-                    SyntaxKind.SimpleAssignmentExpression,
-                    MemberAccessExpression(
-                        SyntaxKind.SimpleMemberAccessExpression,
-                        ThisExpression(),
-                        IdentifierName(propName)),
-                    value));
-
         return IfStatement(
             IsPatternExpression(EscapedIdentifierName(paramName), NullPattern()),
-            Block(hoisted.Append(AssignProperty(defaultExpr))),
-            ElseClause(Block(AssignProperty(EscapedIdentifierName(paramName)))));
+            Block(hoisted.Append(AssignThisMember(propName, defaultExpr))),
+            ElseClause(Block(AssignThisMember(propName, EscapedIdentifierName(paramName)))));
     }
 
     /// <summary>
@@ -421,14 +436,7 @@ internal partial class RoslynEmitter
                 parameterlessStatements.AddRange(FlushIntoStatement(() =>
                 {
                     var defaultExpr = GenerateExpression(fieldDecl.Default!);
-                    return ExpressionStatement(
-                        AssignmentExpression(
-                            SyntaxKind.SimpleAssignmentExpression,
-                            MemberAccessExpression(
-                                SyntaxKind.SimpleMemberAccessExpression,
-                                ThisExpression(),
-                                IdentifierName(propName)),
-                            defaultExpr));
+                    return AssignThisMember(propName, defaultExpr);
                 }));
             }
 
@@ -447,34 +455,10 @@ internal partial class RoslynEmitter
                 ? _typeMapper.MapType(fieldDecl.Type)
                 : PredefinedType(Token(SyntaxKind.ObjectKeyword));
 
-            bool requiresPerInstanceDefault = fieldDecl.RequiresPerInstanceDefault;
-
-            ParameterSyntax param;
-            if (requiresPerInstanceDefault)
-            {
-                // R-A / Design Decision 2 (#1684): a mutable-collection field default is a
-                // per-instance initializer, never a C# default-parameter value (GenerateParameterDefault
-                // would emit an invalid non-constant default, CS1736). Sentinel: T? name = null — the
-                // sentinel is unobservable from Sharpy because RequiresPerInstanceDefault is true only
-                // for a non-nullable field (a nullable/Optional field keeps the SPY0400 refusal).
-                param = Parameter(EscapedIdentifier(paramName))
-                    .WithType(NullableType(paramType))
-                    .WithDefault(EqualsValueClause(LiteralExpression(SyntaxKind.NullLiteralExpression)));
-            }
-            else
-            {
-                param = Parameter(EscapedIdentifier(paramName)).WithType(paramType);
-
-                // Add default value if present
-                if (fieldDecl.Default != null)
-                {
-                    param = param.WithDefault(GenerateParameterDefault(
-                        fieldDecl.Default,
-                        fieldDecl.Type is { IsOptional: true }));
-                }
-            }
-
-            parameters.Add(param);
+            parameters.Add(SynthesizedConstructorParameter(
+                paramName, paramType, fieldDecl.Default,
+                isOptional: fieldDecl.Type is { IsOptional: true },
+                perInstanceDefault: fieldDecl.RequiresPerInstanceDefault));
         }
 
         // Build constructor body: assign all fields
@@ -493,14 +477,7 @@ internal partial class RoslynEmitter
             }
             else
             {
-                statements.Add(ExpressionStatement(
-                    AssignmentExpression(
-                        SyntaxKind.SimpleAssignmentExpression,
-                        MemberAccessExpression(
-                            SyntaxKind.SimpleMemberAccessExpression,
-                            ThisExpression(),
-                            IdentifierName(propName)),
-                        EscapedIdentifierName(paramName))));
+                statements.Add(AssignThisMember(propName, EscapedIdentifierName(paramName)));
             }
         }
 

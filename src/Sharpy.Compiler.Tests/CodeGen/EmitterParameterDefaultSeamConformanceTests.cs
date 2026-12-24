@@ -41,8 +41,7 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 /// per-instance family (R-A, Design Decision 2, #1684) takes a sentinel <c>T? name = null</c>
 /// parameter; the actual default expression is never printed as a parameter default at all — it is
 /// evaluated in the constructor body's <c>name ?? &lt;default&gt;</c> (<c>RoslynEmitter.
-/// ClassMembers.Dataclass.cs</c> and <c>RoslynEmitter.ClassMembers.Constructors.cs</c>, 1 site
-/// each — 2 total).</description></item>
+/// ClassMembers.Constructors.cs</c>, 1 site for both hosts).</description></item>
 /// <item><description>A <c>def __format__(self, spec: str) -&gt; str</c> synthesizes
 /// <c>System.IFormattable</c> (#2009, R-CB): the body becomes <c>ToString(string? format,
 /// IFormatProvider? provider = null)</c>. The provider parameter has no Sharpy counterpart at all —
@@ -78,21 +77,21 @@ public class EmitterParameterDefaultSeamConformanceTests
         "EqualsValueClause(LiteralExpression(SyntaxKind.NullLiteralExpression))";
 
     /// <summary>
-    /// `WithDefault(GenerateParameterDefault(...))` sites @ 3709bfd74: constructors (2),
-    /// lambda local functions (1), method/function parameters (1), dataclass fields (1).
+    /// `WithDefault(GenerateParameterDefault(...))` sites: constructors (2: a synthesized struct or
+    /// dataclass constructor's field, a forwarding constructor's parameter), lambda local functions
+    /// (1), method/function parameters (1).
     /// </summary>
-    private const int SeamSiteCount = 5;
+    private const int SeamSiteCount = 4;
 
     /// <summary>
     /// The null-default sentinel sites: the PEP 671 late-bound `x_lb` parameter
     /// (`RoslynEmitter.TypeDeclarations.cs`, 1) plus the R-A per-instance mutable-collection field
-    /// default's sentinel parameter (#1684) — one in `RoslynEmitter.ClassMembers.Dataclass.cs`
-    /// (`GenerateDataclassConstructor`) and one in `RoslynEmitter.ClassMembers.Constructors.cs`
-    /// (`GenerateStructAutoConstructors`), 2 more; plus the synthesized IFormattable
+    /// default's sentinel parameter (#1684, `RoslynEmitter.ClassMembers.Constructors.cs`
+    /// `SynthesizedConstructorParameter`), 1 more; plus the synthesized IFormattable
     /// `ToString(format, provider = null)` provider parameter (#2009,
-    /// `RoslynEmitter.ClassMembers.Methods.cs` `GenerateFormatMethod`), 1 more. Total 4.
+    /// `RoslynEmitter.ClassMembers.Methods.cs` `GenerateFormatMethod`), 1 more. Total 3.
     /// </summary>
-    private const int NullSentinelCount = 4;
+    private const int NullSentinelCount = 3;
 
     private enum SiteKind { Seam, NullSentinel, Violation }
 
