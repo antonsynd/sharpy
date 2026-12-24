@@ -328,160 +328,63 @@ public static class EmittedTreePrecedence
 
         foreach (var node in root.DescendantNodesAndSelf().OfType<ExpressionSyntax>())
         {
-            CheckBinaryExpression(node, violations);
-            CheckConditionalExpression(node, violations);
-            CheckMemberAccessReceiver(node, violations);
-            CheckInvocationReceiver(node, violations);
-            CheckElementAccessReceiver(node, violations);
-            CheckConditionalAccessReceiver(node, violations);
-            CheckCastOperand(node, violations);
-            CheckPrefixUnaryOperand(node, violations);
-            CheckPostfixUnaryOperand(node, violations);
-            CheckAwaitOperand(node, violations);
-            CheckSwitchGoverning(node, violations);
-            CheckIsPatternSubject(node, violations);
-            CheckAssignmentLeft(node, violations);
-            CheckInterpolationHole(node, violations);
+            switch (node)
+            {
+                case BinaryExpressionSyntax binary:
+                    CheckChild(binary.Left, binary.Kind(), OperandSlot.Left, violations);
+                    CheckChild(binary.Right, binary.Kind(),
+                        binary.IsKind(SyntaxKind.CoalesceExpression)
+                            ? OperandSlot.NullCoalescingRight
+                            : OperandSlot.Right,
+                        violations);
+                    break;
+                case ConditionalExpressionSyntax conditional:
+                    // Then/else are full expression slots — never violations.
+                    CheckChild(conditional.Condition, SyntaxKind.ConditionalExpression, OperandSlot.Condition, violations);
+                    break;
+                case MemberAccessExpressionSyntax memberAccess
+                    when memberAccess.IsKind(SyntaxKind.SimpleMemberAccessExpression):
+                    CheckChild(memberAccess.Expression, SyntaxKind.SimpleMemberAccessExpression, OperandSlot.Receiver, violations);
+                    break;
+                // A member-access callee is primary; its own receiver is checked at its own node.
+                case InvocationExpressionSyntax { Expression: not MemberAccessExpressionSyntax } invocation:
+                    CheckChild(invocation.Expression, SyntaxKind.InvocationExpression, OperandSlot.Receiver, violations);
+                    break;
+                case ElementAccessExpressionSyntax elementAccess:
+                    CheckChild(elementAccess.Expression, SyntaxKind.ElementAccessExpression, OperandSlot.Receiver, violations);
+                    break;
+                case ConditionalAccessExpressionSyntax conditionalAccess:
+                    CheckChild(conditionalAccess.Expression, SyntaxKind.ConditionalAccessExpression, OperandSlot.Receiver, violations);
+                    break;
+                case CastExpressionSyntax cast:
+                    CheckChild(cast.Expression, SyntaxKind.CastExpression, OperandSlot.CastOperand, violations);
+                    break;
+                case PrefixUnaryExpressionSyntax prefix:
+                    CheckChild(prefix.Operand, prefix.Kind(), OperandSlot.PrefixOperand, violations);
+                    break;
+                case PostfixUnaryExpressionSyntax postfix:
+                    CheckChild(postfix.Operand, postfix.Kind(), OperandSlot.PostfixOperand, violations);
+                    break;
+                case AwaitExpressionSyntax awaitExpr:
+                    CheckChild(awaitExpr.Expression, SyntaxKind.AwaitExpression, OperandSlot.AwaitOperand, violations);
+                    break;
+                case SwitchExpressionSyntax switchExpr:
+                    CheckChild(switchExpr.GoverningExpression, SyntaxKind.SwitchExpression, OperandSlot.SwitchGoverning, violations);
+                    break;
+                case IsPatternExpressionSyntax isPattern:
+                    CheckChild(isPattern.Expression, SyntaxKind.IsPatternExpression, OperandSlot.IsPatternSubject, violations);
+                    break;
+                case AssignmentExpressionSyntax assignment:
+                    // Assignment RHS is a full expression — never a violation.
+                    CheckChild(assignment.Left, assignment.Kind(), OperandSlot.AssignmentLeft, violations);
+                    break;
+            }
+
+            if (node.Parent is InterpolationSyntax)
+                CheckChild(node, SyntaxKind.InterpolatedStringExpression, OperandSlot.InterpolationHole, violations);
         }
 
         return violations;
-    }
-
-    private static void CheckBinaryExpression(ExpressionSyntax node, List<Violation> violations)
-    {
-        if (node is not BinaryExpressionSyntax binary)
-            return;
-
-        var parentKind = binary.Kind();
-        CheckChild(binary.Left, parentKind, OperandSlot.Left, violations);
-
-        var rightSlot = parentKind == SyntaxKind.CoalesceExpression
-            ? OperandSlot.NullCoalescingRight
-            : OperandSlot.Right;
-        CheckChild(binary.Right, parentKind, rightSlot, violations);
-    }
-
-    private static void CheckConditionalExpression(ExpressionSyntax node, List<Violation> violations)
-    {
-        if (node is not ConditionalExpressionSyntax conditional)
-            return;
-
-        CheckChild(conditional.Condition, SyntaxKind.ConditionalExpression, OperandSlot.Condition, violations);
-        // Then/else are full expression slots — never violations.
-    }
-
-    private static void CheckMemberAccessReceiver(ExpressionSyntax node, List<Violation> violations)
-    {
-        if (node is not MemberAccessExpressionSyntax memberAccess)
-            return;
-        if (memberAccess.Kind() != SyntaxKind.SimpleMemberAccessExpression)
-            return;
-
-        CheckChild(memberAccess.Expression, SyntaxKind.SimpleMemberAccessExpression, OperandSlot.Receiver, violations);
-    }
-
-    private static void CheckInvocationReceiver(ExpressionSyntax node, List<Violation> violations)
-    {
-        if (node is not InvocationExpressionSyntax invocation)
-            return;
-
-        if (invocation.Expression is MemberAccessExpressionSyntax)
-            return; // the member access itself handles its receiver
-
-        CheckChild(invocation.Expression, SyntaxKind.InvocationExpression, OperandSlot.Receiver, violations);
-    }
-
-    private static void CheckElementAccessReceiver(ExpressionSyntax node, List<Violation> violations)
-    {
-        if (node is not ElementAccessExpressionSyntax elementAccess)
-            return;
-
-        CheckChild(elementAccess.Expression, SyntaxKind.ElementAccessExpression, OperandSlot.Receiver, violations);
-    }
-
-    private static void CheckConditionalAccessReceiver(ExpressionSyntax node, List<Violation> violations)
-    {
-        if (node is not ConditionalAccessExpressionSyntax conditionalAccess)
-            return;
-
-        CheckChild(conditionalAccess.Expression, SyntaxKind.ConditionalAccessExpression, OperandSlot.Receiver, violations);
-    }
-
-    private static void CheckCastOperand(ExpressionSyntax node, List<Violation> violations)
-    {
-        if (node is not CastExpressionSyntax cast)
-            return;
-
-        CheckChild(cast.Expression, SyntaxKind.CastExpression, OperandSlot.CastOperand, violations);
-    }
-
-    private static void CheckPrefixUnaryOperand(ExpressionSyntax node, List<Violation> violations)
-    {
-        if (node is not PrefixUnaryExpressionSyntax prefix)
-            return;
-
-        CheckChild(prefix.Operand, prefix.Kind(), OperandSlot.PrefixOperand, violations);
-    }
-
-    private static void CheckPostfixUnaryOperand(ExpressionSyntax node, List<Violation> violations)
-    {
-        if (node is not PostfixUnaryExpressionSyntax postfix)
-            return;
-
-        CheckChild(postfix.Operand, postfix.Kind(), OperandSlot.PostfixOperand, violations);
-    }
-
-    private static void CheckSwitchGoverning(ExpressionSyntax node, List<Violation> violations)
-    {
-        if (node is not SwitchExpressionSyntax switchExpr)
-            return;
-
-        CheckChild(switchExpr.GoverningExpression, SyntaxKind.SwitchExpression, OperandSlot.SwitchGoverning, violations);
-    }
-
-    private static void CheckAwaitOperand(ExpressionSyntax node, List<Violation> violations)
-    {
-        if (node is not AwaitExpressionSyntax awaitExpr)
-            return;
-
-        CheckChild(awaitExpr.Expression, SyntaxKind.AwaitExpression, OperandSlot.AwaitOperand, violations);
-    }
-
-    private static void CheckIsPatternSubject(ExpressionSyntax node, List<Violation> violations)
-    {
-        if (node is not IsPatternExpressionSyntax isPattern)
-            return;
-
-        CheckChild(isPattern.Expression, SyntaxKind.IsPatternExpression, OperandSlot.IsPatternSubject, violations);
-    }
-
-    private static void CheckAssignmentLeft(ExpressionSyntax node, List<Violation> violations)
-    {
-        if (node is not AssignmentExpressionSyntax assignment)
-            return;
-
-        CheckChild(assignment.Left, assignment.Kind(), OperandSlot.AssignmentLeft, violations);
-        // Assignment RHS is a full expression — never a violation.
-    }
-
-    private static void CheckInterpolationHole(ExpressionSyntax node, List<Violation> violations)
-    {
-        if (node.Parent is not InterpolationSyntax)
-            return;
-
-        // Only flag if the node is directly in an interpolation hole (not already parenthesized)
-        if (NeedsParentheses(node, SyntaxKind.InterpolatedStringExpression, OperandSlot.InterpolationHole) &&
-            node is not ParenthesizedExpressionSyntax)
-        {
-            var location = node.GetLocation();
-            int line = location.GetLineSpan().StartLinePosition.Line + 1;
-            violations.Add(new Violation(
-                SyntaxKind.InterpolatedStringExpression,
-                node.Kind(),
-                OperandSlot.InterpolationHole,
-                node.ToFullString().Trim(),
-                line));
-        }
     }
 
     private static void CheckChild(ExpressionSyntax child, SyntaxKind parentKind, OperandSlot slot, List<Violation> violations)
