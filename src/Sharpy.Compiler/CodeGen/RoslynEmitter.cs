@@ -988,6 +988,18 @@ internal partial class RoslynEmitter : ICodeEmitter
             NameMangler.Transform(fieldName, NameContext.Field))));
 
     /// <summary>
+
+    /// <summary>
+    /// Builds <c>receiver.method(argument);</c>, an in-place collection mutation (#1428). The receiver is
+    /// taken as it is, with no parentheses added.
+    /// </summary>
+    private static StatementSyntax CollectionMutationStatement(
+        ExpressionSyntax receiver, string method, ArgumentSyntax argument) =>
+        ExpressionStatement(InvocationExpression(
+            MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, receiver, IdentifierName(method)),
+            ArgumentList(SingletonSeparatedList(argument))));
+
+    /// <summary>
     /// Identifier token for a type-parameter name, which — unlike every other name reaching the
     /// emitter — arrives WITHOUT the <c>@</c> already applied (#1327).
     /// </summary>

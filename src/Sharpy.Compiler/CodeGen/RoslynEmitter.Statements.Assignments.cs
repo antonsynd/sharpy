@@ -173,14 +173,10 @@ internal partial class RoslynEmitter
                 var mutationMethod = IrNodeFor<IrCollectionMutation>(assign)?.ClrMethodName;
                 if (mutationMethod != null)
                 {
-                    return ExpressionStatement(
-                        InvocationExpression(
-                            MemberAccessExpression(
-                                SyntaxKind.SimpleMemberAccessExpression,
-                                ApplyNarrowedReadLowering(name, StoreTargetName(name, varName)),
-                                IdentifierName(mutationMethod)))
-                        .WithArgumentList(
-                            ArgumentList(SingletonSeparatedList(GenerateMutationArgument(assign, value)))));
+                    return CollectionMutationStatement(
+                        ApplyNarrowedReadLowering(name, StoreTargetName(name, varName)),
+                        mutationMethod,
+                        GenerateMutationArgument(assign, value));
                 }
 
                 // Augmented assignment: x += value — references the current version and rebinds it.
@@ -221,60 +217,42 @@ internal partial class RoslynEmitter
         // Handle index assignment: arr[0] = value
         if (assign.Target is IndexAccess indexAccess)
         {
+            if (assign.Operator == AssignmentOperator.Assign)
+                return GenerateStore(assign.Target, value);
+
             var mutationMethod = IrNodeFor<IrCollectionMutation>(assign)?.ClrMethodName;
-            if (mutationMethod != null)
-            {
-                // Receiver and index are sibling operands of one subscript: order them left-to-right
-                // so a hoist producer in the index cannot run before an effectful receiver (#1885,
-                // #1853 class).
-                var mutOperands = GenerateExpressionsInOrder(
-                    new Expression[] { indexAccess.Object, indexAccess.Index });
-                var receiver = mutOperands[0];
-                var idx = mutOperands[1];
-                var element = ElementAccessExpression(receiver)
-                    .WithArgumentList(BracketedArgumentList(
-                        SingletonSeparatedList(Argument(idx))));
-                return ExpressionStatement(
-                    InvocationExpression(
-                        MemberAccessExpression(
-                            SyntaxKind.SimpleMemberAccessExpression,
-                            element,
-                            IdentifierName(mutationMethod)))
-                    .WithArgumentList(
-                        ArgumentList(SingletonSeparatedList(GenerateMutationArgument(assign, value)))));
-            }
 
             // Receiver and index are sibling operands of one subscript: order them left-to-right so a
             // hoist producer in the index cannot run before an effectful receiver (#1885, #1853 class).
-            // The augmented double-splice / single-evaluation handling below (#1227) then wraps the
-            // ordered pieces; a simple `=` splices each once and this stays byte-identical when nothing
-            // hoists.
             var targetOperands = GenerateExpressionsInOrder(
                 new Expression[] { indexAccess.Object, indexAccess.Index });
             var obj = targetOperands[0];
             var index = targetOperands[1];
 
-            // An augmented index target is spliced TWICE — once into the read (`obj[index]` or
-            // ArrayHelpers.GetItem(obj, index)) and once into the write — so `xs[idx()] += 1`
-            // called idx() twice where CPython calls it once (#1227). Hoist the non-trivial
-            // parts to temps first; both forms below then read the temps. A simple assignment
-            // splices each part exactly once and must stay byte-identical, so it is excluded.
-            if (assign.Operator != AssignmentOperator.Assign)
+            // A mutation splices the target once, as the receiver, so neither part needs an __aug temp.
+            if (mutationMethod != null)
             {
-                obj = HoistAugmentedTargetOperand(indexAccess.Object, obj, isWriteReceiver: true);
-                index = HoistAugmentedTargetOperand(indexAccess.Index, index, isWriteReceiver: false);
+                return CollectionMutationStatement(
+                    ElementAccessExpression(obj)
+                        .WithArgumentList(BracketedArgumentList(
+                            SingletonSeparatedList(Argument(index)))),
+                    mutationMethod,
+                    GenerateMutationArgument(assign, value));
             }
 
-            // Array index assignment: route through ArrayHelpers for negative index support
+            // Any other augmented index target is spliced TWICE — once into the read (`obj[index]` or
+            // ArrayHelpers.GetItem(obj, index)) and once into the write — so `xs[idx()] += 1`
+            // called idx() twice where CPython calls it once (#1227). Hoist the non-trivial
+            // parts to temps first; both forms below then read the temps.
+            obj = HoistAugmentedTargetOperand(indexAccess.Object, obj, isWriteReceiver: true);
+            index = HoistAugmentedTargetOperand(indexAccess.Index, index, isWriteReceiver: false);
+
+            // An array element goes through ArrayHelpers for negative index support: read via GetItem,
+            // compute, write via SetItem. This holds for `??=` too, so this test comes before the next.
             var objectType = GetExpressionSemanticType(indexAccess.Object);
             if (objectType is Semantic.GenericType { Name: BuiltinNames.Array })
             {
                 var arrayHelpers = MakeGlobalQualifiedName("Sharpy", "ArrayHelpers");
-
-                if (assign.Operator == AssignmentOperator.Assign)
-                    return ExpressionStatement(StaticCall(arrayHelpers, IdentifierName("SetItem"), obj, index, value));
-
-                // Compound assignment (+=, -=, etc.): read via GetItem, compute, write via SetItem
                 var getItem = StaticCall(arrayHelpers, IdentifierName("GetItem"), obj, index);
 
                 var augmented = GenerateAugmentedValue(assign.Operator, getItem, value, assign.Target, assign.Value, assign);
@@ -290,15 +268,11 @@ internal partial class RoslynEmitter
             if (assign.Operator == AssignmentOperator.NullCoalesceAssign)
                 return GenerateNullCoalesceAssignStatement(assign, elementAccess, value, coalesceValueEvals);
 
-            var augmentedValue = assign.Operator == AssignmentOperator.Assign
-                ? value
-                : GenerateAugmentedValue(assign.Operator, elementAccess, value, assign.Target, assign.Value, assign);
-
             return ExpressionStatement(
                 AssignmentExpression(
                     SyntaxKind.SimpleAssignmentExpression,
                     elementAccess,
-                    augmentedValue));
+                    GenerateAugmentedValue(assign.Operator, elementAccess, value, assign.Target, assign.Value, assign)));
         }
 
         // Handle member assignment: obj.field = value
@@ -307,15 +281,8 @@ internal partial class RoslynEmitter
             var mutationMethod = IrNodeFor<IrCollectionMutation>(assign)?.ClrMethodName;
             if (mutationMethod != null)
             {
-                var receiver = GenerateMemberAccess(memberAccess);
-                return ExpressionStatement(
-                    InvocationExpression(
-                        MemberAccessExpression(
-                            SyntaxKind.SimpleMemberAccessExpression,
-                            receiver,
-                            IdentifierName(mutationMethod)))
-                    .WithArgumentList(
-                        ArgumentList(SingletonSeparatedList(GenerateMutationArgument(assign, value)))));
+                return CollectionMutationStatement(
+                    GenerateMemberAccess(memberAccess), mutationMethod, GenerateMutationArgument(assign, value));
             }
 
             // Event subscription/unsubscription: obj.on_change += handler / -= handler
