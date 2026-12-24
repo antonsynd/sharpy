@@ -20,8 +20,7 @@ internal partial class RoslynEmitter
     private ConstructorDeclarationSyntax GenerateConstructor(
         FunctionDef func,
         string className,
-        Dictionary<string, string> fieldMapping,
-        Dictionary<string, TypeAnnotation> fieldTypeMapping)
+        Dictionary<string, string> fieldMapping)
     {
         // Clear declared variables and version tracking for new method scope
         ResetMethodScope();
@@ -163,12 +162,7 @@ internal partial class RoslynEmitter
                     }
                     else
                     {
-                        var hasFieldType = fieldTypeMapping.TryGetValue(memberAccess.Member, out var fieldType);
-                        // `self.field = None` for an Optional<T> field → Optional<T>.None.
-                        assignValue = (hasFieldType
-                                ? GenerateExpression(assign.Value)
-                                : null)
-                            ?? GenerateExpression(assign.Value);
+                        assignValue = GenerateExpression(assign.Value);
 
                         // Method group → Optional<delegate> field needs an explicit delegate cast
                         assignValue = ApplyOptionalDelegateConversion(

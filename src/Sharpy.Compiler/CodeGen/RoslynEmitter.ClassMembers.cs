@@ -26,7 +26,6 @@ internal partial class RoslynEmitter
         // member is ADDED where its declaration stands, in the one source-order pass below (P75, #2396):
         // C# runs static initializers in the generated text's order, so the text keeps the source's.
         var fieldMapping = new Dictionary<string, string>();
-        var fieldTypeMapping = new Dictionary<string, TypeAnnotation>();
         var fieldMembers = new Dictionary<VariableDeclaration, MemberDeclarationSyntax>(ReferenceEqualityComparer.Instance);
         var guardedFields = new Dictionary<VariableDeclaration, CodeGenInfo>(ReferenceEqualityComparer.Instance);
 
@@ -104,12 +103,6 @@ internal partial class RoslynEmitter
             }
 
             fieldMapping[varDecl.Name] = fieldName;
-
-            // Also track the field's declared type for contextual type inference
-            if (varDecl.Type != null)
-            {
-                fieldTypeMapping[varDecl.Name] = varDecl.Type;
-            }
         }
 
         // Also register auto-property names in fieldMapping so self.name = value
@@ -119,10 +112,6 @@ internal partial class RoslynEmitter
             var propDef = (PropertyDef)stmt;
             var propName = NameCasing.ResolveMethod(propDef.Name, propDef.IsNameBacktickEscaped);
             fieldMapping[propDef.Name] = propName;
-            if (propDef.Type != null)
-            {
-                fieldTypeMapping[propDef.Name] = propDef.Type;
-            }
         }
 
         // Register auto-event names in fieldMapping so self.event_name resolves correctly
@@ -330,7 +319,7 @@ internal partial class RoslynEmitter
             // Generate all constructors (supports overloading)
             foreach (var initMethod in initMethods)
             {
-                members.Add(GenerateConstructor(initMethod, className, fieldMapping, fieldTypeMapping));
+                members.Add(GenerateConstructor(initMethod, className, fieldMapping));
             }
 
             // Generate auto-constructor(s) for structs with a constructor roster (instance fields,
