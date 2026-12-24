@@ -193,12 +193,7 @@ internal partial class DecoratorValidator
             message += " Check the spelling, or import the namespace that declares the attribute.";
         }
 
-        AddError(
-            message,
-            decorator.LineStart,
-            decorator.ColumnStart,
-            code: DiagnosticCodes.Validation.UnknownBracketAttribute,
-            span: decorator.Span);
+        AddError(message, decorator, code: DiagnosticCodes.Validation.UnknownBracketAttribute);
     }
 
     /// <summary>
