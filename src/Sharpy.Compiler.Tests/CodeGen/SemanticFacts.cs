@@ -191,7 +191,7 @@ internal sealed class SemanticFacts
             if (lines.Count == 0)
                 continue;
 
-            var name = $"{slot.Field.DeclaringType!.Name}.{slot.Name}";
+            var name = $"{slot.Owner}.{slot.Name}";
             if (own is not null && ReferenceEquals(section, _merged) && slot.Name == _halfMerged)
             {
                 _text.Append("# ").Append(name).Append(" (merged as far as a conflict)\n");
@@ -351,14 +351,14 @@ internal sealed class SemanticFacts
         }
     }
 
-    /// <summary>Every field in the order of the source, except one that is null, false or zero.</summary>
+    /// <summary>Every slot in the order of <see cref="SlotsOf"/>, except one that is null, false or zero.</summary>
     private string Fields(object value)
     {
         var text = new StringBuilder("{");
         foreach (var slot in SlotsOf(value.GetType()))
         {
             if (slot.Omitted is not null || slot.Read(value) is not { } held || ShapeOf(held.GetType()) == Shape.Omitted
-                || (IsDefault(held) && Nullable.GetUnderlyingType(slot.Field.FieldType) is null))
+                || (IsDefault(held) && Nullable.GetUnderlyingType(slot.Type) is null))
                 continue;
             if (text.Length > 1)
                 text.Append(", ");

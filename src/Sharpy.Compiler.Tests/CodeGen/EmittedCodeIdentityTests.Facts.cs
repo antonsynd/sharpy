@@ -117,7 +117,7 @@ public partial class EmittedCodeIdentityTests
     private static string Escaped(string line) => line.Replace("\\", "\\\\").Replace("\r", "\\r").Replace("\n", "\\n");
 
     /// <summary>
-    /// What the pipeline says at the levels of a verbose run, without durations. What the lexer and the parser say of
+    /// What the pipeline says at the levels of a verbose run, without durations and stack frames. What the lexer and the parser say of
     /// every token and rule is left out: no semantic phase writes it.
     /// </summary>
     /// <remarks>
@@ -130,6 +130,9 @@ public partial class EmittedCodeIdentityTests
         public ProjectCompiler? Compiler { get; set; }
 
         private static readonly Regex Duration = new(@"\b\d+([.,]\d+)? ?ms\b", RegexOptions.Compiled);
+
+        /// <summary>The frames below a logged exception name the compiler's own methods and lines, which every edit moves.</summary>
+        private static readonly Regex Frames = new(@"(\r?\n\s+at [^\r\n]+)+", RegexOptions.Compiled);
         private readonly List<string> _lines = [];
 
         public IReadOnlyList<string> Lines => _lines;
@@ -150,7 +153,7 @@ public partial class EmittedCodeIdentityTests
 
         private void Add(string line)
         {
-            _lines.Add(Duration.Replace(line, "<n>ms"));
+            _lines.Add(Frames.Replace(Duration.Replace(line, "<n>ms"), "\n   at <frames>"));
             if (Compiler is not null && ModelOf.GetValue(Compiler) is ProjectModel { DependencyGraph: { } graph })
                 PinBuildOrder(graph);
         }

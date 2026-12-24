@@ -63,13 +63,13 @@ public partial class EmittedCodeIdentityTests
 
         var info = new SemanticInfo();
         var open = SemanticFactShapes.SlotsOf(typeof(SemanticInfo)).Single(s => s.Name == "_n6BodyDeclarations");
-        ((System.Collections.IDictionary)open.Read(info)!).Add(new Unreadable(), Blank(SemanticFactShapes.ElementsOf(open.Field.FieldType)!.Value.Value!));
+        ((System.Collections.IDictionary)open.Read(info)!).Add(new Unreadable(), Blank(SemanticFactShapes.ElementsOf(open.Type)!.Value.Value!));
         var record = () => SemanticFacts.OfObject(info, t => t);
         record.Should().Throw<InvalidOperationException>().WithMessage("*no rule writes a*Unreadable*");
     }
 
     private static List<string> StoresOf(Type type) => SemanticFactShapes.SlotsOf(type)
-        .Where(s => s.Omitted is null && SemanticFactShapes.ShapeOf(s.Field.FieldType) is SemanticFactShapes.Shape.Map or SemanticFactShapes.Shape.Sequence)
+        .Where(s => s.Omitted is null && SemanticFactShapes.ShapeOf(s.Type) is SemanticFactShapes.Shape.Map or SemanticFactShapes.Shape.Sequence)
         .Select(s => s.Name).ToList();
 
     /// <summary>One entry in any store of the two holders shows, whatever the store is keyed by.</summary>
@@ -89,7 +89,7 @@ public partial class EmittedCodeIdentityTests
             var (key, value) = SemanticFactShapes.ElementsOf(dictionary.GetType())!.Value;
             dictionary.Add(Blank(key)!, Blank(value!));
             var after = SemanticFacts.OfObject(instance, t => t).Text;
-            if (before == after || !after.Contains($"# {store.Field.DeclaringType!.Name}.{store.Name} (1)", StringComparison.Ordinal))
+            if (before == after || !after.Contains($"# {store.Owner}.{store.Name} (1)", StringComparison.Ordinal))
                 unseen.Add(store.Name);
         }
 
@@ -156,10 +156,10 @@ public partial class EmittedCodeIdentityTests
         var tried = new List<string>();
         foreach (var holder in holders)
         {
-            foreach (var slot in SemanticFactShapes.SlotsOf(holder.GetType()).Where(s => s.Omitted is null))
+            foreach (var slot in SemanticFactShapes.SlotsOf(holder.GetType()).Where(s => s is { Omitted: null, Field: not null }))
             {
-                var old = slot.Field.GetValue(holder);
-                object? other = slot.Field.FieldType switch
+                var old = slot.Field!.GetValue(holder);
+                object? other = slot.Type switch
                 {
                     var t when t == typeof(string) => old + "x",
                     var t when t == typeof(bool) => !(bool)old!,

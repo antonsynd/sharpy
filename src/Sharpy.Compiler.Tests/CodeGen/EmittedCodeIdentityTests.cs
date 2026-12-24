@@ -30,7 +30,7 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 /// <para><b>What is recorded.</b> The emitted C# and the emitter calls; every diagnostic, both as reported and as kept,
 /// with all its fields and in order; every field of <c>SemanticInfo</c>, <c>SemanticBinding</c> and <c>CodeGenInfo</c>,
 /// every symbol and the lowered IR, all found by reflection (<see cref="SemanticFacts"/>), also of a program that is
-/// refused; the lines the compiler logs at debug level, without their timings; the public surface of the namespaces. A
+/// refused; the lines the compiler logs at debug level, without their timings and stack frames; the public surface of the namespaces. A
 /// comparison names each of these as a channel.</para>
 ///
 /// <para><b>What is not recorded because the base is not stable.</b> Which of several valid orders sibling modules are
