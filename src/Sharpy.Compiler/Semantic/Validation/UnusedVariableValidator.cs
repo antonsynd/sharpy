@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Shared;
@@ -13,10 +14,6 @@ internal class UnusedVariableValidator : ValidatingAstWalker
     public override string Name => "UnusedVariableValidator";
     public override int Order => 420;
 
-    // Per-function state for tracking definitions from within expressions (walrus operator)
-    private Dictionary<string, VariableInfo> _currentDefined = null!;
-    private HashSet<string> _currentParameters = null!;
-
     // Override Visit methods to dispatch to per-function validation.
     // We don't call base for these because ValidateFunction handles its own traversal.
 
@@ -26,24 +23,17 @@ internal class UnusedVariableValidator : ValidatingAstWalker
         // Don't call base — ValidateFunction handles its own traversal
     }
 
-    public override void VisitClassDef(ClassDef node)
-    {
-        foreach (var member in node.Body)
-        {
-            if (member is FunctionDef method)
-                ValidateFunction(method);
-        }
-        // Don't call base — we've handled method traversal
-    }
+    public override void VisitClassDef(ClassDef node) => ValidateMethods(node.Body);
 
-    public override void VisitStructDef(StructDef node)
+    public override void VisitStructDef(StructDef node) => ValidateMethods(node.Body);
+
+    private void ValidateMethods(ImmutableArray<Statement> body)
     {
-        foreach (var member in node.Body)
+        foreach (var member in body)
         {
             if (member is FunctionDef method)
                 ValidateFunction(method);
         }
-        // Don't call base — we've handled method traversal
     }
 
     private void ValidateFunction(FunctionDef func)
@@ -57,33 +47,9 @@ internal class UnusedVariableValidator : ValidatingAstWalker
         var defined = new Dictionary<string, VariableInfo>();
         var read = new HashSet<string>();
 
-        // Parameters are defined but should not be warned about
-        var parameters = new HashSet<string>();
-        foreach (var param in func.Parameters)
-        {
-            parameters.Add(param.Name);
-        }
+        CollectFromStatements(func.Body, defined, read, new ReadCollector(read, defined, this));
 
-        // Save and restore per-function instance state for walrus operator tracking.
-        // This is necessary because ValidateFunction is called recursively for nested
-        // functions, and without save/restore the instance fields would point to the
-        // nested function's data after the recursive call returns.
-        var savedDefined = _currentDefined;
-        var savedParameters = _currentParameters;
-        _currentDefined = defined;
-        _currentParameters = parameters;
-
-        var readCollector = new ReadCollector(read, this);
-
-        // Collect definitions and reads from the function body
-        foreach (var stmt in func.Body)
-        {
-            CollectFromStatement(stmt, defined, read, parameters, readCollector);
-        }
-
-        // Restore outer scope state
-        _currentDefined = savedDefined;
-        _currentParameters = savedParameters;
+        var parameters = func.Parameters.Select(p => p.Name).ToHashSet();
 
         // Emit warnings for unused variables
         foreach (var (name, info) in defined)
@@ -122,17 +88,21 @@ internal class UnusedVariableValidator : ValidatingAstWalker
     private bool IsRebindingStore(Node node)
         => Context.SemanticInfo?.GetTargetBinding(node)?.Kind == TargetBindingKind.Rebinds;
 
+    private void CollectFromStatements(ImmutableArray<Statement> body,
+        Dictionary<string, VariableInfo> defined, HashSet<string> read, ReadCollector readCollector)
+    {
+        foreach (var stmt in body)
+            CollectFromStatement(stmt, defined, read, readCollector);
+    }
+
     private void CollectFromStatement(Statement stmt, Dictionary<string, VariableInfo> defined,
-        HashSet<string> read, HashSet<string> parameters, ReadCollector readCollector)
+        HashSet<string> read, ReadCollector readCollector)
     {
         switch (stmt)
         {
             case VariableDeclaration varDecl:
-                if (!parameters.Contains(varDecl.Name))
-                {
-                    defined[varDecl.Name] = new VariableInfo(
-                        varDecl.LineStart, varDecl.ColumnStart, varDecl.Span, false);
-                }
+                defined[varDecl.Name] = new VariableInfo(
+                    varDecl.LineStart, varDecl.ColumnStart, varDecl.Span, false);
                 if (varDecl.InitialValue != null)
                     readCollector.Visit(varDecl.InitialValue);
                 break;
@@ -151,7 +121,7 @@ internal class UnusedVariableValidator : ValidatingAstWalker
                         // or module property). The store runs — the program observes its effect — so
                         // the assignment is not "unused" (#1787). This subsumes the earlier
                         // IsModulePropertyStore check (#1459): a property store IS a rebinding.
-                        if (!parameters.Contains(targetId.Name) && !IsRebindingStore(targetId))
+                        if (!IsRebindingStore(targetId))
                         {
                             defined[targetId.Name] = new VariableInfo(
                                 assign.LineStart, assign.ColumnStart, assign.Span, false);
@@ -169,9 +139,7 @@ internal class UnusedVariableValidator : ValidatingAstWalker
                     // enclosing scope's name (TargetBinding.Rebinds, #1787).
                     foreach (var elem in tuple.Elements)
                     {
-                        if (elem is Identifier tupleId
-                            && !parameters.Contains(tupleId.Name)
-                            && !IsRebindingStore(tupleId))
+                        if (elem is Identifier tupleId && !IsRebindingStore(tupleId))
                         {
                             defined[tupleId.Name] = new VariableInfo(
                                 assign.LineStart, assign.ColumnStart, elem.Span, false);
@@ -196,39 +164,31 @@ internal class UnusedVariableValidator : ValidatingAstWalker
 
             case IfStatement ifStmt:
                 readCollector.Visit(ifStmt.Test);
-                foreach (var s in ifStmt.ThenBody)
-                    CollectFromStatement(s, defined, read, parameters, readCollector);
+                CollectFromStatements(ifStmt.ThenBody, defined, read, readCollector);
                 foreach (var elif in ifStmt.ElifClauses)
                 {
                     readCollector.Visit(elif.Test);
-                    foreach (var s in elif.Body)
-                        CollectFromStatement(s, defined, read, parameters, readCollector);
+                    CollectFromStatements(elif.Body, defined, read, readCollector);
                 }
-                foreach (var s in ifStmt.ElseBody)
-                    CollectFromStatement(s, defined, read, parameters, readCollector);
+                CollectFromStatements(ifStmt.ElseBody, defined, read, readCollector);
                 break;
 
             case WhileStatement whileStmt:
                 readCollector.Visit(whileStmt.Test);
-                foreach (var s in whileStmt.Body)
-                    CollectFromStatement(s, defined, read, parameters, readCollector);
-                foreach (var s in whileStmt.ElseBody)
-                    CollectFromStatement(s, defined, read, parameters, readCollector);
+                CollectFromStatements(whileStmt.Body, defined, read, readCollector);
+                CollectFromStatements(whileStmt.ElseBody, defined, read, readCollector);
                 break;
 
             case ForStatement forStmt:
                 readCollector.Visit(forStmt.Iterator);
                 // Loop variable is defined but marked as loop variable (skip warning)
-                CollectForTarget(forStmt.Target, defined, parameters, isLoopVariable: true);
-                foreach (var s in forStmt.Body)
-                    CollectFromStatement(s, defined, read, parameters, readCollector);
-                foreach (var s in forStmt.ElseBody)
-                    CollectFromStatement(s, defined, read, parameters, readCollector);
+                CollectForTarget(forStmt.Target, defined);
+                CollectFromStatements(forStmt.Body, defined, read, readCollector);
+                CollectFromStatements(forStmt.ElseBody, defined, read, readCollector);
                 break;
 
             case TryStatement tryStmt:
-                foreach (var s in tryStmt.Body)
-                    CollectFromStatement(s, defined, read, parameters, readCollector);
+                CollectFromStatements(tryStmt.Body, defined, read, readCollector);
                 foreach (var handler in tryStmt.Handlers)
                 {
                     if (handler.Name != null)
@@ -237,13 +197,10 @@ internal class UnusedVariableValidator : ValidatingAstWalker
                         defined[handler.Name] = new VariableInfo(
                             handler.LineStart, handler.ColumnStart, handler.Span, false);
                     }
-                    foreach (var s in handler.Body)
-                        CollectFromStatement(s, defined, read, parameters, readCollector);
+                    CollectFromStatements(handler.Body, defined, read, readCollector);
                 }
-                foreach (var s in tryStmt.ElseBody)
-                    CollectFromStatement(s, defined, read, parameters, readCollector);
-                foreach (var s in tryStmt.FinallyBody)
-                    CollectFromStatement(s, defined, read, parameters, readCollector);
+                CollectFromStatements(tryStmt.ElseBody, defined, read, readCollector);
+                CollectFromStatements(tryStmt.FinallyBody, defined, read, readCollector);
                 break;
 
             case WithStatement withStmt:
@@ -260,8 +217,7 @@ internal class UnusedVariableValidator : ValidatingAstWalker
                         readCollector.Visit(item.Target);
                     }
                 }
-                foreach (var s in withStmt.Body)
-                    CollectFromStatement(s, defined, read, parameters, readCollector);
+                CollectFromStatements(withStmt.Body, defined, read, readCollector);
                 break;
 
             case RaiseStatement raiseStmt:
@@ -286,11 +242,10 @@ internal class UnusedVariableValidator : ValidatingAstWalker
                 readCollector.Visit(matchStmt.Scrutinee);
                 foreach (var matchCase in matchStmt.Cases)
                 {
-                    CollectDefinitionsFromPattern(matchCase.Pattern, defined, parameters, read);
+                    CollectDefinitionsFromPattern(matchCase.Pattern, defined, read);
                     if (matchCase.Guard != null)
                         readCollector.Visit(matchCase.Guard);
-                    foreach (var s in matchCase.Body)
-                        CollectFromStatement(s, defined, read, parameters, readCollector);
+                    CollectFromStatements(matchCase.Body, defined, read, readCollector);
                 }
                 break;
 
@@ -304,8 +259,7 @@ internal class UnusedVariableValidator : ValidatingAstWalker
                 break;
 
             case DeferStatement deferStmt:
-                foreach (var s in deferStmt.Body)
-                    CollectFromStatement(s, defined, read, parameters, readCollector);
+                CollectFromStatements(deferStmt.Body, defined, read, readCollector);
                 break;
 
             case YieldStatement yieldStmt:
@@ -316,7 +270,7 @@ internal class UnusedVariableValidator : ValidatingAstWalker
             case DecoratedStatement decorated:
                 // @suppress wrapper (#1024): decorators are compile-time-only; the inner
                 // statement's definitions and reads must still be tracked.
-                CollectFromStatement(decorated.Statement, defined, read, parameters, readCollector);
+                CollectFromStatement(decorated.Statement, defined, read, readCollector);
                 break;
 
             case PassStatement:
@@ -338,8 +292,7 @@ internal class UnusedVariableValidator : ValidatingAstWalker
     }
 
     private void CollectDefinitionsFromPattern(Pattern pattern,
-        Dictionary<string, VariableInfo> defined, HashSet<string> parameters,
-        HashSet<string> read)
+        Dictionary<string, VariableInfo> defined, HashSet<string> read)
     {
         switch (pattern)
         {
@@ -354,59 +307,53 @@ internal class UnusedVariableValidator : ValidatingAstWalker
                 }
                 if (Context.SemanticInfo?.GetPatternUnionCase(binding) != null)
                     break;
-                if (!parameters.Contains(binding.Name.Name))
-                {
-                    defined[binding.Name.Name] = new VariableInfo(
-                        binding.LineStart, binding.ColumnStart, binding.Span, false);
-                }
+                defined[binding.Name.Name] = new VariableInfo(
+                    binding.LineStart, binding.ColumnStart, binding.Span, false);
                 break;
 
             case OrPattern orPattern:
                 foreach (var alt in orPattern.Alternatives)
-                    CollectDefinitionsFromPattern(alt, defined, parameters, read);
+                    CollectDefinitionsFromPattern(alt, defined, read);
                 break;
 
             case TuplePattern tuplePattern:
                 foreach (var elem in tuplePattern.Elements)
-                    CollectDefinitionsFromPattern(elem, defined, parameters, read);
+                    CollectDefinitionsFromPattern(elem, defined, read);
                 break;
 
             case PropertyPattern propertyPattern:
                 foreach (var field in propertyPattern.Fields)
-                    CollectDefinitionsFromPattern(field.Pattern, defined, parameters, read);
+                    CollectDefinitionsFromPattern(field.Pattern, defined, read);
                 break;
 
             case PositionalPattern positionalPattern:
                 foreach (var elem in positionalPattern.Elements)
-                    CollectDefinitionsFromPattern(elem, defined, parameters, read);
+                    CollectDefinitionsFromPattern(elem, defined, read);
                 break;
 
             case ListPattern listPattern:
                 foreach (var elem in listPattern.Elements)
-                    CollectDefinitionsFromPattern(elem, defined, parameters, read);
+                    CollectDefinitionsFromPattern(elem, defined, read);
                 break;
 
             case StarPattern starPattern:
                 if (starPattern.Capture != null)
-                    CollectDefinitionsFromPattern(starPattern.Capture, defined, parameters, read);
+                    CollectDefinitionsFromPattern(starPattern.Capture, defined, read);
                 break;
 
             case AndPattern andPattern:
-                CollectDefinitionsFromPattern(andPattern.Left, defined, parameters, read);
-                CollectDefinitionsFromPattern(andPattern.Right, defined, parameters, read);
+                CollectDefinitionsFromPattern(andPattern.Left, defined, read);
+                CollectDefinitionsFromPattern(andPattern.Right, defined, read);
                 break;
 
             case AsPattern asPattern:
-                if (!parameters.Contains(asPattern.Name.Name))
-                {
-                    defined[asPattern.Name.Name] = new VariableInfo(
-                        asPattern.Name.LineStart, asPattern.Name.ColumnStart, asPattern.Name.Span, false);
-                }
-                CollectDefinitionsFromPattern(asPattern.Inner, defined, parameters, read);
+                defined[asPattern.Name.Name] = new VariableInfo(
+                    asPattern.Name.LineStart, asPattern.Name.ColumnStart, asPattern.Name.Span, false);
+                CollectDefinitionsFromPattern(asPattern.Inner, defined, read);
                 break;
 
             case GuardPattern guardPattern:
-                CollectDefinitionsFromPattern(guardPattern.Inner, defined, parameters, read);
+                CollectDefinitionsFromPattern(guardPattern.Inner, defined, read);
                 break;
             default:
                 // walker-default-contract: any kind not listed above is deliberately ignored by
@@ -415,18 +362,17 @@ internal class UnusedVariableValidator : ValidatingAstWalker
         }
     }
 
-    private static void CollectForTarget(Expression target, Dictionary<string, VariableInfo> defined,
-        HashSet<string> parameters, bool isLoopVariable)
+    private static void CollectForTarget(Expression target, Dictionary<string, VariableInfo> defined)
     {
-        if (target is Identifier id && !parameters.Contains(id.Name))
+        if (target is Identifier id)
         {
             defined[id.Name] = new VariableInfo(
-                id.LineStart, id.ColumnStart, id.Span, isLoopVariable);
+                id.LineStart, id.ColumnStart, id.Span, IsLoopVariable: true);
         }
         else if (target is TupleLiteral tuple)
         {
             foreach (var elem in tuple.Elements)
-                CollectForTarget(elem, defined, parameters, isLoopVariable);
+                CollectForTarget(elem, defined);
         }
     }
 
@@ -475,18 +421,16 @@ internal class UnusedVariableValidator : ValidatingAstWalker
     private sealed class ReadCollector : AstVisitor
     {
         private readonly HashSet<string> _read;
+        private readonly Dictionary<string, VariableInfo>? _defined;
         private readonly UnusedVariableValidator? _validator;
 
-        public ReadCollector(HashSet<string> read, UnusedVariableValidator validator)
+        /// <summary>Without <paramref name="defined"/> only reads are collected (the closure scan).</summary>
+        public ReadCollector(HashSet<string> read, Dictionary<string, VariableInfo>? defined = null,
+            UnusedVariableValidator? validator = null)
         {
             _read = read;
+            _defined = defined;
             _validator = validator;
-        }
-
-        public ReadCollector(HashSet<string> read)
-        {
-            _read = read;
-            _validator = null;
         }
 
         public override void VisitIdentifier(Identifier node) => _read.Add(node.Name);
@@ -496,11 +440,9 @@ internal class UnusedVariableValidator : ValidatingAstWalker
             // Walrus (name := value) defines the target variable — unless the type-checker
             // classified it as a rebinding (TargetBinding.Rebinds), meaning the walrus
             // stores into a name owned by an enclosing scope (#1787).
-            if (_validator != null
-                && !_validator._currentParameters.Contains(node.Target)
-                && !_validator.IsRebindingStore(node))
+            if (_defined != null && _validator != null && !_validator.IsRebindingStore(node))
             {
-                _validator._currentDefined[node.Target] = new VariableInfo(
+                _defined[node.Target] = new VariableInfo(
                     node.LineStart, node.ColumnStart, node.Span, false);
             }
             // Visit value for reads but don't visit node as a whole (which would add target as read)
