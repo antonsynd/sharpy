@@ -51,6 +51,16 @@ public partial class EmittedCodeIdentityTests
             .Select(f => new Seed(fixture, f, File.ReadAllText(f), $"{fixture.TestName}/{Path.GetRelativePath(fixture.SpyFilePath, f).Replace('\\', '/')}"))
         : [new Seed(fixture, fixture.SpyFilePath, File.ReadAllText(fixture.SpyFilePath), fixture.TestName)];
 
+    private static IEnumerable<Input> CrowdedInputs() => Enumerable.Range(0, CrowdedPrograms.Count).Select(number =>
+    {
+        var id = $"crowded/{number / 100:D2}/{number:D4}";
+        return new Input(id, "crowded: drawn programs", MustEmit: false, Configuration.Default with { Host = true }, (passed, ws) =>
+            CrowdedPrograms.Program(number) is { } source
+                ? CompileSource(id, "crowded.spy", source, passed, [CoreReference, StdlibReference], ws)
+                : throw new InvalidOperationException("no draw of this number parses"))
+        { MayFail = true };
+    });
+
     private static Input VariantInput(int cell, int number, Seed seed, ProgramVariants.Variant variant)
     {
         var fixture = seed.Fixture;

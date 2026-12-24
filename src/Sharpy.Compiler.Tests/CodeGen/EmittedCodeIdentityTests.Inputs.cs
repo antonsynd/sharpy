@@ -10,7 +10,7 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 /// <summary>The input set: which program is compiled, in which configuration, by which route.</summary>
 public partial class EmittedCodeIdentityTests
 {
-    private static readonly string[] AllLegs = ["a", "b", "c", "d", "probes", "wrong", "limits", "warm", "edited", "lsp", "registry", "variants"];
+    private static readonly string[] AllLegs = ["a", "b", "c", "d", "probes", "wrong", "limits", "warm", "edited", "lsp", "registry", "crowded", "variants"];
 
     /// <summary>The groups a full record must hold at least one emitting input of.</summary>
     private static readonly string[] RequiredGroups =
@@ -111,7 +111,10 @@ public partial class EmittedCodeIdentityTests
             .Concat(probes.Where(p => !p.IsProject).Select(p => ProbeInput(p, "c/probes", "c: probes", p.Asked.WithBothSwitchesOff()))),
         "d" => probes.Where(IsOwnProbe).Select(p => ProbeInput(p, "d", "d: t1 programs", p.Asked)),
         "wrong" => ReadProbes(WrongProbeDirectory).Select(p => ProbeInput(p, "wrong", "wrong: probes", p.Asked) with { MustEmit = false, MayFail = true, Probe = null }),
-        "limits" => fixtures.Where(f => f.ErrorFile is not null || f.WarningFile is not null).Select(LimitedInput),
+        "limits" => fixtures.Where(f => f.ErrorFile is not null || f.WarningFile is not null).Select(LimitedInput)
+            .Concat(ReadProbes(WrongProbeDirectory).Select(p => ProbeInput(p, "limits/probes", "limits: probes", p.Asked with { MaxErrors = 2, WarningsAsErrors = true })
+                with
+            { MustEmit = false, MayFail = true, Probe = null })),
         "warm" or "edited" => WarmInputs(fixtures, leg == "edited"),
         "lsp" => LspInputs(fixtures),
         "registry" => [new Input("registry/builtins", "registry: builtins", MustEmit: false, Configuration.Default, (_, ws) =>
@@ -119,6 +122,7 @@ public partial class EmittedCodeIdentityTests
             var (text, symbols) = SemanticFacts.OfBuiltins(new BuiltinRegistry(), ws.Normalize);
             return new Outcome([], new Dictionary<string, string>(), [], null) { Detail = new Detail(text, symbols, []) };
         })],
+        "crowded" => CrowdedInputs(),
         "variants" => VariantInputs(fixtures),
         "probes" => probes.Where(p => !IsOwnProbe(p)).Select(p => ProbeInput(p, "probes", "probes", p.Asked)),
         _ => throw new ArgumentOutOfRangeException(nameof(leg), leg, "not a leg"),

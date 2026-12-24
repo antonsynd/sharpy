@@ -183,15 +183,16 @@ internal sealed class SemanticFacts
     {
         _text.Append("== ").Append(SectionLabel(section)).Append('\n');
         var own = section is SemanticInfo ? _ownLines : null;
+        var questions = QuestionsOf(section.GetType()).Select(q => (q.Name, Answers: AnswersTo(q, section))).ToList();
         foreach (var slot in SlotsOf(section.GetType()))
         {
-            if (slot.Omitted is not null || slot.Read(section) is not { } value)
+            if (slot.Omitted is not null || slot.Read(section) is not { } value || questions.Any(q => IsAnswered(value, q.Answers)))
                 continue;
             var lines = LinesOf(value).ToList();
             if (lines.Count == 0)
                 continue;
 
-            var name = $"{slot.Field.DeclaringType!.Name}.{slot.Name}";
+            var name = $"{slot.Owner}.{slot.Name}";
             if (own is not null && ReferenceEquals(section, _merged) && slot.Name == _halfMerged)
             {
                 _text.Append("# ").Append(name).Append(" (merged as far as a conflict)\n");
@@ -218,6 +219,40 @@ internal sealed class SemanticFacts
             foreach (var line in lines)
                 _text.Append(line).Append('\n');
         }
+
+        foreach (var (name, answers) in questions.Where(q => q.Answers.Count > 0))
+        {
+            _text.Append("# ").Append(section.GetType().Name).Append('.').Append(name).Append(" (").Append(answers.Count).Append(")\n");
+            foreach (var (node, answer) in answers)
+                _text.Append(Value(node)).Append(" = ").Append(Value(answer)).Append('\n');
+        }
+    }
+
+    /// <summary>What a method of <paramref name="section"/> says of every node of the trees, except null and false.</summary>
+    private Dictionary<object, object> AnswersTo(MethodInfo question, object section)
+    {
+        var about = question.GetParameters()[0].ParameterType;
+        var answers = new Dictionary<object, object>(ReferenceEqualityComparer.Instance);
+        foreach (var node in _nodes.Where(n => about.IsInstanceOfType(n.Key)).OrderBy(n => n.Value.Order))
+        {
+            if (question.Invoke(section, [node.Key]) is { } answer && !IsDefault(answer))
+                answers.Add(node.Key, answer);
+        }
+
+        return answers;
+    }
+
+    /// <summary>
+    /// True for a set or a map that holds exactly what a question answers: the answers are written in its place, so that
+    /// it does not matter which table they come from. One that holds an entry more, fewer or other than the answers is
+    /// written like any store.
+    /// </summary>
+    internal static bool IsAnswered(object store, IReadOnlyDictionary<object, object> answers)
+    {
+        if (ShapeOf(store.GetType()) is not (Shape.Map or Shape.Sequence) || IsUnset(store))
+            return false;
+        var entries = Enumerate(store).Select(e => ShapeOf(store.GetType()) == Shape.Map ? EntryOf(e!) : (Key: e, Value: true)).ToList();
+        return entries.Count == answers.Count && entries.All(e => e.Key is not null && answers.TryGetValue(e.Key, out var answer) && answer.Equals(e.Value));
     }
 
     private string SectionLabel(object section) => Label(section, section switch
@@ -351,14 +386,14 @@ internal sealed class SemanticFacts
         }
     }
 
-    /// <summary>Every field in the order of the source, except one that is null, false or zero.</summary>
+    /// <summary>Every slot in the order of <see cref="SlotsOf"/>, except one that is null, false or zero.</summary>
     private string Fields(object value)
     {
         var text = new StringBuilder("{");
         foreach (var slot in SlotsOf(value.GetType()))
         {
             if (slot.Omitted is not null || slot.Read(value) is not { } held || ShapeOf(held.GetType()) == Shape.Omitted
-                || (IsDefault(held) && Nullable.GetUnderlyingType(slot.Field.FieldType) is null))
+                || (IsDefault(held) && Nullable.GetUnderlyingType(slot.Type) is null))
                 continue;
             if (text.Length > 1)
                 text.Append(", ");
