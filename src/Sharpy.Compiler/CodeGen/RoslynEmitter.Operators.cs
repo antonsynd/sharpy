@@ -34,70 +34,6 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Determines if a dunder method should generate a C# method (for overrides or special methods)
-    /// Most dunder methods should NOT generate methods to avoid conflicts with user-defined methods
-    /// </summary>
-    private static bool ShouldGenerateDunderMethod(string dunderName)
-    {
-        // __init__ is explicitly checked here for clarity, even though it IS in ProtocolRegistry.
-        // This makes the special constructor handling obvious to readers.
-        if (dunderName == DunderNames.Init)
-            return true;
-
-        // Protocol dunders that map to .NET methods should be generated
-        return ProtocolRegistry.IsProtocolDunder(dunderName);
-    }
-
-    /// <summary>
-    /// Try to generate an operator overload from a dunder method
-    /// </summary>
-    private MemberDeclarationSyntax? TryGenerateOperatorOverload(FunctionDef funcDef, string className)
-    {
-        return funcDef.Name switch
-        {
-            // Arithmetic operators (binary)
-            DunderNames.Add => GenerateBinaryOperator(funcDef, className, SyntaxKind.PlusToken),
-            DunderNames.Sub => GenerateBinaryOperator(funcDef, className, SyntaxKind.MinusToken),
-            DunderNames.Mul => GenerateBinaryOperator(funcDef, className, SyntaxKind.AsteriskToken),
-            DunderNames.Div => GenerateBinaryOperator(funcDef, className, SyntaxKind.SlashToken),
-            DunderNames.Mod => GenerateBinaryOperator(funcDef, className, SyntaxKind.PercentToken),
-
-            // Bitwise operators (binary)
-            DunderNames.And => GenerateBinaryOperator(funcDef, className, SyntaxKind.AmpersandToken),
-            DunderNames.Or => GenerateBinaryOperator(funcDef, className, SyntaxKind.BarToken),
-            DunderNames.Xor => GenerateBinaryOperator(funcDef, className, SyntaxKind.CaretToken),
-            DunderNames.LShift => GenerateBinaryOperator(funcDef, className, SyntaxKind.LessThanLessThanToken),
-            DunderNames.RShift => GenerateBinaryOperator(funcDef, className, SyntaxKind.GreaterThanGreaterThanToken),
-
-            // Comparison operators (binary)
-            DunderNames.Eq => GenerateComparisonOperator(funcDef, className, SyntaxKind.EqualsEqualsToken),
-            DunderNames.Ne => GenerateComparisonOperator(funcDef, className, SyntaxKind.ExclamationEqualsToken),
-            DunderNames.Lt => GenerateComparisonOperator(funcDef, className, SyntaxKind.LessThanToken),
-            DunderNames.Le => GenerateComparisonOperator(funcDef, className, SyntaxKind.LessThanEqualsToken),
-            DunderNames.Gt => GenerateComparisonOperator(funcDef, className, SyntaxKind.GreaterThanToken),
-            DunderNames.Ge => GenerateComparisonOperator(funcDef, className, SyntaxKind.GreaterThanEqualsToken),
-
-            // Unary operators
-            DunderNames.Neg => GenerateUnaryOperator(funcDef, className, SyntaxKind.MinusToken),
-            DunderNames.Pos => GenerateUnaryOperator(funcDef, className, SyntaxKind.PlusToken),
-            DunderNames.Invert => GenerateUnaryOperator(funcDef, className, SyntaxKind.TildeToken),
-
-            // Conversion operators
-            DunderNames.Implicit => GenerateConversionOperator(funcDef, className, isImplicit: true),
-            DunderNames.Explicit => GenerateConversionOperator(funcDef, className, isImplicit: false),
-
-            // __bool__ is handled in GenerateClassMembers (IsTrue property + operators)
-            DunderNames.Bool => null,
-
-            // Not supported as operators (handled as methods)
-            DunderNames.GetItem => null, // Requires indexer syntax, not operator
-            DunderNames.SetItem => null, // Requires indexer syntax, not operator
-
-            _ => null
-        };
-    }
-
-    /// <summary>
     /// Try to generate an operator overload with the dunder body inlined directly
     /// into the static operator (no instance method). Returns null if the dunder
     /// is not an operator dunder, or returns a list with potentially two members:
@@ -168,7 +104,6 @@ internal partial class RoslynEmitter
     /// </summary>
     private (string? prevSelfReplacement, Dictionary<string, string>? prevParamOverrides)
         SetupInlinedOperatorScope(
-            FunctionDef funcDef,
             string selfReplacement,
             Dictionary<string, string> paramOverrides)
     {
@@ -241,7 +176,7 @@ internal partial class RoslynEmitter
             // or `_` parameter (spelled `@_`, #2166) is renamed too.
             var paramBaseName = ParameterCSharpName(otherParam);
             var overrides = new Dictionary<string, string> { { paramBaseName, "right" } };
-            var prev = SetupInlinedOperatorScope(funcDef, "left", overrides);
+            var prev = SetupInlinedOperatorScope("left", overrides);
             try
             {
                 var bodyStatements = GenerateSuite(funcDef.Body);
@@ -302,7 +237,7 @@ internal partial class RoslynEmitter
         {
             var paramBaseName = ParameterCSharpName(otherParam);
             var overrides = new Dictionary<string, string> { { paramBaseName, "right" } };
-            var prev = SetupInlinedOperatorScope(funcDef, "left", overrides);
+            var prev = SetupInlinedOperatorScope("left", overrides);
             try
             {
                 var bodyStatements = GenerateSuite(funcDef.Body);
@@ -356,7 +291,7 @@ internal partial class RoslynEmitter
         else
         {
             var overrides = new Dictionary<string, string>();
-            var prev = SetupInlinedOperatorScope(funcDef, "value", overrides);
+            var prev = SetupInlinedOperatorScope("value", overrides);
             try
             {
                 var bodyStatements = GenerateSuite(funcDef.Body);
@@ -374,59 +309,6 @@ internal partial class RoslynEmitter
             .WithBody(operatorBody));
 
         return members;
-    }
-
-    /// <summary>
-    /// Generate a binary operator overload (e.g., operator +, operator -, etc.)
-    /// </summary>
-    private OperatorDeclarationSyntax GenerateBinaryOperator(FunctionDef funcDef, string className, SyntaxKind operatorToken)
-    {
-        // Binary operators should have 2 parameters: self and other
-        // We skip 'self' and use the other parameter
-        var otherParam = funcDef.Parameters
-            .Where(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
-            .FirstOrDefault();
-
-        if (otherParam == null)
-        {
-            throw new InvalidOperationException($"Binary operator {funcDef.Name} must have at least 2 parameters");
-        }
-
-        // Determine return type - default to class type if not specified
-        var classTypeSyntax = GetCurrentClassTypeSyntax(className);
-        var returnType = funcDef.ReturnType != null
-            ? _typeMapper.MapType(funcDef.ReturnType)
-            : classTypeSyntax;
-
-        // Generate parameter for the operator — use generic type syntax for generic classes
-        var param1 = Parameter(EscapedIdentifier("left"))
-            .WithType(classTypeSyntax);
-
-        var param2Type = otherParam.Type != null
-            ? _typeMapper.MapType(otherParam.Type)
-            : classTypeSyntax;
-
-        var param2 = Parameter(EscapedIdentifier("right"))
-            .WithType(param2Type);
-
-        // Generate body - call the actual dunder method on left operand
-        // Only __eq__/__ne__ use this non-inlined path; all other operators use TryGenerateInlinedOperatorOverload.
-        // DunderMapping resolves to the mapped C# name (e.g., __eq__ -> Equals, __ne__ -> NotEquals).
-        var methodName = DunderMapping.ResolveCSharpName(funcDef.Name)
-            ?? NameMangler.Transform(funcDef.Name, NameContext.Method);
-        var invocation = InvocationExpression(
-            MemberAccessExpression(
-                SyntaxKind.SimpleMemberAccessExpression,
-                IdentifierName("left"),
-                IdentifierName(methodName)))
-            .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(IdentifierName("right")))));
-
-        var body = Block(ReturnStatement(invocation));
-
-        return OperatorDeclaration(returnType, Token(operatorToken))
-            .WithModifiers(TokenList(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword)))
-            .WithParameterList(ParameterList(SeparatedList(new[] { param1, param2 })))
-            .WithBody(body);
     }
 
     /// <summary>
@@ -660,68 +542,6 @@ internal partial class RoslynEmitter
         var body = Block(ReturnStatement(negation));
 
         return OperatorDeclaration(returnType, Token(SyntaxKind.FalseKeyword))
-            .WithModifiers(TokenList(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword)))
-            .WithParameterList(ParameterList(SingletonSeparatedList(param)))
-            .WithBody(body);
-    }
-
-    /// <summary>
-    /// Generate a unary operator overload (-, +, ~)
-    /// </summary>
-    private OperatorDeclarationSyntax GenerateUnaryOperator(FunctionDef funcDef, string className, SyntaxKind operatorToken)
-    {
-        // Unary operators should have only 1 parameter: self
-
-        // Determine return type - default to class type if not specified
-        var classTypeSyntax = GetCurrentClassTypeSyntax(className);
-        var returnType = funcDef.ReturnType != null
-            ? _typeMapper.MapType(funcDef.ReturnType)
-            : classTypeSyntax;
-
-        // Generate parameter for the operator — use generic type syntax for generic classes
-        var param = Parameter(EscapedIdentifier("value"))
-            .WithType(classTypeSyntax);
-
-        // Generate body - call the actual dunder method on the operand
-        var methodName = DunderMapping.ResolveCSharpName(funcDef.Name)
-            ?? NameMangler.Transform(funcDef.Name, NameContext.Method);
-        var invocation = InvocationExpression(
-            MemberAccessExpression(
-                SyntaxKind.SimpleMemberAccessExpression,
-                IdentifierName("value"),
-                IdentifierName(methodName)))
-            .WithArgumentList(ArgumentList());
-
-        var body = Block(ReturnStatement(invocation));
-
-        return OperatorDeclaration(returnType, Token(operatorToken))
-            .WithModifiers(TokenList(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword)))
-            .WithParameterList(ParameterList(SingletonSeparatedList(param)))
-            .WithBody(body);
-    }
-
-    private ConversionOperatorDeclarationSyntax GenerateConversionOperator(
-        FunctionDef funcDef, string className, bool isImplicit)
-    {
-        var sourceParam = funcDef.Parameters[0];
-        var paramType = sourceParam.Type != null
-            ? _typeMapper.MapType(sourceParam.Type)
-            : IdentifierName(className);
-
-        var returnType = funcDef.ReturnType != null
-            ? _typeMapper.MapType(funcDef.ReturnType)
-            : IdentifierName(className);
-
-        var keyword = isImplicit
-            ? Token(SyntaxKind.ImplicitKeyword)
-            : Token(SyntaxKind.ExplicitKeyword);
-
-        var paramName = ParameterCSharpName(sourceParam);
-        var param = Parameter(EscapedIdentifier(paramName)).WithType(paramType);
-
-        var body = GenerateSuiteBlock(funcDef.Body);
-
-        return ConversionOperatorDeclaration(keyword, returnType)
             .WithModifiers(TokenList(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword)))
             .WithParameterList(ParameterList(SingletonSeparatedList(param)))
             .WithBody(body);

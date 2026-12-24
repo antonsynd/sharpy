@@ -710,23 +710,17 @@ internal partial class RoslynEmitter
         });
 
         // __eq__/__ne__ → Equals()/method + operator ==/!=
-        registry.Register(DunderNames.Eq, (funcDef, ctx) =>
-        {
-            var result = new List<MemberDeclarationSyntax> { GenerateClassMethod(funcDef) };
-            var eqOp = TryGenerateOperatorOverload(funcDef, ctx.ClassName);
-            if (eqOp != null)
-                result.Add(eqOp);
-            return result;
-        });
+        IEnumerable<MemberDeclarationSyntax> EqualityHandler(FunctionDef funcDef, DunderCodeGenRegistry.DunderCodeGenContext ctx) =>
+            new List<MemberDeclarationSyntax>
+            {
+                GenerateClassMethod(funcDef),
+                GenerateComparisonOperator(funcDef, ctx.ClassName, funcDef.Name == DunderNames.Eq
+                    ? SyntaxKind.EqualsEqualsToken
+                    : SyntaxKind.ExclamationEqualsToken),
+            };
 
-        registry.Register(DunderNames.Ne, (funcDef, ctx) =>
-        {
-            var result = new List<MemberDeclarationSyntax> { GenerateClassMethod(funcDef) };
-            var eqOp = TryGenerateOperatorOverload(funcDef, ctx.ClassName);
-            if (eqOp != null)
-                result.Add(eqOp);
-            return result;
-        });
+        registry.Register(DunderNames.Eq, EqualityHandler);
+        registry.Register(DunderNames.Ne, EqualityHandler);
 
         return registry;
     }
