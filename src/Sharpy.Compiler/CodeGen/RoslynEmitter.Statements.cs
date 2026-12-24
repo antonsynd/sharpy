@@ -809,23 +809,14 @@ internal partial class RoslynEmitter
         var iterableExpr = ApplyIterableProjection(
             yieldStmt.Value, GenerateExpression(yieldStmt.Value));
         var itemName = GenerateTempVarName("yieldItem");
-        var itemIdentifier = Identifier(itemName);
         var yieldReturn = YieldStatement(
             SyntaxKind.YieldReturnStatement,
             EscapedIdentifierName(itemName));
-        var foreachStmt = ForEachStatement(
-            IdentifierName("var"),
-            itemIdentifier,
-            iterableExpr,
-            Block(yieldReturn));
 
-        // Check if we need await foreach: async context + async iterable type
-        if (_isCurrentMethodAsync && IsAsyncEnumerableType(yieldStmt.Value))
-        {
-            return foreachStmt.WithAwaitKeyword(Token(SyntaxKind.AwaitKeyword));
-        }
-
-        return foreachStmt;
+        // await foreach: async context + async iterable type
+        return ForEachVar(
+            itemName, iterableExpr, Block(yieldReturn),
+            isAsync: _isCurrentMethodAsync && IsAsyncEnumerableType(yieldStmt.Value));
     }
 
     /// <summary>

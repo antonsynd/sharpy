@@ -1022,6 +1022,16 @@ internal partial class RoslynEmitter : ICodeEmitter
         evals.Count == 0 ? last : BlockAfter(evals, last);
 
     /// <summary>
+    /// Builds <c>[await] foreach (var temp in iterator) body</c> over a finished body. The name is a
+    /// generated temp, so it is never <c>@</c>-escaped.
+    /// </summary>
+    private static StatementSyntax ForEachVar(string temp, ExpressionSyntax iterator, BlockSyntax body, bool isAsync)
+    {
+        var loop = ForEachStatement(IdentifierName("var"), Identifier(temp), iterator, body);
+        return isAsync ? loop.WithAwaitKeyword(Token(SyntaxKind.AwaitKeyword)) : loop;
+    }
+
+    /// <summary>
     /// Identifier token for a type-parameter name, which — unlike every other name reaching the
     /// emitter — arrives WITHOUT the <c>@</c> already applied (#1327).
     /// </summary>

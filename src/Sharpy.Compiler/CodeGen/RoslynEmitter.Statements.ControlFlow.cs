@@ -549,14 +549,13 @@ internal partial class RoslynEmitter
     private StatementSyntax GenerateFor(ForStatement forStmt)
     {
         // For-in loop: for item in items: → foreach (var item in items)
-        var iteratorType = GetExpressionSemanticType(forStmt.Iterator);
         var iterator = GenerateComprehensionIterator(forStmt.Iterator);
 
         var flagName = OpenLoopElse(forStmt, forStmt.ElseBody);
         StatementSyntax forEachStmt;
         try
         {
-            forEachStmt = GenerateForEachCore(forStmt.Target, iterator, forStmt.Body, iteratorType, forStmt.IsAsync);
+            forEachStmt = GenerateForEachCoreInner(forStmt.Target, iterator, forStmt.Body, forStmt.IsAsync);
         }
         finally
         {
@@ -567,22 +566,14 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Generates a foreach statement from AST body statements.
-    /// This overload registers loop variables before generating the body so that
-    /// assignments to the loop variable inside are treated as updates.
+    /// Generates a foreach statement over a finished iterator from the loop's target and AST body.
     ///
-    /// In C#, foreach iteration variables are read-only. To allow Python-like
-    /// modification of the loop variable, we always use a pattern like:
+    /// C#'s iteration variable is read-only and Python's is not, so the loop runs over a temp that the
+    /// body starts by storing into the target:
     ///   foreach (var __loopVar in items) { var i = __loopVar; ... }
-    /// This allows the user to modify 'i' inside the loop body.
+    /// A tuple target C# can deconstruct in place has no temp: foreach (var (x, y) in items) { ... }
     /// </summary>
-    private StatementSyntax GenerateForEachCore(Expression target, ExpressionSyntax iterator, IReadOnlyList<Statement> bodyStatements, SemanticType? iteratorType = null, bool isAsync = false)
-    {
-        // Since #1560 all local names are pre-computed — no scope save/restore needed.
-        return GenerateForEachCoreInner(target, iterator, bodyStatements, iteratorType, isAsync);
-    }
-
-    private StatementSyntax GenerateForEachCoreInner(Expression target, ExpressionSyntax iterator, IReadOnlyList<Statement> bodyStatements, SemanticType? iteratorType = null, bool isAsync = false)
+    private StatementSyntax GenerateForEachCoreInner(Expression target, ExpressionSyntax iterator, IReadOnlyList<Statement> bodyStatements, bool isAsync)
     {
         if (target is Identifier varName)
         {
@@ -620,14 +611,7 @@ internal partial class RoslynEmitter
             newBodyStatements.AddRange(body.Statements);
             var newBody = Block(newBodyStatements);
 
-            var foreachStmt = ForEachStatement(
-                IdentifierName("var"),
-                Identifier(tempLoopVar),
-                iterator,
-                newBody);
-            return isAsync
-                ? foreachStmt.WithAwaitKeyword(Token(SyntaxKind.AwaitKeyword))
-                : foreachStmt;
+            return ForEachVar(tempLoopVar, iterator, newBody, isAsync);
         }
 
         // Handle tuple unpacking in for loops: for x, y in items
@@ -677,24 +661,17 @@ internal partial class RoslynEmitter
             // Generate: foreach (var __loopVar in items) { <stores from __loopVar>; ... body }
             var tempLoopVar = GenerateTempVarName("loopVar");
             var unpackStatements = new List<StatementSyntax>();
-            // Generate unpacking first — this declares variables (x, y, name)
+            // The stores are generated before the body here and after it in the arms with one store:
+            // the temps are numbered in that order.
             GenerateUnpackingStores(tuple.Elements, tempLoopVar, GetExpressionSemanticType(target), unpackStatements);
 
-            // Now generate the body — variables are already declared so references resolve correctly
             var loopBody = GenerateSuiteBlock(bodyStatements);
 
             // Prepend unpacking to body
             var combinedStatements = new List<StatementSyntax>(unpackStatements);
             combinedStatements.AddRange(loopBody.Statements);
 
-            var complexForeachStmt = ForEachStatement(
-                IdentifierName("var"),
-                Identifier(tempLoopVar),
-                iterator,
-                Block(combinedStatements));
-            return isAsync
-                ? complexForeachStmt.WithAwaitKeyword(Token(SyntaxKind.AwaitKeyword))
-                : complexForeachStmt;
+            return ForEachVar(tempLoopVar, iterator, Block(combinedStatements), isAsync);
         }
 
         // MemberAccess, IndexAccess, or other target: temp + store + body
@@ -705,14 +682,7 @@ internal partial class RoslynEmitter
             var newBodyStatements = new List<StatementSyntax> { storeStmt };
             newBodyStatements.AddRange(body.Statements);
 
-            var foreachStmt = ForEachStatement(
-                IdentifierName("var"),
-                Identifier(tempLoopVar),
-                iterator,
-                Block(newBodyStatements));
-            return isAsync
-                ? foreachStmt.WithAwaitKeyword(Token(SyntaxKind.AwaitKeyword))
-                : foreachStmt;
+            return ForEachVar(tempLoopVar, iterator, Block(newBodyStatements), isAsync);
         }
     }
 
