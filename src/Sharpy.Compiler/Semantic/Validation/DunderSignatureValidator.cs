@@ -134,13 +134,13 @@ internal class DunderSignatureValidator : SemanticValidatorBase
         public override void VisitClassDef(ClassDef node)
         {
             Classes.Add(node);
-            base.VisitClassDef(node);
+            if (MutationSwitch.On(58)) base.VisitClassDef(node);
         }
 
         public override void VisitStructDef(StructDef node)
         {
             Structs.Add(node);
-            base.VisitStructDef(node);
+            if (MutationSwitch.On(59)) base.VisitStructDef(node);
         }
     }
 }

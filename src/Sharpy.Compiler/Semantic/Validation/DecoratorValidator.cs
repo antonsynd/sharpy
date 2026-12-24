@@ -84,7 +84,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
             }
         }
 
-        base.VisitFunctionDef(node);
+        if (MutationSwitch.On(43)) base.VisitFunctionDef(node);
     }
 
     public override void VisitClassDef(ClassDef node)
@@ -100,7 +100,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
 
         var previousType = _containingType;
         _containingType = new ContainingTypeInfo(node.Name, ContainingTypeKind.Class);
-        base.VisitClassDef(node);
+        if (MutationSwitch.On(44)) base.VisitClassDef(node);
         _containingType = previousType;
     }
 
@@ -116,7 +116,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
 
         var previousType = _containingType;
         _containingType = new ContainingTypeInfo(node.Name, ContainingTypeKind.Struct);
-        base.VisitStructDef(node);
+        if (MutationSwitch.On(45)) base.VisitStructDef(node);
         _containingType = previousType;
     }
 
@@ -133,7 +133,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
 
         var previousType = _containingType;
         _containingType = new ContainingTypeInfo(node.Name, ContainingTypeKind.Interface);
-        base.VisitInterfaceDef(node);
+        if (MutationSwitch.On(46)) base.VisitInterfaceDef(node);
         _containingType = previousType;
     }
 
@@ -145,13 +145,13 @@ internal partial class DecoratorValidator : ValidatingAstWalker
         ValidateTestDecoratorNotOnType(node.Decorators, node.Name, "enum");
         ValidateTestCollectionDecorator(node.Decorators, node.Name, "enum", allowOnThisKind: false);
         ValidateProtectedOnStructMember(node.Decorators, NestedDefinitionName(node.Name));
-        base.VisitEnumDef(node);
+        if (MutationSwitch.On(47)) base.VisitEnumDef(node);
     }
 
     public override void VisitUnionDef(UnionDef node)
     {
         ValidateProtectedOnStructMember(node.Decorators, NestedDefinitionName(node.Name));
-        base.VisitUnionDef(node);
+        if (MutationSwitch.On(48)) base.VisitUnionDef(node);
     }
 
     private string NestedDefinitionName(string name)
@@ -169,7 +169,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
             ValidateStaticWithoutSelf(node.Decorators, node.Parameters);
         ValidateTestDecoratorNotOnType(node.Decorators, definitionName, "property");
         ValidateMustUseNotOnTarget(node.Decorators, definitionName, "property");
-        base.VisitPropertyDef(node);
+        if (MutationSwitch.On(49)) base.VisitPropertyDef(node);
     }
 
     public override void VisitEventDef(EventDef node)
@@ -188,7 +188,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
             ValidateEventFinalRequiresOverride(node, _containingType.Name);
         }
 
-        base.VisitEventDef(node);
+        if (MutationSwitch.On(50)) base.VisitEventDef(node);
     }
 
     public override void VisitVariableDeclaration(VariableDeclaration node)
@@ -209,7 +209,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
             }
         }
 
-        base.VisitVariableDeclaration(node);
+        if (MutationSwitch.On(51)) base.VisitVariableDeclaration(node);
     }
 
     /// <summary>

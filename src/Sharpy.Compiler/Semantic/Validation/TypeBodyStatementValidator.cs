@@ -34,25 +34,25 @@ internal sealed class TypeBodyStatementValidator : ValidatingAstWalker
     public override void VisitClassDef(ClassDef node)
     {
         ClassifyTypeBody(node.Body, "class");
-        base.VisitClassDef(node);
+        if (MutationSwitch.On(115)) base.VisitClassDef(node);
     }
 
     public override void VisitStructDef(StructDef node)
     {
         ClassifyTypeBody(node.Body, "struct");
-        base.VisitStructDef(node);
+        if (MutationSwitch.On(116)) base.VisitStructDef(node);
     }
 
     public override void VisitInterfaceDef(InterfaceDef node)
     {
         ClassifyTypeBody(node.Body, "interface");
-        base.VisitInterfaceDef(node);
+        if (MutationSwitch.On(117)) base.VisitInterfaceDef(node);
     }
 
     public override void VisitUnionDef(UnionDef node)
     {
         ClassifyTypeBody(node.Body, "union");
-        base.VisitUnionDef(node);
+        if (MutationSwitch.On(118)) base.VisitUnionDef(node);
     }
 
     private void ClassifyTypeBody(ImmutableArray<Statement> body, string hostKind)

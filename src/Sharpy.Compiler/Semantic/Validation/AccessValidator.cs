@@ -40,7 +40,7 @@ internal class AccessValidator : ValidatingAstWalker
         var classSymbol = Context.LookupDeclaredType(node, node.Name);
         using (Context.Traversal.EnterClass(classSymbol))
         {
-            base.VisitClassDef(node);
+            if (MutationSwitch.On(0)) base.VisitClassDef(node);
         }
     }
 
@@ -49,7 +49,7 @@ internal class AccessValidator : ValidatingAstWalker
         var structSymbol = Context.LookupDeclaredType(node, node.Name);
         using (Context.Traversal.EnterClass(structSymbol))
         {
-            base.VisitStructDef(node);
+            if (MutationSwitch.On(1)) base.VisitStructDef(node);
         }
     }
 
@@ -61,7 +61,7 @@ internal class AccessValidator : ValidatingAstWalker
         var unionSymbol = Context.LookupDeclaredType(node, node.Name);
         using (Context.Traversal.EnterClass(unionSymbol))
         {
-            base.VisitUnionDef(node);
+            if (MutationSwitch.On(2)) base.VisitUnionDef(node);
         }
     }
 
@@ -70,14 +70,14 @@ internal class AccessValidator : ValidatingAstWalker
         var interfaceSymbol = Context.LookupDeclaredType(node, node.Name);
         using (Context.Traversal.EnterClass(interfaceSymbol))
         {
-            base.VisitInterfaceDef(node);
+            if (MutationSwitch.On(3)) base.VisitInterfaceDef(node);
         }
     }
 
     public override void VisitMemberAccess(MemberAccess node)
     {
         ValidateMemberAccess(node);
-        base.VisitMemberAccess(node);
+        if (MutationSwitch.On(4)) base.VisitMemberAccess(node);
     }
 
     private void ValidateMemberAccess(MemberAccess memberAccess)

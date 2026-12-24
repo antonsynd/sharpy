@@ -22,7 +22,7 @@ internal class DefiniteAssignmentValidator : ValidatingAstWalker
     {
         if (!MemberClassification.HasAbstractDecorator(node.Decorators) && !AstHelper.IsEllipsisStubBody(node.Body))
             ValidateBody(Context.ControlFlowGraphs.GetOrBuild(node), node.Body, Context.SemanticInfo.GetN6BodyDeclarations(node));
-        base.VisitFunctionDef(node);
+        if (MutationSwitch.On(52)) base.VisitFunctionDef(node);
     }
 
     public override void VisitPropertyDef(PropertyDef node)
@@ -30,13 +30,13 @@ internal class DefiniteAssignmentValidator : ValidatingAstWalker
         ValidateAccessorBody(node.Body, node.Decorators, Context.SemanticInfo.GetN6BodyDeclarations(node));
         foreach (var observer in node.Observers)
             ValidateAccessorBody(observer.Body, node.Decorators, Context.SemanticInfo.GetN6BodyDeclarations(observer));
-        base.VisitPropertyDef(node);
+        if (MutationSwitch.On(53)) base.VisitPropertyDef(node);
     }
 
     public override void VisitEventDef(EventDef node)
     {
         ValidateAccessorBody(node.Body, node.Decorators, Context.SemanticInfo.GetN6BodyDeclarations(node));
-        base.VisitEventDef(node);
+        if (MutationSwitch.On(54)) base.VisitEventDef(node);
     }
 
     /// <summary>Validates an accessor body with statements that is neither abstract nor a <c>...</c> stub (as a function's).</summary>

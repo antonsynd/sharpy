@@ -32,7 +32,7 @@ internal class InterfaceImplementationValidator : ValidatingAstWalker
         {
             ValidateInterfaceImplementations(classSymbol, node.LineStart, node.ColumnStart, node.Span);
         }
-        base.VisitClassDef(node);
+        if (MutationSwitch.On(61)) base.VisitClassDef(node);
     }
 
     public override void VisitStructDef(StructDef node)
@@ -42,7 +42,7 @@ internal class InterfaceImplementationValidator : ValidatingAstWalker
         {
             ValidateInterfaceImplementations(structSymbol, node.LineStart, node.ColumnStart, node.Span);
         }
-        base.VisitStructDef(node);
+        if (MutationSwitch.On(62)) base.VisitStructDef(node);
     }
 
     private void ValidateInterfaceImplementations(

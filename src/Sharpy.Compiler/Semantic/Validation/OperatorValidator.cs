@@ -32,7 +32,7 @@ internal class OperatorValidator : ValidatingAstWalker
     public override void VisitBinaryOp(BinaryOp node)
     {
         ValidateOperatorSite(OperatorSite.Of(node));
-        base.VisitBinaryOp(node);
+        if (MutationSwitch.On(89)) base.VisitBinaryOp(node);
     }
 
     /// <summary>
@@ -44,18 +44,18 @@ internal class OperatorValidator : ValidatingAstWalker
     {
         foreach (var link in OperatorSite.LinksOf(node))
             ValidateOperatorSite(link);
-        base.VisitComparisonChain(node);
+        if (MutationSwitch.On(90)) base.VisitComparisonChain(node);
     }
 
     public override void VisitUnaryOp(UnaryOp node)
     {
         ValidateUnaryOp(node);
-        base.VisitUnaryOp(node);
+        if (MutationSwitch.On(91)) base.VisitUnaryOp(node);
     }
 
     public override void VisitAssignment(Assignment node)
     {
-        base.VisitAssignment(node);
+        if (MutationSwitch.On(92)) base.VisitAssignment(node);
     }
 
     /// <summary>The operator constraints of one operator site — a binary operator or a chain link.</summary>

@@ -70,7 +70,7 @@ internal sealed class LocalNameCollisionValidator : ValidatingAstWalker
             Declare(parameter.Name, parameter.IsNameBacktickEscaped, parameter.LineStart, parameter.ColumnStart);
         }
 
-        base.VisitFunctionDef(node);
+        if (MutationSwitch.On(63)) base.VisitFunctionDef(node);
 
         _scope = enclosing;
     }
@@ -78,7 +78,7 @@ internal sealed class LocalNameCollisionValidator : ValidatingAstWalker
     public override void VisitVariableDeclaration(VariableDeclaration node)
     {
         Declare(node.Name, node.IsNameBacktickEscaped, node.NameLineStart, node.NameColumnStart);
-        base.VisitVariableDeclaration(node);
+        if (MutationSwitch.On(64)) base.VisitVariableDeclaration(node);
     }
 
     public override void VisitAssignment(Assignment node)
@@ -90,19 +90,19 @@ internal sealed class LocalNameCollisionValidator : ValidatingAstWalker
             DeclareTarget(node.Target);
         }
 
-        base.VisitAssignment(node);
+        if (MutationSwitch.On(65)) base.VisitAssignment(node);
     }
 
     public override void VisitForStatement(ForStatement node)
     {
         DeclareTarget(node.Target);
-        base.VisitForStatement(node);
+        if (MutationSwitch.On(66)) base.VisitForStatement(node);
     }
 
     public override void VisitForClause(ForClause node)
     {
         DeclareTarget(node.Target);
-        base.VisitForClause(node);
+        if (MutationSwitch.On(67)) base.VisitForClause(node);
     }
 
     public override void VisitWithStatement(WithStatement node)
@@ -115,7 +115,7 @@ internal sealed class LocalNameCollisionValidator : ValidatingAstWalker
             }
         }
 
-        base.VisitWithStatement(node);
+        if (MutationSwitch.On(68)) base.VisitWithStatement(node);
     }
 
     public override void VisitTryStatement(TryStatement node)
@@ -128,13 +128,13 @@ internal sealed class LocalNameCollisionValidator : ValidatingAstWalker
             }
         }
 
-        base.VisitTryStatement(node);
+        if (MutationSwitch.On(69)) base.VisitTryStatement(node);
     }
 
     public override void VisitWalrusExpression(WalrusExpression node)
     {
         Declare(node.Target, node.IsNameBacktickEscaped, node.LineStart, node.ColumnStart);
-        base.VisitWalrusExpression(node);
+        if (MutationSwitch.On(70)) base.VisitWalrusExpression(node);
     }
 
     public override void VisitBindingPattern(BindingPattern node)
@@ -147,7 +147,7 @@ internal sealed class LocalNameCollisionValidator : ValidatingAstWalker
             Declare(node.Name.Name, node.Name.IsNameBacktickEscaped, node.Name.LineStart, node.Name.ColumnStart);
         }
 
-        base.VisitBindingPattern(node);
+        if (MutationSwitch.On(71)) base.VisitBindingPattern(node);
     }
 
     public override void VisitAsPattern(AsPattern node)
@@ -155,7 +155,7 @@ internal sealed class LocalNameCollisionValidator : ValidatingAstWalker
         Declare(node.Name.Name, node.Name.IsNameBacktickEscaped,
             node.Name.LineStart, node.Name.ColumnStart);
 
-        base.VisitAsPattern(node);
+        if (MutationSwitch.On(72)) base.VisitAsPattern(node);
     }
 
     public override void VisitLambdaExpression(LambdaExpression node)
@@ -169,7 +169,7 @@ internal sealed class LocalNameCollisionValidator : ValidatingAstWalker
                 parameter.LineStart, parameter.ColumnStart);
         }
 
-        base.VisitLambdaExpression(node);
+        if (MutationSwitch.On(73)) base.VisitLambdaExpression(node);
     }
 
     public override void VisitModifiedArgument(ModifiedArgument node)
@@ -182,7 +182,7 @@ internal sealed class LocalNameCollisionValidator : ValidatingAstWalker
                 node.Argument.LineStart, node.Argument.ColumnStart);
         }
 
-        base.VisitModifiedArgument(node);
+        if (MutationSwitch.On(74)) base.VisitModifiedArgument(node);
     }
 
     /// <summary>Declares whatever names a binding target spells, ignoring non-binding shapes.</summary>

@@ -81,13 +81,13 @@ internal sealed class TransitionWarningValidator : ValidatingAstWalker
     public override void VisitFunctionCall(FunctionCall node)
     {
         CheckUtf16StringLength(node);
-        base.VisitFunctionCall(node);
+        if (MutationSwitch.On(111)) base.VisitFunctionCall(node);
     }
 
     public override void VisitAssignment(Assignment node)
     {
         CheckStructValueSemantics(node);
-        base.VisitAssignment(node);
+        if (MutationSwitch.On(112)) base.VisitAssignment(node);
     }
 
     /// <summary>
@@ -104,14 +104,14 @@ internal sealed class TransitionWarningValidator : ValidatingAstWalker
 
         var enclosing = _enclosingBody;
         _enclosingBody = node.Body;
-        base.VisitFunctionDef(node);
+        if (MutationSwitch.On(113)) base.VisitFunctionDef(node);
         _enclosingBody = enclosing;
     }
 
     public override void VisitIndexAccess(IndexAccess node)
     {
         CheckNegativeTupleIndex(node);
-        base.VisitIndexAccess(node);
+        if (MutationSwitch.On(114)) base.VisitIndexAccess(node);
     }
 
     // ──────────────────────────────────────────────────────────────────────

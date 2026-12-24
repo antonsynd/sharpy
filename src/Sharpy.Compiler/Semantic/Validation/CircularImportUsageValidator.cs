@@ -63,7 +63,7 @@ internal class CircularImportUsageValidator : ValidatingAstWalker
             CollectTypeArgumentNames(node.Index);
         }
 
-        base.VisitIndexAccess(node);
+        if (MutationSwitch.On(24)) base.VisitIndexAccess(node);
     }
 
     private void CollectTypeArgumentNames(Node node)
@@ -94,25 +94,25 @@ internal class CircularImportUsageValidator : ValidatingAstWalker
             }
         }
 
-        base.VisitIdentifier(node);
+        if (MutationSwitch.On(25)) base.VisitIdentifier(node);
     }
 
     public override void VisitClassDef(ClassDef node)
     {
         CheckBaseClassesForCircularImport(node.Name, node.BaseClasses, node.LineStart, node.ColumnStart, node.Span);
-        base.VisitClassDef(node);
+        if (MutationSwitch.On(26)) base.VisitClassDef(node);
     }
 
     public override void VisitStructDef(StructDef node)
     {
         CheckBaseClassesForCircularImport(node.Name, node.BaseClasses, node.LineStart, node.ColumnStart, node.Span);
-        base.VisitStructDef(node);
+        if (MutationSwitch.On(27)) base.VisitStructDef(node);
     }
 
     public override void VisitInterfaceDef(InterfaceDef node)
     {
         CheckBaseClassesForCircularImport(node.Name, node.BaseInterfaces, node.LineStart, node.ColumnStart, node.Span);
-        base.VisitInterfaceDef(node);
+        if (MutationSwitch.On(28)) base.VisitInterfaceDef(node);
     }
 
     private void CheckBaseClassesForCircularImport(

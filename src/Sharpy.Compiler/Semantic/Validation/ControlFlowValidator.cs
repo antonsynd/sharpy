@@ -80,7 +80,7 @@ internal class ControlFlowValidator : ValidatingAstWalker
     {
         ValidateFunction(node);
         // base.VisitFunctionDef traverses the body, finding nested FunctionDefs
-        base.VisitFunctionDef(node);
+        if (MutationSwitch.On(40)) base.VisitFunctionDef(node);
     }
 
     private void ValidateFunction(FunctionDef func)
