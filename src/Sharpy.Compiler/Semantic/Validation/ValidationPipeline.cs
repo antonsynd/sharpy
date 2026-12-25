@@ -100,7 +100,7 @@ internal class ValidationPipeline
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (!context.ShouldContinue())
+            if (!context.ShouldContinue() && validator.Order > 60)
             {
                 _logger.LogInfo($"Stopping validation pipeline (error limit reached or errors found)");
                 break;
