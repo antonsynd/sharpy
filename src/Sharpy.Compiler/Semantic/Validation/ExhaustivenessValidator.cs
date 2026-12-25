@@ -99,7 +99,7 @@ internal class ExhaustivenessValidator : SemanticValidatorBase
             AddError(_context,
                 $"Match expression is not exhaustive. Missing cases: {caseList}",
                 matchExpr.LineStart, matchExpr.ColumnStart,
-                code: DiagnosticCodes.Validation.NonExhaustiveMatchExpression,
+                code: DiagnosticCodes.Validation.NonExhaustiveMatch,
                 span: matchExpr.Span);
         }
     }
