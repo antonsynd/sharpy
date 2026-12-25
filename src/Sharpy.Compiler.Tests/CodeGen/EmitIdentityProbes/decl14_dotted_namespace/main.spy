@@ -1,6 +1,0 @@
-# From-imports under a three-segment root namespace, one of them renamed.
-from gauge import read_gauge as read
-from units import METRE, convert
-
-def main():
-    print(read(), METRE, convert(3))
