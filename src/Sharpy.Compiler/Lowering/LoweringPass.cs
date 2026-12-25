@@ -355,7 +355,8 @@ internal sealed partial class LoweringPass
                     TypeNullScrutinee(matchExpr.Scrutinee, LowerChildren(matchExpr, semanticInfo, state), state)),
             // A walrus rebinding a narrowed Optional slot with a payload wraps at its own site
             // (P82 #2443, migrates _optionalStoreWraps' walrus entries; owner ruling D2 "S2").
-            WalrusExpression walrus when OptionalWalrusWrapOf(walrus, semanticInfo, state) is { } walrusWrapAs
+            WalrusExpression walrus
+                when PayloadStoreWrapOf(semanticInfo.GetWalrusSymbol(walrus), walrus, semanticInfo, state) is { } walrusWrapAs
                 => new IrOptionalWalrusStore(walrusWrapAs, semanticInfo.GetExpressionType(walrus), SpanOf(walrus),
                     LowerChildren(walrus, semanticInfo, state)),
             _ => new IrOpaqueExpression(expression, semanticInfo.GetExpressionType(expression), SpanOf(expression),
@@ -387,13 +388,15 @@ internal sealed partial class LoweringPass
     }
 
     /// <summary>
-    /// D1 (a)/(b): the store into <paramref name="target"/> was recorded at a payload type under a
-    /// declared Optional slot — the checker's payload branch, the only one that leaves a non-Optional
-    /// type on the target under an Optional slot (an Unknown type is an error the store skipped).
+    /// D1 (a)/(b)/(e): the store into <paramref name="stored"/> was recorded at a payload type on
+    /// <paramref name="recorded"/> (the identifier target, or the walrus itself) under a declared
+    /// Optional slot. The checker's payload branch is the only one that leaves a non-Optional type there
+    /// under an Optional slot (the void and else branches record the slot; an Unknown type is an error).
     /// </summary>
-    private static OptionalType? PayloadStoreWrapOf(Identifier target, SemanticInfo semanticInfo, LoweringState state)
-        => DeclaredSlotOf(semanticInfo.GetIdentifierSymbol(target), semanticInfo, state) is OptionalType slot
-            && semanticInfo.GetExpressionType(target) is not (OptionalType or UnknownType)
+    private static OptionalType? PayloadStoreWrapOf(
+        Symbol? stored, Expression recorded, SemanticInfo semanticInfo, LoweringState state)
+        => DeclaredSlotOf(stored, semanticInfo, state) is OptionalType slot
+            && semanticInfo.GetExpressionType(recorded) is not (OptionalType or UnknownType)
             ? slot
             : null;
 
@@ -411,7 +414,7 @@ internal sealed partial class LoweringPass
         {
             case AssignmentOperator.Assign:
                 return assignment.Target is Identifier plainTarget
-                    ? PayloadStoreWrapOf(plainTarget, semanticInfo, state)
+                    ? PayloadStoreWrapOf(semanticInfo.GetIdentifierSymbol(plainTarget), plainTarget, semanticInfo, state)
                     : null;
 
             case AssignmentOperator.NullCoalesceAssign:
@@ -454,7 +457,8 @@ internal sealed partial class LoweringPass
         {
             switch (targets[i])
             {
-                case Identifier target when PayloadStoreWrapOf(target, semanticInfo, state) is { } wrapAs:
+                case Identifier target
+                    when PayloadStoreWrapOf(semanticInfo.GetIdentifierSymbol(target), target, semanticInfo, state) is { } wrapAs:
                     state.WrappedElements[literal.Elements[i]] = wrapAs;
                     break;
                 case TupleLiteral nested:
@@ -463,17 +467,6 @@ internal sealed partial class LoweringPass
             }
         }
     }
-
-    /// <summary>
-    /// D1 (e): a walrus that rebinds a narrowed Optional slot with a payload — its recorded type is
-    /// the payload exactly on the checker's wrap branch (the slot on the void and the else branches,
-    /// Unknown on an error).
-    /// </summary>
-    private static OptionalType? OptionalWalrusWrapOf(WalrusExpression walrus, SemanticInfo semanticInfo, LoweringState state)
-        => DeclaredSlotOf(semanticInfo.GetWalrusSymbol(walrus), semanticInfo, state) is OptionalType slot
-            && semanticInfo.GetExpressionType(walrus) is not (OptionalType or UnknownType)
-            ? slot
-            : null;
 
     /// <summary>
     /// A lambda whose body, through grouping parentheses, is <c>None</c> and whose recorded type
