@@ -20,7 +20,7 @@ namespace Sharpy.Compiler.Semantic.Validation;
 internal class EventValidator : SemanticValidatorBase
 {
     public override string Name => "EventValidator";
-    public override int Order => 412; // Between PropertyValidator (410) and VarianceValidator (415)
+    public override int Order => 409; // Between PropertyValidator (410) and VarianceValidator (415)
 
     private ICompilerLogger _logger = NullLogger.Instance;
     private SemanticContext _context = null!;
