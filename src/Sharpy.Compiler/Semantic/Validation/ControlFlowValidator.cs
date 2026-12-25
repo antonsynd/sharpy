@@ -1,7 +1,6 @@
 using Sharpy.Compiler.Analysis.ControlFlow;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Compiler.Semantic.Validation;
@@ -22,14 +21,12 @@ internal class ControlFlowValidator : ValidatingAstWalker
     public override string Name => "ControlFlowValidator";
     public override int Order => 400; // After type checking (300)
 
-    private ICompilerLogger _logger = NullLogger.Instance;
-    private HashSet<MatchStatement>? _exhaustiveMatches;
+    private HashSet<MatchStatement> _exhaustiveMatches = null!;
 
     public override void Validate(Module module, SemanticContext context)
     {
-        _logger = context.Logger;
-        _exhaustiveMatches = PreComputeExhaustiveMatches(module, context.SemanticInfo);
-        _logger.LogDebug("Starting CFG-based control flow validation");
+        _exhaustiveMatches = FindExhaustiveMatches(module, context.SemanticInfo);
+        context.Logger.LogDebug("Starting CFG-based control flow validation");
         base.Validate(module, context);
     }
 
@@ -37,31 +34,13 @@ internal class ControlFlowValidator : ValidatingAstWalker
     /// Pre-computes which match statements are semantically exhaustive over finite types.
     /// This decouples the CFG builder from SemanticInfo.
     /// </summary>
-    private static HashSet<MatchStatement>? PreComputeExhaustiveMatches(
-        Module module, SemanticInfo semanticInfo)
-    {
-        var matches = module.FindDescendants(static node => node is MatchStatement);
-        if (matches.Count == 0)
-            return null;
-
-        var exhaustive = new HashSet<MatchStatement>(ReferenceEqualityComparer.Instance);
-        foreach (MatchStatement stmt in matches)
-        {
-            var scrutineeType = semanticInfo.GetExpressionType(stmt.Scrutinee);
-            if (scrutineeType == null)
-                continue;
-
-            if (ExhaustivenessHelper.IsExhaustiveMatch(
-                scrutineeType,
-                stmt.Cases.Select(c => (c.Pattern, c.Guard)),
-                semanticInfo))
-            {
-                exhaustive.Add(stmt);
-            }
-        }
-
-        return exhaustive.Count > 0 ? exhaustive : null;
-    }
+    private static HashSet<MatchStatement> FindExhaustiveMatches(Module module, SemanticInfo semanticInfo)
+        => module.FindDescendants(static node => node is MatchStatement)
+            .Cast<MatchStatement>()
+            .Where(match => semanticInfo.GetExpressionType(match.Scrutinee) is { } scrutineeType
+                && ExhaustivenessHelper.IsExhaustiveMatch(
+                    scrutineeType, match.Cases.Select(c => (c.Pattern, c.Guard)), semanticInfo))
+            .ToHashSet<MatchStatement>(ReferenceEqualityComparer.Instance);
 
     public override void VisitFunctionDef(FunctionDef node)
     {
@@ -72,7 +51,7 @@ internal class ControlFlowValidator : ValidatingAstWalker
 
     private void ValidateFunction(FunctionDef func)
     {
-        _logger.LogDebug($"Building CFG for function: {func.Name}");
+        Context.Logger.LogDebug($"Building CFG for function: {func.Name}");
 
         // Skip abstract methods
         if (Shared.MemberClassification.HasAbstractDecorator(func.Decorators))
@@ -125,7 +104,7 @@ internal class ControlFlowValidator : ValidatingAstWalker
         if (func.IsAsync)
         {
             var regions = ControlFlowAnalysis.IdentifyAsyncRegions(cfg);
-            _logger.LogDebug($"Async function '{func.Name}': {regions.Length} state region(s), " +
+            Context.Logger.LogDebug($"Async function '{func.Name}': {regions.Length} state region(s), " +
                 $"{regions.Count(r => r.AwaitExpression != null)} await point(s)");
         }
     }
