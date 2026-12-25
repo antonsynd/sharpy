@@ -277,31 +277,26 @@ internal sealed class DeclarationPositionValidator : ValidatingAstWalker
         switch (stmt)
         {
             case ClassDef when !IsTypeDeclaring(position):
-                RefuseTypeDefinition(stmt, "class");
+                RefusePosition(stmt, TypeDefinitionMessage("class"));
                 break;
             case StructDef when !IsTypeDeclaring(position):
-                RefuseTypeDefinition(stmt, "struct");
+                RefusePosition(stmt, TypeDefinitionMessage("struct"));
                 break;
             case InterfaceDef when !IsTypeDeclaring(position):
-                RefuseTypeDefinition(stmt, "interface");
+                RefusePosition(stmt, TypeDefinitionMessage("interface"));
                 break;
             case UnionDef when !IsTypeDeclaring(position):
-                RefuseTypeDefinition(stmt, "union");
+                RefusePosition(stmt, TypeDefinitionMessage("union"));
                 break;
             case DelegateDef when !IsTypeDeclaring(position):
-                RefuseTypeDefinition(stmt, "delegate");
+                RefusePosition(stmt, TypeDefinitionMessage("delegate"));
                 break;
             case EnumDef when !IsTypeDeclaring(position):
-                RefuseTypeDefinition(stmt, "enum");
+                RefusePosition(stmt, TypeDefinitionMessage("enum"));
                 break;
 
             case ImportStatement or FromImportStatement when position != DeclarationSlot.ModuleBody:
-                AddError(
-                    ImportMessage(position),
-                    line: stmt.LineStart,
-                    column: stmt.ColumnStart,
-                    code: DiagnosticCodes.ValidationOverflow.DeclarationOutsideDeclaringPosition,
-                    span: stmt.Span);
+                RefusePosition(stmt, ImportMessage(position));
                 break;
 
             case TypeAlias alias when !IsTypeDeclaring(position)
@@ -326,10 +321,10 @@ internal sealed class DeclarationPositionValidator : ValidatingAstWalker
                 break;
 
             case PropertyDef when position is not (DeclarationSlot.TypeBody or DeclarationSlot.ModuleBody):
-                RefuseMember(stmt, "property", position);
+                RefusePosition(stmt, MemberMessage("property", position));
                 break;
             case EventDef when position != DeclarationSlot.TypeBody:
-                RefuseMember(stmt, "event", position);
+                RefusePosition(stmt, MemberMessage("event", position));
                 break;
 
             case FunctionDef def when position is DeclarationSlot.FunctionBody or DeclarationSlot.FunctionBlock:
@@ -382,21 +377,8 @@ internal sealed class DeclarationPositionValidator : ValidatingAstWalker
     private static bool IsTypeDeclaring(DeclarationSlot position)
         => position is DeclarationSlot.ModuleBody or DeclarationSlot.TypeBody;
 
-    private void RefuseTypeDefinition(Statement definition, string kind)
-        => AddError(
-            TypeDefinitionMessage(kind),
-            line: definition.LineStart,
-            column: definition.ColumnStart,
-            code: DiagnosticCodes.ValidationOverflow.DeclarationOutsideDeclaringPosition,
-            span: definition.Span);
-
-    private void RefuseMember(Statement member, string kind, DeclarationSlot position)
-        => AddError(
-            MemberMessage(kind, position),
-            line: member.LineStart,
-            column: member.ColumnStart,
-            code: DiagnosticCodes.ValidationOverflow.DeclarationOutsideDeclaringPosition,
-            span: member.Span);
+    private void RefusePosition(Statement declaration, string message)
+        => AddError(message, declaration, code: DiagnosticCodes.ValidationOverflow.DeclarationOutsideDeclaringPosition);
 
     /// <summary>
     /// The SPY0708 text for a member declaration outside its declaring positions (R-IK: the declaration kind
