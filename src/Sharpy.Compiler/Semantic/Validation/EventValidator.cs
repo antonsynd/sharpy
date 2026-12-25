@@ -178,18 +178,6 @@ internal class EventValidator : SemanticValidatorBase
             }
         }
 
-        // Group events by name to detect unpaired accessors
-        var eventGroups = new Dictionary<string, List<EventDef>>();
-        foreach (var eventDef in eventDefs)
-        {
-            if (!eventGroups.TryGetValue(eventDef.Name, out var group))
-            {
-                group = new List<EventDef>();
-                eventGroups[eventDef.Name] = group;
-            }
-            group.Add(eventDef);
-        }
-
         // Check each event definition
         foreach (var eventDef in eventDefs)
         {
@@ -199,10 +187,10 @@ internal class EventValidator : SemanticValidatorBase
         }
 
         // Check for unpaired function-style accessors and abstractness agreement
-        foreach (var (eventName, group) in eventGroups)
+        foreach (var group in eventDefs.GroupBy(e => e.Name).Select(g => g.ToList()))
         {
-            ValidateUnpairedAccessors(typeName, eventName, group);
-            ValidateAccessorAbstractnessAgreement(typeName, eventName, group, ownerSymbol);
+            ValidateUnpairedAccessors(typeName, group[0].Name, group);
+            ValidateAccessorAbstractnessAgreement(typeName, group[0].Name, group, ownerSymbol);
         }
     }
 
@@ -242,7 +230,6 @@ internal class EventValidator : SemanticValidatorBase
     private void ValidateInterfaceEvents(string typeName, IReadOnlyList<Statement> body)
     {
         var eventDefs = new List<EventDef>();
-        var eventGroups = new Dictionary<string, List<EventDef>>();
 
         foreach (var member in body)
         {
@@ -250,12 +237,6 @@ internal class EventValidator : SemanticValidatorBase
             {
                 case EventDef eventDef:
                     eventDefs.Add(eventDef);
-                    if (!eventGroups.TryGetValue(eventDef.Name, out var group))
-                    {
-                        group = new List<EventDef>();
-                        eventGroups[eventDef.Name] = group;
-                    }
-                    group.Add(eventDef);
                     break;
             }
         }
@@ -265,9 +246,9 @@ internal class EventValidator : SemanticValidatorBase
             ValidateAbstractEventBody(typeName, eventDef);
         }
 
-        foreach (var (eventName, group) in eventGroups)
+        foreach (var group in eventDefs.GroupBy(e => e.Name).Select(g => g.ToList()))
         {
-            ValidateUnpairedAccessors(typeName, eventName, group);
+            ValidateUnpairedAccessors(typeName, group[0].Name, group);
         }
     }
 
