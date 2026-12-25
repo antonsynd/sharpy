@@ -1,0 +1,125 @@
+<!-- DRAFT, not verified: written by /create-plan on 2026-12-25 @ 025d763b8; no /verify-plan pass has stamped this text. -->
+
+# SLV — Lowering and Validation simplification: one rule spelled once, and the recorder for the rest of `Semantic/`
+
+## Context
+
+Slice 1 of 4 of the pass that did `CodeGen/` in plan-fc5ee1 (#2960): the same code with each rule spelled once and dead code gone. For every input, nothing a user or a tool can observe changes. Semantic analysis also produces results that never reach the C#, so the recorder is extended first; slices 2 to 4 reuse it.
+
+## Current State
+
+Measured @ 025d763b8:
+
+- **Size:** `src/Sharpy.Compiler/Lowering/` 12 files, 2,472 lines; `src/Sharpy.Compiler/Semantic/Validation/` 55 files, 14,760 lines.
+- **Work list:** `docs/process/plans/notes-plan-607bbb-candidates.md`: 67 candidates in 80 commits, 2,323 product lines net, each built and pushed on scratch branches and compared with the base (open: B3.9 and the joined tree, `pending` in the coverage file). The joined tree is `claude/slv-l` (0d9107156). 9 more were dropped, and the larger forms of two.
+- **Recorder:** `claude/slv-recorder` (c9a810ac2), 11 commits, tests only, +7,551 −67 lines: 40,936 inputs, about 14 minutes on a CI runner. 29 mutants, all seen; the recorder of plan-fc5ee1 would have seen 7. A/A of the base: 0.
+- **Gates and coverage:** `docs/process/plans/coverage-plan-607bbb.md`, one row per commit. Of the replaced ranges the record runs 2,077, 20 in part, 51 not at all; the last two kinds have an account each.
+- **Whole solution:** 89,719 passed, 0 failed, 10 skipped @ 3cd82f317, an earlier join (run 51665330739). The recorder's branch has had no whole-solution run.
+
+## Scope
+
+- **Group:** SLV — Simplify Lowering and Validation (no charter row; chores riding along: none)
+- **Tier:** full (c: the seam is `Semantic/` and `Lowering/`) — the owner's flag `--full`; the letter is derived (contract §12)
+- **Alone:** no — nothing printed or emitted changes (D1)
+- **Gates:** 1
+- **Generator:** not required by §11 (no Defect Class matrix); T1 finds its axes by reflection
+- **Filing:** cells outside the contract go to the findings ledger; the lead files by class (contract §10)
+- **Override (scope):** none. Slices 2 to 4 are plans of their own; what was seen for them is in the notes file
+
+## Defect Class
+
+Defect Class: N/A — no bug input. The pass is a behaviour-preserving refactor; its contract is D1 and its harness is T1.
+
+## Adversarial Review (pre-mortem)
+
+- **Look alike, are not alike:** two checks differ in code, text, position, or in which reports first. The notes' **Differs** lines name each; two skeptics per candidate looked for the input.
+- **One report moved changes others:** the kept list drops duplicates and stops at a limit. The legs `limits` and `crowded` and the "as reported" channel exist for that. Two checks swapped were missed by the first recorder.
+- **A guard goes blind:** a construct moves into a helper that a scan does not follow. The notes' scan table shows each scan's set in both trees and a planted new caller; for three helpers no scan sees a new caller, and none saw one before.
+- **Deeper recursion:** a helper on a recursive path costs a frame per level; no output shows it (D10).
+- **Release only:** the recorder is a Debug build (#2916).
+- **Blast radius:** the test projects of the compiler, the standard library, the CLI and the language server; the incremental cache.
+- **Generated artifacts:** none may move (T5).
+
+## Design Decisions
+
+No decision adds a behaviour, so none has a layer-ladder rung. D1 to D9 are those of `docs/process/plans/plan-fc5ee1.md`, read with `Lowering/` and `Semantic/Validation/` for `CodeGen/`. Below is what differs here; where nothing is said, its text binds.
+
+- **D1. The contract is identity, and it is wider here.** The same before and after, for every input: the emitted C#; every diagnostic with code, text, position, span and producer, in order, **as reported and as kept**, also for refused programs and under an error limit; every fact in `SemanticInfo`, `SemanticBinding` and `CodeGenInfo`, every symbol, and the lowered IR; the debug log; the language server's answers; a warm and an edited incremental build; the public surface of the namespaces `CodeGen`, `Lowering` and `Semantic`. Predicate: T1's comparison of base and tip prints `differing=0 missing=0 problems=0` over the full input set.
+- **D2. One candidate, one commit, in the notes' form.** B10.1 and B10.2 are one commit per group. A commit is green when (1) its recorder job is 0/0/0 over the full set, (2) the scans in that job pass, and (3) each replaced statement that nothing runs has an account in the coverage file. **A difference is never explained away:** the candidate is narrowed to the sites that agree, or dropped, and the difference goes to the ledger. Predicate: the commit body names the candidate, its gate run, each census edit with its letter, each D8 exception, and each unreached statement with file, line and account. The trial bodies lack some of these: the implementer adds them.
+- **D3. Census edits (a) to (f)** apply as ruled on 2026-12-23. The notes file lists every edit with its letter. Two needed the owner's word, given on 2026-12-24 (https://github.com/antonsynd/sharpy/pull/2935#issuecomment-8049990499): B4.1 merges two reader rows of `ScopeMeaningDifferentialTests.Axes.cs` and keeps both hosts; B3.9 may delete one fact of `DeclarationKindDispatchTotalityTests`, and needs less: the fact is re-pointed at the surviving switch. No other test is deleted or re-pointed. Predicate: the notes' path command prints only the files it lists.
+- **D4. What a shared helper may do.** It takes AST nodes, symbols, types and finished strings. It reports a diagnostic only where every copy it replaces did, at the same point in the order. Predicate: the commit body answers the notes' **Differs** line.
+- **D5. Text, code and position that differ stay with the caller.** No helper picks between two messages or two positions by itself. The overloads of W0 take line, column and span from one node, so only calls that took all three from one expression use them. The code is passed **by name** (`code:`): `ClrMemberFidelityMatrixTests` counts that text. Predicate: in the lane's diff no call of a node overload passes the code by position.
+- **D6. No new helper file.** Each helper lives in the file the notes name. `Node.FindDescendants` is in `src/Sharpy.Compiler/Parser/Ast/Node.cs` and not in `AstHelper.cs`, because `EllipsisStubAuthorityConformanceTests` exempts the latter by file name and would not look into the helper. Predicate: `git diff --diff-filter=A` over `src/Sharpy.Compiler/` is empty.
+- **D7. Dead means dead:** as in plan-fc5ee1. A member that only tests use stays.
+- **D8. No new allocation on a per-node path.** Named exceptions, each small and none per expression: B3.4 (a set per class or struct body), B2.2 (the decorator array boxed per method or event), B4.1 (iterators, per attribute), B4.4 (a one-element array for a starred or parenthesised target), B7.2 (a delegate per finite `match` with an unguarded total arm), B8.6 (an enumerator, only when SPY0470 is reported), B9.2 (iterators, only for an interface or delegate with a variant type parameter), B3.9 (a record per type declaration). A commit that needs another one is dropped.
+- **D9. No decision moves, and no fact.** The merge clause applies to reads. No candidate moves, adds or removes a write to `SemanticInfo`, `SemanticBinding`, `CodeGenInfo` or the symbol table, nor a scope change, a narrowing or a speculative check. Predicate: no changed line of the lane calls a writer of the three stores.
+- **D10. No earlier stack overflow (new).** A commit that adds a frame per nesting level of user code lands only if, for the nesting it affects, base and tip accept the same depth, or another phase overflows first in both. B1.5, B6.3, B8.3 and B8.4 pass by measurement (notes). B4.3 was dropped: 10,000 operands became 8,000 (class #2876).
+
+## Implementation
+
+Lane `claude/simplify-lowering`, cut from `origin/dev`. T1 lands first, then T2; T3's nine groups run in parallel, each on a branch cut from T2 and merged into the lane; then T4 and T5. The groups share no product file. Agents working at once each use a worktree of their own.
+
+**The trial commits are the implementation.** Each can be cherry-picked in the notes' order. What is left to check: that the resulting `src/Sharpy.Compiler/` equals the trial commit's (`git diff --quiet <trial> <commit> -- src/Sharpy.Compiler`), for then the trial's gate in the coverage file holds; that no row of that file says `pending`; and D2's commit body. A commit whose product tree differs is recorded again.
+
+**If `dev` has moved:** compare `025d763b8` with the new merge base over `src/` and `docs/design/lowering-ir.md`. Nothing changed: go on. Otherwise the new merge base is the base of every comparison: run its A/A, re-read each candidate whose files changed against the notes' **Sites**, **Differs** and **Trap**, take census numbers from the new tree and never from the trial, and record every commit again.
+
+### Phase 1: the recorder
+
+**Goal:** the harness lands before any candidate.
+
+**Acceptance:** the test files equal those of `claude/slv-recorder`; A/A 0/0/0; every mutant of the notes' table red, the unchanged compiler green; `/ci-gate` on the pushed tip.
+
+- **T1. The recorder** — `src/Sharpy.Compiler.Tests/CodeGen/EmittedCodeIdentityTests.cs` with its partial files, helper classes and two probe directories. Cherry-pick the 11 commits. Its rules, its channels, what is unstable at the base (#2914, #2752) and what it cannot see are in the notes' section "The recorder (T1)"; they bind.
+  - **Mutations:** the notes' table, by channel. They ran on `claude/slv-ci-38`, `-48`, `-49` and `-55`; with equal test files those runs count. A channel changed in flight needs its mutant again.
+  - Totality: a store field the reader cannot read and a server request without a question fail a test, so a new store cannot be missed.
+
+### Phase 2: the candidates
+
+**Goal:** 67 candidates, 2,323 lines net.
+
+**Acceptance:** D2 for every commit; build with 0 warnings; allowlists only shrink; every recording run holds one mutant, and it is red.
+
+- **T2. W0** (`44380d56d`) — `ISemanticValidator.cs`, `ValidatingAstWalker.cs`: the overloads that take a node. Every group builds on it.
+- **T3.1 LOW** (9 commits, net 307) — `src/Sharpy.Compiler/Lowering/`, `src/Sharpy.Compiler/Project/ProjectCompiler.CodeGen.cs`: children held once, one result walk, dead IR.
+- **T3.2 DECO** (9, 349) — `DecoratorValidator*.cs`: one scan of a function's decorators, guards that repeat.
+- **T3.3 MEMB** (10, 246) — `EventValidator.cs`, `PropertyValidator.cs`, `FinalFieldValidator.cs`, `FrozenDataclassValidator.cs`, `NestedTypeIndex.cs`: accessor signatures, field stores.
+- **T3.4 CONST** (8, 111) — `ConstantPositionValidator.cs`, `ConstantDefaultClassifier.cs`, `InitializerCycleValidator.cs`, `WalrusPositionValidator.cs`: slots, store targets.
+- **T3.5 SIGA** (7, 250) — `OperatorValidator.cs`, `ProtocolValidator.cs`, `EqualityContractValidator.cs`, two tables made `internal` in `Semantic/`: one operator table, one missing-dunder report.
+- **T3.6 SIGB** (10, 341) — `SignatureValidator.cs`, `DunderSignatureValidator.cs`, `AccessValidator.cs`, `InterfaceImplementationValidator.cs`, `SemanticContext.cs`: arity, signatures, the traversal context goes.
+- **T3.7 FLOW** (6, 263) — `ControlFlowValidator.cs`, `ExhaustivenessValidator.cs`, `GeneratorValidator.cs`, `MatchArmOrderValidator.cs`, `ExceptHandlerOrderValidator.cs`: one descendant walk, one exhaustiveness rule.
+- **T3.8 NAME** (9, 270) — `NamingConventionValidator.cs`, `UnusedVariableValidator.cs`, `UnusedImportValidator.cs`, `TransitionWarningValidator.cs`, `BuiltinNameShadowingValidator.cs`, `SuppressionCollector.cs`: name checks and body walks.
+- **T3.9 TYPE** (9, 163) — `VarianceValidator.cs`, `ModuleLevelValidator.cs`, `DeclarationPositionValidator.cs`, `SourceGeneratorValidator.cs`, `EnumRulesValidator.cs`: positions and refusals.
+- `DispatchSiteInventoryTests.cs` is the one file two groups edit (T3.3, T3.4; different rows).
+- **T4. JOIN** (2, 32), after T3 is merged — B2.5 and B7.1b need two groups each. In B2.5, reword the comment at `UnusedImportValidator.cs:73` as the notes say: a comment only.
+
+### Phase 3: assembly
+
+**Acceptance:** the lane's tip against the base 0/0/0, and one mutant red in the same run; the product tree equals `claude/slv-l`'s but for the comment of T4, or each difference is named in the pull request; both regeneration checks clean; D3's and D6's commands; `/ci-gate` as `passed/failed/skipped @ sha (measured)`, with a control run at the base for a red; lines removed, measured.
+
+- **T5. Regeneration checks** — `build_tools/regenerate_spy_stdlib.sh --check` and `build_tools/regenerate_spy_tests.sh --check`, after T3 and at the tip.
+- **T6. Merge `origin/dev`**, compare with the merged base, gate.
+- **T7. Independent review**, by a reader that wrote none of it, of the diff against the notes and D1 to D10, with the scan table repeated on the final tree; and the Codex review as `docs/process/README.md` says. The pull request holds the per-commit table and each candidate dropped in flight with its reason.
+
+## Testing Strategy
+
+- No fixture is added or changed, and no expected value. The recorder's wrong programs and probes are test data of T1, outside the fixture directories.
+- **Where:** recordings and scans on GitHub, one job per commit on a throwaway branch `claude/slv-ci-<n>`; the notes give the workflow and the join with `git merge-tree`. Locally only a build and a filtered test.
+- **Not shown by any run:** the notes' list "What it cannot see". For those, reading is the evidence, and T7 repeats it: Release-only paths, the order of two reports that no input draws together, unreached statements, stack depth, allocation.
+- **Blast radius:** the whole solution, at T1 and at the tip.
+
+## Owner decisions
+
+None blocks the plan: each default is what the trial tree does.
+
+- **Q1. B1.9, the unread `symbolTable` parameter of `LoweringPass.Lower`** (about 6 lines). It needs two edits in the test helper `src/Sharpy.Compiler.Tests/CodeGen/EmitterTestPipeline.cs`, beyond D3. Options: no; yes. Recommended and default: **no**.
+- **Q2. The larger B3.2** (about 21 lines): two switches with one arm become `OfType<EventDef>()`. Two facts of `MemberKindValidatorTotalityTests` would then have no switch to read, so only deleting them would do. Recommended and default: **no**.
+- **Q3. The larger B3.5** (about 27 lines): one enumerator for events and properties. Two facts would become one, re-pointed as in B3.9; not tried. Options: no; a candidate for a later slice. Recommended and default: **no**.
+- **Q4. B8.4 lets `Semantic/Validation/SuppressionCollector.cs` call `LoweringPass.DecoratorsOf`**, the first reference from `Semantic/` to `Lowering/`. It works and no test forbids it, but it points against the pipeline order. Options: (a) accept it; (b) move the method to `src/Sharpy.Compiler/Parser/Ast/StatementExtensions.cs` now, which re-keys one roster row for one and the file constant of `DecoratorCoverageTests`, beyond D3; (c) drop B8.4 (49 lines). Recommended and default: **(a)**, and move the method in slice 4 together with its twin in `src/Sharpy.Compiler/Pretty/UnparseVisitor.cs:177`: two rows then become one, which D3 (d) allows.
+
+## Issues to Close
+
+- None. The pass closes no issue. **Close criterion of the plan:** D1's predicate at the merged tip, `/ci-gate` with 0 failed, and the slice's line count measured.
+
+## Class trackers this plan may post cells to
+
+- #2443 (a consumer works out a fact that another stage recorded), #2457 (a guard that does not see its class), #2914 (order), #2876 (stack depth). The defects found while planning are filed. For any other class the lead finds the tracker. No implementer runs `gh issue create`.
