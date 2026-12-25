@@ -149,19 +149,8 @@ internal class EventValidator : SemanticValidatorBase
     private void ValidateNestedTypes(IReadOnlyList<Statement> body)
     {
         foreach (var member in body)
-        {
-            if (TypeStatementName(member) != null)
-                ValidateTypeStatement(member);
-        }
+            ValidateTypeStatement(member);
     }
-
-    private static string? TypeStatementName(Statement stmt) => stmt switch
-    {
-        ClassDef c => c.Name,
-        StructDef s => s.Name,
-        InterfaceDef i => i.Name,
-        _ => null
-    };
 
     private void ValidateTypeBody(string typeName, IReadOnlyList<Statement> body, TypeSymbol? ownerSymbol)
     {
