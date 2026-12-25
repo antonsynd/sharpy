@@ -391,7 +391,7 @@ internal sealed class DeclarationPositionValidator : ValidatingAstWalker
             DeclarationSlot.FunctionBody => "inside a function",
             DeclarationSlot.TypeBodyBlock => "inside a class body block",
             DeclarationSlot.ModuleBody => "in the module body",
-            _ => "inside a block",
+            _ => "within a block",
         };
         return kind == "event"
             ? $"an event declaration is not allowed {where}; an event is only allowed in a class, struct or interface body"
