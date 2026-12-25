@@ -192,18 +192,18 @@ public class DeclarationKindDispatchTotalityTests
     }
 
     // ═══════════════════════════════════════════════════════════════════════
-    // TypeDeclarationOf — NestedTypeIndex
+    // TryGetNestedDeclaration — StatementExtensions (the classifier the nested-type index asks)
     // Same nested-type universe as ExtractNestedTypes (mirror).
     // ═══════════════════════════════════════════════════════════════════════
 
     [Fact]
-    public void TypeDeclarationOf_Arms_MatchNestedTypeUniverse()
+    public void TryGetNestedDeclaration_Arms_MatchNestedTypeUniverse()
     {
         var arms = SwitchArmScan.CaseTypeNames(
-            "src/Sharpy.Compiler/Semantic/Validation/NestedTypeIndex.cs",
-            "TypeDeclarationOf");
+            "src/Sharpy.Compiler/Parser/Ast/StatementExtensions.cs",
+            "TryGetNestedDeclaration");
         Assert.NotEmpty(arms);
-        _output.WriteLine($"TypeDeclarationOf arms: {string.Join(", ", arms)}");
+        _output.WriteLine($"TryGetNestedDeclaration arms: {string.Join(", ", arms)}");
         Assert.True(arms.SetEquals(NestedTypeUniverse),
             $"Arms differ from nested-type universe.\n" +
             $"  Extra: {string.Join(", ", arms.Except(NestedTypeUniverse))}\n" +
