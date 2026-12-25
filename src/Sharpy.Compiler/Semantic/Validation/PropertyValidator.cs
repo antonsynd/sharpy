@@ -259,7 +259,7 @@ internal class PropertyValidator : SemanticValidatorBase
             ValidateInitOnlyFunctionStyle(typeName, propDef);
             ValidateAbstractPropertyBody(typeName, propDef);
             ValidateFinalNotWithAbstractOrVirtual(_context, "Property", propDef.Name, typeName, propDef, propDef.Decorators);
-            ValidatePropertyOverride(declaration, typeName, propDef, typeSymbol);
+            ValidatePropertyOverride(typeName, propDef, typeSymbol);
             ValidatePropertyObservers(typeName, propDef, isInterface: false);
         }
 
@@ -274,7 +274,7 @@ internal class PropertyValidator : SemanticValidatorBase
         ValidateInitPropertyAssignment(typeName, body, propertyDefs);
 
         // Check that @readonly properties are not assigned outside __init__
-        ValidateReadonlyPropertyAssignment(typeName, body, propertyDefs);
+        ValidateReadonlyPropertyAssignment(body, propertyDefs);
     }
 
     /// <summary>
@@ -543,8 +543,7 @@ internal class PropertyValidator : SemanticValidatorBase
     /// Rule 7: @override property must have a matching virtual/abstract property in the base class
     /// with a compatible (covariant) return type.
     /// </summary>
-    private void ValidatePropertyOverride(
-        Statement declaration, string typeName, PropertyDef propDef, TypeSymbol? typeSymbol)
+    private void ValidatePropertyOverride(string typeName, PropertyDef propDef, TypeSymbol? typeSymbol)
     {
         bool isOverride = propDef.Decorators.Any(d => d.Name == DecoratorNames.Override);
         if (!isOverride || typeSymbol == null)
@@ -553,32 +552,20 @@ internal class PropertyValidator : SemanticValidatorBase
         var baseType = typeSymbol.BaseType;
         if (baseType == null)
         {
-            AddError(_context,
-                $"Property '{propDef.Name}' in '{typeName}' is marked @override but the class has no base class",
-                propDef.LineStart, propDef.ColumnStart,
-                code: DiagnosticCodes.Validation.InvalidPropertyOverride,
-                span: propDef.Span);
+            Report($"Property '{propDef.Name}' in '{typeName}' is marked @override but the class has no base class");
             return;
         }
 
         var (baseProp, baseOwner) = TypeHierarchyService.FindProperty(baseType, propDef.Name);
         if (baseProp == null)
         {
-            AddError(_context,
-                $"Property '{propDef.Name}' in '{typeName}' is marked @override but no matching property exists in base class '{baseType.Name}'",
-                propDef.LineStart, propDef.ColumnStart,
-                code: DiagnosticCodes.Validation.InvalidPropertyOverride,
-                span: propDef.Span);
+            Report($"Property '{propDef.Name}' in '{typeName}' is marked @override but no matching property exists in base class '{baseType.Name}'");
             return;
         }
 
         if (!baseProp.IsVirtual && !baseProp.IsAbstract && !baseProp.IsOverride)
         {
-            AddError(_context,
-                $"Cannot override property '{propDef.Name}' because the base class property in '{baseType.Name}' is not marked @virtual or @abstract",
-                propDef.LineStart, propDef.ColumnStart,
-                code: DiagnosticCodes.Validation.InvalidPropertyOverride,
-                span: propDef.Span);
+            Report($"Cannot override property '{propDef.Name}' because the base class property in '{baseType.Name}' is not marked @virtual or @abstract");
             return;
         }
 
@@ -589,14 +576,11 @@ internal class PropertyValidator : SemanticValidatorBase
             && Shared.MemberClassification.MethodSpellingsDiffer(
                 propDef.Name, baseProp.IsNameBacktickEscaped, propDef.IsNameBacktickEscaped))
         {
-            AddError(_context,
+            Report(
                 $"Property {Shared.MemberClassification.Spelling(propDef.Name, propDef.IsNameBacktickEscaped)} "
                 + $"overrides '{baseOwner?.Name}.{propDef.Name}', which is declared as "
                 + $"{Shared.MemberClassification.Spelling(baseProp.Name, baseProp.IsNameBacktickEscaped)}; "
-                + "implement it with the same spelling",
-                propDef.LineStart, propDef.ColumnStart,
-                code: DiagnosticCodes.Validation.InvalidPropertyOverride,
-                span: propDef.Span);
+                + "implement it with the same spelling");
             return;
         }
 
@@ -606,13 +590,12 @@ internal class PropertyValidator : SemanticValidatorBase
         {
             if (!derivedPropSymbol.Type.IsAssignableTo(baseProp.Type))
             {
-                AddError(_context,
-                    $"Property '{propDef.Name}' in '{typeName}' has type '{derivedPropSymbol.Type.GetDisplayName()}' which is not compatible with base property type '{baseProp.Type.GetDisplayName()}'",
-                    propDef.LineStart, propDef.ColumnStart,
-                    code: DiagnosticCodes.Validation.InvalidPropertyOverride,
-                    span: propDef.Span);
+                Report($"Property '{propDef.Name}' in '{typeName}' has type '{derivedPropSymbol.Type.GetDisplayName()}' which is not compatible with base property type '{baseProp.Type.GetDisplayName()}'");
             }
         }
+
+        void Report(string message) =>
+            AddError(_context, message, propDef, code: DiagnosticCodes.Validation.InvalidPropertyOverride);
     }
 
     /// <summary>
@@ -842,7 +825,7 @@ internal class PropertyValidator : SemanticValidatorBase
         return mustAssignOut[cfg.Exit];
     }
 
-    private void ValidateReadonlyPropertyAssignment(string typeName, IReadOnlyList<Statement> body, List<PropertyDef> propertyDefs)
+    private void ValidateReadonlyPropertyAssignment(IReadOnlyList<Statement> body, List<PropertyDef> propertyDefs)
     {
         var readonlyProps = new HashSet<string>(
             propertyDefs
@@ -857,11 +840,11 @@ internal class PropertyValidator : SemanticValidatorBase
             if (member is not FunctionDef method || method.Name == DunderNames.Init)
                 continue;
 
-            WalkForReadonlyAssignments(typeName, method.Body, readonlyProps);
+            WalkForReadonlyAssignments(method.Body, readonlyProps);
         }
     }
 
-    private void WalkForReadonlyAssignments(string typeName, IReadOnlyList<Statement> statements, HashSet<string> readonlyProps)
+    private void WalkForReadonlyAssignments(IReadOnlyList<Statement> statements, HashSet<string> readonlyProps)
     {
         foreach (var stmt in statements)
         {
@@ -877,7 +860,7 @@ internal class PropertyValidator : SemanticValidatorBase
 
             foreach (var child in GetChildStatements(stmt))
             {
-                WalkForReadonlyAssignments(typeName, child, readonlyProps);
+                WalkForReadonlyAssignments(child, readonlyProps);
             }
         }
     }
