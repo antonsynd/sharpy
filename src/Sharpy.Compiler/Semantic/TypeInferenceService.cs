@@ -242,7 +242,7 @@ internal class TypeInferenceService
             return typeParamResult;
 
         // Enum types support comparison operators natively (backed by integers in C#)
-        if (IsEnumType(left) && IsEnumType(right))
+        if (IsEnumType(left, _symbolTable) && IsEnumType(right, _symbolTable))
         {
             if (op is BinaryOperator.Equal or BinaryOperator.NotEqual
                 or BinaryOperator.LessThan or BinaryOperator.LessThanOrEqual
@@ -2218,7 +2218,7 @@ internal class TypeInferenceService
     /// types from cross-module imports where Symbol may be null. In the latter case,
     /// falls back to looking up the type name in the SymbolTable.
     /// </summary>
-    private bool IsEnumType(SemanticType type)
+    internal static bool IsEnumType(SemanticType type, IGlobalSymbolTable symbolTable)
     {
         if (type is not UserDefinedType udt)
             return false;
@@ -2232,7 +2232,7 @@ internal class TypeInferenceService
         // to resolve the actual TypeKind.
         if (udt.Symbol == null && udt.Name != null)
         {
-            var symbol = _symbolTable.Lookup(udt.Name);
+            var symbol = symbolTable.Lookup(udt.Name);
             if (symbol is TypeSymbol { TypeKind: TypeKind.Enum })
                 return true;
         }
