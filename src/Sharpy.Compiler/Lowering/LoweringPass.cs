@@ -1,6 +1,5 @@
-using System.Collections;
 using System.Collections.Immutable;
-using System.Diagnostics.CodeAnalysis;
+using System.Collections.ObjectModel;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Semantic;
@@ -843,32 +842,4 @@ internal sealed record IrModule(string FilePath, ImmutableArray<IrStatement> Bod
 /// the AST node up here and reading the IR node's field (Design Decision 1a). It is owned by the
 /// <c>Lowering</c> component, built once post-merge, and never itself merged.
 /// </summary>
-internal sealed class IrIndex : IReadOnlyDictionary<Node, IrNode>
-{
-    private readonly IReadOnlyDictionary<Node, IrNode> _map;
-
-    public IrIndex(IReadOnlyDictionary<Node, IrNode> map) => _map = map;
-
-    /// <inheritdoc/>
-    public IrNode this[Node key] => _map[key];
-
-    /// <inheritdoc/>
-    public IEnumerable<Node> Keys => _map.Keys;
-
-    /// <inheritdoc/>
-    public IEnumerable<IrNode> Values => _map.Values;
-
-    /// <inheritdoc/>
-    public int Count => _map.Count;
-
-    /// <inheritdoc/>
-    public bool ContainsKey(Node key) => _map.ContainsKey(key);
-
-    /// <inheritdoc/>
-    public bool TryGetValue(Node key, [MaybeNullWhen(false)] out IrNode value) => _map.TryGetValue(key, out value);
-
-    /// <inheritdoc/>
-    public IEnumerator<KeyValuePair<Node, IrNode>> GetEnumerator() => _map.GetEnumerator();
-
-    IEnumerator IEnumerable.GetEnumerator() => _map.GetEnumerator();
-}
+internal sealed class IrIndex(IDictionary<Node, IrNode> map) : ReadOnlyDictionary<Node, IrNode>(map);
