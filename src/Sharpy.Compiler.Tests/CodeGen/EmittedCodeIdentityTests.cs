@@ -46,6 +46,10 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 /// answers. No recorded compilation builds an assembly, so what the C# compiler says of the emitted code (SPY0908, whose
 /// order the base does not keep either) is no channel; the emitted text it speaks of is.</para>
 ///
+/// <para><b>What no comparison shows.</b> Whatever only a Release build does: a Debug build stops at an assertion where
+/// a Release build goes on, as with an empty name in backticks (#2916). The order of two reports of one validator that
+/// no input draws together, and anything a statement does that no input runs.</para>
+///
 /// <para><b>Totality.</b> Every settable property of <see cref="CodeGenContext"/> is mapped to values or to a reason
 /// why not (always on), and a full record must have seen every mapped value. A field of a store that the reader cannot
 /// read, and a request of the server that has neither a question nor a reason, fail a test.</para>
