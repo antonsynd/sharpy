@@ -53,9 +53,7 @@ internal sealed class ConstFoldPass : IrTreeRewriter, IIrPass
                     var children = RewriteChildren(opaque.Children, context, out var childrenChanged);
                     if (TryFoldExpression(opaque.Ast, children, opaque.Type, opaque.Span) is { } constant)
                         return constant;
-                    return childrenChanged
-                        ? new IrOpaqueExpression(opaque.Ast, opaque.Type, opaque.Span, children)
-                        : opaque;
+                    return childrenChanged ? opaque with { Children = children } : opaque;
                 }
 
             case IrOperatorExpression operatorExpression:
