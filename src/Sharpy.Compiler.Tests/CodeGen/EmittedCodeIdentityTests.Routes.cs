@@ -28,6 +28,9 @@ public partial class EmittedCodeIdentityTests
     {
         public string? Exception { get; init; }
 
+        /// <summary>What the compilation left behind besides its result; null on a route that does not hand it out.</summary>
+        public Detail? Detail { get; init; }
+
         public static Outcome Thrown(Exception exception) =>
             new([], new Dictionary<string, string>(), [], null) { Exception = $"{exception.GetType().FullName}: {exception.Message}" };
     }
@@ -103,27 +106,41 @@ public partial class EmittedCodeIdentityTests
 
     /// <summary>
     /// A single file, copied alone into a directory of its own as the fixture suite does, so that no sibling is
-    /// importable. With <c>#line</c> on this is <see cref="CompilerApi"/>; only the REPL turns it off, and it goes to
-    /// <see cref="ProjectCompiler"/> directly.
+    /// importable. <see cref="CompilerApi"/> hands out neither the project model nor the lowered program, so only leg
+    /// <c>b</c> goes through it; the others hand the same synthetic project to <see cref="ProjectCompiler"/> and keep both.
     /// </summary>
-    private static Outcome CompileSingleFile(string id, string file, Configuration passed, string[] references, Workspace workspace)
+    private static Outcome CompileSingleFile(string id, string file, Configuration passed, string[] references, Workspace workspace, bool throughApi = false) =>
+        CompileSource(id, Path.GetFileName(file), File.ReadAllText(file), passed, references, workspace, throughApi);
+
+    private static Outcome CompileSource(
+        string id, string name, string source, Configuration passed, string[] references, Workspace workspace, bool throughApi = false)
     {
-        var path = Path.Combine(workspace.Sources, id, Path.GetFileName(file));
+        var path = Path.Combine(workspace.Sources, id, name);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.Copy(file, path);
+        File.WriteAllText(path, source);
         return passed.Lines
-            ? CompileEntryFile(path, passed, references, workspace)
+            ? CompileEntryFile(path, passed, references, workspace, throughApi)
             : CompileProject(ProjectOf(Path.GetDirectoryName(path)!, Path.GetFileName(path), [path], passed, workspace), passed, references, workspace);
     }
 
     /// <summary>The entry file and the local imports the compiler finds from it.</summary>
-    private static Outcome CompileEntryFile(string path, Configuration passed, string[] references, Workspace workspace)
+    private static Outcome CompileEntryFile(
+        string path, Configuration passed, string[] references, Workspace workspace, bool throughApi = false)
     {
         var factory = new CapturingFactory(workspace, passed.Quiet);
         var rootNamespace = passed.Namespace is "" or SyntheticProject.DefaultMultiFileRootNamespace ? null : passed.Namespace;
         var options = passed.Host
             ? new CompilerOptions { OutputType = passed.Output, TargetsTestHost = true, Namespace = rootNamespace, Features = passed.FeatureFlags }
             : CompilerOptionsFactory.ForCli(outputType: passed.Output, features: passed.FeatureFlags, @namespace: rootNamespace);
+        if (!throughApi)
+        {
+            options.References = references;
+            var config = SyntheticProject.BuildConfig(File.ReadAllText(path), path, options, NullLogger.Instance);
+            return CompileProject(config, ProjectOptionsMerge.Merge(options, incremental: false), references, workspace, passed.Quiet)
+                with
+            { EntryPath = path };
+        }
+
         var result = new CompilerApi(NullLogger.Instance, references, factory).CompileFile(path, options);
         return new Outcome(result.Diagnostics.ToList(), result.GeneratedCSharpFiles, factory.Calls, path);
     }
@@ -149,10 +166,15 @@ public partial class EmittedCodeIdentityTests
         ProjectConfig config, ProjectCompilerOptions options, string[] references, Workspace workspace, bool quiet = false)
     {
         var factory = new CapturingFactory(workspace, quiet);
-        var compiler = new ProjectCompiler(NullLogger.Instance, workspace.NewRegistry(references), options, factory);
+        var log = new PipelineLogger();
+        var compiler = new ProjectCompiler(log, workspace.NewRegistry(references), options, factory);
+        log.Compiler = compiler;
         var result = compiler.Compile(config, CancellationToken.None, emitAssembly: false);
         var entry = config.OutputType == "exe" && config.EntryPoint is { } e ? Path.Combine(config.ProjectDirectory, e) : null;
-        return new Outcome(result.Diagnostics.GetAll().ToList(), result.GeneratedCSharpFiles, factory.Calls, entry);
+        return new Outcome(result.Diagnostics.GetAll().ToList(), result.GeneratedCSharpFiles, factory.Calls, entry)
+        {
+            Detail = DetailOf(result.ProjectModel, result.ImportResolver, result.Diagnostics, log, config.ProjectDirectory, workspace),
+        };
     }
 
     private static ProjectConfig ProjectOf(string directory, string entry, List<string> sources, Configuration passed, Workspace workspace) => new()
