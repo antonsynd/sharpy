@@ -63,14 +63,11 @@ internal abstract class SemanticValidatorBase : ISemanticValidator
         context.Diagnostics.AddWarning(message, span, line, column, context.CurrentFilePath, code: code, phase: CompilerPhase.Validation);
     }
 
-    /// <summary>
-    /// Convenience method to add a hint-severity diagnostic to the context's diagnostics.
-    /// Hints are advisory notes about behavioral differences from Python/C#.
-    /// They share suppression with warnings but are not promoted to errors under WarningsAsErrors.
-    /// </summary>
-    protected void AddHint(SemanticContext context, string message, int? line = null, int? column = null,
-        string? code = null, TextSpan? span = null)
-    {
-        context.Diagnostics.AddHint(message, span, line, column, context.CurrentFilePath, code: code, phase: CompilerPhase.Validation);
-    }
+    /// <summary>Reports at <paramref name="at"/>: its start position and its span.</summary>
+    protected void AddError(SemanticContext context, string message, Node at, string code)
+        => AddError(context, message, at.LineStart, at.ColumnStart, code, at.Span);
+
+    /// <inheritdoc cref="AddError(SemanticContext, string, Node, string)"/>
+    protected void AddWarning(SemanticContext context, string message, Node at, string code)
+        => AddWarning(context, message, at.LineStart, at.ColumnStart, code, at.Span);
 }
