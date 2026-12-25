@@ -1,5 +1,7 @@
+using System.Collections.Immutable;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
+using Sharpy.Compiler.Shared;
 using Sharpy.Compiler.Text;
 
 namespace Sharpy.Compiler.Semantic.Validation;
@@ -70,4 +72,23 @@ internal abstract class SemanticValidatorBase : ISemanticValidator
     /// <inheritdoc cref="AddError(SemanticContext, string, Node, string)"/>
     protected void AddWarning(SemanticContext context, string message, Node at, string code)
         => AddWarning(context, message, at.LineStart, at.ColumnStart, code, at.Span);
+
+    /// <summary>
+    /// SPY0410 for a property or an event: @final cannot be combined with @abstract or @virtual.
+    /// <paramref name="kind"/> is the word that starts the message.
+    /// </summary>
+    protected void ValidateFinalNotWithAbstractOrVirtual(SemanticContext context, string kind, string name,
+        string typeName, Statement declaration, ImmutableArray<Decorator> decorators)
+    {
+        if (!decorators.Any(d => d.Name == DecoratorNames.Final))
+            return;
+
+        if (MemberClassification.HasAbstractDecorator(decorators))
+            AddError(context, $"{kind} '{name}' in '{typeName}' cannot be both @final and @abstract",
+                declaration, code: DiagnosticCodes.Validation.FinalWithAbstractOrVirtual);
+
+        if (decorators.Any(d => d.Name == DecoratorNames.Virtual))
+            AddError(context, $"{kind} '{name}' in '{typeName}' cannot be both @final and @virtual",
+                declaration, code: DiagnosticCodes.Validation.FinalWithAbstractOrVirtual);
+    }
 }
