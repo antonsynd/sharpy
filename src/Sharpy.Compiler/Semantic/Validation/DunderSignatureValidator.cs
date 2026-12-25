@@ -52,13 +52,13 @@ internal class DunderSignatureValidator : SemanticValidatorBase
             // and is not an overload, so it is not a CLR collision either — one mistake, one
             // diagnostic (P21g, #2360: the same-signature twin drew SPY0355 and SPY0701). Dunders keep
             // the raw list: NameResolver's signature check skips them, so this is their one owner.
-            var group = !DunderDetector.IsDunderMethod(name)
+            IEnumerable<FunctionSymbol> group = !DunderDetector.IsDunderMethod(name)
                 && typeSymbol.MethodOverloads.TryGetValue(name, out var accepted)
-                    ? accepted.ToList()
-                    : overloads.ToList();
-            if (group.Count < 2)
+                    ? accepted
+                    : overloads;
+            if (group.Count() < 2)
                 continue;
-            CheckGroupForClrCollisions(context, typeSymbol.Name, name, group);
+            CheckGroupForClrCollisions(context, typeSymbol.Name, name, group.ToList());
         }
     }
 

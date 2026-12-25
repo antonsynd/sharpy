@@ -167,6 +167,9 @@ internal class EventValidator : SemanticValidatorBase
             }
         }
 
+        if (eventDefs.Count == 0)
+            return;
+
         // Check each event definition
         foreach (var eventDef in eventDefs)
         {
@@ -227,6 +230,9 @@ internal class EventValidator : SemanticValidatorBase
                     break;
             }
         }
+
+        if (eventDefs.Count == 0)
+            return;
 
         foreach (var eventDef in eventDefs)
         {

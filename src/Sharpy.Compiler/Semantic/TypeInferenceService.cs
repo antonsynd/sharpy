@@ -242,13 +242,8 @@ internal class TypeInferenceService
             return typeParamResult;
 
         // Enum types support comparison operators natively (backed by integers in C#)
-        if (IsEnumType(left, _symbolTable) && IsEnumType(right, _symbolTable))
-        {
-            if (op is BinaryOperator.Equal or BinaryOperator.NotEqual
-                or BinaryOperator.LessThan or BinaryOperator.LessThanOrEqual
-                or BinaryOperator.GreaterThan or BinaryOperator.GreaterThanOrEqual)
-                return SemanticType.Bool;
-        }
+        if (IsEnumType(left, _symbolTable) && IsEnumType(right, _symbolTable) && IsComparisonOperator(op))
+            return SemanticType.Bool;
 
         // Tuple equality: (a, b) == (c, d) when both are tuples of equal arity whose
         // element pairs each support equality. Lowers to a structural Equals() call.
