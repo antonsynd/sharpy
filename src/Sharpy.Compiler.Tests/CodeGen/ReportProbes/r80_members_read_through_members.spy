@@ -1,0 +1,23 @@
+# A member read through a member: both reads are refused, the outer one first.
+class Inner:
+    __hidden: int = 1
+    _kept: int = 2
+
+    def __show(self, n: int) -> int:
+        return n
+
+
+class Outer:
+    __inner: Inner = Inner()
+    _other: Inner = Inner()
+
+    def __make(self) -> Inner:
+        return self.__inner
+
+
+def main():
+    o = Outer()
+    print(o.__inner.__hidden)
+    print(o._other._kept)
+    print(o.__make().__show(o.__inner.__hidden))
+    print((o.__inner).__hidden)
