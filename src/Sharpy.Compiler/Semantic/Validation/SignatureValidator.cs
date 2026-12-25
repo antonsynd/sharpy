@@ -41,11 +41,11 @@ internal class SignatureValidator : SemanticValidatorBase
         switch (stmt)
         {
             case ClassDef classDef:
-                ValidateClassSignatures(classDef);
+                ValidateDeclaredMethods(classDef, "class", classDef.Name, classDef.Body);
                 ValidateNestedTypeDeclarations(classDef.Body);
                 break;
             case StructDef structDef:
-                ValidateStructSignatures(structDef);
+                ValidateDeclaredMethods(structDef, "struct", structDef.Name, structDef.Body);
                 ValidateNestedTypeDeclarations(structDef.Body);
                 break;
             case InterfaceDef interfaceDef:
@@ -66,34 +66,16 @@ internal class SignatureValidator : SemanticValidatorBase
             ValidateTypeDeclaration(member);
     }
 
-    private void ValidateClassSignatures(ClassDef classDef)
+    private void ValidateDeclaredMethods(Statement declaration, string kind, string name, IEnumerable<Statement> body)
     {
-        var typeSymbol = _context.LookupDeclaredType(classDef, classDef.Name);
+        var typeSymbol = _context.LookupDeclaredType(declaration, name);
         if (typeSymbol == null)
         {
-            _context.Logger.LogDebug($"Type symbol not found for class: {classDef.Name}");
+            _context.Logger.LogDebug($"Type symbol not found for {kind}: {name}");
             return;
         }
 
-        foreach (var member in classDef.Body)
-        {
-            if (member is FunctionDef funcDef)
-            {
-                ValidateMethodSignature(funcDef, typeSymbol);
-            }
-        }
-    }
-
-    private void ValidateStructSignatures(StructDef structDef)
-    {
-        var typeSymbol = _context.LookupDeclaredType(structDef, structDef.Name);
-        if (typeSymbol == null)
-        {
-            _context.Logger.LogDebug($"Type symbol not found for struct: {structDef.Name}");
-            return;
-        }
-
-        foreach (var member in structDef.Body)
+        foreach (var member in body)
         {
             if (member is FunctionDef funcDef)
             {
