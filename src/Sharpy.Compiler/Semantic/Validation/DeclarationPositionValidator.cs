@@ -378,12 +378,7 @@ internal sealed class DeclarationPositionValidator : ValidatingAstWalker
         => position is DeclarationSlot.ModuleBody or DeclarationSlot.TypeBody;
 
     private void RefusePosition(Statement declaration, string message)
-        => AddError(
-            message,
-            line: declaration.LineStart,
-            column: declaration.ColumnStart,
-            code: DiagnosticCodes.ValidationOverflow.DeclarationOutsideDeclaringPosition,
-            span: declaration.Span);
+        => AddError(message, declaration, code: DiagnosticCodes.ValidationOverflow.DeclarationOutsideDeclaringPosition);
 
     /// <summary>
     /// The SPY0708 text for a member declaration outside its declaring positions (R-IK: the declaration kind
