@@ -86,8 +86,7 @@ internal class UnusedImportValidator : ValidatingAstWalker
             AddWarning(
                 $"Imported name '{info.OriginalName}' is never used",
                 info.Line, info.Column,
-                code: DiagnosticCodes.Validation.UnusedImport,
-                span: info.Span);
+                code: DiagnosticCodes.Validation.UnusedImport);
         }
     }
 
