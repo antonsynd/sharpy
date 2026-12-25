@@ -208,9 +208,7 @@ internal class EventValidator : SemanticValidatorBase
                     + $"overrides '{baseType.Name}.{eventDef.Name}', which is declared as "
                     + $"{MemberClassification.Spelling(baseEvent.Name, baseEvent.IsNameBacktickEscaped)}; "
                     + "implement it with the same spelling",
-                    eventDef.LineStart, eventDef.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidOverride,
-                    span: eventDef.Span);
+                    eventDef, code: DiagnosticCodes.Semantic.InvalidOverride);
             }
             return;
         }
@@ -258,18 +256,14 @@ internal class EventValidator : SemanticValidatorBase
             var addDef = group.First(e => e.Accessor == EventAccessor.Add);
             AddError(_context,
                 $"Event '{eventName}' in '{typeName}' has an 'event add' accessor but no matching 'event remove'",
-                addDef.LineStart, addDef.ColumnStart,
-                code: DiagnosticCodes.Validation.UnpairedEventAccessor,
-                span: addDef.Span);
+                addDef, code: DiagnosticCodes.Validation.UnpairedEventAccessor);
         }
         else if (hasRemove && !hasAdd)
         {
             var removeDef = group.First(e => e.Accessor == EventAccessor.Remove);
             AddError(_context,
                 $"Event '{eventName}' in '{typeName}' has an 'event remove' accessor but no matching 'event add'",
-                removeDef.LineStart, removeDef.ColumnStart,
-                code: DiagnosticCodes.Validation.UnpairedEventAccessor,
-                span: removeDef.Span);
+                removeDef, code: DiagnosticCodes.Validation.UnpairedEventAccessor);
         }
     }
 
@@ -289,9 +283,7 @@ internal class EventValidator : SemanticValidatorBase
         {
             AddError(_context,
                 $"@abstract event '{eventDef.Name}' in '{typeName}' must have '...' (ellipsis) body",
-                eventDef.LineStart, eventDef.ColumnStart,
-                code: DiagnosticCodes.Validation.AbstractEventWithBody,
-                span: eventDef.Span);
+                eventDef, code: DiagnosticCodes.Validation.AbstractEventWithBody);
         }
     }
 
@@ -324,9 +316,7 @@ internal class EventValidator : SemanticValidatorBase
             AddError(_context,
                 $"Event '{eventName}' in '{typeName}' has accessors that disagree about abstractness — "
                 + "all accessors must be abstract or all must be concrete",
-                first.LineStart, first.ColumnStart,
-                code: DiagnosticCodes.Validation.EventAccessorAbstractnessDisagreement,
-                span: first.Span);
+                first, code: DiagnosticCodes.Validation.EventAccessorAbstractnessDisagreement);
         }
     }
 }
