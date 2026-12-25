@@ -58,7 +58,7 @@ internal partial class DecoratorValidator
         {
             if (string.IsNullOrEmpty(moduleName) || !IsNetFrameworkModule(moduleName))
                 return;
-            var converted = ConvertModuleNameToNamespace(moduleName);
+            var converted = ModuleIdentifiers.DottedModulePath(moduleName);
             if (converted.Length > 0 && !namespaces.Contains(converted, StringComparer.Ordinal))
                 namespaces.Add(converted);
         }
@@ -90,19 +90,6 @@ internal partial class DecoratorValidator
     {
         var firstPart = moduleName.Split('.')[0].ToLowerInvariant();
         return Array.IndexOf(NetFrameworkModulePrefixes, firstPart) >= 0;
-    }
-
-    /// <summary>
-    /// A dotted CLR import name spelled per part through <see cref="NameMangler.ToNamespacePart"/>,
-    /// the rule the emitter applies to a CLR import: "system.io" -> "System.IO" (the emitter's own
-    /// <c>ConvertModuleNameToNamespace</c> copy was retired onto <c>ModuleIdentifiers</c>, #1948).
-    /// Shared with <c>UnusedImportValidator</c> (#1429) so both sides of the bracket-attribute
-    /// import-use match agree on the C# spelling of an import.
-    /// </summary>
-    internal static string ConvertModuleNameToNamespace(string moduleName)
-    {
-        var parts = moduleName.Split('.', StringSplitOptions.RemoveEmptyEntries);
-        return string.Join(".", parts.Select(NameMangler.ToNamespacePart));
     }
 
     /// <summary>
@@ -193,12 +180,7 @@ internal partial class DecoratorValidator
             message += " Check the spelling, or import the namespace that declares the attribute.";
         }
 
-        AddError(
-            message,
-            decorator.LineStart,
-            decorator.ColumnStart,
-            code: DiagnosticCodes.Validation.UnknownBracketAttribute,
-            span: decorator.Span);
+        AddError(message, decorator, code: DiagnosticCodes.Validation.UnknownBracketAttribute);
     }
 
     /// <summary>

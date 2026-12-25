@@ -1,6 +1,5 @@
-using System.Collections;
 using System.Collections.Immutable;
-using System.Diagnostics.CodeAnalysis;
+using System.Collections.ObjectModel;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Semantic;
@@ -62,10 +61,8 @@ internal sealed partial class LoweringPass
 
         AssertMarksConsumed(state);
 
-        return new IrCompilation(irModules.ToImmutable(), new IrIndex(state.Index), state.WithItems, state.GeneratorFunctions)
-        {
-            GeneratorQualifiedNames = state.GeneratorQualifiedNames,
-        };
+        return new IrCompilation(
+            irModules.ToImmutable(), new IrIndex(state.Index), state.WithItems, state.GeneratorQualifiedNames);
     }
 
     /// <summary>
@@ -93,7 +90,6 @@ internal sealed partial class LoweringPass
         // this captures them all. yield emission stays in the emitter (Roslyn builds the machine).
         if (statement is FunctionDef functionDef && semanticInfo.IsGenerator(functionDef))
         {
-            state.GeneratorFunctions.Add(functionDef);
             // Python's __qualname__ (#2057, R-IF): the runtime prints `<generator object K.items>`.
             state.GeneratorQualifiedNames[functionDef] = string.Concat(state.QualifiedNamePrefix) + functionDef.Name;
         }
@@ -104,11 +100,7 @@ internal sealed partial class LoweringPass
         // A defer lowers to an explicit scope-exit guard rather than an opaque wrapper (E2 #1056,
         // migrates the defer transform). The suite-split/LIFO nesting stays emitter-side.
         if (statement is DeferStatement deferStatement)
-        {
-            var guard = LowerDefer(deferStatement, semanticInfo, state);
-            state.Index[deferStatement] = guard;
-            return guard;
-        }
+            return state.Indexed(deferStatement, LowerDefer(deferStatement, semanticInfo, state));
 
         // __qualname__'s nesting: a class contributes `C.`, a function `f.<locals>.` (Python's
         // spelling), to everything declared inside it. The switch is deliberately partial: only the
@@ -132,10 +124,8 @@ internal sealed partial class LoweringPass
             && AugmentedCollectionAssignment.Classify(assignment, semanticInfo.GetExpressionType(assignment.Target))?.ClrName
                 is { } mutationMethod)
         {
-            var mutation = new IrCollectionMutation(mutationMethod, SpanOf(assignment),
-                LowerChildren(assignment, semanticInfo, state));
-            state.Index[assignment] = mutation;
-            return mutation;
+            return state.Indexed(assignment, new IrCollectionMutation(mutationMethod, SpanOf(assignment),
+                LowerChildren(assignment, semanticInfo, state)));
         }
 
         // A payload store into a narrowed Optional slot re-wraps (R-T; P82 #2443, migrates
@@ -151,19 +141,16 @@ internal sealed partial class LoweringPass
             var assignmentOperator = semanticInfo.GetOperatorLoweringForIr(storeAssignment);
             if (OptionalStoreWrapOf(storeAssignment, semanticInfo, state) is { } wrapAs)
             {
-                var storeWrap = new IrOptionalStoreWrap(wrapAs,
+                return state.Indexed(storeAssignment, new IrOptionalStoreWrap(wrapAs,
                     assignmentOperator?.Kind ?? OperatorLoweringKind.Native, assignmentOperator?.NarrowTo,
-                    SpanOf(storeAssignment), LowerChildren(storeAssignment, semanticInfo, state));
-                state.Index[storeAssignment] = storeWrap;
-                return storeWrap;
+                    SpanOf(storeAssignment), LowerChildren(storeAssignment, semanticInfo, state)));
             }
 
             if (assignmentOperator is not null)
             {
-                var operatorAssignment = new IrOperatorAssignment(assignmentOperator.Kind, assignmentOperator.NarrowTo,
-                    SpanOf(storeAssignment), LowerChildren(storeAssignment, semanticInfo, state));
-                state.Index[storeAssignment] = operatorAssignment;
-                return operatorAssignment;
+                return state.Indexed(storeAssignment, new IrOperatorAssignment(
+                    assignmentOperator.Kind, assignmentOperator.NarrowTo,
+                    SpanOf(storeAssignment), LowerChildren(storeAssignment, semanticInfo, state)));
             }
 
             if (storeAssignment.Operator == AssignmentOperator.Assign
@@ -206,14 +193,10 @@ internal sealed partial class LoweringPass
             var plans = verdicts
                 .Select((v, i) => new IrHandlerPlan(!v.IsUnreachable, v.TypeReachable, alternations[i]))
                 .ToImmutableArray();
-            var planned = new IrPlannedTry(plans, SpanOf(tryStatement), children);
-            state.Index[tryStatement] = planned;
-            return planned;
+            return state.Indexed(tryStatement, new IrPlannedTry(plans, SpanOf(tryStatement), children));
         }
 
-        var ir = new IrOpaqueStatement(statement, SpanOf(statement), children);
-        state.Index[statement] = ir;
-        return ir;
+        return state.Indexed(statement, new IrOpaqueStatement(statement, SpanOf(statement), children));
     }
 
     /// <summary>
@@ -285,19 +268,16 @@ internal sealed partial class LoweringPass
             var lowering = semanticInfo.GetContextManagerLoweringForIr(item.ContextExpression);
             if (lowering != null)
             {
-                // _withItemSymbols is an ISemanticQuery/LSP fact, not a codegen consumer, so the
-                // as-variable (AsVar) is not folded here — deferred (see report).
                 state.WithItems[item] = new IrWithItem(contextExpr, lowering.Kind, lowering.ExitShape,
-                    lowering.ExitMethod, null, item.Span ?? TextSpan.Empty);
+                    lowering.ExitMethod, item.Span ?? TextSpan.Empty);
             }
         }
 
         foreach (var bodyStatement in withStatement.Body)
             children.Add(LowerStatement(bodyStatement, semanticInfo, state));
 
-        var ir = new IrOpaqueStatement(withStatement, SpanOf(withStatement), children.ToImmutable());
-        state.Index[withStatement] = ir;
-        return ir;
+        return state.Indexed(withStatement,
+            new IrOpaqueStatement(withStatement, SpanOf(withStatement), children.ToImmutable()));
     }
 
     private static IrExpression LowerExpression(Expression expression, SemanticInfo semanticInfo, LoweringState state)
@@ -361,7 +341,8 @@ internal sealed partial class LoweringPass
                     TypeNullScrutinee(matchExpr.Scrutinee, LowerChildren(matchExpr, semanticInfo, state), state)),
             // A walrus rebinding a narrowed Optional slot with a payload wraps at its own site
             // (P82 #2443, migrates _optionalStoreWraps' walrus entries; owner ruling D2 "S2").
-            WalrusExpression walrus when OptionalWalrusWrapOf(walrus, semanticInfo, state) is { } walrusWrapAs
+            WalrusExpression walrus
+                when PayloadStoreWrapOf(semanticInfo.GetWalrusSymbol(walrus), walrus, semanticInfo, state) is { } walrusWrapAs
                 => new IrOptionalWalrusStore(walrusWrapAs, semanticInfo.GetExpressionType(walrus), SpanOf(walrus),
                     LowerChildren(walrus, semanticInfo, state)),
             _ => new IrOpaqueExpression(expression, semanticInfo.GetExpressionType(expression), SpanOf(expression),
@@ -374,8 +355,7 @@ internal sealed partial class LoweringPass
         if (state.WrappedElements.Remove(expression, out var elementWrapAs))
             ir = new IrOptionalWrappedElement(elementWrapAs, ir.Type, ir.Span, ImmutableArray.Create<IrNode>(ir));
 
-        state.Index[expression] = ir;
-        return ir;
+        return state.Indexed(expression, ir);
     }
 
     /// <summary>
@@ -393,13 +373,15 @@ internal sealed partial class LoweringPass
     }
 
     /// <summary>
-    /// D1 (a)/(b): the store into <paramref name="target"/> was recorded at a payload type under a
-    /// declared Optional slot — the checker's payload branch, the only one that leaves a non-Optional
-    /// type on the target under an Optional slot (an Unknown type is an error the store skipped).
+    /// D1 (a)/(b)/(e): the store into <paramref name="stored"/> was recorded at a payload type on
+    /// <paramref name="recorded"/> (the identifier target, or the walrus itself) under a declared
+    /// Optional slot. The checker's payload branch is the only one that leaves a non-Optional type there
+    /// under an Optional slot (the void and else branches record the slot; an Unknown type is an error).
     /// </summary>
-    private static OptionalType? PayloadStoreWrapOf(Identifier target, SemanticInfo semanticInfo, LoweringState state)
-        => DeclaredSlotOf(semanticInfo.GetIdentifierSymbol(target), semanticInfo, state) is OptionalType slot
-            && semanticInfo.GetExpressionType(target) is not (OptionalType or UnknownType)
+    private static OptionalType? PayloadStoreWrapOf(
+        Symbol? stored, Expression recorded, SemanticInfo semanticInfo, LoweringState state)
+        => DeclaredSlotOf(stored, semanticInfo, state) is OptionalType slot
+            && semanticInfo.GetExpressionType(recorded) is not (OptionalType or UnknownType)
             ? slot
             : null;
 
@@ -417,7 +399,7 @@ internal sealed partial class LoweringPass
         {
             case AssignmentOperator.Assign:
                 return assignment.Target is Identifier plainTarget
-                    ? PayloadStoreWrapOf(plainTarget, semanticInfo, state)
+                    ? PayloadStoreWrapOf(semanticInfo.GetIdentifierSymbol(plainTarget), plainTarget, semanticInfo, state)
                     : null;
 
             case AssignmentOperator.NullCoalesceAssign:
@@ -460,7 +442,8 @@ internal sealed partial class LoweringPass
         {
             switch (targets[i])
             {
-                case Identifier target when PayloadStoreWrapOf(target, semanticInfo, state) is { } wrapAs:
+                case Identifier target
+                    when PayloadStoreWrapOf(semanticInfo.GetIdentifierSymbol(target), target, semanticInfo, state) is { } wrapAs:
                     state.WrappedElements[literal.Elements[i]] = wrapAs;
                     break;
                 case TupleLiteral nested:
@@ -469,17 +452,6 @@ internal sealed partial class LoweringPass
             }
         }
     }
-
-    /// <summary>
-    /// D1 (e): a walrus that rebinds a narrowed Optional slot with a payload — its recorded type is
-    /// the payload exactly on the checker's wrap branch (the slot on the void and the else branches,
-    /// Unknown on an error).
-    /// </summary>
-    private static OptionalType? OptionalWalrusWrapOf(WalrusExpression walrus, SemanticInfo semanticInfo, LoweringState state)
-        => DeclaredSlotOf(semanticInfo.GetWalrusSymbol(walrus), semanticInfo, state) is OptionalType slot
-            && semanticInfo.GetExpressionType(walrus) is not (OptionalType or UnknownType)
-            ? slot
-            : null;
 
     /// <summary>
     /// A lambda whose body, through grouping parentheses, is <c>None</c> and whose recorded type
@@ -735,6 +707,13 @@ internal sealed partial class LoweringPass
 
         public Dictionary<Node, IrNode> Index { get; } = new(ReferenceEqualityComparer.Instance);
 
+        /// <summary>Records <paramref name="ir"/> as the node <paramref name="ast"/> lowered to, and returns it.</summary>
+        public T Indexed<T>(Node ast, T ir) where T : IrNode
+        {
+            Index[ast] = ir;
+            return ir;
+        }
+
         /// <summary>
         /// Tuple-literal elements an unpacking assignment stores into a narrowed Optional target, marked
         /// before the assignment's children lower and consumed when <see cref="LowerExpression"/> reaches
@@ -742,7 +721,6 @@ internal sealed partial class LoweringPass
         /// </summary>
         public Dictionary<Expression, OptionalType> WrappedElements { get; } = new(ReferenceEqualityComparer.Instance);
         public Dictionary<WithItem, IrWithItem> WithItems { get; } = new(ReferenceEqualityComparer.Instance);
-        public HashSet<FunctionDef> GeneratorFunctions { get; } = new(ReferenceEqualityComparer.Instance);
         public Dictionary<FunctionDef, string> GeneratorQualifiedNames { get; } = new(ReferenceEqualityComparer.Instance);
 
         /// <summary>The enclosing class/function segments of the statement being lowered (<c>C.</c>, <c>f.&lt;locals&gt;.</c>).</summary>
@@ -759,23 +737,24 @@ internal sealed partial class LoweringPass
 /// <param name="Index">The AST-to-IR index (transitional scaffolding, Design Decision 1a).</param>
 /// <param name="WithItems">Reference-keyed lookup from a <c>with</c>-item to its lowered
 /// <see cref="IrWithItem"/> (E2 #1056, migrates _contextManagerKinds).</param>
-/// <param name="GeneratorFunctions">Reference-keyed set of the <c>FunctionDef</c>s that are
-/// generators (E2 #1056, migrates _generatorFunctions's codegen consumers). Both this and
+/// <param name="GeneratorQualifiedNames">Reference-keyed lookup from each generator function to its
+/// Python <c>__qualname__</c> (<c>gen</c>, <c>K.items</c>, <c>main.&lt;locals&gt;.inner</c>), computed from
+/// the source nesting by the lowering walk; its keys are the generators (E2 #1056, migrates
+/// _generatorFunctions's codegen consumers). Code generation stamps the name on the emitted iterator
+/// method so the runtime prints a generator object as python does,
+/// <c>&lt;generator object K.items&gt;</c>, without running it (#2057, R-IF). Both this and
 /// <see cref="WithItems"/> are IR side-lookups pending typed function/with nodes.</param>
 internal sealed record IrCompilation(
     ImmutableArray<IrModule> Modules,
     IrIndex Index,
     IReadOnlyDictionary<WithItem, IrWithItem> WithItems,
-    IReadOnlySet<FunctionDef> GeneratorFunctions)
+    IReadOnlyDictionary<FunctionDef, string> GeneratorQualifiedNames)
 {
     private static readonly IReadOnlyDictionary<Expression, IrConstant> EmptyFolds =
         new Dictionary<Expression, IrConstant>(ReferenceEqualityComparer.Instance);
 
     private static readonly IReadOnlyDictionary<Expression, IrLoweredLoop> EmptyLoops =
         new Dictionary<Expression, IrLoweredLoop>(ReferenceEqualityComparer.Instance);
-
-    private static readonly IReadOnlyDictionary<FunctionDef, string> EmptyQualifiedNames =
-        new Dictionary<FunctionDef, string>(ReferenceEqualityComparer.Instance);
 
     private static readonly IReadOnlySet<ListLiteral> EmptyStackLiterals =
         new HashSet<ListLiteral>(ReferenceEqualityComparer.Instance);
@@ -784,7 +763,7 @@ internal sealed record IrCompilation(
         ImmutableArray<IrModule>.Empty,
         new IrIndex(new Dictionary<Node, IrNode>(ReferenceEqualityComparer.Instance)),
         new Dictionary<WithItem, IrWithItem>(ReferenceEqualityComparer.Instance),
-        new HashSet<FunctionDef>(ReferenceEqualityComparer.Instance));
+        new Dictionary<FunctionDef, string>(ReferenceEqualityComparer.Instance));
 
     /// <summary>
     /// AST expressions the E3 const-folding pass (<c>opt_const_fold</c>, #640) reduced to a compile-time
@@ -817,15 +796,7 @@ internal sealed record IrCompilation(
     /// by code generation to route iterator/method emission. Replaces the emitter's former
     /// <c>SemanticInfo.IsGenerator</c> read (E2 #1056).
     /// </summary>
-    public bool IsGenerator(FunctionDef functionDef) => GeneratorFunctions.Contains(functionDef);
-
-    /// <summary>
-    /// Python's <c>__qualname__</c> of each generator function (<c>gen</c>, <c>K.items</c>,
-    /// <c>main.&lt;locals&gt;.inner</c>), computed from the source nesting by the lowering walk.
-    /// Code generation stamps it on the emitted iterator method so the runtime prints a generator
-    /// object as python does, <c>&lt;generator object K.items&gt;</c>, without running it (#2057, R-IF).
-    /// </summary>
-    public IReadOnlyDictionary<FunctionDef, string> GeneratorQualifiedNames { get; init; } = EmptyQualifiedNames;
+    public bool IsGenerator(FunctionDef functionDef) => GeneratorQualifiedNames.ContainsKey(functionDef);
 
     /// <summary>The <see cref="GeneratorQualifiedNames"/> entry of a generator function, or null.</summary>
     public string? GeneratorQualifiedName(FunctionDef functionDef)
@@ -845,32 +816,4 @@ internal sealed record IrModule(string FilePath, ImmutableArray<IrStatement> Bod
 /// the AST node up here and reading the IR node's field (Design Decision 1a). It is owned by the
 /// <c>Lowering</c> component, built once post-merge, and never itself merged.
 /// </summary>
-internal sealed class IrIndex : IReadOnlyDictionary<Node, IrNode>
-{
-    private readonly IReadOnlyDictionary<Node, IrNode> _map;
-
-    public IrIndex(IReadOnlyDictionary<Node, IrNode> map) => _map = map;
-
-    /// <inheritdoc/>
-    public IrNode this[Node key] => _map[key];
-
-    /// <inheritdoc/>
-    public IEnumerable<Node> Keys => _map.Keys;
-
-    /// <inheritdoc/>
-    public IEnumerable<IrNode> Values => _map.Values;
-
-    /// <inheritdoc/>
-    public int Count => _map.Count;
-
-    /// <inheritdoc/>
-    public bool ContainsKey(Node key) => _map.ContainsKey(key);
-
-    /// <inheritdoc/>
-    public bool TryGetValue(Node key, [MaybeNullWhen(false)] out IrNode value) => _map.TryGetValue(key, out value);
-
-    /// <inheritdoc/>
-    public IEnumerator<KeyValuePair<Node, IrNode>> GetEnumerator() => _map.GetEnumerator();
-
-    IEnumerator IEnumerable.GetEnumerator() => _map.GetEnumerator();
-}
+internal sealed class IrIndex(IDictionary<Node, IrNode> map) : ReadOnlyDictionary<Node, IrNode>(map);
