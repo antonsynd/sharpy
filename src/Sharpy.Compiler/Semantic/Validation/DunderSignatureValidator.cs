@@ -21,13 +21,12 @@ internal class DunderSignatureValidator : SemanticValidatorBase
 
     public override void Validate(Module module, SemanticContext context)
     {
-        var visitor = new ClassCollector();
-        visitor.Visit(module);
+        var types = module.FindDescendants(static node => node is ClassDef or StructDef);
 
-        foreach (var classDef in visitor.Classes)
+        foreach (var classDef in types.OfType<ClassDef>())
             CheckAllOverloadGroups(context, classDef, classDef.Name);
 
-        foreach (var structDef in visitor.Structs)
+        foreach (var structDef in types.OfType<StructDef>())
             CheckAllOverloadGroups(context, structDef, structDef.Name);
 
         CheckModuleFunctions(context, module);
@@ -100,25 +99,6 @@ internal class DunderSignatureValidator : SemanticValidatorBase
             {
                 seen[clrKey] = func;
             }
-        }
-    }
-
-
-    private class ClassCollector : AstVisitor
-    {
-        public List<ClassDef> Classes { get; } = new();
-        public List<StructDef> Structs { get; } = new();
-
-        public override void VisitClassDef(ClassDef node)
-        {
-            Classes.Add(node);
-            base.VisitClassDef(node);
-        }
-
-        public override void VisitStructDef(StructDef node)
-        {
-            Structs.Add(node);
-            base.VisitStructDef(node);
         }
     }
 }
