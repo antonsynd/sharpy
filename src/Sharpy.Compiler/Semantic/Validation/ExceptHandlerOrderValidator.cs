@@ -24,10 +24,7 @@ internal sealed class ExceptHandlerOrderValidator : SemanticValidatorBase
 
     public override void Validate(Module module, SemanticContext context)
     {
-        var collector = new TryCollector();
-        collector.Visit(module);
-
-        foreach (var tryStmt in collector.TryStatements)
+        foreach (TryStatement tryStmt in module.FindDescendants(static node => node is TryStatement))
         {
             var verdicts = ExceptHandlerReachability.Classify(tryStmt, context.SemanticInfo);
             for (var i = 0; i < verdicts.Length; i++)
@@ -98,15 +95,4 @@ internal sealed class ExceptHandlerOrderValidator : SemanticValidatorBase
         { } when verdict.ElementTypes.Length > 1 => "every type of this handler",
         { } => $"'{verdict.ElementTypes.FirstOrDefault()?.GetDisplayName() ?? ExceptHandlerReachability.ElementsOf(annotation)[0].Name}'",
     };
-
-    private sealed class TryCollector : AstVisitor
-    {
-        public List<TryStatement> TryStatements { get; } = new();
-
-        public override void VisitTryStatement(TryStatement node)
-        {
-            TryStatements.Add(node);
-            DefaultVisit(node);
-        }
-    }
 }
