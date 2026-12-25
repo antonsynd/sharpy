@@ -31,12 +31,8 @@ internal class EnumRulesValidator : ValidatingAstWalker
         {
             if (member.Value == null)
             {
-                AddError(
-                    $"Enum member '{member.Name}' requires an explicit value. All enum members must have explicit constant values.",
-                    member.LineStart,
-                    member.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidEnumValue,
-                    span: member.Span);
+                RefuseMember(member,
+                    $"Enum member '{member.Name}' requires an explicit value. All enum members must have explicit constant values.");
                 continue;
             }
 
@@ -44,14 +40,10 @@ internal class EnumRulesValidator : ValidatingAstWalker
             if (valueType == null || valueType == SemanticType.Unknown)
                 continue;
 
-            if (!PrimitiveCatalog.IsSharpyInteger(valueType) && !IsStrType(valueType))
+            if (!PrimitiveCatalog.IsSharpyInteger(valueType) && valueType != SemanticType.Str)
             {
-                AddError(
-                    $"Enum member '{member.Name}' has invalid value type '{valueType.GetDisplayName()}'. Enum values must be int or str.",
-                    member.LineStart,
-                    member.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidEnumValue,
-                    span: member.Span);
+                RefuseMember(member,
+                    $"Enum member '{member.Name}' has invalid value type '{valueType.GetDisplayName()}'. Enum values must be int or str.");
                 continue;
             }
 
@@ -61,15 +53,13 @@ internal class EnumRulesValidator : ValidatingAstWalker
             }
             else if (!valueType.Equals(enumValueType))
             {
-                AddError(
-                    $"Enum member '{member.Name}' has type '{valueType.GetDisplayName()}' but previous members have type '{enumValueType.GetDisplayName()}'. All enum values must be the same type.",
-                    member.LineStart,
-                    member.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidEnumValue,
-                    span: member.Span);
+                RefuseMember(member,
+                    $"Enum member '{member.Name}' has type '{valueType.GetDisplayName()}' but previous members have type '{enumValueType.GetDisplayName()}'. All enum values must be the same type.");
             }
         }
     }
 
-    private static bool IsStrType(SemanticType type) => type == SemanticType.Str;
+    private void RefuseMember(EnumMember member, string message)
+        => AddError(message, member.LineStart, member.ColumnStart,
+            code: DiagnosticCodes.Semantic.InvalidEnumValue, span: member.Span);
 }
