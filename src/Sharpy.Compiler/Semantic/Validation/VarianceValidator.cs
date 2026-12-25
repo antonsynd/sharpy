@@ -223,27 +223,24 @@ internal class VarianceValidator : SemanticValidatorBase
                     $"{direction} type parameter '{typeAnnotation.Name}' cannot appear in invariant position "
                         + $"'{host}' — '{host}' is invariant in '{typeAnnotation.Name}'. "
                         + $"{steer} or remove '{keyword}' from '{typeAnnotation.Name}'",
-                    typeAnnotation.LineStart, typeAnnotation.ColumnStart,
+                    typeAnnotation,
                     code: variance == TypeParameterVariance.Covariant
                         ? DiagnosticCodes.Validation.CovariantInContravariantPosition
-                        : DiagnosticCodes.Validation.ContravariantInCovariantPosition,
-                    span: typeAnnotation.Span);
+                        : DiagnosticCodes.Validation.ContravariantInCovariantPosition);
             }
             else if (variance == TypeParameterVariance.Covariant && position == VariancePosition.Contravariant)
             {
                 AddError(context,
                     $"Covariant type parameter '{typeAnnotation.Name}' cannot appear in contravariant position (parameter type)",
-                    typeAnnotation.LineStart, typeAnnotation.ColumnStart,
-                    code: DiagnosticCodes.Validation.CovariantInContravariantPosition,
-                    span: typeAnnotation.Span);
+                    typeAnnotation,
+                    code: DiagnosticCodes.Validation.CovariantInContravariantPosition);
             }
             else if (variance == TypeParameterVariance.Contravariant && position == VariancePosition.Covariant)
             {
                 AddError(context,
                     $"Contravariant type parameter '{typeAnnotation.Name}' cannot appear in covariant position (return type)",
-                    typeAnnotation.LineStart, typeAnnotation.ColumnStart,
-                    code: DiagnosticCodes.Validation.ContravariantInCovariantPosition,
-                    span: typeAnnotation.Span);
+                    typeAnnotation,
+                    code: DiagnosticCodes.Validation.ContravariantInCovariantPosition);
             }
         }
 
