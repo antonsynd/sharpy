@@ -702,7 +702,7 @@ internal record CachedDiagnostic
         Message = d.Message,
         Severity = d.Severity.ToString(),
         Line = d.Line,
-        Column = d.Column,
+        Column = null,
         FilePath = d.FilePath,
         Phase = d.Phase.ToString(),
         SpanStart = d.Span?.Start,
