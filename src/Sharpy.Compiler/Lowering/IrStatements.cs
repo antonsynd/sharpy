@@ -57,16 +57,12 @@ internal sealed record IrScopeGuard(
 
 /// <summary>
 /// A lowered <c>with</c>-item. Carries the context-manager <see cref="Kind"/> — the fact that today
-/// lives node-keyed in <c>SemanticInfo._contextManagerKinds</c> — and the resolved
-/// <see cref="AsVar"/> (<c>_withItemSymbols</c>), which is otherwise unavailable to a backend
-/// because the <c>with</c>-scope is exited after type checking. It is neither an expression nor a
+/// lives node-keyed in <c>SemanticInfo._contextManagerKinds</c>. It is neither an expression nor a
 /// statement; it is a structural part of a <c>with</c> statement.
 /// </summary>
 /// <param name="ContextExpr">The lowered context expression (the resource being managed).</param>
 /// <param name="Kind">Which context-manager protocol the resource implements, deciding between a
 /// C# <c>using</c> statement and explicit enter/exit calls.</param>
-/// <param name="AsVar">The variable symbol bound by the <c>as</c> clause, or <c>null</c> when there
-/// is no <c>as</c> clause.</param>
 /// <param name="ExitShape">Whether the __exit__ can suppress exceptions.</param>
 /// <param name="ExitMethod">The resolved __exit__/__aexit__ method, or null for IDisposable.</param>
 /// <param name="Span">The originating source span.</param>
@@ -75,7 +71,6 @@ internal sealed record IrWithItem(
     ContextManagerKind Kind,
     ContextManagerExitShape ExitShape,
     FunctionSymbol? ExitMethod,
-    VariableSymbol? AsVar,
     TextSpan Span) : IrNode(null, Span)
 {
     /// <inheritdoc/>
