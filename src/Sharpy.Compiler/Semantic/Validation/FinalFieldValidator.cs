@@ -149,9 +149,7 @@ internal class FinalFieldValidator : SemanticValidatorBase
             {
                 AddError(context,
                     $"Cannot assign to @final field '{member}' outside of '{typeName}' constructor",
-                    assign.LineStart, assign.ColumnStart,
-                    code: DiagnosticCodes.Validation.FinalFieldAssignmentOutsideConstructor,
-                    span: assign.Span);
+                    assign, code: DiagnosticCodes.Validation.FinalFieldAssignmentOutsideConstructor);
             }
 
             foreach (var child in GetChildStatements(stmt))

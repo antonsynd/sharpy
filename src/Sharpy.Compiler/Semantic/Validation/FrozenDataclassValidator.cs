@@ -118,9 +118,7 @@ internal class FrozenDataclassValidator : SemanticValidatorBase
                 AddError(context,
                     $"Cannot assign to field '{member}' of frozen dataclass '{typeName}'; " +
                     "remove frozen=True or compute the value before construction",
-                    assign.LineStart, assign.ColumnStart,
-                    code: DiagnosticCodes.ValidationOverflow.FrozenFieldReassignment,
-                    span: assign.Span);
+                    assign, code: DiagnosticCodes.ValidationOverflow.FrozenFieldReassignment);
             }
 
             foreach (var child in FinalFieldValidator.GetChildStatements(stmt))
