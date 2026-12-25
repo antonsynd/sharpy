@@ -1,5 +1,4 @@
 using Sharpy.Compiler.Diagnostics;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Semantic.Registry;
 
@@ -16,14 +15,6 @@ internal class EnumRulesValidator : ValidatingAstWalker
     public override string Name => "EnumRulesValidator";
     public override int Order => 147;
 
-    private ICompilerLogger _logger = NullLogger.Instance;
-
-    public override void Validate(Module module, SemanticContext context)
-    {
-        _logger = context.Logger;
-        base.Validate(module, context);
-    }
-
     public override void VisitEnumDef(EnumDef node)
     {
         ValidateEnumRules(node);
@@ -32,7 +23,7 @@ internal class EnumRulesValidator : ValidatingAstWalker
 
     private void ValidateEnumRules(EnumDef enumDef)
     {
-        _logger.LogDebug($"Validating enum-specific rules for '{enumDef.Name}'");
+        Context.Logger.LogDebug($"Validating enum-specific rules for '{enumDef.Name}'");
 
         SemanticType? enumValueType = null;
 
