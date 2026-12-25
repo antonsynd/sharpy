@@ -32,10 +32,7 @@ internal partial class DecoratorValidator
             var second = accessDecorators[1];
             AddError(
                 $"Conflicting access modifier decorators on '{definitionName}': {names}. Only one access modifier is allowed.",
-                second.LineStart,
-                second.ColumnStart,
-                code: DiagnosticCodes.Validation.ConflictingAccessModifiers,
-                span: second.Span);
+                second, code: DiagnosticCodes.Validation.ConflictingAccessModifiers);
         }
 
         // Check for access modifiers on dunder methods
@@ -45,10 +42,7 @@ internal partial class DecoratorValidator
             AddError(
                 $"Access modifier '@{decorator.Name}' cannot be applied to dunder method '{memberName}'. " +
                 "Dunder methods are protocol methods and their access level is determined by convention.",
-                decorator.LineStart,
-                decorator.ColumnStart,
-                code: DiagnosticCodes.Validation.AccessModifierOnDunder,
-                span: decorator.Span);
+                decorator, code: DiagnosticCodes.Validation.AccessModifierOnDunder);
         }
 
         ValidateProtectedOnStructMember(decorators, definitionName);
@@ -76,10 +70,7 @@ internal partial class DecoratorValidator
         AddError(
             $"Struct member '{definitionName}' cannot be @protected. " +
             "Structs are sealed; use @private or the _name convention.",
-            protectedDecorator.LineStart,
-            protectedDecorator.ColumnStart,
-            code: DiagnosticCodes.Validation.VirtualOnStructMethod,
-            span: protectedDecorator.Span);
+            protectedDecorator, code: DiagnosticCodes.Validation.VirtualOnStructMethod);
     }
 
     /// <summary>
@@ -93,10 +84,7 @@ internal partial class DecoratorValidator
             AddError(
                 $"Struct method '{method.Name}' in '{typeName}' cannot be @virtual. " +
                 "Struct methods cannot be virtual because structs are implicitly sealed.",
-                virtualDecorator.LineStart,
-                virtualDecorator.ColumnStart,
-                code: DiagnosticCodes.Validation.VirtualOnStructMethod,
-                span: virtualDecorator.Span);
+                virtualDecorator, code: DiagnosticCodes.Validation.VirtualOnStructMethod);
         }
     }
 
@@ -132,10 +120,7 @@ internal partial class DecoratorValidator
             AddWarning(
                 $"@virtual is redundant on '{method.Name}' in '{typeName}' — " +
                 $"it always overrides {csharpName}. The @virtual decorator will be ignored.",
-                virtualDecorator.LineStart,
-                virtualDecorator.ColumnStart,
-                code: DiagnosticCodes.Validation.VirtualOnObjectOverride,
-                span: virtualDecorator.Span);
+                virtualDecorator, code: DiagnosticCodes.Validation.VirtualOnObjectOverride);
         }
     }
 
@@ -153,10 +138,7 @@ internal partial class DecoratorValidator
         AddError(
             $"{memberKind} '{memberName}' in '{typeName}' is marked @final but not @override. " +
             "The @final decorator prevents further overriding and requires @override.",
-            finalDecorator.LineStart,
-            finalDecorator.ColumnStart,
-            code: DiagnosticCodes.Validation.FinalWithoutOverride,
-            span: finalDecorator.Span);
+            finalDecorator, code: DiagnosticCodes.Validation.FinalWithoutOverride);
     }
 
     private void ValidateReadonlyOnProperty(PropertyDef propDef, string definitionName)
@@ -170,10 +152,7 @@ internal partial class DecoratorValidator
             AddError(
                 $"'@readonly' cannot be combined with 'property set' on '{definitionName}'. " +
                 "A write-only property cannot be readonly.",
-                readonlyDecorator.LineStart,
-                readonlyDecorator.ColumnStart,
-                code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
-                span: readonlyDecorator.Span);
+                readonlyDecorator, code: DiagnosticCodes.Semantic.InvalidDecoratorUsage);
         }
     }
 
@@ -185,10 +164,7 @@ internal partial class DecoratorValidator
             AddError(
                 $"'@readonly' cannot be applied to {kind} '{definitionName}'. " +
                 "Use @readonly on property declarations only.",
-                readonlyDecorator.LineStart,
-                readonlyDecorator.ColumnStart,
-                code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
-                span: readonlyDecorator.Span);
+                readonlyDecorator, code: DiagnosticCodes.Semantic.InvalidDecoratorUsage);
         }
     }
 }
