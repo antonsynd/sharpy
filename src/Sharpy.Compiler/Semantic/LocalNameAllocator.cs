@@ -163,7 +163,7 @@ internal sealed class LocalNameAllocator
             {
                 CSharpName = baseSpelling,
                 Version = version,
-                OriginalName = varSym.Name,
+                OriginalName = varSym.Name + "_",
                 IsConstant = varSym.IsConstant,
                 IsCompileTimeConstant = isCompileTime,
                 IsModuleLevel = false,
