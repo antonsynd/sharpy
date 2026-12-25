@@ -95,23 +95,6 @@ internal class ModuleLevelValidator : SemanticValidatorBase
                     // Const declarations without type annotation are OK (inferred from value)
                     break;
 
-                case ExpressionStatement:
-                case Assignment:
-                case IfStatement:
-                case WhileStatement:
-                case ForStatement:
-                case TryStatement:
-                case WithStatement:
-                case AssertStatement:
-                case ReturnStatement:
-                case BreakStatement:
-                case ContinueStatement:
-                case RaiseStatement:
-                case PassStatement:
-                    // These are executable statements - not allowed at module level
-                    executableStatements.Add(stmt);
-                    break;
-
                 case GlobalStatement:
                 case NonlocalStatement:
                     // N6 (#2424): a declaration at module level is the type checker's SPY0623
@@ -119,7 +102,7 @@ internal class ModuleLevelValidator : SemanticValidatorBase
                     break;
 
                 default:
-                    // Unknown statement type - treat as executable
+                    // Every other statement is executable - not allowed at module level
                     executableStatements.Add(stmt);
                     break;
             }
@@ -146,15 +129,12 @@ internal class ModuleLevelValidator : SemanticValidatorBase
 
         // Executable statements are never allowed at module level.
         // Entry points must use main(), library modules cannot have bare statements.
-        if (executableStatements.Count > 0)
+        foreach (var stmt in executableStatements)
         {
-            foreach (var stmt in executableStatements)
-            {
-                AddError(_context,
-                    "Executable statements are not allowed at module level",
-                    stmt.LineStart, stmt.ColumnStart, code: DiagnosticCodes.Semantic.ModuleLevelExecutableStatement,
-                    span: stmt.Span);
-            }
+            AddError(_context,
+                "Executable statements are not allowed at module level",
+                stmt.LineStart, stmt.ColumnStart, code: DiagnosticCodes.Semantic.ModuleLevelExecutableStatement,
+                span: stmt.Span);
         }
 
         // Entry point files must have a main() function
