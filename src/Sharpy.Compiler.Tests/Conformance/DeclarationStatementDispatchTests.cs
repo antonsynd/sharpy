@@ -61,7 +61,6 @@ public class DeclarationStatementDispatchTests
         "src/Sharpy.Compiler/Pretty/StructuralEqualityComparer.cs::StructuralEqualityComparer.Equals",
         "src/Sharpy.Compiler/Pretty/UnparseVisitor.Statements.cs::UnparseVisitor.VisitPassStatement",
         "src/Sharpy.Compiler/Semantic/TypeChecker.cs::TypeChecker.CheckStatementCore",
-        "src/Sharpy.Compiler/Semantic/Validation/ModuleLevelValidator.cs::ModuleLevelValidator.Validate",
         "src/Sharpy.Compiler/Semantic/Validation/UnusedVariableValidator.cs::UnusedVariableValidator.CollectFromStatement",
         "src/Sharpy.Compiler/Services/AstFingerprint.cs::AstFingerprint.StatementStructuralEquals",
         "src/Sharpy.Compiler/Shared/AstHelper.cs::AstHelper.IsAbstractStubBody",
