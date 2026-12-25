@@ -384,8 +384,10 @@ internal partial class DecoratorValidator
                 span: fixture.Span);
         }
 
-        // If the fixture uses yield, there must be exactly one yield point.
-        int yieldCount = CountYieldStatements(function.Body);
+        // If the fixture uses yield, there must be exactly one yield point. Only the body's own
+        // statements count: the emitter splits the body at the yield's index, so it cannot handle
+        // a yield inside control flow.
+        int yieldCount = function.Body.Count(stmt => stmt is YieldStatement);
         if (yieldCount > 1)
         {
             AddError(
@@ -457,23 +459,5 @@ internal partial class DecoratorValidator
 
             ValidateSingleStringArgument(decorator, definitionName, "name", "the collection name");
         }
-    }
-
-    /// <summary>
-    /// Counts the number of YieldStatement nodes anywhere in the given block of statements.
-    /// Does not descend into nested FunctionDef/ClassDef bodies (those have their own scope).
-    /// </summary>
-    // Only counts top-level yield statements in the body. Does not descend into nested
-    // blocks (if/for/while) because the fixture emitter splits the body at the yield index
-    // and cannot handle yields inside control flow.
-    private static int CountYieldStatements(IReadOnlyCollection<Statement> body)
-    {
-        int count = 0;
-        foreach (var stmt in body)
-        {
-            if (stmt is YieldStatement)
-                count++;
-        }
-        return count;
     }
 }
