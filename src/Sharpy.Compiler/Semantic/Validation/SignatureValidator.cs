@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Semantic.Registry;
@@ -66,7 +67,7 @@ internal class SignatureValidator : SemanticValidatorBase
             ValidateTypeDeclaration(member);
     }
 
-    private void ValidateDeclaredMethods(Statement declaration, string kind, string name, IEnumerable<Statement> body)
+    private void ValidateDeclaredMethods(Statement declaration, string kind, string name, ImmutableArray<Statement> body)
     {
         var typeSymbol = _context.LookupDeclaredType(declaration, name);
         if (typeSymbol == null)
