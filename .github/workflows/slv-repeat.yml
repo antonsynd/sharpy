@@ -1,0 +1,45 @@
+# Throwaway: repeats single inputs on one tree. Lives only on claude/slv-ci-* branches.
+name: SLV repeat
+on:
+  push:
+    branches: [ "claude/slv-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  repeat:
+    name: ${{ matrix.key }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { key: "base-crowded-salt4", sha: "228df05af242131f7351c41a9842b2af8489720d", leg: "crowded", salt: "v4-", count: "24000", percell: "", filter: "^crowded/(60|100)/", watch: "crowded/60/6075 crowded/100/10073" }
+          - { key: "base-variants-salt5", sha: "228df05af242131f7351c41a9842b2af8489720d", leg: "variants", salt: "w5-", count: "", percell: "2", filter: "^variants/099/", watch: "variants/099/09932-1" }
+          - { key: "base-variants-salt6", sha: "228df05af242131f7351c41a9842b2af8489720d", leg: "variants", salt: "w6-", count: "", percell: "2", filter: "^variants/099/", watch: "variants/099/09932-1" }
+          - { key: "tip-crowded-salt4", sha: "f8a72a5918469748d3f01cf9634e91314d0a5036", leg: "crowded", salt: "v4-", count: "24000", percell: "", filter: "^crowded/(60|100)/", watch: "crowded/60/6075 crowded/100/10073" }
+          - { key: "tip-variants-salt5", sha: "f8a72a5918469748d3f01cf9634e91314d0a5036", leg: "variants", salt: "w5-", count: "", percell: "2", filter: "^variants/099/", watch: "variants/099/09932-1" }
+          - { key: "tip-variants-salt6", sha: "f8a72a5918469748d3f01cf9634e91314d0a5036", leg: "variants", salt: "w6-", count: "", percell: "2", filter: "^variants/099/", watch: "variants/099/09932-1" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "${{ matrix.sha }}", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - name: Repeat
+      env:
+        SALT: "${{ matrix.salt }}"
+        COUNT: "${{ matrix.count }}"
+        PERCELL: "${{ matrix.percell }}"
+        WATCH: "${{ matrix.watch }}"
+        SHARPY_EMIT_IDENTITY_LEGS: "${{ matrix.leg }}"
+        SHARPY_EMIT_IDENTITY_FILTER: "${{ matrix.filter }}"
+      run: |
+        export SLV_SALT="$SALT"; [ -z "$COUNT" ] || export SLV_COUNT="$COUNT"; [ -z "$PERCELL" ] || export SLV_PERCELL="$PERCELL"
+        dotnet build src/Sharpy.Compiler.Tests --nologo -v q | tail -3
+        for i in $(seq 12); do
+          o="$RUNNER_TEMP/r$i"
+          SHARPY_EMIT_IDENTITY_OUT="$o" dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_" > "$RUNNER_TEMP/r.log" 2>&1 || tail -20 "$RUNNER_TEMP/r.log"
+          for w in $WATCH; do (cd "$o"; for f in $(find . -path "*$w*" -type f | sort); do echo "D $w $(echo $f | sed 's/^..//') $(sha256sum < $f | cut -c1-12) $(grep -aoE 'TypeAnnotation at [0-9]+:[0-9]+' $f | head -1 | cut -d' ' -f3)"; done); done >> "$RUNNER_TEMP/d.txt"
+        done
+        sort "$RUNNER_TEMP/d.txt" | uniq -c | tee "$RUNNER_TEMP/u.txt"
+        echo "::notice title=REPEAT ${{ matrix.key }}::$(head -40 "$RUNNER_TEMP/u.txt" | tr -s ' ' | tr '\n' '|')"
