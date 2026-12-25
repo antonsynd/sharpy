@@ -69,9 +69,7 @@ internal class ControlFlowValidator : ValidatingAstWalker
         foreach (var info in unreachable)
         {
             AddWarning("Unreachable code detected",
-                info.FirstUnreachableStatement.LineStart,
-                info.FirstUnreachableStatement.ColumnStart, code: DiagnosticCodes.Validation.UnreachableCodeWarning,
-                span: info.FirstUnreachableStatement.Span);
+                info.FirstUnreachableStatement, code: DiagnosticCodes.Validation.UnreachableCodeWarning);
         }
 
         // 2. Check return paths (if function has return type, and not a generator)
@@ -85,8 +83,7 @@ internal class ControlFlowValidator : ValidatingAstWalker
             {
                 AddError(
                     $"Function '{func.Name}' must return a value of type '{returnType.GetDisplayName()}' in all code paths",
-                    func.LineStart, func.ColumnStart, code: DiagnosticCodes.Semantic.NotAllPathsReturn,
-                    span: func.Span);
+                    func, code: DiagnosticCodes.Semantic.NotAllPathsReturn);
             }
         }
 
@@ -97,9 +94,7 @@ internal class ControlFlowValidator : ValidatingAstWalker
             var code = error.Statement is BreakStatement
                 ? DiagnosticCodes.Semantic.BreakOutsideLoop
                 : DiagnosticCodes.Semantic.ContinueOutsideLoop;
-            AddError(error.Message,
-                error.Statement.LineStart, error.Statement.ColumnStart, code: code,
-                span: error.Statement.Span);
+            AddError(error.Message, error.Statement, code: code);
         }
 
         // 4. For async functions, identify async state regions
