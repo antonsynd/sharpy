@@ -6,9 +6,9 @@ NOT a plan. For every trial commit of `docs/process/plans/plan-607bbb.md`: what 
 
 - **Coverage.** One full record of the base 025d763b8 with line coverage, taken with the recorder at db02472f1 (run 51665065251 on `claude/slv-ci-44`). The probes r80 to r84 came later and can only reach more. A *statement* is a range of the coverage tool that touches a base line which the commit deletes or changes. *New* counts replaced ranges that an earlier commit of the same branch wrote: they have no base line, and the coverage row of that commit accounts for them. Four base lines are in files the tool does not collect: B6.7 in `AstTraversalContext.cs`, and three lines of a doc comment in `StatementExtensions.cs` (B3.9).
 - **Gate.** One job per commit compares a full record with that of the base; `differing/missing/problems` must be 0/0/0. Runs are named by their throwaway branch `claude/slv-ci-<n>`: ci-45 is run 51668148217, ci-51 is 51684920966, ci-52 is 51684987029, each over 40,934 inputs with the recorder at c63ae7fa4. ci-28 (51640376231) ran the scans of 19 commits whose later gate run left them out; its record used an earlier recorder and is not counted here.
-- **Scans.** The source-scanning classes and the unit tests of `Lowering/` and `Semantic/Validation/`, passed of the same total; no test failed or was skipped.
+- **Scans.** The source-scanning classes and the unit tests of `Lowering/` and `Semantic/Validation/`, passed of the same total; no test failed or was skipped. The filter leaves out two classes, `ScopeMeaningDifferentialTests` (its table is edited by B4.1) and `InitializerDependencyDifferentialTests` (the subject of B4.4): only the whole-solution runs below hold them.
 - **Probe r84.** The recorder's last commit, c9a810ac2, added one probe, two inputs. ci-54 (51690452093) compares those two alone per commit. It completes the full gate; on its own it proves nothing.
-- `pending` marks a row whose run had not finished when this file was written.
+- **B3.9 and the last join.** ci-53 (51690051409) recorded them as `8c8dbfe1a` and `131760d0b`; `dd57b8354` and `0d9107156` differ from those in one test file only, `src/Sharpy.Compiler.Tests/Semantic/DeclarationKindDispatchTotalityTests.cs`. ci-55 (51690450191) repeated both with the recorder at c9a810ac2. The re-pointed fact in that file was in no recorder job; the whole-solution run of `0d9107156` holds it.
 
 ## Per commit
 
@@ -44,7 +44,7 @@ Statements: covered / partly covered / unreached.
 | MEMB | B3.6 | `0d4eeae6c` | 33 | 8 / 1 / 0 | 0 | 0/0/0 (ci-45) | 2485 (ci-45) | 0/0/0 |
 | MEMB | B3.7 | `547ab45ce` | 30 | 35 / 1 / 0 | 0 | 0/0/0 (ci-45) | 2485 (ci-45) | 0/0/0 |
 | MEMB | B10.1 | `b7f1e286d` | 54 | 17 / 0 / 1 | 0 | 0/0/0 (ci-45) | 2485 (ci-45) | 0/0/0 |
-| MEMB | B3.9 | `dd57b8354` | 27 | 14 / 0 / 0 | 0 | pending (no run yet) | pending (no run yet) | pending (no run yet) |
+| MEMB | B3.9 | `dd57b8354` | 27 | 14 / 0 / 0 | 0 | 0/0/0 (ci-53) | 2484 (ci-53) | 0/0/0 |
 | CONST | B10.2 | `9097e8b67` | 5 | 3 / 0 / 0 | 0 | 0/0/0 (ci-52) | 2484 (ci-28) | 0/0/0 |
 | CONST | B4.7 | `ad9cc94fa` | 12 | 2 / 0 / 0 | 0 | 0/0/0 (ci-45) | 2485 (ci-45) | 0/0/0 |
 | CONST | B4.4 | `070420fef` | 47 | 51 / 0 / 0 | 0 | 0/0/0 (ci-45) | 2485 (ci-45) | 0/0/0 |
@@ -90,12 +90,12 @@ Statements: covered / partly covered / unreached.
 | TYPE | B9.2 | `7b45265e5` | 43 | 39 / 0 / 0 | 0 | 0/0/0 (ci-45) | 2485 (ci-45) | 0/0/0 |
 | TYPE | B9.3 | `cde241bf2` | 35 | 24 / 0 / 0 | 0 | 0/0/0 (ci-45) | 2485 (ci-45) | 0/0/0 |
 | TYPE | B9.4 | `75ba61efa` | 26 | 10 / 0 / 0 | 0 | 0/0/0 (ci-45) | 2485 (ci-45) | 0/0/0 |
-| TYPE | B9.5 | `e62cc191a` | 27 | 11 / 0 / 0 | 0 | 0/0/0 (ci-45) | 2485 (ci-45) | pending (ci-54) |
-| TYPE | B9.7 | `6745e826c` | 35 | 3 / 5 / 0 | 0 | 0/0/0 (ci-45) | 2485 (ci-45) | pending (ci-54) |
-| TYPE | B9.8 | `7d7fcfcbd` | 20 | 5 / 0 / 0 | 0 | 0/0/0 (ci-45) | 2485 (ci-45) | pending (ci-54) |
-| TYPE | B10.1 | `f196ef8d5` | 38 | 10 / 0 / 1 | 6 | 0/0/0 (ci-45) | 2485 (ci-45) | pending (ci-54) |
-| JOIN | B2.5 | `f9ee60a81` | 16 | 6 / 0 / 0 | 0 | 0/0/0 (ci-51) | 2485 (ci-51) | pending (ci-54) |
-| JOIN | B7.1b | `e40913436` | 23 | 20 / 0 / 0 | 0 | 0/0/0 (ci-51) | 2485 (ci-51) | pending (ci-54) |
+| TYPE | B9.5 | `e62cc191a` | 27 | 11 / 0 / 0 | 0 | 0/0/0 (ci-45) | 2485 (ci-45) | 0/0/0 |
+| TYPE | B9.7 | `6745e826c` | 35 | 3 / 5 / 0 | 0 | 0/0/0 (ci-45) | 2485 (ci-45) | 0/0/0 |
+| TYPE | B9.8 | `7d7fcfcbd` | 20 | 5 / 0 / 0 | 0 | 0/0/0 (ci-45) | 2485 (ci-45) | 0/0/0 |
+| TYPE | B10.1 | `f196ef8d5` | 38 | 10 / 0 / 1 | 6 | 0/0/0 (ci-45) | 2485 (ci-45) | 0/0/0 |
+| JOIN | B2.5 | `f9ee60a81` | 16 | 6 / 0 / 0 | 0 | 0/0/0 (ci-51) | 2485 (ci-51) | 0/0/0 |
+| JOIN | B7.1b | `e40913436` | 23 | 20 / 0 / 0 | 0 | 0/0/0 (ci-51) | 2485 (ci-51) | 0/0/0 |
 | all | 80 commits | | 3455 | 2077 / 20 / 51 | 41 | | | |
 
 A statement that two commits replace counts twice here and once below.
@@ -104,7 +104,7 @@ A statement that two commits replace counts twice here and once below.
 
 | Tree | What it is | Recorder | Whole solution |
 |---|---|---|---|
-| `0d9107156` (`claude/slv-l`) | the tree that lands: nine merges and JOIN | pending (no run yet) | Python run 51694422259: success; .NET run 51694418855: pending |
+| `0d9107156` (`claude/slv-l`) | the tree that lands: nine merges and JOIN | 0/0/0 (ci-53), and with the recorder's tip over 40,936 (ci-55); scans 2484 | 89,719 passed, 0 failed, 10 skipped (.NET run 51694418855); Python run 51694422259: success |
 | `e40913436` (`claude/slv-j2`) | the same without B3.9 | 0/0/0 (ci-51), scans 2485 | .NET run 51684263581 and Python run 51684266950: success |
 | `3cd82f317` (`claude/slv-j`) | an earlier join: B4.6 still in it, B3.9 not yet | 0/0/0 (ci-45), scans 2485 | 89,719 passed, 0 failed, 10 skipped (run 51665330739) |
 | `025d763b8` against itself | the A/A | 0/0/0 over 40,934 (run 51668152087) and over 40,936 (run 51690454975) | |
@@ -155,8 +155,8 @@ Each statement once, with the commits that replace it. Paths are relative to `sr
 | `Semantic/Validation/OperatorValidator.cs:414` | `if (symbol is TypeSymbol { TypeKind: TypeKind.Enum })` | partial | B5.2 | No program found. The comment names a field type of an imported class without a symbol; such fields carry their symbol today (probed: comparison of an imported enum field, of a method result and through a module). |
 | `Semantic/Validation/OperatorValidator.cs:415` | `return true;` | unreached | B5.2 | No program found. The comment names a field type of an imported class without a symbol; such fields carry their symbol today (probed: comparison of an imported enum field, of a method result and through a module). |
 | `Semantic/Validation/OperatorValidator.cs:460` | `_ => null` | unreached | B5.1 | Dead by proof: `not` returns before the call, and the other three operators have arms. |
-| `Semantic/Validation/OperatorValidator.cs:472` | `BinaryOperator.FloorDivide => "//",` | unreached | B5.1 | Arm of the spelling table. Reached only when this validator reports `//` or `**`; the type checker reports both first (SPY0222) at the same position in every program tried. |
-| `Semantic/Validation/OperatorValidator.cs:474` | `BinaryOperator.Power => "**",` | unreached | B5.1 | Arm of the spelling table. Reached only when this validator reports `//` or `**`; the type checker reports both first (SPY0222) at the same position in every program tried. |
+| `Semantic/Validation/OperatorValidator.cs:472` | `BinaryOperator.FloorDivide => "//",` | unreached | B5.1 | Dead by proof: `BinaryOperatorToDunder` maps neither `//` nor `**`, so `ValidateArithmeticOrComparisonOp` returns before a text is built. |
+| `Semantic/Validation/OperatorValidator.cs:474` | `BinaryOperator.Power => "**",` | unreached | B5.1 | Dead by proof: `BinaryOperatorToDunder` maps neither `//` nor `**`, so `ValidateArithmeticOrComparisonOp` returns before a text is built. |
 | `Semantic/Validation/OperatorValidator.cs:487` | `_ => op.ToString()` | unreached | B5.1 | Dead by proof: every operator that `BinaryOperatorToDunder` admits has an arm. |
 | `Semantic/Validation/OperatorValidator.cs:497` | `UnaryOperator.Not => "not",` | unreached | B5.1 | Dead by proof: `not` returns before the report, and the other three operators have arms. |
 | `Semantic/Validation/OperatorValidator.cs:499` | `_ => op.ToString()` | unreached | B5.1 | Dead by proof: `not` returns before the report, and the other three operators have arms. |

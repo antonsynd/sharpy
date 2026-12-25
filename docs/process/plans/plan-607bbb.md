@@ -1,4 +1,7 @@
-<!-- DRAFT, not verified: written by /create-plan on 2026-12-25 @ 025d763b8; no /verify-plan pass has stamped this text. -->
+<!-- Verified by /verify-plan on 2026-12-25 @ 76f6516d7 -->
+<!-- Verification result: PASS WITH CORRECTIONS -->
+<!-- Adequacy: N/A -->
+<!-- Scope: ONE-GROUP · Generator: not-required -->
 
 # SLV — Lowering and Validation simplification: one rule spelled once, and the recorder for the rest of `Semantic/`
 
@@ -11,10 +14,10 @@ Slice 1 of 4 of the pass that did `CodeGen/` in plan-fc5ee1 (#2960): the same co
 Measured @ 025d763b8:
 
 - **Size:** `src/Sharpy.Compiler/Lowering/` 12 files, 2,472 lines; `src/Sharpy.Compiler/Semantic/Validation/` 55 files, 14,760 lines.
-- **Work list:** `docs/process/plans/notes-plan-607bbb-candidates.md`: 67 candidates in 80 commits, 2,323 product lines net, each built and pushed on scratch branches and compared with the base (open: B3.9 and the joined tree, `pending` in the coverage file). The joined tree is `claude/slv-l` (0d9107156). 9 more were dropped, and the larger forms of two.
+- **Work list:** `docs/process/plans/notes-plan-607bbb-candidates.md`: 67 candidates in 80 commits, 2,323 product lines net, each built and pushed on scratch branches and compared with the base. The joined tree is `claude/slv-l` (0d9107156). 9 more were dropped, and the larger forms of two.
 - **Recorder:** `claude/slv-recorder` (c9a810ac2), 11 commits, tests only, +7,551 −67 lines: 40,936 inputs, about 14 minutes on a CI runner. 29 mutants, all seen; the recorder of plan-fc5ee1 would have seen 7. A/A of the base: 0.
 - **Gates and coverage:** `docs/process/plans/coverage-plan-607bbb.md`, one row per commit. Of the replaced ranges the record runs 2,077, 20 in part, 51 not at all; the last two kinds have an account each.
-- **Whole solution:** 89,719 passed, 0 failed, 10 skipped @ 3cd82f317, an earlier join (run 51665330739). The recorder's branch has had no whole-solution run.
+- **Whole solution:** 89,719 passed, 0 failed, 10 skipped @ 0d9107156 (run 51694418855). The recorder's branch has had no whole-solution run.
 
 ## Scope
 
@@ -51,7 +54,7 @@ No decision adds a behaviour, so none has a layer-ladder rung. D1 to D9 are thos
 - **D5. Text, code and position that differ stay with the caller.** No helper picks between two messages or two positions by itself. The overloads of W0 take line, column and span from one node, so only calls that took all three from one expression use them. The code is passed **by name** (`code:`): `ClrMemberFidelityMatrixTests` counts that text. Predicate: in the lane's diff no call of a node overload passes the code by position.
 - **D6. No new helper file.** Each helper lives in the file the notes name. `Node.FindDescendants` is in `src/Sharpy.Compiler/Parser/Ast/Node.cs` and not in `AstHelper.cs`, because `EllipsisStubAuthorityConformanceTests` exempts the latter by file name and would not look into the helper. Predicate: `git diff --diff-filter=A` over `src/Sharpy.Compiler/` is empty.
 - **D7. Dead means dead:** as in plan-fc5ee1. A member that only tests use stays.
-- **D8. No new allocation on a per-node path.** Named exceptions, each small and none per expression: B3.4 (a set per class or struct body), B2.2 (the decorator array boxed per method or event), B4.1 (iterators, per attribute), B4.4 (a one-element array for a starred or parenthesised target), B7.2 (a delegate per finite `match` with an unguarded total arm), B8.6 (an enumerator, only when SPY0470 is reported), B9.2 (iterators, only for an interface or delegate with a variant type parameter), B3.9 (a record per type declaration). A commit that needs another one is dropped.
+- **D8. No new allocation on a per-node path.** Named exceptions, each small and none per expression: B3.4 (a set per class or struct body), B2.2 (the decorator array boxed per method or event), B4.1 (iterators, per attribute), B4.4 (a one-element array for a starred or parenthesised target), B7.2 (a delegate per finite `match` with an unguarded total arm), B8.6 (an enumerator, only when SPY0470 is reported), B9.2 (iterators, only for an interface or delegate with a variant type parameter), B3.9 (a record per type declaration), B4.2 (iterators per dataclass or struct), B5.5 (an iterator per ancestor walk), B6.2 (three arrays and a closure per `__exit__`), B1.5 (a builder per `for` over an eligible list, only with `opt_stack_collections`). A commit that needs another one is dropped.
 - **D9. No decision moves, and no fact.** The merge clause applies to reads. No candidate moves, adds or removes a write to `SemanticInfo`, `SemanticBinding`, `CodeGenInfo` or the symbol table, nor a scope change, a narrowing or a speculative check. Predicate: no changed line of the lane calls a writer of the three stores.
 - **D10. No earlier stack overflow (new).** A commit that adds a frame per nesting level of user code lands only if, for the nesting it affects, base and tip accept the same depth, or another phase overflows first in both. B1.5, B6.3, B8.3 and B8.4 pass by measurement (notes). B4.3 was dropped: 10,000 operands became 8,000 (class #2876).
 
@@ -59,7 +62,7 @@ No decision adds a behaviour, so none has a layer-ladder rung. D1 to D9 are thos
 
 Lane `claude/simplify-lowering`, cut from `origin/dev`. T1 lands first, then T2; T3's nine groups run in parallel, each on a branch cut from T2 and merged into the lane; then T4 and T5. The groups share no product file. Agents working at once each use a worktree of their own.
 
-**The trial commits are the implementation.** Each can be cherry-picked in the notes' order. What is left to check: that the resulting `src/Sharpy.Compiler/` equals the trial commit's (`git diff --quiet <trial> <commit> -- src/Sharpy.Compiler`), for then the trial's gate in the coverage file holds; that no row of that file says `pending`; and D2's commit body. A commit whose product tree differs is recorded again.
+**The trial commits are the implementation.** Each can be cherry-picked in the notes' order. What is left to check: that the resulting `src/Sharpy.Compiler/` equals the trial commit's (`git diff --quiet <trial> <commit> -- src/Sharpy.Compiler`), for then the trial's recorder gate holds; that `src/Sharpy.Compiler.Tests` outside `CodeGen/` equals the trial's too, for then its scans hold; and D2's commit body. A commit whose tree differs is recorded, or scanned, again. **Both JOIN commits are recorded again:** their trials lack B3.9, and T4 rewords a comment. B4.1 and B4.4 each also run `ScopeMeaningDifferentialTests` and `InitializerDependencyDifferentialTests`, which the trial's scan filter leaves out. A merge of groups has no gate of its own; Phase 3 gates the tree they make.
 
 **If `dev` has moved:** compare `025d763b8` with the new merge base over `src/` and `docs/design/lowering-ir.md`. Nothing changed: go on. Otherwise the new merge base is the base of every comparison: run its A/A, re-read each candidate whose files changed against the notes' **Sites**, **Differs** and **Trap**, take census numbers from the new tree and never from the trial, and record every commit again.
 
@@ -70,7 +73,7 @@ Lane `claude/simplify-lowering`, cut from `origin/dev`. T1 lands first, then T2;
 **Acceptance:** the test files equal those of `claude/slv-recorder`; A/A 0/0/0; every mutant of the notes' table red, the unchanged compiler green; `/ci-gate` on the pushed tip.
 
 - **T1. The recorder** — `src/Sharpy.Compiler.Tests/CodeGen/EmittedCodeIdentityTests.cs` with its partial files, helper classes and two probe directories. Cherry-pick the 11 commits. Its rules, its channels, what is unstable at the base (#2914, #2752) and what it cannot see are in the notes' section "The recorder (T1)"; they bind.
-  - **Mutations:** the notes' table, by channel. They ran on `claude/slv-ci-38`, `-48`, `-49` and `-55`; with equal test files those runs count. A channel changed in flight needs its mutant again.
+  - **Mutations:** the notes' table, by channel. They ran on `claude/slv-ci-38`, `-48`, `-49` and `-55`. Since `-38` the recorder has gained inputs and no longer runs a lowering pass on that pass's own output, so its four IR mutants run again on the landed files; the other runs count while the test files equal `claude/slv-recorder`. The two mutants that ran locally run once on GitHub. A channel changed in flight needs its mutant again.
   - Totality: a store field the reader cannot read and a server request without a question fail a test, so a new store cannot be missed.
 
 ### Phase 2: the candidates
@@ -123,3 +126,53 @@ None blocks the plan: each default is what the trial tree does.
 ## Class trackers this plan may post cells to
 
 - #2443 (a consumer works out a fact that another stage recorded), #2457 (a guard that does not see its class), #2914 (order), #2876 (stack depth). The defects found while planning are filed. For any other class the lead finds the tracker. No implementer runs `gh issue create`.
+
+## Verification Summary
+
+**Result:** PASS WITH CORRECTIONS
+**Adequacy:** N/A
+**Verified on:** 2026-12-25 @ 76f6516d7 (product claims against 025d763b8 and the trial tree 0d9107156)
+**Plan file:** `docs/process/plans/plan-607bbb.md`
+
+### Paraphrase
+- **Changes:** first a test harness that records everything a compilation finds out, not only its C#: diagnostics as reported and as kept, facts, symbols, IR, log, language-server answers, warm builds, public surface. Then 80 small commits in nine groups over disjoint files remove 2,323 lines of copied or dead code in `Lowering/` and `Semantic/Validation/`; each must record the same as the base. The commits exist already; the implementer cherry-picks them and carries over the trial's gate where the tree is equal. · **Today:** one rule is spelled in several validators and lowering arms, and the recorder of plan-fc5ee1 sees the C# and the diagnostics only. · **Could not paraphrase:** none
+
+### Corrections Made
+- **Pending rows:** B3.9, the r84 cells and the joined tree were `pending` → 0/0/0 (ci-53, ci-54, ci-55); the whole solution was cited at an earlier join → 89,719 passed, 0 failed, 10 skipped @ 0d9107156 (run 51694418855). Every row was filled from an annotation read here.
+- **Carry-over (Implementation):** only the product tree had to equal the trial's → the test tree outside `CodeGen/` too, because D2's scans read it. Both JOIN commits are recorded again: their trials lack B3.9, so equality cannot hold.
+- **Scans per commit:** nothing said that the trial's filter leaves out `ScopeMeaningDifferentialTests` and `InitializerDependencyDifferentialTests` → said in all three files; B4.1 and B4.4 run them.
+- **D8:** the list of allocations lacked B1.5, B4.2, B5.5 and B6.2 → added; none is per expression.
+- **T1, mutations:** "with equal test files those runs count", but most ran on an older recorder → the four IR mutants run again, since that channel's reader changed after them.
+- **Coverage account** of `src/Sharpy.Compiler/Semantic/Validation/OperatorValidator.cs:472` and `:474`: "the type checker reports first" → dead by proof, `BinaryOperatorToDunder` maps neither operator.
+- **Notes, "What it cannot see":** added run-time, CLI and REPL behaviour, the order of files in a list, duplicates before the merge, one file's `SemanticBinding` after an abort, leg b without facts, API only tests call, instance identity of a pass; and, for later slices, a renamed store.
+- **Notes, mutants:** two added, which ran here (below).
+
+### Adequacy
+- N/A: no bug input. The contract is D1; the harness is T1.
+
+### Scope & convergence
+- **Group:** one · **Alone:** no — required? no · **Gates:** 1
+- **Generator:** not required by §11: no defect matrix; the recorder's axes are found by reflection
+- **Trackers named:** #2443, #2457, #2914, #2876 · **Fidelity rows:** none needed
+
+### Falsifiability
+- **Recorder, diagnostics:** mutation named and run (ci-38, ci-48, ci-55); exemption not subject; positive control yes; by-direction n/a
+- **Recorder, variants:** no mutant was seen by them alone. Run here: one word of the SPY0708 text for a member inside a block: 52 inputs, all variants. The gap was in the mutants, not in the variants
+- **Recorder, `CodeGenInfo`:** no mutant of its own. Run here: a local's `OriginalName`: 5,602 of 6,836 inputs, that channel only
+- **Recorder, totality:** run here: a store of a type no rule writes, added to `SemanticInfo`: 3 tests red, 81 green; restored by `cp`, `cmp` equal
+- **Recorder, IR, log, language server, warm, surface:** each has a mutant that only its channel sees (annotations of ci-38 read)
+- **Scans:** each scan's set in both trees and planted callers (notes); three helpers have no scan of their callers, as at the base
+
+### Warnings
+- **Small savings:** B3.8 (8 lines) and B4.6 (6) were dropped as too small, while B1.11 (7), B1.10 and B2.3 (8 each) stay. Reading them, each states one rule once and none is harder to read; the bar is uneven, not the result.
+- **Q4** is sound as defaulted: one assembly, no cycle, no test forbids it.
+- **Module order:** `sharpyc project` lists files in an order that differs between two runs of the base (#2914). Compare such output sorted.
+- **Codex: not run (logged out).**
+
+### Missing Steps Added
+- The four IR mutants again and the two new ones once on GitHub (T1); the two left-out test classes for B4.1 and B4.4.
+
+### Unchecked Claims
+- The 320 programs through Release builds, and the planted-caller table: read, not repeated. T7 repeats the scan table.
+- The recorder's branch has had no whole-solution run; T1's `/ci-gate` is that run. Its own class ran here: 85 passed, 36 s.
+- What was run on both compilers: 1,260 programs made by crossing fixtures, 101 projects of several files, 21 written for the candidates, and nesting to the depths of D10: no difference. Equal output says nothing of lines no program ran; for those every product diff was read.

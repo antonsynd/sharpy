@@ -1,6 +1,6 @@
 # Notes for plan-607bbb — Lowering and Validation simplification: the work list
 
-NOT a plan. This is the work list `docs/process/plans/plan-607bbb.md` decides over: 67 candidates in 80 commits, 2,323 product lines net. Each was proposed by a read-only reviewer, attacked by two skeptics who did not propose it (one for behaviour, one for tests that pin the source), built as one commit on a scratch branch, and compared with the base 025d763b8 by the recorder (B3.9 and the joined tree: still `pending` in the coverage file). The gate and the line coverage of every commit are in `docs/process/plans/coverage-plan-607bbb.md`.
+NOT a plan. This is the work list `docs/process/plans/plan-607bbb.md` decides over: 67 candidates in 80 commits, 2,323 product lines net. Each was proposed by a read-only reviewer, attacked by two skeptics who did not propose it (one for behaviour, one for tests that pin the source), built as one commit on a scratch branch, and compared with the base 025d763b8 by the recorder. The gate and the line coverage of every commit are in `docs/process/plans/coverage-plan-607bbb.md`.
 
 The trial commits are pushed and can be cherry-picked; the plan's D2 says what the implementer still adds. Everything needed is here or on those branches:
 
@@ -97,7 +97,7 @@ A new caller of a helper, planted:
 
 ## The gate of a commit
 
-There is one job per commit on GitHub, on a throwaway branch `claude/slv-ci-<n>`, never merged. Its only file is a workflow; read one with `git show origin/claude/slv-ci-51:.github/workflows/slv-recorder.yml`, which also names the scan classes. It records the base once, records every commit, compares each with the base, and, where the run says "scans", runs the source-scanning classes and the unit tests of `Lowering/` and `Semantic/Validation/` (2,485 tests). A commit that does not hold the recorder is first joined with the recorder's tip by `git merge-tree --write-tree` and `git commit-tree`; no working tree is touched. On the lane the recorder is an ancestor and no join is needed. Recording takes about 14 minutes on a 4-core runner; up to 17 jobs ran at once. The trial runs held no mutant: the mutants ran on branches of their own (below). On the lane each run also holds one mutant of the compiler, which must differ.
+There is one job per commit on GitHub, on a throwaway branch `claude/slv-ci-<n>`, never merged. Its only file is a workflow; read one with `git show origin/claude/slv-ci-51:.github/workflows/slv-recorder.yml`, which also names the scan classes. It records the base once, records every commit, compares each with the base, and, where the run says "scans", runs the source-scanning classes and the unit tests of `Lowering/` and `Semantic/Validation/` (2,485 tests). Its filter leaves out `ScopeMeaningDifferentialTests` and `InitializerDependencyDifferentialTests`; B4.1 and B4.4 need them, and in the trial only the whole-solution runs held them. A commit that does not hold the recorder is first joined with the recorder's tip by `git merge-tree --write-tree` and `git commit-tree`; no working tree is touched. On the lane the recorder is an ancestor and no join is needed. Recording takes about 14 minutes on a 4-core runner; up to 17 jobs ran at once. The trial runs held no mutant: the mutants ran on branches of their own (below). On the lane each run also holds one mutant of the compiler, which must differ.
 
 Green is all of: `EMIT-IDENTITY … differing=0 missing=0 problems=0` over the full input set, the scans `rc=0`, and the coverage row of the commit accounted for. A partial comparison (one leg, one filter) proves nothing about the inputs left out and gates nothing.
 
@@ -109,7 +109,8 @@ Green is all of: `EMIT-IDENTITY … differing=0 missing=0 problems=0` over the f
 |---|---|
 | `OUT` | the directory to record into |
 | `BASE` | an earlier record to compare with |
-| `LEGS`, `FILTER` | a subset of the legs; a regular expression over input ids |
+| `LEGS`, `PROBES`, `FILTER` | a subset of the legs; of the probes; a regular expression over input ids |
+| `COMPARE` | `base\|new`: compare two existing records, record nothing |
 | `PARTIAL=1` | allow comparing two partial records of one subset |
 | `AA=1` | both records come from one source |
 | `JOBS` | degree of parallelism |
@@ -132,12 +133,23 @@ Build first. `/abs/new/summary.txt` holds the result line and `/abs/new/compare.
 - What only a Release build does. An empty name in backticks stops a Debug build at an assertion (#2916); 320 such programs were compared through Release builds of the base and of the trial tree 3cd82f317: equal.
 - The order of two reports of one validator that no input draws together. `crowded` and the probes r69 to r83 narrow this; they do not close it.
 - What a statement does that no input runs: the coverage file lists 51 unreached and 20 partly reached ones, each with an account.
-- The final assembly: it stops after emission, so SPY0908 is no channel. `/ci-gate` covers it.
+- The final assembly: it stops after emission, so SPY0908, what a program does when it runs, what the CLI prints around a result, and what the REPL executes are no channels. `/ci-gate` covers them.
+- The order of the files in one list of diagnostics: the text is grouped by file and sorted by path.
+- A duplicate inside a validator's own bag before the bags are merged; and the `SemanticBinding` of a single file when type checking aborts.
+- Facts and IR in leg b: it holds units, emitter calls and diagnostics only. Leg a compiles the same fixtures with facts.
+- Public or internal API that only unit tests call; and whether a lowering pass returns the same instance when it runs again.
 - Time, memory and the depth at which the stack overflows. D8 and D10 are checked by reading and by measuring.
 - 4 of the 230 report sites of `Semantic/Validation/`: `ModuleLevelValidator.cs:134`, `PropertyValidator.cs:338`, `SourceGeneratorValidator.cs:246`, `ValidationPipeline.cs:136` (run 51669257604).
 - The project `src/Sharpy.Stdlib.Tests/Spy/tests.spyproj` is an input; the test-framework project of the CLI's end-to-end tests and the seeds of the name-resolution sweep are not.
 
-**Mutants.** 29 mutants, all seen; none by the variants alone. The first round missed five (two checks swapped, children visited first, two missing base calls, a late stop): the leg `crowded` and the probes r69 to r84 come from them. The recorder of the last plan would have seen 7, and not 19; for 2 the log does not say, and the 29th was not tried on it.
+**Mutants.** 29 mutants on GitHub, all seen; none of those by the variants alone. Two more close that gap and the one of `CodeGenInfo`; they ran locally at c9a810ac2, each against an equal partial record of 6,836 inputs (legs c, probes, wrong, crowded, limits, warm and the variants 076):
+
+- `DeclarationPositionValidator.MemberMessage`, `"inside a block"` becomes `"within a block"`: 52 inputs differ, all of them variants. No input of another leg draws that text, and B9.5 replaces the report that carries it.
+- `LocalNameAllocator`, `OriginalName = varSym.Name` becomes `varSym.Name + "_"`: 5,602 inputs differ, in the channel `SemanticBinding._codeGenInfo` and nowhere else.
+
+So the variants earn their place. In a full base record (quoted names and numbers taken out of the texts) they alone draw 501 of 1,784 diagnostic texts, 8 of 349 codes and 2,273 of 12,386 orders of two neighbouring reports. 32 of the 501 are a validator's; 263 are the type checker's, which slices 2 and 3 change, and 140 the parser's.
+
+Of the 29, the first round missed five (two checks swapped, children visited first, two missing base calls, a late stop): the leg `crowded` and the probes r69 to r84 come from them. The recorder of the last plan would have seen 7, and not 19; for 2 the log does not say, and the 29th was not tried on it.
 
 | Channel | Mutants (branches `claude/slv-ci-38`, `-48`, `-49`, `-55`) |
 |---|---|
@@ -726,6 +738,7 @@ Not candidates yet: no skeptic has read them. "Checked" means that the cited lin
 
 **For every later slice**
 
+- The recorder writes stores and fields under their own names. A slice that renames or moves one sees a difference in every input that fills it, and its plan must say how such a commit is compared.
 - Two scans of a helper's callers do not exist (the table above). A slice that merges walks of nested bodies should plant a caller first.
 - `ReadPositionRoster_StatementSubclasses_MatchModuleLevelValidator` does not read a default arm (#2457).
 - `SwitchArmScan` reads arms by name and method: moving a switch means re-pointing a fact, which D3 does not cover.
