@@ -289,12 +289,7 @@ internal class VarianceValidator : SemanticValidatorBase
             }
 
             // The last type argument is the return type (covariant position: same as context)
-            if (typeAnnotation.TypeArguments.Length > 0)
-            {
-                var returnArg = typeAnnotation.TypeArguments[typeAnnotation.TypeArguments.Length - 1];
-                CheckTypeInPosition(returnArg, variantParams, position, invariantHost, context);
-            }
-
+            CheckTypeInPosition(typeAnnotation.TypeArguments[^1], variantParams, position, invariantHost, context);
             return;
         }
 
@@ -302,11 +297,14 @@ internal class VarianceValidator : SemanticValidatorBase
         // declared type parameters to determine their variance. A type the symbol table does not know
         // gets NO opinion (null): guessing "invariant" for an unresolved name would refuse legal
         // declarations whose generic simply has not been resolved here.
-        var typeParamVariances = LookupTypeParameterVariances(typeAnnotation.Name, context);
+        // `list`/`set`/`dict` resolve here through the BuiltinRegistry, which reads variance off the
+        // CLR type — so this validator and `TypeChecker.TypeArgumentsSatisfyVariance` agree on what
+        // `list[T]` admits by construction, from one declaration (#1748).
+        var typeParams = context.SymbolTable.LookupType(typeAnnotation.Name)?.TypeParameters;
 
         for (int i = 0; i < typeAnnotation.TypeArguments.Length; i++)
         {
-            if (typeParamVariances is not { } variances || i >= variances.Length)
+            if (typeParams == null || i >= typeParams.Count)
             {
                 // Unknown declaration: carry the context through unchanged, as the two-valued model did.
                 CheckTypeInPosition(
@@ -314,8 +312,7 @@ internal class VarianceValidator : SemanticValidatorBase
                 continue;
             }
 
-            var argVariance = variances[i];
-            var effectivePosition = CombineVariance(position, argVariance);
+            var effectivePosition = CombineVariance(position, typeParams[i].Variance);
 
             // The host is the NEAREST enclosing generic whose argument position is invariant — the one
             // whose spelling the message quotes, and the one the user would change.
@@ -326,31 +323,6 @@ internal class VarianceValidator : SemanticValidatorBase
             CheckTypeInPosition(
                 typeAnnotation.TypeArguments[i], variantParams, effectivePosition, effectiveHost, context);
         }
-    }
-
-    /// <summary>
-    /// Looks up the declared type parameter variances for a named generic type.
-    /// Returns null if the type is not found or has no type parameters.
-    /// </summary>
-    private static System.Collections.Immutable.ImmutableArray<TypeParameterVariance>?
-        LookupTypeParameterVariances(string typeName, SemanticContext context)
-    {
-        // `list`/`set`/`dict` resolve here through the BuiltinRegistry, which reads variance off the
-        // CLR type — so this validator and `TypeChecker.TypeArgumentsSatisfyVariance` agree on what
-        // `list[T]` admits by construction, from one declaration (#1748).
-        var typeSymbol = context.SymbolTable.LookupType(typeName);
-        if (typeSymbol != null && typeSymbol.TypeParameters.Count > 0)
-        {
-            var builder = System.Collections.Immutable.ImmutableArray.CreateBuilder<TypeParameterVariance>(
-                typeSymbol.TypeParameters.Count);
-            foreach (var tp in typeSymbol.TypeParameters)
-            {
-                builder.Add(tp.Variance);
-            }
-            return builder.MoveToImmutable();
-        }
-
-        return null;
     }
 
     /// <summary>
