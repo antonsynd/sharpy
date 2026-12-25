@@ -171,7 +171,7 @@ internal sealed partial class LoweringPass
 
         var children = LowerChildren(statement, semanticInfo, state);
         if (loweredDecoratorArguments.Count > 0)
-            children = loweredDecoratorArguments.ToImmutable().AddRange(children);
+            children = children.AddRange(loweredDecoratorArguments.ToImmutable());
 
         // A `match None:` scrutinee carries the typed-null cast on the IR (P82 #2443, migrates
         // _matchScrutineeLowerings).
