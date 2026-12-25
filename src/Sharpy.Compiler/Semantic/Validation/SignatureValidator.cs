@@ -407,69 +407,22 @@ internal class SignatureValidator : SemanticValidatorBase
             return;
 
         // Parameter 1 is 'self' — validated elsewhere
-        var excTypeParam = funcDef.Parameters[1];
-        var excValParam = funcDef.Parameters[2];
-        var excTbParam = funcDef.Parameters[3];
+        RequireOptional(funcDef.Parameters[1], "'type?' or 'object?'", BuiltinNames.Type, BuiltinNames.Object);
+        RequireOptional(funcDef.Parameters[2], "'Exception?'", "Exception");
+        RequireOptional(funcDef.Parameters[3], "'object?'", BuiltinNames.Object);
 
-        // exc_type: type? or object?
-        if (excTypeParam.Type != null && !IsValidExcTypeAnnotation(excTypeParam.Type))
+        void RequireOptional(Parameter param, string expected, params string[] typeNames)
         {
+            if (param.Type is not { } annotation
+                || (annotation.IsOptional && annotation.TypeArguments.Length == 0 && typeNames.Contains(annotation.Name)))
+                return;
+
             AddError(_context,
-                $"Parameter '{excTypeParam.Name}' of '{protocol.DunderName}' on '{owningType.Name}' must be 'type?' or 'object?', got '{TypeAnnotationHelper.GetName(excTypeParam.Type)}'.",
-                excTypeParam.LineStart, excTypeParam.ColumnStart,
+                $"Parameter '{param.Name}' of '{protocol.DunderName}' on '{owningType.Name}' must be {expected}, got '{TypeAnnotationHelper.GetName(annotation)}'.",
+                param.LineStart, param.ColumnStart,
                 code: DiagnosticCodes.Semantic.ProtocolMissingMethod,
-                span: excTypeParam.Span ?? funcDef.Span);
+                span: param.Span ?? funcDef.Span);
         }
-
-        // exc_val: Exception?
-        if (excValParam.Type != null && !IsValidExcValAnnotation(excValParam.Type))
-        {
-            AddError(_context,
-                $"Parameter '{excValParam.Name}' of '{protocol.DunderName}' on '{owningType.Name}' must be 'Exception?', got '{TypeAnnotationHelper.GetName(excValParam.Type)}'.",
-                excValParam.LineStart, excValParam.ColumnStart,
-                code: DiagnosticCodes.Semantic.ProtocolMissingMethod,
-                span: excValParam.Span ?? funcDef.Span);
-        }
-
-        // exc_tb: object?
-        if (excTbParam.Type != null && !IsValidExcTbAnnotation(excTbParam.Type))
-        {
-            AddError(_context,
-                $"Parameter '{excTbParam.Name}' of '{protocol.DunderName}' on '{owningType.Name}' must be 'object?', got '{TypeAnnotationHelper.GetName(excTbParam.Type)}'.",
-                excTbParam.LineStart, excTbParam.ColumnStart,
-                code: DiagnosticCodes.Semantic.ProtocolMissingMethod,
-                span: excTbParam.Span ?? funcDef.Span);
-        }
-    }
-
-    private static bool IsValidExcTypeAnnotation(TypeAnnotation annotation)
-    {
-        // Accept 'type?' or 'object?' (both must be nullable)
-        if (!annotation.IsOptional)
-            return false;
-        if (annotation.TypeArguments.Length != 0)
-            return false;
-        return annotation.Name == BuiltinNames.Type || annotation.Name == BuiltinNames.Object;
-    }
-
-    private static bool IsValidExcValAnnotation(TypeAnnotation annotation)
-    {
-        // Accept 'Exception?'
-        if (!annotation.IsOptional)
-            return false;
-        if (annotation.TypeArguments.Length != 0)
-            return false;
-        return annotation.Name == "Exception";
-    }
-
-    private static bool IsValidExcTbAnnotation(TypeAnnotation annotation)
-    {
-        // Accept 'object?'
-        if (!annotation.IsOptional)
-            return false;
-        if (annotation.TypeArguments.Length != 0)
-            return false;
-        return annotation.Name == BuiltinNames.Object;
     }
 
     private void ValidateProtocolParameterCount(FunctionDef funcDef, ProtocolInfo protocol, TypeSymbol owningType)
