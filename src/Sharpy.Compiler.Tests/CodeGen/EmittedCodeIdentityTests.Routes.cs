@@ -183,7 +183,7 @@ public partial class EmittedCodeIdentityTests
         var entry = config.OutputType == "exe" && config.EntryPoint is { } e ? Path.Combine(config.ProjectDirectory, e) : null;
         return new Outcome(result.Diagnostics.GetAll().ToList(), result.GeneratedCSharpFiles, factory.Calls, entry)
         {
-            Detail = DetailOf(result.ProjectModel, result.ImportResolver, options.Features, result.Diagnostics, log, config.ProjectDirectory, workspace),
+            Detail = DetailOf(result.ProjectModel, result.ImportResolver, result.Diagnostics, log, config.ProjectDirectory, workspace),
         };
     }
 

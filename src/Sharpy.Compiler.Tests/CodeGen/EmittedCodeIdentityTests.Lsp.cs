@@ -379,7 +379,7 @@ public partial class EmittedCodeIdentityTests
         var log = new PipelineLogger();
         var compiler = log.Compiler = new ProjectCompiler(log, workspace.NewRegistry(references), ProjectOptionsMerge.Merge(options, incremental: false));
         var result = compiler.AnalyzeProject(config, CancellationToken.None);
-        var detail = DetailOf(result.ProjectModel, null, options.Features, result.Diagnostics, log, config.ProjectDirectory, workspace);
+        var detail = DetailOf(result.ProjectModel, null, result.Diagnostics, log, config.ProjectDirectory, workspace);
         return detail with { Text = detail.Text + answers.Replace(workspace.Normalize(config.ProjectDirectory), "<DIR>", StringComparison.Ordinal) };
     }
 }
