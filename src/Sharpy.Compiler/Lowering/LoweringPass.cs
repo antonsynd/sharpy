@@ -100,11 +100,7 @@ internal sealed partial class LoweringPass
         // A defer lowers to an explicit scope-exit guard rather than an opaque wrapper (E2 #1056,
         // migrates the defer transform). The suite-split/LIFO nesting stays emitter-side.
         if (statement is DeferStatement deferStatement)
-        {
-            var guard = LowerDefer(deferStatement, semanticInfo, state);
-            state.Index[deferStatement] = guard;
-            return guard;
-        }
+            return state.Indexed(deferStatement, LowerDefer(deferStatement, semanticInfo, state));
 
         // __qualname__'s nesting: a class contributes `C.`, a function `f.<locals>.` (Python's
         // spelling), to everything declared inside it. The switch is deliberately partial: only the
@@ -128,10 +124,8 @@ internal sealed partial class LoweringPass
             && AugmentedCollectionAssignment.Classify(assignment, semanticInfo.GetExpressionType(assignment.Target))?.ClrName
                 is { } mutationMethod)
         {
-            var mutation = new IrCollectionMutation(mutationMethod, SpanOf(assignment),
-                LowerChildren(assignment, semanticInfo, state));
-            state.Index[assignment] = mutation;
-            return mutation;
+            return state.Indexed(assignment, new IrCollectionMutation(mutationMethod, SpanOf(assignment),
+                LowerChildren(assignment, semanticInfo, state)));
         }
 
         // A payload store into a narrowed Optional slot re-wraps (R-T; P82 #2443, migrates
@@ -147,19 +141,16 @@ internal sealed partial class LoweringPass
             var assignmentOperator = semanticInfo.GetOperatorLoweringForIr(storeAssignment);
             if (OptionalStoreWrapOf(storeAssignment, semanticInfo, state) is { } wrapAs)
             {
-                var storeWrap = new IrOptionalStoreWrap(wrapAs,
+                return state.Indexed(storeAssignment, new IrOptionalStoreWrap(wrapAs,
                     assignmentOperator?.Kind ?? OperatorLoweringKind.Native, assignmentOperator?.NarrowTo,
-                    SpanOf(storeAssignment), LowerChildren(storeAssignment, semanticInfo, state));
-                state.Index[storeAssignment] = storeWrap;
-                return storeWrap;
+                    SpanOf(storeAssignment), LowerChildren(storeAssignment, semanticInfo, state)));
             }
 
             if (assignmentOperator is not null)
             {
-                var operatorAssignment = new IrOperatorAssignment(assignmentOperator.Kind, assignmentOperator.NarrowTo,
-                    SpanOf(storeAssignment), LowerChildren(storeAssignment, semanticInfo, state));
-                state.Index[storeAssignment] = operatorAssignment;
-                return operatorAssignment;
+                return state.Indexed(storeAssignment, new IrOperatorAssignment(
+                    assignmentOperator.Kind, assignmentOperator.NarrowTo,
+                    SpanOf(storeAssignment), LowerChildren(storeAssignment, semanticInfo, state)));
             }
 
             if (storeAssignment.Operator == AssignmentOperator.Assign
@@ -202,14 +193,10 @@ internal sealed partial class LoweringPass
             var plans = verdicts
                 .Select((v, i) => new IrHandlerPlan(!v.IsUnreachable, v.TypeReachable, alternations[i]))
                 .ToImmutableArray();
-            var planned = new IrPlannedTry(plans, SpanOf(tryStatement), children);
-            state.Index[tryStatement] = planned;
-            return planned;
+            return state.Indexed(tryStatement, new IrPlannedTry(plans, SpanOf(tryStatement), children));
         }
 
-        var ir = new IrOpaqueStatement(statement, SpanOf(statement), children);
-        state.Index[statement] = ir;
-        return ir;
+        return state.Indexed(statement, new IrOpaqueStatement(statement, SpanOf(statement), children));
     }
 
     /// <summary>
@@ -289,9 +276,8 @@ internal sealed partial class LoweringPass
         foreach (var bodyStatement in withStatement.Body)
             children.Add(LowerStatement(bodyStatement, semanticInfo, state));
 
-        var ir = new IrOpaqueStatement(withStatement, SpanOf(withStatement), children.ToImmutable());
-        state.Index[withStatement] = ir;
-        return ir;
+        return state.Indexed(withStatement,
+            new IrOpaqueStatement(withStatement, SpanOf(withStatement), children.ToImmutable()));
     }
 
     private static IrExpression LowerExpression(Expression expression, SemanticInfo semanticInfo, LoweringState state)
@@ -369,8 +355,7 @@ internal sealed partial class LoweringPass
         if (state.WrappedElements.Remove(expression, out var elementWrapAs))
             ir = new IrOptionalWrappedElement(elementWrapAs, ir.Type, ir.Span, ImmutableArray.Create<IrNode>(ir));
 
-        state.Index[expression] = ir;
-        return ir;
+        return state.Indexed(expression, ir);
     }
 
     /// <summary>
@@ -721,6 +706,13 @@ internal sealed partial class LoweringPass
         public SemanticBinding SemanticBinding { get; }
 
         public Dictionary<Node, IrNode> Index { get; } = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>Records <paramref name="ir"/> as the node <paramref name="ast"/> lowered to, and returns it.</summary>
+        public T Indexed<T>(Node ast, T ir) where T : IrNode
+        {
+            Index[ast] = ir;
+            return ir;
+        }
 
         /// <summary>
         /// Tuple-literal elements an unpacking assignment stores into a narrowed Optional target, marked
