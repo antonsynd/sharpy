@@ -285,11 +285,9 @@ internal partial class ProjectCompiler
                 rewritten ??= ir.Modules.ToBuilder();
                 rewritten[i] = optimized;
                 folds ??= new Dictionary<Expression, IrConstant>(ReferenceEqualityComparer.Instance);
-                IrPassManager.CollectFoldedConstants(optimized, folds);
                 loops ??= new Dictionary<Expression, IrLoweredLoop>(ReferenceEqualityComparer.Instance);
-                IrPassManager.CollectOptimizedComprehensions(optimized, loops);
                 stackLiterals ??= new HashSet<ListLiteral>(ReferenceEqualityComparer.Instance);
-                IrPassManager.CollectStackAllocatedLiterals(optimized, stackLiterals);
+                IrPassManager.CollectResults(optimized, folds, loops, stackLiterals);
             }
         }
 
