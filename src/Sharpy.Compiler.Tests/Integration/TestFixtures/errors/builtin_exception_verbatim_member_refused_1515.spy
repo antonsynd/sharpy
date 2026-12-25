@@ -1,5 +1,0 @@
-def main() -> None:
-    try:
-        raise ValueError("boom")
-    except ValueError as e:
-        print(e.Message)
