@@ -259,7 +259,7 @@ internal static class ExhaustivenessHelper
         return caseName;
     }
 
-    private static HashSet<string> CollectUnguardedCoveredCases(
+    public static HashSet<string> CollectUnguardedCoveredCases(
         IEnumerable<(Pattern Pattern, Expression? Guard)> arms, SemanticInfo semanticInfo)
     {
         var coveredCases = new HashSet<string>();
