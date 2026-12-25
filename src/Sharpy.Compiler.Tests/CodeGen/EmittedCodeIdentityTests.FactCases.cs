@@ -34,6 +34,15 @@ public partial class EmittedCodeIdentityTests
         StoresOf(typeof(SemanticBinding)).Should().Contain(["_codeGenInfo", "_variableTypes"]);
     }
 
+    /// <summary>Every request that a handler of the language server answers is asked, or a row says why not.</summary>
+    [Fact]
+    public void EveryRequestOfTheLanguageServer_IsAskedOrHasAReason()
+    {
+        var known = Questions.Keys.Concat(FollowUps.Keys).Concat(Unasked.Keys).ToList();
+        known.Should().OnlyHaveUniqueItems();
+        Handlers().Select(h => h.Request).Distinct().Should().BeEquivalentTo(known);
+    }
+
     private sealed class Unreadable
     {
 #pragma warning disable CS0649 // never assigned: the walk reads the declaration
@@ -204,9 +213,9 @@ public partial class EmittedCodeIdentityTests
         var two = Record("two", "== SemanticInfo\n# SemanticInfo._expressionTypes (1)\nName@1:1 = str\n== log\ninfo x\n");
         var comparison = Compare(one, two, sameCompiler: false);
         comparison.Problems.Should().BeEmpty();
-        comparison.Differing.Should().HaveSameCount(RequiredGroups);
+        comparison.Differing.Should().HaveSameCount(AllGroups);
         comparison.FullReport().Should().Contain("[store SemanticInfo._expressionTypes]").And.Contain("-Name@1:1 = int\n+Name@1:1 = str\n")
-            .And.Contain("channel store SemanticInfo._expressionTypes: " + RequiredGroups.Length);
+            .And.Contain("channel store SemanticInfo._expressionTypes: " + AllGroups.Length);
 
         File.Delete(EmitRecord.FactsPathOf(two.Directory, two.Inputs.First().Value.Facts!));
         two.Problems("two", requireFull: true).Should().ContainSingle().Which.Should().Contain("facts");

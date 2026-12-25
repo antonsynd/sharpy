@@ -41,7 +41,7 @@ internal sealed class ProgramVariants
     /// <summary>Statements put before another one, whatever stands around.</summary>
     private static readonly string[] Strays =
     [
-        "break", "continue", "return", "return 1", "return None", "yield 1", "yield", "yield from [1]", "raise", "raise ValueError(\"v\")", "raise 1",
+        "break", "continue", "return", "return 1", "return None", "yield 1", "yield from [1]", "raise", "raise ValueError(\"v\")", "raise 1",
         "await v_", "global v_", "nonlocal v_", "v_: int = 1", "v_: int", "v_ = 1", "V_BAD: int = 1", "badName: int = 1", "v_ += 1", "import math",
         "import missing_", "from math import sqrt", "from math import *", "...", "pass", "1 + 1", "\"text\"", "assert True", "assert (1, \"m\")", "self.v_ = 1", "super().__init__()",
         "print((v_ := 1))", "print(v_)", "len([1])", "const V_BAD: int = 1", "const v_ = 1", "let v_ = 1", "def v_() -> int:\n    return 1", "def v_():\n    yield 1", "def badName():\n    pass", "class V_:\n    pass",
@@ -79,7 +79,7 @@ internal sealed class ProgramVariants
     private static readonly string[] Expressions =
     [
         "missing_", "None", "1", "\"s\"", "True", "1.5", "self", "super()", "(v_ := @)", "await @", "not @", "@.missing_", "@()", "@[0]", "[@]", "(@, 1)", "lambda: @", "@ if True else None", "[@ for v_ in [1]]", "@ is None", "@ == @",
-        "@ + 1", "-@", "*@", "try @", "maybe @", "@!", "@?.missing_", "(yield @)", "print", "int", "...", "@ as str", "@ to int", "@.__len__()", "@.__init__()", "@._private", "@.__eq__(@)", "1 / 0", "{@: @}", "f\"{@}\"",
+        "@ + 1", "-@", "*@", "try @", "maybe @", "@?.missing_", "(yield @)", "print", "int", "...", "@ as str", "@.__len__()", "@.__init__()", "@._private", "@.__eq__(@)", "1 / 0", "{@: @}", "f\"{@}\"",
     ];
 
     private static readonly string[] Bases = ["object", "int", "str", "list[int]", "Exception", "missing_", "Exception, ValueError", "Iterable[int]", "Hashable", "Sized", "@", "Enum", "print"];

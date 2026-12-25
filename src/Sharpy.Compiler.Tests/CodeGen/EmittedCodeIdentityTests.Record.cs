@@ -32,7 +32,7 @@ public partial class EmittedCodeIdentityTests
     /// One input of a record; its text is the file <c>inputs/&lt;id&gt;.txt</c>, and <paramref name="Facts"/> the digest
     /// that names its facts, a file they share with every input that left the same.
     /// </summary>
-    private sealed record Recorded(string Group, string? Probe, int Units, string Hash, IReadOnlyList<string> Failures, string? Facts = null);
+    private sealed record Recorded(string Group, string? Probe, int Units, string Hash, IReadOnlyList<string> Failures, string? Facts = null, int Errors = 0);
 
     /// <summary>
     /// A record: a directory with this manifest and one text file per input, so that <c>diff -r</c> reads two of them.
@@ -138,6 +138,7 @@ public partial class EmittedCodeIdentityTests
             var emitting = Inputs.Values.Where(i => i.Units > 0).Select(i => i.Group).ToHashSet(StringComparer.Ordinal);
             return RequiredSeen.Except(Seen, StringComparer.Ordinal).Select(s => $"no input was emitted with {s}")
                 .Concat(RequiredGroups.Except(emitting, StringComparer.Ordinal).Select(g => $"no input of '{g}' emitted a unit"))
+                .Concat(RefusedGroups.Except(Inputs.Values.Where(i => i.Errors > 0).Select(i => i.Group), StringComparer.Ordinal).Select(g => $"no input of '{g}' was refused"))
                 .Concat(MissingSurfaceControls(Surface).Select(c => $"the public surface lacks its control {c}"))
                 .Concat(SourceControls.Where(s => !Sources.ContainsKey(s)).Select(s => $"the source checksums lack {s}"));
         }

@@ -104,6 +104,7 @@ public partial class EmittedCodeIdentityTests
                 current = To(section switch
                 {
                     "types" or "log" => section,
+                    _ when section.StartsWith("lsp ", StringComparison.Ordinal) => section,
                     _ when section.EndsWith(" bag", StringComparison.Ordinal) => "diagnostics of the files",
                     _ => "stores",
                 });

@@ -1,3 +1,4 @@
+using Sharpy.Compiler.Project;
 using System.Text.RegularExpressions;
 using Sharpy.TestInfrastructure.Integration;
 
@@ -46,7 +47,7 @@ public partial class EmittedCodeIdentityTests
     }
 
     private static IEnumerable<Seed> SeedsOf(TestFixtureInfo fixture) => fixture.IsMultiFile
-        ? Directory.EnumerateFiles(fixture.SpyFilePath, "*.spy", SearchOption.AllDirectories)
+        ? SourceGlob.EnumerateSourceFiles(fixture.SpyFilePath, "*.spy", SearchOption.AllDirectories)
             .Select(f => new Seed(fixture, f, File.ReadAllText(f), $"{fixture.TestName}/{Path.GetRelativePath(fixture.SpyFilePath, f).Replace('\\', '/')}"))
         : [new Seed(fixture, fixture.SpyFilePath, File.ReadAllText(fixture.SpyFilePath), fixture.TestName)];
 
@@ -61,7 +62,7 @@ public partial class EmittedCodeIdentityTests
             if (!fixture.IsMultiFile)
                 return CompileSource(id, Path.GetFileName(seed.File), source, passed, ReferencesOf(fixture), ws);
             var copy = Path.Combine(ws.Sources, id);
-            foreach (var file in Directory.EnumerateFiles(fixture.SpyFilePath, "*.spy", SearchOption.AllDirectories))
+            foreach (var file in SourceGlob.EnumerateSourceFiles(fixture.SpyFilePath, "*.spy", SearchOption.AllDirectories))
             {
                 var target = Path.Combine(copy, Path.GetRelativePath(fixture.SpyFilePath, file));
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);

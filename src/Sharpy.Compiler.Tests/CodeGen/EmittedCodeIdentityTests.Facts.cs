@@ -34,6 +34,9 @@ public partial class EmittedCodeIdentityTests
         IReadOnlyDictionary<string, string> clrSymbols = new Dictionary<string, string>();
         if (model is not null)
         {
+            // A project whose imports form a ring stops before the log's first line.
+            if (model.DependencyGraph is { } graph)
+                PinBuildOrder(graph);
             var also = new List<object>();
             if (resolver is not null)
                 also.Add(resolver);
