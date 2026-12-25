@@ -9,7 +9,7 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 /// <summary>The input set: which program is compiled, in which configuration, by which route.</summary>
 public partial class EmittedCodeIdentityTests
 {
-    private static readonly string[] AllLegs = ["a", "b", "c", "d", "probes"];
+    private static readonly string[] AllLegs = ["a", "b", "c", "d", "probes", "variants"];
 
     /// <summary>The groups a full record must hold at least one emitting input of.</summary>
     private static readonly string[] RequiredGroups =
@@ -55,6 +55,15 @@ public partial class EmittedCodeIdentityTests
     {
         public string? Probe { get; init; }
         public bool IsLarge { get; init; }
+
+        /// <summary>What the input's text says of its origin.</summary>
+        public string? Note { get; init; }
+
+        /// <summary>
+        /// A broken program may crash the base compiler. The crash is then part of its text, and no failure: a record of
+        /// the base would otherwise never be green.
+        /// </summary>
+        public bool MayFail { get; init; }
     }
 
     private static List<Input> SelectInputs(Settings settings)
@@ -82,6 +91,7 @@ public partial class EmittedCodeIdentityTests
         "c" => fixtures.Where(IsSingleFileWithTests).Select(ReplInput)
             .Concat(probes.Where(p => !p.IsProject).Select(p => ProbeInput(p, "c/probes", "c: probes", p.Asked.WithBothSwitchesOff()))),
         "d" => probes.Where(IsOwnProbe).Select(p => ProbeInput(p, "d", "d: t1 programs", p.Asked)),
+        "variants" => VariantInputs(fixtures),
         "probes" => probes.Where(p => !IsOwnProbe(p)).Select(p => ProbeInput(p, "probes", "probes", p.Asked)),
         _ => throw new ArgumentOutOfRangeException(nameof(leg), leg, "not a leg"),
     };
