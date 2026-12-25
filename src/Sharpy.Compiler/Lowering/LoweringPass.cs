@@ -608,7 +608,7 @@ internal sealed partial class LoweringPass
             receiver,
             ImmutableArray.Create(argument),
             semanticInfo.GetIndexAccessLoweringForIr(indexAccess),
-            semanticInfo.GetExpressionType(indexAccess),
+            null,
             SpanOf(indexAccess));
     }
 
