@@ -191,28 +191,12 @@ internal class SignatureValidator : SemanticValidatorBase
         if (annotation.Name == "Self")
             return annotation.IsOptional || annotation.IsCSharpNullable;
 
-        foreach (var arg in annotation.TypeArguments)
-        {
-            if (AnnotationMentionsSelf(arg))
-                return true;
-        }
-        return false;
+        return annotation.TypeArguments.Any(AnnotationMentionsSelf);
     }
 
     /// <summary>Whether a <c>Self</c> appears anywhere in <paramref name="annotation"/>.</summary>
-    private static bool AnnotationMentionsSelf(TypeAnnotation? annotation)
-    {
-        if (annotation == null)
-            return false;
-        if (annotation.Name == "Self")
-            return true;
-        foreach (var arg in annotation.TypeArguments)
-        {
-            if (AnnotationMentionsSelf(arg))
-                return true;
-        }
-        return false;
-    }
+    private static bool AnnotationMentionsSelf(TypeAnnotation annotation)
+        => annotation.Name == "Self" || annotation.TypeArguments.Any(AnnotationMentionsSelf);
 
     private void ValidateMethodSignature(FunctionDef funcDef, TypeSymbol owningType)
     {
@@ -226,9 +210,9 @@ internal class SignatureValidator : SemanticValidatorBase
             ValidateOperatorSignature(funcDef, owningType);
         }
         // Check protocol dunders
-        else if (ProtocolRegistry.IsProtocolDunder(methodName))
+        else if (ProtocolRegistry.GetProtocol(methodName) is { } protocol)
         {
-            ValidateProtocolSignature(funcDef, owningType);
+            ValidateProtocolSignature(funcDef, protocol, owningType);
         }
         // Reject unknown dunders
         else if (DunderDetector.IsDunderMethod(methodName))
@@ -307,11 +291,7 @@ internal class SignatureValidator : SemanticValidatorBase
                 span: funcDef.Span);
         }
 
-        // Validate return type if we have the annotation
-        if (funcDef.ReturnType != null)
-        {
-            ValidateOperatorReturnType(funcDef, methodName, owningType.Name);
-        }
+        ValidateOperatorReturnType(funcDef, methodName, owningType.Name);
     }
 
     private void ValidateOperatorReturnType(FunctionDef funcDef, string methodName, string owningTypeName)
@@ -345,14 +325,8 @@ internal class SignatureValidator : SemanticValidatorBase
 
     #region Protocol Signature Validation
 
-    private void ValidateProtocolSignature(FunctionDef funcDef, TypeSymbol owningType)
+    private void ValidateProtocolSignature(FunctionDef funcDef, ProtocolInfo protocol, TypeSymbol owningType)
     {
-        var methodName = funcDef.Name;
-        var protocol = ProtocolRegistry.GetProtocol(methodName);
-
-        if (protocol == null)
-            return;
-
         ValidateProtocolParameterCount(funcDef, protocol, owningType);
         ValidateProtocolReturnType(funcDef, protocol, owningType);
         ValidateProtocolSelfParameter(funcDef, protocol, owningType);
