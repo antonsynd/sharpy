@@ -12,8 +12,9 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 internal sealed class CrowdedPrograms
 {
     /// <summary>
-    /// As many as it takes: of the pairs of statements in one block of <c>Semantic/Validation/</c> that can both report,
-    /// the last thousand programs brought together only a few that the ones before had not.
+    /// Of the 549 pairs of statements in one block of <c>Semantic/Validation/</c> that both report somewhere, 389 report in
+    /// one run with these programs and the wrong ones by hand; without them 82 of 496 did (counted at 025d763b8). Most of
+    /// the rest exclude each other.
     /// </summary>
     internal const int Count = 4000;
 
