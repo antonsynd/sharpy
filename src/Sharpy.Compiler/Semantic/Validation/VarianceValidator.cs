@@ -43,11 +43,11 @@ internal class VarianceValidator : SemanticValidatorBase
             switch (stmt)
             {
                 case ClassDef classDef:
-                    ValidateNoVarianceOnClassOrStruct(classDef.Name, classDef.TypeParameters, stmt, context);
+                    ValidateNoVariance(classDef.TypeParameters, "class/struct", classDef.Name, context);
                     break;
 
                 case StructDef structDef:
-                    ValidateNoVarianceOnClassOrStruct(structDef.Name, structDef.TypeParameters, stmt, context);
+                    ValidateNoVariance(structDef.TypeParameters, "class/struct", structDef.Name, context);
                     break;
 
                 case InterfaceDef interfaceDef:
@@ -88,7 +88,7 @@ internal class VarianceValidator : SemanticValidatorBase
             switch (stmt)
             {
                 case FunctionDef fn:
-                    ValidateNoVarianceOnFunction(fn, isInsideType, context);
+                    ValidateNoVariance(fn.TypeParameters, isInsideType ? "method" : "function", fn.Name, context);
                     // Functions/classes nested inside a function body are not type members.
                     WalkFunctionsForVariance(fn.Body, isInsideType: false, context);
                     break;
@@ -114,37 +114,17 @@ internal class VarianceValidator : SemanticValidatorBase
         }
     }
 
-    /// <summary>
-    /// Rejects variance annotations on a function/method's own type parameters (SPY0417).
-    /// </summary>
-    private void ValidateNoVarianceOnFunction(FunctionDef fn, bool isMethod, SemanticContext context)
-    {
-        foreach (var typeParam in fn.TypeParameters)
-        {
-            if (typeParam.Variance != TypeParameterVariance.None)
-            {
-                var kind = isMethod ? "method" : "function";
-                AddError(context,
-                    $"Type parameter '{typeParam.Name}' cannot have variance annotation on {kind} '{fn.Name}'",
-                    typeParam.LineStart, typeParam.ColumnStart,
-                    code: DiagnosticCodes.Validation.VarianceNotAllowed,
-                    span: typeParam.Span);
-            }
-        }
-    }
-
-    private void ValidateNoVarianceOnClassOrStruct(
-        string typeName,
+    /// <summary>Rejects variance on the type parameters of a declaration that admits none (SPY0417).</summary>
+    private void ValidateNoVariance(
         System.Collections.Immutable.ImmutableArray<TypeParameterDef> typeParams,
-        Statement stmt,
-        SemanticContext context)
+        string hostKind, string hostName, SemanticContext context)
     {
         foreach (var typeParam in typeParams)
         {
             if (typeParam.Variance != TypeParameterVariance.None)
             {
                 AddError(context,
-                    $"Type parameter '{typeParam.Name}' cannot have variance annotation on class/struct '{typeName}'",
+                    $"Type parameter '{typeParam.Name}' cannot have variance annotation on {hostKind} '{hostName}'",
                     typeParam.LineStart, typeParam.ColumnStart,
                     code: DiagnosticCodes.Validation.VarianceNotAllowed,
                     span: typeParam.Span);
