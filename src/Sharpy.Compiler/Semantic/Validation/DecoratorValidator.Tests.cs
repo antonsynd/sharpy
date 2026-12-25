@@ -342,9 +342,6 @@ internal partial class DecoratorValidator
         // Fixtures cannot be combined with other test-family decorators.
         foreach (var other in function.Decorators)
         {
-            if (other.Name == DecoratorNames.TestFixture)
-                continue;
-
             if (other.Name == DecoratorNames.Test
                 || other.Name == DecoratorNames.TestParametrize
                 || other.Name == DecoratorNames.TestSkip

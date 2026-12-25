@@ -106,7 +106,8 @@ internal partial class DecoratorValidator
     /// </summary>
     private void ValidateVirtualOnObjectOverride(FunctionDef method, string typeName)
     {
-        if (!method.Decorators.Any(d => d.Name == DecoratorNames.Virtual))
+        var virtualDecorator = method.Decorators.FirstOrDefault(d => d.Name == DecoratorNames.Virtual);
+        if (virtualDecorator == null)
             return;
 
         // These dunders always generate 'override' on Object methods
@@ -128,9 +129,6 @@ internal partial class DecoratorValidator
 
         if (csharpName != null)
         {
-            var virtualDecorator = method.Decorators.FirstOrDefault(d => d.Name == DecoratorNames.Virtual);
-            if (virtualDecorator == null)
-                return;
             AddWarning(
                 $"@virtual is redundant on '{method.Name}' in '{typeName}' — " +
                 $"it always overrides {csharpName}. The @virtual decorator will be ignored.",

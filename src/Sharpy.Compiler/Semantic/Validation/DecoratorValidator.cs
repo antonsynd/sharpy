@@ -36,9 +36,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
 
     public override void VisitFunctionDef(FunctionDef node)
     {
-        var definitionName = _containingType != null
-            ? $"{_containingType.Name}.{node.Name}"
-            : node.Name;
+        var definitionName = NestedDefinitionName(node.Name);
         ValidateDecorators(node.Decorators, definitionName);
         ValidateAccessModifierDecorators(node.Decorators, node.Name, definitionName);
         ValidateReadonlyNotOnNonProperty(node.Decorators, definitionName, "function");
@@ -140,9 +138,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
 
     public override void VisitPropertyDef(PropertyDef node)
     {
-        var definitionName = _containingType != null
-            ? $"{_containingType.Name}.{node.Name}"
-            : node.Name;
+        var definitionName = NestedDefinitionName(node.Name);
         ValidateDecorators(node.Decorators, definitionName);
         ValidateAccessModifierDecorators(node.Decorators, node.Name, definitionName);
         ValidateReadonlyOnProperty(node, definitionName);
@@ -155,9 +151,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
 
     public override void VisitEventDef(EventDef node)
     {
-        var definitionName = _containingType != null
-            ? $"{_containingType.Name}.{node.Name}"
-            : node.Name;
+        var definitionName = NestedDefinitionName(node.Name);
         ValidateDecorators(node.Decorators, definitionName);
         ValidateAccessModifierDecorators(node.Decorators, node.Name, definitionName);
         ValidateTestDecoratorNotOnType(node.Decorators, definitionName, "event");
@@ -363,21 +357,14 @@ internal partial class DecoratorValidator : ValidatingAstWalker
             // Reject unknown decorators — C# attributes must use @[...] syntax
             if (!AllKnownDecorators.Contains(decorator.Name))
             {
-                var suggestedName = SuggestBracketSyntax(decorator);
                 AddError(
-                    $"Unknown decorator '@{decorator.Name}'. To apply a .NET attribute, use {suggestedName} syntax.",
+                    $"Unknown decorator '@{decorator.Name}'. To apply a .NET attribute, use @[{decorator.Name}] syntax.",
                     decorator.LineStart,
                     decorator.ColumnStart,
                     code: DiagnosticCodes.Validation.UnknownDecorator,
                     span: decorator.Span);
-                continue;
             }
         }
-    }
-
-    private static string SuggestBracketSyntax(Decorator decorator)
-    {
-        return $"@[{decorator.Name}]";
     }
 
     /// <summary>
