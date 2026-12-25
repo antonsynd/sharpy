@@ -105,8 +105,6 @@ public class StaticStateConformanceTests
                 "All known decorator names, initialized inline and read-only.",
             [("Sharpy.Compiler.Semantic.Validation.DecoratorValidator", "InvalidOnInterface")] =
                 "Decorators invalid on interfaces, initialized inline and read-only.",
-            [("Sharpy.Compiler.Semantic.Validation.DecoratorValidator", "UnsupportedDecorators")] =
-                "Unsupported decorator→message map, initialized inline and read-only.",
             [("Sharpy.Compiler.Shared.CSharpKeywords", "All")] =
                 "Set of C# reserved keywords for identifier escaping, initialized inline.",
             [("Sharpy.Compiler.Shared.SelfMatchingBuiltins", "Names")] =
