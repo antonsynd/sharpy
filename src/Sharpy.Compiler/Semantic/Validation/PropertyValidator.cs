@@ -261,7 +261,7 @@ internal class PropertyValidator : SemanticValidatorBase
         {
             ValidateInitOnlyFunctionStyle(typeName, propDef);
             ValidateAbstractPropertyBody(typeName, propDef);
-            ValidateFinalNotWithAbstractOrVirtual(typeName, propDef);
+            ValidateFinalNotWithAbstractOrVirtual(_context, "Property", propDef.Name, typeName, propDef, propDef.Decorators);
             ValidatePropertyOverride(declaration, typeName, propDef, typeSymbol);
             ValidatePropertyObservers(typeName, propDef, isInterface: false);
         }
@@ -538,37 +538,6 @@ internal class PropertyValidator : SemanticValidatorBase
                 $"@abstract property '{propDef.Name}' in '{typeName}' must have '...' (ellipsis) body",
                 propDef.LineStart, propDef.ColumnStart,
                 code: DiagnosticCodes.Validation.AbstractPropertyMustHaveEllipsisBody,
-                span: propDef.Span);
-        }
-    }
-
-    /// <summary>
-    /// Rule 6: @final cannot be combined with @abstract or @virtual.
-    /// </summary>
-    private void ValidateFinalNotWithAbstractOrVirtual(string typeName, PropertyDef propDef)
-    {
-        bool isFinal = propDef.Decorators.Any(d => d.Name == DecoratorNames.Final);
-        if (!isFinal)
-            return;
-
-        bool isAbstract = Shared.MemberClassification.HasAbstractDecorator(propDef.Decorators);
-        bool isVirtual = propDef.Decorators.Any(d => d.Name == DecoratorNames.Virtual);
-
-        if (isAbstract)
-        {
-            AddError(_context,
-                $"Property '{propDef.Name}' in '{typeName}' cannot be both @final and @abstract",
-                propDef.LineStart, propDef.ColumnStart,
-                code: DiagnosticCodes.Validation.FinalWithAbstractOrVirtual,
-                span: propDef.Span);
-        }
-
-        if (isVirtual)
-        {
-            AddError(_context,
-                $"Property '{propDef.Name}' in '{typeName}' cannot be both @final and @virtual",
-                propDef.LineStart, propDef.ColumnStart,
-                code: DiagnosticCodes.Validation.FinalWithAbstractOrVirtual,
                 span: propDef.Span);
         }
     }
