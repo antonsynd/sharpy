@@ -37,6 +37,7 @@ internal sealed class ProgramVariants
     }
 
     private const string New = "v_";
+    private static readonly string Salt = System.Environment.GetEnvironmentVariable("SLV_SALT") ?? "";
 
     /// <summary>Statements put before another one, whatever stands around.</summary>
     private static readonly string[] Strays =
@@ -102,7 +103,7 @@ internal sealed class ProgramVariants
     {
         if (source.Contains('\r') || new CompilerApi().Parse(source) is not { Success: true, Ast: { } module })
             return [];
-        var made = new ProgramVariants(source, place => Fnv(name + "|" + place));
+        var made = new ProgramVariants(source, place => Fnv(Salt + name + "|" + place));
         made.Visit(module, "", null, null);
         made.WholeProgram(module);
         return made._best.Select(b => new Variant(b.Key, b.Value.Rank, b.Value.Edits));
