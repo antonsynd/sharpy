@@ -1,0 +1,165 @@
+# Throwaway: records single commits with EmittedCodeIdentityTests side by side. Lives only on claude/slv-ci-* branches.
+name: SLV recorder
+on:
+  push:
+    branches: [ "claude/slv-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  base:
+    name: base record
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "c9a810ac27fec1ecc44141d730cf00331da68b86", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - run: dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - name: Record
+      env:
+        SHARPY_EMIT_IDENTITY_OUT: ${{ runner.temp }}/base
+        SHARPY_EMIT_IDENTITY_LEGS: "wrong,limits"
+        SHARPY_EMIT_IDENTITY_FILTER: "r84_"
+      run: |
+        dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_"  --logger "console;verbosity=normal" > "$RUNNER_TEMP/test.log" 2>&1 || { tail -60 "$RUNNER_TEMP/test.log"; exit 1; }
+        grep -a "^recorded" "$RUNNER_TEMP/test.log"; cat "$RUNNER_TEMP/base/summary.txt"; du -sh "$RUNNER_TEMP/base"
+        grep -q 'problems=0' "$RUNNER_TEMP/base/summary.txt"
+        tar -C "$RUNNER_TEMP" -cf - base | zstd -T0 -3 -q -c > "$RUNNER_TEMP/base.tar.zst"; ls -l "$RUNNER_TEMP/base.tar.zst"
+    - uses: actions/upload-artifact@v7
+      with: { name: base-record, path: "${{ runner.temp }}/base.tar.zst", retention-days: 3, compression-level: 0, if-no-files-found: error }
+  step:
+    name: ${{ matrix.key }} ${{ matrix.sha }}
+    needs: base
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 17
+      matrix:
+        include:
+        - { key: "h1-44380d5@44380d56d", sha: "cec5d62576884e2e3dd89bba9b49fcadc741f176" }
+        - { key: "h1-293c071@293c07172", sha: "baccb83985441f0d3af5615b70dbbcacb9ad0c34" }
+        - { key: "h1-8ae7d8b@8ae7d8bfc", sha: "c271e349f68924ed4ad79ac39a8d1cfb9049ccea" }
+        - { key: "h1-6b09050@6b0905053", sha: "932b4928e75f8dd856b753d3a3e5d6fe1e5a3d7b" }
+        - { key: "h1-52fb4f7@52fb4f714", sha: "bcf2672edfed093ef963b2c05d796f0ce05a8c97" }
+        - { key: "h1-4255ff7@4255ff759", sha: "a46534753414ee513176801abc5c5dca287e213d" }
+        - { key: "h1-0eb0e76@0eb0e7611", sha: "5e552a4b09acd81a0ce48c9a87102db3c5da635d" }
+        - { key: "h1-46b46ed@46b46ed1e", sha: "dc36c823935a64879adfd9e27d1971e998964d78" }
+        - { key: "h1-5738fe2@5738fe2cb", sha: "e4feb8153598941f4196ad29d6c8ab509c6aacd6" }
+        - { key: "h1-71e3975@71e3975b1", sha: "c50d8085d5fac6ba9f010645af72b0cd18a1dac3" }
+        - { key: "h2-3d77429@3d7742959", sha: "7a400225d96c08095f1e4293505d70d8f57ed9f0" }
+        - { key: "h2-a377a64@a377a64df", sha: "a3a71bf65700e0080e9710e2d3a2aff1d3f06ff3" }
+        - { key: "h2-f0dc826@f0dc82696", sha: "58365a3051d0500ed2dc95e39abc46b03a8f942e" }
+        - { key: "h2-f354d2d@f354d2d27", sha: "c9e1d69a40a9fb97618f391c02aed4bcf3a8bc75" }
+        - { key: "h2-d2addea@d2addea8a", sha: "784731eded4cc32f1afdcb07a1523d287f1faf36" }
+        - { key: "h2-a075900@a07590060", sha: "5cc969618ae4d47fcf5fdb81e51f082c7985eef2" }
+        - { key: "h2-d2d7004@d2d700458", sha: "33cac3b4d4f7c715af21f7c80a1b807506091dee" }
+        - { key: "h2-603dd17@603dd172c", sha: "0c703897f1ec70b7c47cd87ecd8168e85d18d6bb" }
+        - { key: "h2-a34af7e@a34af7eee", sha: "860bb5c5eb7b59ac8e5f552bc1ce0481097f7d46" }
+        - { key: "k3-48a239b@48a239bb0", sha: "6f649638ae3d4fc9871633d7452fd00edbe49711" }
+        - { key: "k3-15caf73@15caf73ab", sha: "f6d732a4b6644001e0093747f0bfc54caebc0b09" }
+        - { key: "k3-1678fc1@1678fc16c", sha: "e360f258277908d9c475323954872f1e1def0546" }
+        - { key: "k3-2380951@23809510e", sha: "3d2d0d4885861aae04dae0c63a5e4c2ee7daacdf" }
+        - { key: "k3-9ad8bb0@9ad8bb0ec", sha: "907632be40ddbcf54792b56d7058584c57e481d4" }
+        - { key: "k3-2084b73@2084b73f7", sha: "019aedd681442aa4fc032fcaa6d0158a05ea611b" }
+        - { key: "k3-0d4eeae@0d4eeae6c", sha: "02674a09f2c2c486b4eb64ce67a7d2314efa27f9" }
+        - { key: "k3-547ab45@547ab45ce", sha: "af202eb26e23e4299233955fd2aa9f8675c5fd8c" }
+        - { key: "k3-b7f1e28@b7f1e286d", sha: "61b2e43836c85c75bd6ef2a6a4fc31ad71083976" }
+        - { key: "k3-8c8dbfe@8c8dbfe1a", sha: "897cf9550400b320164f18341253bbb04169a12c" }
+        - { key: "k4-9097e8b@9097e8b67", sha: "a07f41a81c063e84b07e817015f5e52c66e399ec" }
+        - { key: "k4-ad9cc94@ad9cc94fa", sha: "dcd97e2686f3101f30e6a0ee290527940a03376b" }
+        - { key: "k4-070420f@070420fef", sha: "d6dd4841784c304c7237fcbc2678d62ee8d9a156" }
+        - { key: "k4-951632c@951632c91", sha: "ed03a1d52f497246bff735eb8a09f42064173d7f" }
+        - { key: "k4-65a66a7@65a66a73a", sha: "dbbce34006407052707aa30ef51f821943596d0e" }
+        - { key: "k4-ae8f54a@ae8f54ae2", sha: "5f651b9107313c206c7fe7bc44734a86818a20bc" }
+        - { key: "k4-97bb810@97bb810ef", sha: "9e3da2f5de83bedc0f86c6484c247bdfafdca8fe" }
+        - { key: "k4-efb1681@efb16810d", sha: "b88fabe8add51bcb9beada0a67463f8f5efd657c" }
+        - { key: "h5-08a57a2@08a57a264", sha: "b1fde188a9058521037d8c5de5d7e43e526384c2" }
+        - { key: "h5-b877097@b87709729", sha: "d49f93b46431c3a5b49cfaa3b29c4e6cb5a940e4" }
+        - { key: "h5-2bbc53f@2bbc53f46", sha: "5bed4ac6c16234ae38b595c95bfbe4437593f692" }
+        - { key: "h5-e16c120@e16c12062", sha: "657181423eb6e4874205a315bc9055438e9a0599" }
+        - { key: "h5-6c6b9d3@6c6b9d35d", sha: "81e9e41b38b7e9e361d525a9dd19b16542af9545" }
+        - { key: "h5-dca15ca@dca15ca01", sha: "8e8014221a09966f2bf3b0a369a177d3fc78f960" }
+        - { key: "h5-f78b188@f78b18820", sha: "58266231cb948ab1681a5c1bea90ef933cc69a99" }
+        - { key: "h6-8af07b2@8af07b2c0", sha: "af0a5c77db6a877d43d9d22eb5bbadcee7fb31a8" }
+        - { key: "h6-6de2f40@6de2f40e2", sha: "025ae59668aecbb9c3df991463170c1b76ee5798" }
+        - { key: "h6-bd022c7@bd022c7e6", sha: "c8fbf68ef97505340508f7f8e6addd69a84fec4e" }
+        - { key: "h6-d1f191a@d1f191a4b", sha: "de25afa0828720443325b244b61d8e4eb2c90279" }
+        - { key: "h6-ae6488a@ae6488a02", sha: "a2543646c4cb8d9eca82e494bf49e021af71e8ad" }
+        - { key: "h6-ea1601a@ea1601add", sha: "45b5afd35a7b3dc3ad1fdae1f3f3a48726199ad0" }
+        - { key: "h6-02b044f@02b044fc1", sha: "25b5eb0c43a783a719c8526b5af3a78e76bcb51d" }
+        - { key: "h6-82ae38e@82ae38e0f", sha: "c94ed21edf253a12120d1c6e5dfc2f586c3f7975" }
+        - { key: "h6-d02a5d6@d02a5d66d", sha: "58e84e709387b47407cb0de29e6beefd0c5a4db3" }
+        - { key: "h6-01be19c@01be19c75", sha: "76e43cdb8111acd404d53a585985e7a47c52478e" }
+        - { key: "h7-041366e@041366eaf", sha: "23d41f5ea128644fbaf690ca327fb94440654a4b" }
+        - { key: "h7-da66339@da66339d7", sha: "a9f6a3a2685ab12edc60a3a5afe8673baf85087a" }
+        - { key: "h7-2b4e93f@2b4e93f56", sha: "5726f18832abe9eb4662720ba41789e02b6151c5" }
+        - { key: "h7-917d471@917d4712c", sha: "7a422c2042447f453d49e66b08e6001378a5d7cf" }
+        - { key: "h7-3984600@398460073", sha: "ef50d9f5310599267335e81952b2423e3f266a67" }
+        - { key: "h7-4eef0c1@4eef0c1a3", sha: "4dc5b02ce103a39b1ece892e6b674a0a4e4f23cc" }
+        - { key: "h8-992b786@992b7864f", sha: "d32122ddd44db1ff650521e5d31bc69d51ea8810" }
+        - { key: "h8-aeca34b@aeca34b85", sha: "167d2ea05687d817b4b65894bae693ae82e6c810" }
+        - { key: "h8-679b727@679b727bd", sha: "b8287318875aa4d5931468ce822b2e1ee0f6906d" }
+        - { key: "h8-dfaeb46@dfaeb4660", sha: "ab06e46bdd2f8dc8180264e00154e8e79fd85ab7" }
+        - { key: "h8-41523c1@41523c140", sha: "c51601235f2aa568752d9227a0720856b8a9ff5f" }
+        - { key: "h8-f9beb9f@f9beb9fd5", sha: "1f18634e00f22b25e6019ba9b278c2558dd4e156" }
+        - { key: "h8-624ced1@624ced143", sha: "7d266abce0ac7d85837d0ae27d2e48da86bc8ab2" }
+        - { key: "h8-35bddd0@35bddd05c", sha: "f9bda33a87adc506edc27340a8ad1d639c3834be" }
+        - { key: "h8-5b9020e@5b9020ea5", sha: "1f19c4d14399c9265ebef8a0d10d32a6d8436ce1" }
+        - { key: "h9-2f02971@2f0297129", sha: "95a692c3fa4c5001a71a8159aea8dfeda344d26d" }
+        - { key: "h9-c485bec@c485bec9c", sha: "3531a82a9190f445cd4c5c2064c4935933da85d4" }
+        - { key: "h9-7b45265@7b45265e5", sha: "ba079d705bf1d9c0f9c90dcec75810708d0a4a58" }
+        - { key: "h9-cde241b@cde241bf2", sha: "6c89ac94055141a440071794b4720985f1d15273" }
+        - { key: "h9-75ba61e@75ba61efa", sha: "8909c305a7482015309a8226c01a10a7654b3252" }
+        - { key: "h9-e62cc19@e62cc191a", sha: "ca91faa9b5b0eaf9abbddd5f857fea985cf4f5ea" }
+        - { key: "h9-6745e82@6745e826c", sha: "3c692ebc9ca44792b4d9cb004b575a0cfc1e23ca" }
+        - { key: "h9-7d7fcfc@7d7fcfcbd", sha: "5220753fce32c8a08aa39655ff059db62abc3c7e" }
+        - { key: "h9-f196ef8@f196ef8d5", sha: "8650553fba004c2e423b9bc850f11287f08385c9" }
+        - { key: "j2-1@f9ee60a81", sha: "5e95db7b8a0168721b5e48c8c026608209dc15db" }
+        - { key: "j2-tip@e40913436", sha: "a05ee1ca4ac380abba5d1ba3726c12874023b118" }
+        - { key: "j3-tip@131760d0b", sha: "806d5443c91eb3fa29a93d5951c83025ea5cb2ec" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "${{ matrix.sha }}", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - run: dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - uses: actions/download-artifact@v8
+      with: { name: base-record, path: "${{ runner.temp }}" }
+    - name: Record and compare
+      env:
+        SHARPY_EMIT_IDENTITY_OUT: ${{ runner.temp }}/new
+        SHARPY_EMIT_IDENTITY_BASE: ${{ runner.temp }}/base
+        SHARPY_EMIT_IDENTITY_LEGS: "wrong,limits"
+        SHARPY_EMIT_IDENTITY_FILTER: "r84_"
+        SHARPY_EMIT_IDENTITY_PARTIAL: "1"
+      run: |
+        zstd -dc "$RUNNER_TEMP/base.tar.zst" | tar -C "$RUNNER_TEMP" -xf -
+        rc=0
+        [ "${{ matrix.sha }}" != "c9a810ac27fec1ecc44141d730cf00331da68b86" ] || export SHARPY_EMIT_IDENTITY_AA=1
+        dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_" --logger "console;verbosity=normal" > "$RUNNER_TEMP/test.log" 2>&1 || rc=$?
+        id="$(cat "$RUNNER_TEMP/new/summary.txt" 2>/dev/null | head -1)"
+        grep -a "^recorded" "$RUNNER_TEMP/test.log" || tail -60 "$RUNNER_TEMP/test.log"
+        echo "::notice title=SLV-GATE ${{ matrix.key }}::rc=$rc $id"
+        [ $rc = 0 ] || echo "::error title=SLV-DIFF ${{ matrix.key }}::$(head -c 6000 "$RUNNER_TEMP/new/compare.txt" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+        echo "SLV-GATE key=${{ matrix.key }} sha=${{ matrix.sha }} rc=$rc $id"
+        head -c 60000 "$RUNNER_TEMP/new/compare.txt" || true
+        [ $rc = 0 ] && echo "$id" | grep -q 'differing=0 missing=0 problems=0'
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with: { name: "compare-${{ matrix.key }}", path: "${{ runner.temp }}/new/compare.txt", retention-days: 3 }
