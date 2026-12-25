@@ -1,5 +1,7 @@
+using System.Collections.Immutable;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
+using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Compiler.Semantic.Validation;
 
@@ -42,7 +44,7 @@ internal class UnusedImportValidator : ValidatingAstWalker
                         {
                             var localName = alias.AsName ?? alias.Name;
                             _importedNames[localName] = new ImportInfo(
-                                alias.Name, localName, alias.LineStart, alias.ColumnStart, alias.Span);
+                                alias.Name, alias.LineStart, alias.ColumnStart, alias.Span);
                         }
                     }
                     break;
@@ -52,7 +54,7 @@ internal class UnusedImportValidator : ValidatingAstWalker
                     {
                         var localName = alias.AsName ?? GetTopLevelName(alias.Name);
                         _importedNames[localName] = new ImportInfo(
-                            alias.Name, localName, alias.LineStart, alias.ColumnStart, alias.Span);
+                            alias.Name, alias.LineStart, alias.ColumnStart, alias.Span);
                     }
                     break;
                 default:
@@ -68,7 +70,8 @@ internal class UnusedImportValidator : ValidatingAstWalker
         // A namespace import used ONLY by a bracket attribute (@[dll_import(...)]) has no identifier
         // reference, but it is what brings the attribute's type into scope. DecoratorValidator
         // (Order 60, runs before this Order 430) recorded, per bracket attribute, the imported .NET
-        // namespace it resolved through; an import whose C# namespace is one of those is used (#1429).
+        // namespace it resolved through. An import is used when its own namespace, spelled by
+        // DottedModulePath, is one of those (#1429).
         var bracketAttributeNamespaces = new HashSet<string>(
             context.SemanticInfo.GetAllBracketAttributeResolvedNamespaces(), StringComparer.Ordinal);
 
@@ -80,7 +83,7 @@ internal class UnusedImportValidator : ValidatingAstWalker
 
             if (bracketAttributeNamespaces.Count > 0
                 && bracketAttributeNamespaces.Contains(
-                    DecoratorValidator.ConvertModuleNameToNamespace(info.OriginalName)))
+                    ModuleIdentifiers.DottedModulePath(info.OriginalName)))
                 continue;
 
             AddWarning(
@@ -104,35 +107,27 @@ internal class UnusedImportValidator : ValidatingAstWalker
     // Collect decorator names and type annotation references
     public override void VisitFunctionDef(FunctionDef node)
     {
-        foreach (var decorator in node.Decorators)
-            _referencedNames.Add(decorator.Name);
-        foreach (var param in node.Parameters)
-        {
-            if (param.Type != null)
-                CollectReferencesFromTypeAnnotation(param.Type, _referencedNames);
-        }
-        if (node.ReturnType != null)
-            CollectReferencesFromTypeAnnotation(node.ReturnType, _referencedNames);
+        CollectDecoratorNames(node.Decorators);
+        CollectReferencesFromParameters(node.Parameters);
+        CollectReferencesFromTypeAnnotation(node.ReturnType);
         CollectReferencesFromTypeParameters(node.TypeParameters);
         base.VisitFunctionDef(node);
     }
 
     public override void VisitClassDef(ClassDef node)
     {
-        foreach (var decorator in node.Decorators)
-            _referencedNames.Add(decorator.Name);
+        CollectDecoratorNames(node.Decorators);
         foreach (var baseType in node.BaseClasses)
-            CollectReferencesFromTypeAnnotation(baseType, _referencedNames);
+            CollectReferencesFromTypeAnnotation(baseType);
         CollectReferencesFromTypeParameters(node.TypeParameters);
         base.VisitClassDef(node);
     }
 
     public override void VisitStructDef(StructDef node)
     {
-        foreach (var decorator in node.Decorators)
-            _referencedNames.Add(decorator.Name);
+        CollectDecoratorNames(node.Decorators);
         foreach (var baseType in node.BaseClasses)
-            CollectReferencesFromTypeAnnotation(baseType, _referencedNames);
+            CollectReferencesFromTypeAnnotation(baseType);
         CollectReferencesFromTypeParameters(node.TypeParameters);
         base.VisitStructDef(node);
     }
@@ -140,9 +135,21 @@ internal class UnusedImportValidator : ValidatingAstWalker
     public override void VisitInterfaceDef(InterfaceDef node)
     {
         foreach (var baseIface in node.BaseInterfaces)
-            CollectReferencesFromTypeAnnotation(baseIface, _referencedNames);
+            CollectReferencesFromTypeAnnotation(baseIface);
         CollectReferencesFromTypeParameters(node.TypeParameters);
         base.VisitInterfaceDef(node);
+    }
+
+    private void CollectDecoratorNames(ImmutableArray<Decorator> decorators)
+    {
+        foreach (var decorator in decorators)
+            _referencedNames.Add(decorator.Name);
+    }
+
+    private void CollectReferencesFromParameters(ImmutableArray<Parameter> parameters)
+    {
+        foreach (var param in parameters)
+            CollectReferencesFromTypeAnnotation(param.Type);
     }
 
     /// <summary>
@@ -153,75 +160,58 @@ internal class UnusedImportValidator : ValidatingAstWalker
     /// traversal, not a missing reduction: the BARE spelling was affected too, which is what a
     /// neutral control showed and what makes it a separate defect rather than the same one.
     /// </summary>
-    private void CollectReferencesFromTypeParameters(
-        System.Collections.Immutable.ImmutableArray<TypeParameterDef> typeParameters)
+    private void CollectReferencesFromTypeParameters(ImmutableArray<TypeParameterDef> typeParameters)
     {
         foreach (var typeParam in typeParameters)
         {
             foreach (var constraint in typeParam.Constraints)
             {
                 if (constraint is TypeConstraint typeConstraint)
-                    CollectReferencesFromTypeAnnotation(typeConstraint.Type, _referencedNames);
+                    CollectReferencesFromTypeAnnotation(typeConstraint.Type);
             }
 
-            if (typeParam.DefaultType != null)
-                CollectReferencesFromTypeAnnotation(typeParam.DefaultType, _referencedNames);
+            CollectReferencesFromTypeAnnotation(typeParam.DefaultType);
         }
     }
 
     public override void VisitVariableDeclaration(VariableDeclaration node)
     {
-        if (node.Type != null)
-            CollectReferencesFromTypeAnnotation(node.Type, _referencedNames);
+        CollectReferencesFromTypeAnnotation(node.Type);
         base.VisitVariableDeclaration(node);
     }
 
     public override void VisitTypeAlias(TypeAlias node)
     {
-        if (node.Type != null)
-            CollectReferencesFromTypeAnnotation(node.Type, _referencedNames);
+        CollectReferencesFromTypeAnnotation(node.Type);
         base.VisitTypeAlias(node);
     }
 
     public override void VisitPropertyDef(PropertyDef node)
     {
-        foreach (var decorator in node.Decorators)
-            _referencedNames.Add(decorator.Name);
-        if (node.Type != null)
-            CollectReferencesFromTypeAnnotation(node.Type, _referencedNames);
-        if (node.ReturnType != null)
-            CollectReferencesFromTypeAnnotation(node.ReturnType, _referencedNames);
-        foreach (var param in node.Parameters)
-        {
-            if (param.Type != null)
-                CollectReferencesFromTypeAnnotation(param.Type, _referencedNames);
-        }
+        CollectDecoratorNames(node.Decorators);
+        CollectReferencesFromTypeAnnotation(node.Type);
+        CollectReferencesFromTypeAnnotation(node.ReturnType);
+        CollectReferencesFromParameters(node.Parameters);
         base.VisitPropertyDef(node);
     }
 
     public override void VisitEventDef(EventDef node)
     {
-        foreach (var decorator in node.Decorators)
-            _referencedNames.Add(decorator.Name);
-        if (node.Type != null)
-            CollectReferencesFromTypeAnnotation(node.Type, _referencedNames);
-        foreach (var param in node.Parameters)
-        {
-            if (param.Type != null)
-                CollectReferencesFromTypeAnnotation(param.Type, _referencedNames);
-        }
+        CollectDecoratorNames(node.Decorators);
+        CollectReferencesFromTypeAnnotation(node.Type);
+        CollectReferencesFromParameters(node.Parameters);
         base.VisitEventDef(node);
     }
 
     public override void VisitTypeCoercion(TypeCoercion node)
     {
-        CollectReferencesFromTypeAnnotation(node.TargetType, _referencedNames);
+        CollectReferencesFromTypeAnnotation(node.TargetType);
         base.VisitTypeCoercion(node);
     }
 
     public override void VisitTypeCheck(TypeCheck node)
     {
-        CollectReferencesFromTypeAnnotation(node.CheckType, _referencedNames);
+        CollectReferencesFromTypeAnnotation(node.CheckType);
         base.VisitTypeCheck(node);
     }
 
@@ -229,8 +219,7 @@ internal class UnusedImportValidator : ValidatingAstWalker
     {
         foreach (var handler in node.Handlers)
         {
-            if (handler.ExceptionType != null)
-                CollectReferencesFromTypeAnnotation(handler.ExceptionType, _referencedNames);
+            CollectReferencesFromTypeAnnotation(handler.ExceptionType);
         }
         base.VisitTryStatement(node);
     }
@@ -239,7 +228,7 @@ internal class UnusedImportValidator : ValidatingAstWalker
     {
         foreach (var exceptionType in node.ExceptionTypes)
         {
-            CollectReferencesFromTypeAnnotation(exceptionType, _referencedNames);
+            CollectReferencesFromTypeAnnotation(exceptionType);
         }
         base.VisitTryExpression(node);
     }
@@ -257,12 +246,15 @@ internal class UnusedImportValidator : ValidatingAstWalker
     /// Collect references from type annotations (e.g., parameter types, return types, variable types).
     /// Imported types used in annotations should count as used.
     /// </summary>
-    private static void CollectReferencesFromTypeAnnotation(TypeAnnotation typeAnnotation, HashSet<string> refs)
+    private void CollectReferencesFromTypeAnnotation(TypeAnnotation? typeAnnotation)
     {
+        if (typeAnnotation == null)
+            return;
+
         var typeName = typeAnnotation.Name;
         if (!string.IsNullOrEmpty(typeName))
         {
-            refs.Add(typeName);
+            _referencedNames.Add(typeName);
 
             // A module-qualified annotation (`genlib.Base`, `genlib.Holder[str]`) is recorded under
             // its written dotted name, but an `import genlib` is registered under the bare module
@@ -272,14 +264,14 @@ internal class UnusedImportValidator : ValidatingAstWalker
             // reduction GetTopLevelName applies on the import side.
             var topLevel = GetTopLevelName(typeName);
             if (topLevel.Length != typeName.Length)
-                refs.Add(topLevel);
+                _referencedNames.Add(topLevel);
         }
 
         foreach (var typeArg in typeAnnotation.TypeArguments)
         {
-            CollectReferencesFromTypeAnnotation(typeArg, refs);
+            CollectReferencesFromTypeAnnotation(typeArg);
         }
     }
 
-    private record ImportInfo(string OriginalName, string LocalName, int? Line, int? Column, Text.TextSpan? Span);
+    private record ImportInfo(string OriginalName, int? Line, int? Column, Text.TextSpan? Span);
 }

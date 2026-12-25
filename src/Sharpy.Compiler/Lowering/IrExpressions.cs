@@ -10,7 +10,8 @@ namespace Sharpy.Compiler.Lowering;
 /// <see cref="IrNode.Type"/> the type checker inferred, so a backend reads types from the tree
 /// rather than recomputing them.
 /// </summary>
-internal abstract record IrExpression(SemanticType? Type, TextSpan Span) : IrNode(Type, Span);
+internal abstract record IrExpression(SemanticType? Type, TextSpan Span, ImmutableArray<IrNode> Children)
+    : IrNode(Type, Span, Children);
 
 /// <summary>
 /// A lowered equality comparison (<c>==</c>/<c>!=</c>). Carries the emission
@@ -34,7 +35,7 @@ internal sealed record IrEqualityComparison(
     BinaryOpLowering Strategy,
     OperatorLoweringKind Operator,
     SemanticType? Type,
-    TextSpan Span) : IrExpression(Type, Span), IIrOperatorSite
+    TextSpan Span) : IrExpression(Type, Span, ImmutableArray<IrNode>.Empty), IIrOperatorSite
 {
     /// <summary>Always <c>null</c>: the checker records no narrowing on a comparison.</summary>
     public SemanticType? NarrowTo => null;
@@ -60,7 +61,7 @@ internal sealed record IrIndexAccess(
     ImmutableArray<IrExpression> Arguments,
     IndexAccessLowering Strategy,
     SemanticType? Type,
-    TextSpan Span) : IrExpression(Type, Span)
+    TextSpan Span) : IrExpression(Type, Span, ImmutableArray<IrNode>.Empty)
 {
     /// <inheritdoc/>
     public override ImmutableArray<IrNode> Children
@@ -77,53 +78,11 @@ internal sealed record IrIndexAccess(
 }
 
 /// <summary>
-/// A lowered call. Carries the lowering facts that today live node-keyed in
-/// <c>SemanticInfo</c>: the resolved <see cref="Target"/> (<c>_callTargets</c>), the
-/// <see cref="ExtensionDispatch"/> decision (<c>_staticExtensionDispatches</c>) that routes a
-/// shadowed <c>str</c> method to its extension class, and the <see cref="ResolvedClrMemberName"/>
-/// (<c>_resolvedClrMemberNames</c>) that preserves CLR acronym casing without reflecting.
-/// </summary>
-/// <param name="Receiver">The lowered receiver for a method call, or <c>null</c> for a free call.</param>
-/// <param name="Target">The resolved function symbol, when the call bound to one.</param>
-/// <param name="Arguments">The lowered positional arguments.</param>
-/// <param name="ExtensionDispatch">Set when the call must emit as a static extension-method
-/// invocation (<c>global::Ext.Method(receiver, args...)</c>) rather than the instance form.</param>
-/// <param name="ResolvedClrMemberName">The original CLR member name to emit, when acronym casing
-/// must be preserved; otherwise <c>null</c> (ordinary name mangling applies).</param>
-/// <param name="Type">The call's result type.</param>
-/// <param name="Span">The originating source span.</param>
-internal sealed record IrCall(
-    IrExpression? Receiver,
-    FunctionSymbol? Target,
-    ImmutableArray<IrExpression> Arguments,
-    StaticExtensionDispatch? ExtensionDispatch,
-    string? ResolvedClrMemberName,
-    SemanticType? Type,
-    TextSpan Span) : IrExpression(Type, Span)
-{
-    /// <inheritdoc/>
-    public override ImmutableArray<IrNode> Children
-    {
-        get
-        {
-            var builder = ImmutableArray.CreateBuilder<IrNode>(
-                Arguments.Length + (Receiver is null ? 0 : 1));
-            if (Receiver is not null)
-                builder.Add(Receiver);
-            foreach (var argument in Arguments)
-                builder.Add(argument);
-            return builder.ToImmutable();
-        }
-    }
-}
-
-/// <summary>
 /// A lowered member access (<c>obj.member</c>) that carries the member-keyed lowering facts today
 /// held in <c>SemanticInfo</c>: the <see cref="ExtensionDispatch"/> decision
 /// (<c>_staticExtensionDispatches</c>) that routes a shadowed <c>str</c> method to its extension
 /// class, and the <see cref="ResolvedClrMemberName"/> (<c>_resolvedClrMemberNames</c>) that preserves
-/// CLR acronym casing without reflecting. Both are keyed by the member-access node, so they live here
-/// rather than on <see cref="IrCall"/>.
+/// CLR acronym casing without reflecting. Both are keyed by the member-access node.
 /// </summary>
 /// <param name="Receiver">The lowered receiver (the <c>obj</c> in <c>obj.member</c>).</param>
 /// <param name="ExtensionDispatch">Set when a method call on this member access must emit as a static
@@ -137,7 +96,7 @@ internal sealed record IrMemberAccess(
     StaticExtensionDispatch? ExtensionDispatch,
     string? ResolvedClrMemberName,
     SemanticType? Type,
-    TextSpan Span) : IrExpression(Type, Span)
+    TextSpan Span) : IrExpression(Type, Span, ImmutableArray<IrNode>.Empty)
 {
     /// <inheritdoc/>
     public override ImmutableArray<IrNode> Children => ImmutableArray.Create<IrNode>(Receiver);
@@ -160,11 +119,7 @@ internal sealed record IrConstant(
     object Value,
     SemanticType? Type,
     TextSpan Span,
-    Expression? SourceAst = null) : IrExpression(Type, Span)
-{
-    /// <inheritdoc/>
-    public override ImmutableArray<IrNode> Children => ImmutableArray<IrNode>.Empty;
-}
+    Expression? SourceAst = null) : IrExpression(Type, Span, ImmutableArray<IrNode>.Empty);
 
 /// <summary>
 /// A lowered list/set/dict comprehension: the imperative loop that builds a collection. Carries the
@@ -212,7 +167,7 @@ internal sealed record IrLoweredLoop(
     Expression Comprehension,
     SemanticType? Type,
     TextSpan Span,
-    ImmutableArray<IrNode> Children) : IrExpression(Type, Span)
+    ImmutableArray<IrNode> Children) : IrExpression(Type, Span, Children)
 {
     /// <summary>
     /// Set by the E3 comprehension pass (<c>opt_comprehension_fusion</c>, #1057) on a multi-<c>for</c>
@@ -222,9 +177,6 @@ internal sealed record IrLoweredLoop(
     /// Filtered comprehensions are excluded — the product would grossly over-reserve capacity.
     /// </summary>
     public bool ProductPreallocation { get; init; }
-
-    /// <inheritdoc/>
-    public override ImmutableArray<IrNode> Children { get; } = Children;
 }
 
 /// <summary>
@@ -243,11 +195,7 @@ internal sealed record IrLoweredGenerator(
     GeneratorExpression GeneratorExpression,
     SemanticType? Type,
     TextSpan Span,
-    ImmutableArray<IrNode> Children) : IrExpression(Type, Span)
-{
-    /// <inheritdoc/>
-    public override ImmutableArray<IrNode> Children { get; } = Children;
-}
+    ImmutableArray<IrNode> Children) : IrExpression(Type, Span, Children);
 
 /// <summary>
 /// A collection literal proven not to escape (E3 #1057, <c>opt_stack_collections</c>): its only use
@@ -275,11 +223,7 @@ internal sealed record IrStackArray(
     ListLiteral Literal,
     SemanticType? Type,
     TextSpan Span,
-    ImmutableArray<IrNode> Children) : IrExpression(Type, Span)
-{
-    /// <inheritdoc/>
-    public override ImmutableArray<IrNode> Children { get; } = Children;
-}
+    ImmutableArray<IrNode> Children) : IrExpression(Type, Span, Children);
 
 /// <summary>
 /// A not-yet-migrated expression: a totality wrapper (Design Decision 1b) that carries the original
@@ -295,11 +239,7 @@ internal sealed record IrOpaqueExpression(
     Expression Ast,
     SemanticType? Type,
     TextSpan Span,
-    ImmutableArray<IrNode> Children) : IrExpression(Type, Span)
-{
-    /// <inheritdoc/>
-    public override ImmutableArray<IrNode> Children { get; } = Children;
-}
+    ImmutableArray<IrNode> Children) : IrExpression(Type, Span, Children);
 
 /// <summary>
 /// An operator expression whose AST key carries a recorded operator lowering
@@ -326,11 +266,7 @@ internal sealed record IrOperatorExpression(
     SemanticType? NarrowTo,
     SemanticType? Type,
     TextSpan Span,
-    ImmutableArray<IrNode> Children) : IrExpression(Type, Span), IIrOperatorSite
-{
-    /// <inheritdoc/>
-    public override ImmutableArray<IrNode> Children { get; } = Children;
-}
+    ImmutableArray<IrNode> Children) : IrExpression(Type, Span, Children), IIrOperatorSite;
 
 /// <summary>
 /// The lowered body of a lambda whose body is <c>None</c> against a void delegate target
@@ -348,11 +284,7 @@ internal sealed record IrOperatorExpression(
 internal sealed record IrElidedNoneBody(
     SemanticType? Type,
     TextSpan Span,
-    ImmutableArray<IrNode> Children) : IrExpression(Type, Span)
-{
-    /// <inheritdoc/>
-    public override ImmutableArray<IrNode> Children { get; } = Children;
-}
+    ImmutableArray<IrNode> Children) : IrExpression(Type, Span, Children);
 
 /// <summary>
 /// The scrutinee of a <c>match</c> (statement or expression) that is, through grouping parentheses,
@@ -371,11 +303,7 @@ internal sealed record IrElidedNoneBody(
 internal sealed record IrTypedNullScrutinee(
     SemanticType? Type,
     TextSpan Span,
-    ImmutableArray<IrNode> Children) : IrExpression(Type, Span)
-{
-    /// <inheritdoc/>
-    public override ImmutableArray<IrNode> Children { get; } = Children;
-}
+    ImmutableArray<IrNode> Children) : IrExpression(Type, Span, Children);
 
 /// <summary>
 /// A tuple-literal element that an unpacking assignment stores into a narrowed <c>T?</c> (Optional)
@@ -394,11 +322,7 @@ internal sealed record IrOptionalWrappedElement(
     OptionalType WrapAs,
     SemanticType? Type,
     TextSpan Span,
-    ImmutableArray<IrNode> Children) : IrExpression(Type, Span)
-{
-    /// <inheritdoc/>
-    public override ImmutableArray<IrNode> Children { get; } = Children;
-}
+    ImmutableArray<IrNode> Children) : IrExpression(Type, Span, Children);
 
 /// <summary>
 /// A walrus (<c>c := 42</c>) that rebinds a narrowed <c>T?</c> (Optional) slot with a payload value: the
@@ -417,8 +341,4 @@ internal sealed record IrOptionalWalrusStore(
     OptionalType WrapAs,
     SemanticType? Type,
     TextSpan Span,
-    ImmutableArray<IrNode> Children) : IrExpression(Type, Span)
-{
-    /// <inheritdoc/>
-    public override ImmutableArray<IrNode> Children { get; } = Children;
-}
+    ImmutableArray<IrNode> Children) : IrExpression(Type, Span, Children);
