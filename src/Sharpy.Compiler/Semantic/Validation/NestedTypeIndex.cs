@@ -89,8 +89,7 @@ internal sealed class NestedTypeIndex
             // Recurse even when the symbol is null, so a deeper declaration whose own parent DID
             // resolve is still indexed rather than lost behind one unresolved ancestor.
             // A union body holds only methods, so a union is indexed as a leaf (#1729, R-I).
-            if (declared.Kind != NestedDeclarationKind.Union)
-                Add(declared.Body, symbol ?? parent, symbolTable);
+            Add(declared.Body, symbol ?? parent, symbolTable);
         }
     }
 }
