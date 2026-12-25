@@ -21,55 +21,32 @@ internal class DunderSignatureValidator : SemanticValidatorBase
 
     public override void Validate(Module module, SemanticContext context)
     {
-        var visitor = new ClassCollector();
-        visitor.Visit(module);
+        var types = module.FindDescendants(static node => node is ClassDef or StructDef);
 
-        foreach (var classDef in visitor.Classes)
-        {
-            var typeSymbol = context.LookupDeclaredType(classDef, classDef.Name);
-            if (typeSymbol == null)
-                continue;
-            CheckAllOverloadGroups(context, typeSymbol);
-        }
+        foreach (var classDef in types.OfType<ClassDef>())
+            CheckAllOverloadGroups(context, classDef, classDef.Name);
 
-        foreach (var structDef in visitor.Structs)
-        {
-            var typeSymbol = context.LookupDeclaredType(structDef, structDef.Name);
-            if (typeSymbol == null)
-                continue;
-            CheckAllOverloadGroups(context, typeSymbol);
-        }
+        foreach (var structDef in types.OfType<StructDef>())
+            CheckAllOverloadGroups(context, structDef, structDef.Name);
 
         CheckModuleFunctions(context, module);
     }
 
-    private void CheckAllOverloadGroups(SemanticContext context, TypeSymbol typeSymbol)
+    private void CheckAllOverloadGroups(SemanticContext context, Statement declaration, string typeName)
     {
-        var groups = new Dictionary<string, List<FunctionSymbol>>();
-        foreach (var method in typeSymbol.Methods)
-        {
-            if (method.Name == DunderNames.Init)
-                continue;
-            if (!groups.TryGetValue(method.Name, out var list))
-            {
-                list = new List<FunctionSymbol>();
-                groups[method.Name] = list;
-            }
-            list.Add(method);
-        }
+        var typeSymbol = context.LookupDeclaredType(declaration, typeName);
+        if (typeSymbol == null)
+            return;
 
-        foreach (var ctor in typeSymbol.Constructors)
-        {
-            if (!groups.TryGetValue(DunderNames.Init, out var list))
-            {
-                list = new List<FunctionSymbol>();
-                groups[DunderNames.Init] = list;
-            }
-            list.Add(ctor);
-        }
+        // The constructors are the last group, wherever `__init__` stands among the methods.
+        var groups = typeSymbol.Methods.Where(m => m.Name != DunderNames.Init)
+            .Concat(typeSymbol.Constructors)
+            .GroupBy(m => m.Name);
 
-        foreach (var (name, overloads) in groups)
+        foreach (var overloads in groups)
         {
+            var name = overloads.Key;
+
             // A regular method's group is the overload set NameResolver ACCEPTED: a twin with the
             // same source signature was already refused there (SPY0355, the overload table's rule)
             // and is not an overload, so it is not a CLR collision either — one mistake, one
@@ -78,7 +55,7 @@ internal class DunderSignatureValidator : SemanticValidatorBase
             var group = !DunderDetector.IsDunderMethod(name)
                 && typeSymbol.MethodOverloads.TryGetValue(name, out var accepted)
                     ? accepted.ToList()
-                    : overloads;
+                    : overloads.ToList();
             if (group.Count < 2)
                 continue;
             CheckGroupForClrCollisions(context, typeSymbol.Name, name, group);
@@ -122,25 +99,6 @@ internal class DunderSignatureValidator : SemanticValidatorBase
             {
                 seen[clrKey] = func;
             }
-        }
-    }
-
-
-    private class ClassCollector : AstVisitor
-    {
-        public List<ClassDef> Classes { get; } = new();
-        public List<StructDef> Structs { get; } = new();
-
-        public override void VisitClassDef(ClassDef node)
-        {
-            Classes.Add(node);
-            base.VisitClassDef(node);
-        }
-
-        public override void VisitStructDef(StructDef node)
-        {
-            Structs.Add(node);
-            base.VisitStructDef(node);
         }
     }
 }
