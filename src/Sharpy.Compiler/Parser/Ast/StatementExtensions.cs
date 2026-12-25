@@ -29,9 +29,9 @@ public enum NestedDeclarationKind
 /// <param name="Name">The declared name.</param>
 /// <param name="Body">
 /// The statement list a further nested declaration could appear inside. Empty for a kind that has no
-/// such slot: <see cref="NestedDeclarationKind.Enum"/> declares <c>Members</c>, not statements (as
-/// <c>NestedTypeIndex.TypeDeclarationOf</c> already treats it); <see cref="NestedDeclarationKind.Delegate"/>
-/// declares a signature (<c>Parameters</c> / <c>ReturnType</c>); <see cref="NestedDeclarationKind.Alias"/>
+/// such slot: <see cref="NestedDeclarationKind.Enum"/> declares <c>Members</c>, not statements;
+/// <see cref="NestedDeclarationKind.Delegate"/> declares a signature (<c>Parameters</c> /
+/// <c>ReturnType</c>); <see cref="NestedDeclarationKind.Alias"/>
 /// declares a target type (<c>Type</c> / <c>FunctionType</c>). None of the three can legally contain a
 /// nested declaration, so a caller that recurses into <c>Body</c> to find one needs no special case for
 /// them — they fall out as leaves.
