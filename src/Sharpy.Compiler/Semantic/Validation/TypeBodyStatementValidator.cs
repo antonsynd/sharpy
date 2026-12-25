@@ -73,12 +73,7 @@ internal sealed class TypeBodyStatementValidator : ValidatingAstWalker
         {
             case Assignment { IsLet: true }:
             case VariableDeclaration { IsLet: true }:
-                AddError(
-                    TypeBodyLetMessage(hostKind),
-                    line: stmt.LineStart,
-                    column: stmt.ColumnStart,
-                    code: DiagnosticCodes.Semantic.ModuleLevelExecutableStatement,
-                    span: stmt.Span);
+                AddError(TypeBodyLetMessage(hostKind), stmt, code: DiagnosticCodes.Semantic.ModuleLevelExecutableStatement);
                 break;
 
             default:
