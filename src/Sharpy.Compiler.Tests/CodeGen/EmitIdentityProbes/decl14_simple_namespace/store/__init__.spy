@@ -1,5 +1,0 @@
-# Re-exports a function that a nested package's own __init__ defines.
-from .disk import capacity
-
-def load(key: int) -> int:
-    return key * 2
