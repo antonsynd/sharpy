@@ -1,5 +1,4 @@
 using Sharpy.Compiler.Diagnostics;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Shared;
 
@@ -33,12 +32,9 @@ internal class FrozenDataclassValidator : SemanticValidatorBase
     public override string Name => "FrozenDataclassValidator";
     public override int Order => 414; // After EventValidator (412), before VarianceValidator (415)
 
-    private ICompilerLogger _logger = NullLogger.Instance;
-
     public override void Validate(Module module, SemanticContext context)
     {
-        _logger = context.Logger;
-        _logger.LogDebug("Starting frozen dataclass field assignment validation");
+        context.Logger.LogDebug("Starting frozen dataclass field assignment validation");
 
         foreach (var stmt in module.Body)
         {
