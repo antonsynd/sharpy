@@ -462,7 +462,7 @@ look-through is pinned with constructed IR (`IrWrappedElementLookThroughTests`, 
 ### The `IrIndex` scaffolding and its exit criterion
 
 While the emitter still dispatches over the AST, each migrated fact is read by looking the AST node up
-in the reference-keyed `IrCompilation.Index` (plus the `WithItems` / `GeneratorFunctions` side-lookups
+in the reference-keyed `IrCompilation.Index` (plus the `WithItems` / `GeneratorQualifiedNames` side-lookups
 for non-`Node` facts). This is transitional scaffolding, not side-table #25: it is owned by the
 `Lowering` component, built once post-`MergeFrom`, and never itself merged. Its **exit criterion** is
 IR-driven emitter dispatch per construct category (the emitter switching on IR node type rather than
