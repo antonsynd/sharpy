@@ -194,7 +194,7 @@ internal class EventValidator : SemanticValidatorBase
         foreach (var eventDef in eventDefs)
         {
             ValidateAbstractEventBody(typeName, eventDef);
-            ValidateFinalNotWithAbstractOrVirtual(typeName, eventDef);
+            ValidateFinalNotWithAbstractOrVirtual(_context, "Event", eventDef.Name, typeName, eventDef, eventDef.Decorators);
             ValidateMixedEscapeOverride(eventDef, ownerSymbol);
         }
 
@@ -321,37 +321,6 @@ internal class EventValidator : SemanticValidatorBase
                 $"@abstract event '{eventDef.Name}' in '{typeName}' must have '...' (ellipsis) body",
                 eventDef.LineStart, eventDef.ColumnStart,
                 code: DiagnosticCodes.Validation.AbstractEventWithBody,
-                span: eventDef.Span);
-        }
-    }
-
-    /// <summary>
-    /// Rule 5: @final cannot be combined with @abstract or @virtual.
-    /// </summary>
-    private void ValidateFinalNotWithAbstractOrVirtual(string typeName, EventDef eventDef)
-    {
-        bool isFinal = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Final);
-        if (!isFinal)
-            return;
-
-        bool isAbstract = Shared.MemberClassification.HasAbstractDecorator(eventDef.Decorators);
-        bool isVirtual = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Virtual);
-
-        if (isAbstract)
-        {
-            AddError(_context,
-                $"Event '{eventDef.Name}' in '{typeName}' cannot be both @final and @abstract",
-                eventDef.LineStart, eventDef.ColumnStart,
-                code: DiagnosticCodes.Validation.FinalWithAbstractOrVirtual,
-                span: eventDef.Span);
-        }
-
-        if (isVirtual)
-        {
-            AddError(_context,
-                $"Event '{eventDef.Name}' in '{typeName}' cannot be both @final and @virtual",
-                eventDef.LineStart, eventDef.ColumnStart,
-                code: DiagnosticCodes.Validation.FinalWithAbstractOrVirtual,
                 span: eventDef.Span);
         }
     }
