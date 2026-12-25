@@ -1,0 +1,71 @@
+class A:
+    v: int
+    def __init__(self, v: int):
+        self.v = v
+
+class B(A):
+    def __init__(self):
+        super().__init__(1)
+
+def f(a: A, n: int, o: object, g: bool) -> int:
+    match a:
+        case A():
+            print("a")
+        case _:
+            print("w")
+    match a:
+        case A():
+            print("a")
+        case _ if g:
+            print("w")
+    match a:
+        case A() as q:
+            print("a")
+        case B():
+            print("b")
+    match a:
+        case A():
+            print("a")
+        case x:
+            print("x")
+        case _:
+            print("w")
+    match n:
+        case _:
+            print("w")
+        case 1:
+            print("1")
+    match n:
+        case m:
+            print("w")
+        case _:
+            print("1")
+    match o:
+        case int():
+            print("i")
+        case 99:
+            print("1")
+        case 99 as k:
+            print("1")
+        case 1 | 2:
+            print("1")
+        case 1 | "a":
+            print("1")
+        case _:
+            print("w")
+    match o:
+        case A():
+            print("i")
+        case B() if g:
+            print("1")
+        case B():
+            print("1")
+        case _:
+            print("w")
+    r = match n:
+        case _: 1
+        case 2: 2
+    return r
+
+def main():
+    pass
