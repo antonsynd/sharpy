@@ -1,6 +1,5 @@
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Semantic.Registry;
 using Sharpy.Compiler.Shared;
 
@@ -18,14 +17,12 @@ internal class SignatureValidator : SemanticValidatorBase
     public override string Name => "SignatureValidator";
     public override int Order => 150; // Before type checking (300)
 
-    private ICompilerLogger _logger = NullLogger.Instance;
     private SemanticContext _context = null!;
 
     public override void Validate(Module module, SemanticContext context)
     {
         _context = context;
-        _logger = context.Logger;
-        _logger.LogDebug("Starting signature validation");
+        context.Logger.LogDebug("Starting signature validation");
 
         foreach (var stmt in module.Body)
         {
@@ -74,7 +71,7 @@ internal class SignatureValidator : SemanticValidatorBase
         var typeSymbol = _context.LookupDeclaredType(classDef, classDef.Name);
         if (typeSymbol == null)
         {
-            _logger.LogDebug($"Type symbol not found for class: {classDef.Name}");
+            _context.Logger.LogDebug($"Type symbol not found for class: {classDef.Name}");
             return;
         }
 
@@ -92,7 +89,7 @@ internal class SignatureValidator : SemanticValidatorBase
         var typeSymbol = _context.LookupDeclaredType(structDef, structDef.Name);
         if (typeSymbol == null)
         {
-            _logger.LogDebug($"Type symbol not found for struct: {structDef.Name}");
+            _context.Logger.LogDebug($"Type symbol not found for struct: {structDef.Name}");
             return;
         }
 
