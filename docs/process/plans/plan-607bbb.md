@@ -176,3 +176,39 @@ None blocks the plan: each default is what the trial tree does.
 - The 320 programs through Release builds, and the planted-caller table: read, not repeated. T7 repeats the scan table.
 - The recorder's branch has had no whole-solution run; T1's `/ci-gate` is that run. Its own class ran here: 85 passed, 36 s.
 - What was run on both compilers: 1,260 programs made by crossing fixtures, 101 projects of several files, 21 written for the candidates, and nesting to the depths of D10: no difference. Equal output says nothing of lines no program ran; for those every product diff was read.
+
+## Implementation Checklist
+
+Code closed @ 3af894ec6. Net product lines removed: 2,285 (-3,396 +1,111).
+
+Lane `claude/simplify-lowering`, cut from `origin/dev` 228918ed5. Done by the lead; reviews by agents that wrote none of it.
+
+- [x] T1 the recorder: 11 commits, then an exemption row, the revert of its eighth commit, and one test (below)
+- [x] T2 to T5: 78 commits in nine branches, each recorded alone against the base
+- [x] T6 assembly: nine merges, two joining commits, one commit from the `/simplify` step
+- [x] T7 scan table on the final tree; independent review; Codex review: not run (owner, 2026-12-25: "no codex this session")
+
+### What differs from the trial tree 0d9107156
+
+Where this list and the notes disagree, this list holds.
+
+| Candidate | Change | Why |
+|---|---|---|
+| B1.1 | one remark on `IrNode.Children` corrected | it also covered `IrScopeGuard`, which stores its children |
+| B1.5 | the statement is copied only when its iterator is replaced (net 16, not 20) | the trial returned a new tree on a second run. `IIrPass.Rewrite` forbids that, and five inputs had shown it |
+| B2.5 | one comment reworded (net 11, not 12) | the lookup it described is now `DottedModulePath` |
+| B7.2 | the gap question stays in `DescribeGap`; no new overload in `Shared/`; no delegate, so D8's exception for B7.2 is not used | three scans read `Semantic/` and not `Shared/` |
+| B7.3, B8.3 | loops instead of queries and closures | allocations that D8 does not name |
+| B9.4 | the 13 labels stand on `default:`, so the census edit (D3 c) is not made | `ReadPositionRoster` reads labels |
+| new | one commit with leftovers from `/simplify` | reuse and a few allocations per type body |
+
+### The recorder
+
+- **Taken back:** its eighth commit skipped a pass that the compiler had already run. It was made because trial B1.5 differed there, so it hid a real difference. It is reverted; line 76 above and "whether a lowering pass returns the same instance" in the notes' list of blind spots no longer hold. `StackCollectionsPassTests.SecondRun_ReturnsTheSameInstance` keeps the rule in the commit gate.
+- **Kept, for the owner to judge:** its sixth commit reads lowered nodes by public property and no longer by private field, after trial B1.1 moved `Children` to the base record. The independent reviewer found nothing real that this hides.
+- **Added:** a row in `ProcessGlobalStateConformanceTests`, which the plan did not list. T1's own gate was red without it (89728/1/10 @ 59f9324e5, run 51704575665).
+
+### Scans that see less than the base
+
+- B4.1 and B3.9, as the owner approved.
+- B3.7, not foreseen: `ExplicitInterfaceKeyCensusTests` misses a grouping by name alone if the local is renamed as well. The likely mistake, in place, is still red. A comment at the site names the scan.
