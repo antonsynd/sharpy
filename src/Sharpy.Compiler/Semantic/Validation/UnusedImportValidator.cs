@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
+using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Compiler.Semantic.Validation;
 
@@ -69,7 +70,8 @@ internal class UnusedImportValidator : ValidatingAstWalker
         // A namespace import used ONLY by a bracket attribute (@[dll_import(...)]) has no identifier
         // reference, but it is what brings the attribute's type into scope. DecoratorValidator
         // (Order 60, runs before this Order 430) recorded, per bracket attribute, the imported .NET
-        // namespace it resolved through; an import whose C# namespace is one of those is used (#1429).
+        // namespace it resolved through. An import is used when its own namespace, spelled by
+        // DottedModulePath, is one of those (#1429).
         var bracketAttributeNamespaces = new HashSet<string>(
             context.SemanticInfo.GetAllBracketAttributeResolvedNamespaces(), StringComparer.Ordinal);
 
@@ -81,7 +83,7 @@ internal class UnusedImportValidator : ValidatingAstWalker
 
             if (bracketAttributeNamespaces.Count > 0
                 && bracketAttributeNamespaces.Contains(
-                    DecoratorValidator.ConvertModuleNameToNamespace(info.OriginalName)))
+                    ModuleIdentifiers.DottedModulePath(info.OriginalName)))
                 continue;
 
             AddWarning(
