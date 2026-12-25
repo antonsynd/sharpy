@@ -334,8 +334,8 @@ internal partial class DecoratorValidator : ValidatingAstWalker
                 continue;
             }
 
-            // Known modifier decorators must not have arguments
-            if (DecoratorNames.KnownModifierDecorators.Contains(decorator.Name)
+            // Known modifier decorators and @must_use must not have arguments
+            if ((DecoratorNames.KnownModifierDecorators.Contains(decorator.Name) || decorator.Name == DecoratorNames.MustUse)
                 && (decorator.Arguments.Length > 0 || decorator.KeywordArguments.Length > 0))
             {
                 AddError(
@@ -357,21 +357,6 @@ internal partial class DecoratorValidator : ValidatingAstWalker
             if (decorator.Name == DecoratorNames.Suppress)
             {
                 ValidateSuppressArguments(decorator, definitionName);
-                continue;
-            }
-
-            // @must_use takes no arguments
-            if (decorator.Name == DecoratorNames.MustUse)
-            {
-                if (decorator.Arguments.Length > 0 || decorator.KeywordArguments.Length > 0)
-                {
-                    AddError(
-                        "Built-in decorator '@must_use' does not accept arguments",
-                        decorator.LineStart,
-                        decorator.ColumnStart,
-                        code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
-                        span: decorator.Span);
-                }
                 continue;
             }
 
