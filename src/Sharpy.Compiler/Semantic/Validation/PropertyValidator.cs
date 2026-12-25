@@ -1,7 +1,6 @@
 using Sharpy.Compiler.Analysis.ControlFlow;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Compiler.Semantic.Validation;
@@ -30,14 +29,12 @@ internal class PropertyValidator : SemanticValidatorBase
     public override string Name => "PropertyValidator";
     public override int Order => 410; // After control flow (400), before unused variables (420)
 
-    private ICompilerLogger _logger = NullLogger.Instance;
     private SemanticContext _context = null!;
 
     public override void Validate(Module module, SemanticContext context)
     {
         _context = context;
-        _logger = context.Logger;
-        _logger.LogDebug("Starting property validation");
+        context.Logger.LogDebug("Starting property validation");
 
         foreach (var stmt in module.Body)
         {
@@ -97,10 +94,7 @@ internal class PropertyValidator : SemanticValidatorBase
     private void ValidateNestedTypes(IReadOnlyList<Statement> body)
     {
         foreach (var member in body)
-        {
-            if (member.UnwrapDecorated() is ClassDef or StructDef or InterfaceDef)
-                ValidateTypeStatement(member);
-        }
+            ValidateTypeStatement(member);
     }
 
     /// <summary>
@@ -214,9 +208,7 @@ internal class PropertyValidator : SemanticValidatorBase
             + $"annotation can only be 'None'; '{resolved.GetDisplayName()}' is never returned. The "
             + "property's type is the value parameter's — drop the return annotation, or write a "
             + "method if the operation must produce a value.",
-            annotation.LineStart, annotation.ColumnStart,
-            code: DiagnosticCodes.Validation.AccessorParameterNotExpressible,
-            span: annotation.Span);
+            annotation, code: DiagnosticCodes.Validation.AccessorParameterNotExpressible);
     }
 
     private void ValidateTypeBody(Statement declaration, string typeName, IReadOnlyList<Statement> body)
@@ -243,35 +235,24 @@ internal class PropertyValidator : SemanticValidatorBase
         // lookup returned null and every symbol-dependent rule below silently did nothing (#1461).
         var typeSymbol = _context.LookupDeclaredType(declaration, typeName);
 
-        // Group properties by member key to detect mixed styles — a bare `area` and an explicit
-        // `IShape.area` are two properties (R-JH, #2390). Only the halves the member seam ADMITTED:
-        // a refused half already drew its SPY0204/SPY0617 and is not part of the property (#2075, D7).
-        var propertyGroups = new Dictionary<(string Name, string? ExplicitInterface), List<PropertyDef>>();
-        foreach (var propDef in propertyDefs)
-        {
-            if (typeSymbol?.RefusedDeclarations.Contains(propDef) == true)
-                continue;
-            if (!propertyGroups.TryGetValue(propDef.MemberKey(), out var group))
-            {
-                group = new List<PropertyDef>();
-                propertyGroups[propDef.MemberKey()] = group;
-            }
-            group.Add(propDef);
-        }
-
         // Check each property definition
         foreach (var propDef in propertyDefs)
         {
             ValidateInitOnlyFunctionStyle(typeName, propDef);
             ValidateAbstractPropertyBody(typeName, propDef);
-            ValidateFinalNotWithAbstractOrVirtual(typeName, propDef);
-            ValidatePropertyOverride(declaration, typeName, propDef, typeSymbol);
+            ValidateFinalNotWithAbstractOrVirtual(_context, "Property", propDef.Name, typeName, propDef, propDef.Decorators);
+            ValidatePropertyOverride(typeName, propDef, typeSymbol);
             ValidatePropertyObservers(typeName, propDef, isInterface: false);
         }
 
-        // Check for mixed auto/function-style per property name
-        foreach (var ((propName, _), group) in propertyGroups)
+        // Group properties by member key to detect mixed styles — a bare `area` and an explicit
+        // `IShape.area` are two properties (R-JH, #2390). Only the halves the member seam ADMITTED:
+        // a refused half already drew its SPY0204/SPY0617 and is not part of the property (#2075, D7).
+        // ExplicitInterfaceKeyCensusTests finds this grouping by the name `properties`.
+        var properties = propertyDefs.Where(p => typeSymbol?.RefusedDeclarations.Contains(p) != true);
+        foreach (var group in properties.GroupBy(p => p.MemberKey()).Select(g => g.ToList()))
         {
+            var propName = group[0].Name;
             ValidateMixedPropertyStyle(typeName, propName, group);
             ValidateBackingFieldCollision($"in '{typeName}'", "self.", propName, group, fieldDecls);
         }
@@ -280,7 +261,7 @@ internal class PropertyValidator : SemanticValidatorBase
         ValidateInitPropertyAssignment(typeName, body, propertyDefs);
 
         // Check that @readonly properties are not assigned outside __init__
-        ValidateReadonlyPropertyAssignment(typeName, body, propertyDefs);
+        ValidateReadonlyPropertyAssignment(body, propertyDefs);
     }
 
     /// <summary>
@@ -307,9 +288,7 @@ internal class PropertyValidator : SemanticValidatorBase
         {
             AddError(_context,
                 $"Property '{propName}' in '{typeName}' has duplicate auto-property declarations",
-                autoDefs[1].LineStart, autoDefs[1].ColumnStart,
-                code: DiagnosticCodes.Validation.MixedAutoAndFunctionStyleProperty,
-                span: autoDefs[1].Span);
+                autoDefs[1], code: DiagnosticCodes.Validation.MixedAutoAndFunctionStyleProperty);
             return;
         }
 
@@ -321,9 +300,7 @@ internal class PropertyValidator : SemanticValidatorBase
             {
                 AddError(_context,
                     $"Property '{propName}' in '{typeName}' cannot mix auto-property and function-style definitions",
-                    funcDef.LineStart, funcDef.ColumnStart,
-                    code: DiagnosticCodes.Validation.MixedAutoAndFunctionStyleProperty,
-                    span: funcDef.Span);
+                    funcDef, code: DiagnosticCodes.Validation.MixedAutoAndFunctionStyleProperty);
                 return;
             }
         }
@@ -337,9 +314,7 @@ internal class PropertyValidator : SemanticValidatorBase
             var duplicate = functionDefs.Last();
             AddError(_context,
                 $"Property '{propName}' in '{typeName}' cannot mix auto-property and function-style definitions",
-                duplicate.LineStart, duplicate.ColumnStart,
-                code: DiagnosticCodes.Validation.MixedAutoAndFunctionStyleProperty,
-                span: duplicate.Span);
+                duplicate, code: DiagnosticCodes.Validation.MixedAutoAndFunctionStyleProperty);
         }
 
         // Otherwise: auto + complementary custom accessors is allowed
@@ -365,19 +340,9 @@ internal class PropertyValidator : SemanticValidatorBase
     private void ValidateModuleProperties(IReadOnlyList<Statement> body)
     {
         var moduleVariables = body.OfType<VariableDeclaration>().ToList();
-        var groups = new Dictionary<(string Name, string? ExplicitInterface), List<PropertyDef>>();
-        foreach (var propDef in body.OfType<PropertyDef>())
+        foreach (var halves in body.OfType<PropertyDef>().GroupBy(p => p.MemberKey()).Select(g => g.ToList()))
         {
-            if (!groups.TryGetValue(propDef.MemberKey(), out var group))
-            {
-                group = new List<PropertyDef>();
-                groups[propDef.MemberKey()] = group;
-            }
-            group.Add(propDef);
-        }
-
-        foreach (var ((propName, _), halves) in groups)
-        {
+            var propName = halves[0].Name;
             var admitted = AdmittedModuleHalves(propName, halves);
             ReportTwoDefaultedAutoHalves("at module level", propName, admitted);
             ValidateBackingFieldCollision("at module level", "", propName, admitted, moduleVariables);
@@ -404,9 +369,7 @@ internal class PropertyValidator : SemanticValidatorBase
 
         AddError(_context,
             $"Property '{propName}' {where} has duplicate auto-property declarations: two auto halves carry a default; keep one",
-            defaultedAutoDefs[1].LineStart, defaultedAutoDefs[1].ColumnStart,
-            code: DiagnosticCodes.Validation.MixedAutoAndFunctionStyleProperty,
-            span: defaultedAutoDefs[1].Span);
+            defaultedAutoDefs[1], code: DiagnosticCodes.Validation.MixedAutoAndFunctionStyleProperty);
         return true;
     }
 
@@ -502,9 +465,7 @@ internal class PropertyValidator : SemanticValidatorBase
             $"Property '{propName}' {where} synthesizes the backing field '{backingField}', "
             + $"which the declared field '{collision.Name}' already occupies. {supplier} — drop the "
             + $"field declaration and move its default onto the property {remedy}",
-            collision.LineStart, collision.ColumnStart,
-            code: DiagnosticCodes.Validation.MixedAutoAndFunctionStyleProperty,
-            span: collision.Span);
+            collision, code: DiagnosticCodes.Validation.MixedAutoAndFunctionStyleProperty);
     }
 
     /// <summary>
@@ -516,9 +477,7 @@ internal class PropertyValidator : SemanticValidatorBase
         {
             AddError(_context,
                 $"'property init' for '{propDef.Name}' in '{typeName}' is only valid for auto-properties, not function-style",
-                propDef.LineStart, propDef.ColumnStart,
-                code: DiagnosticCodes.Validation.InitOnlyFunctionStyleProperty,
-                span: propDef.Span);
+                propDef, code: DiagnosticCodes.Validation.InitOnlyFunctionStyleProperty);
         }
     }
 
@@ -539,40 +498,7 @@ internal class PropertyValidator : SemanticValidatorBase
         {
             AddError(_context,
                 $"@abstract property '{propDef.Name}' in '{typeName}' must have '...' (ellipsis) body",
-                propDef.LineStart, propDef.ColumnStart,
-                code: DiagnosticCodes.Validation.AbstractPropertyMustHaveEllipsisBody,
-                span: propDef.Span);
-        }
-    }
-
-    /// <summary>
-    /// Rule 6: @final cannot be combined with @abstract or @virtual.
-    /// </summary>
-    private void ValidateFinalNotWithAbstractOrVirtual(string typeName, PropertyDef propDef)
-    {
-        bool isFinal = propDef.Decorators.Any(d => d.Name == DecoratorNames.Final);
-        if (!isFinal)
-            return;
-
-        bool isAbstract = Shared.MemberClassification.HasAbstractDecorator(propDef.Decorators);
-        bool isVirtual = propDef.Decorators.Any(d => d.Name == DecoratorNames.Virtual);
-
-        if (isAbstract)
-        {
-            AddError(_context,
-                $"Property '{propDef.Name}' in '{typeName}' cannot be both @final and @abstract",
-                propDef.LineStart, propDef.ColumnStart,
-                code: DiagnosticCodes.Validation.FinalWithAbstractOrVirtual,
-                span: propDef.Span);
-        }
-
-        if (isVirtual)
-        {
-            AddError(_context,
-                $"Property '{propDef.Name}' in '{typeName}' cannot be both @final and @virtual",
-                propDef.LineStart, propDef.ColumnStart,
-                code: DiagnosticCodes.Validation.FinalWithAbstractOrVirtual,
-                span: propDef.Span);
+                propDef, code: DiagnosticCodes.Validation.AbstractPropertyMustHaveEllipsisBody);
         }
     }
 
@@ -580,8 +506,7 @@ internal class PropertyValidator : SemanticValidatorBase
     /// Rule 7: @override property must have a matching virtual/abstract property in the base class
     /// with a compatible (covariant) return type.
     /// </summary>
-    private void ValidatePropertyOverride(
-        Statement declaration, string typeName, PropertyDef propDef, TypeSymbol? typeSymbol)
+    private void ValidatePropertyOverride(string typeName, PropertyDef propDef, TypeSymbol? typeSymbol)
     {
         bool isOverride = propDef.Decorators.Any(d => d.Name == DecoratorNames.Override);
         if (!isOverride || typeSymbol == null)
@@ -590,32 +515,20 @@ internal class PropertyValidator : SemanticValidatorBase
         var baseType = typeSymbol.BaseType;
         if (baseType == null)
         {
-            AddError(_context,
-                $"Property '{propDef.Name}' in '{typeName}' is marked @override but the class has no base class",
-                propDef.LineStart, propDef.ColumnStart,
-                code: DiagnosticCodes.Validation.InvalidPropertyOverride,
-                span: propDef.Span);
+            Report($"Property '{propDef.Name}' in '{typeName}' is marked @override but the class has no base class");
             return;
         }
 
         var (baseProp, baseOwner) = TypeHierarchyService.FindProperty(baseType, propDef.Name);
         if (baseProp == null)
         {
-            AddError(_context,
-                $"Property '{propDef.Name}' in '{typeName}' is marked @override but no matching property exists in base class '{baseType.Name}'",
-                propDef.LineStart, propDef.ColumnStart,
-                code: DiagnosticCodes.Validation.InvalidPropertyOverride,
-                span: propDef.Span);
+            Report($"Property '{propDef.Name}' in '{typeName}' is marked @override but no matching property exists in base class '{baseType.Name}'");
             return;
         }
 
         if (!baseProp.IsVirtual && !baseProp.IsAbstract && !baseProp.IsOverride)
         {
-            AddError(_context,
-                $"Cannot override property '{propDef.Name}' because the base class property in '{baseType.Name}' is not marked @virtual or @abstract",
-                propDef.LineStart, propDef.ColumnStart,
-                code: DiagnosticCodes.Validation.InvalidPropertyOverride,
-                span: propDef.Span);
+            Report($"Cannot override property '{propDef.Name}' because the base class property in '{baseType.Name}' is not marked @virtual or @abstract");
             return;
         }
 
@@ -626,14 +539,11 @@ internal class PropertyValidator : SemanticValidatorBase
             && Shared.MemberClassification.MethodSpellingsDiffer(
                 propDef.Name, baseProp.IsNameBacktickEscaped, propDef.IsNameBacktickEscaped))
         {
-            AddError(_context,
+            Report(
                 $"Property {Shared.MemberClassification.Spelling(propDef.Name, propDef.IsNameBacktickEscaped)} "
                 + $"overrides '{baseOwner?.Name}.{propDef.Name}', which is declared as "
                 + $"{Shared.MemberClassification.Spelling(baseProp.Name, baseProp.IsNameBacktickEscaped)}; "
-                + "implement it with the same spelling",
-                propDef.LineStart, propDef.ColumnStart,
-                code: DiagnosticCodes.Validation.InvalidPropertyOverride,
-                span: propDef.Span);
+                + "implement it with the same spelling");
             return;
         }
 
@@ -643,13 +553,12 @@ internal class PropertyValidator : SemanticValidatorBase
         {
             if (!derivedPropSymbol.Type.IsAssignableTo(baseProp.Type))
             {
-                AddError(_context,
-                    $"Property '{propDef.Name}' in '{typeName}' has type '{derivedPropSymbol.Type.GetDisplayName()}' which is not compatible with base property type '{baseProp.Type.GetDisplayName()}'",
-                    propDef.LineStart, propDef.ColumnStart,
-                    code: DiagnosticCodes.Validation.InvalidPropertyOverride,
-                    span: propDef.Span);
+                Report($"Property '{propDef.Name}' in '{typeName}' has type '{derivedPropSymbol.Type.GetDisplayName()}' which is not compatible with base property type '{baseProp.Type.GetDisplayName()}'");
             }
         }
+
+        void Report(string message) =>
+            AddError(_context, message, propDef, code: DiagnosticCodes.Validation.InvalidPropertyOverride);
     }
 
     /// <summary>
@@ -746,9 +655,7 @@ internal class PropertyValidator : SemanticValidatorBase
             {
                 AddError(_context,
                     $"Init property '{prop.Name}' in '{typeName}' must be assigned in every constructor",
-                    prop.LineStart, prop.ColumnStart,
-                    code: DiagnosticCodes.Validation.InitPropertyNotAssigned,
-                    span: prop.Span);
+                    prop, code: DiagnosticCodes.Validation.InitPropertyNotAssigned);
             }
             return;
         }
@@ -764,9 +671,7 @@ internal class PropertyValidator : SemanticValidatorBase
                 {
                     AddError(_context,
                         $"Init property '{prop.Name}' in '{typeName}' must be assigned in every constructor",
-                        initMethod.LineStart, initMethod.ColumnStart,
-                        code: DiagnosticCodes.Validation.InitPropertyNotAssigned,
-                        span: initMethod.Span);
+                        initMethod, code: DiagnosticCodes.Validation.InitPropertyNotAssigned);
                 }
             }
         }
@@ -879,7 +784,7 @@ internal class PropertyValidator : SemanticValidatorBase
         return mustAssignOut[cfg.Exit];
     }
 
-    private void ValidateReadonlyPropertyAssignment(string typeName, IReadOnlyList<Statement> body, List<PropertyDef> propertyDefs)
+    private void ValidateReadonlyPropertyAssignment(IReadOnlyList<Statement> body, List<PropertyDef> propertyDefs)
     {
         var readonlyProps = new HashSet<string>(
             propertyDefs
@@ -894,11 +799,11 @@ internal class PropertyValidator : SemanticValidatorBase
             if (member is not FunctionDef method || method.Name == DunderNames.Init)
                 continue;
 
-            WalkForReadonlyAssignments(typeName, method.Body, readonlyProps);
+            WalkForReadonlyAssignments(method.Body, readonlyProps);
         }
     }
 
-    private void WalkForReadonlyAssignments(string typeName, IReadOnlyList<Statement> statements, HashSet<string> readonlyProps)
+    private void WalkForReadonlyAssignments(IReadOnlyList<Statement> statements, HashSet<string> readonlyProps)
     {
         foreach (var stmt in statements)
         {
@@ -907,14 +812,12 @@ internal class PropertyValidator : SemanticValidatorBase
             {
                 AddError(_context,
                     $"Cannot assign to @readonly property '{member}' outside of __init__",
-                    assign.LineStart, assign.ColumnStart,
-                    code: DiagnosticCodes.Validation.ReadonlyPropertyAssignment,
-                    span: assign.Span);
+                    assign, code: DiagnosticCodes.Validation.ReadonlyPropertyAssignment);
             }
 
             foreach (var child in GetChildStatements(stmt))
             {
-                WalkForReadonlyAssignments(typeName, child, readonlyProps);
+                WalkForReadonlyAssignments(child, readonlyProps);
             }
         }
     }
