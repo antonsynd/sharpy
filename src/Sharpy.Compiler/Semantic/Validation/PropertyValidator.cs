@@ -237,22 +237,6 @@ internal class PropertyValidator : SemanticValidatorBase
         // lookup returned null and every symbol-dependent rule below silently did nothing (#1461).
         var typeSymbol = _context.LookupDeclaredType(declaration, typeName);
 
-        // Group properties by member key to detect mixed styles — a bare `area` and an explicit
-        // `IShape.area` are two properties (R-JH, #2390). Only the halves the member seam ADMITTED:
-        // a refused half already drew its SPY0204/SPY0617 and is not part of the property (#2075, D7).
-        var propertyGroups = new Dictionary<(string Name, string? ExplicitInterface), List<PropertyDef>>();
-        foreach (var propDef in propertyDefs)
-        {
-            if (typeSymbol?.RefusedDeclarations.Contains(propDef) == true)
-                continue;
-            if (!propertyGroups.TryGetValue(propDef.MemberKey(), out var group))
-            {
-                group = new List<PropertyDef>();
-                propertyGroups[propDef.MemberKey()] = group;
-            }
-            group.Add(propDef);
-        }
-
         // Check each property definition
         foreach (var propDef in propertyDefs)
         {
@@ -263,9 +247,14 @@ internal class PropertyValidator : SemanticValidatorBase
             ValidatePropertyObservers(typeName, propDef, isInterface: false);
         }
 
-        // Check for mixed auto/function-style per property name
-        foreach (var ((propName, _), group) in propertyGroups)
+        // Group properties by member key to detect mixed styles — a bare `area` and an explicit
+        // `IShape.area` are two properties (R-JH, #2390). Only the halves the member seam ADMITTED:
+        // a refused half already drew its SPY0204/SPY0617 and is not part of the property (#2075, D7).
+        // ExplicitInterfaceKeyCensusTests finds this grouping by the name `properties`.
+        var properties = propertyDefs.Where(p => typeSymbol?.RefusedDeclarations.Contains(p) != true);
+        foreach (var group in properties.GroupBy(p => p.MemberKey()).Select(g => g.ToList()))
         {
+            var propName = group[0].Name;
             ValidateMixedPropertyStyle(typeName, propName, group);
             ValidateBackingFieldCollision($"in '{typeName}'", "self.", propName, group, fieldDecls);
         }
@@ -359,19 +348,9 @@ internal class PropertyValidator : SemanticValidatorBase
     private void ValidateModuleProperties(IReadOnlyList<Statement> body)
     {
         var moduleVariables = body.OfType<VariableDeclaration>().ToList();
-        var groups = new Dictionary<(string Name, string? ExplicitInterface), List<PropertyDef>>();
-        foreach (var propDef in body.OfType<PropertyDef>())
+        foreach (var halves in body.OfType<PropertyDef>().GroupBy(p => p.MemberKey()).Select(g => g.ToList()))
         {
-            if (!groups.TryGetValue(propDef.MemberKey(), out var group))
-            {
-                group = new List<PropertyDef>();
-                groups[propDef.MemberKey()] = group;
-            }
-            group.Add(propDef);
-        }
-
-        foreach (var ((propName, _), halves) in groups)
-        {
+            var propName = halves[0].Name;
             var admitted = AdmittedModuleHalves(propName, halves);
             ReportTwoDefaultedAutoHalves("at module level", propName, admitted);
             ValidateBackingFieldCollision("at module level", "", propName, admitted, moduleVariables);
