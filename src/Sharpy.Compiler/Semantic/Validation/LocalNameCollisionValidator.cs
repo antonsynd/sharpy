@@ -128,7 +128,6 @@ internal sealed class LocalNameCollisionValidator : ValidatingAstWalker
             }
         }
 
-        base.VisitTryStatement(node);
     }
 
     public override void VisitWalrusExpression(WalrusExpression node)
