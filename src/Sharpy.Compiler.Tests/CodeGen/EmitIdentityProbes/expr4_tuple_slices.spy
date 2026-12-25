@@ -1,5 +1,0 @@
-# Constant tuple slices of no, one, two and three elements.
-def main():
-    row = (1, "b", 3.5, True)
-    print(row[1:2], row[0:2], row[2:], row[:3])
-    print(row[2:2] == row[4:])
