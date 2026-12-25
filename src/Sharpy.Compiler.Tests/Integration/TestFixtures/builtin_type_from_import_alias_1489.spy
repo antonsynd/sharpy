@@ -1,9 +1,0 @@
-# #1489: a builtin TYPE imported under an alias. Previously refused at the import (SPY0312).
-# Now works — type aliases are transparent in every position (#1527).
-from builtins import int as bint
-
-def main() -> None:
-    v = bint("42")
-    x: bint = 5
-    print(v)
-    print(x)

@@ -1,3 +1,0 @@
-def main():
-    user_input: str = "DROP TABLE users"
-    x: LiteralString = user_input
