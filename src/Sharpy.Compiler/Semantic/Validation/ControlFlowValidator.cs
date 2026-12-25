@@ -75,7 +75,9 @@ internal class ControlFlowValidator : ValidatingAstWalker
         }
 
         // 2. Check return paths (if function has return type, and not a generator)
-        var returnType = GetFunctionReturnType(func);
+        var returnType = func.ReturnType == null
+            ? SemanticType.Void
+            : Context.TypeResolver.ResolveTypeAnnotation(func.ReturnType, AnnotationPosition.Return);
         if (returnType != SemanticType.Void && !Context.SemanticInfo.IsGenerator(func))
         {
             var missingReturnBlocks = ControlFlowAnalysis.FindMissingReturnPaths(cfg);
@@ -107,19 +109,5 @@ internal class ControlFlowValidator : ValidatingAstWalker
             Context.Logger.LogDebug($"Async function '{func.Name}': {regions.Length} state region(s), " +
                 $"{regions.Count(r => r.AwaitExpression != null)} await point(s)");
         }
-    }
-
-    private SemanticType GetFunctionReturnType(FunctionDef func)
-    {
-        if (func.ReturnType == null)
-            return SemanticType.Void;
-
-        // Try cached type first
-        var cachedType = Context.SemanticInfo.GetTypeAnnotation(func.ReturnType);
-        if (cachedType != null)
-            return cachedType;
-
-        // Fall back to resolving
-        return Context.TypeResolver.ResolveTypeAnnotation(func.ReturnType, AnnotationPosition.Return);
     }
 }
