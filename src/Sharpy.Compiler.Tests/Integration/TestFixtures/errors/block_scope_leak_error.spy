@@ -1,4 +1,0 @@
-def main():
-    if True:
-        x: int = 42
-    print(x)
