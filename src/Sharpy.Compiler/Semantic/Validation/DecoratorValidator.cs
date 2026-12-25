@@ -47,7 +47,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
         ValidateTestParametrizeDecorator(node, definitionName);
         ValidateTestSkipDecorators(node.Decorators, definitionName);
         ValidateTestFixtureDecorator(node, definitionName, isInsideType: _containingType != null);
-        ValidateTestMarkDecorators(node.Decorators, definitionName, hasTestDecorator: HasAnyTestMarker(node.Decorators));
+        ValidateTestMarkDecorators(node.Decorators, definitionName);
         ValidateTestCollectionDecorator(node.Decorators, definitionName, "function", allowOnThisKind: false);
 
         if (_containingType != null)

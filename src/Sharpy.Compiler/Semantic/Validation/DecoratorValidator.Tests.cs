@@ -399,24 +399,6 @@ internal partial class DecoratorValidator
     }
 
     /// <summary>
-    /// Returns true if the decorator list contains any decorator that registers the function
-    /// as a test (e.g., @test or @test.parametrize). Used to determine whether @test.mark
-    /// is being applied to a real test function.
-    /// </summary>
-    private static bool HasAnyTestMarker(IEnumerable<Decorator> decorators)
-    {
-        foreach (var decorator in decorators)
-        {
-            if (decorator.Name == DecoratorNames.Test
-                || decorator.Name == DecoratorNames.TestParametrize)
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /// <summary>
     /// Validates @test.mark decorator usage on function definitions.
     /// Rules:
     /// - Takes exactly one positional string argument (the trait category name).
@@ -424,7 +406,7 @@ internal partial class DecoratorValidator
     /// - Multiple @test.mark decorators may be applied (each maps to a [Trait]).
     /// - Should be combined with @test or @test.parametrize; otherwise warn.
     /// </summary>
-    private void ValidateTestMarkDecorators(IReadOnlyList<Decorator> decorators, string definitionName, bool hasTestDecorator)
+    private void ValidateTestMarkDecorators(IReadOnlyList<Decorator> decorators, string definitionName)
     {
         foreach (var decorator in decorators)
         {
@@ -434,7 +416,7 @@ internal partial class DecoratorValidator
             if (!ValidateSingleStringArgument(decorator, definitionName, "category", "the category name"))
                 continue;
 
-            if (!hasTestDecorator)
+            if (!decorators.Any(d => d.Name is DecoratorNames.Test or DecoratorNames.TestParametrize))
             {
                 AddWarning(
                     $"'@test.mark' on '{definitionName}' has no effect without '@test' or '@test.parametrize'. " +
