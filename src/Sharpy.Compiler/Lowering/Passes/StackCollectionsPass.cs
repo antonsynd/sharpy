@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using System.Linq;
 using Sharpy.Compiler.Parser.Ast;
 
@@ -45,42 +44,27 @@ internal sealed class StackCollectionsPass : IrTreeRewriter, IIrPass
     {
         switch (node)
         {
-            case IrOpaqueStatement { Ast: ForStatement forStatement } forStmt:
+            case IrOpaqueStatement { Ast: ForStatement { Iterator: ListLiteral literal } } forStmt
+                when IsStackEligibleIterator(literal):
                 {
-                    var children = RewriteForChildren(forStmt.Children, forStatement, context, out var childrenChanged);
-                    return childrenChanged
-                        ? new IrOpaqueStatement(forStmt.Ast, forStmt.Span, children)
-                        : forStmt;
+                    // The shared walk returns the stack array as it is and rewrites the other children.
+                    for (var i = 0; i < forStmt.Children.Length; i++)
+                    {
+                        if (forStmt.Children[i] is IrOpaqueExpression iterator && ReferenceEquals(iterator.Ast, literal))
+                        {
+                            var stackArray = new IrStackArray(literal, iterator.Type, iterator.Span, iterator.Children);
+                            forStmt = forStmt with { Children = forStmt.Children.SetItem(i, stackArray) };
+                            break;
+                        }
+                    }
+
+                    // Without a literal to replace, an unchanged statement comes back as the same instance.
+                    return base.RewriteNode(forStmt, context);
                 }
 
             default:
                 return base.RewriteNode(node, context);
         }
-    }
-
-    private ImmutableArray<IrNode> RewriteForChildren(ImmutableArray<IrNode> children, ForStatement forStatement, IrRewriteContext context, out bool changed)
-    {
-        ImmutableArray<IrNode>.Builder? builder = null;
-        for (int i = 0; i < children.Length; i++)
-        {
-            IrNode rewritten;
-            if (children[i] is IrOpaqueExpression { Ast: ListLiteral literal } iterator
-                && ReferenceEquals(literal, forStatement.Iterator)
-                && IsStackEligibleIterator(literal))
-            {
-                rewritten = new IrStackArray(literal, iterator.Type, iterator.Span, iterator.Children);
-            }
-            else
-            {
-                rewritten = RewriteNode(children[i], context);
-            }
-
-            if (!ReferenceEquals(rewritten, children[i]))
-                (builder ??= children.ToBuilder())[i] = rewritten;
-        }
-
-        changed = builder is not null;
-        return builder is null ? children : builder.ToImmutable();
     }
 
     /// <summary>
