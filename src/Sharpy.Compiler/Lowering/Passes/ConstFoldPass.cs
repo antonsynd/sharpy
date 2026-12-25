@@ -155,14 +155,12 @@ internal sealed class ConstFoldPass : IrTreeRewriter, IIrPass
         }
 
         // Numeric comparisons → bool. Compare as double when either side is a double, else as long.
-        if (type == SemanticType.Bool && IsNumeric(left) && IsNumeric(right)
+        if (type == SemanticType.Bool && TryDouble(left, out var cda) && TryDouble(right, out var cdb)
             && op is BinaryOperator.LessThan or BinaryOperator.LessThanOrEqual
                 or BinaryOperator.GreaterThan or BinaryOperator.GreaterThanOrEqual)
         {
-            if (left.Value is long la && right.Value is long lb)
-                return new IrConstant(CompareLong(op, la, lb), type, span, ast);
-            if (TryDouble(left, out var cda) && TryDouble(right, out var cdb))
-                return new IrConstant(CompareDouble(op, cda, cdb), type, span, ast);
+            var result = left.Value is long la && right.Value is long lb ? Compare(op, la, lb) : Compare(op, cda, cdb);
+            return new IrConstant(result, type, span, ast);
         }
 
         // Logical short-circuit over already-constant operands (both folded, so plain &&/||).
@@ -182,8 +180,6 @@ internal sealed class ConstFoldPass : IrTreeRewriter, IIrPass
     private static bool IsInt(SemanticType? type) => type == SemanticType.Int || type == SemanticType.Long;
 
     private static bool IsDouble(SemanticType? type) => type == SemanticType.Float || type == SemanticType.Double;
-
-    private static bool IsNumeric(IrConstant c) => c.Value is long or double;
 
     /// <summary>
     /// Wraps a folded integer to its mapped C# width (int32 for <c>int</c>, int64 for <c>long</c>).
@@ -214,16 +210,7 @@ internal sealed class ConstFoldPass : IrTreeRewriter, IIrPass
         }
     }
 
-    private static bool CompareLong(BinaryOperator op, long a, long b) => op switch
-    {
-        BinaryOperator.LessThan => a < b,
-        BinaryOperator.LessThanOrEqual => a <= b,
-        BinaryOperator.GreaterThan => a > b,
-        BinaryOperator.GreaterThanOrEqual => a >= b,
-        _ => false,
-    };
-
-    private static bool CompareDouble(BinaryOperator op, double a, double b) => op switch
+    private static bool Compare<T>(BinaryOperator op, T a, T b) where T : IComparisonOperators<T, T, bool> => op switch
     {
         BinaryOperator.LessThan => a < b,
         BinaryOperator.LessThanOrEqual => a <= b,
