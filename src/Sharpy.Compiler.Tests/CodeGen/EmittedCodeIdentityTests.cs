@@ -19,10 +19,12 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 /// <c>c</c>: the <c>@test</c> fixtures and the single-file probes as the REPL does (no test host, no <c>#line</c>);
 /// <c>d</c>: the <c>t1_</c> probes, whose configurations no fixture has; <c>probes</c>: every other program under
 /// <c>EmitIdentityProbes/</c> in the configuration it states; <c>wrong</c>: the programs under <c>ReportProbes/</c>,
-/// written for the reports of <c>Semantic/Validation/</c> that no fixture draws; <c>limits</c>: the refused fixtures and
-/// those with warnings, with an error limit of two and warnings as errors; <c>warm</c> and
+/// written for the reports of <c>Semantic/Validation/</c> that no fixture draws; <c>limits</c>: the refused fixtures,
+/// those with warnings and the wrong programs, with an error limit of two and warnings as errors; <c>warm</c> and
 /// <c>edited</c>: a second <c>--incremental</c> build; <c>lsp</c>: the language server's answers, and the analysis
-/// entry points no other leg uses; <c>registry</c>: the builtins themselves; <c>variants</c>: valid fixtures broken by one edit (<see cref="ProgramVariants"/>).
+/// entry points no other leg uses; <c>registry</c>: the builtins themselves; <c>variants</c>: valid fixtures broken by one
+/// edit (<see cref="ProgramVariants"/>); <c>crowded</c>: drawn programs that break several rules at one place
+/// (<see cref="CrowdedPrograms"/>), for the order of the reports.
 /// Every recorded compilation stops after emission. An input whose
 /// package <c>__init__</c> imports its own submodule while the importer does not import the package has no stable text
 /// (#2752) and must not be a probe.</para>
@@ -30,15 +32,19 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 /// <para><b>What is recorded.</b> The emitted C# and the emitter calls; every diagnostic, both as reported and as kept,
 /// with all its fields and in order; every field of <c>SemanticInfo</c>, <c>SemanticBinding</c> and <c>CodeGenInfo</c>,
 /// every symbol and the lowered IR, all found by reflection (<see cref="SemanticFacts"/>), also of a program that is
-/// refused; the lines the compiler logs at debug level, without their timings; the public surface of the namespaces. A
-/// comparison names each of these as a channel.</para>
+/// refused; the lines the compiler logs at debug level, without their timings and stack frames; the public surface of
+/// the namespaces. A comparison names each of these as a channel. What <c>Lowering/</c> hands over is read through its
+/// public properties and through the questions it answers about a node, not through the fields behind them.</para>
 ///
 /// <para><b>What is not recorded because the base is not stable.</b> Which of several valid orders sibling modules are
-/// built in: one is pinned (#2914). The order among neighbouring SPY0450, which follows a hash set of blocks; the order
+/// built in: one is pinned (#2914). The order among neighbouring SPY0450, which follows a hash set of blocks: they are
+/// written by position, their place among all other reports is kept, and the log names the functions in the order the
+/// validator took them, so that only the order of these reports among themselves is not seen. The order
 /// of the server's references, highlights, rename edits and incoming calls, and all of the answer where the server picks
 /// one of several symbols by its hash: a placeholder stands there. The merged content of a table whose merge stopped at a
 /// conflict, which goes by hash too. The names of crash bundles and the numbers of token
-/// answers.</para>
+/// answers. No recorded compilation builds an assembly, so what the C# compiler says of the emitted code (SPY0908, whose
+/// order the base does not keep either) is no channel; the emitted text it speaks of is.</para>
 ///
 /// <para><b>Totality.</b> Every settable property of <see cref="CodeGenContext"/> is mapped to values or to a reason
 /// why not (always on), and a full record must have seen every mapped value. A field of a store that the reader cannot

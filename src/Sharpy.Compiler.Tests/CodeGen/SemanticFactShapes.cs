@@ -59,8 +59,11 @@ internal static class SemanticFactShapes
         Open,
     }
 
-    /// <summary>One instance field, by the name its property or field has in the source.</summary>
-    internal sealed record Slot(string Name, FieldInfo Field, Func<object, object?> Read, string? Omitted);
+    /// <summary>
+    /// One value an object holds, by the name its property or field has in the source. <paramref name="Field"/> is null for
+    /// a property of a lowered node that computes its value.
+    /// </summary>
+    internal sealed record Slot(string Name, string Owner, Type Type, FieldInfo? Field, Func<object, object?> Read, string? Omitted);
 
     /// <summary>Where a record starts; everything a store can hold is reached from here through instance fields.</summary>
     internal static readonly Type[] Roots = [typeof(ProjectModel), typeof(ImportResolver)];
@@ -164,7 +167,34 @@ internal static class SemanticFactShapes
 
     internal static Slot[] SlotsOf(Type type) => Slots.GetOrAdd(type, ReadSlots);
 
+    /// <remarks>
+    /// The instance fields, whoever can see them. What <c>Lowering/</c> hands over is read through its public properties
+    /// instead, in the order of their names, and through a field only where no property shows it: which record of the
+    /// hierarchy stores a value, and whether <see cref="IrNode.Children"/> is stored or computed, is no fact about a program.
+    /// </remarks>
     private static Slot[] ReadSlots(Type type)
+    {
+        var fields = FieldSlots(type);
+        if (!IsLowered(type))
+            return fields.ToArray();
+        var shown = type.GetProperties(BindingFlags.Instance | BindingFlags.Public)
+            .Where(p => p.GetIndexParameters().Length == 0)
+            .Select(p => new Slot(p.Name, p.DeclaringType!.Name, p.PropertyType, fields.LastOrDefault(f => f.Name == p.Name)?.Field,
+                Reader(i => Linq.Property(i, p), type), null)).ToList();
+        return shown.Concat(fields.Where(f => shown.All(p => p.Name != f.Name))).OrderBy(s => s.Name, StringComparer.Ordinal).ToArray();
+    }
+
+    private static bool IsLowered(Type type) => type.Namespace == typeof(IrNode).Namespace;
+
+    /// <summary>
+    /// The questions a result of <c>Lowering/</c> answers about a node of the syntax tree: its public methods that take
+    /// one and return something, such as <c>IrCompilation.IsGenerator</c>.
+    /// </summary>
+    internal static IEnumerable<MethodInfo> QuestionsOf(Type type) => !IsLowered(type) ? []
+        : type.GetMethods(BindingFlags.Instance | BindingFlags.Public).Where(m => !m.IsSpecialName && m.ReturnType != typeof(void)
+            && m.GetParameters() is [var node] && ShapeOf(node.ParameterType) == Shape.Ast).OrderBy(m => m.Name, StringComparer.Ordinal);
+
+    private static List<Slot> FieldSlots(Type type)
     {
         var slots = new List<Slot>();
         for (var declaring = type; declaring is not null && declaring != typeof(object) && declaring != typeof(ValueType); declaring = declaring.BaseType)
@@ -173,18 +203,17 @@ internal static class SemanticFactShapes
             slots.InsertRange(0, declaring.GetFields(all).OrderBy(f => f.MetadataToken).Select(field =>
             {
                 var name = field.Name.StartsWith('<') ? field.Name[1..field.Name.IndexOf('>')] : field.Name;
-                return new Slot(name, field, Reader(field), OmittedFields.GetValueOrDefault($"{declaring.Name}.{name}"));
+                return new Slot(name, declaring.Name, field.FieldType, field, Reader(i => Linq.Field(i, field), declaring), OmittedFields.GetValueOrDefault($"{declaring.Name}.{name}"));
             }));
         }
 
-        return slots.ToArray();
+        return slots;
     }
 
-    private static Func<object, object?> Reader(FieldInfo field)
+    private static Func<object, object?> Reader(Func<Linq, Linq> member, Type holder)
     {
         var instance = Linq.Parameter(typeof(object));
-        return Linq.Lambda<Func<object, object?>>(
-            Linq.Convert(Linq.Field(Linq.Convert(instance, field.DeclaringType!), field), typeof(object)), instance).Compile();
+        return Linq.Lambda<Func<object, object?>>(Linq.Convert(member(Linq.Convert(instance, holder)), typeof(object)), instance).Compile();
     }
 
     /// <summary>
@@ -232,11 +261,11 @@ internal static class SemanticFactShapes
                     {
                         foreach (var slot in SlotsOf(concrete))
                         {
-                            var place = $"{slot.Field.DeclaringType!.Name}.{slot.Name}";
+                            var place = $"{slot.Owner}.{slot.Name}";
                             if (slot.Omitted is not null)
                                 used.Add(place);
-                            else if (slot.Field.FieldType != typeof(object))
-                                queue.Enqueue((slot.Field.FieldType, place));
+                            else if (slot.Type != typeof(object))
+                                queue.Enqueue((slot.Type, place));
                             else if (!openFields.Contains(place))
                                 problems.Add($"{place}: is an object, which says nothing about what is written");
                             else

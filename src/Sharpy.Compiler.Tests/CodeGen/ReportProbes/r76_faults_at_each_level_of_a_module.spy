@@ -1,0 +1,97 @@
+delegate Handler(n: int) -> None
+
+
+event add outside(h: Handler):
+    pass
+
+
+property get top() -> int:
+    return 1
+
+property set top(v: int = 1, *w: int):
+    self.top = 1
+
+property init late(v: int):
+    pass
+
+property print: int = 1
+    before_set(print):
+        len = 1
+
+
+class First:
+    print("a statement")
+
+    class Second:
+        print("another")
+        raise 1
+
+    event add only(self, h: Handler):
+        pass
+
+    property get shape(self, v: int, *w: int) -> int:
+        return 1
+
+    property init late(self, v: int) -> int:
+        pass
+
+    @abstract
+    property init early: int = 1
+        before_set(new):
+            return 1
+
+    def __len__(self, n: int) -> int:
+        return 1
+
+
+struct Third:
+    print("a statement")
+
+    struct Fourth:
+        print("another")
+
+        def __implicit__(self, a: int, b: int) -> int:
+            return 1
+
+    def __explicit__(self) -> int:
+        return 1
+
+    def __len__(self, n: int) -> int:
+        return 1
+
+    def __eq__(self, n: int, m: int) -> int:
+        return 1
+
+
+interface Fifth:
+    print("a statement")
+
+    class Sixth:
+        print("another")
+
+    def __eq__(a: int, self) -> int
+
+    def `class`(a: int, self) -> int
+
+    def print(a: int, self) -> int
+
+
+class Seventh:
+    def __len__(self, n: int) -> int:
+        return 1
+
+    def __eq__(self, n: int) -> bool:
+        return True
+
+    def __hash__(self, n: int) -> str:
+        return ""
+
+
+def __len__(n: int) -> int:
+    return 1
+
+
+def main() -> None:
+    t = Third()
+    u = t
+    print(len("\U0001F600" + str(len("\U0001F601"))))

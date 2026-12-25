@@ -91,7 +91,7 @@ public partial class EmittedCodeIdentityTests
     [InlineData("")]
     [InlineData("OUT=/r")]
     [InlineData("OUT=/r BASE=/b JOBS=2")]
-    [InlineData("OUT=/r BASE=/b LEGS=a,b,c,d,probes,wrong,limits,warm,edited,lsp,registry,variants")]
+    [InlineData("OUT=/r BASE=/b LEGS=a,b,c,d,probes,wrong,limits,warm,edited,lsp,registry,crowded,variants")]
     [InlineData("OUT=/r BASE=/b AA=1")]
     [InlineData("OUT=/r LEGS=c PROBES=t1_library")]
     [InlineData("COMPARE=/b|/n AA=1")]
