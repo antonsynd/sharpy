@@ -417,7 +417,7 @@ retained as validator transport", accurately deviating from the plan's "…retir
   node is their natural carrier. (The table-4 commit message says "IR call node"; the implementation
   uses `IrMemberAccess`.)
 - **`_withItemSymbols`** (the `with … as` variable) was **not** folded onto `IrWithItem`: it has no
-  codegen consumer (it is an LSP / `ISemanticQuery` fact), so `IrWithItem.AsVar` is left `null` and the
+  codegen consumer (it is an LSP / `ISemanticQuery` fact), so the node does not carry it and the
   dict is untouched.
 - **`IrWithItem` and the generator fact are side-lookups**, not fields on a typed `with`/function IR
   node (`WithItem` and the routing marker are not `Expression`/`Statement` AST nodes). Typed carriers
