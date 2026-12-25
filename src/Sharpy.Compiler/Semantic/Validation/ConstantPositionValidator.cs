@@ -713,7 +713,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     /// Why the const <paramref name="symbol"/> is not compile-time, in the reader's words. Reads the
     /// cause <see cref="ConstEligibility"/> recorded with the fact — no second analysis.
     /// </summary>
-    private string DescribeConstReason(VariableSymbol symbol, string? noun = null)
+    private string DescribeConstReason(VariableSymbol symbol, string noun = "variable")
     {
         var name = symbol.Name;
         var cause = Context.SemanticBinding.GetConstIneligibilityCause(symbol);
@@ -721,13 +721,12 @@ internal class ConstantPositionValidator : ValidatingAstWalker
         if (type is UnknownType)
             type = symbol.Type;
         var spelling = Context.SemanticBinding.GetConstDeclaredSpelling(symbol) ?? type.GetDisplayName();
-        var slot = noun ?? "variable";
 
         return cause switch
         {
             ConstIneligibilityCause.OptionalType =>
                 $"'{name}' is not a compile-time constant: an Optional ('{spelling}') cannot be a "
-                + $"compile-time constant; declare the {slot} '{spelling} = None()' and coalesce in the body",
+                + $"compile-time constant; declare the {noun} '{spelling} = None()' and coalesce in the body",
             ConstIneligibilityCause.NullableType =>
                 $"'{name}' is not a compile-time constant: a nullable value type ('{spelling}') "
                 + "cannot be a compile-time constant in C#",

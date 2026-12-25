@@ -38,36 +38,23 @@ internal class AccessValidator : ValidatingAstWalker
         // than left beside it: this validator had independently arrived at the right answer for
         // nested classes while eleven others had not, and two spellings of one resolution is how
         // the answers drift apart.
-        var enclosing = _currentClass;
-        _currentClass = Context.LookupDeclaredType(node, node.Name);
-        base.VisitClassDef(node);
-        _currentClass = enclosing;
+        VisitTypeBody(node, node.Name);
     }
 
-    public override void VisitStructDef(StructDef node)
-    {
-        var enclosing = _currentClass;
-        _currentClass = Context.LookupDeclaredType(node, node.Name);
-        base.VisitStructDef(node);
-        _currentClass = enclosing;
-    }
+    public override void VisitStructDef(StructDef node) => VisitTypeBody(node, node.Name);
 
     // A union's methods and an interface's default methods are inside their own hierarchy exactly
     // like a class's (#2041): without these arms `_currentClass` inside the body is null
     // (or the ENCLOSING class, for a nested union), so `self._m()` was refused as an outside access.
-    public override void VisitUnionDef(UnionDef node)
-    {
-        var enclosing = _currentClass;
-        _currentClass = Context.LookupDeclaredType(node, node.Name);
-        base.VisitUnionDef(node);
-        _currentClass = enclosing;
-    }
+    public override void VisitUnionDef(UnionDef node) => VisitTypeBody(node, node.Name);
 
-    public override void VisitInterfaceDef(InterfaceDef node)
+    public override void VisitInterfaceDef(InterfaceDef node) => VisitTypeBody(node, node.Name);
+
+    private void VisitTypeBody(Statement node, string name)
     {
         var enclosing = _currentClass;
-        _currentClass = Context.LookupDeclaredType(node, node.Name);
-        base.VisitInterfaceDef(node);
+        _currentClass = Context.LookupDeclaredType(node, name);
+        VisitStatement(node);
         _currentClass = enclosing;
     }
 

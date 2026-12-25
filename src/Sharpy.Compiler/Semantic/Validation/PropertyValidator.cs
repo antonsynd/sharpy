@@ -230,6 +230,9 @@ internal class PropertyValidator : SemanticValidatorBase
             }
         }
 
+        if (propertyDefs.Count == 0)
+            return;
+
         // Resolve the type symbol for override validation. Through NestedTypes, not by bare name:
         // a nested class's symbol is defined inside its enclosing class's scope, so the bare
         // lookup returned null and every symbol-dependent rule below silently did nothing (#1461).
