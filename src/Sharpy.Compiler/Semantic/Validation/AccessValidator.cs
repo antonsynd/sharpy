@@ -76,8 +76,8 @@ internal class AccessValidator : ValidatingAstWalker
 
     public override void VisitMemberAccess(MemberAccess node)
     {
-        ValidateMemberAccess(node);
         base.VisitMemberAccess(node);
+        ValidateMemberAccess(node);
     }
 
     private void ValidateMemberAccess(MemberAccess memberAccess)
