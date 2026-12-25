@@ -201,7 +201,7 @@ internal sealed partial class LoweringPass
         if (statement is TryStatement tryStatement
             && ExceptHandlerReachability.Classify(tryStatement, semanticInfo) is var verdicts
             && PlanAlternations(tryStatement, verdicts, semanticInfo) is var alternations
-            && (verdicts.Any(v => v.PrunesAnything) || alternations.Any(a => a != null)))
+            && !alternations.IsDefault)
         {
             var plans = verdicts
                 .Select((v, i) => new IrHandlerPlan(!v.IsUnreachable, v.TypeReachable, alternations[i]))
