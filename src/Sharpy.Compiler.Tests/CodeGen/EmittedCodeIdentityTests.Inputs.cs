@@ -99,6 +99,9 @@ public partial class EmittedCodeIdentityTests
         return legs.SelectMany(leg => InputsOf(leg, fixtures, probes))
             .Where(i => i.Probe is null ? corpora : settings.Probes?.Contains(i.Probe, StringComparer.Ordinal) ?? true)
             .Where(i => settings.Filter?.IsMatch(i.Id) ?? true)
+            .Select(i => System.Environment.GetEnvironmentVariable("SLV_FEATURES") is { } f
+                ? i with { MustEmit = false, MayFail = true, Asked = i.Asked with { Features = i.Asked.Features.Union(f.Split(',')).ToList() } }
+                : i)
             .ToList();
     }
 

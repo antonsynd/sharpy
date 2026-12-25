@@ -16,7 +16,8 @@ internal sealed class CrowdedPrograms
     /// one run with these programs and the wrong ones by hand; without them 82 of 496 did (counted at 025d763b8). Most of
     /// the rest exclude each other.
     /// </summary>
-    internal const int Count = 4000;
+    internal static readonly int Count = int.Parse(System.Environment.GetEnvironmentVariable("SLV_COUNT") ?? "4000");
+    private static readonly string Salt = System.Environment.GetEnvironmentVariable("SLV_SALT") ?? "";
 
     private const int Tries = 200;
 
@@ -105,7 +106,7 @@ internal sealed class CrowdedPrograms
     {
         for (var attempt = 0; attempt < Tries; attempt++)
         {
-            var source = new CrowdedPrograms($"{number}/{attempt}").Draw();
+            var source = new CrowdedPrograms($"{Salt}{number}/{attempt}").Draw();
             if (new CompilerApi().Parse(source) is { Success: true })
                 return source;
         }
