@@ -103,8 +103,8 @@ public partial class EmittedCodeIdentityTests
                 section = line[3..];
                 current = To(section switch
                 {
-                    "types" or "log" => section,
-                    _ when section.StartsWith("lsp ", StringComparison.Ordinal) => section,
+                    "types" or "log" or "replay" or "cache" => section,
+                    _ when section.StartsWith("lsp ", StringComparison.Ordinal) || section.StartsWith("door ", StringComparison.Ordinal) => section,
                     _ when section.EndsWith(" bag", StringComparison.Ordinal) => "diagnostics of the files",
                     _ => "stores",
                 });
