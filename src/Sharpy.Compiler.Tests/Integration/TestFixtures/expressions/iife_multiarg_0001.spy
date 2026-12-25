@@ -1,3 +1,0 @@
-def main():
-    result = (lambda x, y: x + y)(10, 32)
-    print(result)

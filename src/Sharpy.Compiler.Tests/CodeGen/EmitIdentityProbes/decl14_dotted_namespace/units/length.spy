@@ -1,4 +1,0 @@
-const METRE: int = 100
-
-def convert(metres: int) -> int:
-    return metres * METRE
