@@ -232,8 +232,7 @@ internal class OperatorValidator : ValidatingAstWalker
             {
                 AddError(
                     $"Type '{operandType.GetDisplayName()}' does not support unary operator '{TypeChecker.GetOperatorSymbol(unaryOp.Operator)}'",
-                    unaryOp.LineStart, unaryOp.ColumnStart, code: DiagnosticCodes.Validation.UnsupportedOperator,
-                    span: unaryOp.Span);
+                    unaryOp, code: DiagnosticCodes.Validation.UnsupportedOperator);
             }
         }
     }
