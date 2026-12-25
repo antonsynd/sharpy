@@ -101,9 +101,7 @@ internal class SignatureValidator : SemanticValidatorBase
                 AddError(_context,
                     $"Dunder method '{funcDef.Name}' cannot be declared in a user-defined interface. " +
                     "Only standard library interfaces may declare dunder methods.",
-                    funcDef.LineStart, funcDef.ColumnStart,
-                    code: DiagnosticCodes.Validation.DunderInUserInterface,
-                    span: funcDef.Span);
+                    funcDef, code: DiagnosticCodes.Validation.DunderInUserInterface);
             }
 
             ValidateSelfPositions(funcDef);
@@ -163,9 +161,7 @@ internal class SignatureValidator : SemanticValidatorBase
                 "C# generics are invariant, so no sound explicit-interface bridge exists " +
                 "(list[Self] would require List<IInterface> to be List<Impl>). " +
                 "Use a top-level 'Self' return or parameter, or name a concrete type.",
-                annotation.LineStart, annotation.ColumnStart,
-                code: DiagnosticCodes.Validation.SelfInVariantInterfacePosition,
-                span: annotation.Span);
+                annotation, code: DiagnosticCodes.Validation.SelfInVariantInterfacePosition);
         }
 
         if (HasVariantSelf(funcDef.ReturnType))
@@ -220,9 +216,7 @@ internal class SignatureValidator : SemanticValidatorBase
             AddError(_context,
                 $"Unknown dunder method '{methodName}' on '{owningType.Name}'. " +
                 "Only recognized operator and protocol dunder methods are supported.",
-                funcDef.LineStart, funcDef.ColumnStart,
-                code: DiagnosticCodes.Validation.UnknownDunderMethod,
-                span: funcDef.Span);
+                funcDef, code: DiagnosticCodes.Validation.UnknownDunderMethod);
         }
     }
 
@@ -263,9 +257,7 @@ internal class SignatureValidator : SemanticValidatorBase
             + $"[{names}]: it is emitted as {memberKind}, and neither a C# constructor nor a C# "
             + $"operator may be generic. Move [{names}] to the type: "
             + $"'class {owningType.Name}[{names}]'.",
-            funcDef.LineStart, funcDef.ColumnStart,
-            code: DiagnosticCodes.ValidationOverflow.MemberTypeParametersNotEmittable,
-            span: funcDef.Span);
+            funcDef, code: DiagnosticCodes.ValidationOverflow.MemberTypeParametersNotEmittable);
     }
 
     #region Operator Signature Validation
@@ -287,8 +279,7 @@ internal class SignatureValidator : SemanticValidatorBase
             var paramDesc = expectedParamCount.Value == 1 ? "(self)" : "(self, other)";
             AddError(_context,
                 $"{label} operator method '{methodName}' on '{owningType.Name}' must have exactly {expectedParamCount.Value} parameter{(expectedParamCount.Value == 1 ? "" : "s")} {paramDesc}, got {paramCount}",
-                funcDef.LineStart, funcDef.ColumnStart, code: DiagnosticCodes.Semantic.InvalidOperatorSignature,
-                span: funcDef.Span);
+                funcDef, code: DiagnosticCodes.Semantic.InvalidOperatorSignature);
         }
 
         ValidateOperatorReturnType(funcDef, methodName, owningType.Name);
@@ -307,8 +298,7 @@ internal class SignatureValidator : SemanticValidatorBase
             {
                 AddError(_context,
                     $"Comparison operator method '{methodName}' on '{owningTypeName}' must return 'bool', got '{TypeAnnotationHelper.GetName(returnType)}'",
-                    funcDef.LineStart, funcDef.ColumnStart, code: DiagnosticCodes.Semantic.InvalidOperatorSignature,
-                    span: funcDef.Span);
+                    funcDef, code: DiagnosticCodes.Semantic.InvalidOperatorSignature);
             }
         }
         // For other operators, return type must be non-void
@@ -316,8 +306,7 @@ internal class SignatureValidator : SemanticValidatorBase
         {
             AddError(_context,
                 $"Operator method '{methodName}' on '{owningTypeName}' must return a non-void type",
-                funcDef.LineStart, funcDef.ColumnStart, code: DiagnosticCodes.Semantic.InvalidOperatorSignature,
-                span: funcDef.Span);
+                funcDef, code: DiagnosticCodes.Semantic.InvalidOperatorSignature);
         }
     }
 
@@ -426,8 +415,7 @@ internal class SignatureValidator : SemanticValidatorBase
         AddError(_context,
             $"Protocol method '{protocol.DunderName}' on '{owningType.Name}' must have exactly " +
             $"{expectedCount} parameter{(expectedCount == 1 ? "" : "s")} {paramDescription}{alternateDescription}, got {actualCount}.{interfaceHint}",
-            funcDef.LineStart, funcDef.ColumnStart, code: DiagnosticCodes.Semantic.ProtocolMissingMethod,
-            span: funcDef.Span);
+            funcDef, code: DiagnosticCodes.Semantic.ProtocolMissingMethod);
     }
 
     /// <summary>
@@ -488,8 +476,7 @@ internal class SignatureValidator : SemanticValidatorBase
             AddError(_context,
                 $"Protocol method '{protocol.DunderName}' on '{owningType.Name}' must return " +
                 $"'{expectedReturnType}', got '{actualReturnType}'.{interfaceHint}",
-                funcDef.LineStart, funcDef.ColumnStart, code: DiagnosticCodes.Semantic.ProtocolMissingMethod,
-                span: funcDef.Span);
+                funcDef, code: DiagnosticCodes.Semantic.ProtocolMissingMethod);
         }
     }
 
@@ -503,8 +490,7 @@ internal class SignatureValidator : SemanticValidatorBase
             {
                 AddError(_context,
                     $"Protocol method '{protocol.DunderName}' on '{owningType.Name}' must have 'self' as first parameter",
-                    funcDef.LineStart, funcDef.ColumnStart, code: DiagnosticCodes.Semantic.ProtocolMissingMethod,
-                    span: funcDef.Span);
+                    funcDef, code: DiagnosticCodes.Semantic.ProtocolMissingMethod);
             }
             return;
         }
@@ -515,8 +501,7 @@ internal class SignatureValidator : SemanticValidatorBase
             AddError(_context,
                 $"First parameter of protocol method '{protocol.DunderName}' on '{owningType.Name}' must be " +
                 $"'self', got '{funcDef.Parameters[0].Name}'",
-                funcDef.LineStart, funcDef.ColumnStart, code: DiagnosticCodes.Semantic.ProtocolMissingMethod,
-                span: funcDef.Span);
+                funcDef, code: DiagnosticCodes.Semantic.ProtocolMissingMethod);
         }
     }
 
