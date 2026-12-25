@@ -1,6 +1,9 @@
 using System.Linq;
 using FluentAssertions;
+using Sharpy.Compiler.Lowering;
+using Sharpy.Compiler.Lowering.Passes;
 using Sharpy.Compiler.Shared;
+using Sharpy.Compiler.Tests.CodeGen;
 using Xunit;
 
 namespace Sharpy.Compiler.Tests.Lowering;
@@ -83,5 +86,27 @@ public class StackCollectionsPassTests
         var csharp = CompileCSharp(src, stack: true);
         csharp.Should().Contain(Wrapper);
         csharp.Should().NotContain(StackArray);
+    }
+
+    /// <summary>
+    /// <see cref="IIrPass.Rewrite"/> returns the same instance when it makes no change. No compiled program shows it:
+    /// the compiler runs each pass once.
+    /// </summary>
+    [Fact]
+    public void SecondRun_ReturnsTheSameInstance()
+    {
+        IrModule? lowered = null;
+        var analysis = EmitterTestPipeline.Analyze(EmitterTestPipeline.Parse(ForOverLiteral), rewriteIr: ir =>
+        {
+            lowered = ir.Modules.Single();
+            return ir;
+        });
+        var context = new IrRewriteContext(analysis.SymbolTable, analysis.SemanticInfo);
+        var pass = new StackCollectionsPass();
+
+        var first = pass.Rewrite(lowered!, context);
+
+        first.Should().NotBeSameAs(lowered, "the literal is replaced, so the second run has something to leave alone");
+        pass.Rewrite(first, context).Should().BeSameAs(first);
     }
 }
