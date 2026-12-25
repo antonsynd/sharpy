@@ -61,7 +61,6 @@ internal class AccessValidator : ValidatingAstWalker
         var unionSymbol = Context.LookupDeclaredType(node, node.Name);
         using (Context.Traversal.EnterClass(unionSymbol))
         {
-            base.VisitUnionDef(node);
         }
     }
 
