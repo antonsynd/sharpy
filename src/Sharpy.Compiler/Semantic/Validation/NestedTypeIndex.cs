@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Linq;
 using Sharpy.Compiler.Parser.Ast;
 
@@ -68,8 +67,7 @@ internal sealed class NestedTypeIndex
         foreach (var statement in body)
         {
             var declaration = statement.UnwrapDecorated();
-            var (name, nestedBody) = TypeDeclarationOf(declaration);
-            if (name == null)
+            if (!declaration.TryGetNestedDeclaration(out var declared))
             {
                 // A type can be declared inside a function body, so the walk does not stop at the
                 // first non-type statement. Nesting for such a declaration is LEXICAL only — the
@@ -82,33 +80,17 @@ internal sealed class NestedTypeIndex
             // Nested is consulted first: an inner name shadows an outer one, so when both exist the
             // inner symbol is the right answer. At module level `parent` is null and this is exactly
             // the global lookup it replaces.
-            var symbol = parent?.NestedTypes.FirstOrDefault(n => n.Name == name)
-                ?? symbolTable.LookupType(name);
+            var symbol = parent?.NestedTypes.FirstOrDefault(n => n.Name == declared.Name)
+                ?? symbolTable.LookupType(declared.Name);
 
             if (symbol != null)
                 _byDeclaration[declaration] = symbol;
 
             // Recurse even when the symbol is null, so a deeper declaration whose own parent DID
             // resolve is still indexed rather than lost behind one unresolved ancestor.
-            Add(nestedBody, symbol ?? parent, symbolTable);
+            // A union body holds only methods, so a union is indexed as a leaf (#1729, R-I).
+            if (declared.Kind != NestedDeclarationKind.Union)
+                Add(declared.Body, symbol ?? parent, symbolTable);
         }
     }
-
-    /// <summary>The name and body of a type-declaring statement, or <c>(null, empty)</c>.</summary>
-    private static (string? Name, ImmutableArray<Statement> Body) TypeDeclarationOf(Statement statement)
-        => statement switch
-        {
-            ClassDef classDef => (classDef.Name, classDef.Body),
-            StructDef structDef => (structDef.Name, structDef.Body),
-            InterfaceDef interfaceDef => (interfaceDef.Name, interfaceDef.Body),
-            // An enum declares a type but holds `Members`, not statements — it can contain no
-            // nested declaration, so it is indexed as a leaf.
-            EnumDef enumDef => (enumDef.Name, ImmutableArray<Statement>.Empty),
-            // A union body holds only methods, and a delegate/alias holds a signature/target — none
-            // can nest a further type declaration, so all three are indexed as leaves (#1729, R-I).
-            UnionDef unionDef => (unionDef.Name, ImmutableArray<Statement>.Empty),
-            DelegateDef delegateDef => (delegateDef.Name, ImmutableArray<Statement>.Empty),
-            TypeAlias typeAlias => (typeAlias.Name, ImmutableArray<Statement>.Empty),
-            _ => (null, ImmutableArray<Statement>.Empty)
-        };
 }
