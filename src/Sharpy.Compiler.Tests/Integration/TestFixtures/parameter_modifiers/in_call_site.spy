@@ -1,6 +1,0 @@
-def compute(x: in int) -> int:
-    return x * 2
-
-def main():
-    v = 21
-    print(compute(in v))
