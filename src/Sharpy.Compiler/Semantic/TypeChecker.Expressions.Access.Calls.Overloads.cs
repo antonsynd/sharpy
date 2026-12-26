@@ -1619,7 +1619,7 @@ internal partial class TypeChecker
             return null;
         return TryResolveBuiltinsQualifiedType(
             moduleType.Symbol, memberAccess.Member, memberAccess.IsMemberBacktickEscaped,
-            isCalleePosition: false);
+            leaveConversionsToOverloads: false);
     }
 
     /// <summary>
