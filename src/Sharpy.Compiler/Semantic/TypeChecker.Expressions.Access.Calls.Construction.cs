@@ -104,7 +104,7 @@ internal partial class TypeChecker
             initMethods, totalArgCount, argTypes,
             SkipSelfParam: true, SkipUnknownTypes: true,
             TypeSubstitution: BindingSubstitution(typeBinding),
-            KeywordArgNames: ExtractKeywordArgNames(call), Call: call, KwargTypes: kwargTypes,
+            Call: call, KwargTypes: kwargTypes,
             TypeParametersAreRigid: typeBinding?.Rigid == true));
 
     /// <summary>

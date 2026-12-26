@@ -181,8 +181,6 @@ internal partial class TypeChecker
     /// <param name="SkipSelfParam">If true, computes per-overload self offset (for instance methods).</param>
     /// <param name="TypeSubstitution">Optional function to substitute type parameters before comparison.</param>
     /// <param name="SkipUnknownTypes">If true, skip type comparison when either side is UnknownType.</param>
-    /// <param name="KeywordArgNames">Names of keyword arguments at the call site, used to filter out
-    /// overloads that lack matching parameter names (e.g., a params overload with no 'reverse' param).</param>
     /// <param name="ReceiverIsLeadingParameter">If true, a candidate whose leading parameter is not
     /// named <c>self</c> may still carry the receiver there, and it is identified by SHAPE — the
     /// arguments match the TRAILING parameters. Only the operator-dunder path sets this; see
@@ -198,7 +196,6 @@ internal partial class TypeChecker
         bool SkipSelfParam = false,
         Func<SemanticType, SemanticType>? TypeSubstitution = null,
         bool SkipUnknownTypes = false,
-        IReadOnlyCollection<string>? KeywordArgNames = null,
         FunctionCall? Call = null,
         bool ReceiverIsLeadingParameter = false,
         Dictionary<string, SemanticType>? KwargTypes = null,
@@ -609,7 +606,7 @@ internal partial class TypeChecker
         // survives" preserves existing error reporting for unknown keyword arguments (#1810).
         var candidateBindings = new Dictionary<FunctionSymbol, CandidateBinding>(
             ReferenceEqualityComparer.Instance);
-        if (context.KeywordArgNames is { Count: > 0 })
+        if (context.Call?.KeywordArguments.Length > 0)
         {
             var kwApplicable = new List<FunctionSymbol>();
             foreach (var o in arityCandidates)
