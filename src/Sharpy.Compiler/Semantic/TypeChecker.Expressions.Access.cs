@@ -3059,24 +3059,11 @@ internal partial class TypeChecker
             return fallback;
 
         // The set the bound symbol denotes (the callee resolver, D5): the registry's, only when
-        // `fallback` is the registry's own symbol.
-        var overloads = BareCalleeOf(name, fallback).BuiltinOverloads;
-        if (overloads == null)
-            return fallback;
-
-        // Only swap among genuine builtin overloads. If the resolved symbol is not one of the
-        // registry's own instances, it is a user-defined generic shadowing the builtin name —
-        // keep it rather than type-checking the call against the wrong (builtin) function (#1002).
-        bool fallbackIsBuiltin = false;
-        foreach (var overload in overloads)
-        {
-            if (ReferenceEquals(overload, fallback))
-            {
-                fallbackIsBuiltin = true;
-                break;
-            }
-        }
-        if (!fallbackIsBuiltin)
+        // `fallback` is the registry's own symbol. Only swap among genuine builtin overloads: if the
+        // resolved symbol is not one of the registry's own instances (FunctionSymbol equality is by
+        // reference), it is a user-defined generic shadowing the builtin name — keep it rather than
+        // type-checking the call against the wrong (builtin) function (#1002).
+        if (BareCalleeOf(name, fallback).BuiltinOverloads is not { } overloads || !overloads.Contains(fallback))
             return fallback;
 
         foreach (var overload in overloads)
