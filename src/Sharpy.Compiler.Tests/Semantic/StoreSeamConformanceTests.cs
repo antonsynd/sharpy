@@ -345,8 +345,11 @@ public class StoreSeamConformanceTests
     /// call (48 pushes + 14 clears, measured by this scan).
     /// 62 -> 57 (plan-961087): the <c>Some</c>/<c>Ok</c>/<c>Err</c> arms clear the expectation for a
     /// freely typed payload at one site instead of six (48 pushes + 9 clears, measured by this scan).
+    /// 57 -> 55 (plan-961087): <c>TryCheckDeferredLambdaArguments</c> keeps positional and keyword
+    /// arguments in one list, so its two phases push once each, not once per kind of argument
+    /// (46 pushes + 9 clears, measured by this scan).
     /// </summary>
-    private const int ExpectedSeamCallSiteCount = 57;
+    private const int ExpectedSeamCallSiteCount = 55;
 
     private record CallSite(string File, string Method, int Line, string Text)
     {
