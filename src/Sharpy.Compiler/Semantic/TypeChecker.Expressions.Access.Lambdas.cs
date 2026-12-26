@@ -610,31 +610,15 @@ internal partial class TypeChecker
         var leftIsPlaceholder = binOp.Left is Identifier leftId && unknownParams.ContainsKey(leftId.Name);
         var rightIsPlaceholder = binOp.Right is Identifier rightId && unknownParams.ContainsKey(rightId.Name);
 
-        if (leftIsPlaceholder && !rightIsPlaceholder)
-        {
-            // (_ op expr) — infer from expr's type
-            var rightType = TryResolveExpressionType(binOp.Right);
-            if (rightType != null && rightType is not UnknownType)
-            {
-                var id = (Identifier)binOp.Left;
-                paramTypes[unknownParams[id.Name]] = rightType;
-            }
-        }
-        else if (!leftIsPlaceholder && rightIsPlaceholder)
-        {
-            // (expr op _) — infer from expr's type
-            var leftType = TryResolveExpressionType(binOp.Left);
-            if (leftType != null && leftType is not UnknownType)
-            {
-                var id = (Identifier)binOp.Right;
-                paramTypes[unknownParams[id.Name]] = leftType;
-            }
-        }
-        else if (leftIsPlaceholder && rightIsPlaceholder)
-        {
-            // (_ op _) — both placeholders, can't infer without more context
-            // Leave as Unknown; will need explicit type annotation
-        }
+        // (_ op _) has no operand to infer from and needs an annotation; without a placeholder there is
+        // nothing to infer.
+        if (leftIsPlaceholder == rightIsPlaceholder)
+            return;
+
+        // (_ op expr) or (expr op _) — infer from expr's type
+        var (placeholder, operand) = leftIsPlaceholder ? (binOp.Left, binOp.Right) : (binOp.Right, binOp.Left);
+        if (TryResolveExpressionType(operand) is { } operandType and not UnknownType)
+            paramTypes[unknownParams[((Identifier)placeholder).Name]] = operandType;
     }
 
     /// <summary>
