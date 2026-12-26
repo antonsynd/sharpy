@@ -48,18 +48,18 @@ internal sealed class StackCollectionsPass : IrTreeRewriter, IIrPass
                 when IsStackEligibleIterator(literal):
                 {
                     // The shared walk returns the stack array as it is and rewrites the other children.
-                    for (var i = 0; i < forStmt.Children.Length; i++)
+                    var children = forStmt.Children;
+                    for (var i = 0; i < children.Length; i++)
                     {
-                        if (forStmt.Children[i] is IrOpaqueExpression iterator && ReferenceEquals(iterator.Ast, literal))
+                        if (children[i] is IrOpaqueExpression iterator && ReferenceEquals(iterator.Ast, literal))
                         {
                             var stackArray = new IrStackArray(literal, iterator.Type, iterator.Span, iterator.Children);
-                            forStmt = forStmt with { Children = forStmt.Children.SetItem(i, stackArray) };
+                            children = children.SetItem(i, stackArray);
                             break;
                         }
                     }
 
-                    // Without a literal to replace, an unchanged statement comes back as the same instance.
-                    return base.RewriteNode(forStmt, context);
+                    return base.RewriteNode(forStmt with { Children = children }, context);
                 }
 
             default:
