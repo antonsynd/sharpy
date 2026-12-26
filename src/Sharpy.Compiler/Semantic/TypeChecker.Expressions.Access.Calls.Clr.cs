@@ -1175,15 +1175,7 @@ internal partial class TypeChecker
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
-        var suggestion = EditDistance.FindClosestMatch(keyword, names);
-        var message = $"Unknown keyword argument '{keyword}'";
-        if (suggestion != null)
-            message += $". Did you mean '{suggestion}'?";
-
-        AddError(message, kwarg.LineStart, kwarg.ColumnStart,
-            code: DiagnosticCodes.Semantic.UnknownKeywordArgument,
-            span: kwarg.Span ?? kwarg.Value.Span,
-            data: SuggestionData(suggestion));
+        ReportUnknownKeywordArgument(kwarg, names);
     }
 
     // ---------------------------------------------------------------------------------------
