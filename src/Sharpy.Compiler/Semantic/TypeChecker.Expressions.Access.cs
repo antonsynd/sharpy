@@ -1647,8 +1647,7 @@ internal partial class TypeChecker
                 | System.Reflection.BindingFlags.Static)
             .Where(m => !m.IsGenericMethodDefinition
                 && !m.IsSpecialName
-                && (m.Name == memberAccess.Member
-                    || NameMangler.ToSharpyName(m.Name, ReverseNameContext.Method) == memberAccess.Member)
+                && ClrMethodAnswersToName(m, memberAccess.Member)
                 && m.GetParameters().Length == argTypes.Count)
             .ToList();
 
@@ -2117,16 +2116,9 @@ internal partial class TypeChecker
     {
         suggestion = null;
 
-        if (ClrInstanceMemberMayExist(ownerSymbol, ownerType, memberName, out var reflectionType, out var clrNames))
+        if (ClrInstanceMemberMayExist(ownerSymbol, ownerType, memberName, out var reflectionType, out var clrNames)
+            || ClrExtensionMethodNameIsReachable(reflectionType!, memberName))
             return false;
-
-        var pascalName = NameMangler.ToPascalCase(memberName);
-        foreach (var assembly in EnumerateExtensionMethodAssemblies(reflectionType!))
-        {
-            var extensionNames = Discovery.ClrTypeHelper.GetExtensionMethodNames(assembly);
-            if (extensionNames.Contains(memberName) || extensionNames.Contains(pascalName))
-                return false;
-        }
 
         // The SHARPY surface is searched first. The suggester used to read only the reflected CLR
         // name set, so a near-miss on a snake_case member was answered with the PascalCase CLR name:
