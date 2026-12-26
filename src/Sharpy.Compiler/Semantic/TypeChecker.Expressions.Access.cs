@@ -646,14 +646,8 @@ internal partial class TypeChecker
                     eventType = nullableEventType.UnderlyingType;
                 }
 
-                // Check raise restriction: events can only be invoked from within the declaring class
-                if (_currentClass == null || !TypeHasEvent(_currentClass, memberAccess.Member))
-                {
-                    // We're outside the declaring class — the event access is allowed for +=/-=
-                    // (which is handled in CheckAssignment), but direct member access for invocation
-                    // will be caught when the invoke() call is attempted.
-                    // For now, we mark the access and let the codegen/caller handle the restriction.
-                }
+                // Nothing is refused here outside the declaring class: +=/-= are handled in CheckAssignment,
+                // a raise is refused where the invoke() call is checked.
 
                 return eventType;
             }

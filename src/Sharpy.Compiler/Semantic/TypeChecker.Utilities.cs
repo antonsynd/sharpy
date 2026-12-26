@@ -3147,14 +3147,6 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Returns true if the given type (or its base types) declares an event with the given name.
-    /// </summary>
-    private static bool TypeHasEvent(TypeSymbol type, string eventName)
-    {
-        return FindEventInHierarchy(type, eventName) != null;
-    }
-
-    /// <summary>
     /// Resolves the owner type of an event member access expression.
     /// </summary>
     private TypeSymbol? ResolveEventOwner(MemberAccess memberAccess)
