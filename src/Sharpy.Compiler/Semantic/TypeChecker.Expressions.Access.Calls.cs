@@ -76,30 +76,21 @@ internal partial class TypeChecker
             return noneResult;
 
         // Check for invalid tagged union constructor usage (wrong arity)
-        if (callee is Identifier taggedId && call.KeywordArguments.Length == 0
+        if (callee is Identifier taggedId && call.KeywordArguments.Length == 0 && call.Arguments.Length != 1
             && _symbolTable.BuiltinRegistry.IsTaggedUnionConstructor(taggedId.Name)
             && _symbolTable.Lookup(taggedId.Name) == null)
         {
-            if (call.Arguments.Length == 0)
-            {
-                var code = taggedId.Name == "Some"
+            AddError(
+                call.Arguments.Length == 0
+                    ? $"'{taggedId.Name}()' requires exactly one argument"
+                    : $"'{taggedId.Name}()' takes exactly one argument, got {call.Arguments.Length}",
+                call,
+                code: taggedId.Name == "Some"
                     ? DiagnosticCodes.Semantic.InvalidSomeConstructor
-                    : DiagnosticCodes.Semantic.InvalidOkErrConstructor;
-                AddError($"'{taggedId.Name}()' requires exactly one argument",
-                    call.LineStart, call.ColumnStart, code: code, span: call.Span);
-                return SemanticType.Unknown;
-            }
-            if (call.Arguments.Length > 1)
-            {
-                var code = taggedId.Name == "Some"
-                    ? DiagnosticCodes.Semantic.InvalidSomeConstructor
-                    : DiagnosticCodes.Semantic.InvalidOkErrConstructor;
-                AddError($"'{taggedId.Name}()' takes exactly one argument, got {call.Arguments.Length}",
-                    call.LineStart, call.ColumnStart, code: code, span: call.Span);
-                foreach (var arg in call.Arguments)
-                    CheckExpression(arg);
-                return SemanticType.Unknown;
-            }
+                    : DiagnosticCodes.Semantic.InvalidOkErrConstructor);
+            foreach (var arg in call.Arguments)
+                CheckExpression(arg);
+            return SemanticType.Unknown;
         }
 
         // Check if this is a tagged union constructor shorthand (Some/Ok/Err)
