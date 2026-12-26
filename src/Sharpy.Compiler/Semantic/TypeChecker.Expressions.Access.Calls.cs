@@ -1222,7 +1222,7 @@ internal partial class TypeChecker
                 }
                 else if (initMethods.Count > 1)
                 {
-                    if (CheckSpreadIntoNonVariadicInitializers(call, genericTypeSymbol.Name, initMethods))
+                    if (CheckSpreadIntoNonVariadicOverloads(call, genericTypeSymbol.Name, initMethods))
                         return new GenericType
                         {
                             Name = genericTypeSymbol.Name,
@@ -2082,27 +2082,8 @@ internal partial class TypeChecker
 
         // SPY0357: Check for iterable spread into non-variadic overloaded method.
         // Must run before argument count filtering, since spread collapses N args into 1.
-        var anyOverloadVariadic = overloads.Any(o => o.Parameters.Any(p => p.IsVariadic));
-        if (!anyOverloadVariadic)
-        {
-            for (int i = 0; i < call.Arguments.Length; i++)
-            {
-                if (call.Arguments[i] is SpreadElement spreadElem)
-                {
-                    var spreadType = _semanticInfo.GetExpressionType(spreadElem.Value);
-                    if (spreadType is not null and not UnknownType and not TupleType)
-                    {
-                        AddError(
-                            $"Cannot spread '{spreadType.GetDisplayName()}' into non-variadic function '{memberAccess.Member}'; " +
-                            "use a function with *args parameter or pass arguments individually",
-                            spreadElem.LineStart, spreadElem.ColumnStart,
-                            code: DiagnosticCodes.Semantic.SpreadIntoNonVariadic,
-                            span: spreadElem.Span);
-                        return SemanticType.Unknown;
-                    }
-                }
-            }
-        }
+        if (CheckSpreadIntoNonVariadicOverloads(call, memberAccess.Member, overloads))
+            return SemanticType.Unknown;
 
         Func<SemanticType, SemanticType>? typeSubstitution = null;
         if (typeArgs != null && typeSymbol.TypeParameters.Count > 0)
@@ -2823,11 +2804,8 @@ internal partial class TypeChecker
     /// TupleType spreads are excluded because their size is statically known.
     /// </summary>
     private bool CheckSpreadIntoNonVariadic(
-        FunctionCall call, string targetName, IReadOnlyList<ParameterSymbol>? parameters)
+        FunctionCall call, string targetName, IReadOnlyList<ParameterSymbol> parameters)
     {
-        if (parameters == null)
-            return false;
-
         var hasVariadicParam = parameters.Any(p => p.IsVariadic);
         if (hasVariadicParam)
             return false;
@@ -6057,7 +6035,7 @@ internal partial class TypeChecker
             return SemanticType.Void;
         }
 
-        if (CheckSpreadIntoNonVariadicInitializers(call, owner.Name, initMethods))
+        if (CheckSpreadIntoNonVariadicOverloads(call, owner.Name, initMethods))
             return SemanticType.Void;
 
         var selected = SelectInitializerOverload(call, owner, initMethods, argTypes, kwargTypes, totalArgCount,
