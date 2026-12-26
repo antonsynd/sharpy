@@ -2728,62 +2728,32 @@ internal partial class TypeChecker
     private SemanticType InferGenericReturnType(
         FunctionSymbol overload, List<SemanticType> argTypes, Dictionary<string, SemanticType> kwargTypes,
         int totalArgCount, FunctionCall call,
-        IReadOnlyDictionary<string, SemanticType>? preInferredTypeArgs = null)
+        IReadOnlyDictionary<string, SemanticType>? inferredTypeArguments)
     {
         // A bridged generic builtin (Builtins.Max<T>) carries no own TypeParameters but names T in
         // its return type — the same seam decides whether that T is in scope or an unbound leak.
         if (!overload.IsGeneric)
             return FinalizeCallReturnType(overload.ReturnType);
 
-        // When per-candidate inference already ran in BindCandidate (#1811), use its result
-        // instead of re-inferring from scratch.
-        List<SemanticType>? inferredTypes = null;
-        if (preInferredTypeArgs != null)
-        {
-            inferredTypes = new List<SemanticType>(overload.TypeParameters.Count);
-            foreach (var tp in overload.TypeParameters)
-            {
-                if (preInferredTypeArgs.TryGetValue(tp.Name, out var inferred))
-                    inferredTypes.Add(inferred);
-                else
-                    break;
-            }
+        // The winner's binding closed every type parameter (#1811): a candidate whose inference fails is
+        // not applicable, so it is never selected.
+        var inferredTypes = new List<SemanticType>(overload.TypeParameters.Count);
+        foreach (var tp in overload.TypeParameters)
+            inferredTypes.Add(inferredTypeArguments![tp.Name]);
 
-            if (inferredTypes.Count != overload.TypeParameters.Count)
-                inferredTypes = null;
-        }
+        _semanticInfo.SetInferredTypeArguments(call, inferredTypes);
 
-        if (inferredTypes == null)
-        {
-            var inferenceResult = _genericInference.InferTypeArguments(overload, argTypes);
-            if (inferenceResult.Success && inferenceResult.InferredTypes != null)
-                inferredTypes = inferenceResult.InferredTypes;
-        }
+        // The selected overload's binding closes here, so its arguments bind here — the same
+        // two steps the single-candidate route takes once inference has run (#1797): the
+        // open recordings are re-checked against the closed slots, then every argument is
+        // validated against them (conversions applied, refusals by name).
+        var binding = InferredTypeParameterBinding(overload, inferredTypes);
+        RecheckOpenArguments(call, overload.Parameters, binding, argTypes, kwargTypes);
+        ValidateCallArguments(call, overload.Parameters, argTypes, kwargTypes, totalArgCount,
+            binding, clrParameterNames: overload.ClrMethodName != null);
 
-        if (inferredTypes != null)
-        {
-            _semanticInfo.SetInferredTypeArguments(call, inferredTypes);
-
-            // The selected overload's binding closes here, so its arguments bind here — the same
-            // two steps the single-candidate route takes once inference has run (#1797): the
-            // open recordings are re-checked against the closed slots, then every argument is
-            // validated against them (conversions applied, refusals by name).
-            var binding = InferredTypeParameterBinding(overload, inferredTypes);
-            RecheckOpenArguments(call, overload.Parameters, binding, argTypes, kwargTypes);
-            ValidateCallArguments(call, overload.Parameters, argTypes, kwargTypes, totalArgCount,
-                binding, clrParameterNames: overload.ClrMethodName != null);
-
-            var result = SubstituteTypeParameters(
-                overload.ReturnType,
-                overload.TypeParameters,
-                inferredTypes);
-            return FinalizeCallReturnType(result);
-        }
-
-        // No binding to validate against: the keyword NAME rules still apply (#1591).
-        ValidateKeywordArguments(call, overload.Parameters, argTypes.Count, kwargTypes,
-            clrParameterNames: overload.ClrMethodName != null);
-        return FinalizeCallReturnType(overload.ReturnType);
+        return FinalizeCallReturnType(
+            SubstituteTypeParameters(overload.ReturnType, overload.TypeParameters, inferredTypes));
     }
 
     /// <summary>
