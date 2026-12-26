@@ -357,6 +357,9 @@ internal partial class TypeChecker
 
     private enum ClrBindFailureKind { None, UnknownKeyword, DuplicateArgument, MissingRequired, Arity }
 
+    /// <summary>One candidate's binding. <paramref name="Arguments"/> is in written order, and holds
+    /// every written argument when the candidate bound, so two bound candidates of one call pair by
+    /// position.</summary>
     private sealed record ClrCallBinding(
         ClrCallCandidate Candidate,
         IReadOnlyList<ClrBoundArgument> Arguments,
@@ -509,7 +512,7 @@ internal partial class TypeChecker
     /// <c>float64</c>, <c>int32</c> beats <c>int64</c>).</item>
     /// </list>
     /// </summary>
-    private int CompareClrFormals(ClrFormal a, ClrFormal b, SemanticType argType, Expression? node)
+    private int CompareClrFormals(ClrFormal a, ClrFormal b, SemanticType argType)
     {
         if (a.ClrType == b.ClrType)
             return 0;
@@ -574,20 +577,14 @@ internal partial class TypeChecker
     /// C#'s own tie-breakers folded in so ONE predicate decides the whole order — normal form beats
     /// expanded <c>params</c> form, and fewer skipped optional parameters beats more.
     /// </summary>
-    private bool IsBetterClrBinding(ClrCallBinding a, ClrCallBinding b, ClrCallArguments args)
+    private bool IsBetterClrBinding(ClrCallBinding a, ClrCallBinding b)
     {
         var anyBetter = false;
 
-        foreach (var argument in a.Arguments)
+        for (int i = 0; i < a.Arguments.Count; i++)
         {
-            var counterpart = argument.Keyword != null
-                ? b.Arguments.FirstOrDefault(x => x.Keyword == argument.Keyword)
-                : b.Arguments.FirstOrDefault(x => x.Ordinal == argument.Ordinal);
-            if (counterpart.Formal.ClrType == null)
-                return false;
-
             var comparison = CompareClrFormals(
-                argument.Formal, counterpart.Formal, argument.Type, argument.Node);
+                a.Arguments[i].Formal, b.Arguments[i].Formal, a.Arguments[i].Type);
             if (comparison > 0)
                 return false;
             if (comparison < 0)
@@ -715,7 +712,7 @@ internal partial class TypeChecker
         // both of them beat.
         var maximal = applicable
             .Where(candidate => !applicable.Any(
-                other => !ReferenceEquals(other, candidate) && IsBetterClrBinding(other, candidate, args)))
+                other => !ReferenceEquals(other, candidate) && IsBetterClrBinding(other, candidate)))
             .ToList();
 
         if (maximal.Count == 1)
@@ -893,31 +890,27 @@ internal partial class TypeChecker
     /// The SPY0601 steer: the first argument position at which the surviving candidates disagree, and
     /// the spellings of each candidate's formal there — the types the user can cast the argument to.
     /// </summary>
-    private string DescribeClrDisambiguatingCast(IReadOnlyList<ClrCallBinding> pool, ClrCallArguments args)
+    private string DescribeClrDisambiguatingCast(IReadOnlyList<ClrCallBinding> pool)
     {
-        foreach (var probe in pool[0].Arguments)
+        for (int i = 0; i < pool[0].Arguments.Count; i++)
         {
             var spellings = new List<string>();
             foreach (var binding in pool)
             {
-                var counterpart = probe.Keyword != null
-                    ? binding.Arguments.FirstOrDefault(x => x.Keyword == probe.Keyword)
-                    : binding.Arguments.FirstOrDefault(x => x.Ordinal == probe.Ordinal);
-                if (counterpart.Formal.ClrType == null)
-                    continue;
+                var formal = binding.Arguments[i].Formal;
 
                 // The cast TARGET is the formal's underlying type: a `string?` parameter is
                 // disambiguated by casting to `str` (`str?` would read as Optional) (#1705).
-                var spelling = MapClrFormal(counterpart.Formal) is { } formal
-                    ? (formal is NullableType nullable ? nullable.UnderlyingType : formal).GetDisplayName()
-                    : Shared.ClrNameHelper.StripArity(counterpart.Formal.ClrType.Name);
+                var spelling = MapClrFormal(formal) is { } mapped
+                    ? (mapped is NullableType nullable ? nullable.UnderlyingType : mapped).GetDisplayName()
+                    : Shared.ClrNameHelper.StripArity(formal.ClrType.Name);
                 if (!spellings.Contains(spelling, StringComparer.Ordinal))
                     spellings.Add(spelling);
             }
 
             if (spellings.Count > 1)
             {
-                var position = probe.Keyword != null ? $"'{probe.Keyword}'" : $"{(probe.Ordinal ?? 0) + 1}";
+                var position = pool[0].Arguments[i].Keyword is { } keyword ? $"'{keyword}'" : $"{i + 1}";
                 return $"Disambiguate by casting argument {position} to one of: {string.Join(", ", spellings)}";
             }
         }
@@ -1012,7 +1005,7 @@ internal partial class TypeChecker
                 AddError(
                     $"Call to '{memberDisplay}' is ambiguous between {decision.Pool.Count} overloads: "
                     + $"{DescribeClrCandidates(decision.Pool)}. "
-                    + DescribeClrDisambiguatingCast(decision.Pool, args),
+                    + DescribeClrDisambiguatingCast(decision.Pool),
                     call.LineStart, call.ColumnStart,
                     code: DiagnosticCodes.SemanticOverflow.AmbiguousClrOverload, span: call.Span);
                 return null;
