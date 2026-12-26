@@ -363,9 +363,11 @@ internal partial class TypeChecker
             // The builtins module's TYPE surface is the registry, consulted BEFORE the discovered
             // exports so that `builtins.X()` denotes what a bare `X()` denotes. See
             // TryResolveBuiltinsQualifiedType for why the two disagreed in both directions (#1322).
-            //
+            // A primitive's conversions are typed here too, though CheckBuiltinsQualifiedCall resolves the
+            // call through their overloads: the module's CLR-discovered exports do not include aliases like
+            // byte/ulong (UInt8/UInt64 there), so the lookup below would refuse them (#1667).
             if (TryResolveBuiltinsQualifiedType(moduleSymbol, memberName, memberAccess.IsMemberBacktickEscaped,
-                    isCalleePosition: IsCurrentCallCallee(memberAccess))
+                    leaveConversionsToOverloads: false)
                 is { } builtinsQualifiedType)
             {
                 // CALLEE position: the spelling denotes the type, and the call path resolves it.
@@ -390,28 +392,6 @@ internal partial class TypeChecker
                 // to. And deliberately not the UserDefinedType above — that would hand codegen a member
                 // access with no C# form, turning the old honest "no member" into an SPY0908.
                 return SemanticType.Unknown;
-            }
-
-            // Primitive-overload carve-out fallback (#1667): TryResolveBuiltinsQualifiedType
-            // returns null for primitives with overloads in callee position so that
-            // CheckBuiltinsQualifiedCall routes through overload resolution. But when the
-            // module's CLR-discovered exports don't include this spelling (aliases like
-            // byte/ulong map to CLR names UInt8/UInt64), the fall-through below emits
-            // SPY0203. Return a type here so the member resolves; the call handler overrides.
-            if (IsCurrentCallCallee(memberAccess)
-                && !memberAccess.IsMemberBacktickEscaped
-                && IsBuiltinsModule(moduleSymbol))
-            {
-                var registryFallback = _symbolTable.BuiltinRegistry.GetType(memberName);
-                if (registryFallback != null
-                    && PrimitiveCatalog.IsPrimitive(memberName)
-                    && _symbolTable.BuiltinRegistry.GetFunctionOverloads(memberName) is { Count: > 0 })
-                {
-                    _semanticInfo.MarkTypeReference(memberAccess);
-                    // #2242 (D6): record the binding for the editor's navigation handlers.
-                    _semanticInfo.SetModuleMemberResolution(memberAccess, moduleSymbol, registryFallback);
-                    return new UserDefinedType { Name = registryFallback.Name, Symbol = registryFallback };
-                }
             }
 
             // For .NET modules, try PascalCase conversion if the exact name isn't found
