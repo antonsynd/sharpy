@@ -252,7 +252,7 @@ internal class PropertyValidator : SemanticValidatorBase
         // `IShape.area` are two properties (R-JH, #2390). Only the halves the member seam ADMITTED:
         // a refused half already drew its SPY0204/SPY0617 and is not part of the property (#2075, D7).
         // ExplicitInterfaceKeyCensusTests finds this grouping by the name `properties`.
-        var properties = propertyDefs.Where(p => typeSymbol?.RefusedDeclarations.Contains(p) != true);
+        var properties = propertyDefs.Where(p => typeSymbol?.RefusedDeclarations.Contains(p) == false);
         foreach (var group in properties.GroupBy(p => p.MemberKey()).Select(g => g.ToList()))
         {
             var propName = group[0].Name;
