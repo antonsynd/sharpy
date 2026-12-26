@@ -770,30 +770,8 @@ internal partial class TypeChecker
         var elementTypes = new List<SemanticType>();
         foreach (var element in elements)
         {
-            var resolved = TryResolveExpressionAsType(element, TypeOperandShapes.TypeTestOperand);
-            if (resolved == null && UnwrapParenthesized(element) is MemberAccess failedElement
-                && _semanticInfo.IsErrorRecoveryType(failedElement))
+            if (ResolveTypeTestOperand(call, element, subjectType) is not { } resolved)
                 return;
-            if (resolved == null)
-            {
-                AddError(
-                    "isinstance()'s second argument is a type position, but this expression "
-                    + "is not a type. For Python's any-of check, write "
-                    + "`isinstance(x, A) or isinstance(x, B)`; "
-                    + "`(A, B)` denotes the tuple type `tuple[A, B]`.",
-                    call.LineStart, call.ColumnStart,
-                    code: DiagnosticCodes.Semantic.MultiTypeTypeTest,
-                    span: call.Span);
-                return;
-            }
-
-            if (resolved is UserDefinedType { Symbol: { IsGeneric: true } openDef })
-            {
-                ClassifyResolvedTypeOperand(
-                    call, element, element, openDef, DescribeTypeOperand(element), subjectType,
-                    isNameEscaped: false, bareSpellingShadowed: false);
-                return;
-            }
 
             elementTypes.Add(resolved);
         }
@@ -822,43 +800,50 @@ internal partial class TypeChecker
 
     /// <summary>
     /// Classifies one expression-shaped type operand — a non-tuple <c>isinstance</c> second argument.
-    /// Records the decision on <paramref name="operandNode"/> so the emitter applies it verbatim.
+    /// Records the decision on <paramref name="operandNode"/> so the emitter applies it verbatim. The
+    /// operand is never parenthesized here: the caller reads <c>(T)</c> as <c>tuple[T]</c>.
     /// </summary>
     private void ClassifyTypeTestExpressionOperand(
         FunctionCall call, Expression operandNode, SemanticType? subjectType)
     {
-        var typeOperand = UnwrapParenthesized(operandNode);
-
         // A bare name is the only shape that can be an OPEN generic, so it is the only one that needs
         // the vector-filling rule; every other shape either names its type arguments or has none.
-        if (typeOperand is Identifier typeId)
+        if (operandNode is Identifier typeId)
         {
             ClassifyBareTypeNameOperand(call, operandNode, typeId, subjectType);
             return;
         }
 
-        // Every other shape already names its type arguments (or has none): a qualified name
+        if (ResolveTypeTestOperand(call, operandNode, subjectType) is { } resolved)
+            _semanticInfo.SetTypeTestType(operandNode, resolved);
+    }
+
+    /// <summary>
+    /// The closed type an <c>isinstance</c> operand, or one element of a tuple operand, names; null when
+    /// it was refused here, was reported already, or was handed to the open-generic rule.
+    /// </summary>
+    private SemanticType? ResolveTypeTestOperand(FunctionCall call, Expression operand, SemanticType? subjectType)
+    {
+        // Every shape but a bare name already names its type arguments (or has none): a qualified name
         // (`mod.Type`, #903) or a closed generic spelling (`Box[int]`). Read through the single
         // expression-as-type resolver the generic-construction path uses, so the two cannot drift
         // (#1257).
-        var resolved = TryResolveExpressionAsType(typeOperand, TypeOperandShapes.TypeTestOperand);
-
-        // A qualified name whose member lookup already failed (`re.Error` → SPY0203) was reported;
-        // "not a type" beside it is the same mistake twice. Only that shape: an operand that is not a
-        // type expression at all (`int or str`) is this refusal's own subject.
-        if (resolved == null && typeOperand is MemberAccess && _semanticInfo.IsErrorRecoveryType(typeOperand))
-            return;
+        var resolved = TryResolveExpressionAsType(operand, TypeOperandShapes.TypeTestOperand);
         if (resolved == null)
         {
+            // A qualified name whose member lookup already failed (`re.Error` → SPY0203) was reported;
+            // "not a type" beside it is the same mistake twice. Only that shape: an operand that is not a
+            // type expression at all (`int or str`) is this refusal's own subject.
+            if (UnwrapParenthesized(operand) is MemberAccess failed && _semanticInfo.IsErrorRecoveryType(failed))
+                return null;
+
             AddError(
                 "isinstance()'s second argument is a type position, but this expression "
                 + "is not a type. For Python's any-of check, write "
                 + "`isinstance(x, A) or isinstance(x, B)`; "
                 + "`(A, B)` denotes the tuple type `tuple[A, B]`.",
-                call.LineStart, call.ColumnStart,
-                code: DiagnosticCodes.Semantic.MultiTypeTypeTest,
-                span: call.Span);
-            return;
+                call, code: DiagnosticCodes.Semantic.MultiTypeTypeTest);
+            return null;
         }
 
         // ...with one exception the "already names its arguments" reading gets wrong: a QUALIFIED
@@ -871,12 +856,12 @@ internal partial class TypeChecker
         {
             // A module-qualified spelling (`mod.Box`) is never backtick-escaped in this arm.
             ClassifyResolvedTypeOperand(
-                call, operandNode, typeOperand, openDefinition, DescribeTypeOperand(typeOperand),
+                call, operand, operand, openDefinition, DescribeTypeOperand(operand),
                 subjectType, isNameEscaped: false, bareSpellingShadowed: false);
-            return;
+            return null;
         }
 
-        _semanticInfo.SetTypeTestType(operandNode, resolved);
+        return resolved;
     }
 
     /// <summary>
