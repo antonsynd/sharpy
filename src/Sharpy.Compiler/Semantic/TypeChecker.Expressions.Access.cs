@@ -524,17 +524,8 @@ internal partial class TypeChecker
 
                 // Refuse CLR-only members on builtin exception receivers before
                 // falling through to the absence proof or permissive channel (#1515).
-                if (Discovery.BuiltinExceptionSurface.IsRefusedMember(udt.Symbol.ClrType, memberAccess.Member))
-                {
-                    var steer = Discovery.BuiltinExceptionSurface.RefusalSteer(memberAccess.Member);
-                    AddError(
-                        $"'{memberAccess.Member}' is not part of the Python exception surface of " +
-                        $"'{udt.Symbol.Name}'; {steer}",
-                        memberAccess.LineStart, memberAccess.ColumnStart,
-                        code: DiagnosticCodes.Semantic.BuiltinExceptionClrMemberRefused,
-                        span: memberAccess.Span);
+                if (TryRefuseBuiltinExceptionMember(memberAccess, udt.Symbol.ClrType, udt.Symbol.Name))
                     return SemanticType.Unknown;
-                }
 
                 // Reflection can sometimes PROVE the member does not exist, and when it can, falling
                 // back to codegen only defers the failure into an internal error: `sb.no_such_xyz()`
@@ -883,7 +874,8 @@ internal partial class TypeChecker
 
         // Refuse CLR-only members on builtin exception receivers before the BCL bridge
         // resolves them — both snake_case and verbatim spellings (#1515).
-        if (TryRefuseBuiltinExceptionMember(memberAccess, memberLookupType))
+        if (memberLookupType is BuiltinType { ClrType: { } builtinClrType }
+            && TryRefuseBuiltinExceptionMember(memberAccess, builtinClrType, memberLookupType.GetDisplayName()))
             return SemanticType.Unknown;
 
         // Intentional Unknown without error for non-UserDefinedType member access:
@@ -1042,17 +1034,8 @@ internal partial class TypeChecker
         var member = memberAccess.Member;
 
         // Refuse inherited CLR-only members on builtin exception ancestors (#1515).
-        if (definition.ClrType != null
-            && Discovery.BuiltinExceptionSurface.IsRefusedMember(definition.ClrType, member))
-        {
-            var steer = Discovery.BuiltinExceptionSurface.RefusalSteer(member);
-            AddError(
-                $"'{member}' is not part of the Python exception surface of '{receiver.Name}'; {steer}",
-                memberAccess.LineStart, memberAccess.ColumnStart,
-                code: DiagnosticCodes.Semantic.BuiltinExceptionClrMemberRefused,
-                span: memberAccess.Span);
+        if (TryRefuseBuiltinExceptionMember(memberAccess, definition.ClrType!, receiver.Name))
             return SemanticType.Unknown;
-        }
 
         // Nothing discovered on the ancestor. The #1141 absence proof decides between a refusal and the
         // permissive channel, measured against the ancestor instantiated at the written arguments — the
@@ -1724,30 +1707,20 @@ internal partial class TypeChecker
 
     /// <summary>
     /// Returns true (and emits SPY0215) when <paramref name="memberAccess"/> references a CLR-only
-    /// member on a builtin exception receiver — both snake_case and verbatim spellings, on both
-    /// <c>BuiltinType</c> and <c>UserDefinedType</c> receivers whose CLR type is a builtin exception
-    /// (#1515). The check covers reads, writes, and calls because every resolution route converges
-    /// through <see cref="CheckMemberAccessCore"/>.
+    /// member on a builtin exception receiver, in either spelling (#1515); <paramref name="clrType"/> is
+    /// the receiver's own CLR type or its nearest CLR ancestor's. The check covers reads, writes, and
+    /// calls because every resolution route converges through <see cref="CheckMemberAccessCore"/>.
     /// </summary>
-    private bool TryRefuseBuiltinExceptionMember(MemberAccess memberAccess, SemanticType receiverType)
+    private bool TryRefuseBuiltinExceptionMember(MemberAccess memberAccess, Type clrType, string receiverName)
     {
-        var clrType = receiverType switch
-        {
-            BuiltinType bt => bt.ClrType,
-            UserDefinedType udt => (udt.Symbol as TypeSymbol)?.ClrType,
-            _ => null
-        };
-
-        if (clrType == null || !Discovery.BuiltinExceptionSurface.IsRefusedMember(clrType, memberAccess.Member))
+        if (!Discovery.BuiltinExceptionSurface.IsRefusedMember(clrType, memberAccess.Member))
             return false;
 
         var steer = Discovery.BuiltinExceptionSurface.RefusalSteer(memberAccess.Member);
         AddError(
             $"'{memberAccess.Member}' is not part of the Python exception surface of " +
-            $"'{receiverType.GetDisplayName()}'; {steer}",
-            memberAccess.LineStart, memberAccess.ColumnStart,
-            code: DiagnosticCodes.Semantic.BuiltinExceptionClrMemberRefused,
-            span: memberAccess.Span);
+            $"'{receiverName}'; {steer}",
+            memberAccess, code: DiagnosticCodes.Semantic.BuiltinExceptionClrMemberRefused);
         return true;
     }
 
