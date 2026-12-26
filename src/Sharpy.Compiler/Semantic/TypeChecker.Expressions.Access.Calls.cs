@@ -1003,12 +1003,7 @@ internal partial class TypeChecker
         {
             if (TypeHierarchyService.IsSameType(supertype.Definition, typeSymbol))
             {
-                return new GenericType
-                {
-                    Name = typeSymbol.Name,
-                    TypeArguments = supertype.TypeArguments.ToList(),
-                    GenericDefinition = typeSymbol
-                };
+                return ClosedTypeOf(typeSymbol, supertype.TypeArguments.ToList());
             }
         }
 
@@ -1168,12 +1163,7 @@ internal partial class TypeChecker
 
                     // SPY0357: Check for iterable spread into non-variadic generic constructor
                     if (CheckSpreadIntoNonVariadic(call, genericTypeSymbol.Name, initParams))
-                        return new GenericType
-                        {
-                            Name = genericTypeSymbol.Name,
-                            TypeArguments = typeArgs,
-                            GenericDefinition = genericTypeSymbol
-                        };
+                        return ClosedTypeOf(genericTypeSymbol, typeArgs);
 
                     // The written type arguments have already decided the substitution, so the
                     // arguments are checked against the SUBSTITUTED __init__ — `key: K` bound to
@@ -1190,12 +1180,7 @@ internal partial class TypeChecker
                 else if (initMethods.Count > 1)
                 {
                     if (CheckSpreadIntoNonVariadicInitializers(call, genericTypeSymbol.Name, initMethods))
-                        return new GenericType
-                        {
-                            Name = genericTypeSymbol.Name,
-                            TypeArguments = typeArgs,
-                            GenericDefinition = genericTypeSymbol
-                        };
+                        return ClosedTypeOf(genericTypeSymbol, typeArgs);
 
                     var resolvedInit = SelectInitializerOverload(call, genericTypeSymbol, initMethods, argTypes,
                         kwargTypes, totalArgCount, WrittenTypeParameterBinding(genericTypeSymbol, typeArgs));
@@ -1213,13 +1198,7 @@ internal partial class TypeChecker
                     return SemanticType.Unknown;
                 }
 
-                // Return a GenericType with the type arguments
-                return new GenericType
-                {
-                    Name = genericTypeSymbol.Name,
-                    TypeArguments = typeArgs,
-                    GenericDefinition = genericTypeSymbol
-                };
+                return ClosedTypeOf(genericTypeSymbol, typeArgs);
             }
         }
 
@@ -4463,18 +4442,15 @@ internal partial class TypeChecker
             if (typeParams.Count == 0)
                 return new UserDefinedType { Name = unionBaseSymbol.Name, Symbol = unionBaseSymbol };
             return slotTypeArgs != null
-                ? new GenericType { Name = unionBaseSymbol.Name, TypeArguments = slotTypeArgs, GenericDefinition = unionBaseSymbol }
+                ? ClosedTypeOf(unionBaseSymbol, slotTypeArgs)
                 : SemanticType.Unknown;
         }
 
-        List<SemanticType>? typeArgs = null;
-        if (typeParams.Count > 0)
+        var typeArgs = slotTypeArgs;
+        if (typeArgs == null && typeParams.Count > 0)
         {
-            // Try 1: the annotation slot
-            typeArgs = slotTypeArgs;
-
-            // Try 2: infer from the arguments (e.g. Box.Full(1) → Box[int])
-            if (typeArgs == null && caseFields.Count > 0)
+            // No slot: infer from the arguments (e.g. Box.Full(1) → Box[int])
+            if (caseFields.Count > 0)
             {
                 var syntheticParams = caseFields.Select(f => new ParameterSymbol
                 {
@@ -4552,14 +4528,7 @@ internal partial class TypeChecker
 
         // For generic unions, return the closed GenericType
         if (typeArgs != null)
-        {
-            return new GenericType
-            {
-                Name = unionBaseSymbol.Name,
-                TypeArguments = typeArgs,
-                GenericDefinition = unionBaseSymbol
-            };
-        }
+            return ClosedTypeOf(unionBaseSymbol, typeArgs);
 
         // For non-generic unions, return the union base type
         return new UserDefinedType { Name = unionBaseSymbol.Name, Symbol = unionBaseSymbol };

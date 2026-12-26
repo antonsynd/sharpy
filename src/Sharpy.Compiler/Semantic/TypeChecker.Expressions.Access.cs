@@ -1182,18 +1182,20 @@ internal partial class TypeChecker
     }
 
     /// <summary>
+    /// The generic type <paramref name="definition"/> closed at <paramref name="typeArgs"/>, which it keeps
+    /// by reference.
+    /// </summary>
+    private static GenericType ClosedTypeOf(TypeSymbol definition, List<SemanticType> typeArgs)
+        => new() { Name = definition.Name, TypeArguments = typeArgs, GenericDefinition = definition };
+
+    /// <summary>
     /// The <see cref="SemanticType"/> form of a walked supertype: a <see cref="GenericType"/> when the
     /// chain produced type arguments, a <see cref="UserDefinedType"/> otherwise.
     /// </summary>
     private static SemanticType InstantiatedTypeOf(
         GenericInstantiationWalker.InstantiatedSupertype ancestor)
         => ancestor.TypeArguments.Count > 0
-            ? new GenericType
-            {
-                Name = ancestor.Definition.Name,
-                TypeArguments = ancestor.TypeArguments.ToList(),
-                GenericDefinition = ancestor.Definition
-            }
+            ? ClosedTypeOf(ancestor.Definition, ancestor.TypeArguments.ToList())
             : new UserDefinedType { Name = ancestor.Definition.Name, Symbol = ancestor.Definition };
 
     /// <summary>
@@ -3434,12 +3436,7 @@ internal partial class TypeChecker
                 && (!shapes.HasFlag(TypeOperandShapes.RequireMatchingArity)
                     || nestedTypeArgs.Count == nestedGenericType.TypeParameters.Count))
             {
-                return new GenericType
-                {
-                    Name = nestedGenericType.Name,
-                    TypeArguments = nestedTypeArgs,
-                    GenericDefinition = nestedGenericType
-                };
+                return ClosedTypeOf(nestedGenericType, nestedTypeArgs);
             }
         }
 
