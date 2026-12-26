@@ -748,11 +748,8 @@ internal partial class TypeChecker
             // on a direct `List[int]` receiver takes the permissive channel and runs. This resolves the
             // ancestor's surface at the base clause's written arguments, and falls back to the same
             // #1141 absence proof a direct receiver of that ancestor would face.
-            if (TryResolveInheritedClrMember(memberAccess, udt.Symbol, Array.Empty<SemanticType>())
-                is { } inheritedClrMember)
-            {
+            if (TryResolveInheritedClrMember(memberAccess, udt.Symbol) is { } inheritedClrMember)
                 return inheritedClrMember;
-            }
 
             var typeMemberMessage = $"Type '{memberLookupType.GetDisplayName()}' has no member '{effectiveMember}'";
             string? typeMemberSuggestion = null;
@@ -1020,13 +1017,9 @@ internal partial class TypeChecker
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The substitution is what distinguishes this from a plain "look on the base too": the ancestor's
-    /// discovered members are built ONCE from the open definition and shared by every instantiation, so
-    /// <c>List[T].Add(T)</c> is the same <see cref="FunctionSymbol"/> for <c>IntList</c> and for
-    /// <c>StrList</c>. Typing the member at the receiver's inherited arguments means composing the base
-    /// chain's maps, which <see cref="GenericInstantiationWalker.FindClrAncestor"/> does; the composition
-    /// is why <c>class A(B[int])</c> over <c>class B[T](C[T])</c> reaches <c>C[int]</c> and not
-    /// <c>C[T]</c>.
+    /// Typing the member at the receiver's inherited arguments means composing the base chain's maps,
+    /// which <see cref="GenericInstantiationWalker.FindClrAncestor"/> does; the composition is why
+    /// <c>class A(B[int])</c> over <c>class B[T](C[T])</c> reaches <c>C[int]</c> and not <c>C[T]</c>.
     /// </para>
     /// <para>
     /// Falling through to the permissive channel rather than to the caller's refusal is deliberate and
@@ -1036,47 +1029,17 @@ internal partial class TypeChecker
     /// spelling of a reference the direct spelling accepts is the defect #1409 reported.
     /// </para>
     /// </remarks>
-    private SemanticType? TryResolveInheritedClrMember(
-        MemberAccess memberAccess, TypeSymbol receiver, IReadOnlyList<SemanticType> receiverTypeArguments)
+    private SemanticType? TryResolveInheritedClrMember(MemberAccess memberAccess, TypeSymbol receiver)
     {
-        // The receiver's own CLR surface is the caller's business (the gate this method sits behind).
-        if (receiver.ClrType != null)
-            return null;
-
         var ancestor = GenericInstantiationWalker.FindClrAncestor(
-            receiver, receiverTypeArguments, SemanticBinding, _typeResolver);
+            receiver, Array.Empty<SemanticType>(), SemanticBinding, _typeResolver);
         if (ancestor == null)
-            return null;
+            return SemanticType.Unknown;
 
+        // The caller's hierarchy walks have already answered for a member DISCOVERED into the ancestor's
+        // symbol: they read the same base chain.
         var definition = ancestor.Definition;
-        var typeArgs = ancestor.TypeArguments.ToList();
-        SemanticType Substitute(SemanticType t) =>
-            definition.TypeParameters.Count > 0 && definition.TypeParameters.Count == typeArgs.Count
-                ? SubstituteTypeParameters(t, definition.TypeParameters, typeArgs, substituteNamedUserTypes: true)
-                : t;
-
         var member = memberAccess.Member;
-
-        var inheritedProperty = definition.FindOwnProperty(member);
-        if (inheritedProperty != null)
-            return Substitute(inheritedProperty.Type);
-
-        var inheritedMethod = definition.Methods.FirstOrDefault(m => m.Name == member);
-        if (inheritedMethod != null)
-        {
-            var selfOffset = inheritedMethod.Parameters.Count > 0
-                && inheritedMethod.Parameters[0].Name == PythonNames.Self
-                ? 1 : 0;
-            var substitutedParams = inheritedMethod.Parameters
-                .Select(p => p with { Type = Substitute(p.Type) })
-                .ToList();
-            return FunctionType.FromParameters(
-                substitutedParams, Substitute(inheritedMethod.ReturnType), skipLeading: selfOffset);
-        }
-
-        var inheritedField = definition.Fields.FirstOrDefault(f => f.Name == member);
-        if (inheritedField != null)
-            return Substitute(GetVariableType(inheritedField));
 
         // Refuse inherited CLR-only members on builtin exception ancestors (#1515).
         if (definition.ClrType != null
@@ -1115,7 +1078,7 @@ internal partial class TypeChecker
         // the permissive channel, so an inherited CLR member is typed rather than Unknown (#1640).
         if (ClrReceiverTypeOf(InstantiatedTypeOf(ancestor), requireUndiscoveredSurface: false) is { } ancestorClrType
             && ClrMemberTypeFromReflection(memberAccess, ancestorClrType) is { } reflectedInherited)
-            return Substitute(reflectedInherited);
+            return SubstituteMemberForReceiver(definition, ancestor.TypeArguments, definition, reflectedInherited);
 
         // Unreachable for a typed receiver: the ancestor either has no CLR type (no
         // ClrReceiverTypeOf) or ClrMemberTypeFromReflection already answered it — typed, or
