@@ -17,8 +17,7 @@ internal partial class TypeChecker
 {
     /// <summary>
     /// Returns the index of the first variadic parameter in the sequence, or null if none.
-    /// Used when materializing <see cref="FunctionType"/> from a parameter list so callers
-    /// see `params T` semantics.
+    /// Every positional argument at or after it binds to that parameter.
     /// </summary>
     internal static int? GetVariadicIndex(IEnumerable<ParameterSymbol> parameters)
     {
@@ -3017,6 +3016,10 @@ internal partial class TypeChecker
             span, line, column, _currentFilePath, code, _logger, data);
     }
 
+    /// <summary>Reports at <paramref name="at"/>: its start position and its span.</summary>
+    private void AddError(string message, Node at, string code, IReadOnlyDictionary<string, string>? data = null)
+        => AddError(message, at.LineStart, at.ColumnStart, code, at.Span, data);
+
     /// <summary>
     /// Records an informational note from the type-checking phase.
     /// Used for non-error suggestions (e.g., recommending idiomatic forms).
@@ -3140,14 +3143,6 @@ internal partial class TypeChecker
         }
 
         return (null, null);
-    }
-
-    /// <summary>
-    /// Returns true if the given type (or its base types) declares an event with the given name.
-    /// </summary>
-    private static bool TypeHasEvent(TypeSymbol type, string eventName)
-    {
-        return FindEventInHierarchy(type, eventName) != null;
     }
 
     /// <summary>
