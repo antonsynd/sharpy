@@ -1212,13 +1212,9 @@ internal partial class TypeChecker
             if (!isValueUse)
                 return RefuseUnpinnedCallArgument(reference, constructorReference, target);
 
-            AddError(
+            return RefuseConstructorReference(reference,
                 $"{ConstructorReferenceSubject(constructorReference)} has no constructor signature matching "
-                + $"'{target.GetDisplayName()}'. {ConstructorReferenceShapes(constructorReference, target.ReturnType)}",
-                reference.LineStart, reference.ColumnStart,
-                code: DiagnosticCodes.Semantic.UnpinnedConstructorReference,
-                span: reference.Span);
-            return SemanticType.Unknown;
+                + $"'{target.GetDisplayName()}'. {ConstructorReferenceShapes(constructorReference, target.ReturnType)}");
         }
 
         // A user class in a direct call argument binds its single constructor shape, so
@@ -1269,15 +1265,18 @@ internal partial class TypeChecker
 
         // Tier 2. Nothing here says which signature was meant, and unlike before there is no third
         // option: the call-only alias is retired (#1248).
-        AddError(
+        return RefuseConstructorReference(reference,
             $"cannot infer a single callable signature for {ConstructorReferenceSubject(constructorReference)}: "
             + $"{ConstructorReferenceAmbiguityReason(constructorReference)}, and this position supplies "
             + "no signature to select one. Annotate the target with a function type "
             + $"({ConstructorReferenceAnnotationExample(constructorReference)}), call the type directly, "
-            + "or wrap the construction in a lambda.",
-            reference.LineStart, reference.ColumnStart,
-            code: DiagnosticCodes.Semantic.UnpinnedConstructorReference,
-            span: reference.Span);
+            + "or wrap the construction in a lambda.");
+    }
+
+    /// <summary>SPY0342 at <paramref name="reference"/>, and the type the refused reference gets.</summary>
+    private SemanticType RefuseConstructorReference(Expression reference, string message)
+    {
+        AddError(message, reference, code: DiagnosticCodes.Semantic.UnpinnedConstructorReference);
         return SemanticType.Unknown;
     }
 
@@ -1324,16 +1323,12 @@ internal partial class TypeChecker
             return null;
         }
 
-        AddError(
+        return RefuseConstructorReference(reference,
             $"{ConstructorReferenceSubject(constructorReference)} names a type, and this argument's "
             + $"parameter type '{parameterType.GetDisplayName()}' is not a function type, so it "
             + "cannot hold a constructor reference. Construct the value "
             + $"('{constructorReference.Name}(...)'), or wrap the construction in a lambda "
-            + $"('lambda: {constructorReference.Name}()').",
-            reference.LineStart, reference.ColumnStart,
-            code: DiagnosticCodes.Semantic.UnpinnedConstructorReference,
-            span: reference.Span);
-        return SemanticType.Unknown;
+            + $"('lambda: {constructorReference.Name}()').");
     }
 
     /// <summary>
@@ -1430,11 +1425,7 @@ internal partial class TypeChecker
                 + "in a lambda.";
         }
 
-        AddError($"{subject} {reason}",
-            reference.LineStart, reference.ColumnStart,
-            code: DiagnosticCodes.Semantic.UnpinnedConstructorReference,
-            span: reference.Span);
-        return SemanticType.Unknown;
+        return RefuseConstructorReference(reference, $"{subject} {reason}");
     }
 
     /// <summary>
@@ -1815,15 +1806,11 @@ internal partial class TypeChecker
         if (!IsConstructorReferenceValueUse(reference) && !IsConstructorReferenceCallArgument(reference))
             return null;
 
-        AddError(
+        return RefuseConstructorReference(reference,
             $"cannot infer a callable signature for builtin type '{name}': it has no constructor "
             + "reference form, so no position can supply one. Call it directly "
             + $"('{name}(...)'), or wrap the construction in a lambda "
-            + $"('lambda: {name}()').",
-            reference.LineStart, reference.ColumnStart,
-            code: DiagnosticCodes.Semantic.UnpinnedConstructorReference,
-            span: reference.Span);
-        return SemanticType.Unknown;
+            + $"('lambda: {name}()').");
     }
 
     /// <summary>
