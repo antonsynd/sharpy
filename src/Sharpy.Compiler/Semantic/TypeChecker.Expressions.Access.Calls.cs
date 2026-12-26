@@ -4093,53 +4093,6 @@ internal partial class TypeChecker
         bool Rigid = false);
 
     /// <summary>
-    /// Applies the store seam's accepted verdict to every positional argument of a call whose
-    /// parameter list is known, WITHOUT reporting anything — the apply-only half of
-    /// <see cref="ValidateCallArguments"/>, for routes that resolve a binding but do not (yet)
-    /// type-check it.
-    ///
-    /// <para>The CLR-constructor route is the one that needs it: a bridged type's constructors live
-    /// in <see cref="TypeSymbol.Constructors"/>, not in <c>Methods</c>, so
-    /// <see cref="CheckConstructorCall"/> found no <c>__init__</c> and checked nothing at all —
-    /// arity, types and conversions alike. <c>Vector2(1.0, 2.0)</c> was accepted and emitted as two
-    /// unsuffixed doubles (CS1503 behind SPY0908, #1688). Applying the verdict cannot introduce a
-    /// refusal: an argument the seam does not admit simply records no fact and the route behaves
-    /// exactly as it does today. (Type-CHECKING CLR constructor arguments is a separate gap — the
-    /// bridge's parameter types would have to be trusted to refuse with.)</para>
-    /// </summary>
-    private void ApplyResolvedArgumentConversions(
-        FunctionCall call, IReadOnlyList<ParameterSymbol> parameters, List<SemanticType> argTypes,
-        TypeParameterBinding? typeBinding = null)
-    {
-        var variadicIndex = -1;
-        for (int p = 0; p < parameters.Count; p++)
-        {
-            if (parameters[p].IsVariadic)
-            {
-                variadicIndex = p;
-                break;
-            }
-        }
-
-        for (int i = 0; i < argTypes.Count; i++)
-        {
-            ParameterSymbol param;
-            if (variadicIndex >= 0 && i >= variadicIndex)
-                param = parameters[variadicIndex];
-            else if (i < parameters.Count)
-                param = parameters[i];
-            else
-                break;
-
-            if (SubstitutedParameterType(param.Type, typeBinding) is not { } paramType)
-                continue;
-
-            ApplyArgumentConversion(
-                StorePosition.ArgumentPositional, ArgumentNodeAt(call, i), argTypes[i], paramType);
-        }
-    }
-
-    /// <summary>
     /// The count arm of <see cref="SelectInitializerOverload"/>: validates an overloaded
     /// constructor's arguments when exactly one overload can accept this many of them, and returns
     /// null otherwise (#1243) — several overloads accepting the count, or a variadic one, are
