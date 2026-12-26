@@ -780,54 +780,40 @@ internal partial class TypeChecker
             // by the params sibling that used to win the set by default.
             if (ClrFormalRefusesNone(formal, argument.Node))
             {
-                var nullableDisplay = MapClrFormal(formal) is { } mappedFormal
-                    ? mappedFormal.GetDisplayName()
-                    : Shared.ClrNameHelper.StripArity(formal.ClrType.Name);
-                var noneNode = argument.Node;
                 AddError(
                     $"Cannot pass 'None' to parameter '{formal.Parameter!.Name}' of '{memberDisplay}' — "
-                    + $"it is declared non-nullable ('{nullableDisplay}')",
-                    noneNode.LineStart, noneNode.ColumnStart,
-                    code: DiagnosticCodes.Semantic.NullabilityViolation,
-                    span: noneNode.Span);
+                    + $"it is declared non-nullable ('{ClrFormalDisplay(formal)}')",
+                    argument.Node, code: DiagnosticCodes.Semantic.NullabilityViolation);
                 continue;
             }
 
             var verdict = ClrFormalVerdict(formal, argument.Type, argument.Node);
+            var expected = MapClrFormal(formal);
 
-            if (MapClrFormal(formal) is { } expected)
-            {
-                // Materialization is recorded before the acceptance question, in the same order the
-                // argument-binding seam uses (ValidateCallArguments), so the checker and the emitter
-                // agree about copies (#1251, #1260).
+            // Materialization is recorded before the acceptance question, in the same order the
+            // argument-binding seam uses (ValidateCallArguments), so the checker and the emitter
+            // agree about copies (#1251, #1260).
+            if (expected != null)
                 RecordSequenceMaterialization(argument.Node, argument.Type, expected);
 
-                if (verdict.Accepted)
+            if (verdict.Accepted)
+            {
+                if (expected != null)
                 {
                     ApplyArgumentConversion(
-                        argument.Keyword != null
-                            ? StorePosition.ArgumentKeyword
-                            : StorePosition.ArgumentPositional,
+                        argument.Keyword != null ? StorePosition.ArgumentKeyword : StorePosition.ArgumentPositional,
                         argument.Node, argument.Type, expected);
-                    continue;
                 }
-            }
-            else if (verdict.Accepted)
-            {
                 continue;
             }
 
-            var slot = argument.Keyword != null
-                ? $"Argument '{argument.Keyword}'"
-                : $"Argument {(argument.Ordinal ?? 0) + 1}";
             var node = argument.Node;
-            var mappedExpected = MapClrFormal(formal);
             ReportValueTypeMismatch(
-                $"{slot} of '{memberDisplay}' expects '{verdict.ExpectedDisplay}' "
+                $"{DescribeClrSlot(argument)} of '{memberDisplay}' expects '{verdict.ExpectedDisplay}' "
                 + $"but got '{argument.Type.GetDisplayName()}'",
                 // A CLR formal the bridge cannot spell as a Sharpy type has no target the steer can
                 // measure against; SemanticType.Bool suppresses it exactly as a bool slot would.
-                node, mappedExpected ?? SemanticType.Bool,
+                node, expected ?? SemanticType.Bool,
                 node.LineStart, node.ColumnStart,
                 code: DiagnosticCodes.Semantic.TypeMismatch,
                 span: node.Span ?? args.Call.Span);
@@ -865,15 +851,10 @@ internal partial class TypeChecker
             .Select(r => r.ExpectedDisplay)
             .Distinct(StringComparer.Ordinal)
             .ToList();
-        var slotName = first.Keyword != null
-            ? $"Argument '{first.Keyword}'"
-            : $"Argument {(first.Ordinal ?? 0) + 1}";
-        var expectedList = displays.Count == 1
-            ? $"'{displays[0]}'"
-            : string.Join(" or ", displays.Select(d => $"'{d}'"));
+        var expectedList = string.Join(" or ", displays.Select(d => $"'{d}'"));
 
         AddError(
-            $"{slotName} of '{memberDisplay}' expects {expectedList} but got "
+            $"{DescribeClrSlot(first)} of '{memberDisplay}' expects {expectedList} but got "
             + $"'{first.Type.GetDisplayName()}'",
             node.LineStart, node.ColumnStart,
             code: DiagnosticCodes.Semantic.TypeMismatch,
@@ -911,6 +892,10 @@ internal partial class TypeChecker
 
         return "Disambiguate by casting the argument to the intended type";
     }
+
+    /// <summary>The name a refusal gives the call's slot.</summary>
+    private static string DescribeClrSlot(ClrBoundArgument argument)
+        => argument.Keyword != null ? $"Argument '{argument.Keyword}'" : $"Argument {(argument.Ordinal ?? 0) + 1}";
 
     /// <summary>The candidate list an ambiguity or a no-match names.</summary>
     private static string DescribeClrCandidates(IReadOnlyList<ClrCallBinding> pool)
@@ -1294,9 +1279,7 @@ internal partial class TypeChecker
         // Each verdict either returned true from the loop or added a display, so an empty refused list
         // is unreachable here (#1843).
 
-        var expected = refused.Count == 1
-            ? $"'{refused[0]}'"
-            : string.Join(" or ", refused.Select(r => $"'{r}'"));
+        var expected = string.Join(" or ", refused.Select(r => $"'{r}'"));
         AddError(
             $"Cannot index '{Shared.ClrNameHelper.StripArity(closedClrType.Name)}' with a key of type "
             + $"'{indexType.GetDisplayName()}' — its indexer takes {expected}",
