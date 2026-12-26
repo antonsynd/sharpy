@@ -3017,6 +3017,10 @@ internal partial class TypeChecker
             span, line, column, _currentFilePath, code, _logger, data);
     }
 
+    /// <summary>Reports at <paramref name="at"/>: its start position and its span.</summary>
+    private void AddError(string message, Node at, string code, IReadOnlyDictionary<string, string>? data = null)
+        => AddError(message, at.LineStart, at.ColumnStart, code, at.Span, data);
+
     /// <summary>
     /// Records an informational note from the type-checking phase.
     /// Used for non-error suggestions (e.g., recommending idiomatic forms).

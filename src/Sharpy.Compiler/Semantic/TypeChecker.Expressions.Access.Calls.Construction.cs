@@ -104,18 +104,18 @@ internal partial class TypeChecker
             initMethods, totalArgCount, argTypes,
             SkipSelfParam: true, SkipUnknownTypes: true,
             TypeSubstitution: BindingSubstitution(typeBinding),
-            KeywordArgNames: ExtractKeywordArgNames(call), Call: call, KwargTypes: kwargTypes,
+            Call: call, KwargTypes: kwargTypes,
             TypeParametersAreRigid: typeBinding?.Rigid == true));
 
     /// <summary>
-    /// SPY0357 for a spread argument into an initializer SET: refused only when no overload is
+    /// SPY0357 for a spread argument into an overload SET: refused only when no overload is
     /// variadic, since any variadic overload can absorb it. Reading one overload's parameters (the
     /// first declared) refused a spread a later variadic overload accepts.
     /// </summary>
-    private bool CheckSpreadIntoNonVariadicInitializers(
-        FunctionCall call, string targetName, IReadOnlyList<FunctionSymbol> initMethods)
-        => !initMethods.Any(init => init.Parameters.Any(p => p.IsVariadic))
-            && CheckSpreadIntoNonVariadic(call, targetName, initMethods[0].Parameters.Skip(1).ToList());
+    private bool CheckSpreadIntoNonVariadicOverloads(
+        FunctionCall call, string targetName, IReadOnlyList<FunctionSymbol> overloads)
+        => !overloads.Any(o => o.Parameters.Any(p => p.IsVariadic))
+            && CheckSpreadIntoNonVariadic(call, targetName, overloads[0].Parameters);
 
     /// <summary>The substitution a binding carries, as the resolver's type map; null when it closes nothing.</summary>
     private static Func<SemanticType, SemanticType>? BindingSubstitution(TypeParameterBinding? typeBinding)
@@ -170,7 +170,7 @@ internal partial class TypeChecker
         }
         else if (initMethods.Count > 1)
         {
-            if (CheckSpreadIntoNonVariadicInitializers(call, typeSymbol.Name, initMethods))
+            if (CheckSpreadIntoNonVariadicOverloads(call, typeSymbol.Name, initMethods))
                 return new UserDefinedType { Symbol = typeSymbol, Name = typeSymbol.Name };
 
             var resolvedInit = SelectInitializerOverload(call, typeSymbol, initMethods, argTypes, kwargTypes,
