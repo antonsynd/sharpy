@@ -119,49 +119,36 @@ internal partial class TypeChecker
 
         // `?` inside the BODY is refused by name (SPY0462); see _inLambdaBody. Parameter defaults
         // above are deliberately outside this scope — they run in the enclosing function.
-        var previousInLambdaBody = _inLambdaBody;
-        _inLambdaBody = true;
-        try
+        using (ScopedValue.Push(ref _inLambdaBody, true))
         {
+            var declaredReturnType = lambda.ReturnType == null
+                ? null
+                : _typeResolver.ResolveTypeAnnotation(lambda.ReturnType, AnnotationPosition.Return);
+            // An UNANNOTATED lambda under a typed target — `f: () -> int8 = lambda: 7` — has a slot
+            // for its body after all: the expected FunctionType's return type. Without pushing it,
+            // the body types as `int32`, the lambda's FunctionType is `() -> int32`, and the
+            // DECLARATION refuses two function types that differ only by a conversion the seam
+            // admits at every other position (#1698 a9). The body is a store into that slot, so it
+            // reaches the constant/float32/decimal/literal-derived arms and their side effects; when
+            // admitted, the slot type IS the lambda's return type, so the declaration's function-type
+            // comparison then agrees.
+            var bodySlotType = declaredReturnType
+                ?? (expectedFunc is { ReturnType: not UnknownType and not VoidType }
+                    && !ContainsTypeParameterType(expectedFunc.ReturnType)
+                        ? expectedFunc.ReturnType
+                        : null);
 
-            if (lambda.ReturnType != null)
+            if (bodySlotType != null)
             {
-                var declaredReturnType = _typeResolver.ResolveTypeAnnotation(lambda.ReturnType, AnnotationPosition.Return);
-                using (EnterStore(StorePosition.LambdaBody, declaredReturnType, lambda.Body))
+                using (EnterStore(StorePosition.LambdaBody, bodySlotType, lambda.Body))
                     bodyType = CheckExpression(lambda.Body);
-                if (declaredReturnType is not UnknownType && bodyType is not UnknownType)
+                if (bodySlotType is not UnknownType && bodyType is not UnknownType)
                 {
-                    CheckStore(StorePosition.LambdaBody, lambda.Body, bodyType, declaredReturnType,
+                    CheckStore(StorePosition.LambdaBody, lambda.Body, bodyType, bodySlotType,
                         lambda.Body, lambda.Body.Span);
                 }
-                returnType = declaredReturnType;
-            }
-            else if (expectedFunc is { ReturnType: not UnknownType and not VoidType } expected
-                && !ContainsTypeParameterType(expected.ReturnType)
-                && expected.ReturnType is { } expectedReturn)
-            {
-                // An UNANNOTATED lambda under a typed target — `f: () -> int8 = lambda: 7` — has a slot
-                // for its body after all: the expected FunctionType's return type. Without pushing it,
-                // the body types as `int32`, the lambda's FunctionType is `() -> int32`, and the
-                // DECLARATION refuses two function types that differ only by a conversion the seam
-                // admits at every other position (#1698 a9). The body is a store into that slot, so it
-                // reaches the constant/float32/decimal/literal-derived arms and their side effects; when
-                // admitted, the slot type IS the lambda's return type, so the declaration's function-type
-                // comparison then agrees.
-                using (EnterStore(StorePosition.LambdaBody, expectedReturn, lambda.Body))
-                    bodyType = CheckExpression(lambda.Body);
-
-                if (bodyType is not UnknownType)
-                {
-                    if (!CheckStoreQuietly(StorePosition.LambdaBody, lambda.Body, bodyType, expectedReturn))
-                        CheckStore(StorePosition.LambdaBody, lambda.Body, bodyType, expectedReturn,
-                            lambda.Body, lambda.Body.Span);
-                    returnType = expectedReturn;
-                }
-                else
-                {
-                    returnType = bodyType;
-                }
+                // A failed body leaves the return type unknown unless it is written.
+                returnType = declaredReturnType ?? (bodyType is UnknownType ? bodyType : bodySlotType);
             }
             else if (expectedFunc is { ReturnType: UnknownType } recoveredTarget)
             {
@@ -180,11 +167,6 @@ internal partial class TypeChecker
                 bodyType = CheckExpression(lambda.Body);
                 returnType = bodyType;
             }
-
-        }
-        finally
-        {
-            _inLambdaBody = previousInLambdaBody;
         }
 
         _currentFunctionIsAsync = previousIsAsync;
@@ -239,133 +221,76 @@ internal partial class TypeChecker
         kwargTypes = null!;
 
         // A spread argument breaks the positional formal-to-actual alignment this pass relies on.
-        foreach (var arg in call.Arguments)
-        {
-            if (arg is SpreadElement)
-                return false;
-        }
+        if (call.Arguments.Any(a => a is SpreadElement))
+            return false;
 
         var (signature, providesExpectedTypes) = ResolveDeferredLambdaSignature(call, callee, earlyFuncSymbol);
         if (signature == null || !signature.IsGeneric)
             return false;
 
-        // Bind each formal parameter slot to the argument node that fills it: positionally when the
-        // slot is within the positional list, otherwise by keyword name.
-        var formalByPosition = new SemanticType?[call.Arguments.Length];
-        var formalByKeyword = new Dictionary<string, SemanticType>();
-        foreach (var (formalIndex, parameter) in signature.Parameters.Select((p, i) => (i, p)))
+        // Each argument in source order with the slot it fills — its position, or its keyword name, which
+        // a repeated keyword shares — and that slot's formal type. A name binds only a parameter the
+        // positional arguments do not reach.
+        var parameters = signature.Parameters;
+        var firstUnreached = earlyParamOffset + call.Arguments.Length;
+        var arguments = new List<(Expression Node, ArgumentRef Slot, SemanticType? Formal)>();
+        for (int position = 0; position < call.Arguments.Length; position++)
         {
-            int position = formalIndex - earlyParamOffset;
-            if (position >= 0 && position < call.Arguments.Length)
+            var index = position + earlyParamOffset;
+            arguments.Add((call.Arguments[position], new ArgumentRef(position, null),
+                index < parameters.Count ? parameters[index].Type : null));
+        }
+        foreach (var kwarg in call.KeywordArguments)
+        {
+            SemanticType? formal = null;
+            for (int i = 0; i < parameters.Count; i++)
             {
-                formalByPosition[position] = parameter.Type;
+                if (parameters[i].Name == kwarg.Name && (i < earlyParamOffset || i >= firstUnreached))
+                    formal = parameters[i].Type;
             }
-            else if (call.KeywordArguments.Any(k => k.Name == parameter.Name))
-            {
-                formalByKeyword[parameter.Name] = parameter.Type;
-            }
+            arguments.Add((kwarg.Value, new ArgumentRef(null, kwarg.Name), formal));
         }
 
         // Candidate deferrals: an unannotated lambda whose formal type is a function type with type
         // parameters in its parameter positions — exactly what CheckLambda cannot use yet.
-        var deferredPositions = new List<int>();
-        var deferredKeywords = new List<string>();
-        for (int position = 0; position < call.Arguments.Length; position++)
-        {
-            if (IsDeferrableLambdaArgument(call.Arguments[position], formalByPosition[position]))
-                deferredPositions.Add(position);
-        }
-        foreach (var kwarg in call.KeywordArguments)
-        {
-            if (formalByKeyword.TryGetValue(kwarg.Name, out var keywordFormal)
-                && IsDeferrableLambdaArgument(kwarg.Value, keywordFormal))
-            {
-                deferredKeywords.Add(kwarg.Name);
-            }
-        }
-
-        if (deferredPositions.Count == 0 && deferredKeywords.Count == 0)
+        var deferred = arguments.Where(a => IsDeferrableLambdaArgument(a.Node, a.Formal)).Select(a => a.Slot).ToHashSet();
+        if (deferred.Count == 0)
             return false;
 
         // Only defer when deferral can actually help: some deferred lambda's parameter types must
         // reference a type parameter that a NON-deferred argument's formal type also references, so
         // checking the others first genuinely binds it.
-        if (!AnyDeferredLambdaIsBindableByOtherArguments(
-                call, formalByPosition, formalByKeyword, deferredPositions, deferredKeywords))
-        {
+        if (!AnyDeferredLambdaIsBindableByOtherArguments(arguments, deferred))
             return false;
-        }
 
         // Phase 1 — check every non-deferred argument in source order, collecting the formal/actual
         // pairs that can bind type parameters. Expected types are supplied only where the caller's
         // normal loop would have supplied them, so nothing outside the deferred slots changes.
-        var positionTypes = new SemanticType?[call.Arguments.Length];
-        kwargTypes = new Dictionary<string, SemanticType>();
+        var positionTypes = new SemanticType[call.Arguments.Length];
+        var keywordTypes = new Dictionary<string, SemanticType>();
         var formals = new List<SemanticType>();
         var actuals = new List<SemanticType>();
-        var previousExpectedType = _expectedType;
 
-        for (int position = 0; position < call.Arguments.Length; position++)
+        foreach (var (node, slot, formal) in arguments)
         {
-            if (deferredPositions.Contains(position))
+            if (deferred.Contains(slot))
                 continue;
             SemanticType actual;
-            if (providesExpectedTypes && formalByPosition[position] is { } positionalFormal)
+            using (providesExpectedTypes && formal != null
+                       ? EnterStore(StorePosition.LambdaParameterDefault, formal, node)
+                       : null)
             {
-                using (EnterStore(StorePosition.LambdaParameterDefault, positionalFormal, call.Arguments[position]))
-                    actual = CheckExpression(call.Arguments[position]);
+                actual = CheckExpression(node);
             }
-            else
-            {
-                actual = CheckExpression(call.Arguments[position]);
-            }
-            positionTypes[position] = actual;
-            if (formalByPosition[position] is { } formal)
+            Record(slot, actual);
+            if (formal != null)
             {
                 formals.Add(formal);
                 actuals.Add(actual);
             }
         }
 
-        foreach (var kwarg in call.KeywordArguments)
-        {
-            if (deferredKeywords.Contains(kwarg.Name))
-                continue;
-            SemanticType actual;
-            if (providesExpectedTypes && formalByKeyword.TryGetValue(kwarg.Name, out var keywordFormal))
-            {
-                using (EnterStore(StorePosition.LambdaParameterDefault, keywordFormal, kwarg.Value))
-                    actual = CheckExpression(kwarg.Value);
-            }
-            else
-            {
-                actual = CheckExpression(kwarg.Value);
-            }
-            kwargTypes[kwarg.Name] = actual;
-            if (formalByKeyword.TryGetValue(kwarg.Name, out var boundFormal))
-            {
-                formals.Add(boundFormal);
-                actuals.Add(actual);
-            }
-        }
-
-        var substitutions = _genericInference.UnifyTypes(formals, actuals)
-            ?? new Dictionary<string, SemanticType>();
-
-        // An iterable formal binds its type parameter to the ITERATION element type, which is not
-        // always the structural unification result: iterating a bare dict yields its keys (#1154),
-        // not its key/value pairs. Element-type inference is the same source the map path uses
-        // (#1009), and it wins over the structural binding for these slots.
-        for (int i = 0; i < formals.Count; i++)
-        {
-            if (formals[i] is GenericType { TypeArguments.Count: 1 } iterableFormal
-                && iterableFormal.TypeArguments[0] is TypeParameterType elementParam
-                && _typeInference.InferIterableElementType(actuals[i]) is { } elementType
-                && elementType is not UnknownType)
-            {
-                substitutions[elementParam.Name] = elementType;
-            }
-        }
+        var substitutions = UnifyArguments(formals, actuals);
 
         // Phase 2 — check the deferred lambda bodies exactly once, with the substituted expected
         // function type. A type parameter the other arguments could not bind stays unsubstituted, and
@@ -379,40 +304,31 @@ internal partial class TypeChecker
         // shapes on the acceptance surface, the dependent lambda is written AFTER the one it depends
         // on — dependency order is source order — so one pass in source order is enough and no
         // reordering exists to get wrong.
-        foreach (var position in deferredPositions)
+        foreach (var (node, slot, formal) in arguments)
         {
-            var formal = formalByPosition[position]!;
-            SemanticType checkedType;
-            using (EnterStore(StorePosition.LambdaBody,
-                       SubstituteExpectedLambdaType(formal, substitutions) ?? previousExpectedType ?? SemanticType.Unknown,
-                       call.Arguments[position]))
-            {
-                checkedType = CheckExpression(call.Arguments[position]);
-            }
-            positionTypes[position] = checkedType;
-            FoldCheckedArgumentIntoSubstitutions(formal, checkedType, substitutions);
-        }
-        foreach (var kwarg in call.KeywordArguments)
-        {
-            if (!deferredKeywords.Contains(kwarg.Name))
+            if (!deferred.Contains(slot))
                 continue;
-
-            var keywordFormal = formalByKeyword[kwarg.Name];
             SemanticType checkedType;
             using (EnterStore(StorePosition.LambdaBody,
-                       SubstituteExpectedLambdaType(keywordFormal, substitutions) ?? previousExpectedType ?? SemanticType.Unknown,
-                       kwarg.Value))
+                       SubstituteExpectedLambdaType((FunctionType)formal!, substitutions), node))
             {
-                checkedType = CheckExpression(kwarg.Value);
+                checkedType = CheckExpression(node);
             }
-            kwargTypes[kwarg.Name] = checkedType;
-            FoldCheckedArgumentIntoSubstitutions(keywordFormal, checkedType, substitutions);
+            Record(slot, checkedType);
+            FoldCheckedArgumentIntoSubstitutions(formal!, checkedType, substitutions);
         }
 
-        argTypes = new List<SemanticType>(call.Arguments.Length);
-        for (int position = 0; position < call.Arguments.Length; position++)
-            argTypes.Add(positionTypes[position] ?? SemanticType.Unknown);
+        argTypes = positionTypes.ToList();
+        kwargTypes = keywordTypes;
         return true;
+
+        void Record(ArgumentRef slot, SemanticType type)
+        {
+            if (slot.Ordinal is { } position)
+                positionTypes[position] = type;
+            else
+                keywordTypes[slot.Keyword!] = type;
+        }
     }
 
     /// <summary>
@@ -463,42 +379,16 @@ internal partial class TypeChecker
     /// existing SPY0237 report, #904).
     /// </summary>
     private static bool AnyDeferredLambdaIsBindableByOtherArguments(
-        FunctionCall call,
-        SemanticType?[] formalByPosition,
-        Dictionary<string, SemanticType> formalByKeyword,
-        List<int> deferredPositions,
-        List<string> deferredKeywords)
+        List<(Expression Node, ArgumentRef Slot, SemanticType? Formal)> arguments, HashSet<ArgumentRef> deferred)
     {
-        var binderFormals = new List<SemanticType>();
-        for (int position = 0; position < formalByPosition.Length; position++)
-        {
-            if (!deferredPositions.Contains(position) && formalByPosition[position] is { } formal)
-                binderFormals.Add(formal);
-        }
-        foreach (var kwarg in call.KeywordArguments)
-        {
-            if (!deferredKeywords.Contains(kwarg.Name)
-                && formalByKeyword.TryGetValue(kwarg.Name, out var keywordFormal))
-            {
-                binderFormals.Add(keywordFormal);
-            }
-        }
-
-        if (binderFormals.Count == 0)
-            return false;
-
-        var deferredFormals = deferredPositions.Select(p => formalByPosition[p]!)
-            .Concat(deferredKeywords.Select(n => formalByKeyword[n]));
-        foreach (var deferredFormal in deferredFormals)
-        {
-            foreach (var name in CollectTypeParameterNames(((FunctionType)deferredFormal).ParameterTypes))
-            {
-                if (binderFormals.Any(f => ReferencesTypeParameterNamed(f, name)))
-                    return true;
-            }
-        }
-
-        return false;
+        var binderFormals = arguments
+            .Where(a => a.Formal != null && !deferred.Contains(a.Slot))
+            .Select(a => a.Formal!)
+            .ToList();
+        return arguments
+            .Where(a => deferred.Contains(a.Slot))
+            .SelectMany(a => CollectTypeParameterNames(((FunctionType)a.Formal!).ParameterTypes))
+            .Any(name => binderFormals.Any(f => ReferencesTypeParameterNamed(f, name)));
     }
 
     /// <summary>
@@ -551,12 +441,10 @@ internal partial class TypeChecker
     /// normalizes each parameter position, so a discovery-collapsed <c>object</c> is not forced onto
     /// the lambda parameter (see <see cref="NormalizeExpectedParamType"/>).
     /// </summary>
-    private static SemanticType? SubstituteExpectedLambdaType(
-        SemanticType formal, Dictionary<string, SemanticType> substitutions)
+    private static FunctionType SubstituteExpectedLambdaType(
+        FunctionType formal, Dictionary<string, SemanticType> substitutions)
     {
-        if (GenericTypeInferenceService.SubstituteTypeParameters(formal, substitutions) is not FunctionType substituted)
-            return null;
-
+        var substituted = (FunctionType)TypeSubstitution.Apply(formal, substitutions);
         return substituted with
         {
             ParameterTypes = substituted.ParameterTypes.Select(NormalizeExpectedParamType).ToList()
@@ -615,13 +503,7 @@ internal partial class TypeChecker
     /// </summary>
     private static bool AcceptsCallShape(FunctionSymbol candidate, FunctionCall call)
     {
-        int supplied = call.Arguments.Length + call.KeywordArguments.Length;
-        bool hasVariadic = candidate.Parameters.Any(p => p.IsVariadic);
-        if (!hasVariadic && supplied > candidate.Parameters.Count)
-            return false;
-
-        int required = candidate.Parameters.Count(p => !p.HasDefault && !p.IsVariadic);
-        if (supplied < required)
+        if (!AcceptsArgumentCount(candidate, CallSiteArgumentCount(call)))
             return false;
 
         foreach (var kwarg in call.KeywordArguments)
@@ -648,24 +530,10 @@ internal partial class TypeChecker
                 unknownParams[lambda.Parameters[i].Name] = i;
         }
 
-        if (unknownParams.Count == 0)
-            return;
-
-        switch (lambda.Body)
-        {
-            case FunctionCall call:
-                InferParamTypesFromCall(call, unknownParams, paramTypes);
-                break;
-            case BinaryOp binOp:
-                InferParamTypesFromBinaryOp(binOp, unknownParams, paramTypes);
-                break;
-            case UnaryOp unaryOp:
-                InferParamTypesFromUnaryOp(unaryOp, unknownParams, paramTypes);
-                break;
-            case ComparisonChain chain:
-                InferParamTypesFromComparison(chain, unknownParams, paramTypes);
-                break;
-        }
+        if (lambda.Body is FunctionCall call)
+            InferParamTypesFromCall(call, unknownParams, paramTypes);
+        else
+            InferParamTypesFromSubExpression(lambda.Body, unknownParams, paramTypes);
     }
 
     /// <summary>
@@ -770,8 +638,8 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Recursively infer parameter types from a sub-expression within a logical
-    /// and/or chain. Dispatches to the appropriate handler based on expression type.
+    /// Infer parameter types from a lambda body or, recursively, from a sub-expression within
+    /// a logical and/or chain. Dispatches to the appropriate handler based on expression type.
     /// </summary>
     private void InferParamTypesFromSubExpression(Expression expr, Dictionary<string, int> unknownParams, List<SemanticType> paramTypes)
     {
