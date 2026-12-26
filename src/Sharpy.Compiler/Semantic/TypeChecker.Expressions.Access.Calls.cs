@@ -408,12 +408,7 @@ internal partial class TypeChecker
                     // different remedy set for the identical mistake.
                     if (calleeType is OptionalType)
                     {
-                        AddError(
-                            $"Optional type '{calleeType.GetDisplayName()}' does not support "
-                            + "calling directly. "
-                            + "Narrow it first (if x is not None:) or unwrap it (x.unwrap()).",
-                            call.LineStart, call.ColumnStart,
-                            code: DiagnosticCodes.Semantic.OptionalRequiresNarrowing, span: call.Function.Span);
+                        ReportStrictOptional(calleeType, "calling", call, call.Function.Span);
                         MarkExpressionAsErrorRecovery(call,
                             ErrorRecoveryReason.AlreadyReported("the strict-Optional call-route guard"));
                         return SemanticType.Unknown;
@@ -654,11 +649,7 @@ internal partial class TypeChecker
         {
             // #1855: SPY0326, the twin of the identifier-callee arm above — one vocabulary for the
             // strict Optional at every protocol route, not a second "not callable" wording here.
-            AddError(
-                $"Optional type '{calleeType.GetDisplayName()}' does not support calling directly. "
-                + "Narrow it first (if x is not None:) or unwrap it (x.unwrap()).",
-                call.LineStart, call.ColumnStart,
-                code: DiagnosticCodes.Semantic.OptionalRequiresNarrowing, span: call.Function.Span);
+            ReportStrictOptional(calleeType, "calling", call, call.Function.Span);
             MarkExpressionAsErrorRecovery(call,
                 ErrorRecoveryReason.AlreadyReported("the strict-Optional call-route guard"));
         }
@@ -5014,12 +5005,7 @@ internal partial class TypeChecker
             // arm here covers every entry of the position table rather than one builtin at a time.
             if (argType is OptionalType strictOptional)
             {
-                AddError(
-                    $"Optional type '{strictOptional.GetDisplayName()}' does not support "
-                    + $"{IterableArgumentOperationNoun(callee)} directly. "
-                    + "Narrow it first (if x is not None:) or unwrap it (x.unwrap()).",
-                    argNode.LineStart, argNode.ColumnStart,
-                    code: DiagnosticCodes.Semantic.OptionalRequiresNarrowing, span: argNode.Span);
+                ReportStrictOptional(strictOptional, IterableArgumentOperationNoun(callee), argNode, argNode.Span);
                 continue;
             }
 

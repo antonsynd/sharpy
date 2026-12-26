@@ -47,6 +47,16 @@ internal partial class TypeChecker
             ? WrapNullConditionalResult(call, returnType, receiverIsOptional)
             : returnType;
 
+    /// <summary>
+    /// SPY0326: a strict <c>T?</c> does not have <paramref name="operation"/>. Reported at the start of
+    /// <paramref name="at"/>, over <paramref name="span"/>, which for a call is the callee's alone.
+    /// </summary>
+    private void ReportStrictOptional(SemanticType optionalType, string operation, Node at, Text.TextSpan? span)
+        => AddError(
+            $"Optional type '{optionalType.GetDisplayName()}' does not support {operation} directly. "
+            + "Narrow it first (if x is not None:) or unwrap it (x.unwrap()).",
+            at.LineStart, at.ColumnStart, code: DiagnosticCodes.Semantic.OptionalRequiresNarrowing, span: span);
+
     private SemanticType CheckMemberAccess(MemberAccess memberAccess)
     {
         // A plain-store TARGET is typed by its declaration, never by a read narrowing: the store
@@ -313,12 +323,8 @@ internal partial class TypeChecker
         if (objectType is OptionalType && !memberAccess.IsNullConditional
             && !IsOptionalApiMember(objectType, memberAccess.Member))
         {
-            AddError(
-                $"Optional type '{objectType.GetDisplayName()}' does not support member access "
-                + $"('{memberAccess.Member}') directly. "
-                + "Narrow it first (if x is not None:) or unwrap it (x.unwrap()).",
-                memberAccess.LineStart, memberAccess.ColumnStart,
-                code: DiagnosticCodes.Semantic.OptionalRequiresNarrowing, span: memberAccess.Span);
+            ReportStrictOptional(
+                objectType, $"member access ('{memberAccess.Member}')", memberAccess, memberAccess.Span);
             MarkExpressionAsErrorRecovery(memberAccess,
                 ErrorRecoveryReason.AlreadyReported("the strict-Optional member-access guard"));
             return SemanticType.Unknown;
