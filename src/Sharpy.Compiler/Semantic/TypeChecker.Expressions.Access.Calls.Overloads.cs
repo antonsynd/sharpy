@@ -2080,7 +2080,7 @@ internal partial class TypeChecker
         }
 
         return overloads.Any(overload =>
-            SignatureSatisfiesTarget(ReferenceSignatureOf(overload, t => t), normalizedTarget));
+            SignatureSatisfiesTarget(ReferenceSignatureOf(overload), normalizedTarget));
     }
 
     /// <summary>
@@ -2395,7 +2395,7 @@ internal partial class TypeChecker
             return string.Empty;
 
         var signatures = overloads
-            .Select(overload => ReferenceSignatureOf(overload, t => t).GetDisplayName())
+            .Select(overload => ReferenceSignatureOf(overload).GetDisplayName())
             .Distinct()
             .ToList();
         return "Candidates:\n  " + string.Join("\n  ", signatures);
@@ -2820,13 +2820,29 @@ internal partial class TypeChecker
     private static FunctionType ReferenceSignatureOf(
         FunctionSymbol overload, Func<SemanticType, SemanticType> substitute)
     {
-        var selfOffset = overload.Parameters.Count > 0
-            && overload.Parameters[0].Name == PythonNames.Self
-            ? 1 : 0;
         var parameters = overload.Parameters.Select(p => p with { Type = substitute(p.Type) }).ToList();
         return FunctionType.FromParameters(
-            parameters, substitute(overload.ReturnType), skipLeading: selfOffset);
+            parameters, substitute(overload.ReturnType), skipLeading: LeadingSelfCount(overload));
     }
+
+    /// <summary>The same signature at the declared types.</summary>
+    private static FunctionType ReferenceSignatureOf(FunctionSymbol overload)
+        => FunctionType.FromParameters(
+            ParametersWithoutSelf(overload), overload.ReturnType, skipLeading: LeadingSelfCount(overload));
+
+    /// <summary>
+    /// How many leading parameters the bound receiver occupies: 1 for a <c>self</c>, 0 for a module function,
+    /// a builtin or a CLR-discovered method, whose list has only the declared parameters. The overload
+    /// resolver's <see cref="ReceiverOffsetOf"/> is a wider rule, with an arm by shape.
+    /// </summary>
+    private static int LeadingSelfCount(FunctionSymbol callee)
+        => callee.Parameters.Count > 0 && callee.Parameters[0].Name == PythonNames.Self ? 1 : 0;
+
+    /// <summary>The parameters a call's arguments bind to: <c>self</c> is never one of them.</summary>
+    private static IReadOnlyList<ParameterSymbol> ParametersWithoutSelf(FunctionSymbol callee)
+        => LeadingSelfCount(callee) == 0
+            ? (IReadOnlyList<ParameterSymbol>)callee.Parameters
+            : callee.Parameters.Skip(1).ToList();
 
     /// <summary>
     /// Whether a candidate signature satisfies a partially-concrete target — like
