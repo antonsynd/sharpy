@@ -1,5 +1,5 @@
 # #1438 library half: two overloaded functions, each with ONE decorated int overload.
-# `over` exercises the from-import overload route (ResolveImportedFunctionOverload);
+# `over` exercises the bare-name overload route (ResolveUserDefinedFunctionOverload);
 # `qover` exercises the module-qualified overload route (ResolveModuleFunctionOverload).
 
 @deprecated("Use over_new instead")
