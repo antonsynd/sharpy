@@ -314,7 +314,7 @@ internal partial class TypeChecker
             // name: when nothing shadows it, Lookup answers with the registry's own symbol.
             var shadowsBuiltin = !calleeBinding.DenotesBuiltin;
 
-            if (shadowsBuiltin && _semanticInfo != null)
+            if (shadowsBuiltin)
                 _semanticInfo.SetCalleeRouting(call, CalleeRouting.UserSymbol);
 
             // `from builtins import len as blen` binds the alias's SPELLING to the registry's own
@@ -360,7 +360,7 @@ internal partial class TypeChecker
                 {
                     symbol = aliasTarget;
                     builtinName = aliasTarget.BuiltinAliasOf?.Name ?? aliasTarget.Name;
-                    if (_symbolTable.BuiltinRegistry.IsBuiltinSymbol(aliasTarget) && _semanticInfo != null)
+                    if (_symbolTable.BuiltinRegistry.IsBuiltinSymbol(aliasTarget))
                         _semanticInfo.SetCalleeRouting(call, CalleeRouting.Builtin);
                 }
             }
@@ -1950,7 +1950,7 @@ internal partial class TypeChecker
     {
         if (calleeName is not (BuiltinNames.Min or BuiltinNames.Max))
             return;
-        if (argTypes.Count < 2 || _semanticInfo == null)
+        if (argTypes.Count < 2)
             return;
         if (argTypes.Any(t => !Equals(t, returnType)))
             _semanticInfo.SetInferredTypeArguments(call, new List<SemanticType> { returnType });
@@ -2008,14 +2008,9 @@ internal partial class TypeChecker
         if (matchingOverload == null && arityCandidates.Count > 0
             && (isAmbiguous || argTypes.Any(a => a is UnknownType)))
         {
-            var typeMatches = arityCandidates
-                .Where(o => o.ReturnType is not null)
-                .ToList();
-            if (typeMatches.Count > 0
-                && typeMatches.All(o => o.ReturnType.Equals(typeMatches[0].ReturnType)))
-            {
-                matchingOverload = typeMatches[0];
-            }
+            var returnType = arityCandidates[0].ReturnType;
+            if (arityCandidates.All(o => o.ReturnType.Equals(returnType)))
+                matchingOverload = arityCandidates[0];
         }
 
         if (matchingOverload != null)
@@ -2363,7 +2358,7 @@ internal partial class TypeChecker
         // A BINDING failure is not an argument the user can fix by changing its type, so it is not
         // the store seam's refusal — it is the keyword rule's own, and an overloaded callee owes the
         // same code at the same span as its single-candidate twin (#1810, Decision 6(b)). A candidate
-        // that ran out of parameters (Variadic, TooManyPositional) or failed inference has no such
+        // that ran out of parameters (TooManyPositional) or failed inference has no such
         // twin: those keep SPY0354, with their recorded reason appended by the caller.
         if (firstKind != OverloadFailureKind.Type)
             return TryReportKeywordBindingRefusal(call, firstKind, firstRef, candidates);
