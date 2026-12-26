@@ -6704,7 +6704,7 @@ internal partial class TypeChecker
             call.LineStart, call.ColumnStart,
             code: DiagnosticCodes.Info.FunctoolsPartialPlaceholderHint);
 
-        if (call.Arguments.IsDefaultOrEmpty || call.Arguments.Length == 0)
+        if (call.Arguments.IsDefaultOrEmpty)
         {
             AddError(
                 "functools.partial() requires at least one argument (the target callable)",
@@ -6717,7 +6717,6 @@ internal partial class TypeChecker
         var targetExpr = call.Arguments[0];
         var targetType = CheckExpression(targetExpr);
 
-        FunctionType? targetFunctionType = null;
         FunctionSymbol? targetFunctionSymbol = null;
 
         // Prefer FunctionSymbol when available (preserves parameter names for keyword fixing)
@@ -6727,15 +6726,7 @@ internal partial class TypeChecker
             targetFunctionSymbol = BareBindingOf(targetId) as FunctionSymbol;
         }
 
-        if (targetType is FunctionType ft)
-        {
-            targetFunctionType = ft;
-        }
-        else if (targetFunctionSymbol != null)
-        {
-            targetFunctionType = BuildFunctionTypeFromSymbol(targetFunctionSymbol);
-        }
-        else if (targetType is UnknownType)
+        if (targetFunctionSymbol == null && targetType is UnknownType)
         {
             // Error recovery — already emitted
             MarkExpressionAsErrorRecovery(call,
@@ -6743,7 +6734,7 @@ internal partial class TypeChecker
             return SemanticType.Unknown;
         }
 
-        if (targetFunctionType == null)
+        if (targetFunctionSymbol == null && targetType is not FunctionType)
         {
             AddError(
                 $"First argument to functools.partial() must be callable; got '{targetType.GetDisplayName()}'",
@@ -6770,14 +6761,28 @@ internal partial class TypeChecker
         // Compute remaining parameters:
         //   Positional fix consumes leading parameters in declaration order.
         //   Keyword fix removes parameters by name (requires FunctionSymbol for names).
+        // The spec below (#1520) carries them (name + resolved C# name + type, matching the result
+        // FunctionType's vector positionally) and the keyword fixes with their resolved C# parameter
+        // names. The emitter reads it verbatim — no Parameters walk, no name re-resolution at emit time.
         FunctionType resultType;
+        List<(string Name, string CSharpName, SemanticType Type)> remainingParameters;
         if (targetFunctionSymbol != null)
         {
-            resultType = ComputeResultTypeFromSymbol(targetFunctionSymbol, fixedPositionalCount,
+            var remaining = RemainingParametersOf(targetFunctionSymbol, fixedPositionalCount,
                 fixedKwargNames, targetExpr);
+            resultType = new FunctionType
+            {
+                ParameterTypes = remaining.Select(p => p.Type).ToList(),
+                ReturnType = targetFunctionSymbol.ReturnType,
+                OptionalParameterCount = remaining.Count(p => p.HasDefault),
+            };
+            remainingParameters = remaining
+                .Select(p => (p.Name, ResolveCSharpParameterName(p.Name, targetFunctionSymbol), p.Type))
+                .ToList();
         }
         else
         {
+            var targetFunctionType = (FunctionType)targetType;
             // FunctionType has no parameter names — keyword fixing is unsupported in this path
             if (fixedKwargNames.Count > 0)
             {
@@ -6801,38 +6806,12 @@ internal partial class TypeChecker
                 return SemanticType.Unknown;
             }
             resultType = computed;
+            remainingParameters = computed.ParameterTypes
+                .Select((type, i) => ($"__partial_arg{i}", NameMangler.ToCamelCase($"__partial_arg{i}"), type))
+                .ToList();
         }
 
         _semanticInfo.SetExpressionType(call, resultType);
-
-        // The full spec (#1520): remaining parameters (name + resolved C# name + type, matching
-        // the result FunctionType's vector positionally) and the keyword fixes with their resolved
-        // C# parameter names. The emitter reads this verbatim — no Parameters walk, no name
-        // re-resolution at emit time.
-        var remainingParameters =
-            new List<(string Name, string CSharpName, SemanticType Type)>(resultType.ParameterTypes.Count);
-        if (targetFunctionSymbol != null)
-        {
-            var parameters = targetFunctionSymbol.Parameters;
-            for (var i = Math.Min(fixedPositionalCount, parameters.Count); i < parameters.Count; i++)
-            {
-                var p = parameters[i];
-                if (fixedKwargNames.Contains(p.Name))
-                    continue;
-                if (remainingParameters.Count >= resultType.ParameterTypes.Count)
-                    break;
-                remainingParameters.Add((p.Name,
-                    ResolveCSharpParameterName(p.Name, targetFunctionSymbol),
-                    resultType.ParameterTypes[remainingParameters.Count]));
-            }
-        }
-        while (remainingParameters.Count < resultType.ParameterTypes.Count)
-        {
-            var syntheticName = $"__partial_arg{remainingParameters.Count}";
-            remainingParameters.Add((syntheticName,
-                NameMangler.ToCamelCase(syntheticName),
-                resultType.ParameterTypes[remainingParameters.Count]));
-        }
 
         var fixedKeywords = new List<(string CSharpName, int ArgumentIndex)>(call.KeywordArguments.Length);
         for (var i = 0; i < call.KeywordArguments.Length; i++)
@@ -6856,32 +6835,18 @@ internal partial class TypeChecker
     /// </summary>
     private static string ResolveCSharpParameterName(string sharpyName, FunctionSymbol? funcSymbol)
     {
-        if (funcSymbol?.ClrMethodName != null)
-        {
-            var camelName = NameMangler.ToCamelCase(sharpyName);
-            var match = funcSymbol.Parameters.FirstOrDefault(p => p.Name == sharpyName)
-                ?? funcSymbol.Parameters.FirstOrDefault(p => p.Name == camelName);
-            if (match != null)
-                return CSharpKeywords.EscapeIfNeeded(match.Name);
-        }
-        return NameMangler.ToCamelCase(sharpyName);
+        return funcSymbol?.ClrMethodName != null
+            && FindKeywordParameter(funcSymbol.Parameters, sharpyName) is { } match
+                ? CSharpKeywords.EscapeIfNeeded(match.Name)
+                : NameMangler.ToCamelCase(sharpyName);
     }
 
     /// <summary>
-    /// Builds a <see cref="FunctionType"/> from a <see cref="FunctionSymbol"/>, projecting
-    /// each parameter's resolved <see cref="SemanticType"/> into the parameter list.
+    /// The parameters a <c>functools.partial</c> call leaves open when the target is a named
+    /// <see cref="FunctionSymbol"/>. Positional fixing removes leading parameters; keyword fixing
+    /// removes parameters by name.
     /// </summary>
-    private static FunctionType BuildFunctionTypeFromSymbol(FunctionSymbol funcSymbol)
-    {
-        return FunctionType.FromParameters(funcSymbol.Parameters, funcSymbol.ReturnType);
-    }
-
-    /// <summary>
-    /// Computes the result <see cref="FunctionType"/> for a <c>functools.partial</c> call when
-    /// the target is a named <see cref="FunctionSymbol"/>. Positional fixing removes leading
-    /// parameters; keyword fixing removes parameters by name.
-    /// </summary>
-    private FunctionType ComputeResultTypeFromSymbol(FunctionSymbol targetSymbol,
+    private List<ParameterSymbol> RemainingParametersOf(FunctionSymbol targetSymbol,
         int fixedPositionalCount, HashSet<string> fixedKwargNames, Expression targetExpr)
     {
         var parameters = targetSymbol.Parameters;
@@ -6893,17 +6858,11 @@ internal partial class TypeChecker
                 targetExpr.LineStart, targetExpr.ColumnStart,
                 code: DiagnosticCodes.Semantic.WrongArgumentCount,
                 span: targetExpr.Span);
-            fixedPositionalCount = parameters.Count;
         }
 
-        var knownNames = new HashSet<string>(parameters.Count, System.StringComparer.Ordinal);
-        for (var i = 0; i < parameters.Count; i++)
-        {
-            knownNames.Add(parameters[i].Name);
-        }
         foreach (var kwName in fixedKwargNames)
         {
-            if (!knownNames.Contains(kwName))
+            if (!parameters.Any(p => p.Name == kwName))
             {
                 AddError(
                     $"functools.partial(): '{targetSymbol.Name}' has no parameter named '{kwName}'",
@@ -6913,28 +6872,7 @@ internal partial class TypeChecker
             }
         }
 
-        var remaining = new List<SemanticType>();
-        var optionalCount = 0;
-        for (var i = fixedPositionalCount; i < parameters.Count; i++)
-        {
-            var p = parameters[i];
-            if (fixedKwargNames.Contains(p.Name))
-            {
-                continue;
-            }
-            remaining.Add(p.Type);
-            if (p.HasDefault)
-            {
-                optionalCount++;
-            }
-        }
-
-        return new FunctionType
-        {
-            ParameterTypes = remaining,
-            ReturnType = targetSymbol.ReturnType,
-            OptionalParameterCount = optionalCount,
-        };
+        return parameters.Skip(fixedPositionalCount).Where(p => !fixedKwargNames.Contains(p.Name)).ToList();
     }
 
     /// <summary>
