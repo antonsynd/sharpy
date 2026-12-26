@@ -76,30 +76,21 @@ internal partial class TypeChecker
             return noneResult;
 
         // Check for invalid tagged union constructor usage (wrong arity)
-        if (callee is Identifier taggedId && call.KeywordArguments.Length == 0
+        if (callee is Identifier taggedId && call.KeywordArguments.Length == 0 && call.Arguments.Length != 1
             && _symbolTable.BuiltinRegistry.IsTaggedUnionConstructor(taggedId.Name)
             && _symbolTable.Lookup(taggedId.Name) == null)
         {
-            if (call.Arguments.Length == 0)
-            {
-                var code = taggedId.Name == "Some"
+            AddError(
+                call.Arguments.Length == 0
+                    ? $"'{taggedId.Name}()' requires exactly one argument"
+                    : $"'{taggedId.Name}()' takes exactly one argument, got {call.Arguments.Length}",
+                call,
+                code: taggedId.Name == "Some"
                     ? DiagnosticCodes.Semantic.InvalidSomeConstructor
-                    : DiagnosticCodes.Semantic.InvalidOkErrConstructor;
-                AddError($"'{taggedId.Name}()' requires exactly one argument",
-                    call.LineStart, call.ColumnStart, code: code, span: call.Span);
-                return SemanticType.Unknown;
-            }
-            if (call.Arguments.Length > 1)
-            {
-                var code = taggedId.Name == "Some"
-                    ? DiagnosticCodes.Semantic.InvalidSomeConstructor
-                    : DiagnosticCodes.Semantic.InvalidOkErrConstructor;
-                AddError($"'{taggedId.Name}()' takes exactly one argument, got {call.Arguments.Length}",
-                    call.LineStart, call.ColumnStart, code: code, span: call.Span);
-                foreach (var arg in call.Arguments)
-                    CheckExpression(arg);
-                return SemanticType.Unknown;
-            }
+                    : DiagnosticCodes.Semantic.InvalidOkErrConstructor);
+            foreach (var arg in call.Arguments)
+                CheckExpression(arg);
+            return SemanticType.Unknown;
         }
 
         // Check if this is a tagged union constructor shorthand (Some/Ok/Err)
@@ -121,14 +112,9 @@ internal partial class TypeChecker
             && call.Arguments[0] is NoneLiteral)
         {
             AddError("type(None) is not supported; NoneType has no Sharpy equivalent",
-                call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.UnsupportedTypeNone,
-                span: call.Span);
+                call, code: DiagnosticCodes.Semantic.UnsupportedTypeNone);
             return SemanticType.Unknown;
         }
-
-        // Check if this is a null conditional method call (obj?.method())
-        bool isNullConditionalCall = callee is MemberAccess { IsNullConditional: true };
-        bool isOptionalNullConditional = false;
 
         // Check the called expression type first. Mark the callee node so the CheckExpression choke
         // point accepts a GenericFunctionType here (`identity[int](x)` is legal) while still erroring
@@ -148,12 +134,11 @@ internal partial class TypeChecker
             "A callee typed as ConstructorReferenceType means a binding kept the carrier. "
             + "No tier produces one since #1248 retired the call-only alias.");
 
-        // After checking the callee, determine if this is ?. on an Optional object
-        if (isNullConditionalCall && callee is MemberAccess nullCondMa)
-        {
-            var objType = _semanticInfo.GetExpressionType(nullCondMa.Object);
-            isOptionalNullConditional = objType is OptionalType;
-        }
+        // obj?.method(): whether the receiver is an Optional; null for a call that is not null-conditional.
+        // The receiver has its type once the callee is checked, and it is read before the arguments are.
+        bool? nullConditionalOnOptional = callee is MemberAccess { IsNullConditional: true } nullCondMa
+            ? _semanticInfo.GetExpressionType(nullCondMa.Object) is OptionalType
+            : null;
 
         // Validate event invoke restrictions and __init__() call tracking
         var initEventResult = ValidateInitAndEventCalls(call, callee);
@@ -206,7 +191,7 @@ internal partial class TypeChecker
                        : _typeTestTypeArgument))
         using (ScopedValue.Push(ref _currentCallArguments, DirectArgumentSetOf(call)))
         {
-            (argTypes, kwargTypes) = CheckCallArguments(call, callee, earlyFuncSymbol, earlyParamOffset, calleeFunctionType, formals);
+            (argTypes, kwargTypes) = CheckCallArguments(call, callee, earlyFuncSymbol, earlyParamOffset, formals);
         }
 
         // The arguments are checked, so the type parameters the receiver left open are now knowable:
@@ -314,7 +299,7 @@ internal partial class TypeChecker
             // name: when nothing shadows it, Lookup answers with the registry's own symbol.
             var shadowsBuiltin = !calleeBinding.DenotesBuiltin;
 
-            if (shadowsBuiltin && _semanticInfo != null)
+            if (shadowsBuiltin)
                 _semanticInfo.SetCalleeRouting(call, CalleeRouting.UserSymbol);
 
             // `from builtins import len as blen` binds the alias's SPELLING to the registry's own
@@ -360,7 +345,7 @@ internal partial class TypeChecker
                 {
                     symbol = aliasTarget;
                     builtinName = aliasTarget.BuiltinAliasOf?.Name ?? aliasTarget.Name;
-                    if (_symbolTable.BuiltinRegistry.IsBuiltinSymbol(aliasTarget) && _semanticInfo != null)
+                    if (_symbolTable.BuiltinRegistry.IsBuiltinSymbol(aliasTarget))
                         _semanticInfo.SetCalleeRouting(call, CalleeRouting.Builtin);
                 }
             }
@@ -375,16 +360,10 @@ internal partial class TypeChecker
                 // the type it resolved to IS the registry's own. A user type that merely spells a
                 // primitive name (reachable now only backticked, since the bare spelling is
                 // refused) owns its constructor — the same discipline ConstructorReferenceOf uses.
-                var primitiveOverloads = PrimitiveConversionResolver.ResolveOverloads(typeSymbol, _symbolTable.BuiltinRegistry);
-                if (primitiveOverloads != null && primitiveOverloads.Count > 0)
-                {
-                    // Route to builtin function overload resolution below
-                    // (fall through to overload handling)
-                }
-                else
-                {
+                // A primitive falls through to the builtin overload handling below.
+                if (PrimitiveConversionResolver.ResolveOverloads(typeSymbol, _symbolTable.BuiltinRegistry)
+                        is not { Count: > 0 })
                     return CheckConstructorCall(call, typeSymbol, argTypes, kwargTypes, totalArgCount);
-                }
             }
 
             funcSymbol = symbol as FunctionSymbol;
@@ -428,12 +407,7 @@ internal partial class TypeChecker
                     // different remedy set for the identical mistake.
                     if (calleeType is OptionalType)
                     {
-                        AddError(
-                            $"Optional type '{calleeType.GetDisplayName()}' does not support "
-                            + "calling directly. "
-                            + "Narrow it first (if x is not None:) or unwrap it (x.unwrap()).",
-                            call.LineStart, call.ColumnStart,
-                            code: DiagnosticCodes.Semantic.OptionalRequiresNarrowing, span: call.Function.Span);
+                        ReportStrictOptional(calleeType, "calling", call, call.Function.Span);
                         MarkExpressionAsErrorRecovery(call,
                             ErrorRecoveryReason.AlreadyReported("the strict-Optional call-route guard"));
                         return SemanticType.Unknown;
@@ -457,20 +431,12 @@ internal partial class TypeChecker
             if (overloadResult != null)
                 return overloadResult;
 
-            // Resolve user-defined module-level function overloads (same compilation)
+            // Resolve module-level function overloads, declared here or imported (e.g., from os.path import join)
             {
                 var userOverloadResult = ResolveUserDefinedFunctionOverload(kwargTypes,
                     id, resolvedCallee, argTypes, totalArgCount, call);
                 if (userOverloadResult != null)
                     return userOverloadResult;
-            }
-
-            // Resolve imported function overloads (e.g., from os.path import join)
-            {
-                var importedOverloadResult = ResolveImportedFunctionOverload(kwargTypes,
-                    id, resolvedCallee, argTypes, totalArgCount, call);
-                if (importedOverloadResult != null)
-                    return importedOverloadResult;
             }
         }
         // Handle union case construction: Shape.Circle(5.0) → new Shape.Circle(5.0). A case behind a
@@ -494,7 +460,7 @@ internal partial class TypeChecker
             // authorities rather than to the module machinery below (#1322).
             var builtinsQualified = CheckBuiltinsQualifiedCall(
                 memberAccessCall, call, argTypes, kwargTypes, totalArgCount,
-                isNullConditionalCall, isOptionalNullConditional);
+                nullConditionalOnOptional);
             if (builtinsQualified != null)
                 return builtinsQualified;
 
@@ -516,7 +482,7 @@ internal partial class TypeChecker
             {
                 var moduleOverloadResult = ResolveModuleFunctionOverload(
                     memberAccessCall, argTypes, kwargTypes, totalArgCount, call,
-                    isNullConditionalCall, isOptionalNullConditional);
+                    nullConditionalOnOptional);
                 if (moduleOverloadResult != null)
                     return moduleOverloadResult;
             }
@@ -526,19 +492,19 @@ internal partial class TypeChecker
             {
                 var overloadResult = ResolveUserMethodOverload(kwargTypes,
                     memberAccessCall, argTypes, totalArgCount, call,
-                    isNullConditionalCall, isOptionalNullConditional);
+                    nullConditionalOnOptional);
                 if (overloadResult != null)
                     return overloadResult;
             }
 
             // One shared receiver resolution for the two recording blocks below — the resolution
-            // chain (GetExpressionType → UnwrapCallTarget → UserDefinedType-or-builtin) must stay
+            // chain (GetExpressionType → UnwrapOneNullableLayer → UserDefinedType-or-builtin) must stay
             // identical for both, so it is derived once.
             {
                 var rawObjType = _semanticInfo.GetExpressionType(memberAccessCall.Object);
                 if (rawObjType != null)
                 {
-                    var objType = UnwrapCallTarget(rawObjType);
+                    var objType = UnwrapOneNullableLayer(rawObjType);
                     TypeSymbol? receiverSymbol = objType is UserDefinedType { Symbol: { } uds }
                         ? uds
                         : ResolveBuiltinTypeInfo(objType).TypeSymbol;
@@ -570,10 +536,7 @@ internal partial class TypeChecker
                                 // reporting here too would double it.
                                 if (funcSymbol == null && call.KeywordArguments.Length > 0)
                                 {
-                                    var selfOffset = method.Parameters.Count > 0
-                                        && method.Parameters[0].Name == PythonNames.Self ? 1 : 0;
-                                    ValidateKeywordArguments(call,
-                                        method.Parameters.Skip(selfOffset).ToList(),
+                                    ValidateKeywordArguments(call, ParametersWithoutSelf(method),
                                         argTypes.Count, kwargTypes,
                                         clrParameterNames: method.ClrMethodName != null);
                                 }
@@ -631,7 +594,7 @@ internal partial class TypeChecker
         if (funcSymbol != null)
         {
             return ValidateFunctionSymbolCall(call, funcSymbol, argTypes, kwargTypes, totalArgCount,
-                isNullConditionalCall, isOptionalNullConditional);
+                nullConditionalOnOptional);
         }
 
         // Fallback to FunctionType validation (handles defaults via FunctionType.OptionalParameterCount).
@@ -640,7 +603,7 @@ internal partial class TypeChecker
         if (calleeType is FunctionType ft)
         {
             return CheckLambdaCall(call, callee, ft, argTypes, totalArgCount,
-                isNullConditionalCall, isOptionalNullConditional);
+                nullConditionalOnOptional);
         }
 
         // Handle delegate-typed variable invocation: extract the Invoke method and validate
@@ -649,7 +612,7 @@ internal partial class TypeChecker
             if (delegateInvoke != null)
             {
                 return ValidateFunctionSymbolCall(call, delegateInvoke, argTypes, kwargTypes, totalArgCount,
-                    isNullConditionalCall, isOptionalNullConditional);
+                    nullConditionalOnOptional);
             }
         }
 
@@ -674,11 +637,7 @@ internal partial class TypeChecker
         {
             // #1855: SPY0326, the twin of the identifier-callee arm above — one vocabulary for the
             // strict Optional at every protocol route, not a second "not callable" wording here.
-            AddError(
-                $"Optional type '{calleeType.GetDisplayName()}' does not support calling directly. "
-                + "Narrow it first (if x is not None:) or unwrap it (x.unwrap()).",
-                call.LineStart, call.ColumnStart,
-                code: DiagnosticCodes.Semantic.OptionalRequiresNarrowing, span: call.Function.Span);
+            ReportStrictOptional(calleeType, "calling", call, call.Function.Span);
             MarkExpressionAsErrorRecovery(call,
                 ErrorRecoveryReason.AlreadyReported("the strict-Optional call-route guard"));
         }
@@ -776,30 +735,8 @@ internal partial class TypeChecker
         var elementTypes = new List<SemanticType>();
         foreach (var element in elements)
         {
-            var resolved = TryResolveExpressionAsType(element, TypeOperandShapes.TypeTestOperand);
-            if (resolved == null && UnwrapParenthesized(element) is MemberAccess failedElement
-                && _semanticInfo.IsErrorRecoveryType(failedElement))
+            if (ResolveTypeTestOperand(call, element, subjectType) is not { } resolved)
                 return;
-            if (resolved == null)
-            {
-                AddError(
-                    "isinstance()'s second argument is a type position, but this expression "
-                    + "is not a type. For Python's any-of check, write "
-                    + "`isinstance(x, A) or isinstance(x, B)`; "
-                    + "`(A, B)` denotes the tuple type `tuple[A, B]`.",
-                    call.LineStart, call.ColumnStart,
-                    code: DiagnosticCodes.Semantic.MultiTypeTypeTest,
-                    span: call.Span);
-                return;
-            }
-
-            if (resolved is UserDefinedType { Symbol: { IsGeneric: true } openDef })
-            {
-                ClassifyResolvedTypeOperand(
-                    call, element, element, openDef, DescribeTypeOperand(element), subjectType,
-                    isNameEscaped: false, bareSpellingShadowed: false);
-                return;
-            }
 
             elementTypes.Add(resolved);
         }
@@ -817,9 +754,7 @@ internal partial class TypeChecker
                 + "For Python's any-of check, write "
                 + "`isinstance(x, A) or isinstance(x, B)`; "
                 + "`(A, B)` denotes the tuple type `tuple[A, B]`.",
-                call.LineStart, call.ColumnStart,
-                code: DiagnosticCodes.Validation.ImpossibleTupleTypeTest,
-                span: call.Span);
+                call, code: DiagnosticCodes.Validation.ImpossibleTupleTypeTest);
             return;
         }
 
@@ -828,43 +763,50 @@ internal partial class TypeChecker
 
     /// <summary>
     /// Classifies one expression-shaped type operand — a non-tuple <c>isinstance</c> second argument.
-    /// Records the decision on <paramref name="operandNode"/> so the emitter applies it verbatim.
+    /// Records the decision on <paramref name="operandNode"/> so the emitter applies it verbatim. The
+    /// operand is never parenthesized here: the caller reads <c>(T)</c> as <c>tuple[T]</c>.
     /// </summary>
     private void ClassifyTypeTestExpressionOperand(
         FunctionCall call, Expression operandNode, SemanticType? subjectType)
     {
-        var typeOperand = UnwrapParenthesized(operandNode);
-
         // A bare name is the only shape that can be an OPEN generic, so it is the only one that needs
         // the vector-filling rule; every other shape either names its type arguments or has none.
-        if (typeOperand is Identifier typeId)
+        if (operandNode is Identifier typeId)
         {
             ClassifyBareTypeNameOperand(call, operandNode, typeId, subjectType);
             return;
         }
 
-        // Every other shape already names its type arguments (or has none): a qualified name
+        if (ResolveTypeTestOperand(call, operandNode, subjectType) is { } resolved)
+            _semanticInfo.SetTypeTestType(operandNode, resolved);
+    }
+
+    /// <summary>
+    /// The closed type an <c>isinstance</c> operand, or one element of a tuple operand, names; null when
+    /// it was refused here, was reported already, or was handed to the open-generic rule.
+    /// </summary>
+    private SemanticType? ResolveTypeTestOperand(FunctionCall call, Expression operand, SemanticType? subjectType)
+    {
+        // Every shape but a bare name already names its type arguments (or has none): a qualified name
         // (`mod.Type`, #903) or a closed generic spelling (`Box[int]`). Read through the single
         // expression-as-type resolver the generic-construction path uses, so the two cannot drift
         // (#1257).
-        var resolved = TryResolveExpressionAsType(typeOperand, TypeOperandShapes.TypeTestOperand);
-
-        // A qualified name whose member lookup already failed (`re.Error` → SPY0203) was reported;
-        // "not a type" beside it is the same mistake twice. Only that shape: an operand that is not a
-        // type expression at all (`int or str`) is this refusal's own subject.
-        if (resolved == null && typeOperand is MemberAccess && _semanticInfo.IsErrorRecoveryType(typeOperand))
-            return;
+        var resolved = TryResolveExpressionAsType(operand, TypeOperandShapes.TypeTestOperand);
         if (resolved == null)
         {
+            // A qualified name whose member lookup already failed (`re.Error` → SPY0203) was reported;
+            // "not a type" beside it is the same mistake twice. Only that shape: an operand that is not a
+            // type expression at all (`int or str`) is this refusal's own subject.
+            if (UnwrapParenthesized(operand) is MemberAccess failed && _semanticInfo.IsErrorRecoveryType(failed))
+                return null;
+
             AddError(
                 "isinstance()'s second argument is a type position, but this expression "
                 + "is not a type. For Python's any-of check, write "
                 + "`isinstance(x, A) or isinstance(x, B)`; "
                 + "`(A, B)` denotes the tuple type `tuple[A, B]`.",
-                call.LineStart, call.ColumnStart,
-                code: DiagnosticCodes.Semantic.MultiTypeTypeTest,
-                span: call.Span);
-            return;
+                call, code: DiagnosticCodes.Semantic.MultiTypeTypeTest);
+            return null;
         }
 
         // ...with one exception the "already names its arguments" reading gets wrong: a QUALIFIED
@@ -877,12 +819,12 @@ internal partial class TypeChecker
         {
             // A module-qualified spelling (`mod.Box`) is never backtick-escaped in this arm.
             ClassifyResolvedTypeOperand(
-                call, operandNode, typeOperand, openDefinition, DescribeTypeOperand(typeOperand),
+                call, operand, operand, openDefinition, DescribeTypeOperand(operand),
                 subjectType, isNameEscaped: false, bareSpellingShadowed: false);
-            return;
+            return null;
         }
 
-        _semanticInfo.SetTypeTestType(operandNode, resolved);
+        return resolved;
     }
 
     /// <summary>
@@ -964,14 +906,7 @@ internal partial class TypeChecker
     /// </summary>
     private GenericType? FillTypeArgumentsFromSubject(TypeSymbol typeSymbol, SemanticType? subjectType)
     {
-        var subject = subjectType switch
-        {
-            OptionalType optional => optional.UnderlyingType,
-            NullableType nullable => nullable.UnderlyingType,
-            _ => subjectType
-        };
-
-        if (subject is not GenericType generic)
+        if (subjectType == null || UnwrapOneNullableLayer(subjectType) is not GenericType generic)
             return null;
 
         // Identity match — the subject is already the target type.
@@ -1024,12 +959,7 @@ internal partial class TypeChecker
         {
             if (TypeHierarchyService.IsSameType(supertype.Definition, typeSymbol))
             {
-                return new GenericType
-                {
-                    Name = typeSymbol.Name,
-                    TypeArguments = supertype.TypeArguments.ToList(),
-                    GenericDefinition = typeSymbol
-                };
+                return ClosedTypeOf(typeSymbol, supertype.TypeArguments.ToList());
             }
         }
 
@@ -1042,27 +972,7 @@ internal partial class TypeChecker
     /// and as a type argument.
     /// </summary>
     private static SemanticType? ResolveBuiltinPrimitiveTypeName(string name)
-    {
-        var direct = name switch
-        {
-            BuiltinNames.Int => SemanticType.Int,
-            BuiltinNames.Long => SemanticType.Long,
-            BuiltinNames.Float => SemanticType.Float,
-            BuiltinNames.Float32 => SemanticType.Float32,
-            BuiltinNames.Decimal => SemanticType.Decimal,
-            BuiltinNames.Double => SemanticType.Double,
-            BuiltinNames.Bool => SemanticType.Bool,
-            BuiltinNames.Str => SemanticType.Str,
-            _ => (SemanticType?)null
-        };
-        if (direct != null)
-            return direct;
-
-        var info = PrimitiveCatalog.GetByName(name);
-        if (info != null)
-            return TypeResolver.ClrTypeToSemanticType(info.ClrType);
-        return null;
-    }
+        => PrimitiveCatalog.GetByName(name) is { } info ? TypeResolver.ClrTypeToSemanticType(info.ClrType) : null;
 
     /// <summary>
     /// Message rendering only: best-effort textual rendering of a type-position expression for
@@ -1097,9 +1007,7 @@ internal partial class TypeChecker
             AddError(
                 $"'{targetType.GetDisplayName()}(...)' expects exactly 1 argument (the tuple to "
                     + $"convert) but got {call.Arguments.Length + call.KeywordArguments.Length}",
-                call.LineStart, call.ColumnStart,
-                code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                span: call.Span);
+                call, code: DiagnosticCodes.Semantic.WrongArgumentCount);
             return targetType;
         }
 
@@ -1138,8 +1046,7 @@ internal partial class TypeChecker
                 if (call.Arguments.Length != 1)
                 {
                     AddError("Array constructor requires exactly 1 argument (the size)",
-                        call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                        span: call.Span);
+                        call, code: DiagnosticCodes.Semantic.WrongArgumentCount);
                     return SemanticType.Unknown;
                 }
 
@@ -1147,8 +1054,7 @@ internal partial class TypeChecker
                     argTypes[0] != SemanticType.Int && argTypes[0] != SemanticType.Long)
                 {
                     AddError("Array size must be an integer",
-                        call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.TypeMismatch,
-                        span: call.Span);
+                        call, code: DiagnosticCodes.Semantic.TypeMismatch);
                 }
 
                 return new GenericType
@@ -1209,12 +1115,7 @@ internal partial class TypeChecker
 
                     // SPY0357: Check for iterable spread into non-variadic generic constructor
                     if (CheckSpreadIntoNonVariadic(call, genericTypeSymbol.Name, initParams))
-                        return new GenericType
-                        {
-                            Name = genericTypeSymbol.Name,
-                            TypeArguments = typeArgs,
-                            GenericDefinition = genericTypeSymbol
-                        };
+                        return ClosedTypeOf(genericTypeSymbol, typeArgs);
 
                     // The written type arguments have already decided the substitution, so the
                     // arguments are checked against the SUBSTITUTED __init__ — `key: K` bound to
@@ -1230,13 +1131,8 @@ internal partial class TypeChecker
                 }
                 else if (initMethods.Count > 1)
                 {
-                    if (CheckSpreadIntoNonVariadicInitializers(call, genericTypeSymbol.Name, initMethods))
-                        return new GenericType
-                        {
-                            Name = genericTypeSymbol.Name,
-                            TypeArguments = typeArgs,
-                            GenericDefinition = genericTypeSymbol
-                        };
+                    if (CheckSpreadIntoNonVariadicOverloads(call, genericTypeSymbol.Name, initMethods))
+                        return ClosedTypeOf(genericTypeSymbol, typeArgs);
 
                     var resolvedInit = SelectInitializerOverload(call, genericTypeSymbol, initMethods, argTypes,
                         kwargTypes, totalArgCount, WrittenTypeParameterBinding(genericTypeSymbol, typeArgs));
@@ -1249,18 +1145,11 @@ internal partial class TypeChecker
                 if (CannotInstantiateMessageOf(genericTypeSymbol) is { } cannotInstantiate)
                 {
                     AddError(cannotInstantiate,
-                        call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.AbstractInstantiation,
-                        span: call.Span);
+                        call, code: DiagnosticCodes.Semantic.AbstractInstantiation);
                     return SemanticType.Unknown;
                 }
 
-                // Return a GenericType with the type arguments
-                return new GenericType
-                {
-                    Name = genericTypeSymbol.Name,
-                    TypeArguments = typeArgs,
-                    GenericDefinition = genericTypeSymbol
-                };
+                return ClosedTypeOf(genericTypeSymbol, typeArgs);
             }
         }
 
@@ -1312,12 +1201,7 @@ internal partial class TypeChecker
                 // The written type arguments close every slot, so the arguments bind to them here
                 // — the accepted verdict's facts (a literal retyped to float32) and the keyword
                 // half, which the overload check above never reads (#1797, callee-kind axis).
-                var selfOffset = selectedOverload.Parameters.Count > 0
-                    && selectedOverload.Parameters[0].Name == PythonNames.Self ? 1 : 0;
-                var closedParameters = selfOffset == 0
-                    ? (IReadOnlyList<ParameterSymbol>)selectedOverload.Parameters
-                    : selectedOverload.Parameters.Skip(selfOffset).ToList();
-                ValidateCallArguments(call, closedParameters, argTypes, kwargTypes, totalArgCount,
+                ValidateCallArguments(call, ParametersWithoutSelf(selectedOverload), argTypes, kwargTypes, totalArgCount,
                     InferredTypeParameterBinding(selectedOverload, genericFuncType.TypeArguments),
                     clrParameterNames: selectedOverload.ClrMethodName != null);
             }
@@ -1388,15 +1272,8 @@ internal partial class TypeChecker
             return;
         }
 
-        // The member name sits one level in for the explicit spelling (`lst.select[str]` — the callee is
-        // the IndexAccess) and IS the callee for the staged one (`lst.select`).
-        var writtenName = callee switch
-        {
-            IndexAccess explicitCallee => (explicitCallee.Object as MemberAccess)?.Member,
-            MemberAccess stagedCallee => stagedCallee.Member,
-            _ => null
-        };
-        var memberName = writtenName ?? reference.ClrMemberName ?? "extension method";
+        // The name as written (`select`, one level in for `lst.select[str]`), before the CLR's own (`Select`).
+        var memberName = CalleeDisplayName(callee) ?? reference.ClrMemberName ?? "extension method";
 
         for (int i = 0; i < argTypes.Count; i++)
         {
@@ -1465,7 +1342,7 @@ internal partial class TypeChecker
         var candidates = CollectGenericOverloadCandidates(
             reference, selected, calleeName, genericFuncType.TypeArguments.Count);
 
-        var resolution = ResolveOverloadCore(new OverloadResolutionContext(
+        var resolution = ResolveOverloadOrReport(calleeName, new OverloadResolutionContext(
             Candidates: candidates,
             TotalArgCount: totalArgCount,
             ArgTypes: argTypes,
@@ -1473,22 +1350,10 @@ internal partial class TypeChecker
             TypeSubstitution: t => SubstituteTypeParameters(
                 t, selected.TypeParameters, genericFuncType.TypeArguments),
             SkipUnknownTypes: true,
-            KeywordArgNames: ExtractKeywordArgNames(call),
             Call: call,
             KwargTypes: kwargTypes));
 
-        // Ambiguity among same-generic-arity candidates: SPY0353 (#1810, R-AF Decision 4).
-        if (resolution.IsAmbiguous)
-        {
-            ReportOverloadError(calleeName, call, resolution, totalArgCount, argTypes);
-            return null;
-        }
-
-        if (resolution.Match != null)
-            return ReferenceEquals(resolution.Match, selected) ? selected : null;
-
-        ReportOverloadError(calleeName, call, resolution, totalArgCount, argTypes);
-        return null;
+        return ReferenceEquals(resolution?.Match, selected) ? selected : null;
     }
 
     /// <summary>
@@ -1561,7 +1426,7 @@ internal partial class TypeChecker
     /// </remarks>
     private TypeSymbol? TryResolveBuiltinsQualifiedType(
         ModuleSymbol moduleSymbol, string memberName, bool isMemberBacktickEscaped,
-        bool isCalleePosition = true)
+        bool leaveConversionsToOverloads = true)
     {
         if (isMemberBacktickEscaped || !IsBuiltinsModule(moduleSymbol))
             return null;
@@ -1570,11 +1435,11 @@ internal partial class TypeChecker
         if (registryType == null)
             return null;
 
-        // Primitives with overloads (int, str, float, …) are carved out in CALLEE position
-        // so CheckBuiltinsQualifiedCall routes them through overload resolution rather than
-        // CheckConstructorCall. In VALUE position the carve-out lifts: the constructor-
-        // reference tiers need the resolved type (#1463).
-        if (isCalleePosition)
+        // Primitives with overloads (int, str, float, …) are carved out for the CALL, so that
+        // CheckBuiltinsQualifiedCall routes them through overload resolution rather than
+        // CheckConstructorCall. The member access itself (#1667) and the constructor-reference
+        // tiers (#1463) need the resolved type.
+        if (leaveConversionsToOverloads)
         {
             var overloads = _symbolTable.BuiltinRegistry.GetFunctionOverloads(memberName);
             if (PrimitiveCatalog.IsPrimitive(memberName) && overloads is { Count: > 0 })
@@ -1614,7 +1479,7 @@ internal partial class TypeChecker
     private SemanticType? CheckBuiltinsQualifiedCall(
         MemberAccess memberAccess, FunctionCall call, List<SemanticType> argTypes,
         Dictionary<string, SemanticType> kwargTypes, int totalArgCount,
-        bool isNullConditionalCall, bool isOptionalNullConditional)
+        bool? nullConditionalOnOptional)
     {
         if (memberAccess.IsMemberBacktickEscaped
             || _semanticInfo.GetExpressionType(memberAccess.Object) is not ModuleType moduleType
@@ -1663,7 +1528,7 @@ internal partial class TypeChecker
         return overloads!.Count > 1
             ? ResolveBuiltinOverloadCore(name, id: null, overloads, argTypes, kwargTypes, totalArgCount, call)
             : ValidateFunctionSymbolCall(call, overloads[0], argTypes, kwargTypes, totalArgCount,
-                isNullConditionalCall, isOptionalNullConditional);
+                nullConditionalOnOptional);
     }
 
     /// <summary>
@@ -1699,20 +1564,6 @@ internal partial class TypeChecker
         return ownerSymbol != null && ownerSymbol.MethodOverloads.TryGetValue(memberName, out var overloads)
             ? overloads
             : null;
-    }
-
-    /// <summary>
-    /// True when <paramref name="argName"/> matches the simple (unqualified, arity-stripped)
-    /// name from a CLR origin type name. For example, <c>"IEnumerable"</c> matches
-    /// <c>"System.Collections.Generic.IEnumerable`1"</c>.
-    /// </summary>
-    private static bool OriginSimpleNameMatches(string argName, string clrOriginTypeName)
-    {
-        var simpleName = Shared.ClrNameHelper.StripArity(clrOriginTypeName);
-        var lastDot = simpleName.LastIndexOf('.');
-        if (lastDot >= 0)
-            simpleName = simpleName[(lastDot + 1)..];
-        return string.Equals(argName, simpleName, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -1823,54 +1674,6 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Finds the single candidate whose parameter types are more specific than all other
-    /// candidates (the "best" function member).  Returns <see langword="null"/> if no single
-    /// candidate dominates or if the list has fewer than two entries.
-    /// </summary>
-    private FunctionSymbol? FindMostSpecificOverload(
-        List<FunctionSymbol> candidates, OverloadResolutionContext context,
-        Dictionary<FunctionSymbol, CandidateBinding> bindings)
-    {
-        if (candidates.Count < 2)
-            return null;
-
-        FunctionSymbol? best = null;
-        foreach (var candidate in candidates)
-        {
-            bool beatsAll = true;
-            foreach (var other in candidates)
-            {
-                if (ReferenceEquals(candidate, other))
-                    continue;
-                if (!IsMoreSpecificOverload(candidate, other, context, bindings))
-                {
-                    beatsAll = false;
-                    break;
-                }
-            }
-            if (beatsAll)
-            {
-                if (best != null)
-                    return null; // Two candidates both beat all others — still ambiguous.
-                best = candidate;
-            }
-        }
-
-        return best;
-    }
-
-    /// <summary>
-    /// Extracts keyword argument names from a function call for use in overload filtering.
-    /// Returns null when there are no keyword arguments (avoids allocating an empty collection).
-    /// </summary>
-    private static IReadOnlyCollection<string>? ExtractKeywordArgNames(FunctionCall call)
-    {
-        if (call.KeywordArguments.Length == 0)
-            return null;
-        return call.KeywordArguments.Select(kw => kw.Name).ToList();
-    }
-
-    /// <summary>
     /// Validates the keyword arguments of the variadic value form of <c>min()</c>/<c>max()</c>
     /// (<c>min(a, b, …)</c> with ≥2 positional args).
     /// <see cref="BuiltinReturnTypeInference"/> returns the value type before overload
@@ -1941,16 +1744,14 @@ internal partial class TypeChecker
             $"Cannot determine common numeric type for '{calleeName}' with argument types {typeNames}"
             + " — no numeric promotion covers this pair (C# §12.4.7: uint64 has no operator with a signed operand);"
             + " cast one argument to a shared type, e.g. int64(x) or uint64(x)",
-            call.LineStart, call.ColumnStart,
-            code: DiagnosticCodes.Semantic.TypeMismatch,
-            span: call.Span);
+            call, code: DiagnosticCodes.Semantic.TypeMismatch);
     }
 
     private void RecordMinMaxTypeArguments(FunctionCall call, string calleeName, List<SemanticType> argTypes, SemanticType returnType)
     {
         if (calleeName is not (BuiltinNames.Min or BuiltinNames.Max))
             return;
-        if (argTypes.Count < 2 || _semanticInfo == null)
+        if (argTypes.Count < 2)
             return;
         if (argTypes.Any(t => !Equals(t, returnType)))
             _semanticInfo.SetInferredTypeArguments(call, new List<SemanticType> { returnType });
@@ -1990,13 +1791,12 @@ internal partial class TypeChecker
         string name, Identifier? id, List<FunctionSymbol> overloads,
         List<SemanticType> argTypes, Dictionary<string, SemanticType> kwargTypes, int totalArgCount, FunctionCall call)
     {
-        var kwNames = ExtractKeywordArgNames(call);
         // Builtin overloads resolve through the deterministic betterness chain (exact arity → fewer
         // type parameters → most specific), not registration-order first-match, so resolution is
         // order-independent (#1043). BuiltinRegistry registration order is no longer load-bearing.
-        var (matchingOverload, arityCandidates, isAmbiguous) = ResolveOverloadCore(
+        var (matchingOverload, arityCandidates, isAmbiguous, _) = ResolveOverloadCore(
             new OverloadResolutionContext(overloads!, totalArgCount, argTypes,
-                KeywordArgNames: kwNames, Call: call, KwargTypes: kwargTypes));
+                Call: call, KwargTypes: kwargTypes));
 
         // Order-independence recovery (#1043): the deterministic chain reports ambiguity where the
         // old first-match silently picked one. When the arity-matching overloads all yield the SAME
@@ -2008,14 +1808,9 @@ internal partial class TypeChecker
         if (matchingOverload == null && arityCandidates.Count > 0
             && (isAmbiguous || argTypes.Any(a => a is UnknownType)))
         {
-            var typeMatches = arityCandidates
-                .Where(o => o.ReturnType is not null)
-                .ToList();
-            if (typeMatches.Count > 0
-                && typeMatches.All(o => o.ReturnType.Equals(typeMatches[0].ReturnType)))
-            {
-                matchingOverload = typeMatches[0];
-            }
+            var returnType = arityCandidates[0].ReturnType;
+            if (arityCandidates.All(o => o.ReturnType.Equals(returnType)))
+                matchingOverload = arityCandidates[0];
         }
 
         if (matchingOverload != null)
@@ -2047,8 +1842,7 @@ internal partial class TypeChecker
         {
             var typeList = string.Join(", ", argTypes.Select(t => t.GetDisplayName()));
             AddError($"No overload of '{name}' matches the argument types ({typeList})",
-                call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.NoMatchingOverload,
-                span: call.Span);
+                call, code: DiagnosticCodes.Semantic.NoMatchingOverload);
             return SemanticType.Unknown;
         }
 
@@ -2062,8 +1856,7 @@ internal partial class TypeChecker
             return required == total ? total.ToString(CultureInfo.InvariantCulture) : $"{required}-{total}";
         }).Distinct());
         AddError($"Function '{name}' expects {expectedCounts} arguments but got {totalArgCount}",
-            call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-            span: call.Span);
+            call, code: DiagnosticCodes.Semantic.WrongArgumentCount);
         return SemanticType.Unknown;
     }
 
@@ -2077,12 +1870,12 @@ internal partial class TypeChecker
     private SemanticType? ResolveUserMethodOverload(
         Dictionary<string, SemanticType> kwargTypes,
         MemberAccess memberAccess, List<SemanticType> argTypes, int totalArgCount, FunctionCall call,
-        bool isNullConditionalCall, bool isOptionalNullConditional)
+        bool? nullConditionalOnOptional)
     {
         var rawObjectType = _semanticInfo.GetExpressionType(memberAccess.Object);
         if (rawObjectType == null)
             return null;
-        var objectType = UnwrapCallTarget(rawObjectType);
+        var objectType = UnwrapOneNullableLayer(rawObjectType);
 
         TypeSymbol? typeSymbol = null;
         List<SemanticType>? typeArgs = null;
@@ -2114,27 +1907,8 @@ internal partial class TypeChecker
 
         // SPY0357: Check for iterable spread into non-variadic overloaded method.
         // Must run before argument count filtering, since spread collapses N args into 1.
-        var anyOverloadVariadic = overloads.Any(o => o.Parameters.Any(p => p.IsVariadic));
-        if (!anyOverloadVariadic)
-        {
-            for (int i = 0; i < call.Arguments.Length; i++)
-            {
-                if (call.Arguments[i] is SpreadElement spreadElem)
-                {
-                    var spreadType = _semanticInfo.GetExpressionType(spreadElem.Value);
-                    if (spreadType is not null and not UnknownType and not TupleType)
-                    {
-                        AddError(
-                            $"Cannot spread '{spreadType.GetDisplayName()}' into non-variadic function '{memberAccess.Member}'; " +
-                            "use a function with *args parameter or pass arguments individually",
-                            spreadElem.LineStart, spreadElem.ColumnStart,
-                            code: DiagnosticCodes.Semantic.SpreadIntoNonVariadic,
-                            span: spreadElem.Span);
-                        return SemanticType.Unknown;
-                    }
-                }
-            }
-        }
+        if (CheckSpreadIntoNonVariadicOverloads(call, memberAccess.Member, overloads))
+            return SemanticType.Unknown;
 
         Func<SemanticType, SemanticType>? typeSubstitution = null;
         if (typeArgs != null && typeSymbol.TypeParameters.Count > 0)
@@ -2144,19 +1918,11 @@ internal partial class TypeChecker
             typeSubstitution = t => SubstituteTypeParameters(t, capturedTypeSymbol.TypeParameters, capturedTypeArgs);
         }
 
-        var kwNames = ExtractKeywordArgNames(call);
-        var resolution = ResolveOverloadCore(
-            new OverloadResolutionContext(overloads, totalArgCount, argTypes,
-                SkipSelfParam: true, TypeSubstitution: typeSubstitution,
-                SkipUnknownTypes: true, KeywordArgNames: kwNames, Call: call,
-                KwargTypes: kwargTypes));
-        var matchingOverload = resolution.Match;
-
-        if (resolution.IsAmbiguous || matchingOverload == null)
-        {
-            ReportOverloadError(memberAccess.Member, call, resolution, totalArgCount, argTypes);
+        var resolution = ResolveOverloadOrReport(memberAccess.Member, new OverloadResolutionContext(
+            overloads, totalArgCount, argTypes, SkipSelfParam: true, TypeSubstitution: typeSubstitution,
+            SkipUnknownTypes: true, Call: call, KwargTypes: kwargTypes));
+        if (resolution?.Match is not { } matchingOverload)
             return SemanticType.Unknown;
-        }
 
         // Record the resolved call target for codegen (and check deprecation) — #1438
         RecordResolvedCallTarget(call, matchingOverload);
@@ -2168,11 +1934,7 @@ internal partial class TypeChecker
         {
             returnType = typeSubstitution(returnType);
         }
-        returnType = FinalizeCallReturnType(returnType);
-
-        if (isNullConditionalCall)
-            return WrapNullConditionalResult(call, returnType, isOptionalNullConditional);
-        return returnType;
+        return WrapNullConditionalCall(call, FinalizeCallReturnType(returnType), nullConditionalOnOptional);
     }
 
     /// <summary>
@@ -2257,6 +2019,22 @@ internal partial class TypeChecker
     }
 
     /// <summary>
+    /// <see cref="ResolveOverloadCore"/> for a call that must select an overload: the resolution with its
+    /// <see cref="OverloadResolution.Match"/>, or null when none was selected (no candidate matches, or
+    /// several match equally: SPY0353, #1810, R-AF), which <see cref="ReportOverloadError"/> has then
+    /// reported.
+    /// </summary>
+    private OverloadResolution? ResolveOverloadOrReport(string calleeName, OverloadResolutionContext context)
+    {
+        var resolution = ResolveOverloadCore(context);
+        if (resolution.Match != null)
+            return resolution;
+
+        ReportOverloadError(calleeName, context.Call!, resolution, context.TotalArgCount, context.ArgTypes);
+        return null;
+    }
+
+    /// <summary>
     /// Reports an overload resolution error (ambiguous or no matching overload).
     /// Shared by all overload resolution methods to avoid duplicating diagnostic logic.
     /// </summary>
@@ -2270,30 +2048,27 @@ internal partial class TypeChecker
     /// </remarks>
     private void ReportOverloadError(
         string calleeName, FunctionCall call, OverloadResolution resolution, int totalArgCount,
-        List<SemanticType>? argTypes = null)
+        List<SemanticType> argTypes)
     {
-        var isAmbiguous = resolution.IsAmbiguous;
         var arityCandidates = resolution.ArityCandidates;
-        if (isAmbiguous)
+        if (resolution.IsAmbiguous)
         {
             AddError($"Ambiguous call to overloaded method '{calleeName}' — multiple overloads match the argument types",
-                call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.AmbiguousOverload,
-                span: call.Span);
+                call.Function, code: DiagnosticCodes.Semantic.AmbiguousOverload);
             return;
         }
 
         if (arityCandidates.Count == 0)
         {
             AddError($"No matching overload for '{calleeName}' with {totalArgCount} argument(s)",
-                call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.NoMatchingOverload,
-                span: call.Span);
+                call, code: DiagnosticCodes.Semantic.NoMatchingOverload);
             return;
         }
 
         // #1775: same-argument rule — if every arity candidate rejected the same argument for a
         // type reason, report the concrete type mismatch instead of the generic overload error.
         if (TryReportSameArgumentRefusal(
-                call, (IReadOnlyList<SemanticType>?)argTypes ?? Array.Empty<SemanticType>(), arityCandidates.Count, resolution.CandidateFailures,
+                call, argTypes, arityCandidates.Count, resolution.CandidateFailures,
                 candidates: arityCandidates, kwargTypes: resolution.KwargTypes))
         {
             return;
@@ -2304,25 +2079,14 @@ internal partial class TypeChecker
         // matched rather than just THAT none matched. Keyed on the RECORDED reason rather than on the
         // failure kind: the binding kinds (#1810) carry one too, and reading only Inference dropped
         // every binding reason from the message the moment those kinds were introduced.
-        var inferenceReasons = resolution.CandidateFailures
+        var reasons = resolution.CandidateFailures
             .Where(f => f.Reason != null)
             .Select(f => f.Reason!)
             .Distinct()
             .ToList();
-
-        if (inferenceReasons.Count > 0)
-        {
-            var reasons = string.Join("; ", inferenceReasons);
-            AddError($"No matching overload for '{calleeName}' with the given argument types ({reasons})",
-                call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.NoMatchingOverload,
-                span: call.Span);
-        }
-        else
-        {
-            AddError($"No matching overload for '{calleeName}' with the given argument types",
-                call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.NoMatchingOverload,
-                span: call.Span);
-        }
+        var reasonSuffix = reasons.Count > 0 ? $" ({string.Join("; ", reasons)})" : "";
+        AddError($"No matching overload for '{calleeName}' with the given argument types{reasonSuffix}",
+            call, code: DiagnosticCodes.Semantic.NoMatchingOverload);
     }
 
     /// <summary>
@@ -2334,7 +2098,7 @@ internal partial class TypeChecker
     /// index are named together (<c>'int32' or 'float64'</c>), because naming only the first would
     /// present one acceptable type as if it were the only one.
     ///
-    /// <para>Every route reaches this one helper: the six <see cref="ReportOverloadError"/> callers
+    /// <para>Every route reaches this one helper: the <see cref="ReportOverloadError"/> callers
     /// and the CLR static route, which records its own failures the same way. Returns false — SPY0354
     /// stays — for an arity reason, a generic-shape reason, candidates that diverge on the index, and
     /// an argument or parameter the checker has no opinion about.</para>
@@ -2363,7 +2127,7 @@ internal partial class TypeChecker
         // A BINDING failure is not an argument the user can fix by changing its type, so it is not
         // the store seam's refusal — it is the keyword rule's own, and an overloaded callee owes the
         // same code at the same span as its single-candidate twin (#1810, Decision 6(b)). A candidate
-        // that ran out of parameters (Variadic, TooManyPositional) or failed inference has no such
+        // that ran out of parameters (TooManyPositional) or failed inference has no such
         // twin: those keep SPY0354, with their recorded reason appended by the caller.
         if (firstKind != OverloadFailureKind.Type)
             return TryReportKeywordBindingRefusal(call, firstKind, firstRef, candidates);
@@ -2371,11 +2135,11 @@ internal partial class TypeChecker
         SemanticType failedArgType;
         Expression? argNode;
         StorePosition position;
-        string? keywordName = null;
+        KeywordArgument? kwarg = null;
 
         if (firstRef.Keyword is { } kwName)
         {
-            var kwarg = call.KeywordArguments.FirstOrDefault(k => k.Name == kwName);
+            kwarg = call.KeywordArguments.FirstOrDefault(k => k.Name == kwName);
             if (kwarg == null)
                 return false;
             // The vector the applicability pass MEASURED, when the caller carries one: a probed
@@ -2397,7 +2161,6 @@ internal partial class TypeChecker
                 return false;
             argNode = kwarg.Value;
             position = StorePosition.ArgumentKeyword;
-            keywordName = kwName;
         }
         else if (firstRef.Ordinal is { } argIndex && argIndex < argTypes.Count)
         {
@@ -2427,9 +2190,6 @@ internal partial class TypeChecker
                 expectedTypes.Add(failure.Expected);
         }
 
-        if (expectedTypes.Count == 0)
-            return false;
-
         // #1721: a probed `None()` has no type to name — the refusal is the constructor's own
         // (SPY0244), listing every slot the candidates offer, none of which is an Optional.
         if (IsNoBindingMask(failedArgType))
@@ -2446,50 +2206,27 @@ internal partial class TypeChecker
             return true;
         }
 
+        // Reported at the keyword when the argument was written with one, else at the argument.
+        var line = kwarg?.LineStart ?? argNode?.LineStart ?? call.LineStart;
+        var column = kwarg?.ColumnStart ?? argNode?.ColumnStart ?? call.ColumnStart;
+        var span = kwarg?.Span ?? argNode?.Span ?? call.Span;
+
         // One distinct type: exactly the seam's own refusal — CODE, message and steer — the same
-        // the single-signature twin (`xs.count(n)`) gives, through the same CheckStore, so a bare
+        // the single-signature twin (`xs.count(n)`) gives, through the same CheckStoreAt, so a bare
         // None into `int` is SPY0229 and a bare value into `int?` is SPY0604 here as everywhere
         // else (#1797, callee-kind axis). Several: name them all; the seam's steer is phrased
         // against ONE slot, so it is omitted rather than made to pick a favourite.
         if (expectedTypes.Count == 1)
         {
-            if (keywordName != null)
-            {
-                var kwarg = call.KeywordArguments.FirstOrDefault(k => k.Name == keywordName);
-                CheckStoreAt(position, argNode, failedArgType, expectedTypes[0],
-                    kwarg?.LineStart ?? call.LineStart,
-                    kwarg?.ColumnStart ?? call.ColumnStart,
-                    kwarg?.Span ?? argNode?.Span ?? call.Span,
-                    slotName: keywordName);
-            }
-            else
-            {
-                CheckStore(position, argNode, failedArgType, expectedTypes[0],
-                    (Node?)argNode ?? call, argNode?.Span ?? call.Span);
-            }
+            CheckStoreAt(position, argNode, failedArgType, expectedTypes[0], line, column, span,
+                slotName: kwarg?.Name);
             return true;
         }
 
-        var message = $"Cannot pass argument of type '{failedArgType.GetDisplayName()}' to parameter of type "
-                + DescribeAlternativeTypes(expectedTypes);
-
-        if (keywordName != null)
-        {
-            var kwarg = call.KeywordArguments.FirstOrDefault(k => k.Name == keywordName);
-            ReportValueTypeMismatch(message, argNode, expectedTypes[0],
-                kwarg?.LineStart ?? call.LineStart,
-                kwarg?.ColumnStart ?? call.ColumnStart,
-                code: DiagnosticCodes.Semantic.TypeMismatch,
-                span: kwarg?.Span ?? argNode?.Span ?? call.Span);
-        }
-        else
-        {
-            ReportValueTypeMismatch(message, argNode, expectedTypes[0],
-                argNode?.LineStart ?? call.LineStart,
-                argNode?.ColumnStart ?? call.ColumnStart,
-                code: DiagnosticCodes.Semantic.TypeMismatch,
-                span: argNode?.Span ?? call.Span);
-        }
+        ReportValueTypeMismatch(
+            $"Cannot pass argument of type '{failedArgType.GetDisplayName()}' to parameter of type "
+                + DescribeAlternativeTypes(expectedTypes),
+            argNode, expectedTypes[0], line, column, code: DiagnosticCodes.Semantic.TypeMismatch, span: span);
         return true;
     }
 
@@ -2551,8 +2288,8 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// The display name of a callee expression, for the lambda body refusal suffix (#1789).
-    /// An Identifier yields its name; a MemberAccess yields its member name; an IndexAccess
+    /// The display name of a callee expression, for the refusals of a lambda body (#1789) and of an
+    /// iterable argument. An Identifier yields its name; a MemberAccess its member name; an IndexAccess
     /// recurses into its object (for <c>lst.select[str](...)</c> the display name is "select");
     /// anything else yields null (no suffix is added).
     /// </summary>
@@ -2565,10 +2302,9 @@ internal partial class TypeChecker
     };
 
     /// <summary>
-    /// Unwraps nullable/optional types for null-conditional method calls.
-    /// Returns the unwrapped type.
+    /// <paramref name="type"/> without one <c>T?</c> or <c>T | None</c> layer; the type itself when it has none.
     /// </summary>
-    private static SemanticType UnwrapCallTarget(SemanticType type)
+    private static SemanticType UnwrapOneNullableLayer(SemanticType type)
     {
         if (type is NullableType nt)
             return nt.UnderlyingType;
@@ -2663,28 +2399,28 @@ internal partial class TypeChecker
                 return typeSymbol;
 
             if (exportedSymbol is TypeAliasSymbol aliasSymbol
-                && aliasSymbol.TypeAnnotation != null)
+                && ResolveAliasTargetSymbol(aliasSymbol) is { } targetType)
             {
-                var expanded = _typeResolver.ResolveAliasTarget(aliasSymbol, AnnotationPosition.Value);
-                if (expanded is UserDefinedType { Symbol: TypeSymbol targetType })
-                {
-                    resolvedAlias = aliasSymbol;
-                    return targetType;
-                }
-                if (expanded is BuiltinType)
-                {
-                    var registryType = _symbolTable.BuiltinRegistry.GetType(aliasSymbol.TypeAnnotation.Name);
-                    if (registryType != null)
-                    {
-                        resolvedAlias = aliasSymbol;
-                        return registryType;
-                    }
-                }
+                resolvedAlias = aliasSymbol;
+                return targetType;
             }
         }
 
         return null;
     }
+
+    /// <summary>
+    /// The symbol of the type an alias names in value position, or null when it names no user type and
+    /// no registry type. The registry is asked for the name WRITTEN in the alias, not for the resolved
+    /// type's as the bare callee asks it, so an alias of an alias of a builtin is null here.
+    /// </summary>
+    private TypeSymbol? ResolveAliasTargetSymbol(TypeAliasSymbol alias)
+        => _typeResolver.ResolveAliasTarget(alias, AnnotationPosition.Value) switch
+        {
+            UserDefinedType { Symbol: TypeSymbol targetType } => targetType,
+            BuiltinType when alias.TypeAnnotation is { } written => _symbolTable.BuiltinRegistry.GetType(written.Name),
+            _ => null
+        };
 
     /// <summary>
     /// Resolves the object of a generic-instantiation index access (e.g., the <c>Box</c> in
@@ -2706,7 +2442,7 @@ internal partial class TypeChecker
     private SemanticType? ResolveModuleFunctionOverload(
         MemberAccess memberAccess, List<SemanticType> argTypes,
         Dictionary<string, SemanticType> kwargTypes, int totalArgCount, FunctionCall call,
-        bool isNullConditionalCall, bool isOptionalNullConditional)
+        bool? nullConditionalOnOptional)
     {
         var objectType = _semanticInfo.GetExpressionType(memberAccess.Object);
         if (objectType is not ModuleType moduleType)
@@ -2743,18 +2479,10 @@ internal partial class TypeChecker
         if (!moduleSymbol.FunctionOverloads.TryGetValue(memberAccess.Member, out var overloads) || overloads.Count <= 1)
             return null;
 
-        var kwNames = ExtractKeywordArgNames(call);
-        var resolution = ResolveOverloadCore(
-            new OverloadResolutionContext(overloads, totalArgCount, argTypes,
-                SkipUnknownTypes: true, KeywordArgNames: kwNames, Call: call,
-                KwargTypes: kwargTypes));
-        var matchingOverload = resolution.Match;
-
-        if (resolution.IsAmbiguous || matchingOverload == null)
-        {
-            ReportOverloadError(memberAccess.Member, call, resolution, totalArgCount, argTypes);
+        var resolution = ResolveOverloadOrReport(memberAccess.Member, new OverloadResolutionContext(
+            overloads, totalArgCount, argTypes, SkipUnknownTypes: true, Call: call, KwargTypes: kwargTypes));
+        if (resolution?.Match is not { } matchingOverload)
             return SemanticType.Unknown;
-        }
 
         // Record the resolved call target for codegen (and check deprecation) — #1438
         RecordResolvedCallTarget(call, matchingOverload);
@@ -2775,60 +2503,16 @@ internal partial class TypeChecker
         var returnType = InferGenericReturnType(matchingOverload, argTypes, kwargTypes, totalArgCount, call,
             resolution.WinnerBinding?.InferredTypeArguments);
 
-        if (isNullConditionalCall)
-            return WrapNullConditionalResult(call, returnType, isOptionalNullConditional);
-        return returnType;
+        return WrapNullConditionalCall(call, returnType, nullConditionalOnOptional);
     }
 
     /// <summary>
-    /// Resolves calls to overloaded module-level functions defined in the current
-    /// compilation (i.e., not imported). Reads the overload list the bound symbol belongs to
+    /// Resolves calls to overloaded module-level functions, declared in this file or imported by a
+    /// from-import (e.g., from os.path import join). Reads the overload list the bound symbol belongs to
     /// from the callee resolver (<see cref="ResolveBareCallee(Identifier)"/>, D5) and dispatches
-    /// to the matching overload by arity/signature. Imported overloads are handled separately by
-    /// ResolveImportedFunctionOverload.
+    /// to the matching overload by arity/signature.
     /// </summary>
     private SemanticType? ResolveUserDefinedFunctionOverload(
-        Dictionary<string, SemanticType> kwargTypes,
-        Identifier id, BareCallee callee, List<SemanticType> argTypes, int totalArgCount, FunctionCall call)
-    {
-        var overloads = callee.UserOverloads;
-        if (overloads == null || overloads.Count <= 1)
-            return null;
-
-        // Only handle overloads declared in the current file. Imported overloads
-        // (different DeclaringFilePath) are resolved by ResolveImportedFunctionOverload.
-        if (_currentFilePath != overloads[0].DeclaringFilePath)
-            return null;
-
-        var kwNames = ExtractKeywordArgNames(call);
-        var resolution = ResolveOverloadCore(
-            new OverloadResolutionContext(overloads!, totalArgCount, argTypes,
-                SkipUnknownTypes: true, KeywordArgNames: kwNames, Call: call,
-                KwargTypes: kwargTypes));
-        var matchingOverload = resolution.Match;
-
-        if (resolution.IsAmbiguous || matchingOverload == null)
-        {
-            ReportOverloadError(id.Name, call, resolution, totalArgCount, argTypes);
-            return SemanticType.Unknown;
-        }
-
-        // Update the identifier symbol to point to the matching overload
-        _semanticInfo.SetIdentifierSymbol(id, matchingOverload);
-        // Record the resolved call target for codegen (and check deprecation) — #1438
-        RecordResolvedCallTarget(call, matchingOverload);
-
-        return InferGenericReturnType(matchingOverload, argTypes, kwargTypes, totalArgCount, call,
-            resolution.WinnerBinding?.InferredTypeArguments);
-    }
-
-    /// <summary>
-    /// Resolves overloaded functions that were imported via from-import (e.g., from os.path import join).
-    /// Uses the same overload resolution logic as ResolveModuleFunctionOverload but reads the
-    /// callee resolver's list (<see cref="ResolveBareCallee(Identifier)"/>, D5) instead of
-    /// ModuleSymbol.FunctionOverloads.
-    /// </summary>
-    private SemanticType? ResolveImportedFunctionOverload(
         Dictionary<string, SemanticType> kwargTypes,
         Identifier id, BareCallee callee, List<SemanticType> argTypes, int totalArgCount, FunctionCall call)
     {
@@ -2842,18 +2526,10 @@ internal partial class TypeChecker
         if (overloads == null || overloads.Count <= 1)
             return null;
 
-        var kwNames = ExtractKeywordArgNames(call);
-        var resolution = ResolveOverloadCore(
-            new OverloadResolutionContext(overloads!, totalArgCount, argTypes,
-                SkipUnknownTypes: true, KeywordArgNames: kwNames, Call: call,
-                KwargTypes: kwargTypes));
-        var matchingOverload = resolution.Match;
-
-        if (resolution.IsAmbiguous || matchingOverload == null)
-        {
-            ReportOverloadError(id.Name, call, resolution, totalArgCount, argTypes);
+        var resolution = ResolveOverloadOrReport(id.Name, new OverloadResolutionContext(
+            overloads, totalArgCount, argTypes, SkipUnknownTypes: true, Call: call, KwargTypes: kwargTypes));
+        if (resolution?.Match is not { } matchingOverload)
             return SemanticType.Unknown;
-        }
 
         // Update the identifier symbol to point to the matching overload
         _semanticInfo.SetIdentifierSymbol(id, matchingOverload);
@@ -2933,11 +2609,8 @@ internal partial class TypeChecker
     /// TupleType spreads are excluded because their size is statically known.
     /// </summary>
     private bool CheckSpreadIntoNonVariadic(
-        FunctionCall call, string targetName, IReadOnlyList<ParameterSymbol>? parameters)
+        FunctionCall call, string targetName, IReadOnlyList<ParameterSymbol> parameters)
     {
-        if (parameters == null)
-            return false;
-
         var hasVariadicParam = parameters.Any(p => p.IsVariadic);
         if (hasVariadicParam)
             return false;
@@ -2952,9 +2625,7 @@ internal partial class TypeChecker
                     AddError(
                         $"Cannot spread '{spreadType.GetDisplayName()}' into non-variadic function '{targetName}'; " +
                         "use a function with *args parameter or pass arguments individually",
-                        spreadElem.LineStart, spreadElem.ColumnStart,
-                        code: DiagnosticCodes.Semantic.SpreadIntoNonVariadic,
-                        span: spreadElem.Span);
+                        spreadElem, code: DiagnosticCodes.Semantic.SpreadIntoNonVariadic);
                     return true;
                 }
             }
@@ -2965,62 +2636,52 @@ internal partial class TypeChecker
     private SemanticType InferGenericReturnType(
         FunctionSymbol overload, List<SemanticType> argTypes, Dictionary<string, SemanticType> kwargTypes,
         int totalArgCount, FunctionCall call,
-        IReadOnlyDictionary<string, SemanticType>? preInferredTypeArgs = null)
+        IReadOnlyDictionary<string, SemanticType>? inferredTypeArguments)
     {
         // A bridged generic builtin (Builtins.Max<T>) carries no own TypeParameters but names T in
         // its return type — the same seam decides whether that T is in scope or an unbound leak.
         if (!overload.IsGeneric)
             return FinalizeCallReturnType(overload.ReturnType);
 
-        // When per-candidate inference already ran in BindCandidate (#1811), use its result
-        // instead of re-inferring from scratch.
-        List<SemanticType>? inferredTypes = null;
-        if (preInferredTypeArgs != null)
-        {
-            inferredTypes = new List<SemanticType>(overload.TypeParameters.Count);
-            foreach (var tp in overload.TypeParameters)
-            {
-                if (preInferredTypeArgs.TryGetValue(tp.Name, out var inferred))
-                    inferredTypes.Add(inferred);
-                else
-                    break;
-            }
+        // The winner's binding closed every type parameter (#1811): a candidate whose inference fails is
+        // not applicable, so it is never selected.
+        var inferredTypes = new List<SemanticType>(overload.TypeParameters.Count);
+        foreach (var tp in overload.TypeParameters)
+            inferredTypes.Add(inferredTypeArguments![tp.Name]);
 
-            if (inferredTypes.Count != overload.TypeParameters.Count)
-                inferredTypes = null;
-        }
+        return FinalizeCallReturnType(
+            CloseGenericCall(call, overload, inferredTypes, argTypes, kwargTypes, totalArgCount));
+    }
 
-        if (inferredTypes == null)
-        {
-            var inferenceResult = _genericInference.InferTypeArguments(overload, argTypes);
-            if (inferenceResult.Success && inferenceResult.InferredTypes != null)
-                inferredTypes = inferenceResult.InferredTypes;
-        }
+    /// <summary>
+    /// Closes a call of the generic <paramref name="callee"/> over the type arguments inference bound, on
+    /// both routes that run it (a single candidate and a selected overload), and returns the closed
+    /// return type. Three steps, in this order:
+    ///
+    /// <para>The type arguments are recorded for codegen.</para>
+    ///
+    /// <para>An argument checked against an OPEN formal recorded an OPEN type, and the emitter reads that
+    /// recording (#1797, contract §4 "recorded ≠ applied"): <c>None()</c> in a <c>T?</c> slot records
+    /// <c>Optional[T]</c> and emits <c>Optional&lt;T&gt;.None</c> — CS0246 behind SPY0908 — even though
+    /// inference closed <c>T</c>. Those arguments are re-checked under the now-CLOSED slot.</para>
+    ///
+    /// <para>EVERY argument is then validated against the closed binding, positional and keyword (#1591):
+    /// a literal into a slot inference closed to int8 is retyped (or refused) exactly as at a non-generic
+    /// callee, and <c>1</c> into a slot closed to <c>Optional[int]</c> is the strict-Optional refusal it
+    /// is everywhere else (#1797, callee-kind axis).</para>
+    /// </summary>
+    private SemanticType CloseGenericCall(
+        FunctionCall call, FunctionSymbol callee, List<SemanticType> inferredTypes,
+        List<SemanticType> argTypes, Dictionary<string, SemanticType> kwargTypes, int totalArgCount)
+    {
+        _semanticInfo.SetInferredTypeArguments(call, inferredTypes);
 
-        if (inferredTypes != null)
-        {
-            _semanticInfo.SetInferredTypeArguments(call, inferredTypes);
+        var binding = InferredTypeParameterBinding(callee, inferredTypes);
+        RecheckOpenArguments(call, callee.Parameters, binding, argTypes, kwargTypes);
+        ValidateCallArguments(call, callee.Parameters, argTypes, kwargTypes, totalArgCount,
+            binding, clrParameterNames: callee.ClrMethodName != null);
 
-            // The selected overload's binding closes here, so its arguments bind here — the same
-            // two steps the single-candidate route takes once inference has run (#1797): the
-            // open recordings are re-checked against the closed slots, then every argument is
-            // validated against them (conversions applied, refusals by name).
-            var binding = InferredTypeParameterBinding(overload, inferredTypes);
-            RecheckOpenArguments(call, overload.Parameters, binding, argTypes, kwargTypes);
-            ValidateCallArguments(call, overload.Parameters, argTypes, kwargTypes, totalArgCount,
-                binding, clrParameterNames: overload.ClrMethodName != null);
-
-            var result = SubstituteTypeParameters(
-                overload.ReturnType,
-                overload.TypeParameters,
-                inferredTypes);
-            return FinalizeCallReturnType(result);
-        }
-
-        // No binding to validate against: the keyword NAME rules still apply (#1591).
-        ValidateKeywordArguments(call, overload.Parameters, argTypes.Count, kwargTypes,
-            clrParameterNames: overload.ClrMethodName != null);
-        return FinalizeCallReturnType(overload.ReturnType);
+        return SubstituteTypeParameters(callee.ReturnType, callee.TypeParameters, inferredTypes);
     }
 
     /// <summary>
@@ -3063,7 +2724,7 @@ internal partial class TypeChecker
     private SemanticType ValidateFunctionSymbolCall(
         FunctionCall call, FunctionSymbol funcSymbol,
         List<SemanticType> argTypes, Dictionary<string, SemanticType> kwargTypes,
-        int totalArgCount, bool isNullConditionalCall, bool isOptionalNullConditional)
+        int totalArgCount, bool? nullConditionalOnOptional)
     {
         // Record the resolved call target for codegen (and check deprecation) — #1438
         RecordResolvedCallTarget(call, funcSymbol);
@@ -3072,12 +2733,7 @@ internal partial class TypeChecker
         // Must run before generic inference — generic functions without *args must also reject
         // iterable spread. Tuple spread is excluded because tuple size is statically known.
         if (CheckSpreadIntoNonVariadic(call, funcSymbol.Name, funcSymbol.Parameters))
-        {
-            var earlyReturn = FinalizeCallReturnType(funcSymbol.ReturnType);
-            if (isNullConditionalCall)
-                return WrapNullConditionalResult(call, earlyReturn, isOptionalNullConditional);
-            return earlyReturn;
-        }
+            return WrapNullConditionalCall(call, FinalizeCallReturnType(funcSymbol.ReturnType), nullConditionalOnOptional);
 
         // Handle generic function inference: identity(42) -> infer T=int
         // This is triggered when calling a generic function without explicit type arguments
@@ -3119,43 +2775,13 @@ internal partial class TypeChecker
                     }
                 }
 
-                // Inference succeeded - substitute type parameters and return the result
-                var substitutedReturnType = SubstituteTypeParameters(
-                    funcSymbol.ReturnType,
-                    funcSymbol.TypeParameters,
-                    inferenceResult.InferredTypes);
+                // The slot mapping kwargs use for inference (BuildInferenceArgumentTypes) matches names
+                // through the same FindKeywordParameter arms as the validation, so what steered inference
+                // is what validates here (#1591).
+                var substitutedReturnType = CloseGenericCall(
+                    call, funcSymbol, inferenceResult.InferredTypes, argTypes, kwargTypes, totalArgCount);
 
-                // Store the inferred type arguments for codegen
-                _semanticInfo.SetInferredTypeArguments(call, inferenceResult.InferredTypes);
-
-                // This branch returns without reaching ValidateCallArguments below, so kwargs on a
-                // generic call went entirely unchecked (#1591). Validate them against the INFERRED
-                // binding, so a kwarg bound to a now-closed type parameter gets the same SPY0220 a
-                // non-generic parameter gets. The slot mapping kwargs use for inference
-                // (BuildInferenceArgumentTypes) matches names through the same
-                // FindKeywordParameter arms, so what steered inference is what validates here.
-                var inferredBinding = InferredTypeParameterBinding(funcSymbol, inferenceResult.InferredTypes);
-
-                // The POSITIONAL half of the same hole (#1797, contract §4 "recorded ≠ applied"):
-                // an argument checked against an OPEN formal recorded an OPEN type, and the emitter
-                // reads that recording. `None()` in a `T?` slot records `Optional[T]` and emits
-                // `Optional<T>.None` — CS0246 behind SPY0908 — even though inference closed `T` one
-                // line later. Re-check those arguments under the now-CLOSED slot.
-                RecheckOpenArguments(call, funcSymbol.Parameters, inferredBinding, argTypes, kwargTypes);
-
-                // ...and VALIDATE every argument against the closed binding — the whole seam, not
-                // the keyword half it used to be: a literal into a slot inference closed to int8 is
-                // retyped (or refused) exactly as at a non-generic callee, and `1` into a slot
-                // closed to Optional[int] is the strict-Optional refusal it is everywhere else
-                // (#1797, callee-kind axis).
-                ValidateCallArguments(call, funcSymbol.Parameters, argTypes, kwargTypes, totalArgCount,
-                    inferredBinding, clrParameterNames: funcSymbol.ClrMethodName != null);
-
-                // Wrap result in optional/nullable for null conditional calls
-                substitutedReturnType = FinalizeCallReturnType(substitutedReturnType);
-                if (isNullConditionalCall)
-                    return WrapNullConditionalResult(call, substitutedReturnType, isOptionalNullConditional);
-                return substitutedReturnType;
+                return WrapNullConditionalCall(call, FinalizeCallReturnType(substitutedReturnType), nullConditionalOnOptional);
             }
             else
             {
@@ -3165,8 +2791,7 @@ internal partial class TypeChecker
 
                 // Inference failed - report error
                 AddError(inferenceResult.ErrorMessage ?? "Type arguments cannot be inferred",
-                    call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.CannotInferGenericType,
-                    span: call.Span);
+                    call, code: DiagnosticCodes.Semantic.CannotInferGenericType);
 
                 // The kwarg NAME rules need no binding at all, and a mistyped name is often the
                 // very reason inference failed (the slot mapping stops at the first unmatched
@@ -3183,12 +2808,7 @@ internal partial class TypeChecker
         ValidateCallArguments(call, funcSymbol.Parameters, argTypes, kwargTypes, totalArgCount,
             clrParameterNames: funcSymbol.ClrMethodName != null);
 
-        var returnType = FinalizeCallReturnType(funcSymbol.ReturnType);
-
-        // Wrap result in optional/nullable for null conditional calls
-        if (isNullConditionalCall)
-            return WrapNullConditionalResult(call, returnType, isOptionalNullConditional);
-        return returnType;
+        return WrapNullConditionalCall(call, FinalizeCallReturnType(funcSymbol.ReturnType), nullConditionalOnOptional);
     }
 
     /// <summary>
@@ -3426,12 +3046,9 @@ internal partial class TypeChecker
     /// </summary>
     private bool TryReportUninferrableLambdaTypeArg(FunctionCall call, FunctionSymbol funcSymbol)
     {
-        if (!funcSymbol.IsGeneric || funcSymbol.TypeParameters.Count == 0)
-            return false;
-
         foreach (var typeParam in funcSymbol.TypeParameters)
         {
-            if (!IsTypeParameterUninferrableWithoutLambdaAnnotation(funcSymbol, typeParam.Name))
+            if (HasPositionBindingTypeParameter(funcSymbol, typeParam.Name))
                 continue;
 
             for (int i = 0; i < funcSymbol.Parameters.Count; i++)
@@ -3453,9 +3070,7 @@ internal partial class TypeChecker
                         $"Cannot infer type argument '{typeParam.Name}' for generic function " +
                         $"'{funcSymbol.Name}' from an unannotated lambda. Annotate the lambda " +
                         "parameters (e.g. `lambda a: int, b: int: ...`).",
-                        call.LineStart, call.ColumnStart,
-                        code: DiagnosticCodes.Semantic.CannotInferGenericType,
-                        span: call.Span);
+                        call, code: DiagnosticCodes.Semantic.CannotInferGenericType);
                     return true;
                 }
             }
@@ -3465,42 +3080,24 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Returns true when the named type parameter can only be inferred from the <em>parameter</em>
-    /// types of a lambda/delegate argument — i.e. it appears in the parameter-type positions of some
-    /// <see cref="FunctionType"/> parameter and in no position that an argument could bind on its own:
-    /// a non-function parameter (bound directly from its argument) or a <see cref="FunctionType"/>
-    /// parameter's <em>return</em> position (inferred from the lambda body, no annotation needed).
-    /// This distinguishes <c>cmp_to_key(Func&lt;T,T,int&gt;)</c> (T only in lambda param positions →
-    /// needs annotation) from <c>list.sort(key=Func&lt;T,TKey&gt;)</c> (TKey is in the return position,
-    /// inferred from the body). The function's own outer return type is irrelevant — it can never
-    /// bind a type parameter from arguments.
+    /// Whether some parameter of <paramref name="funcSymbol"/> names the type parameter where an argument
+    /// binds it without a lambda annotation: anywhere in a non-function parameter (bound directly from its
+    /// argument), or in a <see cref="FunctionType"/> parameter's <em>return</em> position (inferred from
+    /// the lambda body). This distinguishes <c>cmp_to_key(Func&lt;T,T,int&gt;)</c> (T only in lambda param
+    /// positions → needs annotation) from <c>list.sort(key=Func&lt;T,TKey&gt;)</c> (TKey is in the return
+    /// position). The function's own outer return type is irrelevant — it can never bind a type parameter
+    /// from arguments.
     /// </summary>
-    private static bool IsTypeParameterUninferrableWithoutLambdaAnnotation(FunctionSymbol funcSymbol, string name)
+    private static bool HasPositionBindingTypeParameter(FunctionSymbol funcSymbol, string name)
     {
-        var inLambdaParamPosition = false;
-        var inInferablePosition = false;
-
         foreach (var param in funcSymbol.Parameters)
         {
-            var type = param.Type;
-            if (type is null || !ReferencesTypeParameterNamed(type, name))
-                continue;
-
-            if (type is FunctionType functionParam)
-            {
-                if (functionParam.ParameterTypes.Any(p => ReferencesTypeParameterNamed(p, name)))
-                    inLambdaParamPosition = true;
-                if (ReferencesTypeParameterNamed(functionParam.ReturnType, name))
-                    inInferablePosition = true;
-            }
-            else
-            {
-                // A non-function parameter binds the type parameter directly from its argument.
-                inInferablePosition = true;
-            }
+            var boundType = param.Type is FunctionType function ? function.ReturnType : param.Type;
+            if (ReferencesTypeParameterNamed(boundType, name))
+                return true;
         }
 
-        return inLambdaParamPosition && !inInferablePosition;
+        return false;
     }
 
     /// <summary>
@@ -3534,7 +3131,7 @@ internal partial class TypeChecker
     /// </summary>
     private SemanticType CheckLambdaCall(
         FunctionCall call, Expression callee, FunctionType ft, List<SemanticType> argTypes,
-        int totalArgCount, bool isNullConditionalCall, bool isOptionalNullConditional)
+        int totalArgCount, bool? nullConditionalOnOptional)
     {
         // #1650: FunctionType has no parameter names, so keyword arguments cannot bind.
         // Refuse them with a steer to pass positionally — but only for true function-typed
@@ -3583,27 +3180,12 @@ internal partial class TypeChecker
                     AddError(
                         "Defaults are not available through a function-typed value; " +
                         "call the function directly or pass the argument",
-                        call.LineStart, call.ColumnStart,
-                        code: DiagnosticCodes.Semantic.DelegateErasedDefaults,
-                        span: call.Span);
-                }
-                else if (hasVariadic)
-                {
-                    AddError($"Function expects at least {requiredCount} arguments but got {totalArgCount}",
-                        call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                        span: call.Span);
-                }
-                else if (ft.OptionalParameterCount > 0 && requiredCount != paramTypes.Count)
-                {
-                    AddError($"Function expects {requiredCount} to {paramTypes.Count} arguments but got {totalArgCount}",
-                        call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                        span: call.Span);
+                        call, code: DiagnosticCodes.Semantic.DelegateErasedDefaults);
                 }
                 else
                 {
-                    AddError($"Function expects {paramTypes.Count} arguments but got {totalArgCount}",
-                        call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                        span: call.Span);
+                    ReportWrongArgumentCount(call, requiredCount: requiredCount, totalCount: paramTypes.Count,
+                        isVariadic: hasVariadic, argumentCount: totalArgCount);
                 }
             }
             else
@@ -3613,20 +3195,7 @@ internal partial class TypeChecker
                 // the element type at that slot, not an array).
                 for (int i = 0; i < argTypes.Count; i++)
                 {
-                    SemanticType expected;
-                    if (hasVariadic && i >= variadicIndex!.Value)
-                    {
-                        expected = paramTypes[variadicIndex.Value];
-                    }
-                    else if (i < paramTypes.Count)
-                    {
-                        expected = paramTypes[i];
-                    }
-                    else
-                    {
-                        break;
-                    }
-
+                    var expected = paramTypes[Math.Min(i, variadicIndex ?? i)];
                     var functionValueArgNode = ArgumentNodeAt(call, i);
 
                     // #1675: the THIRD route that resolves a callee to concrete parameter types —
@@ -3657,13 +3226,20 @@ internal partial class TypeChecker
             }
         }
 
-        // Wrap result in optional/nullable for null conditional calls. A function-typed value's
-        // declared return type can still name a type parameter no scope declares (a builtin bound
+        // A function-typed value's declared return type can still name a type parameter no scope declares (a builtin bound
         // as a function value, called with an Unknown argument) — same seam as the symbol routes.
-        returnType = FinalizeCallReturnType(returnType);
-        if (isNullConditionalCall)
-            return WrapNullConditionalResult(call, returnType, isOptionalNullConditional);
-        return returnType;
+        return WrapNullConditionalCall(call, FinalizeCallReturnType(returnType), nullConditionalOnOptional);
+    }
+
+    /// <summary>SPY0224 at the call: how many arguments the callee takes, and how many it got.</summary>
+    private void ReportWrongArgumentCount(
+        FunctionCall call, int requiredCount, int totalCount, bool isVariadic, int argumentCount)
+    {
+        var expected = isVariadic ? $"at least {requiredCount}"
+            : requiredCount == totalCount ? $"{totalCount}"
+            : $"{requiredCount} to {totalCount}";
+        AddError($"Function expects {expected} arguments but got {argumentCount}",
+            call, code: DiagnosticCodes.Semantic.WrongArgumentCount);
     }
 
     /// <summary>
@@ -3714,45 +3290,17 @@ internal partial class TypeChecker
         var tooMany = !hasVariadicParam && totalArgCount > totalParamCount;
         if (tooFew || tooMany || tooManyPositional)
         {
-            if (hasVariadicParam)
-            {
-                AddError($"Function expects at least {requiredParamCount} arguments but got {totalArgCount}",
-                    call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                    span: call.Span);
-            }
-            else if (requiredParamCount == totalParamCount)
-            {
-                AddError($"Function expects {totalParamCount} arguments but got {totalArgCount}",
-                    call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                    span: call.Span);
-            }
-            else
-            {
-                AddError($"Function expects {requiredParamCount} to {totalParamCount} arguments but got {totalArgCount}",
-                    call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                    span: call.Span);
-            }
+            ReportWrongArgumentCount(call, requiredCount: requiredParamCount, totalCount: totalParamCount,
+                isVariadic: hasVariadicParam, argumentCount: totalArgCount);
         }
         else
         {
-            // Validate positional argument types
-            var variadicParamIndex = parameters.ToList().FindIndex(p => p.IsVariadic);
+            // Validate positional argument types. An argument at or after the variadic parameter
+            // binds to it.
+            var variadicParamIndex = GetVariadicIndex(parameters);
             for (int i = 0; i < argTypes.Count; i++)
             {
-                ParameterSymbol param;
-                if (variadicParamIndex >= 0 && i >= variadicParamIndex)
-                {
-                    param = parameters[variadicParamIndex];
-                }
-                else if (i < parameters.Count)
-                {
-                    param = parameters[i];
-                }
-                else
-                {
-                    break;
-                }
-
+                var param = parameters[Math.Min(i, variadicParamIndex ?? i)];
                 if (param.IsKeywordOnly)
                 {
                     AddError($"'{param.Name}' is keyword-only and must be passed as a keyword argument",
@@ -3858,10 +3406,7 @@ internal partial class TypeChecker
                 // The raw CLR spelling names the right parameter, but the canonical kwarg spelling
                 // in Sharpy source is the Python one (#1591): refuse with the exact steer. The
                 // snake→camel mapping to the CLR parameter is the compiler's job under the hood.
-                AddError($"Unknown keyword argument '{kwarg.Name}'. Did you mean '{canonicalSpelling}'?",
-                    kwarg.LineStart, kwarg.ColumnStart, code: DiagnosticCodes.Semantic.UnknownKeywordArgument,
-                    span: kwarg.Span ?? kwarg.Value.Span,
-                    data: SuggestionData(canonicalSpelling));
+                ReportNonCanonicalKeywordSpelling(kwarg, canonicalSpelling);
             }
             else if (bindingFailure == OverloadFailureKind.PositionalOnlyKeyword)
             {
@@ -3933,9 +3478,9 @@ internal partial class TypeChecker
     /// <summary>
     /// SPY0234 at the keyword's own span, with a did-you-mean drawn from
     /// <paramref name="candidateSpellings"/>. The ONE phrasing of "this callee has no such
-    /// parameter": the single-candidate route (<see cref="ValidateKeywordArguments"/>) and the
-    /// overload route (<see cref="TryReportKeywordBindingRefusal"/>) both report through here, so an
-    /// overloaded callee cannot answer an unknown keyword with a different code or a different span
+    /// parameter": the CLR routes, the single-candidate route (<see cref="ValidateKeywordArguments"/>)
+    /// and the overload route (<see cref="TryReportKeywordBindingRefusal"/>) all report through here, so
+    /// an overloaded callee cannot answer an unknown keyword with a different code or a different span
     /// than its single-candidate twin (#1810, Decision 6(b)).
     /// </summary>
     private void ReportUnknownKeywordArgument(
@@ -3953,6 +3498,14 @@ internal partial class TypeChecker
             span: kwarg.Span ?? kwarg.Value.Span,
             data: SuggestionData(suggestion));
     }
+
+    /// <summary>SPY0234 for a keyword that names a parameter by its raw CLR spelling instead of the
+    /// canonical Python one; the steer is exact, not an edit-distance guess.</summary>
+    private void ReportNonCanonicalKeywordSpelling(KeywordArgument kwarg, string canonicalSpelling) =>
+        AddError($"Unknown keyword argument '{kwarg.Name}'. Did you mean '{canonicalSpelling}'?",
+            kwarg.LineStart, kwarg.ColumnStart, code: DiagnosticCodes.Semantic.UnknownKeywordArgument,
+            span: kwarg.Span ?? kwarg.Value.Span,
+            data: SuggestionData(canonicalSpelling));
 
     /// <summary>SPY0370 at the keyword's own span. <inheritdoc cref="ReportUnknownKeywordArgument"
     /// path="/summary/text()[last()]"/></summary>
@@ -4020,13 +3573,11 @@ internal partial class TypeChecker
         {
             if (!names.Contains(kwarg.Name, StringComparer.Ordinal))
                 continue;
-            if (CanonicalClrParameterSpelling(kwarg.Name) is not { } canonical || canonical == kwarg.Name)
+            var canonical = CanonicalClrParameterSpelling(kwarg.Name);
+            if (canonical == kwarg.Name)
                 continue;
 
-            AddError($"Unknown keyword argument '{kwarg.Name}'. Did you mean '{canonical}'?",
-                kwarg.LineStart, kwarg.ColumnStart, code: DiagnosticCodes.Semantic.UnknownKeywordArgument,
-                span: kwarg.Span ?? kwarg.Value.Span,
-                data: SuggestionData(canonical));
+            ReportNonCanonicalKeywordSpelling(kwarg, canonical);
             reported = true;
         }
 
@@ -4045,23 +3596,12 @@ internal partial class TypeChecker
                 ?? parameterNames.FirstOrDefault(name => name == NameMangler.ToCamelCase(kwarg.Name));
             if (match == null)
             {
-                var suggestion = EditDistance.FindClosestMatch(kwarg.Name,
-                    parameterNames.Select(CanonicalClrParameterSpelling));
-                var unknownMessage = $"Unknown keyword argument '{kwarg.Name}'";
-                if (suggestion != null)
-                    unknownMessage += $". Did you mean '{suggestion}'?";
-                AddError(unknownMessage,
-                    kwarg.LineStart, kwarg.ColumnStart, code: DiagnosticCodes.Semantic.UnknownKeywordArgument,
-                    span: kwarg.Span ?? kwarg.Value.Span,
-                    data: SuggestionData(suggestion));
+                ReportUnknownKeywordArgument(kwarg, parameterNames.Select(CanonicalClrParameterSpelling));
             }
             else if (CanonicalClrParameterSpelling(match) is { } canonicalSpelling
                 && canonicalSpelling != kwarg.Name)
             {
-                AddError($"Unknown keyword argument '{kwarg.Name}'. Did you mean '{canonicalSpelling}'?",
-                    kwarg.LineStart, kwarg.ColumnStart, code: DiagnosticCodes.Semantic.UnknownKeywordArgument,
-                    span: kwarg.Span ?? kwarg.Value.Span,
-                    data: SuggestionData(canonicalSpelling));
+                ReportNonCanonicalKeywordSpelling(kwarg, canonicalSpelling);
             }
         }
     }
@@ -4093,57 +3633,10 @@ internal partial class TypeChecker
         bool Rigid = false);
 
     /// <summary>
-    /// Applies the store seam's accepted verdict to every positional argument of a call whose
-    /// parameter list is known, WITHOUT reporting anything — the apply-only half of
-    /// <see cref="ValidateCallArguments"/>, for routes that resolve a binding but do not (yet)
-    /// type-check it.
-    ///
-    /// <para>The CLR-constructor route is the one that needs it: a bridged type's constructors live
-    /// in <see cref="TypeSymbol.Constructors"/>, not in <c>Methods</c>, so
-    /// <see cref="CheckConstructorCall"/> found no <c>__init__</c> and checked nothing at all —
-    /// arity, types and conversions alike. <c>Vector2(1.0, 2.0)</c> was accepted and emitted as two
-    /// unsuffixed doubles (CS1503 behind SPY0908, #1688). Applying the verdict cannot introduce a
-    /// refusal: an argument the seam does not admit simply records no fact and the route behaves
-    /// exactly as it does today. (Type-CHECKING CLR constructor arguments is a separate gap — the
-    /// bridge's parameter types would have to be trusted to refuse with.)</para>
-    /// </summary>
-    private void ApplyResolvedArgumentConversions(
-        FunctionCall call, IReadOnlyList<ParameterSymbol> parameters, List<SemanticType> argTypes,
-        TypeParameterBinding? typeBinding = null)
-    {
-        var variadicIndex = -1;
-        for (int p = 0; p < parameters.Count; p++)
-        {
-            if (parameters[p].IsVariadic)
-            {
-                variadicIndex = p;
-                break;
-            }
-        }
-
-        for (int i = 0; i < argTypes.Count; i++)
-        {
-            ParameterSymbol param;
-            if (variadicIndex >= 0 && i >= variadicIndex)
-                param = parameters[variadicIndex];
-            else if (i < parameters.Count)
-                param = parameters[i];
-            else
-                break;
-
-            if (SubstitutedParameterType(param.Type, typeBinding) is not { } paramType)
-                continue;
-
-            ApplyArgumentConversion(
-                StorePosition.ArgumentPositional, ArgumentNodeAt(call, i), argTypes[i], paramType);
-        }
-    }
-
-    /// <summary>
     /// The count arm of <see cref="SelectInitializerOverload"/>: validates an overloaded
     /// constructor's arguments when exactly one overload can accept this many of them, and returns
     /// null otherwise (#1243) — several overloads accepting the count, or a variadic one, are
-    /// resolved by type in <see cref="SelectInitializerAmongArityPeers"/>, and none is SPY0354.
+    /// resolved by type in <see cref="SelectInitializerOverload"/>, and none is SPY0354.
     ///
     /// <para>When one arity fits, the user's intent is not in doubt, so a wrong argument there is
     /// exactly as diagnosable as it is for a single <c>__init__</c>.</para>
@@ -4426,9 +3919,7 @@ internal partial class TypeChecker
                 ? $"{totalParamCount}"
                 : $"{requiredParamCount} to {totalParamCount}";
             AddError($"Lambda expects {countDesc} argument(s) but {argTypes.Count} were given",
-                call.LineStart, call.ColumnStart,
-                code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                span: call.Span);
+                call, code: DiagnosticCodes.Semantic.WrongArgumentCount);
             // Check lambda for error recovery (records its type in SemanticInfo)
             CheckExpression(call.Function);
             return SemanticType.Unknown;
@@ -4489,9 +3980,7 @@ internal partial class TypeChecker
             AddError(
                 $"Type arguments cannot be written on a union case constructor's qualifier ('{unionBaseSymbol.Name}[...].{caseUdt.Name}'); " +
                 $"a union case takes its type arguments from the annotation or the arguments — write {steer}",
-                call.LineStart, call.ColumnStart,
-                code: DiagnosticCodes.Semantic.UnsupportedFeature,
-                span: call.Span);
+                call, code: DiagnosticCodes.Semantic.UnsupportedFeature);
             return SemanticType.Unknown;
         }
 
@@ -4510,26 +3999,21 @@ internal partial class TypeChecker
         if (argTypes.Count != caseFields.Count)
         {
             AddError($"Union case '{caseName}' expects {caseFields.Count} argument(s) but got {argTypes.Count}",
-                call.LineStart, call.ColumnStart,
-                code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                span: call.Span);
+                call, code: DiagnosticCodes.Semantic.WrongArgumentCount);
             // Error recovery: the type the slot names (so the store does not re-report), the union
             // itself for a non-generic union, else Unknown.
             if (typeParams.Count == 0)
                 return new UserDefinedType { Name = unionBaseSymbol.Name, Symbol = unionBaseSymbol };
             return slotTypeArgs != null
-                ? new GenericType { Name = unionBaseSymbol.Name, TypeArguments = slotTypeArgs, GenericDefinition = unionBaseSymbol }
+                ? ClosedTypeOf(unionBaseSymbol, slotTypeArgs)
                 : SemanticType.Unknown;
         }
 
-        List<SemanticType>? typeArgs = null;
-        if (typeParams.Count > 0)
+        var typeArgs = slotTypeArgs;
+        if (typeArgs == null && typeParams.Count > 0)
         {
-            // Try 1: the annotation slot
-            typeArgs = slotTypeArgs;
-
-            // Try 2: infer from the arguments (e.g. Box.Full(1) → Box[int])
-            if (typeArgs == null && caseFields.Count > 0)
+            // No slot: infer from the arguments (e.g. Box.Full(1) → Box[int])
+            if (caseFields.Count > 0)
             {
                 var syntheticParams = caseFields.Select(f => new ParameterSymbol
                 {
@@ -4562,9 +4046,7 @@ internal partial class TypeChecker
                         AddError(
                             $"Cannot infer type arguments for '{caseName}': {argDesc}, and None is not a type; " +
                             $"add a type annotation that spells the payload as nullable (e.g., x: {unionBaseSymbol.Name}[{steerParams}] = {caseName}(...))",
-                            call.LineStart, call.ColumnStart,
-                            code: DiagnosticCodes.Semantic.CannotInferType,
-                            span: call.Span);
+                            call, code: DiagnosticCodes.Semantic.CannotInferType);
                         return SemanticType.Unknown;
                     }
 
@@ -4578,9 +4060,7 @@ internal partial class TypeChecker
                 AddError(
                     $"Cannot infer type arguments for '{caseName}'; " +
                     $"add a type annotation (e.g., x: {unionBaseSymbol.Name}[{typeParamNames}] = {caseName}(...))",
-                    call.LineStart, call.ColumnStart,
-                    code: DiagnosticCodes.Semantic.CannotInferType,
-                    span: call.Span);
+                    call, code: DiagnosticCodes.Semantic.CannotInferType);
                 return SemanticType.Unknown;
             }
         }
@@ -4607,14 +4087,7 @@ internal partial class TypeChecker
 
         // For generic unions, return the closed GenericType
         if (typeArgs != null)
-        {
-            return new GenericType
-            {
-                Name = unionBaseSymbol.Name,
-                TypeArguments = typeArgs,
-                GenericDefinition = unionBaseSymbol
-            };
-        }
+            return ClosedTypeOf(unionBaseSymbol, typeArgs);
 
         // For non-generic unions, return the union base type
         return new UserDefinedType { Name = unionBaseSymbol.Name, Symbol = unionBaseSymbol };
@@ -4802,10 +4275,10 @@ internal partial class TypeChecker
     /// <see cref="AstHelper.UnwrapParenthesized"/>.</param>
     private (List<SemanticType> ArgTypes, Dictionary<string, SemanticType> KwargTypes) CheckCallArguments(
         FunctionCall call, Expression callee, FunctionSymbol? earlyFuncSymbol, int earlyParamOffset,
-        FunctionType? calleeFunctionType, FormalSlots formals)
+        FormalSlots formals)
     {
         // #1671: a COLLECTION LITERAL (or comprehension) written as an argument may take its
-        // contextual type only from a RESOLVED callee. `earlyFuncSymbol` and `calleeFunctionType`
+        // contextual type only from a RESOLVED callee. `earlyFuncSymbol` and the callee's function type
         // are one arbitrary candidate's signature when the callee names an overload set — the
         // first `mean` of `statistics.mean(list[float] | list[int] | list[long])`, the first `m` of
         // two same-named methods — so recording the literal with that candidate's element type
@@ -4834,6 +4307,9 @@ internal partial class TypeChecker
             (hasContextTypedCollectionArgument || hasSlotTypedConstruction)
             && CalleeDenotesOverloadSet(callee, call);
 
+        // #1789: the callee's display name, so a lambda body refusal can name its host.
+        var calleeDisplayName = CalleeDisplayName(callee);
+
         var argTypes = new List<SemanticType>();
         // #1009: map(lambda, iter1, iter2, ...) needs the lambda's parameter types inferred
         // from the iterables' element types so an unannotated multi-iterable map closes its
@@ -4855,9 +4331,6 @@ internal partial class TypeChecker
         }
         else
         {
-            // #1789: derive the callee display name so a lambda body refusal can name its host.
-            var calleeDisplayName = CalleeDisplayName(callee);
-
             for (int argIdx = 0; argIdx < call.Arguments.Length; argIdx++)
             {
                 // The argument's ambient scope: `_parameterTypedArgument` is cleared here, so the
@@ -4882,11 +4355,7 @@ internal partial class TypeChecker
                     else
                     {
                         // Iterable spread: extract element type for variadic param matching
-                        var elemType = _typeInference.InferIterableElementType(spreadValueType);
-                        if (elemType != null)
-                            argTypes.Add(elemType);
-                        else
-                            argTypes.Add(SemanticType.Unknown);
+                        argTypes.Add(_typeInference.InferIterableElementType(spreadValueType) ?? SemanticType.Unknown);
                     }
                     continue;
                 }
@@ -4899,36 +4368,24 @@ internal partial class TypeChecker
                     continue;
                 }
 
-                var noCandidateExpectation = calleeDenotesOverloadSet
-                    && TakesContextualCollectionType(call.Arguments[argIdx]);
-
-                if (!noCandidateExpectation && formals.Positional(argIdx) is { } paramType)
-                {
-                    // The formal this position is checked against — CLOSED at the written type
-                    // arguments for `f[int](…)` / `Box[int](…)`, the early symbol's own for a
-                    // non-generic callee, the RAW formal (a shape hint) for an inferred generic one.
-                    using (EnterStore(StorePosition.ArgumentPositional, paramType, call.Arguments[argIdx],
-                               calleeDisplay: calleeDisplayName, argumentOrdinal: argIdx + 1))
-                        argTypes.Add(CheckExpression(call.Arguments[argIdx]));
-                }
-                else if (noCandidateExpectation)
-                {
-                    // The ENCLOSING context's expectation is not this argument's parameter type
-                    // either, and leaving it in place would type the literal from it.
-                    using (ClearExpectation(call.Arguments[argIdx]))
-                        argTypes.Add(CheckExpression(call.Arguments[argIdx]));
-                }
-                else
-                {
-                    argTypes.Add(CheckExpression(call.Arguments[argIdx]));
-                }
+                // The formal this position is checked against — CLOSED at the written type arguments
+                // for `f[int](…)` / `Box[int](…)`, the early symbol's own for a non-generic callee,
+                // the RAW formal (a shape hint) for an inferred generic one. A collection literal at an
+                // overload set takes no candidate's formal, and not the ENCLOSING context's expectation
+                // either: that is not this argument's parameter type, and would type the literal.
+                using IDisposable? slotScope =
+                    calleeDenotesOverloadSet && TakesContextualCollectionType(call.Arguments[argIdx])
+                        ? ClearExpectation(call.Arguments[argIdx])
+                    : formals.Positional(argIdx) is { } paramType
+                        ? EnterStore(StorePosition.ArgumentPositional, paramType, call.Arguments[argIdx],
+                            calleeDisplay: calleeDisplayName, argumentOrdinal: argIdx + 1)
+                    : null;
+                argTypes.Add(CheckExpression(call.Arguments[argIdx]));
             }
         }
 
         // Check keyword arguments and collect their types
         var kwargTypes = new Dictionary<string, SemanticType>();
-        // #1789: keyword callee name (same as positional)
-        var kwCalleeDisplayName = CalleeDisplayName(callee);
         foreach (var kwarg in call.KeywordArguments)
         {
             // Python refuses a repeated keyword outright (`f(x=1, x=2)` is "SyntaxError: keyword
@@ -4945,32 +4402,22 @@ internal partial class TypeChecker
             }
 
             using var keywordScope = EnterArgumentContext(
-                StorePosition.ArgumentKeyword, kwCalleeDisplayName, keywordName: kwarg.Name);
-            IDisposable? kwScope = null;
-            try
+                StorePosition.ArgumentKeyword, calleeDisplayName, keywordName: kwarg.Name);
+            if (calleeDenotesOverloadSet && IsSlotTypedConstruction(kwarg.Value))
             {
-                if (calleeDenotesOverloadSet && IsSlotTypedConstruction(kwarg.Value))
-                {
-                    kwargTypes[kwarg.Name] = ProbeSlotTypedConstruction(
-                        StorePosition.ArgumentKeyword, kwarg.Value, kwCalleeDisplayName,
-                        keywordName: kwarg.Name);
-                    continue;
-                }
-                if (calleeDenotesOverloadSet && TakesContextualCollectionType(kwarg.Value))
-                {
-                    kwScope = ClearExpectation(kwarg.Value);
-                }
-                else if (formals.Keyword(kwarg.Name) is { } kwParamType)
-                {
-                    kwScope = EnterStore(StorePosition.ArgumentKeyword, kwParamType, kwarg.Value,
-                        calleeDisplay: kwCalleeDisplayName, keywordName: kwarg.Name);
-                }
-                kwargTypes[kwarg.Name] = CheckExpression(kwarg.Value);
+                kwargTypes[kwarg.Name] = ProbeSlotTypedConstruction(
+                    StorePosition.ArgumentKeyword, kwarg.Value, calleeDisplayName, keywordName: kwarg.Name);
+                continue;
             }
-            finally
-            {
-                kwScope?.Dispose();
-            }
+
+            using IDisposable? slotScope =
+                calleeDenotesOverloadSet && TakesContextualCollectionType(kwarg.Value)
+                    ? ClearExpectation(kwarg.Value)
+                : formals.Keyword(kwarg.Name) is { } paramType
+                    ? EnterStore(StorePosition.ArgumentKeyword, paramType, kwarg.Value,
+                        calleeDisplay: calleeDisplayName, keywordName: kwarg.Name)
+                : null;
+            kwargTypes[kwarg.Name] = CheckExpression(kwarg.Value);
         }
 
         return (argTypes, kwargTypes);
@@ -5004,11 +4451,8 @@ internal partial class TypeChecker
             return false;
 
         // Spreads change positional arity; keep the fast path simple and defer to the normal loop.
-        foreach (var arg in call.Arguments)
-        {
-            if (arg is SpreadElement)
-                return false;
-        }
+        if (call.Arguments.Any(a => a is SpreadElement))
+            return false;
 
         // Check the iterable arguments first (args[1..]) to learn their element types. One entry
         // is recorded per positional argument so the list stays POSITIONALLY ALIGNED with the
@@ -5143,14 +4587,10 @@ internal partial class TypeChecker
             // (list[int32]?)" while `len`, `in`, iteration, indexing and slicing on the same
             // receiver all said SPY0326 and named narrowing and unwrapping as the remedies. One
             // arm here covers every entry of the position table rather than one builtin at a time.
+            // Every callee the switch above lets through has a display name.
             if (argType is OptionalType strictOptional)
             {
-                AddError(
-                    $"Optional type '{strictOptional.GetDisplayName()}' does not support "
-                    + $"{IterableArgumentOperationNoun(callee)} directly. "
-                    + "Narrow it first (if x is not None:) or unwrap it (x.unwrap()).",
-                    argNode.LineStart, argNode.ColumnStart,
-                    code: DiagnosticCodes.Semantic.OptionalRequiresNarrowing, span: argNode.Span);
+                ReportStrictOptional(strictOptional, $"{CalleeDisplayName(callee)}()", argNode, argNode.Span);
                 continue;
             }
 
@@ -5182,21 +4622,6 @@ internal partial class TypeChecker
     /// </summary>
     private static bool IsSetRingReceiver(SemanticType receiver)
         => receiver is GenericType { Name: BuiltinNames.Set or BuiltinNames.FrozenSet };
-
-    /// <summary>
-    /// How a refusal at an iterable ARGUMENT position names the operation: the callee's own spelling
-    /// when there is one ("reversed()"), else the generic noun. The message reads as the route the
-    /// user wrote rather than as compiler vocabulary. The discard arm is deliberately generic: it
-    /// only renders a noun and makes no semantic decision (documented-by-design for the dispatch
-    /// roster).
-    /// </summary>
-    private static string IterableArgumentOperationNoun(Expression callee) => callee switch
-    {
-        Identifier id => $"{id.Name}()",
-        IndexAccess { Object: Identifier generic } => $"{generic.Name}()",
-        MemberAccess ma => $"{ma.Member}()",
-        _ => "this iterable position",
-    };
 
     /// <summary>
     /// The site noun the membership route passes to the iteration ring. A constant rather than a
@@ -5602,7 +5027,7 @@ internal partial class TypeChecker
                         return true;
 
                     // A class with several `__init__` overloads accepting this count is an overload
-                    // set too — SelectInitializerAmongArityPeers resolves it by type (#1721).
+                    // set too — SelectInitializerOverload resolves it by type (#1721).
                     return bareCallee.Bound is TypeSymbol constructed
                         && IsUnresolvedSet(InitializerOverloadsOf(constructed), call);
                 }
@@ -5635,7 +5060,7 @@ internal partial class TypeChecker
                         return false;
                     // Same receiver chain ResolveUserMethodOverload walks, so the set consulted here is
                     // the set that will actually resolve the call.
-                    var receiverType = UnwrapCallTarget(rawReceiverType);
+                    var receiverType = UnwrapOneNullableLayer(rawReceiverType);
 
                     if (IsUnresolvedSet(LookupModuleFunctionOverloads(receiverType, memberAccess.Member), call))
                         return true;
@@ -5742,13 +5167,7 @@ internal partial class TypeChecker
 
     private static bool AcceptsArgumentCount(FunctionSymbol candidate, int argCount)
     {
-        // `self` is never one of the call's arguments; the parameter lists of instance methods
-        // carry it, module functions and builtins do not.
-        var parameters = candidate.Parameters.Count > 0
-            && candidate.Parameters[0].Name == PythonNames.Self
-                ? candidate.Parameters.Skip(1).ToList()
-                : (IReadOnlyList<ParameterSymbol>)candidate.Parameters;
-
+        var parameters = ParametersWithoutSelf(candidate);
         var required = parameters.Count(p => !p.HasDefault && !p.IsVariadic);
         var isVariadic = parameters.Any(p => p.IsVariadic);
         return isVariadic ? argCount >= required : argCount >= required && argCount <= parameters.Count;
@@ -5921,11 +5340,10 @@ internal partial class TypeChecker
         // Keep only the overloads compatible with this call's keyword-argument names, so a
         // `key=` call doesn't pick an overload that lacks `key` (e.g. list has both
         // Sort(bool reverse) and Sort<TKey>(Func<T,TKey> key, bool reverse)).
-        var kwNames = ExtractKeywordArgNames(call);
-        if (kwNames != null && kwNames.Count > 0)
+        if (call.KeywordArguments.Length > 0)
         {
             var compatible = candidates
-                .Where(c => kwNames.All(n => c.Parameters.Any(p => p.Name == n)))
+                .Where(c => call.KeywordArguments.All(kw => c.Parameters.Any(p => p.Name == kw.Name)))
                 .ToList();
             if (compatible.Count > 0)
                 candidates = compatible;
@@ -6032,9 +5450,7 @@ internal partial class TypeChecker
                     {
                         AddError(
                             $"Cannot raise event '{eventMA.Member}' from outside the declaring class",
-                            call.LineStart, call.ColumnStart,
-                            DiagnosticCodes.Semantic.RaiseEventOutsideClass,
-                            call.Span);
+                            call, code: DiagnosticCodes.Semantic.RaiseEventOutsideClass);
                         return SemanticType.Void;
                     }
                 }
@@ -6055,9 +5471,7 @@ internal partial class TypeChecker
             if (_currentMethodName == DunderNames.Init && _selfInitCalled)
             {
                 AddError("Cannot use both super().__init__() and self.__init__() in the same constructor",
-                    call.LineStart, call.ColumnStart,
-                    code: DiagnosticCodes.Semantic.ConflictingConstructorInitializers,
-                    span: call.Span);
+                    call, code: DiagnosticCodes.Semantic.ConflictingConstructorInitializers);
             }
             else if (_currentMethodName == DunderNames.Init && _controlFlowDepth == 0 && !_superInitCalled
                 && _currentClass != null && GetBaseType(_currentClass) != null
@@ -6095,32 +5509,24 @@ internal partial class TypeChecker
             if (_currentMethodName != DunderNames.Init)
             {
                 AddError("self.__init__() can only be called inside a constructor (__init__)",
-                    call.LineStart, call.ColumnStart,
-                    code: DiagnosticCodes.Semantic.SelfInitOutsideConstructor,
-                    span: call.Span);
+                    call, code: DiagnosticCodes.Semantic.SelfInitOutsideConstructor);
             }
             else if (_superInitCalled)
             {
                 AddError("Cannot use both super().__init__() and self.__init__() in the same constructor",
-                    call.LineStart, call.ColumnStart,
-                    code: DiagnosticCodes.Semantic.ConflictingConstructorInitializers,
-                    span: call.Span);
+                    call, code: DiagnosticCodes.Semantic.ConflictingConstructorInitializers);
             }
             // Only a top-level self.__init__() is hoisted to `: this(...)`; one under control flow,
             // or a second one, has no constructor to call and is refused, as super().__init__() is.
             else if (_controlFlowDepth > 0)
             {
                 AddError("self.__init__(...) must be the first statement in the constructor, not inside control flow",
-                    call.LineStart, call.ColumnStart,
-                    code: DiagnosticCodes.Semantic.ConstructorInitializerNotFirst,
-                    span: call.Span);
+                    call, code: DiagnosticCodes.Semantic.ConstructorInitializerNotFirst);
             }
             else if (_selfInitCalled)
             {
                 AddError("self.__init__(...) can only be called once, as the first statement in the constructor",
-                    call.LineStart, call.ColumnStart,
-                    code: DiagnosticCodes.Semantic.ConstructorInitializerNotFirst,
-                    span: call.Span);
+                    call, code: DiagnosticCodes.Semantic.ConstructorInitializerNotFirst);
             }
             else if (!ReferenceEquals(call, _hoistedInitializerCall))
             {
@@ -6166,9 +5572,7 @@ internal partial class TypeChecker
         AddError($"{callText} must be a statement of its own, the first in the constructor: it runs as the "
             + "constructor initializer and cannot be part of an expression (a lambda, a conditional expression, "
             + "an assignment)",
-            call.LineStart, call.ColumnStart,
-            code: DiagnosticCodes.Semantic.ConstructorInitializerNotFirst,
-            span: call.Span);
+            call, code: DiagnosticCodes.Semantic.ConstructorInitializerNotFirst);
     }
 
     /// <summary>
@@ -6205,7 +5609,7 @@ internal partial class TypeChecker
             return SemanticType.Void;
         }
 
-        if (CheckSpreadIntoNonVariadicInitializers(call, owner.Name, initMethods))
+        if (CheckSpreadIntoNonVariadicOverloads(call, owner.Name, initMethods))
             return SemanticType.Void;
 
         var selected = SelectInitializerOverload(call, owner, initMethods, argTypes, kwargTypes, totalArgCount,
@@ -6396,22 +5800,16 @@ internal partial class TypeChecker
 
         foreach (var kwarg in initCall.KeywordArguments)
         {
-            var kinds = new List<OverloadFailureKind?>();
+            var kinds = new HashSet<OverloadFailureKind?>();
             foreach (var ctor in candidates)
-            {
-                var parameters = ctor.Parameters.Skip(1).ToList();
-                kinds.Add(ClassifyKeywordBinding(parameters, kwarg.Name, positionalCount, hasSpread));
-            }
+                kinds.Add(ClassifyKeywordBinding(
+                    ctor.Parameters.Skip(1).ToList(), kwarg.Name, positionalCount, hasSpread));
 
-            // Any candidate that binds it → not a binding failure on this route.
-            if (kinds.Any(k => k == null))
+            // Several kinds: the candidates disagree. Null: they all bind it, and no arm reports.
+            if (kinds.Count > 1)
                 continue;
 
-            var agreed = kinds[0];
-            if (kinds.Any(k => k != agreed))
-                continue;
-
-            switch (agreed)
+            switch (kinds.Single())
             {
                 case OverloadFailureKind.UnknownKeyword:
                     ReportUnknownKeywordArgument(kwarg, candidates
@@ -6424,8 +5822,6 @@ internal partial class TypeChecker
                     break;
                 case OverloadFailureKind.DuplicateKeyword:
                     ReportKeywordAlreadyPositional(kwarg);
-                    break;
-                default:
                     break;
             }
         }
@@ -6474,15 +5870,13 @@ internal partial class TypeChecker
         else if (_expectedType != null)
         {
             AddError($"'None()' can only construct Optional types, not '{_expectedType.GetDisplayName()}'",
-                call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.InvalidNoneConstructor,
-                span: call.Span);
+                call, code: DiagnosticCodes.Semantic.InvalidNoneConstructor);
             return SemanticType.Unknown;
         }
         else
         {
             AddError("Cannot infer type for 'None()' without a type annotation. Add a type annotation like 'x: int? = None()'",
-                call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.CannotInferType,
-                span: call.Span);
+                call, code: DiagnosticCodes.Semantic.CannotInferType);
             return SemanticType.Unknown;
         }
     }
@@ -6588,20 +5982,11 @@ internal partial class TypeChecker
         var overloads = FindDunderOverloadsInHierarchy(typeSymbol, DunderNames.Call);
         if (overloads is { Count: > 1 })
         {
-            var kwNames = ExtractKeywordArgNames(call);
-            var resolution = ResolveOverloadCore(
-                new OverloadResolutionContext(overloads, totalArgCount, argTypes,
-                    SkipSelfParam: true, TypeSubstitution: typeSubstitution,
-                    SkipUnknownTypes: true, KeywordArgNames: kwNames, Call: call,
-                    KwargTypes: kwargTypes));
-
-            if (resolution.IsAmbiguous || resolution.Match == null)
-            {
-                ReportOverloadError(DunderNames.Call, call, resolution, totalArgCount, argTypes);
+            callMethod = ResolveOverloadOrReport(DunderNames.Call, new OverloadResolutionContext(
+                overloads, totalArgCount, argTypes, SkipSelfParam: true, TypeSubstitution: typeSubstitution,
+                SkipUnknownTypes: true, Call: call, KwargTypes: kwargTypes))?.Match;
+            if (callMethod == null)
                 return SemanticType.Unknown;
-            }
-
-            callMethod = resolution.Match;
         }
         else
         {
@@ -6611,15 +5996,7 @@ internal partial class TypeChecker
         if (callMethod == null)
             return null;
 
-        // The call site writes no receiver, so `self` is not one of its arguments — the same
-        // skipLeading rule the member seam applies when it types `obj.m` as a FunctionType.
-        var selfOffset = callMethod.Parameters.Count > 0
-                         && callMethod.Parameters[0].Name == PythonNames.Self ? 1 : 0;
-        var parameters = selfOffset == 0
-            ? (IReadOnlyList<ParameterSymbol>)callMethod.Parameters
-            : callMethod.Parameters.Skip(selfOffset).ToList();
-
-        ValidateCallArguments(call, parameters, argTypes, kwargTypes, totalArgCount,
+        ValidateCallArguments(call, ParametersWithoutSelf(callMethod), argTypes, kwargTypes, totalArgCount,
             clrParameterNames: callMethod.ClrMethodName != null);
 
         var returnType = callMethod.ReturnType ?? SemanticType.Void;
@@ -6708,8 +6085,7 @@ internal partial class TypeChecker
             var message = FormatSpecGrammar.Validate(specLiteral.Value, operand);
             if (message != null)
             {
-                AddError(message, specLiteral.LineStart, specLiteral.ColumnStart,
-                    code: DiagnosticCodes.SemanticOverflow.InvalidFormatSpecification, span: specLiteral.Span);
+                AddError(message, specLiteral, code: DiagnosticCodes.SemanticOverflow.InvalidFormatSpecification);
             }
         }
     }
@@ -6786,8 +6162,7 @@ internal partial class TypeChecker
             var message = FormatSpecGrammar.Validate(spec, formatOperand);
             if (message != null)
             {
-                AddError(message, template.LineStart, template.ColumnStart,
-                    code: DiagnosticCodes.SemanticOverflow.InvalidFormatSpecification, span: template.Span);
+                AddError(message, template, code: DiagnosticCodes.SemanticOverflow.InvalidFormatSpecification);
                 break;
             }
         }
@@ -6795,8 +6170,8 @@ internal partial class TypeChecker
 
     /// <summary>SPY0613 at the template literal: <paramref name="field"/> cannot be bound because <paramref name="reason"/>.</summary>
     private void ReportUnboundFormatField(StringLiteral template, string field, string reason)
-        => AddError($"format field '{field}' cannot be bound: {reason}", template.LineStart, template.ColumnStart,
-            code: DiagnosticCodes.SemanticOverflow.FormatFieldCannotBeBound, span: template.Span);
+        => AddError($"format field '{field}' cannot be bound: {reason}", template,
+            code: DiagnosticCodes.SemanticOverflow.FormatFieldCannotBeBound);
 
     /// <summary>
     /// The argument bound to <paramref name="parameters"/>[<paramref name="index"/>]: the
@@ -6861,12 +6236,11 @@ internal partial class TypeChecker
             call.LineStart, call.ColumnStart,
             code: DiagnosticCodes.Info.FunctoolsPartialPlaceholderHint);
 
-        if (call.Arguments.IsDefaultOrEmpty || call.Arguments.Length == 0)
+        if (call.Arguments.IsDefaultOrEmpty)
         {
             AddError(
                 "functools.partial() requires at least one argument (the target callable)",
-                call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                span: call.Span);
+                call, code: DiagnosticCodes.Semantic.WrongArgumentCount);
             return SemanticType.Unknown;
         }
 
@@ -6874,7 +6248,6 @@ internal partial class TypeChecker
         var targetExpr = call.Arguments[0];
         var targetType = CheckExpression(targetExpr);
 
-        FunctionType? targetFunctionType = null;
         FunctionSymbol? targetFunctionSymbol = null;
 
         // Prefer FunctionSymbol when available (preserves parameter names for keyword fixing)
@@ -6884,15 +6257,7 @@ internal partial class TypeChecker
             targetFunctionSymbol = BareBindingOf(targetId) as FunctionSymbol;
         }
 
-        if (targetType is FunctionType ft)
-        {
-            targetFunctionType = ft;
-        }
-        else if (targetFunctionSymbol != null)
-        {
-            targetFunctionType = BuildFunctionTypeFromSymbol(targetFunctionSymbol);
-        }
-        else if (targetType is UnknownType)
+        if (targetFunctionSymbol == null && targetType is UnknownType)
         {
             // Error recovery — already emitted
             MarkExpressionAsErrorRecovery(call,
@@ -6900,13 +6265,11 @@ internal partial class TypeChecker
             return SemanticType.Unknown;
         }
 
-        if (targetFunctionType == null)
+        if (targetFunctionSymbol == null && targetType is not FunctionType)
         {
             AddError(
                 $"First argument to functools.partial() must be callable; got '{targetType.GetDisplayName()}'",
-                targetExpr.LineStart, targetExpr.ColumnStart,
-                code: DiagnosticCodes.Semantic.UndefinedFunction,
-                span: targetExpr.Span);
+                targetExpr, code: DiagnosticCodes.Semantic.UndefinedFunction);
             return SemanticType.Unknown;
         }
 
@@ -6927,22 +6290,34 @@ internal partial class TypeChecker
         // Compute remaining parameters:
         //   Positional fix consumes leading parameters in declaration order.
         //   Keyword fix removes parameters by name (requires FunctionSymbol for names).
+        // The spec below (#1520) carries them (name + resolved C# name + type, matching the result
+        // FunctionType's vector positionally) and the keyword fixes with their resolved C# parameter
+        // names. The emitter reads it verbatim — no Parameters walk, no name re-resolution at emit time.
         FunctionType resultType;
+        List<(string Name, string CSharpName, SemanticType Type)> remainingParameters;
         if (targetFunctionSymbol != null)
         {
-            resultType = ComputeResultTypeFromSymbol(targetFunctionSymbol, fixedPositionalCount,
+            var remaining = RemainingParametersOf(targetFunctionSymbol, fixedPositionalCount,
                 fixedKwargNames, targetExpr);
+            resultType = new FunctionType
+            {
+                ParameterTypes = remaining.Select(p => p.Type).ToList(),
+                ReturnType = targetFunctionSymbol.ReturnType,
+                OptionalParameterCount = remaining.Count(p => p.HasDefault),
+            };
+            remainingParameters = remaining
+                .Select(p => (p.Name, ResolveCSharpParameterName(p.Name, targetFunctionSymbol), p.Type))
+                .ToList();
         }
         else
         {
+            var targetFunctionType = (FunctionType)targetType;
             // FunctionType has no parameter names — keyword fixing is unsupported in this path
             if (fixedKwargNames.Count > 0)
             {
                 AddError(
                     "Keyword arguments to functools.partial() require the target to be a named function; consider using '_' placeholder syntax with explicit keyword arguments instead.",
-                    call.LineStart, call.ColumnStart,
-                    code: DiagnosticCodes.Semantic.TypeMismatch,
-                    span: call.Span);
+                    call, code: DiagnosticCodes.Semantic.TypeMismatch);
                 return SemanticType.Unknown;
             }
 
@@ -6952,44 +6327,16 @@ internal partial class TypeChecker
             {
                 AddError(
                     $"Too many positional arguments to functools.partial(); target accepts at most {targetFunctionType.ParameterTypes.Count} positional parameter(s).",
-                    call.LineStart, call.ColumnStart,
-                    code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                    span: call.Span);
+                    call, code: DiagnosticCodes.Semantic.WrongArgumentCount);
                 return SemanticType.Unknown;
             }
             resultType = computed;
+            remainingParameters = computed.ParameterTypes
+                .Select((type, i) => ($"__partial_arg{i}", NameMangler.ToCamelCase($"__partial_arg{i}"), type))
+                .ToList();
         }
 
         _semanticInfo.SetExpressionType(call, resultType);
-
-        // The full spec (#1520): remaining parameters (name + resolved C# name + type, matching
-        // the result FunctionType's vector positionally) and the keyword fixes with their resolved
-        // C# parameter names. The emitter reads this verbatim — no Parameters walk, no name
-        // re-resolution at emit time.
-        var remainingParameters =
-            new List<(string Name, string CSharpName, SemanticType Type)>(resultType.ParameterTypes.Count);
-        if (targetFunctionSymbol != null)
-        {
-            var parameters = targetFunctionSymbol.Parameters;
-            for (var i = Math.Min(fixedPositionalCount, parameters.Count); i < parameters.Count; i++)
-            {
-                var p = parameters[i];
-                if (fixedKwargNames.Contains(p.Name))
-                    continue;
-                if (remainingParameters.Count >= resultType.ParameterTypes.Count)
-                    break;
-                remainingParameters.Add((p.Name,
-                    ResolveCSharpParameterName(p.Name, targetFunctionSymbol),
-                    resultType.ParameterTypes[remainingParameters.Count]));
-            }
-        }
-        while (remainingParameters.Count < resultType.ParameterTypes.Count)
-        {
-            var syntheticName = $"__partial_arg{remainingParameters.Count}";
-            remainingParameters.Add((syntheticName,
-                NameMangler.ToCamelCase(syntheticName),
-                resultType.ParameterTypes[remainingParameters.Count]));
-        }
 
         var fixedKeywords = new List<(string CSharpName, int ArgumentIndex)>(call.KeywordArguments.Length);
         for (var i = 0; i < call.KeywordArguments.Length; i++)
@@ -7013,32 +6360,18 @@ internal partial class TypeChecker
     /// </summary>
     private static string ResolveCSharpParameterName(string sharpyName, FunctionSymbol? funcSymbol)
     {
-        if (funcSymbol?.ClrMethodName != null)
-        {
-            var camelName = NameMangler.ToCamelCase(sharpyName);
-            var match = funcSymbol.Parameters.FirstOrDefault(p => p.Name == sharpyName)
-                ?? funcSymbol.Parameters.FirstOrDefault(p => p.Name == camelName);
-            if (match != null)
-                return CSharpKeywords.EscapeIfNeeded(match.Name);
-        }
-        return NameMangler.ToCamelCase(sharpyName);
+        return funcSymbol?.ClrMethodName != null
+            && FindKeywordParameter(funcSymbol.Parameters, sharpyName) is { } match
+                ? CSharpKeywords.EscapeIfNeeded(match.Name)
+                : NameMangler.ToCamelCase(sharpyName);
     }
 
     /// <summary>
-    /// Builds a <see cref="FunctionType"/> from a <see cref="FunctionSymbol"/>, projecting
-    /// each parameter's resolved <see cref="SemanticType"/> into the parameter list.
+    /// The parameters a <c>functools.partial</c> call leaves open when the target is a named
+    /// <see cref="FunctionSymbol"/>. Positional fixing removes leading parameters; keyword fixing
+    /// removes parameters by name.
     /// </summary>
-    private static FunctionType BuildFunctionTypeFromSymbol(FunctionSymbol funcSymbol)
-    {
-        return FunctionType.FromParameters(funcSymbol.Parameters, funcSymbol.ReturnType);
-    }
-
-    /// <summary>
-    /// Computes the result <see cref="FunctionType"/> for a <c>functools.partial</c> call when
-    /// the target is a named <see cref="FunctionSymbol"/>. Positional fixing removes leading
-    /// parameters; keyword fixing removes parameters by name.
-    /// </summary>
-    private FunctionType ComputeResultTypeFromSymbol(FunctionSymbol targetSymbol,
+    private List<ParameterSymbol> RemainingParametersOf(FunctionSymbol targetSymbol,
         int fixedPositionalCount, HashSet<string> fixedKwargNames, Expression targetExpr)
     {
         var parameters = targetSymbol.Parameters;
@@ -7047,51 +6380,20 @@ internal partial class TypeChecker
         {
             AddError(
                 $"Too many positional arguments to functools.partial(); '{targetSymbol.Name}' accepts at most {parameters.Count} positional parameter(s).",
-                targetExpr.LineStart, targetExpr.ColumnStart,
-                code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                span: targetExpr.Span);
-            fixedPositionalCount = parameters.Count;
+                targetExpr, code: DiagnosticCodes.Semantic.WrongArgumentCount);
         }
 
-        var knownNames = new HashSet<string>(parameters.Count, System.StringComparer.Ordinal);
-        for (var i = 0; i < parameters.Count; i++)
-        {
-            knownNames.Add(parameters[i].Name);
-        }
         foreach (var kwName in fixedKwargNames)
         {
-            if (!knownNames.Contains(kwName))
+            if (!parameters.Any(p => p.Name == kwName))
             {
                 AddError(
                     $"functools.partial(): '{targetSymbol.Name}' has no parameter named '{kwName}'",
-                    targetExpr.LineStart, targetExpr.ColumnStart,
-                    code: DiagnosticCodes.Semantic.UnknownKeywordArgument,
-                    span: targetExpr.Span);
+                    targetExpr, code: DiagnosticCodes.Semantic.UnknownKeywordArgument);
             }
         }
 
-        var remaining = new List<SemanticType>();
-        var optionalCount = 0;
-        for (var i = fixedPositionalCount; i < parameters.Count; i++)
-        {
-            var p = parameters[i];
-            if (fixedKwargNames.Contains(p.Name))
-            {
-                continue;
-            }
-            remaining.Add(p.Type);
-            if (p.HasDefault)
-            {
-                optionalCount++;
-            }
-        }
-
-        return new FunctionType
-        {
-            ParameterTypes = remaining,
-            ReturnType = targetSymbol.ReturnType,
-            OptionalParameterCount = optionalCount,
-        };
+        return parameters.Skip(fixedPositionalCount).Where(p => !fixedKwargNames.Contains(p.Name)).ToList();
     }
 
     /// <summary>
@@ -7250,12 +6552,8 @@ internal partial class TypeChecker
 
         // A static call through a type name (`Console.write_line(...)`, `system.io.Directory.enumerate_files(...)`)
         // reaches a different resolver with a different receiver; this seam is about instance members.
-        if (_semanticInfo.IsTypeReference(memberAccess.Object)
-            || (memberAccess.Object is Identifier staticId
-                && _semanticInfo.GetIdentifierSymbol(staticId) is TypeSymbol))
-        {
+        if (ReceiverDenotesType(memberAccess.Object))
             return;
-        }
 
         // `obj?.method()` binds the member on the underlying type, which is what the member seam
         // itself looked the call up on.
@@ -7317,16 +6615,12 @@ internal partial class TypeChecker
             return;
         }
 
-        switch (ProbeClrExtensionCall(
-            call, memberAccess.Member, receiverType, reflectionType, args, memberDisplay))
+        if (!ProbeClrExtensionCall(
+                call, memberAccess.Member, receiverType, reflectionType, args, memberDisplay))
         {
-            case ClrExtensionProbe.NoCandidates:
-                // The reachable spelling does not answer for THIS receiver and these argument shapes,
-                // so the instance surface was the only binding after all.
-                ReportClrCallDecision(decision, args, memberDisplay, arityMessage);
-                return;
-            default:
-                return;
+            // The reachable spelling does not answer for THIS receiver and these argument shapes,
+            // so the instance surface was the only binding after all.
+            ReportClrCallDecision(decision, args, memberDisplay, arityMessage);
         }
     }
 
@@ -7451,11 +6745,8 @@ internal partial class TypeChecker
             // particular one the bridge collapsed to `object`, as the stdlib's
             // `trim_end(Path.DirectorySeparatorChar, ...)` arguments are — is the general check's,
             // which treats that collapse as the non-fact it is.
-            if (argument.Formal.ClrType != typeof(char) || argument.Node == null
-                || !argument.Type.Equals(SemanticType.Str))
-            {
+            if (argument.Formal.ClrType != typeof(char) || !argument.Type.Equals(SemanticType.Str))
                 continue;
-            }
 
             if (argument.Ordinal is { } ordinal)
                 indices.Add(ordinal);
@@ -7480,16 +6771,11 @@ internal partial class TypeChecker
                 continue;
             }
 
-            var position = argument.Keyword != null
-                ? $"Argument '{argument.Keyword}'"
-                : $"Argument {(argument.Ordinal ?? 0) + 1}";
             AddError(
-                $"{position} of '{memberDisplay}' takes a CLR 'char', which only a "
+                $"{DescribeClrSlot(argument)} of '{memberDisplay}' takes a CLR 'char', which only a "
                 + "single-character str literal converts to — Sharpy will not truncate a longer or "
                 + "computed str",
-                argument.Node.LineStart, argument.Node.ColumnStart,
-                code: DiagnosticCodes.Semantic.TypeMismatch,
-                span: argument.Node.Span);
+                argument.Node, code: DiagnosticCodes.Semantic.TypeMismatch);
         }
 
         return indices;
@@ -7535,24 +6821,8 @@ internal partial class TypeChecker
         return candidates;
     }
 
-
-
-
-
-
     private static bool IsClrParamsArray(System.Reflection.ParameterInfo parameter)
         => parameter.IsDefined(typeof(ParamArrayAttribute), inherit: false);
-
-    private static bool ClrConstructorArityFits(System.Reflection.ConstructorInfo ctor, int argCount)
-    {
-        var parameters = ctor.GetParameters();
-        var required = parameters.Count(p => !p.IsOptional && !IsClrParamsArray(p));
-        if (argCount < required)
-            return false;
-
-        return (parameters.Length > 0 && IsClrParamsArray(parameters[^1]))
-               || argCount <= parameters.Length;
-    }
 
     private static string DescribeClrConstructorArities(System.Reflection.ConstructorInfo[] ctors)
     {
