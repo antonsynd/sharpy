@@ -341,4 +341,10 @@ internal sealed record IrOptionalWalrusStore(
     OptionalType WrapAs,
     SemanticType? Type,
     TextSpan Span,
-    ImmutableArray<IrNode> Children) : IrExpression(Type, Span, Children);
+    ImmutableArray<IrNode> Children) : IrExpression(Type, Span, Children)
+{
+    /// <inheritdoc/>
+    public override ImmutableArray<IrNode> Children => _value;
+
+    private readonly ImmutableArray<IrNode> _value = Children;
+}
