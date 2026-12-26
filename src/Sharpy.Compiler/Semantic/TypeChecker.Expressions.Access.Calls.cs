@@ -1994,7 +1994,7 @@ internal partial class TypeChecker
         // Builtin overloads resolve through the deterministic betterness chain (exact arity → fewer
         // type parameters → most specific), not registration-order first-match, so resolution is
         // order-independent (#1043). BuiltinRegistry registration order is no longer load-bearing.
-        var (matchingOverload, arityCandidates, isAmbiguous) = ResolveOverloadCore(
+        var (matchingOverload, arityCandidates, isAmbiguous, _) = ResolveOverloadCore(
             new OverloadResolutionContext(overloads!, totalArgCount, argTypes,
                 KeywordArgNames: kwNames, Call: call, KwargTypes: kwargTypes));
 
@@ -2663,28 +2663,28 @@ internal partial class TypeChecker
                 return typeSymbol;
 
             if (exportedSymbol is TypeAliasSymbol aliasSymbol
-                && aliasSymbol.TypeAnnotation != null)
+                && ResolveAliasTargetSymbol(aliasSymbol) is { } targetType)
             {
-                var expanded = _typeResolver.ResolveAliasTarget(aliasSymbol, AnnotationPosition.Value);
-                if (expanded is UserDefinedType { Symbol: TypeSymbol targetType })
-                {
-                    resolvedAlias = aliasSymbol;
-                    return targetType;
-                }
-                if (expanded is BuiltinType)
-                {
-                    var registryType = _symbolTable.BuiltinRegistry.GetType(aliasSymbol.TypeAnnotation.Name);
-                    if (registryType != null)
-                    {
-                        resolvedAlias = aliasSymbol;
-                        return registryType;
-                    }
-                }
+                resolvedAlias = aliasSymbol;
+                return targetType;
             }
         }
 
         return null;
     }
+
+    /// <summary>
+    /// The symbol of the type an alias names in value position, or null when it names no user type and
+    /// no registry type. The registry is asked for the name WRITTEN in the alias, not for the resolved
+    /// type's as the bare callee asks it, so an alias of an alias of a builtin is null here.
+    /// </summary>
+    private TypeSymbol? ResolveAliasTargetSymbol(TypeAliasSymbol alias)
+        => _typeResolver.ResolveAliasTarget(alias, AnnotationPosition.Value) switch
+        {
+            UserDefinedType { Symbol: TypeSymbol targetType } => targetType,
+            BuiltinType when alias.TypeAnnotation is { } written => _symbolTable.BuiltinRegistry.GetType(written.Name),
+            _ => null
+        };
 
     /// <summary>
     /// Resolves the object of a generic-instantiation index access (e.g., the <c>Box</c> in
@@ -4143,7 +4143,7 @@ internal partial class TypeChecker
     /// The count arm of <see cref="SelectInitializerOverload"/>: validates an overloaded
     /// constructor's arguments when exactly one overload can accept this many of them, and returns
     /// null otherwise (#1243) — several overloads accepting the count, or a variadic one, are
-    /// resolved by type in <see cref="SelectInitializerAmongArityPeers"/>, and none is SPY0354.
+    /// resolved by type in <see cref="SelectInitializerOverload"/>, and none is SPY0354.
     ///
     /// <para>When one arity fits, the user's intent is not in doubt, so a wrong argument there is
     /// exactly as diagnosable as it is for a single <c>__init__</c>.</para>
@@ -5602,7 +5602,7 @@ internal partial class TypeChecker
                         return true;
 
                     // A class with several `__init__` overloads accepting this count is an overload
-                    // set too — SelectInitializerAmongArityPeers resolves it by type (#1721).
+                    // set too — SelectInitializerOverload resolves it by type (#1721).
                     return bareCallee.Bound is TypeSymbol constructed
                         && IsUnresolvedSet(InitializerOverloadsOf(constructed), call);
                 }
