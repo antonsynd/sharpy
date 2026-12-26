@@ -131,9 +131,7 @@ internal partial class TypeChecker
         AddError(
             $"'{receiverTypeSymbol.Name}.{memberAccess.Member}' is not supported; use the bare form "
             + $"'{memberAccess.Member}(...)' instead, which infers its type from the assignment target",
-            memberAccess.LineStart, memberAccess.ColumnStart,
-            code: DiagnosticCodes.SemanticOverflow.QualifiedTaggedUnionConstructor,
-            span: memberAccess.Span);
+            memberAccess, code: DiagnosticCodes.SemanticOverflow.QualifiedTaggedUnionConstructor);
         MarkExpressionAsErrorRecovery(memberAccess,
             ErrorRecoveryReason.AlreadyReported("SPY0608 qualified builtin tagged-union case"));
         return true;
@@ -291,8 +289,7 @@ internal partial class TypeChecker
             {
                 AddError(
                     $"Null conditional operator '?.' can only be used on nullable types, but got '{objectType.GetDisplayName()}'",
-                    memberAccess.LineStart, memberAccess.ColumnStart, code: DiagnosticCodes.Semantic.InvalidNullConditional,
-                    span: memberAccess.Span);
+                    memberAccess, code: DiagnosticCodes.Semantic.InvalidNullConditional);
                 return SemanticType.Unknown;
             }
         }
@@ -356,8 +353,7 @@ internal partial class TypeChecker
                 && !memberAccess.IsMemberBacktickEscaped)
             {
                 AddError("'None' is a literal, not a member of builtins — use the bare 'None' literal",
-                    memberAccess.LineStart, memberAccess.ColumnStart,
-                    code: DiagnosticCodes.Semantic.BuiltinsNoneLiteral, span: memberAccess.Span);
+                    memberAccess, code: DiagnosticCodes.Semantic.BuiltinsNoneLiteral);
                 MarkExpressionAsErrorRecovery(memberAccess,
                     ErrorRecoveryReason.AlreadyReported("builtins.None is a literal (SPY0214)"));
                 return SemanticType.Unknown;
@@ -694,8 +690,7 @@ internal partial class TypeChecker
 
             AddError(
                 $"Named tuple type '{tupleType.GetDisplayName()}' has no element '{memberAccess.Member}'",
-                memberAccess.LineStart, memberAccess.ColumnStart, code: DiagnosticCodes.Semantic.UndefinedMember,
-                span: memberAccess.Span);
+                memberAccess, code: DiagnosticCodes.Semantic.UndefinedMember);
             return SemanticType.Unknown;
         }
 
@@ -872,9 +867,7 @@ internal partial class TypeChecker
                     : $"a tuple has no member '{memberAccess.Member}'; to convert, use 'list(t)'";
                 AddError(
                     $"Type '{unmTuple.GetDisplayName()}' has no member '{memberAccess.Member}' — {steer}",
-                    memberAccess.LineStart, memberAccess.ColumnStart,
-                    code: DiagnosticCodes.Semantic.UndefinedMember,
-                    span: memberAccess.Span);
+                    memberAccess, code: DiagnosticCodes.Semantic.UndefinedMember);
                 return SemanticType.Unknown;
             }
         }
@@ -1218,10 +1211,7 @@ internal partial class TypeChecker
             : " — a Sharpy builtin exposes its Sharpy names only";
 
         AddError(message,
-            memberAccess.LineStart, memberAccess.ColumnStart,
-            code: DiagnosticCodes.Semantic.UndefinedMember,
-            span: memberAccess.Span,
-            data: SuggestionData(steer));
+            memberAccess, code: DiagnosticCodes.Semantic.UndefinedMember, data: SuggestionData(steer));
         return SemanticType.Unknown;
     }
 
@@ -1312,9 +1302,7 @@ internal partial class TypeChecker
         var steer = SharpyReceiverSpelling.EscapedAbsentSteer(receiverExpr, memberAccess.Member);
         AddError(
             $"Type '{receiverType.GetDisplayName()}' has no member '{memberAccess.Member}' — {steer}",
-            memberAccess.LineStart, memberAccess.ColumnStart,
-            code: DiagnosticCodes.Semantic.UndefinedMember,
-            span: memberAccess.Span,
+            memberAccess, code: DiagnosticCodes.Semantic.UndefinedMember,
             data: SuggestionData($"{receiverExpr}.{memberAccess.Member}"));
         return SemanticType.Unknown;
     }
@@ -1532,9 +1520,7 @@ internal partial class TypeChecker
     {
         AddError(
             $"'{memberAccess.Member}' is a CLR method group; call it, or wrap it in a lambda",
-            memberAccess.LineStart, memberAccess.ColumnStart,
-            code: DiagnosticCodes.Semantic.AmbiguousCallableReference,
-            span: memberAccess.Span);
+            memberAccess, code: DiagnosticCodes.Semantic.AmbiguousCallableReference);
         return SemanticType.Unknown;
     }
 
@@ -2321,9 +2307,7 @@ internal partial class TypeChecker
         AddError(
             $"'{memberAccess.Member}' is a Python collection method with no CLR equivalent "
             + $"on '{receiverDisplayName}'. Mapped verbs: {mapped}",
-            memberAccess.LineStart, memberAccess.ColumnStart,
-            code: DiagnosticCodes.Semantic.UndefinedMember,
-            span: memberAccess.Span);
+            memberAccess, code: DiagnosticCodes.Semantic.UndefinedMember);
         return true;
     }
 
@@ -2444,9 +2428,7 @@ internal partial class TypeChecker
 
             AddError(
                 $"Union '{typeSym.Name}' has no case '{memberAccess.Member}'",
-                memberAccess.LineStart, memberAccess.ColumnStart,
-                code: DiagnosticCodes.Semantic.UndefinedMember,
-                span: memberAccess.Span);
+                memberAccess, code: DiagnosticCodes.Semantic.UndefinedMember);
             return SemanticType.Unknown;
         }
 
@@ -2465,9 +2447,7 @@ internal partial class TypeChecker
                 AddError(
                     $"a generic type reference must be constructed; '{typeName}[...]' "
                     + "cannot be used as a value",
-                    memberAccess.LineStart, memberAccess.ColumnStart,
-                    code: DiagnosticCodes.Semantic.GenericTypeReferenceNotConstructed,
-                    span: memberAccess.Span);
+                    memberAccess, code: DiagnosticCodes.Semantic.GenericTypeReferenceNotConstructed);
                 return SemanticType.Unknown;
             }
 
@@ -2554,9 +2534,7 @@ internal partial class TypeChecker
                     + $"'{declaringInterface.Name}'. An interface constant is not inherited into an "
                     + $"implementing type's static surface — read it through the interface: "
                     + $"'{declaringInterface.Name}.{memberAccess.Member}'",
-                    memberAccess.LineStart, memberAccess.ColumnStart,
-                    code: DiagnosticCodes.Semantic.UndefinedMember,
-                    span: memberAccess.Span,
+                    memberAccess, code: DiagnosticCodes.Semantic.UndefinedMember,
                     data: SuggestionData($"{declaringInterface.Name}.{memberAccess.Member}"));
                 return SemanticType.Unknown;
             }
@@ -2674,10 +2652,7 @@ internal partial class TypeChecker
                     "heterogeneous (each position may have a different type, and the element type " +
                     "must be known at compile time). Use a literal index (e.g. t[0]), unpack the " +
                     "tuple (a, b = t), or iterate it — or use a list[T] if you need dynamic indexing.",
-                    indexAccess.Index.LineStart,
-                    indexAccess.Index.ColumnStart,
-                    DiagnosticCodes.Semantic.TupleNonConstantIndex,
-                    indexAccess.Index.Span);
+                    indexAccess.Index, code: DiagnosticCodes.Semantic.TupleNonConstantIndex);
                 return SemanticType.Unknown;
             }
 
@@ -2685,10 +2660,7 @@ internal partial class TypeChecker
             {
                 AddError(
                     $"Negative index {constIndex} is not supported for tuple positional access",
-                    indexAccess.Index.LineStart,
-                    indexAccess.Index.ColumnStart,
-                    DiagnosticCodes.Semantic.TupleNegativeIndex,
-                    indexAccess.Index.Span);
+                    indexAccess.Index, code: DiagnosticCodes.Semantic.TupleNegativeIndex);
                 return SemanticType.Unknown;
             }
 
@@ -2696,10 +2668,7 @@ internal partial class TypeChecker
             {
                 AddError(
                     $"Tuple index {constIndex} is out of range for tuple with {tupleType.ElementTypes.Count} elements",
-                    indexAccess.Index.LineStart,
-                    indexAccess.Index.ColumnStart,
-                    DiagnosticCodes.Semantic.TupleIndexOutOfRange,
-                    indexAccess.Index.Span);
+                    indexAccess.Index, code: DiagnosticCodes.Semantic.TupleIndexOutOfRange);
                 return SemanticType.Unknown;
             }
 
@@ -2832,9 +2801,7 @@ internal partial class TypeChecker
         AddError(
             $"{dunderName} of '{receiverType.GetDisplayName()}' does not accept a key of type "
             + $"'{keyType.GetDisplayName()}' (overloads: {TypeInferenceService.DescribeIndexerOverloads(overloads)})",
-            indexAccess.Index.LineStart, indexAccess.Index.ColumnStart,
-            code: DiagnosticCodes.Semantic.TypeMismatch,
-            span: indexAccess.Index.Span);
+            indexAccess.Index, code: DiagnosticCodes.Semantic.TypeMismatch);
     }
 
     /// <summary>

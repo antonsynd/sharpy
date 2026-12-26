@@ -213,8 +213,7 @@ internal partial class TypeChecker
         if (CannotInstantiateMessageOf(typeSymbol) is { } cannotInstantiate)
         {
             AddError(cannotInstantiate,
-                call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.AbstractInstantiation,
-                span: call.Span);
+                call, code: DiagnosticCodes.Semantic.AbstractInstantiation);
             return SemanticType.Unknown;
         }
 
@@ -232,8 +231,7 @@ internal partial class TypeChecker
         if (typeSymbol.Name == "slice" && totalArgCount == 0)
         {
             AddError("slice expected at least 1 argument, got 0",
-                call.LineStart, call.ColumnStart,
-                code: DiagnosticCodes.Semantic.WrongArgumentCount, span: call.Span);
+                call, code: DiagnosticCodes.Semantic.WrongArgumentCount);
             return new UserDefinedType { Symbol = typeSymbol, Name = typeSymbol.Name };
         }
 
@@ -271,7 +269,7 @@ internal partial class TypeChecker
                 {
                     AddError(
                         NotIterableDiagnostic.Message(singleArgType, $"{typeSymbol.Name}() argument"),
-                        call.LineStart, call.ColumnStart, code: NotIterableDiagnostic.Code, span: call.Span);
+                        call, code: NotIterableDiagnostic.Code);
                     return SemanticType.Unknown;
                 }
             }
@@ -288,8 +286,7 @@ internal partial class TypeChecker
             {
                 // Empty generic constructor with no type annotation — cannot infer type args
                 AddError($"Cannot infer type of empty {typeSymbol.Name} constructor; add a type annotation (e.g., x: {typeSymbol.Name}[...] = {typeSymbol.Name}())",
-                    call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.CannotInferType,
-                    span: call.Span);
+                    call, code: DiagnosticCodes.Semantic.CannotInferType);
                 return SemanticType.Unknown;
             }
             else if (call.Arguments.Length == 1 && call.KeywordArguments.Length == 0)
@@ -365,9 +362,7 @@ internal partial class TypeChecker
                     AddError(
                         $"Cannot infer type arguments for '{typeSymbol.Name}'; " +
                         $"use explicit syntax: {typeSymbol.Name}[{string.Join(", ", typeSymbol.TypeParameters.Select(tp => tp.Name))}](...)",
-                        call.LineStart, call.ColumnStart,
-                        code: DiagnosticCodes.Semantic.CannotInferGenericType,
-                        span: call.Span);
+                        call, code: DiagnosticCodes.Semantic.CannotInferGenericType);
                     ValidateDeferredInit(UnwrittenTypeParameterBinding(typeSymbol));
                     return SemanticType.Unknown;
                 }
@@ -428,8 +423,7 @@ internal partial class TypeChecker
             AddError(
                 $"'{typeSymbol.Name}(...)' takes no keyword arguments. "
                 + $"Pass the elements positionally (e.g. '{typeSymbol.Name}([...])').",
-                call.LineStart, call.ColumnStart,
-                code: DiagnosticCodes.Semantic.UnknownKeywordArgument, span: call.Span);
+                call, code: DiagnosticCodes.Semantic.UnknownKeywordArgument);
             return SemanticType.Unknown;
         }
 
@@ -438,8 +432,7 @@ internal partial class TypeChecker
             AddError(
                 "'dict(mapping, key=value)' is not supported: Sharpy does not model merging a "
                 + "mapping with keyword arguments. Build the dict and then assign the extra keys.",
-                call.LineStart, call.ColumnStart,
-                code: DiagnosticCodes.Semantic.UnknownKeywordArgument, span: call.Span);
+                call, code: DiagnosticCodes.Semantic.UnknownKeywordArgument);
             return SemanticType.Unknown;
         }
 
@@ -498,9 +491,7 @@ internal partial class TypeChecker
                 + $"'list(...)' for a runtime-length sequence, or a tuple literal when the arity is "
                 + $"known (e.g. '(a, b)').";
 
-        AddError(message, call.LineStart, call.ColumnStart,
-            code: DiagnosticCodes.Semantic.UnsupportedVariableArityTuple,
-            span: call.Span);
+        AddError(message, call, code: DiagnosticCodes.Semantic.UnsupportedVariableArityTuple);
         return SemanticType.Unknown;
     }
 }
