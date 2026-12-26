@@ -2,7 +2,7 @@
 
 NOT a plan. For every trial commit of `docs/process/plans/plan-961087.md`: what the inputs run of the statements it replaces, what its gate said, which mutants the recorder sees, and what the change costs in stack and memory. The work list is `docs/process/plans/notes-plan-961087-candidates.md`. The tables are written by script from the records; the accounts and the prose by hand.
 
-**Closed.** Every run named here is finished, but the whole-solution run with W10 ("Whole trees"), not yet read. Ci-5 recorded the base under line coverage with the final recorder, ci-6 the recorder against itself and each commit against the base, ci-7 and ci-8 the mutants, ci-9 to ci-11 the commit W10; all on throwaway branches `claude/sxa-ci-5` to `-11`.
+**Closed.** Every run named here is finished and read. Ci-5 recorded the base under line coverage with the final recorder, ci-6 the recorder against itself and each commit against the base, ci-7 and ci-8 the mutants, ci-9 to ci-11 the commit W10; all on throwaway branches `claude/sxa-ci-5` to `-11`.
 
 ## How it was measured
 
@@ -99,15 +99,18 @@ Net: product lines removed less lines added. Statements: covered / partly covere
 | `claude/sxa-lane` 25cb8daf3, the tree of `claude/sxa-lane2` d46ef610f | whole solution | 89,730 passed, 0 failed, 10 skipped (run 51931399450); Python tests green (run 51931401490) |
 | `claude/sxa-recorder` c9be478a9 | A/A of the base, all 41,418 inputs | 0/0/0 (run 51948672994) |
 | `claude/sxa-join` 0e6c903b7, the recorder and the lane joined | whole solution | 89,730 passed, 0 failed, 10 skipped (run 51959995779) |
-| `claude/sxa-q4b` 2b7534880 | the tests W10 edits: the fixture `decorators/deprecated_overload_imported_1438`, `CompilerAnalyzeTests`, `ModuleMemberResolutionFactTests` | 28 passed, 0 failed (local). The whole solution with W10 joined (`claude/sxa-join2`, run 52003414031) is not yet read; the tree differs from d46ef610f in comments of tests only |
+| `claude/sxa-q4b` 2b7534880 | the tests W10 edits: the fixture `decorators/deprecated_overload_imported_1438`, `CompilerAnalyzeTests`, `ModuleMemberResolutionFactTests` | 28 passed, 0 failed (local). The tree differs from d46ef610f in comments of tests only |
+| `claude/sxa-join2` bc9a2edf6, the recorder and the lane with W10 joined | whole solution | 89,730 passed, 0 failed, 10 skipped (run 52003414031); Python tests green (run 52003416854) |
 
 Local comparisons of the lane with the base, claims of the reviewers' log, not repeated here: 213 fixtures and 252 probe files through the CLI, 0 differ; 4,074 programs in one process, 2 differ, and both alternate between the same two outputs at the base too.
 
 Random programs, measured by the first pass @ ac0190a34, base against d46ef610f: 420 files with 42,000 random calls through `emit diagnostics`: the same diagnostics; three files end on both sides in the same internal error, a known defect. The 4,492 functions without an error again through `emit csharp`: the same C# for 239 files with 2,336 of them, the same refusal for the others. Hover at 130 positions: the same text.
 
+Programs written against the accounts below and against the ten commits with the riskiest orders, by the second pass @ 797a2d749, base against 2b7534880: 24 programs and 17 cut down until the base accepts them or nearly so, through `emit diagnostics`, `emit csharp` and `run`: the same output, but for the random names of temporary files. Hover at 65 positions: the same text.
+
 ## Partial and unreached statements
 
-46 partly covered and 80 unreached statements, over all commits. Neighbours with one account share a row. **DEAD** by proof is a reading of the code, not a measurement. **NOT FOUND** is live code that no program of the recorder reaches. The first pass @ ac0190a34 read each account against the source at the base and refuted none; "dead" stays a reading. That the two walks of the base classes in G1.1 agree is known by reading only. Files are relative to `src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.`, lines @ 79f3e3d0e.
+46 partly covered and 80 unreached statements, over all commits. Neighbours with one account share a row. **DEAD** by proof is a reading of the code, not a measurement. **NOT FOUND** is live code that no program of the recorder reaches. The first pass @ ac0190a34 read each account against the source at the base and refuted none. The second pass @ 797a2d749 put a mark at every unreached DEAD statement, and at the arms of ten partial ones, in a copy of the base and ran its 41 files against it, among them user classes under .NET classes, open and closed generics two levels deep, exceptions and a refused enum base for the two walks of the base classes in G1.1: no mark was hit, while three marks on live statements beside them were. So "dead" is a reading that programs written against it did not refute. Files are relative to `src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.`, lines @ 79f3e3d0e.
 
 | Base statement | Text | Coverage | Commits | Account |
 |---|---|---|---|---|
@@ -199,7 +202,7 @@ Random programs, measured by the first pass @ ac0190a34, base against d46ef610f:
 | `Access.cs:1044` | `return null;` | unreached | G1.1 | DEAD: one caller, Access.cs:751, inside the UserDefinedType block after `if (udt.Symbol.ClrType != null)` (500-584), every path of which returns (583). |
 | `Access.cs:1062` | `return Substitute(inheritedProperty.Type);` | unreached | G1.1 | DEAD: the caller (751) runs only after FindPropertyInHierarchy (643) found nothing; it walks the same base chain with the same predicate (Symbol.cs FindOwnProperty) as EnumerateBaseChain. |
 | `Access.cs:1067-1074` | `var selfOffset = inheritedMethod.Parameters.Count > 0` and 3 more | unreached | G1.1 | DEAD: `FindMethodInHierarchy` (`:714`) walks the same chain first; its hit returns at 740 |
-| `Access.cs:1077-1079` | `var inheritedField = definition.Fields.FirstOrDefault(f => f.Name == member);` and 1 more | unreached | G1.1 | DEAD: of the ancestors with a CLR type only a CLR enum gets `Fields` (`ModuleRegistry.cs:551-579`), and `NameResolver.cs:410-415` refuses an enum as a base |
+| `Access.cs:1077-1079` | `var inheritedField = definition.Fields.FirstOrDefault(f => f.Name == member);` and 1 more | unreached | G1.1 | DEAD: of the ancestors with a CLR type only a CLR enum gets `Fields` (`ModuleRegistry.cs:551-579`), and `NameResolver.cs:410-415` refuses an enum as a base. The look-up itself runs; its predicate and the return do not |
 | `Access.cs:1082-1083` | `if (definition.ClrType != null` | partial | G1.2 | DEAD half: `FindClrAncestor` answers only with a definition that has a CLR type. Both answers of `IsRefusedMember` run |
 | `Access.cs:1456-1458` | `case Discovery.ClrMemberResolution.Field field when field.ClrName == memberAccess.Member:` and 2 more | unreached | G1.8 | DEAD: the wrappers that `:1269-1284` lets through (list, dict, set, frozenset, frozendict, bytes, str, array) have no public instance field (reflection over Sharpy.Core and System.Private.CoreLib) |
 | `Access.cs:2011-2012` | `var selfOffset = method.Parameters.Count > 0 && method.Parameters[0].Name == PythonName...` | partial | G1.4 | NOT FOUND in the shipped libraries, as 513: a generic class of a referenced assembly with a method parameter named `self` runs it |
@@ -479,7 +482,7 @@ None of these is replaced without a reading: the ones a commit touches are in th
 
 ## Stack depth (D10)
 
-A claim of one measuring run, on `claude/sxa-lane`. The first pass @ ac0190a34 repeated twelve kinds of nesting through `emit diagnostics` in Debug: the tip accepts the same depth or more (method chain 594 -> 708), and eleven of the twelve stop at the parser's own limit first. Release, frames and allocations were not repeated. The stack of the compiling thread is painted first and the deepest changed word read afterwards, for 153 kinds of nesting, in Debug, in fully optimised Release and in tier-0 Release. Peaks repeat to 1.3 KB. **No kind overflows earlier at the tip, and no recursive frame of the checker is larger.** The parser refuses expressions nested deeper than 120 (SPY0119), so nested calls, lambdas and constructor references cannot overflow 8 MB; for those the bytes per level count.
+A claim of one measuring run, on `claude/sxa-lane`. The first pass @ ac0190a34 repeated twelve kinds of nesting through `emit diagnostics` in Debug: the tip accepts the same depth or more (method chain 594 -> 708), and eleven of the twelve stop at the parser's own limit first. The second pass @ 797a2d749 measured 35 kinds again with tools of its own, in Debug and optimised Release: what it repeated of the tables below came out within 5 bytes per level in Debug and 20 in Release. No kind takes more per level beyond that noise (nested `.select(lambda ...)` in Release reads 1,907 -> 1,936 over 12 levels, with a lower peak). `emit diagnostics` with the compiler in Release accepts 1007 -> 1213 method calls, 500 -> 612 curried calls and 2021 = 2021 fields. It also read the frames of the 50 or so methods on a cycle with `CheckExpression`, from 8 programs. The stack of the compiling thread is painted first and the deepest changed word read afterwards, for 153 kinds of nesting, in Debug, in fully optimised Release and in tier-0 Release. Peaks repeat to 1.3 KB. **No kind overflows earlier at the tip.** Two recursive frames of the checker are larger, and the frames around them shrink by more: `SelectInitializerOverload` in Debug (table below), and `CheckLambda` in optimised Release, 336 -> 352, where a nested lambda takes 1,952 -> 1,936 bytes per level. The parser refuses expressions nested deeper than 120 (SPY0119), so nested calls, lambdas and constructor references cannot overflow 8 MB; for those the bytes per level count.
 
 The largest depth accepted by the CLI, Debug, 8 MB main thread; the search stops within about 1 %:
 
@@ -529,6 +532,7 @@ Frames of recursive methods that differ, Debug, bytes, base -> tip:
 | `CheckMemberAccessCore` | 6,640 -> 4,896 | | `TryCheckTaggedUnionConstructor` | 2,240 -> 768 |
 | `CheckValuePositionReference` | 304 -> 224 | | `TryRefuseQualifiedBuiltinCase` | 384 -> 288 |
 | `ClassifyConstructorReference` | 1,040 -> 800 | | `TryResolveTypeSymbolFromMemberAccess` | 560 -> 432 |
+| `SelectInitializerOverload` | 176 -> 288 | | `SelectInitializerAmongArityPeers` | 240 -> gone, taken in by the former (G5.1) |
 | `CloseGenericCall` | new, 224 (G3.6) | | `ValidateFunctionSymbolCall` | 1,024 -> 816 |
 | `InferGenericReturnType` | 560 -> 256 | | `ClassifyBuiltinKeywordConstruction` | 736 -> 544, no longer recursive |
 
@@ -557,3 +561,5 @@ Every place that allocates what the base did not:
 | G4.4, G3.9, G6.7 | a short string; a short string; an iterator | per report | +28 bytes (G4.4); below the noise |
 
 At the tip, bytes per call and all commits together: `isinstance` +96, an overloaded method +31 to +96, a generic call +32 to +96, `sorted(x)` +152, `zip` +122, `sorted(key=)` and `max(key=)` +336, `functools.partial` +280 to +385. The largest savings: an ambiguous .NET call -60,600, a .NET instance call -8,300, a .NET static call -3,500.
+
+Measured again by the second pass @ 797a2d749 with tools of its own, base and tip on the same sequence of hash codes, so that the difference is exact; bytes per call at the tip, the same in Debug and optimised Release: `isinstance` +96, `min(a, b)` +72, an overloaded method +32, two matching overloads +56, a generic call +96, `sorted(x)` +152, `sorted(key=)` +336, `functools.partial` +280, a keyword of `super().__init__` +104, a generic call with a lambda -40 and by keyword -304, a plain call -24, a method and a field 0. The share of each commit, the .NET calls and the 4,122 fixtures were not repeated.
