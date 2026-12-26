@@ -1,0 +1,11 @@
+# Accepted: a waiting lambda whose return type is still open takes the type of its body, in one stage and in three.
+def ap[T, U](x: T, f: (T) -> U) -> U:
+    return f(x)
+
+def th[A, B, C](x: A, f: (A) -> B, g: (B) -> C, h: (C) -> str) -> str:
+    return h(g(f(x)))
+
+def main():
+    print(ap(3, lambda a: a % 2))
+    print(ap("a", lambda a: a.upper()))
+    print(th(2, lambda a: str(a), lambda b: len(b), lambda c: str(c + 1)))

@@ -1,0 +1,12 @@
+# Accepted: a call of an overloaded method types the parameter of the lambda around it by the first overload.
+class C:
+    def m(self, n: int) -> int:
+        return n
+
+    def m(self, s: str) -> str:
+        return s + "!"
+
+def main():
+    c = C()
+    f = lambda x: c.m(x)
+    print(f(3))

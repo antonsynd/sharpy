@@ -1,0 +1,12 @@
+# An untyped argument, by position or by keyword, silences the refusals and the ambiguity of a .NET call: SPY0200 only.
+from system.io import StreamReader, StringWriter
+from system.text import StringBuilder
+
+def main() -> None:
+    sb = StringBuilder()
+    sb.append(zzz.a)
+    sb.append(value=zzz.a)
+    sb.insert("a", value=zzz.a)
+    print(StreamReader("a", detect_encoding_from_byte_order_marks=zzz.a))
+    print(StreamReader(5, detect_encoding_from_byte_order_marks=zzz.a))
+    StringWriter().write(value=zzz.a)

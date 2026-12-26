@@ -1,0 +1,25 @@
+# SPY0343 for bodies that do not type the parameter: a call under `and`, a body or an operand in parentheses, two parameters with an outer variable
+# of the same name, an inherited method; the last half of an `and` does (SPY0222).
+def is_valid(n: int) -> bool:
+    return n > 0
+
+class B:
+    def m(self, n: int) -> int:
+        return n
+
+class C(B):
+    pass
+
+def main():
+    a = lambda x: is_valid(x) and is_valid(x)
+    b = lambda x: (x + 1)
+    c = lambda x: x + (3)
+    y: str = "a"
+    d = lambda x, y: x + y
+    z: str = "b"
+    e = lambda x, z: x * z
+    o = C()
+    f = lambda x: o.m(x)
+    g = lambda x: x + 1 and x + "s"
+    h = lambda x: x * 2 or x * 1.5
+    print(h(2.5))

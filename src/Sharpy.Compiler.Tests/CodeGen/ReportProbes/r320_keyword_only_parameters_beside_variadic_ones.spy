@@ -1,0 +1,15 @@
+# Which parameter an argument binds to when a keyword-only one stands before (SPY0371) or after (SPY0220) the variadic one.
+def f(a: int, *, b: int, *args: str) -> int:
+    return a
+
+
+class C:
+    def mk(self, a: int, *r: float, k: str = "s") -> int:
+        return a
+
+
+def main():
+    print(f(1, 2, "x", "y"))
+    c = C()
+    print(c.mk(1, 2.0, 3.0))
+    print(c.mk(1, 2.0, "a"))

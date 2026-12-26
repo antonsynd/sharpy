@@ -1,0 +1,23 @@
+# SPY0354 with the reasons of the candidates: a failed binding and a failed inference each give one, a repeated reason is told once.
+def f(x: int, y: int) -> int:
+    return x
+
+def f(a: int, b: str) -> str:
+    return "s"
+
+def g(x: int, y: int) -> int:
+    return x
+
+def g(x: int, y: str) -> str:
+    return "s"
+
+def h[T](x: list[T]) -> int:
+    return 1
+
+def h[T](x: dict[str, T]) -> int:
+    return 2
+
+def main() -> None:
+    f(1, x=2)
+    g(1, 2, w=3)
+    h(1)

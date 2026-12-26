@@ -1,0 +1,16 @@
+# SPY0353: each of two matches is better at one argument, so neither fewer type parameters nor a missing variadic parameter decides.
+def p[T](x: T, y: float) -> int:
+    return 1
+
+def p(x: float, y: int) -> int:
+    return 2
+
+def q(x: int, y: float, *r: int) -> int:
+    return 1
+
+def q(x: float, y: int, z: int = 0) -> int:
+    return 2
+
+def main() -> None:
+    p(1, 1)
+    q(1, 1)

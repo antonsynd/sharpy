@@ -1,0 +1,7 @@
+# A repeated keyword (SPY0235) of a .NET constructor counts as two arguments (SPY0224); in dict(..) each value has its own type and store.
+from system.numerics import Vector2
+
+def main():
+    print(Vector2(x=1.0, x=2.0))
+    c: dict[str, int8] = dict(a=1, a=2, b=300)
+    d = dict(a=None, a=1, b=None)
