@@ -41,7 +41,8 @@ public partial class EmittedCodeIdentityTests
             if (resolver is not null)
                 also.Add(resolver);
             if (model.IrCompilation is { } ir && model.SemanticInfo is { } info)
-                also.AddRange(ir.Modules.Select(m => RewrittenByEveryPass(m, model.GlobalSymbols, info)).Except(ir.Modules));
+                also.AddRange(ir.Modules.Select(m => RewrittenByEveryPass(m, model.GlobalSymbols, info))
+                    .Where(m => !ir.Modules.Any(was => ReferenceEquals(was, m))));
             (var facts, clrSymbols) = SemanticFacts.Of(model, also, Normalize, HalfMerged(diagnostics.GetAll()));
             text.Append(facts);
             foreach (var unit in model.Units.Values)
@@ -74,7 +75,8 @@ public partial class EmittedCodeIdentityTests
 
     /// <summary>
     /// The optimisation passes run only where a program asks for them, and few fixtures do. They are pure, so the
-    /// recorder runs all of them over every module that was lowered.
+    /// recorder runs all of them over every module that was lowered. A pass returns the same instance where it changes
+    /// nothing, so an equal module that is a new instance is recorded too.
     /// </summary>
     private static IrModule RewrittenByEveryPass(IrModule module, SymbolTable symbols, SemanticInfo info) =>
         IrPassManager.Default.Run(module, EveryPass, new IrRewriteContext(symbols, info));

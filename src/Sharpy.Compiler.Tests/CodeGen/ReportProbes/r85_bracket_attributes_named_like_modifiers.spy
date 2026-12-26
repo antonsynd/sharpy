@@ -1,0 +1,15 @@
+# A bracket attribute with the name of a modifier, on a method.
+class F:
+    @[final]
+    def m(self) -> None:
+        pass
+
+
+class S:
+    @[static]
+    def m(self) -> None:
+        pass
+
+
+def main() -> None:
+    print(1)
