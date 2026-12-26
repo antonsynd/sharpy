@@ -2,15 +2,15 @@
 
 NOT a plan. For every trial commit of `docs/process/plans/plan-961087.md`: what the inputs run of the statements it replaces, what its gate said, which mutants the recorder sees, and what the change costs in stack and memory. The work list is `docs/process/plans/notes-plan-961087-candidates.md`. The tables are written by script from the records; the accounts and the prose by hand.
 
-**Closed.** Every run named here is finished. Ci-5 recorded the base under line coverage with the final recorder, ci-6 the recorder against itself and each commit against the base, ci-7 and ci-8 the mutants; all on throwaway branches `claude/sxa-ci-5` to `-8`.
+**Closed.** Every run named here is finished, but the whole-solution run with W10 ("Whole trees"), not yet read. Ci-5 recorded the base under line coverage with the final recorder, ci-6 the recorder against itself and each commit against the base, ci-7 and ci-8 the mutants, ci-9 to ci-11 the commit W10; all on throwaway branches `claude/sxa-ci-5` to `-11`.
 
 ## How it was measured
 
 - **Coverage.** One full record of the base 79f3e3d0e under line coverage with the recorder at c9be478a9: 41,418 inputs, 15,552 units, `problems=0` (run 51948662254, `claude/sxa-ci-5`). A *statement* is a range of the coverage tool that touches a base line which the commit deletes or changes. *New* counts replaced lines that an earlier commit of the lane wrote: they have no base line, and the row of that commit accounts for them.
-- **Gate.** One job per commit compares a full record with that of the base, `differing/missing/problems`. All 71 commits, and the recorder against itself, read `inputs=41418 units=15552 differing=0 missing=0 problems=0` (run 51948672994, `claude/sxa-ci-6`).
-- **Scans.** The source-scanning classes and the unit tests of `Lowering/` and `Semantic/Validation/`, in the same job: tests passed, 1,717 of 1,717 for each of the 72. The filter leaves out `ScopeMeaningDifferentialTests` and `InitializerDependencyDifferentialTests`; the whole-solution runs below hold them.
+- **Gate.** One job per commit compares a full record with that of the base, `differing/missing/problems`. All 71 commits up to W9, and the recorder against itself, read `inputs=41418 units=15552 differing=0 missing=0 problems=0` (run 51948672994, `claude/sxa-ci-6`). W10 reads the same against `claude/sxa-q4-base` (ba1375b55), the recorder with the two fixture files of W10 (run 52002357061, `claude/sxa-ci-11`); against the plain base `differing=3`, all three on its own fixture: the hash of the file in the cache (`warm`, `edited`) and the text in the server's formatting answer (`lsp`) (run 52002353843, `claude/sxa-ci-10`).
+- **Scans.** The source-scanning classes and the unit tests of `Lowering/` and `Semantic/Validation/`, in the same job: tests passed, 1,717 of 1,717 for each of the 72 jobs of ci-6, and for W10 (ci-10). The filter leaves out `ScopeMeaningDifferentialTests` and `InitializerDependencyDifferentialTests`; the whole-solution runs below hold them.
 - **Mutants.** Locally each patch was built on its commit and the leg `wrong` (325 inputs) compared with the base. On CI each is its own commit on a commit of `claude/sxa-lane2`; it records five legs (`wrong`, `probes`, `a`, `c`, `d`: 4,885 inputs) and, if they are equal, all legs (run 51948720555, `claude/sxa-ci-7`). Three ran a second time (run 51959968704, `claude/sxa-ci-8`).
-- **Shas.** `claude/sxa-lane2` has the trees of `claude/sxa-lane` (25cb8daf3) and five corrected commit bodies. What ran on the older branch is said so; every sha in a table is of `claude/sxa-lane2`.
+- **Shas.** `claude/sxa-lane2` has the trees of `claude/sxa-lane` (25cb8daf3) and five corrected commit bodies. What ran on the older branch is said so; every sha in a table is of `claude/sxa-lane2`, but W10, which is one commit on top of it (`claude/sxa-q4b`).
 
 ## Per commit
 
@@ -89,6 +89,7 @@ Net: product lines removed less lines added. Statements: covered / partly covere
 | G7.4 | `60b134211` | 24 | 29 | 20 / 0 / 0 | 0 | 0/0/0 | 1717 |
 | G7.5 | `49524b7ef` | 11 | 20 | 10 / 1 / 0 | 0 | 0/0/0 | 1717 |
 | W9 | `d46ef610f` | 120 | 194 | 72 / 1 / 0 | 0 | 0/0/0 | 1717 |
+| W10 | `2b7534880` | 0 | 0 | 0 / 0 / 0 | 0 | 0/0/0, base with its fixture text | 1717 |
 | all | | 1627 | 2799 | 1496 / 49 / 105 | 27 | | |
 
 ## Whole trees
@@ -98,12 +99,15 @@ Net: product lines removed less lines added. Statements: covered / partly covere
 | `claude/sxa-lane` 25cb8daf3, the tree of `claude/sxa-lane2` d46ef610f | whole solution | 89,730 passed, 0 failed, 10 skipped (run 51931399450); Python tests green (run 51931401490) |
 | `claude/sxa-recorder` c9be478a9 | A/A of the base, all 41,418 inputs | 0/0/0 (run 51948672994) |
 | `claude/sxa-join` 0e6c903b7, the recorder and the lane joined | whole solution | 89,730 passed, 0 failed, 10 skipped (run 51959995779) |
+| `claude/sxa-q4b` 2b7534880 | the tests W10 edits: the fixture `decorators/deprecated_overload_imported_1438`, `CompilerAnalyzeTests`, `ModuleMemberResolutionFactTests` | 28 passed, 0 failed (local). The whole solution with W10 joined (`claude/sxa-join2`, run 52003414031) is not yet read; the tree differs from d46ef610f in comments of tests only |
 
 Local comparisons of the lane with the base, claims of the reviewers' log, not repeated here: 213 fixtures and 252 probe files through the CLI, 0 differ; 4,074 programs in one process, 2 differ, and both alternate between the same two outputs at the base too.
 
+Random programs, measured by the first pass @ ac0190a34, base against d46ef610f: 420 files with 42,000 random calls through `emit diagnostics`: the same diagnostics; three files end on both sides in the same internal error, a known defect. The 4,492 functions without an error again through `emit csharp`: the same C# for 239 files with 2,336 of them, the same refusal for the others. Hover at 130 positions: the same text.
+
 ## Partial and unreached statements
 
-46 partly covered and 80 unreached statements, over all commits. Neighbours with one account share a row. **DEAD** by proof is a reading of the code, not a measurement. **NOT FOUND** is live code that no program of the recorder reaches. Files are relative to `src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.`, lines @ 79f3e3d0e.
+46 partly covered and 80 unreached statements, over all commits. Neighbours with one account share a row. **DEAD** by proof is a reading of the code, not a measurement. **NOT FOUND** is live code that no program of the recorder reaches. The first pass @ ac0190a34 read each account against the source at the base and refuted none; "dead" stays a reading. That the two walks of the base classes in G1.1 agree is known by reading only. Files are relative to `src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.`, lines @ 79f3e3d0e.
 
 | Base statement | Text | Coverage | Commits | Account |
 |---|---|---|---|---|
@@ -243,7 +247,20 @@ None of these is replaced without a reading: the ones a commit touches are in th
 
 "Program" is the first one that shows it in the leg `wrong`, and how many others do; "Channel" is what changes there; "+n" counts further stores. For G1.3-m5, G2.2-m1 and G5.4-m1 both columns are from CI. "CI" gives the number of inputs that differ. Patches: on `claude/sxa-ci-7`, one commit per mutant; G3.8-m1 on `claude/sxa-ci-8`.
 
-**Seen in facts, IR or the log only, seven:** G1.3-m5, G1.8-m3, G2.6-m1, G3.1-m1, G3.2-m2, G3.5-m2, G5.4-m1. "Only" speaks of the legs that were recorded. `sharpyc emit hover` shows two of them: G3.1-m1 on r302 and G3.2-m2 on r305. What was tried in the CLI is in the notes, "What cannot be seen". Of two more is known:
+**Eight more, by the first pass @ ac0190a34,** one switch each in the joined tree 0e6c903b7, leg `wrong` (325 inputs). Seven are seen; the 209 verdicts were read again from the annotations of both runs.
+
+| Mutant | Candidate | What it breaks | Inputs that differ |
+|---|---|---|---|
+| V1 | G7.1 | a keyword no longer binds the first parameter that no position fills | 6 |
+| V2 | G5.1 | a construction with a count that no initializer accepts is no longer refused when the resolver still names a winner | 1 |
+| V3 | G5.11 | equal candidates of a constructor reference are listed twice | 1 |
+| V4 | G6.7 | a refused .NET argument is no longer marked for materialization | 0, and 0 of 4,560 more (`probes`, `a`, `c`, `d`): no mark is ever made there (notes, "What cannot be seen") |
+| V5 | G6.3 | an ambiguity among .NET extension methods is left open only if every candidate has an open type parameter, not if any has | 2 |
+| V6 | W9 | the refusal of a spread points at its value, not at the spread | 10 |
+| V7 | W9 | the refusal of a nullable .NET argument points at the call, not at the argument | 3 |
+| V8 | G7.2 | a lambda whose body failed takes its slot's type as return type, not Unknown | 8 |
+
+**Seen in facts, IR or the log only, seven:** G1.3-m5, G1.8-m3, G2.6-m1, G3.1-m1, G3.2-m2, G3.5-m2, G5.4-m1. "Only" speaks of the legs that were recorded. `sharpyc emit hover` shows two of them: G3.1-m1 on r302 and G3.2-m2 on r305. What the first pass tried in the CLI is in the notes, "What cannot be seen". Of two more is known:
 
 - **G1.3-m5** differs in 8 inputs, all in the leg `limits`, which stops after two errors, and only in `_errorRecoveryNodes`. Reading: past the limit `AddError` drops the report, so the error count does not rise and `CheckExpression` does not mark the node. The mark that G1.3 leaves with its caller is therefore needed. None of 614 commands on the 8 programs shows it.
 - **G5.4-m1** differs in 3 programs of the standard library's tests (`stdlib_heapq_merge_key`, `_reverse`, `_variadic_reverse`), in the binding ledger, the scopes and their ids. Reading: arguments are bound in another order, so their scopes open in another order. No input shows two reports in another order. The trial's log names one program outside the recorder for which `run` prints two SPY0202 the other way round; the base ends in SPY0909 on it too, but not with `--max-errors` 1 or 2. Both orders were run again: `HidA`, `HidB` at base and tip, `HidB`, `HidA` with the mutant.
@@ -462,7 +479,7 @@ None of these is replaced without a reading: the ones a commit touches are in th
 
 ## Stack depth (D10)
 
-A claim of one measuring run, on `claude/sxa-lane`; not repeated here. The stack of the compiling thread is painted first and the deepest changed word read afterwards, for 153 kinds of nesting, in Debug, in fully optimised Release and in tier-0 Release. Peaks repeat to 1.3 KB. **No kind overflows earlier at the tip, and no recursive frame of the checker is larger.** The parser refuses expressions nested deeper than 120 (SPY0119), so nested calls, lambdas and constructor references cannot overflow 8 MB; for those the bytes per level count.
+A claim of one measuring run, on `claude/sxa-lane`. The first pass @ ac0190a34 repeated twelve kinds of nesting through `emit diagnostics` in Debug: the tip accepts the same depth or more (method chain 594 -> 708), and eleven of the twelve stop at the parser's own limit first. Release, frames and allocations were not repeated. The stack of the compiling thread is painted first and the deepest changed word read afterwards, for 153 kinds of nesting, in Debug, in fully optimised Release and in tier-0 Release. Peaks repeat to 1.3 KB. **No kind overflows earlier at the tip, and no recursive frame of the checker is larger.** The parser refuses expressions nested deeper than 120 (SPY0119), so nested calls, lambdas and constructor references cannot overflow 8 MB; for those the bytes per level count.
 
 The largest depth accepted by the CLI, Debug, 8 MB main thread; the search stops within about 1 %:
 

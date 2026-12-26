@@ -1,21 +1,23 @@
 # Notes for plan-961087 — member access and calls in the type checker: the work list
 
-NOT a plan. This is the work list `docs/process/plans/plan-961087.md` decides over: 69 candidates between two shared commits (W0, W9), 71 commits, 1,627 product lines net. Each was proposed by a read-only reviewer (108 proposals), attacked by two skeptics who did not propose it (216 verdicts; one for behaviour, one for tests that pin the source), built as one commit, and joined into one lane on the base 79f3e3d0e. What the inputs run, the gate of every commit, the mutants, the depth and the allocations are in `docs/process/plans/coverage-plan-961087.md`.
+NOT a plan. This is the work list `docs/process/plans/plan-961087.md` decides over: 69 candidates and three shared commits (W0, W9, W10), 72 commits, 1,627 product lines net. Each was proposed by a read-only reviewer (108 proposals), attacked by two skeptics who did not propose it (216 verdicts; one for behaviour, one for tests that pin the source), built as one commit, and joined into one lane on the base 79f3e3d0e. W10 is no candidate: it corrects comments in tests, on the owner's ruling. What the inputs run, the gate of every commit, the mutants, the depth and the allocations are in `docs/process/plans/coverage-plan-961087.md`.
 
 | Branch | Holds |
 |---|---|
 | `claude/sxa-recorder` (c9be478a9) | the recorder's programs, T1: 3 commits on the base, tests only |
-| `claude/sxa-lane2` (d46ef610f) | the lane: W0, 69 candidates, W9; the tree that lands |
+| `claude/sxa-q4b` (2b7534880) | the lane: `claude/sxa-lane2` and W10; the tree that lands |
+| `claude/sxa-q4-base` (ba1375b55) | the recorder's tip with the two fixture files of W10: the base that W10 and the tip are compared with |
+| `claude/sxa-lane2` (d46ef610f) | W0, 69 candidates, W9: what the gates, the mutants and the coverage were measured on; the product tree that lands |
 | `claude/sxa-lane` (25cb8daf3) | the same trees with five commit bodies that were wrong; what was measured there holds |
 | `claude/sxa-g1` to `claude/sxa-g7` | the trial, one branch per group; history, superseded by the lane |
 | `claude/sxa-join` (0e6c903b7) | the recorder and the lane merged, for the whole-solution run |
-| `claude/sxa-ci-1` to `-8` | throwaway: recordings, gates, mutants |
+| `claude/sxa-ci-1` to `-11` | throwaway: recordings, gates, mutants |
 
 Fields. **Form**: what the commit does. **Sites**: line ranges @ 79f3e3d0e that it replaces, by script from the commit; a bare name `Access.cs` is `src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Access.cs` and so on for the other five files, any other name is in the same directory; "+n of this lane" counts lines that an earlier commit of the lane wrote. **Net**: product lines removed less lines added. **Differs**: what the copies did differently. **Trap**: the input or the order for which a careless form changes something. **Facts (D9)**: what a commit does near a write to `SemanticInfo`. **Census**: each edit with its D3 letter; "the line key" is the row of `ExplicitInterfaceKeyCensusTests` that is keyed by a line of `Access.Calls.cs`. **Dead (D7)**: why nothing is lost. **Allocation (D8)**, **Stack (D10)**: what a commit adds. A field that is absent has nothing to say. The mutants of each candidate, with the program that shows each, are in the coverage file.
 
 ## Order
 
-One lane, and its order is binding: W0, then the groups G1 to G7 in the order below, then W9. 39 of the 71 commits edit `Access.Calls.cs` and 21 edit `Access.cs`, so the groups cannot run side by side as those of slice 1 did. Later commits edit lines of earlier ones, across groups too: G4.6 the report of G2.11, G6.2 the calls of G6.1, W9 what is left everywhere.
+One lane, and its order is binding: W0, then the groups G1 to G7 in the order below, then W9, then W10. 39 of the 72 commits edit `Access.Calls.cs` and 21 edit `Access.cs`, so the groups cannot run side by side as those of slice 1 did. Later commits edit lines of earlier ones, across groups too: G4.6 the report of G2.11, G6.2 the calls of G6.1, W9 what is left everywhere.
 
 - **W0** (net -4): `ada533ded`, the overload that takes a node.
 - **G1**, member access (net 228): G1.1 `b331db38e`, G1.2 `1d6e31846`, G1.3 `8ef4b9d7c`, G1.4 `2228e2a04`, G1.5 `ef44ed78c`, G1.6 `4b5744d19`, G1.7 `b8d968a08`, G1.8 `fee205f8d`, G1.9 `bb55117f5`, G1.10 `56a42e05f`, G1.11 `06dcdc628`, G1.12 `0234dd3b9`.
@@ -26,10 +28,11 @@ One lane, and its order is binding: W0, then the groups G1 to G7 in the order be
 - **G6**, calls of .NET methods (net 210): G6.1 `5e9b5a7a6`, G6.2 `30e128678`, G6.3 `05b145742`, G6.4 `1209b6aeb`, G6.5 `06c2b93da`, G6.6 `29e6faf35`, G6.7 `d507bf205`.
 - **G7**, lambdas (net 162): G7.1 `b0c874bfa`, G7.2 `dc69cc699`, G7.3a `90aca3cfb`, G7.3b `772840bba`, G7.4 `60b134211`, G7.5 `49524b7ef`.
 - **W9** (net 120): `d46ef610f`, the remaining reports at a node.
+- **W10** (net 0): `2b7534880`, comments in tests that name removed code.
 
 ## Census edits
 
-Every edit of a test file, with its letter; five files, +19 −13. Paths are below `src/Sharpy.Compiler.Tests/`, lines @ 79f3e3d0e. Nothing else outside `src/Sharpy.Compiler/` changes. Read against the text of D3 in `docs/process/plans/plan-fc5ee1.md` and the owner's words for this slice (https://github.com/antonsynd/sharpy/pull/2977#issuecomment-8097697701): every edit fits (a), (b), (c) or (f); none needs (d) or (e), and none goes beyond.
+Every edit of a census, with its letter; five files, +19 −13. Paths are below `src/Sharpy.Compiler.Tests/`, lines @ 79f3e3d0e. Nothing else outside `src/Sharpy.Compiler/` changes but the four files of W10. Read against the text of D3 in `docs/process/plans/plan-fc5ee1.md` and the owner's words for this slice (https://github.com/antonsynd/sharpy/pull/2977#issuecomment-8097697701): every edit fits (a), (b), (c) or (f); none needs (d) or (e), and none goes beyond.
 
 | Commit | File | Edit | Letter |
 |---|---|---|---|
@@ -47,17 +50,21 @@ Every edit of a test file, with its letter; five files, +19 −13. Paths are bel
 | G7.3a | the same, `:428` | the row of `TryInferLambdaParamTypesFromBody` goes with its switch | (c) |
 | G1.4, G2.4 to G2.12, G3.1 to G3.4, G3.7, G3.9, G3.10, G7.5, W9 | `Semantic/ExplicitInterfaceKeyCensusTests.cs:76` | `Access.Calls.cs:2917` becomes `:2593` step by step, the same token | (b) |
 
+**W10 is no census edit.** It changes comments in four more files, +11 −17: `CompilerAnalyzeTests.cs`, `Semantic/ModuleMemberResolutionFactTests.cs`, and `main.spy` and `lib.spy` of `Integration/TestFixtures/decorators/deprecated_overload_imported_1438/`. It rests on the owner's ruling on Q4 (https://github.com/antonsynd/sharpy/pull/2977#issuecomment-8101248066), not on a letter of D3.
+
 Predicate, with `BASE` the merge base with `origin/dev`:
 
 ```bash
 git diff --name-status --no-renames "$BASE"...HEAD -- . ':!src/Sharpy.Compiler/*.cs' ':!docs/process/plans'
 ```
 
-prints `M` on the five files of this table, `M` on `EmittedCodeIdentityTests.cs` and `EmittedCodeIdentityTests.Inputs.cs`, and `A` below `src/Sharpy.Compiler.Tests/CodeGen/ReportProbes/`. Every other line is a failure.
+prints `M` on the five files of this table, `M` on the four files of W10, `M` on `EmittedCodeIdentityTests.cs` and `EmittedCodeIdentityTests.Inputs.cs`, and `A` below `src/Sharpy.Compiler.Tests/CodeGen/ReportProbes/`. Every other line is a failure.
 
 ## Scans: old place, new place
 
 For each scan the defect it looks for was planted at the base in the old place, and at the tip in the helper and in a new caller of it. The plants were read from the source tree or a copy of it; each group planted its own candidates at its own tip. T7 repeats the table on the final tree.
+
+Measured by the first pass @ ac0190a34, on the joined tree 0e6c903b7 and on the base: plants of nine kinds in six scan classes (type name, display key, interpolation, dispatch switch, bare callee, store seam, interface key). Every one was red but the four pairs of helper and scan below, all green; at the base the three of those pairs that were planted were red. Control without a plant: 65 of 65 passed.
 
 | Scan | Base, old place | Helper or merged method | New caller |
 |---|---|---|---|
@@ -81,7 +88,7 @@ For each scan the defect it looks for was planted at the base in the old place, 
 
 One job per commit on GitHub, on a throwaway branch `claude/sxa-ci-<n>`, never merged; its only file is a workflow (`git show origin/claude/sxa-ci-6 --stat`). It records the base once, records every commit, compares each with the base, and runs the source-scanning classes and the unit tests of `Lowering/` and `Semantic/Validation/`. Base and tip are recorded at the same checkout path, because the records contain it; on GitHub every job has the same one. `claude/sxa-lane2` starts at the base and does not hold the recorder, so ci-6 joins each of its commits with the recorder's tip by `git merge-tree --write-tree` and `git commit-tree`. On the lane that lands, T1 comes first and no join is needed; its tree is the joined one. The filter leaves out `ScopeMeaningDifferentialTests` and `InitializerDependencyDifferentialTests` (20 of 25 minutes): the whole-solution run holds them, and no candidate edits their tables. A recording takes about 14 minutes on a 4-core runner, a gated commit about 20.
 
-On ci-6 all 71 commits are green: 41,418 inputs, 0/0/0, and 1,717 of 1,717 tests in the scans.
+On ci-6 all 71 commits are green: 41,418 inputs, 0/0/0, and 1,717 of 1,717 tests in the scans. W10 is green on ci-11 (run 52002357061): 41,418 inputs, 0/0/0, against `claude/sxa-q4-base`, the base with the fixture text of W10; so is W9 joined with that text. Its scans: 1,717 of 1,717 (ci-10, run 52002353843). On the lane that lands, W10 and the tip need such a base: the merge base, T1 and the two fixture files of W10, nothing else. A commit up to W9 needs the plain one.
 
 Green is all of: `EMIT-IDENTITY ... differing=0 missing=0 problems=0` over the full input set, the scans `rc=0`, and the coverage row of the commit accounted for. A partial comparison gates nothing.
 
@@ -102,14 +109,15 @@ A/A: the new programs recorded twice in two processes, 0/0/0 (commit bodies). Th
 What no run of this slice shows. For these the evidence is reading, or a measurement of its own, and T7 repeats the reading.
 
 - **Release only.** The recorder is a Debug build. An empty name in backticks stops a Debug build at an assertion (#2916). Three programs stop the base at the assertion of `Access.Calls.cs:2422`; none can be an input.
-- **Stack depth and allocation.** No record holds them. They were measured apart, once, on the joined lane (coverage file); no test guards them.
+- **Stack depth and allocation.** No record holds them. They were measured apart, once, on the joined lane; the first pass repeated twelve kinds of nesting in Debug (coverage file). No test guards them.
 - **Order.** The order of two reports that no input draws together. G5.4-m1 binds all overloads before it checks the first; the recorder sees that in the scopes and the binding ledger of three `heapq` programs, and no input shows two reports change places. The one program known to show it is no input: without an error limit it ends in an internal error, at the base too.
 - **Unreached statements.** Those a commit replaces are in the coverage file with an account each: dead by proof, which is a reading, or not found.
 - **Seen by the recorder, by few outputs.** Mutants G1.3-m5, G1.8-m3, G2.6-m1, G3.1-m1, G3.2-m2, G3.5-m2 and G5.4-m1 change facts, IR or the debug log only. Measured in the CLI, with a switch for each mutant in the final tree: `diagnostics`, `run` and `csharp`, each without a limit and with `--max-errors` 1, 2 and 3, the trace log (sorted, since files are analysed in parallel) and `emit hover`.
   - **Shown on an input:** G3.1-m1 (r302, hover on `over` in `over("a")`: the signature of the first overload) and G3.2-m2 (r305, hover on the lambda: `<?>`).
   - **Shown on a program that is no input:** G5.4-m1. `run` and `emit csharp` print SPY0202 for `HidB` before `HidA`, also with `--max-errors` 2; with 1, `HidB` alone in place of `HidA`. With either limit base and tip end without the internal error. Nothing on the three `heapq` programs (hover on two of them).
   - **Not shown:** G1.3-m5 on its 8 programs (614 commands; outside r160 hover only on the lines that hold a node without its mark); G3.5-m2 on r310 (538 commands, every name and sign hovered) and on two programs written for it; G1.8-m3 on r362 (hover on 34 names); G2.6-m1 on r292 (hover on 21 names).
-- **A mark that is never made.** `RecordSequenceMaterialization` in `CheckClrBindingArguments` stays, but G6.7 rewrites the condition around it. A verifier's mutant that skips it for a refused argument is seen by none of 4,885 inputs (`wrong`, `probes`, `a`, `c`, `d`). Measured: these inputs run the statement 3,787 times, 43 of them for a refused argument, and no mark comes of it. Reading: `ClrTypeBridge.MapGenericType` stamps every generic formal with its .NET origin, and the method returns for a slot that has one. So the order that the comment there explains cannot be seen, and a change of the bridge would wake the statement unguarded. #1965 has a program where the missing copy ends in SPY0908.
+  - **Not tried** for any of the seven: the other answers of the language server, and the REPL. All of this was measured by the first pass @ ac0190a34, on the lane's product tree.
+- **A mark that is never made.** `RecordSequenceMaterialization` in `CheckClrBindingArguments` stays, but G6.7 rewrites the condition around it. A mutant of the first pass (V4, coverage file) that skips it for a refused argument is seen by none of 4,885 inputs (`wrong`, `probes`, `a`, `c`, `d`). Measured: these inputs run the statement 3,787 times, 43 of them for a refused argument, and no mark comes of it. Reading: `ClrTypeBridge.MapGenericType` stamps every generic formal with its .NET origin, and the method returns for a slot that has one. So the order that the comment there explains cannot be seen, and a change of the bridge would wake the statement unguarded. #1965 has a program where the missing copy ends in SPY0908.
 - **Seen by few inputs.** All 209 mutants are seen, G1.3-m5 only by 8 programs of the leg `limits`: past the error limit the report is dropped, and then only the mark that G1.3 leaves with its caller is there. A partial recording without that leg misses it.
 - **A referenced assembly.** A program of the recorder cannot name one. So the arms that need an F# library, a method with a parameter named `self`, a formal of type `Optional<T>` or an assembly with a missing dependency run on no input: the rows NOT FOUND of the coverage file.
 - **A warm build with an overloaded import** (#2114): the legs `warm` and `edited` do not hold this shape as a program that works.
@@ -173,7 +181,7 @@ Trial `4b5744d19` · **Net:** 20 · **Sites:** `Access.Calls.Overloads.cs`:1622;
 - **Trap:** the call seam needs the carve-out and gets it by default.
 - **Facts (D9):** the second arm wrote the type reference and the module member itself; the helper writes the same two.
 - **Census:** `DispatchSiteInventoryTests.BareCalleeLookupRoster`, the row of `CheckMemberAccessCore`, (c).
-- **Left stale:** the summary of `BuiltinsQualifiedCallee_RecordsTheRegistryType` in `ModuleMemberResolutionFactTests.cs` still tells of two arms: Q4.
+- **Left stale:** the summary of `BuiltinsQualifiedCallee_RecordsTheRegistryType` in `ModuleMemberResolutionFactTests.cs` tells of two arms; W10 corrects it.
 
 ### G1.7 — The empty `raise` test at an event access
 Trial `b8d968a08` · **Net:** 14 · **Sites:** `Access.cs`:686-693; `TypeChecker.Utilities.cs`:3145-3152
@@ -315,7 +323,7 @@ Trial `2e6837c4d` · **Net:** 50 · **Sites:** `Access.Calls.cs`:460,467-474,278
 - **Dead (D7):** the two bodies were equal token for token. The first returned null only before it resolved anything, and the second was called next with the same arguments.
 - **Facts (D9):** one of two equal calls of `SetIdentifierSymbol` goes with its method. G3.1-m1 is seen in facts only.
 - **Census:** the line key, (b).
-- **Left stale:** `CompilerAnalyzeTests.cs:606-619` and two comments of the fixture `decorators/deprecated_overload_imported_1438`: Q4.
+- **Left stale:** `CompilerAnalyzeTests.cs:606-619` and two comments of the fixture `decorators/deprecated_overload_imported_1438`; W10 corrects them.
 
 ### G3.2 — An overload context has its call's keywords
 Trial `e920b1ddf` · **Net:** 25 · **Sites:** `Access.Calls.Construction.cs`:107; `Access.Calls.Overloads.cs`:184-185,201,612; `Access.Calls.cs`:1476,1862-1872,1993,1999,2147,2151-2152,2746,2749-2750,2845,2848-2849,5924-5925,5928,6591,6595-6596
@@ -536,7 +544,7 @@ Trial `5a7e2dd3c` · **Net:** 11 · **Sites:** `Access.Calls.Overloads.cs`:1585-
 Trial `5e9b5a7a6` · **Net:** 25 · **Sites:** `Access.Calls.Clr.cs`:1056-1058,1063-1064,1075-1078,1082-1083,1089-1090,1097,1105,1118,1138; `Access.Calls.cs`:7538-7542,7546-7556
 
 - **Dead (D7):** `suppressRefusals` and `skipOrdinals` of `ReportClrCallDecision`: none of its five calls passes one. `ClrConstructorArityFits` has no caller.
-- **Kept apart:** `DescribeClrConstructorArities` and `DescribeClrArities` read a `params` mark differently: Q1.
+- **Kept apart:** `DescribeClrConstructorArities` and `DescribeClrArities` read a `params` mark differently: Q1, ruled no.
 
 ### G6.2 — A failing CLR candidate has one refusal
 Trial `30e128678` · **Net:** 83 · **Sites:** `Access.Calls.Clr.cs`:474-480,482-485,489-501,504,509,511-512,654-656,658-659,661-662,665,670-671,673-677,703,708,718,720,729-745,747,753,769,773,913-916,919,922-923,925-929,932-935,937-965,981,986,1100,1103-1104,1106-1110,1112,1114-1116,1119,1121-1135,1155; +2 of this lane
@@ -632,9 +640,19 @@ Trial `d46ef610f` · **Net:** 120 · **Sites:** `Access.Calls.Clr.cs`:1084-1085,
 - **Trap:** four calls gave the code by position; it is named there now (D5).
 - **Census:** the line key, (b).
 
+## W10 — comments in tests
+
+### W10 — Comments that name removed code
+Trial `2b7534880` · **Net:** 0 · **Sites:** none in the product; below `src/Sharpy.Compiler.Tests/`, @ 79f3e3d0e: `Semantic/ModuleMemberResolutionFactTests.cs`:244-247; `CompilerAnalyzeTests.cs`:609-618; `Integration/TestFixtures/decorators/deprecated_overload_imported_1438/main.spy`:3-4, `lib.spy`:2
+
+- **Form:** the summary of `BuiltinsQualifiedCallee_RecordsTheRegistryType` tells of one arm (G1.6); the scope note of `Analyze_SameFileOverloads_ResolveAgainstThePathlessEntryFile` no longer argues from the same-file guard and the resolver that G3.1 removed; the fixture names the resolver that answers now, and two line numbers in it, false at the base already, are gone.
+- **Rests on** the owner's ruling on Q4 (https://github.com/antonsynd/sharpy/pull/2977#issuecomment-8101248066), not on D3. Comments only: no code, no expected value, no line of the fixture moves or changes its length.
+- **Trap:** the fixture is an input of the recorder, and a comment in it too: its edit must keep each line's length, or the record differs (measured with an earlier form of this commit, 87ebadeea: ci-9, run 51996625975, 8 inputs. In five of them every offset after the comments moved; reading: in the other three, of the leg `variants`, another variant was drawn, because the draw goes by place). With equal lengths three inputs still differ from the plain base (ci-10, run 52002353843): `warm` and `edited` hold the hash of the file in the cache, `lsp` the text itself in the answer to a formatting request. So the base must hold the same comments: with them 0/0/0 (ci-11, run 52002357061).
+- **Census:** none.
+
 ## Dropped after a trial or a verdict
 
-Ids are those of the proposals, A1 to A13.
+Ids are those of the proposals, A1 to A13. Q1 to Q3 are the plan's owner decisions, all three ruled no.
 
 | Id | What | Why not |
 |---|---|---|
@@ -653,7 +671,7 @@ Ids are those of the proposals, A1 to A13.
 | A8.5, bind all first | one loop over the candidates | changes the order in which scopes open and can change the order of reports; it is mutant G5.4-m1, and the recorder sees it |
 | A8.6 | a receiver's type arguments, read in one place | net 10, needs the twin at `TypeInferenceService.cs:884-899`: Q2 |
 | A10.2, A13.5 | one phrase for the arity of a CLR method and a constructor | for an F# library with a `ParamArray` that is not last the text changes: Q1 |
-| A12.2 | the overload walk through `EnumerateTypeAndHierarchy` | an iterator per call; one verdict refuted it, the other left 2 of 9 lines: Q3 |
+| A12.2 | the overload walk through `EnumerateTypeAndHierarchy` | an iterator, one object for each method call that the checker resolves, and again when an argument is a lambda: 88 bytes in Debug, measured on the base's assembly, about 72 in Release, worked out from its fields. One verdict refuted it, the other left 2 of its 9 lines: Q3 (https://github.com/antonsynd/sharpy/pull/2977#issuecomment-8101557760) |
 
 ## Looked alike, and are not the same rule
 
@@ -685,11 +703,18 @@ False or on the wrong member at 79f3e3d0e and still there in the lane. Changing 
 - `Access.cs:2531-2547`, `Access.Calls.Overloads.cs:1077-1083`, `:1667-1683`, `:2549-2550`, `:3055-3066`, `Access.Calls.Construction.cs:415-431`, `Access.Calls.cs:3194-3203`, `:3993-4006`, `:4453-4461`: a summary that belongs to the next or to a moved method.
 - The summary of `CheckFunctoolsPartialCall` says that the fixed arguments are checked against the target's parameters; only the expressions are checked (a filed defect).
 - `TypeChecker.Expressions.cs:954-961`, a summary above the wrong method; the summary of `CheckNoneLiteral` (`:623`) tells of an expected type that the method does not read; `TypeChecker.Expressions.Operators.cs:3319`, "this helper has no caller yet".
-- Tests, made stale by this slice: `Semantic/ModuleMemberResolutionFactTests.cs:244-246` (G1.6), `CompilerAnalyzeTests.cs:606-619` and two comments of the fixture `decorators/deprecated_overload_imported_1438` (G3.1): Q4. `Semantic/StoreSeamConformanceTests.cs:79` names a method `TrySameArgumentOverloadRefusal` that does not exist, at the base too.
+- Tests: what this slice makes stale, W10 corrects. `Semantic/StoreSeamConformanceTests.cs:79` names a method `TrySameArgumentOverloadRefusal` that does not exist, at the base too.
 
 ## Seen for the other slices
 
 Not candidates yet: no skeptic has read them for that purpose. "Checked" means that the cited lines were read at 79f3e3d0e for this file; the rest is a reviewer's reading.
+
+**Copies of a rule of this slice, left for slices 3 and 4** (Q2, https://github.com/antonsynd/sharpy/pull/2977#issuecomment-8101248066). Checked at 79f3e3d0e; the numbers are what each would add to the net of its candidate.
+
+- `GenericReferenceResolver.cs:319-325`, the PascalCase rule for the exports of a .NET module (A1.11, net 11 with it, 3 without); `:1273-1283`, the membership loop (A3.3, 10); `:470-481` and `:1064-1077`, two absent-member reports (A2.1, not counted).
+- `TypeInferenceService.cs:884-899`, a receiver's type arguments (A8.6, 10).
+- `TypeChecker.Expressions.Literals.cs:858-864`, the refusal of a static format spec (A7.4, net 9 with it, 4 without).
+- `TypeChecker.Expressions.cs:1514-1532`, the synthetic module of a .NET namespace (A3.2, 6).
 
 **The other `TypeChecker*.cs` files**
 
