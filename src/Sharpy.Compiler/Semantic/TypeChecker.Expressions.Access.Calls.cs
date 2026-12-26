@@ -1033,27 +1033,7 @@ internal partial class TypeChecker
     /// and as a type argument.
     /// </summary>
     private static SemanticType? ResolveBuiltinPrimitiveTypeName(string name)
-    {
-        var direct = name switch
-        {
-            BuiltinNames.Int => SemanticType.Int,
-            BuiltinNames.Long => SemanticType.Long,
-            BuiltinNames.Float => SemanticType.Float,
-            BuiltinNames.Float32 => SemanticType.Float32,
-            BuiltinNames.Decimal => SemanticType.Decimal,
-            BuiltinNames.Double => SemanticType.Double,
-            BuiltinNames.Bool => SemanticType.Bool,
-            BuiltinNames.Str => SemanticType.Str,
-            _ => (SemanticType?)null
-        };
-        if (direct != null)
-            return direct;
-
-        var info = PrimitiveCatalog.GetByName(name);
-        if (info != null)
-            return TypeResolver.ClrTypeToSemanticType(info.ClrType);
-        return null;
-    }
+        => PrimitiveCatalog.GetByName(name) is { } info ? TypeResolver.ClrTypeToSemanticType(info.ClrType) : null;
 
     /// <summary>
     /// Message rendering only: best-effort textual rendering of a type-position expression for
