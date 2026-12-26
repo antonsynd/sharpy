@@ -181,8 +181,6 @@ internal partial class TypeChecker
     /// <param name="SkipSelfParam">If true, computes per-overload self offset (for instance methods).</param>
     /// <param name="TypeSubstitution">Optional function to substitute type parameters before comparison.</param>
     /// <param name="SkipUnknownTypes">If true, skip type comparison when either side is UnknownType.</param>
-    /// <param name="KeywordArgNames">Names of keyword arguments at the call site, used to filter out
-    /// overloads that lack matching parameter names (e.g., a params overload with no 'reverse' param).</param>
     /// <param name="ReceiverIsLeadingParameter">If true, a candidate whose leading parameter is not
     /// named <c>self</c> may still carry the receiver there, and it is identified by SHAPE — the
     /// arguments match the TRAILING parameters. Only the operator-dunder path sets this; see
@@ -198,7 +196,6 @@ internal partial class TypeChecker
         bool SkipSelfParam = false,
         Func<SemanticType, SemanticType>? TypeSubstitution = null,
         bool SkipUnknownTypes = false,
-        IReadOnlyCollection<string>? KeywordArgNames = null,
         FunctionCall? Call = null,
         bool ReceiverIsLeadingParameter = false,
         Dictionary<string, SemanticType>? KwargTypes = null,
@@ -609,7 +606,7 @@ internal partial class TypeChecker
         // survives" preserves existing error reporting for unknown keyword arguments (#1810).
         var candidateBindings = new Dictionary<FunctionSymbol, CandidateBinding>(
             ReferenceEqualityComparer.Instance);
-        if (context.KeywordArgNames is { Count: > 0 })
+        if (context.Call?.KeywordArguments.Length > 1)
         {
             var kwApplicable = new List<FunctionSymbol>();
             foreach (var o in arityCandidates)
@@ -1619,7 +1616,7 @@ internal partial class TypeChecker
             return null;
         return TryResolveBuiltinsQualifiedType(
             moduleType.Symbol, memberAccess.Member, memberAccess.IsMemberBacktickEscaped,
-            isCalleePosition: false);
+            leaveConversionsToOverloads: false);
     }
 
     /// <summary>
@@ -2080,7 +2077,7 @@ internal partial class TypeChecker
         }
 
         return overloads.Any(overload =>
-            SignatureSatisfiesTarget(ReferenceSignatureOf(overload, t => t), normalizedTarget));
+            SignatureSatisfiesTarget(ReferenceSignatureOf(overload), normalizedTarget));
     }
 
     /// <summary>
@@ -2395,7 +2392,7 @@ internal partial class TypeChecker
             return string.Empty;
 
         var signatures = overloads
-            .Select(overload => ReferenceSignatureOf(overload, t => t).GetDisplayName())
+            .Select(overload => ReferenceSignatureOf(overload).GetDisplayName())
             .Distinct()
             .ToList();
         return "Candidates:\n  " + string.Join("\n  ", signatures);
@@ -2820,13 +2817,29 @@ internal partial class TypeChecker
     private static FunctionType ReferenceSignatureOf(
         FunctionSymbol overload, Func<SemanticType, SemanticType> substitute)
     {
-        var selfOffset = overload.Parameters.Count > 0
-            && overload.Parameters[0].Name == PythonNames.Self
-            ? 1 : 0;
         var parameters = overload.Parameters.Select(p => p with { Type = substitute(p.Type) }).ToList();
         return FunctionType.FromParameters(
-            parameters, substitute(overload.ReturnType), skipLeading: selfOffset);
+            parameters, substitute(overload.ReturnType), skipLeading: LeadingSelfCount(overload));
     }
+
+    /// <summary>The same signature at the declared types.</summary>
+    private static FunctionType ReferenceSignatureOf(FunctionSymbol overload)
+        => FunctionType.FromParameters(
+            overload.Parameters, overload.ReturnType, skipLeading: LeadingSelfCount(overload));
+
+    /// <summary>
+    /// How many leading parameters the bound receiver occupies: 1 for a <c>self</c>, 0 for a module function,
+    /// a builtin or a CLR-discovered method, whose list has only the declared parameters. The overload
+    /// resolver's <see cref="ReceiverOffsetOf"/> is a wider rule, with an arm by shape.
+    /// </summary>
+    private static int LeadingSelfCount(FunctionSymbol callee)
+        => callee.Parameters.Count > 0 && callee.Parameters[0].Name == PythonNames.Self ? 1 : 0;
+
+    /// <summary>The parameters a call's arguments bind to: <c>self</c> is never one of them.</summary>
+    private static IReadOnlyList<ParameterSymbol> ParametersWithoutSelf(FunctionSymbol callee)
+        => LeadingSelfCount(callee) == 0
+            ? (IReadOnlyList<ParameterSymbol>)callee.Parameters
+            : callee.Parameters.Skip(1).ToList();
 
     /// <summary>
     /// Whether a candidate signature satisfies a partially-concrete target — like
