@@ -63,6 +63,7 @@ internal class ConversionOperatorValidator : ValidatingAstWalker
                 AddError(
                     $"Conversion operator '{funcDef.Name}' on '{typeName}': at least one of the parameter type or return type must be '{typeName}'",
                     funcDef, code: DiagnosticCodes.Validation.ConversionOperatorNoEnclosingType);
+                continue;
             }
 
             var pairKey = (paramTypeName, returnTypeName);
