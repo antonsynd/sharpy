@@ -379,7 +379,7 @@ internal class SignatureValidator : SemanticValidatorBase
         {
             // DiagnosticInterpolationScanTests finds the hole below by the ending of this name.
             if (param.Type is not { } annotatedType
-                || (annotatedType.IsOptional && annotatedType.TypeArguments.Length == 0 && typeNames.Contains(annotatedType.Name)))
+                || (annotatedType.IsOptional && typeNames.Contains(annotatedType.Name)))
                 return;
 
             AddError(_context,
