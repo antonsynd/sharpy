@@ -643,15 +643,8 @@ internal partial class TypeChecker
 
             // Resolve .invoke() on delegate types — Sharpy's `invoke` maps to C#'s `Invoke`.
             // This enables the event raise pattern: self.on_change?.invoke(self, args)
-            if (effectiveMember == "invoke" && udt.Symbol.TypeKind == TypeKind.Delegate)
-            {
-                var invokeMethod = TryGetDelegateInvokeMethod(memberLookupType);
-                if (invokeMethod != null)
-                {
-                    // Build a FunctionType from the delegate's Invoke signature
-                    return FunctionType.FromParameters(invokeMethod.Parameters, invokeMethod.ReturnType);
-                }
-            }
+            if (effectiveMember == "invoke" && TryGetDelegateInvokeMethod(memberLookupType) is { } invokeMethod)
+                return FunctionType.FromParameters(invokeMethod.Parameters, invokeMethod.ReturnType);
 
             // For null conditional method access, we don't wrap the FunctionType itself,
             // but the eventual call result should be nullable (handled in CheckFunctionCall)
@@ -693,15 +686,8 @@ internal partial class TypeChecker
         }
 
         // Resolve .invoke() on generic delegate types (e.g., EventHandler[T]?.invoke(...))
-        if (memberAccess.Member == "invoke" && memberLookupType is GenericType delegateGenericType
-            && delegateGenericType.GenericDefinition is { TypeKind: TypeKind.Delegate })
-        {
-            var invokeMethod = TryGetDelegateInvokeMethod(memberLookupType);
-            if (invokeMethod != null)
-            {
-                return FunctionType.FromParameters(invokeMethod.Parameters, invokeMethod.ReturnType);
-            }
-        }
+        if (memberAccess.Member == "invoke" && TryGetDelegateInvokeMethod(memberLookupType) is { } genericInvokeMethod)
+            return FunctionType.FromParameters(genericInvokeMethod.Parameters, genericInvokeMethod.ReturnType);
 
         // Resolve TaskType member access: task.result, task.is_completed, etc.
         // TaskType wraps System.Threading.Tasks.Task<T>, so resolve known properties directly.
