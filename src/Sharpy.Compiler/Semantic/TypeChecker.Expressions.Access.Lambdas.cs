@@ -551,20 +551,14 @@ internal partial class TypeChecker
         if (callee is Identifier funcId)
         {
             // N6 (plan-4f7aad D2): the binding the bare read denotes, the declared one under `global` / `nonlocal`.
-            var symbol = LookupBySpelling(funcId).Symbol;
-            if (symbol is FunctionSymbol fs)
-                funcParams = fs.Parameters;
+            funcParams = (LookupBySpelling(funcId).Symbol as FunctionSymbol)?.Parameters;
         }
-        else if (callee is MemberAccess memberAccess)
+        else if (callee is MemberAccess memberAccess
+            && TryResolveExpressionType(memberAccess.Object) is UserDefinedType { Symbol: { } receiverType })
         {
             // For method calls like obj.method(_, y), resolve the method
-            var objType = TryResolveExpressionType(memberAccess.Object);
-            if (objType != null)
-            {
-                var methodSymbol = TryResolveMember(objType, memberAccess.Member);
-                if (methodSymbol is FunctionSymbol fs)
-                    funcParams = fs.Parameters;
-            }
+            var member = memberAccess.Member;
+            funcParams = receiverType.Methods.FirstOrDefault(m => m.Name == member)?.Parameters;
         }
 
         if (funcParams == null)
@@ -699,24 +693,6 @@ internal partial class TypeChecker
             Identifier id => (LookupBySpelling(id).Symbol as VariableSymbol)?.Type,
             _ => null
         };
-    }
-
-    /// <summary>
-    /// Try to resolve a member symbol on a type.
-    /// Used for pre-inference of method call parameter types.
-    /// </summary>
-    private Symbol? TryResolveMember(SemanticType objType, string memberName)
-    {
-        TypeSymbol? typeSymbol = objType switch
-        {
-            UserDefinedType udt => udt.Symbol,
-            _ => null
-        };
-
-        if (typeSymbol == null)
-            return null;
-
-        return typeSymbol.Methods.FirstOrDefault(m => m.Name == memberName);
     }
 
 }
