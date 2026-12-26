@@ -1,6 +1,0 @@
-# The `x is TypeName` type test is retired (#1298). This fixture now pins the
-# SPY0349 refusal. The isinstance spelling remains the correct type test.
-
-def main() -> None:
-    xs: object = [1, 2, 3]
-    print(xs is list)
