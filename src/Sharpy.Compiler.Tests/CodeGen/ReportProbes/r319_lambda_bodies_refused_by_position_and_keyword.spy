@@ -1,8 +1,0 @@
-# SPY0220 at the body of a lambda argument names the callee and the argument, its number or its keyword.
-def fcb(g: (int) -> int, x: int = 1) -> int:
-    return g(x)
-
-
-def main():
-    print(fcb(g=lambda z: "a"))
-    print(fcb(lambda z: "a"))

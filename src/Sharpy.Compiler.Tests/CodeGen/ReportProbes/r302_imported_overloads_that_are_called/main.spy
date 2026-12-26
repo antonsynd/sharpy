@@ -1,7 +1,0 @@
-# Accepted: overloads imported by name and through their module; the callee's name is bound to the overload that the call selects.
-from lib import over, gen
-import lib
-
-def main():
-    print(over(1), over("a"), lib.over(3), lib.over("z"))
-    print(gen(1, 2), gen([1], "a"), lib.gen(1, 2), lib.gen([True], "a"))

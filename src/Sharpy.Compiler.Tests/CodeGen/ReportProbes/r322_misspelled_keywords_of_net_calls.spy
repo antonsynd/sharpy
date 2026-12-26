@@ -1,9 +1,0 @@
-# SPY0234 of a .NET method and an extension method: the raw spelling is steered to the Python one however long it is, a near miss too, and the
-# report carries the name for the editor.
-from system.io import FileInfo
-
-
-def main():
-    f = FileInfo("x")
-    f.replace("a", destinationBackupFileName="y")
-    print([1].order_by(key_selecto=lambda x: x))

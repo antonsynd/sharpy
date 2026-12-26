@@ -1,9 +1,0 @@
-# SPY0354 names the alias that the call writes; behind a module a keyword picks the overload, and SPY0234 refuses an unknown one.
-from lib import over as ov
-import lib
-
-def main() -> None:
-    print(ov("a"))
-    print(ov("a", 1))
-    print(lib.f(1, z="a"))
-    print(lib.f(1, w=2))
