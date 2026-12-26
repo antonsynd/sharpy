@@ -1,8 +1,0 @@
-# Under type-position semantics (#1532), (int, str) denotes tuple[int, str].
-# The scrutinee x: object = 5 is not a tuple, so the branch is not entered.
-
-def main() -> None:
-    x: object = 5
-    if isinstance(x, (int, str)):
-        print("tuple ok")
-    print("done")

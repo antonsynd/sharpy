@@ -1,0 +1,113 @@
+# Throwaway: broken compilers against the recorder. Lives only on claude/sxa-ci-* branches.
+name: SXA mutants
+on:
+  push:
+    branches: [ "claude/sxa-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  base:
+    name: base record
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "c9be478a9f8537cc865e917905c8754b5e42c97d", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - run: dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - name: Record
+      run: |
+        rec() { # out legs base
+          export SHARPY_EMIT_IDENTITY_OUT="$RUNNER_TEMP/$1"; unset SHARPY_EMIT_IDENTITY_LEGS SHARPY_EMIT_IDENTITY_PARTIAL SHARPY_EMIT_IDENTITY_BASE
+          [ -z "$2" ] || export SHARPY_EMIT_IDENTITY_LEGS="$2"
+          if [ -n "$3" ]; then export SHARPY_EMIT_IDENTITY_BASE="$RUNNER_TEMP/$3"; [ -z "$2" ] || export SHARPY_EMIT_IDENTITY_PARTIAL=1; fi
+          dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_" --logger "console;verbosity=normal" > "$RUNNER_TEMP/$1.log" 2>&1
+        }
+        rec small wrong,probes,c,d,a "" && rec full "" "" || { tail -60 "$RUNNER_TEMP"/*.log; exit 1; }
+        cat "$RUNNER_TEMP"/small/summary.txt "$RUNNER_TEMP"/full/summary.txt; grep -a "^recorded" "$RUNNER_TEMP"/*.log
+        tar -C "$RUNNER_TEMP" -cf - small full | zstd -T0 -3 -q -c > "$RUNNER_TEMP/base.tar.zst"
+    - uses: actions/upload-artifact@v7
+      with: { name: base-record, path: "${{ runner.temp }}/base.tar.zst", retention-days: 3, compression-level: 0, if-no-files-found: error }
+  mutants:
+    name: mutants ${{ matrix.job }}
+    needs: base
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - { job: "0", list: "G1.1-m1=015dbc5f37575dda6721fe369138c8126c2df7ef G1.6-m1=4602aaf6639cb9b2e24632017a9283ce25019b24 G2.2-m3=b96599feabbd3164ac8bb2898b46e7ec643f133e G3.10-m5=fa7ef80e51aff5d742c59a3f608c2d7840c1bfc5 G4.10-m2=00d2b9c3e408684d30feab66552f6204f3780629 G5.1-m4=6655eeace0f9ee03009cf884aaf3cc09b7b302a9 G5.8-m2=fb29f3e1b9076d7f61244cb5beb3e47aef28c383 G7.1-m3=1d44667643e2ae71873bf7f023f9a157ed9a2747" }
+        - { job: "1", list: "G1.1-m2=248b8f95a7f1df365ee39edab5aa6c8b8aa6b418 G1.6-m2=09d9870eeb8d3333e48f381f7d5e69522246118a G2.3-m1=c7fdfde4188721fe427ff4e81cbd08320cca858d G3.2-m1=9d3ae38ac8db3d89df3b985ccc7fff4ddefdbfc0 G4.2-m1=b43d1ebe8f38ca0f8d9ad7ed79ffc95ae8efb44e G5.10-m1=d9bc64838b7ae33de07249766713a128378bb376 G5.9-m1=9306dd630362bd219b58b33f1b85a85516f341fe G7.1-m4=ab999e756faee4e33f4ea6cadf367fbb2cbd824a" }
+        - { job: "2", list: "G1.1-m3=ab577e1772ad4ca69f38e1b3a2181c7dffa54931 G1.6-m3=7d5c8c27ed2114a99146b5ab6dd1e7d77242151f G2.3-m2=933d3d379952450496323a686809617a3db5b285 G3.2-m2=8e8bc724caaf5696a6db49e13086c158801f9759 G4.2-m2=4874351f2e9f1ec513818f3bd066c011c70abb63 G5.10-m2=327472b34d7a0e6d5dcb81efb29abe64e12e56ce G5.9-m2=dfd612db7c4a8b39b07f287fa9533bcd7b72d62e G7.1-m5=4748668c8c9959b83ac0c7745ccd20835e321c48" }
+        - { job: "3", list: "G1.10-m1=c88d6bde559b8b5d1a34f9fa41515c590300411b G1.7-m1=b4da96a30b28258d5d4e93090ad6dc17965519fd G2.4-m1=d27357b7fd3cc0528ca69e24ef49eed480ae1c0a G3.2-m3=b2365629358a8015018f04abba4d1b12a740d3be G4.2-m3=21c23946693dac6e170759a3c573285fdb3638a0 G5.11-m1=6b6c0442654219b17d26dc4411e058ece4c3c2df G6.1-m1=8eb526ed0c4d1e8bf3b99ee83acd25146c932a76 G7.1-m6=414bac446df3ec707a46060e827f1ff99efdf7cb" }
+        - { job: "4", list: "G1.10-m2=93aeeeaab239a7658e0be6842675d578f13fe68c G1.7-m2=63b829d417b8939dbfe0715a99e787560318c734 G2.4-m2=9c863529c42cc91aa660d6d2d3bdf73a8692a65a G3.3-m1=62ec8865d3824e1c1cbe0ca8d29a52745a910d35 G4.2-m4=6c3b631a79f240501d1d54dd6ad98f6ad4277bde G5.11-m2=d0389553fc652d868b396dfb3f95e9c05ce484fa G6.1-m2=f6392b5d089459fd0135f50592fdb09b4804c5ff G7.2-m1=8e17786c837e3f16d92ab57984b67e351d418e8a" }
+        - { job: "5", list: "G1.11-m1=5fb93e085d8fdba0ffe404a9f219ddb123abfad2 G1.8-m1=1063dfc6604239eaaaa7d4971a10b6db403d2899 G2.5-m1=f223ec87e2944de955c083d3bf8e674bac8693a7 G3.3-m2=ae5e2a6e3b983a92c6d583584d13d8ab47052def G4.3-m1=01de0483a2b9bfa3365628cee43b7bf40fb561d0 G5.12-m1=b583169e80ba4f1018ef9abc568f111124583be3 G6.1-m3=1d2624e45daa3e7743f6b3e372b64e089d762b1a G7.2-m2=b8c0c1e69e986e9785d36e56983f3d1eaea2c8d8" }
+        - { job: "6", list: "G1.11-m2=351cc29a72687d2ca1ba492b14b35c2eba04a30f G1.8-m2=2bb82222287b003f6c6621986dcc05e752697943 G2.5-m2=224ddd5591c1d081b0ab023901ae0f90cdc471f1 G3.3-m3=e652a06359c28ba16fec4bbaf1ec966a5f8d493b G4.3-m2=7583f1de9eb84123d59b3210913225dc39f216d8 G5.12-m2=7375d255a7789108e416009d6fcdbc00b1c74235 G6.2-m1=9c9b976e1ea1751163563fe5a7d762d93b255205 G7.2-m3=bd15d98d41e063f67c0b2b5647bab2a2a1313cab" }
+        - { job: "7", list: "G1.11-m3=ed71c9faac7a0f456ef2e08461264cfbdfa77791 G1.8-m3=f735a9cf07e242581cc081030264a32028951a5f G2.5-m3=c09d00d85999f6c0d1147a2af343906220ccfd33 G3.3-m4=905b4d9f180d05120cb9d065bc26695262e892b6 G4.3-m3=fae8a4b98b34d3b8ce75d59ce2525c16d43f9dc8 G5.12-m3=a0e363210f4d5b83b1ce8cd9cbf6bb9f6bab00da G6.2-m2=a10b42b73d31ab963890ecd65e3a05a36b38f4fb G7.2-m4=59109d76929e59a83b83195ca481196f264b1838" }
+        - { job: "8", list: "G1.11-m4=cc3b878a2aeae4689b2195ea5c31b7446111c0cd G1.9-m1=2d8fb2f899e7106ad3eb3ee905aba272c0398fec G2.6-m1=237d8bef3c0ccc9e6e123cc418ebdb0c32ca673b G3.4-m1=ba091271040660b9811d8f77ce5f212221a9a2a0 G4.4-m1=649a6b107859722b5f7f4a1b3a0b23c88d912e7d G5.13-m1=23991e6a3991f74e064482d55dcc4ced829d3afa G6.2-m3=0a71c68301ed2da22335d6250d26f88a28bc0b81 G7.3a-m1=86a8ae1282a2cafbf06790d2af8f6cb5901ce60d" }
+        - { job: "9", list: "G1.12-m1=a1ed895d311915e1fc247dbc400d59f9b9efb20c G1.9-m2=5695ba6e6af97ca6c106359e80a356e4a1850619 G2.6-m2=86e45c28d64fa6493508c9829e594c8fbd0dff0b G3.4-m2=9259795b55d7add1ca50b511fabad654653a8ad2 G4.4-m2=89d7da9de99c4a3c034a2f29be7fc8205a8f4536 G5.13-m2=7cf978fa30d4e4583e01d21d16c36f3e71212900 G6.2-m4=4bc03d32bdd3a769cf199d938403acedc25d4da8 G7.3a-m2=e11c175e7803b2f8b8eabb619f0b3872697f9682" }
+        - { job: "10", list: "G1.12-m2=3a723da6e2557bc892870d5118966066a2f0d583 G1.9-m3=4a57737572bd37ce1d6d1e3c6bd3aa1ce876dff9 G2.6-m3=01612ffd4be10c4401148a46e5483cce98782415 G3.4-m3=1704ff77aca7ed177d234aa7aeee5ffc40f7feb8 G4.4-m3=ad482cd37b4257794cda0491aafc73877b87544d G5.13-m3=e3bf8c955f51a254f9b3be1cbe5b96a3b6e74768 G6.2-m5=cf9ed3f1bd1b42f6620ffb7b3578fea9ac9cf410 G7.3b-m1=cfc37ccda958cc1d394c810b218d6ca0272259ea" }
+        - { job: "11", list: "G1.12-m3=789639f976deb154c81d42e1340dcf7dff3db62b G2.1-m1=744ed1ce226cdcd2fe482db2e42193f9c908ac92 G2.7-m1=6d2f10b90fbd28ca0e70e518aa5dfe0020643143 G3.4-m4=93d129df716c271866e6b0af213fea2eb67b9300 G4.5-m1=ad1fa96d97f6f314611b97a953a9832b67dfa557 G5.2-m1=3dad5e72fd2b17ebe55f5d8ca65b6588d43a525e G6.2-m6=4a7b76211bd26a389df0eaddc0492971005bae0f G7.3b-m2=ff8a99531cd5dc11a2e00a5536385bde2d4e19aa" }
+        - { job: "12", list: "G1.2-m1=04c93b2b60aae9c94e5c634db8e527feec03e2e2 G2.1-m2=c08e20e8cfea89607146b4fb62b6a39d9413d760 G2.7-m2=a5e871ffe45f00781400e0f3c7a83225d66daaba G3.5-m1=becd4284d3de5adaf0352888a58489b571e67d1b G4.5-m2=4a3e29299186dc6c847194f470bfc252a87d18a6 G5.2-m2=a959b03a0e4df7c8d43023f8d4a7b5afa248ca19 G6.3-m1=f9b2b29a05c3c2ec8dfe84099f59be7556227aaa G7.3b-m3=de2bd16a90f7ce2649a44bc05285f1e0fdc0e78d" }
+        - { job: "13", list: "G1.2-m2=21797046ed413b742b6891aca8ae31f57b1c107e G2.1-m3=301a199081a473c3e81fb1f18bf9acb4fdfe234e G2.7-m3=0f7c4082f1c3206a3822c399cc9424d1d2b47097 G3.5-m2=e3cea49576814b0315db65938550f77f5779c2cf G4.5-m3=dd93c2c21d7e0a9630c3d0841a843cbc8e5f17ff G5.3-m1=90307d32b7fb4450056109532895bdac28dc09d2 G6.3-m2=e757ff415081cd03c44dac6e641c53d6c8c21a0e G7.4-m1=25711257467f8e973162f40ea2c02c896011af5c" }
+        - { job: "14", list: "G1.3-m1=b3807f91057b9c1cdc81a1b138a62ea852021e7b G2.1-m4=0de89aa69216f415668fbb2419a7ca3404214276 G2.8-m1=aa8fe1fd1f47cbe0a355faad562a2ffb4a11a5ed G3.6-m1=cd3ff21ed1fb99c4cf551a1f7154d6319488bafa G4.6-m1=955c3984f3644e60afe9299d161c39d984dd2fda G5.3-m2=13284e523ea41e0fba6c2bd88e33d0036279f57a G6.4-m1=37b2c7bd991881853512f2e321bdb9ce1934bd7b G7.4-m2=ff688312b250b16996a68faf02b232fca1830e6f" }
+        - { job: "15", list: "G1.3-m2=0af7c5f6786ba22a0605d004b48fb154fbb651ca G2.1-m5=0a5bdf352e97a8e9849b6e1e3d48b4b0d8fb6809 G2.8-m2=96097c4576883fc9143e84461827539c34276489 G3.6-m2=c7108fa4c449b6bd623efaa776fdc6c872341170 G4.6-m2=e33e5d84f5ae36e8f84fc555433bf543d4008939 G5.4-m1=4b5a104cada07c334caa309b10825586b32376be G6.4-m2=8e160380ff12759efc7f8d571fc16c932198c4cc G7.5-m1=e68b0202a52d935896d8c7cec1a744a2ad57f402" }
+        - { job: "16", list: "G1.3-m3=12d77255d9e76cf4ed68ec4bd097a0f861b5916d G2.1-m6=690fb992d242f8879487abb6120f8f9cafe83452 G2.8-m3=491d24861311ad1c2a2fe4044dac8d2971463339 G3.6-m3=b333626ee134de7346b94f3f1df98f64dbf09342 G4.7-m1=209728979eb64d85e55753a6d1820e3a78d7d11c G5.4-m2=2a81fc75cbc15524de6beee79b673e1e827dbf29 G6.5-m1=a31419eb24fc78820489a0d6089ef1e137ae0181 G7.5-m2=4dd4e62c778f3c499020a5ed73cf9b9c94aaa76b" }
+        - { job: "17", list: "G1.3-m4=defad5929fa3b6dd6a3df3e5ec8c427a54444014 G2.1-m7=76adc985e095b97ad8734093b87265c2e7c68761 G2.9-m1=be48a7958df204495ad46b7694928b666c1069d8 G3.7-m1=1b760775a791167cea8557d8cd8ffdf270a3d721 G4.7-m2=62c931e46df9aadd7045304862e447bd4eb472e4 G5.4-m3=fe1c4796e76ad515a0123ad74d114877f563d326 G6.5-m2=b6b8ff3b93d23be758a0a30803cf5923cf3ceb2f G7.5-m3=53158e967cf8422afc0dedb08aefcbb22c7026ee" }
+        - { job: "18", list: "G1.3-m5=e3a4c5862d41fcd11098dcd53efd09f956505dc9 G2.10-m1=ef856fea4ba9e0277fede2e889d3cc5324425c11 G2.9-m2=8c5415f5d06706f38c750e7df2cac64aa91c2918 G3.7-m2=75ed21b01ef002d1643c1243a21c068b9ed8217e G4.7-m3=05eaa292f9b5decde5a294f1654bd31c8c528c89 G5.5-m1=8a7b8d6eea0ffa0604372d6105b0c5635190186b G6.5-m3=97e327506e9e21a947e543474917882a0d26a474 W9-m1=2c9f8830dc0087adeaef4e275e70b1afa2c1e9ae" }
+        - { job: "19", list: "G1.4-m1=2780bc5ff40a2faa39d5b5714e15377e42812a97 G2.10-m2=0fac56e4e8a016375ed214360ae3a5d937739c6c G2.9-m3=316cabc3948132573500fb0f8098ac4e2a292443 G3.7-m3=f3d3c32788b8b2631fe6de58149a309fc8c2b3d4 G4.9-m1=6bc409559daa521099743a7a61eaf85e11de0ca8 G5.5-m2=59868b980064ae4ce630ee16107638780063595b G6.6-m1=481d0d7656c4126a25e9c5a83cabc5372365d97b W9-m2=f6106d65598851876ec8821a05b02ac814e64ddb" }
+        - { job: "20", list: "G1.4-m2=7ef5e0141b59f8f12e27fbf559c571acf146ad42 G2.11-m1=bd6af9866c811641331d25fbef64dbfbfc91574d G3.1-m1=a2c977a32c53ff1f1044aeef03fc73a74e11ef3b G3.8-m1=ba29c997d30fb946a8533c40207f6a1a642fd94a G4.9-m2=ebec7e31ba3ceb1b83caa811389f557f19dba82d G5.6-m1=b8506aeda9372da6c4229b92c9bfffd2b7a86a35 G6.6-m2=699e3d0d3d9d622c905fb441427563d227540a94" }
+        - { job: "21", list: "G1.4-m3=9852ae34349791cd2cc4ae5796a8296d00e5d896 G2.11-m2=b2f623f591c11771220f142218a212ad576b9554 G3.1-m2=2310daf35ffff9964998848ca866c2d7875ecd7f G3.8-m2=6113000873ff86547eeb964d0599ab329f2bfbab G4.9-m3=90495c4313f5f719af1c43538d58a9d0e00673cd G5.6-m2=a9c24b5da96e97e216d1d87fb51dd916d0378e4f G6.6-m3=e59646a83b964ee50a4b2627823733f6053ff3b6" }
+        - { job: "22", list: "G1.4-m4=5d0e171a811199d5d330968be4429cf89be75ef5 G2.12-m1=c85abdce8aed71d0373fa7932383053a11163770 G3.1-m3=727925296d4302b7f0fce9654a7bb70b6be1b1fd G3.8-m3=6418309f71e784c8794b42cdafeafd1c8c3ad723 G4.9-m4=d23907b70f9038d2de3e640b0899ab56d1f01f8c G5.6-m3=48de1d4beac6aaa31c8f2356337b1ff77ea9daea G6.7-m1=20f794abcd3ddc5610711d93aacaf7d4bc915d1a" }
+        - { job: "23", list: "G1.4-m5=eaf04dec9e4a1032bdfa67392b69759bdb8f3d28 G2.12-m2=e70e10281d0e626b6b5f52ab5343d9a8e0874235 G3.10-m1=f23eda33a115829d202a59e87d63ceb19c27a5d6 G3.9-m1=510fe77fe218eb5ef31648f7d0c2ffa31a415b0b G4.9-m5=23a7b37003d9f51dd4211750de8e6045bc933330 G5.7-m1=c50941ad931258a7c905c402a8904bc173d5722e G6.7-m2=194f9477f7673992e937c482fd194773f8076922" }
+        - { job: "24", list: "G1.4-m6=3b0440ad2371c5ee72fef2f3304cef7cec35dd2b G2.12-m3=9eafb550b74e46d9218e91ef7e4f81e45b98d18f G3.10-m2=97e7090c2234ffe631ba9ed1417d0db4cadec5ca G3.9-m2=ee07ebec11699e1a25480d0bd753e59fb7b9dd81 G5.1-m1=de708a72688404818e7d8a88094152578360d5ec G5.7-m2=99e0a87df605d48b3ce52a68658d9eff034e6c3d G6.7-m3=cdc2bc040312f3b363ffc6786dc3fdf11cbb2a00" }
+        - { job: "25", list: "G1.5-m1=a576a832ec92b1298953bff92c5e030b05eb17db G2.2-m1=9d8ef6eb697d10c8464eacc6b139f24fcf637669 G3.10-m3=a63280bad75e2c00323f0a1a1fe4449ab654ab5d G4.1-m1=c9b1b1088f7bc70d8d7b8ae1acf81ee6af3be536 G5.1-m2=5f81ca5e6970ca794baa5e19031cd3f7031abe2d G5.7-m3=211910fb475db30efc57d5c8c37ea67e9e153b7d G7.1-m1=7576c1c0ced75fcc1ee5be7a65d9328724b4e557" }
+        - { job: "26", list: "G1.5-m2=6c4247533657748a1e322878f92deac5373f1e67 G2.2-m2=8f3a01e95ac2e632eb7660db901ebd516daa14db G3.10-m4=9984ce80347fbc3a299411a5eeb259797e96841e G4.10-m1=a7706a1a72d76637f361ddd4e2570801cae85b05 G5.1-m3=78000638721b14d3dbf4f6679a20bda23d48c756 G5.8-m1=f7602b77a16e26a43bf41d0c91dd7108cde972de G7.1-m2=eb81358c1b92e85e6bd98387653267ada0747fd5" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "c9be478a9f8537cc865e917905c8754b5e42c97d", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - uses: actions/download-artifact@v8
+      with: { name: base-record, path: "${{ runner.temp }}" }
+    - name: Record and compare
+      run: |
+        rec() { # out legs base
+          export SHARPY_EMIT_IDENTITY_OUT="$RUNNER_TEMP/$1"; unset SHARPY_EMIT_IDENTITY_LEGS SHARPY_EMIT_IDENTITY_PARTIAL SHARPY_EMIT_IDENTITY_BASE
+          [ -z "$2" ] || export SHARPY_EMIT_IDENTITY_LEGS="$2"
+          if [ -n "$3" ]; then export SHARPY_EMIT_IDENTITY_BASE="$RUNNER_TEMP/$3"; [ -z "$2" ] || export SHARPY_EMIT_IDENTITY_PARTIAL=1; fi
+          dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_" --logger "console;verbosity=normal" > "$RUNNER_TEMP/$1.log" 2>&1
+        }
+        zstd -dc "$RUNNER_TEMP/base.tar.zst" | tar -C "$RUNNER_TEMP" -xf -; rm "$RUNNER_TEMP/base.tar.zst"
+        for kv in ${{ matrix.list }}; do
+          k="${kv%%=*}"; s="${kv##*=}"; echo "##### $k $s"
+          git fetch -q --depth 1 https://github.com/antonsynd/sharpy "$s" && git checkout -q "$s" || { echo "::error title=SXA-MUT $k::FETCH FAILED"; continue; }
+          if ! dotnet build src/Sharpy.Compiler.Tests --nologo -v q > "$RUNNER_TEMP/build.log" 2>&1; then echo "::error title=SXA-MUT $k::BUILD FAILED $(grep -a 'error' "$RUNNER_TEMP/build.log" | head -2 | cut -c1-300 | tr '\n' ' ')"; continue; fi
+          v=""; for leg in small full; do
+            rm -rf "$RUNNER_TEMP/new"; l=""; [ $leg = full ] || l=wrong,probes,c,d,a
+            rec new "$l" $leg || true; id="$(head -1 "$RUNNER_TEMP/new/summary.txt" 2>/dev/null || true)"
+            [ -n "$id" ] || { v="NO RECORD in $leg"; tail -40 "$RUNNER_TEMP/new.log"; break; }
+            if ! echo "$id" | grep -q 'differing=0 missing=0 problems=0'; then v="SEEN in $leg"; break; fi
+            v="MISSED"
+          done
+          ch="$(grep -a '^channel' "$RUNNER_TEMP/new/compare.txt" 2>/dev/null | head -5 | cut -c1-80 | tr '\n' '|')"
+          ex="$(grep -a '^differs' "$RUNNER_TEMP/new/compare.txt" 2>/dev/null | head -4 | cut -c9-90 | tr '\n' ',')"
+          echo "::notice title=SXA-MUT $k::$v | $id | $ch | $ex"
+          head -c 6000 "$RUNNER_TEMP/new/compare.txt" 2>/dev/null || true
+        done
