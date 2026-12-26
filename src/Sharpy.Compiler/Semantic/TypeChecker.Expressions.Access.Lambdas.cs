@@ -349,23 +349,7 @@ internal partial class TypeChecker
             }
         }
 
-        var substitutions = _genericInference.UnifyTypes(formals, actuals)
-            ?? new Dictionary<string, SemanticType>();
-
-        // An iterable formal binds its type parameter to the ITERATION element type, which is not
-        // always the structural unification result: iterating a bare dict yields its keys (#1154),
-        // not its key/value pairs. Element-type inference is the same source the map path uses
-        // (#1009), and it wins over the structural binding for these slots.
-        for (int i = 0; i < formals.Count; i++)
-        {
-            if (formals[i] is GenericType { TypeArguments.Count: 1 } iterableFormal
-                && iterableFormal.TypeArguments[0] is TypeParameterType elementParam
-                && _typeInference.InferIterableElementType(actuals[i]) is { } elementType
-                && elementType is not UnknownType)
-            {
-                substitutions[elementParam.Name] = elementType;
-            }
-        }
+        var substitutions = UnifyArguments(formals, actuals);
 
         // Phase 2 — check the deferred lambda bodies exactly once, with the substituted expected
         // function type. A type parameter the other arguments could not bind stays unsubstituted, and
@@ -615,13 +599,7 @@ internal partial class TypeChecker
     /// </summary>
     private static bool AcceptsCallShape(FunctionSymbol candidate, FunctionCall call)
     {
-        int supplied = call.Arguments.Length + call.KeywordArguments.Length;
-        bool hasVariadic = candidate.Parameters.Any(p => p.IsVariadic);
-        if (!hasVariadic && supplied > candidate.Parameters.Count)
-            return false;
-
-        int required = candidate.Parameters.Count(p => !p.HasDefault && !p.IsVariadic);
-        if (supplied < required)
+        if (!AcceptsArgumentCount(candidate, CallSiteArgumentCount(call)))
             return false;
 
         foreach (var kwarg in call.KeywordArguments)
