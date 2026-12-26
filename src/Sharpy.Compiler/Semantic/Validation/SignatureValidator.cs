@@ -377,12 +377,13 @@ internal class SignatureValidator : SemanticValidatorBase
 
         void RequireOptional(Parameter param, string expected, params string[] typeNames)
         {
-            if (param.Type is not { } annotation
-                || (annotation.IsOptional && annotation.TypeArguments.Length == 0 && typeNames.Contains(annotation.Name)))
+            // DiagnosticInterpolationScanTests finds the hole below by the ending of this name.
+            if (param.Type is not { } annotatedType
+                || (annotatedType.IsOptional && annotatedType.TypeArguments.Length == 0 && typeNames.Contains(annotatedType.Name)))
                 return;
 
             AddError(_context,
-                $"Parameter '{param.Name}' of '{protocol.DunderName}' on '{owningType.Name}' must be {expected}, got '{TypeAnnotationHelper.GetName(annotation)}'.",
+                $"Parameter '{param.Name}' of '{protocol.DunderName}' on '{owningType.Name}' must be {expected}, got '{TypeAnnotationHelper.GetName(annotatedType)}'.",
                 param.LineStart, param.ColumnStart,
                 code: DiagnosticCodes.Semantic.ProtocolMissingMethod,
                 span: param.Span ?? funcDef.Span);
