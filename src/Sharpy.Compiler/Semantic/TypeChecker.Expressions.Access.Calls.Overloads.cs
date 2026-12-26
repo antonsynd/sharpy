@@ -2839,11 +2839,8 @@ internal partial class TypeChecker
 
     /// <summary>
     /// Infers type-parameter substitutions for the current call from its NON-deferred arguments
-    /// (#1589): the formal/actual pairs go through structural unification, then every single-argument
-    /// generic formal (<c>Iterable[T]</c>) is enriched with the actual's element type — the enrichment
-    /// the deferred-lambda path applies too — because unification cannot see through differing outer
-    /// names (<c>IEnumerable[T]</c> against <c>list[int]</c>). A deferred argument is recognisable by
-    /// its type: the still-open expected <see cref="FunctionType"/> the deferral returned for it.
+    /// (#1589), by <see cref="UnifyArguments"/>. A deferred argument is recognisable by its type: the
+    /// still-open expected <see cref="FunctionType"/> the deferral returned for it.
     /// </summary>
     /// <param name="formalAt">The callee's formal type at a positional argument index, or null past
     /// the last formal.</param>
@@ -2862,6 +2859,19 @@ internal partial class TypeChecker
             actuals.Add(argTypes[argIdx]);
         }
 
+        return UnifyArguments(formals, actuals);
+    }
+
+    /// <summary>
+    /// The type-parameter bindings that formal/actual pairs give: structural unification, then for
+    /// every single-argument generic formal (<c>Iterable[T]</c>) the actual's ITERATION element type,
+    /// which wins. Unification cannot see through differing outer names (<c>IEnumerable[T]</c> against
+    /// <c>list[int]</c>), and iterating a bare dict yields its keys (#1154), not its key/value pairs.
+    /// Element-type inference is the same source the map path uses (#1009).
+    /// </summary>
+    private Dictionary<string, SemanticType> UnifyArguments(
+        List<SemanticType> formals, List<SemanticType> actuals)
+    {
         var substitutions = _genericInference.UnifyTypes(formals, actuals)
             ?? new Dictionary<string, SemanticType>(StringComparer.Ordinal);
 
