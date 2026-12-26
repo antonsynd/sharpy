@@ -779,7 +779,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
 
         // A method's attribute argument is checked in its type's body (plan-777361 D8), so N2's SPY0619 is judged there
         // before the constant position, as at a default: an argument that reads a name N2 refused is that refusal's alone.
-        foreach (var arg in decorator.Arguments.Concat(decorator.KeywordArguments.Select(k => k.Value))
+        foreach (var arg in decorator.KeywordArguments.Select(k => k.Value).Concat(decorator.Arguments)
             .Where(a => !ReadsOrderScopeAmbiguity(a, semanticInfo)))
         {
             var kind = ConstantDefaultClassifier.Classify(
