@@ -91,7 +91,7 @@ internal sealed class NestedTypeIndex
             // A union is not entered (#1729, R-I): a type declared in one of its methods is not
             // indexed, and resolves by the global lookup.
             if (declared.Kind != NestedDeclarationKind.Union)
-                Add(declared.Body, symbol ?? parent, symbolTable);
+                Add(declared.Body, symbol, symbolTable);
         }
     }
 }
