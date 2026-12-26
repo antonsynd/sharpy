@@ -39,8 +39,8 @@ internal class DunderSignatureValidator : SemanticValidatorBase
             return;
 
         // The constructors are the last group, wherever `__init__` stands among the methods.
-        var groups = typeSymbol.Methods.Where(m => m.Name != DunderNames.Init)
-            .Concat(typeSymbol.Constructors)
+        var groups = typeSymbol.Constructors
+            .Concat(typeSymbol.Methods.Where(m => m.Name != DunderNames.Init))
             .GroupBy(m => m.Name);
 
         foreach (var overloads in groups)
