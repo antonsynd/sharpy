@@ -91,12 +91,7 @@ internal partial class TypeChecker
         // `NullableType{UnmappedClrType}`, and the object-likeness that makes a formal unspellable
         // lives on the payload. Reading only the outer type is what let a `str` satisfy
         // `sb.append_line("ok", 42)`'s IFormatProvider formal once #1705 started wrapping it.
-        var core = mapped switch
-        {
-            NullableType nullable => nullable.UnderlyingType,
-            OptionalType optional => optional.UnderlyingType,
-            var other => other
-        };
+        var core = UnwrapOneNullableLayer(mapped);
 
         if (core is UnknownType || IsObjectType(core))
             return null;
@@ -1037,9 +1032,7 @@ internal partial class TypeChecker
         var keywords = new List<(string, SemanticType, Expression)>();
         foreach (var kwarg in call.KeywordArguments)
         {
-            var type = kwargTypes.TryGetValue(kwarg.Name, out var known)
-                ? known
-                : _semanticInfo.GetExpressionType(kwarg.Value) ?? SemanticType.Unknown;
+            var type = kwargTypes[kwarg.Name];
             keywords.Add((kwarg.Name, type, kwarg.Value));
         }
 
@@ -1175,15 +1168,7 @@ internal partial class TypeChecker
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
-        var suggestion = EditDistance.FindClosestMatch(keyword, names);
-        var message = $"Unknown keyword argument '{keyword}'";
-        if (suggestion != null)
-            message += $". Did you mean '{suggestion}'?";
-
-        AddError(message, kwarg.LineStart, kwarg.ColumnStart,
-            code: DiagnosticCodes.Semantic.UnknownKeywordArgument,
-            span: kwarg.Span ?? kwarg.Value.Span,
-            data: SuggestionData(suggestion));
+        ReportUnknownKeywordArgument(kwarg, names);
     }
 
     // ---------------------------------------------------------------------------------------
