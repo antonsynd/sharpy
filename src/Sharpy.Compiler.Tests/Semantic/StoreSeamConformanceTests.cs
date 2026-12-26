@@ -348,8 +348,11 @@ public class StoreSeamConformanceTests
     /// 57 -> 55 (plan-961087): <c>TryCheckDeferredLambdaArguments</c> keeps positional and keyword
     /// arguments in one list, so its two phases push once each, not once per kind of argument
     /// (46 pushes + 9 clears, measured by this scan).
+    /// 55 -> 54 (plan-961087): <c>CheckLambda</c> chooses the slot of a lambda's body first, the
+    /// written return type or the target's, and pushes it once (45 pushes + 9 clears, measured by this
+    /// scan).
     /// </summary>
-    private const int ExpectedSeamCallSiteCount = 55;
+    private const int ExpectedSeamCallSiteCount = 54;
 
     private record CallSite(string File, string Method, int Line, string Text)
     {
