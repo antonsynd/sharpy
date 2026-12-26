@@ -200,11 +200,10 @@ internal partial class TypeChecker
         ClrFormal formal, SemanticType argType, Expression? node, bool literalAdaptation = true)
     {
         // A bare `None` is C#'s null literal: applicable to every reference-type and Nullable<T>
-        // formal and to nothing else. Asked FIRST, because a `None` carries no semantic type of its
-        // own and would otherwise fall into the unsettled-type arm below and be accepted by every
-        // formal, value types included. Sharpy's stricter DECLARED-nullability rule is a
-        // post-selection check (ClrFormalRefusesNone) so that a refusal cannot be hidden by a
-        // sibling overload winning the set.
+        // formal and to nothing else. Asked FIRST: `None` is typed `Void`, and what it may enter is
+        // a fact about the formal's CLR type, not about a conversion from `Void`. Sharpy's stricter
+        // DECLARED-nullability rule is a post-selection check (ClrFormalRefusesNone) so that a
+        // refusal cannot be hidden by a sibling overload winning the set.
         if (node != null && UnwrapParenthesized(node) is NoneLiteral)
         {
             if (!formal.ClrType.IsValueType)
@@ -286,9 +285,8 @@ internal partial class TypeChecker
     /// non-nullable does not take a bare <c>None</c> (SPY0229). Never asked of a <c>params</c>
     /// element, whose element nullability reflection does not carry.
     /// </summary>
-    private bool ClrFormalRefusesNone(ClrFormal formal, Expression? node)
-        => node != null
-           && UnwrapParenthesized(node) is NoneLiteral
+    private bool ClrFormalRefusesNone(ClrFormal formal, Expression node)
+        => UnwrapParenthesized(node) is NoneLiteral
            && !formal.ClrType.IsValueType
            && formal is { Parameter: { } parameter, IsParamsElement: false }
            && Discovery.ClrDeclaredNullability.DeclaresNonNullableArgument(parameter);
@@ -331,14 +329,15 @@ internal partial class TypeChecker
 
     /// <summary>The written arguments of one call, in the shape this seam binds them from.</summary>
     private sealed record ClrCallArguments(
-        FunctionCall? Call,
+        FunctionCall Call,
         IReadOnlyList<SemanticType> Positional,
         IReadOnlyList<(string Name, SemanticType Type, Expression Node)> Keywords)
     {
         internal int Count => Positional.Count + Keywords.Count;
 
-        internal Expression? NodeAt(int ordinal)
-            => Call != null && ordinal < Call.Arguments.Length ? Call.Arguments[ordinal] : null;
+        /// <summary>Every CLR route returns before this seam when the call holds a spread, so types and
+        /// written arguments correspond one to one.</summary>
+        internal Expression NodeAt(int ordinal) => Call.Arguments[ordinal];
     }
 
     /// <summary>One written argument bound to one formal of one candidate.</summary>
@@ -347,7 +346,7 @@ internal partial class TypeChecker
         int? Ordinal,
         string? Keyword,
         SemanticType Type,
-        Expression? Node,
+        Expression Node,
         ClrFormal Formal);
 
     private enum ClrBindFailureKind { None, UnknownKeyword, DuplicateArgument, MissingRequired, Arity }
@@ -734,31 +733,11 @@ internal partial class TypeChecker
     /// discriminate between them — and a set nothing can discriminate is not an ambiguity, it is a
     /// question this seam cannot answer: `Convert.to_int32(finfo.Attributes)`, whose enum-typed
     /// argument the member resolver declines to type, would otherwise be SPY0601 between six
-    /// overloads C# picks one of.
+    /// overloads C# picks one of. A bare `None` IS a fact, and is typed `Void`, so it never counts.
     /// </remarks>
-    private bool ClrCallCannotAdjudicate(ClrCallArguments args)
-    {
-        for (int ordinal = 0; ordinal < args.Positional.Count; ordinal++)
-        {
-            // A `None` has no semantic type of its own, so it reads as Unknown — but it IS a fact,
-            // and the one the nullability and ambiguity arms are about. `sb.append(None)` used to
-            // fall out here and reach Roslyn as CS0121.
-            if (args.NodeAt(ordinal) is { } node && UnwrapParenthesized(node) is NoneLiteral)
-                continue;
-            if (ClrArgumentIsUnadjudicable(args.Positional[ordinal]))
-                return true;
-        }
-
-        foreach (var (_, type, node) in args.Keywords)
-        {
-            if (UnwrapParenthesized(node) is NoneLiteral)
-                continue;
-            if (ClrArgumentIsUnadjudicable(type))
-                return true;
-        }
-
-        return false;
-    }
+    private static bool ClrCallCannotAdjudicate(ClrCallArguments args)
+        => args.Positional.Any(ClrArgumentIsUnadjudicable)
+           || args.Keywords.Any(k => ClrArgumentIsUnadjudicable(k.Type));
 
     private static bool ClrArgumentIsUnadjudicable(SemanticType type)
         => type is UnknownType or UnmappedClrType
@@ -807,7 +786,7 @@ internal partial class TypeChecker
                 var nullableDisplay = MapClrFormal(formal) is { } mappedFormal
                     ? mappedFormal.GetDisplayName()
                     : Shared.ClrNameHelper.StripArity(formal.ClrType.Name);
-                var noneNode = argument.Node!;
+                var noneNode = argument.Node;
                 AddError(
                     $"Cannot pass 'None' to parameter '{formal.Parameter!.Name}' of '{memberDisplay}' — "
                     + $"it is declared non-nullable ('{nullableDisplay}')",
@@ -852,10 +831,9 @@ internal partial class TypeChecker
                 // A CLR formal the bridge cannot spell as a Sharpy type has no target the steer can
                 // measure against; SemanticType.Bool suppresses it exactly as a bool slot would.
                 node, mappedExpected ?? SemanticType.Bool,
-                node?.LineStart ?? args.Call?.LineStart ?? 0,
-                node?.ColumnStart ?? args.Call?.ColumnStart ?? 0,
+                node.LineStart, node.ColumnStart,
                 code: DiagnosticCodes.Semantic.TypeMismatch,
-                span: node?.Span ?? args.Call?.Span);
+                span: node.Span ?? args.Call.Span);
         }
     }
 
@@ -882,10 +860,7 @@ internal partial class TypeChecker
             && decision.Refusals.All(r => expected.Equals(r.MappedExpected)))
         {
             CheckStoreAt(StorePosition.ArgumentKeyword, node, first.Type, expected,
-                node?.LineStart ?? args.Call?.LineStart ?? 0,
-                node?.ColumnStart ?? args.Call?.ColumnStart ?? 0,
-                node?.Span ?? args.Call?.Span,
-                slotName: first.Keyword);
+                node.LineStart, node.ColumnStart, node.Span ?? args.Call.Span, slotName: first.Keyword);
             return;
         }
 
@@ -903,10 +878,9 @@ internal partial class TypeChecker
         AddError(
             $"{slotName} of '{memberDisplay}' expects {expectedList} but got "
             + $"'{first.Type.GetDisplayName()}'",
-            node?.LineStart ?? args.Call?.LineStart ?? 0,
-            node?.ColumnStart ?? args.Call?.ColumnStart ?? 0,
+            node.LineStart, node.ColumnStart,
             code: DiagnosticCodes.Semantic.TypeMismatch,
-            span: node?.Span ?? args.Call?.Span);
+            span: node.Span ?? args.Call.Span);
     }
 
     /// <summary>
@@ -980,7 +954,7 @@ internal partial class TypeChecker
         ClrCallDecision decision, ClrCallArguments args, string memberDisplay,
         string arityMessage, bool reportAmbiguity = true)
     {
-        var call = args.Call!;
+        var call = args.Call;
 
         switch (decision.Outcome)
         {
