@@ -1,0 +1,31 @@
+# An event raised by a function outside every class, by another class, through a chain, and by the class
+# that declares it; the refused raise says nothing about its arguments.
+delegate Clicked(name: str) -> None
+
+
+class Button:
+    event clicked: Clicked
+
+    def fire(self):
+        self.clicked?.invoke("a")
+        self.clicked?.invoke(1, missing)
+
+
+class Panel:
+    button: Button
+
+    def __init__(self):
+        self.button = Button()
+
+    def press(self, other: Button):
+        self.button.clicked?.invoke("b", missing)
+        other.clicked?.invoke("b", missing)
+
+
+def press(b: Button, p: Panel):
+    b.clicked?.invoke("c", missing)
+    p.button.clicked.invoke(1)
+
+
+def main():
+    press(Button(), Panel())

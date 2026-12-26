@@ -1,0 +1,36 @@
+# '?.' on a property of plain, optional and nullable type, and on an event, through an optional and a
+# nullable receiver: which one wraps the result, and which one takes a layer off.
+from system import EventHandler
+
+
+class Base:
+    property total: int = 1
+    event changed: EventHandler
+    event failed: NoSuchDelegate
+
+
+class Holder(Base):
+    property label: str = "a"
+
+    property get perhaps(self) -> int?:
+        return Some(1)
+
+    property get nullable(self) -> str | None:
+        return None
+
+
+def handler(sender: object, args: object) -> None:
+    pass
+
+
+def main(o: Holder?, n: Holder | None, h: Holder) -> None:
+    print(o?.total, n?.total, o?.label, n?.label, o?.perhaps, n?.perhaps, o?.nullable, n?.nullable)
+    a: int = o?.total
+    b: int = n?.total
+    c: int? = o?.total
+    d: int | None = n?.total
+    e: str = o?.changed
+    f: str = n?.changed
+    g: str = h.changed
+    print(o?.failed, n?.failed, h.failed, h?.total, h?.changed, o?.nope, n?.nope)
+    print(o?.total + 1, n?.total + 1, o?.total ?? 2, n?.total ?? 2)

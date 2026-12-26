@@ -1,0 +1,29 @@
+# A callee whose spelling is escaped while its declaration is not: found by its plain name, under a global declaration that
+# names it, and under one that names nothing.
+`tally`: () -> int = lambda: 3
+
+def foo() -> int:
+    return 1
+
+def plain():
+    print(`foo`())
+    print(`foo`(1))
+
+def declared():
+    global foo
+    print(`foo`())
+    print(`foo`(1))
+
+def variable():
+    global tally
+    print(tally())
+    print(`tally`())
+    print(tally(1))
+
+def missing():
+    global absent
+    print(`absent`())
+    print(absent())
+
+def main():
+    plain()

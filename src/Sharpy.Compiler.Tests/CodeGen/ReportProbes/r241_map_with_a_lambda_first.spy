@@ -1,0 +1,15 @@
+# map called with a lambda first: one, two and no iterables, an argument that cannot be iterated, a spread, a keyword,
+# and an argument with no fact at all.
+def main() -> None:
+    xs: list[int] = [1, 2]
+    rows: list[list[int]] = [[1], [2]]
+    print(list(map(lambda x: x, xs)))
+    print(list(map(lambda x, y: x, xs, 3)))
+    print(list(map(lambda x, y: y, 3, xs)))
+    print(list(map(lambda x: x, *rows)))
+    print(list(map(lambda x: x, xs, *rows)))
+    print(map(lambda x: x))
+    print(map(xs))
+    print(map())
+    print(list(map(lambda x: x, missing)))
+    print(list(map(lambda x: x.nope, xs)))

@@ -1,0 +1,54 @@
+# super().__init__ over a constructor set of a generic base whose type argument is unknown, of one
+# closed through a class in between, and of one closed by the class's own parameter.
+class Box[T]:
+    v: T
+
+    def __init__(self, v: T, n: int):
+        self.v = v
+
+    def __init__(self, v: T):
+        self.v = v
+
+    def __init__(self, v: list[T], n: str):
+        self.v = v[0]
+
+
+class Unknown(Box[Missing]):
+    def __init__(self):
+        super().__init__([], "a")
+
+
+class UnknownPair(Box[Missing]):
+    def __init__(self):
+        super().__init__(None())
+
+
+class WrongCount(Box[int, str]):
+    def __init__(self):
+        super().__init__([1], "a")
+
+
+class Bare(Box):
+    def __init__(self):
+        super().__init__([1], "a")
+
+
+class Middle(Box[int]):
+    pass
+
+
+class Closed(Middle):
+    def __init__(self):
+        super().__init__("a")
+
+
+class Own[U](Box[U]):
+    def __init__(self, u: U):
+        super().__init__([u], "a")
+
+    def __init__(self, u: U, n: int):
+        super().__init__(n)
+
+
+def main():
+    print(Own[int](1).v)

@@ -207,8 +207,8 @@ public partial class EmittedCodeIdentityTests
     private const string ProbeEntryFile = "main.spy";
 
     /// <summary>
-    /// Programs that reach the report sites and branches of the validators, and the tables of the lowering, that no
-    /// other input does. Most have a diagnostic that no fixture has. Read like the probes, and named r&lt;number&gt;_&lt;what is reached&gt;.
+    /// Programs that reach the report sites and branches of the validators and of the type checker's
+    /// <c>TypeChecker.Expressions.Access*.cs</c>, and the tables of the lowering, that no other input does. Most have a diagnostic that no fixture has. Read like the probes, and named r&lt;number&gt;_&lt;what is reached&gt;.
     /// </summary>
     private static string WrongProbeDirectory => Path.Combine(Path.GetDirectoryName(ProbeDirectory)!, "ReportProbes");
 

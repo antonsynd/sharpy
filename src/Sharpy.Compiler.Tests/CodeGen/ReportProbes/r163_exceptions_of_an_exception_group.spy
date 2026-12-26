@@ -1,0 +1,14 @@
+# Members of .NET read from the exceptions an ExceptionGroup hands out, whose type comes from the group's own
+# signature: refused, with the hint for 'message', beside a member that does not exist and one that does.
+
+
+def main(eg: ExceptionGroup, held: list[Exception]) -> None:
+    first = eg.exceptions[0]
+    print(first.message, first.Message, first.stack_trace, first.nope, first.args, first.message + first.source)
+    print(eg.exceptions[0].hresult, eg.message, eg.Message, eg.inner_exception, held[0].message, held[0].nope)
+    for e in eg.exceptions:
+        print(e.message, e.inner_exception, e.data, e.message(undefined_name), e.get_base_exception())
+    part = eg.subgroup(lambda e: e.message == "a")
+    parts = eg.split(lambda e: e.source == undefined_name)
+    print([k.message for k in eg.exceptions], part.nope, parts[0].nope)
+    wrong: int = first

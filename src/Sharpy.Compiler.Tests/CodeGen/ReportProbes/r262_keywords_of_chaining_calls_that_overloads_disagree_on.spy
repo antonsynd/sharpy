@@ -1,0 +1,48 @@
+# Keyword arguments of self.__init__ and super().__init__ over several constructors that fail a keyword
+# for different reasons (nothing is said at the keyword), for the same one, and of one constructor.
+class B:
+    a: int
+
+    def __init__(self, x: int):
+        self.a = x
+
+    def __init__(self, y: str, z: int):
+        self.a = z
+
+    def __init__(self, p: float, /, q: float):
+        self.a = 1
+
+
+class Differ(B):
+    def __init__(self):
+        super().__init__(1, x=2)
+
+    def __init__(self, a: int):
+        super().__init__("a", y="b", w=3)
+
+    def __init__(self, a: str):
+        self.__init__(1, a=2)
+
+    def __init__(self, a: float):
+        super().__init__(p=1.0, q=2.0)
+
+    def __init__(self, a: int, b: int):
+        super().__init__(*[1], x=2, v=1)
+
+    def __init__(self, *, k: int):
+        self.__init__(1, 2, k=1)
+
+
+class Same:
+    def __init__(self, x: int):
+        pass
+
+    def __init__(self, x: int, y: int):
+        pass
+
+    def __init__(self, x: str, y: str, z: str):
+        self.__init__(1, x=1, v=2)
+
+
+def main():
+    print(B(1).a)

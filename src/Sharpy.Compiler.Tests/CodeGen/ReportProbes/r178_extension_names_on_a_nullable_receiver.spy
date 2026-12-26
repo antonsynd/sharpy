@@ -1,0 +1,16 @@
+# An extension method's name on a `T | None` whose T is a .NET type: no symbol answers for the nullable, so neither the
+# staged call nor the refusal of a method group applies. The same names on a list and an optional are refused.
+from system import DateTime, Uri
+
+
+def f(d: DateTime | None, u: Uri | None, o: DateTime?, xs: list[int] | None, ys: list[int]) -> None:
+    print(d.select(lambda x: x))
+    print(u.select, ys.select)
+    print(u.select(lambda x: x))
+    print(d.zork, o.select)
+    print(xs.select, u.zork)
+    print(ys.first(), d.first())
+
+
+def main() -> None:
+    f(None, None, None(), None, [1])
