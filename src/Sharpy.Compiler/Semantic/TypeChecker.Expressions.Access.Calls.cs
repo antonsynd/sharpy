@@ -2222,11 +2222,11 @@ internal partial class TypeChecker
         SemanticType failedArgType;
         Expression? argNode;
         StorePosition position;
-        string? keywordName = null;
+        KeywordArgument? kwarg = null;
 
         if (firstRef.Keyword is { } kwName)
         {
-            var kwarg = call.KeywordArguments.FirstOrDefault(k => k.Name == kwName);
+            kwarg = call.KeywordArguments.FirstOrDefault(k => k.Name == kwName);
             if (kwarg == null)
                 return false;
             // The vector the applicability pass MEASURED, when the caller carries one: a probed
@@ -2248,7 +2248,6 @@ internal partial class TypeChecker
                 return false;
             argNode = kwarg.Value;
             position = StorePosition.ArgumentKeyword;
-            keywordName = kwName;
         }
         else if (firstRef.Ordinal is { } argIndex && argIndex < argTypes.Count)
         {
@@ -2278,9 +2277,6 @@ internal partial class TypeChecker
                 expectedTypes.Add(failure.Expected);
         }
 
-        if (expectedTypes.Count == 0)
-            return false;
-
         // #1721: a probed `None()` has no type to name — the refusal is the constructor's own
         // (SPY0244), listing every slot the candidates offer, none of which is an Optional.
         if (IsNoBindingMask(failedArgType))
@@ -2297,50 +2293,27 @@ internal partial class TypeChecker
             return true;
         }
 
+        // Reported at the keyword when the argument was written with one, else at the argument.
+        var line = kwarg?.LineStart ?? argNode?.LineStart ?? call.LineStart;
+        var column = kwarg?.ColumnStart ?? argNode?.ColumnStart ?? call.ColumnStart;
+        var span = kwarg?.Span ?? argNode?.Span ?? call.Span;
+
         // One distinct type: exactly the seam's own refusal — CODE, message and steer — the same
-        // the single-signature twin (`xs.count(n)`) gives, through the same CheckStore, so a bare
+        // the single-signature twin (`xs.count(n)`) gives, through the same CheckStoreAt, so a bare
         // None into `int` is SPY0229 and a bare value into `int?` is SPY0604 here as everywhere
         // else (#1797, callee-kind axis). Several: name them all; the seam's steer is phrased
         // against ONE slot, so it is omitted rather than made to pick a favourite.
         if (expectedTypes.Count == 1)
         {
-            if (keywordName != null)
-            {
-                var kwarg = call.KeywordArguments.FirstOrDefault(k => k.Name == keywordName);
-                CheckStoreAt(position, argNode, failedArgType, expectedTypes[0],
-                    kwarg?.LineStart ?? call.LineStart,
-                    kwarg?.ColumnStart ?? call.ColumnStart,
-                    kwarg?.Span ?? argNode?.Span ?? call.Span,
-                    slotName: keywordName);
-            }
-            else
-            {
-                CheckStore(position, argNode, failedArgType, expectedTypes[0],
-                    (Node?)argNode ?? call, argNode?.Span ?? call.Span);
-            }
+            CheckStoreAt(position, argNode, failedArgType, expectedTypes[0], line, column, span,
+                slotName: kwarg?.Name);
             return true;
         }
 
-        var message = $"Cannot pass argument of type '{failedArgType.GetDisplayName()}' to parameter of type "
-                + DescribeAlternativeTypes(expectedTypes);
-
-        if (keywordName != null)
-        {
-            var kwarg = call.KeywordArguments.FirstOrDefault(k => k.Name == keywordName);
-            ReportValueTypeMismatch(message, argNode, expectedTypes[0],
-                kwarg?.LineStart ?? call.LineStart,
-                kwarg?.ColumnStart ?? call.ColumnStart,
-                code: DiagnosticCodes.Semantic.TypeMismatch,
-                span: kwarg?.Span ?? argNode?.Span ?? call.Span);
-        }
-        else
-        {
-            ReportValueTypeMismatch(message, argNode, expectedTypes[0],
-                argNode?.LineStart ?? call.LineStart,
-                argNode?.ColumnStart ?? call.ColumnStart,
-                code: DiagnosticCodes.Semantic.TypeMismatch,
-                span: argNode?.Span ?? call.Span);
-        }
+        ReportValueTypeMismatch(
+            $"Cannot pass argument of type '{failedArgType.GetDisplayName()}' to parameter of type "
+                + DescribeAlternativeTypes(expectedTypes),
+            argNode, expectedTypes[0], line, column, code: DiagnosticCodes.Semantic.TypeMismatch, span: span);
         return true;
     }
 
