@@ -2307,8 +2307,8 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// The display name of a callee expression, for the lambda body refusal suffix (#1789).
-    /// An Identifier yields its name; a MemberAccess yields its member name; an IndexAccess
+    /// The display name of a callee expression, for the refusals of a lambda body (#1789) and of an
+    /// iterable argument. An Identifier yields its name; a MemberAccess its member name; an IndexAccess
     /// recurses into its object (for <c>lst.select[str](...)</c> the display name is "select");
     /// anything else yields null (no suffix is added).
     /// </summary>
@@ -4623,9 +4623,10 @@ internal partial class TypeChecker
             // (list[int32]?)" while `len`, `in`, iteration, indexing and slicing on the same
             // receiver all said SPY0326 and named narrowing and unwrapping as the remedies. One
             // arm here covers every entry of the position table rather than one builtin at a time.
+            // Every callee the switch above lets through has a display name.
             if (argType is OptionalType strictOptional)
             {
-                ReportStrictOptional(strictOptional, IterableArgumentOperationNoun(callee), argNode, argNode.Span);
+                ReportStrictOptional(strictOptional, $"{CalleeDisplayName(callee)}()", argNode, argNode.Span);
                 continue;
             }
 
@@ -4657,21 +4658,6 @@ internal partial class TypeChecker
     /// </summary>
     private static bool IsSetRingReceiver(SemanticType receiver)
         => receiver is GenericType { Name: BuiltinNames.Set or BuiltinNames.FrozenSet };
-
-    /// <summary>
-    /// How a refusal at an iterable ARGUMENT position names the operation: the callee's own spelling
-    /// when there is one ("reversed()"), else the generic noun. The message reads as the route the
-    /// user wrote rather than as compiler vocabulary. The discard arm is deliberately generic: it
-    /// only renders a noun and makes no semantic decision (documented-by-design for the dispatch
-    /// roster).
-    /// </summary>
-    private static string IterableArgumentOperationNoun(Expression callee) => callee switch
-    {
-        Identifier id => $"{id.Name}()",
-        IndexAccess { Object: Identifier generic } => $"{generic.Name}()",
-        MemberAccess ma => $"{ma.Member}()",
-        _ => "this iterable position",
-    };
 
     /// <summary>
     /// The site noun the membership route passes to the iteration ring. A constant rather than a
