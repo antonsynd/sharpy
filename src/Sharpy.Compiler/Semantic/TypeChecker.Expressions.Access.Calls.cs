@@ -1457,7 +1457,7 @@ internal partial class TypeChecker
         var candidates = CollectGenericOverloadCandidates(
             reference, selected, calleeName, genericFuncType.TypeArguments.Count);
 
-        var resolution = ResolveOverloadCore(new OverloadResolutionContext(
+        var resolution = ResolveOverloadOrReport(calleeName, new OverloadResolutionContext(
             Candidates: candidates,
             TotalArgCount: totalArgCount,
             ArgTypes: argTypes,
@@ -1468,18 +1468,7 @@ internal partial class TypeChecker
             Call: call,
             KwargTypes: kwargTypes));
 
-        // Ambiguity among same-generic-arity candidates: SPY0353 (#1810, R-AF Decision 4).
-        if (resolution.IsAmbiguous)
-        {
-            ReportOverloadError(calleeName, call, resolution, totalArgCount, argTypes);
-            return null;
-        }
-
-        if (resolution.Match != null)
-            return ReferenceEquals(resolution.Match, selected) ? selected : null;
-
-        ReportOverloadError(calleeName, call, resolution, totalArgCount, argTypes);
-        return null;
+        return ReferenceEquals(resolution?.Match, selected) ? selected : null;
     }
 
     /// <summary>
@@ -2123,17 +2112,11 @@ internal partial class TypeChecker
             typeSubstitution = t => SubstituteTypeParameters(t, capturedTypeSymbol.TypeParameters, capturedTypeArgs);
         }
 
-        var resolution = ResolveOverloadCore(
-            new OverloadResolutionContext(overloads, totalArgCount, argTypes,
-                SkipSelfParam: true, TypeSubstitution: typeSubstitution,
-                SkipUnknownTypes: true, Call: call, KwargTypes: kwargTypes));
-        var matchingOverload = resolution.Match;
-
-        if (resolution.IsAmbiguous || matchingOverload == null)
-        {
-            ReportOverloadError(memberAccess.Member, call, resolution, totalArgCount, argTypes);
+        var resolution = ResolveOverloadOrReport(memberAccess.Member, new OverloadResolutionContext(
+            overloads, totalArgCount, argTypes, SkipSelfParam: true, TypeSubstitution: typeSubstitution,
+            SkipUnknownTypes: true, Call: call, KwargTypes: kwargTypes));
+        if (resolution?.Match is not { } matchingOverload)
             return SemanticType.Unknown;
-        }
 
         // Record the resolved call target for codegen (and check deprecation) — #1438
         RecordResolvedCallTarget(call, matchingOverload);
@@ -2230,6 +2213,21 @@ internal partial class TypeChecker
                 return fromInterface;
         }
 
+        return null;
+    }
+
+    /// <summary>
+    /// <see cref="ResolveOverloadCore"/> for a call that must select an overload: the resolution with its
+    /// <see cref="OverloadResolution.Match"/>, or null when none was selected (no candidate matches, or
+    /// several match equally), which <see cref="ReportOverloadError"/> has then reported.
+    /// </summary>
+    private OverloadResolution? ResolveOverloadOrReport(string calleeName, OverloadResolutionContext context)
+    {
+        var resolution = ResolveOverloadCore(context);
+        if (resolution.Match != null)
+            return resolution;
+
+        ReportOverloadError(calleeName, context.Call!, resolution, context.TotalArgCount, context.ArgTypes);
         return null;
     }
 
@@ -2720,16 +2718,10 @@ internal partial class TypeChecker
         if (!moduleSymbol.FunctionOverloads.TryGetValue(memberAccess.Member, out var overloads) || overloads.Count <= 1)
             return null;
 
-        var resolution = ResolveOverloadCore(
-            new OverloadResolutionContext(overloads, totalArgCount, argTypes,
-                SkipUnknownTypes: true, Call: call, KwargTypes: kwargTypes));
-        var matchingOverload = resolution.Match;
-
-        if (resolution.IsAmbiguous || matchingOverload == null)
-        {
-            ReportOverloadError(memberAccess.Member, call, resolution, totalArgCount, argTypes);
+        var resolution = ResolveOverloadOrReport(memberAccess.Member, new OverloadResolutionContext(
+            overloads, totalArgCount, argTypes, SkipUnknownTypes: true, Call: call, KwargTypes: kwargTypes));
+        if (resolution?.Match is not { } matchingOverload)
             return SemanticType.Unknown;
-        }
 
         // Record the resolved call target for codegen (and check deprecation) — #1438
         RecordResolvedCallTarget(call, matchingOverload);
@@ -2775,16 +2767,10 @@ internal partial class TypeChecker
         if (overloads == null || overloads.Count <= 1)
             return null;
 
-        var resolution = ResolveOverloadCore(
-            new OverloadResolutionContext(overloads!, totalArgCount, argTypes,
-                SkipUnknownTypes: true, Call: call, KwargTypes: kwargTypes));
-        var matchingOverload = resolution.Match;
-
-        if (resolution.IsAmbiguous || matchingOverload == null)
-        {
-            ReportOverloadError(id.Name, call, resolution, totalArgCount, argTypes);
+        var resolution = ResolveOverloadOrReport(id.Name, new OverloadResolutionContext(
+            overloads, totalArgCount, argTypes, SkipUnknownTypes: true, Call: call, KwargTypes: kwargTypes));
+        if (resolution?.Match is not { } matchingOverload)
             return SemanticType.Unknown;
-        }
 
         // Update the identifier symbol to point to the matching overload
         _semanticInfo.SetIdentifierSymbol(id, matchingOverload);
@@ -6518,18 +6504,11 @@ internal partial class TypeChecker
         var overloads = FindDunderOverloadsInHierarchy(typeSymbol, DunderNames.Call);
         if (overloads is { Count: > 1 })
         {
-            var resolution = ResolveOverloadCore(
-                new OverloadResolutionContext(overloads, totalArgCount, argTypes,
-                    SkipSelfParam: true, TypeSubstitution: typeSubstitution,
-                    SkipUnknownTypes: true, Call: call, KwargTypes: kwargTypes));
-
-            if (resolution.IsAmbiguous || resolution.Match == null)
-            {
-                ReportOverloadError(DunderNames.Call, call, resolution, totalArgCount, argTypes);
+            callMethod = ResolveOverloadOrReport(DunderNames.Call, new OverloadResolutionContext(
+                overloads, totalArgCount, argTypes, SkipSelfParam: true, TypeSubstitution: typeSubstitution,
+                SkipUnknownTypes: true, Call: call, KwargTypes: kwargTypes))?.Match;
+            if (callMethod == null)
                 return SemanticType.Unknown;
-            }
-
-            callMethod = resolution.Match;
         }
         else
         {
