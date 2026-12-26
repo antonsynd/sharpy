@@ -516,13 +516,7 @@ internal partial class TypeChecker
                 // Check methods
                 var clrMethod = udt.Symbol.Methods.FirstOrDefault(m => m.Name == clrMemberName);
                 if (clrMethod != null)
-                {
-                    var selfOffset = clrMethod.Parameters.Count > 0
-                        && clrMethod.Parameters[0].Name == PythonNames.Self
-                        ? 1 : 0;
-                    return FunctionType.FromParameters(
-                        clrMethod.Parameters, clrMethod.ReturnType, skipLeading: selfOffset);
-                }
+                    return ReferenceSignatureOf(clrMethod);
 
                 // Check fields
                 var clrField = udt.Symbol.Fields.FirstOrDefault(f => f.Name == clrMemberName);
@@ -705,17 +699,9 @@ internal partial class TypeChecker
             {
                 // Access level validation is handled by AccessValidator in the validation pipeline
 
-                // When accessing a method via member access (obj.method), the object is implicitly
-                // bound as the first parameter (self), so we skip it when creating the FunctionType.
-                // CLR-discovered methods (e.g., inherited from a .NET base class like JSONEncoder)
-                // have no synthetic 'self' parameter — their Parameters list contains only the
-                // declared method parameters. Mirror the GetSelfOffset logic in ResolveOverloadCore.
-                var selfOffset = method.Parameters.Count > 0
-                    && method.Parameters[0].Name == PythonNames.Self
-                    ? 1 : 0;
-
-                var methodFunctionType = FunctionType.FromParameters(
-                    method.Parameters, method.ReturnType, skipLeading: selfOffset);
+                // The object is bound as `self`; a CLR-discovered method (e.g., inherited from a .NET base
+                // class like JSONEncoder) has no such parameter.
+                var methodFunctionType = ReferenceSignatureOf(method);
 
                 // A method inherited from a source-declared generic base is typed at the base's OPEN
                 // parameters unless substituted at the arguments the derived class's base clause
@@ -1915,12 +1901,11 @@ internal partial class TypeChecker
             var returnType = Substitute(method.ReturnType);
             if (!IsObjectType(returnType))
             {
-                var selfOffset = method.Parameters.Count > 0 && method.Parameters[0].Name == PythonNames.Self
-                    ? 1 : 0;
                 var substitutedParams = method.Parameters
                     .Select(p => p with { Type = Substitute(p.Type) })
                     .ToList();
-                return FunctionType.FromParameters(substitutedParams, returnType, skipLeading: selfOffset);
+                return FunctionType.FromParameters(
+                    substitutedParams, returnType, skipLeading: LeadingSelfCount(method));
             }
         }
 
@@ -1988,12 +1973,7 @@ internal partial class TypeChecker
         var (method, methodOwner) = FindMethodInHierarchy(genDef, member);
         if (method != null && methodOwner != null)
         {
-            var selfOffset = method.Parameters.Count > 0
-                && method.Parameters[0].Name == PythonNames.Self
-                ? 1 : 0;
-            var methodFunctionType = FunctionType.FromParameters(
-                method.Parameters, method.ReturnType, skipLeading: selfOffset);
-            return SubstituteMemberForReceiver(genDef, typeArgs, methodOwner, methodFunctionType);
+            return SubstituteMemberForReceiver(genDef, typeArgs, methodOwner, ReferenceSignatureOf(method));
         }
 
         return null;
