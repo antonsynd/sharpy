@@ -690,30 +690,10 @@ internal partial class TypeChecker
                 }
             }
 
-            if (ChainingInitializerSetType(memberAccess, udt.Symbol) is { } chainingSet)
-                return chainingSet;
-
-            // Look for method (including inherited methods)
-            var (method, methodOwner) = FindMethodInHierarchy(udt.Symbol, effectiveMember);
-            if (method != null && methodOwner != null)
-            {
-                // Access level validation is handled by AccessValidator in the validation pipeline
-
-                // The object is bound as `self`; a CLR-discovered method (e.g., inherited from a .NET base
-                // class like JSONEncoder) has no such parameter.
-                var methodFunctionType = ReferenceSignatureOf(method);
-
-                // A method inherited from a source-declared generic base is typed at the base's OPEN
-                // parameters unless substituted at the arguments the derived class's base clause
-                // pinned (#1449): `class Direct(Root[int])` reads `Direct().get` as `() -> int`.
-                // Substituting the built FunctionType re-types both parameters and the return.
-                var substitutedMethodType = SubstituteMemberForReceiver(
-                    udt.Symbol, Array.Empty<SemanticType>(), methodOwner, methodFunctionType);
-
-                // For null conditional method access, we don't wrap the FunctionType itself,
-                // but the eventual call result should be nullable (handled in CheckFunctionCall)
-                return substitutedMethodType;
-            }
+            // For null conditional method access, we don't wrap the FunctionType itself,
+            // but the eventual call result should be nullable (handled in CheckFunctionCall)
+            if (InstanceMethodType(memberAccess, udt.Symbol, Array.Empty<SemanticType>()) is { } methodType)
+                return methodType;
 
             // A receiver whose OWN symbol is not CLR-backed can still inherit a CLR member through its
             // base clause: `class IntList(List[int])` reaches System.Collections.Generic.List<int>
@@ -1967,16 +1947,26 @@ internal partial class TypeChecker
         if (prop != null && propOwner != null)
             return SubstituteMemberForReceiver(genDef, typeArgs, propOwner, prop.Type);
 
-        if (ChainingInitializerSetType(memberAccess, genDef) is { } chainingSet)
+        return InstanceMethodType(memberAccess, genDef, typeArgs);
+    }
+
+    /// <summary>
+    /// The signature of the method <paramref name="memberAccess"/> names on <paramref name="receiver"/> or a
+    /// base of it, or null. A method inherited from a source-declared generic base is typed at the base's
+    /// OPEN parameters unless substituted at the arguments the derived class's base clause pinned (#1449):
+    /// <c>class Direct(Root[int])</c> reads <c>Direct().get</c> as <c>() -&gt; int</c>. Access level
+    /// validation is handled by AccessValidator in the validation pipeline.
+    /// </summary>
+    private SemanticType? InstanceMethodType(
+        MemberAccess memberAccess, TypeSymbol receiver, IReadOnlyList<SemanticType> receiverTypeArguments)
+    {
+        if (ChainingInitializerSetType(memberAccess, receiver) is { } chainingSet)
             return chainingSet;
 
-        var (method, methodOwner) = FindMethodInHierarchy(genDef, member);
-        if (method != null && methodOwner != null)
-        {
-            return SubstituteMemberForReceiver(genDef, typeArgs, methodOwner, ReferenceSignatureOf(method));
-        }
-
-        return null;
+        var (method, owner) = FindMethodInHierarchy(receiver, memberAccess.Member);
+        return method != null && owner != null
+            ? SubstituteMemberForReceiver(receiver, receiverTypeArguments, owner, ReferenceSignatureOf(method))
+            : null;
     }
 
     /// <summary>
