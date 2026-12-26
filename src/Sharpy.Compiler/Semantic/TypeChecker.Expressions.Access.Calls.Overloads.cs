@@ -1150,8 +1150,7 @@ internal partial class TypeChecker
     /// <para>A builtin type NAME written in one of the established non-value positions is left with
     /// the type it has today (see <see cref="IsConstructorReferenceValueUse"/>) — those positions
     /// already work, and rejecting or re-typing on the reference alone is what broke them last time
-    /// (#1170). A read whose type is already the carrier is always a value use, because nothing but
-    /// this rule produces one.</para>
+    /// (#1170).</para>
     /// </summary>
     /// <returns>The type to bind, or <c>null</c> when the reference is not a builtin constructor
     /// reference in a position this rule governs, so the caller's remaining rules apply.</returns>
@@ -1444,11 +1443,11 @@ internal partial class TypeChecker
         string Name, string Noun, string Description, string Suggestion);
 
     /// <summary>
-    /// Classifies the name an expression denotes. A read already typed as the carrier denotes
-    /// itself; a bare identifier denotes a constructor reference when it resolves to a type symbol
-    /// with an emittable construction shape — a builtin of a recognized family, or a user
-    /// class/struct (#1211) — and a NON-CONSTRUCTIBLE type when it resolves to a user-declared
-    /// interface, enum, union, delegate or abstract class (#1250).
+    /// Classifies the name an expression denotes. A bare identifier denotes a constructor
+    /// reference when it resolves to a type symbol with an emittable construction shape — a
+    /// builtin of a recognized family, or a user class/struct (#1211) — and a NON-CONSTRUCTIBLE
+    /// type when it resolves to a user-declared interface, enum, union, delegate or abstract
+    /// class (#1250).
     ///
     /// <para>Shadowing is preserved by construction: <c>_symbolTable.Lookup</c> returns the user
     /// declaration's own symbol, and the registry-identity test is what decides WHICH family rule
@@ -1475,9 +1474,6 @@ internal partial class TypeChecker
     private ConstructorReferenceClassification ClassifyConstructorReference(
         Expression reference, SemanticType type)
     {
-        if (type is ConstructorReferenceType carrier)
-            return new ConstructorReferenceClassification(carrier, null, null);
-
         // By SPELLING, not by name: an escaped binding that spells a builtin holds the name in the
         // symbol table, and a plain lookup handed it back for the BARE reference — so this returned
         // "not a type reference" and `h: (str) -> int = int` lost its overload pinning in any scope
@@ -1821,7 +1817,7 @@ internal partial class TypeChecker
     /// Which construction shape a builtin type emits as, or null for a builtin type this rule does
     /// not govern (<c>object</c>, <c>decimal</c>, <c>frozenset</c>, the view and
     /// iterator types): those keep the behavior they have today. <c>bytes</c> IS governed —
-    /// the explicit Conversion arm below (#1347).
+    /// named in the Conversion arm below (#1347).
     ///
     /// <para>Null here means "no family", NOT necessarily "not constructible": <c>object()</c> and
     /// <c>frozenset()</c> (with a target type) construct, and a reference to one falls through to
@@ -1834,16 +1830,9 @@ internal partial class TypeChecker
     {
         // Exactly the set whose reference synthesizes a signature today (SynthesizePrimitiveFunctionType):
         // a primitive backed by a Sharpy.Builtins overload set. `object` and `decimal` join it here
-        // because Core now carries their overloads (#1272).
-        if (PrimitiveCatalog.IsPrimitive(typeSymbol.Name)
-            && _symbolTable.BuiltinRegistry.GetFunctionOverloads(typeSymbol.Name) is { Count: > 0 })
-        {
-            return ConstructorReferenceFamily.Conversion;
-        }
-
-        // bytes gets the Conversion family via an explicit arm, not PrimitiveCatalog membership —
-        // PrimitiveCatalog's CSharpName invariant is "a C# keyword" and `bytes` has none (#1347).
-        if (typeSymbol.Name == BuiltinNames.Bytes
+        // because Core now carries their overloads (#1272). `bytes` is named, not in PrimitiveCatalog,
+        // whose CSharpName invariant is "a C# keyword" and `bytes` has none (#1347).
+        if ((PrimitiveCatalog.IsPrimitive(typeSymbol.Name) || typeSymbol.Name == BuiltinNames.Bytes)
             && _symbolTable.BuiltinRegistry.GetFunctionOverloads(typeSymbol.Name) is { Count: > 0 })
         {
             return ConstructorReferenceFamily.Conversion;
@@ -2526,13 +2515,7 @@ internal partial class TypeChecker
                         return null;
 
                     var (ownerSymbol, typeArgs) = ResolveBuiltinTypeInfo(receiverType);
-                    ownerSymbol ??= receiverType switch
-                    {
-                        UserDefinedType { Symbol: { } udtSymbol } => udtSymbol,
-                        GenericType { GenericDefinition: { } genericDefinition } => genericDefinition,
-                        _ => null
-                    };
-                    typeArgs ??= (receiverType as GenericType)?.TypeArguments;
+                    ownerSymbol ??= (receiverType as GenericType)?.GenericDefinition;
 
                     if (ownerSymbol == null || typeArgs == null
                         || ownerSymbol.TypeParameters.Count != typeArgs.Count)
