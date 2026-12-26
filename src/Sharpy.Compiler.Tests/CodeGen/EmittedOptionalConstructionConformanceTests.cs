@@ -45,7 +45,7 @@ public class EmittedOptionalConstructionConformanceTests
     // bare T whenever the member's or method's OWN type was not already Optional; both emitter arms
     // discriminated on the recorded type of the `?.` node, which the checker wraps in BOTH cases.
     // The checker now records the layer it adds (SetNullConditionalOptionalWrap, member/property at
-    // TypeChecker.Expressions.Access.cs and the six isNullConditionalCall blocks in Calls.cs) and
+    // TypeChecker.Expressions.Access.cs and the calls through WrapNullConditionalCall) and
     // one emitter seam constructs Optional<T>.Some(...) from it.
     private static readonly HashSet<string> Allowlist = new(StringComparer.Ordinal);
 

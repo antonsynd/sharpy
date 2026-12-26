@@ -478,9 +478,8 @@ internal partial class TypeChecker
 
     /// <summary>
     /// The seam's verdict WITHOUT the diagnostic: classify, apply the accepted verdict's side
-    /// effects, and report the answer to a caller that owns the refusal (the lambda body, whose
-    /// refusal is the enclosing declaration's function-type mismatch, and the argument routes,
-    /// whose refusal carries site data). Never a second decision — the same
+    /// effects, and report the answer to a caller that owns the refusal (the argument routes, whose
+    /// refusal carries site data). Never a second decision — the same
     /// <see cref="ClassifyStore"/> and the same <see cref="ApplyAcceptedVerdict"/>.
     /// </summary>
     private bool CheckStoreQuietly(
