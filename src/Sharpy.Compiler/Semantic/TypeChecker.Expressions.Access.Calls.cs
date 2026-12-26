@@ -507,13 +507,13 @@ internal partial class TypeChecker
             }
 
             // One shared receiver resolution for the two recording blocks below — the resolution
-            // chain (GetExpressionType → UnwrapCallTarget → UserDefinedType-or-builtin) must stay
+            // chain (GetExpressionType → UnwrapOneNullableLayer → UserDefinedType-or-builtin) must stay
             // identical for both, so it is derived once.
             {
                 var rawObjType = _semanticInfo.GetExpressionType(memberAccessCall.Object);
                 if (rawObjType != null)
                 {
-                    var objType = UnwrapCallTarget(rawObjType);
+                    var objType = UnwrapOneNullableLayer(rawObjType);
                     TypeSymbol? receiverSymbol = objType is UserDefinedType { Symbol: { } uds }
                         ? uds
                         : ResolveBuiltinTypeInfo(objType).TypeSymbol;
@@ -920,14 +920,7 @@ internal partial class TypeChecker
     /// </summary>
     private GenericType? FillTypeArgumentsFromSubject(TypeSymbol typeSymbol, SemanticType? subjectType)
     {
-        var subject = subjectType switch
-        {
-            OptionalType optional => optional.UnderlyingType,
-            NullableType nullable => nullable.UnderlyingType,
-            _ => subjectType
-        };
-
-        if (subject is not GenericType generic)
+        if (subjectType == null || UnwrapOneNullableLayer(subjectType) is not GenericType generic)
             return null;
 
         // Identity match — the subject is already the target type.
@@ -1976,7 +1969,7 @@ internal partial class TypeChecker
         var rawObjectType = _semanticInfo.GetExpressionType(memberAccess.Object);
         if (rawObjectType == null)
             return null;
-        var objectType = UnwrapCallTarget(rawObjectType);
+        var objectType = UnwrapOneNullableLayer(rawObjectType);
 
         TypeSymbol? typeSymbol = null;
         List<SemanticType>? typeArgs = null;
@@ -2455,10 +2448,9 @@ internal partial class TypeChecker
     };
 
     /// <summary>
-    /// Unwraps nullable/optional types for null-conditional method calls.
-    /// Returns the unwrapped type.
+    /// <paramref name="type"/> without one <c>T?</c> or <c>T | None</c> layer; the type itself when it has none.
     /// </summary>
-    private static SemanticType UnwrapCallTarget(SemanticType type)
+    private static SemanticType UnwrapOneNullableLayer(SemanticType type)
     {
         if (type is NullableType nt)
             return nt.UnderlyingType;
@@ -5490,7 +5482,7 @@ internal partial class TypeChecker
                         return false;
                     // Same receiver chain ResolveUserMethodOverload walks, so the set consulted here is
                     // the set that will actually resolve the call.
-                    var receiverType = UnwrapCallTarget(rawReceiverType);
+                    var receiverType = UnwrapOneNullableLayer(rawReceiverType);
 
                     if (IsUnresolvedSet(LookupModuleFunctionOverloads(receiverType, memberAccess.Member), call))
                         return true;
