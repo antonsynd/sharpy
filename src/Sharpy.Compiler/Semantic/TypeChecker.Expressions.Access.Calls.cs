@@ -4143,7 +4143,7 @@ internal partial class TypeChecker
     /// The count arm of <see cref="SelectInitializerOverload"/>: validates an overloaded
     /// constructor's arguments when exactly one overload can accept this many of them, and returns
     /// null otherwise (#1243) — several overloads accepting the count, or a variadic one, are
-    /// resolved by type in <see cref="SelectInitializerAmongArityPeers"/>, and none is SPY0354.
+    /// resolved by type in <see cref="SelectInitializerOverload"/>, and none is SPY0354.
     ///
     /// <para>When one arity fits, the user's intent is not in doubt, so a wrong argument there is
     /// exactly as diagnosable as it is for a single <c>__init__</c>.</para>
@@ -5602,7 +5602,7 @@ internal partial class TypeChecker
                         return true;
 
                     // A class with several `__init__` overloads accepting this count is an overload
-                    // set too — SelectInitializerAmongArityPeers resolves it by type (#1721).
+                    // set too — SelectInitializerOverload resolves it by type (#1721).
                     return bareCallee.Bound is TypeSymbol constructed
                         && IsUnresolvedSet(InitializerOverloadsOf(constructed), call);
                 }
