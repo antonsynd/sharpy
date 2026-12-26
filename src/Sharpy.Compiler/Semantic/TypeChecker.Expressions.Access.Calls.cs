@@ -375,16 +375,10 @@ internal partial class TypeChecker
                 // the type it resolved to IS the registry's own. A user type that merely spells a
                 // primitive name (reachable now only backticked, since the bare spelling is
                 // refused) owns its constructor — the same discipline ConstructorReferenceOf uses.
-                var primitiveOverloads = PrimitiveConversionResolver.ResolveOverloads(typeSymbol, _symbolTable.BuiltinRegistry);
-                if (primitiveOverloads != null && primitiveOverloads.Count > 0)
-                {
-                    // Route to builtin function overload resolution below
-                    // (fall through to overload handling)
-                }
-                else
-                {
+                // A primitive falls through to the builtin overload handling below.
+                if (PrimitiveConversionResolver.ResolveOverloads(typeSymbol, _symbolTable.BuiltinRegistry)
+                        is not { Count: > 0 })
                     return CheckConstructorCall(call, typeSymbol, argTypes, kwargTypes, totalArgCount);
-                }
             }
 
             funcSymbol = symbol as FunctionSymbol;
@@ -1699,20 +1693,6 @@ internal partial class TypeChecker
         return ownerSymbol != null && ownerSymbol.MethodOverloads.TryGetValue(memberName, out var overloads)
             ? overloads
             : null;
-    }
-
-    /// <summary>
-    /// True when <paramref name="argName"/> matches the simple (unqualified, arity-stripped)
-    /// name from a CLR origin type name. For example, <c>"IEnumerable"</c> matches
-    /// <c>"System.Collections.Generic.IEnumerable`1"</c>.
-    /// </summary>
-    private static bool OriginSimpleNameMatches(string argName, string clrOriginTypeName)
-    {
-        var simpleName = Shared.ClrNameHelper.StripArity(clrOriginTypeName);
-        var lastDot = simpleName.LastIndexOf('.');
-        if (lastDot >= 0)
-            simpleName = simpleName[(lastDot + 1)..];
-        return string.Equals(argName, simpleName, StringComparison.Ordinal);
     }
 
     /// <summary>
