@@ -632,7 +632,6 @@ internal partial class TypeChecker
                 continue;
             }
 
-            bool typesMatch = true;
             OverloadCandidateFailure? firstFailure = null;
 
             foreach (var bound in binding.Arguments)
@@ -668,26 +667,21 @@ internal partial class TypeChecker
                     {
                         continue;
                     }
-                    typesMatch = false;
                     firstFailure = new OverloadCandidateFailure(
                         bound.Ref, expectedType, OverloadFailureKind.Type);
                     break;
                 }
             }
-            if (typesMatch)
-            {
-                matchingOverloads.Add(overload);
-            }
-            else if (firstFailure is { } failure)
-            {
+            if (firstFailure is { } failure)
                 candidateFailures.Add(failure);
-            }
+            else
+                matchingOverloads.Add(overload);
         }
 
         OverloadResolution Resolve(FunctionSymbol? winner, bool ambiguous) =>
             new OverloadResolution(winner, arityCandidates, ambiguous, candidateFailures)
             {
-                WinnerBinding = winner != null && candidateBindings.TryGetValue(winner, out var wb) ? wb : null,
+                WinnerBinding = winner != null ? candidateBindings[winner] : null,
                 KwargTypes = context.KwargTypes,
             };
 
