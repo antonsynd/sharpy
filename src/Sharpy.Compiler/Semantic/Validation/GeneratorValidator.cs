@@ -62,7 +62,7 @@ internal class GeneratorValidator : SemanticValidatorBase
     // Guard 1: Generator __iter__ + __next__ conflict (SPY0269); the last __iter__ is the one that counts
     private void ValidateIterConflict(ClassDef classDef, SemanticContext context)
     {
-        if (classDef.Body.LastOrDefault(m => m is FunctionDef { Name: DunderNames.Iter }) is FunctionDef iterFunc
+        if (classDef.Body.FirstOrDefault(m => m is FunctionDef { Name: DunderNames.Iter }) is FunctionDef iterFunc
             && classDef.Body.Any(m => m is FunctionDef { Name: DunderNames.Next })
             && context.SemanticInfo.IsGenerator(iterFunc))
         {
