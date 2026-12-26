@@ -570,10 +570,7 @@ internal partial class TypeChecker
                                 // reporting here too would double it.
                                 if (funcSymbol == null && call.KeywordArguments.Length > 0)
                                 {
-                                    var selfOffset = method.Parameters.Count > 0
-                                        && method.Parameters[0].Name == PythonNames.Self ? 1 : 0;
-                                    ValidateKeywordArguments(call,
-                                        method.Parameters.Skip(selfOffset).ToList(),
+                                    ValidateKeywordArguments(call, ParametersWithoutSelf(method),
                                         argTypes.Count, kwargTypes,
                                         clrParameterNames: method.ClrMethodName != null);
                                 }
@@ -1312,12 +1309,7 @@ internal partial class TypeChecker
                 // The written type arguments close every slot, so the arguments bind to them here
                 // — the accepted verdict's facts (a literal retyped to float32) and the keyword
                 // half, which the overload check above never reads (#1797, callee-kind axis).
-                var selfOffset = selectedOverload.Parameters.Count > 0
-                    && selectedOverload.Parameters[0].Name == PythonNames.Self ? 1 : 0;
-                var closedParameters = selfOffset == 0
-                    ? (IReadOnlyList<ParameterSymbol>)selectedOverload.Parameters
-                    : selectedOverload.Parameters.Skip(selfOffset).ToList();
-                ValidateCallArguments(call, closedParameters, argTypes, kwargTypes, totalArgCount,
+                ValidateCallArguments(call, ParametersWithoutSelf(selectedOverload), argTypes, kwargTypes, totalArgCount,
                     InferredTypeParameterBinding(selectedOverload, genericFuncType.TypeArguments),
                     clrParameterNames: selectedOverload.ClrMethodName != null);
             }
@@ -1561,7 +1553,7 @@ internal partial class TypeChecker
     /// </remarks>
     private TypeSymbol? TryResolveBuiltinsQualifiedType(
         ModuleSymbol moduleSymbol, string memberName, bool isMemberBacktickEscaped,
-        bool isCalleePosition = true)
+        bool leaveConversionsToOverloads = true)
     {
         if (isMemberBacktickEscaped || !IsBuiltinsModule(moduleSymbol))
             return null;
@@ -1570,11 +1562,11 @@ internal partial class TypeChecker
         if (registryType == null)
             return null;
 
-        // Primitives with overloads (int, str, float, …) are carved out in CALLEE position
-        // so CheckBuiltinsQualifiedCall routes them through overload resolution rather than
-        // CheckConstructorCall. In VALUE position the carve-out lifts: the constructor-
-        // reference tiers need the resolved type (#1463).
-        if (isCalleePosition)
+        // Primitives with overloads (int, str, float, …) are carved out for the CALL, so that
+        // CheckBuiltinsQualifiedCall routes them through overload resolution rather than
+        // CheckConstructorCall. The member access itself (#1667) and the constructor-reference
+        // tiers (#1463) need the resolved type.
+        if (leaveConversionsToOverloads)
         {
             var overloads = _symbolTable.BuiltinRegistry.GetFunctionOverloads(memberName);
             if (PrimitiveCatalog.IsPrimitive(memberName) && overloads is { Count: > 0 })
@@ -5742,13 +5734,7 @@ internal partial class TypeChecker
 
     private static bool AcceptsArgumentCount(FunctionSymbol candidate, int argCount)
     {
-        // `self` is never one of the call's arguments; the parameter lists of instance methods
-        // carry it, module functions and builtins do not.
-        var parameters = candidate.Parameters.Count > 0
-            && candidate.Parameters[0].Name == PythonNames.Self
-                ? candidate.Parameters.Skip(1).ToList()
-                : (IReadOnlyList<ParameterSymbol>)candidate.Parameters;
-
+        var parameters = ParametersWithoutSelf(candidate);
         var required = parameters.Count(p => !p.HasDefault && !p.IsVariadic);
         var isVariadic = parameters.Any(p => p.IsVariadic);
         return isVariadic ? argCount >= required : argCount >= required && argCount <= parameters.Count;
@@ -6611,15 +6597,7 @@ internal partial class TypeChecker
         if (callMethod == null)
             return null;
 
-        // The call site writes no receiver, so `self` is not one of its arguments — the same
-        // skipLeading rule the member seam applies when it types `obj.m` as a FunctionType.
-        var selfOffset = callMethod.Parameters.Count > 0
-                         && callMethod.Parameters[0].Name == PythonNames.Self ? 1 : 0;
-        var parameters = selfOffset == 0
-            ? (IReadOnlyList<ParameterSymbol>)callMethod.Parameters
-            : callMethod.Parameters.Skip(selfOffset).ToList();
-
-        ValidateCallArguments(call, parameters, argTypes, kwargTypes, totalArgCount,
+        ValidateCallArguments(call, ParametersWithoutSelf(callMethod), argTypes, kwargTypes, totalArgCount,
             clrParameterNames: callMethod.ClrMethodName != null);
 
         var returnType = callMethod.ReturnType ?? SemanticType.Void;
