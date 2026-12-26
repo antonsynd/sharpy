@@ -1,8 +1,0 @@
-# Accepted: `bytes` as a function value and as an argument is a conversion, as `int` is.
-def ap(f: (list[int]) -> bytes) -> int:
-    return len(f([1, 2]))
-
-def main():
-    f: (int) -> bytes = bytes
-    print(len(f(3)))
-    print(ap(bytes))

@@ -1,9 +1,0 @@
-# A member read through a type alias of another module: of 'object', which has no declaration, a primitive,
-# a builtin generic, a class and a nested one.
-import lib
-
-
-def main() -> None:
-    print(lib.Anything.nope, lib.Anything.to_string, lib.Anything, lib.Number.nope, lib.Numbers.nope)
-    print(lib.Alias.nope, lib.Alias.k, lib.Alias.shared, lib.Alias().k, lib.Deep.nope, lib.Deep.z)
-    print(lib.Thing.nope, lib.Thing.k, lib.Thing.Inner.nope, lib.Thing.Inner.z)

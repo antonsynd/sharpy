@@ -1,0 +1,163 @@
+# Throwaway: records single commits with EmittedCodeIdentityTests side by side. Lives only on claude/sxa-ci-* branches.
+name: SXA recorder
+on:
+  push:
+    branches: [ "claude/sxa-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  base:
+    name: base record
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "c9be478a9f8537cc865e917905c8754b5e42c97d", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - run: dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - name: Record
+      env:
+        SHARPY_EMIT_IDENTITY_OUT: ${{ runner.temp }}/base
+      run: |
+        dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_"  --logger "console;verbosity=normal" > "$RUNNER_TEMP/test.log" 2>&1 || { tail -60 "$RUNNER_TEMP/test.log"; exit 1; }
+        grep -a "^recorded" "$RUNNER_TEMP/test.log"; cat "$RUNNER_TEMP/base/summary.txt"; du -sh "$RUNNER_TEMP/base"
+        grep -q 'problems=0' "$RUNNER_TEMP/base/summary.txt"
+        tar -C "$RUNNER_TEMP" -cf - base | zstd -T0 -3 -q -c > "$RUNNER_TEMP/base.tar.zst"; ls -l "$RUNNER_TEMP/base.tar.zst"
+    - uses: actions/upload-artifact@v7
+      with: { name: base-record, path: "${{ runner.temp }}/base.tar.zst", retention-days: 3, compression-level: 0, if-no-files-found: error }
+  step:
+    name: ${{ matrix.key }} ${{ matrix.sha }}
+    needs: base
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 17
+      matrix:
+        include:
+        - { key: "aa@c9be478a9", sha: "c9be478a9f8537cc865e917905c8754b5e42c97d" }
+        - { key: "sxa-lane2-1@ada533ded", sha: "e515d3816a458150564c09c37e3d59e3a7c4a595" }
+        - { key: "sxa-lane2-2@b331db38e", sha: "7087f1b558710af2be9555a48f55e95c083893c8" }
+        - { key: "sxa-lane2-3@1d6e31846", sha: "0bb94e88b657d4574c7fc61a90ab1ef8ea822ef7" }
+        - { key: "sxa-lane2-4@8ef4b9d7c", sha: "6a82b59e19716f311a1d8196653b4cad04e9aea4" }
+        - { key: "sxa-lane2-5@2228e2a04", sha: "eff4fc7f9d8504b76b1738be33c015b341d33e6e" }
+        - { key: "sxa-lane2-6@ef44ed78c", sha: "45010a619502dbd2a7a04bbfea5efb75e5c85e00" }
+        - { key: "sxa-lane2-7@4b5744d19", sha: "4c2ad9ce9b956cddaaeabde38726245cf46e30c4" }
+        - { key: "sxa-lane2-8@b8d968a08", sha: "ab20f633519cfde485aa3c6634dbc023d2f0e34f" }
+        - { key: "sxa-lane2-9@fee205f8d", sha: "efacbe6bdc7fea351ab74dafb71612c79c69a425" }
+        - { key: "sxa-lane2-10@bb55117f5", sha: "7489642263d159fa94ad1aabfe961230a9706f07" }
+        - { key: "sxa-lane2-11@56a42e05f", sha: "689bd29b088ba23d74bc8ebb9a698b7219d3763b" }
+        - { key: "sxa-lane2-12@06dcdc628", sha: "81bbe43a5776f1d081ec75d8902fa9055418bff2" }
+        - { key: "sxa-lane2-13@0234dd3b9", sha: "8745c4a29e75ed540c0788163f8fee77b602dba3" }
+        - { key: "sxa-lane2-14@7722a5792", sha: "26c8a34b16b62595fc3af2f88010b081b5bdd7c4" }
+        - { key: "sxa-lane2-15@2bdf3c008", sha: "a31a77b2a17ed2bb54baccb2044eab771c1b8e72" }
+        - { key: "sxa-lane2-16@86c461146", sha: "c02e6d7db865910c211cdfd51588818673c7e143" }
+        - { key: "sxa-lane2-17@37041c782", sha: "e1c57efd3caa0fffab1ce7dda5f5bbc00202adc4" }
+        - { key: "sxa-lane2-18@29110cd32", sha: "9fe67bad9bcd32992d309d2db11558ac92008aef" }
+        - { key: "sxa-lane2-19@3d7772309", sha: "0a883b38d860a4519b7df2602be8b3069f284b29" }
+        - { key: "sxa-lane2-20@8078dc883", sha: "7e99c881b37c56921605b42e2d7598426bb75555" }
+        - { key: "sxa-lane2-21@d10579957", sha: "fe3b490bb2ff2b429b2ab83ac0721d99ee31f69b" }
+        - { key: "sxa-lane2-22@dbaa27464", sha: "9e16bf91c201c33c80e78fb331aeb8c770940ab9" }
+        - { key: "sxa-lane2-23@371850f65", sha: "bddbcb5af56b38c53284e967e8fa592de3c6135b" }
+        - { key: "sxa-lane2-24@f4f3b6c6e", sha: "6ecafa424c12b1eac631a5a1b8baac09756274f7" }
+        - { key: "sxa-lane2-25@084a8f565", sha: "9043682d4c763e1582f0955aff89ce97e6b6687d" }
+        - { key: "sxa-lane2-26@2e6837c4d", sha: "b99827120567a575c0d621275da4fcf79146f1f9" }
+        - { key: "sxa-lane2-27@e920b1ddf", sha: "cceca43333682ca6b2c4c98fa014588227401bc2" }
+        - { key: "sxa-lane2-28@c58bd6317", sha: "98ac9b3fb6a9ea7743d3d12247e54db3d7dd10c8" }
+        - { key: "sxa-lane2-29@c00d3b4aa", sha: "321075afa872a1d12fb106f2b44ae2ebe1affe4e" }
+        - { key: "sxa-lane2-30@c5a7df899", sha: "4d7df7c624efb41c72f358aaff181790c6061a23" }
+        - { key: "sxa-lane2-31@3adac240d", sha: "efdb8693c394a8854f525980ac653bc62af511a1" }
+        - { key: "sxa-lane2-32@43bc1a4ab", sha: "4cb66c2b269f350f50871cfe2c779e6efcc0c01c" }
+        - { key: "sxa-lane2-33@127dc2e16", sha: "d8c9e0f154a1e48d41d34e8dc826a1dd9f1218bb" }
+        - { key: "sxa-lane2-34@5f392dc80", sha: "7dfa3be87a348b31251bff415cec255e24a6e118" }
+        - { key: "sxa-lane2-35@109699a69", sha: "542ed0bcf65a0303fa87ac2cd631dd56e16afdbb" }
+        - { key: "sxa-lane2-36@fa30e7949", sha: "7348697edfeaef2892a82b8304bcdc4599ddad43" }
+        - { key: "sxa-lane2-37@f32ef9fdc", sha: "c912524e76ea0f9cccdcde1c3aacff7c50f08847" }
+        - { key: "sxa-lane2-38@5878a65e0", sha: "3ba00f876e4ea0f18142519b404d616a4b4b38d8" }
+        - { key: "sxa-lane2-39@d20d6e935", sha: "98a91b03c0bb3c80da0cf06fd0ac823a5b1a1736" }
+        - { key: "sxa-lane2-40@0caefb420", sha: "650d2085848bffd9d029ed54c2d0396dd5a84b47" }
+        - { key: "sxa-lane2-41@046c49679", sha: "ab9734fd55ecb83e666053644948869489a644d5" }
+        - { key: "sxa-lane2-42@e1b1a114c", sha: "a4874f0f8df7f703ead67f105ed3b89163f0a02e" }
+        - { key: "sxa-lane2-43@456f900cd", sha: "089bad229b3c2baf30343d6b14c669e1d5900afe" }
+        - { key: "sxa-lane2-44@3fb0b6259", sha: "80409e901dd93b7b5e663a9e5faab39eaf520d74" }
+        - { key: "sxa-lane2-45@378de3701", sha: "274a5460e4bdca5668983c72c48e7b56bc51ef0a" }
+        - { key: "sxa-lane2-46@f7911bcce", sha: "1014045529d55ac444953c4615a73ba123308945" }
+        - { key: "sxa-lane2-47@9d9b0eabb", sha: "7d5a701904f5c4655a08f16189fada585fdac458" }
+        - { key: "sxa-lane2-48@ee37e7fde", sha: "448c6f7a24f51e26a1d425d45ab55430b64b593a" }
+        - { key: "sxa-lane2-49@747e81ee0", sha: "5b51e69313cc5fbb963c4374f8b9eb92b8b24bb8" }
+        - { key: "sxa-lane2-50@aad8c411f", sha: "b0baddf0e5ddf4056ff39e6682118d69caa490be" }
+        - { key: "sxa-lane2-51@c111ce9ab", sha: "3a242909250fceb4f0ffabd63f8599a9b5516593" }
+        - { key: "sxa-lane2-52@08d15cfea", sha: "0525afa7410df25177378c92bf890a530c5ee3b6" }
+        - { key: "sxa-lane2-53@18232d96f", sha: "454b5c9b9ab508e8788880bd1f97025966d48095" }
+        - { key: "sxa-lane2-54@8a1435a7c", sha: "0b6240ea2ab8815c989299b2d1f00dce9587bfbb" }
+        - { key: "sxa-lane2-55@b2875f8bc", sha: "ee4a084c1de11a2af6fd5f91e4bf64bd8ab37542" }
+        - { key: "sxa-lane2-56@85f101468", sha: "3ceff31b71ec3d884aa1fe87f964d698e503b65f" }
+        - { key: "sxa-lane2-57@5a7e2dd3c", sha: "0a47d61da337200386f89e04daa5caecc77a5125" }
+        - { key: "sxa-lane2-58@5e9b5a7a6", sha: "7a7028190d81314c79b8e822c30af371420b60c0" }
+        - { key: "sxa-lane2-59@30e128678", sha: "fbf112b6b404e287ed9dade98a77e0417efc40e9" }
+        - { key: "sxa-lane2-60@05b145742", sha: "f72fe1765b85c51329c9f183ea6f37513d922ec7" }
+        - { key: "sxa-lane2-61@1209b6aeb", sha: "d6b1c87c40aba8acaeb16c1f24aae3f5da991e5a" }
+        - { key: "sxa-lane2-62@06c2b93da", sha: "c8a3f291f22f99d4bd8e0c792dd4dd33caba4172" }
+        - { key: "sxa-lane2-63@29e6faf35", sha: "515bef35786a1613f780cceaf1cfc32e0decc54b" }
+        - { key: "sxa-lane2-64@d507bf205", sha: "77a719b5a33a004968b956ad4cfa480912660d64" }
+        - { key: "sxa-lane2-65@b0c874bfa", sha: "7d5c3f3fbec35bd435328dbbb9796e515548300c" }
+        - { key: "sxa-lane2-66@dc69cc699", sha: "b928c486359bd73a79e21710755d42314c45a795" }
+        - { key: "sxa-lane2-67@90aca3cfb", sha: "d217ad45686edd0547a06d11168723f1d5dcaa7f" }
+        - { key: "sxa-lane2-68@772840bba", sha: "6af188bb84b18e8cbf04b1b025a645f8cc28bf54" }
+        - { key: "sxa-lane2-69@60b134211", sha: "f4d00c5a36292477ae42391f437bc08961c66611" }
+        - { key: "sxa-lane2-70@49524b7ef", sha: "cabd90dabacb928f32b6cc3465601360d16fc11a" }
+        - { key: "sxa-lane2-71@d46ef610f", sha: "44fbd966c3cf96e3c0eab33407e3d01c0cdb94bd" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "${{ matrix.sha }}", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - run: dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - uses: actions/download-artifact@v8
+      with: { name: base-record, path: "${{ runner.temp }}" }
+    - name: Record and compare
+      env:
+        SHARPY_EMIT_IDENTITY_OUT: ${{ runner.temp }}/new
+        SHARPY_EMIT_IDENTITY_BASE: ${{ runner.temp }}/base
+      run: |
+        zstd -dc "$RUNNER_TEMP/base.tar.zst" | tar -C "$RUNNER_TEMP" -xf -
+        rc=0
+        [ "${{ matrix.sha }}" != "c9be478a9f8537cc865e917905c8754b5e42c97d" ] || export SHARPY_EMIT_IDENTITY_AA=1
+        dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_" --logger "console;verbosity=normal" > "$RUNNER_TEMP/test.log" 2>&1 || rc=$?
+        id="$(cat "$RUNNER_TEMP/new/summary.txt" 2>/dev/null | head -1)"
+        grep -a "^recorded" "$RUNNER_TEMP/test.log" || tail -60 "$RUNNER_TEMP/test.log"
+        echo "::notice title=SXA-GATE ${{ matrix.key }}::rc=$rc $id"
+        [ $rc = 0 ] || echo "::error title=SXA-DIFF ${{ matrix.key }}::$(head -c 6000 "$RUNNER_TEMP/new/compare.txt" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+        echo "SXA-GATE key=${{ matrix.key }} sha=${{ matrix.sha }} rc=$rc $id"
+        head -c 60000 "$RUNNER_TEMP/new/compare.txt" || true
+        [ $rc = 0 ] && echo "$id" | grep -q 'differing=0 missing=0 problems=0'
+    - name: Source-scanning tests
+      if: always()
+      run: |
+        rc=0
+        dotnet test src/Sharpy.Compiler.Tests --no-build --filter "(FullyQualifiedName~.AstConstructionCensusTests|FullyQualifiedName~.BestCommonTypeMatrixTests|FullyQualifiedName~.BuiltinTypeNameComparisonScanTests|FullyQualifiedName~.CallTargetSeamConformanceTests|FullyQualifiedName~.ClrMemberFidelityMatrixTests|FullyQualifiedName~.ClrNullabilityConsumerTotalityTests|FullyQualifiedName~.CompilerOptionsSeamConformanceTests|FullyQualifiedName~.ComprehensionClauseDispatchTotalityTests|FullyQualifiedName~.DeclarationKindDispatchTotalityTests|FullyQualifiedName~.DeclarationStatementDispatchTests|FullyQualifiedName~.DecoratorCoverageTests|FullyQualifiedName~.DeliberatelyPermissiveRatchetTests|FullyQualifiedName~.DiagnosticCodeEmissionSiteTests|FullyQualifiedName~.DiagnosticInterpolationScanTests|FullyQualifiedName~.DispatchSiteInventoryTests|FullyQualifiedName~.DispatchSiteScanTests|FullyQualifiedName~.DotnetLaunchSiteTotalityTests|FullyQualifiedName~.EllipsisStubAuthorityConformanceTests|FullyQualifiedName~.EmittedCodeIdentityTests|FullyQualifiedName~.EmitterCarrierOnlyConformanceTests|FullyQualifiedName~.ExceptHandlerReachabilityTests|FullyQualifiedName~.ExplicitInterfaceKeyCensusTests|FullyQualifiedName~.FreshBindingSeamMatrixTests|FullyQualifiedName~.GlobalQualifiedNameConformanceTests|FullyQualifiedName~.ImportBindingSeamCensusTests|FullyQualifiedName~.InitializerDependencyDifferentialTests|FullyQualifiedName~.IrTotalityTests|FullyQualifiedName~.IrWrappedElementLookThroughTests|FullyQualifiedName~.LetPositionRefusalTests|FullyQualifiedName~.LiteralValueClassifierTests|FullyQualifiedName~.MasterRegistryImmutabilityTests|FullyQualifiedName~.MemberKindValidatorTotalityTests|FullyQualifiedName~.ModuleExportsMirrorConformanceTests|FullyQualifiedName~.N6StoreSeamInventoryTests|FullyQualifiedName~.NameResolutionDifferentialTests|FullyQualifiedName~.OperatorLoweringCorpusCensusTests|FullyQualifiedName~.ParameterDefaultConstantMatrixTests|FullyQualifiedName~.ProcessWideResolutionScanTests|FullyQualifiedName~.QualifiedBareSpellingConformanceTests|FullyQualifiedName~.ScopeKindRosterTests|FullyQualifiedName~.ScopeMeaningDifferentialTests|FullyQualifiedName~.SemanticDisplayKeyScanTests|FullyQualifiedName~.SourceGlobConformanceTests|FullyQualifiedName~.StaticInitializerOrderMatrixTests|FullyQualifiedName~.StoreSeamConformanceTests|FullyQualifiedName~.TypeDefinitionOwnSymbolMatrixTests|FullyQualifiedName~.ValidationPipelineTests|FullyQualifiedName~.ValidatorOrderUniquenessTests|FullyQualifiedName~.ValidatorOrderingPropertyTests|FullyQualifiedName~.WithItemReaderConformanceTests|FullyQualifiedName~.WrapperNodeUnwrapConformanceTests|FullyQualifiedName~.Compiler.Tests.Semantic.TypeChecker|FullyQualifiedName~.EmittedCodeIdentityTests|FullyQualifiedName~.CorpusPinInventoryTests|FullyQualifiedName~.SourceGlobConformanceTests)&FullyQualifiedName!~.ScopeMeaningDifferentialTests&FullyQualifiedName!~.InitializerDependencyDifferentialTests" --logger "console;verbosity=normal" > "$RUNNER_TEMP/scans.log" 2>&1 || rc=$?
+        sum="$(grep -aE '^ *(Total tests|Passed|Failed|Skipped):' "$RUNNER_TEMP/scans.log" | tr -s ' \n' ' ')"
+        echo "::notice title=SXA-SCANS ${{ matrix.key }}::rc=$rc $sum"
+        if [ $rc != 0 ]; then
+          grep -a -A12 '\[FAIL\]\|^  Failed ' "$RUNNER_TEMP/scans.log" | head -c 20000
+          echo "::error title=SXA-SCANS ${{ matrix.key }}::$(grep -a '^  Failed ' "$RUNNER_TEMP/scans.log" | head -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+        fi
+        exit $rc
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with: { name: "compare-${{ matrix.key }}", path: "${{ runner.temp }}/new/compare.txt", retention-days: 3 }
