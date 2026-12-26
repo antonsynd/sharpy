@@ -710,7 +710,7 @@ internal partial class TypeChecker
         // preconditions (#1820, overload_resolution.md §Betterness criteria 1–4).
         if (matchingOverloads.Count > 1)
         {
-            var specificityWinner = FindMostSpecificOverload(matchingOverloads, context, candidateBindings);
+            var specificityWinner = FindUniqueWinner(matchingOverloads, context, candidateBindings, IsMoreSpecificOverload);
             if (specificityWinner != null)
                 return Resolve(specificityWinner, false);
 
@@ -731,7 +731,7 @@ internal partial class TypeChecker
             // whose closed bound formals are equal per position (measured: t1,
             // non-generic-over-generic on non-equivalent sequences is CS0121).
             var remaining = exactArityMatches.Count > 1 ? exactArityMatches : matchingOverloads;
-            var gatedWinner = FindGatedTieBreakWinner(remaining, context, candidateBindings);
+            var gatedWinner = FindUniqueWinner(remaining, context, candidateBindings, WinsGatedTieBreak);
             if (gatedWinner != null)
                 return Resolve(gatedWinner, false);
 
@@ -742,9 +742,41 @@ internal partial class TypeChecker
     }
 
     /// <summary>
+    /// The one candidate that <paramref name="beats"/> every other, or null when none or several do.
+    /// </summary>
+    private static FunctionSymbol? FindUniqueWinner(
+        List<FunctionSymbol> candidates, OverloadResolutionContext context,
+        Dictionary<FunctionSymbol, CandidateBinding> bindings,
+        Func<FunctionSymbol, FunctionSymbol, OverloadResolutionContext,
+            Dictionary<FunctionSymbol, CandidateBinding>, bool> beats)
+    {
+        FunctionSymbol? best = null;
+        foreach (var candidate in candidates)
+        {
+            bool beatsAll = true;
+            foreach (var other in candidates)
+            {
+                if (!ReferenceEquals(candidate, other) && !beats(candidate, other, context, bindings))
+                {
+                    beatsAll = false;
+                    break;
+                }
+            }
+
+            if (beatsAll)
+            {
+                if (best != null)
+                    return null; // Two candidates both beat all others — still ambiguous.
+                best = candidate;
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>
     /// C# §12.6.4.3 criteria 5–7: the gated tie-breaks that apply only between candidates
-    /// whose closed bound-formal sequences are equal per position. Returns the unique winner
-    /// if one candidate beats all others, otherwise null (ambiguous).
+    /// whose closed bound-formal sequences are equal per position.
     ///
     /// <para>(b2) Fewer type parameters — C#'s non-generic-over-generic generalized to
     /// "fewer type params" (#1043, Merge&lt;T&gt;/Merge&lt;T,TKey&gt;). Gated on sequence
@@ -754,61 +786,19 @@ internal partial class TypeChecker
     /// is preferred over one that uses its variadic to match. Gated on sequence
     /// equivalence (measured: t2/twin-iii is CS0121 on non-equivalent sequences).</para>
     /// </summary>
-    private FunctionSymbol? FindGatedTieBreakWinner(
-        List<FunctionSymbol> candidates, OverloadResolutionContext context,
+    private static bool WinsGatedTieBreak(
+        FunctionSymbol a, FunctionSymbol b, OverloadResolutionContext context,
         Dictionary<FunctionSymbol, CandidateBinding> bindings)
     {
-        if (candidates.Count < 2)
-            return null;
+        if (!HaveEquivalentBoundSequences(bindings[a], bindings[b]))
+            return false;
 
-        FunctionSymbol? best = null;
-        foreach (var a in candidates)
-        {
-            bool beatsAll = true;
-            foreach (var b in candidates)
-            {
-                if (ReferenceEquals(a, b))
-                    continue;
+        if (a.TypeParameters.Count != b.TypeParameters.Count)
+            return a.TypeParameters.Count < b.TypeParameters.Count;
 
-                if (!HaveEquivalentBoundSequences(bindings[a], bindings[b]))
-                {
-                    beatsAll = false;
-                    break;
-                }
-
-                // (b2) Fewer type parameters.
-                if (a.TypeParameters.Count < b.TypeParameters.Count)
-                    continue;
-                if (a.TypeParameters.Count > b.TypeParameters.Count)
-                {
-                    beatsAll = false;
-                    break;
-                }
-
-                // (b3) Non-expanded over expanded.
-                bool aExpanded = a.Parameters.Skip(ReceiverOffsetOf(a, context)).Any(p => p.IsVariadic);
-                bool bExpanded = b.Parameters.Skip(ReceiverOffsetOf(b, context)).Any(p => p.IsVariadic);
-                if (!aExpanded && bExpanded)
-                    continue;
-                if (aExpanded && !bExpanded)
-                {
-                    beatsAll = false;
-                    break;
-                }
-
-                beatsAll = false;
-                break;
-            }
-
-            if (beatsAll)
-            {
-                if (best != null)
-                    return null;
-                best = a;
-            }
-        }
-
-        return best;
+        bool aExpanded = a.Parameters.Skip(ReceiverOffsetOf(a, context)).Any(p => p.IsVariadic);
+        bool bExpanded = b.Parameters.Skip(ReceiverOffsetOf(b, context)).Any(p => p.IsVariadic);
+        return !aExpanded && bExpanded;
     }
 
     private static bool HaveEquivalentBoundSequences(CandidateBinding a, CandidateBinding b)
