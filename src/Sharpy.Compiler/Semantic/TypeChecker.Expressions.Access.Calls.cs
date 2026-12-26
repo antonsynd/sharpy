@@ -1465,7 +1465,6 @@ internal partial class TypeChecker
             TypeSubstitution: t => SubstituteTypeParameters(
                 t, selected.TypeParameters, genericFuncType.TypeArguments),
             SkipUnknownTypes: true,
-            KeywordArgNames: ExtractKeywordArgNames(call),
             Call: call,
             KwargTypes: kwargTypes));
 
@@ -1852,17 +1851,6 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Extracts keyword argument names from a function call for use in overload filtering.
-    /// Returns null when there are no keyword arguments (avoids allocating an empty collection).
-    /// </summary>
-    private static IReadOnlyCollection<string>? ExtractKeywordArgNames(FunctionCall call)
-    {
-        if (call.KeywordArguments.Length == 0)
-            return null;
-        return call.KeywordArguments.Select(kw => kw.Name).ToList();
-    }
-
-    /// <summary>
     /// Validates the keyword arguments of the variadic value form of <c>min()</c>/<c>max()</c>
     /// (<c>min(a, b, …)</c> with ≥2 positional args).
     /// <see cref="BuiltinReturnTypeInference"/> returns the value type before overload
@@ -1982,13 +1970,12 @@ internal partial class TypeChecker
         string name, Identifier? id, List<FunctionSymbol> overloads,
         List<SemanticType> argTypes, Dictionary<string, SemanticType> kwargTypes, int totalArgCount, FunctionCall call)
     {
-        var kwNames = ExtractKeywordArgNames(call);
         // Builtin overloads resolve through the deterministic betterness chain (exact arity → fewer
         // type parameters → most specific), not registration-order first-match, so resolution is
         // order-independent (#1043). BuiltinRegistry registration order is no longer load-bearing.
         var (matchingOverload, arityCandidates, isAmbiguous) = ResolveOverloadCore(
             new OverloadResolutionContext(overloads!, totalArgCount, argTypes,
-                KeywordArgNames: kwNames, Call: call, KwargTypes: kwargTypes));
+                Call: call, KwargTypes: kwargTypes));
 
         // Order-independence recovery (#1043): the deterministic chain reports ambiguity where the
         // old first-match silently picked one. When the arity-matching overloads all yield the SAME
@@ -2136,12 +2123,10 @@ internal partial class TypeChecker
             typeSubstitution = t => SubstituteTypeParameters(t, capturedTypeSymbol.TypeParameters, capturedTypeArgs);
         }
 
-        var kwNames = ExtractKeywordArgNames(call);
         var resolution = ResolveOverloadCore(
             new OverloadResolutionContext(overloads, totalArgCount, argTypes,
                 SkipSelfParam: true, TypeSubstitution: typeSubstitution,
-                SkipUnknownTypes: true, KeywordArgNames: kwNames, Call: call,
-                KwargTypes: kwargTypes));
+                SkipUnknownTypes: true, Call: call, KwargTypes: kwargTypes));
         var matchingOverload = resolution.Match;
 
         if (resolution.IsAmbiguous || matchingOverload == null)
@@ -2735,11 +2720,9 @@ internal partial class TypeChecker
         if (!moduleSymbol.FunctionOverloads.TryGetValue(memberAccess.Member, out var overloads) || overloads.Count <= 1)
             return null;
 
-        var kwNames = ExtractKeywordArgNames(call);
         var resolution = ResolveOverloadCore(
             new OverloadResolutionContext(overloads, totalArgCount, argTypes,
-                SkipUnknownTypes: true, KeywordArgNames: kwNames, Call: call,
-                KwargTypes: kwargTypes));
+                SkipUnknownTypes: true, Call: call, KwargTypes: kwargTypes));
         var matchingOverload = resolution.Match;
 
         if (resolution.IsAmbiguous || matchingOverload == null)
@@ -2792,11 +2775,9 @@ internal partial class TypeChecker
         if (overloads == null || overloads.Count <= 1)
             return null;
 
-        var kwNames = ExtractKeywordArgNames(call);
         var resolution = ResolveOverloadCore(
             new OverloadResolutionContext(overloads!, totalArgCount, argTypes,
-                SkipUnknownTypes: true, KeywordArgNames: kwNames, Call: call,
-                KwargTypes: kwargTypes));
+                SkipUnknownTypes: true, Call: call, KwargTypes: kwargTypes));
         var matchingOverload = resolution.Match;
 
         if (resolution.IsAmbiguous || matchingOverload == null)
@@ -5871,11 +5852,10 @@ internal partial class TypeChecker
         // Keep only the overloads compatible with this call's keyword-argument names, so a
         // `key=` call doesn't pick an overload that lacks `key` (e.g. list has both
         // Sort(bool reverse) and Sort<TKey>(Func<T,TKey> key, bool reverse)).
-        var kwNames = ExtractKeywordArgNames(call);
-        if (kwNames != null && kwNames.Count > 0)
+        if (call.KeywordArguments.Length > 0)
         {
             var compatible = candidates
-                .Where(c => kwNames.All(n => c.Parameters.Any(p => p.Name == n)))
+                .Where(c => call.KeywordArguments.All(kw => c.Parameters.Any(p => p.Name == kw.Name)))
                 .ToList();
             if (compatible.Count > 0)
                 candidates = compatible;
@@ -6538,12 +6518,10 @@ internal partial class TypeChecker
         var overloads = FindDunderOverloadsInHierarchy(typeSymbol, DunderNames.Call);
         if (overloads is { Count: > 1 })
         {
-            var kwNames = ExtractKeywordArgNames(call);
             var resolution = ResolveOverloadCore(
                 new OverloadResolutionContext(overloads, totalArgCount, argTypes,
                     SkipSelfParam: true, TypeSubstitution: typeSubstitution,
-                    SkipUnknownTypes: true, KeywordArgNames: kwNames, Call: call,
-                    KwargTypes: kwargTypes));
+                    SkipUnknownTypes: true, Call: call, KwargTypes: kwargTypes));
 
             if (resolution.IsAmbiguous || resolution.Match == null)
             {
