@@ -2418,28 +2418,28 @@ internal partial class TypeChecker
                 return typeSymbol;
 
             if (exportedSymbol is TypeAliasSymbol aliasSymbol
-                && aliasSymbol.TypeAnnotation != null)
+                && ResolveAliasTargetSymbol(aliasSymbol) is { } targetType)
             {
-                var expanded = _typeResolver.ResolveAliasTarget(aliasSymbol, AnnotationPosition.Value);
-                if (expanded is UserDefinedType { Symbol: TypeSymbol targetType })
-                {
-                    resolvedAlias = aliasSymbol;
-                    return targetType;
-                }
-                if (expanded is BuiltinType)
-                {
-                    var registryType = _symbolTable.BuiltinRegistry.GetType(aliasSymbol.TypeAnnotation.Name);
-                    if (registryType != null)
-                    {
-                        resolvedAlias = aliasSymbol;
-                        return registryType;
-                    }
-                }
+                resolvedAlias = aliasSymbol;
+                return targetType;
             }
         }
 
         return null;
     }
+
+    /// <summary>
+    /// The symbol of the type an alias names in value position, or null when it names no user type and
+    /// no registry type. The registry is asked for the name WRITTEN in the alias, not for the resolved
+    /// type's as the bare callee asks it, so an alias of an alias of a builtin is null here.
+    /// </summary>
+    private TypeSymbol? ResolveAliasTargetSymbol(TypeAliasSymbol alias)
+        => _typeResolver.ResolveAliasTarget(alias, AnnotationPosition.Value) switch
+        {
+            UserDefinedType { Symbol: TypeSymbol targetType } => targetType,
+            BuiltinType when alias.TypeAnnotation is { } written => _symbolTable.BuiltinRegistry.GetType(written.Name),
+            _ => null
+        };
 
     /// <summary>
     /// Resolves the object of a generic-instantiation index access (e.g., the <c>Box</c> in

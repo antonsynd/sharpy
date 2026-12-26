@@ -1532,20 +1532,9 @@ internal partial class TypeChecker
             return default;
 
         var lookedUp = LookupBySpelling(id).Symbol;
-        TypeSymbol? typeSymbol = lookedUp as TypeSymbol;
-
-        if (typeSymbol == null && lookedUp is TypeAliasSymbol aliasSymbol
-            && aliasSymbol.TypeAnnotation != null)
-        {
-            var expanded = _typeResolver.ResolveAliasTarget(aliasSymbol, AnnotationPosition.Value);
-            typeSymbol = expanded switch
-            {
-                UserDefinedType { Symbol: TypeSymbol ts } => ts,
-                BuiltinType => _symbolTable.BuiltinRegistry.GetType(aliasSymbol.TypeAnnotation.Name),
-                _ => null
-            };
-        }
-
+        var typeSymbol = lookedUp is TypeAliasSymbol alias
+            ? ResolveAliasTargetSymbol(alias)
+            : lookedUp as TypeSymbol;
         if (typeSymbol == null)
             return default;
 
