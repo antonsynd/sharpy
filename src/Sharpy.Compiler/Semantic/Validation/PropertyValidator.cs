@@ -547,7 +547,6 @@ internal class PropertyValidator : SemanticValidatorBase
                 + $"overrides '{baseOwner?.Name}.{propDef.Name}', which is declared as "
                 + $"{Shared.MemberClassification.Spelling(baseProp.Name, baseProp.IsNameBacktickEscaped)}; "
                 + "implement it with the same spelling");
-            return;
         }
 
         // Check covariant return type: the derived property type must be assignable to the base property type
