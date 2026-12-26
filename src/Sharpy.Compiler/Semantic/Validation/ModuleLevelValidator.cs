@@ -36,7 +36,6 @@ internal class ModuleLevelValidator : SemanticValidatorBase
         bool hasEscapedMain = false;
         var executableStatements = new List<Statement>();
         var untypedVariables = new List<VariableDeclaration>();
-        var letStatements = new List<Statement>();
 
         // First pass: categorize all top-level statements
         foreach (var topLevel in module.Body)
@@ -83,7 +82,7 @@ internal class ModuleLevelValidator : SemanticValidatorBase
                 // `let x = e` would get the generic executable-statement text without the steer.
                 case Assignment { IsLet: true }:
                 case VariableDeclaration { IsLet: true }:
-                    letStatements.Add(stmt);
+                    executableStatements.Add(stmt);
                     break;
 
                 case VariableDeclaration varDecl:
@@ -130,19 +129,15 @@ internal class ModuleLevelValidator : SemanticValidatorBase
                 code: DiagnosticCodes.Semantic.ModuleLevelNoTypeAnnotation);
         }
 
-        // A module-level `let` is refused under the same code as any other non-declaration
-        // statement at module level, with the ruled steer to `const` (R-BL).
-        foreach (var stmt in letStatements)
-        {
-            AddError(_context, ModuleLetMessage, stmt, code: DiagnosticCodes.Semantic.ModuleLevelExecutableStatement);
-        }
-
         // Executable statements are never allowed at module level.
         // Entry points must use main(), library modules cannot have bare statements.
         foreach (var stmt in executableStatements)
         {
+            // A module-level `let` is refused under the same code, with the ruled steer to `const` (R-BL).
             AddError(_context,
-                "Executable statements are not allowed at module level",
+                stmt is Assignment { IsLet: true } or VariableDeclaration { IsLet: true }
+                    ? ModuleLetMessage
+                    : "Executable statements are not allowed at module level",
                 stmt,
                 code: DiagnosticCodes.Semantic.ModuleLevelExecutableStatement);
         }
