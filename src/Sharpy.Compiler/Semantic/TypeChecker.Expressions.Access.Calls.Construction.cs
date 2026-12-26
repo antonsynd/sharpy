@@ -454,12 +454,7 @@ internal partial class TypeChecker
 
         var values = new List<(Expression? Node, SemanticType Type)>();
         foreach (var kwarg in call.KeywordArguments)
-        {
-            var type = kwargTypes.TryGetValue(kwarg.Name, out var recorded)
-                ? recorded
-                : CheckExpression(kwarg.Value);
-            values.Add((kwarg.Value, type));
-        }
+            values.Add((kwarg.Value, kwargTypes[kwarg.Name]));
 
         // `dict(a=1, b="x")` and `{"a": 1, "b": "x"}` are two spellings of ONE construct, so the
         // value row goes through the same join the literal's does (Construction.cs doc contract).
