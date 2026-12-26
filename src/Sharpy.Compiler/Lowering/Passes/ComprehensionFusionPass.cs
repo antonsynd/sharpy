@@ -47,7 +47,7 @@ internal sealed class ComprehensionFusionPass : IrTreeRewriter, IIrPass
                 {
                     var children = RewriteChildren(loop.Children, context, out var childrenChanged);
                     var rebuilt = childrenChanged ? loop with { Children = children } : loop;
-                    return QualifiesForProductPreallocation(loop, context)
+                    return !loop.ProductPreallocation && QualifiesForProductPreallocation(loop, context)
                         ? rebuilt with { ProductPreallocation = true }
                         : rebuilt;
                 }
