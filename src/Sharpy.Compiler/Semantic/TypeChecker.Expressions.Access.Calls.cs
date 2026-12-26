@@ -432,20 +432,12 @@ internal partial class TypeChecker
             if (overloadResult != null)
                 return overloadResult;
 
-            // Resolve user-defined module-level function overloads (same compilation)
+            // Resolve module-level function overloads, declared here or imported (e.g., from os.path import join)
             {
                 var userOverloadResult = ResolveUserDefinedFunctionOverload(kwargTypes,
                     id, resolvedCallee, argTypes, totalArgCount, call);
                 if (userOverloadResult != null)
                     return userOverloadResult;
-            }
-
-            // Resolve imported function overloads (e.g., from os.path import join)
-            {
-                var importedOverloadResult = ResolveImportedFunctionOverload(kwargTypes,
-                    id, resolvedCallee, argTypes, totalArgCount, call);
-                if (importedOverloadResult != null)
-                    return importedOverloadResult;
             }
         }
         // Handle union case construction: Shape.Circle(5.0) → new Shape.Circle(5.0). A case behind a
@@ -2653,54 +2645,12 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Resolves calls to overloaded module-level functions defined in the current
-    /// compilation (i.e., not imported). Reads the overload list the bound symbol belongs to
+    /// Resolves calls to overloaded module-level functions, declared in this file or imported by a
+    /// from-import (e.g., from os.path import join). Reads the overload list the bound symbol belongs to
     /// from the callee resolver (<see cref="ResolveBareCallee(Identifier)"/>, D5) and dispatches
-    /// to the matching overload by arity/signature. Imported overloads are handled separately by
-    /// ResolveImportedFunctionOverload.
+    /// to the matching overload by arity/signature.
     /// </summary>
     private SemanticType? ResolveUserDefinedFunctionOverload(
-        Dictionary<string, SemanticType> kwargTypes,
-        Identifier id, BareCallee callee, List<SemanticType> argTypes, int totalArgCount, FunctionCall call)
-    {
-        var overloads = callee.UserOverloads;
-        if (overloads == null || overloads.Count <= 1)
-            return null;
-
-        // Only handle overloads declared in the current file. Imported overloads
-        // (different DeclaringFilePath) are resolved by ResolveImportedFunctionOverload.
-        if (_currentFilePath != overloads[0].DeclaringFilePath)
-            return null;
-
-        var kwNames = ExtractKeywordArgNames(call);
-        var resolution = ResolveOverloadCore(
-            new OverloadResolutionContext(overloads!, totalArgCount, argTypes,
-                SkipUnknownTypes: true, KeywordArgNames: kwNames, Call: call,
-                KwargTypes: kwargTypes));
-        var matchingOverload = resolution.Match;
-
-        if (resolution.IsAmbiguous || matchingOverload == null)
-        {
-            ReportOverloadError(id.Name, call, resolution, totalArgCount, argTypes);
-            return SemanticType.Unknown;
-        }
-
-        // Update the identifier symbol to point to the matching overload
-        _semanticInfo.SetIdentifierSymbol(id, matchingOverload);
-        // Record the resolved call target for codegen (and check deprecation) — #1438
-        RecordResolvedCallTarget(call, matchingOverload);
-
-        return InferGenericReturnType(matchingOverload, argTypes, kwargTypes, totalArgCount, call,
-            resolution.WinnerBinding?.InferredTypeArguments);
-    }
-
-    /// <summary>
-    /// Resolves overloaded functions that were imported via from-import (e.g., from os.path import join).
-    /// Uses the same overload resolution logic as ResolveModuleFunctionOverload but reads the
-    /// callee resolver's list (<see cref="ResolveBareCallee(Identifier)"/>, D5) instead of
-    /// ModuleSymbol.FunctionOverloads.
-    /// </summary>
-    private SemanticType? ResolveImportedFunctionOverload(
         Dictionary<string, SemanticType> kwargTypes,
         Identifier id, BareCallee callee, List<SemanticType> argTypes, int totalArgCount, FunctionCall call)
     {
