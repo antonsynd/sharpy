@@ -2741,19 +2741,39 @@ internal partial class TypeChecker
         foreach (var tp in overload.TypeParameters)
             inferredTypes.Add(inferredTypeArguments![tp.Name]);
 
+        return FinalizeCallReturnType(
+            CloseGenericCall(call, overload, inferredTypes, argTypes, kwargTypes, totalArgCount));
+    }
+
+    /// <summary>
+    /// Closes a call of the generic <paramref name="callee"/> over the type arguments inference bound, on
+    /// both routes that run it (a single candidate and a selected overload), and returns the closed
+    /// return type. Three steps, in this order:
+    ///
+    /// <para>The type arguments are recorded for codegen.</para>
+    ///
+    /// <para>An argument checked against an OPEN formal recorded an OPEN type, and the emitter reads that
+    /// recording (#1797, contract §4 "recorded ≠ applied"): <c>None()</c> in a <c>T?</c> slot records
+    /// <c>Optional[T]</c> and emits <c>Optional&lt;T&gt;.None</c> — CS0246 behind SPY0908 — even though
+    /// inference closed <c>T</c>. Those arguments are re-checked under the now-CLOSED slot.</para>
+    ///
+    /// <para>EVERY argument is then validated against the closed binding, positional and keyword (#1591):
+    /// a literal into a slot inference closed to int8 is retyped (or refused) exactly as at a non-generic
+    /// callee, and <c>1</c> into a slot closed to <c>Optional[int]</c> is the strict-Optional refusal it
+    /// is everywhere else (#1797, callee-kind axis).</para>
+    /// </summary>
+    private SemanticType CloseGenericCall(
+        FunctionCall call, FunctionSymbol callee, List<SemanticType> inferredTypes,
+        List<SemanticType> argTypes, Dictionary<string, SemanticType> kwargTypes, int totalArgCount)
+    {
         _semanticInfo.SetInferredTypeArguments(call, inferredTypes);
 
-        // The selected overload's binding closes here, so its arguments bind here — the same
-        // two steps the single-candidate route takes once inference has run (#1797): the
-        // open recordings are re-checked against the closed slots, then every argument is
-        // validated against them (conversions applied, refusals by name).
-        var binding = InferredTypeParameterBinding(overload, inferredTypes);
-        RecheckOpenArguments(call, overload.Parameters, binding, argTypes, kwargTypes);
-        ValidateCallArguments(call, overload.Parameters, argTypes, kwargTypes, totalArgCount,
-            binding, clrParameterNames: overload.ClrMethodName != null);
+        var binding = InferredTypeParameterBinding(callee, inferredTypes);
+        RecheckOpenArguments(call, callee.Parameters, binding, argTypes, kwargTypes);
+        ValidateCallArguments(call, callee.Parameters, argTypes, kwargTypes, totalArgCount,
+            binding, clrParameterNames: callee.ClrMethodName != null);
 
-        return FinalizeCallReturnType(
-            SubstituteTypeParameters(overload.ReturnType, overload.TypeParameters, inferredTypes));
+        return SubstituteTypeParameters(callee.ReturnType, callee.TypeParameters, inferredTypes);
     }
 
     /// <summary>
@@ -2847,37 +2867,11 @@ internal partial class TypeChecker
                     }
                 }
 
-                // Inference succeeded - substitute type parameters and return the result
-                var substitutedReturnType = SubstituteTypeParameters(
-                    funcSymbol.ReturnType,
-                    funcSymbol.TypeParameters,
-                    inferenceResult.InferredTypes);
-
-                // Store the inferred type arguments for codegen
-                _semanticInfo.SetInferredTypeArguments(call, inferenceResult.InferredTypes);
-
-                // This branch returns without reaching ValidateCallArguments below, so kwargs on a
-                // generic call went entirely unchecked (#1591). Validate them against the INFERRED
-                // binding, so a kwarg bound to a now-closed type parameter gets the same SPY0220 a
-                // non-generic parameter gets. The slot mapping kwargs use for inference
-                // (BuildInferenceArgumentTypes) matches names through the same
-                // FindKeywordParameter arms, so what steered inference is what validates here.
-                var inferredBinding = InferredTypeParameterBinding(funcSymbol, inferenceResult.InferredTypes);
-
-                // The POSITIONAL half of the same hole (#1797, contract §4 "recorded ≠ applied"):
-                // an argument checked against an OPEN formal recorded an OPEN type, and the emitter
-                // reads that recording. `None()` in a `T?` slot records `Optional[T]` and emits
-                // `Optional<T>.None` — CS0246 behind SPY0908 — even though inference closed `T` one
-                // line later. Re-check those arguments under the now-CLOSED slot.
-                RecheckOpenArguments(call, funcSymbol.Parameters, inferredBinding, argTypes, kwargTypes);
-
-                // ...and VALIDATE every argument against the closed binding — the whole seam, not
-                // the keyword half it used to be: a literal into a slot inference closed to int8 is
-                // retyped (or refused) exactly as at a non-generic callee, and `1` into a slot
-                // closed to Optional[int] is the strict-Optional refusal it is everywhere else
-                // (#1797, callee-kind axis).
-                ValidateCallArguments(call, funcSymbol.Parameters, argTypes, kwargTypes, totalArgCount,
-                    inferredBinding, clrParameterNames: funcSymbol.ClrMethodName != null);
+                // The slot mapping kwargs use for inference (BuildInferenceArgumentTypes) matches names
+                // through the same FindKeywordParameter arms as the validation, so what steered inference
+                // is what validates here (#1591).
+                var substitutedReturnType = CloseGenericCall(
+                    call, funcSymbol, inferenceResult.InferredTypes, argTypes, kwargTypes, totalArgCount);
 
                 return WrapNullConditionalCall(call, FinalizeCallReturnType(substitutedReturnType), nullConditionalOnOptional);
             }
