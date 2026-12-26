@@ -7447,11 +7447,8 @@ internal partial class TypeChecker
             // particular one the bridge collapsed to `object`, as the stdlib's
             // `trim_end(Path.DirectorySeparatorChar, ...)` arguments are — is the general check's,
             // which treats that collapse as the non-fact it is.
-            if (argument.Formal.ClrType != typeof(char) || argument.Node == null
-                || !argument.Type.Equals(SemanticType.Str))
-            {
+            if (argument.Formal.ClrType != typeof(char) || !argument.Type.Equals(SemanticType.Str))
                 continue;
-            }
 
             if (argument.Ordinal is { } ordinal)
                 indices.Add(ordinal);
