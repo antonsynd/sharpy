@@ -10,41 +10,6 @@ namespace Sharpy.Compiler.Semantic;
 internal partial class TypeChecker
 {
     /// <summary>
-    /// Selects among the <c>__init__</c> overloads that all accept this argument COUNT, by type,
-    /// through the one resolver every other overload route uses (#1721). Arity used to be the only
-    /// rule here ("overloaded constructors have complex resolution that the C# compiler handles"),
-    /// which left a same-arity pair to Roslyn's betterness — and Roslyn's differs from Sharpy's
-    /// exactly where the signature modifiers do: it admits <c>T → Optional&lt;T&gt;</c>
-    /// implicitly, so <c>C(1)</c> against <c>__init__(int?)</c>/<c>__init__(int | None)</c> was
-    /// CS0121 behind SPY0908, and <c>C(None())</c> was typed under whichever <c>__init__</c> was
-    /// declared first. A unique winner is bound (its slot-typed arguments re-checked, its nullable
-    /// slots cast) and validated like a sole-arity match. A call NO candidate accepts is refused
-    /// the way every other overload route refuses it (SPY0220 at the argument, or SPY0354) — that
-    /// was CS1503 behind SPY0908, or the strict-Optional loophole a single <c>__init__(int?)</c>
-    /// never had (#1720). Several equally applicable candidates are an AMBIGUITY, reported here as
-    /// SPY0353 like every other overload route (#1810, Decision 4) — they used to be left to Roslyn,
-    /// which answered CS0121 behind SPY0908 and pointed inside a candidate's body. The same refusal
-    /// now covers <c>super().__init__(...)</c>, through
-    /// <c>CheckChainingInitializerCall</c>, with <c>self.__init__(...)</c>.
-    /// </summary>
-    private FunctionSymbol? SelectInitializerAmongArityPeers(
-        FunctionCall call, TypeSymbol typeSymbol, IReadOnlyList<FunctionSymbol> initMethods,
-        List<SemanticType> argTypes, Dictionary<string, SemanticType> kwargTypes, int totalArgCount,
-        TypeParameterBinding? typeBinding)
-    {
-        var resolution = ResolveInitializerSet(call, initMethods, argTypes, kwargTypes, totalArgCount, typeBinding);
-        if (resolution.IsAmbiguous || resolution.Match is not { } init)
-        {
-            ReportOverloadError(typeSymbol.Name, call, resolution, totalArgCount, argTypes);
-            return null;
-        }
-
-        ValidateCallArguments(call, init.Parameters.Skip(1).ToList(), argTypes, kwargTypes, totalArgCount,
-            typeBinding, clrParameterNames: init.ClrMethodName != null);
-        return init;
-    }
-
-    /// <summary>
     /// THE selector an initializer call binds through when its target declares several
     /// <c>__init__</c> overloads, on every route: a construction (<c>P(...)</c>, and
     /// <c>Box[int](...)</c> with its written binding) and the chaining calls
@@ -52,14 +17,28 @@ internal partial class TypeChecker
     /// (<c>CheckChainingInitializerCall</c>). The whole overload set is the candidate set, whatever
     /// order the overloads were declared in.
     ///
-    /// <para>Three arms, in order: exactly one overload accepts the argument COUNT, and it is
+    /// <para>Two arms, in order: exactly one overload accepts the argument COUNT, and it is
     /// validated like a single <c>__init__</c> (<see cref="ValidateSoleArityMatchingOverload"/>);
-    /// NO overload accepts the count, which is SPY0354 at the call (except a struct's zero-argument
-    /// construction, which binds its implicit parameterless constructor); otherwise the set is resolved by
-    /// type (<see cref="SelectInitializerAmongArityPeers"/>): several overloads accept the count, or
-    /// the one that does is variadic, which the count arm leaves alone. Returns the selected
-    /// overload, or null when none was selected (an error was reported, or a spread argument left
-    /// the count unknown).</para>
+    /// otherwise the set is resolved by type, through the one resolver every other overload route
+    /// uses (#1721): several overloads accept the count, or the one that does is variadic, which the
+    /// count arm leaves alone, or NO overload accepts it, which is SPY0354 at the call (except a
+    /// struct's zero-argument construction, which binds its implicit parameterless constructor).
+    /// Returns the selected overload, or null when none was selected (an error was reported, or a
+    /// spread argument left the count unknown).</para>
+    ///
+    /// <para>Arity used to be the only rule here ("overloaded constructors have complex resolution
+    /// that the C# compiler handles"), which left a same-arity pair to Roslyn's betterness — and
+    /// Roslyn's differs from Sharpy's exactly where the signature modifiers do: it admits
+    /// <c>T → Optional&lt;T&gt;</c> implicitly, so <c>C(1)</c> against
+    /// <c>__init__(int?)</c>/<c>__init__(int | None)</c> was CS0121 behind SPY0908, and
+    /// <c>C(None())</c> was typed under whichever <c>__init__</c> was declared first. A unique winner
+    /// is bound (its slot-typed arguments re-checked, its nullable slots cast) and validated like a
+    /// sole-arity match. A call NO candidate accepts is refused the way every other overload route
+    /// refuses it (SPY0220 at the argument, or SPY0354) — that was CS1503 behind SPY0908, or the
+    /// strict-Optional loophole a single <c>__init__(int?)</c> never had (#1720). Several equally
+    /// applicable candidates are an AMBIGUITY, reported here as SPY0353 like every other overload
+    /// route (#1810, Decision 4) — they used to be left to Roslyn, which answered CS0121 behind
+    /// SPY0908 and pointed inside a candidate's body.</para>
     /// </summary>
     private FunctionSymbol? SelectInitializerOverload(
         FunctionCall call, TypeSymbol typeSymbol, IReadOnlyList<FunctionSymbol> initMethods,
@@ -72,24 +51,27 @@ internal partial class TypeChecker
             return soleArityMatch;
         }
 
-        if (ArityApplicableCount(initMethods, call) == 0)
-        {
-            // A struct's implicit parameterless constructor is never removed (structs.md; C#'s
-            // `new S()` binds it whatever constructors are declared), so `S()` that NO declared
-            // overload accepts binds it rather than failing the count. A declared overload that
-            // does accept zero arguments is still selected (and warned or refused) by the arms
-            // around this one.
-            if (typeSymbol.TypeKind == TypeKind.Struct && totalArgCount == 0)
-                return null;
+        // A struct's implicit parameterless constructor is never removed (structs.md; C#'s
+        // `new S()` binds it whatever constructors are declared), so `S()` that NO declared
+        // overload accepts binds it rather than failing the count. A declared overload that
+        // does accept zero arguments is still selected (and warned or refused) by the arms
+        // around this one.
+        var noneAcceptsCount = ArityApplicableCount(initMethods, call) == 0;
+        if (typeSymbol.TypeKind == TypeKind.Struct && totalArgCount == 0)
+            return null;
 
-            ReportOverloadError(typeSymbol.Name, call,
-                ResolveInitializerSet(call, initMethods, argTypes, kwargTypes, totalArgCount, typeBinding),
-                totalArgCount, argTypes);
+        // A repeated keyword (SPY0235) is counted twice by the call and once by totalArgCount, so
+        // the resolver can still name a winner for a count no overload accepts.
+        var resolution = ResolveInitializerSet(call, initMethods, argTypes, kwargTypes, totalArgCount, typeBinding);
+        if (noneAcceptsCount || resolution.IsAmbiguous || resolution.Match is not { } init)
+        {
+            ReportOverloadError(typeSymbol.Name, call, resolution, totalArgCount, argTypes);
             return null;
         }
 
-        return SelectInitializerAmongArityPeers(
-            call, typeSymbol, initMethods, argTypes, kwargTypes, totalArgCount, typeBinding);
+        ValidateCallArguments(call, init.Parameters.Skip(1).ToList(), argTypes, kwargTypes, totalArgCount,
+            typeBinding, clrParameterNames: init.ClrMethodName != null);
+        return init;
     }
 
     /// <summary>
@@ -104,18 +86,18 @@ internal partial class TypeChecker
             initMethods, totalArgCount, argTypes,
             SkipSelfParam: true, SkipUnknownTypes: true,
             TypeSubstitution: BindingSubstitution(typeBinding),
-            KeywordArgNames: ExtractKeywordArgNames(call), Call: call, KwargTypes: kwargTypes,
+            Call: call, KwargTypes: kwargTypes,
             TypeParametersAreRigid: typeBinding?.Rigid == true));
 
     /// <summary>
-    /// SPY0357 for a spread argument into an initializer SET: refused only when no overload is
+    /// SPY0357 for a spread argument into an overload SET: refused only when no overload is
     /// variadic, since any variadic overload can absorb it. Reading one overload's parameters (the
     /// first declared) refused a spread a later variadic overload accepts.
     /// </summary>
-    private bool CheckSpreadIntoNonVariadicInitializers(
-        FunctionCall call, string targetName, IReadOnlyList<FunctionSymbol> initMethods)
-        => !initMethods.Any(init => init.Parameters.Any(p => p.IsVariadic))
-            && CheckSpreadIntoNonVariadic(call, targetName, initMethods[0].Parameters.Skip(1).ToList());
+    private bool CheckSpreadIntoNonVariadicOverloads(
+        FunctionCall call, string targetName, IReadOnlyList<FunctionSymbol> overloads)
+        => !overloads.Any(o => o.Parameters.Any(p => p.IsVariadic))
+            && CheckSpreadIntoNonVariadic(call, targetName, overloads[0].Parameters);
 
     /// <summary>The substitution a binding carries, as the resolver's type map; null when it closes nothing.</summary>
     private static Func<SemanticType, SemanticType>? BindingSubstitution(TypeParameterBinding? typeBinding)
@@ -170,7 +152,7 @@ internal partial class TypeChecker
         }
         else if (initMethods.Count > 1)
         {
-            if (CheckSpreadIntoNonVariadicInitializers(call, typeSymbol.Name, initMethods))
+            if (CheckSpreadIntoNonVariadicOverloads(call, typeSymbol.Name, initMethods))
                 return new UserDefinedType { Symbol = typeSymbol, Name = typeSymbol.Name };
 
             var resolvedInit = SelectInitializerOverload(call, typeSymbol, initMethods, argTypes, kwargTypes,
@@ -400,12 +382,7 @@ internal partial class TypeChecker
 
             ValidateDeferredInit(WrittenTypeParameterBinding(typeSymbol, typeArgs));
 
-            return new GenericType
-            {
-                Name = typeSymbol.Name,
-                TypeArguments = typeArgs,
-                GenericDefinition = typeSymbol
-            };
+            return ClosedTypeOf(typeSymbol, typeArgs);
         }
 
         // Constructor call returns an instance of the type
