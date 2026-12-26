@@ -25,7 +25,7 @@ internal class WalrusPositionValidator : ValidatingAstWalker
             {
                 // Only through child expressions: a nested comprehension's clauses are not entered.
                 if (AstHelper.ContainsDescendant(
-                    forClause.Iterator, n => n is WalrusExpression, stopAt: n => n is not Expression))
+                    forClause.Iterator, n => n is WalrusExpression, stopAt: n => n is not Expression || n is LambdaExpression))
                 {
                     AddError(
                         "Assignment expression cannot be used in a comprehension iterable expression",
