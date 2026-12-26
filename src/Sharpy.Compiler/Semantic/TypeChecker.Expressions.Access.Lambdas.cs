@@ -552,24 +552,10 @@ internal partial class TypeChecker
                 unknownParams[lambda.Parameters[i].Name] = i;
         }
 
-        if (unknownParams.Count == 0)
-            return;
-
-        switch (lambda.Body)
-        {
-            case FunctionCall call:
-                InferParamTypesFromCall(call, unknownParams, paramTypes);
-                break;
-            case BinaryOp binOp:
-                InferParamTypesFromBinaryOp(binOp, unknownParams, paramTypes);
-                break;
-            case UnaryOp unaryOp:
-                InferParamTypesFromUnaryOp(unaryOp, unknownParams, paramTypes);
-                break;
-            case ComparisonChain chain:
-                InferParamTypesFromComparison(chain, unknownParams, paramTypes);
-                break;
-        }
+        if (lambda.Body is FunctionCall call)
+            InferParamTypesFromCall(call, unknownParams, paramTypes);
+        else
+            InferParamTypesFromSubExpression(lambda.Body, unknownParams, paramTypes);
     }
 
     /// <summary>
@@ -674,8 +660,8 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Recursively infer parameter types from a sub-expression within a logical
-    /// and/or chain. Dispatches to the appropriate handler based on expression type.
+    /// Infer parameter types from a lambda body or, recursively, from a sub-expression within
+    /// a logical and/or chain. Dispatches to the appropriate handler based on expression type.
     /// </summary>
     private void InferParamTypesFromSubExpression(Expression expr, Dictionary<string, int> unknownParams, List<SemanticType> paramTypes)
     {
