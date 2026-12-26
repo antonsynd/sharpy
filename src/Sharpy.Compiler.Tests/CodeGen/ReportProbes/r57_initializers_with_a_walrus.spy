@@ -1,0 +1,9 @@
+x: int = y
+y: int = x
+
+def h() -> None:
+    global x
+    print((x := 3))
+
+def main() -> None:
+    print(1)

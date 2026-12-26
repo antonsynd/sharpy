@@ -91,7 +91,7 @@ public partial class EmittedCodeIdentityTests
     [InlineData("")]
     [InlineData("OUT=/r")]
     [InlineData("OUT=/r BASE=/b JOBS=2")]
-    [InlineData("OUT=/r BASE=/b LEGS=a,b,c,d,probes")]
+    [InlineData("OUT=/r BASE=/b LEGS=a,b,c,d,probes,wrong,limits,warm,edited,lsp,registry,crowded,variants")]
     [InlineData("OUT=/r BASE=/b AA=1")]
     [InlineData("OUT=/r LEGS=c PROBES=t1_library")]
     [InlineData("COMPARE=/b|/n AA=1")]
@@ -417,15 +417,15 @@ public partial class EmittedCodeIdentityTests
     {
         var directory = Path.Combine(workspace.Sources, name);
         var writer = new RecordWriter(directory);
-        var texts = RequiredGroups.ToDictionary(g => "x/" + g.Replace(": ", "/", StringComparison.Ordinal), _ => SampleUnit, StringComparer.Ordinal);
+        var texts = AllGroups.ToDictionary(g => "x/" + g.Replace(": ", "/", StringComparison.Ordinal), _ => SampleUnit, StringComparer.Ordinal);
         edit?.Invoke(texts);
         foreach (var (id, text) in texts)
         {
-            var group = RequiredGroups.FirstOrDefault(g => id == "x/" + g.Replace(": ", "/", StringComparison.Ordinal)) ?? "other";
-            writer.Add(id, new Result(new Recorded(group, null, Units: 1, HashOf(text), []), text, RequiredSeen));
+            var group = AllGroups.FirstOrDefault(g => id == "x/" + g.Replace(": ", "/", StringComparison.Ordinal)) ?? "other";
+            writer.Add(id, new Result(new Recorded(group, null, Units: 1, HashOf(text), [], Errors: 1), text, RequiredSeen));
         }
 
-        var record = writer.Complete(FullScope) with { Assembly = compiler, Sources = new() { [CodeGenPrefix + "RoslynEmitter.cs"] = compiler } };
+        var record = writer.Complete(FullScope) with { Assembly = compiler, Sources = new(EmitRecord.SourceControls.ToDictionary(s => s, _ => compiler)) };
         return shape?.Invoke(record) ?? record;
     }
 

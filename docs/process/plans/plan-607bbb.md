@@ -176,3 +176,161 @@ None blocks the plan: each default is what the trial tree does.
 - The 320 programs through Release builds, and the planted-caller table: read, not repeated. T7 repeats the scan table.
 - The recorder's branch has had no whole-solution run; T1's `/ci-gate` is that run. Its own class ran here: 85 passed, 36 s.
 - What was run on both compilers: 1,260 programs made by crossing fixtures, 101 projects of several files, 21 written for the candidates, and nesting to the depths of D10: no difference. Equal output says nothing of lines no program ran; for those every product diff was read.
+
+## Implementation Checklist
+
+Code closed @ 3af894ec6. Net product lines removed: 2,285 (-3,396 +1,111).
+
+Lane `claude/simplify-lowering`, cut from `origin/dev` 228918ed5. Done by the lead; reviews by agents that wrote none of it.
+
+- [x] T1 the recorder: 11 commits, then an exemption row, the revert of its eighth commit, and one test (below)
+- [x] T2 to T5: 78 commits in nine branches, each recorded alone against the base
+- [x] T6 assembly: nine merges, two joining commits, one commit from the `/simplify` step
+- [x] T7 scan table on the final tree; independent review; Codex review: not run (owner, 2026-12-25: "no codex this session")
+
+### What differs from the trial tree 0d9107156
+
+Where this list and the notes disagree, this list holds.
+
+| Candidate | Change | Why |
+|---|---|---|
+| B1.1 | one remark on `IrNode.Children` corrected | it also covered `IrScopeGuard`, which stores its children |
+| B1.5 | the statement is copied only when its iterator is replaced (net 16, not 20) | the trial returned a new tree on a second run. `IIrPass.Rewrite` forbids that, and five inputs had shown it |
+| B2.5 | one comment reworded (net 11, not 12) | the lookup it described is now `DottedModulePath` |
+| B7.2 | the gap question stays in `DescribeGap`; no new overload in `Shared/`; no delegate, so D8's exception for B7.2 is not used | three scans read `Semantic/` and not `Shared/` |
+| B7.3, B8.3 | loops instead of queries and closures | allocations that D8 does not name |
+| B9.4 | the 13 labels stand on `default:`, so the census edit (D3 c) is not made | `ReadPositionRoster` reads labels |
+| new | one commit with leftovers from `/simplify` | reuse and a few allocations per type body |
+
+### The recorder
+
+- **Taken back:** its eighth commit skipped a pass that the compiler had already run. It was made because trial B1.5 differed there, so it hid a real difference. It is reverted; line 76 above and "whether a lowering pass returns the same instance" in the notes' list of blind spots no longer hold. `StackCollectionsPassTests.SecondRun_ReturnsTheSameInstance` keeps the rule in the commit gate.
+- **Kept, for the owner to judge:** its sixth commit reads lowered nodes by public property and no longer by private field, after trial B1.1 moved `Children` to the base record. The independent reviewer found nothing real that this hides.
+- **Added:** a row in `ProcessGlobalStateConformanceTests`, which the plan did not list. T1's own gate was red without it (89728/1/10 @ 59f9324e5, run 51704575665).
+
+### Scans that see less than the base
+
+- B4.1 and B3.9, as the owner approved.
+- B3.7, not foreseen: `ExplicitInterfaceKeyCensusTests` misses a grouping by name alone if the local is renamed as well. The likely mistake, in place, is still red. A comment at the site names the scan.
+
+## Implementation Verification Record
+
+**Plan:** `docs/process/plans/plan-607bbb.md` (stamp: PASS WITH CORRECTIONS; Adequacy: N/A)
+**Tier:** full: Agents 1–4 (contract §12)
+**Auditors:** completeness, regression, guards and census (the class-cure auditor in two halves), four aimed probers by candidate group: all completed. Codex: not run ("no codex this session").
+**Branch:** `claude/simplify-lowering` · **Pull request:** https://github.com/antonsynd/sharpy/pull/2967
+**Scope:** `228918ed5..59da2c9b1` (base = parent of the first implementation commit; 105 implementation commits, merges included; 3 remediation commits, then this record)
+**Verified on:** 2026-12-26
+
+**Result: no difference between base and tip was found that comes from this change.** Two guards were weaker than stated; both are repaired here.
+
+### Identity, recorded anew
+
+Base and tip were built and recorded on GitHub at one path. Every row is `differing / missing / problems`.
+
+| Recording | Inputs | Result | Run |
+|---|---|---|---|
+| all legs, Debug, 386dae5d8 | 40,936 | 0/0/0 | 51833801754 |
+| all legs, Release, 386dae5d8 | 40,936 | 0/0/0 | 51833801754 |
+| base against itself | 40,936 | 0/0/0 | 51833801754 |
+| fixtures with every optimisation flag | 11,006 | 0/0/0 | 51833801754 |
+| fixtures with every feature | 6,015 | 0/0/0 | 51833801754 |
+| variants with every optimisation flag | 25,255 | 0/0/0 | 51833801754 |
+| variants, new draws 1, 2, 4 | 3 × 25,255 | 0/0/0 | 51833801754 |
+| variants, new draws 5, 6 | 2 × 25,255 | 1 input each, unstable at the base | 51833801754 |
+| crowded programs, new draws | 4 × 24,000 and 6 × 8,000 | 0/0/0 | 51831492744, 51832234019 |
+| crowded programs, draw 4 | 24,000 | 2 inputs, unstable at the base | 51831492744 |
+| all legs, Debug, new recorder and probes, fa01623f8 | 40,972 | 0/0/0; a broken compiler in the same run: 5 | 51879079551 |
+
+- **The four single differences** were recorded 12 times on each tree (run 51837132615). Three take the same set of results at base and tip. The fourth, `crowded/100/10073`, never gives the same record twice on either tree; only the order of `_typeAnnotations` moves.
+- **One draw of variants (3) and one of crowded programs (6) have no base record:** each drew a program that overflows the stack at the base (#2769). Six smaller draws replace the crowded one. One Release recording of crowded programs had 12 differences in the `limits` leg, all from checkout paths of different length; it was not repeated.
+- **Programs written for the candidates**, broken ones included: about 9,000 by four probers, through the recorder, the CLI, the language server or project builds. Nothing separated the trees but run-to-run noise that the base also shows and the name of the checkout.
+- **CLI:** 1,238 pairs of runs with the same text and exit code but for times, memory and the build's sha. Compile time, memory and nesting depth: no difference above the spread.
+
+### Completeness (Agent 1)
+
+| Status | Count |
+|---|---|
+| Candidates landed, folded or dropped with a reason | 67 of 67 |
+| Trial commits with exactly one landed commit | 80 of 80 |
+| Was missing, fixed here | 2 (below) |
+| Unresolved | 0 |
+
+- **D8, not named in the commit bodies:** B4.2 (17ad50a87, iterators per dataclass or struct), B5.5 (87a5f16dc, an iterator per ancestor walk), B6.2 (0489299e5, three arrays and a closure per `__exit__`). D8 lists all three. They are named here and in the pull request; history is not rewritten.
+- **Q4:** the pull request said that the owner accepted the dependency. No ruling is recorded: the default (a) was taken. The text is corrected.
+- **Notes:** T1's tip never had a green gate of its own (the final one covers it); 3af894ec6 has no coverage account; T7 left no table of the scans on the final tree, and the `ReadPositionRoster` row of the notes does not hold after B9.4; a comment in `UnusedVariableValidatorTests` names the deleted field `_currentDefined`; the new row of `ProcessGlobalStateConformanceTests` cites no issue.
+
+Issues to close: none.
+
+### Regressions (Agent 2)
+
+- **Baseline @ HEAD:** 89730 passed, 0 failed, 10 skipped @ 386dae5d8 (measured, run 51750202658)
+- **Control @ BASE:** 89717 passed, 0 failed, 12 skipped @ 025d763b8 (measured, run 51577730384; same product as 228918ed5)
+- **Post-remediation:** 89730 passed, 0 failed, 10 skipped @ fa01623f8 (measured, run 51879129406). 59da2c9b1 changes comments only and this record is text; the pull request's own checks at the tip run the same tests before the merge
+- **Difference in tests, by name:** 11 new, 2 renamed, 2 that the base run skipped because it measured coverage. None lost.
+- **Regressions:** 0 · **Pre-existing reds:** 0 · **Expectation changes:** 0 `.expected`, 0 `.error`, 0 `.skip` · **Allowlist files:** unchanged
+
+### Census edits and scans (Agent 3)
+
+About 20 constructs planted at base and tip.
+
+- **Lost and not declared, repaired:** `DiagnosticInterpolationScanTests` finds a raw type in a message by the ending of a name. B6.2 bound the value in the three `__exit__` messages to a local `annotation`, so the scan no longer saw them. a8323a3e9 names it `annotatedType`: planted, green before and red after. Two fixtures had held the defect meanwhile.
+- **B3.7 is wider than declared above.** `ExplicitInterfaceKeyCensusTests` also misses a grouping by name with the local's name kept, if it has a `static` lambda, a tuple key or a `Where` before the `GroupBy`. The base's own spelling (`Dictionary<string, List<PropertyDef>>`) and the plain `properties.GroupBy(p => p.Name)` are red. The fixture `explicit_interface_bare_pair_2390` holds the defect itself.
+- **B4.1 and B3.9** lose what the owner approved, and no more.
+- Every other edited list still finds its construct. About 33 further scans read no file that the range touches.
+
+### Guards mutation-tested (Agent 3)
+
+29 new broken compilers, most of them one token, aimed at where the recorder looked blind.
+
+| | Before (run 51867835196) | After (runs 51879085275, 51879116965) |
+|---|---|---|
+| Unbroken compiler | 0/0/0, 2486 scans passed | 0/0/0 |
+| Red in the recorder or a scan | 9 | 27 |
+| Passed both | 20 | 2 |
+
+- **fa01623f8** adds the probes r85 to r102 for 18 of the 20, and for one that only a scan had caught. Broken one at a time, each changes its own probe and no other. The commit's body says 18 and 16; the right numbers are 20 and 18.
+- **The two that remain:** `memb-override-falls-through` adds a second report with the same code and place, which the diagnostic bag drops. For `memb-nested-parent` no program was found that shows it.
+- **Recorder:** it left out a module that a pass returned as an equal new instance. It now compares instances: 0 inputs before, 32 after, for a compiler that does so.
+- **What this means:** the 31 of 31 above says that the recorder can fail, not that it sees every slip. 20 of 29 aimed slips passed it. Base and tip agree on the program written for each.
+
+### Independent review
+
+@ fa01623f8: merge; 4 applied, 1 declined (the name of r96 says one refused half, both are refused; its header is right). It counted the mutants again and corrected the numbers. 59da2c9b1 changes comments only.
+
+### Generated artifacts
+
+`regenerate_spy_stdlib.sh --check` and `regenerate_spy_tests.sh --check` are clean in the CI job at 386dae5d8; 61 generated stdlib files are equal at base and tip.
+
+### Fixes Applied
+
+| Commit | Description | Category |
+|---|---|---|
+| a8323a3e9 | `__exit__` messages back in the type scan | guard-fix |
+| fa01623f8 | 18 probes; the recorder compares module instances | guard-fix |
+| 59da2c9b1 | three comments made exact | cleanup |
+
+### Issues
+
+All pre-existing, with the same result at base and tip.
+
+| Issue | Class | Cells | Lane | Reach | |
+|---|---|---|---|---|---|
+| #2968 | the usage rules of a .NET attribute are left to Roslyn | 3 | ice | program | new |
+| #2769 | a declaration that names itself overflows the stack | 2 | ice | probe | comment |
+| #2443 | `__next__` returning `Self` | 1 | ice | probe | comment |
+| #2791 | `== None` on a type parameter's value | 2 | ice | program | comment |
+| #2793 | a default for an `object` parameter | 3 | ice | program | comment |
+| #2143 | override types that C# refuses | 2 | ice | program | comment |
+| #2958 | a type parameter and a parameter of one name | 1 | ice | probe | comment |
+
+- **Round ratio:** filed 1 / closed 0.
+- **Seen, not filed:** the SPY0470 hint for a lone surrogate says "(1), not the … count (1)"; `InitializerDependencyDifferentialTests` does not hold the list and star arms of `StoreTargetParts`, though the roster cites it (the same at the base; the recorder holds the star arm); `ComprehensionFusionPass` rebuilds a loop it has already marked; the recorder cannot write a record that holds a lone surrogate; the namespace of an unresolved import holds the checkout path.
+
+### Files Changed
+
+`git diff --stat 228918ed5..59da2c9b1`: 207 files changed, 9008 insertions(+), 3488 deletions(-). The remediation touches one product file (a local's name and a comment) and test files.
+
+### Unresolved Items
+
+None that blocks. The recorder's sixth commit (lowered nodes read by public property) stays for the owner to judge; no auditor found anything that it hides.

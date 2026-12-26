@@ -1,0 +1,101 @@
+# A validator that asks the types of a module and then its functions, or a type and then its members.
+from system import Attribute
+
+
+class Mark(Attribute):
+    w: object = 0
+
+
+def side() -> int:
+    return 1
+
+
+event changed: () -> None
+
+
+property get level(self) -> int:
+    return 1
+
+
+def __len__(self) -> str:
+    return ""
+
+
+class Loud:
+    event louder_Than: () -> None
+
+    @abstract
+    @final
+    @virtual
+    event nine__lives: () -> None
+
+    def __len__(self) -> str:
+        return ""
+
+    def __eq__(self, other: Loud) -> bool:
+        return True
+
+    def __hash__(self, extra: int) -> str:
+        return ""
+
+    @final
+    @virtual
+    property init size(self, a: int, b: int) -> int:
+        return 1
+
+    @abstract
+    property get width(self, extra: int) -> int:
+        return 2
+
+    def __exit__(self, a: int, b: int, c: int) -> str:
+        return ""
+
+    def __format__(self, spec: int, more: int) -> int:
+        return 1
+
+
+struct Quiet:
+    x: int
+
+    def __len__(self) -> str:
+        return ""
+
+    def __eq__(self, other: object) -> bool:
+        return True
+
+
+@final
+@abstract
+interface IOdd:
+    def __len__(this) -> str: ...
+    def __bogus__(self, self: int) -> str: ...
+    property get p(self, extra: int) -> int: ...
+
+
+@[Mark(w=side())]
+enum Shade:
+    DARK = side()
+    LIGHT = side() + 1
+
+
+def pick(n: int, s: Shade) -> int:
+    match n:
+        case _:
+            return 1
+        case 1:
+            return 2
+        case 1:
+            return 3
+    match n:
+        case 1:
+            return 2
+        case 1:
+            return 3
+        case x if x > 2:
+            return 4
+        case 3:
+            return 5
+
+
+def main():
+    print(pick(1, Shade.DARK))

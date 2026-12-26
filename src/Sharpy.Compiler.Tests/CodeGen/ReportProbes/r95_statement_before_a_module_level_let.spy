@@ -1,0 +1,7 @@
+# A statement and then a `let` at module level: the `let` is reported first.
+print(1)
+let x = 1
+
+
+def main() -> None:
+    pass

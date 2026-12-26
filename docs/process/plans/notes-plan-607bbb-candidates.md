@@ -1,5 +1,7 @@
 # Notes for plan-607bbb — Lowering and Validation simplification: the work list
 
+**Changed while implementing:** B1.1, B1.5, B2.5, B7.2, B7.3, B8.3, B9.4 and the recorder; the list in the plan's "Implementation Checklist" holds where this file differs.
+
 NOT a plan. This is the work list `docs/process/plans/plan-607bbb.md` decides over: 67 candidates in 80 commits, 2,323 product lines net. Each was proposed by a read-only reviewer, attacked by two skeptics who did not propose it (one for behaviour, one for tests that pin the source), built as one commit on a scratch branch, and compared with the base 025d763b8 by the recorder. The gate and the line coverage of every commit are in `docs/process/plans/coverage-plan-607bbb.md`.
 
 The trial commits are pushed and can be cherry-picked; the plan's D2 says what the implementer still adds. Everything needed is here or on those branches:

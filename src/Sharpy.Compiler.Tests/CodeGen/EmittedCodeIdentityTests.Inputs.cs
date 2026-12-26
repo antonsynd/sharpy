@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Sharpy.Compiler.Project;
+using Sharpy.Compiler.Semantic.Registry;
 using Sharpy.Compiler.Shared;
 using Sharpy.TestInfrastructure;
 using Sharpy.TestInfrastructure.Integration;
@@ -9,7 +10,7 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 /// <summary>The input set: which program is compiled, in which configuration, by which route.</summary>
 public partial class EmittedCodeIdentityTests
 {
-    private static readonly string[] AllLegs = ["a", "b", "c", "d", "probes"];
+    private static readonly string[] AllLegs = ["a", "b", "c", "d", "probes", "wrong", "limits", "warm", "edited", "lsp", "registry", "crowded", "variants"];
 
     /// <summary>The groups a full record must hold at least one emitting input of.</summary>
     private static readonly string[] RequiredGroups =
@@ -17,7 +18,15 @@ public partial class EmittedCodeIdentityTests
         "a: single-file fixtures", "a: directory fixtures", "a: stdlib-tests fixtures", "a: stdlib.spyproj", "a: tests.spyproj",
         "b: single-file fixtures", "b: directory fixtures", "b: stdlib-tests fixtures",
         "c: @test fixtures", "c: probes", "d: t1 programs",
+        "warm: directory fixtures", "warm: single-file fixtures", "edited: directory fixtures", "variants: of a single file", "variants: of a file of a project",
     ];
+
+    /// <summary>The groups that hold programs which are refused: a full record must hold an error in each.</summary>
+    private static readonly string[] RefusedGroups =
+        ["a: single-file fixtures", "wrong: probes", "limits: single-file fixtures", "limits: directory fixtures",
+            "lsp: single-file fixtures", "lsp: directory fixtures", "variants: of a single file", "variants: of a file of a project"];
+
+    private static readonly string[] AllGroups = RequiredGroups.Union(RefusedGroups, StringComparer.Ordinal).ToArray();
 
     private static readonly string CoreReference = SharpyCoreReference.Location;
     private static readonly string StdlibReference = Path.Combine(Path.GetDirectoryName(CoreReference)!, "Sharpy.Stdlib.dll");
@@ -35,6 +44,12 @@ public partial class EmittedCodeIdentityTests
         /// <summary>The emitter's logger answers that no level is enabled.</summary>
         public bool Quiet { get; init; }
 
+        /// <summary><c>--max-errors</c>; 0 for none.</summary>
+        public int MaxErrors { get; init; }
+
+        /// <summary><c>--warn-as-error</c></summary>
+        public bool WarningsAsErrors { get; init; }
+
         public static readonly Configuration Default = new(Host: false, Lines: true, "exe", "", []);
 
         public bool IsExecutable => Output == "exe";
@@ -44,7 +59,8 @@ public partial class EmittedCodeIdentityTests
         public Configuration WithBothSwitchesOff() => this with { Host = false, Lines = false };
 
         public override string ToString() =>
-            $"host={OnOff(Host)} lines={OnOff(Lines)} output={Output} namespace={Namespace} features={string.Join(',', Features)}{(Quiet ? " quiet" : "")}";
+            $"host={OnOff(Host)} lines={OnOff(Lines)} output={Output} namespace={Namespace} features={string.Join(',', Features)}{(Quiet ? " quiet" : "")}"
+            + (MaxErrors > 0 ? $" max-errors={MaxErrors}" : "") + (WarningsAsErrors ? " warn-as-error" : "");
     }
 
     /// <summary>
@@ -55,6 +71,18 @@ public partial class EmittedCodeIdentityTests
     {
         public string? Probe { get; init; }
         public bool IsLarge { get; init; }
+
+        /// <summary>What the input's text says of its origin.</summary>
+        public string? Note { get; init; }
+
+        /// <summary>
+        /// A broken program may crash the base compiler. The crash is then part of its text, and no failure: a record of
+        /// the base would otherwise never be green.
+        /// </summary>
+        public bool MayFail { get; init; }
+
+        /// <summary>Units may come from the cache of an earlier build, so the emitter may see fewer than come out.</summary>
+        public bool MayReuse { get; init; }
     }
 
     private static List<Input> SelectInputs(Settings settings)
@@ -70,6 +98,7 @@ public partial class EmittedCodeIdentityTests
         var corpora = settings.Probes is null || settings.Legs is not null;
         return legs.SelectMany(leg => InputsOf(leg, fixtures, probes))
             .Where(i => i.Probe is null ? corpora : settings.Probes?.Contains(i.Probe, StringComparer.Ordinal) ?? true)
+            .Where(i => settings.Filter?.IsMatch(i.Id) ?? true)
             .ToList();
     }
 
@@ -81,6 +110,20 @@ public partial class EmittedCodeIdentityTests
         "c" => fixtures.Where(IsSingleFileWithTests).Select(ReplInput)
             .Concat(probes.Where(p => !p.IsProject).Select(p => ProbeInput(p, "c/probes", "c: probes", p.Asked.WithBothSwitchesOff()))),
         "d" => probes.Where(IsOwnProbe).Select(p => ProbeInput(p, "d", "d: t1 programs", p.Asked)),
+        "wrong" => ReadProbes(WrongProbeDirectory).Select(p => ProbeInput(p, "wrong", "wrong: probes", p.Asked) with { MustEmit = false, MayFail = true, Probe = null }),
+        "limits" => fixtures.Where(f => f.ErrorFile is not null || f.WarningFile is not null).Select(LimitedInput)
+            .Concat(ReadProbes(WrongProbeDirectory).Select(p => ProbeInput(p, "limits/probes", "limits: probes", p.Asked with { MaxErrors = 2, WarningsAsErrors = true })
+                with
+            { MustEmit = false, MayFail = true, Probe = null })),
+        "warm" or "edited" => WarmInputs(fixtures, leg == "edited"),
+        "lsp" => LspInputs(fixtures),
+        "registry" => [new Input("registry/builtins", "registry: builtins", MustEmit: false, Configuration.Default, (_, ws) =>
+        {
+            var (text, symbols) = SemanticFacts.OfBuiltins(new BuiltinRegistry(), ws.Normalize);
+            return new Outcome([], new Dictionary<string, string>(), [], null) { Detail = new Detail(text, symbols, []) };
+        })],
+        "crowded" => CrowdedInputs(),
+        "variants" => VariantInputs(fixtures),
         "probes" => probes.Where(p => !IsOwnProbe(p)).Select(p => ProbeInput(p, "probes", "probes", p.Asked)),
         _ => throw new ArgumentOutOfRangeException(nameof(leg), leg, "not a leg"),
     };
@@ -102,9 +145,25 @@ public partial class EmittedCodeIdentityTests
         var asked = Configuration.Default with { Features = fixture.Features, Quiet = true };
         return fixture.IsMultiFile
             ? FixtureInput("b", fixture, asked with { Namespace = SyntheticProject.DefaultMultiFileRootNamespace, NamespaceWhenAlone = "" },
-                (passed, ws) => CompileEntryFile(Path.Combine(fixture.SpyFilePath, EntryOf(fixture)), passed, ReferencesOf(fixture), ws))
+                (passed, ws) => CompileEntryFile(Path.Combine(fixture.SpyFilePath, EntryOf(fixture)), passed, ReferencesOf(fixture), ws, throughApi: true))
             : FixtureInput("b", fixture, asked,
-                (passed, ws) => CompileSingleFile("b/" + fixture.TestName, fixture.SpyFilePath, passed, ReferencesOf(fixture), ws));
+                (passed, ws) => CompileSingleFile("b/" + fixture.TestName, fixture.SpyFilePath, passed, ReferencesOf(fixture), ws, throughApi: true));
+    }
+
+    /// <summary>
+    /// A program with something to report, as the CLI compiles it with two errors allowed and warnings made errors: one
+    /// report more, or one out of order, then takes the place of another.
+    /// </summary>
+    private static Input LimitedInput(TestFixtureInfo fixture)
+    {
+        var asked = Configuration.Default with { Features = fixture.Features, MaxErrors = 2, WarningsAsErrors = true };
+        return (fixture.IsMultiFile
+            ? FixtureInput("limits", fixture, asked with { Namespace = "Sharpy.Test" },
+                (passed, ws) => CompileDirectory(fixture.SpyFilePath, EntryOf(fixture), passed, ReferencesOf(fixture), ws), "limits: directory fixtures")
+            : FixtureInput("limits", fixture, asked,
+                (passed, ws) => CompileSingleFile("limits/" + fixture.TestName, fixture.SpyFilePath, passed, ReferencesOf(fixture), ws), "limits: single-file fixtures"))
+            with
+        { MustEmit = false };
     }
 
     private static Input ReplInput(TestFixtureInfo fixture) =>
@@ -146,6 +205,12 @@ public partial class EmittedCodeIdentityTests
     private static readonly Regex NearProbeLine = new(@"^\s*#\s*probes?\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private const string ProbeConfigFile = "probe.cfg";
     private const string ProbeEntryFile = "main.spy";
+
+    /// <summary>
+    /// Programs that reach the report sites and branches of the validators, and the tables of the lowering, that no
+    /// other input does. Most have a diagnostic that no fixture has. Read like the probes, and named r&lt;number&gt;_&lt;what is reached&gt;.
+    /// </summary>
+    private static string WrongProbeDirectory => Path.Combine(Path.GetDirectoryName(ProbeDirectory)!, "ReportProbes");
 
     private static bool IsOwnProbe(Probe probe) => probe.Name.StartsWith("t1_", StringComparison.Ordinal);
 

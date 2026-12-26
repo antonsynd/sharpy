@@ -24,17 +24,28 @@ public partial class EmittedCodeIdentityTests
         || (code is not null && code.StartsWith("SPY09", StringComparison.Ordinal));
 
     /// <summary>One input run and judged: its manifest entry, its text, and the configurations its emitter calls had.</summary>
-    private sealed record Result(Recorded Recorded, string Text, IReadOnlyList<string> Seen);
+    private sealed record Result(Recorded Recorded, string Text, IReadOnlyList<string> Seen)
+    {
+        public Detail? Detail { get; init; }
+    }
 
     private static Result RunInput(Input input, Workspace workspace) => RunInput(input, input.Asked, workspace);
 
     private static Result RunInput(Input input, Configuration passed, Workspace workspace)
     {
         var outcome = Run(input, passed, workspace);
-        var text = Render(input, outcome, workspace.Normalize);
+        var facts = outcome.Detail is { } detail ? HashOf(detail.Text) : null;
         var failures = FailuresOf(input, outcome).Select(workspace.Normalize).ToList();
-        return new Result(new Recorded(input.Group, input.Probe, outcome.Units.Count, HashOf(text), failures), text,
-            outcome.Calls.SelectMany(c => c.Seen).ToList());
+        var text = Render(input, outcome, workspace.Normalize) + (facts is null ? "" : $"=== facts {facts}\n");
+        if (input.MayFail && failures.Count > 0)
+        {
+            text += "=== failures\n" + string.Concat(failures.Select(f => Escaped(f) + "\n"));
+            failures.Clear();
+        }
+
+        return new Result(new Recorded(input.Group, input.Probe, outcome.Units.Count, HashOf(text), failures, facts, outcome.Diagnostics.Count(d => d.IsError)), text,
+            outcome.Calls.SelectMany(c => c.Seen).ToList())
+        { Detail = outcome.Detail };
     }
 
     /// <summary>What makes an input red on its own: two compilers that fail alike would otherwise compare equal.</summary>
@@ -44,8 +55,10 @@ public partial class EmittedCodeIdentityTests
         if (outcome.Exception is { } thrown)
             failures.Add($"the compiler threw {thrown}");
         failures.AddRange(outcome.Calls.Where(c => c.Exception is not null).Select(c => $"the emitter threw {c.Exception}"));
+        // The note that the limit was reached is of that range too, and an input with a limit asks for it.
         failures.AddRange(outcome.Diagnostics.Concat(outcome.Calls.SelectMany(c => c.Diagnostics))
-            .Where(d => IsCompilerFailure(d.Code)).Select(d => $"compiler failure {d.Code}: {d.Message}").Distinct());
+            .Where(d => IsCompilerFailure(d.Code) && !(input.Asked.MaxErrors > 0 && d.Code == DiagnosticCodes.Infrastructure.TooManyErrors))
+            .Select(d => $"compiler failure {d.Code}: {d.Message}").Distinct());
 
         if (input.MustEmit && outcome.Units.Count == 0)
             failures.Add("emitted nothing, and it must emit");
@@ -53,7 +66,7 @@ public partial class EmittedCodeIdentityTests
             failures.Add($"reported {error.Code}, and it must compile: {error.Message}");
 
         var emitted = outcome.Calls.Count(c => !c.IsGenerator && c.Exception is null && !c.Diagnostics.Any(d => d.IsError));
-        if (emitted != outcome.Units.Count)
+        if (input.MayReuse ? emitted > outcome.Units.Count : emitted != outcome.Units.Count)
             failures.Add($"{outcome.Units.Count} units came out of {emitted} emitter calls without an error");
         failures.AddRange(outcome.Calls.SelectMany(c => ConfigurationMismatches(input.Asked, outcome, c)));
         return failures;
@@ -94,16 +107,23 @@ public partial class EmittedCodeIdentityTests
             foreach (var file in diagnostics.GroupBy(d => normalize(d.FilePath)).OrderBy(g => g.Key, StringComparer.Ordinal))
             {
                 Line($"{indent}diagnostics of {file.Key}");
-                foreach (var diagnostic in file)
+                foreach (var diagnostic in InOneOrder(file))
                     Line($"{indent}  {RenderDiagnostic(diagnostic, normalize)}");
             }
         }
 
         Line($"input {input.Id}");
         Line($"asked {input.Asked}{(input.MustEmit ? " must-emit" : "")}");
+        if (input.Note is { } note)
+            Line(note);
         if (outcome.Exception is { } thrown)
             Line($"threw {normalize(thrown)}");
         DiagnosticLines(outcome.Diagnostics, "");
+        if (outcome.Detail is { } detail)
+        {
+            Line("=== as reported");
+            DiagnosticLines(detail.Reported, "");
+        }
 
         foreach (var (path, unit) in outcome.Units.Select(u => (Path: normalize(u.Key), u.Value)).OrderBy(u => u.Path, StringComparer.Ordinal))
         {
@@ -126,6 +146,38 @@ public partial class EmittedCodeIdentityTests
         }
 
         return text.ToString();
+    }
+
+    /// <summary>
+    /// The control-flow validator reports the unreachable blocks of a function in the order of a hash set of blocks,
+    /// which differs from run to run. Neighbouring reports of it are written by position; everything else keeps its place.
+    /// </summary>
+    private static List<CompilerDiagnostic> InOneOrder(IEnumerable<CompilerDiagnostic> diagnostics) =>
+        InOneOrder(diagnostics, d => d.Code, d => (d.Line ?? 0, d.Column ?? 0));
+
+    private static List<T> InOneOrder<T>(IEnumerable<T> diagnostics, Func<T, string?> code, Func<T, (int Line, int Column)> position)
+    {
+        var (all, run) = (new List<T>(), new List<T>());
+        foreach (var diagnostic in diagnostics)
+        {
+            if (code(diagnostic) == DiagnosticCodes.Validation.UnreachableCodeWarning)
+            {
+                run.Add(diagnostic);
+                continue;
+            }
+
+            Flush();
+            all.Add(diagnostic);
+        }
+
+        Flush();
+        return all;
+
+        void Flush()
+        {
+            all.AddRange(run.OrderBy(position));
+            run.Clear();
+        }
     }
 
     private static string RenderDiagnostic(CompilerDiagnostic diagnostic, Func<string?, string> normalize)

@@ -1,0 +1,16 @@
+from enum import Enum
+const K: int = L
+const L: int = 1 if K == 1 else 2
+
+a: int = b if False else 1
+b: int = a
+
+s: str = f"{t:{u}}"
+t: int = len(s)
+u: str = "3"
+
+p: bool = 1 < 2 < q
+q: int = 1 if p else 2
+
+def main() -> None:
+    print(1)
