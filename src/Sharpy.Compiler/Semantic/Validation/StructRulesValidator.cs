@@ -73,6 +73,7 @@ internal class StructRulesValidator : ValidatingAstWalker
     /// </summary>
     private void ValidateStructLayoutIsAcyclic(TypeSymbol structSymbol, StructDef structDef)
     {
+        var visited = new HashSet<TypeSymbol>(ReferenceEqualityComparer.Instance);
         foreach (var stmt in structDef.Body)
         {
             if (stmt is not VariableDeclaration varDecl || !MemberClassification.IsInstanceField(varDecl))
@@ -82,7 +83,6 @@ internal class StructRulesValidator : ValidatingAstWalker
                 continue;
 
             var chain = new List<string> { $"{structSymbol.Name}.{field.Name}" };
-            var visited = new HashSet<TypeSymbol>(ReferenceEqualityComparer.Instance);
             if (!HoldsByValue(FieldType(field), structSymbol, visited, chain))
                 continue;
 
