@@ -2244,12 +2244,8 @@ internal partial class TypeChecker
     private static bool UnifyAgainstTarget(
         SemanticType pattern, SemanticType concrete, Dictionary<string, SemanticType> solved)
     {
-        if (pattern is TypeParameterType typeParameter)
-        {
-            return solved.TryGetValue(typeParameter.Name, out var alreadySolved)
-                ? alreadySolved.Equals(concrete)
-                : Bind(typeParameter.Name, concrete, solved);
-        }
+        if (pattern is TypeParameterType { Name: var name })
+            return solved.TryAdd(name, concrete) || solved[name].Equals(concrete);
 
         if (pattern is GenericType patternGeneric && concrete is GenericType concreteGeneric)
         {
@@ -2259,12 +2255,6 @@ internal partial class TypeChecker
         }
 
         return pattern.Equals(concrete);
-
-        static bool Bind(string name, SemanticType type, Dictionary<string, SemanticType> into)
-        {
-            into[name] = type;
-            return true;
-        }
     }
 
     /// <summary>
