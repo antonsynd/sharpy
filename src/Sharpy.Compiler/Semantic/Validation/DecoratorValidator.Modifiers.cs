@@ -131,7 +131,7 @@ internal partial class DecoratorValidator
     private void ValidateFinalRequiresOverride(
         IEnumerable<Decorator> decorators, string memberKind, string memberName, string typeName)
     {
-        var finalDecorator = decorators.FirstOrDefault(d => d.Name == DecoratorNames.Final);
+        var finalDecorator = decorators.FirstOrDefault(d => !d.IsBracketAttribute && d.Name == DecoratorNames.Final);
         if (finalDecorator == null || decorators.Any(d => d.Name == DecoratorNames.Override))
             return;
 
