@@ -2102,11 +2102,10 @@ internal partial class TypeChecker
     /// </remarks>
     private void ReportOverloadError(
         string calleeName, FunctionCall call, OverloadResolution resolution, int totalArgCount,
-        List<SemanticType>? argTypes = null)
+        List<SemanticType> argTypes)
     {
-        var isAmbiguous = resolution.IsAmbiguous;
         var arityCandidates = resolution.ArityCandidates;
-        if (isAmbiguous)
+        if (resolution.IsAmbiguous)
         {
             AddError($"Ambiguous call to overloaded method '{calleeName}' — multiple overloads match the argument types",
                 call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.AmbiguousOverload,
@@ -2125,7 +2124,7 @@ internal partial class TypeChecker
         // #1775: same-argument rule — if every arity candidate rejected the same argument for a
         // type reason, report the concrete type mismatch instead of the generic overload error.
         if (TryReportSameArgumentRefusal(
-                call, (IReadOnlyList<SemanticType>?)argTypes ?? Array.Empty<SemanticType>(), arityCandidates.Count, resolution.CandidateFailures,
+                call, argTypes, arityCandidates.Count, resolution.CandidateFailures,
                 candidates: arityCandidates, kwargTypes: resolution.KwargTypes))
         {
             return;
@@ -2136,25 +2135,14 @@ internal partial class TypeChecker
         // matched rather than just THAT none matched. Keyed on the RECORDED reason rather than on the
         // failure kind: the binding kinds (#1810) carry one too, and reading only Inference dropped
         // every binding reason from the message the moment those kinds were introduced.
-        var inferenceReasons = resolution.CandidateFailures
+        var reasons = resolution.CandidateFailures
             .Where(f => f.Reason != null)
             .Select(f => f.Reason!)
             .Distinct()
             .ToList();
-
-        if (inferenceReasons.Count > 0)
-        {
-            var reasons = string.Join("; ", inferenceReasons);
-            AddError($"No matching overload for '{calleeName}' with the given argument types ({reasons})",
-                call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.NoMatchingOverload,
-                span: call.Span);
-        }
-        else
-        {
-            AddError($"No matching overload for '{calleeName}' with the given argument types",
-                call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.NoMatchingOverload,
-                span: call.Span);
-        }
+        var reasonSuffix = reasons.Count > 0 ? $" ({string.Join("; ", reasons)})" : "";
+        AddError($"No matching overload for '{calleeName}' with the given argument types{reasonSuffix}",
+            call, code: DiagnosticCodes.Semantic.NoMatchingOverload);
     }
 
     /// <summary>
