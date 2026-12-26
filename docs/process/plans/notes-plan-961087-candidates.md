@@ -335,7 +335,7 @@ Trial `2e6837c4d` · **Net:** 50 · **Sites:** `Access.Calls.cs`:460,467-474,278
 Trial `e920b1ddf` · **Net:** 25 · **Sites:** `Access.Calls.Construction.cs`:107; `Access.Calls.Overloads.cs`:184-185,201,612; `Access.Calls.cs`:1476,1862-1872,1993,1999,2147,2151-2152,2746,2749-2750,2845,2848-2849,5924-5925,5928,6591,6595-6596
 
 - **Form:** `OverloadResolutionContext.KeywordArgNames` and `ExtractKeywordArgNames` go; the one reader asks the call.
-- **Trap:** `KwargTypes` is not the same test: it may lack a keyword whose value has no type.
+- **Corrected by T7:** this line, and the body of the commit, said that `KwargTypes` may lack a keyword whose value has no type. It never does: both producers write every keyword, which G5.5 relies on. The commit asks the call and is right either way.
 - **Census:** the line key, (b).
 
 ### G3.3 — Resolve an overload, or report and give up
