@@ -1,0 +1,37 @@
+# Throwaway: records single commits with EmittedCodeIdentityTests side by side. Lives only on claude/sxa-ci-* branches.
+name: SXA recorder
+on:
+  push:
+    branches: [ "claude/sxa-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  base:
+    name: base record
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "3d441a917132e61e6a4b66a3613dc796158d5194", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - run: dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - name: Record
+      env:
+        SHARPY_EMIT_IDENTITY_OUT: ${{ runner.temp }}/base
+      run: |
+        echo 'PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPFJ1blNldHRpbmdzPgogIDxEYXRhQ29sbGVjdGlvblJ1blNldHRpbmdzPjxEYXRhQ29sbGVjdG9ycz4KICAgIDxEYXRhQ29sbGVjdG9yIGZyaWVuZGx5TmFtZT0iQ29kZSBDb3ZlcmFnZSIgdXJpPSJkYXRhY29sbGVjdG9yOi8vTWljcm9zb2Z0L0NvZGVDb3ZlcmFnZS8yLjAiIGFzc2VtYmx5UXVhbGlmaWVkTmFtZT0iTWljcm9zb2Z0LlZpc3VhbFN0dWRpby5Db3ZlcmFnZS5EeW5hbWljQ292ZXJhZ2VEYXRhQ29sbGVjdG9yLCBNaWNyb3NvZnQuVmlzdWFsU3R1ZGlvLlRyYWNlQ29sbGVjdG9yIj4KICAgICAgPENvbmZpZ3VyYXRpb24+CiAgICAgICAgPEZvcm1hdD5YbWw8L0Zvcm1hdD4KICAgICAgICA8Q29kZUNvdmVyYWdlPgogICAgICAgICAgPE1vZHVsZVBhdGhzPjxJbmNsdWRlPjxNb2R1bGVQYXRoPi4qU2hhcnB5XC5Db21waWxlclwuZGxsJDwvTW9kdWxlUGF0aD48L0luY2x1ZGU+PC9Nb2R1bGVQYXRocz4KICAgICAgICAgIDxVc2VWZXJpZmlhYmxlSW5zdHJ1bWVudGF0aW9uPlRydWU8L1VzZVZlcmlmaWFibGVJbnN0cnVtZW50YXRpb24+CiAgICAgICAgICA8QWxsb3dMb3dJbnRlZ3JpdHlQcm9jZXNzZXM+VHJ1ZTwvQWxsb3dMb3dJbnRlZ3JpdHlQcm9jZXNzZXM+CiAgICAgICAgICA8Q29sbGVjdEZyb21DaGlsZFByb2Nlc3Nlcz5GYWxzZTwvQ29sbGVjdEZyb21DaGlsZFByb2Nlc3Nlcz4KICAgICAgICAgIDxDb2xsZWN0QXNwRG90TmV0PkZhbHNlPC9Db2xsZWN0QXNwRG90TmV0PgogICAgICAgICAgPEVuYWJsZVN0YXRpY01hbmFnZWRJbnN0cnVtZW50YXRpb24+RmFsc2U8L0VuYWJsZVN0YXRpY01hbmFnZWRJbnN0cnVtZW50YXRpb24+CiAgICAgICAgICA8RW5hYmxlRHluYW1pY01hbmFnZWRJbnN0cnVtZW50YXRpb24+VHJ1ZTwvRW5hYmxlRHluYW1pY01hbmFnZWRJbnN0cnVtZW50YXRpb24+CiAgICAgICAgPC9Db2RlQ292ZXJhZ2U+CiAgICAgIDwvQ29uZmlndXJhdGlvbj4KICAgIDwvRGF0YUNvbGxlY3Rvcj4KICA8L0RhdGFDb2xsZWN0b3JzPjwvRGF0YUNvbGxlY3Rpb25SdW5TZXR0aW5ncz4KPC9SdW5TZXR0aW5ncz4K' | base64 -d > "$RUNNER_TEMP/cov.runsettings"; echo 'IiIiY292LnB5IDxkaXIgaG9sZGluZyB0aGUgY29sbGVjdG9yJ3MgeG1sPiA8Y2hlY2tvdXQ+OiBwcmludHMgKDEpIGEgZGF0YSBibG9jaywgZ3orYmFzZTY0IG9mIEpTT04ge2ZpbGU6IFtbbDAsYzAsbDEsYzEsY292ZXJlZF0uLi5dfSwgKDIpIHBlciBmaWxlIHRvdGFscy4iIiIKaW1wb3J0IHN5cyxvcyxnbG9iLGpzb24sZ3ppcCxiYXNlNjQseG1sLmV0cmVlLkVsZW1lbnRUcmVlIGFzIEUsY29sbGVjdGlvbnMKWD1bcCBmb3IgcCBpbiBnbG9iLmdsb2Ioc3lzLmFyZ3ZbMV0rJy8qKi8qLnhtbCcscmVjdXJzaXZlPVRydWUpXQp3YW50PSgnTG93ZXJpbmcvJywnU2VtYW50aWMvJywnQ29kZUdlbi9Sb3NseW5FbWl0dGVyLkNvbXBpbGF0aW9uVW5pdC5jcycsJ1Byb2plY3QvUHJvamVjdENvbXBpbGVyJywnU2hhcmVkLycpCmJlc3Q9e30KcmFuaz17J25vJzowLCdwYXJ0aWFsJzoxLCd5ZXMnOjJ9CmZvciB4IGluIFg6CiAgICBmb3IgbSBpbiBFLnBhcnNlKHgpLmdldHJvb3QoKS5pdGVyKCdtb2R1bGUnKToKICAgICAgICBmaWxlcz17cy5nZXQoJ2lkJyk6cy5nZXQoJ3BhdGgnKS5yZXBsYWNlKCdcXCcsJy8nKSBmb3IgcyBpbiBtLml0ZXIoJ3NvdXJjZV9maWxlJyl9CiAgICAgICAgZm9yIHIgaW4gbS5pdGVyKCdyYW5nZScpOgogICAgICAgICAgICBmPWZpbGVzW3IuZ2V0KCdzb3VyY2VfaWQnKV0uc3BsaXQoJy9zcmMvU2hhcnB5LkNvbXBpbGVyLycpWy0xXQogICAgICAgICAgICBpZiBub3QgZi5zdGFydHN3aXRoKHdhbnQpOiBjb250aW51ZQogICAgICAgICAgICBrPShmLGludChyLmdldCgnc3RhcnRfbGluZScpKSxpbnQoci5nZXQoJ3N0YXJ0X2NvbHVtbicpKSxpbnQoci5nZXQoJ2VuZF9saW5lJykpLGludChyLmdldCgnZW5kX2NvbHVtbicpKSkKICAgICAgICAgICAgYmVzdFtrXT1tYXgoYmVzdC5nZXQoaywwKSxyYW5rW3IuZ2V0KCdjb3ZlcmVkJyldKQpvdXQ9Y29sbGVjdGlvbnMuZGVmYXVsdGRpY3QobGlzdCkKZm9yIChmLCpwKSxjIGluIHNvcnRlZChiZXN0Lml0ZW1zKCkpOiBvdXRbZl0uYXBwZW5kKHArW2NdKQpibG9iPWJhc2U2NC5iNjRlbmNvZGUoZ3ppcC5jb21wcmVzcyhqc29uLmR1bXBzKG91dCxzZXBhcmF0b3JzPSgnLCcsJzonKSkuZW5jb2RlKCksOSkpLmRlY29kZSgpCnByaW50KCdDT1ZEQVRBLUJFR0lOJykKZm9yIGkgaW4gcmFuZ2UoMCxsZW4oYmxvYiksMjAwMDApOiBwcmludCgnQ09WREFUQSAnK2Jsb2JbaTppKzIwMDAwXSkKcHJpbnQoJ0NPVkRBVEEtRU5EJykKZm9yIGYsciBpbiBvdXQuaXRlbXMoKToKICAgIGlmIGYuc3RhcnRzd2l0aCgoJ1NlbWFudGljL1R5cGVDaGVja2VyLkV4cHJlc3Npb25zLkFjY2VzcycsKSk6CiAgICAgICAgYz1jb2xsZWN0aW9ucy5Db3VudGVyKHhbNF0gZm9yIHggaW4gcik7IHByaW50KGYnQ09WIHtmfSBzdGF0ZW1lbnRzPXtsZW4ocil9IHllcz17Y1syXX0gcGFydGlhbD17Y1sxXX0gbm89e2NbMF19JykK' | base64 -d > "$RUNNER_TEMP/cov.py"
+        dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_" --settings "$RUNNER_TEMP/cov.runsettings" --collect "Code Coverage" --results-directory "$RUNNER_TEMP/cov" --logger "console;verbosity=normal" > "$RUNNER_TEMP/test.log" 2>&1 || { tail -60 "$RUNNER_TEMP/test.log"; exit 1; }
+        grep -a "^recorded" "$RUNNER_TEMP/test.log"; cat "$RUNNER_TEMP/base/summary.txt"; du -sh "$RUNNER_TEMP/base"
+        grep -q 'problems=0' "$RUNNER_TEMP/base/summary.txt"
+        python3 -I "$RUNNER_TEMP/cov.py" "$RUNNER_TEMP/cov" .
+        tar -C "$RUNNER_TEMP" -cf - base | zstd -T0 -3 -q -c > "$RUNNER_TEMP/base.tar.zst"; ls -l "$RUNNER_TEMP/base.tar.zst"
+    - uses: actions/upload-artifact@v7
+      with: { name: base-record, path: "${{ runner.temp }}/base.tar.zst", retention-days: 3, compression-level: 0, if-no-files-found: error }

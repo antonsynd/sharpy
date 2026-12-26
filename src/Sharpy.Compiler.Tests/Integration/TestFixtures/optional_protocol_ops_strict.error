@@ -1,9 +1,0 @@
-Optional type 'str?' does not support len() directly @7:11
-Optional type 'str?' does not support membership testing directly @8:11
-Optional type 'str?' does not support indexing directly @9:11
-Optional type 'str?' does not support member access ('upper') directly @10:11
-Optional type 'list[str]?' does not support len() directly @12:11
-Optional type 'list[str]?' does not support membership testing directly @13:11
-Optional type 'list[str]?' does not support indexing directly @14:11
-Optional type 'list[str]?' does not support member access ('count') directly @15:11
-Optional type 'list[str]?' does not support iteration directly @16:17
