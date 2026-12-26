@@ -358,7 +358,6 @@ public class DispatchSiteInventoryTests
         ["Semantic/ModuleLoader.cs::ModuleLoader.ExtractNestedTypes"] = "guarded-by:DeclarationKindDispatchTotalityTests",
 
         ["Semantic/TypeChecker.Expressions.Access.Calls.cs::TypeChecker.DescribeTypeOperand"] = "documented-by-design:Semantic/TypeChecker.Expressions.Access.Calls.cs:DescribeTypeOperand",
-        ["Semantic/TypeChecker.Expressions.Access.Calls.cs::TypeChecker.IterableArgumentOperationNoun"] = "documented-by-design:Semantic/TypeChecker.Expressions.Access.Calls.cs:IterableArgumentOperationNoun",
         ["Semantic/TypeChecker.Expressions.Access.Lambdas.cs::TypeChecker.InferParamTypesFromSubExpression"] = "refusal-net:LambdaTypeInferenceTests",
         ["Semantic/TypeChecker.Expressions.Access.Lambdas.cs::TypeChecker.TryResolveExpressionType"] = "refusal-net:LambdaTypeInferenceTests",
         ["Semantic/TypeChecker.Statements.cs::TypeChecker.ReportEscapingControlTransfer"] = "guarded-by:DeferBodyControlFlowTotalityTests",
@@ -418,7 +417,6 @@ public class DispatchSiteInventoryTests
         ["Semantic/TypeChecker.Expressions.Access.Calls.cs::TypeChecker.TakesContextualCollectionType"] = "walker-default-contract",
         ["Semantic/TypeChecker.Expressions.Access.Calls.cs::TypeChecker.TryResolveGenericTypeSymbolFromIndexObject"] = "refusal-net:FileBasedIntegrationTests",
         ["Semantic/TypeChecker.Expressions.Access.Calls.cs::TypeChecker.ClrStaticCallType"] = "refusal-net:InteropConformanceTests",
-        ["Semantic/TypeChecker.Expressions.Access.Calls.cs::TypeChecker.ValidateClosedExtensionArguments"] = "refusal-net:FileBasedIntegrationTests",
         ["Semantic/TypeChecker.Expressions.Access.Calls.cs::TypeChecker.ValidateSelectedGenericOverloadArguments"] = "refusal-net:FileBasedIntegrationTests",
         ["Semantic/TypeChecker.Expressions.Access.Calls.Overloads.cs::TypeChecker.DescribeMemberPath"] = "documented-by-design:Semantic/TypeChecker.Expressions.Access.Calls.Overloads.cs:DescribeMemberPath",
         ["Semantic/TypeChecker.Expressions.Access.Calls.Overloads.cs::TypeChecker.DescribeReference"] = "documented-by-design:Semantic/TypeChecker.Expressions.Access.Calls.Overloads.cs:DescribeReference",
@@ -1279,7 +1277,6 @@ public class DispatchSiteInventoryTests
         ["TypeChecker.Expressions.Access.Calls.Overloads.cs::ConstructorReferenceShapes"] = (1, "the same reference's conversions, for a diagnostic's candidate list"),
         ["TypeChecker.Expressions.Access.Calls.cs::TryResolveBuiltinsQualifiedType"] = (1, "a qualified `builtins.X`: the registry by design, immune to shadowing (#1322)"),
         ["TypeChecker.Expressions.Access.Calls.cs::CheckBuiltinsQualifiedCall"] = (1, "a qualified `builtins.X(...)` call: the registry by design (#1322)"),
-        ["TypeChecker.Expressions.Access.cs::CheckMemberAccessCore"] = (1, "a qualified `builtins.X` member in callee position (#1667)"),
         ["TypeChecker.Expressions.cs::SynthesizePrimitiveFunctionType"] = (1, "a resolved builtin TYPE's conversions, keyed on the TypeSymbol"),
         ["TypeChecker.Expressions.cs::TryRefuseLoadTimeReadOfRedeclaredBuiltin"] = (2, "a module-level READ's facts (N2 at load, D6): whether the name is also a builtin, and where the module's declarations of a def stand; not a callee (T6)"),
         ["TypeChecker.Utilities.cs::LookupBySpelling"] = (1, "the bare read's own spelling rule (the builtin behind an escape-declared shadow): the walk the resolver calls"),
