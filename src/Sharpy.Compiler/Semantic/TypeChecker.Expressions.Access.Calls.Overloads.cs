@@ -1386,8 +1386,8 @@ internal partial class TypeChecker
     /// produced CS0119 behind SPY0908 — so there is nothing to preserve and everything to refuse.
     /// </para>
     ///
-    /// <para>Gated on <see cref="IsConstructorReferenceCallArgument"/>, which repeats every
-    /// non-value exclusion verbatim, so a type test's type argument and a static-member receiver are
+    /// <para>Gated on <see cref="IsConstructorReferenceCallArgument"/>, which makes every
+    /// non-value exclusion, so a type test's type argument and a static-member receiver are
     /// still skipped (#1170).</para>
     ///
     /// <para>Three reasons, and which one applies is decided by what was missing, not by how many
@@ -1735,7 +1735,7 @@ internal partial class TypeChecker
     /// <para>Gated on the positions where the name is being used AS a value, plus the direct
     /// call-argument position — the same pair #1249's residue uses. Both leak identically today
     /// (<c>f = IShape</c> and <c>map(IShape, xs)</c> each reach codegen as a bare type name), and
-    /// <see cref="IsConstructorReferenceCallArgument"/> repeats every other exclusion verbatim, so
+    /// <see cref="IsConstructorReferenceCallArgument"/> makes every other exclusion, so
     /// a type test's type argument, a static-member receiver, an index argument and a recorded type
     /// reference are all still skipped. Those are the #1170 over-fire positions and they keep the
     /// typing they have today.</para>
@@ -1747,10 +1747,7 @@ internal partial class TypeChecker
     private SemanticType? RefuseNonConstructibleReference(
         Expression reference, NonConstructibleTypeName nonConstructible)
     {
-        if (IsCurrentIterationSource(reference))
-            return null;
-
-        if (!IsConstructorReferenceValueUse(reference) && !IsConstructorReferenceCallArgument(reference))
+        if (IsCurrentIterationSource(reference) || !IsConstructorReferenceValueOrArgument(reference))
             return null;
 
         AddError(
@@ -1802,10 +1799,7 @@ internal partial class TypeChecker
     /// </summary>
     private SemanticType? RefuseUnfamiliedBuiltinReference(Expression reference, string name)
     {
-        if (IsCurrentIterationSource(reference))
-            return null;
-
-        if (!IsConstructorReferenceValueUse(reference) && !IsConstructorReferenceCallArgument(reference))
+        if (IsCurrentIterationSource(reference) || !IsConstructorReferenceValueOrArgument(reference))
             return null;
 
         return RefuseConstructorReference(reference,
@@ -1888,11 +1882,22 @@ internal partial class TypeChecker
     /// type exists and the established typing must not change (#1170).
     /// </summary>
     private bool IsConstructorReferenceValueUse(Expression reference)
+        => IsConstructorReferenceValueOrArgument(reference) && !IsDirectCallArgument(reference);
+
+    /// <summary>
+    /// Whether the reference is a direct call argument AND in no other non-value position: a type
+    /// test's type argument is a direct call argument too, and so is a type name recorded elsewhere,
+    /// and re-typing either is the #1170 over-fire.
+    /// </summary>
+    private bool IsConstructorReferenceCallArgument(Expression reference)
+        => IsConstructorReferenceValueOrArgument(reference) && IsDirectCallArgument(reference);
+
+    /// <summary>The two above together: a value use or a direct call argument.</summary>
+    private bool IsConstructorReferenceValueOrArgument(Expression reference)
         => !IsCurrentMemberAccessQualifier(reference)
             && !IsTypeTestTypeArgument(reference)
             && !IsCurrentIndexArgument(reference)
-            && !_semanticInfo.IsTypeReference(reference)
-            && !IsDirectCallArgument(reference);
+            && !_semanticInfo.IsTypeReference(reference);
 
     /// <summary>
     /// Whether the reference is the iterator of the for statement or comprehension for-clause
@@ -2445,20 +2450,6 @@ internal partial class TypeChecker
         var shapes = UserTypeConstructorShapes(constructorReference).Take(2).ToList();
         return shapes.Count == 1 ? shapes[0] : null;
     }
-
-    /// <summary>
-    /// Whether the reference is a direct call argument AND is in no OTHER non-value position — the
-    /// one relaxation of <see cref="IsConstructorReferenceValueUse"/>. The remaining exclusions are
-    /// repeated verbatim rather than approximated: a type test's type argument is a direct call
-    /// argument too, and so is a type name recorded elsewhere, and re-typing either is the #1170
-    /// over-fire.
-    /// </summary>
-    private bool IsConstructorReferenceCallArgument(Expression reference)
-        => IsDirectCallArgument(reference)
-            && !IsCurrentMemberAccessQualifier(reference)
-            && !IsTypeTestTypeArgument(reference)
-            && !IsCurrentIndexArgument(reference)
-            && !_semanticInfo.IsTypeReference(reference);
 
     /// <summary>
     /// Recognises a reference to a form that Sharpy supports only as call syntax, describing it for
