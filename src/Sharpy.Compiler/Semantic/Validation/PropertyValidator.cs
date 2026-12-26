@@ -348,7 +348,7 @@ internal class PropertyValidator : SemanticValidatorBase
             var propName = halves[0].Name;
             var admitted = AdmittedModuleHalves(propName, halves);
             ReportTwoDefaultedAutoHalves("at module level", propName, admitted);
-            ValidateBackingFieldCollision("at module level", "", propName, admitted, moduleVariables);
+            ValidateBackingFieldCollision("at module level", "", propName, halves, moduleVariables);
         }
     }
 
