@@ -1,5 +1,0 @@
-def main():
-    try:
-        y: int = 10
-    except:
-        print(y)

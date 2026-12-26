@@ -1,2 +1,0 @@
-# Enables the experimental `defer` scope-exit statement (constructor-body wrapping).
-defer

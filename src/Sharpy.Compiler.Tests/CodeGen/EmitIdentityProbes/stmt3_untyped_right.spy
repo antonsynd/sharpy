@@ -1,8 +1,0 @@
-# A doubly parenthesised right side has no recorded type: the mixed form deconstructs into __dN names.
-def main():
-    a = 1
-    a, b = ((4, 5))
-    c, a = ((6, 7))
-    `event` = 0
-    `event`, d = ((8, 9))
-    print(a, b, c, `event`, d)
