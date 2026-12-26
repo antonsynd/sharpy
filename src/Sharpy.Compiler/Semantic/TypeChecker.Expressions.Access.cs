@@ -3750,9 +3750,6 @@ internal partial class TypeChecker
     /// </summary>
     private SemanticType? TryResolveClrSubNamespaceOrType(ModuleSymbol moduleSymbol, MemberAccess memberAccess)
     {
-        if (moduleSymbol.NetNamespaceName == null && moduleSymbol.CanonicalModuleName == null)
-            return null;
-
         // For parent modules (e.g., "numpy"), check if there's a sub-module (e.g., "numpy.fft")
         // registered in ModuleRegistry. This enables lazy resolution of nested modules.
         if (moduleSymbol.CanonicalModuleName != null)
@@ -3804,28 +3801,24 @@ internal partial class TypeChecker
             var fullName = moduleSymbol.NetNamespaceName + "." + memberAccess.Member;
 
             // Check if the qualified name is itself a known sub-namespace (e.g., System.Collections).
-            if (ModuleRegistry!.IsNetNamespace(fullName))
+            if (ModuleRegistry!.GetNetNamespace(fullName) is { } netNamespace)
             {
-                var netNamespace = ModuleRegistry.GetNetNamespace(fullName);
-                if (netNamespace != null)
+                var subModule = new ModuleSymbol
                 {
-                    var subModule = new ModuleSymbol
-                    {
-                        Name = memberAccess.Member,
-                        Kind = SymbolKind.Module,
-                        FilePath = $".net:{fullName}",
-                        IsNetModule = true,
-                        NetNamespaceName = netNamespace,
-                        IsNameBacktickEscaped = memberAccess.IsMemberBacktickEscaped
-                    };
+                    Name = memberAccess.Member,
+                    Kind = SymbolKind.Module,
+                    FilePath = $".net:{fullName}",
+                    IsNetModule = true,
+                    NetNamespaceName = netNamespace,
+                    IsNameBacktickEscaped = memberAccess.IsMemberBacktickEscaped
+                };
 
-                    foreach (var typeSymbol in ModuleRegistry.GetNamespaceTypes(fullName))
-                        subModule.Exports.Add(typeSymbol.Name, typeSymbol);
+                foreach (var typeSymbol in ModuleRegistry.GetNamespaceTypes(fullName))
+                    subModule.Exports.Add(typeSymbol.Name, typeSymbol);
 
-                    moduleSymbol.Exports.Add(memberAccess.Member, subModule);
-                    _semanticInfo.SetModuleMemberResolution(memberAccess, moduleSymbol, subModule); // #2242 (D6)
-                    return new ModuleType { Symbol = subModule };
-                }
+                moduleSymbol.Exports.Add(memberAccess.Member, subModule);
+                _semanticInfo.SetModuleMemberResolution(memberAccess, moduleSymbol, subModule); // #2242 (D6)
+                return new ModuleType { Symbol = subModule };
             }
 
             // Otherwise, attempt to resolve the member as a CLR type within the current namespace.
