@@ -1304,19 +1304,11 @@ internal partial class TypeChecker
         var resolution = new Discovery.ClrMemberTypeResolver(_bclGenericMethodBridge)
             .Resolve(wrapperClr, memberAccess.Member, Discovery.ClrReceiverKind.Instance);
 
-        switch (resolution)
-        {
-            case Discovery.ClrMemberResolution.Property property when property.ClrName == memberAccess.Member:
-                _semanticInfo.SetResolvedClrMemberName(memberAccess, property.ClrName);
-                return ProjectClrChar(memberAccess, property.Type);
+        if (ValueMemberOf(resolution) is not { } value || value.ClrName != memberAccess.Member)
+            return null;
 
-            case Discovery.ClrMemberResolution.Field field when field.ClrName == memberAccess.Member:
-                _semanticInfo.SetResolvedClrMemberName(memberAccess, field.ClrName);
-                return ProjectClrChar(memberAccess, field.Type);
-
-            default:
-                return null;
-        }
+        _semanticInfo.SetResolvedClrMemberName(memberAccess, value.ClrName);
+        return ProjectClrChar(memberAccess, value.Type);
     }
 
     /// <summary>
@@ -1488,27 +1480,21 @@ internal partial class TypeChecker
 
                 return RefuseClrMethodGroupInValuePosition(memberAccess);
 
-            case Discovery.ClrMemberResolution.Property prop:
+            case Discovery.ClrMemberResolution.Property or Discovery.ClrMemberResolution.Field
+                when ValueMemberOf(resolution) is { } value:
                 // A zero-arg CALL onto a property (`s.count()`) is legal Sharpy and lowers to the
                 // property access. The member itself is not callable, so the type belongs on the
                 // CALL node: recorded here, consumed by the call seam, which also records the
                 // collapse the emitter reads (#1640).
-                _semanticInfo.SetResolvedClrMemberName(memberAccess, prop.ClrName);
+                _semanticInfo.SetResolvedClrMemberName(memberAccess, value.ClrName);
                 if (IsCurrentCallCallee(memberAccess))
                     return null;
 
-                return ProjectClrChar(memberAccess, prop.Type);
-
-            case Discovery.ClrMemberResolution.Field field:
-                _semanticInfo.SetResolvedClrMemberName(memberAccess, field.ClrName);
-                if (IsCurrentCallCallee(memberAccess))
-                    return null;
-
-                // A char-typed FIELD is the same surface fact as a char-typed property or a char
-                // RETURN: a one-character `str` (#1291). The projection is applied at the one seam
-                // both member kinds pass through, so `Path.directory_separator_char == "/"` is a
-                // str-vs-str comparison rather than an `object` refusal (#1705).
-                return ProjectClrChar(memberAccess, field.Type);
+                // A char-typed member is the same surface fact as a char RETURN: a one-character
+                // `str` (#1291). The projection is applied at the one seam both member kinds pass
+                // through, so `Path.directory_separator_char == "/"` is a str-vs-str comparison
+                // rather than an `object` refusal (#1705).
+                return ProjectClrChar(memberAccess, value.Type);
 
             case Discovery.ClrMemberResolution.NestedType nested:
                 // A nested .NET type reached through its declaring type (`Environment.SpecialFolder`).
@@ -1607,14 +1593,16 @@ internal partial class TypeChecker
     /// and record the zero-arg-call collapse for the emitter (#1640).
     /// </summary>
     private (SemanticType Type, string ClrName)? ClrCalleeValueMember(MemberAccess memberAccess)
-        => _clrMemberResolutions.TryGetValue(memberAccess, out var resolution)
-            ? resolution switch
-            {
-                Discovery.ClrMemberResolution.Property p => (p.Type, p.ClrName),
-                Discovery.ClrMemberResolution.Field f => (f.Type, f.ClrName),
-                _ => ((SemanticType, string)?)null
-            }
-            : null;
+        => _clrMemberResolutions.TryGetValue(memberAccess, out var resolution) ? ValueMemberOf(resolution) : null;
+
+    /// <summary>The type and the CLR name of a resolved property or field, or null for any other resolution.</summary>
+    private static (SemanticType Type, string ClrName)? ValueMemberOf(Discovery.ClrMemberResolution resolution)
+        => resolution switch
+        {
+            Discovery.ClrMemberResolution.Property p => (p.Type, p.ClrName),
+            Discovery.ClrMemberResolution.Field f => (f.Type, f.ClrName),
+            _ => null
+        };
 
     /// <summary>
     /// Returns true (and emits SPY0215) when <paramref name="memberAccess"/> references a CLR-only
