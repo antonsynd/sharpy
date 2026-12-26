@@ -119,49 +119,36 @@ internal partial class TypeChecker
 
         // `?` inside the BODY is refused by name (SPY0462); see _inLambdaBody. Parameter defaults
         // above are deliberately outside this scope — they run in the enclosing function.
-        var previousInLambdaBody = _inLambdaBody;
-        _inLambdaBody = true;
-        try
+        using (ScopedValue.Push(ref _inLambdaBody, true))
         {
+            var declaredReturnType = lambda.ReturnType == null
+                ? null
+                : _typeResolver.ResolveTypeAnnotation(lambda.ReturnType, AnnotationPosition.Return);
+            // An UNANNOTATED lambda under a typed target — `f: () -> int8 = lambda: 7` — has a slot
+            // for its body after all: the expected FunctionType's return type. Without pushing it,
+            // the body types as `int32`, the lambda's FunctionType is `() -> int32`, and the
+            // DECLARATION refuses two function types that differ only by a conversion the seam
+            // admits at every other position (#1698 a9). The body is a store into that slot, so it
+            // reaches the constant/float32/decimal/literal-derived arms and their side effects; when
+            // admitted, the slot type IS the lambda's return type, so the declaration's function-type
+            // comparison then agrees.
+            var bodySlotType = declaredReturnType
+                ?? (expectedFunc is { ReturnType: not UnknownType and not VoidType }
+                    && !ContainsTypeParameterType(expectedFunc.ReturnType)
+                        ? expectedFunc.ReturnType
+                        : null);
 
-            if (lambda.ReturnType != null)
+            if (bodySlotType != null)
             {
-                var declaredReturnType = _typeResolver.ResolveTypeAnnotation(lambda.ReturnType, AnnotationPosition.Return);
-                using (EnterStore(StorePosition.LambdaBody, declaredReturnType, lambda.Body))
+                using (EnterStore(StorePosition.LambdaBody, bodySlotType, lambda.Body))
                     bodyType = CheckExpression(lambda.Body);
-                if (declaredReturnType is not UnknownType && bodyType is not UnknownType)
+                if (bodySlotType is not UnknownType && bodyType is not UnknownType)
                 {
-                    CheckStore(StorePosition.LambdaBody, lambda.Body, bodyType, declaredReturnType,
+                    CheckStore(StorePosition.LambdaBody, lambda.Body, bodyType, bodySlotType,
                         lambda.Body, lambda.Body.Span);
                 }
-                returnType = declaredReturnType;
-            }
-            else if (expectedFunc is { ReturnType: not UnknownType and not VoidType } expected
-                && !ContainsTypeParameterType(expected.ReturnType)
-                && expected.ReturnType is { } expectedReturn)
-            {
-                // An UNANNOTATED lambda under a typed target — `f: () -> int8 = lambda: 7` — has a slot
-                // for its body after all: the expected FunctionType's return type. Without pushing it,
-                // the body types as `int32`, the lambda's FunctionType is `() -> int32`, and the
-                // DECLARATION refuses two function types that differ only by a conversion the seam
-                // admits at every other position (#1698 a9). The body is a store into that slot, so it
-                // reaches the constant/float32/decimal/literal-derived arms and their side effects; when
-                // admitted, the slot type IS the lambda's return type, so the declaration's function-type
-                // comparison then agrees.
-                using (EnterStore(StorePosition.LambdaBody, expectedReturn, lambda.Body))
-                    bodyType = CheckExpression(lambda.Body);
-
-                if (bodyType is not UnknownType)
-                {
-                    if (!CheckStoreQuietly(StorePosition.LambdaBody, lambda.Body, bodyType, expectedReturn))
-                        CheckStore(StorePosition.LambdaBody, lambda.Body, bodyType, expectedReturn,
-                            lambda.Body, lambda.Body.Span);
-                    returnType = expectedReturn;
-                }
-                else
-                {
-                    returnType = bodyType;
-                }
+                // A failed body leaves the return type unknown unless it is written.
+                returnType = declaredReturnType ?? (bodyType is UnknownType ? bodyType : bodySlotType);
             }
             else if (expectedFunc is { ReturnType: UnknownType } recoveredTarget)
             {
@@ -180,11 +167,6 @@ internal partial class TypeChecker
                 bodyType = CheckExpression(lambda.Body);
                 returnType = bodyType;
             }
-
-        }
-        finally
-        {
-            _inLambdaBody = previousInLambdaBody;
         }
 
         _currentFunctionIsAsync = previousIsAsync;
