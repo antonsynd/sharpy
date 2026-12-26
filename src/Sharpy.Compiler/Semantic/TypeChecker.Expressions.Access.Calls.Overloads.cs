@@ -137,10 +137,6 @@ internal partial class TypeChecker
     /// candidates, whether the failure was an ambiguity, and each rejected candidate's
     /// <see cref="OverloadCandidateFailure"/>.
     /// </summary>
-    /// <remarks>
-    /// The three-member <c>Deconstruct</c> keeps the call sites that need only the verdict
-    /// unchanged; the reporting sites read <see cref="CandidateFailures"/>.
-    /// </remarks>
     internal sealed record OverloadResolution(
         FunctionSymbol? Match,
         List<FunctionSymbol> ArityCandidates,
@@ -162,14 +158,6 @@ internal partial class TypeChecker
         /// <c>g(x=None())</c> fell to SPY0354 (#1810).
         /// </summary>
         internal Dictionary<string, SemanticType>? KwargTypes { get; init; }
-
-        public void Deconstruct(
-            out FunctionSymbol? match, out List<FunctionSymbol> arityCandidates, out bool isAmbiguous)
-        {
-            match = Match;
-            arityCandidates = ArityCandidates;
-            isAmbiguous = IsAmbiguous;
-        }
     }
 
     /// <summary>
@@ -181,8 +169,6 @@ internal partial class TypeChecker
     /// <param name="SkipSelfParam">If true, computes per-overload self offset (for instance methods).</param>
     /// <param name="TypeSubstitution">Optional function to substitute type parameters before comparison.</param>
     /// <param name="SkipUnknownTypes">If true, skip type comparison when either side is UnknownType.</param>
-    /// <param name="KeywordArgNames">Names of keyword arguments at the call site, used to filter out
-    /// overloads that lack matching parameter names (e.g., a params overload with no 'reverse' param).</param>
     /// <param name="ReceiverIsLeadingParameter">If true, a candidate whose leading parameter is not
     /// named <c>self</c> may still carry the receiver there, and it is identified by SHAPE — the
     /// arguments match the TRAILING parameters. Only the operator-dunder path sets this; see
@@ -198,7 +184,6 @@ internal partial class TypeChecker
         bool SkipSelfParam = false,
         Func<SemanticType, SemanticType>? TypeSubstitution = null,
         bool SkipUnknownTypes = false,
-        IReadOnlyCollection<string>? KeywordArgNames = null,
         FunctionCall? Call = null,
         bool ReceiverIsLeadingParameter = false,
         Dictionary<string, SemanticType>? KwargTypes = null,
@@ -236,7 +221,7 @@ internal partial class TypeChecker
             ? candidates.ToList()
             : candidates.Where(c => ReceiverAdmitsCandidate(c, receiver, substitution)).ToList();
 
-        var (match, _, _) = ResolveOverloadCore(new OverloadResolutionContext(
+        return ResolveOverloadCore(new OverloadResolutionContext(
             Candidates: applicable,
             TotalArgCount: 1,
             ArgTypes: new List<SemanticType> { argType },
@@ -251,8 +236,7 @@ internal partial class TypeChecker
             // via CloseOverReceiver; threading it here is what makes the two paths select the SAME
             // overload (#1395, agreement test). (The numpy ICE itself is prevented by the
             // constraint-aware ResolveClrParameterType, not by this.)
-            TypeSubstitution: substitution));
-        return match;
+            TypeSubstitution: substitution)).Match;
     }
 
     /// <summary>
@@ -609,7 +593,7 @@ internal partial class TypeChecker
         // survives" preserves existing error reporting for unknown keyword arguments (#1810).
         var candidateBindings = new Dictionary<FunctionSymbol, CandidateBinding>(
             ReferenceEqualityComparer.Instance);
-        if (context.KeywordArgNames is { Count: > 0 })
+        if (context.Call?.KeywordArguments.Length > 0)
         {
             var kwApplicable = new List<FunctionSymbol>();
             foreach (var o in arityCandidates)
@@ -648,7 +632,6 @@ internal partial class TypeChecker
                 continue;
             }
 
-            bool typesMatch = true;
             OverloadCandidateFailure? firstFailure = null;
 
             foreach (var bound in binding.Arguments)
@@ -684,26 +667,21 @@ internal partial class TypeChecker
                     {
                         continue;
                     }
-                    typesMatch = false;
                     firstFailure = new OverloadCandidateFailure(
                         bound.Ref, expectedType, OverloadFailureKind.Type);
                     break;
                 }
             }
-            if (typesMatch)
-            {
-                matchingOverloads.Add(overload);
-            }
-            else if (firstFailure is { } failure)
-            {
+            if (firstFailure is { } failure)
                 candidateFailures.Add(failure);
-            }
+            else
+                matchingOverloads.Add(overload);
         }
 
         OverloadResolution Resolve(FunctionSymbol? winner, bool ambiguous) =>
             new OverloadResolution(winner, arityCandidates, ambiguous, candidateFailures)
             {
-                WinnerBinding = winner != null && candidateBindings.TryGetValue(winner, out var wb) ? wb : null,
+                WinnerBinding = winner != null ? candidateBindings[winner] : null,
                 KwargTypes = context.KwargTypes,
             };
 
@@ -713,7 +691,7 @@ internal partial class TypeChecker
         // preconditions (#1820, overload_resolution.md §Betterness criteria 1–4).
         if (matchingOverloads.Count > 1)
         {
-            var specificityWinner = FindMostSpecificOverload(matchingOverloads, context, candidateBindings);
+            var specificityWinner = FindUniqueWinner(matchingOverloads, context, candidateBindings, IsMoreSpecificOverload);
             if (specificityWinner != null)
                 return Resolve(specificityWinner, false);
 
@@ -734,7 +712,7 @@ internal partial class TypeChecker
             // whose closed bound formals are equal per position (measured: t1,
             // non-generic-over-generic on non-equivalent sequences is CS0121).
             var remaining = exactArityMatches.Count > 1 ? exactArityMatches : matchingOverloads;
-            var gatedWinner = FindGatedTieBreakWinner(remaining, context, candidateBindings);
+            var gatedWinner = FindUniqueWinner(remaining, context, candidateBindings, WinsGatedTieBreak);
             if (gatedWinner != null)
                 return Resolve(gatedWinner, false);
 
@@ -745,9 +723,41 @@ internal partial class TypeChecker
     }
 
     /// <summary>
+    /// The one candidate that <paramref name="beats"/> every other, or null when none or several do.
+    /// </summary>
+    private static FunctionSymbol? FindUniqueWinner(
+        List<FunctionSymbol> candidates, OverloadResolutionContext context,
+        Dictionary<FunctionSymbol, CandidateBinding> bindings,
+        Func<FunctionSymbol, FunctionSymbol, OverloadResolutionContext,
+            Dictionary<FunctionSymbol, CandidateBinding>, bool> beats)
+    {
+        FunctionSymbol? best = null;
+        foreach (var candidate in candidates)
+        {
+            bool beatsAll = true;
+            foreach (var other in candidates)
+            {
+                if (!ReferenceEquals(candidate, other) && !beats(candidate, other, context, bindings))
+                {
+                    beatsAll = false;
+                    break;
+                }
+            }
+
+            if (beatsAll)
+            {
+                if (best != null)
+                    return null; // Two candidates both beat all others — still ambiguous.
+                best = candidate;
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>
     /// C# §12.6.4.3 criteria 5–7: the gated tie-breaks that apply only between candidates
-    /// whose closed bound-formal sequences are equal per position. Returns the unique winner
-    /// if one candidate beats all others, otherwise null (ambiguous).
+    /// whose closed bound-formal sequences are equal per position.
     ///
     /// <para>(b2) Fewer type parameters — C#'s non-generic-over-generic generalized to
     /// "fewer type params" (#1043, Merge&lt;T&gt;/Merge&lt;T,TKey&gt;). Gated on sequence
@@ -757,61 +767,19 @@ internal partial class TypeChecker
     /// is preferred over one that uses its variadic to match. Gated on sequence
     /// equivalence (measured: t2/twin-iii is CS0121 on non-equivalent sequences).</para>
     /// </summary>
-    private FunctionSymbol? FindGatedTieBreakWinner(
-        List<FunctionSymbol> candidates, OverloadResolutionContext context,
+    private static bool WinsGatedTieBreak(
+        FunctionSymbol a, FunctionSymbol b, OverloadResolutionContext context,
         Dictionary<FunctionSymbol, CandidateBinding> bindings)
     {
-        if (candidates.Count < 2)
-            return null;
+        if (!HaveEquivalentBoundSequences(bindings[a], bindings[b]))
+            return false;
 
-        FunctionSymbol? best = null;
-        foreach (var a in candidates)
-        {
-            bool beatsAll = true;
-            foreach (var b in candidates)
-            {
-                if (ReferenceEquals(a, b))
-                    continue;
+        if (a.TypeParameters.Count != b.TypeParameters.Count)
+            return a.TypeParameters.Count < b.TypeParameters.Count;
 
-                if (!HaveEquivalentBoundSequences(bindings[a], bindings[b]))
-                {
-                    beatsAll = false;
-                    break;
-                }
-
-                // (b2) Fewer type parameters.
-                if (a.TypeParameters.Count < b.TypeParameters.Count)
-                    continue;
-                if (a.TypeParameters.Count > b.TypeParameters.Count)
-                {
-                    beatsAll = false;
-                    break;
-                }
-
-                // (b3) Non-expanded over expanded.
-                bool aExpanded = a.Parameters.Skip(ReceiverOffsetOf(a, context)).Any(p => p.IsVariadic);
-                bool bExpanded = b.Parameters.Skip(ReceiverOffsetOf(b, context)).Any(p => p.IsVariadic);
-                if (!aExpanded && bExpanded)
-                    continue;
-                if (aExpanded && !bExpanded)
-                {
-                    beatsAll = false;
-                    break;
-                }
-
-                beatsAll = false;
-                break;
-            }
-
-            if (beatsAll)
-            {
-                if (best != null)
-                    return null;
-                best = a;
-            }
-        }
-
-        return best;
+        bool aExpanded = a.Parameters.Skip(ReceiverOffsetOf(a, context)).Any(p => p.IsVariadic);
+        bool bExpanded = b.Parameters.Skip(ReceiverOffsetOf(b, context)).Any(p => p.IsVariadic);
+        return !aExpanded && bExpanded;
     }
 
     private static bool HaveEquivalentBoundSequences(CandidateBinding a, CandidateBinding b)
@@ -1238,13 +1206,9 @@ internal partial class TypeChecker
             if (!isValueUse)
                 return RefuseUnpinnedCallArgument(reference, constructorReference, target);
 
-            AddError(
+            return RefuseConstructorReference(reference,
                 $"{ConstructorReferenceSubject(constructorReference)} has no constructor signature matching "
-                + $"'{target.GetDisplayName()}'. {ConstructorReferenceShapes(constructorReference, target.ReturnType)}",
-                reference.LineStart, reference.ColumnStart,
-                code: DiagnosticCodes.Semantic.UnpinnedConstructorReference,
-                span: reference.Span);
-            return SemanticType.Unknown;
+                + $"'{target.GetDisplayName()}'. {ConstructorReferenceShapes(constructorReference, target.ReturnType)}");
         }
 
         // A user class in a direct call argument binds its single constructor shape, so
@@ -1295,15 +1259,18 @@ internal partial class TypeChecker
 
         // Tier 2. Nothing here says which signature was meant, and unlike before there is no third
         // option: the call-only alias is retired (#1248).
-        AddError(
+        return RefuseConstructorReference(reference,
             $"cannot infer a single callable signature for {ConstructorReferenceSubject(constructorReference)}: "
             + $"{ConstructorReferenceAmbiguityReason(constructorReference)}, and this position supplies "
             + "no signature to select one. Annotate the target with a function type "
             + $"({ConstructorReferenceAnnotationExample(constructorReference)}), call the type directly, "
-            + "or wrap the construction in a lambda.",
-            reference.LineStart, reference.ColumnStart,
-            code: DiagnosticCodes.Semantic.UnpinnedConstructorReference,
-            span: reference.Span);
+            + "or wrap the construction in a lambda.");
+    }
+
+    /// <summary>SPY0342 at <paramref name="reference"/>, and the type the refused reference gets.</summary>
+    private SemanticType RefuseConstructorReference(Expression reference, string message)
+    {
+        AddError(message, reference, code: DiagnosticCodes.Semantic.UnpinnedConstructorReference);
         return SemanticType.Unknown;
     }
 
@@ -1350,16 +1317,12 @@ internal partial class TypeChecker
             return null;
         }
 
-        AddError(
+        return RefuseConstructorReference(reference,
             $"{ConstructorReferenceSubject(constructorReference)} names a type, and this argument's "
             + $"parameter type '{parameterType.GetDisplayName()}' is not a function type, so it "
             + "cannot hold a constructor reference. Construct the value "
             + $"('{constructorReference.Name}(...)'), or wrap the construction in a lambda "
-            + $"('lambda: {constructorReference.Name}()').",
-            reference.LineStart, reference.ColumnStart,
-            code: DiagnosticCodes.Semantic.UnpinnedConstructorReference,
-            span: reference.Span);
-        return SemanticType.Unknown;
+            + $"('lambda: {constructorReference.Name}()').");
     }
 
     /// <summary>
@@ -1456,11 +1419,7 @@ internal partial class TypeChecker
                 + "in a lambda.";
         }
 
-        AddError($"{subject} {reason}",
-            reference.LineStart, reference.ColumnStart,
-            code: DiagnosticCodes.Semantic.UnpinnedConstructorReference,
-            span: reference.Span);
-        return SemanticType.Unknown;
+        return RefuseConstructorReference(reference, $"{subject} {reason}");
     }
 
     /// <summary>
@@ -1619,7 +1578,7 @@ internal partial class TypeChecker
             return null;
         return TryResolveBuiltinsQualifiedType(
             moduleType.Symbol, memberAccess.Member, memberAccess.IsMemberBacktickEscaped,
-            isCalleePosition: false);
+            leaveConversionsToOverloads: false);
     }
 
     /// <summary>
@@ -1841,15 +1800,11 @@ internal partial class TypeChecker
         if (!IsConstructorReferenceValueUse(reference) && !IsConstructorReferenceCallArgument(reference))
             return null;
 
-        AddError(
+        return RefuseConstructorReference(reference,
             $"cannot infer a callable signature for builtin type '{name}': it has no constructor "
             + "reference form, so no position can supply one. Call it directly "
             + $"('{name}(...)'), or wrap the construction in a lambda "
-            + $"('lambda: {name}()').",
-            reference.LineStart, reference.ColumnStart,
-            code: DiagnosticCodes.Semantic.UnpinnedConstructorReference,
-            span: reference.Span);
-        return SemanticType.Unknown;
+            + $"('lambda: {name}()').");
     }
 
     /// <summary>
@@ -2080,7 +2035,7 @@ internal partial class TypeChecker
         }
 
         return overloads.Any(overload =>
-            SignatureSatisfiesTarget(ReferenceSignatureOf(overload, t => t), normalizedTarget));
+            SignatureSatisfiesTarget(ReferenceSignatureOf(overload), normalizedTarget));
     }
 
     /// <summary>
@@ -2395,7 +2350,7 @@ internal partial class TypeChecker
             return string.Empty;
 
         var signatures = overloads
-            .Select(overload => ReferenceSignatureOf(overload, t => t).GetDisplayName())
+            .Select(overload => ReferenceSignatureOf(overload).GetDisplayName())
             .Distinct()
             .ToList();
         return "Candidates:\n  " + string.Join("\n  ", signatures);
@@ -2820,13 +2775,29 @@ internal partial class TypeChecker
     private static FunctionType ReferenceSignatureOf(
         FunctionSymbol overload, Func<SemanticType, SemanticType> substitute)
     {
-        var selfOffset = overload.Parameters.Count > 0
-            && overload.Parameters[0].Name == PythonNames.Self
-            ? 1 : 0;
         var parameters = overload.Parameters.Select(p => p with { Type = substitute(p.Type) }).ToList();
         return FunctionType.FromParameters(
-            parameters, substitute(overload.ReturnType), skipLeading: selfOffset);
+            parameters, substitute(overload.ReturnType), skipLeading: LeadingSelfCount(overload));
     }
+
+    /// <summary>The same signature at the declared types.</summary>
+    private static FunctionType ReferenceSignatureOf(FunctionSymbol overload)
+        => FunctionType.FromParameters(
+            overload.Parameters, overload.ReturnType, skipLeading: LeadingSelfCount(overload));
+
+    /// <summary>
+    /// How many leading parameters the bound receiver occupies: 1 for a <c>self</c>, 0 for a module function,
+    /// a builtin or a CLR-discovered method, whose list has only the declared parameters. The overload
+    /// resolver's <see cref="ReceiverOffsetOf"/> is a wider rule, with an arm by shape.
+    /// </summary>
+    private static int LeadingSelfCount(FunctionSymbol callee)
+        => callee.Parameters.Count > 0 && callee.Parameters[0].Name == PythonNames.Self ? 1 : 0;
+
+    /// <summary>The parameters a call's arguments bind to: <c>self</c> is never one of them.</summary>
+    private static IReadOnlyList<ParameterSymbol> ParametersWithoutSelf(FunctionSymbol callee)
+        => LeadingSelfCount(callee) == 0
+            ? (IReadOnlyList<ParameterSymbol>)callee.Parameters
+            : callee.Parameters.Skip(1).ToList();
 
     /// <summary>
     /// Whether a candidate signature satisfies a partially-concrete target — like
