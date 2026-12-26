@@ -226,7 +226,7 @@ internal sealed class NamingConventionValidator : ValidatingAstWalker
         {
             WarnWithSuggestion(
                 $"Identifier '{name}' contains consecutive underscores, which may cause name mangling collisions. Use backtick escaping or rename.",
-                line, column, span, Regex.Replace(name, "_+", "_"));
+                line, column, span, Regex.Replace(body, "_+", "_"));
         }
 
         var rule = GetConventionRule(category);
