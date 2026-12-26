@@ -217,33 +217,22 @@ internal partial class TypeChecker
                 return resolved;
         }
 
-        // When the qualifier is not an Identifier but resolved to a UserDefinedType marked as
-        // a type reference (e.g. `lib.Color` from a module export, or `lib.Registry.Level` from
-        // a nested-type chain), route through the type-member path so enum fields, static members,
-        // and nested types resolve identically to the bare spelling (#1585, #1590).
         if (memberAccess.Object is not Identifier
-            && objectType is UserDefinedType qualifiedTypeUdt
-            && _semanticInfo.IsTypeReference(memberAccess.Object))
+            && objectType is UserDefinedType qualifierUdt
+            && (qualifierUdt.Symbol ?? _symbolTable.LookupType(qualifierUdt.Name)) is { } qualifierSym)
         {
-            var qualifiedTypeSym = qualifiedTypeUdt.Symbol ?? _symbolTable.LookupType(qualifiedTypeUdt.Name);
-            if (qualifiedTypeSym != null)
-            {
-                var resolved = TryResolveTypeMemberAccess(
-                    memberAccess, qualifiedTypeSym.Name, qualifiedTypeSym,
-                    ignoreQualifierGuard: true);
-                if (resolved != null)
-                    return resolved;
-            }
-        }
+            // When the qualifier is marked as a type reference (e.g. `lib.Color` from a module export, or
+            // `lib.Registry.Level` from a nested-type chain), route through the type-member path so enum
+            // fields, static members, and nested types resolve identically to the bare spelling
+            // (#1585, #1590).
+            if (_semanticInfo.IsTypeReference(memberAccess.Object)
+                && TryResolveTypeMemberAccess(memberAccess, qualifierSym.Name, qualifierSym, ignoreQualifierGuard: true)
+                    is { } resolved)
+                return resolved;
 
-        // When the qualifier resolved to a UserDefinedType (e.g. from a nested-type arm above),
-        // try resolving the member as a nested type of that type (handles Outer.Middle.Inner chains).
-        // Generic nested types are left for the generic reference resolver.
-        if (objectType is UserDefinedType qualifierUdt
-            && memberAccess.Object is not Identifier)
-        {
-            var qualifierSym = qualifierUdt.Symbol ?? _symbolTable.LookupType(qualifierUdt.Name);
-            if (qualifierSym?.TypeKind is TypeKind.Class or TypeKind.Struct)
+            // Otherwise try the member as a nested type of the qualifier's type. Generic nested types are left
+            // for the generic reference resolver.
+            if (qualifierSym.TypeKind is TypeKind.Class or TypeKind.Struct)
             {
                 // The qualifier guard stands: a nested access that is ITSELF the qualifier of a further
                 // segment is left untyped here, because the emitter has no carrier for the closed owner
