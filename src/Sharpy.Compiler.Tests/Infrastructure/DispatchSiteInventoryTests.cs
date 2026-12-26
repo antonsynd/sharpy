@@ -1272,7 +1272,7 @@ public class DispatchSiteInventoryTests
         [$"{CalleeResolverFile}::OverloadListOf"] = (1, "the resolver: the overload list the bound user function belongs to"),
         ["TypeChecker.ClassScopeRule.cs::IsBoundOutsideTheTypeBody"] = (1, "a class-body READ's fact (N2's outer binding), not a callee; D3's seam (T4)"),
         ["TypeChecker.Definitions.cs::LookupFunctionSymbol"] = (1, "a declaration site: the symbol a def declared, not a call of it"),
-        ["TypeChecker.Expressions.Access.Calls.Overloads.cs::ConstructorReferenceFamilyOf"] = (2, "a resolved builtin TYPE's conversion family, keyed on the TypeSymbol the reference bound"),
+        ["TypeChecker.Expressions.Access.Calls.Overloads.cs::ConstructorReferenceFamilyOf"] = (1, "a resolved builtin TYPE's conversion family, keyed on the TypeSymbol the reference bound"),
         ["TypeChecker.Expressions.Access.Calls.Overloads.cs::ConversionSignatureSatisfies"] = (1, "an already classified constructor reference's conversions (registry by design)"),
         ["TypeChecker.Expressions.Access.Calls.Overloads.cs::ConstructorReferenceShapes"] = (1, "the same reference's conversions, for a diagnostic's candidate list"),
         ["TypeChecker.Expressions.Access.Calls.cs::TryResolveBuiltinsQualifiedType"] = (1, "a qualified `builtins.X`: the registry by design, immune to shadowing (#1322)"),
