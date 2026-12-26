@@ -1032,9 +1032,7 @@ internal partial class TypeChecker
         var keywords = new List<(string, SemanticType, Expression)>();
         foreach (var kwarg in call.KeywordArguments)
         {
-            var type = kwargTypes.TryGetValue(kwarg.Name, out var known)
-                ? known
-                : _semanticInfo.GetExpressionType(kwarg.Value) ?? SemanticType.Unknown;
+            var type = kwargTypes[kwarg.Name];
             keywords.Add((kwarg.Name, type, kwarg.Value));
         }
 
