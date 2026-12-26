@@ -7317,16 +7317,12 @@ internal partial class TypeChecker
             return;
         }
 
-        switch (ProbeClrExtensionCall(
-            call, memberAccess.Member, receiverType, reflectionType, args, memberDisplay))
+        if (!ProbeClrExtensionCall(
+                call, memberAccess.Member, receiverType, reflectionType, args, memberDisplay))
         {
-            case ClrExtensionProbe.NoCandidates:
-                // The reachable spelling does not answer for THIS receiver and these argument shapes,
-                // so the instance surface was the only binding after all.
-                ReportClrCallDecision(decision, args, memberDisplay, arityMessage);
-                return;
-            default:
-                return;
+            // The reachable spelling does not answer for THIS receiver and these argument shapes,
+            // so the instance surface was the only binding after all.
+            ReportClrCallDecision(decision, args, memberDisplay, arityMessage);
         }
     }
 

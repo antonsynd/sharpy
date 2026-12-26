@@ -1123,21 +1123,6 @@ internal partial class TypeChecker
         }
     }
 
-    /// <summary>What asking the extension surface about a call established.</summary>
-    private enum ClrExtensionProbe
-    {
-        /// <summary>Nothing by that name binds this receiver with these argument shapes, so the
-        /// extension surface does not answer the call and the instance decision stands.</summary>
-        NoCandidates,
-        /// <summary>An extension method takes the call. Nothing to report.</summary>
-        Bound,
-        /// <summary>Every extension candidate refused, and the refusal was reported.</summary>
-        Refused,
-        /// <summary>The shapes this seam cannot decide — keyword arguments, a spread, a lambda still
-        /// being inferred — so the call stays as permissive as it was.</summary>
-        Undecidable
-    }
-
     /// <summary>
     /// The extension-method route, asked through THE seam. C#'s precedence governs: extensions are
     /// consulted only when no instance member is applicable, which is exactly where the instance route
@@ -1145,20 +1130,24 @@ internal partial class TypeChecker
     /// spelling suppressed every instance refusal, and an extension's own argument mistype
     /// (<c>xs.first_or_default("a")</c>) reached Roslyn as CS1503 behind SPY0908.
     /// </summary>
-    private ClrExtensionProbe ProbeClrExtensionCall(
+    /// <returns>False when nothing by that name binds this receiver with these argument shapes, so
+    /// the instance decision stands. True when the extension surface answered: a method takes the
+    /// call, its refusal was reported, or the shape is one this seam cannot decide and the call
+    /// stays as permissive as it was.</returns>
+    private bool ProbeClrExtensionCall(
         FunctionCall call, string memberName, SemanticType receiverType, Type receiverClrType,
         ClrCallArguments args, string memberDisplay)
     {
         // A keyword argument has no positional correspondence to the shape list the resolver pairs
-        // formals by, and a spread stands for however many arguments the sequence holds (#1591).
-        if (args.Keywords.Count > 0 || call.Arguments.Any(a => a is SpreadElement))
-            return ClrExtensionProbe.Undecidable;
+        // formals by (#1591).
+        if (args.Keywords.Count > 0)
+            return true;
 
         // `object` is where the bridge GAVE UP, so the emitted expression may well be a sequence the
         // checker cannot see, and refusing on a non-fact is how a permissive channel becomes a false
         // error (#1206 D2).
         if (IsObjectType(receiverType))
-            return ClrExtensionProbe.Undecidable;
+            return true;
 
         // C# gives an applicable INSTANCE member priority over every extension method, so the extension
         // surface is not this seam's to refuse whenever reflection can see an instance method of this
@@ -1178,7 +1167,7 @@ internal partial class TypeChecker
             || (Shared.NameMangler.GetClrCollectionVerbMapping(memberName) is { } mappedVerb
                 && ClrInstanceMethodNameExists(receiverClrType, mappedVerb)))
         {
-            return ClrExtensionProbe.Undecidable;
+            return true;
         }
 
         var shapes = new Discovery.ClrExtensionMethodResolver.ExtensionArgumentShape[call.Arguments.Length];
@@ -1218,10 +1207,10 @@ internal partial class TypeChecker
                     $"'{memberDisplay}' expects {expected} but got {call.Arguments.Length}",
                     call.LineStart, call.ColumnStart,
                     code: DiagnosticCodes.Semantic.WrongArgumentCount, span: call.Span);
-                return ClrExtensionProbe.Refused;
+                return true;
             }
 
-            return ClrExtensionProbe.NoCandidates;
+            return false;
         }
 
         var candidates = resolved
@@ -1233,38 +1222,26 @@ internal partial class TypeChecker
             .Where(candidate => candidate.Parameters.Count == candidate.ClrTypes.Count)
             .ToList();
         if (candidates.Count == 0)
-            return ClrExtensionProbe.NoCandidates;
+            return false;
 
         var decision = DecideClrCall(candidates, args);
-
-        if (decision.Outcome == ClrCallOutcome.Selected)
-            return ClrExtensionProbe.Bound;
 
         // The resolver closes type parameters from the RECEIVER only, so an argument-determined one is
         // still open here and an "ambiguity" between two such candidates is not a fact about the call —
         // inference has yet to run. When every surviving candidate is CLOSED, the ambiguity IS the
         // fact, and Roslyn will reach the same one: `xs.first_or_default(None)` is CS0121 between
         // FirstOrDefault(source, TSource) and FirstOrDefault(source, Func<TSource, bool>).
-        if (decision.Outcome == ClrCallOutcome.Ambiguous)
-        {
-            var allClosed = decision.Pool.All(binding =>
-                binding.Candidate.Origin is Discovery.ClrExtensionMethodResolver.PartialResolution
+        var openAmbiguity = decision.Outcome == ClrCallOutcome.Ambiguous
+            && decision.Pool.Any(binding =>
+                binding.Candidate.Origin is not Discovery.ClrExtensionMethodResolver.PartialResolution
                 {
                     OpenTypeParameterNames.Count: 0
                 });
-            if (!allClosed || ClrCallCannotAdjudicate(args))
-                return ClrExtensionProbe.Bound;
-
-            AddError(
-                $"Call to '{memberDisplay}' is ambiguous between {decision.Pool.Count} overloads: "
-                + $"{DescribeClrCandidates(decision.Pool)}. "
-                + DescribeClrDisambiguatingCast(decision.Pool, args),
-                call.LineStart, call.ColumnStart,
-                code: DiagnosticCodes.SemanticOverflow.AmbiguousClrOverload, span: call.Span);
-            return ClrExtensionProbe.Refused;
+        if (openAmbiguity || decision.Outcome is ClrCallOutcome.Selected or ClrCallOutcome.Arity
+            || ClrCallCannotAdjudicate(args))
+        {
+            return true;
         }
-        if (decision.Outcome == ClrCallOutcome.Arity || ClrCallCannotAdjudicate(args))
-            return ClrExtensionProbe.Undecidable;
 
         // A same-named PROPERTY is why the instance surface was suppressed ("the call may be invoking
         // a delegate stored there"), and when no extension overload accepts the arguments either, that
@@ -1275,7 +1252,8 @@ internal partial class TypeChecker
         // AFTER applicability has failed, never before. Declining here instead was a regression in
         // kind (contract §3): nothing bound the call, it fell through to CodeGen, and an explanatory
         // SPY0220 became the CS1929 ICE the base compiler gave.
-        if (Discovery.ClrTypeHelper.ResolveClrPropertyName(receiverClrType, memberName) != null)
+        if (decision.Outcome == ClrCallOutcome.NoMatch
+            && Discovery.ClrTypeHelper.ResolveClrPropertyName(receiverClrType, memberName) != null)
         {
             var overloads = string.Join(", ", decision.Pool.Select(binding =>
                 $"{binding.Candidate.Name}({string.Join(", ", binding.Arguments
@@ -1287,16 +1265,12 @@ internal partial class TypeChecker
                 + "match any of them",
                 call.LineStart, call.ColumnStart,
                 code: DiagnosticCodes.Semantic.TypeMismatch, span: call.Span);
-            return ClrExtensionProbe.Refused;
+            return true;
         }
 
-        return ReportClrCallDecision(
-                decision, args, memberDisplay,
-                arityMessage: $"'{memberDisplay}' expects {candidates[0].Parameters.Count} arguments "
-                    + $"but got {args.Count}")
-            is null
-            ? ClrExtensionProbe.Refused
-            : ClrExtensionProbe.Bound;
+        // An arity outcome has returned above, so its message is never read.
+        ReportClrCallDecision(decision, args, memberDisplay, arityMessage: string.Empty);
+        return true;
     }
 
     // ---------------------------------------------------------------------------------------
