@@ -206,7 +206,7 @@ internal partial class TypeChecker
                        : _typeTestTypeArgument))
         using (ScopedValue.Push(ref _currentCallArguments, DirectArgumentSetOf(call)))
         {
-            (argTypes, kwargTypes) = CheckCallArguments(call, callee, earlyFuncSymbol, earlyParamOffset, calleeFunctionType, formals);
+            (argTypes, kwargTypes) = CheckCallArguments(call, callee, earlyFuncSymbol, earlyParamOffset, formals);
         }
 
         // The arguments are checked, so the type parameters the receiver left open are now knowable:
@@ -4755,10 +4755,10 @@ internal partial class TypeChecker
     /// <see cref="AstHelper.UnwrapParenthesized"/>.</param>
     private (List<SemanticType> ArgTypes, Dictionary<string, SemanticType> KwargTypes) CheckCallArguments(
         FunctionCall call, Expression callee, FunctionSymbol? earlyFuncSymbol, int earlyParamOffset,
-        FunctionType? calleeFunctionType, FormalSlots formals)
+        FormalSlots formals)
     {
         // #1671: a COLLECTION LITERAL (or comprehension) written as an argument may take its
-        // contextual type only from a RESOLVED callee. `earlyFuncSymbol` and `calleeFunctionType`
+        // contextual type only from a RESOLVED callee. `earlyFuncSymbol` and the callee's function type
         // are one arbitrary candidate's signature when the callee names an overload set — the
         // first `mean` of `statistics.mean(list[float] | list[int] | list[long])`, the first `m` of
         // two same-named methods — so recording the literal with that candidate's element type
@@ -4787,6 +4787,9 @@ internal partial class TypeChecker
             (hasContextTypedCollectionArgument || hasSlotTypedConstruction)
             && CalleeDenotesOverloadSet(callee, call);
 
+        // #1789: the callee's display name, so a lambda body refusal can name its host.
+        var calleeDisplayName = CalleeDisplayName(callee);
+
         var argTypes = new List<SemanticType>();
         // #1009: map(lambda, iter1, iter2, ...) needs the lambda's parameter types inferred
         // from the iterables' element types so an unannotated multi-iterable map closes its
@@ -4808,9 +4811,6 @@ internal partial class TypeChecker
         }
         else
         {
-            // #1789: derive the callee display name so a lambda body refusal can name its host.
-            var calleeDisplayName = CalleeDisplayName(callee);
-
             for (int argIdx = 0; argIdx < call.Arguments.Length; argIdx++)
             {
                 // The argument's ambient scope: `_parameterTypedArgument` is cleared here, so the
@@ -4835,11 +4835,7 @@ internal partial class TypeChecker
                     else
                     {
                         // Iterable spread: extract element type for variadic param matching
-                        var elemType = _typeInference.InferIterableElementType(spreadValueType);
-                        if (elemType != null)
-                            argTypes.Add(elemType);
-                        else
-                            argTypes.Add(SemanticType.Unknown);
+                        argTypes.Add(_typeInference.InferIterableElementType(spreadValueType) ?? SemanticType.Unknown);
                     }
                     continue;
                 }
@@ -4852,36 +4848,24 @@ internal partial class TypeChecker
                     continue;
                 }
 
-                var noCandidateExpectation = calleeDenotesOverloadSet
-                    && TakesContextualCollectionType(call.Arguments[argIdx]);
-
-                if (!noCandidateExpectation && formals.Positional(argIdx) is { } paramType)
-                {
-                    // The formal this position is checked against — CLOSED at the written type
-                    // arguments for `f[int](…)` / `Box[int](…)`, the early symbol's own for a
-                    // non-generic callee, the RAW formal (a shape hint) for an inferred generic one.
-                    using (EnterStore(StorePosition.ArgumentPositional, paramType, call.Arguments[argIdx],
-                               calleeDisplay: calleeDisplayName, argumentOrdinal: argIdx + 1))
-                        argTypes.Add(CheckExpression(call.Arguments[argIdx]));
-                }
-                else if (noCandidateExpectation)
-                {
-                    // The ENCLOSING context's expectation is not this argument's parameter type
-                    // either, and leaving it in place would type the literal from it.
-                    using (ClearExpectation(call.Arguments[argIdx]))
-                        argTypes.Add(CheckExpression(call.Arguments[argIdx]));
-                }
-                else
-                {
-                    argTypes.Add(CheckExpression(call.Arguments[argIdx]));
-                }
+                // The formal this position is checked against — CLOSED at the written type arguments
+                // for `f[int](…)` / `Box[int](…)`, the early symbol's own for a non-generic callee,
+                // the RAW formal (a shape hint) for an inferred generic one. A collection literal at an
+                // overload set takes no candidate's formal, and not the ENCLOSING context's expectation
+                // either: that is not this argument's parameter type, and would type the literal.
+                using IDisposable? slotScope =
+                    calleeDenotesOverloadSet && TakesContextualCollectionType(call.Arguments[argIdx])
+                        ? ClearExpectation(call.Arguments[argIdx])
+                    : formals.Positional(argIdx) is { } paramType
+                        ? EnterStore(StorePosition.ArgumentPositional, paramType, call.Arguments[argIdx],
+                            calleeDisplay: calleeDisplayName, argumentOrdinal: argIdx + 1)
+                    : null;
+                argTypes.Add(CheckExpression(call.Arguments[argIdx]));
             }
         }
 
         // Check keyword arguments and collect their types
         var kwargTypes = new Dictionary<string, SemanticType>();
-        // #1789: keyword callee name (same as positional)
-        var kwCalleeDisplayName = CalleeDisplayName(callee);
         foreach (var kwarg in call.KeywordArguments)
         {
             // Python refuses a repeated keyword outright (`f(x=1, x=2)` is "SyntaxError: keyword
@@ -4898,32 +4882,22 @@ internal partial class TypeChecker
             }
 
             using var keywordScope = EnterArgumentContext(
-                StorePosition.ArgumentKeyword, kwCalleeDisplayName, keywordName: kwarg.Name);
-            IDisposable? kwScope = null;
-            try
+                StorePosition.ArgumentKeyword, calleeDisplayName, keywordName: kwarg.Name);
+            if (calleeDenotesOverloadSet && IsSlotTypedConstruction(kwarg.Value))
             {
-                if (calleeDenotesOverloadSet && IsSlotTypedConstruction(kwarg.Value))
-                {
-                    kwargTypes[kwarg.Name] = ProbeSlotTypedConstruction(
-                        StorePosition.ArgumentKeyword, kwarg.Value, kwCalleeDisplayName,
-                        keywordName: kwarg.Name);
-                    continue;
-                }
-                if (calleeDenotesOverloadSet && TakesContextualCollectionType(kwarg.Value))
-                {
-                    kwScope = ClearExpectation(kwarg.Value);
-                }
-                else if (formals.Keyword(kwarg.Name) is { } kwParamType)
-                {
-                    kwScope = EnterStore(StorePosition.ArgumentKeyword, kwParamType, kwarg.Value,
-                        calleeDisplay: kwCalleeDisplayName, keywordName: kwarg.Name);
-                }
-                kwargTypes[kwarg.Name] = CheckExpression(kwarg.Value);
+                kwargTypes[kwarg.Name] = ProbeSlotTypedConstruction(
+                    StorePosition.ArgumentKeyword, kwarg.Value, calleeDisplayName, keywordName: kwarg.Name);
+                continue;
             }
-            finally
-            {
-                kwScope?.Dispose();
-            }
+
+            using IDisposable? slotScope =
+                calleeDenotesOverloadSet && TakesContextualCollectionType(kwarg.Value)
+                    ? ClearExpectation(kwarg.Value)
+                : formals.Keyword(kwarg.Name) is { } paramType
+                    ? EnterStore(StorePosition.ArgumentKeyword, paramType, kwarg.Value,
+                        calleeDisplay: calleeDisplayName, keywordName: kwarg.Name)
+                : null;
+            kwargTypes[kwarg.Name] = CheckExpression(kwarg.Value);
         }
 
         return (argTypes, kwargTypes);
@@ -4957,11 +4931,8 @@ internal partial class TypeChecker
             return false;
 
         // Spreads change positional arity; keep the fast path simple and defer to the normal loop.
-        foreach (var arg in call.Arguments)
-        {
-            if (arg is SpreadElement)
-                return false;
-        }
+        if (call.Arguments.Any(a => a is SpreadElement))
+            return false;
 
         // Check the iterable arguments first (args[1..]) to learn their element types. One entry
         // is recorded per positional argument so the list stays POSITIONALLY ALIGNED with the
