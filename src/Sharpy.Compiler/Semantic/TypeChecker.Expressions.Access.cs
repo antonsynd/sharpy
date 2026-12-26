@@ -109,7 +109,7 @@ internal partial class TypeChecker
     /// The bare case form (<c>Some(42)</c>) is an <see cref="Identifier"/> callee and never reaches
     /// here. Returns true when it refused (the caller yields Unknown).
     /// </summary>
-    private bool TryRefuseQualifiedBuiltinCase(MemberAccess memberAccess, SemanticType objectType)
+    private bool TryRefuseQualifiedBuiltinCase(MemberAccess memberAccess)
     {
         if (!BuiltinUnionCaseReservation.IsReservedCaseName(memberAccess.Member))
             return false;
@@ -188,7 +188,7 @@ internal partial class TypeChecker
         // an aliased `O.Some` or a module-qualified `sharpy.Optional.Some`, in call OR value position —
         // is refused here, on the one seam every receiver spelling and both positions reach. Keyed on
         // the registry symbol's identity, never its name, so no spelling escapes (#1856, R-S).
-        if (TryRefuseQualifiedBuiltinCase(memberAccess, objectType))
+        if (TryRefuseQualifiedBuiltinCase(memberAccess))
             return SemanticType.Unknown;
 
         // An INSTANCE member named through a receiver that DENOTES a type is refused here — on the one

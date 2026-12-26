@@ -20,12 +20,6 @@ internal partial class TypeChecker
         Type,
 
         /// <summary>
-        /// The candidate has no parameter at this index and no variadic parameter to absorb it —
-        /// an arity failure discovered on the type pass rather than the arity pass.
-        /// </summary>
-        Variadic,
-
-        /// <summary>
         /// Type inference failed for this generic candidate — a type parameter could not be
         /// inferred, or different arguments inferred conflicting types for the same parameter
         /// (#1811).
