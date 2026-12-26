@@ -1,0 +1,9 @@
+# A written return type is the lambda's although its body failed (SPY0220 behind it), and is the slot of the body also when it does not resolve
+# (SPY0227 at `None()`, not the outer target).
+def main():
+    f = () -> int: zz
+    s: str = f()
+    g = (a: int) -> int: yy
+    t: str = g(1)
+    u: () -> int? = () -> Nope: None()
+    v: () -> int = () -> Nope: 1

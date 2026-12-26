@@ -1,0 +1,13 @@
+# A `str | None` and a None into nullable .NET formals select an overload; the last call is left to the C# compiler.
+from system.text import StringBuilder
+
+def main() -> None:
+    sb = StringBuilder()
+    s: str | None = None
+    sb.append(s)
+    sb.append_line(s)
+    sb.append_line(None)
+    sb.replace("a", None)
+    sb.append(3.5)
+    print(sb.length)
+    sb.replace("a", 3)

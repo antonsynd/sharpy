@@ -1,0 +1,28 @@
+# SPY0354 for a count that no initializer takes: a repeated keyword (after SPY0235) and a struct; without arguments a struct is accepted, unless
+# two initializers with defaults both take it (SPY0353).
+class C:
+    a: str
+    def __init__(self, x: int):
+        self.a = "int"
+    def __init__(self, x: str):
+        self.a = "str"
+
+struct P:
+    a: int
+    def __init__(self, a: int):
+        self.a = a
+    def __init__(self, a: int, b: int):
+        self.a = a + b
+
+struct V:
+    x: int
+    def __init__(self, x: int = 1):
+        self.x = x
+    def __init__(self, y: str = "a"):
+        self.x = 2
+
+def main():
+    print(C(x=1, x=2).a)
+    print(P().a)
+    print(P(1, 2, 3).a)
+    print(V().x)

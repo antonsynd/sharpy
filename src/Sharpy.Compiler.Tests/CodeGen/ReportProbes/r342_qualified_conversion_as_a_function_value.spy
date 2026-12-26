@@ -1,0 +1,7 @@
+# `builtins.int` as a function value: accepted at a function target, SPY0342 without one.
+import builtins
+
+def main():
+    a: (str) -> int = builtins.int
+    print(a("4"))
+    b = builtins.int

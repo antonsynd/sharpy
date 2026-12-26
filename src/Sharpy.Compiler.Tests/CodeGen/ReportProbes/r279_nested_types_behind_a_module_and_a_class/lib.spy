@@ -1,0 +1,30 @@
+enum Color:
+    RED = 1
+    BLUE = 2
+class Reg:
+    @static
+    K: str = "k"
+    enum Lvl:
+        LO = 1
+    class Entry:
+        class Deep:
+            n: int = 1
+        a: int
+        def __init__(self, a: int = 0):
+            self.a = a
+        def mk(x: int) -> int:
+            return x
+    def st(x: int, y: int = 1) -> int:
+        return x + y
+    def ov() -> int:
+        return 0
+    def ov(a: int) -> int:
+        return a
+union Shape:
+    case Circle(r: float)
+    case Dot()
+class LibErr(KeyError):
+    pass
+type RegA = Reg
+def make() -> Reg:
+    return Reg()

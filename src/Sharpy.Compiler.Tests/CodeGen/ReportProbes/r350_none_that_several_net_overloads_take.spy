@@ -1,0 +1,11 @@
+# SPY0601 for None, by position and by keyword: which overloads are listed (no better one is among them), and the argument that a cast would
+# settle, by number or by name.
+from system import Console
+from system.io import StringWriter
+
+def main() -> None:
+    w: StringWriter = StringWriter()
+    w.write(None)
+    w.write(value=None)
+    w.write_line(value=None)
+    Console.write_line(None)

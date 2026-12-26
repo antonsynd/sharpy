@@ -1,0 +1,9 @@
+# The wrong value of a keyword that only one of two overloads has is refused at the keyword (SPY0220), not as a missing overload.
+def g(x: int, y: int = 1) -> int:
+    return 1
+
+def g(x: int, z: str) -> int:
+    return 2
+
+def main() -> None:
+    g(1, y="s")

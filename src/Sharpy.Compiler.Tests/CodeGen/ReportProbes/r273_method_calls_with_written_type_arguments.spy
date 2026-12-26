@@ -1,0 +1,14 @@
+# Accepted: generic methods called with written type arguments; `self` is none of the parameters that the arguments bind to.
+class P:
+    def only[T](self, a: T) -> T:
+        return a
+    def two[T](self, a: T, b: float) -> T:
+        return a
+
+def main() -> None:
+    p = P()
+    print(p.only[int](1))
+    print(p.only[int](a=1))
+    print(p.two[int](1, 2))
+    print(p.two[int](1, b=2))
+    print(p.two[int](b=2.5, a=1))

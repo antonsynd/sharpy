@@ -1,0 +1,22 @@
+# Accepted: a call without arguments onto a .NET property or static field is the read of it; the member's .NET name is recorded, its type at the call.
+from system.collections.generic import SortedSet, Queue
+from system.text import StringBuilder
+from system import TimeSpan
+
+class SC(SortedSet[int]):
+    pass
+
+def main() -> None:
+    c = SC()
+    c.add(3)
+    print(c.count())
+    print(c.max())
+    q = Queue[int]()
+    q.enqueue(1)
+    print(q.count())
+    sb = StringBuilder()
+    sb.append("abc")
+    print(sb.length())
+    n: int = c.count()
+    print(n)
+    print(TimeSpan.zero(), TimeSpan.from_days(1.0).total_hours())

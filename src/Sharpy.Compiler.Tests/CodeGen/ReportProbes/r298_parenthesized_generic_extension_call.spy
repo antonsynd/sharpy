@@ -1,0 +1,5 @@
+# SPY0220 of an extension method with written type arguments names the method as written, also when the callee is in parentheses.
+def main() -> None:
+    xs = [1, 2, 3]
+    print(list((xs.select[str])(3)))
+    print(list(xs.select[str](3)))

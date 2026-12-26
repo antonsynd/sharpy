@@ -1,0 +1,10 @@
+# A failed argument of an overloaded builtin: a result type only where all overloads agree, SPY0354 where they do not, and SPY0224 for a count that
+# none takes.
+def main():
+    a: str = min(zz, "a")
+    b: int = abs(zz)
+    c: str = sum(zz)
+    d: str = round(zz)
+    print(min(1, "a"))
+    print(abs(zz, 1, 2, 3))
+    print(int(zz, 1, 2, 3, 4, 5))

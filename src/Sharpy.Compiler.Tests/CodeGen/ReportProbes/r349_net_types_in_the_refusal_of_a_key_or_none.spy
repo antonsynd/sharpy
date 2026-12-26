@@ -1,0 +1,12 @@
+# SPY0220 for a key and for None: the Sharpy name of the .NET type, named once when two indexers take the same.
+from system import DateTime, Math
+from system.collections.generic import Dictionary
+from system.security.cryptography.x509_certificates import X509Certificate2Collection
+
+def main() -> None:
+    c = X509Certificate2Collection()
+    print(c["a"])
+    print(Math.sqrt(None))
+    print(DateTime(2020, 1, None))
+    d: Dictionary[int, str] = Dictionary[int, str]()
+    print(d[None])

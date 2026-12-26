@@ -1,0 +1,6 @@
+# Every path below `system` is a module, with types of its own or without, so nothing is said of the last member (the C# compiler refuses it).
+import system
+
+def main() -> None:
+    print(system.nope.thing)
+    print(system.security.nope)
