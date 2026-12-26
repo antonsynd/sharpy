@@ -35,7 +35,7 @@ internal abstract class IrTreeRewriter
             changed |= !ReferenceEquals(rewritten, statement);
         }
 
-        return changed ? module with { Body = body.ToImmutable() } : module;
+        return module with { Body = changed ? body.ToImmutable() : module.Body };
     }
 
     /// <summary>
