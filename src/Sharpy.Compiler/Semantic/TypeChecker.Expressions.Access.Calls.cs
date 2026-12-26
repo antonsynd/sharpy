@@ -7031,12 +7031,8 @@ internal partial class TypeChecker
 
         // A static call through a type name (`Console.write_line(...)`, `system.io.Directory.enumerate_files(...)`)
         // reaches a different resolver with a different receiver; this seam is about instance members.
-        if (_semanticInfo.IsTypeReference(memberAccess.Object)
-            || (memberAccess.Object is Identifier staticId
-                && _semanticInfo.GetIdentifierSymbol(staticId) is TypeSymbol))
-        {
+        if (ReceiverDenotesType(memberAccess.Object))
             return;
-        }
 
         // `obj?.method()` binds the member on the underlying type, which is what the member seam
         // itself looked the call up on.
