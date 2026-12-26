@@ -181,22 +181,12 @@ internal partial class TypeChecker
                           || (m.GetParameters() is { Length: 1 } ps
                               && ps[0].ParameterType.IsAssignableFrom(sourceClrType))));
 
-    /// <summary>How a formal answered one argument.</summary>
-    private enum ClrAcceptance
-    {
-        /// <summary>The formal takes the argument, or nothing here can say it does not.</summary>
-        Accepted,
-        /// <summary>Refused, and the formal's Sharpy spelling states the refusal — a diagnostic may
-        /// name it.</summary>
-        RefusedByVocabulary
-    }
+    /// <summary>How a formal answered one argument: accepted — it takes the argument, or nothing here
+    /// can say it does not — or refused. <paramref name="ExpectedDisplay"/> is the name a refusal gives
+    /// the formal.</summary>
+    private readonly record struct ClrArgumentVerdict(bool Accepted, string ExpectedDisplay);
 
-    private readonly record struct ClrArgumentVerdict(ClrAcceptance Kind, string ExpectedDisplay)
-    {
-        internal bool Accepted => Kind == ClrAcceptance.Accepted;
-    }
-
-    private static readonly ClrArgumentVerdict ClrAccepted = new(ClrAcceptance.Accepted, string.Empty);
+    private static readonly ClrArgumentVerdict ClrAccepted = new(true, string.Empty);
 
     /// <summary>
     /// THE acceptance answer. Applicability filtering and the post-selection argument check both read
@@ -227,7 +217,7 @@ internal partial class TypeChecker
 
             return Nullable.GetUnderlyingType(formal.ClrType) != null
                 ? ClrAccepted
-                : new ClrArgumentVerdict(ClrAcceptance.RefusedByVocabulary, ClrFormalDisplay(formal));
+                : new ClrArgumentVerdict(false, ClrFormalDisplay(formal));
         }
 
         // An argument whose own type is not settled carries no fact to adjudicate on: an error
@@ -270,8 +260,7 @@ internal partial class TypeChecker
             if (argClrType == null || formal.ClrType.IsAssignableFrom(argClrType))
                 return ClrAccepted;
 
-            return new ClrArgumentVerdict(
-                ClrAcceptance.RefusedByVocabulary, Shared.ClrNameHelper.StripArity(formal.ClrType.Name));
+            return new ClrArgumentVerdict(false, Shared.ClrNameHelper.StripArity(formal.ClrType.Name));
         }
 
         var clrAccepts = argClrType != null && formal.ClrType.IsAssignableFrom(argClrType);
@@ -294,7 +283,7 @@ internal partial class TypeChecker
         if (clrAccepts)
             return ClrAccepted;
 
-        return new ClrArgumentVerdict(ClrAcceptance.RefusedByVocabulary, ClrFormalDisplay(formal));
+        return new ClrArgumentVerdict(false, ClrFormalDisplay(formal));
     }
 
     /// <summary>
@@ -1334,11 +1323,8 @@ internal partial class TypeChecker
             var verdict = ClrFormalVerdict(formal, indexType, indexAccess.Index);
             if (verdict.Accepted)
                 return true;
-            if (verdict.Kind == ClrAcceptance.RefusedByVocabulary
-                && !refused.Contains(verdict.ExpectedDisplay, StringComparer.Ordinal))
-            {
+            if (!refused.Contains(verdict.ExpectedDisplay, StringComparer.Ordinal))
                 refused.Add(verdict.ExpectedDisplay);
-            }
         }
 
         if (noneRefusals.Count > 0 && refused.Count == 0)
@@ -1353,8 +1339,8 @@ internal partial class TypeChecker
             return false;
         }
 
-        // With only Accepted/RefusedByVocabulary verdicts the loop either returns true or adds a
-        // display, so an empty refused list is unreachable here (#1843).
+        // Each verdict either returned true from the loop or added a display, so an empty refused list
+        // is unreachable here (#1843).
 
         var expected = refused.Count == 1
             ? $"'{refused[0]}'"
