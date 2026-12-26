@@ -91,12 +91,7 @@ internal partial class TypeChecker
         // `NullableType{UnmappedClrType}`, and the object-likeness that makes a formal unspellable
         // lives on the payload. Reading only the outer type is what let a `str` satisfy
         // `sb.append_line("ok", 42)`'s IFormatProvider formal once #1705 started wrapping it.
-        var core = mapped switch
-        {
-            NullableType nullable => nullable.UnderlyingType,
-            OptionalType optional => optional.UnderlyingType,
-            var other => other
-        };
+        var core = UnwrapOneNullableLayer(mapped);
 
         if (core is UnknownType || IsObjectType(core))
             return null;
@@ -471,45 +466,32 @@ internal partial class TypeChecker
         return -1;
     }
 
-    /// <summary>Whether every bound argument of <paramref name="binding"/> is accepted by its
-    /// formal, recording the first refusal for the same-argument rule and how many arguments were
-    /// accepted before it — the measure of how far a failing candidate got, which is what decides
-    /// which one a no-match reports against.</summary>
-    private bool ClrBindingIsApplicable(
-        ClrCallBinding binding, bool literalAdaptation,
-        out List<ClrArgumentRefusal> refusals, out int acceptedPrefix)
+    /// <summary>The first argument of <paramref name="binding"/> its formal refuses, or null when
+    /// the candidate is applicable.</summary>
+    private ClrArgumentRefusal? FirstClrRefusal(ClrCallBinding binding, bool literalAdaptation)
     {
-        refusals = new List<ClrArgumentRefusal>();
-        acceptedPrefix = 0;
-
-        foreach (var argument in binding.Arguments)
+        for (int i = 0; i < binding.Arguments.Count; i++)
         {
+            var argument = binding.Arguments[i];
             var verdict = ClrFormalVerdict(
                 argument.Formal, argument.Type, argument.Node, literalAdaptation);
-            if (verdict.Accepted)
-            {
-                acceptedPrefix++;
-                continue;
-            }
-
-            if (verdict.Kind == ClrAcceptance.RefusedByVocabulary)
-            {
-                refusals.Add(new ClrArgumentRefusal(
-                    argument.Ordinal, argument.Keyword, argument.Type, verdict.ExpectedDisplay,
-                    MapClrFormal(argument.Formal)));
-            }
-            return false;
+            if (!verdict.Accepted)
+                return new ClrArgumentRefusal(binding, i, verdict.ExpectedDisplay, MapClrFormal(argument.Formal));
         }
 
-        return true;
+        return null;
     }
 
     /// <summary>One candidate's FIRST refused argument, in the vocabulary a diagnostic can name it
     /// with (#1775, extended to the CLR routes: an unspellable CLR formal still has a name —
-    /// <c>IFormatProvider</c>, <c>Func</c> — and naming it is the whole point).</summary>
+    /// <c>IFormatProvider</c>, <c>Func</c> — and naming it is the whole point).
+    /// <paramref name="AcceptedBefore"/> is how far the candidate got, which decides which ones a
+    /// no-match reports against.</summary>
     private readonly record struct ClrArgumentRefusal(
-        int? Ordinal, string? Keyword, SemanticType ArgumentType, string ExpectedDisplay,
-        SemanticType? MappedExpected);
+        ClrCallBinding Binding, int AcceptedBefore, string ExpectedDisplay, SemanticType? MappedExpected)
+    {
+        internal ClrBoundArgument Argument => Binding.Arguments[AcceptedBefore];
+    }
 
     // ---------------------------------------------------------------------------------------
     // Betterness (C# §12.6.4.3)
@@ -646,35 +628,29 @@ internal partial class TypeChecker
         Ambiguous
     }
 
+    /// <param name="Refusals">On a no-match, the refusal of each candidate that got furthest. Nobody
+    /// reads it on another outcome.</param>
     private sealed record ClrCallDecision(
         ClrCallOutcome Outcome,
         ClrCallBinding? Selected,
         IReadOnlyList<ClrCallBinding> Pool,
         IReadOnlyList<ClrArgumentRefusal> Refusals,
-        int BoundCount,
-        string? FailureName,
-        ClrCallBinding? BestFailing = null);
+        string? FailureName);
 
-    /// <summary>The bound candidates every argument is applicable to, with each failing candidate's
-    /// reach — how many arguments it accepted before refusing one.</summary>
+    /// <summary>The bound candidates every argument is applicable to, with the one refusal of each
+    /// other candidate.</summary>
     private List<ClrCallBinding> ApplicableClrBindings(
-        IReadOnlyList<ClrCallBinding> bound, bool literalAdaptation,
-        out List<ClrArgumentRefusal> refusals, out Dictionary<ClrCallBinding, int> reach)
+        IReadOnlyList<ClrCallBinding> bound, bool literalAdaptation, out List<ClrArgumentRefusal> refusals)
     {
         refusals = new List<ClrArgumentRefusal>();
-        reach = new Dictionary<ClrCallBinding, int>();
         var applicable = new List<ClrCallBinding>();
 
         foreach (var binding in bound)
         {
-            if (ClrBindingIsApplicable(binding, literalAdaptation, out var candidateRefusals, out var accepted))
-            {
+            if (FirstClrRefusal(binding, literalAdaptation) is { } refusal)
+                refusals.Add(refusal);
+            else
                 applicable.Add(binding);
-                continue;
-            }
-
-            refusals.AddRange(candidateRefusals);
-            reach[binding] = accepted;
         }
 
         return applicable;
@@ -700,12 +676,12 @@ internal partial class TypeChecker
             {
                 return new ClrCallDecision(
                     ClrCallOutcome.UnknownKeyword, null, Array.Empty<ClrCallBinding>(),
-                    Array.Empty<ClrArgumentRefusal>(), 0, unknownKeyword.FailureName);
+                    Array.Empty<ClrArgumentRefusal>(), unknownKeyword.FailureName);
             }
 
             return new ClrCallDecision(
                 ClrCallOutcome.Arity, null, Array.Empty<ClrCallBinding>(),
-                Array.Empty<ClrArgumentRefusal>(), 0, null);
+                Array.Empty<ClrArgumentRefusal>(), null);
         }
 
         // Applicability, C#'s set first. Sharpy's literal adaptations (a float literal into a
@@ -715,9 +691,9 @@ internal partial class TypeChecker
         // better-conversion-target rule genuinely prefers `float` for the `1`. They are therefore a
         // FALLBACK: consulted only when the C#-faithful set is empty, which is where
         // `Vector2(1.0, 2.0)` lives.
-        var applicable = ApplicableClrBindings(bound, literalAdaptation: false, out var refusals, out var reach);
+        var applicable = ApplicableClrBindings(bound, literalAdaptation: false, out var refusals);
         if (applicable.Count == 0)
-            applicable = ApplicableClrBindings(bound, literalAdaptation: true, out refusals, out reach);
+            applicable = ApplicableClrBindings(bound, literalAdaptation: true, out refusals);
 
         if (applicable.Count == 0)
         {
@@ -726,31 +702,16 @@ internal partial class TypeChecker
             // "x")` is argument 3's type error, not "no overload takes these three". A candidate that
             // fell over at argument 1 has nothing to say about argument 3, so its refusal is not
             // allowed to veto the agreement among those that reached it.
-            ClrCallBinding? bestFailing = null;
-            var maximalRefusals = refusals;
-            var maximalCount = bound.Count;
-            if (reach.Count > 0)
-            {
-                var furthest = reach.Max(r => r.Value);
-                var tied = reach.Where(r => r.Value == furthest).Select(r => r.Key).ToList();
-                if (tied.Count == 1)
-                    bestFailing = tied[0];
-                maximalCount = tied.Count;
-                maximalRefusals = new List<ClrArgumentRefusal>();
-                foreach (var binding in tied)
-                {
-                    if (!ClrBindingIsApplicable(binding, literalAdaptation: true, out var r, out _))
-                        maximalRefusals.AddRange(r);
-                }
-            }
+            var furthest = refusals.Max(r => r.AcceptedBefore);
             return new ClrCallDecision(
-                ClrCallOutcome.NoMatch, null, bound, maximalRefusals, maximalCount, null, bestFailing);
+                ClrCallOutcome.NoMatch, null, bound,
+                refusals.Where(r => r.AcceptedBefore == furthest).ToList(), null);
         }
 
         if (applicable.Count == 1)
         {
             return new ClrCallDecision(
-                ClrCallOutcome.Selected, applicable[0], applicable, refusals, bound.Count, null);
+                ClrCallOutcome.Selected, applicable[0], applicable, refusals, null);
         }
 
         // The MAXIMAL candidates: those no other candidate is better than. One of them is the call's
@@ -766,11 +727,11 @@ internal partial class TypeChecker
         if (maximal.Count == 1)
         {
             return new ClrCallDecision(
-                ClrCallOutcome.Selected, maximal[0], applicable, refusals, bound.Count, null);
+                ClrCallOutcome.Selected, maximal[0], applicable, refusals, null);
         }
 
         return new ClrCallDecision(
-            ClrCallOutcome.Ambiguous, null, maximal.Count > 0 ? maximal : applicable, refusals, bound.Count, null);
+            ClrCallOutcome.Ambiguous, null, maximal.Count > 0 ? maximal : applicable, refusals, null);
     }
 
     /// <summary>
@@ -910,59 +871,33 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// The CLR seam's same-argument rule: when every bound candidate refused the SAME argument, that
-    /// argument's own type mismatch is the diagnostic, not "no matching overload" (#1775). Reaches
-    /// further than the Sharpy-route helper it mirrors, because a CLR formal the bridge cannot spell
-    /// still has a name — <c>IFormatProvider</c>, <c>Func</c> — and naming it is what turns
+    /// The CLR seam's same-argument rule: the candidates that got furthest accepted equally many
+    /// arguments, so they all refused the SAME one, and that argument's own type mismatch is the
+    /// diagnostic, not "no matching overload" (#1775). Reaches further than the Sharpy-route helper it
+    /// mirrors, because a CLR formal the bridge cannot spell still has a name —
+    /// <c>IFormatProvider</c>, <c>Func</c> — and naming it is what turns
     /// <c>sb.append_line("ok", 42)</c> and <c>xs.first_or_default("a")</c> into diagnostics.
     /// </summary>
-    private bool TryReportClrSameArgumentRefusal(
+    private void ReportClrSameArgumentRefusal(
         ClrCallArguments args, ClrCallDecision decision, string memberDisplay)
     {
-        if (decision.BoundCount == 0 || decision.Refusals.Count != decision.BoundCount)
-            return false;
+        var first = decision.Refusals[0].Argument;
 
-        var first = decision.Refusals[0];
-        if (decision.Refusals.Any(r => r.Ordinal != first.Ordinal || r.Keyword != first.Keyword))
-            return false;
-        if (first.ArgumentType is UnknownType)
-            return false;
+        var node = first.Node;
 
         // Every formal spellable and all agreeing: the store seam's own refusal — code, message and
-        // steer — through the helper every other route reports through, so a bare None into `int` is
-        // SPY0229 and a bare value into `int?` is SPY0604 here as everywhere else.
-        var expectedTypes = new List<SemanticType>();
-        foreach (var refusal in decision.Refusals)
+        // steer — so a bare None into `int` is SPY0229 and a bare value into `int?` is SPY0604 here as
+        // everywhere else. Only a keyword comes this far with one spelling: TryReportSameArgumentRefusal
+        // answers the positional case, but reads a keyword's type from the record, where `None()` has none.
+        if (decision.Refusals[0].MappedExpected is { } expected
+            && decision.Refusals.All(r => expected.Equals(r.MappedExpected)))
         {
-            if (refusal.MappedExpected is not { } mapped || mapped is UnknownType)
-            {
-                expectedTypes.Clear();
-                break;
-            }
-            if (!expectedTypes.Any(t => t.Equals(mapped)))
-                expectedTypes.Add(mapped);
-        }
-
-        var node = first.Keyword != null
-            ? args.Keywords.FirstOrDefault(k => k.Name == first.Keyword).Node
-            : args.NodeAt(first.Ordinal ?? 0);
-
-        if (expectedTypes.Count == 1)
-        {
-            if (first.Keyword != null)
-            {
-                CheckStoreAt(StorePosition.ArgumentKeyword, node, first.ArgumentType, expectedTypes[0],
-                    node?.LineStart ?? args.Call?.LineStart ?? 0,
-                    node?.ColumnStart ?? args.Call?.ColumnStart ?? 0,
-                    node?.Span ?? args.Call?.Span,
-                    slotName: first.Keyword);
-            }
-            else
-            {
-                CheckStore(StorePosition.ArgumentPositional, node, first.ArgumentType, expectedTypes[0],
-                    (Node?)node ?? args.Call!, node?.Span ?? args.Call?.Span);
-            }
-            return true;
+            CheckStoreAt(StorePosition.ArgumentKeyword, node, first.Type, expected,
+                node?.LineStart ?? args.Call?.LineStart ?? 0,
+                node?.ColumnStart ?? args.Call?.ColumnStart ?? 0,
+                node?.Span ?? args.Call?.Span,
+                slotName: first.Keyword);
+            return;
         }
 
         var displays = decision.Refusals
@@ -978,12 +913,11 @@ internal partial class TypeChecker
 
         AddError(
             $"{slotName} of '{memberDisplay}' expects {expectedList} but got "
-            + $"'{first.ArgumentType.GetDisplayName()}'",
+            + $"'{first.Type.GetDisplayName()}'",
             node?.LineStart ?? args.Call?.LineStart ?? 0,
             node?.ColumnStart ?? args.Call?.ColumnStart ?? 0,
             code: DiagnosticCodes.Semantic.TypeMismatch,
             span: node?.Span ?? args.Call?.Span);
-        return true;
     }
 
     /// <summary>
@@ -1037,9 +971,7 @@ internal partial class TypeChecker
         var keywords = new List<(string, SemanticType, Expression)>();
         foreach (var kwarg in call.KeywordArguments)
         {
-            var type = kwargTypes.TryGetValue(kwarg.Name, out var known)
-                ? known
-                : _semanticInfo.GetExpressionType(kwarg.Value) ?? SemanticType.Unknown;
+            var type = kwargTypes[kwarg.Name];
             keywords.Add((kwarg.Name, type, kwarg.Value));
         }
 
@@ -1053,15 +985,11 @@ internal partial class TypeChecker
     /// </summary>
     /// <param name="arityMessage">The route's own arity wording ("'X' expects 1 to 2 arguments but got
     /// 3"), which differs for a constructor.</param>
-    /// <param name="suppressRefusals">The instance route's extension fallback: a name an extension
-    /// method could also answer is not this seam's to refuse, so a refusal is dropped while a
-    /// selection still binds (#1798).</param>
     /// <param name="reportAmbiguity">False for the constructor route on an open generic type, whose
     /// reflected parameters still name type parameters, so "several survive" is not a fact.</param>
     private ClrCallBinding? ReportClrCallDecision(
         ClrCallDecision decision, ClrCallArguments args, string memberDisplay,
-        string arityMessage, bool suppressRefusals = false, bool reportAmbiguity = true,
-        HashSet<int>? skipOrdinals = null)
+        string arityMessage, bool reportAmbiguity = true)
     {
         var call = args.Call!;
 
@@ -1072,70 +1000,43 @@ internal partial class TypeChecker
                 // positions it answered are excluded from the general check below, which would
                 // otherwise report the same str/char mismatch a second time in its own words. Every
                 // route reaches it here — it used to be a static-route special case (#1402).
-                var charOrdinals = RecordClrCharArguments(decision.Selected!, memberDisplay);
-                if (skipOrdinals != null)
-                    charOrdinals.UnionWith(skipOrdinals);
-                CheckClrBindingArguments(decision.Selected!, args, memberDisplay, charOrdinals);
+                CheckClrBindingArguments(
+                    decision.Selected!, args, memberDisplay,
+                    skipOrdinals: RecordClrCharArguments(decision.Selected!, memberDisplay));
                 return decision.Selected;
 
             case ClrCallOutcome.Arity:
-                if (suppressRefusals)
-                    return null;
                 AddError(arityMessage, call.LineStart, call.ColumnStart,
                     code: DiagnosticCodes.Semantic.WrongArgumentCount, span: call.Span);
                 return null;
 
             case ClrCallOutcome.UnknownKeyword:
-                if (suppressRefusals)
-                    return null;
                 ReportUnknownClrKeyword(call, decision.FailureName!, decision.Pool);
                 return null;
 
             case ClrCallOutcome.NoMatch:
                 // An argument still being inferred carries no fact to adjudicate on, and Roslyn has
                 // delegate information this seam lacks (#1569).
-                if (suppressRefusals || ClrCallCannotAdjudicate(args))
+                if (ClrCallCannotAdjudicate(args))
                     return null;
 
-                // A SINGLE bound candidate is the call the user wrote, so every one of its arguments is
+                // A SINGLE furthest candidate is the call the user wrote, so every one of its arguments is
                 // as diagnosable as a selected candidate's — `Vector2(x="a", y="b")` is two mismatches,
                 // not one. The same-argument rule below is for a SET that agrees.
-                if (decision.BoundCount == 1 && decision.BestFailing is { } soleFailing)
+                if (decision.Refusals.Count == 1)
                 {
-                    CheckClrBindingArguments(soleFailing, args, memberDisplay, skipOrdinals);
-                    return null;
+                    CheckClrBindingArguments(decision.Refusals[0].Binding, args, memberDisplay);
                 }
-                if (TryReportSameArgumentRefusal(
-                        call, args.Positional, decision.BoundCount,
-                        decision.Refusals.Select(ToOverloadCandidateFailure).ToList()))
+                else if (!TryReportSameArgumentRefusal(
+                             call, args.Positional, decision.Pool.Count,
+                             decision.Refusals.Select(ToOverloadCandidateFailure).ToList()))
                 {
-                    return null;
+                    ReportClrSameArgumentRefusal(args, decision, memberDisplay);
                 }
-                if (TryReportClrSameArgumentRefusal(args, decision, memberDisplay))
-                    return null;
-                if (decision.BestFailing is { } bestFailing)
-                {
-                    CheckClrBindingArguments(bestFailing, args, memberDisplay, skipOrdinals);
-                    return null;
-                }
-                // Every no-match with ≥1 bound candidate is explained by CheckClrBindingArguments
-                // or the same-argument rule; the candidate-list arm had one producer (RefusedByClr),
-                // deleted in #1843. Falling through here would type the call Unknown with NO
-                // diagnostic — the silent-accept shape — so the arm throws by name instead of
-                // returning null (the GenerateBreak pattern). Reachability evidence: a throw in this
-                // position was run against the whole solution green when #1843 deleted the
-                // candidate-list arm, and against the Semantic + CodeGen + Conformance + Overload
-                // filters when the throw became permanent here.
-                throw new InvalidOperationException(
-                    $"ReportClrCallDecision reached the unexplained NoMatch arm for '{memberDisplay}' "
-                    + $"({decision.BoundCount} bound candidate(s), {decision.Refusals.Count} refusal(s)) "
-                    + "— every no-match with a bound candidate is explained by CheckClrBindingArguments "
-                    + "or the same-argument rule, and the candidate-list arm's only producer "
-                    + "(RefusedByClr) was deleted in #1843; reaching here is a bug, not a call to accept "
-                    + "silently.");
+                return null;
 
             default:
-                if (suppressRefusals || !reportAmbiguity || ClrCallCannotAdjudicate(args))
+                if (!reportAmbiguity || ClrCallCannotAdjudicate(args))
                     return null;
                 AddError(
                     $"Call to '{memberDisplay}' is ambiguous between {decision.Pool.Count} overloads: "
@@ -1152,7 +1053,7 @@ internal partial class TypeChecker
     /// reports through (<see cref="TryReportSameArgumentRefusal"/>) answers the CLR routes too.
     /// </summary>
     private static OverloadCandidateFailure ToOverloadCandidateFailure(ClrArgumentRefusal refusal)
-        => new(new ArgumentRef(refusal.Ordinal, refusal.Keyword),
+        => new(new ArgumentRef(refusal.Argument.Ordinal, refusal.Argument.Keyword),
             refusal.MappedExpected ?? SemanticType.Unknown,
             OverloadFailureKind.Type);
 
@@ -1175,15 +1076,7 @@ internal partial class TypeChecker
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
-        var suggestion = EditDistance.FindClosestMatch(keyword, names);
-        var message = $"Unknown keyword argument '{keyword}'";
-        if (suggestion != null)
-            message += $". Did you mean '{suggestion}'?";
-
-        AddError(message, kwarg.LineStart, kwarg.ColumnStart,
-            code: DiagnosticCodes.Semantic.UnknownKeywordArgument,
-            span: kwarg.Span ?? kwarg.Value.Span,
-            data: SuggestionData(suggestion));
+        ReportUnknownKeywordArgument(kwarg, names);
     }
 
     // ---------------------------------------------------------------------------------------
