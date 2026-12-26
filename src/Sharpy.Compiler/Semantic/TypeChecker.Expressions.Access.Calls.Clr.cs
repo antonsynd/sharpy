@@ -91,12 +91,8 @@ internal partial class TypeChecker
         // `NullableType{UnmappedClrType}`, and the object-likeness that makes a formal unspellable
         // lives on the payload. Reading only the outer type is what let a `str` satisfy
         // `sb.append_line("ok", 42)`'s IFormatProvider formal once #1705 started wrapping it.
-        var core = mapped switch
-        {
-            NullableType nullable => nullable.UnderlyingType,
-            OptionalType optional => optional.UnderlyingType,
-            var other => other
-        };
+        mapped = UnwrapOneNullableLayer(mapped);
+        var core = mapped;
 
         if (core is UnknownType || IsObjectType(core))
             return null;
