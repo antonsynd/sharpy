@@ -473,8 +473,6 @@ internal partial class TypeChecker
 
             ReportAbsentMember(memberAccess, $"Module '{moduleSymbol.Name}'",
                 FindModuleMemberSuggestion(memberAccess.Member, moduleSymbol));
-            MarkExpressionAsErrorRecovery(memberAccess,
-                ErrorRecoveryReason.AlreadyReported("the module has no such member (SPY0203)"));
             return SemanticType.Unknown;
         }
 
