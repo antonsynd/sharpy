@@ -3257,12 +3257,9 @@ internal partial class TypeChecker
     /// </summary>
     private bool TryReportUninferrableLambdaTypeArg(FunctionCall call, FunctionSymbol funcSymbol)
     {
-        if (!funcSymbol.IsGeneric || funcSymbol.TypeParameters.Count == 0)
-            return false;
-
         foreach (var typeParam in funcSymbol.TypeParameters)
         {
-            if (!IsTypeParameterUninferrableWithoutLambdaAnnotation(funcSymbol, typeParam.Name))
+            if (HasPositionBindingTypeParameter(funcSymbol, typeParam.Name))
                 continue;
 
             for (int i = 0; i < funcSymbol.Parameters.Count; i++)
@@ -3296,42 +3293,24 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Returns true when the named type parameter can only be inferred from the <em>parameter</em>
-    /// types of a lambda/delegate argument — i.e. it appears in the parameter-type positions of some
-    /// <see cref="FunctionType"/> parameter and in no position that an argument could bind on its own:
-    /// a non-function parameter (bound directly from its argument) or a <see cref="FunctionType"/>
-    /// parameter's <em>return</em> position (inferred from the lambda body, no annotation needed).
-    /// This distinguishes <c>cmp_to_key(Func&lt;T,T,int&gt;)</c> (T only in lambda param positions →
-    /// needs annotation) from <c>list.sort(key=Func&lt;T,TKey&gt;)</c> (TKey is in the return position,
-    /// inferred from the body). The function's own outer return type is irrelevant — it can never
-    /// bind a type parameter from arguments.
+    /// Whether some parameter of <paramref name="funcSymbol"/> names the type parameter where an argument
+    /// binds it without a lambda annotation: anywhere in a non-function parameter (bound directly from its
+    /// argument), or in a <see cref="FunctionType"/> parameter's <em>return</em> position (inferred from
+    /// the lambda body). This distinguishes <c>cmp_to_key(Func&lt;T,T,int&gt;)</c> (T only in lambda param
+    /// positions → needs annotation) from <c>list.sort(key=Func&lt;T,TKey&gt;)</c> (TKey is in the return
+    /// position). The function's own outer return type is irrelevant — it can never bind a type parameter
+    /// from arguments.
     /// </summary>
-    private static bool IsTypeParameterUninferrableWithoutLambdaAnnotation(FunctionSymbol funcSymbol, string name)
+    private static bool HasPositionBindingTypeParameter(FunctionSymbol funcSymbol, string name)
     {
-        var inLambdaParamPosition = false;
-        var inInferablePosition = false;
-
         foreach (var param in funcSymbol.Parameters)
         {
-            var type = param.Type;
-            if (type is null || !ReferencesTypeParameterNamed(type, name))
-                continue;
-
-            if (type is FunctionType functionParam)
-            {
-                if (functionParam.ParameterTypes.Any(p => ReferencesTypeParameterNamed(p, name)))
-                    inLambdaParamPosition = true;
-                if (ReferencesTypeParameterNamed(functionParam.ReturnType, name))
-                    inInferablePosition = true;
-            }
-            else
-            {
-                // A non-function parameter binds the type parameter directly from its argument.
-                inInferablePosition = true;
-            }
+            var boundType = param.Type is FunctionType function ? function.ReturnType : param.Type;
+            if (ReferencesTypeParameterNamed(boundType, name))
+                return true;
         }
 
-        return inLambdaParamPosition && !inInferablePosition;
+        return false;
     }
 
     /// <summary>
