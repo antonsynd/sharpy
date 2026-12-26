@@ -2030,10 +2030,6 @@ internal partial class TypeChecker
     /// </summary>
     private bool ConversionSignatureSatisfies(ConstructorReferenceType constructorReference, FunctionType target)
     {
-        var overloads = _symbolTable.BuiltinRegistry.GetFunctionOverloads(constructorReference.Name);
-        if (overloads == null)
-            return false;
-
         // The target's return type names the builtin (e.g., `bytes`). The overload's return
         // type may name the CLR struct (e.g., `Bytes`). Normalize the comparison: if the
         // target return type matches the constructor-reference's OWN type, accept any overload
@@ -2047,7 +2043,8 @@ internal partial class TypeChecker
             normalizedTarget = target with { ReturnType = SemanticType.Unknown };
         }
 
-        return overloads.Any(overload =>
+        // The Conversion family is granted only to a type with an overload set.
+        return _symbolTable.BuiltinRegistry.GetFunctionOverloads(constructorReference.Name)!.Any(overload =>
             SignatureSatisfiesTarget(ReferenceSignatureOf(overload, t => t), normalizedTarget));
     }
 
@@ -2339,24 +2336,12 @@ internal partial class TypeChecker
                 + $"({constructorReference.Name}[...] -> {constructorReference.Name}[...]).";
         }
 
-        if (constructorReference.Family == ConstructorReferenceFamily.UserType)
-        {
-            var shapes = UserTypeConstructorShapes(constructorReference, targetReturnType)
-                .Select(shape => shape.GetDisplayName())
-                .Distinct()
-                .ToList();
-            return "Candidates:\n  " + string.Join("\n  ", shapes);
-        }
-
-        var overloads = _symbolTable.BuiltinRegistry.GetFunctionOverloads(constructorReference.Name);
-        if (overloads == null || overloads.Count == 0)
-            return string.Empty;
-
-        var signatures = overloads
-            .Select(overload => ReferenceSignatureOf(overload, t => t).GetDisplayName())
-            .Distinct()
-            .ToList();
-        return "Candidates:\n  " + string.Join("\n  ", signatures);
+        var shapes = constructorReference.Family == ConstructorReferenceFamily.UserType
+            ? UserTypeConstructorShapes(constructorReference, targetReturnType)
+            : _symbolTable.BuiltinRegistry.GetFunctionOverloads(constructorReference.Name)!
+                .Select(overload => ReferenceSignatureOf(overload, t => t));
+        return "Candidates:\n  "
+            + string.Join("\n  ", shapes.Select(shape => shape.GetDisplayName()).Distinct());
     }
 
     /// <summary>
