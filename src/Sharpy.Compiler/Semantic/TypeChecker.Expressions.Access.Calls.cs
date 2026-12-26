@@ -1804,7 +1804,7 @@ internal partial class TypeChecker
         // Builtin overloads resolve through the deterministic betterness chain (exact arity → fewer
         // type parameters → most specific), not registration-order first-match, so resolution is
         // order-independent (#1043). BuiltinRegistry registration order is no longer load-bearing.
-        var (matchingOverload, arityCandidates, isAmbiguous) = ResolveOverloadCore(
+        var (matchingOverload, arityCandidates, isAmbiguous, _) = ResolveOverloadCore(
             new OverloadResolutionContext(overloads!, totalArgCount, argTypes,
                 Call: call, KwargTypes: kwargTypes));
 

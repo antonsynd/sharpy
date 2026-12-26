@@ -137,10 +137,6 @@ internal partial class TypeChecker
     /// candidates, whether the failure was an ambiguity, and each rejected candidate's
     /// <see cref="OverloadCandidateFailure"/>.
     /// </summary>
-    /// <remarks>
-    /// The three-member <c>Deconstruct</c> keeps the call sites that need only the verdict
-    /// unchanged; the reporting sites read <see cref="CandidateFailures"/>.
-    /// </remarks>
     internal sealed record OverloadResolution(
         FunctionSymbol? Match,
         List<FunctionSymbol> ArityCandidates,
@@ -162,14 +158,6 @@ internal partial class TypeChecker
         /// <c>g(x=None())</c> fell to SPY0354 (#1810).
         /// </summary>
         internal Dictionary<string, SemanticType>? KwargTypes { get; init; }
-
-        public void Deconstruct(
-            out FunctionSymbol? match, out List<FunctionSymbol> arityCandidates, out bool isAmbiguous)
-        {
-            match = Match;
-            arityCandidates = ArityCandidates;
-            isAmbiguous = IsAmbiguous;
-        }
     }
 
     /// <summary>
@@ -233,7 +221,7 @@ internal partial class TypeChecker
             ? candidates.ToList()
             : candidates.Where(c => ReceiverAdmitsCandidate(c, receiver, substitution)).ToList();
 
-        var (match, _, _) = ResolveOverloadCore(new OverloadResolutionContext(
+        return ResolveOverloadCore(new OverloadResolutionContext(
             Candidates: applicable,
             TotalArgCount: 1,
             ArgTypes: new List<SemanticType> { argType },
@@ -248,8 +236,7 @@ internal partial class TypeChecker
             // via CloseOverReceiver; threading it here is what makes the two paths select the SAME
             // overload (#1395, agreement test). (The numpy ICE itself is prevented by the
             // constraint-aware ResolveClrParameterType, not by this.)
-            TypeSubstitution: substitution));
-        return match;
+            TypeSubstitution: substitution)).Match;
     }
 
     /// <summary>
