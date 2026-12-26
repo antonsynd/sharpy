@@ -7473,16 +7473,11 @@ internal partial class TypeChecker
                 continue;
             }
 
-            var position = argument.Keyword != null
-                ? $"Argument '{argument.Keyword}'"
-                : $"Argument {(argument.Ordinal ?? 0) + 1}";
             AddError(
-                $"{position} of '{memberDisplay}' takes a CLR 'char', which only a "
+                $"{DescribeClrSlot(argument)} of '{memberDisplay}' takes a CLR 'char', which only a "
                 + "single-character str literal converts to — Sharpy will not truncate a longer or "
                 + "computed str",
-                argument.Node.LineStart, argument.Node.ColumnStart,
-                code: DiagnosticCodes.Semantic.TypeMismatch,
-                span: argument.Node.Span);
+                argument.Node, code: DiagnosticCodes.Semantic.TypeMismatch);
         }
 
         return indices;
