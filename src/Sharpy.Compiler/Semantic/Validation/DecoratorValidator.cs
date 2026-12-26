@@ -211,7 +211,7 @@ internal partial class DecoratorValidator : ValidatingAstWalker
 
         foreach (var decorator in decorators)
         {
-            if (decorator.IsBracketAttribute || decorator.Name != DecoratorNames.Static)
+            if (decorator.Name != DecoratorNames.Static)
                 continue;
 
             AddError(
