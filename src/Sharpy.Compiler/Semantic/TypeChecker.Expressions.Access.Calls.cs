@@ -7317,16 +7317,12 @@ internal partial class TypeChecker
             return;
         }
 
-        switch (ProbeClrExtensionCall(
-            call, memberAccess.Member, receiverType, reflectionType, args, memberDisplay))
+        if (!ProbeClrExtensionCall(
+                call, memberAccess.Member, receiverType, reflectionType, args, memberDisplay))
         {
-            case ClrExtensionProbe.NoCandidates:
-                // The reachable spelling does not answer for THIS receiver and these argument shapes,
-                // so the instance surface was the only binding after all.
-                ReportClrCallDecision(decision, args, memberDisplay, arityMessage);
-                return;
-            default:
-                return;
+            // The reachable spelling does not answer for THIS receiver and these argument shapes,
+            // so the instance surface was the only binding after all.
+            ReportClrCallDecision(decision, args, memberDisplay, arityMessage);
         }
     }
 
@@ -7451,11 +7447,8 @@ internal partial class TypeChecker
             // particular one the bridge collapsed to `object`, as the stdlib's
             // `trim_end(Path.DirectorySeparatorChar, ...)` arguments are — is the general check's,
             // which treats that collapse as the non-fact it is.
-            if (argument.Formal.ClrType != typeof(char) || argument.Node == null
-                || !argument.Type.Equals(SemanticType.Str))
-            {
+            if (argument.Formal.ClrType != typeof(char) || !argument.Type.Equals(SemanticType.Str))
                 continue;
-            }
 
             if (argument.Ordinal is { } ordinal)
                 indices.Add(ordinal);
@@ -7480,16 +7473,11 @@ internal partial class TypeChecker
                 continue;
             }
 
-            var position = argument.Keyword != null
-                ? $"Argument '{argument.Keyword}'"
-                : $"Argument {(argument.Ordinal ?? 0) + 1}";
             AddError(
-                $"{position} of '{memberDisplay}' takes a CLR 'char', which only a "
+                $"{DescribeClrSlot(argument)} of '{memberDisplay}' takes a CLR 'char', which only a "
                 + "single-character str literal converts to — Sharpy will not truncate a longer or "
                 + "computed str",
-                argument.Node.LineStart, argument.Node.ColumnStart,
-                code: DiagnosticCodes.Semantic.TypeMismatch,
-                span: argument.Node.Span);
+                argument.Node, code: DiagnosticCodes.Semantic.TypeMismatch);
         }
 
         return indices;
@@ -7535,24 +7523,8 @@ internal partial class TypeChecker
         return candidates;
     }
 
-
-
-
-
-
     private static bool IsClrParamsArray(System.Reflection.ParameterInfo parameter)
         => parameter.IsDefined(typeof(ParamArrayAttribute), inherit: false);
-
-    private static bool ClrConstructorArityFits(System.Reflection.ConstructorInfo ctor, int argCount)
-    {
-        var parameters = ctor.GetParameters();
-        var required = parameters.Count(p => !p.IsOptional && !IsClrParamsArray(p));
-        if (argCount < required)
-            return false;
-
-        return (parameters.Length > 0 && IsClrParamsArray(parameters[^1]))
-               || argCount <= parameters.Length;
-    }
 
     private static string DescribeClrConstructorArities(System.Reflection.ConstructorInfo[] ctors)
     {
