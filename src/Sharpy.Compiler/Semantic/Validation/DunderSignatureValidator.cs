@@ -23,11 +23,13 @@ internal class DunderSignatureValidator : SemanticValidatorBase
     {
         var types = module.FindDescendants(static node => node is ClassDef or StructDef);
 
-        foreach (var classDef in types.OfType<ClassDef>())
-            CheckAllOverloadGroups(context, classDef, classDef.Name);
-
-        foreach (var structDef in types.OfType<StructDef>())
-            CheckAllOverloadGroups(context, structDef, structDef.Name);
+        foreach (var type in types)
+        {
+            if (type is ClassDef classDef)
+                CheckAllOverloadGroups(context, classDef, classDef.Name);
+            else if (type is StructDef structDef)
+                CheckAllOverloadGroups(context, structDef, structDef.Name);
+        }
 
         CheckModuleFunctions(context, module);
     }
