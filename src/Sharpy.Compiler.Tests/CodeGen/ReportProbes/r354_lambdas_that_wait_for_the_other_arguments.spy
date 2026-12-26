@@ -21,6 +21,7 @@ def main():
     print(apply((a: str) -> bool: True, x="s", f=lambda v: v.foo))
     print(apply(x=3, f=lambda v: v > 1, f=lambda w: zz))
     print(ap(3, f=zz2, f=lambda a: a.q))
+    print(ap(3, f=lambda a: a.qq, f=zz4))
     print(ap(f=lambda a: a.q, x=zz3))
     print(dup(x=3, f=lambda a: a.q))
     print(opt(1, None(), lambda a: a.q))
