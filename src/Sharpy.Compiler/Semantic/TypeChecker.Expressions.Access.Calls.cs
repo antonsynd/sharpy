@@ -1312,15 +1312,8 @@ internal partial class TypeChecker
             return;
         }
 
-        // The member name sits one level in for the explicit spelling (`lst.select[str]` — the callee is
-        // the IndexAccess) and IS the callee for the staged one (`lst.select`).
-        var writtenName = callee switch
-        {
-            IndexAccess explicitCallee => (explicitCallee.Object as MemberAccess)?.Member,
-            MemberAccess stagedCallee => stagedCallee.Member,
-            _ => null
-        };
-        var memberName = writtenName ?? reference.ClrMemberName ?? "extension method";
+        // The name as written (`select`, one level in for `lst.select[str]`), before the CLR's own (`Select`).
+        var memberName = CalleeDisplayName(callee) ?? reference.ClrMemberName ?? "extension method";
 
         for (int i = 0; i < argTypes.Count; i++)
         {
