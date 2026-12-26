@@ -1053,15 +1053,11 @@ internal partial class TypeChecker
     /// </summary>
     /// <param name="arityMessage">The route's own arity wording ("'X' expects 1 to 2 arguments but got
     /// 3"), which differs for a constructor.</param>
-    /// <param name="suppressRefusals">The instance route's extension fallback: a name an extension
-    /// method could also answer is not this seam's to refuse, so a refusal is dropped while a
-    /// selection still binds (#1798).</param>
     /// <param name="reportAmbiguity">False for the constructor route on an open generic type, whose
     /// reflected parameters still name type parameters, so "several survive" is not a fact.</param>
     private ClrCallBinding? ReportClrCallDecision(
         ClrCallDecision decision, ClrCallArguments args, string memberDisplay,
-        string arityMessage, bool suppressRefusals = false, bool reportAmbiguity = true,
-        HashSet<int>? skipOrdinals = null)
+        string arityMessage, bool reportAmbiguity = true)
     {
         var call = args.Call!;
 
@@ -1072,29 +1068,24 @@ internal partial class TypeChecker
                 // positions it answered are excluded from the general check below, which would
                 // otherwise report the same str/char mismatch a second time in its own words. Every
                 // route reaches it here — it used to be a static-route special case (#1402).
-                var charOrdinals = RecordClrCharArguments(decision.Selected!, memberDisplay);
-                if (skipOrdinals != null)
-                    charOrdinals.UnionWith(skipOrdinals);
-                CheckClrBindingArguments(decision.Selected!, args, memberDisplay, charOrdinals);
+                CheckClrBindingArguments(
+                    decision.Selected!, args, memberDisplay,
+                    skipOrdinals: RecordClrCharArguments(decision.Selected!, memberDisplay));
                 return decision.Selected;
 
             case ClrCallOutcome.Arity:
-                if (suppressRefusals)
-                    return null;
                 AddError(arityMessage, call.LineStart, call.ColumnStart,
                     code: DiagnosticCodes.Semantic.WrongArgumentCount, span: call.Span);
                 return null;
 
             case ClrCallOutcome.UnknownKeyword:
-                if (suppressRefusals)
-                    return null;
                 ReportUnknownClrKeyword(call, decision.FailureName!, decision.Pool);
                 return null;
 
             case ClrCallOutcome.NoMatch:
                 // An argument still being inferred carries no fact to adjudicate on, and Roslyn has
                 // delegate information this seam lacks (#1569).
-                if (suppressRefusals || ClrCallCannotAdjudicate(args))
+                if (ClrCallCannotAdjudicate(args))
                     return null;
 
                 // A SINGLE bound candidate is the call the user wrote, so every one of its arguments is
@@ -1102,7 +1093,7 @@ internal partial class TypeChecker
                 // not one. The same-argument rule below is for a SET that agrees.
                 if (decision.BoundCount == 1 && decision.BestFailing is { } soleFailing)
                 {
-                    CheckClrBindingArguments(soleFailing, args, memberDisplay, skipOrdinals);
+                    CheckClrBindingArguments(soleFailing, args, memberDisplay);
                     return null;
                 }
                 if (TryReportSameArgumentRefusal(
@@ -1115,7 +1106,7 @@ internal partial class TypeChecker
                     return null;
                 if (decision.BestFailing is { } bestFailing)
                 {
-                    CheckClrBindingArguments(bestFailing, args, memberDisplay, skipOrdinals);
+                    CheckClrBindingArguments(bestFailing, args, memberDisplay);
                     return null;
                 }
                 // Every no-match with ≥1 bound candidate is explained by CheckClrBindingArguments
@@ -1135,7 +1126,7 @@ internal partial class TypeChecker
                     + "silently.");
 
             default:
-                if (suppressRefusals || !reportAmbiguity || ClrCallCannotAdjudicate(args))
+                if (!reportAmbiguity || ClrCallCannotAdjudicate(args))
                     return null;
                 AddError(
                     $"Call to '{memberDisplay}' is ambiguous between {decision.Pool.Count} overloads: "

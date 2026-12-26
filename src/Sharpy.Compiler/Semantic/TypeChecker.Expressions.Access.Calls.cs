@@ -7535,24 +7535,8 @@ internal partial class TypeChecker
         return candidates;
     }
 
-
-
-
-
-
     private static bool IsClrParamsArray(System.Reflection.ParameterInfo parameter)
         => parameter.IsDefined(typeof(ParamArrayAttribute), inherit: false);
-
-    private static bool ClrConstructorArityFits(System.Reflection.ConstructorInfo ctor, int argCount)
-    {
-        var parameters = ctor.GetParameters();
-        var required = parameters.Count(p => !p.IsOptional && !IsClrParamsArray(p));
-        if (argCount < required)
-            return false;
-
-        return (parameters.Length > 0 && IsClrParamsArray(parameters[^1]))
-               || argCount <= parameters.Length;
-    }
 
     private static string DescribeClrConstructorArities(System.Reflection.ConstructorInfo[] ctors)
     {
