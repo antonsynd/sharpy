@@ -2667,21 +2667,13 @@ internal partial class TypeChecker
                 // Probe for a constructor-reference classification so the lowering can be recorded
                 // at resolution time (the emitter needs it to emit a method group instead of a
                 // bare type name).
-                ConstructorReferenceFamily? ctorFamily = null;
-                string? ctorName = null;
-                if (reference is Identifier ctorId)
-                {
-                    var ctorTypeSymbol = _symbolTable.BuiltinRegistry.GetType(ctorId.Name);
-                    if (ctorTypeSymbol != null)
-                    {
-                        ctorFamily = ConstructorReferenceFamilyOf(ctorTypeSymbol);
-                        ctorName = ctorId.Name;
-                    }
-                }
+                var ctorFamily = reference is Identifier ctorId
+                    && _symbolTable.BuiltinRegistry.GetType(ctorId.Name) is { } ctorTypeSymbol
+                        ? ConstructorReferenceFamilyOf(ctorTypeSymbol)
+                        : null;
 
                 _pendingOverloadSelections.Add(new PendingOverloadSelection(
-                    reference, candidates, target,
-                    ConstructorFamily: ctorFamily, ConstructorName: ctorName));
+                    reference, candidates, target, ctorFamily));
                 return target;
             }
 
@@ -2929,7 +2921,7 @@ internal partial class TypeChecker
 
             // The emitter needs a method group (Builtins.Bytes), not a bare type name (Sharpy.Bytes) —
             // the lowering TryPinConstructorReference records on the non-deferred path.
-            if (pending.ConstructorFamily is { } family && pending.ConstructorName is { } ctorName)
+            if (pending is { ConstructorFamily: { } family, Reference: Identifier { Name: var ctorName } })
             {
                 _semanticInfo.SetConstructorReferenceLowering(pending.Reference,
                     new ConstructorReferenceLowering(
