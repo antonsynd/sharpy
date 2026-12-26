@@ -3432,10 +3432,7 @@ internal partial class TypeChecker
                 // The raw CLR spelling names the right parameter, but the canonical kwarg spelling
                 // in Sharpy source is the Python one (#1591): refuse with the exact steer. The
                 // snake→camel mapping to the CLR parameter is the compiler's job under the hood.
-                AddError($"Unknown keyword argument '{kwarg.Name}'. Did you mean '{canonicalSpelling}'?",
-                    kwarg.LineStart, kwarg.ColumnStart, code: DiagnosticCodes.Semantic.UnknownKeywordArgument,
-                    span: kwarg.Span ?? kwarg.Value.Span,
-                    data: SuggestionData(canonicalSpelling));
+                ReportNonCanonicalKeywordSpelling(kwarg, canonicalSpelling);
             }
             else if (bindingFailure == OverloadFailureKind.PositionalOnlyKeyword)
             {
@@ -3507,9 +3504,9 @@ internal partial class TypeChecker
     /// <summary>
     /// SPY0234 at the keyword's own span, with a did-you-mean drawn from
     /// <paramref name="candidateSpellings"/>. The ONE phrasing of "this callee has no such
-    /// parameter": the single-candidate route (<see cref="ValidateKeywordArguments"/>) and the
-    /// overload route (<see cref="TryReportKeywordBindingRefusal"/>) both report through here, so an
-    /// overloaded callee cannot answer an unknown keyword with a different code or a different span
+    /// parameter": the CLR routes, the single-candidate route (<see cref="ValidateKeywordArguments"/>)
+    /// and the overload route (<see cref="TryReportKeywordBindingRefusal"/>) all report through here, so
+    /// an overloaded callee cannot answer an unknown keyword with a different code or a different span
     /// than its single-candidate twin (#1810, Decision 6(b)).
     /// </summary>
     private void ReportUnknownKeywordArgument(
@@ -3527,6 +3524,14 @@ internal partial class TypeChecker
             span: kwarg.Span ?? kwarg.Value.Span,
             data: SuggestionData(suggestion));
     }
+
+    /// <summary>SPY0234 for a keyword that names a parameter by its raw CLR spelling instead of the
+    /// canonical Python one; the steer is exact, not an edit-distance guess.</summary>
+    private void ReportNonCanonicalKeywordSpelling(KeywordArgument kwarg, string canonicalSpelling) =>
+        AddError($"Unknown keyword argument '{kwarg.Name}'. Did you mean '{canonicalSpelling}'?",
+            kwarg.LineStart, kwarg.ColumnStart, code: DiagnosticCodes.Semantic.UnknownKeywordArgument,
+            span: kwarg.Span ?? kwarg.Value.Span,
+            data: SuggestionData(canonicalSpelling));
 
     /// <summary>SPY0370 at the keyword's own span. <inheritdoc cref="ReportUnknownKeywordArgument"
     /// path="/summary/text()[last()]"/></summary>
@@ -3594,13 +3599,11 @@ internal partial class TypeChecker
         {
             if (!names.Contains(kwarg.Name, StringComparer.Ordinal))
                 continue;
-            if (CanonicalClrParameterSpelling(kwarg.Name) is not { } canonical || canonical == kwarg.Name)
+            var canonical = CanonicalClrParameterSpelling(kwarg.Name);
+            if (canonical == kwarg.Name)
                 continue;
 
-            AddError($"Unknown keyword argument '{kwarg.Name}'. Did you mean '{canonical}'?",
-                kwarg.LineStart, kwarg.ColumnStart, code: DiagnosticCodes.Semantic.UnknownKeywordArgument,
-                span: kwarg.Span ?? kwarg.Value.Span,
-                data: SuggestionData(canonical));
+            ReportNonCanonicalKeywordSpelling(kwarg, canonical);
             reported = true;
         }
 
@@ -3619,23 +3622,12 @@ internal partial class TypeChecker
                 ?? parameterNames.FirstOrDefault(name => name == NameMangler.ToCamelCase(kwarg.Name));
             if (match == null)
             {
-                var suggestion = EditDistance.FindClosestMatch(kwarg.Name,
-                    parameterNames.Select(CanonicalClrParameterSpelling));
-                var unknownMessage = $"Unknown keyword argument '{kwarg.Name}'";
-                if (suggestion != null)
-                    unknownMessage += $". Did you mean '{suggestion}'?";
-                AddError(unknownMessage,
-                    kwarg.LineStart, kwarg.ColumnStart, code: DiagnosticCodes.Semantic.UnknownKeywordArgument,
-                    span: kwarg.Span ?? kwarg.Value.Span,
-                    data: SuggestionData(suggestion));
+                ReportUnknownKeywordArgument(kwarg, parameterNames.Select(CanonicalClrParameterSpelling));
             }
             else if (CanonicalClrParameterSpelling(match) is { } canonicalSpelling
                 && canonicalSpelling != kwarg.Name)
             {
-                AddError($"Unknown keyword argument '{kwarg.Name}'. Did you mean '{canonicalSpelling}'?",
-                    kwarg.LineStart, kwarg.ColumnStart, code: DiagnosticCodes.Semantic.UnknownKeywordArgument,
-                    span: kwarg.Span ?? kwarg.Value.Span,
-                    data: SuggestionData(canonicalSpelling));
+                ReportNonCanonicalKeywordSpelling(kwarg, canonicalSpelling);
             }
         }
     }
