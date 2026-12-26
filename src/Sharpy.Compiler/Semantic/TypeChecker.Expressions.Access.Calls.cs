@@ -112,8 +112,7 @@ internal partial class TypeChecker
             && call.Arguments[0] is NoneLiteral)
         {
             AddError("type(None) is not supported; NoneType has no Sharpy equivalent",
-                call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.UnsupportedTypeNone,
-                span: call.Span);
+                call, code: DiagnosticCodes.Semantic.UnsupportedTypeNone);
             return SemanticType.Unknown;
         }
 
@@ -755,9 +754,7 @@ internal partial class TypeChecker
                 + "For Python's any-of check, write "
                 + "`isinstance(x, A) or isinstance(x, B)`; "
                 + "`(A, B)` denotes the tuple type `tuple[A, B]`.",
-                call.LineStart, call.ColumnStart,
-                code: DiagnosticCodes.Validation.ImpossibleTupleTypeTest,
-                span: call.Span);
+                call, code: DiagnosticCodes.Validation.ImpossibleTupleTypeTest);
             return;
         }
 
@@ -1010,9 +1007,7 @@ internal partial class TypeChecker
             AddError(
                 $"'{targetType.GetDisplayName()}(...)' expects exactly 1 argument (the tuple to "
                     + $"convert) but got {call.Arguments.Length + call.KeywordArguments.Length}",
-                call.LineStart, call.ColumnStart,
-                code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                span: call.Span);
+                call, code: DiagnosticCodes.Semantic.WrongArgumentCount);
             return targetType;
         }
 
@@ -1051,8 +1046,7 @@ internal partial class TypeChecker
                 if (call.Arguments.Length != 1)
                 {
                     AddError("Array constructor requires exactly 1 argument (the size)",
-                        call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                        span: call.Span);
+                        call, code: DiagnosticCodes.Semantic.WrongArgumentCount);
                     return SemanticType.Unknown;
                 }
 
@@ -1060,8 +1054,7 @@ internal partial class TypeChecker
                     argTypes[0] != SemanticType.Int && argTypes[0] != SemanticType.Long)
                 {
                     AddError("Array size must be an integer",
-                        call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.TypeMismatch,
-                        span: call.Span);
+                        call, code: DiagnosticCodes.Semantic.TypeMismatch);
                 }
 
                 return new GenericType
@@ -1152,8 +1145,7 @@ internal partial class TypeChecker
                 if (CannotInstantiateMessageOf(genericTypeSymbol) is { } cannotInstantiate)
                 {
                     AddError(cannotInstantiate,
-                        call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.AbstractInstantiation,
-                        span: call.Span);
+                        call, code: DiagnosticCodes.Semantic.AbstractInstantiation);
                     return SemanticType.Unknown;
                 }
 
@@ -1752,9 +1744,7 @@ internal partial class TypeChecker
             $"Cannot determine common numeric type for '{calleeName}' with argument types {typeNames}"
             + " — no numeric promotion covers this pair (C# §12.4.7: uint64 has no operator with a signed operand);"
             + " cast one argument to a shared type, e.g. int64(x) or uint64(x)",
-            call.LineStart, call.ColumnStart,
-            code: DiagnosticCodes.Semantic.TypeMismatch,
-            span: call.Span);
+            call, code: DiagnosticCodes.Semantic.TypeMismatch);
     }
 
     private void RecordMinMaxTypeArguments(FunctionCall call, string calleeName, List<SemanticType> argTypes, SemanticType returnType)
@@ -1852,8 +1842,7 @@ internal partial class TypeChecker
         {
             var typeList = string.Join(", ", argTypes.Select(t => t.GetDisplayName()));
             AddError($"No overload of '{name}' matches the argument types ({typeList})",
-                call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.NoMatchingOverload,
-                span: call.Span);
+                call, code: DiagnosticCodes.Semantic.NoMatchingOverload);
             return SemanticType.Unknown;
         }
 
@@ -1867,8 +1856,7 @@ internal partial class TypeChecker
             return required == total ? total.ToString(CultureInfo.InvariantCulture) : $"{required}-{total}";
         }).Distinct());
         AddError($"Function '{name}' expects {expectedCounts} arguments but got {totalArgCount}",
-            call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-            span: call.Span);
+            call, code: DiagnosticCodes.Semantic.WrongArgumentCount);
         return SemanticType.Unknown;
     }
 
@@ -2066,16 +2054,14 @@ internal partial class TypeChecker
         if (resolution.IsAmbiguous)
         {
             AddError($"Ambiguous call to overloaded method '{calleeName}' — multiple overloads match the argument types",
-                call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.AmbiguousOverload,
-                span: call.Span);
+                call, code: DiagnosticCodes.Semantic.AmbiguousOverload);
             return;
         }
 
         if (arityCandidates.Count == 0)
         {
             AddError($"No matching overload for '{calleeName}' with {totalArgCount} argument(s)",
-                call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.NoMatchingOverload,
-                span: call.Span);
+                call, code: DiagnosticCodes.Semantic.NoMatchingOverload);
             return;
         }
 
@@ -2639,9 +2625,7 @@ internal partial class TypeChecker
                     AddError(
                         $"Cannot spread '{spreadType.GetDisplayName()}' into non-variadic function '{targetName}'; " +
                         "use a function with *args parameter or pass arguments individually",
-                        spreadElem.LineStart, spreadElem.ColumnStart,
-                        code: DiagnosticCodes.Semantic.SpreadIntoNonVariadic,
-                        span: spreadElem.Span);
+                        spreadElem, code: DiagnosticCodes.Semantic.SpreadIntoNonVariadic);
                     return true;
                 }
             }
@@ -2807,8 +2791,7 @@ internal partial class TypeChecker
 
                 // Inference failed - report error
                 AddError(inferenceResult.ErrorMessage ?? "Type arguments cannot be inferred",
-                    call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.CannotInferGenericType,
-                    span: call.Span);
+                    call, code: DiagnosticCodes.Semantic.CannotInferGenericType);
 
                 // The kwarg NAME rules need no binding at all, and a mistyped name is often the
                 // very reason inference failed (the slot mapping stops at the first unmatched
@@ -3087,9 +3070,7 @@ internal partial class TypeChecker
                         $"Cannot infer type argument '{typeParam.Name}' for generic function " +
                         $"'{funcSymbol.Name}' from an unannotated lambda. Annotate the lambda " +
                         "parameters (e.g. `lambda a: int, b: int: ...`).",
-                        call.LineStart, call.ColumnStart,
-                        code: DiagnosticCodes.Semantic.CannotInferGenericType,
-                        span: call.Span);
+                        call, code: DiagnosticCodes.Semantic.CannotInferGenericType);
                     return true;
                 }
             }
@@ -3199,9 +3180,7 @@ internal partial class TypeChecker
                     AddError(
                         "Defaults are not available through a function-typed value; " +
                         "call the function directly or pass the argument",
-                        call.LineStart, call.ColumnStart,
-                        code: DiagnosticCodes.Semantic.DelegateErasedDefaults,
-                        span: call.Span);
+                        call, code: DiagnosticCodes.Semantic.DelegateErasedDefaults);
                 }
                 else
                 {
@@ -3940,9 +3919,7 @@ internal partial class TypeChecker
                 ? $"{totalParamCount}"
                 : $"{requiredParamCount} to {totalParamCount}";
             AddError($"Lambda expects {countDesc} argument(s) but {argTypes.Count} were given",
-                call.LineStart, call.ColumnStart,
-                code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                span: call.Span);
+                call, code: DiagnosticCodes.Semantic.WrongArgumentCount);
             // Check lambda for error recovery (records its type in SemanticInfo)
             CheckExpression(call.Function);
             return SemanticType.Unknown;
@@ -4003,9 +3980,7 @@ internal partial class TypeChecker
             AddError(
                 $"Type arguments cannot be written on a union case constructor's qualifier ('{unionBaseSymbol.Name}[...].{caseUdt.Name}'); " +
                 $"a union case takes its type arguments from the annotation or the arguments — write {steer}",
-                call.LineStart, call.ColumnStart,
-                code: DiagnosticCodes.Semantic.UnsupportedFeature,
-                span: call.Span);
+                call, code: DiagnosticCodes.Semantic.UnsupportedFeature);
             return SemanticType.Unknown;
         }
 
@@ -4024,9 +3999,7 @@ internal partial class TypeChecker
         if (argTypes.Count != caseFields.Count)
         {
             AddError($"Union case '{caseName}' expects {caseFields.Count} argument(s) but got {argTypes.Count}",
-                call.LineStart, call.ColumnStart,
-                code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                span: call.Span);
+                call, code: DiagnosticCodes.Semantic.WrongArgumentCount);
             // Error recovery: the type the slot names (so the store does not re-report), the union
             // itself for a non-generic union, else Unknown.
             if (typeParams.Count == 0)
@@ -4073,9 +4046,7 @@ internal partial class TypeChecker
                         AddError(
                             $"Cannot infer type arguments for '{caseName}': {argDesc}, and None is not a type; " +
                             $"add a type annotation that spells the payload as nullable (e.g., x: {unionBaseSymbol.Name}[{steerParams}] = {caseName}(...))",
-                            call.LineStart, call.ColumnStart,
-                            code: DiagnosticCodes.Semantic.CannotInferType,
-                            span: call.Span);
+                            call, code: DiagnosticCodes.Semantic.CannotInferType);
                         return SemanticType.Unknown;
                     }
 
@@ -4089,9 +4060,7 @@ internal partial class TypeChecker
                 AddError(
                     $"Cannot infer type arguments for '{caseName}'; " +
                     $"add a type annotation (e.g., x: {unionBaseSymbol.Name}[{typeParamNames}] = {caseName}(...))",
-                    call.LineStart, call.ColumnStart,
-                    code: DiagnosticCodes.Semantic.CannotInferType,
-                    span: call.Span);
+                    call, code: DiagnosticCodes.Semantic.CannotInferType);
                 return SemanticType.Unknown;
             }
         }
@@ -5481,9 +5450,7 @@ internal partial class TypeChecker
                     {
                         AddError(
                             $"Cannot raise event '{eventMA.Member}' from outside the declaring class",
-                            call.LineStart, call.ColumnStart,
-                            DiagnosticCodes.Semantic.RaiseEventOutsideClass,
-                            call.Span);
+                            call, code: DiagnosticCodes.Semantic.RaiseEventOutsideClass);
                         return SemanticType.Void;
                     }
                 }
@@ -5504,9 +5471,7 @@ internal partial class TypeChecker
             if (_currentMethodName == DunderNames.Init && _selfInitCalled)
             {
                 AddError("Cannot use both super().__init__() and self.__init__() in the same constructor",
-                    call.LineStart, call.ColumnStart,
-                    code: DiagnosticCodes.Semantic.ConflictingConstructorInitializers,
-                    span: call.Span);
+                    call, code: DiagnosticCodes.Semantic.ConflictingConstructorInitializers);
             }
             else if (_currentMethodName == DunderNames.Init && _controlFlowDepth == 0 && !_superInitCalled
                 && _currentClass != null && GetBaseType(_currentClass) != null
@@ -5544,32 +5509,24 @@ internal partial class TypeChecker
             if (_currentMethodName != DunderNames.Init)
             {
                 AddError("self.__init__() can only be called inside a constructor (__init__)",
-                    call.LineStart, call.ColumnStart,
-                    code: DiagnosticCodes.Semantic.SelfInitOutsideConstructor,
-                    span: call.Span);
+                    call, code: DiagnosticCodes.Semantic.SelfInitOutsideConstructor);
             }
             else if (_superInitCalled)
             {
                 AddError("Cannot use both super().__init__() and self.__init__() in the same constructor",
-                    call.LineStart, call.ColumnStart,
-                    code: DiagnosticCodes.Semantic.ConflictingConstructorInitializers,
-                    span: call.Span);
+                    call, code: DiagnosticCodes.Semantic.ConflictingConstructorInitializers);
             }
             // Only a top-level self.__init__() is hoisted to `: this(...)`; one under control flow,
             // or a second one, has no constructor to call and is refused, as super().__init__() is.
             else if (_controlFlowDepth > 0)
             {
                 AddError("self.__init__(...) must be the first statement in the constructor, not inside control flow",
-                    call.LineStart, call.ColumnStart,
-                    code: DiagnosticCodes.Semantic.ConstructorInitializerNotFirst,
-                    span: call.Span);
+                    call, code: DiagnosticCodes.Semantic.ConstructorInitializerNotFirst);
             }
             else if (_selfInitCalled)
             {
                 AddError("self.__init__(...) can only be called once, as the first statement in the constructor",
-                    call.LineStart, call.ColumnStart,
-                    code: DiagnosticCodes.Semantic.ConstructorInitializerNotFirst,
-                    span: call.Span);
+                    call, code: DiagnosticCodes.Semantic.ConstructorInitializerNotFirst);
             }
             else if (!ReferenceEquals(call, _hoistedInitializerCall))
             {
@@ -5615,9 +5572,7 @@ internal partial class TypeChecker
         AddError($"{callText} must be a statement of its own, the first in the constructor: it runs as the "
             + "constructor initializer and cannot be part of an expression (a lambda, a conditional expression, "
             + "an assignment)",
-            call.LineStart, call.ColumnStart,
-            code: DiagnosticCodes.Semantic.ConstructorInitializerNotFirst,
-            span: call.Span);
+            call, code: DiagnosticCodes.Semantic.ConstructorInitializerNotFirst);
     }
 
     /// <summary>
@@ -5915,15 +5870,13 @@ internal partial class TypeChecker
         else if (_expectedType != null)
         {
             AddError($"'None()' can only construct Optional types, not '{_expectedType.GetDisplayName()}'",
-                call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.InvalidNoneConstructor,
-                span: call.Span);
+                call, code: DiagnosticCodes.Semantic.InvalidNoneConstructor);
             return SemanticType.Unknown;
         }
         else
         {
             AddError("Cannot infer type for 'None()' without a type annotation. Add a type annotation like 'x: int? = None()'",
-                call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.CannotInferType,
-                span: call.Span);
+                call, code: DiagnosticCodes.Semantic.CannotInferType);
             return SemanticType.Unknown;
         }
     }
@@ -6132,8 +6085,7 @@ internal partial class TypeChecker
             var message = FormatSpecGrammar.Validate(specLiteral.Value, operand);
             if (message != null)
             {
-                AddError(message, specLiteral.LineStart, specLiteral.ColumnStart,
-                    code: DiagnosticCodes.SemanticOverflow.InvalidFormatSpecification, span: specLiteral.Span);
+                AddError(message, specLiteral, code: DiagnosticCodes.SemanticOverflow.InvalidFormatSpecification);
             }
         }
     }
@@ -6210,8 +6162,7 @@ internal partial class TypeChecker
             var message = FormatSpecGrammar.Validate(spec, formatOperand);
             if (message != null)
             {
-                AddError(message, template.LineStart, template.ColumnStart,
-                    code: DiagnosticCodes.SemanticOverflow.InvalidFormatSpecification, span: template.Span);
+                AddError(message, template, code: DiagnosticCodes.SemanticOverflow.InvalidFormatSpecification);
                 break;
             }
         }
@@ -6219,8 +6170,8 @@ internal partial class TypeChecker
 
     /// <summary>SPY0613 at the template literal: <paramref name="field"/> cannot be bound because <paramref name="reason"/>.</summary>
     private void ReportUnboundFormatField(StringLiteral template, string field, string reason)
-        => AddError($"format field '{field}' cannot be bound: {reason}", template.LineStart, template.ColumnStart,
-            code: DiagnosticCodes.SemanticOverflow.FormatFieldCannotBeBound, span: template.Span);
+        => AddError($"format field '{field}' cannot be bound: {reason}", template,
+            code: DiagnosticCodes.SemanticOverflow.FormatFieldCannotBeBound);
 
     /// <summary>
     /// The argument bound to <paramref name="parameters"/>[<paramref name="index"/>]: the
@@ -6289,8 +6240,7 @@ internal partial class TypeChecker
         {
             AddError(
                 "functools.partial() requires at least one argument (the target callable)",
-                call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                span: call.Span);
+                call, code: DiagnosticCodes.Semantic.WrongArgumentCount);
             return SemanticType.Unknown;
         }
 
@@ -6319,9 +6269,7 @@ internal partial class TypeChecker
         {
             AddError(
                 $"First argument to functools.partial() must be callable; got '{targetType.GetDisplayName()}'",
-                targetExpr.LineStart, targetExpr.ColumnStart,
-                code: DiagnosticCodes.Semantic.UndefinedFunction,
-                span: targetExpr.Span);
+                targetExpr, code: DiagnosticCodes.Semantic.UndefinedFunction);
             return SemanticType.Unknown;
         }
 
@@ -6369,9 +6317,7 @@ internal partial class TypeChecker
             {
                 AddError(
                     "Keyword arguments to functools.partial() require the target to be a named function; consider using '_' placeholder syntax with explicit keyword arguments instead.",
-                    call.LineStart, call.ColumnStart,
-                    code: DiagnosticCodes.Semantic.TypeMismatch,
-                    span: call.Span);
+                    call, code: DiagnosticCodes.Semantic.TypeMismatch);
                 return SemanticType.Unknown;
             }
 
@@ -6381,9 +6327,7 @@ internal partial class TypeChecker
             {
                 AddError(
                     $"Too many positional arguments to functools.partial(); target accepts at most {targetFunctionType.ParameterTypes.Count} positional parameter(s).",
-                    call.LineStart, call.ColumnStart,
-                    code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                    span: call.Span);
+                    call, code: DiagnosticCodes.Semantic.WrongArgumentCount);
                 return SemanticType.Unknown;
             }
             resultType = computed;
@@ -6436,9 +6380,7 @@ internal partial class TypeChecker
         {
             AddError(
                 $"Too many positional arguments to functools.partial(); '{targetSymbol.Name}' accepts at most {parameters.Count} positional parameter(s).",
-                targetExpr.LineStart, targetExpr.ColumnStart,
-                code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                span: targetExpr.Span);
+                targetExpr, code: DiagnosticCodes.Semantic.WrongArgumentCount);
         }
 
         foreach (var kwName in fixedKwargNames)
@@ -6447,9 +6389,7 @@ internal partial class TypeChecker
             {
                 AddError(
                     $"functools.partial(): '{targetSymbol.Name}' has no parameter named '{kwName}'",
-                    targetExpr.LineStart, targetExpr.ColumnStart,
-                    code: DiagnosticCodes.Semantic.UnknownKeywordArgument,
-                    span: targetExpr.Span);
+                    targetExpr, code: DiagnosticCodes.Semantic.UnknownKeywordArgument);
             }
         }
 

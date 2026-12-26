@@ -1055,9 +1055,7 @@ internal partial class TypeChecker
             AddError(
                 $"{callSyntaxOnlyForm.Description} must be called as a function; it cannot be used as a value. "
                 + $"Wrap it in a lambda to pass it around: {callSyntaxOnlyForm.LambdaEscape}",
-                reference.LineStart, reference.ColumnStart,
-                code: DiagnosticCodes.Semantic.CallSyntaxOnlyReference,
-                span: reference.Span);
+                reference, code: DiagnosticCodes.Semantic.CallSyntaxOnlyReference);
             return SemanticType.Unknown;
         }
 
@@ -1719,9 +1717,7 @@ internal partial class TypeChecker
         AddError(
             $"'{nonConstructible.Name}' is {nonConstructible.Description}, "
             + $"so its name is not a value. {nonConstructible.Suggestion}",
-            reference.LineStart, reference.ColumnStart,
-            code: DiagnosticCodes.Semantic.NonConstructibleTypeReference,
-            span: reference.Span);
+            reference, code: DiagnosticCodes.Semantic.NonConstructibleTypeReference);
         return SemanticType.Unknown;
     }
 
@@ -2615,9 +2611,7 @@ internal partial class TypeChecker
             $"'{DescribeReference(reference)}' has {candidates.Count} overloads taking different numbers of "
             + "arguments, so it cannot be used as a value without a target type to select one. Candidates:\n  "
             + signatures,
-            reference.LineStart, reference.ColumnStart,
-            code: DiagnosticCodes.Semantic.AmbiguousCallableReference,
-            span: reference.Span);
+            reference, code: DiagnosticCodes.Semantic.AmbiguousCallableReference);
         return SemanticType.Unknown;
     }
 
@@ -2664,9 +2658,7 @@ internal partial class TypeChecker
         var steer = SharpyReceiverSpelling.ValuePositionSteer(receiverExpr, memberAccess.Member);
         AddError(
             $"'{memberAccess.Member}' on a Sharpy builtin is a method group, not a value — {steer}",
-            memberAccess.LineStart, memberAccess.ColumnStart,
-            code: DiagnosticCodes.Semantic.AmbiguousCallableReference,
-            span: memberAccess.Span);
+            memberAccess, code: DiagnosticCodes.Semantic.AmbiguousCallableReference);
         return SemanticType.Unknown;
     }
 
@@ -2967,9 +2959,7 @@ internal partial class TypeChecker
         AddError(
             $"'{DescribeReference(pending.Reference)}' has {pending.Candidates.Count} overloads taking "
             + $"different numbers of arguments, {verdict}. Candidates:\n  " + signatures,
-            pending.Reference.LineStart, pending.Reference.ColumnStart,
-            code: DiagnosticCodes.Semantic.AmbiguousCallableReference,
-            span: pending.Reference.Span);
+            pending.Reference, code: DiagnosticCodes.Semantic.AmbiguousCallableReference);
         _semanticInfo.SetExpressionType(pending.Reference, SemanticType.Unknown);
     }
 }

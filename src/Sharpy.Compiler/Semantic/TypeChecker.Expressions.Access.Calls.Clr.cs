@@ -947,8 +947,7 @@ internal partial class TypeChecker
                 return decision.Selected;
 
             case ClrCallOutcome.Arity:
-                AddError(arityMessage, call.LineStart, call.ColumnStart,
-                    code: DiagnosticCodes.Semantic.WrongArgumentCount, span: call.Span);
+                AddError(arityMessage, call, code: DiagnosticCodes.Semantic.WrongArgumentCount);
                 return null;
 
             case ClrCallOutcome.UnknownKeyword:
@@ -983,8 +982,7 @@ internal partial class TypeChecker
                     $"Call to '{memberDisplay}' is ambiguous between {decision.Pool.Count} overloads: "
                     + $"{DescribeClrCandidates(decision.Pool)}. "
                     + DescribeClrDisambiguatingCast(decision.Pool),
-                    call.LineStart, call.ColumnStart,
-                    code: DiagnosticCodes.SemanticOverflow.AmbiguousClrOverload, span: call.Span);
+                    call, code: DiagnosticCodes.SemanticOverflow.AmbiguousClrOverload);
                 return null;
         }
     }
@@ -1131,8 +1129,7 @@ internal partial class TypeChecker
                     : $"{arities.Min()} to {arities.Max()} arguments";
                 AddError(
                     $"'{memberDisplay}' expects {expected} but got {call.Arguments.Length}",
-                    call.LineStart, call.ColumnStart,
-                    code: DiagnosticCodes.Semantic.WrongArgumentCount, span: call.Span);
+                    call, code: DiagnosticCodes.Semantic.WrongArgumentCount);
                 return true;
             }
 
@@ -1189,8 +1186,7 @@ internal partial class TypeChecker
                 $"'{memberName}' on '{receiverType.GetDisplayName()}' is a property, not a method; "
                 + $"the callable overloads of that name are {overloads}, and the arguments do not "
                 + "match any of them",
-                call.LineStart, call.ColumnStart,
-                code: DiagnosticCodes.Semantic.TypeMismatch, span: call.Span);
+                call, code: DiagnosticCodes.Semantic.TypeMismatch);
             return true;
         }
 
@@ -1270,9 +1266,7 @@ internal partial class TypeChecker
                 $"Cannot pass 'None' to parameter '{noneRefusals[0].Parameter}' of "
                 + $"'{Shared.ClrNameHelper.StripArity(closedClrType.Name)}' indexer — it is declared "
                 + $"non-nullable ('{noneRefusals[0].Display}')",
-                indexAccess.Index.LineStart, indexAccess.Index.ColumnStart,
-                code: DiagnosticCodes.Semantic.NullabilityViolation,
-                span: indexAccess.Index.Span);
+                indexAccess.Index, code: DiagnosticCodes.Semantic.NullabilityViolation);
             return false;
         }
 
@@ -1283,9 +1277,7 @@ internal partial class TypeChecker
         AddError(
             $"Cannot index '{Shared.ClrNameHelper.StripArity(closedClrType.Name)}' with a key of type "
             + $"'{indexType.GetDisplayName()}' — its indexer takes {expected}",
-            indexAccess.Index.LineStart, indexAccess.Index.ColumnStart,
-            code: DiagnosticCodes.Semantic.TypeMismatch,
-            span: indexAccess.Index.Span);
+            indexAccess.Index, code: DiagnosticCodes.Semantic.TypeMismatch);
         return false;
     }
 }
