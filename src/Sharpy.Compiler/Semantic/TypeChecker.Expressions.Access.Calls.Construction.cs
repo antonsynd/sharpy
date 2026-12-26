@@ -400,12 +400,7 @@ internal partial class TypeChecker
 
             ValidateDeferredInit(WrittenTypeParameterBinding(typeSymbol, typeArgs));
 
-            return new GenericType
-            {
-                Name = typeSymbol.Name,
-                TypeArguments = typeArgs,
-                GenericDefinition = typeSymbol
-            };
+            return ClosedTypeOf(typeSymbol, typeArgs);
         }
 
         // Constructor call returns an instance of the type
