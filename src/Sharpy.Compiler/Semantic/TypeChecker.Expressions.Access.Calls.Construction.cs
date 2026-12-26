@@ -328,18 +328,11 @@ internal partial class TypeChecker
                         }
                     }
                 }
+            }
 
-                // Fallback: try __init__-based inference for user-defined generic constructors
-                if (typeArgs == null)
-                {
-                    typeArgs = TryInferConstructorTypeArgs(typeSymbol, call, argTypes);
-                }
-            }
-            else
-            {
-                // Multiple arguments or keyword arguments: infer type args from __init__ parameters
-                typeArgs = TryInferConstructorTypeArgs(typeSymbol, call, argTypes);
-            }
+            // Nothing above closed them (a user-defined generic, or several or keyword arguments):
+            // infer type args from __init__ parameters
+            typeArgs ??= TryInferConstructorTypeArgs(typeSymbol, call, argTypes);
 
             // The deferred __init__ check, against whatever binding this route closed: the
             // written/expected/inferred type arguments, or the open binding when nothing closed
