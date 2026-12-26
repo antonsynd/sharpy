@@ -450,9 +450,7 @@ internal partial class TypeChecker
         var values = new List<(Expression? Node, SemanticType Type)>();
         foreach (var kwarg in call.KeywordArguments)
         {
-            var type = kwargTypes.TryGetValue(kwarg.Name, out var recorded)
-                ? recorded
-                : CheckExpression(kwarg.Value);
+            var type = kwargTypes[kwarg.Name];
             values.Add((kwarg.Value, type));
         }
 

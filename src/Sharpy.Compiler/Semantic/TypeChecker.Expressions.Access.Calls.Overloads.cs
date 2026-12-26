@@ -386,9 +386,7 @@ internal partial class TypeChecker
             var paramsAfterSelf = parameters.Skip(selfOffset).ToList();
             foreach (var kwarg in context.Call.KeywordArguments)
             {
-                if (!kwargTypes.TryGetValue(kwarg.Name, out var kwargType))
-                    continue;
-
+                var kwargType = kwargTypes[kwarg.Name];
                 var keywordRef = new ArgumentRef(Ordinal: null, Keyword: kwarg.Name);
                 var param = FindKeywordParameter(paramsAfterSelf, kwarg.Name);
                 if (param == null)
@@ -553,11 +551,8 @@ internal partial class TypeChecker
 
             if (bound.Ref.Keyword is { } keyword)
             {
-                if (context.KwargTypes is { } kwargTypes && kwargTypes.TryGetValue(keyword, out _))
-                {
-                    kwargTypes[keyword] = Bind(StorePosition.ArgumentKeyword, bound.Node, bound.ArgType,
-                        bound.Formal, argumentOrdinal: null, keywordName: keyword);
-                }
+                context.KwargTypes![keyword] = Bind(StorePosition.ArgumentKeyword, bound.Node, bound.ArgType,
+                    bound.Formal, argumentOrdinal: null, keywordName: keyword);
             }
             else if (bound.Ref.Ordinal is { } ordinal && !hasSpread)
             {
