@@ -1,0 +1,10 @@
+# The generic classes that main.spy names behind a qualifier.
+class Bag[T]:
+    value: T
+    def __init__(self, value: T):
+        self.value = value
+
+class Plain:
+    size: int
+    def __init__(self, size: int):
+        self.size = size

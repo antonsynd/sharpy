@@ -1,0 +1,29 @@
+# Builtin collection constructors over arguments that say nothing about the element type: an empty spread (one argument
+# written, none passed), an undefined name, a value that is not iterable, an iterable of something other than pairs, a
+# slot of another type; and tuple(...) in every shape: no argument, several, a spread, a tuple, a list, not iterable.
+def slots(x: object) -> None:
+    pass
+
+
+def main():
+    empty = list(*())
+    typed: list[int] = list(*())
+    missing = list(nope)
+    slots((set(3), dict(nope), tuple(5), tuple([1])))
+    triples = dict([(1, 2, 3)])
+    numbers = dict([1, 2])
+    pair = dict((1, 2))
+    spread_set = set(*(1, 2))
+    other_slot: dict[int, int] = list([1])
+    another_slot: set[int] = list([1])
+    a = tuple(*())
+    b = tuple()
+    c = tuple(1, 2)
+    d = tuple(5)
+    e = tuple(nope)
+    f = tuple((1, 2))
+    g = tuple([1, 2])
+    h = tuple(*(1, 2))
+    i: list[int] = tuple(5)
+    print(empty, typed, missing, triples, numbers, pair, spread_set, other_slot, another_slot)
+    print(a, b, c, d, e, f, g, h, i)

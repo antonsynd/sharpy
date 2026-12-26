@@ -1,0 +1,34 @@
+# Type arguments written on the qualifier of a union case, for a generic and a plain union, a wrong count and an unknown
+# case; an indexed value and a generic class in the same place.
+union Shape:
+    case Circle(radius: float)
+
+
+union Box[T]:
+    case Full(value: T)
+    case Pair(first: T, second: T)
+
+
+class Bag[T]:
+    v: T
+
+    def __init__(self, v: T):
+        self.v = v
+
+    @static
+    def make(n: int) -> int:
+        return n
+
+
+def main() -> None:
+    a = Box[str].Full("s")
+    b = Box[str].Pair("s")
+    c: Box[int] = Box[str].Full(missing)
+    d = Shape[int].Circle(1.0)
+    e = Box[str].Missing("a")
+    f = Box[int, int].Full(1)
+    xs: list[list[int]] = [[1]]
+    xs[0].append(2)
+    xs[0].Full(1)
+    print(Bag[int].make(1))
+    print(Bag[int].Full(1))

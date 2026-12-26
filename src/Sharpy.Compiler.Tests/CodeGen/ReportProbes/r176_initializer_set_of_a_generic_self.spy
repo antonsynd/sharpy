@@ -1,0 +1,34 @@
+# `self.__init__` read, not called, on a `self` whose type is a constructed generic class with two initializers:
+# in a nested function, in a lambda and in a loop. Each read is refused, some after the reports of the call beside it.
+class G[T]:
+    v: T
+
+    def __init__(self, v: T):
+        self.v = v
+
+    def __init__(self, v: T, n: int):
+        self.v = v
+
+    def again(self) -> None:
+        f = self.__init__
+
+
+class P:
+    v: int = 0
+
+    def __init__(self, v: int):
+        self.v = v
+        g = lambda self: G[int]: self.__init__
+
+    def go(self) -> None:
+        def inner(self: G[int]) -> None:
+            f = self.__init__
+            self.__init__(3, 4)
+
+        for self in [G[int](1)]:
+            h = self.__init__
+            print(self.v, self.zork)
+
+
+def main() -> None:
+    P(1).go()

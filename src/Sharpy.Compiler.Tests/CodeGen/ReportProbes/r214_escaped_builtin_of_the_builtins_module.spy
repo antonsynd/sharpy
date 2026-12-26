@@ -1,0 +1,15 @@
+# builtins.`name`(...): the escaped member is resolved in the module, not as the bare builtin.
+import builtins
+
+def untyped(xs: list[Nope]) -> None:
+    print(builtins.`min`(xs), builtins.`max`(xs, xs))
+
+def main():
+    a = builtins.`min`(3, 1)
+    b = builtins.`max`("a", "b")
+    c = builtins.`min`(int8(1), int16(2))
+    print(a, b, c)
+    print(builtins.`max`(uint64(1), int64(2)), builtins.`min`(uint64(1), int64(2)))
+    print(builtins.`len`([1]), builtins.`len`(5), builtins.`hash`(1), builtins.`hash`([1]))
+    print(builtins.`sorted`([2, 1]), builtins.`min`([1, 2]), builtins.`min`(5), builtins.`min`(nope))
+    print(builtins.`min`([]), builtins.`min`([nope]), builtins.`max`([nope]), builtins.`max`(1.5, "x"))

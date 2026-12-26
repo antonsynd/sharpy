@@ -1,0 +1,38 @@
+# A property called with no argument, with one, through a base and through super(); a reserved case name after super().
+class Thing:
+    n: int
+
+    def __init__(self, n: int):
+        self.n = n
+
+    property get size(self) -> int:
+        return self.n
+
+    property get `Odd`(self) -> int:
+        return self.n
+
+    property get twice(self) -> () -> int:
+        return lambda: 2
+
+class Sub(Thing):
+    def __init__(self):
+        super().__init__(1)
+
+    def go(self) -> int:
+        x = super().size.Some(1)
+        return super().size.Ok(2)
+
+class Gen[T]:
+    v: T
+
+    def __init__(self, v: T):
+        self.v = v
+
+    property get item(self) -> T:
+        return self.v
+
+def main():
+    t = Thing(1)
+    print(t.size(), t.size(1), t.`Odd`(), t.SIZE(), t.twice())
+    print(Sub().size(), Sub().size(1), Gen[int](1).item())
+    print(t.size().x, t.size() + "a")

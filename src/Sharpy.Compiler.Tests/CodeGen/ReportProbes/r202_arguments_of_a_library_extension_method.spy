@@ -1,0 +1,19 @@
+# Arguments of an extension method of .NET that do not fit it: with its type arguments written, without them, and called again
+# with another type.
+def main():
+    xs = [1, 2, 3]
+    ys = ["a"]
+    print(list(xs.select[str](3)))
+    print(list(xs.zip[str]([3])))
+    print(list(xs.zip[str](["a"])))
+    print(list(xs.select[str](nope)))
+    print(list(xs.select(3)))
+    print(list(xs.take("a")))
+    print(list(xs.skip_last("a")))
+    print(list(xs.where(lambda x: x)))
+    print(xs.contains(3.5))
+    print(xs.contains(3))
+    print(xs.aggregate(0, lambda a, x: "s"))
+    print([list(xs.default_if_empty(y)) for y in ys])
+    print([list(xs.default_if_empty(y)) for y in xs])
+    r: list[int] = list(xs.select[str](3))

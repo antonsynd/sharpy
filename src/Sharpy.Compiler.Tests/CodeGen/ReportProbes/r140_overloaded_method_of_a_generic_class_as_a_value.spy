@@ -1,0 +1,48 @@
+# Methods of a generic instance read as values: one overload, two that become one signature for Box[int], two of different
+# lengths with and without a function type; a return type no overload has, one it has, and a type of the same CLR type.
+class Box[T]:
+    v: T
+
+    def __init__(self, v: T):
+        self.v = v
+
+    def one(self, x: T) -> T:
+        return x
+
+    def same(self, x: T) -> int:
+        return 1
+
+    def same(self, x: int) -> int:
+        return 2
+
+    def lengths(self, x: T) -> T:
+        return x
+
+    def lengths(self, x: T, y: T) -> T:
+        return x
+
+
+class Plain:
+    def same(self, x: int) -> int:
+        return 1
+
+    def same(self, x: str) -> int:
+        return 2
+
+
+def main():
+    bx = Box[int](1)
+    a = bx.one
+    b = bx.same
+    c = bx.lengths
+    d: (int) -> int = bx.lengths
+    e: (int) -> str = bx.lengths
+    f: (int) -> bytes = bx.lengths
+    g: (int) -> object = bx.lengths
+    h: (int) -> Plain = bx.lengths
+    i: (str) -> int = bx.lengths
+    j: (int) -> long = bx.lengths
+    k = Plain().same
+    m = Box[str]("a").same
+    n = (bx.lengths, bx.same)
+    print(a, b, c, d, e, f, g, h, i, j, k, m, n)

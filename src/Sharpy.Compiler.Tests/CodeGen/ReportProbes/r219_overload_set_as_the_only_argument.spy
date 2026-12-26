@@ -1,0 +1,38 @@
+# A function with two signatures as the only argument of a generic call: the signature picked binds the type parameters.
+def use[T, U, V = int](f: (T) -> U) -> U:
+    raise ValueError("x")
+
+def two[T, U](f: (T, T) -> U) -> U:
+    raise ValueError("x")
+
+def none[U](f: (int, int, int) -> U) -> U:
+    raise ValueError("x")
+
+def over(a: int) -> str:
+    return "one"
+
+def over(a: int, b: int) -> int:
+    return a
+
+class Box[T]:
+    v: T
+
+    def __init__(self, v: T):
+        self.v = v
+
+    def m(self, a: T) -> T:
+        return a
+
+    def m(self, a: T, b: T) -> T:
+        return a
+
+    def go(self) -> None:
+        print(use(self.m), two(self.m))
+
+def main():
+    a: str = use(over)
+    b: int = two(over)
+    c: int = use(over)
+    print(a, b, c)
+    print(none(over), use(f=over))
+    Box[int](1).go()

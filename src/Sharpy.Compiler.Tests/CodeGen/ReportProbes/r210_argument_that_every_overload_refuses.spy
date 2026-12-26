@@ -1,0 +1,47 @@
+# One argument that every overload refuses for its type: written, by keyword, spread out of a tuple, and None().
+def one(a: int, b: int) -> int:
+    return a
+
+def one(a: int, b: int, c: int = 1) -> int:
+    return b
+
+def two(a: int, b: int) -> int:
+    return a
+
+def two(a: int, b: float) -> int:
+    return 2
+
+def three(a: int, b: int) -> int:
+    return a
+
+def three(a: int, b: bool) -> int:
+    return a
+
+def three(a: int, b: list[int]) -> int:
+    return a
+
+def last(a: int, b: int, c: int) -> int:
+    return c
+
+def last(a: int, b: int, c: float) -> int:
+    return a
+
+class Host:
+    def m(self, a: int, b: int) -> int:
+        return a
+
+    def m(self, a: int, b: float) -> int:
+        return 2
+
+def main():
+    t = (1, "x")
+    pair = (1, 2)
+    print(one(1, "x"), one(1, b="x"), one(*t))
+    print(two(1, "x"), two(1, b="x"), two(*t))
+    print(three(1, "x"), three(1, b="x"), three(*t))
+    print(one(1, None()), one(1, b=None()), one(1, None))
+    print(two(1, None()), two(1, b=None()), two(1, None), two(None(), None()))
+    print(three(1, None()), three(1, b=None()))
+    print(last(*pair, None()), last(*pair, "x"), last(*pair, c=None()), last(*pair, c="x"))
+    print(Host().m(1, "x"), Host().m(1, b="x"), Host().m(*t), Host().m(1, None()))
+    print(one("x", "y"), two("x", "y"), two(b="x", a="y"))

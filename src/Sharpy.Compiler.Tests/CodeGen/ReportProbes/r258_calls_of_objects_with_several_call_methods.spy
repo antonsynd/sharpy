@@ -1,0 +1,62 @@
+# obj(args) where __call__ is overloaded: one chosen, a deprecated one, none that fits, an ambiguous one,
+# through a generic class, an inherited set and an interface; a __call__ without self, and one with a
+# wrong keyword.
+class Many:
+    def __call__(self, x: int) -> int:
+        return x
+
+    def __call__(self, x: str) -> str:
+        return x
+
+    @deprecated("no")
+    def __call__(self, x: int, y: int) -> int:
+        return x + y
+
+    def __call__(self, x: float, y: int, z: int) -> float:
+        return x
+
+    def __call__(self, x: int, y: float, z: int) -> float:
+        return y
+
+
+class Sub(Many):
+    pass
+
+
+class Gen[T]:
+    def __call__(self, x: T) -> T:
+        return x
+
+    def __call__(self, x: T, y: list[T]) -> list[T]:
+        return y
+
+
+class NoSelf:
+    def __call__(x: int) -> int:
+        return x
+
+
+class One:
+    def __call__(self, x: int) -> int:
+        return x
+
+
+def main():
+    m = Many()
+    print(m(1), m("a"), m(1, 2), m(x="b"))
+    a = m(1.5)
+    b = m()
+    c = m(1, 2, 3)
+    d = m(1, w=2)
+    s = Sub()
+    print(s(1), s([1]))
+    g = Gen[int]()
+    print(g(1), g(1, [2]))
+    e = g("a")
+    f = g(1, ["a"])
+    h: str = g(1, [2])
+    n = NoSelf()
+    print(n(1), n(1, 2))
+    o = One()
+    print(o(y=1), o("a", missing))
+    print(Many()(1), [m][0]("a"), Many()(1.5))

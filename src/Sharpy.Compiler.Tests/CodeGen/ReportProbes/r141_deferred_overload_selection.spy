@@ -1,0 +1,58 @@
+# An overloaded function passed to a generic one: selected once the other arguments bind the type parameters, left open,
+# matched twice, not at all, past the last parameter, by keyword; the reports of the reference and of the call in order.
+def apply[T, R](f: (T) -> R, xs: list[T]) -> R:
+    return f(xs[0])
+
+
+def chain[T, U](f: (T) -> U, g: (U) -> int, x: T) -> int:
+    return g(f(x))
+
+
+def back[T, U](x: U, f: (U, T) -> int) -> int:
+    return 1
+
+
+def show[T](x: T, y: T, f: (T) -> str) -> str:
+    return f(x)
+
+
+def ov(x: int) -> int:
+    return x
+
+
+def ov(x: int, y: str) -> int:
+    return x
+
+
+def opt(x: int) -> int:
+    return x
+
+
+def opt(x: int, y: str = "a") -> str:
+    return y
+
+
+def gen[T](x: T) -> T:
+    return x
+
+
+def gen[T](x: T, y: int) -> T:
+    return x
+
+
+def main():
+    print(list(map(bytes, [1])), list(map(ov, [1])), back(1, ov), apply(ov, [1]))
+    a = list(map(bytes, nope))
+    b = list(map(bytes))
+    c = list(map(bytes, [1], [2], [3], [4]))
+    d = apply(opt, [1])
+    e = apply(gen, [1])
+    f = apply(ov, ["a"])
+    g = chain(ov, ov, 1)
+    h = show(1, 1, ov)
+    i = show(1, "a", bytes)
+    j = show(1, 1, opt)
+    k = back(f=ov, x=1)
+    m = back(1, y=2, f=ov)
+    n = apply(apply, [ov])
+    print(a, b, c, d, e, f, g, h, i, j, k, m, n)

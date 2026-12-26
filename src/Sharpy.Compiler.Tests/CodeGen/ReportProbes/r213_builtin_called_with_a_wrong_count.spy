@@ -1,0 +1,8 @@
+# Overloaded builtins with a count no overload takes, and with an argument that has no type.
+def main():
+    print(int(1, 2, 3, 4), range(1, 2, 3, 4))
+    print(map(), zip(), sum(), round())
+    print(min(), max())
+    print(abs(nope), pow(nope, 1), round(nope), sum(nope))
+    print(divmod(nope, 1), int(nope), str(nope), float(nope), range(nope))
+    print(abs("x"), pow("x", 1), sum(1), divmod("a", 1))

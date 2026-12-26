@@ -1,0 +1,20 @@
+# A property that is called without arguments: one that holds a function, one that does not, one that is spelled in another case,
+# an inherited one, and one called with an argument.
+class Base:
+    property name: str = "b"
+
+class Node(Base):
+    property handler: () -> int
+    property tag: str = "a"
+    def __init__(self):
+        self.handler = lambda: 5
+
+def main():
+    n = Node()
+    h = n.handler
+    print(h())
+    print(n.tag())
+    print(n.name())
+    print(n.handler(1))
+    print(n.Tag())
+    s: str = n.handler()

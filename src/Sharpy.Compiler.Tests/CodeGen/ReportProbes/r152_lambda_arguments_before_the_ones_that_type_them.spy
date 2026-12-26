@@ -1,0 +1,53 @@
+# A lambda argument of a generic function waits for the arguments that bind its type parameters: for a
+# formal of every kind of type, and with nothing to wait for (no other argument, one of no formal).
+
+
+def app[T, U](f: (T) -> U, x: T) -> U:
+    return f(x)
+
+
+def middle[T, U](x: T, f: (T) -> U, y: U) -> U:
+    return f(x)
+
+
+def res[T, E](f: (T !E) -> T, x: T) -> T:
+    return x
+
+
+def err[T, E](f: (T !E) -> T, x: E) -> E:
+    return x
+
+
+def opt[T](f: (T?) -> T, x: T) -> T:
+    return x
+
+
+def nul[T](f: (T | None) -> int, x: T) -> T:
+    return x
+
+
+def lst[K, T](f: (dict[K, T]) -> int, x: T) -> T:
+    return x
+
+
+def fun[T, U](f: ((U) -> T) -> int, x: T) -> T:
+    return x
+
+
+def tup[K, T](f: (tuple[K, T]) -> int, x: T) -> T:
+    return x
+
+
+def main() -> None:
+    print(app(lambda x: x + 1, 2), app((lambda x: x + 1), 2), app(f=lambda x: x + 1, x=2), app(x=2, f=lambda x: x + 1))
+    print(res(lambda r: r.unwrap(), 1), err(lambda r: 1, 1), opt(lambda r: r.unwrap(), 1), nul(lambda r: 1, 1))
+    print(lst(lambda r: len(r), 1), fun(lambda r: 1, 1), tup(lambda r: r[1], 1))
+    print(app(lambda x: x))
+    print(app(lambda x: x, y=2))
+    print(app(lambda x: x, 2, y=2))
+    print(app(lambda x: x + 1, 2, 3))
+    print(app(2, lambda x: x))
+    print(app(lambda x: undefined_name, also_undefined))
+    print(app(lambda x: x + "a", undefined_name))
+    print(app(lambda x, y: x, 2), app(lambda: 1, 2), app(lambda x: int: x, 2))
+    print(middle(1, lambda x: x + 1, "a"), middle(1, lambda x: x + 1), middle("a", y=1, f=lambda x: x + 1))

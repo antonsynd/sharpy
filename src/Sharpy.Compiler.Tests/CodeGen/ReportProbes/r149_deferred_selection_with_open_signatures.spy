@@ -1,0 +1,52 @@
+# Overloads passed to a generic function where the selected signature is itself open or has an unknown type: what the
+# selection binds, and what it leaves for inference to report. An overloaded coroutine function pinned by a task type.
+from system.threading.tasks import Task
+
+
+def back[T, U](x: U, f: (U, T) -> int) -> T:
+    return f
+
+
+def apply[T, R](f: (T) -> R, xs: list[T]) -> R:
+    return f(xs[0])
+
+
+def open_param(x: int) -> int:
+    return x
+
+
+def open_param[V](x: int, y: V) -> int:
+    return x
+
+
+def open_return[V](x: int) -> V:
+    return x
+
+
+def open_return(x: int, y: int) -> int:
+    return x
+
+
+def lost(x: int) -> Missing:
+    return x
+
+
+def lost(x: int, y: Missing) -> int:
+    return x
+
+
+async def work(x: int) -> None:
+    pass
+
+
+async def work(x: int, y: int) -> None:
+    pass
+
+
+def main():
+    print(back(1, open_param), apply(open_return, [1]))
+    print(apply(lost, [1]), back(1, lost))
+    print(apply(work, [1]), back(1, work))
+    f: (int) -> Task = work
+    g: (int) -> Task[int] = work
+    print(f, g)

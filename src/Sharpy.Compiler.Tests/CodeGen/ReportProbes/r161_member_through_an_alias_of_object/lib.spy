@@ -1,0 +1,13 @@
+class Thing:
+    k: int = 1
+    shared: int = 2
+
+    class Inner:
+        z: int = 1
+
+
+type Anything = object
+type Number = int
+type Numbers = list[int]
+type Alias = Thing
+type Deep = Thing.Inner

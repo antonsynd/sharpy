@@ -1,0 +1,46 @@
+# Overload sets called with a tuple spread (several argument types, one argument written) and with a variadic parameter of
+# an array type, of a generic type and of a plain type; two calls of one statement are refused, in order.
+def pick(a: int, b: int, c: int) -> str:
+    return "three"
+
+
+def pick(a: int, b: int) -> str:
+    return "two"
+
+
+def pick(a: int?, b: str, c: int | None) -> str:
+    return "slots"
+
+
+def arrays(*xs: array[int]) -> str:
+    return "arrays"
+
+
+def arrays(a: str) -> str:
+    return "str"
+
+
+def lists(*xs: list[int]) -> str:
+    return "lists"
+
+
+def lists(a: str) -> str:
+    return "str"
+
+
+def ints(*xs: int) -> str:
+    return "ints"
+
+
+def ints(a: str, *xs: int) -> str:
+    return "str"
+
+
+def main():
+    print(pick(*(1, 2, 3)), pick(*(1, 2)), pick(1, *(2, 3)))
+    print(pick(*("a", 2)), pick(*("a", 2, 3)))
+    print(pick(None(), "b", 1), pick(None(), "b", *(1,)))
+    one: array[int] = array[int](3)
+    print(arrays(one), arrays(one, one), arrays(1), arrays("a"))
+    print(lists([1], [2]), lists([1]), lists(1), lists("a"))
+    print(ints(1, 2), ints("a", 1), ints(*(1, 2)), ints(1.5), ints("a", "b"))

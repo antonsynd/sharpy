@@ -1,0 +1,28 @@
+# An element read by index is tested and read again in the same `and`, `or` or conditional expression: optional, nullable,
+# by type, of a list, a dict and a tuple. The narrowed read is not checked again as an ordinary index.
+class Animal:
+    pass
+
+
+class Dog(Animal):
+    n: int = 2
+
+
+def elements(xs: list[int | None], ys: list[int?], d: dict[str, int?], t: tuple[int?, str], pets: list[Animal]) -> None:
+    print(xs[0] is not None and xs[0] > 1)
+    print(ys[0] is not None and ys[0] > 1)
+    print(d["k"] is not None and d["k"] > 1)
+    print(t[0] is not None and t[0] > 1)
+    print(ys[0] is None or ys[0] > 1)
+    print(ys[0] + 1 if ys[0] is not None else 0)
+    print(isinstance(pets[0], Dog) and pets[0].n > 1)
+
+
+def main() -> None:
+    elements([3], [Some(3)], {"k": Some(3)}, (Some(3), "s"), [Dog()])
+
+
+def refused(ys: list[int?], t: tuple[int?, str]) -> None:
+    print(ys[0] is not None and ys[0].zork > 1)
+    print(t[0] is not None and t[1] > 1 and t[0] > "a")
+    print(ys[0] > 1 and ys[0] is not None)

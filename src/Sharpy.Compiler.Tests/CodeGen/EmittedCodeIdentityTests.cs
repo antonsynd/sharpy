@@ -19,7 +19,8 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 /// <c>c</c>: the <c>@test</c> fixtures and the single-file probes as the REPL does (no test host, no <c>#line</c>);
 /// <c>d</c>: the <c>t1_</c> probes, whose configurations no fixture has; <c>probes</c>: every other program under
 /// <c>EmitIdentityProbes/</c> in the configuration it states; <c>wrong</c>: the programs under <c>ReportProbes/</c>,
-/// written for the reports of <c>Semantic/Validation/</c> that no fixture draws; <c>limits</c>: the refused fixtures,
+/// written for the reports and branches of <c>Semantic/Validation/</c> and of the type checker's member accesses and
+/// calls that no fixture draws; <c>limits</c>: the refused fixtures,
 /// those with warnings and the wrong programs, with an error limit of two and warnings as errors; <c>warm</c> and
 /// <c>edited</c>: a second <c>--incremental</c> build; <c>lsp</c>: the language server's answers, and the analysis
 /// entry points no other leg uses; <c>registry</c>: the builtins themselves; <c>variants</c>: valid fixtures broken by one

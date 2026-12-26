@@ -1,0 +1,30 @@
+# Static calls and constructions of .NET types: keywords in their raw .NET spelling (refused before the
+# arguments are looked at), a tuple spread, a result that names an open type parameter, and the count
+# message of a type whose constructor takes params (built for XDocument too, which accepts any count).
+from system import Convert, Math, Version
+from system.io import Path
+from system.buffers import ArrayPool
+from system.xml.linq import XElement, XAttribute, XDocument
+from system.collections.generic import List, Comparer, EqualityComparer
+
+
+def main():
+    a = Path.get_relative_path(relativeTo="a", path=1)
+    b = Path.get_relative_path(relative_to="a", path=1)
+    c = Convert.to_int32("1", fromBase="x", other=2)
+    d = Math.max(*(1, 2))
+    e = Math.max(*(1, 2), 3)
+    p = ArrayPool.create()
+    q: str = ArrayPool.create(1, 2)
+    r = ArrayPool[int].create("a")
+    s = Comparer.create(lambda x, y: 0)
+    t = EqualityComparer.create(1)
+    x = XElement()
+    y = XElement(1, 2, 3)
+    z = XAttribute()
+    doc = XDocument()
+    doc2 = XDocument(nothing=1)
+    w = Version(1, 2, 3, 4, 5)
+    xs = List[int]()
+    xs.contains(*(1, 2))
+    xs.insert(*(1, 2), 3)

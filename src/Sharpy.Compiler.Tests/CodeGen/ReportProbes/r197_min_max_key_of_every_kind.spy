@@ -1,0 +1,26 @@
+# The key of min() and max() over plain values: a type name that is callable, functions, values that are not callable, and a key
+# beside an argument that this form does not accept (the two reports of one call, in both orders).
+class Plan:
+    def rank(self, x: int) -> int:
+        return x
+
+def rank(x: int) -> int:
+    return x
+
+def main():
+    n = 3
+    p = Plan()
+    print(min(1, 2, key=object))
+    print(max(1, 2, key=object))
+    print(min(1, 2, key=rank))
+    print(min(1, 2, key=p.rank))
+    print(min(1, 2, key=abs))
+    print(min(1, 2, key=n))
+    print(min(1, 2, key=list))
+    print(max(1, 2, key="a"))
+    print(max(1, 2, key=(n)))
+    print(max(1, 2, key=None))
+    print(max(1, 2, key=nope))
+    print(max(1, 2, default=3, key=n))
+    print(max(1, 2, key=n, default=3))
+    print(max(1, 2, default=nope, key=object))

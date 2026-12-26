@@ -1,0 +1,10 @@
+# The functions of main.spy, one name in PascalCase.
+def FooBar(xs: list[int]) -> int:
+    return 1
+def FooBar(xs: list[str]) -> int:
+    return 2
+def FooBar(a: int, b: int) -> int:
+    return 3
+
+def single(xs: list[float]) -> int:
+    return 4
