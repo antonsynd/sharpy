@@ -1,0 +1,21 @@
+# Two files with an equal `with` item at one offset: one manager can swallow the exception, the other one cannot.
+# Each file has its own lowering.
+from b import h
+
+
+class CM:
+    def __enter__(self) -> int:
+        return 1
+
+    def __exit__(self) -> None:
+        print("left")
+
+
+def f(a: CM) -> None:
+    with a as x:
+        print(x)
+
+
+def main() -> None:
+    f(CM())
+    h()

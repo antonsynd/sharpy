@@ -1,0 +1,12 @@
+# Two files with an equal expression at one offset, and only one that folds.
+from __future__ import opt_const_fold
+from b import g
+
+
+def f() -> int:
+    x: int = 2 + 3
+    return x
+
+
+def main() -> None:
+    print(f() + g())

@@ -1,0 +1,11 @@
+# The first parameter of `__exit__` has the right name and a type argument.
+class C:
+    def __enter__(self) -> int:
+        return 1
+
+    def __exit__(self, t: type[int]?, v: Exception?, tb: object?) -> bool:
+        return False
+
+
+def main() -> None:
+    print(1)
