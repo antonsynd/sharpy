@@ -343,8 +343,10 @@ public class StoreSeamConformanceTests
     /// — two identical <c>EnterStore(ArgumentPositional, …)</c> call sites, the binary <c>in</c> and
     /// the chain's needle pass — unified into the one <c>CheckMembershipNeedle</c> helper both now
     /// call (48 pushes + 14 clears, measured by this scan).
+    /// 62 -> 57: the <c>Some</c>/<c>Ok</c>/<c>Err</c> arms clear the expectation for a freely typed
+    /// payload at one site instead of six (48 pushes + 9 clears, measured by this scan).
     /// </summary>
-    private const int ExpectedSeamCallSiteCount = 62;
+    private const int ExpectedSeamCallSiteCount = 57;
 
     private record CallSite(string File, string Method, int Line, string Text)
     {

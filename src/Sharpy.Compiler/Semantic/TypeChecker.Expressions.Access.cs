@@ -37,6 +37,26 @@ internal partial class TypeChecker
         return new NullableType { UnderlyingType = memberType };
     }
 
+    /// <summary>
+    /// The type of a call that returns <paramref name="returnType"/>: wrapped when the call is
+    /// <c>obj?.method()</c>, for which <paramref name="onOptional"/> says whether the receiver is an
+    /// Optional; as it is for any other call, for which it is null.
+    /// </summary>
+    private SemanticType WrapNullConditionalCall(FunctionCall call, SemanticType returnType, bool? onOptional)
+        => onOptional is { } receiverIsOptional
+            ? WrapNullConditionalResult(call, returnType, receiverIsOptional)
+            : returnType;
+
+    /// <summary>
+    /// SPY0326: a strict <c>T?</c> does not have <paramref name="operation"/>. Reported at the start of
+    /// <paramref name="at"/>, over <paramref name="span"/>, which for a call is the callee's alone.
+    /// </summary>
+    private void ReportStrictOptional(SemanticType optionalType, string operation, Node at, Text.TextSpan? span)
+        => AddError(
+            $"Optional type '{optionalType.GetDisplayName()}' does not support {operation} directly. "
+            + "Narrow it first (if x is not None:) or unwrap it (x.unwrap()).",
+            at.LineStart, at.ColumnStart, code: DiagnosticCodes.Semantic.OptionalRequiresNarrowing, span: span);
+
     private SemanticType CheckMemberAccess(MemberAccess memberAccess)
     {
         // A plain-store TARGET is typed by its declaration, never by a read narrowing: the store
@@ -303,12 +323,8 @@ internal partial class TypeChecker
         if (objectType is OptionalType && !memberAccess.IsNullConditional
             && !IsOptionalApiMember(objectType, memberAccess.Member))
         {
-            AddError(
-                $"Optional type '{objectType.GetDisplayName()}' does not support member access "
-                + $"('{memberAccess.Member}') directly. "
-                + "Narrow it first (if x is not None:) or unwrap it (x.unwrap()).",
-                memberAccess.LineStart, memberAccess.ColumnStart,
-                code: DiagnosticCodes.Semantic.OptionalRequiresNarrowing, span: memberAccess.Span);
+            ReportStrictOptional(
+                objectType, $"member access ('{memberAccess.Member}')", memberAccess, memberAccess.Span);
             MarkExpressionAsErrorRecovery(memberAccess,
                 ErrorRecoveryReason.AlreadyReported("the strict-Optional member-access guard"));
             return SemanticType.Unknown;
@@ -1182,18 +1198,20 @@ internal partial class TypeChecker
     }
 
     /// <summary>
+    /// The generic type <paramref name="definition"/> closed at <paramref name="typeArgs"/>, which it keeps
+    /// by reference.
+    /// </summary>
+    private static GenericType ClosedTypeOf(TypeSymbol definition, List<SemanticType> typeArgs)
+        => new() { Name = definition.Name, TypeArguments = typeArgs, GenericDefinition = definition };
+
+    /// <summary>
     /// The <see cref="SemanticType"/> form of a walked supertype: a <see cref="GenericType"/> when the
     /// chain produced type arguments, a <see cref="UserDefinedType"/> otherwise.
     /// </summary>
     private static SemanticType InstantiatedTypeOf(
         GenericInstantiationWalker.InstantiatedSupertype ancestor)
         => ancestor.TypeArguments.Count > 0
-            ? new GenericType
-            {
-                Name = ancestor.Definition.Name,
-                TypeArguments = ancestor.TypeArguments.ToList(),
-                GenericDefinition = ancestor.Definition
-            }
+            ? ClosedTypeOf(ancestor.Definition, ancestor.TypeArguments.ToList())
             : new UserDefinedType { Name = ancestor.Definition.Name, Symbol = ancestor.Definition };
 
     /// <summary>
@@ -3225,9 +3243,6 @@ internal partial class TypeChecker
             case ListComprehension:
                 return ListBackingKind.SharpyList;
 
-            case GeneratorExpression:
-                return ListBackingKind.Unknown;
-
             case Identifier id:
                 return _semanticInfo.GetIdentifierSymbol(id) is { } symbol
                     && _listBackingKinds.TryGetValue(symbol, out var kind)
@@ -3273,24 +3288,11 @@ internal partial class TypeChecker
             return fallback;
 
         // The set the bound symbol denotes (the callee resolver, D5): the registry's, only when
-        // `fallback` is the registry's own symbol.
-        var overloads = BareCalleeOf(name, fallback).BuiltinOverloads;
-        if (overloads == null)
-            return fallback;
-
-        // Only swap among genuine builtin overloads. If the resolved symbol is not one of the
-        // registry's own instances, it is a user-defined generic shadowing the builtin name —
-        // keep it rather than type-checking the call against the wrong (builtin) function (#1002).
-        bool fallbackIsBuiltin = false;
-        foreach (var overload in overloads)
-        {
-            if (ReferenceEquals(overload, fallback))
-            {
-                fallbackIsBuiltin = true;
-                break;
-            }
-        }
-        if (!fallbackIsBuiltin)
+        // `fallback` is the registry's own symbol. Only swap among genuine builtin overloads: if the
+        // resolved symbol is not one of the registry's own instances (FunctionSymbol equality is by
+        // reference), it is a user-defined generic shadowing the builtin name — keep it rather than
+        // type-checking the call against the wrong (builtin) function (#1002).
+        if (BareCalleeOf(name, fallback).BuiltinOverloads is not { } overloads || !overloads.Contains(fallback))
             return fallback;
 
         foreach (var overload in overloads)
@@ -3450,12 +3452,7 @@ internal partial class TypeChecker
                 && (!shapes.HasFlag(TypeOperandShapes.RequireMatchingArity)
                     || nestedTypeArgs.Count == nestedGenericType.TypeParameters.Count))
             {
-                return new GenericType
-                {
-                    Name = nestedGenericType.Name,
-                    TypeArguments = nestedTypeArgs,
-                    GenericDefinition = nestedGenericType
-                };
+                return ClosedTypeOf(nestedGenericType, nestedTypeArgs);
             }
         }
 
@@ -3657,169 +3654,90 @@ internal partial class TypeChecker
     private SemanticType? TryCheckTaggedUnionConstructor(Identifier constructorId, FunctionCall call)
     {
         var name = constructorId.Name;
+        if (!_symbolTable.BuiltinRegistry.IsTaggedUnionConstructor(name))
+            return null;
 
-        if (name == "Some")
+        var payload = call.Arguments[0];
+        var expectedType = _expectedType;
+
+        // The slot of the expected union this constructor fills; null when the expectation is not its union.
+        var (slotType, slotName) = (name, expectedType) switch
         {
-            if (_expectedType is OptionalType opt)
+            ("Some", OptionalType optional) => (optional.UnderlyingType, "Optional underlying"),
+            ("Ok", ResultType result) => (result.OkType, "Result Ok"),
+            ("Err", ResultType result) => (result.ErrorType, "Result Error"),
+            _ => ((SemanticType?)null, "")
+        };
+
+        if (slotType == null)
+        {
+            // A user-defined Some/Ok/Err falls through to the normal function call.
+            if (_symbolTable.Lookup(name) != null)
+                return null;
+
+            if (expectedType == null)
             {
-                if (call.Arguments[0] is NoneLiteral)
+                var example = name switch
                 {
-                    AddError("Some() cannot wrap None — use None directly for the empty Optional case",
-                        call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.InvalidSomeConstructor,
-                        span: call.Span);
-                    return _expectedType;
-                }
-                // #1797: an open formal (T?) is a shape hint — type the payload freely so
-                // unification can bind T from the result.
-                if (ContainsTypeParameterType(opt.UnderlyingType))
-                {
-                    SemanticType argType;
-                    using (ClearExpectation(null))
-                    {
-                        argType = CheckExpression(call.Arguments[0]);
-                    }
-                    return new OptionalType { UnderlyingType = argType };
-                }
-                var argType2 = CheckExpression(call.Arguments[0]);
-                // Some(v)'s argument is a store into the Optional's underlying slot, so the seam
-                // decides it — an in-range constant, an unsuffixed float literal and a literal-
-                // derived string are admitted here exactly as they are at a declaration (#1698,
-                // #1688, #1731), and the accepted verdict's facts reach the emitter. The refusal
-                // message stays this site's own.
-                if (!CheckStoreQuietly(
-                        StorePosition.ArgumentPositional, call.Arguments[0], argType2, opt.UnderlyingType))
-                {
-                    AddError($"Argument type '{argType2.GetDisplayName()}' is not compatible with Optional underlying type '{opt.UnderlyingType.GetDisplayName()}'",
-                        call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.TypeMismatch,
-                        span: call.Arguments[0].Span);
-                }
-                return _expectedType;
-            }
-            else if (_expectedType != null && _symbolTable.Lookup("Some") == null)
-            {
-                // Non-Optional expectation: infer the natural type Optional[typeof v] and let the
-                // ENCLOSING store seam refuse it with SPY0220 + the unwrap steer (#1784).
-                SemanticType argType;
-                using (ClearExpectation(null))
-                {
-                    argType = CheckExpression(call.Arguments[0]);
-                }
-                return new OptionalType { UnderlyingType = argType };
-            }
-            else if (_expectedType == null && _symbolTable.Lookup("Some") == null)
-            {
-                // No expected type and no user-defined 'Some' — error
-                AddError("Cannot infer type for 'Some()' without a type annotation. Add a type annotation like 'x: int? = Some(value)'",
-                    call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.CannotInferType,
-                    span: call.Span);
+                    "Some" => "x: int? = Some(value)",
+                    "Ok" => "x: int !str = Ok(value)",
+                    _ => "x: int !str = Err(error)"
+                };
+                AddError($"Cannot infer type for '{name}()' without a type annotation. Add a type annotation like '{example}'",
+                    call, code: DiagnosticCodes.Semantic.CannotInferType);
                 // Still check the argument to avoid cascading errors
-                CheckExpression(call.Arguments[0]);
+                CheckExpression(payload);
                 return SemanticType.Unknown;
             }
-            // Fall through to normal function call if there's a user-defined 'Some'
         }
-
-        if (name == "Ok")
+        else if (name == "Some" && payload is NoneLiteral)
         {
-            if (_expectedType is ResultType result)
-            {
-                // #1797: open Ok-slot → shape hint; type the payload freely for inference.
-                if (ContainsTypeParameterType(result.OkType))
-                {
-                    SemanticType argType;
-                    using (ClearExpectation(null))
-                    {
-                        argType = CheckExpression(call.Arguments[0]);
-                    }
-                    return new ResultType { OkType = argType, ErrorType = UnfilledSlotType(result.ErrorType) };
-                }
-                var argType2 = CheckExpression(call.Arguments[0]);
-                // Ok(v)'s argument is a store into the Result's Ok slot, so the SEAM decides it —
-                // an in-range constant, an unsuffixed float literal and a literal-derived string are
-                // admitted here exactly as they are at a declaration, and the accepted verdict's
-                // facts reach the emitter. This is the symmetry Decision 3 is about: Some's payload
-                // went through the seam and Ok's did not, so `x: int8? = Some(1)` ran while
-                // `x: int8!str = Ok(1)` was refused. The refusal message stays this site's own.
-                if (!CheckStoreQuietly(
-                        StorePosition.ArgumentPositional, call.Arguments[0], argType2, result.OkType))
-                {
-                    AddError($"Argument type '{argType2.GetDisplayName()}' is not compatible with Result Ok type '{result.OkType.GetDisplayName()}'",
-                        call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.TypeMismatch,
-                        span: call.Arguments[0].Span);
-                }
-                // The Error slot is the one this constructor does NOT fill — see UnfilledSlotType.
-                return new ResultType { OkType = result.OkType, ErrorType = UnfilledSlotType(result.ErrorType) };
-            }
-            else if (_expectedType != null && _symbolTable.Lookup("Ok") == null)
-            {
-                // Non-Result expectation: infer the natural type Result[typeof v, ?] and let the
-                // ENCLOSING store seam refuse it with SPY0220 (#1784).
-                SemanticType argType;
-                using (ClearExpectation(null))
-                {
-                    argType = CheckExpression(call.Arguments[0]);
-                }
-                return new ResultType { OkType = argType };
-            }
-            else if (_expectedType == null && _symbolTable.Lookup("Ok") == null)
-            {
-                AddError("Cannot infer type for 'Ok()' without a type annotation. Add a type annotation like 'x: int !str = Ok(value)'",
-                    call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.CannotInferType,
-                    span: call.Span);
-                CheckExpression(call.Arguments[0]);
-                return SemanticType.Unknown;
-            }
+            AddError("Some() cannot wrap None — use None directly for the empty Optional case",
+                call, code: DiagnosticCodes.Semantic.InvalidSomeConstructor);
+            return expectedType;
         }
 
-        if (name == "Err")
+        // Type the payload freely when the expectation has no closed slot for it: an open formal (T?, T !E) is
+        // a shape hint the inference binds through (#1797), and an expectation of another shape is refused by
+        // the ENCLOSING store seam, with SPY0220 and the unwrap steer, against this natural type (#1784).
+        if (slotType == null || ContainsTypeParameterType(slotType))
         {
-            if (_expectedType is ResultType result2)
+            SemanticType freeType;
+            using (ClearExpectation(null))
             {
-                // #1797: open Error-slot → shape hint; type the payload freely for inference.
-                if (ContainsTypeParameterType(result2.ErrorType))
-                {
-                    SemanticType argType;
-                    using (ClearExpectation(null))
-                    {
-                        argType = CheckExpression(call.Arguments[0]);
-                    }
-                    return new ResultType { OkType = UnfilledSlotType(result2.OkType), ErrorType = argType };
-                }
-                var argType2 = CheckExpression(call.Arguments[0]);
-                // Err(e)'s argument is a store into the Result's Error slot — the Ok arm's twin, and
-                // the same seam (Decision 3).
-                if (!CheckStoreQuietly(
-                        StorePosition.ArgumentPositional, call.Arguments[0], argType2, result2.ErrorType))
-                {
-                    AddError($"Argument type '{argType2.GetDisplayName()}' is not compatible with Result Error type '{result2.ErrorType.GetDisplayName()}'",
-                        call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.TypeMismatch,
-                        span: call.Arguments[0].Span);
-                }
-                // The Ok slot is the one this constructor does NOT fill — see UnfilledSlotType.
-                return new ResultType { OkType = UnfilledSlotType(result2.OkType), ErrorType = result2.ErrorType };
+                freeType = CheckExpression(payload);
             }
-            else if (_expectedType != null && _symbolTable.Lookup("Err") == null)
-            {
-                // Non-Result expectation: infer the natural type Result[?, typeof e] and let the
-                // ENCLOSING store seam refuse it with SPY0220 (#1784).
-                SemanticType argType;
-                using (ClearExpectation(null))
-                {
-                    argType = CheckExpression(call.Arguments[0]);
-                }
-                return new ResultType { ErrorType = argType };
-            }
-            else if (_expectedType == null && _symbolTable.Lookup("Err") == null)
-            {
-                AddError("Cannot infer type for 'Err()' without a type annotation. Add a type annotation like 'x: int !str = Err(error)'",
-                    call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.CannotInferType,
-                    span: call.Span);
-                CheckExpression(call.Arguments[0]);
-                return SemanticType.Unknown;
-            }
+            return UnionFilledWith(freeType);
         }
 
-        return null; // Not a tagged union constructor — fall through to normal handling
+        var argType = CheckExpression(payload);
+        // The argument is a store into the slot, so the SEAM decides it, for the three constructors alike:
+        // an in-range constant, an unsuffixed float literal and a literal-derived string are admitted here
+        // exactly as they are at a declaration (#1698, #1688, #1731), and the accepted verdict's facts reach
+        // the emitter. The refusal message stays this site's own.
+        if (!CheckStoreQuietly(StorePosition.ArgumentPositional, payload, argType, slotType))
+        {
+            AddError($"Argument type '{argType.GetDisplayName()}' is not compatible with {slotName} type '{slotType.GetDisplayName()}'",
+                call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.TypeMismatch,
+                span: payload.Span);
+        }
+        return name == "Some" ? expectedType : UnionFilledWith(slotType);
+
+        // The other slot of a Result is the one this constructor does NOT fill — see UnfilledSlotType.
+        SemanticType UnionFilledWith(SemanticType filledType) => name switch
+        {
+            "Some" => new OptionalType { UnderlyingType = filledType },
+            "Ok" => new ResultType
+            {
+                OkType = filledType,
+                ErrorType = UnfilledSlotType((expectedType as ResultType)?.ErrorType ?? SemanticType.Unknown)
+            },
+            _ => new ResultType
+            {
+                OkType = UnfilledSlotType((expectedType as ResultType)?.OkType ?? SemanticType.Unknown),
+                ErrorType = filledType
+            }
+        };
     }
 
     /// <summary>
@@ -3829,9 +3747,6 @@ internal partial class TypeChecker
     /// </summary>
     private SemanticType? TryResolveClrSubNamespaceOrType(ModuleSymbol moduleSymbol, MemberAccess memberAccess)
     {
-        if (moduleSymbol.NetNamespaceName == null && moduleSymbol.CanonicalModuleName == null)
-            return null;
-
         // For parent modules (e.g., "numpy"), check if there's a sub-module (e.g., "numpy.fft")
         // registered in ModuleRegistry. This enables lazy resolution of nested modules.
         if (moduleSymbol.CanonicalModuleName != null)
@@ -3883,28 +3798,24 @@ internal partial class TypeChecker
             var fullName = moduleSymbol.NetNamespaceName + "." + memberAccess.Member;
 
             // Check if the qualified name is itself a known sub-namespace (e.g., System.Collections).
-            if (ModuleRegistry!.IsNetNamespace(fullName))
+            if (ModuleRegistry!.GetNetNamespace(fullName) is { } netNamespace)
             {
-                var netNamespace = ModuleRegistry.GetNetNamespace(fullName);
-                if (netNamespace != null)
+                var subModule = new ModuleSymbol
                 {
-                    var subModule = new ModuleSymbol
-                    {
-                        Name = memberAccess.Member,
-                        Kind = SymbolKind.Module,
-                        FilePath = $".net:{fullName}",
-                        IsNetModule = true,
-                        NetNamespaceName = netNamespace,
-                        IsNameBacktickEscaped = memberAccess.IsMemberBacktickEscaped
-                    };
+                    Name = memberAccess.Member,
+                    Kind = SymbolKind.Module,
+                    FilePath = $".net:{fullName}",
+                    IsNetModule = true,
+                    NetNamespaceName = netNamespace,
+                    IsNameBacktickEscaped = memberAccess.IsMemberBacktickEscaped
+                };
 
-                    foreach (var typeSymbol in ModuleRegistry.GetNamespaceTypes(fullName))
-                        subModule.Exports.Add(typeSymbol.Name, typeSymbol);
+                foreach (var typeSymbol in ModuleRegistry.GetNamespaceTypes(fullName))
+                    subModule.Exports.Add(typeSymbol.Name, typeSymbol);
 
-                    moduleSymbol.Exports.Add(memberAccess.Member, subModule);
-                    _semanticInfo.SetModuleMemberResolution(memberAccess, moduleSymbol, subModule); // #2242 (D6)
-                    return new ModuleType { Symbol = subModule };
-                }
+                moduleSymbol.Exports.Add(memberAccess.Member, subModule);
+                _semanticInfo.SetModuleMemberResolution(memberAccess, moduleSymbol, subModule); // #2242 (D6)
+                return new ModuleType { Symbol = subModule };
             }
 
             // Otherwise, attempt to resolve the member as a CLR type within the current namespace.
