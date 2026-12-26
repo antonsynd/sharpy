@@ -137,8 +137,6 @@ public static class StatementExtensions
                 NestedDeclarationKind.Struct, structDef.Name, structDef.Body, structDef.Decorators),
             InterfaceDef interfaceDef => new NestedDeclaration(
                 NestedDeclarationKind.Interface, interfaceDef.Name, interfaceDef.Body, interfaceDef.Decorators),
-            EnumDef enumDef => new NestedDeclaration(
-                NestedDeclarationKind.Enum, enumDef.Name, ImmutableArray<Statement>.Empty, enumDef.Decorators),
             UnionDef unionDef => new NestedDeclaration(
                 NestedDeclarationKind.Union, unionDef.Name, unionDef.Body, unionDef.Decorators),
             DelegateDef delegateDef => new NestedDeclaration(
