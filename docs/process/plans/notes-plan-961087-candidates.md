@@ -29,7 +29,7 @@ One lane, and its order is binding: W0, then the groups G1 to G7 in the order be
 
 ## Census edits
 
-Every edit of a test file, with its letter; five files, +19 −13. Paths are below `src/Sharpy.Compiler.Tests/`, lines @ 79f3e3d0e. Nothing else outside `src/Sharpy.Compiler/` changes. Read against the text of D3 in `docs/process/plans/plan-fc5ee1.md` and the owner's words for plan-607bbb (https://github.com/antonsynd/sharpy/pull/2935#issuecomment-8049990499; for this slice: Q5): every edit fits (a), (b), (c) or (f); none needs (d) or (e), and none goes beyond.
+Every edit of a test file, with its letter; five files, +19 −13. Paths are below `src/Sharpy.Compiler.Tests/`, lines @ 79f3e3d0e. Nothing else outside `src/Sharpy.Compiler/` changes. Read against the text of D3 in `docs/process/plans/plan-fc5ee1.md` and the owner's words for this slice (https://github.com/antonsynd/sharpy/pull/2977#issuecomment-8097697701): every edit fits (a), (b), (c) or (f); none needs (d) or (e), and none goes beyond.
 
 | Commit | File | Edit | Letter |
 |---|---|---|---|
@@ -103,9 +103,13 @@ What no run of this slice shows. For these the evidence is reading, or a measure
 
 - **Release only.** The recorder is a Debug build. An empty name in backticks stops a Debug build at an assertion (#2916). Three programs stop the base at the assertion of `Access.Calls.cs:2422`; none can be an input.
 - **Stack depth and allocation.** No record holds them. They were measured apart, once, on the joined lane (coverage file); no test guards them.
-- **Order.** The order of two reports that no input draws together. G5.4-m1 binds all overloads before it checks the first; the recorder sees that in the scopes and the binding ledger of three `heapq` programs, and no input shows two reports change places. The one program known to show it ends in an internal error, at the base too, and is no input.
+- **Order.** The order of two reports that no input draws together. G5.4-m1 binds all overloads before it checks the first; the recorder sees that in the scopes and the binding ledger of three `heapq` programs, and no input shows two reports change places. The one program known to show it is no input: without an error limit it ends in an internal error, at the base too.
 - **Unreached statements.** Those a commit replaces are in the coverage file with an account each: dead by proof, which is a reading, or not found.
-- **Seen by the recorder, by few outputs.** Mutants G1.3-m5, G1.8-m3, G2.6-m1, G3.1-m1, G3.2-m2, G3.5-m2 and G5.4-m1 change facts, IR or the debug log only. `sharpyc emit hover` shows G3.1-m1 (r302, `over` in `over("a")`: the signature of the first overload) and G3.2-m2 (r305, the lambda: `<?>`). It does not show G1.8-m3 on r362, nor G2.6-m1 on 21 names of r292; the other three were not tried.
+- **Seen by the recorder, by few outputs.** Mutants G1.3-m5, G1.8-m3, G2.6-m1, G3.1-m1, G3.2-m2, G3.5-m2 and G5.4-m1 change facts, IR or the debug log only. Measured in the CLI, with a switch for each mutant in the final tree: `diagnostics`, `run` and `csharp`, each without a limit and with `--max-errors` 1, 2 and 3, the trace log (sorted, since files are analysed in parallel) and `emit hover`.
+  - **Shown on an input:** G3.1-m1 (r302, hover on `over` in `over("a")`: the signature of the first overload) and G3.2-m2 (r305, hover on the lambda: `<?>`).
+  - **Shown on a program that is no input:** G5.4-m1. `run` and `emit csharp` print SPY0202 for `HidB` before `HidA`, also with `--max-errors` 2; with 1, `HidB` alone in place of `HidA`. With either limit base and tip end without the internal error. Nothing on the three `heapq` programs (hover on two of them).
+  - **Not shown:** G1.3-m5 on its 8 programs (614 commands; outside r160 hover only on the lines that hold a node without its mark); G3.5-m2 on r310 (538 commands, every name and sign hovered) and on two programs written for it; G1.8-m3 on r362 (hover on 34 names); G2.6-m1 on r292 (hover on 21 names).
+- **A mark that is never made.** `RecordSequenceMaterialization` in `CheckClrBindingArguments` stays, but G6.7 rewrites the condition around it. A verifier's mutant that skips it for a refused argument is seen by none of 4,885 inputs (`wrong`, `probes`, `a`, `c`, `d`). Measured: these inputs run the statement 3,787 times, 43 of them for a refused argument, and no mark comes of it. Reading: `ClrTypeBridge.MapGenericType` stamps every generic formal with its .NET origin, and the method returns for a slot that has one. So the order that the comment there explains cannot be seen, and a change of the bridge would wake the statement unguarded. #1965 has a program where the missing copy ends in SPY0908.
 - **Seen by few inputs.** All 209 mutants are seen, G1.3-m5 only by 8 programs of the leg `limits`: past the error limit the report is dropped, and then only the mark that G1.3 leaves with its caller is there. A partial recording without that leg misses it.
 - **A referenced assembly.** A program of the recorder cannot name one. So the arms that need an F# library, a method with a parameter named `self`, a formal of type `Optional<T>` or an assembly with a missing dependency run on no input: the rows NOT FOUND of the coverage file.
 - **A warm build with an overloaded import** (#2114): the legs `warm` and `edited` do not hold this shape as a program that works.
@@ -470,7 +474,7 @@ Trial `9d9b0eabb` · **Net:** 13 · **Sites:** `Access.Calls.Overloads.cs`:1241,
 Trial `ee37e7fde` · **Net:** 13 · **Sites:** `Access.Calls.Construction.cs`:349-359; `Access.Calls.Overloads.cs`:651,687,693-698,700,706
 
 - **Form:** `firstFailure` alone is the verdict; the winner's binding is read without a test; `CheckConstructorCall` asks `TryInferConstructorTypeArgs` once, after the two arms.
-- **Trap:** the candidates are bound and checked one after another, since both can report. G5.4-m1, which binds all first, is seen in the scopes and the binding ledger of three `heapq` programs. No input shows two reports in another order; the one program known to do so ends in an internal error, at the base too.
+- **Trap:** the candidates are bound and checked one after another, since both can report. G5.4-m1, which binds all first, is seen in the scopes and the binding ledger of three `heapq` programs. No input shows two reports in another order; the one program known to do so ends in an internal error without an error limit, at the base too.
 
 ### G5.5 — A keyword argument always has its type
 Trial `747e81ee0` · **Net:** 9 · **Sites:** `Access.Calls.Clr.cs`:1040-1042; `Access.Calls.Construction.cs`:483-485; `Access.Calls.Overloads.cs`:405-407,572-576
