@@ -243,10 +243,8 @@ internal partial class TypeChecker
                 if (nestedType != null && !nestedType.IsGeneric
                     && !ReferenceEquals(memberAccess, _currentMemberAccessQualifier))
                 {
-                    var nestedUdt = new UserDefinedType { Name = nestedType.Name, Symbol = nestedType };
-                    _semanticInfo.SetExpressionType(memberAccess, nestedUdt);
                     _semanticInfo.MarkTypeReference(memberAccess);
-                    return nestedUdt;
+                    return new UserDefinedType { Name = nestedType.Name, Symbol = nestedType };
                 }
             }
         }
@@ -2411,12 +2409,10 @@ internal partial class TypeChecker
     {
         if (typeSym.TypeKind == TypeKind.Enum)
         {
-            var enumType = new UserDefinedType { Name = typeSym.Name, Symbol = typeSym };
             var enumMember = typeSym.Fields.FirstOrDefault(f => f.Name == memberAccess.Member);
-            _semanticInfo.SetExpressionType(memberAccess, enumType);
             if (enumMember != null)
                 _semanticInfo.SetMemberAccessResolution(memberAccess, typeSym, enumMember);
-            return enumType;
+            return new UserDefinedType { Name = typeSym.Name, Symbol = typeSym };
         }
 
         if (typeSym.TypeKind == TypeKind.Union)
@@ -2424,10 +2420,8 @@ internal partial class TypeChecker
             var caseSymbol = typeSym.UnionCases.FirstOrDefault(c => c.Name == memberAccess.Member);
             if (caseSymbol != null)
             {
-                var caseType = new UserDefinedType { Name = caseSymbol.Name, Symbol = caseSymbol };
-                _semanticInfo.SetExpressionType(memberAccess, caseType);
                 _semanticInfo.SetMemberAccessResolution(memberAccess, typeSym, caseSymbol);
-                return caseType;
+                return new UserDefinedType { Name = caseSymbol.Name, Symbol = caseSymbol };
             }
 
             AddError(
@@ -2472,9 +2466,7 @@ internal partial class TypeChecker
             if (method != null)
             {
                 _semanticInfo.SetMemberAccessResolution(memberAccess, typeSym, method);
-                var funcType = FunctionType.FromParameters(method.Parameters, method.ReturnType);
-                _semanticInfo.SetExpressionType(memberAccess, funcType);
-                return funcType;
+                return FunctionType.FromParameters(method.Parameters, method.ReturnType);
             }
 
             // Check for non-generic nested type access (Outer.Inner). Generic nested types
@@ -2484,10 +2476,8 @@ internal partial class TypeChecker
             if (nestedType != null && !nestedType.IsGeneric
                 && (ignoreQualifierGuard || !ReferenceEquals(memberAccess, _currentMemberAccessQualifier)))
             {
-                var nestedUdt = new UserDefinedType { Name = nestedType.Name, Symbol = nestedType };
-                _semanticInfo.SetExpressionType(memberAccess, nestedUdt);
                 _semanticInfo.MarkTypeReference(memberAccess);
-                return nestedUdt;
+                return new UserDefinedType { Name = nestedType.Name, Symbol = nestedType };
             }
 
             // The STATIC arm of the CLR receiver family: `DateTime.max_value`,
@@ -2500,10 +2490,7 @@ internal partial class TypeChecker
             if (typeSym.ClrType != null)
             {
                 if (ClrMemberTypeFromReflection(memberAccess, typeSym.ClrType) is { } staticMemberType)
-                {
-                    _semanticInfo.SetExpressionType(memberAccess, staticMemberType);
                     return staticMemberType;
-                }
 
                 // Reflection can PROVE the name is on neither half of the surface, and when it can,
                 // falling through left a typo to come back as CS0117 behind SPY0908 — a compiler-bug
