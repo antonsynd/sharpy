@@ -126,7 +126,7 @@ internal sealed class SourceGeneratorValidator : SemanticValidatorBase
             // Overloads of 'generate' are not supported — pick the second
             // occurrence as the offending location.
             ReportAtName(
-                context, generateMethods[1],
+                context, generateMethods[^1],
                 $"Source generator class '{typeSymbol.Name}' must declare exactly one 'generate' method; " +
                 $"found {generateMethods.Count} overloads.",
                 DiagnosticCodes.Validation.InvalidGeneratorSignature);
