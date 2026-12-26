@@ -29,7 +29,7 @@ One lane, and its order is binding: W0, then the groups G1 to G7 in the order be
 
 ## Census edits
 
-Every edit of a test file, with its letter; five files, +19 −13. Paths are below `src/Sharpy.Compiler.Tests/`, lines @ 79f3e3d0e. Nothing else outside `src/Sharpy.Compiler/` changes. Read against the text of D3 in `docs/process/plans/plan-fc5ee1.md` and the owner's words (https://github.com/antonsynd/sharpy/pull/2935#issuecomment-8049990499): every edit fits (a), (b), (c) or (f); none needs (d) or (e), and none goes beyond.
+Every edit of a test file, with its letter; five files, +19 −13. Paths are below `src/Sharpy.Compiler.Tests/`, lines @ 79f3e3d0e. Nothing else outside `src/Sharpy.Compiler/` changes. Read against the text of D3 in `docs/process/plans/plan-fc5ee1.md` and the owner's words for plan-607bbb (https://github.com/antonsynd/sharpy/pull/2935#issuecomment-8049990499; for this slice: Q5): every edit fits (a), (b), (c) or (f); none needs (d) or (e), and none goes beyond.
 
 | Commit | File | Edit | Letter |
 |---|---|---|---|
@@ -57,12 +57,12 @@ prints `M` on the five files of this table, `M` on `EmittedCodeIdentityTests.cs`
 
 ## Scans: old place, new place
 
-For each scan the defect it looks for was planted at the base in the old place, and at the tip in the helper and in a new caller of it. The plants were read from the source tree or a copy of it; each group planted its own candidates at its own tip. T5 repeats the table on the final tree.
+For each scan the defect it looks for was planted at the base in the old place, and at the tip in the helper and in a new caller of it. The plants were read from the source tree or a copy of it; each group planted its own candidates at its own tip. T7 repeats the table on the final tree.
 
 | Scan | Base, old place | Helper or merged method | New caller |
 |---|---|---|---|
 | `DiagnosticInterpolationScanTests` (goes by the ending of a name) | red | red: `TryRefuseBuiltinExceptionMember`, `ReportAbsentMember`, `InstanceMethodType`, `LeadingSelfCount`, `ValueMemberOf`, the four type locals of G2.1, `ResolveTypeTestOperand`, `WrapNullConditionalCall`, `ReportStrictOptional`, the helpers of G3, G4, G5, G6 and `Record` of G7.1 | red |
-| `BuiltinTypeNameComparisonScanTests` | red | **not seen** in `TryRefuseBuiltinExceptionMember` (G1.2); red in the helpers of G3, G5 and G6 | red |
+| `BuiltinTypeNameComparisonScanTests` | red | **not seen** in `TryRefuseBuiltinExceptionMember` (G1.2) and `ReportAbsentMember` (G1.3); red in the helpers of G3, G5 and G6 | red |
 | `SemanticDisplayKeyScanTests` | red | **not seen** in `ReportAbsentMember` (G1.3) and the refusal of G1.2; red in the helpers of G3, G5 and G6 | red in G1 and G6; not proven per site in G5; not planted in G3 |
 | `NameResolutionDifferentialTests`, the lookup census | red | red | red (not planted for G4) |
 | `DispatchSiteInventoryTests`, switches and bare callees | red | red | red |
@@ -75,7 +75,7 @@ For each scan the defect it looks for was planted at the base in the old place, 
 | `LogicalResultSteerMatrixTests` | green with one of two arms planted | red: one arm is left, it sees more | red (G6) |
 | the binder roster of the name-resolution tests (`TryDefine`, G2.2) | not planted | red | - |
 
-**Two silent cases, accepted.** Both helpers receive only a finished string, which D4 allows, and the scans still see every caller: a comparison of a type's name inside `TryRefuseBuiltinExceptionMember`, a display name as a key inside `ReportAbsentMember`. A third gap is older: a display name that is a key only inside `TryAdd` (G5.10) is not seen, and never was. The interpolation scan sees `{first.Type}` in G6.2 and `{returnType}` in G7.5, which it did not see under their old names; `{actual}` and `{expectedReturn}` in G7 it sees at neither.
+**Two helpers out of sight of two scans, accepted.** `TryRefuseBuiltinExceptionMember` and `ReportAbsentMember` receive only a finished string, which D4 allows, so neither a comparison of a type's name nor a display name as a key is seen inside either: four silent pairs. The scans still see every caller. Another gap is older: a display name that is a key only inside `TryAdd` (G5.10) is not seen, and never was. The interpolation scan sees `{first.Type}` in G6.2 and `{returnType}` in G7.5, which it did not see under their old names; `{actual}` and `{expectedReturn}` in G7 it sees at neither.
 
 ## The gate of a commit
 
@@ -105,7 +105,7 @@ What no run of this slice shows. For these the evidence is reading, or a measure
 - **Stack depth and allocation.** No record holds them. They were measured apart, once, on the joined lane (coverage file); no test guards them.
 - **Order.** The order of two reports that no input draws together. G5.4-m1 binds all overloads before it checks the first; the recorder sees that in the scopes and the binding ledger of three `heapq` programs, and no input shows two reports change places. The one program known to show it ends in an internal error, at the base too, and is no input.
 - **Unreached statements.** Those a commit replaces are in the coverage file with an account each: dead by proof, which is a reading, or not found.
-- **Seen by the recorder, by no output.** Mutants G1.3-m5, G1.8-m3, G2.6-m1, G3.1-m1, G3.2-m2, G3.5-m2 and G5.4-m1 change facts, IR or the debug log only. That no CLI command shows them on an input is inferred from the channels; the language server or a later pass may.
+- **Seen by the recorder, by few outputs.** Mutants G1.3-m5, G1.8-m3, G2.6-m1, G3.1-m1, G3.2-m2, G3.5-m2 and G5.4-m1 change facts, IR or the debug log only. `sharpyc emit hover` shows G3.1-m1 (r302, `over` in `over("a")`: the signature of the first overload) and G3.2-m2 (r305, the lambda: `<?>`). It does not show G1.8-m3 on r362, nor G2.6-m1 on 21 names of r292; the other three were not tried.
 - **Seen by few inputs.** All 209 mutants are seen, G1.3-m5 only by 8 programs of the leg `limits`: past the error limit the report is dropped, and then only the mark that G1.3 leaves with its caller is there. A partial recording without that leg misses it.
 - **A referenced assembly.** A program of the recorder cannot name one. So the arms that need an F# library, a method with a parameter named `self`, a formal of type `Optional<T>` or an assembly with a missing dependency run on no input: the rows NOT FOUND of the coverage file.
 - **A warm build with an overloaded import** (#2114): the legs `warm` and `edited` do not hold this shape as a program that works.
