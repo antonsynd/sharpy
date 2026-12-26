@@ -3208,23 +3208,10 @@ internal partial class TypeChecker
                         code: DiagnosticCodes.Semantic.DelegateErasedDefaults,
                         span: call.Span);
                 }
-                else if (hasVariadic)
-                {
-                    AddError($"Function expects at least {requiredCount} arguments but got {totalArgCount}",
-                        call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                        span: call.Span);
-                }
-                else if (ft.OptionalParameterCount > 0 && requiredCount != paramTypes.Count)
-                {
-                    AddError($"Function expects {requiredCount} to {paramTypes.Count} arguments but got {totalArgCount}",
-                        call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                        span: call.Span);
-                }
                 else
                 {
-                    AddError($"Function expects {paramTypes.Count} arguments but got {totalArgCount}",
-                        call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                        span: call.Span);
+                    ReportWrongArgumentCount(call, requiredCount: requiredCount, totalCount: paramTypes.Count,
+                        isVariadic: hasVariadic, argumentCount: totalArgCount);
                 }
             }
             else
@@ -3268,6 +3255,17 @@ internal partial class TypeChecker
         // A function-typed value's declared return type can still name a type parameter no scope declares (a builtin bound
         // as a function value, called with an Unknown argument) — same seam as the symbol routes.
         return WrapNullConditionalCall(call, FinalizeCallReturnType(returnType), nullConditionalOnOptional);
+    }
+
+    /// <summary>SPY0224 at the call: how many arguments the callee takes, and how many it got.</summary>
+    private void ReportWrongArgumentCount(
+        FunctionCall call, int requiredCount, int totalCount, bool isVariadic, int argumentCount)
+    {
+        var expected = isVariadic ? $"at least {requiredCount}"
+            : requiredCount == totalCount ? $"{totalCount}"
+            : $"{requiredCount} to {totalCount}";
+        AddError($"Function expects {expected} arguments but got {argumentCount}",
+            call, code: DiagnosticCodes.Semantic.WrongArgumentCount);
     }
 
     /// <summary>
@@ -3318,24 +3316,8 @@ internal partial class TypeChecker
         var tooMany = !hasVariadicParam && totalArgCount > totalParamCount;
         if (tooFew || tooMany || tooManyPositional)
         {
-            if (hasVariadicParam)
-            {
-                AddError($"Function expects at least {requiredParamCount} arguments but got {totalArgCount}",
-                    call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                    span: call.Span);
-            }
-            else if (requiredParamCount == totalParamCount)
-            {
-                AddError($"Function expects {totalParamCount} arguments but got {totalArgCount}",
-                    call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                    span: call.Span);
-            }
-            else
-            {
-                AddError($"Function expects {requiredParamCount} to {totalParamCount} arguments but got {totalArgCount}",
-                    call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                    span: call.Span);
-            }
+            ReportWrongArgumentCount(call, requiredCount: requiredParamCount, totalCount: totalParamCount,
+                isVariadic: hasVariadicParam, argumentCount: totalArgCount);
         }
         else
         {
