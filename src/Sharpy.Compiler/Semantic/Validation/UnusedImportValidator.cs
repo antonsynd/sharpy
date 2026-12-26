@@ -134,6 +134,7 @@ internal class UnusedImportValidator : ValidatingAstWalker
 
     public override void VisitInterfaceDef(InterfaceDef node)
     {
+        CollectDecoratorNames(node.Decorators);
         foreach (var baseIface in node.BaseInterfaces)
             CollectReferencesFromTypeAnnotation(baseIface);
         CollectReferencesFromTypeParameters(node.TypeParameters);
