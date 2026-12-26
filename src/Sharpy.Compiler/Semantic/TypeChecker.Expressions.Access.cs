@@ -119,6 +119,19 @@ internal partial class TypeChecker
         return true;
     }
 
+    /// <summary>
+    /// SPY0203 for a member <paramref name="owner"/> (<c>Type 'X'</c>, <c>Module 'm'</c>) does not have:
+    /// the near-miss spelling, when there is one, then the <paramref name="remedy"/>.
+    /// </summary>
+    private void ReportAbsentMember(MemberAccess memberAccess, string owner, string? suggestion, string remedy = "")
+    {
+        var message = $"{owner} has no member '{memberAccess.Member}'";
+        if (suggestion != null)
+            message += $". Did you mean '{suggestion}'?";
+        AddError(message + remedy,
+            memberAccess, code: DiagnosticCodes.Semantic.UndefinedMember, data: SuggestionData(suggestion));
+    }
+
     private SemanticType CheckMemberAccessCore(MemberAccess memberAccess)
     {
         // Trailing-dot recovery (#1360): the parser produced a MemberAccess with Member = ""
@@ -479,14 +492,8 @@ internal partial class TypeChecker
                 return SemanticType.Unknown;
             }
 
-            var moduleMemberMessage = $"Module '{moduleSymbol.Name}' has no member '{memberAccess.Member}'";
-            var moduleMemberSuggestion = FindModuleMemberSuggestion(memberAccess.Member, moduleSymbol);
-            if (moduleMemberSuggestion != null)
-                moduleMemberMessage += $". Did you mean '{moduleMemberSuggestion}'?";
-            AddError(moduleMemberMessage,
-                memberAccess.LineStart, memberAccess.ColumnStart, code: DiagnosticCodes.Semantic.UndefinedMember,
-                span: memberAccess.Span,
-                data: SuggestionData(moduleMemberSuggestion));
+            ReportAbsentMember(memberAccess, $"Module '{moduleSymbol.Name}'",
+                FindModuleMemberSuggestion(memberAccess.Member, moduleSymbol));
             MarkExpressionAsErrorRecovery(memberAccess,
                 ErrorRecoveryReason.AlreadyReported("the module has no such member (SPY0203)"));
             return SemanticType.Unknown;
@@ -539,16 +546,7 @@ internal partial class TypeChecker
                     if (TryReportUnmappedCollectionVerb(memberAccess, memberLookupType, udt.Symbol.Name))
                         return SemanticType.Unknown;
 
-                    var absentMessage =
-                        $"Type '{udt.Symbol.Name}' has no member '{memberAccess.Member}'";
-                    if (clrSuggestion != null)
-                        absentMessage += $". Did you mean '{clrSuggestion}'?";
-
-                    AddError(absentMessage,
-                        memberAccess.LineStart, memberAccess.ColumnStart,
-                        code: DiagnosticCodes.Semantic.UndefinedMember,
-                        span: memberAccess.Span,
-                        data: SuggestionData(clrSuggestion));
+                    ReportAbsentMember(memberAccess, $"Type '{udt.Symbol.Name}'", clrSuggestion);
                     return SemanticType.Unknown;
                 }
 
@@ -742,18 +740,8 @@ internal partial class TypeChecker
             if (TryResolveInheritedClrMember(memberAccess, udt.Symbol) is { } inheritedClrMember)
                 return inheritedClrMember;
 
-            var typeMemberMessage = $"Type '{memberLookupType.GetDisplayName()}' has no member '{effectiveMember}'";
-            string? typeMemberSuggestion = null;
-            if (udt.Symbol != null)
-            {
-                typeMemberSuggestion = FindMemberSuggestion(effectiveMember, udt.Symbol);
-                if (typeMemberSuggestion != null)
-                    typeMemberMessage += $". Did you mean '{typeMemberSuggestion}'?";
-            }
-            AddError(typeMemberMessage,
-                memberAccess.LineStart, memberAccess.ColumnStart, code: DiagnosticCodes.Semantic.UndefinedMember,
-                span: memberAccess.Span,
-                data: SuggestionData(typeMemberSuggestion));
+            ReportAbsentMember(memberAccess, $"Type '{memberLookupType.GetDisplayName()}'",
+                FindMemberSuggestion(effectiveMember, udt.Symbol));
         }
 
         // Handle named tuple element access: pos.x, pos.y
@@ -922,23 +910,14 @@ internal partial class TypeChecker
             if (TryReportUnmappedCollectionVerb(memberAccess, memberLookupType, memberLookupType.GetDisplayName()))
                 return SemanticType.Unknown;
 
-            var absentOnBuiltin =
-                $"Type '{memberLookupType.GetDisplayName()}' has no member '{memberAccess.Member}'";
-            if (builtinSuggestion != null)
-                absentOnBuiltin += $". Did you mean '{builtinSuggestion}'?";
-
             // `object` is the one receiver whose remedy is not a spelling fix: the member usually
             // exists on the value's real type and the reference needs the compiler to be told what
             // that is. Narrowing is what Sharpy offers for it, and it works on this receiver today
             // (`if isinstance(o, int):` gives the branch an `int`).
-            if (IsObjectReceiver(memberLookupType))
-                absentOnBuiltin += ". Narrow the receiver first (if isinstance(x, SomeType):)";
-
-            AddError(absentOnBuiltin,
-                memberAccess.LineStart, memberAccess.ColumnStart,
-                code: DiagnosticCodes.Semantic.UndefinedMember,
-                span: memberAccess.Span,
-                data: SuggestionData(builtinSuggestion));
+            ReportAbsentMember(memberAccess, $"Type '{memberLookupType.GetDisplayName()}'", builtinSuggestion,
+                remedy: IsObjectReceiver(memberLookupType)
+                    ? ". Narrow the receiver first (if isinstance(x, SomeType):)"
+                    : "");
             return SemanticType.Unknown;
         }
 
@@ -1042,15 +1021,7 @@ internal partial class TypeChecker
         // same question, and so the same answer, a direct receiver of that ancestor would get.
         if (ClrReflectionProvesMemberAbsent(InstantiatedTypeOf(ancestor), member, out var suggestion))
         {
-            var absentMessage = $"Type '{receiver.Name}' has no member '{member}'";
-            if (suggestion != null)
-                absentMessage += $". Did you mean '{suggestion}'?";
-
-            AddError(absentMessage,
-                memberAccess.LineStart, memberAccess.ColumnStart,
-                code: DiagnosticCodes.Semantic.UndefinedMember,
-                span: memberAccess.Span,
-                data: SuggestionData(suggestion));
+            ReportAbsentMember(memberAccess, $"Type '{receiver.Name}'", suggestion);
             return SemanticType.Unknown;
         }
 
@@ -2644,15 +2615,7 @@ internal partial class TypeChecker
                         new UserDefinedType { Name = typeSym.Name, Symbol = typeSym },
                         memberAccess.Member, out var staticSuggestion))
                 {
-                    var staticAbsentMessage = $"Type '{typeSym.Name}' has no member '{memberAccess.Member}'";
-                    if (staticSuggestion != null)
-                        staticAbsentMessage += $". Did you mean '{staticSuggestion}'?";
-
-                    AddError(staticAbsentMessage,
-                        memberAccess.LineStart, memberAccess.ColumnStart,
-                        code: DiagnosticCodes.Semantic.UndefinedMember,
-                        span: memberAccess.Span,
-                        data: SuggestionData(staticSuggestion));
+                    ReportAbsentMember(memberAccess, $"Type '{typeSym.Name}'", staticSuggestion);
                     return SemanticType.Unknown;
                 }
 
