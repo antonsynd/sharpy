@@ -718,6 +718,19 @@ Not candidates yet: no skeptic has read them for that purpose. "Checked" means t
 - `TypeChecker.Expressions.Literals.cs:858-864`, the refusal of a static format spec (A7.4, net 9 with it, 4 without).
 - `TypeChecker.Expressions.cs:1514-1532`, the synthetic module of a .NET namespace (A3.2, 6).
 
+**Left by this slice in its own six files.** Found by `/simplify` on the landed tree (four readers, by reading only, lines @ 8da15b3c0). None is a defect. Not applied: each would be a new candidate without skeptics, mutants and coverage (D2), and the tip would no longer be the tree that was measured. About 35 lines.
+
+- `Access.Calls.cs:6560-6567`, a copy of `UnwrapOneNullableLayer` (G2.12), 3 lines; three readers named it.
+- `Access.Lambdas.cs:544-571`, the leading `self` by hand (G1.4), 2 to 6 lines. Keep the `LookupBySpelling(funcId)` call: the N6 census names it.
+- `Access.cs:1822-1826`, a copy of `ReferenceSignatureOf`; keep the return type first (the trap of G1.4).
+- `Access.Calls.cs:2134-2170`, `position` and `derived` of `TryReportSameArgumentRefusal` can be derived, 9 lines. Trap: for a repeated keyword the dictionary keeps the last type that is not null, `kwarg` is the first match.
+- `Access.Calls.cs:2636-2684`, `:2781-2784`: `FinalizeCallReturnType` could move into `CloseGenericCall`, 6 lines.
+- `Access.Calls.Construction.cs:97` and `Access.Calls.cs:2611`: the spread refusal of an initializer set is asked in two arms on each route; once before the branch does.
+- `Access.Calls.Clr.cs:850-854`, `:915`, `Access.Calls.Construction.cs:446`: locals left over from removed tests, 5 lines. `Access.Calls.cs:3280`, `:3300`: the variadic question asked twice, 1 line.
+- `Access.Calls.Overloads.cs:2722`, the flag `openMatchesAny` of `SignatureSatisfiesTarget`, passed by one caller of four; `Access.Calls.cs:1427`, the flag `leaveConversionsToOverloads`, two questions in one method.
+- `Access.Calls.cs:3485`, `:3503`, two reports of SPY0234 with one text; `Access.Calls.Construction.cs:123`, `Access.Calls.cs:1111`, `:5887`, three copies of `InitializerOverloadsOf`; `Access.cs:1034-1038` against `InstantiatedInterfaceType` (`TypeChecker.Definitions.cs:1462`).
+- Outside the six files: `TypeChecker.Expressions.cs:468` and `TypeChecker.Expressions.Operators.cs:2464-2469`, copies of `UnwrapOneNullableLayer`; `TypeChecker.Expressions.Literals.cs:993-997`, a copy of `ReportStrictOptional`.
+
 **The other `TypeChecker*.cs` files**
 
 - Reading: the overload of W0 serves more calls whose line, column and span come from one node: about 36 to 39 in `TypeChecker.Statements*.cs`, 31 to 35 in `TypeChecker.Expressions.Operators.cs`, 24 to 27 in `TypeChecker.Definitions*.cs`, 25 in the patterns, 19 each in `TypeChecker.Expressions.cs` and `TypeChecker.Utilities.cs`, 12 in the literals.
