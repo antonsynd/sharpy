@@ -119,6 +119,19 @@ internal partial class TypeChecker
         return true;
     }
 
+    /// <summary>
+    /// SPY0203 for a member <paramref name="owner"/> (<c>Type 'X'</c>, <c>Module 'm'</c>) does not have:
+    /// the near-miss spelling, when there is one, then the <paramref name="remedy"/>.
+    /// </summary>
+    private void ReportAbsentMember(MemberAccess memberAccess, string owner, string? suggestion, string remedy = "")
+    {
+        var message = $"{owner} has no member '{memberAccess.Member}'";
+        if (suggestion != null)
+            message += $". Did you mean '{suggestion}'?";
+        AddError(message + remedy,
+            memberAccess, code: DiagnosticCodes.Semantic.UndefinedMember, data: SuggestionData(suggestion));
+    }
+
     private SemanticType CheckMemberAccessCore(MemberAccess memberAccess)
     {
         // Trailing-dot recovery (#1360): the parser produced a MemberAccess with Member = ""
@@ -479,16 +492,8 @@ internal partial class TypeChecker
                 return SemanticType.Unknown;
             }
 
-            var moduleMemberMessage = $"Module '{moduleSymbol.Name}' has no member '{memberAccess.Member}'";
-            var moduleMemberSuggestion = FindModuleMemberSuggestion(memberAccess.Member, moduleSymbol);
-            if (moduleMemberSuggestion != null)
-                moduleMemberMessage += $". Did you mean '{moduleMemberSuggestion}'?";
-            AddError(moduleMemberMessage,
-                memberAccess.LineStart, memberAccess.ColumnStart, code: DiagnosticCodes.Semantic.UndefinedMember,
-                span: memberAccess.Span,
-                data: SuggestionData(moduleMemberSuggestion));
-            MarkExpressionAsErrorRecovery(memberAccess,
-                ErrorRecoveryReason.AlreadyReported("the module has no such member (SPY0203)"));
+            ReportAbsentMember(memberAccess, $"Module '{moduleSymbol.Name}'",
+                FindModuleMemberSuggestion(memberAccess.Member, moduleSymbol));
             return SemanticType.Unknown;
         }
 
@@ -524,17 +529,8 @@ internal partial class TypeChecker
 
                 // Refuse CLR-only members on builtin exception receivers before
                 // falling through to the absence proof or permissive channel (#1515).
-                if (Discovery.BuiltinExceptionSurface.IsRefusedMember(udt.Symbol.ClrType, memberAccess.Member))
-                {
-                    var steer = Discovery.BuiltinExceptionSurface.RefusalSteer(memberAccess.Member);
-                    AddError(
-                        $"'{memberAccess.Member}' is not part of the Python exception surface of " +
-                        $"'{udt.Symbol.Name}'; {steer}",
-                        memberAccess.LineStart, memberAccess.ColumnStart,
-                        code: DiagnosticCodes.Semantic.BuiltinExceptionClrMemberRefused,
-                        span: memberAccess.Span);
+                if (TryRefuseBuiltinExceptionMember(memberAccess, udt.Symbol.ClrType, udt.Symbol.Name))
                     return SemanticType.Unknown;
-                }
 
                 // Reflection can sometimes PROVE the member does not exist, and when it can, falling
                 // back to codegen only defers the failure into an internal error: `sb.no_such_xyz()`
@@ -548,16 +544,7 @@ internal partial class TypeChecker
                     if (TryReportUnmappedCollectionVerb(memberAccess, memberLookupType, udt.Symbol.Name))
                         return SemanticType.Unknown;
 
-                    var absentMessage =
-                        $"Type '{udt.Symbol.Name}' has no member '{memberAccess.Member}'";
-                    if (clrSuggestion != null)
-                        absentMessage += $". Did you mean '{clrSuggestion}'?";
-
-                    AddError(absentMessage,
-                        memberAccess.LineStart, memberAccess.ColumnStart,
-                        code: DiagnosticCodes.Semantic.UndefinedMember,
-                        span: memberAccess.Span,
-                        data: SuggestionData(clrSuggestion));
+                    ReportAbsentMember(memberAccess, $"Type '{udt.Symbol.Name}'", clrSuggestion);
                     return SemanticType.Unknown;
                 }
 
@@ -748,24 +735,11 @@ internal partial class TypeChecker
             // on a direct `List[int]` receiver takes the permissive channel and runs. This resolves the
             // ancestor's surface at the base clause's written arguments, and falls back to the same
             // #1141 absence proof a direct receiver of that ancestor would face.
-            if (TryResolveInheritedClrMember(memberAccess, udt.Symbol, Array.Empty<SemanticType>())
-                is { } inheritedClrMember)
-            {
+            if (TryResolveInheritedClrMember(memberAccess, udt.Symbol) is { } inheritedClrMember)
                 return inheritedClrMember;
-            }
 
-            var typeMemberMessage = $"Type '{memberLookupType.GetDisplayName()}' has no member '{effectiveMember}'";
-            string? typeMemberSuggestion = null;
-            if (udt.Symbol != null)
-            {
-                typeMemberSuggestion = FindMemberSuggestion(effectiveMember, udt.Symbol);
-                if (typeMemberSuggestion != null)
-                    typeMemberMessage += $". Did you mean '{typeMemberSuggestion}'?";
-            }
-            AddError(typeMemberMessage,
-                memberAccess.LineStart, memberAccess.ColumnStart, code: DiagnosticCodes.Semantic.UndefinedMember,
-                span: memberAccess.Span,
-                data: SuggestionData(typeMemberSuggestion));
+            ReportAbsentMember(memberAccess, $"Type '{memberLookupType.GetDisplayName()}'",
+                FindMemberSuggestion(effectiveMember, udt.Symbol));
         }
 
         // Handle named tuple element access: pos.x, pos.y
@@ -886,7 +860,8 @@ internal partial class TypeChecker
 
         // Refuse CLR-only members on builtin exception receivers before the BCL bridge
         // resolves them — both snake_case and verbatim spellings (#1515).
-        if (TryRefuseBuiltinExceptionMember(memberAccess, memberLookupType))
+        if (memberLookupType is BuiltinType { ClrType: { } builtinClrType }
+            && TryRefuseBuiltinExceptionMember(memberAccess, builtinClrType, memberLookupType.GetDisplayName()))
             return SemanticType.Unknown;
 
         // Intentional Unknown without error for non-UserDefinedType member access:
@@ -933,23 +908,14 @@ internal partial class TypeChecker
             if (TryReportUnmappedCollectionVerb(memberAccess, memberLookupType, memberLookupType.GetDisplayName()))
                 return SemanticType.Unknown;
 
-            var absentOnBuiltin =
-                $"Type '{memberLookupType.GetDisplayName()}' has no member '{memberAccess.Member}'";
-            if (builtinSuggestion != null)
-                absentOnBuiltin += $". Did you mean '{builtinSuggestion}'?";
-
             // `object` is the one receiver whose remedy is not a spelling fix: the member usually
             // exists on the value's real type and the reference needs the compiler to be told what
             // that is. Narrowing is what Sharpy offers for it, and it works on this receiver today
             // (`if isinstance(o, int):` gives the branch an `int`).
-            if (IsObjectReceiver(memberLookupType))
-                absentOnBuiltin += ". Narrow the receiver first (if isinstance(x, SomeType):)";
-
-            AddError(absentOnBuiltin,
-                memberAccess.LineStart, memberAccess.ColumnStart,
-                code: DiagnosticCodes.Semantic.UndefinedMember,
-                span: memberAccess.Span,
-                data: SuggestionData(builtinSuggestion));
+            ReportAbsentMember(memberAccess, $"Type '{memberLookupType.GetDisplayName()}'", builtinSuggestion,
+                remedy: IsObjectReceiver(memberLookupType)
+                    ? ". Narrow the receiver first (if isinstance(x, SomeType):)"
+                    : "");
             return SemanticType.Unknown;
         }
 
@@ -1020,13 +986,9 @@ internal partial class TypeChecker
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The substitution is what distinguishes this from a plain "look on the base too": the ancestor's
-    /// discovered members are built ONCE from the open definition and shared by every instantiation, so
-    /// <c>List[T].Add(T)</c> is the same <see cref="FunctionSymbol"/> for <c>IntList</c> and for
-    /// <c>StrList</c>. Typing the member at the receiver's inherited arguments means composing the base
-    /// chain's maps, which <see cref="GenericInstantiationWalker.FindClrAncestor"/> does; the composition
-    /// is why <c>class A(B[int])</c> over <c>class B[T](C[T])</c> reaches <c>C[int]</c> and not
-    /// <c>C[T]</c>.
+    /// Typing the member at the receiver's inherited arguments means composing the base chain's maps,
+    /// which <see cref="GenericInstantiationWalker.FindClrAncestor"/> does; the composition is why
+    /// <c>class A(B[int])</c> over <c>class B[T](C[T])</c> reaches <c>C[int]</c> and not <c>C[T]</c>.
     /// </para>
     /// <para>
     /// Falling through to the permissive channel rather than to the caller's refusal is deliberate and
@@ -1036,75 +998,28 @@ internal partial class TypeChecker
     /// spelling of a reference the direct spelling accepts is the defect #1409 reported.
     /// </para>
     /// </remarks>
-    private SemanticType? TryResolveInheritedClrMember(
-        MemberAccess memberAccess, TypeSymbol receiver, IReadOnlyList<SemanticType> receiverTypeArguments)
+    private SemanticType? TryResolveInheritedClrMember(MemberAccess memberAccess, TypeSymbol receiver)
     {
-        // The receiver's own CLR surface is the caller's business (the gate this method sits behind).
-        if (receiver.ClrType != null)
-            return null;
-
         var ancestor = GenericInstantiationWalker.FindClrAncestor(
-            receiver, receiverTypeArguments, SemanticBinding, _typeResolver);
+            receiver, Array.Empty<SemanticType>(), SemanticBinding, _typeResolver);
         if (ancestor == null)
             return null;
 
+        // The caller's hierarchy walks have already answered for a member DISCOVERED into the ancestor's
+        // symbol: they read the same base chain.
         var definition = ancestor.Definition;
-        var typeArgs = ancestor.TypeArguments.ToList();
-        SemanticType Substitute(SemanticType t) =>
-            definition.TypeParameters.Count > 0 && definition.TypeParameters.Count == typeArgs.Count
-                ? SubstituteTypeParameters(t, definition.TypeParameters, typeArgs, substituteNamedUserTypes: true)
-                : t;
-
         var member = memberAccess.Member;
 
-        var inheritedProperty = definition.FindOwnProperty(member);
-        if (inheritedProperty != null)
-            return Substitute(inheritedProperty.Type);
-
-        var inheritedMethod = definition.Methods.FirstOrDefault(m => m.Name == member);
-        if (inheritedMethod != null)
-        {
-            var selfOffset = inheritedMethod.Parameters.Count > 0
-                && inheritedMethod.Parameters[0].Name == PythonNames.Self
-                ? 1 : 0;
-            var substitutedParams = inheritedMethod.Parameters
-                .Select(p => p with { Type = Substitute(p.Type) })
-                .ToList();
-            return FunctionType.FromParameters(
-                substitutedParams, Substitute(inheritedMethod.ReturnType), skipLeading: selfOffset);
-        }
-
-        var inheritedField = definition.Fields.FirstOrDefault(f => f.Name == member);
-        if (inheritedField != null)
-            return Substitute(GetVariableType(inheritedField));
-
         // Refuse inherited CLR-only members on builtin exception ancestors (#1515).
-        if (definition.ClrType != null
-            && Discovery.BuiltinExceptionSurface.IsRefusedMember(definition.ClrType, member))
-        {
-            var steer = Discovery.BuiltinExceptionSurface.RefusalSteer(member);
-            AddError(
-                $"'{member}' is not part of the Python exception surface of '{receiver.Name}'; {steer}",
-                memberAccess.LineStart, memberAccess.ColumnStart,
-                code: DiagnosticCodes.Semantic.BuiltinExceptionClrMemberRefused,
-                span: memberAccess.Span);
+        if (TryRefuseBuiltinExceptionMember(memberAccess, definition.ClrType!, receiver.Name))
             return SemanticType.Unknown;
-        }
 
         // Nothing discovered on the ancestor. The #1141 absence proof decides between a refusal and the
         // permissive channel, measured against the ancestor instantiated at the written arguments — the
         // same question, and so the same answer, a direct receiver of that ancestor would get.
         if (ClrReflectionProvesMemberAbsent(InstantiatedTypeOf(ancestor), member, out var suggestion))
         {
-            var absentMessage = $"Type '{receiver.Name}' has no member '{member}'";
-            if (suggestion != null)
-                absentMessage += $". Did you mean '{suggestion}'?";
-
-            AddError(absentMessage,
-                memberAccess.LineStart, memberAccess.ColumnStart,
-                code: DiagnosticCodes.Semantic.UndefinedMember,
-                span: memberAccess.Span,
-                data: SuggestionData(suggestion));
+            ReportAbsentMember(memberAccess, $"Type '{receiver.Name}'", suggestion);
             return SemanticType.Unknown;
         }
 
@@ -1115,7 +1030,7 @@ internal partial class TypeChecker
         // the permissive channel, so an inherited CLR member is typed rather than Unknown (#1640).
         if (ClrReceiverTypeOf(InstantiatedTypeOf(ancestor), requireUndiscoveredSurface: false) is { } ancestorClrType
             && ClrMemberTypeFromReflection(memberAccess, ancestorClrType) is { } reflectedInherited)
-            return Substitute(reflectedInherited);
+            return SubstituteMemberForReceiver(definition, ancestor.TypeArguments, definition, reflectedInherited);
 
         // Unreachable for a typed receiver: the ancestor either has no CLR type (no
         // ClrReceiverTypeOf) or ClrMemberTypeFromReflection already answered it — typed, or
@@ -1761,30 +1676,20 @@ internal partial class TypeChecker
 
     /// <summary>
     /// Returns true (and emits SPY0215) when <paramref name="memberAccess"/> references a CLR-only
-    /// member on a builtin exception receiver — both snake_case and verbatim spellings, on both
-    /// <c>BuiltinType</c> and <c>UserDefinedType</c> receivers whose CLR type is a builtin exception
-    /// (#1515). The check covers reads, writes, and calls because every resolution route converges
-    /// through <see cref="CheckMemberAccessCore"/>.
+    /// member on a builtin exception receiver, in either spelling (#1515); <paramref name="clrType"/> is
+    /// the receiver's own CLR type or its nearest CLR ancestor's. The check covers reads, writes, and
+    /// calls because every resolution route converges through <see cref="CheckMemberAccessCore"/>.
     /// </summary>
-    private bool TryRefuseBuiltinExceptionMember(MemberAccess memberAccess, SemanticType receiverType)
+    private bool TryRefuseBuiltinExceptionMember(MemberAccess memberAccess, Type clrType, string receiverName)
     {
-        var clrType = receiverType switch
-        {
-            BuiltinType bt => bt.ClrType,
-            UserDefinedType udt => (udt.Symbol as TypeSymbol)?.ClrType,
-            _ => null
-        };
-
-        if (clrType == null || !Discovery.BuiltinExceptionSurface.IsRefusedMember(clrType, memberAccess.Member))
+        if (!Discovery.BuiltinExceptionSurface.IsRefusedMember(clrType, memberAccess.Member))
             return false;
 
         var steer = Discovery.BuiltinExceptionSurface.RefusalSteer(memberAccess.Member);
         AddError(
             $"'{memberAccess.Member}' is not part of the Python exception surface of " +
-            $"'{receiverType.GetDisplayName()}'; {steer}",
-            memberAccess.LineStart, memberAccess.ColumnStart,
-            code: DiagnosticCodes.Semantic.BuiltinExceptionClrMemberRefused,
-            span: memberAccess.Span);
+            $"'{receiverName}'; {steer}",
+            memberAccess, code: DiagnosticCodes.Semantic.BuiltinExceptionClrMemberRefused);
         return true;
     }
 
@@ -2708,15 +2613,7 @@ internal partial class TypeChecker
                         new UserDefinedType { Name = typeSym.Name, Symbol = typeSym },
                         memberAccess.Member, out var staticSuggestion))
                 {
-                    var staticAbsentMessage = $"Type '{typeSym.Name}' has no member '{memberAccess.Member}'";
-                    if (staticSuggestion != null)
-                        staticAbsentMessage += $". Did you mean '{staticSuggestion}'?";
-
-                    AddError(staticAbsentMessage,
-                        memberAccess.LineStart, memberAccess.ColumnStart,
-                        code: DiagnosticCodes.Semantic.UndefinedMember,
-                        span: memberAccess.Span,
-                        data: SuggestionData(staticSuggestion));
+                    ReportAbsentMember(memberAccess, $"Type '{typeSym.Name}'", staticSuggestion);
                     return SemanticType.Unknown;
                 }
 
