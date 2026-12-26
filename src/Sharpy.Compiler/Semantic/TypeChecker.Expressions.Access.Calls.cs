@@ -1553,7 +1553,7 @@ internal partial class TypeChecker
     /// </remarks>
     private TypeSymbol? TryResolveBuiltinsQualifiedType(
         ModuleSymbol moduleSymbol, string memberName, bool isMemberBacktickEscaped,
-        bool isCalleePosition = true)
+        bool leaveConversionsToOverloads = true)
     {
         if (isMemberBacktickEscaped || !IsBuiltinsModule(moduleSymbol))
             return null;
@@ -1562,11 +1562,11 @@ internal partial class TypeChecker
         if (registryType == null)
             return null;
 
-        // Primitives with overloads (int, str, float, …) are carved out in CALLEE position
-        // so CheckBuiltinsQualifiedCall routes them through overload resolution rather than
-        // CheckConstructorCall. In VALUE position the carve-out lifts: the constructor-
-        // reference tiers need the resolved type (#1463).
-        if (isCalleePosition)
+        // Primitives with overloads (int, str, float, …) are carved out for the CALL, so that
+        // CheckBuiltinsQualifiedCall routes them through overload resolution rather than
+        // CheckConstructorCall. The member access itself (#1667) and the constructor-reference
+        // tiers (#1463) need the resolved type.
+        if (leaveConversionsToOverloads)
         {
             var overloads = _symbolTable.BuiltinRegistry.GetFunctionOverloads(memberName);
             if (PrimitiveCatalog.IsPrimitive(memberName) && overloads is { Count: > 0 })
