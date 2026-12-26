@@ -75,8 +75,8 @@ public partial class EmittedCodeIdentityTests
 
     /// <summary>
     /// The optimisation passes run only where a program asks for them, and few fixtures do. They are pure, so the
-    /// recorder runs all of them over every module that was lowered. A pass returns the same instance where it changes
-    /// nothing, so an equal module that is a new instance is recorded too.
+    /// recorder runs all of them over every module that was lowered. A pass must return the same instance where it
+    /// changes nothing, so an equal module that is a new instance is recorded too.
     /// </summary>
     private static IrModule RewrittenByEveryPass(IrModule module, SymbolTable symbols, SemanticInfo info) =>
         IrPassManager.Default.Run(module, EveryPass, new IrRewriteContext(symbols, info));

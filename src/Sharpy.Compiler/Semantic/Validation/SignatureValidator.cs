@@ -377,7 +377,7 @@ internal class SignatureValidator : SemanticValidatorBase
 
         void RequireOptional(Parameter param, string expected, params string[] typeNames)
         {
-            // DiagnosticInterpolationScanTests finds the hole below by the ending of this name.
+            // DiagnosticInterpolationScanTests would find a raw type in the message below by the ending of this name.
             if (param.Type is not { } annotatedType
                 || (annotatedType.IsOptional && annotatedType.TypeArguments.Length == 0 && typeNames.Contains(annotatedType.Name)))
                 return;
