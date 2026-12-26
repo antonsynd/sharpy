@@ -720,7 +720,7 @@ internal sealed partial class LoweringPass
         /// each one.
         /// </summary>
         public Dictionary<Expression, OptionalType> WrappedElements { get; } = new(ReferenceEqualityComparer.Instance);
-        public Dictionary<WithItem, IrWithItem> WithItems { get; } = new(ReferenceEqualityComparer.Instance);
+        public Dictionary<WithItem, IrWithItem> WithItems { get; } = new();
         public Dictionary<FunctionDef, string> GeneratorQualifiedNames { get; } = new(ReferenceEqualityComparer.Instance);
 
         /// <summary>The enclosing class/function segments of the statement being lowered (<c>C.</c>, <c>f.&lt;locals&gt;.</c>).</summary>
