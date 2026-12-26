@@ -378,7 +378,7 @@ internal class SignatureValidator : SemanticValidatorBase
         void RequireOptional(Parameter param, string expected, params string[] typeNames)
         {
             if (param.Type is not { } annotation
-                || (annotation.IsOptional && annotation.TypeArguments.Length == 0 && typeNames.Contains(annotation.Name)))
+                || (annotation.IsOptional && typeNames.Contains(annotation.Name)))
                 return;
 
             AddError(_context,
