@@ -104,7 +104,7 @@ internal partial class TypeChecker
             initMethods, totalArgCount, argTypes,
             SkipSelfParam: true, SkipUnknownTypes: true,
             TypeSubstitution: BindingSubstitution(typeBinding),
-            KeywordArgNames: ExtractKeywordArgNames(call), Call: call, KwargTypes: kwargTypes,
+            Call: call, KwargTypes: kwargTypes,
             TypeParametersAreRigid: typeBinding?.Rigid == true));
 
     /// <summary>
@@ -400,12 +400,7 @@ internal partial class TypeChecker
 
             ValidateDeferredInit(WrittenTypeParameterBinding(typeSymbol, typeArgs));
 
-            return new GenericType
-            {
-                Name = typeSymbol.Name,
-                TypeArguments = typeArgs,
-                GenericDefinition = typeSymbol
-            };
+            return ClosedTypeOf(typeSymbol, typeArgs);
         }
 
         // Constructor call returns an instance of the type
