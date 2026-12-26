@@ -19,26 +19,30 @@ internal class ExhaustivenessValidator : SemanticValidatorBase
         context.Logger.LogDebug("Starting exhaustiveness validation");
         var matches = module.FindDescendants(static node => node is MatchStatement or MatchExpression);
 
-        foreach (var match in matches.OfType<MatchStatement>())
+        foreach (var node in matches)
         {
-            if (context.SemanticInfo.GetExpressionType(match.Scrutinee) is not { } type || type is UnknownType)
+            var statement = node as MatchStatement;
+            var expression = node as MatchExpression;
+            if ((statement?.Scrutinee ?? expression?.Scrutinee) is not { } scrutinee
+                || context.SemanticInfo.GetExpressionType(scrutinee) is not { } type || type is UnknownType)
                 continue;
-            var gap = DescribeGap(
-                context.SemanticInfo, type, match.Cases.Select(c => (c.Pattern, c.Guard)).ToList(),
-                "Match statement", "has no wildcard or binding pattern");
-            if (gap != null)
-                AddWarning(context, gap, match, code: DiagnosticCodes.Validation.NonExhaustiveMatch);
-        }
 
-        foreach (var match in matches.OfType<MatchExpression>())
-        {
-            if (context.SemanticInfo.GetExpressionType(match.Scrutinee) is not { } type || type is UnknownType)
-                continue;
-            var gap = DescribeGap(
-                context.SemanticInfo, type, match.Arms.Select(a => (a.Pattern, a.Guard)).ToList(),
-                "Match expression", "must have a wildcard or binding pattern");
-            if (gap != null)
-                AddError(context, gap, match, code: DiagnosticCodes.Validation.NonExhaustiveMatchExpression);
+            if (statement != null)
+            {
+                var gap = DescribeGap(
+                    context.SemanticInfo, type, statement.Cases.Select(c => (c.Pattern, c.Guard)).ToList(),
+                    "Match statement", "has no wildcard or binding pattern");
+                if (gap != null)
+                    AddWarning(context, gap, statement, code: DiagnosticCodes.Validation.NonExhaustiveMatch);
+            }
+            else if (expression != null)
+            {
+                var gap = DescribeGap(
+                    context.SemanticInfo, type, expression.Arms.Select(a => (a.Pattern, a.Guard)).ToList(),
+                    "Match expression", "must have a wildcard or binding pattern");
+                if (gap != null)
+                    AddError(context, gap, expression, code: DiagnosticCodes.Validation.NonExhaustiveMatchExpression);
+            }
         }
     }
 
