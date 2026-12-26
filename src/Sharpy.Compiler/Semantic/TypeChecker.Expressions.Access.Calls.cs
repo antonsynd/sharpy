@@ -5850,22 +5850,16 @@ internal partial class TypeChecker
 
         foreach (var kwarg in initCall.KeywordArguments)
         {
-            var kinds = new List<OverloadFailureKind?>();
+            var kinds = new HashSet<OverloadFailureKind?>();
             foreach (var ctor in candidates)
-            {
-                var parameters = ctor.Parameters.Skip(1).ToList();
-                kinds.Add(ClassifyKeywordBinding(parameters, kwarg.Name, positionalCount, hasSpread));
-            }
+                kinds.Add(ClassifyKeywordBinding(
+                    ctor.Parameters.Skip(1).ToList(), kwarg.Name, positionalCount, hasSpread));
 
-            // Any candidate that binds it → not a binding failure on this route.
-            if (kinds.Any(k => k == null))
+            // Several kinds: the candidates disagree. Null: they all bind it, and no arm reports.
+            if (kinds.Count > 1)
                 continue;
 
-            var agreed = kinds[0];
-            if (kinds.Any(k => k != agreed))
-                continue;
-
-            switch (agreed)
+            switch (kinds.Single())
             {
                 case OverloadFailureKind.UnknownKeyword:
                     ReportUnknownKeywordArgument(kwarg, candidates
@@ -5878,8 +5872,6 @@ internal partial class TypeChecker
                     break;
                 case OverloadFailureKind.DuplicateKeyword:
                     ReportKeywordAlreadyPositional(kwarg);
-                    break;
-                default:
                     break;
             }
         }
