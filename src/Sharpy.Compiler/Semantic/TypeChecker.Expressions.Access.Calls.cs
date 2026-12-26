@@ -1682,43 +1682,6 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Finds the single candidate whose parameter types are more specific than all other
-    /// candidates (the "best" function member).  Returns <see langword="null"/> if no single
-    /// candidate dominates or if the list has fewer than two entries.
-    /// </summary>
-    private FunctionSymbol? FindMostSpecificOverload(
-        List<FunctionSymbol> candidates, OverloadResolutionContext context,
-        Dictionary<FunctionSymbol, CandidateBinding> bindings)
-    {
-        if (candidates.Count < 2)
-            return null;
-
-        FunctionSymbol? best = null;
-        foreach (var candidate in candidates)
-        {
-            bool beatsAll = true;
-            foreach (var other in candidates)
-            {
-                if (ReferenceEquals(candidate, other))
-                    continue;
-                if (!IsMoreSpecificOverload(candidate, other, context, bindings))
-                {
-                    beatsAll = false;
-                    break;
-                }
-            }
-            if (beatsAll)
-            {
-                if (best != null)
-                    return null; // Two candidates both beat all others — still ambiguous.
-                best = candidate;
-            }
-        }
-
-        return best;
-    }
-
-    /// <summary>
     /// Validates the keyword arguments of the variadic value form of <c>min()</c>/<c>max()</c>
     /// (<c>min(a, b, …)</c> with ≥2 positional args).
     /// <see cref="BuiltinReturnTypeInference"/> returns the value type before overload
