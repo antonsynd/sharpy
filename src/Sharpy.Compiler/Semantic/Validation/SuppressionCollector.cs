@@ -111,7 +111,7 @@ internal sealed class SuppressionCollector : AstVisitor
     /// </summary>
     public override void VisitStatement(Statement node)
     {
-        AddRegionsFrom(LoweringPass.DecoratorsOf(node), node);
         base.VisitStatement(node);
+        AddRegionsFrom(LoweringPass.DecoratorsOf(node), node);
     }
 }
