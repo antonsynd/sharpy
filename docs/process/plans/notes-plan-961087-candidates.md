@@ -8,7 +8,8 @@ NOT a plan. This is the work list `docs/process/plans/plan-961087.md` decides ov
 | `claude/sxa-lane2` (d46ef610f) | the lane: W0, 69 candidates, W9; the tree that lands |
 | `claude/sxa-lane` (25cb8daf3) | the same trees with five commit bodies that were wrong; what was measured there holds |
 | `claude/sxa-g1` to `claude/sxa-g7` | the trial, one branch per group; history, superseded by the lane |
-| `claude/sxa-ci-1` to `-7` | throwaway: recordings, gates, mutants |
+| `claude/sxa-join` (0e6c903b7) | the recorder and the lane merged, for the whole-solution run |
+| `claude/sxa-ci-1` to `-8` | throwaway: recordings, gates, mutants |
 
 Fields. **Form**: what the commit does. **Sites**: line ranges @ 79f3e3d0e that it replaces, by script from the commit; a bare name `Access.cs` is `src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Access.cs` and so on for the other five files, any other name is in the same directory; "+n of this lane" counts lines that an earlier commit of the lane wrote. **Net**: product lines removed less lines added. **Differs**: what the copies did differently. **Trap**: the input or the order for which a careless form changes something. **Facts (D9)**: what a commit does near a write to `SemanticInfo`. **Census**: each edit with its D3 letter; "the line key" is the row of `ExplicitInterfaceKeyCensusTests` that is keyed by a line of `Access.Calls.cs`. **Dead (D7)**: why nothing is lost. **Allocation (D8)**, **Stack (D10)**: what a commit adds. A field that is absent has nothing to say. The mutants of each candidate, with the program that shows each, are in the coverage file.
 
@@ -80,6 +81,8 @@ For each scan the defect it looks for was planted at the base in the old place, 
 
 One job per commit on GitHub, on a throwaway branch `claude/sxa-ci-<n>`, never merged; its only file is a workflow (`git show origin/claude/sxa-ci-6 --stat`). It records the base once, records every commit, compares each with the base, and runs the source-scanning classes and the unit tests of `Lowering/` and `Semantic/Validation/`. Base and tip are recorded at the same checkout path, because the records contain it; on GitHub every job has the same one. `claude/sxa-lane2` starts at the base and does not hold the recorder, so ci-6 joins each of its commits with the recorder's tip by `git merge-tree --write-tree` and `git commit-tree`. On the lane that lands, T1 comes first and no join is needed; its tree is the joined one. The filter leaves out `ScopeMeaningDifferentialTests` and `InitializerDependencyDifferentialTests` (20 of 25 minutes): the whole-solution run holds them, and no candidate edits their tables. A recording takes about 14 minutes on a 4-core runner, a gated commit about 20.
 
+On ci-6 all 71 commits are green: 41,418 inputs, 0/0/0, and 1,717 of 1,717 tests in the scans.
+
 Green is all of: `EMIT-IDENTITY ... differing=0 missing=0 problems=0` over the full input set, the scans `rc=0`, and the coverage row of the commit accounted for. A partial comparison gates nothing.
 
 ## The recorder (T1)
@@ -87,10 +90,10 @@ Green is all of: `EMIT-IDENTITY ... differing=0 missing=0 problems=0` over the f
 `EmittedCodeIdentityTests` is on `dev` since slice 1. Its variables, inputs, channels and what is unstable at the base are in `docs/process/plans/notes-plan-607bbb-candidates.md`, "The recorder (T1)"; they bind here too. This slice adds programs only, no channel and no leg: 223 programs `r110` to `r362` below `CodeGen/ReportProbes/`, 208 files and 15 directories (260 files added; two doc comments edited). The legs `wrong` and `limits` read them, two inputs each.
 
 - **3d441a917**, 128 programs: for the report sites and branches of the six files that no input ran, 45 of 208 sites and 767 ranges. Each was run under line coverage before it was taken in.
-- **238cbd0cd**, 94 programs: for rules that no program told apart. They come from the mutants: each mutant of a candidate has a program that shows it, or a reason why none can.
+- **238cbd0cd**, 94 programs: for rules that no program told apart. They come from the mutants: each mutant of a candidate has an input that shows it (ci-7 and ci-8: 209 of 209).
 - **c9be478a9**, 1 program and one changed: the order of repeated keywords, .NET properties that are called.
 
-A/A: the new programs recorded twice in two processes, 0/0/0 (commit bodies). The full set: **TODO-CI** (ci-6), with its number of inputs.
+A/A: the new programs recorded twice in two processes, 0/0/0 (commit bodies). The full set: 41,418 inputs and 15,552 units, 0/0/0 (ci-6, run 51948672994).
 
 **No store moves.** No candidate renames, moves or removes a table of `SemanticInfo`, `SemanticBinding` or `CodeGenInfo`, so every commit is compared table by table under one set of names. The one deleted field, `PendingOverloadSelection.ConstructorName` (G5.9), belongs to a private list of the type checker that the recorder does not name. Eight commits change a line that calls a writer of `SemanticInfo` and leave the recorded facts the same: G1.6, G1.8, G1.12, G2.2, G2.6, G3.1, G3.5, G3.6. Their **Facts** lines say what changes.
 
@@ -100,10 +103,10 @@ What no run of this slice shows. For these the evidence is reading, or a measure
 
 - **Release only.** The recorder is a Debug build. An empty name in backticks stops a Debug build at an assertion (#2916). Three programs stop the base at the assertion of `Access.Calls.cs:2422`; none can be an input.
 - **Stack depth and allocation.** No record holds them. They were measured apart, once, on the joined lane (coverage file); no test guards them.
-- **Order.** The order of two reports that no input draws together. G5.4-m1 is such a case: its two orders differ only in a program that ends in an internal error on both sides.
+- **Order.** The order of two reports that no input draws together. G5.4-m1 binds all overloads before it checks the first; the recorder sees that in the scopes and the binding ledger of three `heapq` programs, and no input shows two reports change places. The one program known to show it ends in an internal error, at the base too, and is no input.
 - **Unreached statements.** Those a commit replaces are in the coverage file with an account each: dead by proof, which is a reading, or not found.
-- **Seen by the recorder, by no output.** Mutants G1.8-m3, G2.2-m1, G2.6-m1, G3.1-m1, G3.2-m2 and G3.5-m2 change facts, IR or the debug log only. No CLI command shows them; the language server or a later pass may.
-- **Not shown at all.** G1.3-m5 (it looks equivalent: `CheckExpression` marks the same node) and G5.4-m1.
+- **Seen by the recorder, by no output.** Mutants G1.3-m5, G1.8-m3, G2.6-m1, G3.1-m1, G3.2-m2, G3.5-m2 and G5.4-m1 change facts, IR or the debug log only. That no CLI command shows them on an input is inferred from the channels; the language server or a later pass may.
+- **Seen by few inputs.** All 209 mutants are seen, G1.3-m5 only by 8 programs of the leg `limits`: past the error limit the report is dropped, and then only the mark that G1.3 leaves with its caller is there. A partial recording without that leg misses it.
 - **A referenced assembly.** A program of the recorder cannot name one. So the arms that need an F# library, a method with a parameter named `self`, a formal of type `Optional<T>` or an assembly with a missing dependency run on no input: the rows NOT FOUND of the coverage file.
 - **A warm build with an overloaded import** (#2114): the legs `warm` and `edited` do not hold this shape as a program that works.
 - **The final assembly.** The recorder stops after emission: SPY0908, what a program does when it runs, what the CLI prints around a result and what the REPL executes are no channels. `/ci-gate` covers them.
@@ -139,7 +142,7 @@ Trial `1d6e31846` · **Net:** 27 · **Sites:** `Access.cs`:527-535,537,889,1082-
 Trial `8ef4b9d7c` · **Net:** 37 · **Sites:** `Access.cs`:482-489,551-560,757-768,936-940,945-952,1099-1107,2711-2719
 
 - **Form:** `ReportAbsentMember(memberAccess, owner, suggestion, remedy = "")` writes SPY0203 for six sites: module, CLR type, Sharpy type, builtin type, inherited CLR surface, static CLR surface.
-- **Differs:** the shown owner, the suggestion, the remedy for `object` after the suggestion; all arguments. What follows the report stays with the caller: the module marks error recovery, the Sharpy type falls through, the others return Unknown.
+- **Differs:** the shown owner, the suggestion, the remedy for `object` after the suggestion; all arguments. What follows the report stays with the caller: the module marks error recovery (needed: past the error limit nothing else marks the node, G1.3-m5), the Sharpy type falls through, the others return Unknown.
 - **Trap:** the order "suggestion, then remedy". The `Data` of the diagnostic feeds the editor's quick fix.
 - **Allocation (D8):** the owner's text, once per report.
 - **Scans:** `SemanticDisplayKeyScanTests` does not see `owner == ...` planted in the helper: it holds only a finished string (D4). It sees the callers.
@@ -467,7 +470,7 @@ Trial `9d9b0eabb` · **Net:** 13 · **Sites:** `Access.Calls.Overloads.cs`:1241,
 Trial `ee37e7fde` · **Net:** 13 · **Sites:** `Access.Calls.Construction.cs`:349-359; `Access.Calls.Overloads.cs`:651,687,693-698,700,706
 
 - **Form:** `firstFailure` alone is the verdict; the winner's binding is read without a test; `CheckConstructorCall` asks `TryInferConstructorTypeArgs` once, after the two arms.
-- **Trap:** the candidates are bound and checked one after another, since both can report. G5.4-m1, which binds all first, is one of the two mutants that show nothing: only a program that ends in an internal error tells the two orders apart.
+- **Trap:** the candidates are bound and checked one after another, since both can report. G5.4-m1, which binds all first, is seen in the scopes and the binding ledger of three `heapq` programs. No input shows two reports in another order; the one program known to do so ends in an internal error, at the base too.
 
 ### G5.5 — A keyword argument always has its type
 Trial `747e81ee0` · **Net:** 9 · **Sites:** `Access.Calls.Clr.cs`:1040-1042; `Access.Calls.Construction.cs`:483-485; `Access.Calls.Overloads.cs`:405-407,572-576
@@ -643,7 +646,7 @@ Ids are those of the proposals, A1 to A13.
 | A6.8 | one end of a resolved call: close the return type, then wrap it for `?.` | G2.8 does it; its form walked the type once more per call |
 | G4.8 (A6.9) | one report of a keyword that binds no overload | built, 7 lines; a new closure on calls that are accepted |
 | A7.4 | one refusal of a static format spec | net 9 with `TypeChecker.Expressions.Literals.cs:858-864`, 4 without: Q2 |
-| A8.5, bind all first | one loop over the candidates | changes the order of reports; it is mutant G5.4-m1 |
+| A8.5, bind all first | one loop over the candidates | changes the order in which scopes open and can change the order of reports; it is mutant G5.4-m1, and the recorder sees it |
 | A8.6 | a receiver's type arguments, read in one place | net 10, needs the twin at `TypeInferenceService.cs:884-899`: Q2 |
 | A10.2, A13.5 | one phrase for the arity of a CLR method and a constructor | for an F# library with a `ParamArray` that is not last the text changes: Q1 |
 | A12.2 | the overload walk through `EnumerateTypeAndHierarchy` | an iterator per call; one verdict refuted it, the other left 2 of 9 lines: Q3 |

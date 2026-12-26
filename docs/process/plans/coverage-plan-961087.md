@@ -2,14 +2,14 @@
 
 NOT a plan. For every trial commit of `docs/process/plans/plan-961087.md`: what the inputs run of the statements it replaces, what its gate said, which mutants the recorder sees, and what the change costs in stack and memory. The work list is `docs/process/plans/notes-plan-961087-candidates.md`. The tables are written by script from the records; the accounts and the prose by hand.
 
-**Open.** A cell with **TODO-CI** waits for a run that is going: ci-5 (coverage of the base with the final recorder), ci-6 (A/A of the recorder and the gate of each commit) and ci-7 (the mutants), on the throwaway branches `claude/sxa-ci-5` to `-7`. No number stands in its place.
+**Closed.** Every run named here is finished. Ci-5 recorded the base under line coverage with the final recorder, ci-6 the recorder against itself and each commit against the base, ci-7 and ci-8 the mutants; all on throwaway branches `claude/sxa-ci-5` to `-8`.
 
 ## How it was measured
 
-- **Coverage.** One full record of the base 79f3e3d0e under line coverage. **TODO-CI:** the numbers below come from run 51900804920 (`claude/sxa-ci-3`), taken with the recorder at 3d441a917; run 51948662254 repeats it with the final recorder c9be478a9, which holds 95 programs more and can only reach more. A *statement* is a range of the coverage tool that touches a base line which the commit deletes or changes. *New* counts replaced lines that an earlier commit of the lane wrote: they have no base line, and the row of that commit accounts for them.
-- **Gate.** One job per commit compares a full record with that of the base; `differing/missing/problems` must be 0/0/0. Run 51948672994 on `claude/sxa-ci-6`: **TODO-CI**.
-- **Scans.** The source-scanning classes and the unit tests of `Lowering/` and `Semantic/Validation/`, in the same job. The filter leaves out `ScopeMeaningDifferentialTests` and `InitializerDependencyDifferentialTests`; the whole-solution run below holds them.
-- **Mutants.** Locally each patch was built on its commit and the leg `wrong` (325 inputs) compared with the base. Run 51948720555 on `claude/sxa-ci-7` repeats each on its commit of `claude/sxa-lane2`: **TODO-CI**.
+- **Coverage.** One full record of the base 79f3e3d0e under line coverage with the recorder at c9be478a9: 41,418 inputs, 15,552 units, `problems=0` (run 51948662254, `claude/sxa-ci-5`). A *statement* is a range of the coverage tool that touches a base line which the commit deletes or changes. *New* counts replaced lines that an earlier commit of the lane wrote: they have no base line, and the row of that commit accounts for them.
+- **Gate.** One job per commit compares a full record with that of the base, `differing/missing/problems`. All 71 commits, and the recorder against itself, read `inputs=41418 units=15552 differing=0 missing=0 problems=0` (run 51948672994, `claude/sxa-ci-6`).
+- **Scans.** The source-scanning classes and the unit tests of `Lowering/` and `Semantic/Validation/`, in the same job: tests passed, 1,717 of 1,717 for each of the 72. The filter leaves out `ScopeMeaningDifferentialTests` and `InitializerDependencyDifferentialTests`; the whole-solution runs below hold them.
+- **Mutants.** Locally each patch was built on its commit and the leg `wrong` (325 inputs) compared with the base. On CI each is its own commit on a commit of `claude/sxa-lane2`; it records five legs (`wrong`, `probes`, `a`, `c`, `d`: 4,885 inputs) and, if they are equal, all legs (run 51948720555, `claude/sxa-ci-7`). Three ran a second time (run 51959968704, `claude/sxa-ci-8`).
 - **Shas.** `claude/sxa-lane2` has the trees of `claude/sxa-lane` (25cb8daf3) and five corrected commit bodies. What ran on the older branch is said so; every sha in a table is of `claude/sxa-lane2`.
 
 ## Per commit
@@ -18,77 +18,77 @@ Net: product lines removed less lines added. Statements: covered / partly covere
 
 | Id | Commit | Net | Base lines | Statements | New | Gate | Scans |
 |---|---|---|---|---|---|---|---|
-| W0 | `ada533ded` | -4 | 0 | 0 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G1.1 | `b331db38e` | 37 | 46 | 14 / 0 / 9 | 0 | **TODO-CI** | **TODO-CI** |
-| G1.2 | `1d6e31846` | 27 | 38 | 14 / 1 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G1.3 | `8ef4b9d7c` | 37 | 61 | 32 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G1.4 | `2228e2a04` | 26 | 59 | 25 / 2 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G1.5 | `ef44ed78c` | 9 | 28 | 13 / 0 / 0 | 4 | **TODO-CI** | **TODO-CI** |
-| G1.6 | `4b5744d19` | 20 | 31 | 11 / 1 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G1.7 | `b8d968a08` | 14 | 16 | 6 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G1.8 | `fee205f8d` | 12 | 34 | 15 / 0 / 3 | 0 | **TODO-CI** | **TODO-CI** |
-| G1.9 | `bb55117f5` | 11 | 24 | 13 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G1.10 | `56a42e05f` | 14 | 18 | 12 / 0 / 2 | 0 | **TODO-CI** | **TODO-CI** |
-| G1.11 | `06dcdc628` | 8 | 11 | 13 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G1.12 | `0234dd3b9` | 13 | 18 | 17 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G2.1 | `7722a5792` | 79 | 145 | 84 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G2.2 | `2bdf3c008` | 7 | 21 | 14 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G2.3 | `86c461146` | 13 | 18 | 15 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G2.4 | `37041c782` | 23 | 26 | 5 / 0 / 8 | 0 | **TODO-CI** | **TODO-CI** |
-| G2.5 | `29110cd32` | 20 | 21 | 18 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G2.6 | `3d7772309` | 15 | 42 | 20 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G2.7 | `8078dc883` | 39 | 59 | 14 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G2.8 | `d10579957` | 19 | 53 | 38 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G2.9 | `dbaa27464` | 9 | 20 | 16 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G2.10 | `371850f65` | 7 | 9 | 1 / 2 / 1 | 0 | **TODO-CI** | **TODO-CI** |
-| G2.11 | `f4f3b6c6e` | 8 | 23 | 4 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G2.12 | `084a8f565` | 13 | 21 | 10 / 0 / 1 | 0 | **TODO-CI** | **TODO-CI** |
-| G3.1 | `2e6837c4d` | 50 | 54 | 21 / 1 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G3.2 | `e920b1ddf` | 25 | 34 | 26 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G3.3 | `c58bd6317` | 20 | 49 | 29 / 0 / 0 | 4 | **TODO-CI** | **TODO-CI** |
-| G3.4 | `c00d3b4aa` | 27 | 41 | 22 / 2 / 1 | 0 | **TODO-CI** | **TODO-CI** |
-| G3.5 | `c5a7df899` | 30 | 50 | 23 / 0 / 9 | 0 | **TODO-CI** | **TODO-CI** |
-| G3.6 | `3adac240d` | 6 | 31 | 5 / 0 / 0 | 10 | **TODO-CI** | **TODO-CI** |
-| G3.7 | `43bc1a4ab` | 22 | 33 | 26 / 0 / 1 | 0 | **TODO-CI** | **TODO-CI** |
-| G3.8 | `127dc2e16` | 21 | 34 | 17 / 2 / 1 | 0 | **TODO-CI** | **TODO-CI** |
-| G3.9 | `5f392dc80` | 12 | 19 | 11 / 1 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G3.10 | `109699a69` | 47 | 86 | 62 / 0 / 4 | 0 | **TODO-CI** | **TODO-CI** |
-| G4.1 | `fa30e7949` | 47 | 47 | 0 / 0 / 25 | 0 | **TODO-CI** | **TODO-CI** |
-| G4.2 | `f32ef9fdc` | 29 | 65 | 47 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G4.3 | `5878a65e0` | 26 | 32 | 18 / 0 / 4 | 0 | **TODO-CI** | **TODO-CI** |
-| G4.4 | `d20d6e935` | 18 | 33 | 20 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G4.5 | `0caefb420` | 16 | 34 | 6 / 7 / 1 | 0 | **TODO-CI** | **TODO-CI** |
-| G4.6 | `046c49679` | 14 | 17 | 4 / 0 / 1 | 1 | **TODO-CI** | **TODO-CI** |
-| G4.7 | `e1b1a114c` | 8 | 14 | 12 / 0 / 1 | 0 | **TODO-CI** | **TODO-CI** |
-| G4.9 | `456f900cd` | 62 | 93 | 71 / 1 / 1 | 0 | **TODO-CI** | **TODO-CI** |
-| G4.10 | `3fb0b6259` | 10 | 12 | 10 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G5.1 | `378de3701` | 18 | 58 | 15 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G5.2 | `f7911bcce` | 13 | 16 | 8 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G5.3 | `9d9b0eabb` | 13 | 28 | 9 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G5.4 | `ee37e7fde` | 13 | 21 | 16 / 1 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G5.5 | `747e81ee0` | 9 | 14 | 4 / 3 / 1 | 0 | **TODO-CI** | **TODO-CI** |
-| G5.6 | `aad8c411f` | 24 | 34 | 23 / 0 / 1 | 0 | **TODO-CI** | **TODO-CI** |
-| G5.7 | `c111ce9ab` | 9 | 27 | 8 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G5.8 | `08d15cfea` | 6 | 22 | 10 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G5.9 | `18232d96f` | 11 | 20 | 14 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G5.10 | `8a1435a7c` | 10 | 12 | 7 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G5.11 | `b2875f8bc` | 15 | 22 | 11 / 1 / 2 | 1 | **TODO-CI** | **TODO-CI** |
-| G5.12 | `85f101468` | 17 | 28 | 6 / 3 / 2 | 0 | **TODO-CI** | **TODO-CI** |
-| G5.13 | `5a7e2dd3c` | 11 | 30 | 23 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G6.1 | `5e9b5a7a6` | 25 | 33 | 7 / 1 / 12 | 0 | **TODO-CI** | **TODO-CI** |
-| G6.2 | `30e128678` | 83 | 144 | 86 / 5 / 9 | 2 | **TODO-CI** | **TODO-CI** |
-| G6.3 | `05b145742` | 30 | 61 | 23 / 3 / 1 | 0 | **TODO-CI** | **TODO-CI** |
-| G6.4 | `1209b6aeb` | 14 | 25 | 7 / 1 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G6.5 | `06c2b93da` | 29 | 48 | 27 / 4 / 0 | 4 | **TODO-CI** | **TODO-CI** |
-| G6.6 | `29e6faf35` | 7 | 23 | 23 / 0 / 2 | 0 | **TODO-CI** | **TODO-CI** |
-| G6.7 | `d507bf205` | 22 | 43 | 19 / 2 / 0 | 1 | **TODO-CI** | **TODO-CI** |
-| G7.1 | `b0c874bfa` | 78 | 137 | 138 / 3 / 1 | 0 | **TODO-CI** | **TODO-CI** |
-| G7.2 | `dc69cc699` | 19 | 45 | 25 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G7.3a | `90aca3cfb` | 14 | 20 | 10 / 0 / 1 | 0 | **TODO-CI** | **TODO-CI** |
-| G7.3b | `772840bba` | 16 | 25 | 21 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G7.4 | `60b134211` | 24 | 29 | 20 / 0 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| G7.5 | `49524b7ef` | 11 | 20 | 10 / 1 / 0 | 0 | **TODO-CI** | **TODO-CI** |
-| W9 | `d46ef610f` | 120 | 194 | 72 / 1 / 0 | 0 | **TODO-CI** | **TODO-CI** |
+| W0 | `ada533ded` | -4 | 0 | 0 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G1.1 | `b331db38e` | 37 | 46 | 14 / 0 / 9 | 0 | 0/0/0 | 1717 |
+| G1.2 | `1d6e31846` | 27 | 38 | 14 / 1 / 0 | 0 | 0/0/0 | 1717 |
+| G1.3 | `8ef4b9d7c` | 37 | 61 | 32 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G1.4 | `2228e2a04` | 26 | 59 | 25 / 2 / 0 | 0 | 0/0/0 | 1717 |
+| G1.5 | `ef44ed78c` | 9 | 28 | 13 / 0 / 0 | 4 | 0/0/0 | 1717 |
+| G1.6 | `4b5744d19` | 20 | 31 | 11 / 1 / 0 | 0 | 0/0/0 | 1717 |
+| G1.7 | `b8d968a08` | 14 | 16 | 6 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G1.8 | `fee205f8d` | 12 | 34 | 15 / 0 / 3 | 0 | 0/0/0 | 1717 |
+| G1.9 | `bb55117f5` | 11 | 24 | 13 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G1.10 | `56a42e05f` | 14 | 18 | 12 / 0 / 2 | 0 | 0/0/0 | 1717 |
+| G1.11 | `06dcdc628` | 8 | 11 | 13 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G1.12 | `0234dd3b9` | 13 | 18 | 17 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G2.1 | `7722a5792` | 79 | 145 | 84 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G2.2 | `2bdf3c008` | 7 | 21 | 14 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G2.3 | `86c461146` | 13 | 18 | 15 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G2.4 | `37041c782` | 23 | 26 | 5 / 0 / 8 | 0 | 0/0/0 | 1717 |
+| G2.5 | `29110cd32` | 20 | 21 | 18 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G2.6 | `3d7772309` | 15 | 42 | 20 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G2.7 | `8078dc883` | 39 | 59 | 14 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G2.8 | `d10579957` | 19 | 53 | 38 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G2.9 | `dbaa27464` | 9 | 20 | 16 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G2.10 | `371850f65` | 7 | 9 | 1 / 2 / 1 | 0 | 0/0/0 | 1717 |
+| G2.11 | `f4f3b6c6e` | 8 | 23 | 4 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G2.12 | `084a8f565` | 13 | 21 | 10 / 0 / 1 | 0 | 0/0/0 | 1717 |
+| G3.1 | `2e6837c4d` | 50 | 54 | 21 / 1 / 0 | 0 | 0/0/0 | 1717 |
+| G3.2 | `e920b1ddf` | 25 | 34 | 26 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G3.3 | `c58bd6317` | 20 | 49 | 29 / 0 / 0 | 4 | 0/0/0 | 1717 |
+| G3.4 | `c00d3b4aa` | 27 | 41 | 22 / 2 / 1 | 0 | 0/0/0 | 1717 |
+| G3.5 | `c5a7df899` | 30 | 50 | 23 / 0 / 9 | 0 | 0/0/0 | 1717 |
+| G3.6 | `3adac240d` | 6 | 31 | 5 / 0 / 0 | 10 | 0/0/0 | 1717 |
+| G3.7 | `43bc1a4ab` | 22 | 33 | 26 / 0 / 1 | 0 | 0/0/0 | 1717 |
+| G3.8 | `127dc2e16` | 21 | 34 | 17 / 2 / 1 | 0 | 0/0/0 | 1717 |
+| G3.9 | `5f392dc80` | 12 | 19 | 11 / 1 / 0 | 0 | 0/0/0 | 1717 |
+| G3.10 | `109699a69` | 47 | 86 | 62 / 0 / 4 | 0 | 0/0/0 | 1717 |
+| G4.1 | `fa30e7949` | 47 | 47 | 0 / 0 / 25 | 0 | 0/0/0 | 1717 |
+| G4.2 | `f32ef9fdc` | 29 | 65 | 47 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G4.3 | `5878a65e0` | 26 | 32 | 18 / 0 / 4 | 0 | 0/0/0 | 1717 |
+| G4.4 | `d20d6e935` | 18 | 33 | 20 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G4.5 | `0caefb420` | 16 | 34 | 6 / 7 / 1 | 0 | 0/0/0 | 1717 |
+| G4.6 | `046c49679` | 14 | 17 | 4 / 0 / 1 | 1 | 0/0/0 | 1717 |
+| G4.7 | `e1b1a114c` | 8 | 14 | 12 / 0 / 1 | 0 | 0/0/0 | 1717 |
+| G4.9 | `456f900cd` | 62 | 93 | 71 / 1 / 1 | 0 | 0/0/0 | 1717 |
+| G4.10 | `3fb0b6259` | 10 | 12 | 10 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G5.1 | `378de3701` | 18 | 58 | 15 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G5.2 | `f7911bcce` | 13 | 16 | 8 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G5.3 | `9d9b0eabb` | 13 | 28 | 9 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G5.4 | `ee37e7fde` | 13 | 21 | 16 / 1 / 0 | 0 | 0/0/0 | 1717 |
+| G5.5 | `747e81ee0` | 9 | 14 | 4 / 3 / 1 | 0 | 0/0/0 | 1717 |
+| G5.6 | `aad8c411f` | 24 | 34 | 23 / 0 / 1 | 0 | 0/0/0 | 1717 |
+| G5.7 | `c111ce9ab` | 9 | 27 | 8 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G5.8 | `08d15cfea` | 6 | 22 | 10 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G5.9 | `18232d96f` | 11 | 20 | 14 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G5.10 | `8a1435a7c` | 10 | 12 | 7 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G5.11 | `b2875f8bc` | 15 | 22 | 11 / 1 / 2 | 1 | 0/0/0 | 1717 |
+| G5.12 | `85f101468` | 17 | 28 | 6 / 3 / 2 | 0 | 0/0/0 | 1717 |
+| G5.13 | `5a7e2dd3c` | 11 | 30 | 23 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G6.1 | `5e9b5a7a6` | 25 | 33 | 7 / 1 / 12 | 0 | 0/0/0 | 1717 |
+| G6.2 | `30e128678` | 83 | 144 | 86 / 5 / 9 | 2 | 0/0/0 | 1717 |
+| G6.3 | `05b145742` | 30 | 61 | 23 / 3 / 1 | 0 | 0/0/0 | 1717 |
+| G6.4 | `1209b6aeb` | 14 | 25 | 7 / 1 / 0 | 0 | 0/0/0 | 1717 |
+| G6.5 | `06c2b93da` | 29 | 48 | 27 / 4 / 0 | 4 | 0/0/0 | 1717 |
+| G6.6 | `29e6faf35` | 7 | 23 | 23 / 0 / 2 | 0 | 0/0/0 | 1717 |
+| G6.7 | `d507bf205` | 22 | 43 | 19 / 2 / 0 | 1 | 0/0/0 | 1717 |
+| G7.1 | `b0c874bfa` | 78 | 137 | 138 / 3 / 1 | 0 | 0/0/0 | 1717 |
+| G7.2 | `dc69cc699` | 19 | 45 | 25 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G7.3a | `90aca3cfb` | 14 | 20 | 10 / 0 / 1 | 0 | 0/0/0 | 1717 |
+| G7.3b | `772840bba` | 16 | 25 | 21 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G7.4 | `60b134211` | 24 | 29 | 20 / 0 / 0 | 0 | 0/0/0 | 1717 |
+| G7.5 | `49524b7ef` | 11 | 20 | 10 / 1 / 0 | 0 | 0/0/0 | 1717 |
+| W9 | `d46ef610f` | 120 | 194 | 72 / 1 / 0 | 0 | 0/0/0 | 1717 |
 | all | | 1627 | 2799 | 1496 / 49 / 105 | 27 | | |
 
 ## Whole trees
@@ -96,8 +96,8 @@ Net: product lines removed less lines added. Statements: covered / partly covere
 | Tree | What | Result |
 |---|---|---|
 | `claude/sxa-lane` 25cb8daf3, the tree of `claude/sxa-lane2` d46ef610f | whole solution | 89,730 passed, 0 failed, 10 skipped (run 51931399450); Python tests green (run 51931401490) |
-| `claude/sxa-recorder` c9be478a9 | A/A of the base, all inputs | **TODO-CI** (ci-6) |
-| `claude/sxa-recorder` c9be478a9 | whole solution | not run: the plan's T1 runs it |
+| `claude/sxa-recorder` c9be478a9 | A/A of the base, all 41,418 inputs | 0/0/0 (run 51948672994) |
+| `claude/sxa-join` 0e6c903b7, the recorder and the lane joined | whole solution | 89,730 passed, 0 failed, 10 skipped (run 51959995779) |
 
 Local comparisons of the lane with the base, claims of the reviewers' log, not repeated here: 213 fixtures and 252 probe files through the CLI, 0 differ; 4,074 programs in one process, 2 differ, and both alternate between the same two outputs at the base too.
 
@@ -203,18 +203,18 @@ Local comparisons of the lane with the base, claims of the reviewers' log, not r
 
 ## Report sites and branches of the six files
 
-A *report site* is a line that calls `AddError`, a `Report...`, a `Refuse...` or a `Steer...` method; there are 208. Before this slice the record ran 148 in full, 15 in part and 45 not at all (run 51894705242). With the programs of 3d441a917 it runs 192 in full, 16 in part and none not at all (run 51900804920); with the final recorder: **TODO-CI**. A site that runs in part runs its report; what is left are the null halves accounted for above.
+A *report site* is a line that calls `AddError`, a `Report...`, a `Refuse...` or a `Steer...` method; there are 208. Before this slice the record ran 148 in full, 15 in part and 45 not at all (run 51894705242); with the final recorder it runs 192 in full, 16 in part and none not at all (run 51948662254). A site that runs in part runs its report; what is left are the null halves accounted for above.
 
-Of the 7,476 ranges of the six files the record ran 6,457 in full, 252 in part and 767 not at all before, and 7158 / 122 / 196 now:
+Of the 7,476 ranges of the six files the record ran 6,457 in full, 252 in part and 767 not at all before, and 7160 / 122 / 194 now:
 
 | File | Full | In part | Not run | Live, and no program reaches it |
 |---|---|---|---|---|
 | `Access.cs` | 1450 | 13 | 42 | 129-133; 2400; 3863-3864, 3867-3872; 1827-1828, 1990-1992 in part |
-| `Access.Calls.cs` | 3301 | 63 | 102 | 1414, 1784, 2422-2423, 2634, 7665-7666, 7669-7672 |
+| `Access.Calls.cs` | 3302 | 63 | 101 | 1414, 1784, 2422-2423, 2634, 7665-7666, 7669-7672 |
 | `Access.Calls.Clr.cs` | 561 | 20 | 28 | 97, 772-773, 1210-1214 |
 | `Access.Calls.Construction.cs` | 194 | 3 | 0 | - |
 | `Access.Calls.Overloads.cs` | 1111 | 19 | 21 | - |
-| `Access.Lambdas.cs` | 541 | 4 | 3 | - |
+| `Access.Lambdas.cs` | 542 | 4 | 2 | - |
 
 Every range that is left was read and has an account: 41 are braces of a block listed with it, the others are dead by proof or are in the last column. The list of all ranges with the program that reaches each is too long for this file (8 tables, about 600 rows); each program names what it reaches in its first comment. Live and not reached, in full:
 
@@ -239,219 +239,226 @@ None of these is replaced without a reading: the ones a commit touches are in th
 
 ## Mutants
 
-209 mutants, one set per candidate, each a way in which that candidate could plausibly have gone wrong. Local result: 207 change the record of the leg `wrong`; G1.3-m5 and G5.4-m1 do not. Eight control runs without a mutant: 0. A row whose channel names only facts or IR is seen by the recorder and by no output of the CLI. "+n" counts further stores. Program: the first one that shows it, and how many others do. Patches: on `claude/sxa-ci-7`, one commit per mutant.
+209 mutants, one set per candidate, each a way in which that candidate could plausibly have gone wrong. **On CI the recorder sees all 209:** 208 in the five legs, G1.3-m5 only in the full record. Locally, in the leg `wrong` alone, it saw 207; eight control runs without a mutant: 0. G3.8-m1 did not build in ci-7, because its patch used the name `UnwrapCallTarget`, which G2.12 had renamed; the corrected patch ran in ci-8.
 
-| Mutant | What it breaks | Program | Channel | CI (ci-7) |
+"Program" is the first one that shows it in the leg `wrong`, and how many others do; "Channel" is what changes there; "+n" counts further stores. For G1.3-m5, G2.2-m1 and G5.4-m1 both columns are from CI. "CI" gives the number of inputs that differ. Patches: on `claude/sxa-ci-7`, one commit per mutant; G3.8-m1 on `claude/sxa-ci-8`.
+
+**Seen in facts, IR or the log only, seven:** G1.3-m5, G1.8-m3, G2.6-m1, G3.1-m1, G3.2-m2, G3.5-m2, G5.4-m1. That no output of the CLI shows one is inferred from the channels, with one exception that is known:
+
+- **G1.3-m5** differs in 8 inputs, all in the leg `limits`, which stops after two errors, and only in `_errorRecoveryNodes`. Reading: past the limit `AddError` drops the report, so the error count does not rise and `CheckExpression` does not mark the node. The mark that G1.3 leaves with its caller is therefore needed. No output of the CLI is known that shows it.
+- **G5.4-m1** differs in 3 programs of the standard library's tests (`stdlib_heapq_merge_key`, `_reverse`, `_variadic_reverse`), in the binding ledger, the scopes and their ids. Reading: arguments are bound in another order, so their scopes open in another order. No input shows two reports in another order. The trial's log names one program outside the recorder for which `run` prints two SPY0202 the other way round; the base ends in SPY0909 on it too. The base's order was run again for this file, the mutant's was not.
+
+| Mutant | What it breaks | Program | Channel | CI, inputs |
 |---|---|---|---|---|
-| G1.1-m1 | the ancestor is instantiated without the type resolver | r174 (and 2 more) | diagnostics (text, report lost, report added); facts (_errorRecoveryNodes, _expressionTypes) | **TODO-CI** |
-| G1.1-m2 | no CLR ancestor answers Unknown, so the caller report of the absent member is lost | r268 (and 8 more) | diagnostics (report lost); C#; IR; facts (_codeGenInfo, _errorRecoveryNodes) | **TODO-CI** |
-| G1.1-m3 | a member of an ancestor with a discovered surface is not reflected | r269 | diagnostics (report lost); facts (_expressionTypes, _resolvedClrMemberNames) | **TODO-CI** |
-| G1.2-m1 | the refusal names the ancestor, not the receiver | r170 (and 1 more) | diagnostics (text, report lost) | **TODO-CI** |
-| G1.2-m2 | the helper reports but answers false, so the callers go on and type the refused member | r270 (and 4 more) | diagnostics (report added); facts (_errorRecoveryNodes, _expressionTypes, +1) | **TODO-CI** |
-| G1.3-m1 | the remedy stands before the suggestion | r271 | diagnostics (text) | **TODO-CI** |
-| G1.3-m2 | the diagnostic loses its Data (the editor quick fix) | r154 (and 17 more) | diagnostics (Data) | **TODO-CI** |
-| G1.3-m3 | the module is called a type | r271 (and 8 more) | diagnostics (text) | **TODO-CI** |
-| G1.3-m4 | an absent member of an inherited .NET surface is reported under the ancestor's name | r174 (and 3 more) | diagnostics (text) | **TODO-CI** |
-| G1.3-m5 | the mark of error recovery goes with the report of the absent module member (CheckExpression marks the same node itself: the report has raised the error count and the type is Unknown) | none known | - | **TODO-CI** |
-| G1.4-m1 | a self anywhere counts as the receiver | r272 | diagnostics (report added); C#; IR; facts (_expressionTypes) | **TODO-CI** |
-| G1.4-m2 | self is bound to the first argument of a call with written type arguments | r273 (and 1 more) | diagnostics (report added); C#; IR; facts (stores) | **TODO-CI** |
-| G1.4-m3 | a bound method loses two leading parameters | r274 (and 34 more) | diagnostics (report added); C#; IR; facts (_expressionTypes) | **TODO-CI** |
-| G1.4-m4 | self counts as an argument of a call of an object with __call__ | r275 (and 3 more) | diagnostics (text, report lost, report added) | **TODO-CI** |
-| G1.4-m5 | self counts when an overload is asked whether it takes the number of arguments | r210, r257 (and 5 more) | diagnostics (text); facts (_callTargets, _errorRecoveryNodes, +1); diagnostics (report added) | **TODO-CI** |
-| G1.4-m6 | a keyword argument may name self at a call of one method | r275 (and 1 more) | diagnostics (code) | **TODO-CI** |
-| G1.5-m1 | a method of a generic receiver stays open | r274 (and 2 more) | diagnostics (report added); C#; IR; facts (_expressionTypes) | **TODO-CI** |
-| G1.5-m2 | the method walk answers before the chaining set | r250 (and 4 more) | diagnostics (report added); facts (_expressionTypes) | **TODO-CI** |
-| G1.6-m1 | an escaped name binds the builtin | r276 | diagnostics (code); facts (_errorRecoveryNodes, _expressionTypes, +2) | **TODO-CI** |
-| G1.6-m2 | the call seam loses the carve-out as well | r276 (and 1 more) | diagnostics (report lost, report added); facts (_callTargets, _errorRecoveryNodes, +1) | **TODO-CI** |
-| G1.6-m3 | a primitive in value position is no longer refused by the constructor-reference rule but looked up as a module export | r276 (and 4 more) | diagnostics (report added); facts (_callTargets, _errorRecoveryNodes, +3) | **TODO-CI** |
-| G1.7-m1 | the unwrap above the dead test goes with it | r157 | diagnostics (text); facts (_expressionTypes) | **TODO-CI** |
-| G1.7-m2 | the event mark goes with the dead test | r251 (and 1 more) | diagnostics (code, report added); facts (_errorRecoveryNodes, _eventAccessNodes, +2) | **TODO-CI** |
-| G1.8-m1 | a callee that names a property is typed as the property instead of being left to the call seam | r277 (and 6 more) | diagnostics (report added); C#; IR; facts (_clrPropertyCallLowerings, _codeGenInfo, +2) | **TODO-CI** |
-| G1.8-m2 | a field is no value member | r278 (and 4 more) | diagnostics (report lost); C#; IR; facts (_charMaterializations, _errorRecoveryNodes, +2) | **TODO-CI** |
-| G1.8-m3 | the .NET name of a property that is called is no longer recorded, since the test for a callee comes first | r362 | IR; facts (_resolvedClrMemberNames) | **TODO-CI** |
-| G1.9-m1 | the nested arm loses the qualifier guard: mk().Inner.w is read as a member of the type | r155 | diagnostics (report lost, report added); facts (_errorRecoveryNodes, _expressionTypes, +2) | **TODO-CI** |
-| G1.9-m2 | the type-member path keeps the qualifier guard, as the nested arm does | r279 (and 1 more) | diagnostics (report added); facts (_errorRecoveryNodes, _expressionTypes, +2) | **TODO-CI** |
-| G1.9-m3 | an instance is asked like a type reference | r155, r181 (and 8 more) | diagnostics (report lost, report added); facts (_errorRecoveryNodes, _expressionTypes, +2); diagnostics (text) | **TODO-CI** |
-| G1.10-m1 | the generic arm asks the written type, not the one behind ?. | r280 (and 1 more) | diagnostics (report lost); C#; IR; facts (_errorRecoveryNodes, _expressionTypes) | **TODO-CI** |
-| G1.10-m2 | the first call goes as if the second covered it | r159, r251 | diagnostics (report added) | **TODO-CI** |
-| G1.11-m1 | extensions in the assembly of the receiver itself are not seen | r281 | diagnostics (report added); facts (_errorRecoveryNodes) | **TODO-CI** |
-| G1.11-m2 | the extension question is dropped: a working extension call is refused | r113, r114 (and 11 more) | diagnostics (report lost, report added); facts (_errorRecoveryNodes); diagnostics (report added); facts (_errorRecoveryNodes) | **TODO-CI** |
-| G1.11-m3 | the snake_case spelling no longer finds the method | r115 (and 16 more) | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes, +2) | **TODO-CI** |
-| G1.11-m4 | the extension question is asked first, with a null type for a member that was discovered | r283 (and 4 more) | diagnostics (report lost); internal error; facts (Name, _callTargets, +12) | **TODO-CI** |
-| G1.12-m1 | a misspelled enum member is Unknown, not the enum | r282 (and 2 more) | diagnostics (report lost); C#; IR; facts (_errorRecoveryNodes, _expressionTypes, +1) | **TODO-CI** |
-| G1.12-m2 | the type-reference mark goes with the dead store | r279 (and 4 more) | diagnostics (report added); facts (_argumentSlotCasts, _callTargets, +6) | **TODO-CI** |
-| G1.12-m3 | a union case loses its symbol | r238, r240 (and 8 more) | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes, +2); diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes, +1) | **TODO-CI** |
-| G2.1-m1 | the open-slot test asks the whole expected union, so a closed slot beside an open one is typed freely | r284 (and 1 more) | diagnostics (report lost); facts (_expressionTypes) | **TODO-CI** |
-| G2.1-m2 | a closed Ok/Err returns the expected type itself, as Some does, and echoes an open other slot at inference | r284 (and 1 more) | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes, +1) | **TODO-CI** |
-| G2.1-m3 | the lookup of a user's own Some/Ok/Err runs first, so it wins over the expected union | r285 | diagnostics (report added); C#; IR; facts (_errorRecoveryNodes, _expressionTypes) | **TODO-CI** |
-| G2.1-m4 | Err echoes the open Ok slot of the expected Result at inference | r284 (and 1 more) | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes, +1) | **TODO-CI** |
-| G2.1-m5 | the names of the two slots of a Result change places in the report | r286 (and 2 more) | diagnostics (text) | **TODO-CI** |
-| G2.1-m6 | Some(None) is refused before the slot is looked at, so without an Optional target too | r286 | diagnostics (code, report lost, report added); facts (_expressionTypes) | **TODO-CI** |
-| G2.1-m7 | without a target the value is checked before the report, so its own reports come first | r286 (and 1 more) | diagnostics (order) | **TODO-CI** |
-| G2.2-m1 | the sub-module keeps the written path as its namespace instead of the mapped one | r287 (and 2 more) | facts (symbols) | **TODO-CI** |
-| G2.2-m2 | half of the dead guard stays: a module without a .NET namespace answers null before its registered sub-modules are asked | r287 (and 1 more) | diagnostics (report lost, report added); facts (_callTargets, _codeGenInfo, +3) | **TODO-CI** |
-| G2.2-m3 | a sub-namespace without public types of its own is no module any more | r288 (and 1 more) | diagnostics (report added); C#; IR; facts (_errorRecoveryNodes, _expressionTypes, +1) | **TODO-CI** |
-| G2.3-m1 | the membership test is dropped as redundant with a non-null list | r289 (and 1 more) | diagnostics (report lost, report added); facts (_callTargets, _errorRecoveryNodes, +5) | **TODO-CI** |
-| G2.3-m2 | the bound function's own overloads are asked too, so a user overload of the written arity replaces the bound one | r289 | diagnostics (code, report lost); facts (_callTargets, _errorRecoveryNodes, +4) | **TODO-CI** |
-| G2.4-m1 | the test goes by the name of the type, so a class of the user spelled like a primitive is converted, not constructed | r290 (and 1 more) | diagnostics (report added); C#; IR; facts (_errorRecoveryNodes, _expressionTypes, +1) | **TODO-CI** |
-| G2.4-m2 | one arm too many goes: a comprehension is no longer known to be a Sharpy list | r291 | C#; IR; facts (_indexAccessLowerings) | **TODO-CI** |
-| G2.5-m1 | the catalog arm answers for numeric names only, so bool and str lose their answer | r292 (and 2 more) | C#; facts (_typeTestTypes) | **TODO-CI** |
-| G2.5-m2 | object answers too, as in TypeResolver.TryResolveBuiltinType | r292 | C#; facts (_typeTestTypes) | **TODO-CI** |
-| G2.5-m3 | the name is looked up without regard to case, so a class Str is taken for str | r292 | C#; facts (_typeTestTypes) | **TODO-CI** |
-| G2.6-m1 | the resolver records the operand itself, so each tuple element gets a type-test fact | r292 (and 5 more) | facts (_typeTestTypes) | **TODO-CI** |
-| G2.6-m2 | the failed-member test no longer unwraps, so a parenthesized element is reported twice | r293 | diagnostics (report added) | **TODO-CI** |
-| G2.6-m3 | the tuple caller passes no subject, so an open generic element is never filled from it | r192 | diagnostics (report added); facts (_typeTestTypes) | **TODO-CI** |
-| G2.7-m1 | after the refused spread into an initializer set the type is Unknown, not the closed type | r200 | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes, +1) | **TODO-CI** |
-| G2.7-m2 | the head of the inference block forgets that a plain union has nothing to infer | r294 (and 6 more) | diagnostics (text, report added); facts (_errorRecoveryNodes, _expressionTypes) | **TODO-CI** |
-| G2.7-m3 | the two tests of the head are joined, so a generic case without fields is never refused | r238 (and 1 more) | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes, +1) | **TODO-CI** |
-| G2.8-m1 | a receiver that is None-able but no Optional counts as no null-conditional call | r295 (and 5 more) | diagnostics (text); facts (_expressionTypes) | **TODO-CI** |
-| G2.8-m2 | the receiver's type is read before the callee is checked, so it is not there yet and every wrap is T | r295 (and 1 more) | diagnostics (text); facts (_expressionTypes, _nullConditionalOptionalWraps) | **TODO-CI** |
-| G2.8-m3 | the wrap is left out after a refused spread | r296 (and 1 more) | diagnostics (text); facts (_expressionTypes) | **TODO-CI** |
-| G2.9-m1 | the arguments are checked before the arity report, so their own reports come first | r297 | diagnostics (order) | **TODO-CI** |
-| G2.9-m2 | only too many arguments are refused here, so Some() goes on to other reports | r297 (and 1 more) | diagnostics (report lost, report added); facts (_errorRecoveryNodes, _expressionTypes) | **TODO-CI** |
-| G2.9-m3 | the choice of code tests Ok instead of Some, so Err takes the code of Some | r297 | diagnostics (code) | **TODO-CI** |
-| G2.10-m1 | the CLR name wins over the written one | r202 (and 1 more) | diagnostics (text) | **TODO-CI** |
-| G2.10-m2 | the written callee is named instead of the canonical one, so a parenthesized callee has no name | r298 | diagnostics (text) | **TODO-CI** |
-| G2.11-m1 | the report spans the node, so a call route spans the whole call instead of its callee | r299 | diagnostics (position) | **TODO-CI** |
-| G2.11-m2 | the iterable-argument caller returns after the report, as the call routes do | r299 (and 1 more) | diagnostics (report lost) | **TODO-CI** |
-| G2.12-m1 | the helper strips every layer | r300 | diagnostics (report lost); C#; IR; facts (_callTargets, _errorRecoveryNodes, +2) | **TODO-CI** |
-| G2.12-m2 | the CLR formal itself loses its nullable layer | r301 (and 7 more) | diagnostics (report added); C#; IR; facts (stores) | **TODO-CI** |
-| G2.12-m3 | the isinstance subject is not stripped, so an Optional subject fills no type arguments | r190 | diagnostics (report added); facts (_typeTestTypes) | **TODO-CI** |
-| G3.1-m1 | the identifier keeps the first overload's symbol | r302 (and 8 more) | facts (_identifierSymbols, _symbolReferences) | **TODO-CI** |
-| G3.1-m2 | an aliased import is reported under the def's own name | r303 | diagnostics (text) | **TODO-CI** |
-| G3.1-m3 | the same-file test stays, null-tolerant, so an imported set binds its first signature | r215 (and 2 more) | diagnostics (text, code, report lost, report added); facts (_callTargets, _errorRecoveryNodes, +4) | **TODO-CI** |
-| G3.2-m1 | a call with ONE keyword no longer drops the overloads that lack its name | r304 | diagnostics (report lost, report added) | **TODO-CI** |
-| G3.2-m2 | the early filter accepts the other spelling of a keyword | r305 | IR; facts (_errorRecoveryNodes, _expressionTypes) | **TODO-CI** |
-| G3.2-m3 | the module route loses the call together with the names | r303 (and 4 more) | diagnostics (report lost, report added); facts (_callTargets, _errorRecoveryNodes, +1) | **TODO-CI** |
-| G3.3-m1 | a winner that is not the pinned overload validates against the pinned one instead of giving null without a report | r306 (and 1 more) | diagnostics (report added); C#; IR; facts (stores) | **TODO-CI** |
-| G3.3-m2 | an overloaded callable object is reported under its class's name instead of __call__ | r307 (and 2 more) | diagnostics (text) | **TODO-CI** |
-| G3.3-m3 | an ambiguous set is taken for a resolved one, so the call is Unknown without a report | r307 (and 7 more) | diagnostics (report lost); facts (_errorRecoveryNodes) | **TODO-CI** |
-| G3.3-m4 | the count of SPY0354 leaves out the keyword arguments | r307 (and 1 more) | diagnostics (text) | **TODO-CI** |
-| G3.4-m1 | line and column stay at the keyword and only the span moves to its value | r308 (and 7 more) | diagnostics (position) | **TODO-CI** |
-| G3.4-m2 | the None() refusal of a keyword points at the keyword like the others, not at the value | r308 (and 2 more) | diagnostics (position) | **TODO-CI** |
-| G3.4-m3 | the store check of a keyword argument loses the slot's name | r308 (and 4 more) | diagnostics (text) | **TODO-CI** |
-| G3.4-m4 | line and column of a refused keyword argument are those of its value | r308 (and 7 more) | diagnostics (position) | **TODO-CI** |
-| G3.5-m1 | the closed return type skips FinalizeCallReturnType, so an unbound T is recorded | r309 | diagnostics (report added); C#; IR; facts (_errorRecoveryNodes, _expressionTypes, +1) | **TODO-CI** |
-| G3.5-m2 | the open arguments are not re-checked on the route of a selected overload | r310 | facts (_expressionTypes) | **TODO-CI** |
-| G3.6-m1 | the single-candidate route loses FinalizeCallReturnType, so an unbound T is recorded | r309 (and 2 more) | diagnostics (report added); C#; IR; facts (_errorRecoveryNodes, _expressionTypes, +1) | **TODO-CI** |
-| G3.6-m2 | the arguments are validated before the open recordings are re-checked | r310 (and 2 more) | diagnostics (report added) | **TODO-CI** |
-| G3.6-m3 | the single-candidate route validates the list built for inference (keywords in their slots) as the positional one | r310 (and 5 more) | diagnostics (report added) | **TODO-CI** |
-| G3.7-m1 | a set with one variadic overload refuses a spread | r311 (and 1 more) | diagnostics (report added); facts (_callTargets, _errorRecoveryNodes, +1) | **TODO-CI** |
-| G3.7-m2 | the refusal at a method names the class, as the constructor sites do | r311 (and 2 more) | diagnostics (text) | **TODO-CI** |
-| G3.7-m3 | after the refusal the call has the first overload's type, as at a single candidate, instead of Unknown | r311 (and 2 more) | diagnostics (report added); facts (_errorRecoveryNodes, _expressionTypes) | **TODO-CI** |
-| G3.8-m1 | an optional function parameter counts as a function type, so only its return position binds | r312 | diagnostics (report added); facts (_errorRecoveryNodes, _expressionTypes, +1) | **TODO-CI** |
-| G3.8-m2 | the first type parameter that an argument binds ends the search | r312 (and 1 more) | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes, +1) | **TODO-CI** |
-| G3.8-m3 | only the first parameter is asked | r312 (and 7 more) | diagnostics (report added); facts (_errorRecoveryNodes, _expressionTypes, +1) | **TODO-CI** |
-| G3.9-m1 | only inference failures give a reason; the binding reasons vanish | r313 (and 1 more) | diagnostics (text) | **TODO-CI** |
-| G3.9-m2 | two candidates with one reason repeat it | r313 | diagnostics (text) | **TODO-CI** |
-| G3.10-m1 | the exit for MORE type parameters is forgotten: such a candidate still wins by not being expanded, and both win | r314 | diagnostics (report added); C#; IR; facts (_callTargets, _errorRecoveryNodes, +4) | **TODO-CI** |
-| G3.10-m2 | the gated tie-break reads all matches, not the ones of exact arity | r314 | diagnostics (report added); C#; IR; facts (_callTargets, _errorRecoveryNodes, +1) | **TODO-CI** |
-| G3.10-m3 | the second tournament asks the first one's question again, so every gated tie is ambiguous | r314 (and 12 more) | diagnostics (report added); C#; IR; facts (_callTargets, _errorRecoveryNodes, +4) | **TODO-CI** |
-| G3.10-m4 | either of a variadic and a plain candidate beats the other, so both win | r314 (and 11 more) | diagnostics (report added); C#; IR; facts (_callTargets, _errorRecoveryNodes, +2) | **TODO-CI** |
-| G3.10-m5 | the last tie-breaks also decide between candidates whose bound parameters differ | r315 | diagnostics (report lost); C#; IR; facts (_callTargets, _errorRecoveryNodes, +3) | **TODO-CI** |
-| G4.1-m1 | the live twin in ValidateCallArguments goes with the dead method: an accepted positional argument records no conversion | r316 (and 1 more) | C#; IR; facts (_expressionTypes) | **TODO-CI** |
-| G4.2-m1 | a positional argument with no formal no longer keeps the enclosing expectation | r317 (and 2 more) | diagnostics (report added); facts (_errorRecoveryNodes, _expressionTypes) | **TODO-CI** |
-| G4.2-m2 | the two questions of the keyword loop swapped: a literal passed by keyword to an overload set is typed by the first candidate | r318 | C#; IR; facts (_callTargets, _expressionTypes, +2) | **TODO-CI** |
-| G4.2-m3 | the keyword store forgets the callee's name | r319 | diagnostics (text) | **TODO-CI** |
-| G4.2-m4 | the two questions of the positional loop swapped: a literal passed to an overload set is typed by the first candidate | r318 (and 1 more) | C#; IR; facts (_callTargets, _expressionTypes, +2) | **TODO-CI** |
-| G4.3-m1 | the variadic index is counted without the keyword-only parameters | r320 (and 1 more) | diagnostics (report added) | **TODO-CI** |
-| G4.3-m2 | CheckLambdaCall stops at the last parameter, not at the variadic one | r320 | diagnostics (report lost, report added) | **TODO-CI** |
-| G4.3-m3 | ValidateCallArguments stops at the last parameter, not at the variadic one | r316 | diagnostics (report added); C#; IR; facts (stores) | **TODO-CI** |
-| G4.4-m1 | ValidateCallArguments reports the positional count as the total | r321 | diagnostics (text) | **TODO-CI** |
-| G4.4-m2 | CheckLambdaCall counts only the positional arguments | r321 (and 4 more) | diagnostics (text) | **TODO-CI** |
-| G4.4-m3 | the report takes the callee's node: line and column stay, the span shrinks | r321 (and 26 more) | diagnostics (position) | **TODO-CI** |
-| G4.5-m1 | a raw CLR spelling goes through the unknown-keyword report, which suggests only within an edit distance | r322 | diagnostics (text) | **TODO-CI** |
-| G4.5-m2 | the CLR extension route suggests the raw CLR names | r322 (and 1 more) | diagnostics (text) | **TODO-CI** |
-| G4.5-m3 | the raw-spelling report loses its Data: text, code and position stay | r322 (and 6 more) | diagnostics (Data) | **TODO-CI** |
-| G4.6-m1 | the name is asked of the written callee, not of the unwrapped one | r323 | diagnostics (text) | **TODO-CI** |
-| G4.6-m2 | an index access is taken for `list[T]` | r323 (and 1 more) | diagnostics (text) | **TODO-CI** |
-| G4.7-m1 | `self` stays in the candidate's parameters: every position is one too high | r324 (and 2 more) | diagnostics (report lost) | **TODO-CI** |
-| G4.7-m2 | a keyword the candidates disagree on ends the walk | r324 (and 1 more) | diagnostics (report lost) | **TODO-CI** |
-| G4.7-m3 | a keyword that one overload binds and another refuses is reported | r324 (and 2 more) | diagnostics (report added) | **TODO-CI** |
-| G4.9-m1 | a default that partial already fixed still counts as optional | r326 (and 1 more) | diagnostics (report lost); facts (_expressionTypes, _variableTypes) | **TODO-CI** |
-| G4.9-m2 | the leading parameters are skipped after the named ones are removed | r326 | diagnostics (report lost); facts (_expressionTypes, _functoolsPartialSpecs, +1) | **TODO-CI** |
-| G4.9-m3 | the obvious helper: it also records the variadic index | r326 | diagnostics (report lost); facts (_expressionTypes, _variableTypes) | **TODO-CI** |
-| G4.9-m4 | a builtin of several shapes whose value was refused ends the check of functools.partial | r326 (and 1 more) | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes, +3) | **TODO-CI** |
-| G4.9-m5 | a keyword for a parameter that a position already fixed is reported as unknown | r326 | diagnostics (report added) | **TODO-CI** |
-| G4.10-m1 | asked of the callee, not of its receiver: a static call goes on to the instance binder | r327 | diagnostics (report added); C#; IR; facts (stores) | **TODO-CI** |
-| G4.10-m2 | keyword arguments are not counted: an overload that needs them drops out | r328 | diagnostics (report lost); C#; IR; facts (_errorRecoveryNodes, _expressionTypes) | **TODO-CI** |
-| G5.1-m1 | the selected initializer is validated without the written type arguments | r329 | C#; IR; facts (_expressionTypes) | **TODO-CI** |
-| G5.1-m2 | a repeated keyword that leaves no overload for the written count is no longer refused SPY0354 | r330 | diagnostics (report lost) | **TODO-CI** |
-| G5.1-m3 | a struct call with arguments that no overload counts is accepted | r330 | diagnostics (report lost) | **TODO-CI** |
-| G5.1-m4 | a struct built without arguments never asks its initializers | r330 | diagnostics (report lost) | **TODO-CI** |
-| G5.2-m1 | a set that only LACKS a match is answered as ambiguous | r196 (and 16 more) | diagnostics (report lost); facts (_callTargets, _errorRecoveryNodes) | **TODO-CI** |
-| G5.2-m2 | an operator call takes the first candidate of the right count | r68_operators_of_a_library_type (and 2 more) | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes) | **TODO-CI** |
-| G5.3-m1 | the refusal of a reference in a non-function parameter reports and answers nothing, so its caller goes on | r331 (and 3 more) | diagnostics (report added); facts (_callableReferenceLowerings, _errorRecoveryNodes, +1) | **TODO-CI** |
-| G5.3-m2 | the candidates of a refused reference are not closed at the target's return type | r331 | diagnostics (text) | **TODO-CI** |
-| G5.4-m1 | all overloads are bound before the first is checked, so reports change order (the two reports are only told apart by a program that ends in an internal error whose text holds internal values (SemanticInfo merge conflict); the recorder sees one SPY0909 on both sides) | none known | - | **TODO-CI** |
-| G5.4-m2 | a generic construction infers its type arguments with one argument only | r234 (and 2 more) | diagnostics (report added); facts (_errorRecoveryNodes, _expressionTypes, +2) | **TODO-CI** |
-| G5.4-m3 | the winner's binding is read from the first candidate | r302 | diagnostics (report added); C#; IR; facts (_expressionTypes, _inferredTypeArguments) | **TODO-CI** |
-| G5.5-m1 | the CLR argument list has one entry per keyword name, not per keyword written | r332 | diagnostics (text) | **TODO-CI** |
-| G5.5-m2 | a dict value takes its type from the position in the keyword map, not from its own name | r332 | diagnostics (text, report lost) | **TODO-CI** |
-| G5.6-m1 | a formal that only contains an open type parameter is no wildcard | r333 | diagnostics (text, report lost); facts (_errorRecoveryNodes, _expressionTypes, +1) | **TODO-CI** |
-| G5.6-m2 | any open return type is a wildcard, also outside the deferred selection | r333 | diagnostics (report lost, report added); facts (_errorRecoveryNodes, _expressionTypes) | **TODO-CI** |
-| G5.6-m3 | the wildcard test reads the candidate's formal instead of the target's | r334 (and 2 more) | diagnostics (report added); C#; IR; facts (_errorRecoveryNodes, _expressionTypes, +1) | **TODO-CI** |
-| G5.7-m1 | a type name that is iterated is refused twice | r335 | diagnostics (code); facts (_errorRecoveryNodes, _expressionTypes) | **TODO-CI** |
-| G5.7-m2 | a type name in a direct call argument counts as a value use | r335 (and 9 more) | diagnostics (report added); facts (_callTargets, _callableReferenceLowerings, +4) | **TODO-CI** |
-| G5.7-m3 | a type argument written in an index counts as a value use | r335 (and 8 more) | diagnostics (report added); facts (_callableReferenceLowerings, _errorRecoveryNodes, +1) | **TODO-CI** |
-| G5.8-m1 | only the first iterable formal binds from its elements | r336 | diagnostics (report lost, report added); facts (_callTargets, _errorRecoveryNodes, +3) | **TODO-CI** |
-| G5.8-m2 | an element type never replaces a structural binding | r336 | diagnostics (report lost, report added); facts (_callTargets, _errorRecoveryNodes, +3) | **TODO-CI** |
-| G5.9-m1 | the family is asked of what the name binds, not of the registry | r337 | C#; facts (_constructorReferenceLowerings) | **TODO-CI** |
-| G5.9-m2 | an escaped name gets no lowering | r337 | C#; facts (_constructorReferenceLowerings) | **TODO-CI** |
-| G5.10-m1 | two equal types must be one instance to unify | r338 | diagnostics (report added); C#; IR; facts (_constructorReferenceLowerings, _errorRecoveryNodes, +1) | **TODO-CI** |
-| G5.10-m2 | a repeated type parameter accepts an assignable type | r339 | diagnostics (report lost); facts (_constructorReferenceLowerings, _errorRecoveryNodes, +1) | **TODO-CI** |
-| G5.11-m1 | constructors that print alike are listed twice | r331 | diagnostics (text) | **TODO-CI** |
-| G5.11-m2 | the overloads of a qualified name are asked under the type's own name | r331 | diagnostics (text) | **TODO-CI** |
-| G5.12-m1 | bytes has no constructor-reference family | r340 (and 4 more) | diagnostics (report added); C#; IR; facts (_constructorReferenceLowerings, _errorRecoveryNodes, +1) | **TODO-CI** |
-| G5.12-m2 | the receiver's own definition goes before the registry's | r341 | diagnostics (report lost); C#; IR; facts (_errorRecoveryNodes, _expressionTypes) | **TODO-CI** |
-| G5.12-m3 | an unknown type ends the classification before the qualified arm | r342 (and 4 more) | diagnostics (report lost); C#; IR; facts (_constructorReferenceLowerings, _errorRecoveryNodes, +1) | **TODO-CI** |
-| G5.13-m1 | the registry is asked under the resolved name, so an alias of an alias converts | r343 (and 2 more) | diagnostics (report lost); facts (_constructorReferenceLowerings, _expressionTypes) | **TODO-CI** |
-| G5.13-m2 | the resolved alias is not handed on | r344 (and 2 more) | diagnostics (report added); C#; IR; facts (_calleeAliasTargetNames, _calleeRoutings, +2) | **TODO-CI** |
-| G5.13-m3 | an alias of a closed generic is answered with the registry's open type | r343 (and 5 more) | diagnostics (report lost); facts (_constructorReferenceLowerings, _expressionTypes) | **TODO-CI** |
-| G6.1-m1 | the char row runs after the general check, so the two reports of one call change places | r345 | diagnostics (order) | **TODO-CI** |
-| G6.1-m2 | the char row also runs for the one candidate of a no-match | r345 | diagnostics (report added) | **TODO-CI** |
-| G6.1-m3 | one condition too many goes with suppressRefusals in the ambiguous arm | r346 (and 2 more) | diagnostics (report added) | **TODO-CI** |
-| G6.2-m1 | the refusals stay those of the strict pass, so the float literal is named and not the str | r347 (and 2 more) | diagnostics (report lost, report added); facts (_expressionTypes) | **TODO-CI** |
-| G6.2-m2 | the count of all bound candidates in place of the furthest ones | r347 (and 2 more) | diagnostics (text) | **TODO-CI** |
-| G6.2-m3 | the one-spelling case looks dead behind TryReportSameArgumentRefusal and goes | r347 (and 2 more) | diagnostics (text) | **TODO-CI** |
-| G6.2-m4 | only the first refusal is asked for its spelling, so the other types are not named | r347 (and 2 more) | diagnostics (text) | **TODO-CI** |
-| G6.2-m5 | a sole furthest candidate among several bound ones is not checked argument by argument | r347 (and 1 more) | diagnostics (text, code, report lost); facts (_expressionTypes) | **TODO-CI** |
-| G6.2-m6 | the candidates that failed first speak for the call, not those that got furthest | r347 (and 3 more) | diagnostics (report lost, report added); facts (_expressionTypes) | **TODO-CI** |
-| G6.3-m1 | a call the probe leaves to Roslyn (an instance method of that name exists) counts as not answered, so the instance refusal is reported | r348 (and 5 more) | diagnostics (report added); C#; IR; facts (stores) | **TODO-CI** |
-| G6.3-m2 | Any becomes All in the test for open candidates, so an ambiguity between open and closed ones is reported | r348 (and 1 more) | diagnostics (report added); C#; IR; facts (stores) | **TODO-CI** |
-| G6.4-m1 | the test for a display already listed goes with the enum test | r349 (and 1 more) | diagnostics (text) | **TODO-CI** |
-| G6.4-m2 | the CLR name in place of the Sharpy one where None meets a value formal | r349 (and 4 more) | diagnostics (text) | **TODO-CI** |
-| G6.5-m1 | keyword arguments no longer count as unadjudicable | r346 (and 2 more) | diagnostics (report added) | **TODO-CI** |
-| G6.5-m2 | the span of the call wins over the span of the argument | r347 (and 12 more) | diagnostics (position, report lost) | **TODO-CI** |
-| G6.5-m3 | the str test goes with the node test, so any argument to a char formal gets the char text | r345 | diagnostics (report added) | **TODO-CI** |
-| G6.6-m1 | the cast steer names the nullable spelling | r350 (and 2 more) | diagnostics (text) | **TODO-CI** |
-| G6.6-m2 | the steer prints the position of a keyword instead of its name | r350 (and 2 more) | diagnostics (text) | **TODO-CI** |
-| G6.6-m3 | keyword arguments no longer take part in betterness | r350 (and 5 more) | diagnostics (text) | **TODO-CI** |
-| G6.7-m1 | an unspellable formal no longer silences the and/or steer | r351 | diagnostics (text) | **TODO-CI** |
-| G6.7-m2 | the two accepted arms are joined wrongly: an accepted argument at a formal the bridge cannot spell falls through to the report | r352 (and 5 more) | diagnostics (report added); C#; IR; facts (stores) | **TODO-CI** |
-| G6.7-m3 | the slot is counted by parameter, not by written argument | r351 | diagnostics (text) | **TODO-CI** |
-| G7.1-m1 | a keyword no longer binds a parameter below the offset (`self`) | r353 | diagnostics (code) | **TODO-CI** |
-| G7.1-m2 | a keyword takes the formal of a parameter that a position already fills | r354 | diagnostics (report added); facts (_errorRecoveryNodes, _expressionTypes) | **TODO-CI** |
-| G7.1-m3 | the second node of a repeated deferred keyword is never checked | r354 | diagnostics (position, report lost); facts (Id, Name, +14) | **TODO-CI** |
-| G7.1-m4 | an argument of a call by bare name is given the parameter's type before the lambdas | r354 (and 1 more) | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes) | **TODO-CI** |
-| G7.1-m5 | whether an argument waits is asked of the node, not of its slot, so the first node of a repeated keyword is checked early | r354 | diagnostics (order, report lost); facts (_inferredTypeArguments) | **TODO-CI** |
-| G7.1-m6 | the first of two parameters of one name gives a keyword its type, not the last | r354 | diagnostics (report added); facts (_errorRecoveryNodes, _expressionTypes) | **TODO-CI** |
-| G7.2-m1 | a written return type is lost when the body failed, as a target's is | r356 | diagnostics (report lost); facts (_expressionTypes, _variableTypes) | **TODO-CI** |
-| G7.2-m2 | a target that returns None becomes a slot, so its lambda must have a None body | r357 | diagnostics (report added); C#; IR; facts (_expressionTypes) | **TODO-CI** |
-| G7.2-m3 | a written return type that failed to resolve no longer replaces the outer expectation | r356 | diagnostics (code); facts (_expressionTypes) | **TODO-CI** |
-| G7.2-m4 | an open return type of the target is a slot for the body of the lambda | r355 (and 4 more) | diagnostics (report added); C#; IR; facts (_callTargets, _errorRecoveryNodes, +4) | **TODO-CI** |
-| G7.3a-m1 | the call arm is shared, so a call under `and`/`or` types the parameter too | r358 | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes, +1) | **TODO-CI** |
-| G7.3a-m2 | a parenthesized body is unwrapped and types the parameter | r358 | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes, +1) | **TODO-CI** |
-| G7.3b-m1 | with two placeholders the left one takes the type of an outer variable called like the right one | r358 | diagnostics (text); facts (_errorRecoveryNodes, _expressionTypes) | **TODO-CI** |
-| G7.3b-m2 | a parameter that the first half of an `and` typed keeps that type, the last half no longer wins | r358 | diagnostics (report lost, report added); facts (_errorRecoveryNodes, _expressionTypes, +2) | **TODO-CI** |
-| G7.3b-m3 | an operand in parentheses types the parameter | r358 | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes, +1) | **TODO-CI** |
-| G7.4-m1 | an inherited method types the parameter | r358 | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes, +1) | **TODO-CI** |
-| G7.4-m2 | the last of several overloads types the parameter, not the first | r359 | diagnostics (report added); C#; IR; facts (_callTargets, _expressionTypes, +1) | **TODO-CI** |
-| G7.5-m1 | one overload with the first return type is enough, so an ambiguous call is accepted | r360 (and 1 more) | diagnostics (report lost, report added); facts (_callTargets, _errorRecoveryNodes, +1) | **TODO-CI** |
-| G7.5-m2 | the test of two arguments goes with the null test, so min of one list records type arguments | r361 (and 4 more) | C#; facts (_inferredTypeArguments) | **TODO-CI** |
-| G7.5-m3 | no candidate has the right count: the list is indexed although it is empty | r360 | diagnostics (report lost); internal error; facts (Name, _callTargets, +12) | **TODO-CI** |
-| W9-m1 | the refusal of a negative tuple index points at the whole access | r21_dunder_conversion_and_final_field_shapes (and 1 more) | diagnostics (position) | **TODO-CI** |
-| W9-m2 | an ambiguous overload set spans the callee, not the call | r203 (and 9 more) | diagnostics (position) | **TODO-CI** |
+| G1.1-m1 | the ancestor is instantiated without the type resolver | r174 (and 2 more) | diagnostics (text, report lost, report added); facts (_errorRecoveryNodes, _expressionTypes) | seen, 6 |
+| G1.1-m2 | no CLR ancestor answers Unknown, so the caller report of the absent member is lost | r268 (and 8 more) | diagnostics (report lost); C#; IR; facts (_codeGenInfo, _errorRecoveryNodes) | seen, 22 |
+| G1.1-m3 | a member of an ancestor with a discovered surface is not reflected | r269 | diagnostics (report lost); facts (_expressionTypes, _resolvedClrMemberNames) | seen, 1 |
+| G1.2-m1 | the refusal names the ancestor, not the receiver | r170 (and 1 more) | diagnostics (text, report lost) | seen, 2 |
+| G1.2-m2 | the helper reports but answers false, so the callers go on and type the refused member | r270 (and 4 more) | diagnostics (report added); facts (_errorRecoveryNodes, _expressionTypes, +1) | seen, 8 |
+| G1.3-m1 | the remedy stands before the suggestion | r271 | diagnostics (text) | seen, 1 |
+| G1.3-m2 | the diagnostic loses its Data (the editor quick fix) | r154 (and 17 more) | diagnostics (Data) | seen, 21 |
+| G1.3-m3 | the module is called a type | r271 (and 8 more) | diagnostics (text) | seen, 12 |
+| G1.3-m4 | an absent member of an inherited .NET surface is reported under the ancestor's name | r174 (and 3 more) | diagnostics (text) | seen, 4 |
+| G1.3-m5 | the mark of error recovery goes with the report of the absent module member (below the error limit `CheckExpression` marks the same node itself; past it the report is dropped and nothing else marks) | r160 in the leg `limits` (and 7 more) | facts (_errorRecoveryNodes) | seen, 8, full record only (ci-7, ci-8) |
+| G1.4-m1 | a self anywhere counts as the receiver | r272 | diagnostics (report added); C#; IR; facts (_expressionTypes) | seen, 1 |
+| G1.4-m2 | self is bound to the first argument of a call with written type arguments | r273 (and 1 more) | diagnostics (report added); C#; IR; facts (stores) | seen, 6 |
+| G1.4-m3 | a bound method loses two leading parameters | r274 (and 34 more) | diagnostics (report added); C#; IR; facts (_expressionTypes) | seen, 324 |
+| G1.4-m4 | self counts as an argument of a call of an object with __call__ | r275 (and 3 more) | diagnostics (text, report lost, report added) | seen, 13 |
+| G1.4-m5 | self counts when an overload is asked whether it takes the number of arguments | r210, r257 (and 5 more) | diagnostics (text); facts (_callTargets, _errorRecoveryNodes, +1); diagnostics (report added) | seen, 17 |
+| G1.4-m6 | a keyword argument may name self at a call of one method | r275 (and 1 more) | diagnostics (code) | seen, 2 |
+| G1.5-m1 | a method of a generic receiver stays open | r274 (and 2 more) | diagnostics (report added); C#; IR; facts (_expressionTypes) | seen, 38 |
+| G1.5-m2 | the method walk answers before the chaining set | r250 (and 4 more) | diagnostics (report added); facts (_expressionTypes) | seen, 22 |
+| G1.6-m1 | an escaped name binds the builtin | r276 | diagnostics (code); facts (_errorRecoveryNodes, _expressionTypes, +2) | seen, 3 |
+| G1.6-m2 | the call seam loses the carve-out as well | r276 (and 1 more) | diagnostics (report lost, report added); facts (_callTargets, _errorRecoveryNodes, +1) | seen, 5 |
+| G1.6-m3 | a primitive in value position is no longer refused by the constructor-reference rule but looked up as a module export | r276 (and 4 more) | diagnostics (report added); facts (_callTargets, _errorRecoveryNodes, +3) | seen, 6 |
+| G1.7-m1 | the unwrap above the dead test goes with it | r157 | diagnostics (text); facts (_expressionTypes) | seen, 1 |
+| G1.7-m2 | the event mark goes with the dead test | r251 (and 1 more) | diagnostics (code, report added); facts (_errorRecoveryNodes, _eventAccessNodes, +2) | seen, 28 |
+| G1.8-m1 | a callee that names a property is typed as the property instead of being left to the call seam | r277 (and 6 more) | diagnostics (report added); C#; IR; facts (_clrPropertyCallLowerings, _codeGenInfo, +2) | seen, 8 |
+| G1.8-m2 | a field is no value member | r278 (and 4 more) | diagnostics (report lost); C#; IR; facts (_charMaterializations, _errorRecoveryNodes, +2) | seen, 28 |
+| G1.8-m3 | the .NET name of a property that is called is no longer recorded, since the test for a callee comes first | r362 | IR; facts (_resolvedClrMemberNames) | seen, 1 |
+| G1.9-m1 | the nested arm loses the qualifier guard: mk().Inner.w is read as a member of the type | r155 | diagnostics (report lost, report added); facts (_errorRecoveryNodes, _expressionTypes, +2) | seen, 1 |
+| G1.9-m2 | the type-member path keeps the qualifier guard, as the nested arm does | r279 (and 1 more) | diagnostics (report added); facts (_errorRecoveryNodes, _expressionTypes, +2) | seen, 5 |
+| G1.9-m3 | an instance is asked like a type reference | r155, r181 (and 8 more) | diagnostics (report lost, report added); facts (_errorRecoveryNodes, _expressionTypes, +2); diagnostics (text) | seen, 45 |
+| G1.10-m1 | the generic arm asks the written type, not the one behind ?. | r280 (and 1 more) | diagnostics (report lost); C#; IR; facts (_errorRecoveryNodes, _expressionTypes) | seen, 6 |
+| G1.10-m2 | the first call goes as if the second covered it | r159, r251 | diagnostics (report added) | seen, 31 |
+| G1.11-m1 | extensions in the assembly of the receiver itself are not seen | r281 | diagnostics (report added); facts (_errorRecoveryNodes) | seen, 1 |
+| G1.11-m2 | the extension question is dropped: a working extension call is refused | r113, r114 (and 11 more) | diagnostics (report lost, report added); facts (_errorRecoveryNodes); diagnostics (report added); facts (_errorRecoveryNodes) | seen, 47 |
+| G1.11-m3 | the snake_case spelling no longer finds the method | r115 (and 16 more) | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes, +2) | seen, 111 |
+| G1.11-m4 | the extension question is asked first, with a null type for a member that was discovered | r283 (and 4 more) | diagnostics (report lost); internal error; facts (Name, _callTargets, +12) | seen, 17 |
+| G1.12-m1 | a misspelled enum member is Unknown, not the enum | r282 (and 2 more) | diagnostics (report lost); C#; IR; facts (_errorRecoveryNodes, _expressionTypes, +1) | seen, 6 |
+| G1.12-m2 | the type-reference mark goes with the dead store | r279 (and 4 more) | diagnostics (report added); facts (_argumentSlotCasts, _callTargets, +6) | seen, 49 |
+| G1.12-m3 | a union case loses its symbol | r238, r240 (and 8 more) | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes, +2); diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes, +1) | seen, 58 |
+| G2.1-m1 | the open-slot test asks the whole expected union, so a closed slot beside an open one is typed freely | r284 (and 1 more) | diagnostics (report lost); facts (_expressionTypes) | seen, 2 |
+| G2.1-m2 | a closed Ok/Err returns the expected type itself, as Some does, and echoes an open other slot at inference | r284 (and 1 more) | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes, +1) | seen, 2 |
+| G2.1-m3 | the lookup of a user's own Some/Ok/Err runs first, so it wins over the expected union | r285 | diagnostics (report added); C#; IR; facts (_errorRecoveryNodes, _expressionTypes) | seen, 1 |
+| G2.1-m4 | Err echoes the open Ok slot of the expected Result at inference | r284 (and 1 more) | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes, +1) | seen, 2 |
+| G2.1-m5 | the names of the two slots of a Result change places in the report | r286 (and 2 more) | diagnostics (text) | seen, 3 |
+| G2.1-m6 | Some(None) is refused before the slot is looked at, so without an Optional target too | r286 | diagnostics (code, report lost, report added); facts (_expressionTypes) | seen, 1 |
+| G2.1-m7 | without a target the value is checked before the report, so its own reports come first | r286 (and 1 more) | diagnostics (order) | seen, 2 |
+| G2.2-m1 | the sub-module keeps the written path as its namespace instead of the mapped one | r287 (and 2 more; the C# in r288) | C#; facts (symbols) | seen, 3 |
+| G2.2-m2 | half of the dead guard stays: a module without a .NET namespace answers null before its registered sub-modules are asked | r287 (and 1 more) | diagnostics (report lost, report added); facts (_callTargets, _codeGenInfo, +3) | seen, 3 |
+| G2.2-m3 | a sub-namespace without public types of its own is no module any more | r288 (and 1 more) | diagnostics (report added); C#; IR; facts (_errorRecoveryNodes, _expressionTypes, +1) | seen, 2 |
+| G2.3-m1 | the membership test is dropped as redundant with a non-null list | r289 (and 1 more) | diagnostics (report lost, report added); facts (_callTargets, _errorRecoveryNodes, +5) | seen, 2 |
+| G2.3-m2 | the bound function's own overloads are asked too, so a user overload of the written arity replaces the bound one | r289 | diagnostics (code, report lost); facts (_callTargets, _errorRecoveryNodes, +4) | seen, 1 |
+| G2.4-m1 | the test goes by the name of the type, so a class of the user spelled like a primitive is converted, not constructed | r290 (and 1 more) | diagnostics (report added); C#; IR; facts (_errorRecoveryNodes, _expressionTypes, +1) | seen, 7 |
+| G2.4-m2 | one arm too many goes: a comprehension is no longer known to be a Sharpy list | r291 | C#; IR; facts (_indexAccessLowerings) | seen, 5 |
+| G2.5-m1 | the catalog arm answers for numeric names only, so bool and str lose their answer | r292 (and 2 more) | C#; facts (_typeTestTypes) | seen, 56 |
+| G2.5-m2 | object answers too, as in TypeResolver.TryResolveBuiltinType | r292 | C#; facts (_typeTestTypes) | seen, 4 |
+| G2.5-m3 | the name is looked up without regard to case, so a class Str is taken for str | r292 | C#; facts (_typeTestTypes) | seen, 1 |
+| G2.6-m1 | the resolver records the operand itself, so each tuple element gets a type-test fact | r292 (and 5 more) | facts (_typeTestTypes) | seen, 16 |
+| G2.6-m2 | the failed-member test no longer unwraps, so a parenthesized element is reported twice | r293 | diagnostics (report added) | seen, 1 |
+| G2.6-m3 | the tuple caller passes no subject, so an open generic element is never filled from it | r192 | diagnostics (report added); facts (_typeTestTypes) | seen, 1 |
+| G2.7-m1 | after the refused spread into an initializer set the type is Unknown, not the closed type | r200 | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes, +1) | seen, 1 |
+| G2.7-m2 | the head of the inference block forgets that a plain union has nothing to infer | r294 (and 6 more) | diagnostics (text, report added); facts (_errorRecoveryNodes, _expressionTypes) | seen, 46 |
+| G2.7-m3 | the two tests of the head are joined, so a generic case without fields is never refused | r238 (and 1 more) | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes, +1) | seen, 2 |
+| G2.8-m1 | a receiver that is None-able but no Optional counts as no null-conditional call | r295 (and 5 more) | diagnostics (text); facts (_expressionTypes) | seen, 27 |
+| G2.8-m2 | the receiver's type is read before the callee is checked, so it is not there yet and every wrap is T | r295 (and 1 more) | diagnostics (text); facts (_expressionTypes, _nullConditionalOptionalWraps) | seen, 12 |
+| G2.8-m3 | the wrap is left out after a refused spread | r296 (and 1 more) | diagnostics (text); facts (_expressionTypes) | seen, 2 |
+| G2.9-m1 | the arguments are checked before the arity report, so their own reports come first | r297 | diagnostics (order) | seen, 1 |
+| G2.9-m2 | only too many arguments are refused here, so Some() goes on to other reports | r297 (and 1 more) | diagnostics (report lost, report added); facts (_errorRecoveryNodes, _expressionTypes) | seen, 5 |
+| G2.9-m3 | the choice of code tests Ok instead of Some, so Err takes the code of Some | r297 | diagnostics (code) | seen, 3 |
+| G2.10-m1 | the CLR name wins over the written one | r202 (and 1 more) | diagnostics (text) | seen, 2 |
+| G2.10-m2 | the written callee is named instead of the canonical one, so a parenthesized callee has no name | r298 | diagnostics (text) | seen, 1 |
+| G2.11-m1 | the report spans the node, so a call route spans the whole call instead of its callee | r299 | diagnostics (position) | seen, 2 |
+| G2.11-m2 | the iterable-argument caller returns after the report, as the call routes do | r299 (and 1 more) | diagnostics (report lost) | seen, 2 |
+| G2.12-m1 | the helper strips every layer | r300 | diagnostics (report lost); C#; IR; facts (_callTargets, _errorRecoveryNodes, +2) | seen, 1 |
+| G2.12-m2 | the CLR formal itself loses its nullable layer | r301 (and 7 more) | diagnostics (report added); C#; IR; facts (stores) | seen, 9 |
+| G2.12-m3 | the isinstance subject is not stripped, so an Optional subject fills no type arguments | r190 | diagnostics (report added); facts (_typeTestTypes) | seen, 2 |
+| G3.1-m1 | the identifier keeps the first overload's symbol | r302 (and 8 more) | facts (_identifierSymbols, _symbolReferences) | seen, 39 |
+| G3.1-m2 | an aliased import is reported under the def's own name | r303 | diagnostics (text) | seen, 1 |
+| G3.1-m3 | the same-file test stays, null-tolerant, so an imported set binds its first signature | r215 (and 2 more) | diagnostics (text, code, report lost, report added); facts (_callTargets, _errorRecoveryNodes, +4) | seen, 8 |
+| G3.2-m1 | a call with ONE keyword no longer drops the overloads that lack its name | r304 | diagnostics (report lost, report added) | seen, 3 |
+| G3.2-m2 | the early filter accepts the other spelling of a keyword | r305 | IR; facts (_errorRecoveryNodes, _expressionTypes) | seen, 1 |
+| G3.2-m3 | the module route loses the call together with the names | r303 (and 4 more) | diagnostics (report lost, report added); facts (_callTargets, _errorRecoveryNodes, +1) | seen, 41 |
+| G3.3-m1 | a winner that is not the pinned overload validates against the pinned one instead of giving null without a report | r306 (and 1 more) | diagnostics (report added); C#; IR; facts (stores) | seen, 2 |
+| G3.3-m2 | an overloaded callable object is reported under its class's name instead of __call__ | r307 (and 2 more) | diagnostics (text) | seen, 3 |
+| G3.3-m3 | an ambiguous set is taken for a resolved one, so the call is Unknown without a report | r307 (and 7 more) | diagnostics (report lost); facts (_errorRecoveryNodes) | seen, 13 |
+| G3.3-m4 | the count of SPY0354 leaves out the keyword arguments | r307 (and 1 more) | diagnostics (text) | seen, 2 |
+| G3.4-m1 | line and column stay at the keyword and only the span moves to its value | r308 (and 7 more) | diagnostics (position) | seen, 9 |
+| G3.4-m2 | the None() refusal of a keyword points at the keyword like the others, not at the value | r308 (and 2 more) | diagnostics (position) | seen, 4 |
+| G3.4-m3 | the store check of a keyword argument loses the slot's name | r308 (and 4 more) | diagnostics (text) | seen, 5 |
+| G3.4-m4 | line and column of a refused keyword argument are those of its value | r308 (and 7 more) | diagnostics (position) | seen, 9 |
+| G3.5-m1 | the closed return type skips FinalizeCallReturnType, so an unbound T is recorded | r309 | diagnostics (report added); C#; IR; facts (_errorRecoveryNodes, _expressionTypes, +1) | seen, 1 |
+| G3.5-m2 | the open arguments are not re-checked on the route of a selected overload | r310 | facts (_expressionTypes) | seen, 1 |
+| G3.6-m1 | the single-candidate route loses FinalizeCallReturnType, so an unbound T is recorded | r309 (and 2 more) | diagnostics (report added); C#; IR; facts (_errorRecoveryNodes, _expressionTypes, +1) | seen, 3 |
+| G3.6-m2 | the arguments are validated before the open recordings are re-checked | r310 (and 2 more) | diagnostics (report added) | seen, 6 |
+| G3.6-m3 | the single-candidate route validates the list built for inference (keywords in their slots) as the positional one | r310 (and 5 more) | diagnostics (report added) | seen, 9 |
+| G3.7-m1 | a set with one variadic overload refuses a spread | r311 (and 1 more) | diagnostics (report added); facts (_callTargets, _errorRecoveryNodes, +1) | seen, 3 |
+| G3.7-m2 | the refusal at a method names the class, as the constructor sites do | r311 (and 2 more) | diagnostics (text) | seen, 4 |
+| G3.7-m3 | after the refusal the call has the first overload's type, as at a single candidate, instead of Unknown | r311 (and 2 more) | diagnostics (report added); facts (_errorRecoveryNodes, _expressionTypes) | seen, 4 |
+| G3.8-m1 | an optional function parameter counts as a function type, so only its return position binds | r312 | diagnostics (report added); facts (_errorRecoveryNodes, _expressionTypes, +1) | seen, 1 (ci-8) |
+| G3.8-m2 | the first type parameter that an argument binds ends the search | r312 (and 1 more) | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes, +1) | seen, 2 |
+| G3.8-m3 | only the first parameter is asked | r312 (and 7 more) | diagnostics (report added); facts (_errorRecoveryNodes, _expressionTypes, +1) | seen, 15 |
+| G3.9-m1 | only inference failures give a reason; the binding reasons vanish | r313 (and 1 more) | diagnostics (text) | seen, 2 |
+| G3.9-m2 | two candidates with one reason repeat it | r313 | diagnostics (text) | seen, 1 |
+| G3.10-m1 | the exit for MORE type parameters is forgotten: such a candidate still wins by not being expanded, and both win | r314 | diagnostics (report added); C#; IR; facts (_callTargets, _errorRecoveryNodes, +4) | seen, 1 |
+| G3.10-m2 | the gated tie-break reads all matches, not the ones of exact arity | r314 | diagnostics (report added); C#; IR; facts (_callTargets, _errorRecoveryNodes, +1) | seen, 1 |
+| G3.10-m3 | the second tournament asks the first one's question again, so every gated tie is ambiguous | r314 (and 12 more) | diagnostics (report added); C#; IR; facts (_callTargets, _errorRecoveryNodes, +4) | seen, 99 |
+| G3.10-m4 | either of a variadic and a plain candidate beats the other, so both win | r314 (and 11 more) | diagnostics (report added); C#; IR; facts (_callTargets, _errorRecoveryNodes, +2) | seen, 98 |
+| G3.10-m5 | the last tie-breaks also decide between candidates whose bound parameters differ | r315 | diagnostics (report lost); C#; IR; facts (_callTargets, _errorRecoveryNodes, +3) | seen, 1 |
+| G4.1-m1 | the live twin in ValidateCallArguments goes with the dead method: an accepted positional argument records no conversion | r316 (and 1 more) | C#; IR; facts (_expressionTypes) | seen, 3 |
+| G4.2-m1 | a positional argument with no formal no longer keeps the enclosing expectation | r317 (and 2 more) | diagnostics (report added); facts (_errorRecoveryNodes, _expressionTypes) | seen, 8 |
+| G4.2-m2 | the two questions of the keyword loop swapped: a literal passed by keyword to an overload set is typed by the first candidate | r318 | C#; IR; facts (_callTargets, _expressionTypes, +2) | seen, 1 |
+| G4.2-m3 | the keyword store forgets the callee's name | r319 | diagnostics (text) | seen, 1 |
+| G4.2-m4 | the two questions of the positional loop swapped: a literal passed to an overload set is typed by the first candidate | r318 (and 1 more) | C#; IR; facts (_callTargets, _expressionTypes, +2) | seen, 5 |
+| G4.3-m1 | the variadic index is counted without the keyword-only parameters | r320 (and 1 more) | diagnostics (report added) | seen, 2 |
+| G4.3-m2 | CheckLambdaCall stops at the last parameter, not at the variadic one | r320 | diagnostics (report lost, report added) | seen, 1 |
+| G4.3-m3 | ValidateCallArguments stops at the last parameter, not at the variadic one | r316 | diagnostics (report added); C#; IR; facts (stores) | seen, 9 |
+| G4.4-m1 | ValidateCallArguments reports the positional count as the total | r321 | diagnostics (text) | seen, 4 |
+| G4.4-m2 | CheckLambdaCall counts only the positional arguments | r321 (and 4 more) | diagnostics (text) | seen, 5 |
+| G4.4-m3 | the report takes the callee's node: line and column stay, the span shrinks | r321 (and 26 more) | diagnostics (position) | seen, 36 |
+| G4.5-m1 | a raw CLR spelling goes through the unknown-keyword report, which suggests only within an edit distance | r322 | diagnostics (text) | seen, 1 |
+| G4.5-m2 | the CLR extension route suggests the raw CLR names | r322 (and 1 more) | diagnostics (text) | seen, 2 |
+| G4.5-m3 | the raw-spelling report loses its Data: text, code and position stay | r322 (and 6 more) | diagnostics (Data) | seen, 7 |
+| G4.6-m1 | the name is asked of the written callee, not of the unwrapped one | r323 | diagnostics (text) | seen, 1 |
+| G4.6-m2 | an index access is taken for `list[T]` | r323 (and 1 more) | diagnostics (text) | seen, 2 |
+| G4.7-m1 | `self` stays in the candidate's parameters: every position is one too high | r324 (and 2 more) | diagnostics (report lost) | seen, 4 |
+| G4.7-m2 | a keyword the candidates disagree on ends the walk | r324 (and 1 more) | diagnostics (report lost) | seen, 2 |
+| G4.7-m3 | a keyword that one overload binds and another refuses is reported | r324 (and 2 more) | diagnostics (report added) | seen, 6 |
+| G4.9-m1 | a default that partial already fixed still counts as optional | r326 (and 1 more) | diagnostics (report lost); facts (_expressionTypes, _variableTypes) | seen, 2 |
+| G4.9-m2 | the leading parameters are skipped after the named ones are removed | r326 | diagnostics (report lost); facts (_expressionTypes, _functoolsPartialSpecs, +1) | seen, 1 |
+| G4.9-m3 | the obvious helper: it also records the variadic index | r326 | diagnostics (report lost); facts (_expressionTypes, _variableTypes) | seen, 1 |
+| G4.9-m4 | a builtin of several shapes whose value was refused ends the check of functools.partial | r326 (and 1 more) | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes, +3) | seen, 2 |
+| G4.9-m5 | a keyword for a parameter that a position already fixed is reported as unknown | r326 | diagnostics (report added) | seen, 1 |
+| G4.10-m1 | asked of the callee, not of its receiver: a static call goes on to the instance binder | r327 | diagnostics (report added); C#; IR; facts (stores) | seen, 1 |
+| G4.10-m2 | keyword arguments are not counted: an overload that needs them drops out | r328 | diagnostics (report lost); C#; IR; facts (_errorRecoveryNodes, _expressionTypes) | seen, 5 |
+| G5.1-m1 | the selected initializer is validated without the written type arguments | r329 | C#; IR; facts (_expressionTypes) | seen, 1 |
+| G5.1-m2 | a repeated keyword that leaves no overload for the written count is no longer refused SPY0354 | r330 | diagnostics (report lost) | seen, 1 |
+| G5.1-m3 | a struct call with arguments that no overload counts is accepted | r330 | diagnostics (report lost) | seen, 1 |
+| G5.1-m4 | a struct built without arguments never asks its initializers | r330 | diagnostics (report lost) | seen, 3 |
+| G5.2-m1 | a set that only LACKS a match is answered as ambiguous | r196 (and 16 more) | diagnostics (report lost); facts (_callTargets, _errorRecoveryNodes) | seen, 45 |
+| G5.2-m2 | an operator call takes the first candidate of the right count | r68_operators_of_a_library_type (and 2 more) | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes) | seen, 9 |
+| G5.3-m1 | the refusal of a reference in a non-function parameter reports and answers nothing, so its caller goes on | r331 (and 3 more) | diagnostics (report added); facts (_callableReferenceLowerings, _errorRecoveryNodes, +1) | seen, 5 |
+| G5.3-m2 | the candidates of a refused reference are not closed at the target's return type | r331 | diagnostics (text) | seen, 2 |
+| G5.4-m1 | all overloads are bound before the first is checked, so reports can change order | `stdlib_heapq_merge_key` (and 2 more) | facts (binding ledger, scopes and their ids, symbols) | seen, 3 (ci-7, ci-8) |
+| G5.4-m2 | a generic construction infers its type arguments with one argument only | r234 (and 2 more) | diagnostics (report added); facts (_errorRecoveryNodes, _expressionTypes, +2) | seen, 15 |
+| G5.4-m3 | the winner's binding is read from the first candidate | r302 | diagnostics (report added); C#; IR; facts (_expressionTypes, _inferredTypeArguments) | seen, 18 |
+| G5.5-m1 | the CLR argument list has one entry per keyword name, not per keyword written | r332 | diagnostics (text) | seen, 1 |
+| G5.5-m2 | a dict value takes its type from the position in the keyword map, not from its own name | r332 | diagnostics (text, report lost) | seen, 1 |
+| G5.6-m1 | a formal that only contains an open type parameter is no wildcard | r333 | diagnostics (text, report lost); facts (_errorRecoveryNodes, _expressionTypes, +1) | seen, 1 |
+| G5.6-m2 | any open return type is a wildcard, also outside the deferred selection | r333 | diagnostics (report lost, report added); facts (_errorRecoveryNodes, _expressionTypes) | seen, 1 |
+| G5.6-m3 | the wildcard test reads the candidate's formal instead of the target's | r334 (and 2 more) | diagnostics (report added); C#; IR; facts (_errorRecoveryNodes, _expressionTypes, +1) | seen, 3 |
+| G5.7-m1 | a type name that is iterated is refused twice | r335 | diagnostics (code); facts (_errorRecoveryNodes, _expressionTypes) | seen, 19 |
+| G5.7-m2 | a type name in a direct call argument counts as a value use | r335 (and 9 more) | diagnostics (report added); facts (_callTargets, _callableReferenceLowerings, +4) | seen, 34 |
+| G5.7-m3 | a type argument written in an index counts as a value use | r335 (and 8 more) | diagnostics (report added); facts (_callableReferenceLowerings, _errorRecoveryNodes, +1) | seen, 18 |
+| G5.8-m1 | only the first iterable formal binds from its elements | r336 | diagnostics (report lost, report added); facts (_callTargets, _errorRecoveryNodes, +3) | seen, 1 |
+| G5.8-m2 | an element type never replaces a structural binding | r336 | diagnostics (report lost, report added); facts (_callTargets, _errorRecoveryNodes, +3) | seen, 1 |
+| G5.9-m1 | the family is asked of what the name binds, not of the registry | r337 | C#; facts (_constructorReferenceLowerings) | seen, 1 |
+| G5.9-m2 | an escaped name gets no lowering | r337 | C#; facts (_constructorReferenceLowerings) | seen, 1 |
+| G5.10-m1 | two equal types must be one instance to unify | r338 | diagnostics (report added); C#; IR; facts (_constructorReferenceLowerings, _errorRecoveryNodes, +1) | seen, 1 |
+| G5.10-m2 | a repeated type parameter accepts an assignable type | r339 | diagnostics (report lost); facts (_constructorReferenceLowerings, _errorRecoveryNodes, +1) | seen, 1 |
+| G5.11-m1 | constructors that print alike are listed twice | r331 | diagnostics (text) | seen, 1 |
+| G5.11-m2 | the overloads of a qualified name are asked under the type's own name | r331 | diagnostics (text) | seen, 1 |
+| G5.12-m1 | bytes has no constructor-reference family | r340 (and 4 more) | diagnostics (report added); C#; IR; facts (_constructorReferenceLowerings, _errorRecoveryNodes, +1) | seen, 15 |
+| G5.12-m2 | the receiver's own definition goes before the registry's | r341 | diagnostics (report lost); C#; IR; facts (_errorRecoveryNodes, _expressionTypes) | seen, 1 |
+| G5.12-m3 | an unknown type ends the classification before the qualified arm | r342 (and 4 more) | diagnostics (report lost); C#; IR; facts (_constructorReferenceLowerings, _errorRecoveryNodes, +1) | seen, 8 |
+| G5.13-m1 | the registry is asked under the resolved name, so an alias of an alias converts | r343 (and 2 more) | diagnostics (report lost); facts (_constructorReferenceLowerings, _expressionTypes) | seen, 3 |
+| G5.13-m2 | the resolved alias is not handed on | r344 (and 2 more) | diagnostics (report added); C#; IR; facts (_calleeAliasTargetNames, _calleeRoutings, +2) | seen, 5 |
+| G5.13-m3 | an alias of a closed generic is answered with the registry's open type | r343 (and 5 more) | diagnostics (report lost); facts (_constructorReferenceLowerings, _expressionTypes) | seen, 6 |
+| G6.1-m1 | the char row runs after the general check, so the two reports of one call change places | r345 | diagnostics (order) | seen, 1 |
+| G6.1-m2 | the char row also runs for the one candidate of a no-match | r345 | diagnostics (report added) | seen, 1 |
+| G6.1-m3 | one condition too many goes with suppressRefusals in the ambiguous arm | r346 (and 2 more) | diagnostics (report added) | seen, 5 |
+| G6.2-m1 | the refusals stay those of the strict pass, so the float literal is named and not the str | r347 (and 2 more) | diagnostics (report lost, report added); facts (_expressionTypes) | seen, 3 |
+| G6.2-m2 | the count of all bound candidates in place of the furthest ones | r347 (and 2 more) | diagnostics (text) | seen, 3 |
+| G6.2-m3 | the one-spelling case looks dead behind TryReportSameArgumentRefusal and goes | r347 (and 2 more) | diagnostics (text) | seen, 3 |
+| G6.2-m4 | only the first refusal is asked for its spelling, so the other types are not named | r347 (and 2 more) | diagnostics (text) | seen, 3 |
+| G6.2-m5 | a sole furthest candidate among several bound ones is not checked argument by argument | r347 (and 1 more) | diagnostics (text, code, report lost); facts (_expressionTypes) | seen, 4 |
+| G6.2-m6 | the candidates that failed first speak for the call, not those that got furthest | r347 (and 3 more) | diagnostics (report lost, report added); facts (_expressionTypes) | seen, 6 |
+| G6.3-m1 | a call the probe leaves to Roslyn (an instance method of that name exists) counts as not answered, so the instance refusal is reported | r348 (and 5 more) | diagnostics (report added); C#; IR; facts (stores) | seen, 6 |
+| G6.3-m2 | Any becomes All in the test for open candidates, so an ambiguity between open and closed ones is reported | r348 (and 1 more) | diagnostics (report added); C#; IR; facts (stores) | seen, 2 |
+| G6.4-m1 | the test for a display already listed goes with the enum test | r349 (and 1 more) | diagnostics (text) | seen, 2 |
+| G6.4-m2 | the CLR name in place of the Sharpy one where None meets a value formal | r349 (and 4 more) | diagnostics (text) | seen, 5 |
+| G6.5-m1 | keyword arguments no longer count as unadjudicable | r346 (and 2 more) | diagnostics (report added) | seen, 3 |
+| G6.5-m2 | the span of the call wins over the span of the argument | r347 (and 12 more) | diagnostics (position, report lost) | seen, 20 |
+| G6.5-m3 | the str test goes with the node test, so any argument to a char formal gets the char text | r345 | diagnostics (report added) | seen, 1 |
+| G6.6-m1 | the cast steer names the nullable spelling | r350 (and 2 more) | diagnostics (text) | seen, 5 |
+| G6.6-m2 | the steer prints the position of a keyword instead of its name | r350 (and 2 more) | diagnostics (text) | seen, 3 |
+| G6.6-m3 | keyword arguments no longer take part in betterness | r350 (and 5 more) | diagnostics (text) | seen, 7 |
+| G6.7-m1 | an unspellable formal no longer silences the and/or steer | r351 | diagnostics (text) | seen, 1 |
+| G6.7-m2 | the two accepted arms are joined wrongly: an accepted argument at a formal the bridge cannot spell falls through to the report | r352 (and 5 more) | diagnostics (report added); C#; IR; facts (stores) | seen, 28 |
+| G6.7-m3 | the slot is counted by parameter, not by written argument | r351 | diagnostics (text) | seen, 2 |
+| G7.1-m1 | a keyword no longer binds a parameter below the offset (`self`) | r353 | diagnostics (code) | seen, 1 |
+| G7.1-m2 | a keyword takes the formal of a parameter that a position already fills | r354 | diagnostics (report added); facts (_errorRecoveryNodes, _expressionTypes) | seen, 1 |
+| G7.1-m3 | the second node of a repeated deferred keyword is never checked | r354 | diagnostics (position, report lost); facts (Id, Name, +14) | seen, 1 |
+| G7.1-m4 | an argument of a call by bare name is given the parameter's type before the lambdas | r354 (and 1 more) | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes) | seen, 2 |
+| G7.1-m5 | whether an argument waits is asked of the node, not of its slot, so the first node of a repeated keyword is checked early | r354 | diagnostics (order, report lost); facts (_inferredTypeArguments) | seen, 1 |
+| G7.1-m6 | the first of two parameters of one name gives a keyword its type, not the last | r354 | diagnostics (report added); facts (_errorRecoveryNodes, _expressionTypes) | seen, 1 |
+| G7.2-m1 | a written return type is lost when the body failed, as a target's is | r356 | diagnostics (report lost); facts (_expressionTypes, _variableTypes) | seen, 1 |
+| G7.2-m2 | a target that returns None becomes a slot, so its lambda must have a None body | r357 | diagnostics (report added); C#; IR; facts (_expressionTypes) | seen, 1 |
+| G7.2-m3 | a written return type that failed to resolve no longer replaces the outer expectation | r356 | diagnostics (code); facts (_expressionTypes) | seen, 1 |
+| G7.2-m4 | an open return type of the target is a slot for the body of the lambda | r355 (and 4 more) | diagnostics (report added); C#; IR; facts (_callTargets, _errorRecoveryNodes, +4) | seen, 44 |
+| G7.3a-m1 | the call arm is shared, so a call under `and`/`or` types the parameter too | r358 | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes, +1) | seen, 1 |
+| G7.3a-m2 | a parenthesized body is unwrapped and types the parameter | r358 | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes, +1) | seen, 1 |
+| G7.3b-m1 | with two placeholders the left one takes the type of an outer variable called like the right one | r358 | diagnostics (text); facts (_errorRecoveryNodes, _expressionTypes) | seen, 1 |
+| G7.3b-m2 | a parameter that the first half of an `and` typed keeps that type, the last half no longer wins | r358 | diagnostics (report lost, report added); facts (_errorRecoveryNodes, _expressionTypes, +2) | seen, 1 |
+| G7.3b-m3 | an operand in parentheses types the parameter | r358 | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes, +1) | seen, 1 |
+| G7.4-m1 | an inherited method types the parameter | r358 | diagnostics (report lost); facts (_errorRecoveryNodes, _expressionTypes, +1) | seen, 1 |
+| G7.4-m2 | the last of several overloads types the parameter, not the first | r359 | diagnostics (report added); C#; IR; facts (_callTargets, _expressionTypes, +1) | seen, 1 |
+| G7.5-m1 | one overload with the first return type is enough, so an ambiguous call is accepted | r360 (and 1 more) | diagnostics (report lost, report added); facts (_callTargets, _errorRecoveryNodes, +1) | seen, 2 |
+| G7.5-m2 | the test of two arguments goes with the null test, so min of one list records type arguments | r361 (and 4 more) | C#; facts (_inferredTypeArguments) | seen, 21 |
+| G7.5-m3 | no candidate has the right count: the list is indexed although it is empty | r360 | diagnostics (report lost); internal error; facts (Name, _callTargets, +12) | seen, 1 |
+| W9-m1 | the refusal of a negative tuple index points at the whole access | r21_dunder_conversion_and_final_field_shapes (and 1 more) | diagnostics (position) | seen, 4 |
+| W9-m2 | an ambiguous overload set spans the callee, not the call | r203 (and 9 more) | diagnostics (position) | seen, 18 |
 
 ## Stack depth (D10)
 
