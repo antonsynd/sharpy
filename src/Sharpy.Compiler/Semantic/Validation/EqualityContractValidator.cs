@@ -130,7 +130,7 @@ internal class EqualityContractValidator : SemanticValidatorBase
 
     private static bool HasObjectParameter(FunctionSymbol func)
     {
-        return func.Parameters.Any(p =>
-            p.Name != PythonNames.Self && p.Type is UserDefinedType { Name: "object" });
+        return func.Parameters.FirstOrDefault(p => p.Name != PythonNames.Self)?.Type
+            is UserDefinedType { Name: "object" };
     }
 }
