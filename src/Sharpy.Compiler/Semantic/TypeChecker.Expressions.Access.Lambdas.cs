@@ -615,13 +615,7 @@ internal partial class TypeChecker
     /// </summary>
     private static bool AcceptsCallShape(FunctionSymbol candidate, FunctionCall call)
     {
-        int supplied = call.Arguments.Length + call.KeywordArguments.Length;
-        bool hasVariadic = candidate.Parameters.Any(p => p.IsVariadic);
-        if (!hasVariadic && supplied > candidate.Parameters.Count)
-            return false;
-
-        int required = candidate.Parameters.Count(p => !p.HasDefault && !p.IsVariadic);
-        if (supplied < required)
+        if (!AcceptsArgumentCount(candidate, call.Arguments.Length))
             return false;
 
         foreach (var kwarg in call.KeywordArguments)
