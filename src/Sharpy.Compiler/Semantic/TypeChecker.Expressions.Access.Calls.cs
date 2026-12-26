@@ -3234,20 +3234,7 @@ internal partial class TypeChecker
                 // the element type at that slot, not an array).
                 for (int i = 0; i < argTypes.Count; i++)
                 {
-                    SemanticType expected;
-                    if (hasVariadic && i >= variadicIndex!.Value)
-                    {
-                        expected = paramTypes[variadicIndex.Value];
-                    }
-                    else if (i < paramTypes.Count)
-                    {
-                        expected = paramTypes[i];
-                    }
-                    else
-                    {
-                        break;
-                    }
-
+                    var expected = paramTypes[Math.Min(i, variadicIndex ?? i)];
                     var functionValueArgNode = ArgumentNodeAt(call, i);
 
                     // #1675: the THIRD route that resolves a callee to concrete parameter types —
@@ -3352,24 +3339,12 @@ internal partial class TypeChecker
         }
         else
         {
-            // Validate positional argument types
-            var variadicParamIndex = parameters.ToList().FindIndex(p => p.IsVariadic);
+            // Validate positional argument types. An argument at or after the variadic parameter
+            // binds to it.
+            var variadicParamIndex = GetVariadicIndex(parameters);
             for (int i = 0; i < argTypes.Count; i++)
             {
-                ParameterSymbol param;
-                if (variadicParamIndex >= 0 && i >= variadicParamIndex)
-                {
-                    param = parameters[variadicParamIndex];
-                }
-                else if (i < parameters.Count)
-                {
-                    param = parameters[i];
-                }
-                else
-                {
-                    break;
-                }
-
+                var param = parameters[Math.Min(i, variadicParamIndex ?? i)];
                 if (param.IsKeywordOnly)
                 {
                     AddError($"'{param.Name}' is keyword-only and must be passed as a keyword argument",
