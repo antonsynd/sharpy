@@ -2795,42 +2795,16 @@ internal partial class TypeChecker
             : callee.Parameters.Skip(1).ToList();
 
     /// <summary>
-    /// Whether a candidate signature satisfies a partially-concrete target — like
-    /// <see cref="SignatureSatisfiesTarget"/> but treats <see cref="TypeParameterType"/> positions in
-    /// the target as wildcards (#1589). Used by the deferred overload resolution where the target
-    /// still has unsolved type parameters (e.g. <c>(int32) -&gt; TOut</c>): the return-type position
-    /// carries <c>TOut</c>, and any concrete candidate return should match.
-    /// </summary>
-    private bool SignatureSatisfiesPartialTarget(FunctionType candidate, FunctionType target)
-    {
-        var required = candidate.ParameterTypes.Count - candidate.OptionalParameterCount;
-        if (target.ParameterTypes.Count < required || target.ParameterTypes.Count > candidate.ParameterTypes.Count)
-            return false;
-
-        for (var i = 0; i < target.ParameterTypes.Count; i++)
-        {
-            if (target.ParameterTypes[i] is TypeParameterType)
-                continue;
-            if (!IsAssignable(target.ParameterTypes[i], candidate.ParameterTypes[i]))
-                return false;
-        }
-
-        if (target.ReturnType is TypeParameterType or UnknownType)
-            return true;
-        if (IsAssignable(candidate.ReturnType, target.ReturnType))
-            return true;
-        if (candidate.ReturnType.ClrType != null && candidate.ReturnType.ClrType == target.ReturnType.ClrType)
-            return true;
-        return false;
-    }
-
-    /// <summary>
     /// Whether a candidate signature can be bound to a target function type: same arity (counting the
     /// target's parameters against the candidate's required ones), every target parameter assignable
     /// to the candidate's corresponding parameter (contravariant), and the candidate's return type
     /// assignable to the target's (covariant).
     /// </summary>
-    private bool SignatureSatisfiesTarget(FunctionType candidate, FunctionType target)
+    /// <param name="openMatchesAny">Whether a <see cref="TypeParameterType"/> in the target matches
+    /// anything: the target of a deferred selection may still hold unsolved ones, e.g.
+    /// <c>(int32) -&gt; TOut</c> (#1589).</param>
+    private bool SignatureSatisfiesTarget(
+        FunctionType candidate, FunctionType target, bool openMatchesAny = false)
     {
         var required = candidate.ParameterTypes.Count - candidate.OptionalParameterCount;
         if (target.ParameterTypes.Count < required || target.ParameterTypes.Count > candidate.ParameterTypes.Count)
@@ -2838,11 +2812,13 @@ internal partial class TypeChecker
 
         for (var i = 0; i < target.ParameterTypes.Count; i++)
         {
+            if (openMatchesAny && target.ParameterTypes[i] is TypeParameterType)
+                continue;
             if (!IsAssignable(target.ParameterTypes[i], candidate.ParameterTypes[i]))
                 return false;
         }
 
-        if (target.ReturnType is UnknownType)
+        if (target.ReturnType is UnknownType || (openMatchesAny && target.ReturnType is TypeParameterType))
             return true;
         if (IsAssignable(candidate.ReturnType, target.ReturnType))
             return true;
@@ -2916,7 +2892,7 @@ internal partial class TypeChecker
     /// Re-enters overload selection for the current call's deferred callable references (#1589), with
     /// <paramref name="substitutions"/> — the bindings the call's own inference produced — applied to
     /// each entry's expected type. Positions still open afterwards are wildcards
-    /// (<see cref="SignatureSatisfiesPartialTarget"/>), so an unsolved return type does not block a
+    /// (<see cref="SignatureSatisfiesTarget"/>), so an unsolved return type does not block a
     /// selection the parameters decide. A unique match binds the reference to the selected signature,
     /// records the constructor-reference lowering the emitter needs, and — when
     /// <paramref name="argTypes"/> is given — replaces the open type at the argument's position so the
@@ -2938,7 +2914,7 @@ internal partial class TypeChecker
             var pending = _pendingOverloadSelections[idx];
             var concreteTarget = (FunctionType)TypeSubstitution.Apply(pending.ExpectedType, substitutions);
             var matching = pending.Candidates
-                .Where(c => SignatureSatisfiesPartialTarget(c.Signature, concreteTarget))
+                .Where(c => SignatureSatisfiesTarget(c.Signature, concreteTarget, openMatchesAny: true))
                 .ToList();
 
             if (matching.Count != 1)
