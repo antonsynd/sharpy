@@ -1,5 +1,0 @@
-def main():
-    n: long = 3
-    print("ab" * n)
-    m: long = 2
-    print(m * "xyz")
