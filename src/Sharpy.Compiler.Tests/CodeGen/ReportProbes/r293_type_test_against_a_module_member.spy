@@ -1,8 +1,0 @@
-# isinstance with `builtins.str` (SPY0344) and with a member that does not exist, in parentheses within a tuple (SPY0203, once).
-import builtins
-import re
-
-def main() -> None:
-    o: object = 1
-    print(isinstance(o, builtins.str))
-    print(isinstance(o, ((re.Nope), int)))

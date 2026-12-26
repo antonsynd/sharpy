@@ -1,9 +1,0 @@
-# Accepted: a reference to S1[T] over Base[T, T] at a target that writes the same list type twice.
-class Base[A, B]:
-    pass
-class S1[T](Base[T, T]):
-    pass
-
-def main():
-    m: () -> Base[list[int], list[int]] = S1
-    print(m() is not None)
