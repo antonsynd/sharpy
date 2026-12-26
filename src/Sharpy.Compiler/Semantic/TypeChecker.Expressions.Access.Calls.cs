@@ -2513,16 +2513,25 @@ internal partial class TypeChecker
         if (kwarg == null)
             return false;
 
+        return ReportKeywordBindingFailure(
+            kwarg, kind, candidates ?? Array.Empty<FunctionSymbol>(), selfOffset: 0);
+    }
+
+    /// <summary>
+    /// The report of a keyword that <paramref name="candidates"/> all fail to bind for the same
+    /// reason; false, and no report, for a <paramref name="kind"/> that is not a keyword's. The first
+    /// <paramref name="selfOffset"/> parameters of a candidate are not offered as a spelling.
+    /// </summary>
+    private bool ReportKeywordBindingFailure(
+        KeywordArgument kwarg, OverloadFailureKind? kind, IReadOnlyList<FunctionSymbol> candidates, int selfOffset)
+    {
         switch (kind)
         {
             case OverloadFailureKind.UnknownKeyword:
-                var spellings = candidates == null
-                    ? Enumerable.Empty<string>()
-                    : candidates
-                        .SelectMany(c => c.Parameters.Select(
-                            p => CanonicalKeywordSpellingOf(p, c.ClrMethodName != null)))
-                        .Distinct(StringComparer.Ordinal);
-                ReportUnknownKeywordArgument(kwarg, spellings, SharedKeywordSteer(candidates));
+                ReportUnknownKeywordArgument(kwarg, candidates
+                    .SelectMany(c => c.Parameters.Skip(selfOffset).Select(
+                        p => CanonicalKeywordSpellingOf(p, c.ClrMethodName != null)))
+                    .Distinct(StringComparer.Ordinal), SharedKeywordSteer(candidates));
                 return true;
 
             case OverloadFailureKind.PositionalOnlyKeyword:
@@ -3876,9 +3885,9 @@ internal partial class TypeChecker
     /// or null when any candidate declares none or they disagree — a refusal is steered only when the
     /// steer is true of whichever candidate the user meant (#1955).
     /// </summary>
-    private static string? SharedKeywordSteer(IReadOnlyList<FunctionSymbol>? candidates)
+    private static string? SharedKeywordSteer(IReadOnlyList<FunctionSymbol> candidates)
     {
-        if (candidates == null || candidates.Count == 0)
+        if (candidates.Count == 0)
             return null;
         var steer = candidates[0].KeywordSteer;
         return steer != null && candidates.All(c => c.KeywordSteer == steer) ? steer : null;
@@ -6259,25 +6268,9 @@ internal partial class TypeChecker
                 kinds.Add(ClassifyKeywordBinding(
                     ctor.Parameters.Skip(1).ToList(), kwarg.Name, positionalCount, hasSpread));
 
-            // Several kinds: the candidates disagree. Null: they all bind it, and no arm reports.
-            if (kinds.Count > 1)
-                continue;
-
-            switch (kinds.Single())
-            {
-                case OverloadFailureKind.UnknownKeyword:
-                    ReportUnknownKeywordArgument(kwarg, candidates
-                        .SelectMany(c => c.Parameters.Skip(1).Select(
-                            pm => CanonicalKeywordSpellingOf(pm, c.ClrMethodName != null)))
-                        .Distinct(StringComparer.Ordinal), SharedKeywordSteer(candidates));
-                    break;
-                case OverloadFailureKind.PositionalOnlyKeyword:
-                    ReportPositionalOnlyByKeyword(kwarg);
-                    break;
-                case OverloadFailureKind.DuplicateKeyword:
-                    ReportKeywordAlreadyPositional(kwarg);
-                    break;
-            }
+            // Several kinds: the candidates disagree. Null: they all bind it, and nothing is reported.
+            if (kinds.Count == 1)
+                ReportKeywordBindingFailure(kwarg, kinds.Single(), candidates, selfOffset: 1);
         }
     }
 
