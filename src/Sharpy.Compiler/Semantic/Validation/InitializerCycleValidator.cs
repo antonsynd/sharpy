@@ -821,7 +821,6 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
     {
         TupleLiteral tuple => tuple.Elements,
         ListLiteral list => list.Elements,
-        StarExpression star => [star.Operand],
         Parenthesized parenthesized => [parenthesized.Expression],
         _ => null,
     };
