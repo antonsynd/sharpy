@@ -17,8 +17,7 @@ internal partial class TypeChecker
 {
     /// <summary>
     /// Returns the index of the first variadic parameter in the sequence, or null if none.
-    /// Used when materializing <see cref="FunctionType"/> from a parameter list so callers
-    /// see `params T` semantics.
+    /// Every positional argument at or after it binds to that parameter.
     /// </summary>
     internal static int? GetVariadicIndex(IEnumerable<ParameterSymbol> parameters)
     {
