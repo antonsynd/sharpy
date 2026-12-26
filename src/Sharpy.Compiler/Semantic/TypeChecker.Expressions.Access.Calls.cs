@@ -126,10 +126,6 @@ internal partial class TypeChecker
             return SemanticType.Unknown;
         }
 
-        // Check if this is a null conditional method call (obj?.method())
-        bool isNullConditionalCall = callee is MemberAccess { IsNullConditional: true };
-        bool isOptionalNullConditional = false;
-
         // Check the called expression type first. Mark the callee node so the CheckExpression choke
         // point accepts a GenericFunctionType here (`identity[int](x)` is legal) while still erroring
         // (SPY0335) if one surfaces on any other node (#1138). The scope restores on every exit path,
@@ -148,12 +144,11 @@ internal partial class TypeChecker
             "A callee typed as ConstructorReferenceType means a binding kept the carrier. "
             + "No tier produces one since #1248 retired the call-only alias.");
 
-        // After checking the callee, determine if this is ?. on an Optional object
-        if (isNullConditionalCall && callee is MemberAccess nullCondMa)
-        {
-            var objType = _semanticInfo.GetExpressionType(nullCondMa.Object);
-            isOptionalNullConditional = objType is OptionalType;
-        }
+        // obj?.method(): whether the receiver is an Optional; null for a call that is not null-conditional.
+        // The receiver has its type once the callee is checked, and it is read before the arguments are.
+        bool? nullConditionalOnOptional = callee is MemberAccess { IsNullConditional: true } nullCondMa
+            ? _semanticInfo.GetExpressionType(nullCondMa.Object) is OptionalType
+            : null;
 
         // Validate event invoke restrictions and __init__() call tracking
         var initEventResult = ValidateInitAndEventCalls(call, callee);
@@ -488,7 +483,7 @@ internal partial class TypeChecker
             // authorities rather than to the module machinery below (#1322).
             var builtinsQualified = CheckBuiltinsQualifiedCall(
                 memberAccessCall, call, argTypes, kwargTypes, totalArgCount,
-                isNullConditionalCall, isOptionalNullConditional);
+                nullConditionalOnOptional);
             if (builtinsQualified != null)
                 return builtinsQualified;
 
@@ -510,7 +505,7 @@ internal partial class TypeChecker
             {
                 var moduleOverloadResult = ResolveModuleFunctionOverload(
                     memberAccessCall, argTypes, kwargTypes, totalArgCount, call,
-                    isNullConditionalCall, isOptionalNullConditional);
+                    nullConditionalOnOptional);
                 if (moduleOverloadResult != null)
                     return moduleOverloadResult;
             }
@@ -520,7 +515,7 @@ internal partial class TypeChecker
             {
                 var overloadResult = ResolveUserMethodOverload(kwargTypes,
                     memberAccessCall, argTypes, totalArgCount, call,
-                    isNullConditionalCall, isOptionalNullConditional);
+                    nullConditionalOnOptional);
                 if (overloadResult != null)
                     return overloadResult;
             }
@@ -625,7 +620,7 @@ internal partial class TypeChecker
         if (funcSymbol != null)
         {
             return ValidateFunctionSymbolCall(call, funcSymbol, argTypes, kwargTypes, totalArgCount,
-                isNullConditionalCall, isOptionalNullConditional);
+                nullConditionalOnOptional);
         }
 
         // Fallback to FunctionType validation (handles defaults via FunctionType.OptionalParameterCount).
@@ -634,7 +629,7 @@ internal partial class TypeChecker
         if (calleeType is FunctionType ft)
         {
             return CheckLambdaCall(call, callee, ft, argTypes, totalArgCount,
-                isNullConditionalCall, isOptionalNullConditional);
+                nullConditionalOnOptional);
         }
 
         // Handle delegate-typed variable invocation: extract the Invoke method and validate
@@ -643,7 +638,7 @@ internal partial class TypeChecker
             if (delegateInvoke != null)
             {
                 return ValidateFunctionSymbolCall(call, delegateInvoke, argTypes, kwargTypes, totalArgCount,
-                    isNullConditionalCall, isOptionalNullConditional);
+                    nullConditionalOnOptional);
             }
         }
 
@@ -1552,7 +1547,7 @@ internal partial class TypeChecker
     private SemanticType? CheckBuiltinsQualifiedCall(
         MemberAccess memberAccess, FunctionCall call, List<SemanticType> argTypes,
         Dictionary<string, SemanticType> kwargTypes, int totalArgCount,
-        bool isNullConditionalCall, bool isOptionalNullConditional)
+        bool? nullConditionalOnOptional)
     {
         if (memberAccess.IsMemberBacktickEscaped
             || _semanticInfo.GetExpressionType(memberAccess.Object) is not ModuleType moduleType
@@ -1601,7 +1596,7 @@ internal partial class TypeChecker
         return overloads!.Count > 1
             ? ResolveBuiltinOverloadCore(name, id: null, overloads, argTypes, kwargTypes, totalArgCount, call)
             : ValidateFunctionSymbolCall(call, overloads[0], argTypes, kwargTypes, totalArgCount,
-                isNullConditionalCall, isOptionalNullConditional);
+                nullConditionalOnOptional);
     }
 
     /// <summary>
@@ -2001,7 +1996,7 @@ internal partial class TypeChecker
     private SemanticType? ResolveUserMethodOverload(
         Dictionary<string, SemanticType> kwargTypes,
         MemberAccess memberAccess, List<SemanticType> argTypes, int totalArgCount, FunctionCall call,
-        bool isNullConditionalCall, bool isOptionalNullConditional)
+        bool? nullConditionalOnOptional)
     {
         var rawObjectType = _semanticInfo.GetExpressionType(memberAccess.Object);
         if (rawObjectType == null)
@@ -2092,11 +2087,7 @@ internal partial class TypeChecker
         {
             returnType = typeSubstitution(returnType);
         }
-        returnType = FinalizeCallReturnType(returnType);
-
-        if (isNullConditionalCall)
-            return WrapNullConditionalResult(call, returnType, isOptionalNullConditional);
-        return returnType;
+        return WrapNullConditionalCall(call, FinalizeCallReturnType(returnType), nullConditionalOnOptional);
     }
 
     /// <summary>
@@ -2630,7 +2621,7 @@ internal partial class TypeChecker
     private SemanticType? ResolveModuleFunctionOverload(
         MemberAccess memberAccess, List<SemanticType> argTypes,
         Dictionary<string, SemanticType> kwargTypes, int totalArgCount, FunctionCall call,
-        bool isNullConditionalCall, bool isOptionalNullConditional)
+        bool? nullConditionalOnOptional)
     {
         var objectType = _semanticInfo.GetExpressionType(memberAccess.Object);
         if (objectType is not ModuleType moduleType)
@@ -2699,9 +2690,7 @@ internal partial class TypeChecker
         var returnType = InferGenericReturnType(matchingOverload, argTypes, kwargTypes, totalArgCount, call,
             resolution.WinnerBinding?.InferredTypeArguments);
 
-        if (isNullConditionalCall)
-            return WrapNullConditionalResult(call, returnType, isOptionalNullConditional);
-        return returnType;
+        return WrapNullConditionalCall(call, returnType, nullConditionalOnOptional);
     }
 
     /// <summary>
@@ -2987,7 +2976,7 @@ internal partial class TypeChecker
     private SemanticType ValidateFunctionSymbolCall(
         FunctionCall call, FunctionSymbol funcSymbol,
         List<SemanticType> argTypes, Dictionary<string, SemanticType> kwargTypes,
-        int totalArgCount, bool isNullConditionalCall, bool isOptionalNullConditional)
+        int totalArgCount, bool? nullConditionalOnOptional)
     {
         // Record the resolved call target for codegen (and check deprecation) — #1438
         RecordResolvedCallTarget(call, funcSymbol);
@@ -2996,12 +2985,7 @@ internal partial class TypeChecker
         // Must run before generic inference — generic functions without *args must also reject
         // iterable spread. Tuple spread is excluded because tuple size is statically known.
         if (CheckSpreadIntoNonVariadic(call, funcSymbol.Name, funcSymbol.Parameters))
-        {
-            var earlyReturn = FinalizeCallReturnType(funcSymbol.ReturnType);
-            if (isNullConditionalCall)
-                return WrapNullConditionalResult(call, earlyReturn, isOptionalNullConditional);
-            return earlyReturn;
-        }
+            return WrapNullConditionalCall(call, FinalizeCallReturnType(funcSymbol.ReturnType), nullConditionalOnOptional);
 
         // Handle generic function inference: identity(42) -> infer T=int
         // This is triggered when calling a generic function without explicit type arguments
@@ -3075,11 +3059,7 @@ internal partial class TypeChecker
                 ValidateCallArguments(call, funcSymbol.Parameters, argTypes, kwargTypes, totalArgCount,
                     inferredBinding, clrParameterNames: funcSymbol.ClrMethodName != null);
 
-                // Wrap result in optional/nullable for null conditional calls
-                substitutedReturnType = FinalizeCallReturnType(substitutedReturnType);
-                if (isNullConditionalCall)
-                    return WrapNullConditionalResult(call, substitutedReturnType, isOptionalNullConditional);
-                return substitutedReturnType;
+                return WrapNullConditionalCall(call, FinalizeCallReturnType(substitutedReturnType), nullConditionalOnOptional);
             }
             else
             {
@@ -3107,12 +3087,7 @@ internal partial class TypeChecker
         ValidateCallArguments(call, funcSymbol.Parameters, argTypes, kwargTypes, totalArgCount,
             clrParameterNames: funcSymbol.ClrMethodName != null);
 
-        var returnType = FinalizeCallReturnType(funcSymbol.ReturnType);
-
-        // Wrap result in optional/nullable for null conditional calls
-        if (isNullConditionalCall)
-            return WrapNullConditionalResult(call, returnType, isOptionalNullConditional);
-        return returnType;
+        return WrapNullConditionalCall(call, FinalizeCallReturnType(funcSymbol.ReturnType), nullConditionalOnOptional);
     }
 
     /// <summary>
@@ -3458,7 +3433,7 @@ internal partial class TypeChecker
     /// </summary>
     private SemanticType CheckLambdaCall(
         FunctionCall call, Expression callee, FunctionType ft, List<SemanticType> argTypes,
-        int totalArgCount, bool isNullConditionalCall, bool isOptionalNullConditional)
+        int totalArgCount, bool? nullConditionalOnOptional)
     {
         // #1650: FunctionType has no parameter names, so keyword arguments cannot bind.
         // Refuse them with a steer to pass positionally — but only for true function-typed
@@ -3581,13 +3556,9 @@ internal partial class TypeChecker
             }
         }
 
-        // Wrap result in optional/nullable for null conditional calls. A function-typed value's
-        // declared return type can still name a type parameter no scope declares (a builtin bound
+        // A function-typed value's declared return type can still name a type parameter no scope declares (a builtin bound
         // as a function value, called with an Unknown argument) — same seam as the symbol routes.
-        returnType = FinalizeCallReturnType(returnType);
-        if (isNullConditionalCall)
-            return WrapNullConditionalResult(call, returnType, isOptionalNullConditional);
-        return returnType;
+        return WrapNullConditionalCall(call, FinalizeCallReturnType(returnType), nullConditionalOnOptional);
     }
 
     /// <summary>

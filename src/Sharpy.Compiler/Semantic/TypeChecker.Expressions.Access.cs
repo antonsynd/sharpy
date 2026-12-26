@@ -37,6 +37,16 @@ internal partial class TypeChecker
         return new NullableType { UnderlyingType = memberType };
     }
 
+    /// <summary>
+    /// The type of a call that returns <paramref name="returnType"/>: wrapped when the call is
+    /// <c>obj?.method()</c>, for which <paramref name="onOptional"/> says whether the receiver is an
+    /// Optional; as it is for any other call, for which it is null.
+    /// </summary>
+    private SemanticType WrapNullConditionalCall(FunctionCall call, SemanticType returnType, bool? onOptional)
+        => onOptional is { } receiverIsOptional
+            ? WrapNullConditionalResult(call, returnType, receiverIsOptional)
+            : returnType;
+
     private SemanticType CheckMemberAccess(MemberAccess memberAccess)
     {
         // A plain-store TARGET is typed by its declaration, never by a read narrowing: the store
