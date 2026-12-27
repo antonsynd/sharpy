@@ -929,10 +929,18 @@ internal partial class TypeChecker
         if (ancestor == null)
             return null;
 
-        // The caller's hierarchy walks have already answered for a member DISCOVERED into the ancestor's
-        // symbol: they read the same base chain.
+        // The caller's hierarchy walks have already answered for a property or a method DISCOVERED into
+        // the ancestor's symbol: they read the same base chain.
         var definition = ancestor.Definition;
         var member = memberAccess.Member;
+
+        // They have not for a field. Only an enum gets discovered fields, and one becomes an ancestor where
+        // InheritanceResolver binds a base by its simple name, whatever kind the type of that name is: for
+        // a class from the incremental cache, or from a module outside the project's sources. The caller's
+        // field walk yields to a nested type of the receiver, so the field is still unanswered here.
+        if (definition.Fields.FirstOrDefault(f => f.Name == member) is { } inheritedField)
+            return SubstituteMemberForReceiver(
+                definition, ancestor.TypeArguments, definition, GetVariableType(inheritedField));
 
         // Refuse inherited CLR-only members on builtin exception ancestors (#1515).
         if (TryRefuseBuiltinExceptionMember(memberAccess, definition.ClrType!, receiver.Name))

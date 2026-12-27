@@ -3195,6 +3195,11 @@ internal partial class TypeChecker
                 // the element type at that slot, not an array).
                 for (int i = 0; i < argTypes.Count; i++)
                 {
+                    // A function type from the incremental cache can hold fewer types than its variadic
+                    // index says: the cache splits it wrongly at some project paths (#2123).
+                    if (i >= paramTypes.Count && i < variadicIndex)
+                        break;
+
                     var expected = paramTypes[Math.Min(i, variadicIndex ?? i)];
                     var functionValueArgNode = ArgumentNodeAt(call, i);
 
@@ -3235,9 +3240,11 @@ internal partial class TypeChecker
     private void ReportWrongArgumentCount(
         FunctionCall call, int requiredCount, int totalCount, bool isVariadic, int argumentCount)
     {
+        // The difference is the number of optional parameters. It is negative for a cached function type
+        // that was split wrongly (#2123), which has no range to show.
         var expected = isVariadic ? $"at least {requiredCount}"
-            : requiredCount == totalCount ? $"{totalCount}"
-            : $"{requiredCount} to {totalCount}";
+            : totalCount - requiredCount > 0 ? $"{requiredCount} to {totalCount}"
+            : $"{totalCount}";
         AddError($"Function expects {expected} arguments but got {argumentCount}",
             call, code: DiagnosticCodes.Semantic.WrongArgumentCount);
     }
