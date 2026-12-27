@@ -1,0 +1,38 @@
+# SPY0342 for a type name in a parameter that is no function, once, and at a function target that no signature matches: the candidates at the
+# target's type arguments, equal ones once, those of `builtins.X` under the written name.
+import builtins
+
+class Many:
+    def __init__(self, a: int):
+        pass
+    def __init__(self, a: str):
+        pass
+
+class Two[T]:
+    def __init__(self, a: T):
+        pass
+    def __init__(self, a: T, b: list[T], c: int):
+        pass
+
+class Alike[T]:
+    def __init__(self, a: T) -> None:
+        pass
+    def __init__(self, a: int = 3) -> None:
+        pass
+    def __init__(self, a: str, *b: int) -> None:
+        pass
+
+def takes(n: int) -> None:
+    pass
+
+def main():
+    takes(Many)
+    takes(int)
+    takes((list))
+    b: (int, int) -> Two[int] = Two
+    c: (int, int) -> Alike[int] = Alike
+    d: (bool, bool, bool) -> str = builtins.float64
+    e: (bool, bool, bool) -> str = builtins.double
+    f: (bool, bool, bool) -> str = builtins.byte
+    g: (bool, bool, bool) -> str = builtins.long
+    h: (bool, bool, bool) -> str = builtins.float

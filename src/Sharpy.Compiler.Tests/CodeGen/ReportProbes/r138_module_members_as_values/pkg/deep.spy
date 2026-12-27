@@ -1,0 +1,32 @@
+# The members that main.spy and the package read as values.
+type Handle = int
+type Shorthand = Point
+type Names = list[str]
+
+
+enum Color:
+    RED = 1
+
+
+class Point:
+    x: int = 0
+
+
+class Box[T]:
+    v: list[T] = []
+
+
+union Shape:
+    case Circle(r: int)
+    case Dot()
+
+
+interface IThing:
+    def go(self) -> int: ...
+
+
+def handler_impl(x: int) -> int:
+    return x
+
+
+handler: (int) -> int = handler_impl

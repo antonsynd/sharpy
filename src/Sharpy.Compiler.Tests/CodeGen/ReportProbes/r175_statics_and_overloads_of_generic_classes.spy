@@ -1,0 +1,48 @@
+# A static or const member read through a value of a generic class and through its bare name (SPY0339), and a generic
+# overload that stands behind a plain one, on a user class and on .NET classes with a wrong number of type arguments.
+from system import Random
+from system.collections.generic import List
+
+
+class G[T]:
+    @static
+    total: int = 0
+    const K: int = 5
+    v: T
+
+    def __init__(self, v: T):
+        self.v = v
+
+    def make() -> int:
+        return 1
+
+    def put(self, x: int) -> int:
+        return x
+
+    def put[U](self, x: U, y: int) -> U:
+        return x
+
+    class Inner:
+        pass
+
+
+class Plain:
+    def put(self, x: int) -> int:
+        return x
+
+    def put[U](self, x: U, y: int) -> U:
+        return x
+
+
+def main() -> None:
+    g = G[int](1)
+    print(g.total, g.K)
+    print(Plain().put[str]("a", 1), g.put[str]("a", 1))
+    print(G.K, G.total)
+    print(G.make(), G.make)
+    print(G.Inner, G.Inner(), G.zork)
+    a: array[int] = array[int](2)
+    print(Random().get_items[int](a, 2))
+    xs = List[int]()
+    print(xs.convert_all[str](lambda x: str(x)))
+    print(xs.convert_all[int, int](lambda x: x))

@@ -1,0 +1,5 @@
+# Arguments of an undefined function and of an absent method: `[]` and `None()` keep the type that the enclosing store expects (no SPY0227).
+def main():
+    a: list[float] = undefined_name([])
+    b: int? = undefined_name(None())
+    c: list[float] = [1.0].no_such_method([])

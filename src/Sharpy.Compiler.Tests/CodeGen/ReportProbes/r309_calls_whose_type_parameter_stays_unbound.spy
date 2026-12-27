@@ -1,0 +1,15 @@
+# `f([], ..)` binds no T, for a single candidate and for a selected overload: the call has no type, so no report names T (the C# compiler refuses it).
+def f[T](x: list[T], y: int) -> T:
+    return x[0]
+
+def f[T](x: list[T], y: str) -> T:
+    return x[0]
+
+def h[T](x: list[T]) -> T:
+    return x[0]
+
+def main() -> None:
+    s: str = h([])
+    r = h([])
+    z: str = f([], "a")
+    q = f([], 1)

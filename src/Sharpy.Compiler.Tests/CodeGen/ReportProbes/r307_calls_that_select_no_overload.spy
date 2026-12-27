@@ -1,0 +1,42 @@
+# SPY0353 and SPY0354 of a function, a method, an object with `__call__` and a call with written type arguments: the name in the text and the
+# count, keywords included.
+class C:
+    def __call__(self, x: int, y: float) -> int:
+        return 1
+
+    def __call__(self, x: float, y: int) -> int:
+        return 2
+
+    def m(self, x: int, y: float) -> int:
+        return 1
+
+    def m(self, x: float, y: int) -> int:
+        return 2
+
+def f(x: int, y: float) -> int:
+    return 1
+
+def f(x: float, y: int) -> int:
+    return 2
+
+def g[T](x: T, y: int, z: float) -> T:
+    return x
+
+def g[T](x: T, y: float, z: int) -> T:
+    return x
+
+def pick(x: int) -> int:
+    return 1
+
+def pick(x: str) -> int:
+    return 2
+
+def main() -> None:
+    c = C()
+    f(1, 1)
+    c.m(1, 1)
+    c(1, 1)
+    g[int](1, 1, 1)
+    c(1, 1, 1)
+    pick(q=1, r=2)
+    pick(1, r=2)

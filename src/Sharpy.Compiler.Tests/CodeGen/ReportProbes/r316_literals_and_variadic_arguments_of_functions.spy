@@ -1,0 +1,13 @@
+# Accepted: a float literal takes the float32 of its parameter, and the arguments after a variadic parameter bind to it, not to a keyword-only
+# parameter behind it.
+def half(x: float32) -> float32:
+    return x
+
+
+def f(a: int, *r: int, k: str = "z") -> int:
+    return a
+
+
+def main():
+    print(half(0.5))
+    print(f(1, 2, 3, 4, k="a"))

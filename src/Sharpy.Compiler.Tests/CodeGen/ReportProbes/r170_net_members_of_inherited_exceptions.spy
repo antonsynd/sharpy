@@ -1,0 +1,24 @@
+# .NET members read on a class that inherits a builtin exception: each is refused by name, two of them in one statement,
+# and a misspelled one gets no suggestion, because the closest name is itself refused.
+class AppError(ValueError):
+    pass
+
+
+class DeepError(AppError):
+    pass
+
+
+def show(e: DeepError, a: AppError, v: ValueError) -> None:
+    print(e.message)
+    print(e.stack_trace, a.HResult)
+    print(e.get_type())
+    print(e.mesage, v.mesage)
+    print(v.message + e.zork + a.message)
+
+
+def main() -> None:
+    try:
+        raise DeepError("boom")
+    except DeepError as e:
+        print(e.Message)
+        show(e, e, e)

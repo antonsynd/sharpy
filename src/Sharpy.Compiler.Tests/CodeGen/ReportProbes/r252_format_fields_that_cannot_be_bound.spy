@@ -1,0 +1,23 @@
+# str.format on a literal template: every reason a field cannot be bound, and that the first refused
+# field ends the walk.
+def main():
+    print("{name}".format(1))
+    print("{name}".format())
+    print("{}".format())
+    print("{0}".format())
+    print("{} {}".format(1))
+    print("{1}".format(1))
+    print("{} {} {}".format(1, 2))
+    print("{5!r:>4}".format(1, 2))
+    print("{:d} {} {}".format("x", 2))
+    print("{} {name} {:d}".format(1, "x"))
+    print("{!r:d} {name}".format(1))
+    print("{!s:>5}".format(1))
+    print("{a.b} {name}".format(1))
+    print("{name}".format(name=1))
+    print("{0:{1}}".format(1, 2))
+    print("{:d}".format(None))
+    print("{:.2f} {:d}".format(1.5, "s"))
+    print(format("x", "d"), "{name}".format(format(1, "s")))
+    xs = [1, 2]
+    print("{} {}".format(*xs))

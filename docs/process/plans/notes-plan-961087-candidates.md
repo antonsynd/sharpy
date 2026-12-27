@@ -1,6 +1,6 @@
 # Notes for plan-961087 — member access and calls in the type checker: the work list
 
-NOT a plan. This is the work list `docs/process/plans/plan-961087.md` decides over: 69 candidates and three shared commits (W0, W9, W10), 72 commits, 1,627 product lines net. Each was proposed by a read-only reviewer (108 proposals), attacked by two skeptics who did not propose it (216 verdicts; one for behaviour, one for tests that pin the source), built as one commit, and joined into one lane on the base 79f3e3d0e. W10 is no candidate: it corrects comments in tests, on the owner's ruling. What the inputs run, the gate of every commit, the mutants, the depth and the allocations are in `docs/process/plans/coverage-plan-961087.md`.
+NOT a plan. This is the work list `docs/process/plans/plan-961087.md` decides over: 69 candidates and three shared commits (W0, W9, W10), 72 commits, 1,627 product lines net; b551018dc then narrows G1.1, G4.3 and G4.4, which leaves 1,612. Each was proposed by a read-only reviewer (108 proposals), attacked by two skeptics who did not propose it (216 verdicts; one for behaviour, one for tests that pin the source), built as one commit, and joined into one lane on the base 79f3e3d0e. W10 is no candidate: it corrects comments in tests, on the owner's ruling. What the inputs run, the gate of every commit, the mutants, the depth and the allocations are in `docs/process/plans/coverage-plan-961087.md`.
 
 | Branch | Holds |
 |---|---|
@@ -84,6 +84,10 @@ The second pass @ 797a2d749 planted what was open here, at 2b7534880 and, for th
 | `LogicalResultSteerMatrixTests` | green with one of two arms planted | red: one arm is left, it sees more | red (G6) |
 | the binder roster of the name-resolution tests (`TryDefine`, G2.2) | red | red | - |
 
+**On the final tree (T7, @ f7cb6584a), by an agent that wrote none of it.** One plant of each kind in 53 helper and merged-method sites of G1 to G7, in 62 existing methods that call them and in 53 new callers; 69 old places at the base. Control 197 of 197. The four pairs below are silent, one by one, and their callers red. **A fifth pair is silent, and the passes before missed it:** `RefuseConstructorReference` (G5.3) under `SemanticDisplayKeyScanTests`. It receives a finished message that holds display names, as `ReportAbsentMember` does. Planted again by the lead: `Add(message)` in the helper green (11 of 11), `Add($"'{target.GetDisplayName()}'")` at its call red and named by line, restored green. Every other new helper with a string gets the name of a function, a member or a type symbol, not a type's display name. All five are silent for the finished string only; a display name written inside the helper is red.
+
+Silent at the tip and at the base alike, so nothing is lost: `EllipsisStubAuthorityConformanceTests` in `ResolveTypeTestOperand` and `ProbeClrExtensionCall` (both name `UnwrapParenthesized`, which exempts a method), and a second switch in `CalleeDisplayName` and `InferParamTypesFromSubExpression`, which have a row in the roster of `DispatchSiteInventoryTests`. Seen at the tip and not at the base: `ClrCallCannotAdjudicate` (ellipsis), `TryInferLambdaParamTypesFromBody` (switches).
+
 **Two helpers out of sight of two scans, accepted.** `TryRefuseBuiltinExceptionMember` and `ReportAbsentMember` receive only a finished string, which D4 allows, so neither a comparison of a type's name nor a display name as a key is seen inside either: four silent pairs. The scans still see every caller. Another gap is older: a display name that is a key only inside `TryAdd` (G5.10) is not seen, and never was. The interpolation scan sees `{first.Type}` in G6.2 and `{returnType}` in G7.5, which it did not see under their old names; `{actual}` and `{expectedReturn}` in G7 it sees at neither.
 
 ## The gate of a commit
@@ -141,7 +145,8 @@ Trial `ada533ded` · **Net:** -4 · **Sites:** none, an addition
 Trial `b331db38e` · **Net:** 37 · **Sites:** `Access.cs`:751-753,755,1023-1029,1039-1040,1042-1045,1047,1052-1057,1060-1080,1118
 
 - **Form:** `TryResolveInheritedClrMember` keeps the refusal, the absence proof and the reflected type. The last return goes through `SubstituteMemberForReceiver`, which has the same count test and the same named-type substitution as the local it replaces.
-- **Dead (D7):** the method has one caller, the arm for a user type without a CLR type. So `receiver.ClrType != null` never holds there; the type arguments are always empty; the ancestor's own property and method were looked up by the caller on the same base chain with the same tests; discovery fills the fields of a CLR type only for an enum, and an enum as a base is refused (SPY0281).
+- **Dead (D7):** the method has one caller, the arm for a user type without a CLR type. So `receiver.ClrType != null` never holds there; the type arguments are always empty; the ancestor's own property and method were looked up by the caller on the same base chain with the same tests; discovery fills the fields of a CLR type only for an enum, and an enum as a base is refused (SPY0281) where the class is compiled.
+- **Narrowed (b551018dc):** the ancestor's own field is looked up again. `InheritanceResolver` binds a base by its simple name for a class from the incremental cache, and for one from a module outside the project's sources (SPY0313), so an enum of another namespace can be the ancestor; a nested type of the receiver stops the caller's field walk, and only this look-up answers. `WarmBuildMemberAndCallTests` holds the program. Net of the candidate with it: 29.
 - **Reach:** r174, r268, r269.
 
 ### G1.2 — One refusal of a CLR member on an exception
@@ -331,7 +336,7 @@ Trial `2e6837c4d` · **Net:** 50 · **Sites:** `Access.Calls.cs`:460,467-474,278
 Trial `e920b1ddf` · **Net:** 25 · **Sites:** `Access.Calls.Construction.cs`:107; `Access.Calls.Overloads.cs`:184-185,201,612; `Access.Calls.cs`:1476,1862-1872,1993,1999,2147,2151-2152,2746,2749-2750,2845,2848-2849,5924-5925,5928,6591,6595-6596
 
 - **Form:** `OverloadResolutionContext.KeywordArgNames` and `ExtractKeywordArgNames` go; the one reader asks the call.
-- **Trap:** `KwargTypes` is not the same test: it may lack a keyword whose value has no type.
+- **Corrected by T7:** this line, and the body of the commit, said that `KwargTypes` may lack a keyword whose value has no type. It never does: both producers write every keyword, which G5.5 relies on. The commit asks the call and is right either way.
 - **Census:** the line key, (b).
 
 ### G3.3 — Resolve an overload, or report and give up
@@ -414,8 +419,9 @@ Trial `f32ef9fdc` · **Net:** 29 · **Sites:** `Access.Calls.cs`:209,4805,4808,4
 Trial `5878a65e0` · **Net:** 26 · **Sites:** `Access.Calls.cs`:3616-3629,3738-3739,3742-3755; `TypeChecker.Utilities.cs`:20-21
 
 - **Form:** both loops index with `Min(i, variadic index)`; `GetVariadicIndex`, without a caller until now, finds the index and its summary is corrected.
-- **Dead (D7):** the two `break`s: both loops run only after the count was accepted, and a variadic index lies inside its list.
-- **Limit:** a cached function type whose variadic index is past its type list, edited by hand or split wrongly, left the loop before and would throw now. No program is known that writes a variadic function type into that cache. Told to the owner in the plan.
+- **Dead (D7):** the `break` of `ValidateCallArguments`: the loop runs only after the count was accepted, and a variadic index lies inside its list.
+- **Limit:** a cached function type whose variadic index is past its type list, edited by hand or split wrongly, left the loop of `CheckLambdaCall` before and threw in the trial.
+- **Narrowed (b551018dc):** the exit is back there. The cache splits a function type wrongly when the project's path holds `|n|m)->` (#2123), and the variadic index is then past the list. `WarmBuildMemberAndCallTests` holds the program. Net of the candidate with it: 21.
 - **Allocation (D8):** an enumerator in place of a list and its array: 24 to 32 bytes fewer.
 
 ### G4.4 — One report of a wrong argument count
@@ -423,6 +429,7 @@ Trial `d20d6e935` · **Net:** 18 · **Sites:** `Access.Calls.cs`:3590-3601,3604-
 
 - **Form:** `ReportWrongArgumentCount(call, requiredCount:, totalCount:, isVariadic:, argumentCount:)` for two times three reports.
 - **Trap:** SPY0277, a default that is missing through a function value, stays with `CheckLambdaCall` and is asked first.
+- **Narrowed (b551018dc):** the commit body calls the operand `ft.OptionalParameterCount > 0` implied, because the count is never negative. It can be after the wrong split of G4.3 (`|-|-1)->`), and the trial then reports "2 to 1 arguments". The range is shown only for a positive count again. `WarmBuildMemberAndCallTests` holds the program. Net of the candidate with it: 16.
 - **Allocation (D8):** a short string per report.
 
 ### G4.5 — One report per kind of wrong keyword name
@@ -573,7 +580,7 @@ Trial `06c2b93da` · **Net:** 29 · **Sites:** `Access.Calls.Clr.cs`:218-222,305
 - **Form:** `Call`, `NodeAt` and `ClrBoundArgument.Node` are not nullable; the fallbacks to the call's line and to line 0 go. `ClrCallCannotAdjudicate` asks one question.
 - **Dead (D7):** `ClrCallArguments` is built in one place, from a call, and its callers leave first on a spread or on unequal counts. A bare `None` is typed Void, which is not unadjudicable.
 - **Trap:** the span keeps its fallback: `Node.Span` is nullable.
-- **Allocation (D8):** an enumerator per `ClrCallCannotAdjudicate` call, on a no-match or an ambiguity.
+- **Allocation (D8):** none, measured by the verification of the implementation; 56 bytes fewer per `ClrCallCannotAdjudicate` call with a keyword. The commit body names an enumerator, which the runtime does not allocate.
 
 ### G6.6 — Bound candidates of a call pair by position
 Trial `29e6faf35` · **Net:** 7 · **Sites:** `Access.Calls.Clr.cs`:536,601,605,607-612,614,763,993,995,1000-1004,1008-1010,1017,1143
@@ -705,7 +712,7 @@ False or on the wrong member at 79f3e3d0e and still there in the lane. Changing 
 - `Access.cs:2531-2547`, `Access.Calls.Overloads.cs:1077-1083`, `:1667-1683`, `:2549-2550`, `:3055-3066`, `Access.Calls.Construction.cs:415-431`, `Access.Calls.cs:3194-3203`, `:3993-4006`, `:4453-4461`: a summary that belongs to the next or to a moved method.
 - The summary of `CheckFunctoolsPartialCall` says that the fixed arguments are checked against the target's parameters; only the expressions are checked (a filed defect).
 - `TypeChecker.Expressions.cs:954-961`, a summary above the wrong method; the summary of `CheckNoneLiteral` (`:623`) tells of an expected type that the method does not read; `TypeChecker.Expressions.Operators.cs:3319`, "this helper has no caller yet".
-- Tests: what this slice makes stale, W10 corrects. `Semantic/StoreSeamConformanceTests.cs:79` names a method `TrySameArgumentOverloadRefusal` that does not exist, at the base too.
+- Tests: W10 corrects the places named in Q4. Left for slice 3: `Integration/TestFixtures/builtins/non_constructible_reference.spy:82-85` names `IsConstructorReferenceCallArgument` as the gate that repeats the other exclusions; since G5.7 the refusals ask `IsConstructorReferenceValueOrArgument`. The fixture is an input of the recorder, so it is not edited here. `Semantic/StoreSeamConformanceTests.cs:79` names a method `TrySameArgumentOverloadRefusal` that does not exist, at the base too.
 
 ## Seen for the other slices
 
@@ -717,6 +724,19 @@ Not candidates yet: no skeptic has read them for that purpose. "Checked" means t
 - `TypeInferenceService.cs:884-899`, a receiver's type arguments (A8.6, 10).
 - `TypeChecker.Expressions.Literals.cs:858-864`, the refusal of a static format spec (A7.4, net 9 with it, 4 without).
 - `TypeChecker.Expressions.cs:1514-1532`, the synthetic module of a .NET namespace (A3.2, 6).
+
+**Left by this slice in its own six files.** Found by `/simplify` on the landed tree (four readers, by reading only, lines @ 8da15b3c0). None is a defect. Not applied: each would be a new candidate without skeptics, mutants and coverage (D2), and the tip would no longer be the tree that was measured. About 35 lines.
+
+- `Access.Calls.cs:6560-6567`, a copy of `UnwrapOneNullableLayer` (G2.12), 3 lines; three readers named it.
+- `Access.Lambdas.cs:544-571`, the leading `self` by hand (G1.4), 2 to 6 lines. Keep the `LookupBySpelling(funcId)` call: the N6 census names it.
+- `Access.cs:1822-1826`, a copy of `ReferenceSignatureOf`; keep the return type first (the trap of G1.4).
+- `Access.Calls.cs:2134-2170`, `position` and `derived` of `TryReportSameArgumentRefusal` can be derived, 9 lines. Trap: for a repeated keyword the dictionary keeps the last type that is not null, `kwarg` is the first match.
+- `Access.Calls.cs:2636-2684`, `:2781-2784`: `FinalizeCallReturnType` could move into `CloseGenericCall`, 6 lines.
+- `Access.Calls.Construction.cs:97` and `Access.Calls.cs:2611`: the spread refusal of an initializer set is asked in two arms on each route; once before the branch does.
+- `Access.Calls.Clr.cs:850-854`, `:915`, `Access.Calls.Construction.cs:446`: locals left over from removed tests, 5 lines. `Access.Calls.cs:3280`, `:3300`: the variadic question asked twice, 1 line.
+- `Access.Calls.Overloads.cs:2722`, the flag `openMatchesAny` of `SignatureSatisfiesTarget`, passed by one caller of four; `Access.Calls.cs:1427`, the flag `leaveConversionsToOverloads`, two questions in one method.
+- `Access.Calls.cs:3485`, `:3503`, two reports of SPY0234 with one text; `Access.Calls.Construction.cs:123`, `Access.Calls.cs:1111`, `:5887`, three copies of `InitializerOverloadsOf`; `Access.cs:1034-1038` against `InstantiatedInterfaceType` (`TypeChecker.Definitions.cs:1462`).
+- Outside the six files: `TypeChecker.Expressions.cs:468` and `TypeChecker.Expressions.Operators.cs:2464-2469`, copies of `UnwrapOneNullableLayer`; `TypeChecker.Expressions.Literals.cs:993-997`, a copy of `ReportStrictOptional`.
 
 **The other `TypeChecker*.cs` files**
 

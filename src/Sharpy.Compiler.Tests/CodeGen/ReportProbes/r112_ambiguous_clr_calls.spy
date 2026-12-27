@@ -1,0 +1,36 @@
+# Calls of CLR members between which no overload is better: with no argument to cast, with a keyword argument, and
+# between formals that have only a CLR name.
+from system import Console, Math, String
+from system.collections import SortedList
+from system.component_model import MaskedTextProvider
+from system.security.cryptography.x509_certificates import X509Certificate2Collection
+from system.text import StringBuilder
+from system.text.json.nodes import JsonArray
+from system.xml import XmlException
+
+
+class Plain:
+    pass
+
+
+def main() -> None:
+    print(String.concat())
+    print(JsonArray())
+    print(XmlException("a").get_type())
+    print(X509Certificate2Collection().get_enumerator())
+    print(Math.floor(d=3))
+    print(Math.floor(3), Math.floor(d=Math.floor(4)))
+    print(SortedList(None))
+    print(SortedList(undefined_name))
+    print(String.concat(Plain()))
+    print(String.concat(undefined_a, undefined_b))
+    print(MaskedTextProvider("00").add(undefined_c))
+    Console.write_line(None)
+    sb = StringBuilder()
+    sb.append(None)
+    sb.append(undefined_d)
+    sb.insert(0, None)
+    sb.insert(index=0, value=None)
+    names: array[str] = array[str](2)
+    print(String.concat(names))
+    print(String.format("{0}", names))

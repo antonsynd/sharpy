@@ -1,0 +1,18 @@
+# SPY0224: written type arguments are counted against the function that the name is bound to, not against a neighbour of that count or the
+# builtin whose name an import took.
+from builtins import filter as map
+
+def pick[T](x: T) -> str:
+    return "one"
+
+def pick[T, U](x: T, y: U) -> int:
+    return 2
+
+def main() -> None:
+    print(pick[int](1))
+    print(pick[int, str](1, "a"))
+    a: int = pick[int, str](1, "a")
+    b: str = pick[int](1)
+    f = pick[int, str]
+    print(a, b)
+    print(list(map[int, int](lambda x: True, [1, 2])))

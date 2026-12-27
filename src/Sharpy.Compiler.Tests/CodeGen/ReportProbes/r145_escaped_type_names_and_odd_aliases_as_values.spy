@@ -1,0 +1,54 @@
+# Classes and functions the program declares under a builtin name, escaped, read as values and pinned; and aliases of
+# types that are no constructible class: char, None, a tuple, an optional, a nullable, another alias, an unknown name.
+from system.collections.generic import List, Queue
+
+type C = char
+type N = None
+type T = tuple[int, str]
+type O = int?
+type U = int | None
+type A = C
+type M = Missing
+type L = List[int]
+
+
+class `int`:
+    n: str
+
+    def __init__(self, n: str, m: str):
+        self.n = n
+
+
+class `bytes`:
+    pass
+
+
+class `char`:
+    pass
+
+
+def apply[T, R](f: (T) -> R, xs: list[T]) -> R:
+    return f(xs[0])
+
+
+def `complex`(x: int) -> int:
+    return x
+
+
+def `complex`(x: int, y: int) -> int:
+    return x
+
+
+def main():
+    a: (str, str) -> `int` = `int`
+    b: () -> `bytes` = `bytes`
+    c: () -> `char` = `char`
+    d: (str) -> `int` = `int`
+    e = apply(`complex`, [1])
+    print(a, b, c, d, e, C, N, T, O, U, A, M, L, List)
+    f = C
+    g: () -> char = C
+    q = Queue[int]()
+    h = q.enqueue
+    i = q.try_peek
+    print(f, g, h, i)

@@ -1,0 +1,21 @@
+# `?.` on an A? and on an A | None, for a plain, an overloaded and a generic method: each SPY0220 tells which absence the result has.
+class A:
+    def f(self, x: int) -> int:
+        return x
+    def h(self, x: int) -> int:
+        return x
+    def h(self, x: str) -> int:
+        return 1
+    def g[T](self, x: T) -> T:
+        return x
+
+def t(a: A?, b: A | None) -> None:
+    p: str = a?.f(1)
+    q: str = b?.f(1)
+    r: str = a?.h(1)
+    s: str = b?.h("a")
+    u: str = a?.g(1)
+    v: str = b?.g(1)
+
+def main() -> None:
+    t(None(), None)

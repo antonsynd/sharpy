@@ -1,0 +1,10 @@
+# Accepted: arguments of .NET parameters whose type has no Sharpy spelling.
+from system import Char
+from system.globalization import CultureInfo
+from system.text import StringBuilder
+
+def main() -> None:
+    sb = StringBuilder()
+    sb.append_format(CultureInfo.invariant_culture, "{0}", 1)
+    print(sb.to_string())
+    print(Char.to_upper("a", CultureInfo.invariant_culture))

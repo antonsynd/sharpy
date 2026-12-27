@@ -1,0 +1,36 @@
+# Keywords written in the CLR spelling (relTol= for rel_tol=): one signature, a constructor, an instance and a static
+# method; a CLR method without parameters given a keyword; two faults in one call.
+import json
+import math
+from system.io import Path
+from system.text import StringBuilder
+
+
+def one_signature() -> None:
+    print(math.isclose(1.0, 2.0, relTol=0.1))
+    print(math.isclose(1.0, 2.0, rel_tol=0.1, absTol=0.2))
+    print(math.isclose("a", 2.0, relTol="b", zz=1))
+    print(math.isclose(a=1.0, b=2.0, relTol=0.1, absTol=0.1))
+
+
+def several_signatures() -> None:
+    print(json.dumps([1], allowNan=False))
+    print(json.dumps([1], allow_nan="x"))
+    print(json.dumps([1], allowNan=1))
+
+
+def clr_methods() -> None:
+    sb = StringBuilder(maxCapacity=4, capacity=2)
+    sb.append(value="a", repeatCount=2)
+    sb.append(value="a", repeat_count=2)
+    sb.append(repeatCount="x", valu=1)
+    sb.insert(index=0, value="x")
+    sb.clear(zz=1)
+    print(Path.change_extension(path="a", extension="b"))
+    print(Path.get_relative_path(relativeTo="a", path="b"))
+
+
+def main() -> None:
+    one_signature()
+    several_signatures()
+    clr_methods()

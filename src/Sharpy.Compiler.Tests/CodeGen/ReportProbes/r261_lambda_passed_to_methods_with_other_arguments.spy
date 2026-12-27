@@ -1,0 +1,53 @@
+# A lambda passed to a method: in parentheses, beside an object parameter, a type parameter and a
+# context-typed None(); to an inherited __init__ and __call__ (refused, with the lambda typed first),
+# and to methods whose overloads disagree.
+class Base:
+    f: (int) -> int
+
+    def __init__(self, f: (int) -> int, o: object = 1):
+        self.f = f
+
+    def __call__(self, f: (int) -> int) -> int:
+        return f(1)
+
+    def run(self, f: (int) -> int, o: object, x: int?) -> int:
+        return f(2)
+
+    def one(self, f: (str) -> str) -> str:
+        return f("a")
+
+    def one(self, f: (int) -> int) -> int:
+        return f(1)
+
+    def generic[T](self, f: (T) -> T, x: T) -> T:
+        return f(x)
+
+
+class Derived(Base):
+    def again(self):
+        self.__init__(lambda x: x + 1)
+        self.__init__((lambda x: x.missing), 2)
+
+
+def main():
+    b = Derived(lambda x: x)
+    print(b.run((lambda x: x + 1), 5, None()))
+    print(b.run((lambda x: x + 1), "a", Some(1)))
+    print(b.run(((lambda x: x + 1)), "a", Some(1)))
+    print(b.run(lambda x: x, (5), (None())))
+    print(b.run(lambda x: x.missing, missing, ("a")))
+    print(b.__call__(lambda x: x + 1))
+    print(b.one(lambda x: x))
+    print(b.one((lambda x: x + 1), ("a")))
+    print(b.generic(lambda x: x + 1, 2))
+    print((b(lambda x: x + 1)), b((lambda x: x)))
+    xs = [3, 1, 2]
+    xs.sort(key=(lambda x: -x))
+    xs.append((lambda x: x))
+    ys: list[object] = [1]
+    ys.append(lambda x: x)
+    ys.sort(key=lambda o: str(o))
+    ys.insert(0, (lambda x: int: x))
+    ds: dict[str, object] = {}
+    ds.setdefault("a", (lambda: 1))
+    print(xs)

@@ -1,0 +1,13 @@
+# A member of a module that failed to load, reached through its package, is not reported again; one of a
+# module that did load is, unless another file failed to import that name.
+import pkg
+import pkg.missing
+import pkg.absent as gone
+import utils
+import other
+
+
+def main() -> None:
+    print(pkg.missing.x, pkg.missing.f(1), pkg.missing.a.b, pkg.nope, pkg.good, pkg.goood)
+    print(gone.x, utils.nope, utils.nope(), utils.good, other.nope)
+    wrong: str = utils.good

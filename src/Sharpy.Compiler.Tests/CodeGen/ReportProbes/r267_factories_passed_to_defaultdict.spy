@@ -1,0 +1,45 @@
+# The first argument of defaultdict: a type, a builtin collection by its name, a builtin function, a user
+# function, a value, a name that is not defined, and names that a local variable takes over.
+from collections import defaultdict, deque, Counter, OrderedDict
+import collections
+
+
+class Point:
+    pass
+
+
+type Words = list[str]
+
+
+def make() -> int:
+    return 1
+
+
+def shadowed(list: int, set: () -> int):
+    a = defaultdict[str, int](list)
+    b = defaultdict[str, int](set)
+    c = defaultdict[str, int](int)
+
+
+def main():
+    a = defaultdict[str, list[int]](list)
+    b = defaultdict[str, int](int)
+    c = defaultdict[str, int](make)
+    d = defaultdict[str, int](missing)
+    e = defaultdict[str, Point](Point)
+    f = defaultdict[str, deque[int]](deque)
+    g = defaultdict[str, int](len)
+    h = defaultdict[str, set[int]](set)
+    i = defaultdict[str, frozenset[int]](frozenset)
+    j = defaultdict[str, dict[int, int]](dict)
+    k = defaultdict[str, int](sorted)
+    l = defaultdict[str, Words](Words)
+    n = 3
+    m = defaultdict[str, int](n)
+    o = defaultdict[str, object](object)
+    p = defaultdict[str, tuple[int, int]](tuple)
+    q = defaultdict[str, int](collections)
+    r = defaultdict[str, Counter[int]](Counter)
+    s = defaultdict[str, int](make, 1)
+    t = defaultdict(n)
+    print(a["x"], b["y"], c["z"])

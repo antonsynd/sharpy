@@ -1,0 +1,17 @@
+# lib?.f(...): '?.' on a module is refused, and the call is still checked and its result wrapped.
+import json
+import lib
+
+def main():
+    a = lib?.over(1)
+    b = lib?.gen(1)
+    c = lib?.plain(1)
+    d = lib?.plain(*[1])
+    e = lib?.box([1])
+    print(a, b, c, d, e)
+    print(lib?.over("x"), lib?.gen(1, 2), lib?.gen(), lib?.box(1), lib?.plain("x"))
+    print(lib?.gen(*[1]), lib?.nope(1), json?.dumps([1]))
+    x: int = lib?.gen(1)
+    y: str = lib?.over(1)
+    z: str = lib?.plain(1)
+    print(x, y, z)

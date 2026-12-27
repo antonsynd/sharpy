@@ -1,0 +1,8 @@
+# isinstance as the builtin, and under a refused global declaration, for main.spy.
+def plain(x: object) -> bool:
+    return isinstance(x, int)
+
+def declared(x: object):
+    global isinstance
+    print(isinstance(x, int))
+    print(isinstance(x, (int, 3)))

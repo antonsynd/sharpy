@@ -1,0 +1,25 @@
+# SPY0336 and SPY0237 for an overloaded method passed where the parameter only contains an open type, or returns the enclosing T: which open
+# position accepts any type.
+def ap[T, U](g: (list[T]) -> U, x: U) -> U:
+    return x
+def ar[T, U](g: (T?) -> U, x: U) -> U:
+    return x
+class Q:
+    def m(self, a: list[int]) -> str:
+        return "1"
+    def m(self, a: int, b: int) -> int:
+        return 2
+class R:
+    def m(self, a: int) -> str:
+        return "1"
+    def m(self, a: str, b: int) -> int:
+        return 2
+
+def h[T](x: T) -> T:
+    g: (int) -> T = R().m
+    return x
+
+def main():
+    print(ap(Q().m, "s"))
+    print(ar(Q().m, "s"))
+    print(h("a"))

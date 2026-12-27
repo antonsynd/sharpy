@@ -1,0 +1,32 @@
+# A list spread into a function whose return type names a type parameter in each place; a tuple spread into a generic one.
+def ok_side[T](x: int) -> T!str:
+    raise ValueError("x")
+
+def error_side[T](x: int) -> str!T:
+    raise ValueError("x")
+
+def parameter[T](x: int) -> (T) -> int:
+    raise ValueError("x")
+
+def result[T](x: int) -> (int) -> T:
+    raise ValueError("x")
+
+def closed_function[T](x: T) -> (int) -> int:
+    raise ValueError("x")
+
+def closed_result[T](x: T) -> str!int:
+    raise ValueError("x")
+
+def pair[T](a: T, b: T) -> T:
+    return a
+
+def main():
+    xs = [1]
+    a: int = ok_side(*xs)
+    b: int = error_side(*xs)
+    c: int = parameter(*xs)
+    d: int = result(*xs)
+    e: int = closed_function(*xs)
+    f: int = closed_result(*xs)
+    print(a, b, c, d, e, f)
+    print(pair(*(1, 2)), pair(*(1, "x")), pair(*nope), pair(*xs), pair(None, *(1, 2)))

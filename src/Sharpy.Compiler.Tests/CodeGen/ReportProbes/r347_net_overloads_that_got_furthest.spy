@@ -1,0 +1,21 @@
+# SPY0220 over .NET overloads speaks for those that accepted most arguments: which argument it names, all refusals of a single one, the types of
+# several, one spelling for all, and the span of the argument.
+from system import DateTime, Math
+from system.io import FileStream, StreamReader, StreamWriter
+from system.numerics import Vector2, Vector3
+from system.text import StringBuilder
+
+def main() -> None:
+    print(Vector2.multiply(1.5, "a"))
+    print(Vector3.multiply(1.5, "a"))
+    print(Math.round(1.5, "a"))
+    print(StreamReader("a", 5))
+    print(StreamWriter("a", "b"))
+    print(FileStream("a", "b"))
+    sb = StringBuilder()
+    sb.insert(index=None(), value="a")
+    sb.append_format(format=None(), provider=None)
+    print(DateTime(2020, 1, "x"))
+    print(DateTime(2020, None, "x"))
+    print(Math.sqrt("a"))
+    print(Vector2(1.0, "b"))

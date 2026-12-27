@@ -1,0 +1,22 @@
+# `(A?) | None` and `Box[int]? | None`: a member call reads through one absence only, and so does a type test (SPY0345).
+class A:
+    v: int
+    def __init__(self):
+        self.v = 1
+    def h(self, x: int) -> int:
+        return x
+    def h(self, x: str) -> int:
+        return 1
+
+class Box[T]:
+    v: T
+    def __init__(self, v: T):
+        self.v = v
+
+def t(a: A? | None, b: Box[int]? | None) -> None:
+    print(a?.h(1))
+    print(a.h(1))
+    print(isinstance(b, Box))
+
+def main() -> None:
+    t(None, None)

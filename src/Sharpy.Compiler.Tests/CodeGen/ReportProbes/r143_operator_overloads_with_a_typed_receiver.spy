@@ -1,0 +1,52 @@
+# Overloaded operators whose first parameter is not named self: typed by the type parameter, by another class, not at
+# all; used on an instance, on an instance with too many type arguments, and on the open class from inside it.
+class Vec:
+    def __add__(me: int, o: int) -> int:
+        return o
+
+    def __add__(me: int, o: str) -> str:
+        return o
+
+
+class Loose:
+    def __add__(me, o: int) -> int:
+        return o
+
+    def __add__(me, o: str) -> str:
+        return o
+
+
+class Box[T]:
+    def __add__(me: T, o: int) -> int:
+        return o
+
+    def __add__(me: T, o: str) -> str:
+        return o
+
+    def __sub__(me: list[T], o: int) -> int:
+        return o
+
+    def __sub__(me: list[T], o: str) -> str:
+        return o
+
+    def inside(self) -> None:
+        print(self + 1, self - 1)
+
+
+class Pair[T, U = int]:
+    def __add__(self, o: int) -> int:
+        return o
+
+    def __add__(self, o: T) -> str:
+        return ""
+
+
+def many(b: Box[int, int], c: Box) -> None:
+    print(b + 1, c + 1)
+
+
+def main():
+    print(Vec() + 1, Vec() + "a")
+    print(Pair[str]() + 1, Pair[str]() + "a", Pair[str, int]() + 1.5)
+    print(Loose() + 1, Loose() + "a")
+    print(Box[int]() + 1, Box[int]() + "a", Box[int]() - 1)

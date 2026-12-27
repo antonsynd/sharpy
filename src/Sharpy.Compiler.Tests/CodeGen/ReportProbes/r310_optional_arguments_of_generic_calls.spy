@@ -1,0 +1,21 @@
+# `Some` and `None()` into a `T?` that another argument binds, by position and by keyword, for one candidate and for a set: the order in which
+# they are checked again and validated.
+def f[T](x: T, y: T?) -> T:
+    return x
+
+def g[T](x: T, y: T?) -> T:
+    return x
+
+def g[T](x: T, y: T?, z: str) -> T:
+    return x
+
+def main() -> None:
+    a: int8 = 1
+    print(f(a, Some(7)), f(x=a, y=Some(7)), f(a, None()), f(y=None(), x=a))
+    print(g(a, Some(7)), g(x=a, y=Some(7)), g(a, None()), g(y=None(), x=a))
+    f(a, Some(700))
+    g(a, Some(700), "z")
+    f(1, y=Some("a"))
+    f(y=Some("a"), x=1)
+    print(g(x=a, y=Some(7)))
+    print(g(y=None(), x=a))

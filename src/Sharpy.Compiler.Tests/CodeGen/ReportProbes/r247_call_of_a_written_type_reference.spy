@@ -1,0 +1,47 @@
+# The formals of a call whose callee writes its type arguments: a class, one with no constructor, an interface, a
+# delegate, an enum, too many type arguments; a collection and a function in the same place.
+interface IFoo[T]:
+    def get(self) -> T: ...
+
+
+delegate Fn[T](x: T) -> T
+
+
+enum Color:
+    RED = 1
+
+
+class Box[T]:
+    v: T
+
+    def __init__(self, v: T):
+        self.v = v
+
+
+class NoInit[T]:
+    pass
+
+
+struct Cell[T]:
+    v: T
+
+
+def same[T](x: T) -> T:
+    return x
+
+
+def main() -> None:
+    a = Box[int?](Some(1))
+    b = Box[int, int](Some(1))
+    c = IFoo[int](Some(1))
+    d = Fn[int](1)
+    e = Color[int](1)
+    f = NoInit[int]()
+    g = list[int?]([Some(1)])
+    h = same[int?](Some(1))
+    i = same[int, int](Some(1))
+    fs: list[(int?) -> int] = [lambda x: 1]
+    print(fs[0](Some(1)))
+    j = Box[int](x=1)
+    k = Box[str](v=1)
+    l = Cell[int]()
