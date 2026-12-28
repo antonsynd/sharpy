@@ -2150,9 +2150,9 @@ internal partial class TypeChecker
         {
             var exprType = CheckExpression(item.ContextExpression);
 
-            // Determine context manager kind: IDisposable, IAsyncDisposable, or dunder protocol
-            var cmKind = ResolveContextManagerKind(exprType, withStmt.IsAsync);
-            if (cmKind == null)
+            // Determine context manager kind: dunder protocol first, then IDisposable or IAsyncDisposable
+            var protocol = ContextManagerProtocolOf(exprType, withStmt.IsAsync);
+            if (protocol == null && !IsDisposableType(exprType, withStmt.IsAsync))
             {
                 var protocolDesc = withStmt.IsAsync
                     ? "__aenter__/__aexit__ or IAsyncDisposable"
@@ -2166,30 +2166,24 @@ internal partial class TypeChecker
             }
             else
             {
-                var exitShape = ContextManagerExitShape.Simple;
-                FunctionSymbol? exitMethod = null;
-                if (cmKind.Value is ContextManagerKind.DunderProtocol or ContextManagerKind.AsyncDunderProtocol)
+                var kind = (protocol != null, withStmt.IsAsync) switch
                 {
-                    var exitName = cmKind.Value == ContextManagerKind.AsyncDunderProtocol
-                        ? DunderNames.Aexit : DunderNames.Exit;
-                    var typeSymbol = GetTypeSymbolFromSemanticType(exprType);
-                    exitMethod = typeSymbol?.Methods.FirstOrDefault(m => m.Name == exitName);
-                    if (exitMethod != null && exitMethod.Parameters.Count == 4)
-                        exitShape = ContextManagerExitShape.SuppressionCapable;
-                }
+                    (true, true) => ContextManagerKind.AsyncDunderProtocol,
+                    (true, false) => ContextManagerKind.DunderProtocol,
+                    (false, true) => ContextManagerKind.AsyncDisposable,
+                    (false, false) => ContextManagerKind.Disposable
+                };
+                var exitShape = protocol?.Exit.Parameters.Count == 4
+                    ? ContextManagerExitShape.SuppressionCapable
+                    : ContextManagerExitShape.Simple;
                 _semanticInfo.SetContextManagerLowering(item.ContextExpression,
-                    new ContextManagerLowering(cmKind.Value, exitShape, exitMethod));
+                    new ContextManagerLowering(kind, exitShape, protocol?.Exit));
             }
 
-            // Determine the type for the 'as' variable
-            var asVarType = exprType;
-            if (cmKind is ContextManagerKind.DunderProtocol or ContextManagerKind.AsyncDunderProtocol)
-            {
-                // The 'as' variable gets the return type of __enter__/__aenter__
-                var enterType = GetDunderEnterReturnType(exprType, withStmt.IsAsync);
-                if (enterType != null)
-                    asVarType = enterType;
-            }
+            // The 'as' variable gets the return type of __enter__/__aenter__
+            var asVarType = protocol != null
+                ? EnteredType(protocol.Value.Enter, exprType, withStmt.IsAsync)
+                : exprType;
 
             // Skip if already defined in the enclosing scope (assert_raises capture)
             if (item.Target is Identifier withId && !IsAssertRaisesExpression(item.ContextExpression))
@@ -2371,71 +2365,29 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Resolves the context manager kind for a type used in a with statement.
-    /// Returns null if the type cannot be used as a context manager.
+    /// The first __enter__ and __exit__ (__aenter__ and __aexit__ for async) of the type itself, or null
+    /// unless it has both.
     /// </summary>
-    private ContextManagerKind? ResolveContextManagerKind(SemanticType type, bool isAsync)
+    private (FunctionSymbol Enter, FunctionSymbol Exit)? ContextManagerProtocolOf(SemanticType type, bool isAsync)
     {
-        if (isAsync)
-        {
-            // Async with: check async dunder protocol first, then IAsyncDisposable
-            if (HasContextManagerProtocol(type, isAsync: true))
-                return ContextManagerKind.AsyncDunderProtocol;
-            if (IsAsyncDisposableType(type))
-                return ContextManagerKind.AsyncDisposable;
-            return null;
-        }
-
-        // Sync with: check dunder protocol first, then IDisposable
-        if (HasContextManagerProtocol(type, isAsync: false))
-            return ContextManagerKind.DunderProtocol;
-        if (IsDisposableType(type))
-            return ContextManagerKind.Disposable;
-        return null;
+        var methods = GetTypeSymbolFromSemanticType(type)?.Methods;
+        return methods?.FirstOrDefault(m => m.Name == (isAsync ? DunderNames.Aenter : DunderNames.Enter)) is { } enter
+            && methods.FirstOrDefault(m => m.Name == (isAsync ? DunderNames.Aexit : DunderNames.Exit)) is { } exit
+                ? (enter, exit)
+                : null;
     }
 
     /// <summary>
-    /// Checks whether a user-defined type has the context manager dunder protocol.
-    /// For sync: requires both __enter__ and __exit__.
-    /// For async: requires both __aenter__ and __aexit__.
+    /// The type the 'as' variable of a with item takes: the return type of its __enter__ or, awaited,
+    /// __aenter__; the context manager's own type when that is void or absent (common pattern).
     /// </summary>
-    private bool HasContextManagerProtocol(SemanticType type, bool isAsync)
-    {
-        var typeSymbol = GetTypeSymbolFromSemanticType(type);
-        if (typeSymbol == null)
-            return false;
-
-        var enterName = isAsync ? DunderNames.Aenter : DunderNames.Enter;
-        var exitName = isAsync ? DunderNames.Aexit : DunderNames.Exit;
-
-        bool hasEnter = typeSymbol.Methods.Any(m => m.Name == enterName);
-        bool hasExit = typeSymbol.Methods.Any(m => m.Name == exitName);
-        return hasEnter && hasExit;
-    }
-
-    /// <summary>
-    /// Gets the return type of __enter__ or __aenter__ for the 'as' variable binding.
-    /// Returns null if the method is not found or has no return type.
-    /// </summary>
-    private SemanticType? GetDunderEnterReturnType(SemanticType type, bool isAsync)
-    {
-        var typeSymbol = GetTypeSymbolFromSemanticType(type);
-        if (typeSymbol == null)
-            return null;
-
-        var enterName = isAsync ? DunderNames.Aenter : DunderNames.Enter;
-        var enterMethod = typeSymbol.Methods.FirstOrDefault(m => m.Name == enterName);
-        if (enterMethod?.ReturnType != null && enterMethod.ReturnType is not VoidType)
+    private static SemanticType EnteredType(FunctionSymbol enter, SemanticType managerType, bool isAsync)
+        => enter.ReturnType switch
         {
-            var returnType = enterMethod.ReturnType;
-            if (isAsync && returnType is TaskType taskType && taskType.ResultType != null)
-                returnType = taskType.ResultType;
-            return returnType;
-        }
-
-        // Default: return self type (common pattern for __enter__)
-        return type;
-    }
+            null or VoidType => managerType,
+            TaskType { ResultType: { } result } when isAsync => result,
+            var returnType => returnType
+        };
 
     private void CheckAssert(AssertStatement assertStmt)
     {
@@ -2469,24 +2421,20 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Checks whether a type implements IDisposable (required for 'with' statement / C# 'using').
+    /// Checks whether a type implements IDisposable (required for 'with' / C# 'using') or, for
+    /// 'async with' / C# 'await using', IAsyncDisposable.
     /// </summary>
-    private bool IsDisposableType(SemanticType type)
+    private bool IsDisposableType(SemanticType type, bool isAsync)
     {
+        if (isAsync)
+            return IsImplementingInterface(type, typeof(System.IAsyncDisposable), "IAsyncDisposable");
+
         // Builtin types with a CLR backing type (e.g., TextFile from open())
         // Only IDisposable needs this check — async disposable builtins don't exist yet.
-        if (type is BuiltinType bt && bt.ClrType != null)
-            return typeof(System.IDisposable).IsAssignableFrom(bt.ClrType);
+        if (type is BuiltinType { ClrType: { } clrType })
+            return typeof(System.IDisposable).IsAssignableFrom(clrType);
 
         return IsImplementingInterface(type, typeof(System.IDisposable), "IDisposable");
-    }
-
-    /// <summary>
-    /// Checks whether a type implements IAsyncDisposable (required for 'async with' / C# 'await using').
-    /// </summary>
-    private bool IsAsyncDisposableType(SemanticType type)
-    {
-        return IsImplementingInterface(type, typeof(System.IAsyncDisposable), "IAsyncDisposable");
     }
 
     /// <summary>
