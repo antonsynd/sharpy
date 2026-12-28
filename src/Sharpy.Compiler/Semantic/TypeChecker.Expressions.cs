@@ -1044,39 +1044,11 @@ internal partial class TypeChecker
             else if (boundExisting is not UnknownType && valueType is not UnknownType
                 && !IsAssignable(valueType, boundExisting))
             {
-                // R-T: payload-first classification when the target is narrowed under a wrapper.
-                var payloadType = boundExisting is OptionalType opt ? opt.UnderlyingType
-                    : boundExisting is NullableType { IsValueType: true } nt ? nt.UnderlyingType
-                    : (SemanticType?)null;
-
                 // R-TA (plan-4f7aad D3): a declared binding is never narrowed (NarrowsBinding).
-                if (payloadType != null
-                    && NarrowsBinding(predecessor)
-                    && HasRemoveNoneFact(walrus.Target)
-                    && (IsAssignable(valueType, payloadType)
-                        || IsAcceptedVerdict(ClassifyStore(StorePosition.Walrus, walrus.Value, valueType, payloadType))))
-                {
-                    // The payload binding type is the walrus-wrap fact: the lowering pass derives
-                    // IrOptionalWalrusStore from it (P82 #2443).
-                    bindingType = ClassifyStore(StorePosition.Walrus, walrus.Value, valueType, payloadType) switch
-                    {
-                        StoreVerdict.AcceptedFloat32Narrowing => SemanticType.Float32,
-                        StoreVerdict.AcceptedDecimalNarrowing => SemanticType.Decimal,
-                        _ => payloadType,
-                    };
-                }
-                else
-                {
-                    if (!CheckStore(StorePosition.Walrus, walrus.Value, valueType, boundExisting,
-                            walrus, walrus.Span))
-                        return SemanticType.Unknown;
-                    bindingType = ClassifyStore(StorePosition.Walrus, walrus.Value, valueType, boundExisting) switch
-                    {
-                        StoreVerdict.AcceptedFloat32Narrowing => SemanticType.Float32,
-                        StoreVerdict.AcceptedDecimalNarrowing => SemanticType.Decimal,
-                        _ => boundExisting,
-                    };
-                }
+                if (RebindingTypeOfStore(StorePosition.Walrus, walrus.Value, valueType, boundExisting,
+                        NarrowsBinding(predecessor) && HasRemoveNoneFact(walrus.Target), walrus) is not { } versionType)
+                    return SemanticType.Unknown;
+                bindingType = versionType;
             }
         }
 
