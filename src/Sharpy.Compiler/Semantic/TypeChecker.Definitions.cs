@@ -544,22 +544,17 @@ internal partial class TypeChecker
         }
 
         // Validate @override is required when a class method shadows an interface default method
-        if (_currentClass != null && !_currentMethodIsOverride && _currentClass.TypeKind != TypeKind.Interface)
+        // (the first method of the name in each interface decides; the first interface it is a default in is named)
+        if (_currentClass != null && !_currentMethodIsOverride && _currentClass.TypeKind != TypeKind.Interface
+            && GetInterfaces(_currentClass).FirstOrDefault(iface =>
+                iface.Methods.FirstOrDefault(m => m.Name == functionDef.Name) is { IsAbstract: false }) is { } defaultOwner)
         {
-            foreach (var iface in GetInterfaces(_currentClass))
-            {
-                var ifaceMethod = iface.Methods.FirstOrDefault(m => m.Name == functionDef.Name);
-                if (ifaceMethod != null && !ifaceMethod.IsAbstract)
-                {
-                    AddError(
-                        $"Method '{functionDef.Name}' overrides a default method in interface '{iface.Name}' and requires the @override decorator",
-                        functionDef.LineStart,
-                        functionDef.ColumnStart,
-                        code: DiagnosticCodes.Semantic.InvalidOverride,
-                        span: functionDef.Span);
-                    break;
-                }
-            }
+            AddError(
+                $"Method '{functionDef.Name}' overrides a default method in interface '{defaultOwner.Name}' and requires the @override decorator",
+                functionDef.LineStart,
+                functionDef.ColumnStart,
+                code: DiagnosticCodes.Semantic.InvalidOverride,
+                span: functionDef.Span);
         }
 
         // Validate @override is only used when base class method is virtual, abstract, or override
@@ -604,22 +599,11 @@ internal partial class TypeChecker
             }
             else if (!baseMethod.IsVirtual && !baseMethod.IsAbstract && !baseMethod.IsOverride)
             {
-                // Check if the base owner is an interface - interface methods are implicitly abstract
-                bool isInterfaceMethod = baseOwner?.TypeKind == TypeKind.Interface;
-
-                // Also check if the base class method implements an interface method,
-                // which makes it implicitly virtual in the generated C#
-                if (!isInterfaceMethod && baseOwner != null)
-                {
-                    foreach (var iface in GetInterfaces(baseOwner))
-                    {
-                        if (iface.Methods.Any(m => m.Name == functionDef.Name))
-                        {
-                            isInterfaceMethod = true;
-                            break;
-                        }
-                    }
-                }
+                // An interface's method is implicitly abstract, and a base class method that implements
+                // an interface's is implicitly virtual in the generated C#
+                bool isInterfaceMethod = baseOwner != null
+                    && (baseOwner.TypeKind == TypeKind.Interface
+                        || GetInterfaces(baseOwner).Any(iface => iface.Methods.Any(m => m.Name == functionDef.Name)));
 
                 if (!isInterfaceMethod)
                 {
