@@ -944,17 +944,51 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Records a union-case pattern head as a REFERENCE to its case symbol on the head's type
-    /// annotation, through the same <see cref="Semantic.SemanticInfo.SetTypeAnnotation"/> seam #1737
-    /// uses for class-pattern heads — so hover (#1735) answers for union-case heads and the
-    /// annotation-reference matrix's pattern_head rows drain. Guarded to record ONCE (Decision 8),
-    /// matching <c>ClassifyTypeTestAnnotation</c>'s guard for class-pattern heads.
+    /// Resolves the head of a type, property or positional pattern as a case of the scrutinee's union
+    /// (#1562: asked before the class-pattern classifier) and records the case on the pattern, and the
+    /// head as a REFERENCE to the case symbol through the same
+    /// <see cref="Semantic.SemanticInfo.SetTypeAnnotation"/> seam #1737 uses for class-pattern heads — so
+    /// hover (#1735) answers for union-case heads and the annotation-reference matrix's pattern_head rows
+    /// drain. The reference is recorded ONCE (Decision 8), matching <c>ClassifyTypeTestAnnotation</c>'s
+    /// guard. Returns the case's type, or null when the head names no case of the scrutinee.
     /// </summary>
-    private void RecordUnionCaseHeadReference(
-        TypeAnnotation annotation, SemanticType caseType, TypeSymbol caseSymbol)
+    private UserDefinedType? TryRecordUnionCaseHead(
+        TypeAnnotation head, Pattern pattern, SemanticType scrutineeType)
     {
-        if (_semanticInfo.GetTypeAnnotation(annotation) == null)
-            _semanticInfo.SetTypeAnnotation(annotation, caseType, caseSymbol);
+        var unionCase = TryResolveUnionCaseFromPattern(head.Name, scrutineeType);
+        if (unionCase == null)
+            return null;
+
+        var caseType = new UserDefinedType { Name = unionCase.Name, Symbol = unionCase };
+        _semanticInfo.SetPatternUnionCase(
+            pattern, unionCase, GetUnionSymbolAndTypeArgs(scrutineeType).TypeArgs);
+        if (_semanticInfo.GetTypeAnnotation(head) == null)
+            _semanticInfo.SetTypeAnnotation(head, caseType, unionCase);
+        return caseType;
+    }
+
+    /// <summary>
+    /// Resolves the head of a pattern that takes the subject apart (property, positional): a case of the
+    /// scrutinee's union, else a class through <see cref="ClassifyPatternClassTest"/>. False when the
+    /// head was refused; <paramref name="typeSymbol"/> is null for an accepted type without a symbol.
+    /// </summary>
+    private bool TryResolveDestructuringHead(
+        TypeAnnotation head, Pattern pattern, SemanticType scrutineeType, string patternNoun,
+        out TypeSymbol? typeSymbol, out bool isUnionCase)
+    {
+        typeSymbol = TryRecordUnionCaseHead(head, pattern, scrutineeType)?.Symbol;
+        isUnionCase = typeSymbol != null;
+        if (isUnionCase)
+            return true;
+
+        var classifiedType = ClassifyPatternClassTest(head, pattern, scrutineeType, patternNoun);
+        typeSymbol = classifiedType switch
+        {
+            UserDefinedType udt => udt.Symbol,
+            GenericType generic => generic.GenericDefinition,
+            _ => null
+        };
+        return classifiedType != null;
     }
 
     /// <summary>
@@ -965,26 +999,18 @@ internal partial class TypeChecker
     /// </summary>
     private void CheckTypePattern(TypePattern typePattern, SemanticType scrutineeType)
     {
-        // #1562: try union case probe FIRST, mirroring CheckPositionalPattern.
-        var earlyUnionCase = TryResolveUnionCaseFromPattern(
-            typePattern.Type.Name, scrutineeType);
-        if (earlyUnionCase != null)
+        if (TryRecordUnionCaseHead(typePattern.Type, typePattern, scrutineeType) is { } caseType)
         {
-            var earlyResolved = new UserDefinedType { Name = earlyUnionCase.Name, Symbol = earlyUnionCase };
-            _semanticInfo.SetPatternUnionCase(
-                typePattern, earlyUnionCase, GetUnionSymbolAndTypeArgs(scrutineeType).TypeArgs);
-            _semanticInfo.SetPatternType(typePattern, earlyResolved);
-            RecordUnionCaseHeadReference(typePattern.Type, earlyResolved, earlyUnionCase);
+            _semanticInfo.SetPatternType(typePattern, caseType);
 
             // `case Some():` over an Optional scrutinee lowers to the (has-value, payload)
             // deconstruction, so the type the emitted pattern TESTS is the payload, not the case
             // symbol — recording the case symbol here is what emitted `case (true, Some _)` and
             // CS0246 behind SPY0908 (#1670). Every other union case tests the case type itself.
-            var earlyTestType = earlyUnionCase.Name == WellKnownCaseNames.Some
-                && scrutineeType is OptionalType earlyOptional
-                    ? earlyOptional.UnderlyingType
-                    : earlyResolved;
-            _semanticInfo.SetTypeTestType(typePattern, earlyTestType);
+            _semanticInfo.SetTypeTestType(typePattern,
+                caseType.Name == WellKnownCaseNames.Some && scrutineeType is OptionalType optional
+                    ? optional.UnderlyingType
+                    : caseType);
 
             return;
         }
@@ -998,35 +1024,11 @@ internal partial class TypeChecker
     private void CheckPropertyPattern(PropertyPattern propertyPattern, SemanticType scrutineeType)
     {
         TypeSymbol? typeSymbol = null;
-        if (propertyPattern.Type != null)
+        if (propertyPattern.Type != null
+            && !TryResolveDestructuringHead(propertyPattern.Type, propertyPattern, scrutineeType,
+                "property pattern", out typeSymbol, out _))
         {
-            // #1562: try union case probe FIRST, mirroring CheckPositionalPattern.
-            var earlyUnionCase = TryResolveUnionCaseFromPattern(
-                propertyPattern.Type.Name, scrutineeType);
-            if (earlyUnionCase != null)
-            {
-                typeSymbol = earlyUnionCase;
-                _semanticInfo.SetPatternUnionCase(
-                    propertyPattern, earlyUnionCase, GetUnionSymbolAndTypeArgs(scrutineeType).TypeArgs);
-                RecordUnionCaseHeadReference(
-                    propertyPattern.Type,
-                    new UserDefinedType { Name = earlyUnionCase.Name, Symbol = earlyUnionCase },
-                    earlyUnionCase);
-            }
-            else
-            {
-                var classifiedType = ClassifyPatternClassTest(
-                    propertyPattern.Type, propertyPattern, scrutineeType, "property pattern");
-                if (classifiedType == null)
-                    return;
-
-                typeSymbol = classifiedType switch
-                {
-                    UserDefinedType udt => udt.Symbol,
-                    GenericType { GenericDefinition: { } filledDefinition } => filledDefinition,
-                    _ => null
-                };
-            }
+            return;
         }
 
         // Substitute type parameters through the SAME path positional patterns use (P13 D7): a
@@ -1095,53 +1097,27 @@ internal partial class TypeChecker
         }
 
         TypeSymbol? typeSymbol = null;
-        if (positionalPattern.Type != null)
+        var isUnionCase = false;
+        if (positionalPattern.Type != null
+            && !TryResolveDestructuringHead(positionalPattern.Type, positionalPattern, scrutineeType,
+                "positional pattern", out typeSymbol, out isUnionCase))
         {
-            // Try to resolve as a union case first when scrutinee is a union type
-            var unionCaseSymbol = TryResolveUnionCaseFromPattern(
-                positionalPattern.Type.Name, scrutineeType);
+            return;
+        }
 
-            if (unionCaseSymbol != null)
-            {
-                typeSymbol = unionCaseSymbol;
-                _semanticInfo.SetPatternUnionCase(
-                    positionalPattern, unionCaseSymbol, GetUnionSymbolAndTypeArgs(scrutineeType).TypeArgs);
-                RecordUnionCaseHeadReference(
-                    positionalPattern.Type,
-                    new UserDefinedType { Name = unionCaseSymbol.Name, Symbol = unionCaseSymbol },
-                    unionCaseSymbol);
-            }
-            else
-            {
-                var classifiedType = ClassifyPatternClassTest(
-                    positionalPattern.Type, positionalPattern, scrutineeType, "positional pattern");
-                if (classifiedType == null)
-                    return;
-
-                typeSymbol = classifiedType switch
-                {
-                    UserDefinedType udt => udt.Symbol,
-                    GenericType { GenericDefinition: { } filledDefinition } => filledDefinition,
-                    _ => null
-                };
-
-                // For non-union types, check if positional deconstruction is supported
-                if (typeSymbol != null
-                    && typeSymbol.BaseType?.TypeKind != TypeKind.Union
-                    && typeSymbol.TypeKind != TypeKind.Union)
-                {
-                    bool hasDeconstruct = typeSymbol.Methods.Any(m => m.Name == "Deconstruct");
-                    bool hasMatchingFields = typeSymbol.Fields.Count == positionalPattern.Elements.Length;
-                    if (!hasDeconstruct && !hasMatchingFields)
-                    {
-                        AddError(
-                            $"Type '{typeSymbol.Name}' does not support positional deconstruction (no Deconstruct method and field count {typeSymbol.Fields.Count} does not match pattern element count {positionalPattern.Elements.Length})",
-                            positionalPattern.LineStart, positionalPattern.ColumnStart,
-                            code: DiagnosticCodes.Semantic.PositionalPatternNoDeconstruct,
-                            span: positionalPattern.Span);
-                    }
-                }
-            }
+        // For non-union types, check if positional deconstruction is supported
+        if (!isUnionCase
+            && typeSymbol != null
+            && typeSymbol.BaseType?.TypeKind != TypeKind.Union
+            && typeSymbol.TypeKind != TypeKind.Union
+            && typeSymbol.Fields.Count != positionalPattern.Elements.Length
+            && !typeSymbol.Methods.Any(m => m.Name == "Deconstruct"))
+        {
+            AddError(
+                $"Type '{typeSymbol.Name}' does not support positional deconstruction (no Deconstruct method and field count {typeSymbol.Fields.Count} does not match pattern element count {positionalPattern.Elements.Length})",
+                positionalPattern.LineStart, positionalPattern.ColumnStart,
+                code: DiagnosticCodes.Semantic.PositionalPatternNoDeconstruct,
+                span: positionalPattern.Span);
         }
 
         if (typeSymbol != null)
