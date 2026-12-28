@@ -6551,13 +6551,10 @@ internal partial class TypeChecker
 
         // `obj?.method()` binds the member on the underlying type, which is what the member seam
         // itself looked the call up on.
-        var receiverType = _semanticInfo.GetExpressionType(memberAccess.Object) switch
-        {
-            NullableType nullableReceiver => nullableReceiver.UnderlyingType,
-            OptionalType optionalReceiver => optionalReceiver.UnderlyingType,
-            var other => other
-        };
-        if (receiverType is null or UnknownType)
+        if (_semanticInfo.GetExpressionType(memberAccess.Object) is not { } rawReceiverType)
+            return;
+        var receiverType = UnwrapOneNullableLayer(rawReceiverType);
+        if (receiverType is UnknownType)
             return;
 
         var reflectionType = ClrReceiverReflectionType(receiverType);
