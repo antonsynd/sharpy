@@ -3,7 +3,7 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 /// <summary>The programs of the leg <c>shapes</c>, by what gives a symbol its unusual shape.</summary>
 public partial class EmittedCodeIdentityTests
 {
-    private static IEnumerable<Shape> Shapes() => NameShapes().Concat(PathShapes()).Concat(OutsideShapes()).Concat(AssemblyShapes());
+    private static IEnumerable<Shape> Shapes() => NameShapes().Concat(InterfaceShapes()).Concat(PathShapes()).Concat(OutsideShapes()).Concat(AssemblyShapes());
 
     // ---- a base class found again by its simple name ----
 
@@ -154,6 +154,16 @@ public partial class EmittedCodeIdentityTests
             "from lib import E\n\ndef main():\n    n: int = E().pa\n    print(n)\n");
         yield return Named("signature", "from Shapes.Aa import Raw\n\ndef make() -> Raw:\n    return Raw()\n\nxs: list[Raw] = [Raw()]\n\ndef take(r: Raw, n: int = 1) -> tuple[Raw, int]:\n    return (r, n)\n",
             "from Shapes.Classes import Raw\nfrom lib import make, xs, take\n\ndef main():\n    s: str = make().`monday`\n    print(s, xs[0].`tuesday`)\n    r, n = take(make())\n    print(r.`wednesday`(n))\n    other: Raw = make()\n    take(Raw(\"a\", \"b\"))\n");
+    }
+
+    // ---- a cached class that implements a .NET interface ----
+
+    /// <summary>The interface of a restored class is not bound again: what reads it answers otherwise than in a cold build.</summary>
+    private static IEnumerable<Shape> InterfaceShapes()
+    {
+        yield return new Shape("interface-with", "from system import IDisposable\n\nclass Res(IDisposable):\n    def dispose(self) -> None:\n        print(\"disposed\")\n\nclass Sub(Res):\n    pass\n",
+            "from lib import Sub\n\ndef main():\n    with Sub() as s:\n        print(1)\n")
+        { Phases = [Cold, Untouched, Edited] };
     }
 
     // ---- a project path that holds what separates the parts of a cached type ----

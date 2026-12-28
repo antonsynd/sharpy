@@ -43,7 +43,7 @@ public partial class EmittedCodeIdentityTests
             if (model.IrCompilation is { } ir && model.SemanticInfo is { } info)
                 also.AddRange(ir.Modules.Select(m => RewrittenByEveryPass(m, model.GlobalSymbols, info))
                     .Where(m => !ir.Modules.Any(was => ReferenceEquals(was, m))));
-            (var facts, clrSymbols) = SemanticFacts.Of(model, also, Normalize, HalfMerged(diagnostics.GetAll()));
+            (var facts, clrSymbols) = SemanticFacts.Of(model, also, Normalize, HalfMerged(diagnostics.Reported));
             text.Append(facts);
             foreach (var unit in model.Units.Values)
             {
@@ -61,7 +61,10 @@ public partial class EmittedCodeIdentityTests
         return new Detail(text.ToString(), clrSymbols, diagnostics.Reported);
     }
 
-    /// <summary>The table of <c>SemanticInfo</c> whose merge a conflict stopped, or null: the exception's text names it.</summary>
+    /// <summary>
+    /// The table of <c>SemanticInfo</c> whose merge a conflict stopped, or null: the exception's text names it. Asked of
+    /// the diagnostics as reported, as an error limit keeps this one, which comes last, out of the bag.
+    /// </summary>
     private static string? HalfMerged(IReadOnlyList<CompilerDiagnostic> diagnostics) => diagnostics
         .Where(d => d.Code == DiagnosticCodes.Infrastructure.InternalCompilerError)
         .Select(d => Regex.Match(d.Message, @"^internal compiler error \(SemanticInfoMergeConflictException\): .*? conflict in (\w+) at "))
