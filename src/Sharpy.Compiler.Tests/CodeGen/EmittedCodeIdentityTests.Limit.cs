@@ -1,6 +1,3 @@
-using System.Diagnostics;
-using System.Runtime;
-
 namespace Sharpy.Compiler.Tests.CodeGen;
 
 /// <summary>
@@ -13,51 +10,33 @@ public partial class EmittedCodeIdentityTests
     private static readonly TimeSpan DefaultLimit = TimeSpan.FromSeconds(300);
 
     /// <summary>For an input that is known not to finish: it is run to learn whether that is still so.</summary>
-    private static readonly TimeSpan DeclaredLimit = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan DeclaredLimit = TimeSpan.FromSeconds(10);
 
     private static TimeSpan LimitOf(Input input, TimeSpan? stated) =>
         input.NeverFinishes ? DeclaredLimit : (stated ?? DefaultLimit) * (input.IsLarge ? 3 : 1);
 
     /// <summary>
     /// The outcome of an input on a thread of its own, or null when it has none within the limit. The compiler asks its
-    /// cancellation token between phases, files and statements only, and a walk round a ring of base classes asks nobody,
-    /// so a late thread is aborted. One that cannot be aborted is left behind and ends with the process.
+    /// cancellation token between phases, files and statements only, and a walk round a ring of base classes asks nobody.
+    /// Such a thread is left behind and ends with the process: an abort (<c>ControlledExecution</c>) stops most of them
+    /// and takes the whole process with it now and then ("terminate called after throwing ... PAL_SEHException").
     /// </summary>
     private static Outcome? RunWithin(TimeSpan limit, Input input, Configuration passed, Workspace workspace)
     {
         Outcome? outcome = null;
-        var late = new CancellationTokenSource(); // never disposed: a thread left behind may still use it
-        var thread = new Thread(() =>
-        {
-            try
-            {
-#pragma warning disable SYSLIB0046 // the only way to end a loop that asks no token; every such input runs behind all others
-                ControlledExecution.Run(() => outcome = Run(input, passed, workspace), late.Token);
-#pragma warning restore SYSLIB0046
-            }
-            catch (OperationCanceledException)
-            {
-                // Late: the caller has gone on without an outcome.
-            }
-        })
-        { IsBackground = true, Name = "one input" };
+        var thread = new Thread(() => Volatile.Write(ref outcome, Run(input, passed, workspace))) { IsBackground = true, Name = "one input" };
         thread.Start();
-        if (thread.Join(limit))
-            return outcome;
-        late.CancelAsync();
-        thread.Join(TimeSpan.FromSeconds(10));
-        return null;
+        return thread.Join(limit) ? outcome : null;
     }
 
     /// <summary>
     /// Large projects first, as a slow one must not be the last to start. The inputs that are not expected to finish run
-    /// behind all others and one at a time: an abort may leave a static table half written, and nothing that counts may
-    /// follow it.
+    /// behind all others, together: each takes a processor for the rest of the run.
     /// </summary>
-    private static (List<Input> SideBySide, List<Input> Alone) InRunOrder(IEnumerable<Input> inputs)
+    private static (List<Input> SideBySide, List<Input> Last) InRunOrder(IEnumerable<Input> inputs)
     {
-        var alone = inputs.ToLookup(i => i.NeverFinishes);
-        return (alone[false].OrderByDescending(i => i.IsLarge).ToList(), alone[true].ToList());
+        var byHang = inputs.ToLookup(i => i.NeverFinishes);
+        return (byHang[false].OrderByDescending(i => i.IsLarge).ToList(), byHang[true].ToList());
     }
 
     /// <summary>How long each input took, the slowest first. It stands beside the record and no comparison reads it.</summary>

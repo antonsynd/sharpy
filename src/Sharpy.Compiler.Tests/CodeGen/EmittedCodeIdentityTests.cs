@@ -25,7 +25,9 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 /// <c>edited</c>: a second <c>--incremental</c> build; <c>lsp</c>: the language server's answers, and the analysis
 /// entry points no other leg uses; <c>registry</c>: the builtins themselves; <c>variants</c>: valid fixtures broken by one
 /// edit (<see cref="ProgramVariants"/>); <c>crowded</c>: drawn programs that break several rules at one place
-/// (<see cref="CrowdedPrograms"/>), for the order of the reports.
+/// (<see cref="CrowdedPrograms"/>), for the order of the reports; <c>shapes</c>: programs whose symbols are not compiled
+/// from the project's sources but restored from the incremental cache, read from a module outside the project or from a
+/// referenced assembly (<see cref="Shape"/>).
 /// Every recorded compilation stops after emission. An input whose
 /// package <c>__init__</c> imports its own submodule while the importer does not import the package has no stable text
 /// (#2752) and must not be a probe.</para>
@@ -123,7 +125,7 @@ public partial class EmittedCodeIdentityTests
         var clock = Stopwatch.StartNew();
         var writer = new RecordWriter(directory);
         using var workspace = new Workspace(directory);
-        var (sideBySide, alone) = InRunOrder(SelectInputs(settings));
+        var (sideBySide, last) = InRunOrder(SelectInputs(settings));
         var times = new ConcurrentBag<(string, TimeSpan)>();
         void RunOne(Input input)
         {
@@ -135,7 +137,7 @@ public partial class EmittedCodeIdentityTests
         Parallel.ForEach(
             Partitioner.Create(sideBySide, EnumerablePartitionerOptions.NoBuffering), // nothing is chunked
             new ParallelOptions { MaxDegreeOfParallelism = settings.Jobs }, RunOne);
-        alone.ForEach(RunOne);
+        Parallel.ForEach(last, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(last.Count, 1) }, RunOne);
 
         var record = writer.Complete(settings.Scope);
         WriteTimes(directory, times);

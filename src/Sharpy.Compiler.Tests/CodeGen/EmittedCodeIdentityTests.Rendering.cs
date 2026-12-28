@@ -48,6 +48,7 @@ public partial class EmittedCodeIdentityTests
             failures.Clear();
         }
 
+        failures.AddRange(outcome.Setup.Select(workspace.Normalize));
         return new Result(new Recorded(input.Group, input.Probe, outcome.Units.Count, HashOf(text), failures, facts,
             outcome.Diagnostics.Count(d => d.IsError), NeverFinishes: input.NeverFinishes), text,
             outcome.Calls.SelectMany(c => c.Seen).ToList())
