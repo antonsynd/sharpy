@@ -13,7 +13,7 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 /// or the statement moved, and the kind of the construct around it. The recorder takes a few variants of every cell
 /// from different programs, chosen by a hash of the program's name, not all variants of a few programs.
 /// </summary>
-internal sealed class ProgramVariants
+internal sealed partial class ProgramVariants
 {
     /// <summary>One variant: the edits in ascending order, none overlapping another.</summary>
     internal sealed record Variant(string Cell, uint Rank, ImmutableArray<(int Start, int Length, string Text)> Edits)
