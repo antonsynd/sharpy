@@ -431,7 +431,7 @@ internal partial class TypeChecker
                 var receiverType = _semanticInfo.GetExpressionType(access.Object) ?? SemanticType.Unknown;
                 var owner = DenotedTypeSymbolOf(access.Object, receiverType) is var (denoted, _)
                     ? denoted
-                    : (access.IsNullConditional ? UnwrapNullable(receiverType) : receiverType) switch
+                    : (access.IsNullConditional ? UnwrapOneNullableLayer(receiverType) : receiverType) switch
                     {
                         UserDefinedType udt => udt.Symbol ?? _symbolTable.LookupType(udt.Name),
                         GenericType generic => GenericDefinitionOf(generic),
@@ -447,13 +447,6 @@ internal partial class TypeChecker
             default:
                 return ModifiedOperandKind.Other;
         }
-
-        static SemanticType UnwrapNullable(SemanticType type) => type switch
-        {
-            NullableType nullable => nullable.UnderlyingType,
-            OptionalType optional => optional.UnderlyingType,
-            _ => type,
-        };
     }
 
     /// <summary>The operand's source spelling for a diagnostic: a name or a dotted member chain.</summary>
