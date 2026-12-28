@@ -1,0 +1,44 @@
+# Throwaway: stack depth and allocation of single commits' compilers. Lives only on claude/sxc-ci-* branches.
+name: SXC measure
+on:
+  push:
+    branches: [ "claude/sxc-ci-*" ]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  measure:
+    name: measure ${{ matrix.job }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        job: [0, 1, 2, 3, 4]
+    steps:
+    - uses: actions/checkout@v7
+      with: { path: m, persist-credentials: false }
+    - uses: actions/checkout@v7
+      with: { ref: "93e125e1968ac768db22b5c30d7c40be59e8e722", path: r, persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('r/**/*.csproj', 'r/**/*.props', 'r/**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - uses: actions/download-artifact@v8
+      with: { run-id: "52246665696", github-token: "${{ github.token }}", pattern: "dll-*", path: "${{ runner.temp }}/a" }
+    - name: Prepare
+      run: |
+        cd "$RUNNER_TEMP"; for f in a/*/dll.tar.zst; do zstd -dc $f | tar -xf -; done; ls c | wc -l
+        (cd "$GITHUB_WORKSPACE/r" && dotnet build src/Sharpy.Cli --nologo -v q)
+        cp -r "$GITHUB_WORKSPACE/r/src/Sharpy.Cli/bin/Debug/net10.0" bin
+        W="$GITHUB_WORKSPACE/m/h"; for p in probe host; do dotnet build $W/$p -c Release --nologo -v q -p:SpyDll="$RUNNER_TEMP/c/base.R/Sharpy.Compiler.dll" -o out-$p; done
+        rm -f bin/Sharpy.Compiler.* bin/sharpyc* bin/Sharpy.Lsp*; cp out-host/Host out-host/Host.dll out-host/Host.runtimeconfig.json out-probe/Probe.dll bin/
+        mkdir k3 mu; python3 "$GITHUB_WORKSPACE/m/gen2.py" k3/hi 300 > hi.txt; python3 "$GITHUB_WORKSPACE/m/gen2.py" k3/lo 300 0.5 > lo.txt; for n in 20 60; do python3 "$GITHUB_WORKSPACE/m/mu.py" "$RUNNER_TEMP/mu/$n" $n; done > mu.txt; wc -l mu.txt
+        F="$GITHUB_WORKSPACE/r/src/Sharpy.Compiler.Tests/Integration/TestFixtures"; sed "s#^#$F/#" "$GITHUB_WORKSPACE/m/fx.rel" | awk 'NR%8==0' > fx.txt
+    - name: Measure
+      run: |
+        cd "$RUNNER_TEMP"; xargs -d '\n' -P 4 -n 1 "$GITHUB_WORKSPACE/m/task.sh" < "$GITHUB_WORKSPACE/m/tasks.${{ matrix.job }}"
