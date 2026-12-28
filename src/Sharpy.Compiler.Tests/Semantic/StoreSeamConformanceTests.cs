@@ -351,8 +351,15 @@ public class StoreSeamConformanceTests
     /// 55 -> 54 (plan-961087): <c>CheckLambda</c> chooses the slot of a lambda's body first, the
     /// written return type or the target's, and pushes it once (45 pushes + 9 clears, measured by this
     /// scan).
+    /// 54 -> 53 (SXC, P8.2): a list and a set literal are checked by one method, which pushes the slot of
+    /// a spread element once (44 pushes + 9 clears, measured by this scan).
+    /// 53 -> 51 (SXC, P8.3): a list and a set comprehension are checked by one method, which pushes the
+    /// slot of the element once and clears the expectation once (43 pushes + 8 clears, measured by this
+    /// scan).
+    /// 51 -> 49 (SXC, P11.3): <c>CheckUnpackedValue</c> pushes the slot of an unpacked value for a name, a
+    /// member target and the elements beside a star (41 pushes + 8 clears, measured by this scan).
     /// </summary>
-    private const int ExpectedSeamCallSiteCount = 54;
+    private const int ExpectedSeamCallSiteCount = 49;
 
     private record CallSite(string File, string Method, int Line, string Text)
     {
