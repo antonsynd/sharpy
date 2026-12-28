@@ -537,7 +537,7 @@ internal partial class TypeChecker
     /// made the constant form refuse (SPY0220) a program whose variable form runs. For a signed
     /// pair the <c>int</c> → <c>long</c> ladder still widens by value, exactly as it does for
     /// <c>2 ** 62</c>; the trailing <c>ulong</c> rung keeps a ulong-operand fold whose value
-    /// exceeds <c>long</c> (<c>2 ** 63UL</c>) accepted.</para>
+    /// exceeds <c>long</c> (<c>(-3) ** 40UL</c>) accepted.</para>
     /// </summary>
     private SemanticType? TryFoldIntegerPower(
         BinaryOp binOp, SemanticType leftType, SemanticType rightType)
@@ -553,10 +553,7 @@ internal partial class TypeChecker
         // A constant exponent larger than int.MaxValue can never produce a fixed-width result
         // (and BigInteger.Pow takes an int exponent), so treat it as overflow.
         if (exponent > int.MaxValue)
-        {
-            ReportIntegerPowerOverflow(binOp);
-            return SemanticType.Unknown;
-        }
+            return ReportIntegerPowerOverflow(binOp);
 
         var result = System.Numerics.BigInteger.Pow(baseValue, (int)exponent);
 
@@ -566,29 +563,22 @@ internal partial class TypeChecker
         // IntegerConstantEvaluator, so they cannot diverge.
         //
         // A ulong-classified pair folds at its own width: `4UL ** 2` is uint64, not int32.
-        if (IntegerPowerRules.Classify(leftType, rightType)?.ResultType == SemanticType.ULong)
+        if (IntegerPowerRules.Classify(leftType, rightType)?.ResultType != SemanticType.ULong)
         {
-            if (result >= 0 && result <= ulong.MaxValue)
-                return SemanticType.ULong;
+            if (result >= int.MinValue && result <= int.MaxValue)
+                return SemanticType.Int;
 
-            ReportIntegerPowerOverflow(binOp);
-            return SemanticType.Unknown;
+            if (result >= long.MinValue && result <= long.MaxValue)
+                return SemanticType.Long;
         }
 
-        if (result >= int.MinValue && result <= int.MaxValue)
-            return SemanticType.Int;
-
-        if (result >= long.MinValue && result <= long.MaxValue)
-            return SemanticType.Long;
-
-        // A ulong-typed operand widens a signed-classified fold past long (#1700) — the exponent
-        // side of `2 ** 63UL`, whose value is a legal ulong literal.
+        // A ulong-typed operand widens a signed-classified fold past long too (#1700): `(-3) ** 40UL`,
+        // whose value is a legal ulong literal.
         if ((leftType == SemanticType.ULong || rightType == SemanticType.ULong)
             && result >= 0 && result <= ulong.MaxValue)
             return SemanticType.ULong;
 
-        ReportIntegerPowerOverflow(binOp);
-        return SemanticType.Unknown;
+        return ReportIntegerPowerOverflow(binOp);
     }
 
     /// <summary>
@@ -650,25 +640,12 @@ internal partial class TypeChecker
     {
         // With literal typing correct (#1314, #1320), the expression's result type IS the
         // width the emitter will use — no workaround scan needed.
-        System.Numerics.BigInteger min;
-        System.Numerics.BigInteger max;
-        string widthName;
-        if (resultType == SemanticType.Long)
-        {
-            min = long.MinValue;
-            max = long.MaxValue;
-            widthName = "long";
-        }
-        else if (resultType == SemanticType.Int)
-        {
-            min = int.MinValue;
-            max = int.MaxValue;
-            widthName = "int";
-        }
-        else
-        {
+        if (resultType != SemanticType.Int && resultType != SemanticType.Long)
             return;
-        }
+
+        var isLong = resultType == SemanticType.Long;
+        System.Numerics.BigInteger min = isLong ? long.MinValue : int.MinValue;
+        System.Numerics.BigInteger max = isLong ? long.MaxValue : int.MaxValue;
 
         if (!IntegerConstantEvaluator.TryGetConstantInteger(binOp, out var value))
             return;
@@ -684,16 +661,13 @@ internal partial class TypeChecker
 
         AddError(
             $"Constant expression evaluates to {value}, which does not fit " +
-            $"'{widthName}'; Sharpy integers are fixed-width. " +
-            (widthName == "long"
+            $"'{(isLong ? "long" : "int")}'; Sharpy integers are fixed-width. " +
+            (isLong
                 ? "This expression is already computed as 'long' and the value exceeds 64 bits, " +
                   "so restructure the computation."
                 : "Annotate an operand as 'long' (e.g. '3794L * 1973 * 948') so the whole " +
                   "expression is computed as 'long', or restructure the computation."),
-            binOp.LineStart,
-            binOp.ColumnStart,
-            code: DiagnosticCodes.Semantic.ConstantIntegerOverflow,
-            span: binOp.Span);
+            binOp, code: DiagnosticCodes.Semantic.ConstantIntegerOverflow);
     }
 
     /// <summary>
@@ -704,10 +678,7 @@ internal partial class TypeChecker
     private static bool OverflowedOperandAlreadyReported(
         Expression operand, System.Numerics.BigInteger min, System.Numerics.BigInteger max)
     {
-        while (operand is Parenthesized paren)
-            operand = paren.Expression;
-
-        return operand is BinaryOp
+        return UnwrapParenthesized(operand) is BinaryOp
         {
             Operator: BinaryOperator.Add or BinaryOperator.Subtract or BinaryOperator.Multiply
         }
@@ -715,15 +686,14 @@ internal partial class TypeChecker
             && (value < min || value > max);
     }
 
-    private void ReportIntegerPowerOverflow(BinaryOp binOp)
+    /// <summary>SPY0328; the fold's type is then <see cref="SemanticType.Unknown"/>.</summary>
+    private SemanticType ReportIntegerPowerOverflow(BinaryOp binOp)
     {
         AddError(
             "Result of integer exponentiation does not fit a 64-bit integer; Sharpy integers " +
             "are fixed-width. Use a floating-point base (e.g. '10.0 ** 50') or restructure the computation.",
-            binOp.LineStart,
-            binOp.ColumnStart,
-            code: DiagnosticCodes.Semantic.IntegerPowerOverflow,
-            span: binOp.Span);
+            binOp, code: DiagnosticCodes.Semantic.IntegerPowerOverflow);
+        return SemanticType.Unknown;
     }
 
     // Constant integer literal evaluation moved to the shared, pure IntegerConstantEvaluator so the
