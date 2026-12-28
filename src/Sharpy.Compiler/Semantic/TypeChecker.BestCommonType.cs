@@ -60,8 +60,7 @@ internal partial class TypeChecker
                     $"cannot infer a type for {siteNoun}: this expression produces no value, " +
                     "so there is nothing for " + siteNoun + " to hold. Call it as a statement, " +
                     "or bind the result of an expression that returns one",
-                    host.LineStart, host.ColumnStart,
-                    code: DiagnosticCodes.Semantic.CannotInferType, span: host.Span);
+                    host, code: DiagnosticCodes.Semantic.CannotInferType);
                 return SemanticType.Unknown;
             }
         }
@@ -143,8 +142,7 @@ internal partial class TypeChecker
         AddError(
             $"Cannot infer a type for {siteNoun}: its operands have no best common type " +
             $"({string.Join(", ", typeNames)}) — annotate the target (e.g. {steerText})",
-            host.LineStart, host.ColumnStart,
-            code: DiagnosticCodes.Semantic.CannotInferType, span: host.Span);
+            host, code: DiagnosticCodes.Semantic.CannotInferType);
         return SemanticType.Unknown;
     }
 
