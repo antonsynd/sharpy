@@ -2740,6 +2740,17 @@ internal partial class TypeChecker
     }
 
     /// <summary>
+    /// Records the type a store target takes from its source; an Unknown one is marked as propagated from
+    /// <paramref name="source"/>.
+    /// </summary>
+    private void SetTargetType(Expression target, SemanticType type, string source)
+    {
+        _semanticInfo.SetExpressionType(target, type);
+        if (type is UnknownType)
+            MarkExpressionAsErrorRecovery(target, ErrorRecoveryReason.Propagated(source));
+    }
+
+    /// <summary>
     /// Refuses <paramref name="at"/>: reports <paramref name="message"/> there and marks it as error recovery for
     /// <paramref name="reason"/>, so nothing downstream reports it again. Its type is Unknown.
     /// </summary>
