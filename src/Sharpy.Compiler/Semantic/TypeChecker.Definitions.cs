@@ -63,26 +63,12 @@ internal partial class TypeChecker
         foreach (var typeParam in functionDef.TypeParameters)
             DefineTypeParameter(typeParam, declaringType: null);
 
-        // Set static context for Self type validation before resolving types, mirroring
-        // CheckFunction. A method is static if it has @static or no self parameter.
-        // This must match the body-check path so the (cached) Self resolution emits the
-        // correct diagnostic exactly once.
-        bool isStaticMethod = _currentClass != null &&
-            (functionDef.Decorators.Any(d => d.Name == DecoratorNames.Static) ||
-             functionDef.Parameters.Length == 0 ||
-             functionDef.Parameters[0].Name != PythonNames.Self);
-        _typeResolver.SetIsStaticContext(isStaticMethod);
+        // Set static context for Self type validation before resolving types. This must match the
+        // body-check path (CheckFunction) so the (cached) Self resolution emits the correct
+        // diagnostic exactly once.
+        _typeResolver.SetIsStaticContext(_currentClass != null && IsDeclaredStatic(functionDef));
 
-        // Resolve return type from annotation
-        var returnType = _typeResolver.ResolveTypeAnnotation(functionDef.ReturnType, AnnotationPosition.Return);
-        if (functionDef.Name == DunderNames.Init)
-        {
-            returnType = SemanticType.Void;
-        }
-        else if (returnType == SemanticType.Unknown && functionDef.ReturnType == null)
-        {
-            returnType = SemanticType.Void;
-        }
+        var returnType = ResolveReturnType(functionDef);
 
         // Resolve parameter types from annotations (skip 'self' — it is typed during
         // body checking against the enclosing class).
@@ -243,12 +229,7 @@ internal partial class TypeChecker
             DetectGeneratorAttributes(functionDef);
 
         // Set static context for Self type validation before resolving types.
-        // A method is static if it has @static decorator or doesn't have a self parameter.
-        bool isStaticMethod = _currentClass != null &&
-            (functionDef.Decorators.Any(d => d.Name == DecoratorNames.Static) ||
-             functionDef.Parameters.Length == 0 ||
-             functionDef.Parameters[0].Name != PythonNames.Self);
-        _typeResolver.SetIsStaticContext(isStaticMethod);
+        _typeResolver.SetIsStaticContext(_currentClass != null && IsDeclaredStatic(functionDef));
 
         // Resolve return type AFTER type parameters are registered
         var returnType = ResolveReturnType(functionDef);
@@ -492,26 +473,28 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Resolve the return type for a function definition from its type annotation.
+    /// Whether a method is static: marked <c>@static</c>, or its first parameter is not <c>self</c>.
+    /// </summary>
+    private static bool IsDeclaredStatic(FunctionDef method)
+        => method.Decorators.Any(d => d.Name == DecoratorNames.Static)
+            || method.Parameters.Length == 0
+            || method.Parameters[0].Name != PythonNames.Self;
+
+    /// <summary>
+    /// Resolve the return type for a function definition from its type annotation: <c>__init__</c> always
+    /// returns None/void, whatever its annotation resolves to (signature validation is in SignatureValidator).
     /// </summary>
     private SemanticType ResolveReturnType(FunctionDef functionDef)
     {
-        var returnType = _typeResolver.ResolveTypeAnnotation(functionDef.ReturnType, AnnotationPosition.Return);
-
-        // Special case: __init__ always returns None/void
-        // (signature validation is in SignatureValidator)
-        if (functionDef.Name == DunderNames.Init)
-        {
-            returnType = SemanticType.Void;
-        }
-        // Functions without explicit return type annotation default to void
-        else if (returnType == SemanticType.Unknown && functionDef.ReturnType == null)
-        {
-            returnType = SemanticType.Void;
-        }
-
-        return returnType;
+        var returnType = ResolveReturnAnnotation(functionDef.ReturnType);
+        return functionDef.Name == DunderNames.Init ? SemanticType.Void : returnType;
     }
+
+    /// <summary>A return annotation's type; a signature without one returns void.</summary>
+    private SemanticType ResolveReturnAnnotation(TypeAnnotation? annotation)
+        => annotation == null
+            ? SemanticType.Void
+            : _typeResolver.ResolveTypeAnnotation(annotation, AnnotationPosition.Return);
 
     /// <summary>
     /// Validate override decorator requirements: missing @override, invalid @override target,
@@ -1041,10 +1024,6 @@ internal partial class TypeChecker
         if (_currentClass is not { TypeKind: TypeKind.Class })
             return null;
 
-        bool isStatic = functionDef.Decorators.Any(d => d.Name == DecoratorNames.Static)
-            || functionDef.Parameters.Length == 0
-            || functionDef.Parameters[0].Name != PythonNames.Self;
-
         // Sharpy-facing arity, excluding the implicit self/cls receiver. Bridged CLR instance
         // methods carry no self parameter, so this matches their parameter count directly.
         int arity = functionDef.Parameters.Count(p =>
@@ -1054,7 +1033,7 @@ internal partial class TypeChecker
 
         return ClrBaseOverrideDetector.FindClrOverrideTarget(
             functionDef.Name,
-            isStatic,
+            IsDeclaredStatic(functionDef),
             isInitConstructor: functionDef.Name == DunderNames.Init,
             arity,
             baseTypes,
@@ -1527,21 +1506,12 @@ internal partial class TypeChecker
                             DefineTypeParameter(typeParam, declaringType: null);
                     }
 
-                    // Mirror ResolveFunctionSignatureInto's static-context computation so a
-                    // static interface method using `Self` still draws SPY0385 rather than
-                    // silently resolving now that the type context is set (#1285).
-                    bool isStaticMethod =
-                        method.Decorators.Any(d => d.Name == DecoratorNames.Static) ||
-                        method.Parameters.Length == 0 ||
-                        method.Parameters[0].Name != PythonNames.Self;
-                    _typeResolver.SetIsStaticContext(isStaticMethod);
+                    // The static context, so a static interface method using `Self` still draws
+                    // SPY0385 rather than silently resolving now that the type context is set (#1285).
+                    _typeResolver.SetIsStaticContext(IsDeclaredStatic(method));
 
-                    // Resolve return type
-                    var returnType = _typeResolver.ResolveTypeAnnotation(method.ReturnType, AnnotationPosition.Return);
-                    if (returnType == SemanticType.Unknown && method.ReturnType == null)
-                    {
-                        returnType = SemanticType.Void;
-                    }
+                    // By its annotation alone: an interface has no `__init__` rule (ResolveReturnType).
+                    var returnType = ResolveReturnAnnotation(method.ReturnType);
 
                     // Resolve parameter types
                     var updatedParameters = new List<ParameterSymbol>();
@@ -1805,12 +1775,7 @@ internal partial class TypeChecker
                 });
             }
 
-            // Resolve return type
-            var returnType = _typeResolver.ResolveTypeAnnotation(delegateDef.ReturnType, AnnotationPosition.Return);
-            if (returnType == SemanticType.Unknown && delegateDef.ReturnType == null)
-            {
-                returnType = SemanticType.Void;
-            }
+            var returnType = ResolveReturnAnnotation(delegateDef.ReturnType);
 
             // Update the Invoke method symbol with resolved types
             var invokeIndex = delegateSymbol.Methods.IndexOf(invokeSymbol);
