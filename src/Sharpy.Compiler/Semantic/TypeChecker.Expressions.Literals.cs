@@ -186,12 +186,8 @@ internal partial class TypeChecker
             return new TupleType { ElementTypes = elementTypes };
         }
 
-        List<SemanticType>? indexExpectations = null;
-        if (_expectedType is TupleType expectedTuple
-            && expectedTuple.ElementTypes.Count == tuple.Elements.Length)
-        {
-            indexExpectations = expectedTuple.ElementTypes;
-        }
+        var indexExpectations = _expectedType is TupleType { ElementTypes: var expected }
+            && expected.Count == tuple.Elements.Length ? expected : null;
 
         var directElements = new List<(Expression? Node, SemanticType Type)>(tuple.Elements.Length);
         for (int i = 0; i < tuple.Elements.Length; i++)
@@ -200,34 +196,23 @@ internal partial class TypeChecker
                 directElements.Add((tuple.Elements[i], CheckExpression(tuple.Elements[i])));
         }
 
-        var directElementTypes = directElements.Select(e => e.Type).ToList();
-
         // A tuple literal under a tuple expectation is a row of collection-element stores, one per
         // index (its slots differ, unlike a list's). When EVERY index is admitted the literal adopts
         // the expected element types and each index's accepted verdict applies — that is what makes
         // `t: tuple[LiteralString, int8] = ("a", 1)` a store rather than a type comparison. All-or-
         // nothing, for the same reason the other literals are: a refused index keeps the produced
         // types so the enclosing store reports the composite mismatch unchanged (#1698, #1701).
-        if (indexExpectations != null
+        var decidedTypes = indexExpectations != null
             && !indexExpectations.Any(ContainsTypeParameterType)
-            && AdmitTupleElements(directElements, indexExpectations) != ElementAdmissionResult.Refused)
-        {
-            directElementTypes = indexExpectations.ToList();
-        }
-        else
-        {
-            directElementTypes = DecideTupleIndexTypes(tuple, directElements);
-        }
+            && AdmitTupleElements(directElements, indexExpectations) != ElementAdmissionResult.Refused
+                ? indexExpectations.ToList()
+                : DecideTupleIndexTypes(tuple, directElements);
 
-        var tupleType = new TupleType { ElementTypes = directElementTypes };
-
-        // Propagate element names for named tuple literals
-        if (!tuple.ElementNames.IsEmpty)
+        return new TupleType
         {
-            tupleType = tupleType with { ElementNames = tuple.ElementNames };
-        }
-
-        return tupleType;
+            ElementTypes = decidedTypes,
+            ElementNames = tuple.ElementNames.IsEmpty ? null : tuple.ElementNames
+        };
     }
 
     /// <summary>
