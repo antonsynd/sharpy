@@ -82,7 +82,7 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Records the two iteration facts a for-ROUTE source carries — the
+    /// Resolves a refused enum name, then records the two iteration facts a for-ROUTE source carries — the
     /// <see cref="IterationLowering"/> tag (string chars, enum values) and the
     /// <see cref="IterableArgumentProjection"/> mark (the tuple array bridge) — and returns the
     /// element type the target binds. The <c>for</c> STATEMENT and the comprehension /
@@ -101,6 +101,15 @@ internal partial class TypeChecker
     private SemanticType RecordIterationSourceFacts(
         Expression iterator, SemanticType iterType, string siteNoun)
     {
+        // An enum whose name the read refused (an ambiguous glob import, an escape-declared or later
+        // declaration) still iterates as the enum.
+        if (iterType is UnknownType && iterator is Identifier enumId
+            && _symbolTable.Lookup(enumId.Name) is TypeSymbol { TypeKind: TypeKind.Enum } enumTypeSym)
+        {
+            iterType = new UserDefinedType { Name = enumTypeSym.Name, Symbol = enumTypeSym };
+            _semanticInfo.SetExpressionType(iterator, iterType);
+        }
+
         var view = ProtocolReceiverView(iterType);
 
         if (view == SemanticType.Str)
