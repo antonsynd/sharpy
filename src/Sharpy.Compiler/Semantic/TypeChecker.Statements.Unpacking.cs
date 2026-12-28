@@ -54,8 +54,7 @@ internal partial class TypeChecker
             if (t is SpreadElement)
             {
                 AddError(InvalidAssignmentTargetMessage(t),
-                    t.LineStart, t.ColumnStart, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget,
-                    span: t.Span);
+                    t, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget);
                 return;
             }
         }

@@ -51,9 +51,7 @@ internal partial class TypeChecker
         AddError(
             "Expression of type 'None' has no value and cannot be used as a match scrutinee; " +
             "call it as a statement, then match on None explicitly",
-            scrutinee.LineStart, scrutinee.ColumnStart,
-            code: DiagnosticCodes.Semantic.VoidMatchScrutinee,
-            span: scrutinee.Span);
+            scrutinee, code: DiagnosticCodes.Semantic.VoidMatchScrutinee);
         return SemanticType.Unknown;
     }
 
@@ -246,9 +244,7 @@ internal partial class TypeChecker
                     {
                         AddError(
                             $"Pattern type '{litType.GetDisplayName()}' is incompatible with scrutinee type '{scrutineeType.GetDisplayName()}'",
-                            literal.LineStart, literal.ColumnStart,
-                            code: DiagnosticCodes.Semantic.TypeMismatch,
-                            span: literal.Span);
+                            literal, code: DiagnosticCodes.Semantic.TypeMismatch);
                     }
                     if (litType is not UnknownType)
                         _semanticInfo.SetPatternType(literal, litType);
@@ -263,9 +259,7 @@ internal partial class TypeChecker
                         {
                             AddError(
                                 $"Tuple pattern has {tuplePattern.Elements.Length} elements but scrutinee has {tupleType.ElementTypes.Count}",
-                                tuplePattern.LineStart, tuplePattern.ColumnStart,
-                                code: DiagnosticCodes.Semantic.TuplePatternLengthMismatch,
-                                span: tuplePattern.Span);
+                                tuplePattern, code: DiagnosticCodes.Semantic.TuplePatternLengthMismatch);
                         }
                         else
                         {
@@ -277,9 +271,7 @@ internal partial class TypeChecker
                     {
                         AddError(
                             $"Cannot destructure non-tuple type '{scrutineeType.GetDisplayName()}' with tuple pattern",
-                            tuplePattern.LineStart, tuplePattern.ColumnStart,
-                            code: DiagnosticCodes.Semantic.TypeMismatch,
-                            span: tuplePattern.Span);
+                            tuplePattern, code: DiagnosticCodes.Semantic.TypeMismatch);
                     }
                     break;
                 }
@@ -295,18 +287,14 @@ internal partial class TypeChecker
                     {
                         AddError(
                             $"Relational patterns require a numeric scrutinee type, got '{scrutineeType.GetDisplayName()}'",
-                            relational.LineStart, relational.ColumnStart,
-                            code: DiagnosticCodes.Semantic.RelationalPatternTypeMismatch,
-                            span: relational.Span);
+                            relational, code: DiagnosticCodes.Semantic.RelationalPatternTypeMismatch);
                     }
                     if (!IsAssignable(valueType, scrutineeType) && !IsAssignable(scrutineeType, valueType)
                         && valueType is not UnknownType)
                     {
                         AddError(
                             $"Pattern value type '{valueType.GetDisplayName()}' is incompatible with scrutinee type '{scrutineeType.GetDisplayName()}'",
-                            relational.LineStart, relational.ColumnStart,
-                            code: DiagnosticCodes.Semantic.TypeMismatch,
-                            span: relational.Span);
+                            relational, code: DiagnosticCodes.Semantic.TypeMismatch);
                     }
                     break;
                 }
@@ -386,9 +374,7 @@ internal partial class TypeChecker
                         {
                             AddError(
                                 "Binding patterns are not allowed inside or-patterns",
-                                effectiveAlt.LineStart, effectiveAlt.ColumnStart,
-                                code: DiagnosticCodes.Semantic.BindingInOrPattern,
-                                span: effectiveAlt.Span);
+                                effectiveAlt, code: DiagnosticCodes.Semantic.BindingInOrPattern);
                             if (effectiveAlt is BindingPattern refused)
                                 BindRefusedCapture(refused, scrutineeType);
                             else
@@ -398,9 +384,7 @@ internal partial class TypeChecker
                         {
                             AddError(
                                 "Only literal, member access, and wildcard patterns can be combined with member access patterns in or-patterns",
-                                effectiveAlt.LineStart, effectiveAlt.ColumnStart,
-                                code: DiagnosticCodes.Semantic.UnsupportedPatternInMemberAccessOr,
-                                span: effectiveAlt.Span);
+                                effectiveAlt, code: DiagnosticCodes.Semantic.UnsupportedPatternInMemberAccessOr);
                         }
                         else
                         {
@@ -534,9 +518,7 @@ internal partial class TypeChecker
                 "An Optional scrutinee cannot be matched with a sequence pattern directly. " +
                 "Match through the constructor cases instead: 'case Some([a, b]):' for a present " +
                 "value and 'case None():' for absence (or narrow first with 'if xs is not None:').",
-                listPattern.LineStart, listPattern.ColumnStart,
-                code: DiagnosticCodes.Validation.PayloadTypePatternOverUnion,
-                span: listPattern.Span);
+                listPattern, code: DiagnosticCodes.Validation.PayloadTypePatternOverUnion);
             return null;
         }
 
@@ -556,9 +538,7 @@ internal partial class TypeChecker
         // Any other concrete type is not a sequence.
         AddError(
             $"Cannot match non-sequence type '{scrutineeType.GetDisplayName()}' with a list pattern",
-            listPattern.LineStart, listPattern.ColumnStart,
-            code: DiagnosticCodes.Semantic.TypeMismatch,
-            span: listPattern.Span);
+            listPattern, code: DiagnosticCodes.Semantic.TypeMismatch);
         return null;
     }
 
@@ -576,9 +556,7 @@ internal partial class TypeChecker
             {
                 AddError(
                     $"Capture name '{name}' is bound on both sides of an and-pattern",
-                    andPattern.LineStart, andPattern.ColumnStart,
-                    code: DiagnosticCodes.Semantic.DuplicateCaptureInPattern,
-                    span: andPattern.Span);
+                    andPattern, code: DiagnosticCodes.Semantic.DuplicateCaptureInPattern);
             }
         }
 
@@ -802,9 +780,7 @@ internal partial class TypeChecker
             {
                 AddError(
                     $"Unknown type '{annotation.Name}' in {patternNoun}",
-                    lodgeOn.LineStart, lodgeOn.ColumnStart,
-                    code: DiagnosticCodes.Semantic.UndefinedType,
-                    span: lodgeOn.Span);
+                    lodgeOn, code: DiagnosticCodes.Semantic.UndefinedType);
             }
             return null;
         }
@@ -819,9 +795,7 @@ internal partial class TypeChecker
                 $"'{testType.GetDisplayName()}'. Match through the constructor cases instead: " +
                 "'case Some(v):' for a present value and 'case None():' for absence " +
                 "(or narrow first with 'if x is not None:').",
-                lodgeOn.LineStart, lodgeOn.ColumnStart,
-                code: DiagnosticCodes.Validation.PayloadTypePatternOverUnion,
-                span: lodgeOn.Span);
+                lodgeOn, code: DiagnosticCodes.Validation.PayloadTypePatternOverUnion);
             return null;
         }
 
@@ -833,9 +807,7 @@ internal partial class TypeChecker
                 $"A Result scrutinee cannot be matched with the payload type pattern " +
                 $"'{testType.GetDisplayName()}'. Match through the constructor cases instead: " +
                 "'case Ok(v):' for success and 'case Err(e):' for failure.",
-                lodgeOn.LineStart, lodgeOn.ColumnStart,
-                code: DiagnosticCodes.Validation.PayloadTypePatternOverUnion,
-                span: lodgeOn.Span);
+                lodgeOn, code: DiagnosticCodes.Validation.PayloadTypePatternOverUnion);
             return null;
         }
 
@@ -847,9 +819,7 @@ internal partial class TypeChecker
         {
             AddError(
                 $"Type pattern '{annotation.Name}' is incompatible with scrutinee type '{scrutineeType.GetDisplayName()}'",
-                lodgeOn.LineStart, lodgeOn.ColumnStart,
-                code: DiagnosticCodes.Semantic.TypePatternIncompatible,
-                span: lodgeOn.Span);
+                lodgeOn, code: DiagnosticCodes.Semantic.TypePatternIncompatible);
         }
 
         _semanticInfo.SetPatternType(lodgeOn, testType);
@@ -980,9 +950,7 @@ internal partial class TypeChecker
                 {
                     AddError(
                         $"Type '{typeSymbol.Name}' has no field '{field.Name}'",
-                        field.LineStart, field.ColumnStart,
-                        code: DiagnosticCodes.Semantic.PropertyPatternUnknownField,
-                        span: field.Span);
+                        field, code: DiagnosticCodes.Semantic.PropertyPatternUnknownField);
                 }
                 else
                 {
@@ -1009,9 +977,7 @@ internal partial class TypeChecker
             {
                 AddError(
                     $"Builtin type '{positionalPattern.Type.Name}' accepts exactly 1 positional sub-pattern ({positionalPattern.Elements.Length} given)",
-                    positionalPattern.LineStart, positionalPattern.ColumnStart,
-                    code: DiagnosticCodes.Semantic.PositionalPatternCountMismatch,
-                    span: positionalPattern.Span);
+                    positionalPattern, code: DiagnosticCodes.Semantic.PositionalPatternCountMismatch);
                 return;
             }
             // PEP 634: the single sub-pattern matches the WHOLE subject, which at that point
@@ -1046,9 +1012,7 @@ internal partial class TypeChecker
         {
             AddError(
                 $"Type '{typeSymbol.Name}' does not support positional deconstruction (no Deconstruct method and field count {typeSymbol.Fields.Count} does not match pattern element count {positionalPattern.Elements.Length})",
-                positionalPattern.LineStart, positionalPattern.ColumnStart,
-                code: DiagnosticCodes.Semantic.PositionalPatternNoDeconstruct,
-                span: positionalPattern.Span);
+                positionalPattern, code: DiagnosticCodes.Semantic.PositionalPatternNoDeconstruct);
         }
 
         if (typeSymbol != null)
@@ -1060,11 +1024,10 @@ internal partial class TypeChecker
             {
                 AddError(
                     $"Positional pattern has {positionalPattern.Elements.Length} elements but type '{typeSymbol.Name}' has {fieldTypes.Count} fields",
-                    positionalPattern.LineStart, positionalPattern.ColumnStart,
+                    positionalPattern,
                     code: typeSymbol.BaseType is { TypeKind: TypeKind.Union }
                         ? DiagnosticCodes.Semantic.UnionCaseFieldMismatch
-                        : DiagnosticCodes.Semantic.PositionalPatternCountMismatch,
-                    span: positionalPattern.Span);
+                        : DiagnosticCodes.Semantic.PositionalPatternCountMismatch);
             }
             else
             {
@@ -1124,9 +1087,7 @@ internal partial class TypeChecker
         {
             AddError(
                 $"Undefined type '{parts[0]}' in pattern",
-                memberAccess.LineStart, memberAccess.ColumnStart,
-                code: DiagnosticCodes.Semantic.UndefinedType,
-                span: memberAccess.Span);
+                memberAccess, code: DiagnosticCodes.Semantic.UndefinedType);
             return;
         }
 
@@ -1162,9 +1123,7 @@ internal partial class TypeChecker
             {
                 AddError(
                     $"Union '{typeSymbol.Name}' has no case '{caseName}'",
-                    memberAccess.LineStart, memberAccess.ColumnStart,
-                    code: DiagnosticCodes.Semantic.UnionCaseNotFound,
-                    span: memberAccess.Span);
+                    memberAccess, code: DiagnosticCodes.Semantic.UnionCaseNotFound);
             }
             return;
         }
@@ -1177,17 +1136,13 @@ internal partial class TypeChecker
             {
                 AddError(
                     $"Enum '{typeSymbol.Name}' has no member '{memberName}'",
-                    memberAccess.LineStart, memberAccess.ColumnStart,
-                    code: DiagnosticCodes.Semantic.UndefinedMember,
-                    span: memberAccess.Span);
+                    memberAccess, code: DiagnosticCodes.Semantic.UndefinedMember);
             }
             else if (PatternPayloadOf(scrutineeType) is not UserDefinedType udt || udt.Symbol != typeSymbol)
             {
                 AddError(
                     $"Enum member '{typeSymbol.Name}.{memberName}' is incompatible with scrutinee type '{scrutineeType.GetDisplayName()}'",
-                    memberAccess.LineStart, memberAccess.ColumnStart,
-                    code: DiagnosticCodes.Semantic.TypeMismatch,
-                    span: memberAccess.Span);
+                    memberAccess, code: DiagnosticCodes.Semantic.TypeMismatch);
             }
             return;
         }
@@ -1209,9 +1164,7 @@ internal partial class TypeChecker
             {
                 AddError(
                     $"Type '{typeSymbol.Name}' has no member '{fieldName}'",
-                    memberAccess.LineStart, memberAccess.ColumnStart,
-                    code: DiagnosticCodes.Semantic.UndefinedMember,
-                    span: memberAccess.Span);
+                    memberAccess, code: DiagnosticCodes.Semantic.UndefinedMember);
                 return;
             }
         }
@@ -1220,9 +1173,7 @@ internal partial class TypeChecker
         {
             AddError(
                 $"Pattern type '{resolvedType.GetDisplayName()}' is incompatible with scrutinee type '{scrutineeType.GetDisplayName()}'",
-                memberAccess.LineStart, memberAccess.ColumnStart,
-                code: DiagnosticCodes.Semantic.TypeMismatch,
-                span: memberAccess.Span);
+                memberAccess, code: DiagnosticCodes.Semantic.TypeMismatch);
         }
     }
 
