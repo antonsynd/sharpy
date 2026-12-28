@@ -2269,12 +2269,7 @@ internal partial class TypeChecker
         }
 
         // Get the underlying target type (strip nullable/optional wrapper if present)
-        var underlyingTargetType = targetType switch
-        {
-            NullableType nullable => nullable.UnderlyingType,
-            OptionalType optional => optional.UnderlyingType,
-            _ => targetType
-        };
+        var underlyingTargetType = UnwrapOneNullableLayer(targetType);
 
         // Decide the emission shape here, for BOTH modes, so the emitter never inspects operand types.
         // When the source and stripped target are both plain numeric primitives, record a numeric
