@@ -37,55 +37,67 @@ internal partial class TypeChecker
         return null;
     }
 
+    /// <summary>What a list without a common element type is steered to, for the literal and the comprehension.</summary>
+    private static readonly BestCommonTypeOptions ListElementSteers = new(
+        AnnotateSteer: "'xs: list[object] = ...'",
+        NoneAnnotateSteer: "'xs: list[T | None] = ...' for .NET-nullable elements, "
+            + "or 'xs: list[T?] = ...' with None() elements for Sharpy optionals");
+
+    /// <inheritdoc cref="ListElementSteers"/>
+    private static readonly BestCommonTypeOptions SetElementSteers = new(
+        AnnotateSteer: "'s: set[object] = ...'",
+        NoneAnnotateSteer: "'s: set[T | None] = ...' for .NET-nullable elements, "
+            + "or 's: set[T?] = ...' with None() elements for Sharpy optionals");
+
     /// <summary>
-    /// The element type of a list literal: arm 1 when the context supplies an element slot, else
+    /// The element type of a list or set literal: arm 1 when the context supplies an element slot, else
     /// arms 2–3 of the R-W rule (<see cref="JoinCollectionOperands"/>).
     /// </summary>
-    private SemanticType CheckListLiteral(ListLiteral list)
+    private SemanticType CheckListOrSetLiteral(Expression literal)
     {
-        if (list.Elements.Length == 0)
+        var list = literal as ListLiteral;
+        var name = list != null ? BuiltinNames.List : BuiltinNames.Set;
+        var elements = list != null ? list.Elements : ((SetLiteral)literal).Elements;
+        if (elements.Length == 0)
         {
             return TryInferEmptyCollectionType(
-                BuiltinNames.List, 1, list, "x: list[int] = []") ?? SemanticType.Unknown;
+                name, 1, literal, list != null ? "x: list[int] = []" : "s: set[int] = set()") ?? SemanticType.Unknown;
         }
 
         SemanticType? elementExpectation = null;
-        if (_expectedType is GenericType { Name: BuiltinNames.List, TypeArguments.Count: 1 } expectedList)
-            elementExpectation = expectedList.TypeArguments[0];
+        if (_expectedType is GenericType { TypeArguments.Count: 1 } expected && expected.Name == name)
+            elementExpectation = expected.TypeArguments[0];
 
-        var elements = new List<(Expression? Node, SemanticType Type)>();
-        foreach (var elem in list.Elements)
+        var operands = new List<(Expression? Node, SemanticType Type)>();
+        foreach (var elem in elements)
         {
             if (elem is SpreadElement spread)
             {
                 var spreadType = CheckExpression(spread.Value);
                 // Extract element type from the spread iterable
                 if (spreadType is GenericType { Name: BuiltinNames.List or BuiltinNames.Set or BuiltinNames.Array } gt && gt.TypeArguments.Count > 0)
-                    elements.Add((null, gt.TypeArguments[0]));
+                    operands.Add((null, gt.TypeArguments[0]));
                 else if (spreadType is TupleType tupleSpread)
-                    elements.AddRange(tupleSpread.ElementTypes.Select(t => ((Expression?)null, t)));
+                    operands.AddRange(tupleSpread.ElementTypes.Select(t => ((Expression?)null, t)));
                 else
-                    elements.Add((null, spreadType));
+                    operands.Add((null, spreadType));
             }
             else
             {
                 using (EnterStore(StorePosition.CollectionElement, elementExpectation ?? SemanticType.Unknown, elem))
-                    elements.Add((elem, CheckExpression(elem)));
+                    operands.Add((elem, CheckExpression(elem)));
             }
         }
 
         var commonType = JoinCollectionOperands(
-            elements, elementExpectation, list, "list element",
-            new BestCommonTypeOptions(
-                AnnotateSteer: "'xs: list[object] = ...'",
-                NoneAnnotateSteer: "'xs: list[T | None] = ...' for .NET-nullable elements, "
-                    + "or 'xs: list[T?] = ...' with None() elements for Sharpy optionals"));
+            operands, elementExpectation, literal, list != null ? "list element" : "set element",
+            list != null ? ListElementSteers : SetElementSteers);
 
         return new GenericType
         {
-            Name = BuiltinNames.List,
+            Name = name,
             TypeArguments = new List<SemanticType> { commonType },
-            GenericDefinition = _symbolTable.BuiltinRegistry.GetType(BuiltinNames.List)
+            GenericDefinition = _symbolTable.BuiltinRegistry.GetType(name)
         };
     }
 
@@ -146,53 +158,6 @@ internal partial class TypeChecker
             Name = BuiltinNames.Dict,
             TypeArguments = new List<SemanticType> { commonKeyType, commonValueType },
             GenericDefinition = _symbolTable.BuiltinRegistry.GetType(BuiltinNames.Dict)
-        };
-    }
-
-    private SemanticType CheckSetLiteral(SetLiteral set)
-    {
-        if (set.Elements.Length == 0)
-        {
-            return TryInferEmptyCollectionType(
-                BuiltinNames.Set, 1, set, "s: set[int] = set()") ?? SemanticType.Unknown;
-        }
-
-        SemanticType? elementExpectation = null;
-        if (_expectedType is GenericType { Name: BuiltinNames.Set, TypeArguments.Count: 1 } expectedSet)
-            elementExpectation = expectedSet.TypeArguments[0];
-
-        var elements = new List<(Expression? Node, SemanticType Type)>();
-        foreach (var elem in set.Elements)
-        {
-            if (elem is SpreadElement spread)
-            {
-                var spreadType = CheckExpression(spread.Value);
-                if (spreadType is GenericType { Name: BuiltinNames.List or BuiltinNames.Set or BuiltinNames.Array } gt && gt.TypeArguments.Count > 0)
-                    elements.Add((null, gt.TypeArguments[0]));
-                else if (spreadType is TupleType tupleSpread)
-                    elements.AddRange(tupleSpread.ElementTypes.Select(t => ((Expression?)null, t)));
-                else
-                    elements.Add((null, spreadType));
-            }
-            else
-            {
-                using (EnterStore(StorePosition.CollectionElement, elementExpectation ?? SemanticType.Unknown, elem))
-                    elements.Add((elem, CheckExpression(elem)));
-            }
-        }
-
-        var commonType = JoinCollectionOperands(
-            elements, elementExpectation, set, "set element",
-            new BestCommonTypeOptions(
-                AnnotateSteer: "'s: set[object] = ...'",
-                NoneAnnotateSteer: "'s: set[T | None] = ...' for .NET-nullable elements, "
-                    + "or 's: set[T?] = ...' with None() elements for Sharpy optionals"));
-
-        return new GenericType
-        {
-            Name = BuiltinNames.Set,
-            TypeArguments = new List<SemanticType> { commonType },
-            GenericDefinition = _symbolTable.BuiltinRegistry.GetType(BuiltinNames.Set)
         };
     }
 
@@ -495,11 +460,7 @@ internal partial class TypeChecker
             ? ContextualElementType(elementType, expectations?[0])
             : JoinCollectionOperands(
                 new (Expression?, SemanticType)[] { (listComp.Element, elementType) },
-                expectations?[0], listComp, "list comprehension element",
-                new BestCommonTypeOptions(
-                    AnnotateSteer: "'xs: list[object] = ...'",
-                    NoneAnnotateSteer: "'xs: list[T | None] = ...' for .NET-nullable elements, "
-                        + "or 'xs: list[T?] = ...' with None() elements for Sharpy optionals"));
+                expectations?[0], listComp, "list comprehension element", ListElementSteers);
 
         return new GenericType
         {
@@ -538,11 +499,7 @@ internal partial class TypeChecker
             ? ContextualElementType(elementType, expectations?[0])
             : JoinCollectionOperands(
                 new (Expression?, SemanticType)[] { (setComp.Element, elementType) },
-                expectations?[0], setComp, "set comprehension element",
-                new BestCommonTypeOptions(
-                    AnnotateSteer: "'s: set[object] = ...'",
-                    NoneAnnotateSteer: "'s: set[T | None] = ...' for .NET-nullable elements, "
-                        + "or 's: set[T?] = ...' with None() elements for Sharpy optionals"));
+                expectations?[0], setComp, "set comprehension element", SetElementSteers);
 
         return new GenericType
         {
