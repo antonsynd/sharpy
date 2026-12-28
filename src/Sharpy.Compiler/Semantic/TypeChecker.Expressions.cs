@@ -84,9 +84,7 @@ internal partial class TypeChecker
         {
             AddError(
                 $"a generic function reference must be called; '{genericFnRef.FunctionSymbol.Name}[...]' cannot be used as a value",
-                expr.LineStart, expr.ColumnStart,
-                code: DiagnosticCodes.Semantic.GenericFunctionReferenceNotCalled,
-                span: expr.Span);
+                expr, code: DiagnosticCodes.Semantic.GenericFunctionReferenceNotCalled);
             type = SemanticType.Unknown;
         }
 
@@ -115,9 +113,7 @@ internal partial class TypeChecker
             AddError(
                 $"a generic type reference must be constructed; '{DescribeTypeReference(typeReference)}[...]' "
                 + "cannot be used as a value",
-                expr.LineStart, expr.ColumnStart,
-                code: DiagnosticCodes.Semantic.GenericTypeReferenceNotConstructed,
-                span: expr.Span);
+                expr, code: DiagnosticCodes.Semantic.GenericTypeReferenceNotConstructed);
             type = SemanticType.Unknown;
         }
 
@@ -212,10 +208,7 @@ internal partial class TypeChecker
     {
         AddError(
             $"Internal: unrecognized expression type '{expr.GetType().Name}'. This is a compiler bug — please report it.",
-            expr.LineStart,
-            expr.ColumnStart,
-            DiagnosticCodes.Semantic.UnrecognizedExpressionType,
-            expr.Span);
+            expr, code: DiagnosticCodes.Semantic.UnrecognizedExpressionType);
         return SemanticType.Unknown;
     }
 
@@ -225,9 +218,7 @@ internal partial class TypeChecker
         if (result.IsError)
         {
             AddError(result.ErrorMessage!,
-                il.LineStart, il.ColumnStart,
-                code: DiagnosticCodes.Semantic.NumericLiteralOutOfRange,
-                span: il.Span);
+                il, code: DiagnosticCodes.Semantic.NumericLiteralOutOfRange);
             return result.Type;
         }
         return result.Type;
@@ -245,9 +236,7 @@ internal partial class TypeChecker
         if (result.IsError)
         {
             AddError(result.ErrorMessage!,
-                fl.LineStart, fl.ColumnStart,
-                code: DiagnosticCodes.Semantic.NumericLiteralOutOfRange,
-                span: fl.Span);
+                fl, code: DiagnosticCodes.Semantic.NumericLiteralOutOfRange);
         }
         return result.Type;
     }
@@ -363,9 +352,7 @@ internal partial class TypeChecker
             if (modArg.Argument is not (Identifier or MemberAccess or IndexAccess))
             {
                 AddError($"'{keyword}' argument must be a variable",
-                    modArg.Argument.LineStart, modArg.Argument.ColumnStart,
-                    code: DiagnosticCodes.Semantic.ModifierRequiresVariable,
-                    span: modArg.Argument.Span);
+                    modArg.Argument, code: DiagnosticCodes.Semantic.ModifierRequiresVariable);
                 return CheckExpression(modArg.Argument);
             }
         }
@@ -388,9 +375,7 @@ internal partial class TypeChecker
         {
             AddError(
                 $"'{keyword}' argument must be a variable; '{DescribeOperand(modArg.Argument)}' is {refusedKind}",
-                modArg.Argument.LineStart, modArg.Argument.ColumnStart,
-                code: DiagnosticCodes.Semantic.ModifierRequiresVariable,
-                span: modArg.Argument.Span);
+                modArg.Argument, code: DiagnosticCodes.Semantic.ModifierRequiresVariable);
         }
         else if (modArg.Modifier is Parser.Ast.ParameterModifier.Ref or Parser.Ast.ParameterModifier.Out
             && modArg.Argument is Identifier storedId)
@@ -562,8 +547,7 @@ internal partial class TypeChecker
         if (!_currentFunctionIsAsync)
         {
             AddError("'await' can only be used inside 'async def' functions",
-                awaitExpr.LineStart, awaitExpr.ColumnStart,
-                code: DiagnosticCodes.Semantic.AwaitOutsideAsync, span: awaitExpr.Span);
+                awaitExpr, code: DiagnosticCodes.Semantic.AwaitOutsideAsync);
             return SemanticType.Unknown;
         }
 
@@ -576,8 +560,7 @@ internal partial class TypeChecker
             return SemanticType.Unknown;
 
         AddError($"Cannot await non-Task type '{operandType.GetDisplayName()}'",
-            awaitExpr.LineStart, awaitExpr.ColumnStart,
-            code: DiagnosticCodes.Semantic.InvalidAwaitOperand, span: awaitExpr.Span);
+            awaitExpr, code: DiagnosticCodes.Semantic.InvalidAwaitOperand);
         return SemanticType.Unknown;
     }
 
@@ -589,8 +572,7 @@ internal partial class TypeChecker
             if (_currentClass == null)
             {
                 AddError("'self' can only be used inside instance methods",
-                    id.LineStart, id.ColumnStart, code: DiagnosticCodes.Semantic.InvalidSelfUsage,
-                    span: id.Span);
+                    id, code: DiagnosticCodes.Semantic.InvalidSelfUsage);
                 return SemanticType.Unknown;
             }
             // Normal identifier lookup will follow and find the self parameter
@@ -600,8 +582,7 @@ internal partial class TypeChecker
         if (id.Name == "Nothing")
         {
             AddError("'Nothing' is not a valid identifier. Use 'None()' to construct an empty Optional, or 'None' for the null literal",
-                id.LineStart, id.ColumnStart, code: DiagnosticCodes.Semantic.InvalidNothingUsage,
-                span: id.Span);
+                id, code: DiagnosticCodes.Semantic.InvalidNothingUsage);
             return SemanticType.Unknown;
         }
 
@@ -619,9 +600,7 @@ internal partial class TypeChecker
                 + $"'{globModule}.{id.Name}', or reach the builtin as 'builtins.{id.Name}' (which "
                 + "needs 'import builtins' — the module is not implicitly in scope), or import it "
                 + $"explicitly with 'from {globModule} import {id.Name}' to state which one you mean",
-                id.LineStart, id.ColumnStart,
-                code: DiagnosticCodes.Validation.AmbiguousGlobImportOfBuiltin,
-                span: id.Span);
+                id, code: DiagnosticCodes.Validation.AmbiguousGlobImportOfBuiltin);
             return SemanticType.Unknown;
         }
 
@@ -655,8 +634,7 @@ internal partial class TypeChecker
                 // These are function-call constructors, not bare identifiers.
                 // If we get here, it means the user wrote e.g. 'x = Some' without calling it.
                 AddError($"'{id.Name}' must be called as a function, e.g. '{id.Name}(value)'",
-                    id.LineStart, id.ColumnStart, code: DiagnosticCodes.Semantic.NotCallable,
-                    span: id.Span);
+                    id, code: DiagnosticCodes.Semantic.NotCallable);
                 return SemanticType.Unknown;
             }
 
@@ -686,8 +664,7 @@ internal partial class TypeChecker
             {
                 AddError("'_' placeholder can only be used inside function call arguments for partial application (e.g., f(_, 2)). "
                     + "If you intended a throwaway variable, assign it first: _ = ...",
-                    id.LineStart, id.ColumnStart, code: DiagnosticCodes.Parser.PlaceholderOutsideCallOrOperator,
-                    span: id.Span);
+                    id, code: DiagnosticCodes.Parser.PlaceholderOutsideCallOrOperator);
                 return SemanticType.Unknown;
             }
 
@@ -701,9 +678,7 @@ internal partial class TypeChecker
                     + $"escaped spelling its name. Write `{id.Name}` to refer to it — a bare "
                     + $"'{id.Name}' denotes the builtin namespace the escape steps out of, and no "
                     + "builtin has that name.",
-                    id.LineStart, id.ColumnStart,
-                    code: DiagnosticCodes.Semantic.UndefinedVariable,
-                    span: id.Span);
+                    id, code: DiagnosticCodes.Semantic.UndefinedVariable);
                 return SemanticType.Unknown;
             }
 
@@ -737,9 +712,7 @@ internal partial class TypeChecker
                     message += $". Did you mean '{suggestedName}'?";
             }
 
-            AddError(message,
-                id.LineStart, id.ColumnStart, code: DiagnosticCodes.Semantic.UndefinedVariable,
-                span: id.Span,
+            AddError(message, id, code: DiagnosticCodes.Semantic.UndefinedVariable,
                 data: SuggestionData(suggestedName));
             return SemanticType.Unknown;
         }
@@ -1217,9 +1190,7 @@ internal partial class TypeChecker
                     {
                         AddError(
                             $"Match expression arm type '{armType.GetDisplayName()}' is incompatible with previous arm type '{resultType.GetDisplayName()}'",
-                            arm.Result.LineStart, arm.Result.ColumnStart,
-                            code: DiagnosticCodes.Semantic.TypeMismatch,
-                            span: arm.Result.Span);
+                            arm.Result, code: DiagnosticCodes.Semantic.TypeMismatch);
                     }
                 }
 
@@ -1262,9 +1233,7 @@ internal partial class TypeChecker
             AddError(
                 "Every arm of this match expression raises, so it has no value: a match expression takes "
                 + "its type from its non-raising arms. Use a match statement whose cases raise",
-                matchExpr.LineStart, matchExpr.ColumnStart,
-                code: DiagnosticCodes.Semantic.InvalidRaise,
-                span: matchExpr.Span);
+                matchExpr, code: DiagnosticCodes.Semantic.InvalidRaise);
             return SemanticType.Unknown;
         }
 
