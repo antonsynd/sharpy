@@ -27,7 +27,8 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 /// edit (<see cref="ProgramVariants"/>); <c>crowded</c>: drawn programs that break several rules at one place
 /// (<see cref="CrowdedPrograms"/>), for the order of the reports; <c>shapes</c>: programs whose symbols are not compiled
 /// from the project's sources but restored from the incremental cache, read from a module outside the project or from a
-/// referenced assembly (<see cref="Shape"/>).
+/// referenced assembly (<see cref="Shape"/>); <c>echo</c>: valid fixtures with one more read of a name that a statement
+/// narrows or binds, as the checker's narrowings and scopes are fields that no store holds.
 /// Every recorded compilation stops after emission. An input whose
 /// package <c>__init__</c> imports its own submodule while the importer does not import the package has no stable text
 /// (#2752) and must not be a probe.</para>
