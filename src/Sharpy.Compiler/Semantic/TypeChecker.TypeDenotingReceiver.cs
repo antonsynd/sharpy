@@ -352,12 +352,10 @@ internal partial class TypeChecker
         if (kind == null)
             return false;
 
-        AddError(
+        RefuseExpression(memberAccess,
             $"Cannot access instance {kind} '{member}' via type name '{typeName}'. " +
             "Mark it as @static or use an instance.",
-            memberAccess, code: DiagnosticCodes.Semantic.InstanceFieldViaTypeName);
-        MarkExpressionAsErrorRecovery(memberAccess,
-            ErrorRecoveryReason.AlreadyReported("an instance member named through a type (SPY0290)"));
+            "an instance member named through a type (SPY0290)", code: DiagnosticCodes.Semantic.InstanceFieldViaTypeName);
         return true;
     }
 }

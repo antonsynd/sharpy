@@ -2731,6 +2731,17 @@ internal partial class TypeChecker
     }
 
     /// <summary>
+    /// Refuses <paramref name="at"/>: reports <paramref name="message"/> there and marks it as error recovery for
+    /// <paramref name="reason"/>, so nothing downstream reports it again. Its type is Unknown.
+    /// </summary>
+    private SemanticType RefuseExpression(Expression at, string message, string reason, string code)
+    {
+        AddError(message, at, code: code);
+        MarkExpressionAsErrorRecovery(at, ErrorRecoveryReason.AlreadyReported(reason));
+        return SemanticType.Unknown;
+    }
+
+    /// <summary>
     /// Reports SPY0204 and returns true when <paramref name="name"/> is already bound to a
     /// non-variable symbol (function, class, module, ...) in the current scope — e.g. an
     /// assignment colliding with a hoisted module-level <c>def</c> of the same name.
