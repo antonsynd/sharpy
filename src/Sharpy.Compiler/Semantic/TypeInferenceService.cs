@@ -1472,7 +1472,10 @@ internal class TypeInferenceService
         return null;
     }
 
-    private static BinaryOperator? AssignmentOperatorToBinaryOperator(AssignmentOperator op)
+    /// <summary>
+    /// The binary operator an augmented assignment desugars to, or null for the forms that have no binary twin.
+    /// </summary>
+    internal static BinaryOperator? AssignmentOperatorToBinaryOperator(AssignmentOperator op)
     {
         return op switch
         {
