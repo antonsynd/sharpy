@@ -353,8 +353,11 @@ public class StoreSeamConformanceTests
     /// scan).
     /// 54 -> 53 (SXC, P8.2): a list and a set literal are checked by one method, which pushes the slot of
     /// a spread element once (44 pushes + 9 clears, measured by this scan).
+    /// 53 -> 51 (SXC, P8.3): a list and a set comprehension are checked by one method, which pushes the
+    /// slot of the element once and clears the expectation once (43 pushes + 8 clears, measured by this
+    /// scan).
     /// </summary>
-    private const int ExpectedSeamCallSiteCount = 53;
+    private const int ExpectedSeamCallSiteCount = 51;
 
     private record CallSite(string File, string Method, int Line, string Text)
     {
