@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Semantic.Validation;
+using Sharpy.Compiler.Shared;
 using Sharpy.Compiler.Text;
 
 namespace Sharpy.Compiler.Semantic;
@@ -51,23 +52,8 @@ internal partial class TypeChecker
 
     /// <summary>Whether <paramref name="node"/> or a node under it is a read that stopped on a refused declaration.</summary>
     private bool ReadsRefusedN6Name(Node node)
-    {
-        if (_refusedN6Reads.Count == 0)
-            return false;
-
-        var stack = new Stack<Node>();
-        stack.Push(node);
-        while (stack.Count > 0)
-        {
-            var current = stack.Pop();
-            if (current is Identifier id && _refusedN6Reads.Contains(id))
-                return true;
-            foreach (var child in current.GetChildNodes())
-                stack.Push(child);
-        }
-
-        return false;
-    }
+        => _refusedN6Reads.Count > 0
+            && AstHelper.ContainsDescendant(node, n => n is Identifier id && _refusedN6Reads.Contains(id));
 
     private bool IsLetBinding(VariableSymbol symbol) => _letBindings.Contains(_semanticInfo.GetRootBinding(symbol));
 
