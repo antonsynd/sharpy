@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Logging;
@@ -1059,7 +1060,9 @@ internal partial class TypeChecker
     /// <summary>
     /// The symbol of a variable this file binds: declared by <paramref name="declaration"/>, its name token at
     /// (<paramref name="nameLine"/>, <paramref name="nameColumn"/>). The caller defines it.
+    /// Not inlined: its arguments would widen the frame of <see cref="CheckWith"/>, which recurses.
     /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private VariableSymbol NewVariable(
         string name, bool isNameBacktickEscaped, SemanticType type, Node declaration,
         int nameLine, int nameColumn, int? nameColumnEnd = null, bool isConstant = false)
@@ -1068,6 +1071,7 @@ internal partial class TypeChecker
 
     /// <summary>The same for a declaration that is no node (an <c>except</c> handler, a <c>with</c> item) or whose
     /// position and span come from two nodes (<c>out let</c>).</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private VariableSymbol NewVariable(
         string name, bool isNameBacktickEscaped, SemanticType type, int line, int column, Text.TextSpan? span,
         int nameLine, int nameColumn, int? nameColumnEnd = null, bool isConstant = false)
@@ -1523,23 +1527,41 @@ internal partial class TypeChecker
     /// doubt it errs toward "reassigned" so the non-negative induction-variable proof stays sound.
     /// </summary>
     private static bool IsNameReassignedIn(string name, IEnumerable<Statement> body)
-        => body.Any(stmt => AstHelper.ContainsDescendant(stmt, node => ReassignmentFinder.Rebinds(node, name)));
+    {
+        var finder = new ReassignmentFinder(name);
+        foreach (var stmt in body)
+            finder.Visit(stmt);
+        return finder.Found;
+    }
 
     /// <summary>
-    /// The binding forms <see cref="IsNameReassignedIn"/> looks for, asked of one node.
+    /// AST walker that sets <see cref="Found"/> when it encounters any rebinding of a target name.
+    /// Relies on <see cref="AstVisitor"/> for full recursive descent and asks every node on the way.
     /// </summary>
-    private static class ReassignmentFinder
+    private sealed class ReassignmentFinder : AstVisitor
     {
-        public static bool Rebinds(Node node, string name)
-            => (node is Assignment assignment && TargetBindsName(assignment.Target, name))
-                || (node is VariableDeclaration declaration && declaration.Name == name)
-                || (node is ForStatement loop && TargetBindsName(loop.Target, name))
-                || (node is WithStatement block && WithBindsName(block, name))
-                || (node is TryStatement attempt && attempt.Handlers.Any(handler => handler.Name == name))
-                || (node is WalrusExpression walrus && walrus.Target == name);
+        private readonly string _name;
 
-        private static bool WithBindsName(WithStatement block, string name)
-            => block.Items.Any(item => item.Target is Identifier id && id.Name == name);
+        public ReassignmentFinder(string name) => _name = name;
+
+        public bool Found { get; private set; }
+
+        public override void Visit(Node node)
+        {
+            Found |= Rebinds(node);
+            base.Visit(node);
+        }
+
+        private bool Rebinds(Node node)
+            => (node is Assignment assignment && TargetBindsName(assignment.Target, _name))
+                || (node is VariableDeclaration declaration && declaration.Name == _name)
+                || (node is ForStatement loop && TargetBindsName(loop.Target, _name))
+                || (node is WithStatement block && WithBindsName(block))
+                || (node is TryStatement attempt && attempt.Handlers.Any(handler => handler.Name == _name))
+                || (node is WalrusExpression walrus && walrus.Target == _name);
+
+        private bool WithBindsName(WithStatement block)
+            => block.Items.Any(item => item.Target is Identifier id && id.Name == _name);
 
         private static bool TargetBindsName(Expression target, string name)
         {

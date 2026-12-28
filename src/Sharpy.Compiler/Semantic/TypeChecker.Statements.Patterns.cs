@@ -213,13 +213,24 @@ internal partial class TypeChecker
 
             case LiteralPattern literal:
                 {
-                    // `None()` and a bare `None` when matching against Optional[T]: record the
-                    // synthetic None union case for exhaustiveness checking.
-                    if (scrutineeType is OptionalType
-                        && literal.Literal is (NoneLiteral
-                            or FunctionCall { Function: NoneLiteral, Arguments.Length: 0 }))
+                    // Handle None() pattern when matching against Optional[T]
+                    if (literal.Literal is FunctionCall { Function: NoneLiteral } noneCall
+                        && noneCall.Arguments.Length == 0
+                        && scrutineeType is OptionalType)
                     {
-                        var noneCase = GetSyntheticOptionalUnion().UnionCases.First(c => c.Name == "None");
+                        // Record synthetic None union case for exhaustiveness checking
+                        var synth = GetSyntheticOptionalUnion();
+                        var noneCase = synth.UnionCases.First(c => c.Name == "None");
+                        _semanticInfo.SetPatternUnionCase(
+                            literal, noneCase, GetUnionSymbolAndTypeArgs(scrutineeType).TypeArgs);
+                        break;
+                    }
+
+                    // Handle bare None literal when matching against Optional[T]
+                    if (literal.Literal is NoneLiteral && scrutineeType is OptionalType)
+                    {
+                        var synth = GetSyntheticOptionalUnion();
+                        var noneCase = synth.UnionCases.First(c => c.Name == "None");
                         _semanticInfo.SetPatternUnionCase(
                             literal, noneCase, GetUnionSymbolAndTypeArgs(scrutineeType).TypeArgs);
                         break;
@@ -697,18 +708,55 @@ internal partial class TypeChecker
     private static HashSet<string> CollectPatternBindingNames(Pattern pattern)
     {
         var names = new HashSet<string>(StringComparer.Ordinal);
-        void Walk(Node node)
+        void Walk(Pattern? p)
         {
-            if (node is BindingPattern binding)
-                names.Add(binding.Name.Name);
-            else if (node is AsPattern asPattern)
-                names.Add(asPattern.Name.Name);
-
-            // The other children (a type, a literal, a guard's condition) bind nothing here.
-            foreach (var child in node.GetChildNodes())
+            switch (p)
             {
-                if (child is Pattern or PropertyPatternField)
-                    Walk(child);
+                case null:
+                    return;
+                case BindingPattern b:
+                    names.Add(b.Name.Name);
+                    break;
+                case TypePattern:
+                    break;
+                case AsPattern asp:
+                    names.Add(asp.Name.Name);
+                    Walk(asp.Inner);
+                    break;
+                case TuplePattern t:
+                    foreach (var e in t.Elements)
+                        Walk(e);
+                    break;
+                case PositionalPattern pp:
+                    foreach (var e in pp.Elements)
+                        Walk(e);
+                    break;
+                case PropertyPattern prop:
+                    foreach (var f in prop.Fields)
+                        Walk(f.Pattern);
+                    break;
+                case ListPattern l:
+                    foreach (var e in l.Elements)
+                        Walk(e);
+                    break;
+                case StarPattern s:
+                    Walk(s.Capture);
+                    break;
+                case AndPattern a:
+                    Walk(a.Left);
+                    Walk(a.Right);
+                    break;
+                case OrPattern o:
+                    foreach (var alt in o.Alternatives)
+                        Walk(alt);
+                    break;
+                case GuardPattern g:
+                    Walk(g.Inner);
+                    break;
+                default:
+                    // walker-default-contract: any kind not listed above is deliberately ignored by
+                    // this walker (rostered in DispatchSiteInventoryTests).
+                    break;
             }
         }
         Walk(pattern);
