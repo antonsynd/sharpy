@@ -26,8 +26,7 @@ internal partial class TypeChecker
             // list display is a TupleLiteral, so even the `ListLiteral => "list literal"` arm was
             // unreachable from a target position (#1841, #1733).
             AddError(InvalidAssignmentTargetMessage(invalidTarget),
-                invalidTarget.LineStart, invalidTarget.ColumnStart, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget,
-                span: invalidTarget.Span);
+                invalidTarget, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget);
             return;
         }
 
@@ -35,8 +34,7 @@ internal partial class TypeChecker
         if (assignment.Target is Identifier selfId && selfId.Name == PythonNames.Self)
         {
             AddError("Cannot reassign 'self'",
-                assignment.LineStart, assignment.ColumnStart, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget,
-                span: assignment.Span);
+                assignment, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget);
             return;
         }
 
@@ -71,8 +69,7 @@ internal partial class TypeChecker
             if (sym is VariableSymbol vs && vs.IsParameter && vs.ParameterModifier == Parser.Ast.ParameterModifier.In)
             {
                 AddError($"Cannot reassign 'in' parameter '{inParamId.Name}'",
-                    assignment.LineStart, assignment.ColumnStart, code: DiagnosticCodes.Semantic.InParameterReassignment,
-                    span: assignment.Span);
+                    assignment, code: DiagnosticCodes.Semantic.InParameterReassignment);
                 return;
             }
         }
@@ -129,8 +126,7 @@ internal partial class TypeChecker
             if (tupleValueType is not TupleType tupleType2)
             {
                 AddError(UnpackNonTupleMessage(tupleValueType.GetDisplayName(), UnpackingPosition.Assignment),
-                    assignment.LineStart, assignment.ColumnStart, code: DiagnosticCodes.Semantic.InvalidTupleUnpacking,
-                    span: assignment.Span);
+                    assignment, code: DiagnosticCodes.Semantic.InvalidTupleUnpacking);
                 return;
             }
 
@@ -138,8 +134,7 @@ internal partial class TypeChecker
             if (targetTuple.Elements.Length != tupleType2.ElementTypes.Count)
             {
                 AddError(UnpackArityMessage(tupleType2.ElementTypes.Count, targetTuple.Elements.Length, UnpackingPosition.Assignment),
-                    assignment.LineStart, assignment.ColumnStart, code: DiagnosticCodes.Semantic.InvalidTupleUnpacking,
-                    span: assignment.Span);
+                    assignment, code: DiagnosticCodes.Semantic.InvalidTupleUnpacking);
                 return;
             }
 
@@ -317,9 +312,7 @@ internal partial class TypeChecker
                     // Direct assignment to events is not allowed from outside
                     AddError(
                         $"Cannot assign directly to event '{eventMa.Member}'. Use '+=' to subscribe or '-=' to unsubscribe.",
-                        assignment.LineStart, assignment.ColumnStart,
-                        DiagnosticCodes.Semantic.DirectEventAssignment,
-                        assignment.Span);
+                        assignment, code: DiagnosticCodes.Semantic.DirectEventAssignment);
                     return;
                 }
 
@@ -342,9 +335,7 @@ internal partial class TypeChecker
                         {
                             AddError(
                                 $"Handler type '{handlerType.GetDisplayName()}' is not compatible with event type '{eventSymbol.Type.GetDisplayName()}'",
-                                assignment.Value.LineStart, assignment.Value.ColumnStart,
-                                DiagnosticCodes.Semantic.EventHandlerTypeMismatch,
-                                assignment.Value.Span);
+                                assignment.Value, code: DiagnosticCodes.Semantic.EventHandlerTypeMismatch);
                         }
                     }
                     return;
@@ -353,9 +344,7 @@ internal partial class TypeChecker
                 // Other augmented operators are not valid on events
                 AddError(
                     $"Events only support '+=' and '-=' operators",
-                    assignment.LineStart, assignment.ColumnStart,
-                    DiagnosticCodes.Semantic.EventUnsupportedOperator,
-                    assignment.Span);
+                    assignment, code: DiagnosticCodes.Semantic.EventUnsupportedOperator);
                 return;
             }
         }
@@ -407,8 +396,7 @@ internal partial class TypeChecker
                 if (symbol is VariableSymbol varSym && varSym.IsConstant)
                 {
                     AddError($"Cannot use augmented assignment on constant variable '{augTargetId.Name}'",
-                        assignment.LineStart, assignment.ColumnStart, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget,
-                        span: assignment.Span);
+                        assignment, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget);
                     return;
                 }
             }
@@ -423,9 +411,7 @@ internal partial class TypeChecker
                 AddError(
                     $"Cannot use augmented assignment on isinstance-narrowed receiver '{targetName}' "
                     + $"— rebind through a typed local: `items: list[int] = {targetName}; items += [4]`",
-                    assignment.LineStart, assignment.ColumnStart,
-                    code: DiagnosticCodes.Semantic.NarrowedReceiverAugAssign,
-                    span: assignment.Span);
+                    assignment, code: DiagnosticCodes.Semantic.NarrowedReceiverAugAssign);
                 return;
             }
 
@@ -625,9 +611,7 @@ internal partial class TypeChecker
             if (symbol is VariableSymbol { IsConstant: true })
             {
                 AddError($"Cannot use augmented assignment on constant variable '{targetId.Name}'",
-                    assignment.LineStart, assignment.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidAssignmentTarget,
-                    span: assignment.Span);
+                    assignment, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget);
                 return;
             }
 
@@ -652,9 +636,7 @@ internal partial class TypeChecker
             AddError(
                 $"Type '{slot}' does not support operator '??=': the target must be nullable "
                 + $"('{slot} | None') or Optional ('{slot}?')",
-                assignment.LineStart, assignment.ColumnStart,
-                code: DiagnosticCodes.Semantic.InvalidBinaryOperation,
-                span: assignment.Span);
+                assignment, code: DiagnosticCodes.Semantic.InvalidBinaryOperation);
             return;
         }
 
@@ -880,9 +862,7 @@ internal partial class TypeChecker
               + $"{(unresolved.Count == 1 ? "it" : "them")} (for example 'lambda "
               + $"{unresolved[0].Name}: str: ...'), or annotate the target with a function type.";
 
-        AddError(message, lambda.LineStart, lambda.ColumnStart,
-            code: DiagnosticCodes.Semantic.UnresolvedLambdaParameterType,
-            span: lambda.Span);
+        AddError(message, lambda, code: DiagnosticCodes.Semantic.UnresolvedLambdaParameterType);
 
         return SemanticType.Unknown;
     }
@@ -1070,8 +1050,7 @@ internal partial class TypeChecker
         else if (declaredType is UnknownType && !annotationErrored)
         {
             AddError($"Variable '{varDecl.Name}' declared with 'auto' must have an initializer",
-                varDecl.LineStart, varDecl.ColumnStart, code: DiagnosticCodes.Semantic.InvalidAutoVariable,
-                span: varDecl.Span);
+                varDecl, code: DiagnosticCodes.Semantic.InvalidAutoVariable);
         }
         else if (!annotationErrored)
         {
@@ -1297,7 +1276,7 @@ internal partial class TypeChecker
             binding + $" — and reading module variable '{id.Name}', declared below this function, in its place is "
             + "refused until such reads get their rule (N5, #2425); give the function's variable or the module variable "
             + "another name",
-            id.LineStart, id.ColumnStart, code: DiagnosticCodes.Semantic.UndefinedVariable, span: id.Span);
+            id, code: DiagnosticCodes.Semantic.UndefinedVariable);
         MarkExpressionAsErrorRecovery(id,
             ErrorRecoveryReason.AlreadyReported(
                 "a read past a block-scoped variable of a module variable declared below the function (SPY0200, #2425)"));
@@ -1324,17 +1303,14 @@ internal partial class TypeChecker
         if (_inExceptStarBlock)
         {
             AddError("'return' is not allowed inside 'except*' handler",
-                returnStmt.LineStart, returnStmt.ColumnStart,
-                code: DiagnosticCodes.Semantic.ReturnInExceptStar,
-                span: returnStmt.Span);
+                returnStmt, code: DiagnosticCodes.Semantic.ReturnInExceptStar);
             return;
         }
 
         if (_currentFunctionReturnType == null)
         {
             AddError("Return statement outside of function",
-                returnStmt.LineStart, returnStmt.ColumnStart, code: DiagnosticCodes.Semantic.ReturnOutsideFunction,
-                span: returnStmt.Span);
+                returnStmt, code: DiagnosticCodes.Semantic.ReturnOutsideFunction);
             return;
         }
 
@@ -1363,8 +1339,7 @@ internal partial class TypeChecker
         {
             // Bare return in a generator is valid (becomes yield break in C#)
             AddError($"Function expects return type '{_currentFunctionReturnType.GetDisplayName()}' but got no return value",
-                returnStmt.LineStart, returnStmt.ColumnStart, code: DiagnosticCodes.Semantic.MissingReturnValue,
-                span: returnStmt.Span);
+                returnStmt, code: DiagnosticCodes.Semantic.MissingReturnValue);
         }
     }
 
@@ -1374,9 +1349,7 @@ internal partial class TypeChecker
         if (_currentFunctionReturnType == null)
         {
             AddError("'yield' cannot be used outside of a function",
-                yieldStmt.LineStart, yieldStmt.ColumnStart,
-                code: DiagnosticCodes.Semantic.YieldOutsideFunction,
-                span: yieldStmt.Span);
+                yieldStmt, code: DiagnosticCodes.Semantic.YieldOutsideFunction);
             return;
         }
 
@@ -1401,9 +1374,7 @@ internal partial class TypeChecker
             {
                 AddError(
                     $"'yield from' requires an iterable, but got '{iterableType.GetDisplayName()}'",
-                    yieldStmt.Value.LineStart, yieldStmt.Value.ColumnStart,
-                    code: DiagnosticCodes.Semantic.TypeMismatch,
-                    span: yieldStmt.Value.Span);
+                    yieldStmt.Value, code: DiagnosticCodes.Semantic.TypeMismatch);
                 return;
             }
 
@@ -1416,9 +1387,7 @@ internal partial class TypeChecker
                     AddError(
                         $"'yield from' element type '{elementType.GetDisplayName()}' is not assignable to declared return type '{_currentFunctionReturnType.GetDisplayName()}'"
                             + GeneratorReturnSteer(elementType, _currentFunctionReturnType),
-                        yieldStmt.LineStart, yieldStmt.ColumnStart,
-                        code: DiagnosticCodes.Semantic.TypeMismatch,
-                        span: yieldStmt.Span);
+                        yieldStmt, code: DiagnosticCodes.Semantic.TypeMismatch);
                 }
             }
         }
@@ -1525,8 +1494,7 @@ internal partial class TypeChecker
         if (forStmt.IsAsync && !_currentFunctionIsAsync)
         {
             AddError("'async for' can only be used inside 'async def' functions",
-                forStmt.LineStart, forStmt.ColumnStart,
-                code: DiagnosticCodes.Semantic.AwaitOutsideAsync, span: forStmt.Span);
+                forStmt, code: DiagnosticCodes.Semantic.AwaitOutsideAsync);
         }
 
         // The iterator is the for-loop's branch condition in the CFG; resolve reads in it against the
@@ -1734,8 +1702,7 @@ internal partial class TypeChecker
         if (raiseStmt.Exception == null && !_inExceptBlock)
         {
             AddError("Bare 'raise' statement can only be used inside an exception handler",
-                raiseStmt.LineStart, raiseStmt.ColumnStart, code: DiagnosticCodes.Semantic.InvalidRaise,
-                span: raiseStmt.Span);
+                raiseStmt, code: DiagnosticCodes.Semantic.InvalidRaise);
         }
 
         if (raiseStmt.Exception != null)
@@ -1788,9 +1755,7 @@ internal partial class TypeChecker
         AddError(
             $"Cannot raise a value of type '{raisedType.GetDisplayName()}' — 'raise' requires an "
             + "exception, a value whose type derives from 'Exception'",
-            raised.LineStart, raised.ColumnStart,
-            code: DiagnosticCodes.Semantic.InvalidRaise,
-            span: raised.Span);
+            raised, code: DiagnosticCodes.Semantic.InvalidRaise);
     }
 
     private void CheckTry(TryStatement tryStmt)
@@ -1814,9 +1779,7 @@ internal partial class TypeChecker
                 if (handler.ExceptionType != null && handler.ExceptionType.Name == "ExceptionGroup")
                 {
                     AddError("'except*' cannot catch 'ExceptionGroup' directly; use 'except' instead",
-                        handler.ExceptionType.LineStart, handler.ExceptionType.ColumnStart,
-                        code: DiagnosticCodes.Semantic.ExceptStarCatchesExceptionGroup,
-                        span: handler.ExceptionType.Span);
+                        handler.ExceptionType, code: DiagnosticCodes.Semantic.ExceptStarCatchesExceptionGroup);
                 }
             }
 
@@ -1896,9 +1859,7 @@ internal partial class TypeChecker
                 if (filterType != null && filterType is not UnknownType && filterType != BuiltinType.Bool)
                 {
                     AddError("Exception filter must be a boolean expression",
-                        handler.Filter.LineStart, handler.Filter.ColumnStart,
-                        code: DiagnosticCodes.Semantic.ExceptionFilterNotBoolean,
-                        span: handler.Filter.Span);
+                        handler.Filter, code: DiagnosticCodes.Semantic.ExceptionFilterNotBoolean);
                 }
             }
 
@@ -2079,8 +2040,7 @@ internal partial class TypeChecker
         if (withStmt.IsAsync && !_currentFunctionIsAsync)
         {
             AddError("'async with' can only be used inside 'async def' functions",
-                withStmt.LineStart, withStmt.ColumnStart,
-                code: DiagnosticCodes.Semantic.AwaitOutsideAsync, span: withStmt.Span);
+                withStmt, code: DiagnosticCodes.Semantic.AwaitOutsideAsync);
         }
 
         // `assert_raises` is a marker with no runtime — `Unittest.AssertRaises` throws
@@ -2141,10 +2101,7 @@ internal partial class TypeChecker
                     : "__enter__/__exit__ or IDisposable";
                 AddError(
                     $"Type '{exprType.GetDisplayName()}' does not implement {protocolDesc} and cannot be used in a {(withStmt.IsAsync ? "async " : "")}with statement",
-                    item.ContextExpression.LineStart,
-                    item.ContextExpression.ColumnStart,
-                    code: DiagnosticCodes.Semantic.WithNotDisposable,
-                    span: item.ContextExpression.Span);
+                    item.ContextExpression, code: DiagnosticCodes.Semantic.WithNotDisposable);
             }
             else
             {
@@ -2231,9 +2188,7 @@ internal partial class TypeChecker
         {
             AddError(
                 "'defer' can only appear inside a function or method body",
-                deferStmt.LineStart, deferStmt.ColumnStart,
-                code: DiagnosticCodes.Semantic.DeferOutsideFunction,
-                span: deferStmt.Span);
+                deferStmt, code: DiagnosticCodes.Semantic.DeferOutsideFunction);
         }
 
         // The deferred body lowers to a `finally` block, and C# forbids control-flow that
