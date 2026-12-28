@@ -470,8 +470,7 @@ internal partial class TypeChecker
             {
                 if (targetType is not UnknownType && valueType is not UnknownType)
                 {
-                    ReportUnsupportedBinaryOperator(assignment,
-                        GetAssignmentOperatorSymbol(assignment.Operator), targetType, valueType);
+                    ReportUnsupportedBinaryOperator(assignment, targetType, valueType);
                 }
                 return;
             }
@@ -610,7 +609,7 @@ internal partial class TypeChecker
         // (b) Bare None keeps its operator refusal.
         if (valueType is VoidType)
         {
-            ReportUnsupportedBinaryOperator(assignment, "??=", targetType, valueType);
+            ReportUnsupportedBinaryOperator(assignment, targetType, valueType);
             return;
         }
 
@@ -645,8 +644,8 @@ internal partial class TypeChecker
         if (gt.TypeArguments.Count == 0)
             return;
 
-        void RefuseShape(string steer) => ReportUnsupportedBinaryOperator(assignment,
-            GetAssignmentOperatorSymbol(assignment.Operator), targetType, valueType, messageSuffix: steer);
+        void RefuseShape(string steer)
+            => ReportUnsupportedBinaryOperator(assignment, targetType, valueType, messageSuffix: steer);
 
         void RecordProjection(SemanticType? slot)
         {

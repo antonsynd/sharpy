@@ -2939,10 +2939,6 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Extract narrowed types from a conditional expression
-    /// </summary>
-
-    /// <summary>
     /// Gets the human-readable symbol for a binary operator.
     /// </summary>
     internal static string GetOperatorSymbol(BinaryOperator op) => Pretty.UnparseVisitor.BinaryOperatorText(op);
@@ -3069,17 +3065,10 @@ internal partial class TypeChecker
     /// C# (§12.4.7, CS0034) and <c>decimal ⊗ float</c> has no conversion at all. The spellings are
     /// the ones <c>arithmetic_operators.md</c> documents, and each was executed: <c>int64(e) + f</c>
     /// and <c>e + uint64(f)</c> print 9, <c>decimal(g) &lt; d</c> and <c>float64(d) &lt; g</c> run.
-    /// <para>Operand spellings come from the reported NODE — a <c>BinaryOp</c>'s two operands or an
-    /// <c>Assignment</c>'s target and value — so the augmented site gets the same steer without a
-    /// second call shape. A non-identifier operand falls back to <c>x</c>/<c>y</c>: the steer is
-    /// advice about which conversion to write, not a quick-fix edit.</para>
+    /// <para>The operands are the refused operator's two: a binary expression's, a chain link's, or an
+    /// augmented assignment's target and value. A non-identifier operand falls back to <c>x</c>/<c>y</c>:
+    /// the steer is advice about which conversion to write, not a quick-fix edit.</para>
     /// </summary>
-    private static string? PromotionRefusalSteer(Node node, SemanticType left, SemanticType right)
-    {
-        var (leftNode, rightNode) = OperandNodes(node);
-        return PromotionRefusalSteer(leftNode, rightNode, left, right);
-    }
-
     private static string? PromotionRefusalSteer(
         Expression? leftNode, Expression? rightNode, SemanticType left, SemanticType right)
     {
@@ -3115,29 +3104,15 @@ internal partial class TypeChecker
         return null;
     }
 
-    private static (Expression? Left, Expression? Right) OperandNodes(Node node)
-        => node switch
-        {
-            BinaryOp binOp => (binOp.Left, binOp.Right),
-            Assignment assignment => (assignment.Target, assignment.Value),
-            _ => (null, null),
-        };
-
     private static string SpellOperand(Expression? operand, string fallback)
         => operand != null && AstHelper.UnwrapParenthesized(operand) is Identifier id
             ? id.Name
             : fallback;
 
     private void ReportUnsupportedBinaryOperator(
-        Node node, string operatorSpelling,
-        SemanticType left, SemanticType right,
-        IReadOnlyDictionary<string, string>? data = null,
-        string? messageSuffix = null)
-    {
-        var (leftNode, rightNode) = OperandNodes(node);
-        ReportUnsupportedOperator(operatorSpelling, leftNode, rightNode,
-            node.LineStart, node.ColumnStart, node.Span, left, right, data, messageSuffix);
-    }
+        Assignment assignment, SemanticType left, SemanticType right, string? messageSuffix = null)
+        => ReportUnsupportedOperator(GetAssignmentOperatorSymbol(assignment.Operator), assignment.Target, assignment.Value,
+            assignment.LineStart, assignment.ColumnStart, assignment.Span, left, right, data: null, messageSuffix);
 
     /// <summary>
     /// THE operator refusal (SPY0222) of a binary operator, an augmented assignment and every
@@ -3149,8 +3124,7 @@ internal partial class TypeChecker
         string operatorSpelling, Expression? leftNode, Expression? rightNode,
         int line, int column, Text.TextSpan? span,
         SemanticType left, SemanticType right,
-        IReadOnlyDictionary<string, string>? data = null,
-        string? messageSuffix = null)
+        IReadOnlyDictionary<string, string>? data, string? messageSuffix)
     {
         var message = $"Type '{left.GetDisplayName()}' does not support operator '{operatorSpelling}' with operand of type '{right.GetDisplayName()}'";
         messageSuffix ??= PromotionRefusalSteer(leftNode, rightNode, left, right);
