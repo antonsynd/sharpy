@@ -1171,29 +1171,21 @@ internal partial class TypeChecker
         if (firstSymbol is TypeSymbol ts)
         {
             typeSymbol = ts;
-            typeIndex = 0;
         }
-        else if (firstSymbol is ModuleSymbol moduleSymbol)
+        else if (firstSymbol is ModuleSymbol current)
         {
             // Walk module segments until we find a type.
-            var current = moduleSymbol;
-            for (int i = 1; i < parts.Length; i++)
+            for (int i = 1; i < parts.Length && current.Exports.TryGetValue(parts[i], out var exported); i++)
             {
-                if (current.Exports.TryGetValue(parts[i], out var exported))
+                if (exported is TypeSymbol exportedType)
                 {
-                    if (exported is TypeSymbol exportedType)
-                    {
-                        typeSymbol = exportedType;
-                        typeIndex = i;
-                        break;
-                    }
-                    if (exported is ModuleSymbol nestedModule)
-                    {
-                        current = nestedModule;
-                        continue;
-                    }
+                    typeSymbol = exportedType;
+                    typeIndex = i;
+                    break;
                 }
-                break;
+                if (exported is not ModuleSymbol nestedModule)
+                    break;
+                current = nestedModule;
             }
         }
 
@@ -1226,15 +1218,14 @@ internal partial class TypeChecker
         int memberStartIndex = typeIndex + 1;
 
         // Check if this is a union case pattern (e.g., Option.None, Result.Ok)
-        if (typeSymbol.TypeKind == TypeKind.Union && memberAccess.Parts.Length == memberStartIndex + 1)
+        if (typeSymbol.TypeKind == TypeKind.Union && parts.Length == memberStartIndex + 1)
         {
-            var caseName = memberAccess.Parts[memberStartIndex];
+            var caseName = parts[memberStartIndex];
             var caseSymbol = typeSymbol.UnionCases.FirstOrDefault(c => c.Name == caseName);
             if (caseSymbol != null)
             {
                 _semanticInfo.SetPatternUnionCase(
                     memberAccess, caseSymbol, GetUnionSymbolAndTypeArgs(scrutineeType).TypeArgs);
-                return;
             }
             else
             {
@@ -1243,68 +1234,54 @@ internal partial class TypeChecker
                     memberAccess.LineStart, memberAccess.ColumnStart,
                     code: DiagnosticCodes.Semantic.UnionCaseNotFound,
                     span: memberAccess.Span);
-                return;
             }
+            return;
         }
 
         // Check if this is an enum member pattern (e.g., Color.RED)
-        if (typeSymbol.TypeKind == TypeKind.Enum && memberAccess.Parts.Length == memberStartIndex + 1)
+        if (typeSymbol.TypeKind == TypeKind.Enum && parts.Length == memberStartIndex + 1)
         {
-            var memberName = memberAccess.Parts[memberStartIndex];
-            var enumField = typeSymbol.Fields.FirstOrDefault(f => f.Name == memberName);
-            if (enumField != null)
-            {
-                if (PatternPayloadOf(scrutineeType) is UserDefinedType udt && udt.Symbol == typeSymbol)
-                {
-                    return;
-                }
-                else
-                {
-                    AddError(
-                        $"Enum member '{typeSymbol.Name}.{memberName}' is incompatible with scrutinee type '{scrutineeType.GetDisplayName()}'",
-                        memberAccess.LineStart, memberAccess.ColumnStart,
-                        code: DiagnosticCodes.Semantic.TypeMismatch,
-                        span: memberAccess.Span);
-                    return;
-                }
-            }
-            else
+            var memberName = parts[memberStartIndex];
+            if (!typeSymbol.Fields.Any(f => f.Name == memberName))
             {
                 AddError(
                     $"Enum '{typeSymbol.Name}' has no member '{memberName}'",
                     memberAccess.LineStart, memberAccess.ColumnStart,
                     code: DiagnosticCodes.Semantic.UndefinedMember,
                     span: memberAccess.Span);
-                return;
             }
+            else if (PatternPayloadOf(scrutineeType) is not UserDefinedType udt || udt.Symbol != typeSymbol)
+            {
+                AddError(
+                    $"Enum member '{typeSymbol.Name}.{memberName}' is incompatible with scrutinee type '{scrutineeType.GetDisplayName()}'",
+                    memberAccess.LineStart, memberAccess.ColumnStart,
+                    code: DiagnosticCodes.Semantic.TypeMismatch,
+                    span: memberAccess.Span);
+            }
+            return;
         }
 
         // Resolve remaining parts as field or property access
         SemanticType? resolvedType = null;
-        for (int i = memberStartIndex; i < memberAccess.Parts.Length; i++)
+        for (int i = memberStartIndex; i < parts.Length; i++)
         {
-            var fieldName = memberAccess.Parts[i];
-            var field = typeSymbol.Fields.FirstOrDefault(f => f.Name == fieldName);
-            if (field != null)
+            var fieldName = parts[i];
+            if (typeSymbol.Fields.FirstOrDefault(f => f.Name == fieldName) is { } field)
             {
                 resolvedType = field.Type;
             }
+            else if (typeSymbol.FindOwnProperty(fieldName) is { } property)
+            {
+                resolvedType = property.Type;
+            }
             else
             {
-                var prop = typeSymbol.FindOwnProperty(fieldName);
-                if (prop != null)
-                {
-                    resolvedType = prop.Type;
-                }
-                else
-                {
-                    AddError(
-                        $"Type '{typeSymbol.Name}' has no member '{fieldName}'",
-                        memberAccess.LineStart, memberAccess.ColumnStart,
-                        code: DiagnosticCodes.Semantic.UndefinedMember,
-                        span: memberAccess.Span);
-                    return;
-                }
+                AddError(
+                    $"Type '{typeSymbol.Name}' has no member '{fieldName}'",
+                    memberAccess.LineStart, memberAccess.ColumnStart,
+                    code: DiagnosticCodes.Semantic.UndefinedMember,
+                    span: memberAccess.Span);
+                return;
             }
         }
 
