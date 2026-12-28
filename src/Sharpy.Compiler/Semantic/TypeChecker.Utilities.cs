@@ -1037,46 +1037,33 @@ internal partial class TypeChecker
         }
 
         // FunctionType is assignable to a delegate type if the signatures are compatible
-        if (source is FunctionType sourceFt)
+        if (source is FunctionType sourceFt && TryGetDelegateInvokeMethod(target) is { } delegateInvoke)
         {
-            var delegateInvoke = TryGetDelegateInvokeMethod(target);
-            if (delegateInvoke != null)
+            if (sourceFt.ParameterTypes.Count != delegateInvoke.Parameters.Count)
+                return false;
+
+            for (int i = 0; i < sourceFt.ParameterTypes.Count; i++)
             {
-                // Compare parameter counts
-                if (sourceFt.ParameterTypes.Count != delegateInvoke.Parameters.Count)
+                var invokeParamType = delegateInvoke.Parameters[i].Type;
+
+                // Either direction, and each direction falls back to IsAssignable — the same
+                // rule the RETURN position below already uses, and the same rule an ordinary
+                // argument slot uses. Without the fallback a parameter position answered
+                // STRICTER here than everywhere else: `str` into `object | None` is accepted at
+                // a call (`take("hi")` runs) and was refused as a delegate parameter, so
+                // `f: Act = show` with `show(msg: object | None)` drew SPY0220 for a conversion
+                // C# performs. That gap only became reachable from ordinary code once
+                // `print`'s `params object?[]` was typed faithfully (#1847), which is how it
+                // was found; it is refused at f84701e04 too.
+                if (!sourceFt.ParameterTypes[i].IsAssignableTo(invokeParamType)
+                    && !IsAssignable(invokeParamType, sourceFt.ParameterTypes[i])
+                    && !IsAssignable(sourceFt.ParameterTypes[i], invokeParamType))
                     return false;
-
-                // Compare parameter types
-                for (int i = 0; i < sourceFt.ParameterTypes.Count; i++)
-                {
-                    var invokeParamType = delegateInvoke.Parameters[i].Type;
-
-                    // Either direction, and each direction falls back to IsAssignable — the same
-                    // rule the RETURN position below already uses, and the same rule an ordinary
-                    // argument slot uses. Without the fallback a parameter position answered
-                    // STRICTER here than everywhere else: `str` into `object | None` is accepted at
-                    // a call (`take("hi")` runs) and was refused as a delegate parameter, so
-                    // `f: Act = show` with `show(msg: object | None)` drew SPY0220 for a conversion
-                    // C# performs. That gap only became reachable from ordinary code once
-                    // `print`'s `params object?[]` was typed faithfully (#1847), which is how it
-                    // was found; it is refused at f84701e04 too.
-                    if (!invokeParamType.IsAssignableTo(sourceFt.ParameterTypes[i])
-                        && !sourceFt.ParameterTypes[i].IsAssignableTo(invokeParamType)
-                        && !IsAssignable(invokeParamType, sourceFt.ParameterTypes[i])
-                        && !IsAssignable(sourceFt.ParameterTypes[i], invokeParamType))
-                        return false;
-                }
-
-                // Compare return types
-                if (delegateInvoke.ReturnType is not VoidType && sourceFt.ReturnType is not VoidType)
-                {
-                    if (!sourceFt.ReturnType.IsAssignableTo(delegateInvoke.ReturnType)
-                        && !IsAssignable(sourceFt.ReturnType, delegateInvoke.ReturnType))
-                        return false;
-                }
-
-                return true;
             }
+
+            return delegateInvoke.ReturnType is VoidType
+                || sourceFt.ReturnType is VoidType
+                || IsAssignable(sourceFt.ReturnType, delegateInvoke.ReturnType);
         }
 
         // Two function types, re-compared with the knowledge the record does not have. Same shape as
@@ -1092,20 +1079,16 @@ internal partial class TypeChecker
         if (source is FunctionType structuralSource && target is FunctionType structuralTarget
             && structuralSource.ParameterTypes.Count == structuralTarget.ParameterTypes.Count)
         {
-            var compatible = true;
-            for (int i = 0; i < structuralSource.ParameterTypes.Count && compatible; i++)
+            for (int i = 0; i < structuralSource.ParameterTypes.Count; i++)
             {
-                compatible = IsAssignable(structuralTarget.ParameterTypes[i], structuralSource.ParameterTypes[i])
-                             || IsAssignable(structuralSource.ParameterTypes[i], structuralTarget.ParameterTypes[i]);
+                if (!IsAssignable(structuralTarget.ParameterTypes[i], structuralSource.ParameterTypes[i])
+                    && !IsAssignable(structuralSource.ParameterTypes[i], structuralTarget.ParameterTypes[i]))
+                    return false;
             }
 
-            if (compatible
-                && (structuralTarget.ReturnType is VoidType
-                    || structuralSource.ReturnType is VoidType
-                    || IsAssignable(structuralSource.ReturnType, structuralTarget.ReturnType)))
-            {
-                return true;
-            }
+            return structuralTarget.ReturnType is VoidType
+                || structuralSource.ReturnType is VoidType
+                || IsAssignable(structuralSource.ReturnType, structuralTarget.ReturnType);
         }
 
         // Generic variance (#827): same-name generics check per-type-parameter variance
@@ -1130,21 +1113,13 @@ internal partial class TypeChecker
         // view AsInstantiatedGeneric already gives a non-generic SOURCE (#1244) — so
         // `G[A]` reaches every interface its declaration reaches, generic or not, without a
         // second, weaker walk living on the data-level UserDefinedType (the #1145 hazard).
-        if (AsInstantiatedGeneric(source) is { } sourceGeneric)
+        // No opinion (null) goes on to the CLR fallback.
+        if (AsInstantiatedGeneric(source) is { } sourceGeneric
+            && target is GenericType or UserDefinedType { Symbol.TypeKind: TypeKind.Interface or TypeKind.Class }
+            && AsInstantiatedGeneric(target) is { } targetGeneric
+            && IsGenericAssignableWithVariance(sourceGeneric, targetGeneric) is { } verdict)
         {
-            var targetGeneric = target as GenericType
-                ?? (target is UserDefinedType { Symbol.TypeKind: TypeKind.Interface or TypeKind.Class }
-                    ? AsInstantiatedGeneric(target)
-                    : null);
-            if (targetGeneric != null)
-            {
-                var varianceResult = IsGenericAssignableWithVariance(sourceGeneric, targetGeneric);
-                if (varianceResult == true)
-                    return true;
-                if (varianceResult == false)
-                    return false;
-                // null → no opinion, continue to CLR fallback
-            }
+            return verdict;
         }
 
         // CLR fallback: when both types have CLR metadata (e.g., module-discovered types like
@@ -1177,14 +1152,9 @@ internal partial class TypeChecker
         // `new Sharpy.List<E>(source)` copy converts it. The two halves are stated together:
         // TryGetClrSequenceInterfaceElement is what RecordSequenceMaterialization keys on, so this
         // accepts exactly the assignments the ring can carry out and never one it cannot (#1390).
-        if (target is GenericType { Name: BuiltinNames.List, ClrOriginTypeName: null, TypeArguments.Count: 1 } listSlot
+        return target is GenericType { Name: BuiltinNames.List, ClrOriginTypeName: null, TypeArguments.Count: 1 } listSlot
             && TryGetClrSequenceInterfaceElement(source) is { } sequenceElement
-            && IsAssignable(sequenceElement, listSlot.TypeArguments[0]))
-        {
-            return true;
-        }
-
-        return false;
+            && IsAssignable(sequenceElement, listSlot.TypeArguments[0]);
     }
 
     /// <summary>
@@ -1416,10 +1386,7 @@ internal partial class TypeChecker
             // Gated, not unconditional (#1330). Two modules each declaring `interface Holder[T]` both
             // carry DefiningFilePath, so identity is authoritative for them and the name never gets a
             // vote — which is exactly the acceptance that used to reach codegen as CS0266.
-            var definitionsMatch = targetDef != null
-                && (TypeHierarchyService.IsSameType(supertype.Definition, targetDef)
-                    || (!TypeHierarchyService.HasComparableIdentityContext(supertype.Definition, targetDef)
-                        && supertype.Definition.Name == target.Name));
+            var definitionsMatch = targetDef != null && NamesSameDeclaration(target, supertype.Definition);
             if (!definitionsMatch || supertype.TypeArguments.Count != target.TypeArguments.Count)
             {
                 continue;
@@ -1446,8 +1413,7 @@ internal partial class TypeChecker
     /// is resolved to its definition and compared by symbol, and the name decides only where identity
     /// genuinely cannot: a synthesized type that carries no definition to resolve, or the mixed
     /// CLR/source context <see cref="TypeHierarchyService.IsSameType"/> answers conservative-false
-    /// for. This is the same gate the supertype match in
-    /// <see cref="IsGenericAssignableWithVariance"/> uses; the two must not drift.</para>
+    /// for. The supertype match in <see cref="IsGenericAssignableWithVariance"/> asks it too.</para>
     /// </summary>
     private bool NamesSameDeclaration(GenericType written, TypeSymbol target)
     {
