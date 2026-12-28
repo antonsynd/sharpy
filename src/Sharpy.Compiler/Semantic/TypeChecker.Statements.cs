@@ -1693,25 +1693,23 @@ internal partial class TypeChecker
     /// doubt it errs toward "reassigned" so the non-negative induction-variable proof stays sound.
     /// </summary>
     private static bool IsNameReassignedIn(string name, IEnumerable<Statement> body)
-    {
-        var finder = new ReassignmentFinder(name);
-        foreach (var stmt in body)
-            finder.Visit(stmt);
-        return finder.Found;
-    }
+        => body.Any(stmt => AstHelper.ContainsDescendant(stmt, node => ReassignmentFinder.Rebinds(node, name)));
 
     /// <summary>
-    /// AST walker that sets <see cref="Found"/> when it encounters any rebinding of a target name.
-    /// Relies on <see cref="AstVisitor"/> for full recursive descent; only the binding forms are
-    /// overridden.
+    /// The binding forms <see cref="IsNameReassignedIn"/> looks for, asked of one node.
     /// </summary>
-    private sealed class ReassignmentFinder : AstVisitor
+    private static class ReassignmentFinder
     {
-        private readonly string _name;
+        public static bool Rebinds(Node node, string name)
+            => (node is Assignment assignment && TargetBindsName(assignment.Target, name))
+                || (node is VariableDeclaration declaration && declaration.Name == name)
+                || (node is ForStatement loop && TargetBindsName(loop.Target, name))
+                || (node is WithStatement block && WithBindsName(block, name))
+                || (node is TryStatement attempt && attempt.Handlers.Any(handler => handler.Name == name))
+                || (node is WalrusExpression walrus && walrus.Target == name);
 
-        public ReassignmentFinder(string name) => _name = name;
-
-        public bool Found { get; private set; }
+        private static bool WithBindsName(WithStatement block, string name)
+            => block.Items.Any(item => item.Target is Identifier id && id.Name == name);
 
         private static bool TargetBindsName(Expression target, string name)
         {
@@ -1727,48 +1725,6 @@ internal partial class TypeChecker
                 default:
                     return false;
             }
-        }
-
-        public override void VisitAssignment(Assignment node)
-        {
-            if (TargetBindsName(node.Target, _name))
-                Found = true;
-            base.VisitAssignment(node);
-        }
-
-        public override void VisitVariableDeclaration(VariableDeclaration node)
-        {
-            if (node.Name == _name)
-                Found = true;
-            base.VisitVariableDeclaration(node);
-        }
-
-        public override void VisitForStatement(ForStatement node)
-        {
-            if (TargetBindsName(node.Target, _name))
-                Found = true;
-            base.VisitForStatement(node);
-        }
-
-        public override void VisitWithStatement(WithStatement node)
-        {
-            if (node.Items.Any(item => item.Target is Identifier id && id.Name == _name))
-                Found = true;
-            base.VisitWithStatement(node);
-        }
-
-        public override void VisitTryStatement(TryStatement node)
-        {
-            if (node.Handlers.Any(handler => handler.Name == _name))
-                Found = true;
-            base.VisitTryStatement(node);
-        }
-
-        public override void VisitWalrusExpression(WalrusExpression node)
-        {
-            if (node.Target == _name)
-                Found = true;
-            base.VisitWalrusExpression(node);
         }
     }
 
