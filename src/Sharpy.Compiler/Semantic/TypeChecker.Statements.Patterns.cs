@@ -251,7 +251,9 @@ internal partial class TypeChecker
                     {
                         AddError(
                             $"Pattern type '{litType.GetDisplayName()}' is incompatible with scrutinee type '{scrutineeType.GetDisplayName()}'",
-                            literal, code: DiagnosticCodes.Semantic.TypeMismatch);
+                            literal.LineStart, literal.ColumnStart,
+                            code: DiagnosticCodes.Semantic.TypeMismatch,
+                            span: literal.Span);
                     }
                     if (litType is not UnknownType)
                         _semanticInfo.SetPatternType(literal, litType);
@@ -266,7 +268,9 @@ internal partial class TypeChecker
                         {
                             AddError(
                                 $"Tuple pattern has {tuplePattern.Elements.Length} elements but scrutinee has {tupleType.ElementTypes.Count}",
-                                tuplePattern, code: DiagnosticCodes.Semantic.TuplePatternLengthMismatch);
+                                tuplePattern.LineStart, tuplePattern.ColumnStart,
+                                code: DiagnosticCodes.Semantic.TuplePatternLengthMismatch,
+                                span: tuplePattern.Span);
                         }
                         else
                         {
@@ -278,7 +282,9 @@ internal partial class TypeChecker
                     {
                         AddError(
                             $"Cannot destructure non-tuple type '{scrutineeType.GetDisplayName()}' with tuple pattern",
-                            tuplePattern, code: DiagnosticCodes.Semantic.TypeMismatch);
+                            tuplePattern.LineStart, tuplePattern.ColumnStart,
+                            code: DiagnosticCodes.Semantic.TypeMismatch,
+                            span: tuplePattern.Span);
                     }
                     break;
                 }
@@ -294,14 +300,18 @@ internal partial class TypeChecker
                     {
                         AddError(
                             $"Relational patterns require a numeric scrutinee type, got '{scrutineeType.GetDisplayName()}'",
-                            relational, code: DiagnosticCodes.Semantic.RelationalPatternTypeMismatch);
+                            relational.LineStart, relational.ColumnStart,
+                            code: DiagnosticCodes.Semantic.RelationalPatternTypeMismatch,
+                            span: relational.Span);
                     }
                     if (!IsAssignable(valueType, scrutineeType) && !IsAssignable(scrutineeType, valueType)
                         && valueType is not UnknownType)
                     {
                         AddError(
                             $"Pattern value type '{valueType.GetDisplayName()}' is incompatible with scrutinee type '{scrutineeType.GetDisplayName()}'",
-                            relational, code: DiagnosticCodes.Semantic.TypeMismatch);
+                            relational.LineStart, relational.ColumnStart,
+                            code: DiagnosticCodes.Semantic.TypeMismatch,
+                            span: relational.Span);
                     }
                     break;
                 }
@@ -362,36 +372,52 @@ internal partial class TypeChecker
                         }
 
                         BindAsPatternCapture(firstAs, scrutineeType, capturedTypeOverride: joinedType);
-                        foreach (var asAlt in asAlts)
-                            if (!string.Equals(asAlt.Name.Name, firstAs.Name.Name, StringComparison.Ordinal))
-                                BindAsPatternCapture(asAlt, scrutineeType, capturedTypeOverride: joinedType);
+                        if (divergent != null)
+                        {
+                            foreach (var asAlt in asAlts)
+                                if (!string.Equals(asAlt.Name.Name, firstAs.Name.Name, StringComparison.Ordinal))
+                                    BindAsPatternCapture(asAlt, scrutineeType, capturedTypeOverride: joinedType);
+                        }
                         break;
                     }
 
                     foreach (var alt in orPattern.Alternatives)
                     {
                         var effectiveAlt = alt is GuardPattern gp ? gp.Inner : alt;
-                        if (effectiveAlt is BindingPattern bareName
-                            && scrutineeType is not OptionalType and not ResultType
-                            && TryResolveUnionCaseFromPattern(bareName.Name.Name, scrutineeType) != null)
+                        if (effectiveAlt is BindingPattern bindingInOr)
                         {
-                            CheckAlternativeRefusingCaptures(alt, scrutineeType, ref captureRefused);
+                            bool isUnionVariant = scrutineeType is not OptionalType and not ResultType
+                                && TryResolveUnionCaseFromPattern(bindingInOr.Name.Name, scrutineeType) != null;
+                            if (!isUnionVariant)
+                            {
+                                AddError(
+                                    "Binding patterns are not allowed inside or-patterns",
+                                    effectiveAlt.LineStart, effectiveAlt.ColumnStart,
+                                    code: DiagnosticCodes.Semantic.BindingInOrPattern,
+                                    span: effectiveAlt.Span);
+                                BindRefusedCapture(bindingInOr, scrutineeType);
+                            }
+                            else
+                            {
+                                CheckAlternativeRefusingCaptures(alt, scrutineeType, ref captureRefused);
+                            }
                         }
-                        else if (effectiveAlt is BindingPattern or AsPattern)
+                        else if (effectiveAlt is AsPattern asInOr)
                         {
                             AddError(
                                 "Binding patterns are not allowed inside or-patterns",
-                                effectiveAlt, code: DiagnosticCodes.Semantic.BindingInOrPattern);
-                            if (effectiveAlt is BindingPattern refused)
-                                BindRefusedCapture(refused, scrutineeType);
-                            else
-                                BindAsPatternCapture((AsPattern)effectiveAlt, scrutineeType);
+                                asInOr.LineStart, asInOr.ColumnStart,
+                                code: DiagnosticCodes.Semantic.BindingInOrPattern,
+                                span: asInOr.Span);
+                            BindAsPatternCapture(asInOr, scrutineeType);
                         }
                         else if (hasMemberAccess && effectiveAlt is not MemberAccessPattern && effectiveAlt is not LiteralPattern && effectiveAlt is not WildcardPattern)
                         {
                             AddError(
                                 "Only literal, member access, and wildcard patterns can be combined with member access patterns in or-patterns",
-                                effectiveAlt, code: DiagnosticCodes.Semantic.UnsupportedPatternInMemberAccessOr);
+                                effectiveAlt.LineStart, effectiveAlt.ColumnStart,
+                                code: DiagnosticCodes.Semantic.UnsupportedPatternInMemberAccessOr,
+                                span: effectiveAlt.Span);
                         }
                         else
                         {
