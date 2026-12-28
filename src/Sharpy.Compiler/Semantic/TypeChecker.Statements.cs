@@ -192,18 +192,12 @@ internal partial class TypeChecker
                         return;
                     }
                 }
-                else if (inferredType is VoidType)
+                else
                 {
-                    var resolved = BestCommonType(
-                        new[] { ((Expression?)assignment.Value, inferredType) },
-                        null, StorePosition.PlainStore, assignment,
-                        $"'{targetId.Name}'",
-                        new BestCommonTypeOptions(
-                            AnnotateSteer: $"'{targetId.Name}: T = ...'",
-                            NoneAnnotateSteer: BindingNoneSteer(targetId.Name)));
-                    if (resolved is UnknownType)
+                    inferredType = FreshBindingType(
+                        assignment.Value, inferredType, StorePosition.PlainStore, assignment, targetId.Name);
+                    if (inferredType is UnknownType)
                         return;
-                    inferredType = resolved;
                 }
             }
 
@@ -875,6 +869,16 @@ internal partial class TypeChecker
     }
 
     /// <summary>
+    /// The type a fresh, unannotated binding of <paramref name="name"/> takes from its one value: the value's own, or
+    /// Unknown when it has none (a bare <c>None</c>, a void call), which is refused at <paramref name="host"/> with the
+    /// annotations that would make it legal. <paramref name="siteNoun"/> names the site when it is not the name.
+    /// </summary>
+    private SemanticType FreshBindingType(
+        Expression? value, SemanticType valueType, StorePosition position, Node host, string name, string? siteNoun = null)
+        => BestCommonType(new[] { (value, valueType) }, null, position, host, siteNoun ?? $"'{name}'",
+            new BestCommonTypeOptions(AnnotateSteer: $"'{name}: T = ...'", NoneAnnotateSteer: BindingNoneSteer(name)));
+
+    /// <summary>
     /// Reports SPY0225 for a statement store <see cref="StatementStorePredecessor"/> refused: a
     /// redefinition for an introducing store, a reassignment for a write-through one.
     /// </summary>
@@ -946,16 +950,7 @@ internal partial class TypeChecker
                 initType = CheckLambdaBindingInferable(varDecl.InitialValue, initType);
 
             if (declaredType is UnknownType && initType is VoidType)
-            {
-                var resolved = BestCommonType(
-                    new[] { ((Expression?)varDecl.InitialValue, initType) },
-                    null, StorePosition.Declaration, varDecl,
-                    $"'{varDecl.Name}'",
-                    new BestCommonTypeOptions(
-                        AnnotateSteer: $"'{varDecl.Name}: T = ...'",
-                        NoneAnnotateSteer: BindingNoneSteer(varDecl.Name)));
-                initType = resolved;
-            }
+                initType = FreshBindingType(varDecl.InitialValue, initType, StorePosition.Declaration, varDecl, varDecl.Name);
 
             if (declaredType is UnknownType)
             {
