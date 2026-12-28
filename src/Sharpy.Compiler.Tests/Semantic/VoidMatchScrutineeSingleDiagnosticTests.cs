@@ -9,7 +9,7 @@ namespace Sharpy.Compiler.Tests.Semantic;
 /// SPY0275 (void-call match scrutinee, #1526) must be the ONLY error: after the refusal the
 /// scrutinee type downgrades to <c>Unknown</c> so a non-wildcard arm doesn't cascade a second
 /// pattern-type mismatch (the SPY0329 precedent). Covers both the statement and expression
-/// forms — they share <c>ApplyVoidScrutineePolicy</c> but reach it through separate checkers.
+/// forms — both reach <c>ApplyVoidScrutineePolicy</c> through <c>CheckMatchSubject</c>.
 /// </summary>
 public class VoidMatchScrutineeSingleDiagnosticTests : IntegrationTestBase
 {
