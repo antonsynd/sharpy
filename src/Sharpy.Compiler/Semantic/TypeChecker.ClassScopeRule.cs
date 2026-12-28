@@ -29,8 +29,8 @@ namespace Sharpy.Compiler.Semantic;
 /// <para>
 /// P21h D8 (R-JJ, #2384) adds the class-body READ from a position that is not a method body: a
 /// field initializer, a property default, a <c>const</c> initializer, a parameter default. One
-/// classifier (<see cref="ClassifyClassBodyReadPosition"/>), one admission table
-/// (<see cref="ClassBodyReadAdmits"/>, the measured C# rule) and one steer per position
+/// classifier (<see cref="ClassifyClassBodyReadPosition"/>), one admission rule
+/// (<see cref="ClassBodyReadReaches"/>, the measured C# rule) and one steer per position
 /// (<see cref="DescribeClassBodySiblingRefusal"/>), reached from <c>CheckIdentifier</c> through
 /// <see cref="TryResolveClassBodySiblingRead"/>.
 /// </para>
@@ -138,7 +138,7 @@ internal partial class TypeChecker
 
     /// <summary>
     /// The C# position a bare class-body read lands in (P21h D8, R-JJ): what C# resolves there is
-    /// what Sharpy resolves there (<see cref="ClassBodyReadAdmits"/>).
+    /// what Sharpy resolves there (<see cref="ClassBodyReadReaches"/>).
     /// </summary>
     private enum ClassBodyReadPosition
     {
@@ -349,22 +349,6 @@ internal partial class TypeChecker
     };
 
     /// <summary>
-    /// The ONE admission table (D8): the measured C# rule. An instance, static or const initializer
-    /// resolves a <c>const</c> and a <c>@static</c> field, property or method; a parameter default
-    /// only a <c>const</c> (CS1736 for the rest); a method body nothing (#1786).
-    /// </summary>
-    private static bool ClassBodyReadAdmits(ClassBodyReadPosition position, TypeBodyMember member)
-        => position switch
-        {
-            ClassBodyReadPosition.InstanceInitializer
-                or ClassBodyReadPosition.StaticInitializer
-                or ClassBodyReadPosition.ConstInitializer =>
-                member.IsConstant || (member.IsStatic && member.Kind != TypeBodyMemberKind.Event),
-            ClassBodyReadPosition.ParameterDefault => member.IsConstant,
-            _ => false,
-        };
-
-    /// <summary>
     /// Resolves a bare read by the position it sits in, in or under a type body (P21h D8; plan-777361 D3, D4), or
     /// returns null when the read is not one — outside a type, or a name a scope INSIDE the position binds (a
     /// comprehension variable, a lambda parameter).
@@ -569,18 +553,21 @@ internal partial class TypeChecker
             return false;
         }
 
-        if (ClassBodyReadReaches(reader.Position, member))
+        if (ClassBodyReadReaches(member))
             return true;
 
         ReportClassBodySiblingKindRefusal(id, reader, member);
         return false;
     }
 
-    /// <summary>Whether a position reaches a member of this level: the admission table, and a <c>@static</c> member in a
-    /// parameter default, which binds as C# binds it before CS1736 so the constant position (SPY0401) is its verdict.</summary>
-    private static bool ClassBodyReadReaches(ClassBodyReadPosition position, TypeBodyMember member)
-        => ClassBodyReadAdmits(position, member)
-            || (position == ClassBodyReadPosition.ParameterDefault && member.IsStatic && member.Kind != TypeBodyMemberKind.Event);
+    /// <summary>
+    /// The ONE admission rule (D8), the measured C# rule: an initializer, a default or an attribute argument resolves a
+    /// <c>const</c> and a <c>@static</c> member, never an instance one. Where the position takes a constant only (CS1736),
+    /// a <c>@static</c> member binds as C# binds it, and the constant position (SPY0401) is its verdict. A body resolves no
+    /// member (#1786) and never asks (<see cref="IsBodyPosition"/>).
+    /// </summary>
+    private static bool ClassBodyReadReaches(TypeBodyMember member)
+        => member.IsConstant || (member.IsStatic && member.Kind != TypeBodyMemberKind.Event);
 
     private void ReportClassBodySiblingKindRefusal(Identifier id, ClassBodyReader reader, TypeBodyMember member)
     {
