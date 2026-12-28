@@ -8,9 +8,7 @@ namespace Sharpy.Compiler.Tests.Analysis;
 /// <summary>
 /// Family guard for dispatch sites over assignment-target expression kinds.
 /// The universe is the arm set of <c>TypeChecker.FirstInvalidAssignmentTarget</c>
-/// (the sole authority for what the parser admits as an assignment target —
-/// <c>IsValidAssignmentTarget</c> is its boolean face, so a shape cannot be valid to one and
-/// invalid to the other, #1841):
+/// (the sole authority for what the parser admits as an assignment target, #1841):
 /// {Identifier, MemberAccess, IndexAccess, TupleLiteral, StarExpression}.
 ///
 /// The PARSER canonicalizes every store target through

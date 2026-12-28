@@ -429,8 +429,8 @@ internal partial class TypeChecker
                 AddError(
                     $"Cannot assign 'None' to non-nullable type '{targetType.GetDisplayName()}'"
                         + (position == StorePosition.LambdaBody
-                            ? FormatArgumentContextSuffix(_storeContext) ?? string.Empty
-                            : string.Empty),
+                            ? FormatArgumentContextSuffix(_storeContext)
+                            : null),
                     reportLine, reportColumn,
                     code: DiagnosticCodes.Semantic.NullabilityViolation,
                     span: value?.Span ?? span);
@@ -463,7 +463,7 @@ internal partial class TypeChecker
                 // Same predicate as the steer, so the anchor and the advice never disagree.
                 var anchor = DescribeResultStoreSteer(valueType, targetType) != null ? value : null;
                 ReportValueTypeMismatch(
-                    FormatStoreError(position, valueType, targetType, slotName, _storeContext)
+                    FormatStoreError(position, valueType, targetType, slotName)
                         + DescribeStoreRefusalSteer(position, valueType, targetType)
                         + (extraSteer ?? string.Empty),
                     value,
@@ -597,46 +597,36 @@ internal partial class TypeChecker
 
     private string DescribeLogicalResultSteer(Expression? value, SemanticType targetType)
     {
-        if (value == null || targetType.Equals(SemanticType.Bool))
-            return string.Empty;
-
-        var inner = Shared.AstHelper.UnwrapParenthesized(value);
-        if (inner is not BinaryOp { Operator: BinaryOperator.And or BinaryOperator.Or } binOp)
-            return string.Empty;
-
-        var opName = binOp.Operator == BinaryOperator.Or ? "or" : "and";
-        var leftType = _semanticInfo.GetExpressionType(binOp.Left);
-        var isNullable = leftType is NullableType or OptionalType;
-
-        if (isNullable)
+        if (value == null || targetType.Equals(SemanticType.Bool)
+            || AstHelper.UnwrapParenthesized(value)
+                is not BinaryOp { Operator: BinaryOperator.And or BinaryOperator.Or } binOp)
         {
-            return $" — '{opName}' returns bool in Sharpy (logical_operators.md §Return Type);"
-                + " for Python's value-returning fallback use '??' (the left operand is nullable)";
+            return string.Empty;
         }
 
+        var isOr = binOp.Operator == BinaryOperator.Or;
         // Python's `a or b` yields `a` when `a` is truthy and `b` otherwise; `a and b` yields `b`
         // when `a` is truthy and `a` otherwise. In Sharpy's conditional spelling `A if C else B`
         // that is `<left> if <left> else <right>` for `or` and `<right> if <left> else <left>` for
         // `and`. Both arms were swapped, so the advice returned the opposite operand (#1922).
-        var rewrite = binOp.Operator == BinaryOperator.Or
-            ? "<left> if <left> else <right>"
-            : "<right> if <left> else <left>";
-        return $" — '{opName}' returns bool in Sharpy (logical_operators.md §Return Type);"
-            + $" for Python's value-returning fallback use a conditional: '{rewrite}'";
+        var fallback = _semanticInfo.GetExpressionType(binOp.Left) is NullableType or OptionalType
+            ? "'??' (the left operand is nullable)"
+            : isOr
+                ? "a conditional: '<left> if <left> else <right>'"
+                : "a conditional: '<right> if <left> else <left>'";
+        return $" — '{(isOr ? "or" : "and")}' returns bool in Sharpy (logical_operators.md §Return Type);"
+            + $" for Python's value-returning fallback use {fallback}";
     }
 
-    /// <param name="context">
-    /// The push that created this store, or null when the refusal has none (the overload-refusal
-    /// route reports an argument the seam never pushed). The <see cref="StorePosition.LambdaBody"/>
-    /// arm is the one that reads it: a lambda body refused at an argument position names the callee
-    /// and the argument, which is the whole of #1789.
-    /// </param>
+    /// <summary>
+    /// The sentence of a refused store. The push in flight, if there is one, gives a lambda body its
+    /// callee and argument (#1789) and an operand its receiver and operator.
+    /// </summary>
     private string FormatStoreError(
         StorePosition position,
         SemanticType valueType,
         SemanticType targetType,
-        string? slotName,
-        StoreContext? context)
+        string? slotName)
     {
         var value = valueType.GetDisplayName();
         var target = targetType.GetDisplayName();
@@ -645,9 +635,6 @@ internal partial class TypeChecker
         {
             StorePosition.Declaration or StorePosition.PlainStore or StorePosition.Walrus
                 => $"Cannot assign type '{value}' to variable of type '{target}'",
-
-            StorePosition.MemberStore or StorePosition.IndexStore or StorePosition.DictStore
-                => $"Cannot assign type '{value}' to '{target}'",
 
             StorePosition.Return
                 => $"Cannot return type '{value}' from function expecting '{target}'",
@@ -664,7 +651,7 @@ internal partial class TypeChecker
 
             StorePosition.LambdaBody
                 => $"Arrow lambda body type '{value}' is not assignable to expected return type '{target}'"
-                    + (FormatArgumentContextSuffix(context) ?? string.Empty),
+                    + FormatArgumentContextSuffix(_storeContext),
 
             StorePosition.PropertyDefault
                 => $"Cannot assign type '{value}' to property of type '{target}'",
@@ -686,14 +673,11 @@ internal partial class TypeChecker
             // The operator's own phrasing (SPY0222) — the seam's verdict IS the operator refusal —
             // with the selected dunder's slot named; receiver and operator spelling ride the push.
             StorePosition.OperatorOperand
-                => $"Type '{context?.CalleeDisplay ?? "?"}' does not support operator '{context?.OperatorSymbol ?? "?"}' with operand of type '{value}'"
-                    + (context?.OperatorDunder is { } dunder ? $"; '{dunder}' takes '{target}'" : string.Empty),
+                => $"Type '{_storeContext?.CalleeDisplay ?? "?"}' does not support operator '{_storeContext?.OperatorSymbol ?? "?"}' with operand of type '{value}'"
+                    + (_storeContext?.OperatorDunder is { } dunder ? $"; '{dunder}' takes '{target}'" : string.Empty),
 
             StorePosition.TupleElement
                 => $"Cannot assign type '{value}' to '{target}' in tuple unpacking",
-
-            StorePosition.CollectionElement
-                => $"Cannot assign type '{value}' to '{target}'",
 
             StorePosition.FStringHole
                 => $"Cannot use type '{value}' in f-string interpolation hole expecting '{target}'",
@@ -701,6 +685,7 @@ internal partial class TypeChecker
             StorePosition.TruthinessTest
                 => $"Cannot test truthiness of type '{value}'",
 
+            // A member, an index, an element of a collection.
             _ => $"Cannot assign type '{value}' to '{target}'",
         };
     }
@@ -756,9 +741,7 @@ internal partial class TypeChecker
         string? calleeDisplay = null, int? argumentOrdinal = null, string? keywordName = null,
         string? operatorSymbol = null, string? operatorDunder = null)
     {
-        var savedExpectedType = _expectedType;
-        var savedParameterTypedArgument = _parameterTypedArgument;
-        var savedStoreContext = _storeContext;
+        var scope = new StoreScope(this);
 
         _expectedType = targetType is UnknownType ? null : targetType;
         _parameterTypedArgument = position switch
@@ -772,7 +755,7 @@ internal partial class TypeChecker
             position, targetType, calleeDisplay, argumentOrdinal, keywordName, operatorSymbol, operatorDunder,
             valueNode);
 
-        return new StoreScope(this, savedExpectedType, savedParameterTypedArgument, savedStoreContext);
+        return scope;
     }
 
     /// <summary>
@@ -790,7 +773,7 @@ internal partial class TypeChecker
         StorePosition position, string? calleeDisplay,
         int? argumentOrdinal = null, string? keywordName = null)
     {
-        var scope = new StoreScope(this, _expectedType, _parameterTypedArgument, _storeContext);
+        var scope = new StoreScope(this);
 
         _parameterTypedArgument = null;
         _storeContext = new StoreContext(position, Slot: null, calleeDisplay, argumentOrdinal, keywordName);
@@ -805,14 +788,12 @@ internal partial class TypeChecker
     /// </summary>
     private IDisposable ClearExpectation(Expression? valueNode)
     {
-        var savedExpectedType = _expectedType;
-        var savedParameterTypedArgument = _parameterTypedArgument;
-        var savedStoreContext = _storeContext;
+        var scope = new StoreScope(this);
 
         _expectedType = null;
         // Don't change _parameterTypedArgument or _storeContext for clears
 
-        return new StoreScope(this, savedExpectedType, savedParameterTypedArgument, savedStoreContext);
+        return scope;
     }
 
     /// <summary>
@@ -823,7 +804,7 @@ internal partial class TypeChecker
     /// </summary>
     private IDisposable EnterDeclarationStore()
     {
-        var scope = new StoreScope(this, _expectedType, _parameterTypedArgument, _storeContext);
+        var scope = new StoreScope(this);
 
         _expectedType = null;
         _parameterTypedArgument = null;
@@ -832,30 +813,18 @@ internal partial class TypeChecker
         return scope;
     }
 
-    private sealed class StoreScope : IDisposable
+    /// <summary>Takes the three store fields as they stand when it is made; disposing puts them back.</summary>
+    private sealed class StoreScope(TypeChecker checker) : IDisposable
     {
-        private readonly TypeChecker _checker;
-        private readonly SemanticType? _savedExpectedType;
-        private readonly Expression? _savedParameterTypedArgument;
-        private readonly StoreContext? _savedStoreContext;
-
-        public StoreScope(
-            TypeChecker checker,
-            SemanticType? savedExpectedType,
-            Expression? savedParameterTypedArgument,
-            StoreContext? savedStoreContext)
-        {
-            _checker = checker;
-            _savedExpectedType = savedExpectedType;
-            _savedParameterTypedArgument = savedParameterTypedArgument;
-            _savedStoreContext = savedStoreContext;
-        }
+        private readonly SemanticType? _savedExpectedType = checker._expectedType;
+        private readonly Expression? _savedParameterTypedArgument = checker._parameterTypedArgument;
+        private readonly StoreContext? _savedStoreContext = checker._storeContext;
 
         public void Dispose()
         {
-            _checker._expectedType = _savedExpectedType;
-            _checker._parameterTypedArgument = _savedParameterTypedArgument;
-            _checker._storeContext = _savedStoreContext;
+            checker._expectedType = _savedExpectedType;
+            checker._parameterTypedArgument = _savedParameterTypedArgument;
+            checker._storeContext = _savedStoreContext;
         }
     }
 }

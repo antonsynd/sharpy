@@ -545,42 +545,33 @@ internal partial class TypeChecker
         // Resolve the function being called to get its parameter types. Dispatched on the canonical
         // (paren-stripped) callee so a placeholder under `(add)(5, _)` infers the same as `add(5, _)`
         // (#1170).
-        IReadOnlyList<ParameterSymbol>? funcParams = null;
+        FunctionSymbol? function = null;
         var callee = UnwrapParenthesized(call.Function);
 
         if (callee is Identifier funcId)
         {
             // N6 (plan-4f7aad D2): the binding the bare read denotes, the declared one under `global` / `nonlocal`.
-            funcParams = (LookupBySpelling(funcId).Symbol as FunctionSymbol)?.Parameters;
+            function = LookupBySpelling(funcId).Symbol as FunctionSymbol;
         }
         else if (callee is MemberAccess memberAccess
             && TryResolveExpressionType(memberAccess.Object) is UserDefinedType { Symbol: { } receiverType })
         {
             // For method calls like obj.method(_, y), resolve the method
             var member = memberAccess.Member;
-            funcParams = receiverType.Methods.FirstOrDefault(m => m.Name == member)?.Parameters;
+            function = receiverType.Methods.FirstOrDefault(m => m.Name == member);
         }
 
-        if (funcParams == null)
+        if (function == null)
             return;
 
-        // Match positional arguments to function parameters
-        // Skip 'self' parameter for instance methods
-        int paramOffset = 0;
-        if (funcParams.Count > 0 && funcParams[0].Name == "self")
-            paramOffset = 1;
-
-        for (int argIdx = 0; argIdx < call.Arguments.Length; argIdx++)
+        // Match positional arguments to the parameters after a leading 'self'.
+        var selfCount = LeadingSelfCount(function);
+        for (int i = 0; i < call.Arguments.Length && i + selfCount < function.Parameters.Count; i++)
         {
-            int funcParamIdx = argIdx + paramOffset;
-            if (funcParamIdx >= funcParams.Count)
-                break;
-
-            if (call.Arguments[argIdx] is Identifier id && unknownParams.TryGetValue(id.Name, out int placeholderIdx))
+            if (call.Arguments[i] is Identifier id && unknownParams.TryGetValue(id.Name, out int placeholderIdx)
+                && function.Parameters[i + selfCount].Type is not UnknownType and var expectedType)
             {
-                var expectedType = funcParams[funcParamIdx].Type;
-                if (expectedType is not UnknownType)
-                    paramTypes[placeholderIdx] = expectedType;
+                paramTypes[placeholderIdx] = expectedType;
             }
         }
     }
