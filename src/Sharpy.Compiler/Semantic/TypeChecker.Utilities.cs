@@ -450,16 +450,13 @@ internal partial class TypeChecker
         // Only a bare NAME can be an open generic, so it is the only shape needing the vector-filling
         // rule. A spelling carrying type arguments, or any nullable/optional/result modifier, names
         // what it names; resolve it and record the closed answer.
-        if (annotation.TypeArguments.Length > 0
-            || annotation.IsOptional || annotation.IsCSharpNullable || annotation.IsResult)
+        var isWrapped = annotation.IsOptional || annotation.IsCSharpNullable || annotation.IsResult;
+        if (annotation.TypeArguments.Length > 0 || isWrapped)
         {
-            var spelled = _typeResolver.ResolveEvaluatedType(annotation, AnnotationPosition.Value);
-            if (spelled is UnknownType)
-                return null;
-
             // Nullable/optional/result spellings keep the emitter's own mapping: the wrapper decides
             // the emitted shape, and nothing here improves on it.
-            if (annotation.IsOptional || annotation.IsCSharpNullable || annotation.IsResult)
+            var spelled = _typeResolver.ResolveEvaluatedType(annotation, AnnotationPosition.Value);
+            if (spelled is UnknownType || isWrapped)
                 return null;
 
             _semanticInfo.SetTypeTestType(lodgeOn, spelled);
@@ -556,31 +553,27 @@ internal partial class TypeChecker
     {
         refused = false;
 
+        SemanticType? decided;
+
         // Arm 1a — array interop: bare `list` against an `array[T]` subject tests the array itself, so
         // indexing the narrowed value lowers to ArrayHelpers.GetItem. Moved here from
         // ClassifyPatternClassTest so `isinstance(arr, list)` gets it too (#1708). Only the bare
         // spelling reaches here (a type-argument spelling is resolved before DecideBoundTypeTest).
         if (typeSymbol.Name == BuiltinNames.List
             && !isNameEscaped
-            && subjectType is GenericType { Name: BuiltinNames.Array } arrayScrutinee)
-        {
-            _semanticInfo.SetTypeTestType(lodgeOn, arrayScrutinee, bareSpellingShadowed: bareSpellingShadowed);
-            return arrayScrutinee;
-        }
-
-        // Arm 2 — a non-generic name is already a single closed type.
-        if (!typeSymbol.IsGeneric)
-        {
-            var closed = BuildClosedTypeTestType(typeSymbol);
-            _semanticInfo.SetTypeTestType(lodgeOn, closed, bareSpellingShadowed: bareSpellingShadowed);
-            return closed;
-        }
-
+            && subjectType is GenericType { Name: BuiltinNames.Array })
+            decided = subjectType;
+        // Arm 2 — a non-generic name is already a single closed CLR type.
+        else if (!typeSymbol.IsGeneric)
+            decided = new UserDefinedType { Symbol = typeSymbol, Name = typeSymbol.Name };
         // Arm 1b — fill the generic vector from the subject's own static type.
-        if (FillTypeArgumentsFromSubject(typeSymbol, subjectType) is { } closedGeneric)
+        else
+            decided = FillTypeArgumentsFromSubject(typeSymbol, subjectType);
+
+        if (decided != null)
         {
-            _semanticInfo.SetTypeTestType(lodgeOn, closedGeneric, bareSpellingShadowed: bareSpellingShadowed);
-            return closedGeneric;
+            _semanticInfo.SetTypeTestType(lodgeOn, decided, bareSpellingShadowed: bareSpellingShadowed);
+            return decided;
         }
 
         // A generic name the subject cannot close (`object`, a type parameter, a non-filling closed
@@ -685,16 +678,6 @@ internal partial class TypeChecker
             code: DiagnosticCodes.Semantic.OpenGenericTypeTest,
             span: at.Span ?? fallbackSpan);
     }
-
-    /// <summary>
-    /// The closed type a non-generic type-test name decides on (arm 2 of <see
-    /// cref="DecideBoundTypeTest"/>). A non-generic name is already a single closed CLR type, so this
-    /// is a plain <see cref="UserDefinedType"/> — the default-<c>object</c> vector the retired erasure
-    /// arm needed is gone (#1708). Generic names never reach here: they fill from the subject or are
-    /// refused.
-    /// </summary>
-    private static SemanticType BuildClosedTypeTestType(TypeSymbol typeSymbol)
-        => new UserDefinedType { Symbol = typeSymbol, Name = typeSymbol.Name };
 
     /// <summary>
     /// Extract a key to use for type narrowing from an expression.
