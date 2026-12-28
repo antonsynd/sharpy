@@ -13,7 +13,7 @@ NOT a plan. This is the work list `docs/process/plans/plan-273798.md` decides ov
 | `claude/sxc-c3-base` (808cabbd9) | the same with the fixture text of C3: the base that C3, the tip, is compared with |
 | `claude/sxc-join` (323bcca86) | `claude/sxc-f9` joined with the recorder's tip, for the whole-solution run |
 | `claude/sxc-l1` to `claude/sxc-l7` | the trial as it was built; history, superseded by the above |
-| `claude/sxc-ci-1` to `-52` | throwaway: recordings, gates, plants, mutants, measurements |
+| `claude/sxc-ci-1` to `-53` | throwaway: recordings, gates, plants, mutants, measurements |
 
 Fields. **Form**: what the commit does. **Sites**: line ranges @ 93e125e19 that it replaces, by script from the commit; a name `X.cs` is `src/Sharpy.Compiler/Semantic/TypeChecker.X.cs` where such a file exists, `TypeChecker.cs` is itself, any other name is a file of the compiler; "+n of this lane" counts lines that an earlier commit of the lane wrote. **Net**: product lines removed less lines added. **Differs**: what the copies did differently. **Trap**: the input or the order for which a careless form changes something. **Facts (D9)**: what a commit does near a write to `SemanticInfo`. **Census**: each edit with its D3 letter. **Scan**: what a source scan no longer sees. **Dead (D7)**: why nothing is lost. **Allocation (D8)**, **Frames (D10)**: what a commit adds. **Unseen**: what no input shows; the evidence is reading, by whom is named. **Reach**: the programs of the recorder that were written for the candidate or its mutants; the corpus reaches most of it besides. A field that is absent has nothing to say. The mutants are in the coverage file.
 
@@ -33,11 +33,11 @@ Groups 1 to 6 share no file, product or test (groups 2 and 7 each take a row out
 
 ## The gate of a commit
 
-One job per commit on GitHub, on a throwaway branch `claude/sxc-ci-<n>`, never merged; its only file is a workflow (`git show origin/claude/sxc-ci-47:.github/workflows/sxc-recorder.yml`). It records the base once, records every commit, compares each with the base, and runs the source-scanning classes and the unit tests of `Lowering/` and `Semantic/Validation/`. Base and commit are recorded at the same checkout path and with the same temporary folder, because the records contain both. The trial branches do not hold the recorder, so the job joins each commit with the recorder's tip by `git merge-tree --write-tree` and `git commit-tree`. On the lane that lands, T1 comes first and no join is needed. A commit of a stack is compared with the base, not with its parent, so a difference shows in the commit that made it and in every later one. The filter leaves out `ScopeMeaningDifferentialTests` and `InitializerDependencyDifferentialTests` (20 of 25 minutes): the whole-solution run holds them.
+One job per commit on GitHub, on a throwaway branch `claude/sxc-ci-<n>`, never merged; its only file is a workflow (`git show origin/claude/sxc-ci-47:.github/workflows/sxc-recorder.yml`). It records the base once, records every commit, compares each with the base, and runs the source-scanning classes and the unit tests of `Lowering/` and `Semantic/Validation/`. Base and commit are recorded at the same checkout path and with the same temporary folder, because the records contain both. The trial branches do not hold the recorder, so the job joins each commit with the recorder's tip by `git merge-tree --write-tree` and `git commit-tree`. On the lane that lands, T1 comes first and no join is needed. A commit of a stack is compared with the base, not with its parent, so a difference shows in the commit that made it and in every later one. The filter leaves out `ScopeMeaningDifferentialTests` and `InitializerDependencyDifferentialTests` (20 of 25 minutes): the whole-solution run holds them. It also left out, by an oversight that the verification found, `TruthinessConformanceTests` (P5.1 edits it), `LogicalResultSteerMatrixTests`, `AssignmentTargetDispatchTotalityTests`, `DeferBodyControlFlowTotalityTests` and `NarrowingFlowAnalysisTotalityTests`. These ran afterwards on every one of the 94 commits and on the base: 406 tests, all green each time (`claude/sxc-ci-53`, run 52344562865). A new gate adds them to its filter.
 
 Green is all of: `EMIT-IDENTITY ... differing=0 missing=0 problems=0` over the full input set, the scans `rc=0`, and the coverage row of the commit accounted for. A partial comparison gates nothing.
 
-**The trial's gates.** Each of the 92 commits against the base, all inputs, with the scan and census tests: 61 on recorder 7352ca26f (45,167 inputs, `claude/sxc-ci-25`, run 52244667449), P10.3 on the recorder's tip 46fcff9bd (45,171 inputs, `claude/sxc-ci-42`, run 52293051766), and the 30 that a late change of the stack touched on 46fcff9bd again (`claude/sxc-ci-47`, run 52308730230). A commit whose tree did not change kept its result; only its message, or a parent's, did. The result of each is in the coverage file, "Per commit"; C2, C3 and the whole solution are under "Whole trees" there.
+**The trial's gates.** Each of the 92 commits against the base, all inputs, with the scan and census tests: 61 on recorder 7352ca26f (45,167 inputs, `claude/sxc-ci-25`, run 52244667449), P10.3 on the recorder's tip 46fcff9bd (45,171 inputs, `claude/sxc-ci-42`, run 52293051766), and the 30 that a late change of the stack touched on 46fcff9bd again (`claude/sxc-ci-47`, run 52308730230). A commit whose tree did not change kept its result; only its message, or a parent's, did. The runs 52244667449 and 52293051766 read "cancelled" on GitHub, because jobs that a change of the stack had made useless were stopped; the job of every commit counted here succeeded. The result of each is in the coverage file, "Per commit"; C2, C3 and the whole solution are under "Whole trees" there.
 
 ## The recorder (T1)
 
@@ -113,7 +113,7 @@ C2 adds `M` on its five test files and two fixtures, C3 on seven test files and 
 
 For each scan that watches code of a candidate, the defect it looks for was planted at the base in the old place, and in the lane inside the helper and in a caller of it. Measured on GitHub, on throwaway branches: `claude/sxc-ci-11` (run 52211272085) and `claude/sxc-ci-21` (run 52218530728). 317 plants; the control without a plant is green in all 18 jobs. 304 are red with the assertion the plant aimed at, each message read; 13 are silent.
 
-**What the plants do not show.** The plants of lanes 1 to 6 ran at the tip of their own lane; seven runs, of P3.1, P4.3 and P8.2, at the candidate's own commit. Only lane 7, which starts from the merge of the six, was planted in the joined tree. The final verification repeats the whole table there.
+**What the plants do not show.** The plants of lanes 1 to 6 ran at the tip of their own lane; seven runs, of P3.1, P4.3 and P8.2, at the candidate's own commit. Only lane 7, which starts from the merge of the six, was planted in the joined tree. The final verification repeats the table there, 315 plants: two are of P11.6, which was dropped. Sixteen of the 315 no longer apply to that tree and are fitted by hand: P2.4 `lookups` helper; P3.1 `binder` and `binder2` caller (four plants); P4.3 `type` caller; P8.1 `lookup` helper; P8.2 `rawpush` and `storecount` helper; P8.8 `namedcheck` helper; P9.1 `interp` and `steer` helper; P9.2 `fresh` helper; P10.3 `withitem` helper and caller; W2 `interpolation` caller. The job prints `NOAPPLY` for such a patch and stays green, so its log is read for that word.
 
 In the table an id is a plant that is red. "-" is not planted. **Not seen** marks the nine pairs below.
 
@@ -405,7 +405,7 @@ Trial `4b30df60f` · **Net:** 27 · **Sites:** `Definitions.cs`:2734,2754-2756,2
 - **Form:** the local function `Refuse(what, problem)` writes SPY0396 for the five arms of `ValidateTypeParameterDefaultConstraints`. The texts are word for word those of the base.
 - **Differs:** the arm for a type constraint says "type" for a type parameter too (P4.4-m2); the class and the struct arm have different words (-m1, -m3).
 - **Dead (D7):** two tests for a missing default. Each of the two methods has one caller, inside `if (tp.DefaultType != null)` on the same element of the parsed list. A cached symbol, a module outside the project, a circular base or a referenced assembly gives symbols, and no symbol is read there.
-- **Allocation (D8):** none by reading: the local function is called, never made a delegate.
+- **Allocation (D8):** 40 bytes per type parameter with a default: the local function is called, never made a delegate, but it captures.
 - **Reach:** r674. Without it three of the five texts ran in no input (a skeptic, over the record of the base).
 
 ### P4.1 — The body of a property accessor or an observer
@@ -1419,9 +1419,7 @@ Not candidates yet: no skeptic has read them for that purpose. "Checked": the ci
 - `TypeChecker.Expressions.Operators.cs:3319` ("no caller yet": the builtin routes call it).
 - Two summaries on one member: `Access.Calls.cs:2823-2824`, `Access.Calls.Construction.cs:396-397`, `TypeChecker.Utilities.cs:937-943`, `TypeChecker.Statements.Patterns.cs:1571-1582`, `:1880-1887`, `SemanticInfo.cs:1677-1683`, `:2500-2501`, `TypeChecker.Expressions.Operators.cs:618-619`, and the others of slice 2's list: `Access.cs:2352-2353`, `Access.Calls.cs:3560-3561`, `:3955-3956`, `Access.Calls.Overloads.cs:1040-1041`, `:1614-1615`, `:2433-2434`, `:2926-2927`. `TypeChecker.Utilities.cs:787-797` stands over `HasRemoveNoneFact` and describes the next method.
 - `Access.Calls.cs:833-834` tells of a type-erased test. Reading: #912's erasure is retired.
-- `Semantic/TypeCheckerTests.cs:1906-1907` cites `TypeChecker.Definitions.cs:49`.
-- Tests, stale since this slice: `StoreConversionMatrixTests.cs:539` names `CheckListComprehension`, which is gone; `VoidMatchScrutineeSingleDiagnosticTests.cs:12` says that the two forms of `match` reach the policy by separate checkers; `UnionCasePatternVectorTests.cs:53` names `RecordUnionCaseHeadReference`, which is gone; `narrowing_match_expression_1502.spy:6` lets `CheckMatchExpression` read the facts, which `CheckMatchSubject` does; `N6DeclaredNameLspTests.cs:278-279` counts a call of `DeclareN6Names` for each host, and the property's accessor and observer share one.
-- `AugmentedAssignmentParityTests.cs:140`, stale at the base too: it sends the binary `??` through `ReportUnsupportedBinaryOperator`, which only assignments call. Reading, of the same kind: `RewriteScopeShadowingConformanceTests.cs:75-76`, `NameResolutionDifferentialTests.N6Consumers.cs:337-340`.
+- Stale comments in tests and fixtures: corrected by C2 and C3, see "Stale comments".
 
 ## What became of the leads
 
@@ -1505,7 +1503,7 @@ Every lead of the two lists the owner named, in their order. Places are as those
 
 | Lead | What became of it |
 |---|---|
-| `non_constructible_reference.spy:82-85` names the wrong gate | left: the fixture is an input of the recorder, and no commit touches it |
+| `non_constructible_reference.spy:82-85` names the wrong gate | corrected by C2 (fc2e08ad1), lines 84-85 |
 | `StoreSeamConformanceTests.cs:79` names a method that does not exist | left: the row is still there after the slice |
 | `TypeChecker.Expressions.cs:954-961`, a summary above the wrong method | P7.2 (5d5851a46) |
 | the summary of `CheckNoneLiteral` | P7.3 (092c90804): the method is gone |

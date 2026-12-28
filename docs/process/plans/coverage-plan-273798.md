@@ -7,7 +7,7 @@ NOT a plan. For every trial commit of `docs/process/plans/plan-273798.md`: what 
 - **Coverage.** One full record of the base 93e125e19 under line coverage with the recorder at 7352ca26f: 45,167 inputs, `problems=0`, `unanswered=8` (run 52244644636, `claude/sxc-ci-26`), and one of the tip with the recorder at 46fcff9bd, 45,171 inputs (run 52308728380, `claude/sxc-ci-49`; the one problem it counts is the input that the base never answers and the tip does). A *statement* is a range of the coverage tool that touches a base line which the commit deletes or changes; at the tip, one that touches a line the slice wrote. 46fcff9bd adds four inputs for two statements of the tip (P4.3) and changes nothing else.
 - **Gate.** One job per commit compares a full record with that of the base: `differing/missing/problems` (run 52244667449, `claude/sxc-ci-25`, recorder 7352ca26f, 45,167 inputs, 17,802 units). P10.3 and the 30 commits that a late change of the stack touched ran on 46fcff9bd, 45,171 inputs (runs 52293051766, `claude/sxc-ci-42`, and 52308730230, `claude/sxc-ci-47`). The four inputs of 46fcff9bd were compared for the commits of `Definitions.cs`' events too (run 52258984468, `claude/sxc-ci-29`): 0/0/0.
 - **Unanswered.** Eight inputs on which the base never finishes; from P13.5 on it is seven, because the tip answers one (notes, "What cannot be seen").
-- **Scans.** The source-scanning classes and the unit tests of `Lowering/` and `Semantic/Validation/`, in the same job. The filter leaves out `ScopeMeaningDifferentialTests` and `InitializerDependencyDifferentialTests` (20 minutes); the whole solution ran them once.
+- **Scans.** The source-scanning classes and the unit tests of `Lowering/` and `Semantic/Validation/`, in the same job. The filter leaves out `ScopeMeaningDifferentialTests` and `InitializerDependencyDifferentialTests` (20 minutes); the whole solution ran them once. Five more classes that it had left out, `TruthinessConformanceTests` (P5.1 edits it), `LogicalResultSteerMatrixTests`, `AssignmentTargetDispatchTotalityTests`, `DeferBodyControlFlowTotalityTests` and `NarrowingFlowAnalysisTotalityTests`, ran on their own on the base and on every one of the 94 commits: 406 of 406 passed each time (run 52344562865, `claude/sxc-ci-53`).
 - **Mutants.** Each is one commit on its candidate's trial commit, joined with the recorder, on CI. It records five legs and, if they show nothing, everything. How each verdict was reached is above the table.
 - **Shas** are those of `claude/sxc-f1` to `claude/sxc-f9`.
 
@@ -597,9 +597,9 @@ First run: `claude/sxc-ci-22` (run 52234711429) with the recorder at b08e3ac12, 
 | W6-m1 | a parent field read through super() is reported at the super() node (span only) | shapes/name-enums-super/edited | diagnostics | 7 (full) | ci-22 |
 | W6-m2 | a wrong dict key gets another code | a/collections/dict_key_refuse_bool_1620 | diagnostics | 5 | ci-22 |
 | W6-m3 | super() in a regular method is reported at the member access (span only) | r217_property_called_like_a_method | diagnostics, _errorRecoveryNodes | 2 | ci-22 |
-| S2-G4.4 | the count of optional parameters may be negative: "2 to 1" | shapes/path-oneg-call/edited | diagnostics | 7 | ci-41 |
 | S2-G1.1 | the look-up of a field on the ancestor is gone | shapes/name-enums-field-nested/edited | diagnostics, CompilationUnit.Phase | 4 | ci-41 |
 | S2-G4.3 | the loop over a cached variadic function type has no exit | shapes/path-v5-call/edited | diagnostics, failures | 7 | ci-41 |
+| S2-G4.4 | the count of optional parameters may be negative: "2 to 1" | shapes/path-oneg-call/edited | diagnostics | 7 | ci-41 |
 
 ## Stack depth (D10)
 
