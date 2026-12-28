@@ -1208,7 +1208,7 @@ internal partial class TypeChecker
             classSymbol, ownTypeArguments, SemanticBinding, _typeResolver))
         {
             var interfaceDef = iface.Definition;
-            var interfaceType = InstantiatedInterfaceType(interfaceDef, iface.TypeArguments);
+            var interfaceType = InstantiatedTypeOf(iface);
 
             // interface type-parameter name -> the argument the base clause composed for it.
             var typeParamMap = new Dictionary<string, SemanticType>(StringComparer.Ordinal);
@@ -1280,18 +1280,6 @@ internal partial class TypeChecker
         if (specs.Count > 0)
             SemanticBinding.SetSelfInterfaceBridges(classSymbol, specs);
     }
-
-    /// <summary>The <see cref="SemanticType"/> form of an interface instantiation.</summary>
-    private static SemanticType InstantiatedInterfaceType(
-        TypeSymbol definition, IReadOnlyList<SemanticType> typeArguments)
-        => typeArguments.Count > 0
-            ? new GenericType
-            {
-                Name = definition.Name,
-                TypeArguments = typeArguments.ToList(),
-                GenericDefinition = definition
-            }
-            : new UserDefinedType { Name = definition.Name, Symbol = definition };
 
     /// <summary>
     /// The method implementing an interface member, found on the class itself or, when inherited,
