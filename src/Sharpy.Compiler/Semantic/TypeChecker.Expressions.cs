@@ -309,20 +309,9 @@ internal partial class TypeChecker
                 }
             }
 
-            var newSymbol = new VariableSymbol
-            {
-                Name = modArg.InlineName,
-                Kind = SymbolKind.Variable,
-                Type = bindingType,
-                IsConstant = false,
-                IsNameBacktickEscaped = modArg.IsNameBacktickEscaped,
-                DeclarationLine = modArg.Argument.LineStart,
-                DeclarationColumn = modArg.Argument.ColumnStart,
-                NameDeclarationLine = modArg.Argument.LineStart,
-                NameDeclarationColumn = modArg.Argument.ColumnStart,
-                DeclarationSpan = modArg.Span,
-                DeclaringFilePath = _currentFilePath
-            };
+            var newSymbol = NewVariable(modArg.InlineName, modArg.IsNameBacktickEscaped, bindingType,
+                modArg.Argument.LineStart, modArg.Argument.ColumnStart, modArg.Span,
+                nameLine: modArg.Argument.LineStart, nameColumn: modArg.Argument.ColumnStart);
             _symbolTable.Define(newSymbol);
             if (modArg.IsLet)
                 RecordLetBinding(newSymbol);
@@ -1022,20 +1011,8 @@ internal partial class TypeChecker
             }
         }
 
-        var newSymbol = new VariableSymbol
-        {
-            Name = walrus.Target,
-            Kind = SymbolKind.Variable,
-            Type = bindingType,
-            IsConstant = false,
-            IsNameBacktickEscaped = walrus.IsNameBacktickEscaped,
-            DeclarationLine = walrus.LineStart,
-            DeclarationColumn = walrus.ColumnStart,
-            NameDeclarationLine = walrus.LineStart,
-            NameDeclarationColumn = walrus.ColumnStart,
-            DeclarationSpan = walrus.Span,
-            DeclaringFilePath = _currentFilePath
-        };
+        var newSymbol = NewVariable(walrus.Target, walrus.IsNameBacktickEscaped, bindingType, walrus,
+            walrus.LineStart, walrus.ColumnStart);
         _symbolTable.Define(newSymbol);
         RecordExpressionBinding(walrus, newSymbol, predecessor, bindingType);
         _semanticInfo.SetWalrusSymbol(walrus, newSymbol);
