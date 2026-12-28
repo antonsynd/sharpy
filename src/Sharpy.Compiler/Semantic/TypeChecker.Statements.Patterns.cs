@@ -203,18 +203,7 @@ internal partial class TypeChecker
                         break;
                     }
 
-                    var newSymbol = new VariableSymbol
-                    {
-                        Name = binding.Name.Name,
-                        Kind = SymbolKind.Variable,
-                        Type = scrutineeType,
-                        IsConstant = false,
-                        DeclarationLine = binding.LineStart,
-                        DeclarationColumn = binding.ColumnStart,
-                        NameDeclarationLine = binding.Name.LineStart,
-                        NameDeclarationColumn = binding.Name.ColumnStart,
-                        AccessLevel = AccessLevel.Public
-                    };
+                    var newSymbol = NewCapture(binding.Name, scrutineeType);
 
                     _symbolTable.Define(newSymbol);
                     SemanticBinding.SetVariableType(newSymbol, scrutineeType);
@@ -660,6 +649,25 @@ internal partial class TypeChecker
     }
 
     /// <summary>
+    /// The variable a capture, a flat tuple target or a comprehension target binds. It carries no span,
+    /// file or name end, unlike the symbol of a statement's declaration, and only the comprehension
+    /// passes the escape of the name.
+    /// </summary>
+    private static VariableSymbol NewCapture(Identifier name, SemanticType type, bool isNameBacktickEscaped = false)
+        => new()
+        {
+            Name = name.Name,
+            Kind = SymbolKind.Variable,
+            Type = type,
+            AccessLevel = AccessLevel.Public,
+            IsNameBacktickEscaped = isNameBacktickEscaped,
+            DeclarationLine = name.LineStart,
+            DeclarationColumn = name.ColumnStart,
+            NameDeclarationLine = name.LineStart,
+            NameDeclarationColumn = name.ColumnStart
+        };
+
+    /// <summary>
     /// Binds a capture the or-pattern seam just REFUSED, so the refusal is the only diagnostic the
     /// program gets. Without it the case body read an unbound name and SPY0359 arrived with a
     /// SPY0200 "undefined identifier" behind it, pointing the reader at the body instead of the
@@ -671,18 +679,7 @@ internal partial class TypeChecker
         if (_symbolTable.CurrentScope.Lookup(binding.Name.Name, searchParent: false) != null)
             return;
 
-        var recovery = new VariableSymbol
-        {
-            Name = binding.Name.Name,
-            Kind = SymbolKind.Variable,
-            Type = scrutineeType,
-            IsConstant = false,
-            DeclarationLine = binding.LineStart,
-            DeclarationColumn = binding.ColumnStart,
-            NameDeclarationLine = binding.Name.LineStart,
-            NameDeclarationColumn = binding.Name.ColumnStart,
-            AccessLevel = AccessLevel.Public
-        };
+        var recovery = NewCapture(binding.Name, scrutineeType);
 
         _symbolTable.Define(recovery);
         SemanticBinding.SetVariableType(recovery, scrutineeType);
@@ -717,18 +714,7 @@ internal partial class TypeChecker
             capturedType = patternType;
         }
 
-        var newSymbol = new VariableSymbol
-        {
-            Name = asPattern.Name.Name,
-            Kind = SymbolKind.Variable,
-            Type = capturedType,
-            IsConstant = false,
-            DeclarationLine = asPattern.Name.LineStart,
-            DeclarationColumn = asPattern.Name.ColumnStart,
-            NameDeclarationLine = asPattern.Name.LineStart,
-            NameDeclarationColumn = asPattern.Name.ColumnStart,
-            AccessLevel = AccessLevel.Public
-        };
+        var newSymbol = NewCapture(asPattern.Name, capturedType);
 
         _symbolTable.Define(newSymbol);
         SemanticBinding.SetVariableType(newSymbol, capturedType);
@@ -1640,18 +1626,7 @@ internal partial class TypeChecker
 
                 // In Sharpy, tuple unpacking creates new variable versions
                 // Create/redefine with inferred type from tuple element
-                var newSymbol = new VariableSymbol
-                {
-                    Name = tupleTargetId.Name,
-                    Kind = SymbolKind.Variable,
-                    Type = elementType,
-                    IsConstant = false,
-                    DeclarationLine = tupleTargetId.LineStart,
-                    DeclarationColumn = tupleTargetId.ColumnStart,
-                    NameDeclarationLine = tupleTargetId.LineStart,
-                    NameDeclarationColumn = tupleTargetId.ColumnStart,
-                    AccessLevel = AccessLevel.Public
-                };
+                var newSymbol = NewCapture(tupleTargetId, elementType);
                 _symbolTable.Define(newSymbol);
                 if (introduces)
                     RecordLetBinding(newSymbol);
