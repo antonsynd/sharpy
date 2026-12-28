@@ -323,11 +323,10 @@ public partial class NameResolutionDifferentialTests
     private static readonly string[] NarrowingPolarities = { "then", "else", "early exit" };
 
     /// <summary>The narrowing axis's expression route (verify pass 2's F-C): every call of <c>TypeNarrowingContext.ApplyNarrowings</c> in the compiler, keyed
-    /// <c>file:Method</c> with an ordinal past the first (<see cref="ApplyNarrowingsSites"/>), mapped to the narrowing whose read it scopes. A site the
+    /// <c>file:Method</c> with an ordinal past the first (<see cref="ApplyNarrowingsSites"/>), mapped to the narrowings whose read it scopes. A site the
     /// compiler gains is red until it has a row.</summary>
     internal static readonly IReadOnlyDictionary<string, RosterEntry<N6Narrowing>> N6NarrowingRouteSources = Roster.Map(
-        ("TypeChecker.Expressions.Operators.cs:CheckBooleanAndOp", Roster.To(N6Narrowing.AndRight)),
-        ("TypeChecker.Expressions.Operators.cs:CheckBooleanOrOp", Roster.To(N6Narrowing.OrRight)),
+        ("TypeChecker.Expressions.Operators.cs:CheckBooleanOp", Roster.To(N6Narrowing.AndRight, N6Narrowing.OrRight)),
         ("TypeChecker.Expressions.Operators.cs:CheckConditionalExpression", Roster.To(N6Narrowing.TernaryThen)),
         ("TypeChecker.Expressions.Operators.cs:CheckConditionalExpression#2", Roster.To(N6Narrowing.TernaryElse)));
 
@@ -1288,7 +1287,7 @@ public partial class NameResolutionDifferentialTests
         problems.AddRange(Roster.TotalityProblems("N6TypeBodyStoreForm ← TypeBodyStoreForms", Enum.GetValues<N6TypeBodyStoreForm>(), Roster.ImageOf(TypeBodyStoreForms)));
         AssertNoProblems(problems, "every axis of the consumer product is the image of a compiler enumeration or a closed literal set");
 
-        ApplyNarrowingsSites.Value.Should().HaveCount(4, "measured @ 25462ae26: the and / or right operands and the conditional's two branches");
+        ApplyNarrowingsSites.Value.Should().HaveCount(3, "the right operand of and / or (one site) and the conditional's two branches");
         N6UseSites.Value.Should().HaveCount(14, "measured @ 25462ae26: fourteen Use calls, one per walker section");
     }
 
