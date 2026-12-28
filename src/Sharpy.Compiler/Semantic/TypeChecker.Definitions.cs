@@ -338,7 +338,7 @@ internal partial class TypeChecker
 
         // Mark generator/async metadata and wrap return types
         ProcessGeneratorMetadata(functionDef, functionSymbol, isGenerator);
-        ProcessAsyncMetadata(functionDef, functionSymbol, isGenerator);
+        ProcessAsyncMetadata(functionDef, isGenerator);
 
         // Mark memoization decorator metadata (@lru_cache, @cache)
         ProcessCacheMetadata(functionDef, functionSymbol);
@@ -384,10 +384,7 @@ internal partial class TypeChecker
             }
             else
             {
-                // Find the method in the class's Methods list by name and line number
-                var classMethod = _currentClass.Methods
-                    .FirstOrDefault(m => m.Name == functionDef.Name && m.DeclarationLine == functionDef.LineStart);
-                if (classMethod != null)
+                if (OwnMethodOf(functionDef) is { } classMethod)
                     return classMethod;
 
                 // Not found in class methods — this is a nested function inside a class method.
@@ -412,13 +409,22 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// The symbol the generator/async/cache metadata passes mark, when the def is not a method of the
-    /// current class: the symbol declared for this def (<see cref="LookupFunctionSymbol"/>) — never a
-    /// same-named symbol it did not declare (#2250). A constructor is not a target: these passes never
-    /// reached one by name, and <see cref="LookupFunctionSymbol"/>'s constructor arm must not make them.
+    /// The method of the current class declared AT this def, by name and line: null outside a class, and for a def
+    /// nested in a method's body or in a block. It is read from the class's Methods because the checker's class scope
+    /// is a new one, in which no method's name is defined.
+    /// </summary>
+    private FunctionSymbol? OwnMethodOf(FunctionDef functionDef)
+        => _currentClass?.Methods.FirstOrDefault(m => m.Name == functionDef.Name && m.DeclarationLine == functionDef.LineStart);
+
+    /// <summary>
+    /// The symbol the generator/async/cache metadata passes mark: the symbol declared for this def
+    /// (<see cref="LookupFunctionSymbol"/>) — never a same-named symbol it did not declare, such as a master
+    /// builtin (#2250). A constructor is asked of the class's Methods, which hold it too.
     /// </summary>
     private FunctionSymbol? LookupMetadataTarget(FunctionDef functionDef)
-        => _currentClass != null && functionDef.Name == DunderNames.Init ? null : LookupFunctionSymbol(functionDef);
+        => _currentClass != null && functionDef.Name == DunderNames.Init
+            ? OwnMethodOf(functionDef)
+            : LookupFunctionSymbol(functionDef);
 
     /// <summary>
     /// True when <paramref name="symbol"/> is the symbol declared for <paramref name="functionDef"/>
@@ -883,15 +889,7 @@ internal partial class TypeChecker
         if (functionSymbol == null)
             return;
 
-        // For class methods, look up the current symbol from the TypeSymbol's Methods list,
-        // because the TypeChecker creates a new class scope (NameResolver's scope was popped),
-        // so the symbol table doesn't contain the method. The Methods list has the
-        // updatedSymbol (from the return type update), which is also the same
-        // reference stored in ProtocolMethods/OperatorMethods.
-        // Otherwise the symbol declared for this def (LookupMetadataTarget) — never a same-named
-        // symbol the def did not declare, such as a master builtin (#2250).
-        var currentSymbol = _currentClass?.Methods.FirstOrDefault(m => m.Name == functionDef.Name && m.DeclarationLine == functionDef.LineStart)
-            ?? LookupMetadataTarget(functionDef);
+        var currentSymbol = LookupMetadataTarget(functionDef);
         Debug.Assert(currentSymbol != null, $"Generator function '{functionDef.Name}' not found in Methods list or SymbolTable");
         if (currentSymbol != null)
             ApplyGeneratorSignature(currentSymbol, functionDef);
@@ -901,16 +899,14 @@ internal partial class TypeChecker
     /// Mark async metadata on the function and wrap the return type in TaskType.
     /// Async generators skip Task wrapping since their type is already IAsyncEnumerable&lt;T&gt;.
     /// </summary>
-    private void ProcessAsyncMetadata(FunctionDef functionDef, FunctionSymbol? functionSymbol, bool isGenerator)
+    private void ProcessAsyncMetadata(FunctionDef functionDef, bool isGenerator)
     {
         // Skip if not async or if async was used in an invalid context (async __init__)
         // to avoid emitting broken C# (e.g., async constructor).
         if (!functionDef.IsAsync || functionDef.Name == DunderNames.Init)
             return;
 
-        var asyncSymbol = _currentClass?.Methods.FirstOrDefault(m => m.Name == functionDef.Name && m.DeclarationLine == functionDef.LineStart)
-            ?? LookupMetadataTarget(functionDef);
-        if (asyncSymbol != null)
+        if (LookupMetadataTarget(functionDef) is { } asyncSymbol)
             ApplyAsyncSignature(asyncSymbol, isGenerator);
     }
 
@@ -929,11 +925,7 @@ internal partial class TypeChecker
         if (!isCached)
             return;
 
-        // Look up the current symbol the same way ProcessGeneratorMetadata/ProcessAsyncMetadata do,
-        // because the TypeChecker class scope is already popped at this point.
-        var currentSymbol = _currentClass?.Methods.FirstOrDefault(m =>
-                m.Name == functionDef.Name && m.DeclarationLine == functionDef.LineStart)
-            ?? LookupMetadataTarget(functionDef);
+        var currentSymbol = LookupMetadataTarget(functionDef);
         if (currentSymbol == null)
             return;
 
@@ -961,16 +953,9 @@ internal partial class TypeChecker
         if (_currentClass is not { TypeKind: TypeKind.Class })
             return;
 
-        // Re-look up the post-update method symbol from the class Methods list (the reference
-        // passed into CheckFunction is stale after UpdateFunctionSymbol's `with` replacement),
-        // mirroring ProcessGeneratorMetadata/ProcessAsyncMetadata/ProcessCacheMetadata.
-        var currentSymbol = _currentClass.Methods.FirstOrDefault(m =>
-            m.Name == functionDef.Name && m.DeclarationLine == functionDef.LineStart);
-        if (currentSymbol == null)
-            return;
-
-        if (FindClrOverrideTarget(functionDef) != null)
-            SemanticBinding.MarkOverridesClrBaseMember(currentSymbol);
+        // The class's own method only, never LookupMetadataTarget: a nested def overrides nothing.
+        if (OwnMethodOf(functionDef) is { } method && FindClrOverrideTarget(functionDef) != null)
+            SemanticBinding.MarkOverridesClrBaseMember(method);
     }
 
     /// <summary>
