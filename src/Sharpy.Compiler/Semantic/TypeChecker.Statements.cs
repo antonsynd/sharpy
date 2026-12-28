@@ -221,41 +221,12 @@ internal partial class TypeChecker
                 && inferredType is not UnknownType
                 && !IsAssignable(inferredType, storeTarget))
             {
-                // R-T: when the target is narrowed and the declared type is a wrapper,
-                // classify against the payload first — a payload-accepted value re-wraps.
-                var payloadType = storeTarget is OptionalType opt ? opt.UnderlyingType
-                    : storeTarget is NullableType { IsValueType: true } nt ? nt.UnderlyingType
-                    : (SemanticType?)null;
-
                 // R-TA (plan-4f7aad D3): a declared binding is never narrowed, so its store is judged against the
                 // declared wrapper, as an un-narrowed store is.
-                if (payloadType != null
-                    && NarrowsBinding(storePredecessor)
-                    && HasRemoveNoneFact(targetId.Name)
-                    && (IsAssignable(inferredType, payloadType)
-                        || IsAcceptedVerdict(ClassifyStore(StorePosition.PlainStore, assignment.Value, inferredType, payloadType))))
-                {
-                    // The payload type on the rebinding is the store-wrap fact: the lowering pass
-                    // derives IrOptionalStoreWrap from it (P82 #2443).
-                    inferredType = ClassifyStore(StorePosition.PlainStore, assignment.Value, inferredType, payloadType) switch
-                    {
-                        StoreVerdict.AcceptedFloat32Narrowing => SemanticType.Float32,
-                        StoreVerdict.AcceptedDecimalNarrowing => SemanticType.Decimal,
-                        _ => payloadType,
-                    };
-                }
-                else
-                {
-                    if (!CheckStore(StorePosition.PlainStore, assignment.Value, inferredType, storeTarget,
-                            assignment, assignment.Span))
-                        return;
-                    inferredType = ClassifyStore(StorePosition.PlainStore, assignment.Value, inferredType, storeTarget) switch
-                    {
-                        StoreVerdict.AcceptedFloat32Narrowing => SemanticType.Float32,
-                        StoreVerdict.AcceptedDecimalNarrowing => SemanticType.Decimal,
-                        _ => storeTarget,
-                    };
-                }
+                if (RebindingTypeOfStore(StorePosition.PlainStore, assignment.Value, inferredType, storeTarget,
+                        NarrowsBinding(storePredecessor) && HasRemoveNoneFact(targetId.Name), assignment) is not { } versionType)
+                    return;
+                inferredType = versionType;
             }
 
             // Create a new variable symbol with the inferred type (or redefine existing)
@@ -868,6 +839,39 @@ internal partial class TypeChecker
         return reached is { IsConstant: true }
             ? new StatementStoreBinding(null, reached)
             : new StatementStoreBinding(reached, null);
+    }
+
+    /// <summary>
+    /// The type a rebinding's version takes from a value its declared slot does not directly admit, or null when the
+    /// store was refused, which <see cref="CheckStore"/> reported at <paramref name="reportAt"/>. R-T: a wrapper slot whose
+    /// target is <paramref name="narrowed"/> is asked for its payload first, and a payload-accepted value re-wraps: the
+    /// payload type on the rebinding is the wrap fact the lowering pass reads (P82 #2443).
+    /// </summary>
+    private SemanticType? RebindingTypeOfStore(
+        StorePosition position, Expression? value, SemanticType valueType, SemanticType declaredType,
+        bool narrowed, Node reportAt)
+    {
+        var payloadType = declaredType switch
+        {
+            OptionalType optional => optional.UnderlyingType,
+            NullableType { IsValueType: true } nullable => nullable.UnderlyingType,
+            _ => null,
+        };
+        if (narrowed && payloadType != null
+            && (IsAssignable(valueType, payloadType)
+                || IsAcceptedVerdict(ClassifyStore(position, value, valueType, payloadType))))
+            return VersionType(ClassifyStore(position, value, valueType, payloadType), payloadType);
+
+        return CheckStore(position, value, valueType, declaredType, reportAt, reportAt.Span)
+            ? VersionType(ClassifyStore(position, value, valueType, declaredType), declaredType)
+            : null;
+
+        static SemanticType VersionType(StoreVerdict verdict, SemanticType slotType) => verdict switch
+        {
+            StoreVerdict.AcceptedFloat32Narrowing => SemanticType.Float32,
+            StoreVerdict.AcceptedDecimalNarrowing => SemanticType.Decimal,
+            _ => slotType,
+        };
     }
 
     /// <summary>
