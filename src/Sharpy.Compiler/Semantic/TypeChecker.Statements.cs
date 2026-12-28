@@ -498,53 +498,13 @@ internal partial class TypeChecker
                 }
             }
 
-            // Record operator lowering for augmented assignments (#1623).
-            if (assignment.Operator == AssignmentOperator.SlashAssign
-                && ClassifyTrueDivision(targetType, valueType, resultType, assignment.Value, ConstantLookup) is { } divisionKind)
+            // Record the operator lowering (#1623), from the ONE classifier the binary site uses: target is
+            // the left operand, value the right.
+            if (TypeInferenceService.AssignmentOperatorToBinaryOperator(assignment.Operator) is { } loweredOp
+                && ClassifyArithmeticLowering(loweredOp, targetType, valueType, resultType, assignment.Value,
+                    powerLeftType: targetType, powerRightType: valueType) is { } loweringKind)
             {
-                _semanticInfo.SetOperatorLowering(assignment, new OperatorLowering(divisionKind));
-            }
-
-            if (assignment.Operator is AssignmentOperator.LeftShiftAssign or AssignmentOperator.RightShiftAssign
-                && TypeUtils.IsInteger(valueType) && valueType != SemanticType.Int
-                && targetType is not UserDefinedType and not GenericType)
-            {
-                _semanticInfo.SetOperatorLowering(assignment,
-                    new OperatorLowering(OperatorLoweringKind.ShiftCountCastToInt));
-            }
-
-            // `x *= n` reads the same string-repeat tag family as the binary form (#1623): the
-            // target is the string (StrLeft) or the count (StrRight — refused above as a str
-            // result assigned to a non-str target, but classified identically all the same).
-            if (assignment.Operator == AssignmentOperator.StarAssign && targetType == SemanticType.Str)
-            {
-                _semanticInfo.SetOperatorLowering(assignment,
-                    new OperatorLowering(OperatorLoweringKind.StringRepeatStrLeft));
-            }
-            else if (assignment.Operator == AssignmentOperator.StarAssign && valueType == SemanticType.Str)
-            {
-                _semanticInfo.SetOperatorLowering(assignment,
-                    new OperatorLowering(OperatorLoweringKind.StringRepeatStrRight));
-            }
-
-            if (assignment.Operator == AssignmentOperator.PowerAssign
-                && ClassifyIntegerPower(targetType, valueType) is { } powKind)
-            {
-                _semanticInfo.SetOperatorLowering(assignment, new OperatorLowering(powKind));
-            }
-
-            // `//=` and `%=` read the same tags as their binary forms, from the ONE classifier
-            // the binary site uses (#1658) — target is the left operand, value the right.
-            var flooredOp = assignment.Operator switch
-            {
-                AssignmentOperator.DoubleSlashAssign => BinaryOperator.FloorDivide,
-                AssignmentOperator.PercentAssign => BinaryOperator.Modulo,
-                _ => (BinaryOperator?)null,
-            };
-            if (flooredOp is { } floored
-                && ClassifyFlooredArithmetic(floored, targetType, valueType) is { } flooredKind)
-            {
-                _semanticInfo.SetOperatorLowering(assignment, new OperatorLowering(flooredKind));
+                _semanticInfo.SetOperatorLowering(assignment, new OperatorLowering(loweringKind));
             }
 
             if (narrowTo != null)
