@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
+using Sharpy.Compiler.Semantic.Validation;
 using Sharpy.Compiler.Text;
 
 namespace Sharpy.Compiler.Semantic;
@@ -774,27 +775,10 @@ internal partial class TypeChecker
         // target is the binder above; every other part of the target is walked as the expression it is.
         void VisitTargetReceivers(Expression target, bool inComprehension)
         {
-            switch (target)
+            foreach (var leaf in TargetLeaves(target))
             {
-                case Identifier:
-                    return;
-                case TupleLiteral tuple:
-                    foreach (var element in tuple.Elements)
-                        VisitTargetReceivers(element, inComprehension);
-                    return;
-                case ListLiteral list:
-                    foreach (var element in list.Elements)
-                        VisitTargetReceivers(element, inComprehension);
-                    return;
-                case Parenthesized parenthesized:
-                    VisitTargetReceivers(parenthesized.Expression, inComprehension);
-                    return;
-                case StarExpression star:
-                    VisitTargetReceivers(star.Operand, inComprehension);
-                    return;
-                default:
-                    Visit(target, inComprehension);
-                    return;
+                if (leaf is not Identifier)
+                    Visit(leaf, inComprehension);
             }
         }
 
@@ -808,33 +792,11 @@ internal partial class TypeChecker
     }
 
     /// <summary>The identifiers a binder's target names: a name, or each name of a tuple, list, star or parenthesized target.</summary>
-    private static IEnumerable<Identifier> TargetIdentifiers(Expression target)
-    {
-        switch (target)
-        {
-            case Identifier id:
-                yield return id;
-                break;
-            case TupleLiteral tuple:
-                foreach (var element in tuple.Elements)
-                    foreach (var id in TargetIdentifiers(element))
-                        yield return id;
-                break;
-            case ListLiteral list:
-                foreach (var element in list.Elements)
-                    foreach (var id in TargetIdentifiers(element))
-                        yield return id;
-                break;
-            case Parenthesized parenthesized:
-                foreach (var id in TargetIdentifiers(parenthesized.Expression))
-                    yield return id;
-                break;
-            case StarExpression star:
-                foreach (var id in TargetIdentifiers(star.Operand))
-                    yield return id;
-                break;
-        }
-    }
+    private static IEnumerable<Identifier> TargetIdentifiers(Expression target) => TargetLeaves(target).OfType<Identifier>();
+
+    /// <summary>The leaves of a binder's target, in source order: each name, and each part that is no name.</summary>
+    private static IEnumerable<Expression> TargetLeaves(Expression target)
+        => InitializerCycleValidator.StoreTargetParts(target) is { } parts ? parts.SelectMany(TargetLeaves) : [target];
 
     /// <summary>A declaration refusal spells the name as written: an escaped one keeps its backticks.</summary>
     private static string Spelled(DeclaredName declared) =>
