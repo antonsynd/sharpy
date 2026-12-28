@@ -63,12 +63,8 @@ internal partial class TypeChecker
     /// </summary>
     private void CheckGuardCondition(Expression guard)
     {
-        var (testable, guardType) = CheckTruthinessTest(guard);
-        if (!testable)
-        {
-            ReportNotTruthTestable(guard, guardType, "Guard condition must be a boolean expression",
-                code: DiagnosticCodes.Semantic.ConditionNotBoolean);
-        }
+        ReportNotTruthTestable(guard, CheckTruthinessTest(guard), "Guard condition must be a boolean expression",
+            code: DiagnosticCodes.Semantic.ConditionNotBoolean);
     }
 
     /// <summary>
