@@ -566,17 +566,6 @@ internal partial class TypeChecker
         using (ScopedValue.Push(ref _currentIterationSource, forClause.Iterator))
             iterType = CheckExpression(forClause.Iterator);
 
-        // Enum type used as iterable in comprehension: `[c.name for c in Color]`
-        if (iterType is UnknownType && forClause.Iterator is Identifier enumId)
-        {
-            var sym = _symbolTable.Lookup(enumId.Name);
-            if (sym is TypeSymbol { TypeKind: TypeKind.Enum } enumTypeSym)
-            {
-                iterType = new UserDefinedType { Name = enumTypeSym.Name, Symbol = enumTypeSym };
-                _semanticInfo.SetExpressionType(forClause.Iterator, iterType);
-            }
-        }
-
         var elemType = RecordIterationSourceFacts(
             forClause.Iterator, iterType, "comprehension iterator");
 
