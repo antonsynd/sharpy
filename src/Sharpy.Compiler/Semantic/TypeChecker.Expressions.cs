@@ -1169,24 +1169,7 @@ internal partial class TypeChecker
 
     private SemanticType CheckMatchExpression(MatchExpression matchExpr)
     {
-        // The subject gets the same #1370 treatment as the statement form's: a Cast lowering here
-        // makes the emitted switch EXPRESSION statically total, and the trailing `case _` arm draws
-        // CS8510 instead of CS0162 — same defect, different diagnostic.
-        //
-        // Resolve the subject against the facts at its evaluation point, exactly as CheckMatch does
-        // for a statement's subject (#1299). The CFG now records match-EXPRESSION subjects too
-        // (#1502, ControlFlowGraphBuilder.CollectMatchExpressionSubjects), so FactsBeforeBranch
-        // returns the recorded out-set — the `??` fallback is safe rather than clearing the facts the
-        // subject inherits (the mutation-proven trap this comment used to forbid). The `??` remains
-        // load-bearing where there is no flow analysis (module body). CheckStatement's finally
-        // restores _currentFacts.
-        _currentFacts = _narrowingFlow?.FactsBeforeBranch(matchExpr.Scrutinee) ?? _currentFacts;
-
-        SemanticType scrutineeType;
-        using (ScopedValue.Push(ref _matchSubjectOperand, UnwrapParenthesized(matchExpr.Scrutinee)))
-            scrutineeType = CheckExpression(matchExpr.Scrutinee);
-
-        scrutineeType = ApplyVoidScrutineePolicy(matchExpr.Scrutinee, scrutineeType);
+        var scrutineeType = CheckMatchSubject(matchExpr.Scrutinee);
 
         SemanticType? resultType = null;
         var raisingArms = 0;
