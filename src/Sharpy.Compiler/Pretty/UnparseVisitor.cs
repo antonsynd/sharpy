@@ -815,7 +815,7 @@ internal sealed partial class UnparseVisitor : AstVisitor
 
     #region Operator text
 
-    private static string BinaryOperatorText(BinaryOperator op)
+    internal static string BinaryOperatorText(BinaryOperator op)
     {
         return op switch
         {

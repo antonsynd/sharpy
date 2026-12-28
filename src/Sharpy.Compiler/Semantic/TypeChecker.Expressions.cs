@@ -34,7 +34,7 @@ internal partial class TypeChecker
             StringLiteral sl => CheckStringLiteral(sl),
             BytesLiteralExpression bytesLit => CheckBytesLiteral(bytesLit),
             BooleanLiteral => SemanticType.Bool,
-            NoneLiteral noneLiteral => CheckNoneLiteral(noneLiteral),
+            NoneLiteral => SemanticType.Void,
             Identifier id => CheckIdentifier(id),
             BinaryOp binOp => CheckBinaryOp(binOp),
             UnaryOp unOp => CheckUnaryOp(unOp),
@@ -43,13 +43,11 @@ internal partial class TypeChecker
             MemberAccess memberAccess => CheckMemberAccess(memberAccess),
             IndexAccess indexAccess => CheckIndexAccess(indexAccess),
             FunctionCall call => CheckFunctionCall(call),
-            ListLiteral list => CheckListLiteral(list),
+            ListLiteral or SetLiteral => CheckListOrSetLiteral(expr),
             DictLiteral dict => CheckDictLiteral(dict),
-            SetLiteral set => CheckSetLiteral(set),
             TupleLiteral tuple => CheckTupleLiteral(tuple),
             GeneratorExpression genExpr => CheckGeneratorExpression(genExpr),
-            ListComprehension listComp => CheckListComprehension(listComp),
-            SetComprehension setComp => CheckSetComprehension(setComp),
+            ListComprehension or SetComprehension => CheckListOrSetComprehension(expr),
             DictComprehension dictComp => CheckDictComprehension(dictComp),
             DictSpreadComprehension dictSpreadComp => CheckDictSpreadComprehension(dictSpreadComp),
             ConditionalExpression cond => CheckConditionalExpression(cond),
@@ -86,9 +84,7 @@ internal partial class TypeChecker
         {
             AddError(
                 $"a generic function reference must be called; '{genericFnRef.FunctionSymbol.Name}[...]' cannot be used as a value",
-                expr.LineStart, expr.ColumnStart,
-                code: DiagnosticCodes.Semantic.GenericFunctionReferenceNotCalled,
-                span: expr.Span);
+                expr, code: DiagnosticCodes.Semantic.GenericFunctionReferenceNotCalled);
             type = SemanticType.Unknown;
         }
 
@@ -117,9 +113,7 @@ internal partial class TypeChecker
             AddError(
                 $"a generic type reference must be constructed; '{DescribeTypeReference(typeReference)}[...]' "
                 + "cannot be used as a value",
-                expr.LineStart, expr.ColumnStart,
-                code: DiagnosticCodes.Semantic.GenericTypeReferenceNotConstructed,
-                span: expr.Span);
+                expr, code: DiagnosticCodes.Semantic.GenericTypeReferenceNotConstructed);
             type = SemanticType.Unknown;
         }
 
@@ -214,10 +208,7 @@ internal partial class TypeChecker
     {
         AddError(
             $"Internal: unrecognized expression type '{expr.GetType().Name}'. This is a compiler bug — please report it.",
-            expr.LineStart,
-            expr.ColumnStart,
-            DiagnosticCodes.Semantic.UnrecognizedExpressionType,
-            expr.Span);
+            expr, code: DiagnosticCodes.Semantic.UnrecognizedExpressionType);
         return SemanticType.Unknown;
     }
 
@@ -227,9 +218,7 @@ internal partial class TypeChecker
         if (result.IsError)
         {
             AddError(result.ErrorMessage!,
-                il.LineStart, il.ColumnStart,
-                code: DiagnosticCodes.Semantic.NumericLiteralOutOfRange,
-                span: il.Span);
+                il, code: DiagnosticCodes.Semantic.NumericLiteralOutOfRange);
             return result.Type;
         }
         return result.Type;
@@ -247,9 +236,7 @@ internal partial class TypeChecker
         if (result.IsError)
         {
             AddError(result.ErrorMessage!,
-                fl.LineStart, fl.ColumnStart,
-                code: DiagnosticCodes.Semantic.NumericLiteralOutOfRange,
-                span: fl.Span);
+                fl, code: DiagnosticCodes.Semantic.NumericLiteralOutOfRange);
         }
         return result.Type;
     }
@@ -322,20 +309,9 @@ internal partial class TypeChecker
                 }
             }
 
-            var newSymbol = new VariableSymbol
-            {
-                Name = modArg.InlineName,
-                Kind = SymbolKind.Variable,
-                Type = bindingType,
-                IsConstant = false,
-                IsNameBacktickEscaped = modArg.IsNameBacktickEscaped,
-                DeclarationLine = modArg.Argument.LineStart,
-                DeclarationColumn = modArg.Argument.ColumnStart,
-                NameDeclarationLine = modArg.Argument.LineStart,
-                NameDeclarationColumn = modArg.Argument.ColumnStart,
-                DeclarationSpan = modArg.Span,
-                DeclaringFilePath = _currentFilePath
-            };
+            var newSymbol = NewVariable(modArg.InlineName, modArg.IsNameBacktickEscaped, bindingType,
+                modArg.Argument.LineStart, modArg.Argument.ColumnStart, modArg.Span,
+                nameLine: modArg.Argument.LineStart, nameColumn: modArg.Argument.ColumnStart);
             _symbolTable.Define(newSymbol);
             if (modArg.IsLet)
                 RecordLetBinding(newSymbol);
@@ -365,9 +341,7 @@ internal partial class TypeChecker
             if (modArg.Argument is not (Identifier or MemberAccess or IndexAccess))
             {
                 AddError($"'{keyword}' argument must be a variable",
-                    modArg.Argument.LineStart, modArg.Argument.ColumnStart,
-                    code: DiagnosticCodes.Semantic.ModifierRequiresVariable,
-                    span: modArg.Argument.Span);
+                    modArg.Argument, code: DiagnosticCodes.Semantic.ModifierRequiresVariable);
                 return CheckExpression(modArg.Argument);
             }
         }
@@ -390,9 +364,7 @@ internal partial class TypeChecker
         {
             AddError(
                 $"'{keyword}' argument must be a variable; '{DescribeOperand(modArg.Argument)}' is {refusedKind}",
-                modArg.Argument.LineStart, modArg.Argument.ColumnStart,
-                code: DiagnosticCodes.Semantic.ModifierRequiresVariable,
-                span: modArg.Argument.Span);
+                modArg.Argument, code: DiagnosticCodes.Semantic.ModifierRequiresVariable);
         }
         else if (modArg.Modifier is Parser.Ast.ParameterModifier.Ref or Parser.Ast.ParameterModifier.Out
             && modArg.Argument is Identifier storedId)
@@ -448,7 +420,7 @@ internal partial class TypeChecker
                 var receiverType = _semanticInfo.GetExpressionType(access.Object) ?? SemanticType.Unknown;
                 var owner = DenotedTypeSymbolOf(access.Object, receiverType) is var (denoted, _)
                     ? denoted
-                    : (access.IsNullConditional ? UnwrapNullable(receiverType) : receiverType) switch
+                    : (access.IsNullConditional ? UnwrapOneNullableLayer(receiverType) : receiverType) switch
                     {
                         UserDefinedType udt => udt.Symbol ?? _symbolTable.LookupType(udt.Name),
                         GenericType generic => GenericDefinitionOf(generic),
@@ -464,13 +436,6 @@ internal partial class TypeChecker
             default:
                 return ModifiedOperandKind.Other;
         }
-
-        static SemanticType UnwrapNullable(SemanticType type) => type switch
-        {
-            NullableType nullable => nullable.UnderlyingType,
-            OptionalType optional => optional.UnderlyingType,
-            _ => type,
-        };
     }
 
     /// <summary>The operand's source spelling for a diagnostic: a name or a dotted member chain.</summary>
@@ -533,45 +498,30 @@ internal partial class TypeChecker
     /// </summary>
     private void RefuseUnresolvedAutoOutBindings(FunctionCall call)
     {
-        foreach (var modArg in PendingAutoOutModifiedArguments(call))
-        {
-            AddError(
-                (modArg.IsLet
-                    ? $"Cannot infer the type of 'out let {modArg.InlineName}'"
-                    : $"Cannot infer the type of 'auto' for '{modArg.InlineName}'")
-                + ": the callee has no resolved signature",
-                modArg.Argument.LineStart, modArg.Argument.ColumnStart,
-                code: DiagnosticCodes.Semantic.UndefinedMember, span: modArg.Span);
-            MarkExpressionAsErrorRecovery(modArg.Argument,
-                ErrorRecoveryReason.AlreadyReported("'auto' could not be inferred — reported just above (#1675)"));
-        }
+        foreach (var arg in call.Arguments)
+            RefuseUnresolvedAutoOutBinding(arg);
+        foreach (var kwarg in call.KeywordArguments)
+            RefuseUnresolvedAutoOutBinding(kwarg.Value);
     }
 
-    /// <summary>
-    /// Every inline <c>out x: auto</c>/<c>ref x: auto</c> argument of <paramref name="call"/> —
-    /// positional or keyword — whose bound symbol never received a real type. Two argument shapes,
-    /// one predicate, so <see cref="RefuseUnresolvedAutoOutBindings"/> cannot miss the keyword form
-    /// a CLR call's named `out` parameter can be written with.
-    /// </summary>
-    private IEnumerable<ModifiedArgument> PendingAutoOutModifiedArguments(FunctionCall call)
+    /// <summary>Refuses one argument of <see cref="RefuseUnresolvedAutoOutBindings"/>; a no-op for any other shape.</summary>
+    private void RefuseUnresolvedAutoOutBinding(Expression argument)
     {
-        foreach (var arg in call.Arguments)
+        if (argument is not ModifiedArgument { InlineName: not null } modArg
+            || _semanticInfo.GetInlineOutSymbol(modArg) is not { Type: UnknownType })
         {
-            if (arg is ModifiedArgument { InlineName: not null } modArg
-                && _semanticInfo.GetInlineOutSymbol(modArg) is { Type: UnknownType })
-            {
-                yield return modArg;
-            }
+            return;
         }
 
-        foreach (var kwarg in call.KeywordArguments)
-        {
-            if (kwarg.Value is ModifiedArgument { InlineName: not null } modArg
-                && _semanticInfo.GetInlineOutSymbol(modArg) is { Type: UnknownType })
-            {
-                yield return modArg;
-            }
-        }
+        AddError(
+            (modArg.IsLet
+                ? $"Cannot infer the type of 'out let {modArg.InlineName}'"
+                : $"Cannot infer the type of 'auto' for '{modArg.InlineName}'")
+            + ": the callee has no resolved signature",
+            modArg.Argument.LineStart, modArg.Argument.ColumnStart,
+            code: DiagnosticCodes.Semantic.UndefinedMember, span: modArg.Span);
+        MarkExpressionAsErrorRecovery(modArg.Argument,
+            ErrorRecoveryReason.AlreadyReported("'auto' could not be inferred — reported just above (#1675)"));
     }
 
     private SemanticType CheckAwaitExpression(AwaitExpression awaitExpr)
@@ -579,8 +529,7 @@ internal partial class TypeChecker
         if (!_currentFunctionIsAsync)
         {
             AddError("'await' can only be used inside 'async def' functions",
-                awaitExpr.LineStart, awaitExpr.ColumnStart,
-                code: DiagnosticCodes.Semantic.AwaitOutsideAsync, span: awaitExpr.Span);
+                awaitExpr, code: DiagnosticCodes.Semantic.AwaitOutsideAsync);
             return SemanticType.Unknown;
         }
 
@@ -593,35 +542,8 @@ internal partial class TypeChecker
             return SemanticType.Unknown;
 
         AddError($"Cannot await non-Task type '{operandType.GetDisplayName()}'",
-            awaitExpr.LineStart, awaitExpr.ColumnStart,
-            code: DiagnosticCodes.Semantic.InvalidAwaitOperand, span: awaitExpr.Span);
+            awaitExpr, code: DiagnosticCodes.Semantic.InvalidAwaitOperand);
         return SemanticType.Unknown;
-    }
-
-    /// <summary>
-    /// Types a bare <c>None</c> and, when its destination is an <see cref="OptionalType"/>, records
-    /// the materialization the emitter applies (#1478).
-    ///
-    /// <para>The literal's TYPE is unchanged — <see cref="VoidType"/>, the value that means "no
-    /// value" and is assignable to both nullable and optional destinations. What is recorded is a
-    /// LOWERING: the same <c>None</c> token emits C# <c>null</c> for a <c>T | None</c> destination
-    /// and <c>Optional&lt;T&gt;.None</c> for a <c>T?</c> one, and only the checker knows which
-    /// destination it landed in. The emitter used to answer this from its own ambient target-type
-    /// context, which it could apply only at the direct value sites; an argument got no conversion
-    /// and emitted a bare <c>null</c> into a <c>Sharpy.Optional&lt;int&gt;</c> slot — CS1503 behind
-    /// SPY0908, because that Optional is a struct. Per Critical Rule 2 the decision is semantic-side
-    /// and the emitter reads it.</para>
-    ///
-    /// <para>Gated on <c>_parameterTypedArgument</c>, not on <c>_expectedType</c> alone.
-    /// <c>_expectedType</c> is a general "what does this position want" channel and is NOT
-    /// necessarily this node's destination — in <c>x: int? = f(None)</c> the enclosing declaration's
-    /// type is still visible while the argument is checked, and reading it here would record
-    /// <c>Optional&lt;int&gt;.None</c> for an argument whose parameter is a nullable reference. The
-    /// binding is what makes the read sound; see the field's own comment.</para>
-    /// </summary>
-    private SemanticType CheckNoneLiteral(NoneLiteral noneLiteral)
-    {
-        return SemanticType.Void;
     }
 
     private SemanticType CheckIdentifier(Identifier id)
@@ -632,8 +554,7 @@ internal partial class TypeChecker
             if (_currentClass == null)
             {
                 AddError("'self' can only be used inside instance methods",
-                    id.LineStart, id.ColumnStart, code: DiagnosticCodes.Semantic.InvalidSelfUsage,
-                    span: id.Span);
+                    id, code: DiagnosticCodes.Semantic.InvalidSelfUsage);
                 return SemanticType.Unknown;
             }
             // Normal identifier lookup will follow and find the self parameter
@@ -643,8 +564,7 @@ internal partial class TypeChecker
         if (id.Name == "Nothing")
         {
             AddError("'Nothing' is not a valid identifier. Use 'None()' to construct an empty Optional, or 'None' for the null literal",
-                id.LineStart, id.ColumnStart, code: DiagnosticCodes.Semantic.InvalidNothingUsage,
-                span: id.Span);
+                id, code: DiagnosticCodes.Semantic.InvalidNothingUsage);
             return SemanticType.Unknown;
         }
 
@@ -662,9 +582,7 @@ internal partial class TypeChecker
                 + $"'{globModule}.{id.Name}', or reach the builtin as 'builtins.{id.Name}' (which "
                 + "needs 'import builtins' — the module is not implicitly in scope), or import it "
                 + $"explicitly with 'from {globModule} import {id.Name}' to state which one you mean",
-                id.LineStart, id.ColumnStart,
-                code: DiagnosticCodes.Validation.AmbiguousGlobImportOfBuiltin,
-                span: id.Span);
+                id, code: DiagnosticCodes.Validation.AmbiguousGlobImportOfBuiltin);
             return SemanticType.Unknown;
         }
 
@@ -698,8 +616,7 @@ internal partial class TypeChecker
                 // These are function-call constructors, not bare identifiers.
                 // If we get here, it means the user wrote e.g. 'x = Some' without calling it.
                 AddError($"'{id.Name}' must be called as a function, e.g. '{id.Name}(value)'",
-                    id.LineStart, id.ColumnStart, code: DiagnosticCodes.Semantic.NotCallable,
-                    span: id.Span);
+                    id, code: DiagnosticCodes.Semantic.NotCallable);
                 return SemanticType.Unknown;
             }
 
@@ -729,8 +646,7 @@ internal partial class TypeChecker
             {
                 AddError("'_' placeholder can only be used inside function call arguments for partial application (e.g., f(_, 2)). "
                     + "If you intended a throwaway variable, assign it first: _ = ...",
-                    id.LineStart, id.ColumnStart, code: DiagnosticCodes.Parser.PlaceholderOutsideCallOrOperator,
-                    span: id.Span);
+                    id, code: DiagnosticCodes.Parser.PlaceholderOutsideCallOrOperator);
                 return SemanticType.Unknown;
             }
 
@@ -744,9 +660,7 @@ internal partial class TypeChecker
                     + $"escaped spelling its name. Write `{id.Name}` to refer to it — a bare "
                     + $"'{id.Name}' denotes the builtin namespace the escape steps out of, and no "
                     + "builtin has that name.",
-                    id.LineStart, id.ColumnStart,
-                    code: DiagnosticCodes.Semantic.UndefinedVariable,
-                    span: id.Span);
+                    id, code: DiagnosticCodes.Semantic.UndefinedVariable);
                 return SemanticType.Unknown;
             }
 
@@ -780,9 +694,7 @@ internal partial class TypeChecker
                     message += $". Did you mean '{suggestedName}'?";
             }
 
-            AddError(message,
-                id.LineStart, id.ColumnStart, code: DiagnosticCodes.Semantic.UndefinedVariable,
-                span: id.Span,
+            AddError(message, id, code: DiagnosticCodes.Semantic.UndefinedVariable,
                 data: SuggestionData(suggestedName));
             return SemanticType.Unknown;
         }
@@ -877,7 +789,7 @@ internal partial class TypeChecker
             ModuleSymbol moduleSymbol => new ModuleType { Symbol = moduleSymbol },
             // Type aliases are transparent in every position (#1527): resolve the alias
             // to its target and type the identifier as if it were the target's own spelling.
-            TypeAliasSymbol aliasSymbol => ResolveTypeAliasInExpressionPosition(aliasSymbol),
+            TypeAliasSymbol aliasSymbol => AliasTargetAsValue(aliasSymbol, exported: false),
             // Primitive type names (int, str, bool, float, etc.) used as function references
             // (e.g., map(int, items)) get a synthesized FunctionType so downstream consumers
             // like BuiltinReturnTypeInference can extract the return type.
@@ -952,6 +864,31 @@ internal partial class TypeChecker
     }
 
     /// <summary>
+    /// The type an alias read as a value has: its target's own (#1527, #1676), a conversion function when it names a
+    /// primitive. An <paramref name="exported"/> alias (<c>lib.A</c>) asks the registry for the name WRITTEN in the alias,
+    /// not for the resolved type's, and is Unknown when it names neither a builtin nor a user type.
+    /// </summary>
+    private SemanticType AliasTargetAsValue(TypeAliasSymbol aliasSymbol, bool exported)
+    {
+        var target = _typeResolver.ResolveAliasTarget(aliasSymbol, AnnotationPosition.Value);
+        if (target is BuiltinType builtin)
+        {
+            var name = exported ? aliasSymbol.TypeAnnotation!.Name : builtin.Name;
+            var registryType = _symbolTable.BuiltinRegistry.GetType(name);
+            return ConversionFunction(registryType) ?? new UserDefinedType { Name = name, Symbol = registryType };
+        }
+
+        if (target is UserDefinedType userType)
+            return ConversionFunction(userType.Symbol) ?? userType;
+        return exported ? SemanticType.Unknown : target;
+
+        SemanticType? ConversionFunction(TypeSymbol? type)
+            => type != null && PrimitiveConversionResolver.IsPrimitiveConversion(type, _symbolTable.BuiltinRegistry)
+                ? SynthesizePrimitiveFunctionType(type)
+                : null;
+    }
+
+    /// <summary>
     /// Synthesizes a FunctionType for a primitive type name (int, str, bool, float, etc.)
     /// used as a function reference (e.g., map(int, items), filter(bool, items)).
     /// The return type is the primitive type itself. The input parameter uses a synthetic
@@ -959,59 +896,6 @@ internal partial class TypeChecker
     /// over-constrain T from the predicate's parameter — only the iterable argument
     /// should bind T.
     /// </summary>
-    private SemanticType ResolveTypeAliasInExpressionPosition(TypeAliasSymbol aliasSymbol)
-    {
-        if (aliasSymbol.TypeAnnotation == null)
-            return SemanticType.Unknown;
-
-        var expanded = _typeResolver.ResolveAliasTarget(aliasSymbol, AnnotationPosition.Value);
-        if (expanded is BuiltinType bt)
-        {
-            var registryType = _symbolTable.BuiltinRegistry.GetType(bt.Name);
-            if (registryType != null && PrimitiveConversionResolver.IsPrimitiveConversion(registryType, _symbolTable.BuiltinRegistry))
-                return SynthesizePrimitiveFunctionType(registryType);
-            return new UserDefinedType { Name = bt.Name, Symbol = registryType };
-        }
-
-        if (expanded is UserDefinedType { Symbol: TypeSymbol ts } udt)
-        {
-            if (PrimitiveConversionResolver.IsPrimitiveConversion(ts, _symbolTable.BuiltinRegistry))
-                return SynthesizePrimitiveFunctionType(ts);
-            // #1676/#1527: transparent like every other position — an alias to a user type, read as
-            // a value, denotes that type itself, mirroring ResolveModuleExportedAlias's own user-type
-            // arm (which already returns `udt` rather than Unknown for the cross-module spelling).
-            return udt;
-        }
-
-        return expanded;
-    }
-
-    private SemanticType ResolveModuleExportedAlias(TypeAliasSymbol aliasSymbol)
-    {
-        if (aliasSymbol.TypeAnnotation == null)
-            return SemanticType.Unknown;
-
-        var expanded = _typeResolver.ResolveAliasTarget(aliasSymbol, AnnotationPosition.Value);
-        if (expanded is BuiltinType)
-        {
-            var lookupName = aliasSymbol.TypeAnnotation.Name;
-            var registryType = _symbolTable.BuiltinRegistry.GetType(lookupName);
-            if (registryType != null && PrimitiveConversionResolver.IsPrimitiveConversion(registryType, _symbolTable.BuiltinRegistry))
-                return SynthesizePrimitiveFunctionType(registryType);
-            return new UserDefinedType { Name = lookupName, Symbol = registryType };
-        }
-
-        if (expanded is UserDefinedType udt)
-        {
-            if (udt.Symbol is TypeSymbol ts
-                && PrimitiveConversionResolver.IsPrimitiveConversion(ts, _symbolTable.BuiltinRegistry))
-                return SynthesizePrimitiveFunctionType(ts);
-            return udt;
-        }
-
-        return SemanticType.Unknown;
-    }
-
     private SemanticType SynthesizePrimitiveFunctionType(TypeSymbol ts)
     {
         var overloads = PrimitiveConversionResolver.ResolveOverloads(ts, _symbolTable.BuiltinRegistry)
@@ -1047,12 +931,8 @@ internal partial class TypeChecker
         // Python class-scope rule (#1786, R-Y): ':=' is a store, so a bare walrus onto a name the
         // enclosing class body declares is refused like every other store form. Without this it
         // declared a fresh local and the program compiled, writing nothing the reader meant.
-        if (TryRefuseBareStore(
-                walrus.Target, walrus, BareStoreForm.Walrus,
-                walrus.LineStart, walrus.ColumnStart, walrus.Span))
-        {
+        if (TryRefuseBareStore(walrus.Target, walrus, BareStoreForm.Walrus, walrus))
             return SemanticType.Unknown;
-        }
 
         RecordModuleAccessCrossingClassMember(walrus.Target, walrus);
 
@@ -1061,9 +941,7 @@ internal partial class TypeChecker
         var candidate = StoreValidationBinding(walrus.Target);
         if (candidate is VariableSymbol { IsConstant: true })
         {
-            AddError($"Cannot reassign constant variable '{walrus.Target}'",
-                walrus.LineStart, walrus.ColumnStart,
-                code: DiagnosticCodes.Semantic.InvalidAssignmentTarget, span: walrus.Span);
+            ReportStoreToConstant(walrus.Target, introduces: false, walrus);
             return SemanticType.Unknown;
         }
 
@@ -1121,56 +999,16 @@ internal partial class TypeChecker
             else if (boundExisting is not UnknownType && valueType is not UnknownType
                 && !IsAssignable(valueType, boundExisting))
             {
-                // R-T: payload-first classification when the target is narrowed under a wrapper.
-                var payloadType = boundExisting is OptionalType opt ? opt.UnderlyingType
-                    : boundExisting is NullableType { IsValueType: true } nt ? nt.UnderlyingType
-                    : (SemanticType?)null;
-
                 // R-TA (plan-4f7aad D3): a declared binding is never narrowed (NarrowsBinding).
-                if (payloadType != null
-                    && NarrowsBinding(predecessor)
-                    && HasRemoveNoneFact(walrus.Target)
-                    && (IsAssignable(valueType, payloadType)
-                        || IsAcceptedVerdict(ClassifyStore(StorePosition.Walrus, walrus.Value, valueType, payloadType))))
-                {
-                    // The payload binding type is the walrus-wrap fact: the lowering pass derives
-                    // IrOptionalWalrusStore from it (P82 #2443).
-                    bindingType = ClassifyStore(StorePosition.Walrus, walrus.Value, valueType, payloadType) switch
-                    {
-                        StoreVerdict.AcceptedFloat32Narrowing => SemanticType.Float32,
-                        StoreVerdict.AcceptedDecimalNarrowing => SemanticType.Decimal,
-                        _ => payloadType,
-                    };
-                }
-                else
-                {
-                    if (!CheckStore(StorePosition.Walrus, walrus.Value, valueType, boundExisting,
-                            walrus, walrus.Span))
-                        return SemanticType.Unknown;
-                    bindingType = ClassifyStore(StorePosition.Walrus, walrus.Value, valueType, boundExisting) switch
-                    {
-                        StoreVerdict.AcceptedFloat32Narrowing => SemanticType.Float32,
-                        StoreVerdict.AcceptedDecimalNarrowing => SemanticType.Decimal,
-                        _ => boundExisting,
-                    };
-                }
+                if (RebindingTypeOfStore(StorePosition.Walrus, walrus.Value, valueType, boundExisting,
+                        NarrowsBinding(predecessor) && HasRemoveNoneFact(walrus.Target), walrus) is not { } versionType)
+                    return SemanticType.Unknown;
+                bindingType = versionType;
             }
         }
 
-        var newSymbol = new VariableSymbol
-        {
-            Name = walrus.Target,
-            Kind = SymbolKind.Variable,
-            Type = bindingType,
-            IsConstant = false,
-            IsNameBacktickEscaped = walrus.IsNameBacktickEscaped,
-            DeclarationLine = walrus.LineStart,
-            DeclarationColumn = walrus.ColumnStart,
-            NameDeclarationLine = walrus.LineStart,
-            NameDeclarationColumn = walrus.ColumnStart,
-            DeclarationSpan = walrus.Span,
-            DeclaringFilePath = _currentFilePath
-        };
+        var newSymbol = NewVariable(walrus.Target, walrus.IsNameBacktickEscaped, bindingType, walrus,
+            walrus.LineStart, walrus.ColumnStart);
         _symbolTable.Define(newSymbol);
         RecordExpressionBinding(walrus, newSymbol, predecessor, bindingType);
         _semanticInfo.SetWalrusSymbol(walrus, newSymbol);
@@ -1212,24 +1050,7 @@ internal partial class TypeChecker
 
     private SemanticType CheckMatchExpression(MatchExpression matchExpr)
     {
-        // The subject gets the same #1370 treatment as the statement form's: a Cast lowering here
-        // makes the emitted switch EXPRESSION statically total, and the trailing `case _` arm draws
-        // CS8510 instead of CS0162 — same defect, different diagnostic.
-        //
-        // Resolve the subject against the facts at its evaluation point, exactly as CheckMatch does
-        // for a statement's subject (#1299). The CFG now records match-EXPRESSION subjects too
-        // (#1502, ControlFlowGraphBuilder.CollectMatchExpressionSubjects), so FactsBeforeBranch
-        // returns the recorded out-set — the `??` fallback is safe rather than clearing the facts the
-        // subject inherits (the mutation-proven trap this comment used to forbid). The `??` remains
-        // load-bearing where there is no flow analysis (module body). CheckStatement's finally
-        // restores _currentFacts.
-        _currentFacts = _narrowingFlow?.FactsBeforeBranch(matchExpr.Scrutinee) ?? _currentFacts;
-
-        SemanticType scrutineeType;
-        using (ScopedValue.Push(ref _matchSubjectOperand, UnwrapParenthesized(matchExpr.Scrutinee)))
-            scrutineeType = CheckExpression(matchExpr.Scrutinee);
-
-        scrutineeType = ApplyVoidScrutineePolicy(matchExpr.Scrutinee, scrutineeType);
+        var scrutineeType = CheckMatchSubject(matchExpr.Scrutinee);
 
         SemanticType? resultType = null;
         var raisingArms = 0;
@@ -1277,9 +1098,7 @@ internal partial class TypeChecker
                     {
                         AddError(
                             $"Match expression arm type '{armType.GetDisplayName()}' is incompatible with previous arm type '{resultType.GetDisplayName()}'",
-                            arm.Result.LineStart, arm.Result.ColumnStart,
-                            code: DiagnosticCodes.Semantic.TypeMismatch,
-                            span: arm.Result.Span);
+                            arm.Result, code: DiagnosticCodes.Semantic.TypeMismatch);
                     }
                 }
 
@@ -1322,9 +1141,7 @@ internal partial class TypeChecker
             AddError(
                 "Every arm of this match expression raises, so it has no value: a match expression takes "
                 + "its type from its non-raising arms. Use a match statement whose cases raise",
-                matchExpr.LineStart, matchExpr.ColumnStart,
-                code: DiagnosticCodes.Semantic.InvalidRaise,
-                span: matchExpr.Span);
+                matchExpr, code: DiagnosticCodes.Semantic.InvalidRaise);
             return SemanticType.Unknown;
         }
 
@@ -1405,13 +1222,9 @@ internal partial class TypeChecker
             return true;
         }
 
-        AddError(DescribeLoadTimeReadOfRedeclaredBuiltin(id.Name, symbol, isSelfRead: declared == readerIndex),
-            id.LineStart, id.ColumnStart,
-            code: DiagnosticCodes.SemanticOverflow.OrderScopeAmbiguousRead,
-            span: id.Span);
-        MarkExpressionAsErrorRecovery(id,
-            ErrorRecoveryReason.AlreadyReported(
-                "a load-time read of a builtin its module declares at or after the reader (SPY0619, N2, R-LJ)"));
+        RefuseExpression(id, DescribeLoadTimeReadOfRedeclaredBuiltin(id.Name, symbol, isSelfRead: declared == readerIndex),
+            "a load-time read of a builtin its module declares at or after the reader (SPY0619, N2, R-LJ)",
+            code: DiagnosticCodes.SemanticOverflow.OrderScopeAmbiguousRead);
         _loadTimeAmbiguousReads.Add(id);
         return true;
     }

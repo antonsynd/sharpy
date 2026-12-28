@@ -61,42 +61,14 @@ internal partial class TypeChecker
         _symbolTable.EnterScope($"pre-pass:{functionDef.Name}");
 
         foreach (var typeParam in functionDef.TypeParameters)
-        {
-            var typeParamSymbol = new TypeParameterSymbol
-            {
-                Name = typeParam.Name,
-                Kind = SymbolKind.TypeParameter,
-                DeclaringType = null,
-                Constraints = typeParam.Constraints,
-                Variance = typeParam.Variance,
-                DeclarationLine = typeParam.LineStart,
-                DeclarationColumn = typeParam.ColumnStart,
-                NameDeclarationLine = typeParam.LineStart,
-                NameDeclarationColumn = typeParam.ColumnStart
-            };
-            _symbolTable.Define(typeParamSymbol);
-        }
+            DefineTypeParameter(typeParam, declaringType: null);
 
-        // Set static context for Self type validation before resolving types, mirroring
-        // CheckFunction. A method is static if it has @static or no self parameter.
-        // This must match the body-check path so the (cached) Self resolution emits the
-        // correct diagnostic exactly once.
-        bool isStaticMethod = _currentClass != null &&
-            (functionDef.Decorators.Any(d => d.Name == DecoratorNames.Static) ||
-             functionDef.Parameters.Length == 0 ||
-             functionDef.Parameters[0].Name != PythonNames.Self);
-        _typeResolver.SetIsStaticContext(isStaticMethod);
+        // Set static context for Self type validation before resolving types. This must match the
+        // body-check path (CheckFunction) so the (cached) Self resolution emits the correct
+        // diagnostic exactly once.
+        _typeResolver.SetIsStaticContext(_currentClass != null && IsDeclaredStatic(functionDef));
 
-        // Resolve return type from annotation
-        var returnType = _typeResolver.ResolveTypeAnnotation(functionDef.ReturnType, AnnotationPosition.Return);
-        if (functionDef.Name == DunderNames.Init)
-        {
-            returnType = SemanticType.Void;
-        }
-        else if (returnType == SemanticType.Unknown && functionDef.ReturnType == null)
-        {
-            returnType = SemanticType.Void;
-        }
+        var returnType = ResolveReturnType(functionDef);
 
         // Resolve parameter types from annotations (skip 'self' — it is typed during
         // body checking against the enclosing class).
@@ -128,42 +100,65 @@ internal partial class TypeChecker
         // any body (plan-777361, #2249) — reads what a use below it reads. The visit re-derives each
         // after UpdateFunctionSymbol clobbers the return type back to the annotation's, so this is
         // idempotent-by-clobber — no skip guard.
-        // Generator: every def whose body yields. A non-dunder's return type is wrapped so callers see
-        // IEnumerable<T>/IAsyncEnumerable<T>; a dunder (`__iter__`, `__reversed__`) keeps its element
-        // type, which SynthesisAnalyzer and the iteration arms read beside IsGenerator.
+        // Generator: every def whose body yields. Async: every async def but `__init__` (refused at the
+        // visit), a dunder included.
         var isGenerator = ContainsYield(functionDef.Body);
         if (isGenerator)
-        {
-            functionSymbol.IsGenerator = true;
-            if (!DunderDetector.IsDunderMethod(functionDef.Name) && returnType is not (VoidType or UnknownType))
-            {
-                var enumerableName = functionDef.IsAsync
-                    ? CSharpTypeNames.IAsyncEnumerable
-                    : CSharpTypeNames.IEnumerable;
-                functionSymbol.ReturnType = new GenericType
-                {
-                    Name = enumerableName,
-                    TypeArguments = new List<SemanticType> { returnType }
-                };
-            }
-        }
-
-        // Async: every async def but `__init__` (refused at the visit), a dunder included; a
-        // non-generator's return type is a Task, `-> None` a result-less one.
+            ApplyGeneratorSignature(functionSymbol, functionDef);
         if (functionDef.IsAsync && functionDef.Name != DunderNames.Init)
-        {
-            functionSymbol.IsAsync = true;
-            if (!isGenerator)
-            {
-                functionSymbol.ReturnType = new TaskType
-                {
-                    ResultType = returnType is VoidType or UnknownType ? null : returnType
-                };
-            }
-        }
+            ApplyAsyncSignature(functionSymbol, isGenerator);
 
         _symbolTable.ExitScope();
     }
+
+    /// <summary>
+    /// What a generator makes of its signature: the mark, and the annotated return type wrapped, so callers see
+    /// IEnumerable&lt;T&gt;/IAsyncEnumerable&lt;T&gt; instead of T. A dunder (<c>__iter__</c>, <c>__reversed__</c>)
+    /// keeps its element type, which SynthesisAnalyzer (interface type arguments) and the iteration arms read beside
+    /// IsGenerator; codegen wraps it independently via AST annotations.
+    /// </summary>
+    private static void ApplyGeneratorSignature(FunctionSymbol symbol, FunctionDef functionDef)
+    {
+        symbol.IsGenerator = true;
+        if (DunderDetector.IsDunderMethod(functionDef.Name) || symbol.ReturnType is VoidType or UnknownType)
+            return;
+
+        symbol.ReturnType = new GenericType
+        {
+            Name = functionDef.IsAsync ? CSharpTypeNames.IAsyncEnumerable : CSharpTypeNames.IEnumerable,
+            TypeArguments = new List<SemanticType> { symbol.ReturnType }
+        };
+    }
+
+    /// <summary>
+    /// What an async def makes of its signature: the mark, and the return type a Task, <c>-> None</c> a result-less
+    /// one. An async generator is not wrapped: <see cref="ApplyGeneratorSignature"/> has set its type.
+    /// </summary>
+    private static void ApplyAsyncSignature(FunctionSymbol symbol, bool isGenerator)
+    {
+        symbol.IsAsync = true;
+        if (!isGenerator)
+            symbol.ReturnType = new TaskType { ResultType = symbol.ReturnType is VoidType or UnknownType ? null : symbol.ReturnType };
+    }
+
+    /// <summary>
+    /// Defines a type parameter in the current scope, so an annotation there resolves it.
+    /// <paramref name="declaringType"/> is the type or delegate that declares it, and null for a function's or a
+    /// method's own: the method declares that one, not the type around it.
+    /// </summary>
+    private void DefineTypeParameter(TypeParameterDef typeParam, TypeSymbol? declaringType)
+        => _symbolTable.Define(new TypeParameterSymbol
+        {
+            Name = typeParam.Name,
+            Kind = SymbolKind.TypeParameter,
+            DeclaringType = declaringType,
+            Constraints = typeParam.Constraints,
+            Variance = typeParam.Variance,
+            DeclarationLine = typeParam.LineStart,
+            DeclarationColumn = typeParam.ColumnStart,
+            NameDeclarationLine = typeParam.LineStart,
+            NameDeclarationColumn = typeParam.ColumnStart
+        });
 
     private void CheckFunction(FunctionDef functionDef)
     {
@@ -181,26 +176,13 @@ internal partial class TypeChecker
             var existingSymbol = _symbolTable.Lookup(functionDef.Name, searchParents: false);
             if (existingSymbol == null)
             {
-                var parameters = functionDef.Parameters.Select(p => new ParameterSymbol
-                {
-                    Name = p.Name,
-                    IsNameBacktickEscaped = p.IsNameBacktickEscaped,
-                    Type = SemanticType.Unknown,
-                    HasDefault = p.DefaultValue != null,
-                    DefaultValue = p.DefaultValue,
-                    IsVariadic = p.IsVariadic,
-                    IsPositionalOnly = p.Kind == ParameterKind.PositionalOnly,
-                    IsKeywordOnly = p.Kind == ParameterKind.KeywordOnly,
-                    Modifier = p.Modifier
-                }).ToList();
-
                 var nestedFuncSymbol = new FunctionSymbol
                 {
                     Name = functionDef.Name,
                     Kind = SymbolKind.Function,
                     IsNameBacktickEscaped = functionDef.IsNameBacktickEscaped,
                     AccessLevel = AccessLevel.Private,
-                    Parameters = parameters,
+                    Parameters = functionDef.Parameters.Select(p => DeclaredParameter(p, SemanticType.Unknown)).ToList(),
                     TypeParameters = functionDef.TypeParameters.ToList(),
                     DeclarationSpan = functionDef.Span,
                     DeclarationLine = functionDef.LineStart,
@@ -231,33 +213,14 @@ internal partial class TypeChecker
 
         // Register type parameters for generic functions so they can be resolved in parameter/return types
         foreach (var typeParam in functionDef.TypeParameters)
-        {
-            var typeParamSymbol = new TypeParameterSymbol
-            {
-                Name = typeParam.Name,
-                Kind = SymbolKind.TypeParameter,
-                DeclaringType = null,  // No declaring type for standalone generic functions
-                Constraints = typeParam.Constraints,
-                Variance = typeParam.Variance,
-                DeclarationLine = typeParam.LineStart,
-                DeclarationColumn = typeParam.ColumnStart,
-                NameDeclarationLine = typeParam.LineStart,
-                NameDeclarationColumn = typeParam.ColumnStart
-            };
-            _symbolTable.Define(typeParamSymbol);
-        }
+            DefineTypeParameter(typeParam, declaringType: null);
 
         // Detect bracket attributes that are source generators (module-level functions only)
         if (_currentClass == null && _currentFunctionReturnType == null)
             DetectGeneratorAttributes(functionDef);
 
         // Set static context for Self type validation before resolving types.
-        // A method is static if it has @static decorator or doesn't have a self parameter.
-        bool isStaticMethod = _currentClass != null &&
-            (functionDef.Decorators.Any(d => d.Name == DecoratorNames.Static) ||
-             functionDef.Parameters.Length == 0 ||
-             functionDef.Parameters[0].Name != PythonNames.Self);
-        _typeResolver.SetIsStaticContext(isStaticMethod);
+        _typeResolver.SetIsStaticContext(_currentClass != null && IsDeclaredStatic(functionDef));
 
         // Resolve return type AFTER type parameters are registered
         var returnType = ResolveReturnType(functionDef);
@@ -298,9 +261,6 @@ internal partial class TypeChecker
         // Validate override requirements and abstract method constraints
         ValidateOverrideRequirements(functionDef);
 
-        // Validate self parameter for instance methods
-        ValidateSelfParameter(functionDef);
-
         // Validate parameter ordering and register parameters in scope
         RegisterFunctionParameters(functionDef, functionSymbol);
 
@@ -324,9 +284,7 @@ internal partial class TypeChecker
         {
             AddError(
                 "Constructors cannot be declared as 'async'; remove 'async' from '__init__'",
-                functionDef.LineStart, functionDef.ColumnStart,
-                code: DiagnosticCodes.Semantic.UnsupportedFeature,
-                span: functionDef.Span);
+                functionDef, code: DiagnosticCodes.Semantic.UnsupportedFeature);
         }
 
         // Compute statement-level narrowing facts for this function body (#1042). Each function is its
@@ -365,7 +323,7 @@ internal partial class TypeChecker
 
         // Mark generator/async metadata and wrap return types
         ProcessGeneratorMetadata(functionDef, functionSymbol, isGenerator);
-        ProcessAsyncMetadata(functionDef, functionSymbol, isGenerator);
+        ProcessAsyncMetadata(functionDef, isGenerator);
 
         // Mark memoization decorator metadata (@lru_cache, @cache)
         ProcessCacheMetadata(functionDef, functionSymbol);
@@ -411,10 +369,7 @@ internal partial class TypeChecker
             }
             else
             {
-                // Find the method in the class's Methods list by name and line number
-                var classMethod = _currentClass.Methods
-                    .FirstOrDefault(m => m.Name == functionDef.Name && m.DeclarationLine == functionDef.LineStart);
-                if (classMethod != null)
+                if (OwnMethodOf(functionDef) is { } classMethod)
                     return classMethod;
 
                 // Not found in class methods — this is a nested function inside a class method.
@@ -439,13 +394,22 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// The symbol the generator/async/cache metadata passes mark, when the def is not a method of the
-    /// current class: the symbol declared for this def (<see cref="LookupFunctionSymbol"/>) — never a
-    /// same-named symbol it did not declare (#2250). A constructor is not a target: these passes never
-    /// reached one by name, and <see cref="LookupFunctionSymbol"/>'s constructor arm must not make them.
+    /// The method of the current class declared AT this def, by name and line: null outside a class, and for a def
+    /// nested in a method's body or in a block. It is read from the class's Methods because the checker's class scope
+    /// is a new one, in which no method's name is defined.
+    /// </summary>
+    private FunctionSymbol? OwnMethodOf(FunctionDef functionDef)
+        => _currentClass?.Methods.FirstOrDefault(m => m.Name == functionDef.Name && m.DeclarationLine == functionDef.LineStart);
+
+    /// <summary>
+    /// The symbol the generator/async/cache metadata passes mark: the symbol declared for this def
+    /// (<see cref="LookupFunctionSymbol"/>) — never a same-named symbol it did not declare, such as a master
+    /// builtin (#2250). A constructor is asked of the class's Methods, which hold it too.
     /// </summary>
     private FunctionSymbol? LookupMetadataTarget(FunctionDef functionDef)
-        => _currentClass != null && functionDef.Name == DunderNames.Init ? null : LookupFunctionSymbol(functionDef);
+        => _currentClass != null && functionDef.Name == DunderNames.Init
+            ? OwnMethodOf(functionDef)
+            : LookupFunctionSymbol(functionDef);
 
     /// <summary>
     /// True when <paramref name="symbol"/> is the symbol declared for <paramref name="functionDef"/>
@@ -470,12 +434,15 @@ internal partial class TypeChecker
     /// in a function body, or inside a block (<c>if</c>/<c>for</c>/<c>while</c>/<c>try</c>/<c>with</c>/
     /// <c>match</c>) — has no symbol: C# has no local types, so it is refused by
     /// <c>DeclarationPositionValidator</c> (SPY0708) and declined here
-    /// (<see cref="SkipUndeclaredTypeDefinition"/>), never emitted. A bare name lookup there answered
+    /// (every checker returns before it writes anything), never emitted. A bare name lookup there answered
     /// with whatever the name already meant — the master BuiltinRegistry's <c>str</c>, shared by every
     /// analysis on a CompilerApi, or an enclosing user type of the same name — and the checker then
     /// wrote that symbol: a later document on the same CompilerApi lost its <c>SPY0203</c> on
     /// <c>s._size</c>, and a function-local <c>class Foo</c> gave the module's <c>Foo</c> a
-    /// <c>_size</c> field.
+    /// <c>_size</c> field. Nothing is reported here, as the verdict has one owner per cause: SPY0708 above, or
+    /// NameResolver's SPY0204 for a duplicate at a declaring position. Should a position ever slip past the
+    /// validator, the definition reaches the emitter's SPY0510 arm — loud, never silent — and
+    /// <c>TypeDefinitionOwnSymbolMatrixTests</c> is the guard against that hole (R-CS, #2063, #2250).
     /// </para>
     /// <para>
     /// The same rule as <see cref="LookupFunctionSymbol"/>: the declaration span identifies the
@@ -489,41 +456,28 @@ internal partial class TypeChecker
             : null;
 
     /// <summary>
-    /// The checker's answer for a type definition with no symbol of its own
-    /// (<see cref="LookupTypeDefinitionSymbol"/>): DECLINE, silently. Every caller returns before writing
-    /// anything, so nothing is checked against a scope that is not the definition's (#2250), and no
-    /// diagnostic is reported here — the verdict has one owner per cause. A type definition outside the
-    /// module body or a type body is refused by <c>DeclarationPositionValidator</c> with SPY0708 (R-CS,
-    /// #2063; it replaced the "symbol for 'A' not found" SPY0202 this method used to report), and a
-    /// duplicate definition at a declaring position carries NameResolver's SPY0204. Should a position ever
-    /// slip past the validator, the definition reaches the emitter's SPY0510 arm — loud, never silent —
-    /// and <c>TypeDefinitionOwnSymbolMatrixTests</c> is the guard against that hole.
+    /// Whether a method is static: marked <c>@static</c>, or its first parameter is not <c>self</c>.
     /// </summary>
-    private static void SkipUndeclaredTypeDefinition()
-    {
-    }
+    private static bool IsDeclaredStatic(FunctionDef method)
+        => method.Decorators.Any(d => d.Name == DecoratorNames.Static)
+            || method.Parameters.Length == 0
+            || method.Parameters[0].Name != PythonNames.Self;
 
     /// <summary>
-    /// Resolve the return type for a function definition from its type annotation.
+    /// Resolve the return type for a function definition from its type annotation: <c>__init__</c> always
+    /// returns None/void, whatever its annotation resolves to (signature validation is in SignatureValidator).
     /// </summary>
     private SemanticType ResolveReturnType(FunctionDef functionDef)
     {
-        var returnType = _typeResolver.ResolveTypeAnnotation(functionDef.ReturnType, AnnotationPosition.Return);
-
-        // Special case: __init__ always returns None/void
-        // (signature validation is in SignatureValidator)
-        if (functionDef.Name == DunderNames.Init)
-        {
-            returnType = SemanticType.Void;
-        }
-        // Functions without explicit return type annotation default to void
-        else if (returnType == SemanticType.Unknown && functionDef.ReturnType == null)
-        {
-            returnType = SemanticType.Void;
-        }
-
-        return returnType;
+        var returnType = ResolveReturnAnnotation(functionDef.ReturnType);
+        return functionDef.Name == DunderNames.Init ? SemanticType.Void : returnType;
     }
+
+    /// <summary>A return annotation's type; a signature without one returns void.</summary>
+    private SemanticType ResolveReturnAnnotation(TypeAnnotation? annotation)
+        => annotation == null
+            ? SemanticType.Void
+            : _typeResolver.ResolveTypeAnnotation(annotation, AnnotationPosition.Return);
 
     /// <summary>
     /// Validate override decorator requirements: missing @override, invalid @override target,
@@ -555,30 +509,19 @@ internal partial class TypeChecker
                 var methodKind = isAbstract ? "an abstract" : "a virtual";
                 AddError(
                     $"Method '{functionDef.Name}' overrides {methodKind} method in base class '{baseOwner?.Name ?? currentClassBaseType.Name}' and requires the @override decorator",
-                    functionDef.LineStart,
-                    functionDef.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidOverride,
-                    span: functionDef.Span);
+                    functionDef, code: DiagnosticCodes.Semantic.InvalidOverride);
             }
         }
 
         // Validate @override is required when a class method shadows an interface default method
-        if (_currentClass != null && !_currentMethodIsOverride && _currentClass.TypeKind != TypeKind.Interface)
+        // (the first method of the name in each interface decides; the first interface it is a default in is named)
+        if (_currentClass != null && !_currentMethodIsOverride && _currentClass.TypeKind != TypeKind.Interface
+            && GetInterfaces(_currentClass).FirstOrDefault(iface =>
+                iface.Methods.FirstOrDefault(m => m.Name == functionDef.Name) is { IsAbstract: false }) is { } defaultOwner)
         {
-            foreach (var iface in GetInterfaces(_currentClass))
-            {
-                var ifaceMethod = iface.Methods.FirstOrDefault(m => m.Name == functionDef.Name);
-                if (ifaceMethod != null && !ifaceMethod.IsAbstract)
-                {
-                    AddError(
-                        $"Method '{functionDef.Name}' overrides a default method in interface '{iface.Name}' and requires the @override decorator",
-                        functionDef.LineStart,
-                        functionDef.ColumnStart,
-                        code: DiagnosticCodes.Semantic.InvalidOverride,
-                        span: functionDef.Span);
-                    break;
-                }
-            }
+            AddError(
+                $"Method '{functionDef.Name}' overrides a default method in interface '{defaultOwner.Name}' and requires the @override decorator",
+                functionDef, code: DiagnosticCodes.Semantic.InvalidOverride);
         }
 
         // Validate @override is only used when base class method is virtual, abstract, or override
@@ -616,39 +559,22 @@ internal partial class TypeChecker
                 // No matching method in base class or interfaces
                 AddError(
                     $"Method '{functionDef.Name}' is marked @override but no matching method exists in base class",
-                    functionDef.LineStart,
-                    functionDef.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidOverride,
-                    span: functionDef.Span);
+                    functionDef, code: DiagnosticCodes.Semantic.InvalidOverride);
             }
             else if (!baseMethod.IsVirtual && !baseMethod.IsAbstract && !baseMethod.IsOverride)
             {
-                // Check if the base owner is an interface - interface methods are implicitly abstract
-                bool isInterfaceMethod = baseOwner?.TypeKind == TypeKind.Interface;
-
-                // Also check if the base class method implements an interface method,
-                // which makes it implicitly virtual in the generated C#
-                if (!isInterfaceMethod && baseOwner != null)
-                {
-                    foreach (var iface in GetInterfaces(baseOwner))
-                    {
-                        if (iface.Methods.Any(m => m.Name == functionDef.Name))
-                        {
-                            isInterfaceMethod = true;
-                            break;
-                        }
-                    }
-                }
+                // An interface's method is implicitly abstract, and a base class method that implements
+                // an interface's is implicitly virtual in the generated C#
+                bool isInterfaceMethod = baseOwner != null
+                    && (baseOwner.TypeKind == TypeKind.Interface
+                        || GetInterfaces(baseOwner).Any(iface => iface.Methods.Any(m => m.Name == functionDef.Name)));
 
                 if (!isInterfaceMethod)
                 {
                     // Base method exists but is not virtual/abstract/override
                     AddError(
                         $"Cannot override '{functionDef.Name}' because the base class method in '{baseOwner?.Name}' is not marked @virtual or @abstract. Add @virtual to the method in the base class.",
-                        functionDef.LineStart,
-                        functionDef.ColumnStart,
-                        code: DiagnosticCodes.Semantic.InvalidOverride,
-                        span: functionDef.Span);
+                        functionDef, code: DiagnosticCodes.Semantic.InvalidOverride);
                 }
             }
 
@@ -663,28 +589,15 @@ internal partial class TypeChecker
                     + $"overrides '{baseOwner?.Name}.{functionDef.Name}', which is declared as "
                     + $"{Shared.MemberClassification.Spelling(baseMethod.Name, baseMethod.IsNameBacktickEscaped)}; "
                     + "implement it with the same spelling",
-                    functionDef.LineStart,
-                    functionDef.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidOverride,
-                    span: functionDef.Span);
+                    functionDef, code: DiagnosticCodes.Semantic.InvalidOverride);
             }
         }
 
-        // Determine if method is abstract:
-        // 1. Has @abstract decorator explicitly, OR
-        // 2. Is in an @abstract class AND has ellipsis body (implicit abstract)
-        bool hasAbstractDecorator = Shared.MemberClassification.HasAbstractDecorator(functionDef.Decorators);
-        bool isInAbstractClass = _currentClass?.IsAbstract == true;
-        bool hasEllipsisBody = AstHelper.IsEllipsisStubBody(functionDef.Body);
-
-        bool isAbstractMethod = hasAbstractDecorator || (isInAbstractClass && hasEllipsisBody);
-
-        // Validation
-        if (hasAbstractDecorator && !hasEllipsisBody)
+        if (Shared.MemberClassification.HasAbstractDecorator(functionDef.Decorators)
+            && !AstHelper.IsEllipsisStubBody(functionDef.Body))
         {
             AddError($"Abstract method '{functionDef.Name}' must have '...' as its body",
-                functionDef.LineStart, functionDef.ColumnStart, code: DiagnosticCodes.Semantic.MissingMethodBody,
-                span: functionDef.Span);
+                functionDef, code: DiagnosticCodes.Semantic.MissingMethodBody);
         }
 
         // "@abstract member in a non-abstract class" is AbstractMemberValidator's rule (SPY0493,
@@ -698,36 +611,6 @@ internal partial class TypeChecker
 
         // Note: Ellipsis body in concrete class is valid (generates NotImplementedException)
         // So we don't error on that case - it generates a stub that throws at runtime
-    }
-
-    /// <summary>
-    /// Validate self parameter for instance methods.
-    /// In Sharpy, methods without 'self' as the first parameter are treated as static methods.
-    /// </summary>
-    private void ValidateSelfParameter(FunctionDef functionDef)
-    {
-        if (_currentClass == null)
-            return;
-
-        // Check if this is a static method (explicitly decorated OR no self parameter)
-        bool hasStaticDecorator = functionDef.Decorators.Any(d =>
-            d.Name == DecoratorNames.Static);
-
-        bool hasSelfParameter = functionDef.Parameters.Length > 0 &&
-            functionDef.Parameters[0].Name == PythonNames.Self;
-
-        // Method is static if it has decorator OR doesn't have self parameter
-        // No error needed - code generator will make it static
-        if (!hasStaticDecorator && !hasSelfParameter)
-        {
-            // This is implicitly a static method - valid, no error
-        }
-        else if (hasSelfParameter && hasStaticDecorator)
-        {
-            // Warning: static decorator with self parameter - self will be ignored
-            // This is allowed but could be confusing
-        }
-        // Instance methods with self are valid - no action needed
     }
 
     /// <summary>
@@ -947,71 +830,25 @@ internal partial class TypeChecker
         if (functionSymbol == null)
             return;
 
-        // For class methods, look up the current symbol from the TypeSymbol's Methods list,
-        // because the TypeChecker creates a new class scope (NameResolver's scope was popped),
-        // so the symbol table doesn't contain the method. The Methods list has the
-        // updatedSymbol (from the return type update), which is also the same
-        // reference stored in ProtocolMethods/OperatorMethods.
-        // Otherwise the symbol declared for this def (LookupMetadataTarget) — never a same-named
-        // symbol the def did not declare, such as a master builtin (#2250).
-        var currentSymbol = _currentClass?.Methods.FirstOrDefault(m => m.Name == functionDef.Name && m.DeclarationLine == functionDef.LineStart)
-            ?? LookupMetadataTarget(functionDef);
+        var currentSymbol = LookupMetadataTarget(functionDef);
         Debug.Assert(currentSymbol != null, $"Generator function '{functionDef.Name}' not found in Methods list or SymbolTable");
         if (currentSymbol != null)
-        {
-            currentSymbol.IsGenerator = true;
-
-            // For non-dunder generators (standalone functions and regular class methods),
-            // wrap the return type so callers see IEnumerable<T>/IAsyncEnumerable<T> instead of T.
-            // Dunder methods (__iter__, __reversed__) keep their element type as ReturnType
-            // because SynthesisAnalyzer reads it to determine interface type arguments,
-            // and codegen handles the wrapping independently via AST annotations.
-            var isDunder = DunderDetector.IsDunderMethod(functionDef.Name);
-            if (!isDunder && currentSymbol.ReturnType is not (VoidType or UnknownType))
-            {
-                var enumerableName = functionDef.IsAsync
-                    ? Shared.CSharpTypeNames.IAsyncEnumerable
-                    : Shared.CSharpTypeNames.IEnumerable;
-                currentSymbol.ReturnType = new GenericType
-                {
-                    Name = enumerableName,
-                    TypeArguments = new List<SemanticType> { currentSymbol.ReturnType }
-                };
-            }
-        }
+            ApplyGeneratorSignature(currentSymbol, functionDef);
     }
 
     /// <summary>
     /// Mark async metadata on the function and wrap the return type in TaskType.
     /// Async generators skip Task wrapping since their type is already IAsyncEnumerable&lt;T&gt;.
     /// </summary>
-    private void ProcessAsyncMetadata(FunctionDef functionDef, FunctionSymbol? functionSymbol, bool isGenerator)
+    private void ProcessAsyncMetadata(FunctionDef functionDef, bool isGenerator)
     {
         // Skip if not async or if async was used in an invalid context (async __init__)
         // to avoid emitting broken C# (e.g., async constructor).
-        var asyncHasError = functionDef.IsAsync && functionDef.Name == DunderNames.Init;
-        if (!functionDef.IsAsync || asyncHasError)
+        if (!functionDef.IsAsync || functionDef.Name == DunderNames.Init)
             return;
 
-        var asyncSymbol = _currentClass?.Methods.FirstOrDefault(m => m.Name == functionDef.Name && m.DeclarationLine == functionDef.LineStart)
-            ?? LookupMetadataTarget(functionDef);
-        if (asyncSymbol == null)
-            return;
-
-        asyncSymbol.IsAsync = true;
-
-        // Async generators already have IAsyncEnumerable<T> return type — skip Task wrapping
-        if (!isGenerator)
-        {
-            if (asyncSymbol.ReturnType is VoidType or UnknownType)
-            {
-                asyncSymbol.ReturnType = new TaskType { ResultType = null };
-            }
-            else
-            {
-                asyncSymbol.ReturnType = new TaskType { ResultType = asyncSymbol.ReturnType };
-            }
-        }
+        if (LookupMetadataTarget(functionDef) is { } asyncSymbol)
+            ApplyAsyncSignature(asyncSymbol, isGenerator);
     }
 
     /// <summary>
@@ -1029,11 +866,7 @@ internal partial class TypeChecker
         if (!isCached)
             return;
 
-        // Look up the current symbol the same way ProcessGeneratorMetadata/ProcessAsyncMetadata do,
-        // because the TypeChecker class scope is already popped at this point.
-        var currentSymbol = _currentClass?.Methods.FirstOrDefault(m =>
-                m.Name == functionDef.Name && m.DeclarationLine == functionDef.LineStart)
-            ?? LookupMetadataTarget(functionDef);
+        var currentSymbol = LookupMetadataTarget(functionDef);
         if (currentSymbol == null)
             return;
 
@@ -1061,16 +894,9 @@ internal partial class TypeChecker
         if (_currentClass is not { TypeKind: TypeKind.Class })
             return;
 
-        // Re-look up the post-update method symbol from the class Methods list (the reference
-        // passed into CheckFunction is stale after UpdateFunctionSymbol's `with` replacement),
-        // mirroring ProcessGeneratorMetadata/ProcessAsyncMetadata/ProcessCacheMetadata.
-        var currentSymbol = _currentClass.Methods.FirstOrDefault(m =>
-            m.Name == functionDef.Name && m.DeclarationLine == functionDef.LineStart);
-        if (currentSymbol == null)
-            return;
-
-        if (FindClrOverrideTarget(functionDef) != null)
-            SemanticBinding.MarkOverridesClrBaseMember(currentSymbol);
+        // The class's own method only, never LookupMetadataTarget: a nested def overrides nothing.
+        if (OwnMethodOf(functionDef) is { } method && FindClrOverrideTarget(functionDef) != null)
+            SemanticBinding.MarkOverridesClrBaseMember(method);
     }
 
     /// <summary>
@@ -1092,10 +918,6 @@ internal partial class TypeChecker
         if (_currentClass is not { TypeKind: TypeKind.Class })
             return null;
 
-        bool isStatic = functionDef.Decorators.Any(d => d.Name == DecoratorNames.Static)
-            || functionDef.Parameters.Length == 0
-            || functionDef.Parameters[0].Name != PythonNames.Self;
-
         // Sharpy-facing arity, excluding the implicit self/cls receiver. Bridged CLR instance
         // methods carry no self parameter, so this matches their parameter count directly.
         int arity = functionDef.Parameters.Count(p =>
@@ -1105,7 +927,7 @@ internal partial class TypeChecker
 
         return ClrBaseOverrideDetector.FindClrOverrideTarget(
             functionDef.Name,
-            isStatic,
+            IsDeclaredStatic(functionDef),
             isInitConstructor: functionDef.Name == DunderNames.Init,
             arity,
             baseTypes,
@@ -1129,10 +951,6 @@ internal partial class TypeChecker
         if (lruDecorator == null)
             return (false, null);
 
-        // No-argument @lru_cache → default to Python's documented maxsize=128.
-        if (lruDecorator.Arguments.Length == 0 && lruDecorator.KeywordArguments.Length == 0)
-            return (true, 128);
-
         Expression? argExpr =
             lruDecorator.KeywordArguments.Length == 1
                 && lruDecorator.KeywordArguments[0].Name == "maxsize"
@@ -1141,6 +959,7 @@ internal partial class TypeChecker
                 ? lruDecorator.Arguments[0]
             : null;
 
+        // No maxsize given (`@lru_cache`, `@lru_cache()`), or none to read: Python's documented default, 128.
         if (argExpr == null)
             return (true, 128);
 
@@ -1285,38 +1104,42 @@ internal partial class TypeChecker
         // The symbol declared FOR this definition — never a builtin's or an enclosing type's (#2250).
         var classSymbol = LookupTypeDefinitionSymbol(classDef, classDef.Name);
         if (classSymbol == null)
-        {
-            SkipUndeclaredTypeDefinition();
             return;
-        }
 
-        // The class body, entered as every type body is (EnterTypeBodyScope): its scope, type
-        // parameters, the class context (self, Self), then its aliases and nested types.
+        CheckClassOrStructBody(classDef, classSymbol, classDef.Body);
+
+        RecordForwardingConstructors(classSymbol);
+        RecordSelfInterfaceBridges(classSymbol);
+    }
+
+    /// <summary>
+    /// The body of a class or a struct, entered as every type body is (<see cref="EnterTypeBodyScope"/>): its scope,
+    /// type parameters, the class context (self, Self), then its aliases and nested types.
+    /// </summary>
+    private void CheckClassOrStructBody(Statement definition, TypeSymbol symbol, ImmutableArray<Statement> body)
+    {
         var previousClass = _currentClass;
-        using (EnterTypeBodyScope(classDef, classSymbol, validateTypeParameterDefaults: true))
+        using (EnterTypeBodyScope(definition, symbol, validateTypeParameterDefaults: true))
         {
-            RecordCompletedBaseAnnotations(classSymbol);
-            RecordBaseListReferences(classSymbol);
+            RecordCompletedBaseAnnotations(symbol);
+            RecordBaseListReferences(symbol);
 
             // Detect bracket attributes that are source generators
-            DetectGeneratorAttributes(classDef);
+            DetectGeneratorAttributes(definition);
 
             // The declared members before any member is checked — field types, then the @dataclass
             // members, property, event and method signature types (forward references between methods
             // see resolved return types) — once: the module's pre-pass resolved them before any body of
             // the module (plan-777361 D2).
-            ResolveDeclaredMembers(classDef, classSymbol, previousClass);
+            ResolveDeclaredMembers(definition, symbol, previousClass);
 
             // Check all members
-            foreach (var statement in classDef.Body)
+            foreach (var statement in body)
             {
                 CheckStatement(statement);
             }
             // Access validation is handled by AccessValidator in the validation pipeline
         }
-
-        RecordForwardingConstructors(classSymbol);
-        RecordSelfInterfaceBridges(classSymbol);
     }
 
     /// <summary>
@@ -1385,7 +1208,7 @@ internal partial class TypeChecker
             classSymbol, ownTypeArguments, SemanticBinding, _typeResolver))
         {
             var interfaceDef = iface.Definition;
-            var interfaceType = InstantiatedInterfaceType(interfaceDef, iface.TypeArguments);
+            var interfaceType = InstantiatedTypeOf(iface);
 
             // interface type-parameter name -> the argument the base clause composed for it.
             var typeParamMap = new Dictionary<string, SemanticType>(StringComparer.Ordinal);
@@ -1458,18 +1281,6 @@ internal partial class TypeChecker
             SemanticBinding.SetSelfInterfaceBridges(classSymbol, specs);
     }
 
-    /// <summary>The <see cref="SemanticType"/> form of an interface instantiation.</summary>
-    private static SemanticType InstantiatedInterfaceType(
-        TypeSymbol definition, IReadOnlyList<SemanticType> typeArguments)
-        => typeArguments.Count > 0
-            ? new GenericType
-            {
-                Name = definition.Name,
-                TypeArguments = typeArguments.ToList(),
-                GenericDefinition = definition
-            }
-            : new UserDefinedType { Name = definition.Name, Symbol = definition };
-
     /// <summary>
     /// The method implementing an interface member, found on the class itself or, when inherited,
     /// down its base chain (#1342 shape 3). Matched by name and non-self parameter count.
@@ -1506,31 +1317,9 @@ internal partial class TypeChecker
         // The symbol declared FOR this definition — never a builtin's or an enclosing type's (#2250).
         var structSymbol = LookupTypeDefinitionSymbol(structDef, structDef.Name);
         if (structSymbol == null)
-        {
-            SkipUndeclaredTypeDefinition();
             return;
-        }
 
-        // The struct body, entered as every type body is (EnterTypeBodyScope; see CheckClass).
-        var previousClass = _currentClass;
-        using (EnterTypeBodyScope(structDef, structSymbol, validateTypeParameterDefaults: true))
-        {
-            RecordCompletedBaseAnnotations(structSymbol);
-            RecordBaseListReferences(structSymbol);
-
-            // Detect bracket attributes that are source generators
-            DetectGeneratorAttributes(structDef);
-
-            // The declared members before any member is checked, once (plan-777361 D2; see CheckClass).
-            ResolveDeclaredMembers(structDef, structSymbol, previousClass);
-
-            // Check all members
-            foreach (var statement in structDef.Body)
-            {
-                CheckStatement(statement);
-            }
-            // Access validation is handled by AccessValidator in the validation pipeline
-        }
+        CheckClassOrStructBody(structDef, structSymbol, structDef.Body);
     }
 
     private void CheckInterface(InterfaceDef interfaceDef)
@@ -1540,12 +1329,9 @@ internal partial class TypeChecker
         // The symbol declared FOR this definition — never a builtin's or an enclosing type's (#2250).
         var interfaceSymbol = LookupTypeDefinitionSymbol(interfaceDef, interfaceDef.Name);
         if (interfaceSymbol == null)
-        {
-            SkipUndeclaredTypeDefinition();
             return;
-        }
 
-        // The interface body, entered as every type body is (EnterTypeBodyScope; see CheckClass): its
+        // The interface body, entered as every type body is (EnterTypeBodyScope; see CheckClassOrStructBody): its
         // aliases are registered, so a nested alias used bare inside the interface — `type Id = int`
         // then `-> Id` — is no SPY0202 (#1729, n09b), and the Self context is set BEFORE signature,
         // property and event resolution, so `Self` in an abstract interface method resolves to the
@@ -1578,74 +1364,18 @@ internal partial class TypeChecker
                     {
                         _symbolTable.EnterScope($"interface-method:{interfaceDef.Name}.{method.Name}");
                         foreach (var typeParam in method.TypeParameters)
-                        {
-                            var typeParamSymbol = new TypeParameterSymbol
-                            {
-                                Name = typeParam.Name,
-                                Kind = SymbolKind.TypeParameter,
-                                // Method-level type parameters are declared by the method, not
-                                // the enclosing interface; mirror ResolveFunctionSignatureInto /
-                                // CheckFunction, which both use null here.
-                                DeclaringType = null,
-                                Constraints = typeParam.Constraints,
-                                Variance = typeParam.Variance,
-                                DeclarationLine = typeParam.LineStart,
-                                DeclarationColumn = typeParam.ColumnStart,
-                                NameDeclarationLine = typeParam.LineStart,
-                                NameDeclarationColumn = typeParam.ColumnStart
-                            };
-                            _symbolTable.Define(typeParamSymbol);
-                        }
+                            DefineTypeParameter(typeParam, declaringType: null);
                     }
 
-                    // Mirror ResolveFunctionSignatureInto's static-context computation so a
-                    // static interface method using `Self` still draws SPY0385 rather than
-                    // silently resolving now that the type context is set (#1285).
-                    bool isStaticMethod =
-                        method.Decorators.Any(d => d.Name == DecoratorNames.Static) ||
-                        method.Parameters.Length == 0 ||
-                        method.Parameters[0].Name != PythonNames.Self;
-                    _typeResolver.SetIsStaticContext(isStaticMethod);
+                    // The static context, so a static interface method using `Self` still draws
+                    // SPY0385 rather than silently resolving now that the type context is set (#1285).
+                    _typeResolver.SetIsStaticContext(IsDeclaredStatic(method));
 
-                    // Resolve return type
-                    var returnType = _typeResolver.ResolveTypeAnnotation(method.ReturnType, AnnotationPosition.Return);
-                    if (returnType == SemanticType.Unknown && method.ReturnType == null)
-                    {
-                        returnType = SemanticType.Void;
-                    }
+                    // By its annotation alone: an interface has no `__init__` rule (ResolveReturnType).
+                    var returnType = ResolveReturnAnnotation(method.ReturnType);
 
-                    // Resolve parameter types
-                    var updatedParameters = new List<ParameterSymbol>();
-                    for (int i = 0; i < method.Parameters.Length; i++)
-                    {
-                        var param = method.Parameters[i];
-                        var paramType = _typeResolver.ResolveTypeAnnotation(param.Type, AnnotationPosition.Value);
-
-                        // Special handling for 'self' parameter
-                        if (i == 0 && param.Name == PythonNames.Self)
-                        {
-                            paramType = new UserDefinedType { Name = interfaceSymbol.Name, Symbol = interfaceSymbol };
-                        }
-                        else if (param.Type == null && param.Name != PythonNames.Self)
-                        {
-                            AddError($"Interface method parameter '{param.Name}' requires a type annotation",
-                                param.LineStart, param.ColumnStart, code: DiagnosticCodes.Semantic.MissingTypeAnnotation,
-                                span: param.Span);
-                        }
-
-                        updatedParameters.Add(new ParameterSymbol
-                        {
-                            Name = param.Name,
-                            IsNameBacktickEscaped = param.IsNameBacktickEscaped,
-                            Type = paramType,
-                            HasDefault = param.DefaultValue != null,
-                            DefaultValue = param.DefaultValue,
-                            IsVariadic = param.IsVariadic,
-                            IsPositionalOnly = param.Kind == Parser.Ast.ParameterKind.PositionalOnly,
-                            IsKeywordOnly = param.Kind == Parser.Ast.ParameterKind.KeywordOnly,
-                            Modifier = param.Modifier
-                        });
-                    }
+                    var updatedParameters = ResolveSignatureParameters(
+                        method.Parameters, "Interface method", interfaceSymbol);
 
                     _typeResolver.SetIsStaticContext(false);
 
@@ -1666,7 +1396,7 @@ internal partial class TypeChecker
 
         // The declared members before any member is checked — const and field types, property and event
         // types — once: the module's pre-pass resolved them before any body of the module, a nested type's
-        // included (plan-777361 D2, T5b's H3; see CheckClass).
+        // included (plan-777361 D2, T5b's H3; see CheckClassOrStructBody).
         ResolveDeclaredMembers(interfaceDef, interfaceSymbol, previousClass);
 
         // Type-check default method bodies (methods with real implementations).
@@ -1721,10 +1451,7 @@ internal partial class TypeChecker
         // duplicate (SPY0204, NameResolver) owns none, and its member values are not checked against a
         // scope that is not the enum's.
         if (LookupTypeDefinitionSymbol(enumDef, enumDef.Name) == null)
-        {
-            SkipUndeclaredTypeDefinition();
             return;
-        }
 
         // Type-check enum member values so their types are stored in SemanticInfo
         // for downstream validation by EnumRulesValidator
@@ -1744,12 +1471,9 @@ internal partial class TypeChecker
         // The symbol declared FOR this definition — never a builtin's or an enclosing type's (#2250).
         var unionSymbol = LookupTypeDefinitionSymbol(unionDef, unionDef.Name);
         if (unionSymbol == null)
-        {
-            SkipUndeclaredTypeDefinition();
             return;
-        }
 
-        // The union body, entered as every type body is (EnterTypeBodyScope; see CheckClass), so
+        // The union body, entered as every type body is (EnterTypeBodyScope; see CheckClassOrStructBody), so
         // 'self' and Self resolve to the union type. Its type parameter defaults are not validated
         // here, as before.
         var previousClass = _currentClass;
@@ -1830,10 +1554,7 @@ internal partial class TypeChecker
         // The symbol declared FOR this definition — never a builtin's or an enclosing type's (#2250).
         var delegateSymbol = LookupTypeDefinitionSymbol(delegateDef, delegateDef.Name);
         if (delegateSymbol == null)
-        {
-            SkipUndeclaredTypeDefinition();
             return;
-        }
 
         _symbolTable.EnterScope($"delegate:{delegateDef.Name}");
 
@@ -1841,61 +1562,16 @@ internal partial class TypeChecker
         {
             // Register type parameters in the scope so they can be resolved
             foreach (var typeParam in delegateDef.TypeParameters)
-            {
-                var typeParamSymbol = new TypeParameterSymbol
-                {
-                    Name = typeParam.Name,
-                    Kind = SymbolKind.TypeParameter,
-                    DeclaringType = delegateSymbol,
-                    Constraints = typeParam.Constraints,
-                    Variance = typeParam.Variance,
-                    DeclarationLine = typeParam.LineStart,
-                    DeclarationColumn = typeParam.ColumnStart,
-                    NameDeclarationLine = typeParam.LineStart,
-                    NameDeclarationColumn = typeParam.ColumnStart
-                };
-                _symbolTable.Define(typeParamSymbol);
-            }
+                DefineTypeParameter(typeParam, delegateSymbol);
 
             // Find the synthetic Invoke method
             var invokeSymbol = delegateSymbol.Methods.FirstOrDefault(m => m.Name == "Invoke");
             if (invokeSymbol == null)
                 return;
 
-            // Resolve parameter types
-            var updatedParameters = new List<ParameterSymbol>();
-            for (int i = 0; i < delegateDef.Parameters.Length; i++)
-            {
-                var param = delegateDef.Parameters[i];
-                var paramType = _typeResolver.ResolveTypeAnnotation(param.Type, AnnotationPosition.Value);
-
-                if (param.Type == null)
-                {
-                    AddError($"Delegate parameter '{param.Name}' requires a type annotation",
-                        param.LineStart, param.ColumnStart, code: DiagnosticCodes.Semantic.MissingTypeAnnotation,
-                        span: param.Span);
-                }
-
-                updatedParameters.Add(new ParameterSymbol
-                {
-                    Name = param.Name,
-                    IsNameBacktickEscaped = param.IsNameBacktickEscaped,
-                    Type = paramType,
-                    HasDefault = param.DefaultValue != null,
-                    DefaultValue = param.DefaultValue,
-                    IsVariadic = param.IsVariadic,
-                    IsPositionalOnly = param.Kind == Parser.Ast.ParameterKind.PositionalOnly,
-                    IsKeywordOnly = param.Kind == Parser.Ast.ParameterKind.KeywordOnly,
-                    Modifier = param.Modifier
-                });
-            }
-
-            // Resolve return type
-            var returnType = _typeResolver.ResolveTypeAnnotation(delegateDef.ReturnType, AnnotationPosition.Return);
-            if (returnType == SemanticType.Unknown && delegateDef.ReturnType == null)
-            {
-                returnType = SemanticType.Void;
-            }
+            // The parameters before the return type, as an interface method's are not.
+            var updatedParameters = ResolveSignatureParameters(delegateDef.Parameters, "Delegate", receiver: null);
+            var returnType = ResolveReturnAnnotation(delegateDef.ReturnType);
 
             // Update the Invoke method symbol with resolved types
             var invokeIndex = delegateSymbol.Methods.IndexOf(invokeSymbol);
@@ -1912,6 +1588,52 @@ internal partial class TypeChecker
     }
 
     /// <summary>
+    /// The parameters of an interface's method or of a delegate, typed from the signature alone: each annotation
+    /// resolved and a missing one refused. <paramref name="receiver"/> is the interface, whose method's <c>self</c>
+    /// needs no annotation; a delegate has no receiver.
+    /// </summary>
+    private List<ParameterSymbol> ResolveSignatureParameters(
+        ImmutableArray<Parameter> parameters, string owner, TypeSymbol? receiver)
+    {
+        var resolved = new List<ParameterSymbol>();
+        for (int i = 0; i < parameters.Length; i++)
+        {
+            var param = parameters[i];
+            var paramType = _typeResolver.ResolveTypeAnnotation(param.Type, AnnotationPosition.Value);
+            var isSelf = receiver != null && param.Name == PythonNames.Self;
+
+            if (isSelf && i == 0)
+            {
+                paramType = new UserDefinedType { Name = receiver!.Name, Symbol = receiver };
+            }
+            else if (param.Type == null && !isSelf)
+            {
+                AddError($"{owner} parameter '{param.Name}' requires a type annotation",
+                    param.LineStart, param.ColumnStart, code: DiagnosticCodes.Semantic.MissingTypeAnnotation,
+                    span: param.Span);
+            }
+
+            resolved.Add(DeclaredParameter(param, paramType));
+        }
+
+        return resolved;
+    }
+
+    /// <summary>The symbol of a declared parameter, with its type.</summary>
+    private static ParameterSymbol DeclaredParameter(Parameter param, SemanticType type) => new()
+    {
+        Name = param.Name,
+        IsNameBacktickEscaped = param.IsNameBacktickEscaped,
+        Type = type,
+        HasDefault = param.DefaultValue != null,
+        DefaultValue = param.DefaultValue,
+        IsVariadic = param.IsVariadic,
+        IsPositionalOnly = param.Kind == ParameterKind.PositionalOnly,
+        IsKeywordOnly = param.Kind == ParameterKind.KeywordOnly,
+        Modifier = param.Modifier
+    };
+
+    /// <summary>
     /// Resolves event types from their type annotations in the AST.
     /// For auto-events, resolves the delegate type annotation and verifies it's a delegate type.
     /// For function-style events, resolves the handler parameter type and validates add/remove consistency.
@@ -1922,102 +1644,59 @@ internal partial class TypeChecker
         for (int i = 0; i < typeSymbol.Events.Count; i++)
         {
             var eventSymbol = typeSymbol.Events[i];
-            if (eventSymbol.Type is UnknownType)
+            if (eventSymbol.Type is not UnknownType)
+                continue;
+
+            // Find all EventDefs for this event (may have separate add/remove)
+            var eventDefs = body
+                .OfType<EventDef>()
+                .Where(e => e.Name == eventSymbol.Name)
+                .ToList();
+            if (eventDefs.FirstOrDefault() is not { } eventDef)
+                continue;
+
+            // An auto-event's type is its annotation; a function-style one's is its handler's.
+            var resolvedType = _typeResolver.ResolveTypeAnnotation(
+                eventDef.IsFunctionStyle ? HandlerAnnotation(eventDef) : eventDef.Type, AnnotationPosition.Value);
+
+            // Validate handler parameter type consistency between add/remove accessors (#262)
+            if (eventDef.IsFunctionStyle
+                && eventDefs.FirstOrDefault(e => e.Accessor == Parser.Ast.EventAccessor.Add) is { } addDef
+                && eventDefs.FirstOrDefault(e => e.Accessor == Parser.Ast.EventAccessor.Remove) is { } removeDef
+                && HandlerAnnotation(addDef) is { } addAnnotation
+                && HandlerAnnotation(removeDef) is { } removeAnnotation)
             {
-                // Find all EventDefs for this event (may have separate add/remove)
-                var eventDefs = body
-                    .OfType<EventDef>()
-                    .Where(e => e.Name == eventSymbol.Name)
-                    .ToList();
+                var addType = _typeResolver.ResolveTypeAnnotation(addAnnotation, AnnotationPosition.Value);
+                var removeType = _typeResolver.ResolveTypeAnnotation(removeAnnotation, AnnotationPosition.Value);
 
-                var eventDef = eventDefs.FirstOrDefault();
-                if (eventDef != null)
+                if (!addType.Equals(removeType))
                 {
-                    SemanticType resolvedType;
-                    if (eventDef.IsFunctionStyle)
-                    {
-                        // For function-style events, the handler type comes from the handler parameter
-                        // (second parameter after self, or first parameter for static events)
-                        var handlerParam = eventDef.Parameters
-                            .FirstOrDefault(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
-                        if (handlerParam?.Type != null)
-                        {
-                            resolvedType = _typeResolver.ResolveTypeAnnotation(handlerParam.Type, AnnotationPosition.Value);
-                        }
-                        else
-                        {
-                            resolvedType = SemanticType.Unknown;
-                        }
-
-                        // Validate handler parameter type consistency between add/remove accessors (#262)
-                        if (eventDefs.Count > 1)
-                        {
-                            var addDef = eventDefs.FirstOrDefault(e => e.Accessor == Parser.Ast.EventAccessor.Add);
-                            var removeDef = eventDefs.FirstOrDefault(e => e.Accessor == Parser.Ast.EventAccessor.Remove);
-                            if (addDef != null && removeDef != null)
-                            {
-                                var addHandlerParam = addDef.Parameters
-                                    .FirstOrDefault(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
-                                var removeHandlerParam = removeDef.Parameters
-                                    .FirstOrDefault(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
-
-                                if (addHandlerParam?.Type != null && removeHandlerParam?.Type != null)
-                                {
-                                    var addType = _typeResolver.ResolveTypeAnnotation(addHandlerParam.Type, AnnotationPosition.Value);
-                                    var removeType = _typeResolver.ResolveTypeAnnotation(removeHandlerParam.Type, AnnotationPosition.Value);
-
-                                    if (!addType.Equals(removeType))
-                                    {
-                                        AddError(
-                                            $"Event '{eventDef.Name}' add/remove accessors have mismatched handler types: add expects '{addType.GetDisplayName()}', remove expects '{removeType.GetDisplayName()}'",
-                                            removeDef.LineStart, removeDef.ColumnStart,
-                                            DiagnosticCodes.Semantic.EventAccessorParamMismatch,
-                                            removeDef.Span);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    else
-                    {
-                        // Auto-event: type comes from type annotation
-                        resolvedType = _typeResolver.ResolveTypeAnnotation(eventDef.Type, AnnotationPosition.Value);
-                    }
-
-                    if (resolvedType != SemanticType.Unknown)
-                    {
-                        // Verify the resolved type is a delegate type
-                        if (resolvedType is UserDefinedType udt && udt.Symbol?.TypeKind == TypeKind.Delegate)
-                        {
-                            typeSymbol.Events[i] = eventSymbol with { Type = resolvedType };
-                        }
-                        else if (resolvedType is GenericType gt)
-                        {
-                            if (gt.GenericDefinition?.TypeKind == TypeKind.Delegate)
-                            {
-                                typeSymbol.Events[i] = eventSymbol with { Type = resolvedType };
-                            }
-                            else
-                            {
-                                AddError(
-                                    $"Event '{eventDef.Name}' type '{resolvedType.GetDisplayName()}' is not a delegate type",
-                                    eventDef.LineStart, eventDef.ColumnStart,
-                                    DiagnosticCodes.Semantic.EventTypeNotDelegate,
-                                    eventDef.Span);
-                            }
-                        }
-                        else
-                        {
-                            AddError(
-                                $"Event '{eventDef.Name}' type '{resolvedType.GetDisplayName()}' is not a delegate type",
-                                eventDef.LineStart, eventDef.ColumnStart,
-                                DiagnosticCodes.Semantic.EventTypeNotDelegate,
-                                eventDef.Span);
-                        }
-                    }
+                    AddError(
+                        $"Event '{eventDef.Name}' add/remove accessors have mismatched handler types: add expects '{addType.GetDisplayName()}', remove expects '{removeType.GetDisplayName()}'",
+                        removeDef, code: DiagnosticCodes.Semantic.EventAccessorParamMismatch);
                 }
             }
+
+            if (resolvedType == SemanticType.Unknown)
+                continue;
+
+            if (resolvedType is UserDefinedType { Symbol.TypeKind: TypeKind.Delegate }
+                or GenericType { GenericDefinition.TypeKind: TypeKind.Delegate })
+            {
+                typeSymbol.Events[i] = eventSymbol with { Type = resolvedType };
+            }
+            else
+            {
+                AddError(
+                    $"Event '{eventDef.Name}' type '{resolvedType.GetDisplayName()}' is not a delegate type",
+                    eventDef, code: DiagnosticCodes.Semantic.EventTypeNotDelegate);
+            }
         }
+
+        // The handler is the first parameter that is not the receiver (a static event has none).
+        static TypeAnnotation? HandlerAnnotation(EventDef accessor)
+            => accessor.Parameters
+                .FirstOrDefault(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))?.Type;
     }
 
     /// <summary>
@@ -2043,6 +1722,32 @@ internal partial class TypeChecker
     }
 
     /// <summary>
+    /// The symbol of a property or event accessor's parameter, for the caller to define in the accessor's scope.
+    /// <c>self</c>, first on an instance accessor of a type, is the current class; its annotation is not resolved.
+    /// </summary>
+    private VariableSymbol AccessorParameter(Parameter param, bool isFirst)
+    {
+        var (paramType, isErrorRecovery) = isFirst && param.Name == PythonNames.Self && _currentClass != null
+            ? (new UserDefinedType { Name = _currentClass.Name, Symbol = _currentClass }, false)
+            : ResolveAccessorParameterBinding(param);
+
+        return new VariableSymbol
+        {
+            Name = param.Name,
+            Kind = SymbolKind.Parameter,
+            Type = paramType,
+            IsParameter = true,
+            IsErrorRecovery = isErrorRecovery,
+            IsNameBacktickEscaped = param.IsNameBacktickEscaped,
+            DeclarationLine = param.LineStart,
+            DeclarationColumn = param.ColumnStart,
+            NameDeclarationLine = param.NameLineStart,
+            NameDeclarationColumn = param.NameColumnStart,
+            NameDeclarationColumnEnd = param.NameColumnEnd
+        };
+    }
+
+    /// <summary>
     /// Type-checks an event declaration.
     /// For auto-events, type resolution is handled by ResolveEventTypes().
     /// For function-style events, checks the accessor body.
@@ -2063,36 +1768,10 @@ internal partial class TypeChecker
         for (int i = 0; i < eventDef.Parameters.Length; i++)
         {
             var param = eventDef.Parameters[i];
-            SemanticType paramType;
-            bool paramIsErrorRecovery = false;
-
-            // Special handling for 'self' parameter
-            if (i == 0 && param.Name == PythonNames.Self && _currentClass != null)
-            {
-                paramType = new UserDefinedType { Name = _currentClass.Name, Symbol = _currentClass };
-            }
-            else
-            {
-                (paramType, paramIsErrorRecovery) = ResolveAccessorParameterBinding(param);
-            }
-
-            var paramSymbol = new VariableSymbol
-            {
-                Name = param.Name,
-                Kind = SymbolKind.Parameter,
-                Type = paramType,
-                IsParameter = true,
-                IsErrorRecovery = paramIsErrorRecovery,
-                IsNameBacktickEscaped = param.IsNameBacktickEscaped,
-                DeclarationLine = param.LineStart,
-                DeclarationColumn = param.ColumnStart,
-                NameDeclarationLine = param.NameLineStart,
-                NameDeclarationColumn = param.NameColumnStart,
-                NameDeclarationColumnEnd = param.NameColumnEnd
-            };
+            var paramSymbol = AccessorParameter(param, isFirst: i == 0);
             _symbolTable.Define(paramSymbol);
             _semanticInfo.SetParameterSymbol(param, paramSymbol);
-            SemanticBinding.SetVariableType(paramSymbol, paramType);
+            SemanticBinding.SetVariableType(paramSymbol, paramSymbol.Type);
         }
 
         // An add/remove accessor body returns nothing, exactly like a setter's. Stating that is not
@@ -2103,8 +1782,7 @@ internal partial class TypeChecker
         // identifier" — the check existing for the property shape and missing for its event
         // sibling. Found by the rewrite × scope-shadowing sweep's eventAddAccessor::nestedDefParam
         // cell (#1500's instrument), which could not otherwise reach the emitter it was measuring.
-        var previousFunctionReturnType = _currentFunctionReturnType;
-        _currentFunctionReturnType = SemanticType.Void;
+        using var returnTypeScope = ScopedValue.Push(ref _currentFunctionReturnType, SemanticType.Void);
 
         // Type-check the accessor body. The `event:` scope is function-like, so the class-scope
         // rule (#1786, R-Y) applies through the walk without anything being set here.
@@ -2114,8 +1792,6 @@ internal partial class TypeChecker
         {
             CheckStatement(stmt);
         }
-
-        _currentFunctionReturnType = previousFunctionReturnType;
 
         _symbolTable.ExitScope();
     }
@@ -2147,8 +1823,6 @@ internal partial class TypeChecker
     private void CheckModuleProperty(PropertyDef propDef)
     {
         _logger.LogDebug($"Type checking module-level property: {propDef.Name}");
-
-        bool isSetter = propDef.Accessor == PropertyAccessor.Set;
 
         ResolveWriteAccessorReturnAnnotation(propDef);
 
@@ -2202,9 +1876,7 @@ internal partial class TypeChecker
             {
                 AddError(
                     $"Property '{propDef.Name}' accessor type '{propertyType.GetDisplayName()}' does not match previously declared type '{currentType.GetDisplayName()}'",
-                    propDef.LineStart, propDef.ColumnStart,
-                    code: DiagnosticCodes.Semantic.TypeMismatch,
-                    span: propDef.Span);
+                    propDef, code: DiagnosticCodes.Semantic.TypeMismatch);
             }
 
             // R-QI (plan-777361 D7): a module auto-property with no initializer is SPY0620.
@@ -2231,69 +1903,53 @@ internal partial class TypeChecker
 
         // Function-style: type-check the accessor body like a function body
         _symbolTable.EnterScope($"property:{propDef.Name}:{propDef.Accessor}");
-        using var enclosingBody = EnterFunctionBody(propDef.Body);
-
-        // Isolate control-flow narrowing from the enclosing scope (see CheckFunction)
-        using var _ = _narrowingContext.EnterIsolatedScope();
 
         // Register accessor parameters in scope (the setter value parameter;
         // module-level properties have no self)
         foreach (var param in propDef.Parameters)
         {
-            var (paramType, paramIsErrorRecovery) = ResolveAccessorParameterBinding(param);
-            var paramSymbol = new VariableSymbol
-            {
-                Name = param.Name,
-                Kind = SymbolKind.Parameter,
-                Type = paramType,
-                IsParameter = true,
-                IsErrorRecovery = paramIsErrorRecovery,
-                IsNameBacktickEscaped = param.IsNameBacktickEscaped,
-                DeclarationLine = param.LineStart,
-                DeclarationColumn = param.ColumnStart,
-                NameDeclarationLine = param.NameLineStart,
-                NameDeclarationColumn = param.NameColumnStart,
-                NameDeclarationColumnEnd = param.NameColumnEnd
-            };
+            var paramSymbol = AccessorParameter(param, isFirst: false);
             _symbolTable.Define(paramSymbol);
             _semanticInfo.SetParameterSymbol(param, paramSymbol);
-            SemanticBinding.SetVariableType(paramSymbol, paramType);
+            SemanticBinding.SetVariableType(paramSymbol, paramSymbol.Type);
         }
 
-        // Getter bodies must return the property type; setter bodies return nothing
-        var previousFunctionReturnType = _currentFunctionReturnType;
-        _currentFunctionReturnType = isSetter ? SemanticType.Void : propertyType;
-
-        var previousMethodName = _currentMethodName;
-        var previousControlFlowDepth = _controlFlowDepth;
-        var previousIsGenerator = _currentFunctionIsGenerator;
-        var previousIsAsync = _currentFunctionIsAsync;
-        _currentMethodName = propDef.Name;
-        _controlFlowDepth = 0;
-        _currentFunctionIsGenerator = false;
-        _currentFunctionIsAsync = false;
-
-        var previousFlow = _narrowingFlow;
-        var previousFacts = _currentFacts;
-        _narrowingFlow = ComputeNarrowingFlow(propDef.Body);
-        _currentFacts = System.Array.Empty<Analysis.ControlFlow.NarrowingFact>();
-
-        DeclareN6Names(propDef.Body);
-
-        foreach (var stmt in propDef.Body)
-        {
-            CheckStatement(stmt);
-        }
-
-        _narrowingFlow = previousFlow;
-        _currentFacts = previousFacts;
-        _currentMethodName = previousMethodName;
-        _controlFlowDepth = previousControlFlowDepth;
-        _currentFunctionIsGenerator = previousIsGenerator;
-        _currentFunctionIsAsync = previousIsAsync;
-        _currentFunctionReturnType = previousFunctionReturnType;
+        // Of the write accessors only the setter's body returns nothing here; an init accessor's is checked against
+        // the property's type.
+        CheckPropertyBody(propDef.Body, propDef.Name,
+            propDef.Accessor == PropertyAccessor.Set ? SemanticType.Void : propertyType, isOverride: false);
 
         _symbolTable.ExitScope();
+    }
+
+    /// <summary>
+    /// Checks the body of a property accessor or an observer as a function of its own, in the scope the caller entered
+    /// and after its parameters are defined there (the narrowing flow looks names up in it). The caller says what the
+    /// body returns: a getter's the property's type, a setter's and an observer's nothing. An event accessor is not
+    /// checked through here: it sets the return type alone (<see cref="CheckEvent"/>).
+    /// </summary>
+    private void CheckPropertyBody(
+        ImmutableArray<Statement> body, string propertyName, SemanticType returnType, bool isOverride)
+    {
+        using var enclosingBody = EnterFunctionBody(body);
+
+        // Isolate control-flow narrowing from the enclosing scope (see CheckFunction)
+        using var narrowings = _narrowingContext.EnterIsolatedScope();
+
+        using var returnTypeScope = ScopedValue.Push(ref _currentFunctionReturnType, returnType);
+        using var methodNameScope = ScopedValue.Push(ref _currentMethodName, propertyName);
+        using var overrideScope = ScopedValue.Push(ref _currentMethodIsOverride, isOverride);
+        using var dunderScope = ScopedValue.Push(ref _currentMethodIsDunder, false);
+        using var depthScope = ScopedValue.Push(ref _controlFlowDepth, 0);
+        using var asyncScope = ScopedValue.Push(ref _currentFunctionIsAsync, false);
+        using var generatorScope = ScopedValue.Push(ref _currentFunctionIsGenerator, false);
+        using var flowScope = ScopedValue.Push(ref _narrowingFlow, ComputeNarrowingFlow(body));
+        using var factsScope = ScopedValue.Push(ref _currentFacts, System.Array.Empty<Analysis.ControlFlow.NarrowingFact>());
+
+        DeclareN6Names(body);
+
+        foreach (var stmt in body)
+            CheckStatement(stmt);
     }
 
     /// <summary>
@@ -2309,10 +1965,6 @@ internal partial class TypeChecker
             return;
 
         _logger.LogDebug($"Type checking property: {_currentClass.Name}.{propDef.Name}");
-
-        // Setter and init accessor bodies return nothing; getters return the property type
-        bool isSetter = propDef.Accessor == PropertyAccessor.Set
-            || propDef.Accessor == PropertyAccessor.Init;
 
         ResolveWriteAccessorReturnAnnotation(propDef);
 
@@ -2363,10 +2015,6 @@ internal partial class TypeChecker
 
         // Function-style: type-check the accessor body like a method body
         _symbolTable.EnterScope($"property:{propDef.Name}:{propDef.Accessor}");
-        using var enclosingBody = EnterFunctionBody(propDef.Body);
-
-        // Isolate control-flow narrowing from the enclosing scope (see CheckFunction)
-        using var _ = _narrowingContext.EnterIsolatedScope();
 
         // Register accessor parameters in scope. 'self' (first parameter on
         // instance properties) is typed as the current class; static properties
@@ -2374,74 +2022,16 @@ internal partial class TypeChecker
         for (int i = 0; i < propDef.Parameters.Length; i++)
         {
             var param = propDef.Parameters[i];
-            SemanticType paramType;
-            bool paramIsErrorRecovery = false;
-            if (i == 0 && param.Name == PythonNames.Self)
-            {
-                paramType = new UserDefinedType { Name = _currentClass.Name, Symbol = _currentClass };
-            }
-            else
-            {
-                (paramType, paramIsErrorRecovery) = ResolveAccessorParameterBinding(param);
-            }
-
-            var paramSymbol = new VariableSymbol
-            {
-                Name = param.Name,
-                Kind = SymbolKind.Parameter,
-                Type = paramType,
-                IsParameter = true,
-                IsErrorRecovery = paramIsErrorRecovery,
-                IsNameBacktickEscaped = param.IsNameBacktickEscaped,
-                DeclarationLine = param.LineStart,
-                DeclarationColumn = param.ColumnStart,
-                NameDeclarationLine = param.NameLineStart,
-                NameDeclarationColumn = param.NameColumnStart,
-                NameDeclarationColumnEnd = param.NameColumnEnd
-            };
+            var paramSymbol = AccessorParameter(param, isFirst: i == 0);
             _symbolTable.Define(paramSymbol);
             _semanticInfo.SetParameterSymbol(param, paramSymbol);
-            SemanticBinding.SetVariableType(paramSymbol, paramType);
+            SemanticBinding.SetVariableType(paramSymbol, paramSymbol.Type);
         }
 
-        // Getter bodies must return the property type; setter bodies return nothing
-        var previousFunctionReturnType = _currentFunctionReturnType;
-        _currentFunctionReturnType = isSetter ? SemanticType.Void : propertyType;
-
-        var previousMethodName = _currentMethodName;
-        var previousControlFlowDepth = _controlFlowDepth;
-        var previousIsGenerator = _currentFunctionIsGenerator;
-        var previousIsAsync = _currentFunctionIsAsync;
-        var previousMethodIsOverride = _currentMethodIsOverride;
-        var previousMethodIsDunder = _currentMethodIsDunder;
-        _currentMethodName = propDef.Name;
-        _controlFlowDepth = 0;
-        _currentFunctionIsGenerator = false;
-        _currentFunctionIsAsync = false;
-        _currentMethodIsOverride = propDef.Decorators.Any(d => d.Name == DecoratorNames.Override);
-        _currentMethodIsDunder = false;
-
-        var previousFlow = _narrowingFlow;
-        var previousFacts = _currentFacts;
-        _narrowingFlow = ComputeNarrowingFlow(propDef.Body);
-        _currentFacts = System.Array.Empty<Analysis.ControlFlow.NarrowingFact>();
-
-        DeclareN6Names(propDef.Body);
-
-        foreach (var stmt in propDef.Body)
-        {
-            CheckStatement(stmt);
-        }
-
-        _narrowingFlow = previousFlow;
-        _currentFacts = previousFacts;
-        _currentMethodName = previousMethodName;
-        _controlFlowDepth = previousControlFlowDepth;
-        _currentFunctionIsGenerator = previousIsGenerator;
-        _currentFunctionIsAsync = previousIsAsync;
-        _currentMethodIsOverride = previousMethodIsOverride;
-        _currentMethodIsDunder = previousMethodIsDunder;
-        _currentFunctionReturnType = previousFunctionReturnType;
+        // A setter's and an init accessor's body return nothing, a getter's the property type
+        CheckPropertyBody(propDef.Body, propDef.Name,
+            propDef.Accessor is PropertyAccessor.Set or PropertyAccessor.Init ? SemanticType.Void : propertyType,
+            isOverride: propDef.Decorators.Any(d => d.Name == DecoratorNames.Override));
 
         _symbolTable.ExitScope();
     }
@@ -2463,8 +2053,6 @@ internal partial class TypeChecker
         foreach (var observer in propDef.Observers)
         {
             _symbolTable.EnterScope($"observer:{propDef.Name}:{observer.Kind}");
-            using var enclosingBody = EnterFunctionBody(observer.Body);
-            using var isolatedNarrowing = _narrowingContext.EnterIsolatedScope();
 
             // Instance auto-properties expose `self`; static ones do not.
             if (!isStatic)
@@ -2502,42 +2090,7 @@ internal partial class TypeChecker
             _symbolTable.Define(paramSymbol);
             SemanticBinding.SetVariableType(paramSymbol, paramType);
 
-            var previousFunctionReturnType = _currentFunctionReturnType;
-            var previousMethodName = _currentMethodName;
-            var previousControlFlowDepth = _controlFlowDepth;
-            var previousIsGenerator = _currentFunctionIsGenerator;
-            var previousIsAsync = _currentFunctionIsAsync;
-            var previousMethodIsOverride = _currentMethodIsOverride;
-            var previousMethodIsDunder = _currentMethodIsDunder;
-            _currentFunctionReturnType = SemanticType.Void;
-            _currentMethodName = propDef.Name;
-            _controlFlowDepth = 0;
-            _currentFunctionIsGenerator = false;
-            _currentFunctionIsAsync = false;
-            _currentMethodIsOverride = false;
-            _currentMethodIsDunder = false;
-
-            var previousFlow = _narrowingFlow;
-            var previousFacts = _currentFacts;
-            _narrowingFlow = ComputeNarrowingFlow(observer.Body);
-            _currentFacts = System.Array.Empty<Analysis.ControlFlow.NarrowingFact>();
-
-            DeclareN6Names(observer.Body);
-
-            foreach (var stmt in observer.Body)
-            {
-                CheckStatement(stmt);
-            }
-
-            _narrowingFlow = previousFlow;
-            _currentFacts = previousFacts;
-            _currentFunctionReturnType = previousFunctionReturnType;
-            _currentMethodName = previousMethodName;
-            _controlFlowDepth = previousControlFlowDepth;
-            _currentFunctionIsGenerator = previousIsGenerator;
-            _currentFunctionIsAsync = previousIsAsync;
-            _currentMethodIsOverride = previousMethodIsOverride;
-            _currentMethodIsDunder = previousMethodIsDunder;
+            CheckPropertyBody(observer.Body, propDef.Name, SemanticType.Void, isOverride: false);
 
             _symbolTable.ExitScope();
         }
@@ -2640,23 +2193,15 @@ internal partial class TypeChecker
             || SymbolTable.ClassifyScope(_symbolTable.CurrentScope.Name) != SymbolTable.ScopeKind.TypeBody)
             return;
 
-        var previousOwner = _initializerOwner;
-        _initializerOwner = AttributeArgumentReader(method);
-        try
+        using var ownerScope = ScopedValue.Push(ref _initializerOwner, AttributeArgumentReader(method));
+        foreach (var decorator in method.Decorators)
         {
-            foreach (var decorator in method.Decorators)
-            {
-                if (!decorator.IsBracketAttribute || _symbolTable.LookupType(decorator.Name) is { IsSourceGenerator: true })
-                    continue;
-                foreach (var argument in decorator.Arguments)
-                    CheckAttributeArgument(argument);
-                foreach (var keywordArgument in decorator.KeywordArguments)
-                    CheckAttributeArgument(keywordArgument.Value);
-            }
-        }
-        finally
-        {
-            _initializerOwner = previousOwner;
+            if (!decorator.IsBracketAttribute || _symbolTable.LookupType(decorator.Name) is { IsSourceGenerator: true })
+                continue;
+            foreach (var argument in decorator.Arguments)
+                CheckAttributeArgument(argument);
+            foreach (var keywordArgument in decorator.KeywordArguments)
+                CheckAttributeArgument(keywordArgument.Value);
         }
     }
 
@@ -2731,7 +2276,7 @@ internal partial class TypeChecker
     /// <summary>
     /// SPY0347: a type-parameter default may name only the parameters declared before it in the same
     /// list (PEP 696), which is also what the Sharpy spec's <c>class Container[K, V = list[K]]</c>
-    /// example depends on. Returns false when it reported.
+    /// example depends on. Asked of a parameter that has a default. Returns false when it reported.
     ///
     /// <para>This runs at the DECLARATION on purpose. Defaults are resolved where a short type
     /// argument vector is filled, i.e. at the use site, so before #1245 both
@@ -2751,15 +2296,12 @@ internal partial class TypeChecker
         System.Collections.Immutable.ImmutableArray<TypeParameterDef> typeParams, int index)
     {
         var typeParam = typeParams[index];
-        if (typeParam.DefaultType == null)
-            return true;
-
         var visible = new HashSet<string>(
             typeParams.Take(index).Select(tp => tp.Name), StringComparer.Ordinal);
         var declaredHere = new HashSet<string>(
             typeParams.Select(tp => tp.Name), StringComparer.Ordinal);
 
-        foreach (var reference in EnumerateAnnotationNames(typeParam.DefaultType))
+        foreach (var reference in EnumerateAnnotationNames(typeParam.DefaultType!))
         {
             if (visible.Contains(reference.Name))
                 continue;
@@ -2784,9 +2326,7 @@ internal partial class TypeChecker
 
             AddError(
                 $"The default for type parameter '{typeParam.Name}' may reference only type parameters declared before it: {reason}",
-                reference.LineStart, reference.ColumnStart,
-                code: DiagnosticCodes.Semantic.TypeParameterDefaultForwardReference,
-                span: reference.Span);
+                reference, code: DiagnosticCodes.Semantic.TypeParameterDefaultForwardReference);
             return false;
         }
 
@@ -2807,13 +2347,11 @@ internal partial class TypeChecker
         }
     }
 
+    /// <summary>SPY0396's rule for a type parameter that has a default: the default satisfies the constraints.</summary>
     private void ValidateTypeParameterDefaultConstraints(
         System.Collections.Immutable.ImmutableArray<TypeParameterDef> typeParams, int index)
     {
         var typeParam = typeParams[index];
-        if (typeParam.DefaultType == null)
-            return;
-
         // Resolved here, at the DECLARATION, and reporting — this is the one place a default's own
         // names are diagnosed. Resolution otherwise happens where a short type-argument vector is
         // filled, i.e. at the use site, so `class Dup[K, V = NoSuchType]` was accepted in silence
@@ -2836,46 +2374,30 @@ internal partial class TypeChecker
             ? earlier.Constraints
             : System.Collections.Immutable.ImmutableArray<Parser.Ast.ConstraintClause>.Empty;
 
+        void Refuse(string what, string problem) => AddError(
+            $"Default {what} '{defaultType.GetDisplayName()}' for type parameter '{typeParam.Name}' {problem}",
+            typeParam.DefaultType!, code: DiagnosticCodes.Semantic.TypeParameterDefaultViolatesConstraint);
+
         foreach (var constraint in typeParam.Constraints)
         {
             switch (constraint)
             {
                 case Parser.Ast.ClassConstraint when defaultType is TypeParameterType:
                     if (!defaultConstraints.Any(c => c is Parser.Ast.ClassConstraint))
-                    {
-                        AddError(
-                            $"Default type parameter '{defaultType.GetDisplayName()}' for type parameter '{typeParam.Name}' is not constrained to a reference type (class)",
-                            typeParam.DefaultType.LineStart, typeParam.DefaultType.ColumnStart,
-                            code: DiagnosticCodes.Semantic.TypeParameterDefaultViolatesConstraint,
-                            span: typeParam.DefaultType.Span);
-                    }
+                        Refuse("type parameter", "is not constrained to a reference type (class)");
                     break;
 
                 case Parser.Ast.ClassConstraint when defaultType.IsValueType:
-                    AddError(
-                        $"Default type '{defaultType.GetDisplayName()}' for type parameter '{typeParam.Name}' is a value type, but constraint requires a reference type (class)",
-                        typeParam.DefaultType.LineStart, typeParam.DefaultType.ColumnStart,
-                        code: DiagnosticCodes.Semantic.TypeParameterDefaultViolatesConstraint,
-                        span: typeParam.DefaultType.Span);
+                    Refuse("type", "is a value type, but constraint requires a reference type (class)");
                     break;
 
                 case Parser.Ast.StructConstraint when defaultType is TypeParameterType:
                     if (!defaultConstraints.Any(c => c is Parser.Ast.StructConstraint))
-                    {
-                        AddError(
-                            $"Default type parameter '{defaultType.GetDisplayName()}' for type parameter '{typeParam.Name}' is not constrained to a value type (struct)",
-                            typeParam.DefaultType.LineStart, typeParam.DefaultType.ColumnStart,
-                            code: DiagnosticCodes.Semantic.TypeParameterDefaultViolatesConstraint,
-                            span: typeParam.DefaultType.Span);
-                    }
+                        Refuse("type parameter", "is not constrained to a value type (struct)");
                     break;
 
                 case Parser.Ast.StructConstraint when !defaultType.IsValueType:
-                    AddError(
-                        $"Default type '{defaultType.GetDisplayName()}' for type parameter '{typeParam.Name}' is a reference type, but constraint requires a value type (struct)",
-                        typeParam.DefaultType.LineStart, typeParam.DefaultType.ColumnStart,
-                        code: DiagnosticCodes.Semantic.TypeParameterDefaultViolatesConstraint,
-                        span: typeParam.DefaultType.Span);
+                    Refuse("type", "is a reference type, but constraint requires a value type (struct)");
                     break;
 
                 case Parser.Ast.TypeConstraint tc:
@@ -2891,13 +2413,7 @@ internal partial class TypeChecker
                         : IsAssignable(defaultType, constraintType);
 
                     if (!satisfied)
-                    {
-                        AddError(
-                            $"Default type '{defaultType.GetDisplayName()}' for type parameter '{typeParam.Name}' does not satisfy constraint '{constraintType.GetDisplayName()}'",
-                            typeParam.DefaultType.LineStart, typeParam.DefaultType.ColumnStart,
-                            code: DiagnosticCodes.Semantic.TypeParameterDefaultViolatesConstraint,
-                            span: typeParam.DefaultType.Span);
-                    }
+                        Refuse("type", $"does not satisfy constraint '{constraintType.GetDisplayName()}'");
                     break;
             }
         }

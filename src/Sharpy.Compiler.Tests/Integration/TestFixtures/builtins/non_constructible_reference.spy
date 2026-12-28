@@ -81,8 +81,8 @@ def main():
 
     # A direct call argument is the other position that reaches codegen as a bare name. It is NOT
     # covered by IsConstructorReferenceValueUse (#1170 excludes it deliberately), so the refusal is
-    # gated on IsConstructorReferenceCallArgument as well — the gate that repeats every other
-    # exclusion verbatim, leaving type tests and static-member receivers alone.
+    # gated on IsConstructorReferenceValueOrArgument, for both at once — it makes every other
+    # exclusion once, so type tests and static-member receivers are left alone.
     ns: list[int] = [1, 2]
     print(list(map(IComparer, ns)))
     print(list(map(Suit, ns)))

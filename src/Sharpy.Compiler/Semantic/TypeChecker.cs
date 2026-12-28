@@ -192,8 +192,8 @@ internal partial class TypeChecker
 
     // The iterator expression of the for statement or comprehension for-clause currently being
     // checked (`for c in Color`, `[c.name for c in Color]`). An ENUM name is a legitimate iterable
-    // there — it denotes the member set, and both sites rescue it into a UserDefinedType right after
-    // CheckExpression returns Unknown for it. That makes the position a use of the type name, not of
+    // there — it denotes the member set, and RecordIterationSourceFacts types it as the enum where the
+    // read itself was refused. That makes the position a use of the type name, not of
     // a value, so the non-constructible refusal skips exactly these nodes (#1250); refusing here
     // broke five shipped enum-iteration fixtures, which is the #1170 over-fire in its enum flavor.
     // Scoped around the iterator check via ScopedValue.Push (see Semantic/ScopedValue.cs, #1218).
@@ -431,23 +431,15 @@ internal partial class TypeChecker
     /// </summary>
     public SemanticContext CreateSemanticContext()
     {
-        SemanticContext context;
-
         // Prefer using CompilerServices if available
-        if (_services != null)
-        {
-            context = new SemanticContext(_services);
-        }
-        else
-        {
-            context = new SemanticContext(_symbolTable, _semanticInfo, _typeResolver, _logger);
-        }
+        var context = _services != null
+            ? new SemanticContext(_services)
+            : new SemanticContext(_symbolTable, _semanticInfo, _typeResolver, _logger);
 
         // Set entry point flag for module-level validation
         context.IsEntryPoint = _isEntryPoint;
         // Set file path for diagnostic location (if not already set by CompilerServices)
-        if (context.CurrentFilePath == null && _currentFilePath != null)
-            context.CurrentFilePath = _currentFilePath;
+        context.CurrentFilePath ??= _currentFilePath;
         // Thread SemanticBinding so validators can read from it
         context.SemanticBinding = SemanticBinding;
         // Share the inference service so validators resolve operators with identical rules
@@ -734,17 +726,13 @@ internal partial class TypeChecker
             foreach (var statement in module.Body)
             {
                 _cancellationToken.ThrowIfCancellationRequested();
-                if (statement is Parser.Ast.VariableDeclaration { IsConst: true } constDecl
-                    && constDecl.InitialValue != null)
+                if (statement is Parser.Ast.VariableDeclaration { IsConst: true, InitialValue: { } initialValue } constDecl
+                    && _symbolTable.Lookup(constDecl.Name) is VariableSymbol
+                    { IsConstant: true, ConstantValue: null, FloatConstantValue: null } sym)
                 {
-                    var sym = _symbolTable.Lookup(constDecl.Name) as VariableSymbol;
-                    if (sym is { IsConstant: true, ConstantValue: null, FloatConstantValue: null })
-                    {
-                        var declaredType = _typeResolver.ResolveTypeAnnotation(constDecl.Type, AnnotationPosition.Value);
-                        TryFoldConstantValue(sym, declaredType, constDecl.InitialValue);
-                        if (sym.ConstantValue != null || sym.FloatConstantValue != null)
-                            foldedAny = true;
-                    }
+                    var declaredType = _typeResolver.ResolveTypeAnnotation(constDecl.Type, AnnotationPosition.Value);
+                    TryFoldConstantValue(sym, declaredType, initialValue);
+                    foldedAny |= sym.ConstantValue != null || sym.FloatConstantValue != null;
                 }
             }
         } while (foldedAny);
@@ -803,7 +791,6 @@ internal partial class TypeChecker
         // (see OperatorValidator.HasErrorAtPosition). This prevents duplicate reporting
         // where TypeChecker (SPY0222) and OperatorValidator (SPY0402) both flag the
         // same operator issue.
-        var diagnosticCountBeforeMerge = _diagnostics.GetAll().Count;
         var existingExact = new HashSet<(int?, int?, string)>(
             _diagnostics.GetAll().Select(e => (e.Line, e.Column, e.Message)));
         foreach (var diag in context.Diagnostics.GetAll())
@@ -1043,22 +1030,15 @@ internal partial class TypeChecker
                         // source spelling, not the desugaring.
                         var isPlaceholderPartial = lambdaStmt.Parameters.Length > 0
                             && lambdaStmt.Parameters[0].Name.StartsWith("__placeholder_", StringComparison.Ordinal);
-                        AddError(
+                        RefuseExpressionStatement(exprStmt,
                             isPlaceholderPartial
                                 ? "a '_' placeholder partial application cannot be an expression statement; its result is a function: call it or bind it to a name"
-                                : "a lambda cannot be an expression statement; call it or bind it to a name",
-                            exprStmt.LineStart, exprStmt.ColumnStart,
-                            code: DiagnosticCodes.SemanticOverflow.ExpressionStatementNotDiscardable,
-                            span: exprStmt.Expression.Span);
+                                : "a lambda cannot be an expression statement; call it or bind it to a name");
                         break;
                     }
                     if (exprType is ModuleType)
                     {
-                        AddError(
-                            "a module reference cannot be an expression statement",
-                            exprStmt.LineStart, exprStmt.ColumnStart,
-                            code: DiagnosticCodes.SemanticOverflow.ExpressionStatementNotDiscardable,
-                            span: exprStmt.Expression.Span);
+                        RefuseExpressionStatement(exprStmt, "a module reference cannot be an expression statement");
                         break;
                     }
                     // `...` types as Void but never reaches the discard: the emitter lowers an
@@ -1067,37 +1047,19 @@ internal partial class TypeChecker
                     if (exprType is VoidType
                         && unwrapped is not (FunctionCall or Parser.Ast.AwaitExpression or NoneLiteral or EllipsisLiteral))
                     {
-                        AddError(
-                            "expression statement of type 'None' must be a call; write the branch as an if statement",
-                            exprStmt.LineStart, exprStmt.ColumnStart,
-                            code: DiagnosticCodes.SemanticOverflow.ExpressionStatementNotDiscardable,
-                            span: exprStmt.Expression.Span);
+                        RefuseExpressionStatement(exprStmt,
+                            "expression statement of type 'None' must be a call; write the branch as an if statement");
                         break;
                     }
 
-                    if (unwrapped is NoneLiteral)
-                    {
-                        _semanticInfo.SetStatementLowering(exprStmt,
-                            new StatementLowering(StatementLoweringKind.ElideNoneLiteral));
-                    }
-                    else if (exprType is FunctionType
+                    var isMethodGroup = exprType is FunctionType
                         && (unwrapped is MemberAccess
-                            || (unwrapped is Identifier id
-                                && _semanticInfo.GetIdentifierSymbol(id) is FunctionSymbol)))
-                    {
-                        _semanticInfo.SetStatementLowering(exprStmt,
-                            new StatementLowering(StatementLoweringKind.ElideMethodGroupStatement));
-                    }
-                    else if (unwrapped is FunctionCall or Parser.Ast.AwaitExpression)
-                    {
-                        _semanticInfo.SetStatementLowering(exprStmt,
-                            new StatementLowering(StatementLoweringKind.PlainStatement));
-                    }
-                    else
-                    {
-                        _semanticInfo.SetStatementLowering(exprStmt,
-                            new StatementLowering(StatementLoweringKind.Discard));
-                    }
+                            || (unwrapped is Identifier id && _semanticInfo.GetIdentifierSymbol(id) is FunctionSymbol));
+                    _semanticInfo.SetStatementLowering(exprStmt, new StatementLowering(
+                        unwrapped is NoneLiteral ? StatementLoweringKind.ElideNoneLiteral
+                        : isMethodGroup ? StatementLoweringKind.ElideMethodGroupStatement
+                        : unwrapped is FunctionCall or Parser.Ast.AwaitExpression ? StatementLoweringKind.PlainStatement
+                        : StatementLoweringKind.Discard));
                     break;
                 }
 
@@ -1123,22 +1085,14 @@ internal partial class TypeChecker
 
             case BreakStatement breakStmt:
                 if (_inExceptStarBlock)
-                {
-                    AddError("'break' is not allowed inside 'except*' handler",
-                        breakStmt.LineStart, breakStmt.ColumnStart,
-                        code: DiagnosticCodes.Semantic.BreakInExceptStar,
-                        span: breakStmt.Span);
-                }
+                    AddError("'break' is not allowed inside 'except*' handler", breakStmt,
+                        code: DiagnosticCodes.Semantic.BreakInExceptStar);
                 break;
 
             case ContinueStatement continueStmt:
                 if (_inExceptStarBlock)
-                {
-                    AddError("'continue' is not allowed inside 'except*' handler",
-                        continueStmt.LineStart, continueStmt.ColumnStart,
-                        code: DiagnosticCodes.Semantic.ContinueInExceptStar,
-                        span: continueStmt.Span);
-                }
+                    AddError("'continue' is not allowed inside 'except*' handler", continueStmt,
+                        code: DiagnosticCodes.Semantic.ContinueInExceptStar);
                 break;
 
             case ImportStatement:
@@ -1175,7 +1129,7 @@ internal partial class TypeChecker
                 // Checking it here put a second verdict beside the refusal (CheckModuleProperty's SPY0232
                 // "Module-level properties cannot have a 'self' parameter" for an accessor in a def) or
                 // silently accepted a member the program then dropped (CheckClassProperty on a property in
-                // a method body). The same rationale as SkipUndeclaredTypeDefinition; codegen is skipped on
+                // a method body). The same rationale as LookupTypeDefinitionSymbol's; codegen is skipped on
                 // the refusal, and the emitter's PropertyDef no-emit / EventDef SPY0510 arms stay backstops.
                 break;
 
@@ -1187,11 +1141,14 @@ internal partial class TypeChecker
                 _logger.LogWarning($"Unhandled statement type: {statement.GetType().Name}", 0, 0);
                 AddError(
                     $"Internal: unrecognized statement type '{statement.GetType().Name}'. This is a compiler bug — please report it.",
-                    statement.LineStart,
-                    statement.ColumnStart,
-                    DiagnosticCodes.Semantic.UnrecognizedStatementType,
-                    statement.Span);
+                    statement, code: DiagnosticCodes.Semantic.UnrecognizedStatementType);
                 break;
         }
     }
+
+    /// <summary>Reports an expression statement C# cannot discard (SPY0603) at the statement, over its expression.</summary>
+    private void RefuseExpressionStatement(ExpressionStatement statement, string message)
+        => AddError(message, statement.LineStart, statement.ColumnStart,
+            code: DiagnosticCodes.SemanticOverflow.ExpressionStatementNotDiscardable,
+            span: statement.Expression.Span);
 }

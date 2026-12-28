@@ -339,7 +339,7 @@ internal partial class RoslynEmitter
         // spelling that reaches here can only be the accessor's own value (#1500 — before that
         // guard a shadowing lambda parameter was rewritten too: CPython 106, Sharpy 300, silent).
         // Symbol identity cannot serve here: assigning to the accessor's value makes the checker
-        // define a FRESH VariableSymbol for the name (TypeChecker.Statements.cs:178-195), so reads
+        // define a FRESH VariableSymbol for the name (TypeChecker.CheckAssignment), so reads
         // after a rebinding assignment resolve to a symbol that is not the accessor's parameter and
         // yet must still map onto the same slot. The binder, not the symbol, is what shadowing is a
         // property of. Write positions consult AccessorParamSlotName for the same mapping.

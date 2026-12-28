@@ -536,10 +536,10 @@ public class StoreConversionMatrixTests : IntegrationTestBase
     // the refusal at its own span — matching the literal twin ([v]).
     // The matrix is 4 hosts × 5 values = 20 cells (12 accepted, 8 refused).
     //
-    // Mutation: drop the AdmitCollectionElements call in CheckListComprehension → the None
-    // cell regresses to the container's SPY0220 ("Cannot assign type 'list[None]' to variable
-    // of type 'list[int32]'" at the declaration), because ContextualElementType returns the
-    // produced type on refusal.
+    // Mutation: drop the AdmitCollectionElements call in JoinCollectionOperands → the Mistyped
+    // cell regresses to the container's SPY0220 ("Cannot assign type 'list[str]' to variable
+    // of type 'list[int32]'" at the declaration), the None cell to SPY0227 from BestCommonType,
+    // and the PayloadConstant cell is refused.
 
     private sealed record CompHost(string Name, Func<string, string, string> Compose);
 

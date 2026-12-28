@@ -34,10 +34,7 @@ internal partial class TypeChecker
                 AddError(
                     $"Dataclass field '{ident.Name}' in '{classDef.Name}' must have a type annotation " +
                     $"(use '{ident.Name}: type = ...' instead of '{ident.Name} = ...').",
-                    assignment.LineStart,
-                    assignment.ColumnStart,
-                    code: DiagnosticCodes.Semantic.DataclassFieldNoType,
-                    span: assignment.Span);
+                    assignment, code: DiagnosticCodes.Semantic.DataclassFieldNoType);
             }
         }
 
@@ -46,17 +43,11 @@ internal partial class TypeChecker
             classDef,
             onUntypedField: fieldDecl => AddError(
                 $"Dataclass field '{fieldDecl.Name}' in '{classDef.Name}' must have a type annotation.",
-                fieldDecl.LineStart,
-                fieldDecl.ColumnStart,
-                code: DiagnosticCodes.Semantic.DataclassFieldNoType,
-                span: fieldDecl.Span),
+                fieldDecl, code: DiagnosticCodes.Semantic.DataclassFieldNoType),
             onOrderingViolation: fieldDecl => AddError(
                 $"Non-default field '{fieldDecl.Name}' in dataclass '{classDef.Name}' " +
                 "cannot follow a field with a default value.",
-                fieldDecl.LineStart,
-                fieldDecl.ColumnStart,
-                code: DiagnosticCodes.Semantic.DataclassFieldOrdering,
-                span: fieldDecl.Span));
+                fieldDecl, code: DiagnosticCodes.Semantic.DataclassFieldOrdering));
 
         classSymbol.DataclassFields = dataclassFields;
 

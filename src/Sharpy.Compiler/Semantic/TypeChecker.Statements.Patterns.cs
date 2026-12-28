@@ -51,9 +51,7 @@ internal partial class TypeChecker
         AddError(
             "Expression of type 'None' has no value and cannot be used as a match scrutinee; " +
             "call it as a statement, then match on None explicitly",
-            scrutinee.LineStart, scrutinee.ColumnStart,
-            code: DiagnosticCodes.Semantic.VoidMatchScrutinee,
-            span: scrutinee.Span);
+            scrutinee, code: DiagnosticCodes.Semantic.VoidMatchScrutinee);
         return SemanticType.Unknown;
     }
 
@@ -65,31 +63,32 @@ internal partial class TypeChecker
     /// </summary>
     private void CheckGuardCondition(Expression guard)
     {
-        var (testable, guardType) = CheckTruthinessTest(guard);
-        if (!testable)
-        {
-            ReportNotTruthTestable(guard, guardType, "Guard condition must be a boolean expression",
-                code: DiagnosticCodes.Semantic.ConditionNotBoolean);
-        }
+        ReportNotTruthTestable(guard, CheckTruthinessTest(guard), "Guard condition must be a boolean expression",
+            code: DiagnosticCodes.Semantic.ConditionNotBoolean);
+    }
+
+    /// <summary>
+    /// The type the arms of a match — statement or expression — check against. The subject reads the facts at the
+    /// dispatch point (#1299, #1502), which stay in effect for the arms: <c>CheckStatement</c>'s finally restores them,
+    /// and the <c>??</c> keeps the current ones where there is no flow analysis (module body). It is marked so that its
+    /// own read suppresses a Cast lowering (#1370) while the narrowed type is still recorded; the lowering would make a
+    /// catch-all arm unreachable (CS0162, CS8510). Unwrapped because <c>match (x):</c> puts the read on the inner node
+    /// (#1349).
+    /// </summary>
+    private SemanticType CheckMatchSubject(Expression scrutinee)
+    {
+        _currentFacts = _narrowingFlow?.FactsBeforeBranch(scrutinee) ?? _currentFacts;
+
+        SemanticType scrutineeType;
+        using (ScopedValue.Push(ref _matchSubjectOperand, UnwrapParenthesized(scrutinee)))
+            scrutineeType = CheckExpression(scrutinee);
+
+        return ApplyVoidScrutineePolicy(scrutinee, scrutineeType);
     }
 
     private void CheckMatch(MatchStatement matchStmt)
     {
-        // Resolve the subject against the facts in effect at the dispatch point, exactly as CheckIf
-        // does for a condition (#1299). The CFG never tracked the match statement, so the subject
-        // read the pre-branch fact set and `if isinstance(o, Box[int]): match o:` saw a bare object.
-        // The `??` is load-bearing: with no flow analysis (module body) the current facts stand.
-        // CheckStatement's finally restores _currentFacts.
-        _currentFacts = _narrowingFlow?.FactsBeforeBranch(matchStmt.Scrutinee) ?? _currentFacts;
-
-        // Mark the subject so its own read suppresses a Cast lowering (#1370) — the narrowed type is
-        // still recorded, so the arms keep filling from it. Unwrapped because `match (x):` puts the
-        // read, and therefore the lowering, on the inner node (#1349).
-        SemanticType scrutineeType;
-        using (ScopedValue.Push(ref _matchSubjectOperand, UnwrapParenthesized(matchStmt.Scrutinee)))
-            scrutineeType = CheckExpression(matchStmt.Scrutinee);
-
-        scrutineeType = ApplyVoidScrutineePolicy(matchStmt.Scrutinee, scrutineeType);
+        var scrutineeType = CheckMatchSubject(matchStmt.Scrutinee);
 
         foreach (var matchCase in matchStmt.Cases)
         {
@@ -203,18 +202,7 @@ internal partial class TypeChecker
                         break;
                     }
 
-                    var newSymbol = new VariableSymbol
-                    {
-                        Name = binding.Name.Name,
-                        Kind = SymbolKind.Variable,
-                        Type = scrutineeType,
-                        IsConstant = false,
-                        DeclarationLine = binding.LineStart,
-                        DeclarationColumn = binding.ColumnStart,
-                        NameDeclarationLine = binding.Name.LineStart,
-                        NameDeclarationColumn = binding.Name.ColumnStart,
-                        AccessLevel = AccessLevel.Public
-                    };
+                    var newSymbol = NewCapture(binding.Name, scrutineeType);
 
                     _symbolTable.Define(newSymbol);
                     SemanticBinding.SetVariableType(newSymbol, scrutineeType);
@@ -225,24 +213,13 @@ internal partial class TypeChecker
 
             case LiteralPattern literal:
                 {
-                    // Handle None() pattern when matching against Optional[T]
-                    if (literal.Literal is FunctionCall { Function: NoneLiteral } noneCall
-                        && noneCall.Arguments.Length == 0
-                        && scrutineeType is OptionalType)
+                    // `None()` and a bare `None` when matching against Optional[T]: record the
+                    // synthetic None union case for exhaustiveness checking.
+                    if (scrutineeType is OptionalType
+                        && literal.Literal is (NoneLiteral
+                            or FunctionCall { Function: NoneLiteral, Arguments.Length: 0 }))
                     {
-                        // Record synthetic None union case for exhaustiveness checking
-                        var synth = GetSyntheticOptionalUnion();
-                        var noneCase = synth.UnionCases.First(c => c.Name == "None");
-                        _semanticInfo.SetPatternUnionCase(
-                            literal, noneCase, GetUnionSymbolAndTypeArgs(scrutineeType).TypeArgs);
-                        break;
-                    }
-
-                    // Handle bare None literal when matching against Optional[T]
-                    if (literal.Literal is NoneLiteral && scrutineeType is OptionalType)
-                    {
-                        var synth = GetSyntheticOptionalUnion();
-                        var noneCase = synth.UnionCases.First(c => c.Name == "None");
+                        var noneCase = GetSyntheticOptionalUnion().UnionCases.First(c => c.Name == "None");
                         _semanticInfo.SetPatternUnionCase(
                             literal, noneCase, GetUnionSymbolAndTypeArgs(scrutineeType).TypeArgs);
                         break;
@@ -263,9 +240,7 @@ internal partial class TypeChecker
                     {
                         AddError(
                             $"Pattern type '{litType.GetDisplayName()}' is incompatible with scrutinee type '{scrutineeType.GetDisplayName()}'",
-                            literal.LineStart, literal.ColumnStart,
-                            code: DiagnosticCodes.Semantic.TypeMismatch,
-                            span: literal.Span);
+                            literal, code: DiagnosticCodes.Semantic.TypeMismatch);
                     }
                     if (litType is not UnknownType)
                         _semanticInfo.SetPatternType(literal, litType);
@@ -280,9 +255,7 @@ internal partial class TypeChecker
                         {
                             AddError(
                                 $"Tuple pattern has {tuplePattern.Elements.Length} elements but scrutinee has {tupleType.ElementTypes.Count}",
-                                tuplePattern.LineStart, tuplePattern.ColumnStart,
-                                code: DiagnosticCodes.Semantic.TuplePatternLengthMismatch,
-                                span: tuplePattern.Span);
+                                tuplePattern, code: DiagnosticCodes.Semantic.TuplePatternLengthMismatch);
                         }
                         else
                         {
@@ -294,9 +267,7 @@ internal partial class TypeChecker
                     {
                         AddError(
                             $"Cannot destructure non-tuple type '{scrutineeType.GetDisplayName()}' with tuple pattern",
-                            tuplePattern.LineStart, tuplePattern.ColumnStart,
-                            code: DiagnosticCodes.Semantic.TypeMismatch,
-                            span: tuplePattern.Span);
+                            tuplePattern, code: DiagnosticCodes.Semantic.TypeMismatch);
                     }
                     break;
                 }
@@ -312,18 +283,14 @@ internal partial class TypeChecker
                     {
                         AddError(
                             $"Relational patterns require a numeric scrutinee type, got '{scrutineeType.GetDisplayName()}'",
-                            relational.LineStart, relational.ColumnStart,
-                            code: DiagnosticCodes.Semantic.RelationalPatternTypeMismatch,
-                            span: relational.Span);
+                            relational, code: DiagnosticCodes.Semantic.RelationalPatternTypeMismatch);
                     }
                     if (!IsAssignable(valueType, scrutineeType) && !IsAssignable(scrutineeType, valueType)
                         && valueType is not UnknownType)
                     {
                         AddError(
                             $"Pattern value type '{valueType.GetDisplayName()}' is incompatible with scrutinee type '{scrutineeType.GetDisplayName()}'",
-                            relational.LineStart, relational.ColumnStart,
-                            code: DiagnosticCodes.Semantic.TypeMismatch,
-                            span: relational.Span);
+                            relational, code: DiagnosticCodes.Semantic.TypeMismatch);
                     }
                     break;
                 }
@@ -384,52 +351,36 @@ internal partial class TypeChecker
                         }
 
                         BindAsPatternCapture(firstAs, scrutineeType, capturedTypeOverride: joinedType);
-                        if (divergent != null)
-                        {
-                            foreach (var asAlt in asAlts)
-                                if (!string.Equals(asAlt.Name.Name, firstAs.Name.Name, StringComparison.Ordinal))
-                                    BindAsPatternCapture(asAlt, scrutineeType, capturedTypeOverride: joinedType);
-                        }
+                        foreach (var asAlt in asAlts)
+                            if (!string.Equals(asAlt.Name.Name, firstAs.Name.Name, StringComparison.Ordinal))
+                                BindAsPatternCapture(asAlt, scrutineeType, capturedTypeOverride: joinedType);
                         break;
                     }
 
                     foreach (var alt in orPattern.Alternatives)
                     {
                         var effectiveAlt = alt is GuardPattern gp ? gp.Inner : alt;
-                        if (effectiveAlt is BindingPattern bindingInOr)
+                        if (effectiveAlt is BindingPattern bareName
+                            && scrutineeType is not OptionalType and not ResultType
+                            && TryResolveUnionCaseFromPattern(bareName.Name.Name, scrutineeType) != null)
                         {
-                            bool isUnionVariant = scrutineeType is not OptionalType and not ResultType
-                                && TryResolveUnionCaseFromPattern(bindingInOr.Name.Name, scrutineeType) != null;
-                            if (!isUnionVariant)
-                            {
-                                AddError(
-                                    "Binding patterns are not allowed inside or-patterns",
-                                    effectiveAlt.LineStart, effectiveAlt.ColumnStart,
-                                    code: DiagnosticCodes.Semantic.BindingInOrPattern,
-                                    span: effectiveAlt.Span);
-                                BindRefusedCapture(bindingInOr, scrutineeType);
-                            }
-                            else
-                            {
-                                CheckAlternativeRefusingCaptures(alt, scrutineeType, ref captureRefused);
-                            }
+                            CheckAlternativeRefusingCaptures(alt, scrutineeType, ref captureRefused);
                         }
-                        else if (effectiveAlt is AsPattern asInOr)
+                        else if (effectiveAlt is BindingPattern or AsPattern)
                         {
                             AddError(
                                 "Binding patterns are not allowed inside or-patterns",
-                                asInOr.LineStart, asInOr.ColumnStart,
-                                code: DiagnosticCodes.Semantic.BindingInOrPattern,
-                                span: asInOr.Span);
-                            BindAsPatternCapture(asInOr, scrutineeType);
+                                effectiveAlt, code: DiagnosticCodes.Semantic.BindingInOrPattern);
+                            if (effectiveAlt is BindingPattern refused)
+                                BindRefusedCapture(refused, scrutineeType);
+                            else
+                                BindAsPatternCapture((AsPattern)effectiveAlt, scrutineeType);
                         }
                         else if (hasMemberAccess && effectiveAlt is not MemberAccessPattern && effectiveAlt is not LiteralPattern && effectiveAlt is not WildcardPattern)
                         {
                             AddError(
                                 "Only literal, member access, and wildcard patterns can be combined with member access patterns in or-patterns",
-                                effectiveAlt.LineStart, effectiveAlt.ColumnStart,
-                                code: DiagnosticCodes.Semantic.UnsupportedPatternInMemberAccessOr,
-                                span: effectiveAlt.Span);
+                                effectiveAlt, code: DiagnosticCodes.Semantic.UnsupportedPatternInMemberAccessOr);
                         }
                         else
                         {
@@ -563,9 +514,7 @@ internal partial class TypeChecker
                 "An Optional scrutinee cannot be matched with a sequence pattern directly. " +
                 "Match through the constructor cases instead: 'case Some([a, b]):' for a present " +
                 "value and 'case None():' for absence (or narrow first with 'if xs is not None:').",
-                listPattern.LineStart, listPattern.ColumnStart,
-                code: DiagnosticCodes.Validation.PayloadTypePatternOverUnion,
-                span: listPattern.Span);
+                listPattern, code: DiagnosticCodes.Validation.PayloadTypePatternOverUnion);
             return null;
         }
 
@@ -585,9 +534,7 @@ internal partial class TypeChecker
         // Any other concrete type is not a sequence.
         AddError(
             $"Cannot match non-sequence type '{scrutineeType.GetDisplayName()}' with a list pattern",
-            listPattern.LineStart, listPattern.ColumnStart,
-            code: DiagnosticCodes.Semantic.TypeMismatch,
-            span: listPattern.Span);
+            listPattern, code: DiagnosticCodes.Semantic.TypeMismatch);
         return null;
     }
 
@@ -605,9 +552,7 @@ internal partial class TypeChecker
             {
                 AddError(
                     $"Capture name '{name}' is bound on both sides of an and-pattern",
-                    andPattern.LineStart, andPattern.ColumnStart,
-                    code: DiagnosticCodes.Semantic.DuplicateCaptureInPattern,
-                    span: andPattern.Span);
+                    andPattern, code: DiagnosticCodes.Semantic.DuplicateCaptureInPattern);
             }
         }
 
@@ -672,6 +617,25 @@ internal partial class TypeChecker
     }
 
     /// <summary>
+    /// The variable a capture, a flat tuple target or a comprehension target binds. It carries no span,
+    /// file or name end, unlike the symbol of a statement's declaration, and only the comprehension
+    /// passes the escape of the name.
+    /// </summary>
+    private static VariableSymbol NewCapture(Identifier name, SemanticType type, bool isNameBacktickEscaped = false)
+        => new()
+        {
+            Name = name.Name,
+            Kind = SymbolKind.Variable,
+            Type = type,
+            AccessLevel = AccessLevel.Public,
+            IsNameBacktickEscaped = isNameBacktickEscaped,
+            DeclarationLine = name.LineStart,
+            DeclarationColumn = name.ColumnStart,
+            NameDeclarationLine = name.LineStart,
+            NameDeclarationColumn = name.ColumnStart
+        };
+
+    /// <summary>
     /// Binds a capture the or-pattern seam just REFUSED, so the refusal is the only diagnostic the
     /// program gets. Without it the case body read an unbound name and SPY0359 arrived with a
     /// SPY0200 "undefined identifier" behind it, pointing the reader at the body instead of the
@@ -683,18 +647,7 @@ internal partial class TypeChecker
         if (_symbolTable.CurrentScope.Lookup(binding.Name.Name, searchParent: false) != null)
             return;
 
-        var recovery = new VariableSymbol
-        {
-            Name = binding.Name.Name,
-            Kind = SymbolKind.Variable,
-            Type = scrutineeType,
-            IsConstant = false,
-            DeclarationLine = binding.LineStart,
-            DeclarationColumn = binding.ColumnStart,
-            NameDeclarationLine = binding.Name.LineStart,
-            NameDeclarationColumn = binding.Name.ColumnStart,
-            AccessLevel = AccessLevel.Public
-        };
+        var recovery = NewCapture(binding.Name, scrutineeType);
 
         _symbolTable.Define(recovery);
         SemanticBinding.SetVariableType(recovery, scrutineeType);
@@ -729,18 +682,7 @@ internal partial class TypeChecker
             capturedType = patternType;
         }
 
-        var newSymbol = new VariableSymbol
-        {
-            Name = asPattern.Name.Name,
-            Kind = SymbolKind.Variable,
-            Type = capturedType,
-            IsConstant = false,
-            DeclarationLine = asPattern.Name.LineStart,
-            DeclarationColumn = asPattern.Name.ColumnStart,
-            NameDeclarationLine = asPattern.Name.LineStart,
-            NameDeclarationColumn = asPattern.Name.ColumnStart,
-            AccessLevel = AccessLevel.Public
-        };
+        var newSymbol = NewCapture(asPattern.Name, capturedType);
 
         _symbolTable.Define(newSymbol);
         SemanticBinding.SetVariableType(newSymbol, capturedType);
@@ -755,55 +697,18 @@ internal partial class TypeChecker
     private static HashSet<string> CollectPatternBindingNames(Pattern pattern)
     {
         var names = new HashSet<string>(StringComparer.Ordinal);
-        void Walk(Pattern? p)
+        void Walk(Node node)
         {
-            switch (p)
+            if (node is BindingPattern binding)
+                names.Add(binding.Name.Name);
+            else if (node is AsPattern asPattern)
+                names.Add(asPattern.Name.Name);
+
+            // The other children (a type, a literal, a guard's condition) bind nothing here.
+            foreach (var child in node.GetChildNodes())
             {
-                case null:
-                    return;
-                case BindingPattern b:
-                    names.Add(b.Name.Name);
-                    break;
-                case TypePattern:
-                    break;
-                case AsPattern asp:
-                    names.Add(asp.Name.Name);
-                    Walk(asp.Inner);
-                    break;
-                case TuplePattern t:
-                    foreach (var e in t.Elements)
-                        Walk(e);
-                    break;
-                case PositionalPattern pp:
-                    foreach (var e in pp.Elements)
-                        Walk(e);
-                    break;
-                case PropertyPattern prop:
-                    foreach (var f in prop.Fields)
-                        Walk(f.Pattern);
-                    break;
-                case ListPattern l:
-                    foreach (var e in l.Elements)
-                        Walk(e);
-                    break;
-                case StarPattern s:
-                    Walk(s.Capture);
-                    break;
-                case AndPattern a:
-                    Walk(a.Left);
-                    Walk(a.Right);
-                    break;
-                case OrPattern o:
-                    foreach (var alt in o.Alternatives)
-                        Walk(alt);
-                    break;
-                case GuardPattern g:
-                    Walk(g.Inner);
-                    break;
-                default:
-                    // walker-default-contract: any kind not listed above is deliberately ignored by
-                    // this walker (rostered in DispatchSiteInventoryTests).
-                    break;
+                if (child is Pattern or PropertyPatternField)
+                    Walk(child);
             }
         }
         Walk(pattern);
@@ -871,9 +776,7 @@ internal partial class TypeChecker
             {
                 AddError(
                     $"Unknown type '{annotation.Name}' in {patternNoun}",
-                    lodgeOn.LineStart, lodgeOn.ColumnStart,
-                    code: DiagnosticCodes.Semantic.UndefinedType,
-                    span: lodgeOn.Span);
+                    lodgeOn, code: DiagnosticCodes.Semantic.UndefinedType);
             }
             return null;
         }
@@ -888,9 +791,7 @@ internal partial class TypeChecker
                 $"'{testType.GetDisplayName()}'. Match through the constructor cases instead: " +
                 "'case Some(v):' for a present value and 'case None():' for absence " +
                 "(or narrow first with 'if x is not None:').",
-                lodgeOn.LineStart, lodgeOn.ColumnStart,
-                code: DiagnosticCodes.Validation.PayloadTypePatternOverUnion,
-                span: lodgeOn.Span);
+                lodgeOn, code: DiagnosticCodes.Validation.PayloadTypePatternOverUnion);
             return null;
         }
 
@@ -902,9 +803,7 @@ internal partial class TypeChecker
                 $"A Result scrutinee cannot be matched with the payload type pattern " +
                 $"'{testType.GetDisplayName()}'. Match through the constructor cases instead: " +
                 "'case Ok(v):' for success and 'case Err(e):' for failure.",
-                lodgeOn.LineStart, lodgeOn.ColumnStart,
-                code: DiagnosticCodes.Validation.PayloadTypePatternOverUnion,
-                span: lodgeOn.Span);
+                lodgeOn, code: DiagnosticCodes.Validation.PayloadTypePatternOverUnion);
             return null;
         }
 
@@ -916,9 +815,7 @@ internal partial class TypeChecker
         {
             AddError(
                 $"Type pattern '{annotation.Name}' is incompatible with scrutinee type '{scrutineeType.GetDisplayName()}'",
-                lodgeOn.LineStart, lodgeOn.ColumnStart,
-                code: DiagnosticCodes.Semantic.TypePatternIncompatible,
-                span: lodgeOn.Span);
+                lodgeOn, code: DiagnosticCodes.Semantic.TypePatternIncompatible);
         }
 
         _semanticInfo.SetPatternType(lodgeOn, testType);
@@ -944,17 +841,51 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Records a union-case pattern head as a REFERENCE to its case symbol on the head's type
-    /// annotation, through the same <see cref="Semantic.SemanticInfo.SetTypeAnnotation"/> seam #1737
-    /// uses for class-pattern heads — so hover (#1735) answers for union-case heads and the
-    /// annotation-reference matrix's pattern_head rows drain. Guarded to record ONCE (Decision 8),
-    /// matching <c>ClassifyTypeTestAnnotation</c>'s guard for class-pattern heads.
+    /// Resolves the head of a type, property or positional pattern as a case of the scrutinee's union
+    /// (#1562: asked before the class-pattern classifier) and records the case on the pattern, and the
+    /// head as a REFERENCE to the case symbol through the same
+    /// <see cref="Semantic.SemanticInfo.SetTypeAnnotation"/> seam #1737 uses for class-pattern heads — so
+    /// hover (#1735) answers for union-case heads and the annotation-reference matrix's pattern_head rows
+    /// drain. The reference is recorded ONCE (Decision 8), matching <c>ClassifyTypeTestAnnotation</c>'s
+    /// guard. Returns the case's type, or null when the head names no case of the scrutinee.
     /// </summary>
-    private void RecordUnionCaseHeadReference(
-        TypeAnnotation annotation, SemanticType caseType, TypeSymbol caseSymbol)
+    private UserDefinedType? TryRecordUnionCaseHead(
+        TypeAnnotation head, Pattern pattern, SemanticType scrutineeType)
     {
-        if (_semanticInfo.GetTypeAnnotation(annotation) == null)
-            _semanticInfo.SetTypeAnnotation(annotation, caseType, caseSymbol);
+        var unionCase = TryResolveUnionCaseFromPattern(head.Name, scrutineeType);
+        if (unionCase == null)
+            return null;
+
+        var caseType = new UserDefinedType { Name = unionCase.Name, Symbol = unionCase };
+        _semanticInfo.SetPatternUnionCase(
+            pattern, unionCase, GetUnionSymbolAndTypeArgs(scrutineeType).TypeArgs);
+        if (_semanticInfo.GetTypeAnnotation(head) == null)
+            _semanticInfo.SetTypeAnnotation(head, caseType, unionCase);
+        return caseType;
+    }
+
+    /// <summary>
+    /// Resolves the head of a pattern that takes the subject apart (property, positional): a case of the
+    /// scrutinee's union, else a class through <see cref="ClassifyPatternClassTest"/>. False when the
+    /// head was refused; <paramref name="typeSymbol"/> is null for an accepted type without a symbol.
+    /// </summary>
+    private bool TryResolveDestructuringHead(
+        TypeAnnotation head, Pattern pattern, SemanticType scrutineeType, string patternNoun,
+        out TypeSymbol? typeSymbol, out bool isUnionCase)
+    {
+        typeSymbol = TryRecordUnionCaseHead(head, pattern, scrutineeType)?.Symbol;
+        isUnionCase = typeSymbol != null;
+        if (isUnionCase)
+            return true;
+
+        var classifiedType = ClassifyPatternClassTest(head, pattern, scrutineeType, patternNoun);
+        typeSymbol = classifiedType switch
+        {
+            UserDefinedType udt => udt.Symbol,
+            GenericType generic => generic.GenericDefinition,
+            _ => null
+        };
+        return classifiedType != null;
     }
 
     /// <summary>
@@ -965,26 +896,18 @@ internal partial class TypeChecker
     /// </summary>
     private void CheckTypePattern(TypePattern typePattern, SemanticType scrutineeType)
     {
-        // #1562: try union case probe FIRST, mirroring CheckPositionalPattern.
-        var earlyUnionCase = TryResolveUnionCaseFromPattern(
-            typePattern.Type.Name, scrutineeType);
-        if (earlyUnionCase != null)
+        if (TryRecordUnionCaseHead(typePattern.Type, typePattern, scrutineeType) is { } caseType)
         {
-            var earlyResolved = new UserDefinedType { Name = earlyUnionCase.Name, Symbol = earlyUnionCase };
-            _semanticInfo.SetPatternUnionCase(
-                typePattern, earlyUnionCase, GetUnionSymbolAndTypeArgs(scrutineeType).TypeArgs);
-            _semanticInfo.SetPatternType(typePattern, earlyResolved);
-            RecordUnionCaseHeadReference(typePattern.Type, earlyResolved, earlyUnionCase);
+            _semanticInfo.SetPatternType(typePattern, caseType);
 
             // `case Some():` over an Optional scrutinee lowers to the (has-value, payload)
             // deconstruction, so the type the emitted pattern TESTS is the payload, not the case
             // symbol — recording the case symbol here is what emitted `case (true, Some _)` and
             // CS0246 behind SPY0908 (#1670). Every other union case tests the case type itself.
-            var earlyTestType = earlyUnionCase.Name == WellKnownCaseNames.Some
-                && scrutineeType is OptionalType earlyOptional
-                    ? earlyOptional.UnderlyingType
-                    : earlyResolved;
-            _semanticInfo.SetTypeTestType(typePattern, earlyTestType);
+            _semanticInfo.SetTypeTestType(typePattern,
+                caseType.Name == WellKnownCaseNames.Some && scrutineeType is OptionalType optional
+                    ? optional.UnderlyingType
+                    : caseType);
 
             return;
         }
@@ -998,35 +921,11 @@ internal partial class TypeChecker
     private void CheckPropertyPattern(PropertyPattern propertyPattern, SemanticType scrutineeType)
     {
         TypeSymbol? typeSymbol = null;
-        if (propertyPattern.Type != null)
+        if (propertyPattern.Type != null
+            && !TryResolveDestructuringHead(propertyPattern.Type, propertyPattern, scrutineeType,
+                "property pattern", out typeSymbol, out _))
         {
-            // #1562: try union case probe FIRST, mirroring CheckPositionalPattern.
-            var earlyUnionCase = TryResolveUnionCaseFromPattern(
-                propertyPattern.Type.Name, scrutineeType);
-            if (earlyUnionCase != null)
-            {
-                typeSymbol = earlyUnionCase;
-                _semanticInfo.SetPatternUnionCase(
-                    propertyPattern, earlyUnionCase, GetUnionSymbolAndTypeArgs(scrutineeType).TypeArgs);
-                RecordUnionCaseHeadReference(
-                    propertyPattern.Type,
-                    new UserDefinedType { Name = earlyUnionCase.Name, Symbol = earlyUnionCase },
-                    earlyUnionCase);
-            }
-            else
-            {
-                var classifiedType = ClassifyPatternClassTest(
-                    propertyPattern.Type, propertyPattern, scrutineeType, "property pattern");
-                if (classifiedType == null)
-                    return;
-
-                typeSymbol = classifiedType switch
-                {
-                    UserDefinedType udt => udt.Symbol,
-                    GenericType { GenericDefinition: { } filledDefinition } => filledDefinition,
-                    _ => null
-                };
-            }
+            return;
         }
 
         // Substitute type parameters through the SAME path positional patterns use (P13 D7): a
@@ -1047,9 +946,7 @@ internal partial class TypeChecker
                 {
                     AddError(
                         $"Type '{typeSymbol.Name}' has no field '{field.Name}'",
-                        field.LineStart, field.ColumnStart,
-                        code: DiagnosticCodes.Semantic.PropertyPatternUnknownField,
-                        span: field.Span);
+                        field, code: DiagnosticCodes.Semantic.PropertyPatternUnknownField);
                 }
                 else
                 {
@@ -1076,9 +973,7 @@ internal partial class TypeChecker
             {
                 AddError(
                     $"Builtin type '{positionalPattern.Type.Name}' accepts exactly 1 positional sub-pattern ({positionalPattern.Elements.Length} given)",
-                    positionalPattern.LineStart, positionalPattern.ColumnStart,
-                    code: DiagnosticCodes.Semantic.PositionalPatternCountMismatch,
-                    span: positionalPattern.Span);
+                    positionalPattern, code: DiagnosticCodes.Semantic.PositionalPatternCountMismatch);
                 return;
             }
             // PEP 634: the single sub-pattern matches the WHOLE subject, which at that point
@@ -1095,53 +990,25 @@ internal partial class TypeChecker
         }
 
         TypeSymbol? typeSymbol = null;
-        if (positionalPattern.Type != null)
+        var isUnionCase = false;
+        if (positionalPattern.Type != null
+            && !TryResolveDestructuringHead(positionalPattern.Type, positionalPattern, scrutineeType,
+                "positional pattern", out typeSymbol, out isUnionCase))
         {
-            // Try to resolve as a union case first when scrutinee is a union type
-            var unionCaseSymbol = TryResolveUnionCaseFromPattern(
-                positionalPattern.Type.Name, scrutineeType);
+            return;
+        }
 
-            if (unionCaseSymbol != null)
-            {
-                typeSymbol = unionCaseSymbol;
-                _semanticInfo.SetPatternUnionCase(
-                    positionalPattern, unionCaseSymbol, GetUnionSymbolAndTypeArgs(scrutineeType).TypeArgs);
-                RecordUnionCaseHeadReference(
-                    positionalPattern.Type,
-                    new UserDefinedType { Name = unionCaseSymbol.Name, Symbol = unionCaseSymbol },
-                    unionCaseSymbol);
-            }
-            else
-            {
-                var classifiedType = ClassifyPatternClassTest(
-                    positionalPattern.Type, positionalPattern, scrutineeType, "positional pattern");
-                if (classifiedType == null)
-                    return;
-
-                typeSymbol = classifiedType switch
-                {
-                    UserDefinedType udt => udt.Symbol,
-                    GenericType { GenericDefinition: { } filledDefinition } => filledDefinition,
-                    _ => null
-                };
-
-                // For non-union types, check if positional deconstruction is supported
-                if (typeSymbol != null
-                    && typeSymbol.BaseType?.TypeKind != TypeKind.Union
-                    && typeSymbol.TypeKind != TypeKind.Union)
-                {
-                    bool hasDeconstruct = typeSymbol.Methods.Any(m => m.Name == "Deconstruct");
-                    bool hasMatchingFields = typeSymbol.Fields.Count == positionalPattern.Elements.Length;
-                    if (!hasDeconstruct && !hasMatchingFields)
-                    {
-                        AddError(
-                            $"Type '{typeSymbol.Name}' does not support positional deconstruction (no Deconstruct method and field count {typeSymbol.Fields.Count} does not match pattern element count {positionalPattern.Elements.Length})",
-                            positionalPattern.LineStart, positionalPattern.ColumnStart,
-                            code: DiagnosticCodes.Semantic.PositionalPatternNoDeconstruct,
-                            span: positionalPattern.Span);
-                    }
-                }
-            }
+        // For non-union types, check if positional deconstruction is supported
+        if (!isUnionCase
+            && typeSymbol != null
+            && typeSymbol.BaseType?.TypeKind != TypeKind.Union
+            && typeSymbol.TypeKind != TypeKind.Union
+            && typeSymbol.Fields.Count != positionalPattern.Elements.Length
+            && !typeSymbol.Methods.Any(m => m.Name == "Deconstruct"))
+        {
+            AddError(
+                $"Type '{typeSymbol.Name}' does not support positional deconstruction (no Deconstruct method and field count {typeSymbol.Fields.Count} does not match pattern element count {positionalPattern.Elements.Length})",
+                positionalPattern, code: DiagnosticCodes.Semantic.PositionalPatternNoDeconstruct);
         }
 
         if (typeSymbol != null)
@@ -1153,11 +1020,10 @@ internal partial class TypeChecker
             {
                 AddError(
                     $"Positional pattern has {positionalPattern.Elements.Length} elements but type '{typeSymbol.Name}' has {fieldTypes.Count} fields",
-                    positionalPattern.LineStart, positionalPattern.ColumnStart,
+                    positionalPattern,
                     code: typeSymbol.BaseType is { TypeKind: TypeKind.Union }
                         ? DiagnosticCodes.Semantic.UnionCaseFieldMismatch
-                        : DiagnosticCodes.Semantic.PositionalPatternCountMismatch,
-                    span: positionalPattern.Span);
+                        : DiagnosticCodes.Semantic.PositionalPatternCountMismatch);
             }
             else
             {
@@ -1195,29 +1061,21 @@ internal partial class TypeChecker
         if (firstSymbol is TypeSymbol ts)
         {
             typeSymbol = ts;
-            typeIndex = 0;
         }
-        else if (firstSymbol is ModuleSymbol moduleSymbol)
+        else if (firstSymbol is ModuleSymbol current)
         {
             // Walk module segments until we find a type.
-            var current = moduleSymbol;
-            for (int i = 1; i < parts.Length; i++)
+            for (int i = 1; i < parts.Length && current.Exports.TryGetValue(parts[i], out var exported); i++)
             {
-                if (current.Exports.TryGetValue(parts[i], out var exported))
+                if (exported is TypeSymbol exportedType)
                 {
-                    if (exported is TypeSymbol exportedType)
-                    {
-                        typeSymbol = exportedType;
-                        typeIndex = i;
-                        break;
-                    }
-                    if (exported is ModuleSymbol nestedModule)
-                    {
-                        current = nestedModule;
-                        continue;
-                    }
+                    typeSymbol = exportedType;
+                    typeIndex = i;
+                    break;
                 }
-                break;
+                if (exported is not ModuleSymbol nestedModule)
+                    break;
+                current = nestedModule;
             }
         }
 
@@ -1225,9 +1083,7 @@ internal partial class TypeChecker
         {
             AddError(
                 $"Undefined type '{parts[0]}' in pattern",
-                memberAccess.LineStart, memberAccess.ColumnStart,
-                code: DiagnosticCodes.Semantic.UndefinedType,
-                span: memberAccess.Span);
+                memberAccess, code: DiagnosticCodes.Semantic.UndefinedType);
             return;
         }
 
@@ -1250,85 +1106,62 @@ internal partial class TypeChecker
         int memberStartIndex = typeIndex + 1;
 
         // Check if this is a union case pattern (e.g., Option.None, Result.Ok)
-        if (typeSymbol.TypeKind == TypeKind.Union && memberAccess.Parts.Length == memberStartIndex + 1)
+        if (typeSymbol.TypeKind == TypeKind.Union && parts.Length == memberStartIndex + 1)
         {
-            var caseName = memberAccess.Parts[memberStartIndex];
+            var caseName = parts[memberStartIndex];
             var caseSymbol = typeSymbol.UnionCases.FirstOrDefault(c => c.Name == caseName);
             if (caseSymbol != null)
             {
                 _semanticInfo.SetPatternUnionCase(
                     memberAccess, caseSymbol, GetUnionSymbolAndTypeArgs(scrutineeType).TypeArgs);
-                return;
             }
             else
             {
                 AddError(
                     $"Union '{typeSymbol.Name}' has no case '{caseName}'",
-                    memberAccess.LineStart, memberAccess.ColumnStart,
-                    code: DiagnosticCodes.Semantic.UnionCaseNotFound,
-                    span: memberAccess.Span);
-                return;
+                    memberAccess, code: DiagnosticCodes.Semantic.UnionCaseNotFound);
             }
+            return;
         }
 
         // Check if this is an enum member pattern (e.g., Color.RED)
-        if (typeSymbol.TypeKind == TypeKind.Enum && memberAccess.Parts.Length == memberStartIndex + 1)
+        if (typeSymbol.TypeKind == TypeKind.Enum && parts.Length == memberStartIndex + 1)
         {
-            var memberName = memberAccess.Parts[memberStartIndex];
-            var enumField = typeSymbol.Fields.FirstOrDefault(f => f.Name == memberName);
-            if (enumField != null)
-            {
-                if (PatternPayloadOf(scrutineeType) is UserDefinedType udt && udt.Symbol == typeSymbol)
-                {
-                    return;
-                }
-                else
-                {
-                    AddError(
-                        $"Enum member '{typeSymbol.Name}.{memberName}' is incompatible with scrutinee type '{scrutineeType.GetDisplayName()}'",
-                        memberAccess.LineStart, memberAccess.ColumnStart,
-                        code: DiagnosticCodes.Semantic.TypeMismatch,
-                        span: memberAccess.Span);
-                    return;
-                }
-            }
-            else
+            var memberName = parts[memberStartIndex];
+            if (!typeSymbol.Fields.Any(f => f.Name == memberName))
             {
                 AddError(
                     $"Enum '{typeSymbol.Name}' has no member '{memberName}'",
-                    memberAccess.LineStart, memberAccess.ColumnStart,
-                    code: DiagnosticCodes.Semantic.UndefinedMember,
-                    span: memberAccess.Span);
-                return;
+                    memberAccess, code: DiagnosticCodes.Semantic.UndefinedMember);
             }
+            else if (PatternPayloadOf(scrutineeType) is not UserDefinedType udt || udt.Symbol != typeSymbol)
+            {
+                AddError(
+                    $"Enum member '{typeSymbol.Name}.{memberName}' is incompatible with scrutinee type '{scrutineeType.GetDisplayName()}'",
+                    memberAccess, code: DiagnosticCodes.Semantic.TypeMismatch);
+            }
+            return;
         }
 
         // Resolve remaining parts as field or property access
         SemanticType? resolvedType = null;
-        for (int i = memberStartIndex; i < memberAccess.Parts.Length; i++)
+        for (int i = memberStartIndex; i < parts.Length; i++)
         {
-            var fieldName = memberAccess.Parts[i];
-            var field = typeSymbol.Fields.FirstOrDefault(f => f.Name == fieldName);
-            if (field != null)
+            var fieldName = parts[i];
+            if (typeSymbol.Fields.FirstOrDefault(f => f.Name == fieldName) is { } field)
             {
                 resolvedType = field.Type;
             }
+            else if (typeSymbol.FindOwnProperty(fieldName) is { } property)
+            {
+                resolvedType = property.Type;
+            }
             else
             {
-                var prop = typeSymbol.FindOwnProperty(fieldName);
-                if (prop != null)
-                {
-                    resolvedType = prop.Type;
-                }
-                else
-                {
-                    AddError(
-                        $"Type '{typeSymbol.Name}' has no member '{fieldName}'",
-                        memberAccess.LineStart, memberAccess.ColumnStart,
-                        code: DiagnosticCodes.Semantic.UndefinedMember,
-                        span: memberAccess.Span);
-                    return;
-                }
+                AddError(
+                    $"Type '{typeSymbol.Name}' has no member '{fieldName}'",
+                    memberAccess, code: DiagnosticCodes.Semantic.UndefinedMember);
+                return;
             }
         }
 
@@ -1336,9 +1169,7 @@ internal partial class TypeChecker
         {
             AddError(
                 $"Pattern type '{resolvedType.GetDisplayName()}' is incompatible with scrutinee type '{scrutineeType.GetDisplayName()}'",
-                memberAccess.LineStart, memberAccess.ColumnStart,
-                code: DiagnosticCodes.Semantic.TypeMismatch,
-                span: memberAccess.Span);
+                memberAccess, code: DiagnosticCodes.Semantic.TypeMismatch);
         }
     }
 
@@ -1460,112 +1291,62 @@ internal partial class TypeChecker
     private TypeSymbol? _syntheticResultUnion;
 
     /// <summary>
-    /// Returns a synthetic union TypeSymbol for Optional[T] with cases Some(T) and None().
-    /// The type parameter T is substituted at pattern-check time via GetUnionCaseFieldTypes.
+    /// The synthetic union of <c>Optional[T]</c>, with cases Some(T) and None(). The type parameter
+    /// T is substituted at pattern-check time via GetUnionCaseFieldTypes.
     /// </summary>
     private TypeSymbol GetSyntheticOptionalUnion()
-    {
-        if (_syntheticOptionalUnion != null)
-            return _syntheticOptionalUnion;
-
-        var tParam = new TypeParameterType { Name = "T" };
-
-        var someCase = new TypeSymbol
-        {
-            Name = "Some",
-            Kind = SymbolKind.Type,
-            TypeKind = TypeKind.Class,
-            AccessLevel = AccessLevel.Public,
-            Fields = new List<VariableSymbol>
-            {
-                new() { Name = "value", Kind = SymbolKind.Variable, Type = tParam, AccessLevel = AccessLevel.Public }
-            }
-        };
-
-        var noneCase = new TypeSymbol
-        {
-            Name = "None",
-            Kind = SymbolKind.Type,
-            TypeKind = TypeKind.Class,
-            AccessLevel = AccessLevel.Public,
-            Fields = new List<VariableSymbol>()
-        };
-
-        var optionalUnion = new TypeSymbol
-        {
-            Name = "Optional",
-            Kind = SymbolKind.Type,
-            TypeKind = TypeKind.Union,
-            AccessLevel = AccessLevel.Public,
-            TypeParameters = new List<TypeParameterDef>
-            {
-                new() { Name = "T" }
-            },
-            UnionCases = new List<TypeSymbol> { someCase, noneCase }
-        };
-
-        someCase.BaseType = optionalUnion;
-        noneCase.BaseType = optionalUnion;
-
-        _syntheticOptionalUnion = optionalUnion;
-        return optionalUnion;
-    }
+        => _syntheticOptionalUnion ??= CreateSyntheticUnion("Optional", new[] { "T" },
+            CreateSyntheticCase("Some", ("value", "T")), CreateSyntheticCase("None"));
 
     /// <summary>
-    /// Returns a synthetic union TypeSymbol for Result[T, E] with cases Ok(T) and Err(E).
-    /// The type parameters T and E are substituted at pattern-check time via GetUnionCaseFieldTypes.
+    /// The synthetic union of <c>Result[T, E]</c>, with cases Ok(T) and Err(E). T and E are
+    /// substituted at pattern-check time via GetUnionCaseFieldTypes.
     /// </summary>
     private TypeSymbol GetSyntheticResultUnion()
+        => _syntheticResultUnion ??= CreateSyntheticUnion("Result", new[] { "T", "E" },
+            CreateSyntheticCase("Ok", ("value", "T")), CreateSyntheticCase("Err", ("error", "E")));
+
+    private static TypeSymbol CreateSyntheticUnion(string name, string[] typeParameters, params TypeSymbol[] cases)
     {
-        if (_syntheticResultUnion != null)
-            return _syntheticResultUnion;
-
-        var tParam = new TypeParameterType { Name = "T" };
-        var eParam = new TypeParameterType { Name = "E" };
-
-        var okCase = new TypeSymbol
+        var union = new TypeSymbol
         {
-            Name = "Ok",
-            Kind = SymbolKind.Type,
-            TypeKind = TypeKind.Class,
-            AccessLevel = AccessLevel.Public,
-            Fields = new List<VariableSymbol>
-            {
-                new() { Name = "value", Kind = SymbolKind.Variable, Type = tParam, AccessLevel = AccessLevel.Public }
-            }
-        };
-
-        var errCase = new TypeSymbol
-        {
-            Name = "Err",
-            Kind = SymbolKind.Type,
-            TypeKind = TypeKind.Class,
-            AccessLevel = AccessLevel.Public,
-            Fields = new List<VariableSymbol>
-            {
-                new() { Name = "error", Kind = SymbolKind.Variable, Type = eParam, AccessLevel = AccessLevel.Public }
-            }
-        };
-
-        var resultUnion = new TypeSymbol
-        {
-            Name = "Result",
+            Name = name,
             Kind = SymbolKind.Type,
             TypeKind = TypeKind.Union,
             AccessLevel = AccessLevel.Public,
-            TypeParameters = new List<TypeParameterDef>
-            {
-                new() { Name = "T" },
-                new() { Name = "E" }
-            },
-            UnionCases = new List<TypeSymbol> { okCase, errCase }
+            TypeParameters = typeParameters.Select(p => new TypeParameterDef { Name = p }).ToList(),
+            UnionCases = cases.ToList()
         };
 
-        okCase.BaseType = resultUnion;
-        errCase.BaseType = resultUnion;
+        foreach (var unionCase in cases)
+            unionCase.BaseType = union;
 
-        _syntheticResultUnion = resultUnion;
-        return resultUnion;
+        return union;
+    }
+
+    /// <summary>One case of a synthetic union; its only field, if any, has the type of a type parameter.</summary>
+    private static TypeSymbol CreateSyntheticCase(string name, (string Name, string TypeParameter)? field = null)
+    {
+        var unionCase = new TypeSymbol
+        {
+            Name = name,
+            Kind = SymbolKind.Type,
+            TypeKind = TypeKind.Class,
+            AccessLevel = AccessLevel.Public
+        };
+
+        if (field is var (fieldName, typeParameter))
+        {
+            unionCase.Fields.Add(new VariableSymbol
+            {
+                Name = fieldName,
+                Kind = SymbolKind.Variable,
+                Type = new TypeParameterType { Name = typeParameter },
+                AccessLevel = AccessLevel.Public
+            });
+        }
+
+        return unionCase;
     }
 
     /// <summary>
@@ -1640,9 +1421,7 @@ internal partial class TypeChecker
                 // the program compiled silently. A `let` element is the explicit new local the
                 // refusal steers to (#1974), so it is exempt.
                 if (!introduces
-                    && TryRefuseBareStore(
-                        tupleTargetId.Name, tupleTargetId, BareStoreForm.TupleElement,
-                        tupleTargetId.LineStart, tupleTargetId.ColumnStart, tupleTargetId.Span))
+                    && TryRefuseBareStore(tupleTargetId.Name, tupleTargetId, BareStoreForm.TupleElement, tupleTargetId))
                 {
                     continue;
                 }
@@ -1663,8 +1442,7 @@ internal partial class TypeChecker
                 var store = StatementStorePredecessor(tupleTargetId.Name, introduces);
                 if (store.RefusedConstant != null)
                 {
-                    ReportStatementStoreToConstant(tupleTargetId.Name, introduces, " in tuple unpacking",
-                        tupleTargetId.LineStart, tupleTargetId.ColumnStart, tupleTargetId.Span);
+                    ReportStoreToConstant(tupleTargetId.Name, introduces, tupleTargetId, " in tuple unpacking");
                     continue;
                 }
 
@@ -1681,112 +1459,30 @@ internal partial class TypeChecker
                     : (SemanticType?)null;
 
                 // Check the element from its source node when available — the caller may have
-                // skipped the whole-tuple check for a tuple-literal RHS (#1785, #1707). When a
-                // declared slot exists, push it via EnterStore so Some(5)/None() self-type and
-                // value-shape arms (constant narrowing, float32) classify against it.
-                SemanticType elementType;
-                if (valueElemNode != null && declaredSlot is not null and not UnknownType)
-                {
-                    using (EnterStore(StorePosition.TupleElement, declaredSlot, valueElemNode))
-                        elementType = CheckExpression(valueElemNode);
-                }
-                else if (valueElemNode != null && valueElemType is UnknownType)
-                {
-                    // New variable (no declared slot) and the caller provided placeholder types:
-                    // check the source node without a slot push.
-                    elementType = CheckExpression(valueElemNode);
-                }
-                else
-                {
-                    elementType = valueElemType;
-                }
+                // skipped the whole-tuple check for a tuple-literal RHS (#1785, #1707).
+                var elementType = CheckUnpackedValue(valueElemNode, valueElemType, declaredSlot);
 
                 if (storePredecessor != null && declaredSlot is not null and not UnknownType
                     && elementType is not UnknownType
                     && !IsAssignable(elementType, declaredSlot))
                 {
-                    // R-T: when the target is narrowed and the declared type is a wrapper,
-                    // classify against the payload first — a payload-accepted value re-wraps
-                    // (mirroring CheckAssignment's R-T arm at Statements.cs:170-201).
-                    var payloadType = declaredSlot is OptionalType opt ? opt.UnderlyingType
-                        : declaredSlot is NullableType { IsValueType: true } nt ? nt.UnderlyingType
-                        : (SemanticType?)null;
-
                     // R-TA (plan-4f7aad D3): a declared binding is never narrowed (NarrowsBinding).
-                    if (payloadType != null
-                        && NarrowsBinding(storePredecessor)
-                        && HasRemoveNoneFact(tupleTargetId.Name)
-                        && (IsAssignable(elementType, payloadType)
-                            || IsAcceptedVerdict(ClassifyStore(
-                                StorePosition.TupleElement, valueElemNode, elementType, payloadType))))
-                    {
-                        // The payload type on the rebinding is the element-wrap fact: the lowering
-                        // pass derives IrOptionalWrappedElement from it (P82 #2443).
-                        elementType = ClassifyStore(
-                            StorePosition.TupleElement, valueElemNode, elementType, payloadType) switch
-                        {
-                            StoreVerdict.AcceptedFloat32Narrowing => SemanticType.Float32,
-                            StoreVerdict.AcceptedDecimalNarrowing => SemanticType.Decimal,
-                            _ => payloadType,
-                        };
-                    }
-                    else
-                    {
-                        // Seam-coded refusal: the seam's CheckStore produces the correct
-                        // diagnostic (SPY0604 for strict Optional, SPY0229 for None into
-                        // non-nullable) instead of a generic SPY0220 (#1785).
-                        if (!CheckStore(StorePosition.TupleElement, valueElemNode, elementType,
-                                declaredSlot, targetElem, targetElem.Span))
-                        {
-                            continue;
-                        }
-                        elementType = ClassifyStore(
-                            StorePosition.TupleElement, valueElemNode, elementType, declaredSlot) switch
-                        {
-                            StoreVerdict.AcceptedFloat32Narrowing => SemanticType.Float32,
-                            StoreVerdict.AcceptedDecimalNarrowing => SemanticType.Decimal,
-                            _ => declaredSlot,
-                        };
-                    }
-                }
-
-                // When None stores into a nullable slot, the TUPLE's recorded type must carry the
-                // slot type (not Void) so the emitter's temp uses an explicit type instead of var —
-                // `var __t = (null, 1)` is CS0815 (#1707).
-                if (valueElemNode != null && elementType is VoidType
-                    && declaredSlot is NullableType)
-                {
-                    _semanticInfo.SetExpressionType(valueElemNode, declaredSlot);
+                    if (RebindingTypeOfStore(StorePosition.TupleElement, valueElemNode, elementType, declaredSlot,
+                            NarrowsBinding(storePredecessor) && HasRemoveNoneFact(tupleTargetId.Name), targetElem) is not { } versionType)
+                        continue;
+                    elementType = versionType;
                 }
 
                 // A fresh element with no declared slot and a void value goes through
                 // BestCommonType: `a, b = None, 1` refuses at `a` (R-AB, #1812).
                 if (storePredecessor == null && declaredSlot is null or UnknownType
                     && elementType is VoidType)
-                {
-                    elementType = BestCommonType(
-                        new[] { (valueElemNode, elementType) },
-                        null, StorePosition.TupleElement, tupleTargetId,
-                        $"'{tupleTargetId.Name}'",
-                        new BestCommonTypeOptions(
-                            AnnotateSteer: $"'{tupleTargetId.Name}: T = ...'",
-                            NoneAnnotateSteer: BindingNoneSteer(tupleTargetId.Name)));
-                }
+                    elementType = FreshBindingType(
+                        valueElemNode, elementType, StorePosition.TupleElement, tupleTargetId, tupleTargetId.Name);
 
                 // In Sharpy, tuple unpacking creates new variable versions
                 // Create/redefine with inferred type from tuple element
-                var newSymbol = new VariableSymbol
-                {
-                    Name = tupleTargetId.Name,
-                    Kind = SymbolKind.Variable,
-                    Type = elementType,
-                    IsConstant = false,
-                    DeclarationLine = tupleTargetId.LineStart,
-                    DeclarationColumn = tupleTargetId.ColumnStart,
-                    NameDeclarationLine = tupleTargetId.LineStart,
-                    NameDeclarationColumn = tupleTargetId.ColumnStart,
-                    AccessLevel = AccessLevel.Public
-                };
+                var newSymbol = NewCapture(tupleTargetId, elementType);
                 _symbolTable.Define(newSymbol);
                 if (introduces)
                     RecordLetBinding(newSymbol);
@@ -1803,12 +1499,7 @@ internal partial class TypeChecker
                     _semanticInfo.SetTargetBinding(tupleTargetId, new TargetBinding(TargetBindingKind.Declares));
                 }
 
-                _semanticInfo.SetExpressionType(tupleTargetId, elementType);
-                if (elementType is UnknownType)
-                {
-                    MarkExpressionAsErrorRecovery(tupleTargetId,
-                        ErrorRecoveryReason.Propagated("the matched tuple element's type"));
-                }
+                SetTargetType(tupleTargetId, elementType, "the matched tuple element's type");
             }
             else if (targetElem is TupleLiteral nestedTuple)
             {
@@ -1836,20 +1527,7 @@ internal partial class TypeChecker
 
                 // Push the target's type and re-check so value-shape arms classify correctly
                 // (#1785). Same slot push the identifier arm does for its declared type.
-                SemanticType sourceElemType;
-                if (valueElemNode != null && targetElemType is not UnknownType)
-                {
-                    using (EnterStore(StorePosition.TupleElement, targetElemType, valueElemNode))
-                        sourceElemType = CheckExpression(valueElemNode);
-                }
-                else if (valueElemNode != null && valueElemType is UnknownType)
-                {
-                    sourceElemType = CheckExpression(valueElemNode);
-                }
-                else
-                {
-                    sourceElemType = valueElemType;
-                }
+                var sourceElemType = CheckUnpackedValue(valueElemNode, valueElemType, targetElemType);
 
                 // Seam-coded refusal: CheckStore produces the correct diagnostic (SPY0604,
                 // SPY0229, etc.) instead of a generic SPY0220 (#1785).
@@ -1865,16 +1543,33 @@ internal partial class TypeChecker
                     CheckStoreQuietly(
                         StorePosition.TupleElement, valueElemNode, sourceElemType, targetElemType);
                 }
-
-                // When None stores into a nullable slot, update for the tuple's recorded type
-                // (#1707, same as identifier arm).
-                if (valueElemNode != null && sourceElemType is VoidType
-                    && targetElemType is NullableType)
-                {
-                    _semanticInfo.SetExpressionType(valueElemNode, targetElemType);
-                }
             }
         }
+    }
+
+    /// <summary>
+    /// The type of one element of an unpacked value, checked from its source node when there is one:
+    /// under the slot of the target it lands on, so Some(5)/None() self-type and the value-shape arms
+    /// (constant narrowing, float32) classify against it; without a slot only when the caller has a
+    /// placeholder type.
+    /// </summary>
+    private SemanticType CheckUnpackedValue(Expression? valueNode, SemanticType valueType, SemanticType? slot)
+    {
+        if (valueNode == null)
+            return valueType;
+        if (slot is null or UnknownType)
+            return valueType is UnknownType ? CheckExpression(valueNode) : valueType;
+
+        SemanticType checkedType;
+        using (EnterStore(StorePosition.TupleElement, slot, valueNode))
+            checkedType = CheckExpression(valueNode);
+
+        // When None stores into a nullable slot, the node must carry the slot type (not Void) so the
+        // emitter's temp uses an explicit type instead of var — `var __t = (null, 1)` is CS0815 (#1707).
+        if (checkedType is VoidType && slot is NullableType)
+            _semanticInfo.SetExpressionType(valueNode, slot);
+
+        return checkedType;
     }
 
     /// <summary>
@@ -1907,40 +1602,22 @@ internal partial class TypeChecker
                 ? DeclaredBindingType(predecessor)
                 : null;
 
-            SemanticType elementType;
+            var elementType = CheckUnpackedValue(valueNodes[i], SemanticType.Unknown, slot);
             if (slot is not null and not UnknownType)
             {
-                using (EnterStore(StorePosition.TupleElement, slot, valueNodes[i]))
-                    elementType = CheckExpression(valueNodes[i]);
-
-                // A bare None into a nullable slot carries the SLOT as its recorded type, so the
-                // emitter's temp is typed rather than `var __t = (null, …)` — the same arm the flat
-                // path applies (#1707).
                 if (elementType is VoidType && slot is NullableType)
-                {
-                    _semanticInfo.SetExpressionType(valueNodes[i], slot);
                     elementType = slot;
-                }
             }
             else
             {
-                elementType = CheckExpression(valueNodes[i]);
-
                 // No declared slot: this value decides a FRESH name, so it goes through the same
                 // single-operand seam the flat unpacking path uses. An untyped operand (bare
                 // `None`, a void call) is refused by name here instead of being recorded as
                 // `void` and reaching the emitter — `a, *rest = None, 1, 2` was SPY0599
                 // "Keyword 'void' cannot be used in this context" (#1812, #1796).
-                var boundName = target is Identifier targetId ? targetId.Name : "rest";
-                var siteNoun = target is Identifier named
-                    ? $"'{named.Name}'"
-                    : $"starred element {i + 1}";
-                elementType = BestCommonType(
-                    new[] { ((Expression?)valueNodes[i], elementType) },
-                    null, StorePosition.TupleElement, valueNodes[i], siteNoun,
-                    new BestCommonTypeOptions(
-                        AnnotateSteer: $"'{boundName}: T = ...'",
-                        NoneAnnotateSteer: BindingNoneSteer(boundName)));
+                var boundName = (target as Identifier)?.Name;
+                elementType = FreshBindingType(valueNodes[i], elementType, StorePosition.TupleElement, valueNodes[i],
+                    boundName ?? "rest", siteNoun: boundName == null ? $"starred element {i + 1}" : null);
             }
 
             types.Add(elementType);
@@ -1966,36 +1643,4 @@ internal partial class TypeChecker
 
         return null;
     }
-
-    /// <summary>
-    /// The type a non-star target takes when it has no declared binding: its OWN element's checked
-    /// type when the RHS was a literal, else the one type derived for the star's list.
-    /// </summary>
-    private static SemanticType NonStarTargetType(
-        ImmutableArray<Expression> targets, Identifier target,
-        IReadOnlyList<SemanticType>? perElement, SemanticType fallback)
-    {
-        if (perElement == null)
-            return fallback;
-
-        int starPosition = -1;
-        int targetIndex = -1;
-        for (int i = 0; i < targets.Length; i++)
-        {
-            if (starPosition < 0 && targets[i] is StarExpression)
-                starPosition = i;
-            if (targetIndex < 0 && ReferenceEquals(targets[i], target))
-                targetIndex = i;
-        }
-        if (targetIndex < 0)
-            return fallback;
-
-        if (starPosition < 0 || targetIndex < starPosition)
-            return targetIndex < perElement.Count ? perElement[targetIndex] : fallback;
-
-        int fromEnd = targets.Length - targetIndex;
-        int valueIndex = perElement.Count - fromEnd;
-        return valueIndex >= 0 && valueIndex < perElement.Count ? perElement[valueIndex] : fallback;
-    }
-
 }
