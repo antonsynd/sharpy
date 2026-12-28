@@ -2726,23 +2726,7 @@ internal partial class TypeChecker
             foreach (var typeAnnotation in tryExpr.ExceptionTypes)
             {
                 var resolvedType = _typeResolver.ResolveEvaluatedType(typeAnnotation, AnnotationPosition.Value);
-                if (resolvedType is UnknownType)
-                {
-                    resolved.Add(resolvedType);
-                    continue;
-                }
-
-                // Validate it is an Exception subclass (skip when we can't find Exception
-                // symbol — fail open so unrelated environments still compile).
-                if (exceptionSymbol != null && !IsExceptionSubtype(resolvedType, exceptionSymbol))
-                {
-                    AddError(
-                        $"Type '{typeAnnotation.Name}' in 'try' expression must be a subclass of 'Exception'",
-                        typeAnnotation.LineStart, typeAnnotation.ColumnStart,
-                        code: DiagnosticCodes.Semantic.TryExceptionTypeNotException,
-                        span: typeAnnotation.Span);
-                }
-
+                RequireExceptionDerivation(typeAnnotation, resolvedType, exceptionSymbol, "'try' expression");
                 resolved.Add(resolvedType);
             }
 
