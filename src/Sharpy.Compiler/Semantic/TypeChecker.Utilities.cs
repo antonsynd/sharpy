@@ -354,54 +354,16 @@ internal partial class TypeChecker
     /// Interprets a condition into the per-key type narrowings it implies for the given branch polarity,
     /// each paired with the accessor codegen must apply at a read site (#1081). This is the expression-
     /// level condition interpreter used by <c>and</c>-RHS (and, in Phase 5, ternary/or) scopes; the
-    /// statement-level branch bodies are narrowed by the CFG dataflow facts instead (#1042). Leaf
-    /// recognition (<c>is</c>/<c>is not None</c>, <c>isinstance</c>) is shared with the dataflow engine
-    /// via <see cref="NarrowingConditionInterpreter.RecognizeLeaf"/>; <c>and</c> (positive) and <c>or</c>
-    /// (negative, the De Morgan dual) combine both sides with the right operand winning on key overlap.
+    /// statement-level branch bodies are narrowed by the CFG dataflow facts instead (#1042). Both read
+    /// the condition through <see cref="NarrowingConditionInterpreter.Recognize"/>; here each symbolic
+    /// fact is resolved to a type and the accessor codegen applies at the read site.
     /// </summary>
     private Dictionary<string, NarrowingEntry> ExtractNarrowedTypes(Expression condition, bool isPositiveBranch)
     {
         var entries = new Dictionary<string, NarrowingEntry>();
 
-        // Unwrap parenthesized expressions
-        if (condition is Parenthesized paren)
-        {
-            return ExtractNarrowedTypes(paren.Expression, isPositiveBranch);
-        }
-
-        // Handle 'not <expr>' pattern - flip the branch polarity and recurse
-        if (condition is UnaryOp { Operator: UnaryOperator.Not } notOp)
-        {
-            return ExtractNarrowedTypes(notOp.Operand, !isPositiveBranch);
-        }
-
-        // Handle 'A and B' pattern - in the positive branch both conditions hold, so combine
-        // narrowings from both sides (right operand wins on key overlap — the more-refining check).
-        if (condition is BinaryOp { Operator: BinaryOperator.And } andOp && isPositiveBranch)
-        {
-            foreach (var kvp in ExtractNarrowedTypes(andOp.Left, true))
-                entries[kvp.Key] = kvp.Value;
-            foreach (var kvp in ExtractNarrowedTypes(andOp.Right, true))
-                entries[kvp.Key] = kvp.Value;
-            return entries;
-        }
-
-        // Handle 'A or B' pattern in the else-branch - De Morgan dual of 'and' narrowing:
-        // else of (A or B) is equivalent to then of (not A and not B), so both sides narrow.
-        if (condition is BinaryOp { Operator: BinaryOperator.Or } orOp && !isPositiveBranch)
-        {
-            foreach (var kvp in ExtractNarrowedTypes(orOp.Left, false))
-                entries[kvp.Key] = kvp.Value;
-            foreach (var kvp in ExtractNarrowedTypes(orOp.Right, false))
-                entries[kvp.Key] = kvp.Value;
-            return entries;
-        }
-
-        // Leaf recognition (`is`/`is not None`, `isinstance`) is shared with the dataflow engine via
-        // NarrowingConditionInterpreter.RecognizeLeaf (#1042); here we resolve each recognised symbolic
-        // fact to a concrete narrowed type and the accessor codegen applies at the read site. Branch
-        // polarity has already been flipped through any enclosing `not` by the recursion above.
-        foreach (var fact in NarrowingConditionInterpreter.RecognizeLeaf(condition, isPositiveBranch, DenotesBuiltinsModule))
+        // A later fact wins on key overlap: the right operand holds the more-refining check.
+        foreach (var fact in NarrowingConditionInterpreter.Recognize(condition, isPositiveBranch, DenotesBuiltinsModule))
         {
             if (fact.Kind == NarrowingActionKind.RemoveNone)
             {
@@ -792,8 +754,8 @@ internal partial class TypeChecker
     /// strips <see cref="NullableType"/>/<see cref="OptionalType"/> (with the lowering keyed on the live
     /// type shape), an <c>IsType</c> fact resolves the recorded type expression to a cast. When a key
     /// carries both (e.g. <c>x is not None and isinstance(x, T)</c>), the more specific <c>IsType</c>
-    /// wins — matching the dict-overwrite precedence in <see cref="ExtractNarrowedTypes"/>'s <c>and</c>
-    /// handling. The lowering is materialized per read node so codegen never re-derives flow (#1081).
+    /// wins — matching the dict-overwrite precedence in <see cref="ExtractNarrowedTypes"/>. The
+    /// lowering is materialized per read node so codegen never re-derives flow (#1081).
     /// </summary>
     private bool HasRemoveNoneFact(string key)
     {
