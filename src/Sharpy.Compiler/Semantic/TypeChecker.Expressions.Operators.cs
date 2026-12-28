@@ -3052,37 +3052,7 @@ internal partial class TypeChecker
     /// <summary>
     /// Gets the human-readable symbol for a binary operator.
     /// </summary>
-    internal static string GetOperatorSymbol(BinaryOperator op) => op switch
-    {
-        BinaryOperator.Add => "+",
-        BinaryOperator.Subtract => "-",
-        BinaryOperator.Multiply => "*",
-        BinaryOperator.Divide => "/",
-        BinaryOperator.FloorDivide => "//",
-        BinaryOperator.Modulo => "%",
-        BinaryOperator.Power => "**",
-        BinaryOperator.MatMul => "@",
-        BinaryOperator.BitwiseAnd => "&",
-        BinaryOperator.BitwiseOr => "|",
-        BinaryOperator.BitwiseXor => "^",
-        BinaryOperator.LeftShift => "<<",
-        BinaryOperator.RightShift => ">>",
-        BinaryOperator.LessThan => "<",
-        BinaryOperator.LessThanOrEqual => "<=",
-        BinaryOperator.GreaterThan => ">",
-        BinaryOperator.GreaterThanOrEqual => ">=",
-        BinaryOperator.Equal => "==",
-        BinaryOperator.NotEqual => "!=",
-        BinaryOperator.And => "and",
-        BinaryOperator.Or => "or",
-        BinaryOperator.Is => "is",
-        BinaryOperator.IsNot => "is not",
-        BinaryOperator.In => "in",
-        BinaryOperator.NotIn => "not in",
-        BinaryOperator.NullCoalesce => "??",
-        BinaryOperator.PipeForward => "|>",
-        _ => op.ToString()
-    };
+    internal static string GetOperatorSymbol(BinaryOperator op) => Pretty.UnparseVisitor.BinaryOperatorText(op);
 
     /// <summary>
     /// Gets the human-readable symbol for a unary operator.
