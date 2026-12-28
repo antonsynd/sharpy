@@ -905,11 +905,7 @@ internal partial class TypeChecker
         // matching the index route's existing ReportOptionalProtocol twin.
         if (objType is OptionalType)
         {
-            AddError(
-                $"Optional type '{objType.GetDisplayName()}' does not support slicing directly. " +
-                "Narrow it first (if x is not None:) or unwrap it (x.unwrap()).",
-                sliceAccess.LineStart, sliceAccess.ColumnStart,
-                code: DiagnosticCodes.Semantic.OptionalRequiresNarrowing, span: sliceAccess.Span);
+            ReportStrictOptional(objType, "slicing", sliceAccess, sliceAccess.Span);
             return objType;
         }
 
@@ -990,28 +986,18 @@ internal partial class TypeChecker
             int startIdx = 0;
             int stopIdx = arity;
 
-            if (sliceAccess.Start != null)
+            bool constantBounds =
+                (sliceAccess.Start == null
+                    || (TryResolveConstantIntBound(sliceAccess.Start, out startIdx) && startIdx >= 0))
+                && (sliceAccess.Stop == null
+                    || (TryResolveConstantIntBound(sliceAccess.Stop, out stopIdx) && stopIdx >= 0));
+            if (!constantBounds)
             {
-                if (!TryResolveConstantIntBound(sliceAccess.Start, out startIdx) || startIdx < 0)
-                {
-                    AddError(
-                        "Tuple slicing requires constant non-negative integer bounds (use positive indices)",
-                        sliceAccess.LineStart, sliceAccess.ColumnStart,
-                        code: DiagnosticCodes.Semantic.ProtocolMissingMethod, span: sliceAccess.Span);
-                    return objType;
-                }
-            }
-
-            if (sliceAccess.Stop != null)
-            {
-                if (!TryResolveConstantIntBound(sliceAccess.Stop, out stopIdx) || stopIdx < 0)
-                {
-                    AddError(
-                        "Tuple slicing requires constant non-negative integer bounds (use positive indices)",
-                        sliceAccess.LineStart, sliceAccess.ColumnStart,
-                        code: DiagnosticCodes.Semantic.ProtocolMissingMethod, span: sliceAccess.Span);
-                    return objType;
-                }
+                AddError(
+                    "Tuple slicing requires constant non-negative integer bounds (use positive indices)",
+                    sliceAccess.LineStart, sliceAccess.ColumnStart,
+                    code: DiagnosticCodes.Semantic.ProtocolMissingMethod, span: sliceAccess.Span);
+                return objType;
             }
 
             startIdx = Math.Min(startIdx, arity);
