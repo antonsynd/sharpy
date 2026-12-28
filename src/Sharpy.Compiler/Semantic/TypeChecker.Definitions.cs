@@ -271,9 +271,7 @@ internal partial class TypeChecker
         {
             AddError(
                 "Constructors cannot be declared as 'async'; remove 'async' from '__init__'",
-                functionDef.LineStart, functionDef.ColumnStart,
-                code: DiagnosticCodes.Semantic.UnsupportedFeature,
-                span: functionDef.Span);
+                functionDef, code: DiagnosticCodes.Semantic.UnsupportedFeature);
         }
 
         // Compute statement-level narrowing facts for this function body (#1042). Each function is its
@@ -490,10 +488,7 @@ internal partial class TypeChecker
                 var methodKind = isAbstract ? "an abstract" : "a virtual";
                 AddError(
                     $"Method '{functionDef.Name}' overrides {methodKind} method in base class '{baseOwner?.Name ?? currentClassBaseType.Name}' and requires the @override decorator",
-                    functionDef.LineStart,
-                    functionDef.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidOverride,
-                    span: functionDef.Span);
+                    functionDef, code: DiagnosticCodes.Semantic.InvalidOverride);
             }
         }
 
@@ -505,10 +500,7 @@ internal partial class TypeChecker
         {
             AddError(
                 $"Method '{functionDef.Name}' overrides a default method in interface '{defaultOwner.Name}' and requires the @override decorator",
-                functionDef.LineStart,
-                functionDef.ColumnStart,
-                code: DiagnosticCodes.Semantic.InvalidOverride,
-                span: functionDef.Span);
+                functionDef, code: DiagnosticCodes.Semantic.InvalidOverride);
         }
 
         // Validate @override is only used when base class method is virtual, abstract, or override
@@ -546,10 +538,7 @@ internal partial class TypeChecker
                 // No matching method in base class or interfaces
                 AddError(
                     $"Method '{functionDef.Name}' is marked @override but no matching method exists in base class",
-                    functionDef.LineStart,
-                    functionDef.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidOverride,
-                    span: functionDef.Span);
+                    functionDef, code: DiagnosticCodes.Semantic.InvalidOverride);
             }
             else if (!baseMethod.IsVirtual && !baseMethod.IsAbstract && !baseMethod.IsOverride)
             {
@@ -564,10 +553,7 @@ internal partial class TypeChecker
                     // Base method exists but is not virtual/abstract/override
                     AddError(
                         $"Cannot override '{functionDef.Name}' because the base class method in '{baseOwner?.Name}' is not marked @virtual or @abstract. Add @virtual to the method in the base class.",
-                        functionDef.LineStart,
-                        functionDef.ColumnStart,
-                        code: DiagnosticCodes.Semantic.InvalidOverride,
-                        span: functionDef.Span);
+                        functionDef, code: DiagnosticCodes.Semantic.InvalidOverride);
                 }
             }
 
@@ -582,10 +568,7 @@ internal partial class TypeChecker
                     + $"overrides '{baseOwner?.Name}.{functionDef.Name}', which is declared as "
                     + $"{Shared.MemberClassification.Spelling(baseMethod.Name, baseMethod.IsNameBacktickEscaped)}; "
                     + "implement it with the same spelling",
-                    functionDef.LineStart,
-                    functionDef.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidOverride,
-                    span: functionDef.Span);
+                    functionDef, code: DiagnosticCodes.Semantic.InvalidOverride);
             }
         }
 
@@ -593,8 +576,7 @@ internal partial class TypeChecker
             && !AstHelper.IsEllipsisStubBody(functionDef.Body))
         {
             AddError($"Abstract method '{functionDef.Name}' must have '...' as its body",
-                functionDef.LineStart, functionDef.ColumnStart, code: DiagnosticCodes.Semantic.MissingMethodBody,
-                span: functionDef.Span);
+                functionDef, code: DiagnosticCodes.Semantic.MissingMethodBody);
         }
 
         // "@abstract member in a non-abstract class" is AbstractMemberValidator's rule (SPY0493,
@@ -1700,9 +1682,7 @@ internal partial class TypeChecker
                 {
                     AddError(
                         $"Event '{eventDef.Name}' add/remove accessors have mismatched handler types: add expects '{addType.GetDisplayName()}', remove expects '{removeType.GetDisplayName()}'",
-                        removeDef.LineStart, removeDef.ColumnStart,
-                        DiagnosticCodes.Semantic.EventAccessorParamMismatch,
-                        removeDef.Span);
+                        removeDef, code: DiagnosticCodes.Semantic.EventAccessorParamMismatch);
                 }
             }
 
@@ -1718,9 +1698,7 @@ internal partial class TypeChecker
             {
                 AddError(
                     $"Event '{eventDef.Name}' type '{resolvedType.GetDisplayName()}' is not a delegate type",
-                    eventDef.LineStart, eventDef.ColumnStart,
-                    DiagnosticCodes.Semantic.EventTypeNotDelegate,
-                    eventDef.Span);
+                    eventDef, code: DiagnosticCodes.Semantic.EventTypeNotDelegate);
             }
         }
 
@@ -1907,9 +1885,7 @@ internal partial class TypeChecker
             {
                 AddError(
                     $"Property '{propDef.Name}' accessor type '{propertyType.GetDisplayName()}' does not match previously declared type '{currentType.GetDisplayName()}'",
-                    propDef.LineStart, propDef.ColumnStart,
-                    code: DiagnosticCodes.Semantic.TypeMismatch,
-                    span: propDef.Span);
+                    propDef, code: DiagnosticCodes.Semantic.TypeMismatch);
             }
 
             // R-QI (plan-777361 D7): a module auto-property with no initializer is SPY0620.
@@ -2359,9 +2335,7 @@ internal partial class TypeChecker
 
             AddError(
                 $"The default for type parameter '{typeParam.Name}' may reference only type parameters declared before it: {reason}",
-                reference.LineStart, reference.ColumnStart,
-                code: DiagnosticCodes.Semantic.TypeParameterDefaultForwardReference,
-                span: reference.Span);
+                reference, code: DiagnosticCodes.Semantic.TypeParameterDefaultForwardReference);
             return false;
         }
 
