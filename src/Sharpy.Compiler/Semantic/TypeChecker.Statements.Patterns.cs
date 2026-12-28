@@ -1473,49 +1473,11 @@ internal partial class TypeChecker
                     && elementType is not UnknownType
                     && !IsAssignable(elementType, declaredSlot))
                 {
-                    // R-T: when the target is narrowed and the declared type is a wrapper,
-                    // classify against the payload first — a payload-accepted value re-wraps
-                    // (mirroring CheckAssignment's R-T arm at Statements.cs:170-201).
-                    var payloadType = declaredSlot is OptionalType opt ? opt.UnderlyingType
-                        : declaredSlot is NullableType { IsValueType: true } nt ? nt.UnderlyingType
-                        : (SemanticType?)null;
-
                     // R-TA (plan-4f7aad D3): a declared binding is never narrowed (NarrowsBinding).
-                    if (payloadType != null
-                        && NarrowsBinding(storePredecessor)
-                        && HasRemoveNoneFact(tupleTargetId.Name)
-                        && (IsAssignable(elementType, payloadType)
-                            || IsAcceptedVerdict(ClassifyStore(
-                                StorePosition.TupleElement, valueElemNode, elementType, payloadType))))
-                    {
-                        // The payload type on the rebinding is the element-wrap fact: the lowering
-                        // pass derives IrOptionalWrappedElement from it (P82 #2443).
-                        elementType = ClassifyStore(
-                            StorePosition.TupleElement, valueElemNode, elementType, payloadType) switch
-                        {
-                            StoreVerdict.AcceptedFloat32Narrowing => SemanticType.Float32,
-                            StoreVerdict.AcceptedDecimalNarrowing => SemanticType.Decimal,
-                            _ => payloadType,
-                        };
-                    }
-                    else
-                    {
-                        // Seam-coded refusal: the seam's CheckStore produces the correct
-                        // diagnostic (SPY0604 for strict Optional, SPY0229 for None into
-                        // non-nullable) instead of a generic SPY0220 (#1785).
-                        if (!CheckStore(StorePosition.TupleElement, valueElemNode, elementType,
-                                declaredSlot, targetElem, targetElem.Span))
-                        {
-                            continue;
-                        }
-                        elementType = ClassifyStore(
-                            StorePosition.TupleElement, valueElemNode, elementType, declaredSlot) switch
-                        {
-                            StoreVerdict.AcceptedFloat32Narrowing => SemanticType.Float32,
-                            StoreVerdict.AcceptedDecimalNarrowing => SemanticType.Decimal,
-                            _ => declaredSlot,
-                        };
-                    }
+                    if (RebindingTypeOfStore(StorePosition.TupleElement, valueElemNode, elementType, declaredSlot,
+                            NarrowsBinding(storePredecessor) && HasRemoveNoneFact(tupleTargetId.Name), targetElem) is not { } versionType)
+                        continue;
+                    elementType = versionType;
                 }
 
                 // A fresh element with no declared slot and a void value goes through
