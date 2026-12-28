@@ -1577,12 +1577,7 @@ internal partial class TypeChecker
                     _semanticInfo.SetTargetBinding(tupleTargetId, new TargetBinding(TargetBindingKind.Declares));
                 }
 
-                _semanticInfo.SetExpressionType(tupleTargetId, elementType);
-                if (elementType is UnknownType)
-                {
-                    MarkExpressionAsErrorRecovery(tupleTargetId,
-                        ErrorRecoveryReason.Propagated("the matched tuple element's type"));
-                }
+                SetTargetType(tupleTargetId, elementType, "the matched tuple element's type");
             }
             else if (targetElem is TupleLiteral nestedTuple)
             {

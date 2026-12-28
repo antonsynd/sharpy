@@ -244,12 +244,7 @@ internal partial class TypeChecker
             _semanticInfo.SetIdentifierSymbol(targetId, newSymbol);
 
             // Cache the expression type for the identifier
-            _semanticInfo.SetExpressionType(targetId, inferredType);
-            if (inferredType is UnknownType)
-            {
-                MarkExpressionAsErrorRecovery(targetId,
-                    ErrorRecoveryReason.Propagated("the assigned value's type"));
-            }
+            SetTargetType(targetId, inferredType, "the assigned value's type");
             return;
         }
 
@@ -1435,12 +1430,7 @@ internal partial class TypeChecker
             CheckUnpackingTargets(targetTuple.Elements, elementType, UnpackingPosition.ForLoop,
                 forStmt.LineStart, forStmt.ColumnStart, forStmt.Target.Span);
 
-            _semanticInfo.SetExpressionType(forStmt.Target, elementType);
-            if (elementType is UnknownType)
-            {
-                MarkExpressionAsErrorRecovery(forStmt.Target,
-                    ErrorRecoveryReason.Propagated("the iterated sequence's element type"));
-            }
+            SetTargetType(forStmt.Target, elementType, "the iterated sequence's element type");
         }
         // Add loop variable to scope
         // The target is typically an Identifier or TupleExpression
@@ -1463,12 +1453,7 @@ internal partial class TypeChecker
                 inductionVarToUnmark = loopVarSymbol;
             }
 
-            _semanticInfo.SetExpressionType(forStmt.Target, elementType);
-            if (elementType is UnknownType)
-            {
-                MarkExpressionAsErrorRecovery(forStmt.Target,
-                    ErrorRecoveryReason.Propagated("the iterated sequence's element type"));
-            }
+            SetTargetType(forStmt.Target, elementType, "the iterated sequence's element type");
         }
         // A member or element target (`for H.t in xs:`, `for o.x in xs:`, `for xs[0] in ys:`) stores
         // through a resolved member: check it as the comprehension for-clause and the with-as target
