@@ -1,17 +1,19 @@
 # Notes for plan-273798 — the type checker outside member access and calls: the work list
 
-NOT a plan. This is the work list `docs/process/plans/plan-273798.md` decides over: 85 candidates, six shared commits (W1 to W6) and two commits of comments (C1 in the product, C2 in tests), 92 commits and C2, 2,654 product lines net. Each candidate was proposed by a read-only reviewer (129 proposals), attacked by skeptics who did not propose it (one for behaviour, one for tests that pin the source, a third for everything called dead), built as one commit, and read once more by an agent that built none of it. The base is 93e125e19. What the inputs run, the gate of every commit, the mutants, the depth and the allocations are in `docs/process/plans/coverage-plan-273798.md`.
+NOT a plan. This is the work list `docs/process/plans/plan-273798.md` decides over: 85 candidates, six shared commits (W1 to W6) and three commits of comments (C1 in the product, C2 and C3 in tests), 92 commits and C2 and C3, 2,654 product lines net. Each candidate was proposed by a read-only reviewer (129 proposals), attacked by skeptics who did not propose it (one for behaviour, one for tests that pin the source, a third for everything called dead), built as one commit, and read once more by an agent that built none of it. The base is 93e125e19. What the inputs run, the gate of every commit, the mutants, the depth and the allocations are in `docs/process/plans/coverage-plan-273798.md`.
 
 | Branch | Holds |
 |---|---|
 | `claude/sxc-recorder` (46fcff9bd) | the recorder, T1: 8 commits on the base, tests only |
 | `claude/sxc-f1` to `claude/sxc-f6` | groups 1 to 6, each cut from the base, sharing no file |
 | `claude/sxc-f7` (d8bf2a677) | the merge of the six (115045c4a), then group 7: the product tree that lands |
-| `claude/sxc-f8` (fc2e08ad1) | group 7 and C2: the tree that lands |
-| `claude/sxc-c2-base-new` (a012aa540) | the recorder's tip with the two fixture texts of C2: the base that the tip with C2 is compared with |
-| `claude/sxc-join` (366d14412) | `claude/sxc-f8` joined with the recorder's tip, for the whole-solution run |
+| `claude/sxc-f8` (fc2e08ad1) | group 7 and C2 |
+| `claude/sxc-f9` (854fb1f77) | the same and C3: the tree that lands |
+| `claude/sxc-c2-base-new` (a012aa540) | the recorder's tip with the two fixture texts of C2: the base that C2 is compared with |
+| `claude/sxc-c3-base` (808cabbd9) | the same with the fixture text of C3: the base that C3, the tip, is compared with |
+| `claude/sxc-join` (323bcca86) | `claude/sxc-f9` joined with the recorder's tip, for the whole-solution run |
 | `claude/sxc-l1` to `claude/sxc-l7` | the trial as it was built; history, superseded by the above |
-| `claude/sxc-ci-1` to `-49` | throwaway: recordings, gates, plants, mutants, measurements |
+| `claude/sxc-ci-1` to `-52` | throwaway: recordings, gates, plants, mutants, measurements |
 
 Fields. **Form**: what the commit does. **Sites**: line ranges @ 93e125e19 that it replaces, by script from the commit; a name `X.cs` is `src/Sharpy.Compiler/Semantic/TypeChecker.X.cs` where such a file exists, `TypeChecker.cs` is itself, any other name is a file of the compiler; "+n of this lane" counts lines that an earlier commit of the lane wrote. **Net**: product lines removed less lines added. **Differs**: what the copies did differently. **Trap**: the input or the order for which a careless form changes something. **Facts (D9)**: what a commit does near a write to `SemanticInfo`. **Census**: each edit with its D3 letter. **Scan**: what a source scan no longer sees. **Dead (D7)**: why nothing is lost. **Allocation (D8)**, **Frames (D10)**: what a commit adds. **Unseen**: what no input shows; the evidence is reading, by whom is named. **Reach**: the programs of the recorder that were written for the candidate or its mutants; the corpus reaches most of it besides. A field that is absent has nothing to say. The mutants are in the coverage file.
 
@@ -26,7 +28,8 @@ Groups 1 to 6 share no file, product or test (groups 2 and 7 each take a row out
 - **Group 5**, patterns, unpacking, literals, expressions (net 518): P8.1 `6b69fe3a1`, P8.2 `21ca4c3a6`, P8.3 `6d41d155d`, P8.4 `b7b863e17`, P8.5 `4f2ef8962`, P8.6 `3190fa00d`, P8.7 `f9aae4ae1`, P8.8 `ef51f4296`, P11.1 `1b4d1cccc`, P11.2 `338186c96`, P11.3 `871226ce4`, P11.5 `042f8c4cc`, PX.1 `35383b138`, P7.3 `092c90804`, P7.4 `715a5e401`, P7.5 `82f0ab322`, W5 `c2d66d91f`.
 - **Group 6**, assignability, narrowing conditions, utilities, store conversion, leftovers of the access files (net 306): P12.1 `c980721d1`, P12.2 `4b0ddaa99`, P12.4 `706a59a69`, P13.2 `f9f8b16a4`, P13.3 `d99d9ae6e`, P13.4 `c214c5c9c`, P13.5 `e32783e2d`, P13.8 `99db44c63`, P14.1 `e63df941d`, P14.2 `5db6d7a3d`, P14.4 `17f4d4214`, P14.6 `73e85b43c`, W6 `15b5f0bdd`.
 - **Group 7**, candidates that cross the files of groups 1 to 6 (net 674): P6.3 `780b40676`, P5.2 `479bef881`, P5.3 `ee372cb0e`, P6.2 `d788a282e`, P6.4 `02b881d51`, P6.6 `0493a8b2a`, P7.1 `371a4da45`, P7.2 `5d5851a46`, P9.2 `b2c0c807c`, P9.4 `0e6983710`, P9.3 `7c0bbbd0f`, P2.1 `f15f773e9`, P2.10 `e7c372792`, P1.4 `dcf031d34`, P3.8 `c416c4e66`, P8.9 `116482f6e`, P8.10 `82f0f0aad`, P10.6 `23a0bcf8e`, P10.8 `22e9dffd3`, P12.3 `c5f8cb065`, P13.1 `2cd7679d8`, P14.5 `6f4ed8154`, C1 `d8bf2a677`.
-- **C2** (net 0): `fc2e08ad1`, comments in tests and fixtures.
+- **C2** (net 0): `fc2e08ad1`, comments in tests and fixtures that this slice or slice 2 made stale.
+- **C3** (net 0): `854fb1f77`, eight comments that were false at the base already.
 
 ## The gate of a commit
 
@@ -34,7 +37,7 @@ One job per commit on GitHub, on a throwaway branch `claude/sxc-ci-<n>`, never m
 
 Green is all of: `EMIT-IDENTITY ... differing=0 missing=0 problems=0` over the full input set, the scans `rc=0`, and the coverage row of the commit accounted for. A partial comparison gates nothing.
 
-**The trial's gates.** Each of the 92 commits against the base, all inputs, with the scan and census tests: 61 on recorder 7352ca26f (45,167 inputs, `claude/sxc-ci-25`, run 52244667449), P10.3 on the recorder's tip 46fcff9bd (45,171 inputs, `claude/sxc-ci-42`, run 52293051766), and the 30 that a late change of the stack touched on 46fcff9bd again (`claude/sxc-ci-47`). A commit whose tree did not change kept its result; only its message, or a parent's, did. The result of each is in the coverage file, "Per commit"; the tips, C2 and the whole solution are under "Whole trees" there.
+**The trial's gates.** Each of the 92 commits against the base, all inputs, with the scan and census tests: 61 on recorder 7352ca26f (45,167 inputs, `claude/sxc-ci-25`, run 52244667449), P10.3 on the recorder's tip 46fcff9bd (45,171 inputs, `claude/sxc-ci-42`, run 52293051766), and the 30 that a late change of the stack touched on 46fcff9bd again (`claude/sxc-ci-47`). A commit whose tree did not change kept its result; only its message, or a parent's, did. The result of each is in the coverage file, "Per commit"; C2, C3 and the whole solution are under "Whole trees" there.
 
 ## The recorder (T1)
 
@@ -98,7 +101,7 @@ prints `M` on the ten files of this table and the lines of the recorder, all bel
 - `M` on `EmittedCodeIdentityTests.cs`, on its parts `Cases`, `Compare`, `FactCases`, `Facts`, `Inputs`, `Record`, `Rendering`, `Routes`, `Variants` and `Warm`, and on `ProgramVariants.cs`;
 - `A` on its parts `EchoCases`, `Limit`, `LimitCases`, `ShapeCases`, `ShapePrograms` and `Shapes`, on `ProgramVariants.Echoes.cs`, and below `ReportProbes/`.
 
-C2 adds `M` on its five test files and two fixtures ("Stale comments"). Every other line is a failure.
+C2 adds `M` on its five test files and two fixtures, C3 on seven test files and one fixture ("Stale comments"). Every other line is a failure.
 
 **C1** (d8bf2a677) is no census edit. It changes comments only, in four files, all inside `src/Sharpy.Compiler/` and none in tests, so the predicate does not print them:
 
@@ -152,7 +155,7 @@ In the table an id is a plant that is red. "-" is not planted. **Not seen** mark
 
 ### The nine pairs that go silent
 
-Red at the base, silent in the lane. Each is a consequence of the merge, and no edit that D3 allows brings it back: that would take a new pattern or a new row. **A question for the owner: are the nine accepted, as D4 accepted four in slice 2 and the owner a fifth?** What a fixture or a recorder input would catch below is read from the programs and the mutants of the candidate; none of it was run against these plants. An input catches a change of what the compiler does today. It does not say that a new call has no row.
+Red at the base, silent in the lane. Each is a consequence of the merge, and no edit that D3 allows brings it back: that would take a new pattern or a new row. **Accepted by the owner on 2026-12-28, all nine** (https://github.com/antonsynd/sharpy/pull/2996#issuecomment-8153198727), as four, then a fifth, were in slice 2. What a fixture or a recorder input would catch below is read from the programs and the mutants of the candidate; none of it was run against these plants. An input catches a change of what the compiler does today. It does not say that a new call has no row.
 
 1. **P3.1, the binder roster.** Base: `TypeChecker.Definitions.cs:64-78`, `:234-248`, `:1581-1598`, `:1844-1858`, `TypeChecker.DeclarationOrder.cs:442-455`. Lane: `DefineTypeParameter`, `TypeChecker.Definitions.cs:149`, five callers.
    - Unseen: a new place that binds a type parameter through the helper is no site of its own, so nobody has to classify it. All five rows had one class, and a direct `Define` or another kind of symbol in the helper is red.
@@ -184,9 +187,9 @@ Red at the base, silent in the lane. Each is a consequence of the merge, and no 
 
 ## Stale comments
 
-Comments in tests and fixtures that name code which moved, read in the source at the tip of the trial lane. Changing them is no census edit: no letter of D3 covers a comment in a file that is no census, and no fixture file may change under D3. The owner allowed it in the request for this slice: "Comments in tests and fixtures that this slice makes stale may be corrected, comments only (as Q4 in slice 2), and so may the one in builtins/non_constructible_reference.spy that slice 2 left." **C2** (trial `fc2e08ad1`, branch `claude/sxc-f8`, on top of the lane) makes the seven corrections of the first two lists, +15 −14 in five test files and two fixtures. **A question for the owner: may C2 also take the third list, "False at the base already"?** Those comments were wrong before this slice, so the permission does not cover them. Paths are below `src/Sharpy.Compiler.Tests/` unless they start with `src/`; lines @ 93e125e19.
+Comments in tests and fixtures that name code which moved, read in the source at the tip of the trial lane. Changing them is no census edit: no letter of D3 covers a comment in a file that is no census, and no fixture file may change under D3. The owner allowed it in the request for this slice: "Comments in tests and fixtures that this slice makes stale may be corrected, comments only (as Q4 in slice 2), and so may the one in builtins/non_constructible_reference.spy that slice 2 left." **C2** (trial `fc2e08ad1`, branch `claude/sxc-f8`, on top of the lane) makes the seven corrections of the first two lists, +15 −14 in five test files and two fixtures. The third list, "False at the base already", is C3. Paths are below `src/Sharpy.Compiler.Tests/` unless they start with `src/`; lines @ 93e125e19.
 
-**Three of the files are inputs of the recorder** (marked "an input"). There every line keeps its length in characters and in bytes, and the comparison base must hold the same text (the trap of W10): the legs `warm`, `edited` and `lsp` record the text or its hash. `claude/sxc-c2-base-new` (a012aa540) is the recorder's tip with the two fixture texts of C2, and nothing else; C2 and the tip are compared with it.
+**Three of the files are inputs of the recorder** (marked "an input"). There every line keeps its length in characters and in bytes, and the comparison base must hold the same text (the trap of W10): the legs `warm`, `edited` and `lsp` record the text or its hash. `claude/sxc-c2-base-new` (a012aa540) is the recorder's tip with the two fixture texts of C2, and nothing else; C2 is compared with it.
 
 ### Made false by this slice
 
@@ -223,6 +226,8 @@ Comments in tests and fixtures that name code which moved, read in the source at
   - New, the same lengths: `# gated on IsConstructorReferenceValueOrArgument, for both at once — it makes every other` / `# exclusion once, so type tests and static-member receivers are left alone.`
 
 ### False at the base already
+
+Not covered by the request; the owner allowed all eight on 2026-12-28 (https://github.com/antonsynd/sharpy/pull/2996#issuecomment-8153198727). They are **C3** (`854fb1f77`, `claude/sxc-f9`): seven test files and one fixture, comments only. C3 and the tip are compared with `claude/sxc-c3-base` (808cabbd9), the base of C2 with the third fixture text.
 
 - **`Semantic/AugmentedAssignmentParityTests.cs:140`**
   - Old: "(InferNullCoalesceType → ReportUnsupportedBinaryOperator, SPY0222)", for the binary `??`.
