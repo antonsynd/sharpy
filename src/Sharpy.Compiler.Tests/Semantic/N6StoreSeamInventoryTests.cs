@@ -41,8 +41,8 @@ public class N6StoreSeamInventoryTests
             ["TypeChecker.Statements.cs:CheckAssignment"] = PredecessorCaller.Binder,
             ["TypeChecker.Statements.Patterns.cs:CheckTupleUnpackingElements"] = PredecessorCaller.Binder,
             ["TypeChecker.Statements.Unpacking.cs:BindAssignmentUnpackingIdentifier"] = PredecessorCaller.Binder,
-            // The star path checks each middle value under the starred leaf's slot before any leaf is
-            // bound; the leaf itself is bound by BindAssignmentUnpackingIdentifier.
+            // The star path checks each value beside the star under its own target's slot before any
+            // leaf is bound; the starred leaf is bound by BindAssignmentUnpackingIdentifier.
             ["TypeChecker.Statements.Patterns.cs:CheckStarValueElements"] = PredecessorCaller.SlotTyping,
             // The starred leaf's element type, directed by a pre-declared `rest: list[U]`; bound by
             // BindAssignmentUnpackingIdentifier.

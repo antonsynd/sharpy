@@ -522,7 +522,7 @@ public class LogicalResultSteerMatrixTests : IntegrationTestBase
     /// <summary>
     /// Every message literal in the type checker that names a refused value's type, with the name of
     /// the method it is passed to (null when it is assigned to a local first, as
-    /// <c>ReportUnsupportedBinaryOperator</c> and <c>ClassifyMembership</c> do).
+    /// <c>ReportUnsupportedOperator</c> and <c>ClassifyMembership</c> do).
     /// </summary>
     private static IReadOnlyList<LiteralSite> FindFamilySites()
     {
