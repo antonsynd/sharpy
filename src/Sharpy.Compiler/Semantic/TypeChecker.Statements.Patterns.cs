@@ -73,23 +73,28 @@ internal partial class TypeChecker
         }
     }
 
+    /// <summary>
+    /// The type the arms of a match — statement or expression — check against. The subject reads the facts at the
+    /// dispatch point (#1299, #1502), which stay in effect for the arms: <c>CheckStatement</c>'s finally restores them,
+    /// and the <c>??</c> keeps the current ones where there is no flow analysis (module body). It is marked so that its
+    /// own read suppresses a Cast lowering (#1370) while the narrowed type is still recorded; the lowering would make a
+    /// catch-all arm unreachable (CS0162, CS8510). Unwrapped because <c>match (x):</c> puts the read on the inner node
+    /// (#1349).
+    /// </summary>
+    private SemanticType CheckMatchSubject(Expression scrutinee)
+    {
+        _currentFacts = _narrowingFlow?.FactsBeforeBranch(scrutinee) ?? _currentFacts;
+
+        SemanticType scrutineeType;
+        using (ScopedValue.Push(ref _matchSubjectOperand, UnwrapParenthesized(scrutinee)))
+            scrutineeType = CheckExpression(scrutinee);
+
+        return ApplyVoidScrutineePolicy(scrutinee, scrutineeType);
+    }
+
     private void CheckMatch(MatchStatement matchStmt)
     {
-        // Resolve the subject against the facts in effect at the dispatch point, exactly as CheckIf
-        // does for a condition (#1299). The CFG never tracked the match statement, so the subject
-        // read the pre-branch fact set and `if isinstance(o, Box[int]): match o:` saw a bare object.
-        // The `??` is load-bearing: with no flow analysis (module body) the current facts stand.
-        // CheckStatement's finally restores _currentFacts.
-        _currentFacts = _narrowingFlow?.FactsBeforeBranch(matchStmt.Scrutinee) ?? _currentFacts;
-
-        // Mark the subject so its own read suppresses a Cast lowering (#1370) — the narrowed type is
-        // still recorded, so the arms keep filling from it. Unwrapped because `match (x):` puts the
-        // read, and therefore the lowering, on the inner node (#1349).
-        SemanticType scrutineeType;
-        using (ScopedValue.Push(ref _matchSubjectOperand, UnwrapParenthesized(matchStmt.Scrutinee)))
-            scrutineeType = CheckExpression(matchStmt.Scrutinee);
-
-        scrutineeType = ApplyVoidScrutineePolicy(matchStmt.Scrutinee, scrutineeType);
+        var scrutineeType = CheckMatchSubject(matchStmt.Scrutinee);
 
         foreach (var matchCase in matchStmt.Cases)
         {
