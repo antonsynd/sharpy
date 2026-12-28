@@ -582,7 +582,7 @@ internal partial class RoslynEmitter : ICodeEmitter
     /// <para>Keyed on the binder's bound names rather than on the resolved symbol deliberately.
     /// Symbol identity is NOT usable for this decision: assigning to the accessor's value parameter
     /// makes the checker define a fresh <c>VariableSymbol</c> for the name
-    /// (<c>TypeChecker.Statements.cs:178-195</c>), so reads after a reassignment resolve to a
+    /// (<c>TypeChecker.CheckAssignment</c>), so reads after a reassignment resolve to a
     /// symbol that is not the accessor's parameter yet must still be rewritten. Shadowing is a
     /// property of the binder, and the binder is exactly what this scope wraps.</para>
     /// </summary>
