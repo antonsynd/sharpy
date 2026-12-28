@@ -225,21 +225,31 @@ internal partial class TypeChecker
         // Resolve return type AFTER type parameters are registered
         var returnType = ResolveReturnType(functionDef);
 
-        // The method context for super() validation, restored when the def is left, so a nested
-        // def leaves the one of the def around it as it was
-        using var returnTypeScope = ScopedValue.Push(ref _currentFunctionReturnType, returnType);
-        using var methodNameScope = ScopedValue.Push(ref _currentMethodName, functionDef.Name);
-        using var methodSymbolScope = ScopedValue.Push(ref _currentMethodSymbol, functionSymbol);
-        using var overrideScope = ScopedValue.Push(ref _currentMethodIsOverride,
-            functionDef.Decorators.Any(d => d.Name == DecoratorNames.Override)
-                || (_currentClass != null && IsDunderMethod(functionDef.Name)
-                    && ProtocolRegistry.IsObjectOverrideDunder(functionDef.Name)));
-        using var dunderScope = ScopedValue.Push(ref _currentMethodIsDunder, IsDunderMethod(functionDef.Name));
-        using var depthScope = ScopedValue.Push(ref _controlFlowDepth, 0);
-        using var superInitScope = ScopedValue.Push(ref _superInitCalled, false);
-        using var selfInitScope = ScopedValue.Push(ref _selfInitCalled, false);
-        using var hoistedCallScope = ScopedValue.Push(ref _hoistedInitializerCall, null);
-        using var hoistedRepeatedScope = ScopedValue.Push(ref _hoistedInitializerCallRepeated, false);
+        // Save and set method context for super() validation and nested function restore
+        var previousFunctionReturnType = _currentFunctionReturnType;
+        _currentFunctionReturnType = returnType;
+
+        var previousMethodName = _currentMethodName;
+        var previousMethodSymbol = _currentMethodSymbol;
+        var previousMethodIsOverride = _currentMethodIsOverride;
+        var previousMethodIsDunder = _currentMethodIsDunder;
+        var previousControlFlowDepth = _controlFlowDepth;
+        var previousSuperInitCalled = _superInitCalled;
+        var previousSelfInitCalled = _selfInitCalled;
+        var previousHoistedInitializerCall = _hoistedInitializerCall;
+        var previousHoistedInitializerCallRepeated = _hoistedInitializerCallRepeated;
+
+        _currentMethodName = functionDef.Name;
+        _currentMethodSymbol = functionSymbol;
+        _currentMethodIsOverride = functionDef.Decorators.Any(d => d.Name == DecoratorNames.Override)
+            || (_currentClass != null && IsDunderMethod(functionDef.Name)
+                && ProtocolRegistry.IsObjectOverrideDunder(functionDef.Name));
+        _currentMethodIsDunder = IsDunderMethod(functionDef.Name);
+        _controlFlowDepth = 0;
+        _superInitCalled = false;
+        _selfInitCalled = false;
+        _hoistedInitializerCall = null;
+        _hoistedInitializerCallRepeated = false;
         if (_currentClass != null && functionDef.Name == DunderNames.Init)
         {
             var hoistedIndex = AstHelper.FindConstructorInitializerIndex(functionDef.Body);
@@ -254,17 +264,20 @@ internal partial class TypeChecker
         // Validate parameter ordering and register parameters in scope
         RegisterFunctionParameters(functionDef, functionSymbol);
 
-        using var typeParametersScope = ScopedValue.Push(ref _functionTypeParametersInScope,
-            _functionTypeParametersInScope.Union(
-                functionSymbol?.TypeParameters.Select(tp => tp.Name) ?? Enumerable.Empty<string>()));
+        var previousFunctionTypeParametersInScope = _functionTypeParametersInScope;
+        _functionTypeParametersInScope = _functionTypeParametersInScope.Union(
+            functionSymbol?.TypeParameters.Select(tp => tp.Name) ?? Enumerable.Empty<string>());
 
         // Update function symbol return type and sync with owning TypeSymbol
         UpdateFunctionSymbol(functionDef, functionSymbol, returnType);
 
-        // The async/generator flags of the body
+        // Save and set async/generator flags before body checking
+        var previousIsAsync = _currentFunctionIsAsync;
+        _currentFunctionIsAsync = functionDef.IsAsync;
+
+        var previousIsGenerator = _currentFunctionIsGenerator;
         var isGenerator = ContainsYield(functionDef.Body);
-        using var asyncScope = ScopedValue.Push(ref _currentFunctionIsAsync, functionDef.IsAsync);
-        using var generatorScope = ScopedValue.Push(ref _currentFunctionIsGenerator, isGenerator);
+        _currentFunctionIsGenerator = isGenerator;
 
         // Async constructors are not supported (C# constructors cannot be async)
         if (functionDef.IsAsync && functionDef.Name == DunderNames.Init)
@@ -277,8 +290,10 @@ internal partial class TypeChecker
         // Compute statement-level narrowing facts for this function body (#1042). Each function is its
         // own CFG, so control-flow narrowings never leak across function boundaries — this is the
         // dataflow equivalent of the isolated narrowing scope entered above.
-        using var flowScope = ScopedValue.Push(ref _narrowingFlow, ComputeNarrowingFlow(functionDef));
-        using var factsScope = ScopedValue.Push(ref _currentFacts, System.Array.Empty<Analysis.ControlFlow.NarrowingFact>());
+        var previousFlow = _narrowingFlow;
+        var previousFacts = _currentFacts;
+        _narrowingFlow = ComputeNarrowingFlow(functionDef);
+        _currentFacts = System.Array.Empty<Analysis.ControlFlow.NarrowingFact>();
 
         // Check function body. A @test-decorated body's `assert` statements are rewritten wholesale
         // into xUnit assertions by the emitter, so the type-test classifier steps aside inside them
@@ -303,6 +318,9 @@ internal partial class TypeChecker
         if (_currentClass != null && functionDef.Name == DunderNames.Init)
             ValidateConstructorInitializerPosition(functionDef);
 
+        _narrowingFlow = previousFlow;
+        _currentFacts = previousFacts;
+
         // Mark generator/async metadata and wrap return types
         ProcessGeneratorMetadata(functionDef, functionSymbol, isGenerator);
         ProcessAsyncMetadata(functionDef, isGenerator);
@@ -313,7 +331,22 @@ internal partial class TypeChecker
         // Detect an override of a CLR-backed base member (#1122) so codegen emits `override`.
         ProcessClrOverrideMetadata(functionDef);
 
+        // Restore previous method context
+        _currentMethodName = previousMethodName;
+        _currentMethodSymbol = previousMethodSymbol;
+        _currentMethodIsOverride = previousMethodIsOverride;
+        _currentMethodIsDunder = previousMethodIsDunder;
+        _currentFunctionIsGenerator = previousIsGenerator;
+        _currentFunctionIsAsync = previousIsAsync;
+        _controlFlowDepth = previousControlFlowDepth;
+        _superInitCalled = previousSuperInitCalled;
+        _selfInitCalled = previousSelfInitCalled;
+        _hoistedInitializerCall = previousHoistedInitializerCall;
+        _hoistedInitializerCallRepeated = previousHoistedInitializerCallRepeated;
+
         _symbolTable.ExitScope();
+        _currentFunctionReturnType = previousFunctionReturnType;
+        _functionTypeParametersInScope = previousFunctionTypeParametersInScope;
         _typeResolver.SetIsStaticContext(false);
     }
 
