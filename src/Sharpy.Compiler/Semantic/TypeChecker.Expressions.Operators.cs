@@ -759,17 +759,8 @@ internal partial class TypeChecker
         // Pre-check: if right side is an identifier that resolves to a TypeSymbol, emit the
         // constructor-pipe error immediately. CheckExpression returns UnknownType for non-primitive
         // TypeSymbols, which would hide this case behind a silent early return.
-        if (target is Identifier preId)
-        {
-            var preSymbol = _symbolTable.Lookup(preId.Name);
-            if (preSymbol is TypeSymbol)
-            {
-                AddError("Piping to constructors is not yet supported",
-                    binOp.Right.LineStart, binOp.Right.ColumnStart, code: DiagnosticCodes.Semantic.InvalidPipeTarget,
-                    span: binOp.Right.Span);
-                return SemanticType.Unknown;
-            }
-        }
+        if (target is Identifier preId && _symbolTable.Lookup(preId.Name) is TypeSymbol)
+            return RefusePipeTarget(binOp, "Piping to constructors is not yet supported");
 
         var rightType = CheckExpression(binOp.Right);
 
@@ -783,12 +774,7 @@ internal partial class TypeChecker
         {
             // Validate that the function accepts leftType as first argument
             if (ft.ParameterTypes.Count < 1)
-            {
-                AddError($"Pipe target function takes no arguments, cannot pipe a value to it",
-                    binOp.Right.LineStart, binOp.Right.ColumnStart, code: DiagnosticCodes.Semantic.InvalidPipeTarget,
-                    span: binOp.Right.Span);
-                return SemanticType.Unknown;
-            }
+                return RefusePipeTarget(binOp, "Pipe target function takes no arguments, cannot pipe a value to it");
 
             if (!IsAssignable(leftType, ft.ParameterTypes[0]))
             {
@@ -814,12 +800,7 @@ internal partial class TypeChecker
                 var requiredParamCount = funcSymbol.Parameters.Count(p => !p.HasDefault);
 
                 if (requiredParamCount < 1)
-                {
-                    AddError($"Pipe target function '{id.Name}' takes no required arguments, cannot pipe a value to it",
-                        binOp.Right.LineStart, binOp.Right.ColumnStart, code: DiagnosticCodes.Semantic.InvalidPipeTarget,
-                        span: binOp.Right.Span);
-                    return SemanticType.Unknown;
-                }
+                    return RefusePipeTarget(binOp, $"Pipe target function '{id.Name}' takes no required arguments, cannot pipe a value to it");
 
                 // Validate the piped value type matches first parameter
                 var firstParam = funcSymbol.Parameters[0];
@@ -844,25 +825,19 @@ internal partial class TypeChecker
                 return funcSymbol.ReturnType;
             }
 
-            if (symbol is TypeSymbol)
-            {
-                // Constructor call via pipe - x |> SomeClass → SomeClass(x)
-                // This is allowed, handled similarly to function call
-                AddError("Piping to constructors is not yet supported",
-                    binOp.Right.LineStart, binOp.Right.ColumnStart, code: DiagnosticCodes.Semantic.InvalidPipeTarget,
-                    span: binOp.Right.Span);
-                return SemanticType.Unknown;
-            }
-
             AddError($"'{id.Name}' is not callable",
                 binOp.Right, code: DiagnosticCodes.Semantic.UndefinedFunction);
             return SemanticType.Unknown;
         }
 
         // Right side is some other expression that's not callable
-        AddError($"Pipe target must be callable, got '{rightType.GetDisplayName()}'",
-            binOp.Right.LineStart, binOp.Right.ColumnStart, code: DiagnosticCodes.Semantic.InvalidPipeTarget,
-            span: binOp.Right.Span);
+        return RefusePipeTarget(binOp, $"Pipe target must be callable, got '{rightType.GetDisplayName()}'");
+    }
+
+    /// <summary>SPY0231 at the target as it is written, parentheses included.</summary>
+    private SemanticType RefusePipeTarget(BinaryOp pipe, string message)
+    {
+        AddError(message, pipe.Right, code: DiagnosticCodes.Semantic.InvalidPipeTarget);
         return SemanticType.Unknown;
     }
 
@@ -876,11 +851,11 @@ internal partial class TypeChecker
         var callee = UnwrapParenthesized(call.Function);
         var calleeType = CheckExpression(call.Function);
 
-        // Collect existing argument types
-        var existingArgTypes = new List<SemanticType>();
+        // The full argument list: piped value + the call's positional arguments
+        var allArgTypes = new List<SemanticType> { pipedType };
         foreach (var arg in call.Arguments)
         {
-            existingArgTypes.Add(CheckExpression(arg));
+            allArgTypes.Add(CheckExpression(arg));
         }
 
         // Check keyword arguments and collect their types
@@ -889,10 +864,6 @@ internal partial class TypeChecker
         {
             kwargTypes[kwarg.Name] = CheckExpression(kwarg.Value);
         }
-
-        // Build the full argument list: piped value + existing args
-        var allArgTypes = new List<SemanticType> { pipedType };
-        allArgTypes.AddRange(existingArgTypes);
 
         // Total argument count includes piped value, positional args, and keyword args
         var totalArgCount = allArgTypes.Count + kwargTypes.Count;
@@ -921,45 +892,19 @@ internal partial class TypeChecker
 
                 if (tooFew || tooMany || tooManyPositional)
                 {
-                    if (hasVariadicParam)
-                    {
-                        AddError($"Function '{id.Name}' expects at least {requiredParamCount} arguments but got {totalArgCount} (including piped value)",
-                            call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                            span: call.Span);
-                    }
-                    else if (requiredParamCount == totalParamCount)
-                    {
-                        AddError($"Function '{id.Name}' expects {totalParamCount} arguments but got {totalArgCount} (including piped value)",
-                            call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                            span: call.Span);
-                    }
-                    else
-                    {
-                        AddError($"Function '{id.Name}' expects {requiredParamCount} to {totalParamCount} arguments but got {totalArgCount} (including piped value)",
-                            call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                            span: call.Span);
-                    }
+                    var expected = hasVariadicParam ? $"at least {requiredParamCount}"
+                        : requiredParamCount == totalParamCount ? $"{totalParamCount}"
+                        : $"{requiredParamCount} to {totalParamCount}";
+                    AddError($"Function '{id.Name}' expects {expected} arguments but got {totalArgCount} (including piped value)",
+                        call, code: DiagnosticCodes.Semantic.WrongArgumentCount);
                     return SemanticType.Unknown;
                 }
 
                 // Validate positional argument types (piped value + call.Arguments)
-                var variadicParamIndex = funcSymbol.Parameters.ToList().FindIndex(p => p.IsVariadic);
+                var variadicParamIndex = GetVariadicIndex(funcSymbol.Parameters);
                 for (int i = 0; i < allArgTypes.Count; i++)
                 {
-                    var argType = allArgTypes[i];
-                    ParameterSymbol param;
-                    if (variadicParamIndex >= 0 && i >= variadicParamIndex)
-                    {
-                        param = funcSymbol.Parameters[variadicParamIndex];
-                    }
-                    else if (i < funcSymbol.Parameters.Count)
-                    {
-                        param = funcSymbol.Parameters[i];
-                    }
-                    else
-                    {
-                        break; // Shouldn't happen due to tooMany check
-                    }
+                    var param = funcSymbol.Parameters[Math.Min(i, variadicParamIndex ?? i)];
 
                     // #1675 on the pipe route (plan-775c50 D6): an inline `out x: auto` / `out let x`
                     // argument takes this parameter's type, as on the direct-call route. A still-open
@@ -967,18 +912,9 @@ internal partial class TypeChecker
                     if (i > 0 && SubstitutedParameterType(param.Type, null) is { } closedParamType)
                         WriteBackAutoOutBindingType(call.Arguments[i - 1], closedParamType);
 
-                    if (!IsAssignable(argType, param.Type))
-                    {
-                        var argDesc = i == 0 ? "piped value" : $"argument {i}";
-                        var argNode = i == 0 ? binOp.Left : call.Arguments[i - 1];
-                        ReportValueTypeMismatch(
-                            $"Cannot pass {argDesc} of type '{argType.GetDisplayName()}' to parameter '{param.Name}' of type '{param.Type.GetDisplayName()}'",
-                            argNode, param.Type,
-                            argNode.LineStart,
-                            argNode.ColumnStart,
-                            code: DiagnosticCodes.Semantic.TypeMismatch,
-                            span: argNode.Span);
-                    }
+                    if (!IsAssignable(allArgTypes[i], param.Type))
+                        ReportPipedArgumentMismatch(binOp, call, i, allArgTypes[i], param.Type,
+                            $"to parameter '{param.Name}' of type '{param.Type.GetDisplayName()}'");
                 }
 
                 // Validate keyword arguments
@@ -987,9 +923,8 @@ internal partial class TypeChecker
                     var param = funcSymbol.Parameters.FirstOrDefault(p => p.Name == kwarg.Name);
                     if (param == null)
                     {
-                        AddError($"Unknown keyword argument '{kwarg.Name}'",
-                            kwarg.LineStart, kwarg.ColumnStart, code: DiagnosticCodes.Semantic.UnknownKeywordArgument,
-                            span: kwarg.Span ?? kwarg.Value.Span);
+                        // No did-you-mean on this route: no spellings are offered.
+                        ReportUnknownKeywordArgument(kwarg, Array.Empty<string>());
                     }
                     else
                     {
@@ -998,11 +933,7 @@ internal partial class TypeChecker
                         if (SubstitutedParameterType(param.Type, null) is { } closedKwargType)
                             WriteBackAutoOutBindingType(kwarg.Value, closedKwargType);
                         if (paramIndex < allArgTypes.Count)
-                        {
-                            AddError($"Argument '{kwarg.Name}' was already provided positionally",
-                                kwarg.LineStart, kwarg.ColumnStart, code: DiagnosticCodes.Semantic.DuplicateArgument,
-                                span: kwarg.Span ?? kwarg.Value.Span);
-                        }
+                            ReportKeywordAlreadyPositional(kwarg);
                         else if (!IsAssignable(kwargTypes[kwarg.Name], param.Type))
                         {
                             ReportValueTypeMismatch(
@@ -1017,14 +948,9 @@ internal partial class TypeChecker
                 return funcSymbol.ReturnType;
             }
 
-            if (symbol is TypeSymbol typeSymbol)
-            {
-                // Constructor call via pipe - x |> SomeClass(y) → SomeClass(x, y)
-                AddError("Piping to constructors is not yet supported",
-                    binOp.Right.LineStart, binOp.Right.ColumnStart, code: DiagnosticCodes.Semantic.InvalidPipeTarget,
-                    span: binOp.Right.Span);
-                return SemanticType.Unknown;
-            }
+            // Constructor call via pipe - x |> SomeClass(y) → SomeClass(x, y)
+            if (symbol is TypeSymbol)
+                return RefusePipeTarget(binOp, "Piping to constructors is not yet supported");
 
             if (symbol != null)
             {
@@ -1061,17 +987,8 @@ internal partial class TypeChecker
                     WriteBackAutoOutBindingType(call.Arguments[i - 1], pipeParamTypes[i]);
 
                 if (!IsAssignable(allArgTypes[i], pipeParamTypes[i]))
-                {
-                    var argDesc = i == 0 ? "piped value" : $"argument {i}";
-                    var argNode = i == 0 ? binOp.Left : call.Arguments[i - 1];
-                    ReportValueTypeMismatch(
-                        $"Cannot pass {argDesc} of type '{allArgTypes[i].GetDisplayName()}' where '{pipeParamTypes[i].GetDisplayName()}' is expected",
-                        argNode, pipeParamTypes[i],
-                        argNode.LineStart,
-                        argNode.ColumnStart,
-                        code: DiagnosticCodes.Semantic.TypeMismatch,
-                        span: argNode.Span);
-                }
+                    ReportPipedArgumentMismatch(binOp, call, i, allArgTypes[i], pipeParamTypes[i],
+                        $"where '{pipeParamTypes[i].GetDisplayName()}' is expected");
             }
 
             return pipeReturnType;
@@ -1081,6 +998,21 @@ internal partial class TypeChecker
             call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.InvalidPipeTarget,
             span: binOp.Right.Span);
         return SemanticType.Unknown;
+    }
+
+    /// <summary>
+    /// SPY0220 at argument <paramref name="index"/> of a pipe's call when it does not fit its slot; index 0
+    /// is the piped value. <paramref name="slotText"/> names the slot as the callee's form knows it.
+    /// </summary>
+    private void ReportPipedArgumentMismatch(
+        BinaryOp pipe, FunctionCall call, int index, SemanticType argType, SemanticType slotType, string slotText)
+    {
+        var argDesc = index == 0 ? "piped value" : $"argument {index}";
+        var argNode = index == 0 ? pipe.Left : call.Arguments[index - 1];
+        ReportValueTypeMismatch(
+            $"Cannot pass {argDesc} of type '{argType.GetDisplayName()}' {slotText}",
+            argNode, slotType, argNode.LineStart, argNode.ColumnStart,
+            code: DiagnosticCodes.Semantic.TypeMismatch, span: argNode.Span);
     }
 
     private SemanticType CheckUnaryOp(UnaryOp unOp)

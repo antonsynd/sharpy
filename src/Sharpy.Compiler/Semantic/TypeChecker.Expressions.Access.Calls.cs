@@ -3472,10 +3472,10 @@ internal partial class TypeChecker
     /// <summary>
     /// SPY0234 at the keyword's own span, with a did-you-mean drawn from
     /// <paramref name="candidateSpellings"/>. The ONE phrasing of "this callee has no such
-    /// parameter": the CLR routes, the single-candidate route (<see cref="ValidateKeywordArguments"/>)
-    /// and the overload route (<see cref="TryReportKeywordBindingRefusal"/>) all report through here, so
-    /// an overloaded callee cannot answer an unknown keyword with a different code or a different span
-    /// than its single-candidate twin (#1810, Decision 6(b)).
+    /// parameter": the CLR routes, the single-candidate route (<see cref="ValidateKeywordArguments"/>),
+    /// the overload route (<see cref="TryReportKeywordBindingRefusal"/>) and the pipe route (which offers
+    /// no spellings) all report through here, so an overloaded callee cannot answer an unknown keyword
+    /// with a different code or a different span than its single-candidate twin (#1810, Decision 6(b)).
     /// </summary>
     private void ReportUnknownKeywordArgument(
         KeywordArgument kwarg, IEnumerable<string> candidateSpellings, string? steer = null)
