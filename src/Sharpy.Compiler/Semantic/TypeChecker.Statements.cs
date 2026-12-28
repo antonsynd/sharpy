@@ -26,8 +26,7 @@ internal partial class TypeChecker
             // list display is a TupleLiteral, so even the `ListLiteral => "list literal"` arm was
             // unreachable from a target position (#1841, #1733).
             AddError(InvalidAssignmentTargetMessage(invalidTarget),
-                invalidTarget.LineStart, invalidTarget.ColumnStart, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget,
-                span: invalidTarget.Span);
+                invalidTarget, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget);
             return;
         }
 
@@ -35,8 +34,7 @@ internal partial class TypeChecker
         if (assignment.Target is Identifier selfId && selfId.Name == PythonNames.Self)
         {
             AddError("Cannot reassign 'self'",
-                assignment.LineStart, assignment.ColumnStart, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget,
-                span: assignment.Span);
+                assignment, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget);
             return;
         }
 
@@ -71,8 +69,7 @@ internal partial class TypeChecker
             if (sym is VariableSymbol vs && vs.IsParameter && vs.ParameterModifier == Parser.Ast.ParameterModifier.In)
             {
                 AddError($"Cannot reassign 'in' parameter '{inParamId.Name}'",
-                    assignment.LineStart, assignment.ColumnStart, code: DiagnosticCodes.Semantic.InParameterReassignment,
-                    span: assignment.Span);
+                    assignment, code: DiagnosticCodes.Semantic.InParameterReassignment);
                 return;
             }
         }
@@ -129,8 +126,7 @@ internal partial class TypeChecker
             if (tupleValueType is not TupleType tupleType2)
             {
                 AddError(UnpackNonTupleMessage(tupleValueType.GetDisplayName(), UnpackingPosition.Assignment),
-                    assignment.LineStart, assignment.ColumnStart, code: DiagnosticCodes.Semantic.InvalidTupleUnpacking,
-                    span: assignment.Span);
+                    assignment, code: DiagnosticCodes.Semantic.InvalidTupleUnpacking);
                 return;
             }
 
@@ -138,8 +134,7 @@ internal partial class TypeChecker
             if (targetTuple.Elements.Length != tupleType2.ElementTypes.Count)
             {
                 AddError(UnpackArityMessage(tupleType2.ElementTypes.Count, targetTuple.Elements.Length, UnpackingPosition.Assignment),
-                    assignment.LineStart, assignment.ColumnStart, code: DiagnosticCodes.Semantic.InvalidTupleUnpacking,
-                    span: assignment.Span);
+                    assignment, code: DiagnosticCodes.Semantic.InvalidTupleUnpacking);
                 return;
             }
 
@@ -317,9 +312,7 @@ internal partial class TypeChecker
                     // Direct assignment to events is not allowed from outside
                     AddError(
                         $"Cannot assign directly to event '{eventMa.Member}'. Use '+=' to subscribe or '-=' to unsubscribe.",
-                        assignment.LineStart, assignment.ColumnStart,
-                        DiagnosticCodes.Semantic.DirectEventAssignment,
-                        assignment.Span);
+                        assignment, code: DiagnosticCodes.Semantic.DirectEventAssignment);
                     return;
                 }
 
@@ -342,9 +335,7 @@ internal partial class TypeChecker
                         {
                             AddError(
                                 $"Handler type '{handlerType.GetDisplayName()}' is not compatible with event type '{eventSymbol.Type.GetDisplayName()}'",
-                                assignment.Value.LineStart, assignment.Value.ColumnStart,
-                                DiagnosticCodes.Semantic.EventHandlerTypeMismatch,
-                                assignment.Value.Span);
+                                assignment.Value, code: DiagnosticCodes.Semantic.EventHandlerTypeMismatch);
                         }
                     }
                     return;
@@ -353,9 +344,7 @@ internal partial class TypeChecker
                 // Other augmented operators are not valid on events
                 AddError(
                     $"Events only support '+=' and '-=' operators",
-                    assignment.LineStart, assignment.ColumnStart,
-                    DiagnosticCodes.Semantic.EventUnsupportedOperator,
-                    assignment.Span);
+                    assignment, code: DiagnosticCodes.Semantic.EventUnsupportedOperator);
                 return;
             }
         }
@@ -407,8 +396,7 @@ internal partial class TypeChecker
                 if (symbol is VariableSymbol varSym && varSym.IsConstant)
                 {
                     AddError($"Cannot use augmented assignment on constant variable '{augTargetId.Name}'",
-                        assignment.LineStart, assignment.ColumnStart, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget,
-                        span: assignment.Span);
+                        assignment, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget);
                     return;
                 }
             }
@@ -423,9 +411,7 @@ internal partial class TypeChecker
                 AddError(
                     $"Cannot use augmented assignment on isinstance-narrowed receiver '{targetName}' "
                     + $"— rebind through a typed local: `items: list[int] = {targetName}; items += [4]`",
-                    assignment.LineStart, assignment.ColumnStart,
-                    code: DiagnosticCodes.Semantic.NarrowedReceiverAugAssign,
-                    span: assignment.Span);
+                    assignment, code: DiagnosticCodes.Semantic.NarrowedReceiverAugAssign);
                 return;
             }
 
@@ -625,9 +611,7 @@ internal partial class TypeChecker
             if (symbol is VariableSymbol { IsConstant: true })
             {
                 AddError($"Cannot use augmented assignment on constant variable '{targetId.Name}'",
-                    assignment.LineStart, assignment.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidAssignmentTarget,
-                    span: assignment.Span);
+                    assignment, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget);
                 return;
             }
 
@@ -652,9 +636,7 @@ internal partial class TypeChecker
             AddError(
                 $"Type '{slot}' does not support operator '??=': the target must be nullable "
                 + $"('{slot} | None') or Optional ('{slot}?')",
-                assignment.LineStart, assignment.ColumnStart,
-                code: DiagnosticCodes.Semantic.InvalidBinaryOperation,
-                span: assignment.Span);
+                assignment, code: DiagnosticCodes.Semantic.InvalidBinaryOperation);
             return;
         }
 
@@ -715,10 +697,10 @@ internal partial class TypeChecker
 
     /// <summary>
     /// Validates the RHS of a classified collection-mutation augmented assignment against the
-    /// mutator's Python contract (#1682). Returns <c>true</c> when the RHS is accepted;
-    /// reports SPY0222 and returns <c>false</c> when it is not.
+    /// mutator's Python contract (#1682), reports SPY0222 when it does not fit, and records the
+    /// iterable projection of a source that needs one.
     /// </summary>
-    private bool ValidateCollectionMutationRhs(
+    private void ValidateCollectionMutationRhs(
         AugmentedCollectionAssignment.AugmentedMutation classified,
         Assignment assignment,
         SemanticType targetType,
@@ -726,151 +708,94 @@ internal partial class TypeChecker
     {
         var gt = (GenericType)targetType;
         if (gt.TypeArguments.Count == 0)
-            return true;
+            return;
 
+        void RefuseShape(string steer) => ReportUnsupportedBinaryOperator(assignment,
+            GetAssignmentOperatorSymbol(assignment.Operator), targetType, valueType, messageSuffix: steer);
+
+        void RecordProjection(SemanticType? slot)
+        {
+            if (ClassifyIterableSource(assignment.Value, valueType, slot, StorePosition.Augmented, "iterable operand")
+                is { } projection)
+                _semanticInfo.SetIterableProjection(assignment.Value, projection);
+        }
+
+        var element = gt.TypeArguments[0];
         switch (classified.RhsShape)
         {
             case AugmentedCollectionAssignment.RhsShapeKind.IterableOfElement:
-                {
-                    var targetElement = gt.TypeArguments[0];
-                    var rhsElement = _typeInference.InferIterableElementType(valueType);
-                    if (rhsElement == null)
-                    {
-                        ReportUnsupportedBinaryOperator(assignment,
-                            GetAssignmentOperatorSymbol(assignment.Operator), targetType, valueType,
-                            messageSuffix: $" — '{classified.PythonName}' requires an iterable");
-                        return false;
-                    }
-                    // Variance-convertible, not merely assignable. `Extend` takes a covariant
-                    // `IEnumerable<T>`, so a Dog element reaches an Animal list (a reference
-                    // conversion, and it still runs) while an int8 element does NOT reach an int list —
-                    // .NET declares no variance over value types, and accepting it on assignability is
-                    // what sent `xs: list[int]; xs += list[int8]` to Roslyn as CS1503 behind SPY0908.
-                    // This is #1682's `dict |=` rule at the sibling arm, through the one predicate.
-                    if (!IsVarianceConvertible(rhsElement, targetElement))
-                    {
-                        AddError(
-                            $"Element type '{rhsElement.GetDisplayName()}' of the iterable is not assignable to "
-                            + $"'{targetElement.GetDisplayName()}'"
-                            + " — the mutator binds a covariant IEnumerable, so the element types must"
-                            + " match or be related by inheritance; build a new list instead",
-                            assignment.LineStart, assignment.ColumnStart,
-                            code: DiagnosticCodes.Semantic.InvalidBinaryOperation,
-                            span: assignment.Span);
-                        return false;
-                    }
-                    if (ClassifyIterableSource(
-                            assignment.Value, valueType, targetElement,
-                            StorePosition.Augmented, "iterable operand")
-                        is { } projection)
-                        _semanticInfo.SetIterableProjection(assignment.Value, projection);
-                    return true;
-                }
+                var rhsElement = _typeInference.InferIterableElementType(valueType);
+                if (rhsElement == null)
+                    RefuseShape($" — '{classified.PythonName}' requires an iterable");
+                // Variance-convertible, not merely assignable. `Extend` takes a covariant
+                // `IEnumerable<T>`, so a Dog element reaches an Animal list (a reference
+                // conversion, and it still runs) while an int8 element does NOT reach an int list —
+                // .NET declares no variance over value types, and accepting it on assignability is
+                // what sent `xs: list[int]; xs += list[int8]` to Roslyn as CS1503 behind SPY0908.
+                // This is #1682's `dict |=` rule at the sibling arm, through the one predicate.
+                else if (!IsVarianceConvertible(rhsElement, element))
+                    AddError(
+                        $"Element type '{rhsElement.GetDisplayName()}' of the iterable is not assignable to "
+                        + $"'{element.GetDisplayName()}'"
+                        + " — the mutator binds a covariant IEnumerable, so the element types must"
+                        + " match or be related by inheritance; build a new list instead",
+                        assignment, code: DiagnosticCodes.Semantic.InvalidBinaryOperation);
+                else
+                    RecordProjection(element);
+                break;
 
             case AugmentedCollectionAssignment.RhsShapeKind.ExactInt:
-                {
-                    // `xs *= n` lowers to InPlaceRepeat(int), so the count is anything a C# `int`
-                    // parameter admits — an int8 count is an implicit widening, not a different shape.
-                    // Requiring the type to BE `int` refused `n: int8; xs *= n`, which ran before the
-                    // shape rule existed (#1682).
-                    if (!IsAssignable(valueType, SemanticType.Int))
-                    {
-                        ReportUnsupportedBinaryOperator(assignment,
-                            GetAssignmentOperatorSymbol(assignment.Operator), targetType, valueType,
-                            messageSuffix: " — list repetition requires an int count");
-                        return false;
-                    }
-                    return true;
-                }
+                // `xs *= n` lowers to InPlaceRepeat(int), so the count is anything a C# `int`
+                // parameter admits — an int8 count is an implicit widening, not a different shape.
+                // Requiring the type to BE `int` refused `n: int8; xs *= n`, which ran before the
+                // shape rule existed (#1682).
+                if (!IsAssignable(valueType, SemanticType.Int))
+                    RefuseShape(" — list repetition requires an int count");
+                break;
 
             case AugmentedCollectionAssignment.RhsShapeKind.SetLike:
-                {
-                    if (valueType is not GenericType { Name: "set" or "frozenset" })
-                    {
-                        ReportUnsupportedBinaryOperator(assignment,
-                            GetAssignmentOperatorSymbol(assignment.Operator), targetType, valueType,
-                            messageSuffix: $" — use s.{classified.PythonName}(xs) to update from any iterable");
-                        return false;
-                    }
-                    var targetElement = gt.TypeArguments[0];
-                    var rhsGt = (GenericType)valueType;
-                    // Same predicate as the list arm: the set mutators bind covariant sequence
-                    // interfaces, which .NET does not extend over value types (#1682's rule).
-                    if (rhsGt.TypeArguments.Count > 0
-                        && !IsVarianceConvertible(rhsGt.TypeArguments[0], targetElement))
-                    {
-                        AddError(
-                            $"Element type '{rhsGt.TypeArguments[0].GetDisplayName()}' is not assignable to "
-                            + $"set element type '{targetElement.GetDisplayName()}'",
-                            assignment.LineStart, assignment.ColumnStart,
-                            code: DiagnosticCodes.Semantic.InvalidBinaryOperation,
-                            span: assignment.Span);
-                        return false;
-                    }
-                    return true;
-                }
+                // Same predicate as the list arm: the set mutators bind covariant sequence
+                // interfaces, which .NET does not extend over value types (#1682's rule).
+                if (valueType is not GenericType { Name: "set" or "frozenset" } setRhs)
+                    RefuseShape($" — use s.{classified.PythonName}(xs) to update from any iterable");
+                else if (setRhs.TypeArguments.Count > 0 && !IsVarianceConvertible(setRhs.TypeArguments[0], element))
+                    AddError(
+                        $"Element type '{setRhs.TypeArguments[0].GetDisplayName()}' is not assignable to "
+                        + $"set element type '{element.GetDisplayName()}'",
+                        assignment, code: DiagnosticCodes.Semantic.InvalidBinaryOperation);
+                break;
 
             case AugmentedCollectionAssignment.RhsShapeKind.MappingOrPairs:
+                var targetV = gt.TypeArguments.Count > 1 ? gt.TypeArguments[1] : SemanticType.Unknown;
+
+                if (valueType is GenericType { Name: "dict" } dictRhs && dictRhs.TypeArguments.Count >= 2)
                 {
-                    var targetK = gt.TypeArguments[0];
-                    var targetV = gt.TypeArguments.Count > 1 ? gt.TypeArguments[1] : SemanticType.Unknown;
-
-                    if (valueType is GenericType { Name: "dict" } dictRhs && dictRhs.TypeArguments.Count >= 2)
-                    {
-                        // EXACT type arguments, not assignable ones. `d |= e` lowers to
-                        // `Dict.Update(IReadOnlyDictionary<K, V>)`, and that interface is INVARIANT in
-                        // both parameters, so a `dict[str, Derived]` cannot bind to a
-                        // `dict[str, Base]`'s mutator however assignable the elements are. Accepting it
-                        // on element assignability is what produced CS1503 behind SPY0908 (#1682); the
-                        // refusal names invariance instead. `d.update(e)` is NOT the steer — it takes
-                        // the same invariant interface and is SPY0354 (measured), so the advice is a
-                        // per-item loop or an explicit copy.
-                        if (!dictRhs.TypeArguments[0].Equals(targetK)
-                            || !dictRhs.TypeArguments[1].Equals(targetV))
-                        {
-                            AddError(
-                                $"dict[{dictRhs.TypeArguments[0].GetDisplayName()}, {dictRhs.TypeArguments[1].GetDisplayName()}] "
-                                + $"is not assignable to dict[{targetK.GetDisplayName()}, {targetV.GetDisplayName()}]"
-                                + " — the merge binds an invariant IReadOnlyDictionary, so the key and"
-                                + " value types must match exactly; copy the entries in a loop instead",
-                                assignment.LineStart, assignment.ColumnStart,
-                                code: DiagnosticCodes.Semantic.InvalidBinaryOperation,
-                                span: assignment.Span);
-                            return false;
-                        }
-                        return true;
-                    }
-
-                    var elemType = _typeInference.InferIterableElementType(valueType);
-                    if (elemType is TupleType { ElementTypes.Count: 2 } pair)
-                    {
-                        if (!IsAssignable(pair.ElementTypes[0], targetK)
-                            || !IsAssignable(pair.ElementTypes[1], targetV))
-                        {
-                            AddError(
-                                $"Pair type ({pair.ElementTypes[0].GetDisplayName()}, {pair.ElementTypes[1].GetDisplayName()}) "
-                                + $"is not assignable to ({targetK.GetDisplayName()}, {targetV.GetDisplayName()})",
-                                assignment.LineStart, assignment.ColumnStart,
-                                code: DiagnosticCodes.Semantic.InvalidBinaryOperation,
-                                span: assignment.Span);
-                            return false;
-                        }
-                        if (ClassifyIterableSource(
-                                assignment.Value, valueType, null,
-                                StorePosition.Augmented, "iterable operand")
-                            is { } projection)
-                            _semanticInfo.SetIterableProjection(assignment.Value, projection);
-                        return true;
-                    }
-
-                    ReportUnsupportedBinaryOperator(assignment,
-                        GetAssignmentOperatorSymbol(assignment.Operator), targetType, valueType,
-                        messageSuffix: " — dict |= requires a dict or an iterable of (key, value) pairs");
-                    return false;
+                    // EXACT type arguments, not assignable ones. `d |= e` lowers to
+                    // `Dict.Update(IReadOnlyDictionary<K, V>)`, and that interface is INVARIANT in
+                    // both parameters, so a `dict[str, Derived]` cannot bind to a
+                    // `dict[str, Base]`'s mutator however assignable the elements are. Accepting it
+                    // on element assignability is what produced CS1503 behind SPY0908 (#1682); the
+                    // refusal names invariance instead. `d.update(e)` is NOT the steer — it takes
+                    // the same invariant interface and is SPY0354 (measured), so the advice is a
+                    // per-item loop or an explicit copy.
+                    if (!dictRhs.TypeArguments[0].Equals(element) || !dictRhs.TypeArguments[1].Equals(targetV))
+                        AddError(
+                            $"dict[{dictRhs.TypeArguments[0].GetDisplayName()}, {dictRhs.TypeArguments[1].GetDisplayName()}] "
+                            + $"is not assignable to dict[{element.GetDisplayName()}, {targetV.GetDisplayName()}]"
+                            + " — the merge binds an invariant IReadOnlyDictionary, so the key and"
+                            + " value types must match exactly; copy the entries in a loop instead",
+                            assignment, code: DiagnosticCodes.Semantic.InvalidBinaryOperation);
                 }
-
-            default:
-                return false;
+                else if (_typeInference.InferIterableElementType(valueType) is not TupleType { ElementTypes.Count: 2 } pair)
+                    RefuseShape(" — dict |= requires a dict or an iterable of (key, value) pairs");
+                else if (!IsAssignable(pair.ElementTypes[0], element) || !IsAssignable(pair.ElementTypes[1], targetV))
+                    AddError(
+                        $"Pair type ({pair.ElementTypes[0].GetDisplayName()}, {pair.ElementTypes[1].GetDisplayName()}) "
+                        + $"is not assignable to ({element.GetDisplayName()}, {targetV.GetDisplayName()})",
+                        assignment, code: DiagnosticCodes.Semantic.InvalidBinaryOperation);
+                else
+                    RecordProjection(null);
+                break;
         }
     }
 
@@ -937,9 +862,7 @@ internal partial class TypeChecker
               + $"{(unresolved.Count == 1 ? "it" : "them")} (for example 'lambda "
               + $"{unresolved[0].Name}: str: ...'), or annotate the target with a function type.";
 
-        AddError(message, lambda.LineStart, lambda.ColumnStart,
-            code: DiagnosticCodes.Semantic.UnresolvedLambdaParameterType,
-            span: lambda.Span);
+        AddError(message, lambda, code: DiagnosticCodes.Semantic.UnresolvedLambdaParameterType);
 
         return SemanticType.Unknown;
     }
@@ -1127,8 +1050,7 @@ internal partial class TypeChecker
         else if (declaredType is UnknownType && !annotationErrored)
         {
             AddError($"Variable '{varDecl.Name}' declared with 'auto' must have an initializer",
-                varDecl.LineStart, varDecl.ColumnStart, code: DiagnosticCodes.Semantic.InvalidAutoVariable,
-                span: varDecl.Span);
+                varDecl, code: DiagnosticCodes.Semantic.InvalidAutoVariable);
         }
         else if (!annotationErrored)
         {
@@ -1354,7 +1276,7 @@ internal partial class TypeChecker
             binding + $" — and reading module variable '{id.Name}', declared below this function, in its place is "
             + "refused until such reads get their rule (N5, #2425); give the function's variable or the module variable "
             + "another name",
-            id.LineStart, id.ColumnStart, code: DiagnosticCodes.Semantic.UndefinedVariable, span: id.Span);
+            id, code: DiagnosticCodes.Semantic.UndefinedVariable);
         MarkExpressionAsErrorRecovery(id,
             ErrorRecoveryReason.AlreadyReported(
                 "a read past a block-scoped variable of a module variable declared below the function (SPY0200, #2425)"));
@@ -1381,17 +1303,14 @@ internal partial class TypeChecker
         if (_inExceptStarBlock)
         {
             AddError("'return' is not allowed inside 'except*' handler",
-                returnStmt.LineStart, returnStmt.ColumnStart,
-                code: DiagnosticCodes.Semantic.ReturnInExceptStar,
-                span: returnStmt.Span);
+                returnStmt, code: DiagnosticCodes.Semantic.ReturnInExceptStar);
             return;
         }
 
         if (_currentFunctionReturnType == null)
         {
             AddError("Return statement outside of function",
-                returnStmt.LineStart, returnStmt.ColumnStart, code: DiagnosticCodes.Semantic.ReturnOutsideFunction,
-                span: returnStmt.Span);
+                returnStmt, code: DiagnosticCodes.Semantic.ReturnOutsideFunction);
             return;
         }
 
@@ -1420,8 +1339,7 @@ internal partial class TypeChecker
         {
             // Bare return in a generator is valid (becomes yield break in C#)
             AddError($"Function expects return type '{_currentFunctionReturnType.GetDisplayName()}' but got no return value",
-                returnStmt.LineStart, returnStmt.ColumnStart, code: DiagnosticCodes.Semantic.MissingReturnValue,
-                span: returnStmt.Span);
+                returnStmt, code: DiagnosticCodes.Semantic.MissingReturnValue);
         }
     }
 
@@ -1431,9 +1349,7 @@ internal partial class TypeChecker
         if (_currentFunctionReturnType == null)
         {
             AddError("'yield' cannot be used outside of a function",
-                yieldStmt.LineStart, yieldStmt.ColumnStart,
-                code: DiagnosticCodes.Semantic.YieldOutsideFunction,
-                span: yieldStmt.Span);
+                yieldStmt, code: DiagnosticCodes.Semantic.YieldOutsideFunction);
             return;
         }
 
@@ -1458,9 +1374,7 @@ internal partial class TypeChecker
             {
                 AddError(
                     $"'yield from' requires an iterable, but got '{iterableType.GetDisplayName()}'",
-                    yieldStmt.Value.LineStart, yieldStmt.Value.ColumnStart,
-                    code: DiagnosticCodes.Semantic.TypeMismatch,
-                    span: yieldStmt.Value.Span);
+                    yieldStmt.Value, code: DiagnosticCodes.Semantic.TypeMismatch);
                 return;
             }
 
@@ -1473,9 +1387,7 @@ internal partial class TypeChecker
                     AddError(
                         $"'yield from' element type '{elementType.GetDisplayName()}' is not assignable to declared return type '{_currentFunctionReturnType.GetDisplayName()}'"
                             + GeneratorReturnSteer(elementType, _currentFunctionReturnType),
-                        yieldStmt.LineStart, yieldStmt.ColumnStart,
-                        code: DiagnosticCodes.Semantic.TypeMismatch,
-                        span: yieldStmt.Span);
+                        yieldStmt, code: DiagnosticCodes.Semantic.TypeMismatch);
                 }
             }
         }
@@ -1494,6 +1406,19 @@ internal partial class TypeChecker
         }
     }
 
+    /// <summary>
+    /// Checks the statements of a block one control-flow level down, then leaves the scope its caller entered for it.
+    /// The else body of a loop is not such a block: it is checked at the loop's own level.
+    /// </summary>
+    private void CheckBlockAndExitScope(ImmutableArray<Statement> body)
+    {
+        _controlFlowDepth++;
+        foreach (var stmt in body)
+            CheckStatement(stmt);
+        _controlFlowDepth--;
+        _symbolTable.ExitScope();
+    }
+
     private void CheckIf(IfStatement ifStmt)
     {
         // Resolve reads in the condition against the facts in effect at the branch point (#1042),
@@ -1509,11 +1434,7 @@ internal partial class TypeChecker
         // Check then branch. Narrowing inside the body is driven by the CFG facts each statement
         // resolves (#1042); only symbol scoping and control-flow depth are managed here.
         _symbolTable.EnterScope("if-then");
-        _controlFlowDepth++;
-        foreach (var stmt in ifStmt.ThenBody)
-            CheckStatement(stmt);
-        _controlFlowDepth--;
-        _symbolTable.ExitScope();
+        CheckBlockAndExitScope(ifStmt.ThenBody);
 
         // Check elif clauses
         foreach (var elif in ifStmt.ElifClauses)
@@ -1527,22 +1448,14 @@ internal partial class TypeChecker
             }
 
             _symbolTable.EnterScope("elif");
-            _controlFlowDepth++;
-            foreach (var stmt in elif.Body)
-                CheckStatement(stmt);
-            _controlFlowDepth--;
-            _symbolTable.ExitScope();
+            CheckBlockAndExitScope(elif.Body);
         }
 
         // Check else branch (only if there are statements)
         if (ifStmt.ElseBody.Length > 0)
         {
             _symbolTable.EnterScope("if-else");
-            _controlFlowDepth++;
-            foreach (var stmt in ifStmt.ElseBody)
-                CheckStatement(stmt);
-            _controlFlowDepth--;
-            _symbolTable.ExitScope();
+            CheckBlockAndExitScope(ifStmt.ElseBody);
         }
 
         // #817 (early-exit narrowing of statements following the if) is handled natively by the CFG
@@ -1562,11 +1475,7 @@ internal partial class TypeChecker
 
         // Body narrowing is applied via CFG facts (#1042); read sites materialize the accessor (#1081).
         _symbolTable.EnterScope("while-body");
-        _controlFlowDepth++;
-        foreach (var stmt in whileStmt.Body)
-            CheckStatement(stmt);
-        _controlFlowDepth--;
-        _symbolTable.ExitScope();
+        CheckBlockAndExitScope(whileStmt.Body);
 
         // The else body runs once the condition is false without a break. It was never
         // type-checked (#1659): errors in it leaked to the C# compiler and its
@@ -1585,8 +1494,7 @@ internal partial class TypeChecker
         if (forStmt.IsAsync && !_currentFunctionIsAsync)
         {
             AddError("'async for' can only be used inside 'async def' functions",
-                forStmt.LineStart, forStmt.ColumnStart,
-                code: DiagnosticCodes.Semantic.AwaitOutsideAsync, span: forStmt.Span);
+                forStmt, code: DiagnosticCodes.Semantic.AwaitOutsideAsync);
         }
 
         // The iterator is the for-loop's branch condition in the CFG; resolve reads in it against the
@@ -1679,17 +1587,10 @@ internal partial class TypeChecker
             _semanticInfo.SetExpressionType(forStmt.Target, elementType);
         }
 
-        // Check loop body statements
-        _controlFlowDepth++;
-        foreach (var stmt in forStmt.Body)
-            CheckStatement(stmt);
-        _controlFlowDepth--;
+        CheckBlockAndExitScope(forStmt.Body);
 
         if (inductionVarToUnmark != null)
             _nonNegativeInductionVars.Remove(inductionVarToUnmark);
-
-        // Exit for-body scope
-        _symbolTable.ExitScope();
 
         // The else body runs once the iterator is exhausted without a break. It was never
         // type-checked (#1659): errors in it leaked to the C# compiler and its
@@ -1760,25 +1661,23 @@ internal partial class TypeChecker
     /// doubt it errs toward "reassigned" so the non-negative induction-variable proof stays sound.
     /// </summary>
     private static bool IsNameReassignedIn(string name, IEnumerable<Statement> body)
-    {
-        var finder = new ReassignmentFinder(name);
-        foreach (var stmt in body)
-            finder.Visit(stmt);
-        return finder.Found;
-    }
+        => body.Any(stmt => AstHelper.ContainsDescendant(stmt, node => ReassignmentFinder.Rebinds(node, name)));
 
     /// <summary>
-    /// AST walker that sets <see cref="Found"/> when it encounters any rebinding of a target name.
-    /// Relies on <see cref="AstVisitor"/> for full recursive descent; only the binding forms are
-    /// overridden.
+    /// The binding forms <see cref="IsNameReassignedIn"/> looks for, asked of one node.
     /// </summary>
-    private sealed class ReassignmentFinder : AstVisitor
+    private static class ReassignmentFinder
     {
-        private readonly string _name;
+        public static bool Rebinds(Node node, string name)
+            => (node is Assignment assignment && TargetBindsName(assignment.Target, name))
+                || (node is VariableDeclaration declaration && declaration.Name == name)
+                || (node is ForStatement loop && TargetBindsName(loop.Target, name))
+                || (node is WithStatement block && WithBindsName(block, name))
+                || (node is TryStatement attempt && attempt.Handlers.Any(handler => handler.Name == name))
+                || (node is WalrusExpression walrus && walrus.Target == name);
 
-        public ReassignmentFinder(string name) => _name = name;
-
-        public bool Found { get; private set; }
+        private static bool WithBindsName(WithStatement block, string name)
+            => block.Items.Any(item => item.Target is Identifier id && id.Name == name);
 
         private static bool TargetBindsName(Expression target, string name)
         {
@@ -1795,48 +1694,6 @@ internal partial class TypeChecker
                     return false;
             }
         }
-
-        public override void VisitAssignment(Assignment node)
-        {
-            if (TargetBindsName(node.Target, _name))
-                Found = true;
-            base.VisitAssignment(node);
-        }
-
-        public override void VisitVariableDeclaration(VariableDeclaration node)
-        {
-            if (node.Name == _name)
-                Found = true;
-            base.VisitVariableDeclaration(node);
-        }
-
-        public override void VisitForStatement(ForStatement node)
-        {
-            if (TargetBindsName(node.Target, _name))
-                Found = true;
-            base.VisitForStatement(node);
-        }
-
-        public override void VisitWithStatement(WithStatement node)
-        {
-            if (node.Items.Any(item => item.Target is Identifier id && id.Name == _name))
-                Found = true;
-            base.VisitWithStatement(node);
-        }
-
-        public override void VisitTryStatement(TryStatement node)
-        {
-            if (node.Handlers.Any(handler => handler.Name == _name))
-                Found = true;
-            base.VisitTryStatement(node);
-        }
-
-        public override void VisitWalrusExpression(WalrusExpression node)
-        {
-            if (node.Target == _name)
-                Found = true;
-            base.VisitWalrusExpression(node);
-        }
     }
 
     private void CheckRaise(RaiseStatement raiseStmt)
@@ -1845,8 +1702,7 @@ internal partial class TypeChecker
         if (raiseStmt.Exception == null && !_inExceptBlock)
         {
             AddError("Bare 'raise' statement can only be used inside an exception handler",
-                raiseStmt.LineStart, raiseStmt.ColumnStart, code: DiagnosticCodes.Semantic.InvalidRaise,
-                span: raiseStmt.Span);
+                raiseStmt, code: DiagnosticCodes.Semantic.InvalidRaise);
         }
 
         if (raiseStmt.Exception != null)
@@ -1899,20 +1755,14 @@ internal partial class TypeChecker
         AddError(
             $"Cannot raise a value of type '{raisedType.GetDisplayName()}' — 'raise' requires an "
             + "exception, a value whose type derives from 'Exception'",
-            raised.LineStart, raised.ColumnStart,
-            code: DiagnosticCodes.Semantic.InvalidRaise,
-            span: raised.Span);
+            raised, code: DiagnosticCodes.Semantic.InvalidRaise);
     }
 
     private void CheckTry(TryStatement tryStmt)
     {
         // Try block has its own scope
         _symbolTable.EnterScope("try");
-        _controlFlowDepth++;
-        foreach (var stmt in tryStmt.Body)
-            CheckStatement(stmt);
-        _controlFlowDepth--;
-        _symbolTable.ExitScope();
+        CheckBlockAndExitScope(tryStmt.Body);
 
         // Each exception handler has its own scope
         foreach (var handler in tryStmt.Handlers)
@@ -1929,9 +1779,7 @@ internal partial class TypeChecker
                 if (handler.ExceptionType != null && handler.ExceptionType.Name == "ExceptionGroup")
                 {
                     AddError("'except*' cannot catch 'ExceptionGroup' directly; use 'except' instead",
-                        handler.ExceptionType.LineStart, handler.ExceptionType.ColumnStart,
-                        code: DiagnosticCodes.Semantic.ExceptStarCatchesExceptionGroup,
-                        span: handler.ExceptionType.Span);
+                        handler.ExceptionType, code: DiagnosticCodes.Semantic.ExceptStarCatchesExceptionGroup);
                 }
             }
 
@@ -2011,9 +1859,7 @@ internal partial class TypeChecker
                 if (filterType != null && filterType is not UnknownType && filterType != BuiltinType.Bool)
                 {
                     AddError("Exception filter must be a boolean expression",
-                        handler.Filter.LineStart, handler.Filter.ColumnStart,
-                        code: DiagnosticCodes.Semantic.ExceptionFilterNotBoolean,
-                        span: handler.Filter.Span);
+                        handler.Filter, code: DiagnosticCodes.Semantic.ExceptionFilterNotBoolean);
                 }
             }
 
@@ -2029,29 +1875,19 @@ internal partial class TypeChecker
         if (tryStmt.ElseBody.Length > 0)
         {
             _symbolTable.EnterScope("try-else");
-            _controlFlowDepth++;
-            foreach (var stmt in tryStmt.ElseBody)
-                CheckStatement(stmt);
-            _controlFlowDepth--;
-            _symbolTable.ExitScope();
+            CheckBlockAndExitScope(tryStmt.ElseBody);
         }
 
         // Finally block has its own scope
         if (tryStmt.FinallyBody != null && tryStmt.FinallyBody.Length > 0)
         {
-            foreach (var stmt in tryStmt.FinallyBody)
-                ReportEscapingControlTransfer(stmt, insideLoop: false,
-                    "finally", DiagnosticCodes.ValidationOverflow.FinallyControlTransfer,
-                    reportYield: false);
+            ReportEscapingControlTransfer(tryStmt.FinallyBody, insideLoop: false,
+                "finally", DiagnosticCodes.ValidationOverflow.FinallyControlTransfer, reportYield: false);
 
             var previousInFinally = _inFinally;
             _inFinally = true;
             _symbolTable.EnterScope("finally");
-            _controlFlowDepth++;
-            foreach (var stmt in tryStmt.FinallyBody)
-                CheckStatement(stmt);
-            _controlFlowDepth--;
-            _symbolTable.ExitScope();
+            CheckBlockAndExitScope(tryStmt.FinallyBody);
             _inFinally = previousInFinally;
         }
     }
@@ -2204,8 +2040,7 @@ internal partial class TypeChecker
         if (withStmt.IsAsync && !_currentFunctionIsAsync)
         {
             AddError("'async with' can only be used inside 'async def' functions",
-                withStmt.LineStart, withStmt.ColumnStart,
-                code: DiagnosticCodes.Semantic.AwaitOutsideAsync, span: withStmt.Span);
+                withStmt, code: DiagnosticCodes.Semantic.AwaitOutsideAsync);
         }
 
         // `assert_raises` is a marker with no runtime — `Unittest.AssertRaises` throws
@@ -2257,46 +2092,37 @@ internal partial class TypeChecker
         {
             var exprType = CheckExpression(item.ContextExpression);
 
-            // Determine context manager kind: IDisposable, IAsyncDisposable, or dunder protocol
-            var cmKind = ResolveContextManagerKind(exprType, withStmt.IsAsync);
-            if (cmKind == null)
+            // Determine context manager kind: dunder protocol first, then IDisposable or IAsyncDisposable
+            var protocol = ContextManagerProtocolOf(exprType, withStmt.IsAsync);
+            if (protocol == null && !IsDisposableType(exprType, withStmt.IsAsync))
             {
                 var protocolDesc = withStmt.IsAsync
                     ? "__aenter__/__aexit__ or IAsyncDisposable"
                     : "__enter__/__exit__ or IDisposable";
                 AddError(
                     $"Type '{exprType.GetDisplayName()}' does not implement {protocolDesc} and cannot be used in a {(withStmt.IsAsync ? "async " : "")}with statement",
-                    item.ContextExpression.LineStart,
-                    item.ContextExpression.ColumnStart,
-                    code: DiagnosticCodes.Semantic.WithNotDisposable,
-                    span: item.ContextExpression.Span);
+                    item.ContextExpression, code: DiagnosticCodes.Semantic.WithNotDisposable);
             }
             else
             {
-                var exitShape = ContextManagerExitShape.Simple;
-                FunctionSymbol? exitMethod = null;
-                if (cmKind.Value is ContextManagerKind.DunderProtocol or ContextManagerKind.AsyncDunderProtocol)
+                var kind = (protocol != null, withStmt.IsAsync) switch
                 {
-                    var exitName = cmKind.Value == ContextManagerKind.AsyncDunderProtocol
-                        ? DunderNames.Aexit : DunderNames.Exit;
-                    var typeSymbol = GetTypeSymbolFromSemanticType(exprType);
-                    exitMethod = typeSymbol?.Methods.FirstOrDefault(m => m.Name == exitName);
-                    if (exitMethod != null && exitMethod.Parameters.Count == 4)
-                        exitShape = ContextManagerExitShape.SuppressionCapable;
-                }
+                    (true, true) => ContextManagerKind.AsyncDunderProtocol,
+                    (true, false) => ContextManagerKind.DunderProtocol,
+                    (false, true) => ContextManagerKind.AsyncDisposable,
+                    (false, false) => ContextManagerKind.Disposable
+                };
+                var exitShape = protocol?.Exit.Parameters.Count == 4
+                    ? ContextManagerExitShape.SuppressionCapable
+                    : ContextManagerExitShape.Simple;
                 _semanticInfo.SetContextManagerLowering(item.ContextExpression,
-                    new ContextManagerLowering(cmKind.Value, exitShape, exitMethod));
+                    new ContextManagerLowering(kind, exitShape, protocol?.Exit));
             }
 
-            // Determine the type for the 'as' variable
-            var asVarType = exprType;
-            if (cmKind is ContextManagerKind.DunderProtocol or ContextManagerKind.AsyncDunderProtocol)
-            {
-                // The 'as' variable gets the return type of __enter__/__aenter__
-                var enterType = GetDunderEnterReturnType(exprType, withStmt.IsAsync);
-                if (enterType != null)
-                    asVarType = enterType;
-            }
+            // The 'as' variable gets the return type of __enter__/__aenter__
+            var asVarType = protocol != null
+                ? EnteredType(protocol.Value.Enter, exprType, withStmt.IsAsync)
+                : exprType;
 
             // Skip if already defined in the enclosing scope (assert_raises capture)
             if (item.Target is Identifier withId && !IsAssertRaisesExpression(item.ContextExpression))
@@ -2362,130 +2188,103 @@ internal partial class TypeChecker
         {
             AddError(
                 "'defer' can only appear inside a function or method body",
-                deferStmt.LineStart, deferStmt.ColumnStart,
-                code: DiagnosticCodes.Semantic.DeferOutsideFunction,
-                span: deferStmt.Span);
+                deferStmt, code: DiagnosticCodes.Semantic.DeferOutsideFunction);
         }
 
         // The deferred body lowers to a `finally` block, and C# forbids control-flow that
         // leaves a finally (CS0157). Reject return/yield/break/continue that would escape,
         // matching issue #1023's rule that "deferred blocks must not return a value".
-        foreach (var stmt in deferStmt.Body)
-            ReportEscapingControlTransfer(stmt, insideLoop: false,
-                "defer", DiagnosticCodes.Semantic.DeferControlFlowEscape, reportYield: true);
+        ReportEscapingControlTransfer(deferStmt.Body, insideLoop: false,
+            "defer", DiagnosticCodes.Semantic.DeferControlFlowEscape, reportYield: true);
 
         _symbolTable.EnterScope("defer");
-        _controlFlowDepth++;
-
-        foreach (var stmt in deferStmt.Body)
-            CheckStatement(stmt);
-
-        _controlFlowDepth--;
-        _symbolTable.ExitScope();
+        CheckBlockAndExitScope(deferStmt.Body);
     }
 
     /// <summary>
-    /// Reports control-flow statements that would escape a restricted block (<c>defer</c> or
+    /// Reports control-flow statements in <paramref name="body"/> that would escape a restricted block (<c>defer</c> or
     /// <c>finally</c>). <c>return</c> always escapes; <c>break</c> and <c>continue</c> escape
     /// only when not enclosed by a loop declared inside the body. For <c>defer</c>, <c>yield</c>
     /// also escapes. Nested function/lambda bodies are not traversed.
     /// </summary>
-    private void ReportEscapingControlTransfer(Statement stmt, bool insideLoop,
+    private void ReportEscapingControlTransfer(ImmutableArray<Statement> body, bool insideLoop,
         string hostName, string code, bool reportYield)
     {
-        switch (stmt)
+        foreach (var stmt in body)
         {
-            case ReturnStatement ret:
-                AddError(
-                    $"'{hostName}' block must not contain 'return' — control cannot leave a {hostName} block",
-                    ret.LineStart, ret.ColumnStart,
-                    code: code, span: ret.Span);
-                return;
+            switch (stmt)
+            {
+                case ReturnStatement ret:
+                    AddError($"'{hostName}' block must not contain 'return' — control cannot leave a {hostName} block",
+                        ret, code: code);
+                    break;
 
-            case YieldStatement y when reportYield:
-                AddError(
-                    $"'{hostName}' block must not contain 'yield' — control cannot leave a {hostName} block",
-                    y.LineStart, y.ColumnStart,
-                    code: code, span: y.Span);
-                return;
+                case YieldStatement y when reportYield:
+                    AddError($"'{hostName}' block must not contain 'yield' — control cannot leave a {hostName} block",
+                        y, code: code);
+                    break;
 
-            case BreakStatement brk when !insideLoop:
-                AddError(
-                    $"'{hostName}' block must not contain 'break' that exits the enclosing loop",
-                    brk.LineStart, brk.ColumnStart,
-                    code: code, span: brk.Span);
-                return;
+                case BreakStatement brk when !insideLoop:
+                    AddError($"'{hostName}' block must not contain 'break' that exits the enclosing loop", brk, code: code);
+                    break;
 
-            case ContinueStatement cont when !insideLoop:
-                AddError(
-                    $"'{hostName}' block must not contain 'continue' that exits the enclosing loop",
-                    cont.LineStart, cont.ColumnStart,
-                    code: code, span: cont.Span);
-                return;
+                case ContinueStatement cont when !insideLoop:
+                    AddError($"'{hostName}' block must not contain 'continue' that exits the enclosing loop", cont, code: code);
+                    break;
 
-            // Loops introduce a new break/continue target, so break/continue inside them
-            // stay within the deferred body. return/yield still escape, so keep descending.
-            case WhileStatement w:
-                foreach (var s in w.Body)
-                    ReportEscapingControlTransfer(s, insideLoop: true, hostName, code, reportYield);
-                foreach (var s in w.ElseBody)
-                    ReportEscapingControlTransfer(s, insideLoop: true, hostName, code, reportYield);
-                return;
+                // Loops introduce a new break/continue target, so break/continue inside them
+                // stay within the deferred body. return/yield still escape, so keep descending.
+                case WhileStatement w:
+                    Descend(w.Body, inLoop: true);
+                    Descend(w.ElseBody, inLoop: true);
+                    break;
 
-            case ForStatement f:
-                foreach (var s in f.Body)
-                    ReportEscapingControlTransfer(s, insideLoop: true, hostName, code, reportYield);
-                foreach (var s in f.ElseBody)
-                    ReportEscapingControlTransfer(s, insideLoop: true, hostName, code, reportYield);
-                return;
+                case ForStatement f:
+                    Descend(f.Body, inLoop: true);
+                    Descend(f.ElseBody, inLoop: true);
+                    break;
 
-            case IfStatement ifs:
-                foreach (var s in ifs.ThenBody)
-                    ReportEscapingControlTransfer(s, insideLoop, hostName, code, reportYield);
-                foreach (var elif in ifs.ElifClauses)
-                    foreach (var s in elif.Body)
-                        ReportEscapingControlTransfer(s, insideLoop, hostName, code, reportYield);
-                foreach (var s in ifs.ElseBody)
-                    ReportEscapingControlTransfer(s, insideLoop, hostName, code, reportYield);
-                return;
+                case IfStatement ifs:
+                    Descend(ifs.ThenBody, insideLoop);
+                    foreach (var elif in ifs.ElifClauses)
+                        Descend(elif.Body, insideLoop);
+                    Descend(ifs.ElseBody, insideLoop);
+                    break;
 
-            case WithStatement with:
-                foreach (var s in with.Body)
-                    ReportEscapingControlTransfer(s, insideLoop, hostName, code, reportYield);
-                return;
+                case WithStatement with:
+                    Descend(with.Body, insideLoop);
+                    break;
 
-            case TryStatement t:
-                foreach (var s in t.Body)
-                    ReportEscapingControlTransfer(s, insideLoop, hostName, code, reportYield);
-                foreach (var h in t.Handlers)
-                    foreach (var s in h.Body)
-                        ReportEscapingControlTransfer(s, insideLoop, hostName, code, reportYield);
-                foreach (var s in t.ElseBody)
-                    ReportEscapingControlTransfer(s, insideLoop, hostName, code, reportYield);
-                foreach (var s in t.FinallyBody)
-                    ReportEscapingControlTransfer(s, insideLoop, hostName, code, reportYield);
-                return;
+                case TryStatement t:
+                    Descend(t.Body, insideLoop);
+                    foreach (var h in t.Handlers)
+                        Descend(h.Body, insideLoop);
+                    Descend(t.ElseBody, insideLoop);
+                    Descend(t.FinallyBody, insideLoop);
+                    break;
 
-            case DeferStatement nested:
-                foreach (var s in nested.Body)
-                    ReportEscapingControlTransfer(s, insideLoop, hostName, code, reportYield);
-                return;
+                case DeferStatement nested:
+                    Descend(nested.Body, insideLoop);
+                    break;
 
-            case MatchStatement matchStmt:
-                foreach (var matchCase in matchStmt.Cases)
-                    foreach (var s in matchCase.Body)
-                        ReportEscapingControlTransfer(s, insideLoop, hostName, code, reportYield);
-                return;
+                case MatchStatement matchStmt:
+                    foreach (var matchCase in matchStmt.Cases)
+                        Descend(matchCase.Body, insideLoop);
+                    break;
 
-            case DecoratedStatement decorated:
-                ReportEscapingControlTransfer(decorated.Statement, insideLoop, hostName, code, reportYield);
-                return;
+                case DecoratedStatement decorated:
+                    Descend(ImmutableArray.Create(decorated.Statement), insideLoop);
+                    break;
 
-            // FunctionDef / ClassDef / lambdas open their own scope: a return inside them
-            // belongs to that scope, not the deferred block, so we stop here.
-            default:
-                return;
+                // FunctionDef / ClassDef / lambdas open their own scope: a return inside them
+                // belongs to that scope, not the deferred block, so we stop here.
+                default:
+                    break;
+            }
         }
+
+        void Descend(ImmutableArray<Statement> nestedBody, bool inLoop)
+            => ReportEscapingControlTransfer(nestedBody, inLoop, hostName, code, reportYield);
     }
 
     private static bool IsAssertRaisesExpression(Expression expr)
@@ -2503,71 +2302,29 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Resolves the context manager kind for a type used in a with statement.
-    /// Returns null if the type cannot be used as a context manager.
+    /// The first __enter__ and __exit__ (__aenter__ and __aexit__ for async) of the type itself, or null
+    /// unless it has both.
     /// </summary>
-    private ContextManagerKind? ResolveContextManagerKind(SemanticType type, bool isAsync)
+    private (FunctionSymbol Enter, FunctionSymbol Exit)? ContextManagerProtocolOf(SemanticType type, bool isAsync)
     {
-        if (isAsync)
-        {
-            // Async with: check async dunder protocol first, then IAsyncDisposable
-            if (HasContextManagerProtocol(type, isAsync: true))
-                return ContextManagerKind.AsyncDunderProtocol;
-            if (IsAsyncDisposableType(type))
-                return ContextManagerKind.AsyncDisposable;
-            return null;
-        }
-
-        // Sync with: check dunder protocol first, then IDisposable
-        if (HasContextManagerProtocol(type, isAsync: false))
-            return ContextManagerKind.DunderProtocol;
-        if (IsDisposableType(type))
-            return ContextManagerKind.Disposable;
-        return null;
+        var methods = GetTypeSymbolFromSemanticType(type)?.Methods;
+        return methods?.FirstOrDefault(m => m.Name == (isAsync ? DunderNames.Aenter : DunderNames.Enter)) is { } enter
+            && methods.FirstOrDefault(m => m.Name == (isAsync ? DunderNames.Aexit : DunderNames.Exit)) is { } exit
+                ? (enter, exit)
+                : null;
     }
 
     /// <summary>
-    /// Checks whether a user-defined type has the context manager dunder protocol.
-    /// For sync: requires both __enter__ and __exit__.
-    /// For async: requires both __aenter__ and __aexit__.
+    /// The type the 'as' variable of a with item takes: the return type of its __enter__ or, awaited,
+    /// __aenter__; the context manager's own type when that is void or absent (common pattern).
     /// </summary>
-    private bool HasContextManagerProtocol(SemanticType type, bool isAsync)
-    {
-        var typeSymbol = GetTypeSymbolFromSemanticType(type);
-        if (typeSymbol == null)
-            return false;
-
-        var enterName = isAsync ? DunderNames.Aenter : DunderNames.Enter;
-        var exitName = isAsync ? DunderNames.Aexit : DunderNames.Exit;
-
-        bool hasEnter = typeSymbol.Methods.Any(m => m.Name == enterName);
-        bool hasExit = typeSymbol.Methods.Any(m => m.Name == exitName);
-        return hasEnter && hasExit;
-    }
-
-    /// <summary>
-    /// Gets the return type of __enter__ or __aenter__ for the 'as' variable binding.
-    /// Returns null if the method is not found or has no return type.
-    /// </summary>
-    private SemanticType? GetDunderEnterReturnType(SemanticType type, bool isAsync)
-    {
-        var typeSymbol = GetTypeSymbolFromSemanticType(type);
-        if (typeSymbol == null)
-            return null;
-
-        var enterName = isAsync ? DunderNames.Aenter : DunderNames.Enter;
-        var enterMethod = typeSymbol.Methods.FirstOrDefault(m => m.Name == enterName);
-        if (enterMethod?.ReturnType != null && enterMethod.ReturnType is not VoidType)
+    private static SemanticType EnteredType(FunctionSymbol enter, SemanticType managerType, bool isAsync)
+        => enter.ReturnType switch
         {
-            var returnType = enterMethod.ReturnType;
-            if (isAsync && returnType is TaskType taskType && taskType.ResultType != null)
-                returnType = taskType.ResultType;
-            return returnType;
-        }
-
-        // Default: return self type (common pattern for __enter__)
-        return type;
-    }
+            null or VoidType => managerType,
+            TaskType { ResultType: { } result } when isAsync => result,
+            var returnType => returnType
+        };
 
     private void CheckAssert(AssertStatement assertStmt)
     {
@@ -2601,24 +2358,20 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Checks whether a type implements IDisposable (required for 'with' statement / C# 'using').
+    /// Checks whether a type implements IDisposable (required for 'with' / C# 'using') or, for
+    /// 'async with' / C# 'await using', IAsyncDisposable.
     /// </summary>
-    private bool IsDisposableType(SemanticType type)
+    private bool IsDisposableType(SemanticType type, bool isAsync)
     {
+        if (isAsync)
+            return IsImplementingInterface(type, typeof(System.IAsyncDisposable), "IAsyncDisposable");
+
         // Builtin types with a CLR backing type (e.g., TextFile from open())
         // Only IDisposable needs this check — async disposable builtins don't exist yet.
-        if (type is BuiltinType bt && bt.ClrType != null)
-            return typeof(System.IDisposable).IsAssignableFrom(bt.ClrType);
+        if (type is BuiltinType { ClrType: { } clrType })
+            return typeof(System.IDisposable).IsAssignableFrom(clrType);
 
         return IsImplementingInterface(type, typeof(System.IDisposable), "IDisposable");
-    }
-
-    /// <summary>
-    /// Checks whether a type implements IAsyncDisposable (required for 'async with' / C# 'await using').
-    /// </summary>
-    private bool IsAsyncDisposableType(SemanticType type)
-    {
-        return IsImplementingInterface(type, typeof(System.IAsyncDisposable), "IAsyncDisposable");
     }
 
     /// <summary>
