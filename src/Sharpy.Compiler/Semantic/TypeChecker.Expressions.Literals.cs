@@ -302,17 +302,16 @@ internal partial class TypeChecker
     /// diagnostic. Non-spread comprehension elements route through
     /// <see cref="AdmitCollectionElements"/> instead (#1776).
     /// </summary>
-    private SemanticType ContextualElementType(
-        SemanticType produced, SemanticType? expectation, Expression? element = null)
+    private SemanticType ContextualElementType(SemanticType produced, SemanticType? expectation)
     {
         if (expectation == null)
             return produced;
 
-        var verdict = ClassifyStore(StorePosition.CollectionElement, element, produced, expectation);
+        var verdict = ClassifyStore(StorePosition.CollectionElement, null, produced, expectation);
         if (!IsAcceptedVerdict(verdict))
             return produced;
 
-        ApplyAcceptedVerdict(StorePosition.CollectionElement, verdict, element, produced, expectation);
+        ApplyAcceptedVerdict(StorePosition.CollectionElement, verdict, null, produced, expectation);
         return expectation;
     }
 
@@ -425,18 +424,25 @@ internal partial class TypeChecker
         }
     }
 
-    private SemanticType CheckListComprehension(ListComprehension listComp)
+    private SemanticType CheckListOrSetComprehension(Expression comprehension)
     {
-        var expectations = ComprehensionElementExpectations(BuiltinNames.List, 1);
+        var list = comprehension as ListComprehension;
+        var name = list != null ? BuiltinNames.List : BuiltinNames.Set;
+        var clauses = list != null ? list.Clauses : ((SetComprehension)comprehension).Clauses;
+        var element = list != null ? list.Element : ((SetComprehension)comprehension).Element;
+        var expectation = ComprehensionElementExpectations(name, 1)?[0];
 
-        _symbolTable.EnterScope("list-comprehension");
+        if (list != null)
+            _symbolTable.EnterScope("list-comprehension");
+        else
+            _symbolTable.EnterScope("set-comprehension");
 
         SemanticType elementType;
         using (ClearExpectation(null))
         {
-            CheckComprehensionClauses(listComp.Clauses);
+            CheckComprehensionClauses(clauses);
 
-            if (listComp.Element is SpreadElement spread)
+            if (element is SpreadElement spread)
             {
                 // [*it for it in its] — result type is the inner element type of the spread value
                 var spreadType = CheckExpression(spread);  // caches type for spread node
@@ -444,8 +450,8 @@ internal partial class TypeChecker
             }
             else
             {
-                using (EnterStore(StorePosition.CollectionElement, expectations?[0] ?? SemanticType.Unknown, listComp.Element))
-                    elementType = CheckExpression(listComp.Element);
+                using (EnterStore(StorePosition.CollectionElement, expectation ?? SemanticType.Unknown, element))
+                    elementType = CheckExpression(element);
             }
         }
 
@@ -456,54 +462,17 @@ internal partial class TypeChecker
         // refused value reports at the ELEMENT span; slot-less, arms 2–3 decide, so
         // `[None for i in range(2)]` is refused by name instead of emitting `void` (#1796).
         // Spreads keep ContextualElementType because there is no single element node.
-        var commonType = listComp.Element is SpreadElement
-            ? ContextualElementType(elementType, expectations?[0])
+        var commonType = element is SpreadElement
+            ? ContextualElementType(elementType, expectation)
             : JoinCollectionOperands(
-                new (Expression?, SemanticType)[] { (listComp.Element, elementType) },
-                expectations?[0], listComp, "list comprehension element", ListElementSteers);
+                new (Expression?, SemanticType)[] { (element, elementType) },
+                expectation, comprehension,
+                list != null ? "list comprehension element" : "set comprehension element",
+                list != null ? ListElementSteers : SetElementSteers);
 
         return new GenericType
         {
-            Name = BuiltinNames.List,
-            TypeArguments = new List<SemanticType> { commonType }
-        };
-    }
-
-    private SemanticType CheckSetComprehension(SetComprehension setComp)
-    {
-        var expectations = ComprehensionElementExpectations(BuiltinNames.Set, 1);
-
-        _symbolTable.EnterScope("set-comprehension");
-
-        SemanticType elementType;
-        using (ClearExpectation(null))
-        {
-            CheckComprehensionClauses(setComp.Clauses);
-
-            if (setComp.Element is SpreadElement spread)
-            {
-                // {*it for it in its} — result type is the inner element type of the spread value
-                var spreadType = CheckExpression(spread);  // caches type for spread node
-                elementType = _typeInference.InferIterableElementType(spreadType) ?? SemanticType.Unknown;
-            }
-            else
-            {
-                using (EnterStore(StorePosition.CollectionElement, expectations?[0] ?? SemanticType.Unknown, setComp.Element))
-                    elementType = CheckExpression(setComp.Element);
-            }
-        }
-
-        _symbolTable.ExitScope();
-
-        var commonType = setComp.Element is SpreadElement
-            ? ContextualElementType(elementType, expectations?[0])
-            : JoinCollectionOperands(
-                new (Expression?, SemanticType)[] { (setComp.Element, elementType) },
-                expectations?[0], setComp, "set comprehension element", SetElementSteers);
-
-        return new GenericType
-        {
-            Name = BuiltinNames.Set,
+            Name = name,
             TypeArguments = new List<SemanticType> { commonType }
         };
     }
