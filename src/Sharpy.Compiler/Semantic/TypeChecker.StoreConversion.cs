@@ -756,9 +756,7 @@ internal partial class TypeChecker
         string? calleeDisplay = null, int? argumentOrdinal = null, string? keywordName = null,
         string? operatorSymbol = null, string? operatorDunder = null)
     {
-        var savedExpectedType = _expectedType;
-        var savedParameterTypedArgument = _parameterTypedArgument;
-        var savedStoreContext = _storeContext;
+        var scope = new StoreScope(this);
 
         _expectedType = targetType is UnknownType ? null : targetType;
         _parameterTypedArgument = position switch
@@ -772,7 +770,7 @@ internal partial class TypeChecker
             position, targetType, calleeDisplay, argumentOrdinal, keywordName, operatorSymbol, operatorDunder,
             valueNode);
 
-        return new StoreScope(this, savedExpectedType, savedParameterTypedArgument, savedStoreContext);
+        return scope;
     }
 
     /// <summary>
@@ -790,7 +788,7 @@ internal partial class TypeChecker
         StorePosition position, string? calleeDisplay,
         int? argumentOrdinal = null, string? keywordName = null)
     {
-        var scope = new StoreScope(this, _expectedType, _parameterTypedArgument, _storeContext);
+        var scope = new StoreScope(this);
 
         _parameterTypedArgument = null;
         _storeContext = new StoreContext(position, Slot: null, calleeDisplay, argumentOrdinal, keywordName);
@@ -805,14 +803,12 @@ internal partial class TypeChecker
     /// </summary>
     private IDisposable ClearExpectation(Expression? valueNode)
     {
-        var savedExpectedType = _expectedType;
-        var savedParameterTypedArgument = _parameterTypedArgument;
-        var savedStoreContext = _storeContext;
+        var scope = new StoreScope(this);
 
         _expectedType = null;
         // Don't change _parameterTypedArgument or _storeContext for clears
 
-        return new StoreScope(this, savedExpectedType, savedParameterTypedArgument, savedStoreContext);
+        return scope;
     }
 
     /// <summary>
@@ -823,7 +819,7 @@ internal partial class TypeChecker
     /// </summary>
     private IDisposable EnterDeclarationStore()
     {
-        var scope = new StoreScope(this, _expectedType, _parameterTypedArgument, _storeContext);
+        var scope = new StoreScope(this);
 
         _expectedType = null;
         _parameterTypedArgument = null;
@@ -832,30 +828,18 @@ internal partial class TypeChecker
         return scope;
     }
 
-    private sealed class StoreScope : IDisposable
+    /// <summary>Takes the three store fields as they stand when it is made; disposing puts them back.</summary>
+    private sealed class StoreScope(TypeChecker checker) : IDisposable
     {
-        private readonly TypeChecker _checker;
-        private readonly SemanticType? _savedExpectedType;
-        private readonly Expression? _savedParameterTypedArgument;
-        private readonly StoreContext? _savedStoreContext;
-
-        public StoreScope(
-            TypeChecker checker,
-            SemanticType? savedExpectedType,
-            Expression? savedParameterTypedArgument,
-            StoreContext? savedStoreContext)
-        {
-            _checker = checker;
-            _savedExpectedType = savedExpectedType;
-            _savedParameterTypedArgument = savedParameterTypedArgument;
-            _savedStoreContext = savedStoreContext;
-        }
+        private readonly SemanticType? _savedExpectedType = checker._expectedType;
+        private readonly Expression? _savedParameterTypedArgument = checker._parameterTypedArgument;
+        private readonly StoreContext? _savedStoreContext = checker._storeContext;
 
         public void Dispose()
         {
-            _checker._expectedType = _savedExpectedType;
-            _checker._parameterTypedArgument = _savedParameterTypedArgument;
-            _checker._storeContext = _savedStoreContext;
+            checker._expectedType = _savedExpectedType;
+            checker._parameterTypedArgument = _savedParameterTypedArgument;
+            checker._storeContext = _savedStoreContext;
         }
     }
 }
