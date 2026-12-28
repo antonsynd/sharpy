@@ -158,18 +158,10 @@ internal partial class TypeChecker
                     && SpellingReaches(name, bound) ? bound : null;
                 (names ??= ImmutableArray.CreateBuilder<N6DeclaredSpelling>()).Add(
                     new N6DeclaredSpelling(kind, name, moduleBinding));
+                RecordN6DeclaredBinding(moduleBinding);
             }
 
-            if (names == null)
-                return null;
-            var record = new N6BodyDeclarations(names.ToImmutable());
-            foreach (var declared in record.Names)
-            {
-                if (declared.Kind == N6DeclarationKind.Global)
-                    RecordN6DeclaredBinding(declared.ModuleBinding);
-            }
-
-            return record;
+            return names == null ? null : new N6BodyDeclarations(names.ToImmutable());
         }
 
         // Statements only: an expression or a pattern holds no statement, so no body.
@@ -406,20 +398,17 @@ internal partial class TypeChecker
                     + "without the declaration, which reads it, or declare a module variable of another name to write",
                     declared.LineStart, declared.ColumnStart,
                     code: DiagnosticCodes.SemanticOverflow.InvalidN6Declaration, span: declared.Span);
-                // The escaped identity holds here as in the default arm: a bare use under it reaches an escape-declared def never.
-                return new N6Declaration(kind, name, target, Refused: false, statement.LineStart, statement.ColumnStart)
-                {
-                    BareSpellingReaches = !target.IsNameBacktickEscaped,
-                };
-            default:
-                // A variable, a property, an import's variable — or a name that is no variable (a def, a type, an
-                // alias, a module), which every store under the declaration refuses (D4). The escaped identity: a bare
-                // use reaches the binding only when the binding is not escape-declared (#1281); the record carries it.
-                return new N6Declaration(kind, name, target, Refused: false, statement.LineStart, statement.ColumnStart)
-                {
-                    BareSpellingReaches = !target!.IsNameBacktickEscaped,
-                };
+                break;
         }
+
+        // A variable, a property, an import's variable, the module's own def or type (reported above) — or another name
+        // that is no variable (a def, a type, an alias, a module), which every store under the declaration refuses (D4).
+        // The escaped identity: a bare use reaches the binding only when the binding is not escape-declared (#1281); the
+        // record carries it.
+        return new N6Declaration(kind, name, target, Refused: false, statement.LineStart, statement.ColumnStart)
+        {
+            BareSpellingReaches = !target!.IsNameBacktickEscaped,
+        };
     }
 
     /// <summary>
