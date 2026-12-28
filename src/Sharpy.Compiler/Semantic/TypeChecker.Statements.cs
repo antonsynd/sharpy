@@ -1422,18 +1422,6 @@ internal partial class TypeChecker
         using (ScopedValue.Push(ref _currentIterationSource, forStmt.Iterator))
             iterType = CheckExpression(forStmt.Iterator);
 
-        // Enum type used as iterable: `for c in Color:` — CheckIdentifier returns Unknown
-        // for TypeSymbol references, so resolve enum types explicitly here.
-        if (iterType is UnknownType && forStmt.Iterator is Identifier enumId)
-        {
-            var sym = _symbolTable.Lookup(enumId.Name);
-            if (sym is TypeSymbol { TypeKind: TypeKind.Enum } enumTypeSym)
-            {
-                iterType = new UserDefinedType { Name = enumTypeSym.Name, Symbol = enumTypeSym };
-                _semanticInfo.SetExpressionType(forStmt.Iterator, iterType);
-            }
-        }
-
         var elementType = RecordIterationSourceFacts(forStmt.Iterator, iterType, "for iterator");
 
         // Enter scope for for-body block FIRST
