@@ -2138,19 +2138,8 @@ internal partial class TypeChecker
         // R-W/R-AE: the conditional takes the enclosing store's slot when it IS the store's
         // value node. Each branch is checked under that slot inside its narrowing scope so the
         // seam refuses at the BRANCH's span, not the conditional's.
-        SemanticType? condSlot = null;
-        StorePosition condPosition = StorePosition.Declaration;
-        string? condCallee = null;
-        int? condOrdinal = null;
-        string? condKeyword = null;
-        if (!isTruthinessPosition && _storeContext is { Slot: not null and not UnknownType } sc && sc.IsDirectOperand(cond))
-        {
-            condSlot = sc.Slot;
-            condPosition = sc.Position;
-            condCallee = sc.CalleeDisplay;
-            condOrdinal = sc.ArgumentOrdinal;
-            condKeyword = sc.KeywordName;
-        }
+        var slotStore = !isTruthinessPosition
+            && _storeContext is { Slot: not null and not UnknownType } sc && sc.IsDirectOperand(cond) ? sc : null;
 
         // Expression-level narrowing (#1080): the true arm is evaluated only when the condition holds,
         // so it sees the condition's positive narrowings; the false arm sees the negative narrowings.
@@ -2169,8 +2158,9 @@ internal partial class TypeChecker
         IDisposable? BranchStore(Expression branch)
             => isTruthinessPosition
                 ? EnterStore(StorePosition.TruthinessTest, SemanticType.Unknown, branch)
-                : condSlot != null
-                    ? EnterStore(condPosition, condSlot, branch, condCallee, condOrdinal, condKeyword)
+                : slotStore is { Slot: { } slot }
+                    ? EnterStore(slotStore.Position, slot, branch,
+                        slotStore.CalleeDisplay, slotStore.ArgumentOrdinal, slotStore.KeywordName)
                     : null;
 
         SemanticType thenType;
@@ -2200,29 +2190,18 @@ internal partial class TypeChecker
             return SemanticType.Bool;
         }
 
-        // ARM 1 (R-W): the slot decides, and each branch is ADMITTED OR REFUSED AT ITS OWN SPAN.
-        // Before this arm the slot-directed route did a pairwise `IsAssignable` and returned a
-        // branch type, so a mistyped branch reached Roslyn untouched — `a: Animal = Dog() if c
-        // else "x"` was CS0029 behind SPY0908 and `b: bool = y if flag else n` reported at the
-        // declaration rather than at `y` (#1677, #1743).
-        //
-        // When EVERY branch is admitted the conditional keeps its natural branch type so the
-        // enclosing store's own arm 6 (`ClassifyStore` → `ApplyConditionalBranchVerdicts`) still
-        // records the per-branch cast the integer-constant arm needs — `x: int8 = 7 if c else 8`
-        // is CS0266 without it (#1698). When a branch is refused the conditional reports there and
-        // reads as the SLOT, so the enclosing store accepts slot-into-slot and the user sees
-        // exactly one diagnostic, at the offending branch.
-        if (condSlot != null)
+        // ARM 1 (R-W): the slot decides.
+        if (slotStore is { Slot: { } condSlot })
         {
             return AdmitConditionalBranchesIntoSlot(
-                cond, thenType, elseType, condSlot, condPosition);
+                cond, thenType, elseType, condSlot, slotStore.Position);
         }
 
         // R-W: slot-less → BestCommonType arm 2 (one-accepts-all) or arm 3 (refuse by name).
         // The DP mark and data-level comparison are retired.
         return BestCommonType(
             new[] { ((Expression?)cond.ThenValue, thenType), ((Expression?)cond.ElseValue, elseType) },
-            null, condPosition, cond, "conditional expression",
+            null, StorePosition.Declaration, cond, "conditional expression",
             new BestCommonTypeOptions(
                 AnnotateSteer: "'x: T = ...' on the target",
                 NoneAnnotateSteer: "'x: T | None = ...' on the target"));
@@ -2251,20 +2230,19 @@ internal partial class TypeChecker
         SemanticType slot,
         StorePosition position)
     {
-        var thenVerdict = ClassifyStore(position, cond.ThenValue, thenType, slot);
-        var elseVerdict = ClassifyStore(position, cond.ElseValue, elseType, slot);
+        // Both are classified before either is reported; an admitted branch beside a refused one records nothing.
+        var thenAccepted = IsAcceptedVerdict(ClassifyStore(position, cond.ThenValue, thenType, slot));
+        var elseAccepted = IsAcceptedVerdict(ClassifyStore(position, cond.ElseValue, elseType, slot));
 
-        if (!IsAcceptedVerdict(thenVerdict) || !IsAcceptedVerdict(elseVerdict))
-        {
-            if (!IsAcceptedVerdict(thenVerdict))
-                CheckStore(position, cond.ThenValue, thenType, slot,
-                    cond.ThenValue, cond.ThenValue.Span);
-            if (!IsAcceptedVerdict(elseVerdict))
-                CheckStore(position, cond.ElseValue, elseType, slot,
-                    cond.ElseValue, cond.ElseValue.Span);
+        if (!thenAccepted)
+            CheckStore(position, cond.ThenValue, thenType, slot, cond.ThenValue, cond.ThenValue.Span);
+        if (!elseAccepted)
+            CheckStore(position, cond.ElseValue, elseType, slot, cond.ElseValue, cond.ElseValue.Span);
+        if (!thenAccepted || !elseAccepted)
             return slot;
-        }
 
+        // The second question picks nothing, and stays: IsAssignable resolves the supertypes it walks, which
+        // can report and record.
         if (IsAssignable(thenType, elseType))
             return elseType;
         if (IsAssignable(elseType, thenType))
