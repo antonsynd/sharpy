@@ -1499,9 +1499,7 @@ internal partial class TypeChecker
                 // the program compiled silently. A `let` element is the explicit new local the
                 // refusal steers to (#1974), so it is exempt.
                 if (!introduces
-                    && TryRefuseBareStore(
-                        tupleTargetId.Name, tupleTargetId, BareStoreForm.TupleElement,
-                        tupleTargetId.LineStart, tupleTargetId.ColumnStart, tupleTargetId.Span))
+                    && TryRefuseBareStore(tupleTargetId.Name, tupleTargetId, BareStoreForm.TupleElement, tupleTargetId))
                 {
                     continue;
                 }
