@@ -1825,6 +1825,32 @@ internal partial class TypeChecker
     }
 
     /// <summary>
+    /// The symbol of a property or event accessor's parameter, for the caller to define in the accessor's scope.
+    /// <c>self</c>, first on an instance accessor of a type, is the current class; its annotation is not resolved.
+    /// </summary>
+    private VariableSymbol AccessorParameter(Parameter param, bool isFirst)
+    {
+        var (paramType, isErrorRecovery) = isFirst && param.Name == PythonNames.Self && _currentClass != null
+            ? (new UserDefinedType { Name = _currentClass.Name, Symbol = _currentClass }, false)
+            : ResolveAccessorParameterBinding(param);
+
+        return new VariableSymbol
+        {
+            Name = param.Name,
+            Kind = SymbolKind.Parameter,
+            Type = paramType,
+            IsParameter = true,
+            IsErrorRecovery = isErrorRecovery,
+            IsNameBacktickEscaped = param.IsNameBacktickEscaped,
+            DeclarationLine = param.LineStart,
+            DeclarationColumn = param.ColumnStart,
+            NameDeclarationLine = param.NameLineStart,
+            NameDeclarationColumn = param.NameColumnStart,
+            NameDeclarationColumnEnd = param.NameColumnEnd
+        };
+    }
+
+    /// <summary>
     /// Type-checks an event declaration.
     /// For auto-events, type resolution is handled by ResolveEventTypes().
     /// For function-style events, checks the accessor body.
@@ -1845,36 +1871,10 @@ internal partial class TypeChecker
         for (int i = 0; i < eventDef.Parameters.Length; i++)
         {
             var param = eventDef.Parameters[i];
-            SemanticType paramType;
-            bool paramIsErrorRecovery = false;
-
-            // Special handling for 'self' parameter
-            if (i == 0 && param.Name == PythonNames.Self && _currentClass != null)
-            {
-                paramType = new UserDefinedType { Name = _currentClass.Name, Symbol = _currentClass };
-            }
-            else
-            {
-                (paramType, paramIsErrorRecovery) = ResolveAccessorParameterBinding(param);
-            }
-
-            var paramSymbol = new VariableSymbol
-            {
-                Name = param.Name,
-                Kind = SymbolKind.Parameter,
-                Type = paramType,
-                IsParameter = true,
-                IsErrorRecovery = paramIsErrorRecovery,
-                IsNameBacktickEscaped = param.IsNameBacktickEscaped,
-                DeclarationLine = param.LineStart,
-                DeclarationColumn = param.ColumnStart,
-                NameDeclarationLine = param.NameLineStart,
-                NameDeclarationColumn = param.NameColumnStart,
-                NameDeclarationColumnEnd = param.NameColumnEnd
-            };
+            var paramSymbol = AccessorParameter(param, isFirst: i == 0);
             _symbolTable.Define(paramSymbol);
             _semanticInfo.SetParameterSymbol(param, paramSymbol);
-            SemanticBinding.SetVariableType(paramSymbol, paramType);
+            SemanticBinding.SetVariableType(paramSymbol, paramSymbol.Type);
         }
 
         // An add/remove accessor body returns nothing, exactly like a setter's. Stating that is not
@@ -2022,24 +2022,10 @@ internal partial class TypeChecker
         // module-level properties have no self)
         foreach (var param in propDef.Parameters)
         {
-            var (paramType, paramIsErrorRecovery) = ResolveAccessorParameterBinding(param);
-            var paramSymbol = new VariableSymbol
-            {
-                Name = param.Name,
-                Kind = SymbolKind.Parameter,
-                Type = paramType,
-                IsParameter = true,
-                IsErrorRecovery = paramIsErrorRecovery,
-                IsNameBacktickEscaped = param.IsNameBacktickEscaped,
-                DeclarationLine = param.LineStart,
-                DeclarationColumn = param.ColumnStart,
-                NameDeclarationLine = param.NameLineStart,
-                NameDeclarationColumn = param.NameColumnStart,
-                NameDeclarationColumnEnd = param.NameColumnEnd
-            };
+            var paramSymbol = AccessorParameter(param, isFirst: false);
             _symbolTable.Define(paramSymbol);
             _semanticInfo.SetParameterSymbol(param, paramSymbol);
-            SemanticBinding.SetVariableType(paramSymbol, paramType);
+            SemanticBinding.SetVariableType(paramSymbol, paramSymbol.Type);
         }
 
         // Getter bodies must return the property type; setter bodies return nothing
@@ -2156,34 +2142,10 @@ internal partial class TypeChecker
         for (int i = 0; i < propDef.Parameters.Length; i++)
         {
             var param = propDef.Parameters[i];
-            SemanticType paramType;
-            bool paramIsErrorRecovery = false;
-            if (i == 0 && param.Name == PythonNames.Self)
-            {
-                paramType = new UserDefinedType { Name = _currentClass.Name, Symbol = _currentClass };
-            }
-            else
-            {
-                (paramType, paramIsErrorRecovery) = ResolveAccessorParameterBinding(param);
-            }
-
-            var paramSymbol = new VariableSymbol
-            {
-                Name = param.Name,
-                Kind = SymbolKind.Parameter,
-                Type = paramType,
-                IsParameter = true,
-                IsErrorRecovery = paramIsErrorRecovery,
-                IsNameBacktickEscaped = param.IsNameBacktickEscaped,
-                DeclarationLine = param.LineStart,
-                DeclarationColumn = param.ColumnStart,
-                NameDeclarationLine = param.NameLineStart,
-                NameDeclarationColumn = param.NameColumnStart,
-                NameDeclarationColumnEnd = param.NameColumnEnd
-            };
+            var paramSymbol = AccessorParameter(param, isFirst: i == 0);
             _symbolTable.Define(paramSymbol);
             _semanticInfo.SetParameterSymbol(param, paramSymbol);
-            SemanticBinding.SetVariableType(paramSymbol, paramType);
+            SemanticBinding.SetVariableType(paramSymbol, paramSymbol.Type);
         }
 
         // Getter bodies must return the property type; setter bodies return nothing
