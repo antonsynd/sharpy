@@ -931,12 +931,8 @@ internal partial class TypeChecker
         // Python class-scope rule (#1786, R-Y): ':=' is a store, so a bare walrus onto a name the
         // enclosing class body declares is refused like every other store form. Without this it
         // declared a fresh local and the program compiled, writing nothing the reader meant.
-        if (TryRefuseBareStore(
-                walrus.Target, walrus, BareStoreForm.Walrus,
-                walrus.LineStart, walrus.ColumnStart, walrus.Span))
-        {
+        if (TryRefuseBareStore(walrus.Target, walrus, BareStoreForm.Walrus, walrus))
             return SemanticType.Unknown;
-        }
 
         RecordModuleAccessCrossingClassMember(walrus.Target, walrus);
 
