@@ -2172,8 +2172,7 @@ internal partial class TypeChecker
             return;
         }
 
-        var (truthTestable, lowering) = ClassifyTruthiness(branchType);
-        if (!truthTestable)
+        if (ClassifyTruthiness(branchType) is not { } lowering)
         {
             // Site 11 of 14 (#1861): the ONE call that does not come through CheckTruthinessTest —
             // ClassifyTruthiness is asked directly, per-branch, because R-K's distribution recurses
