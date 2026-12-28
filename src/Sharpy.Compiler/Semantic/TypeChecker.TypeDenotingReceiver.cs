@@ -355,9 +355,7 @@ internal partial class TypeChecker
         AddError(
             $"Cannot access instance {kind} '{member}' via type name '{typeName}'. " +
             "Mark it as @static or use an instance.",
-            memberAccess.LineStart, memberAccess.ColumnStart,
-            code: DiagnosticCodes.Semantic.InstanceFieldViaTypeName,
-            span: memberAccess.Span);
+            memberAccess, code: DiagnosticCodes.Semantic.InstanceFieldViaTypeName);
         MarkExpressionAsErrorRecovery(memberAccess,
             ErrorRecoveryReason.AlreadyReported("an instance member named through a type (SPY0290)"));
         return true;

@@ -1085,22 +1085,14 @@ internal partial class TypeChecker
 
             case BreakStatement breakStmt:
                 if (_inExceptStarBlock)
-                {
-                    AddError("'break' is not allowed inside 'except*' handler",
-                        breakStmt.LineStart, breakStmt.ColumnStart,
-                        code: DiagnosticCodes.Semantic.BreakInExceptStar,
-                        span: breakStmt.Span);
-                }
+                    AddError("'break' is not allowed inside 'except*' handler", breakStmt,
+                        code: DiagnosticCodes.Semantic.BreakInExceptStar);
                 break;
 
             case ContinueStatement continueStmt:
                 if (_inExceptStarBlock)
-                {
-                    AddError("'continue' is not allowed inside 'except*' handler",
-                        continueStmt.LineStart, continueStmt.ColumnStart,
-                        code: DiagnosticCodes.Semantic.ContinueInExceptStar,
-                        span: continueStmt.Span);
-                }
+                    AddError("'continue' is not allowed inside 'except*' handler", continueStmt,
+                        code: DiagnosticCodes.Semantic.ContinueInExceptStar);
                 break;
 
             case ImportStatement:
@@ -1149,10 +1141,7 @@ internal partial class TypeChecker
                 _logger.LogWarning($"Unhandled statement type: {statement.GetType().Name}", 0, 0);
                 AddError(
                     $"Internal: unrecognized statement type '{statement.GetType().Name}'. This is a compiler bug — please report it.",
-                    statement.LineStart,
-                    statement.ColumnStart,
-                    DiagnosticCodes.Semantic.UnrecognizedStatementType,
-                    statement.Span);
+                    statement, code: DiagnosticCodes.Semantic.UnrecognizedStatementType);
                 break;
         }
     }
